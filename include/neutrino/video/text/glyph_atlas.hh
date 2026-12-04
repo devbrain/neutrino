@@ -371,7 +371,7 @@ namespace neutrino {
                 m_in_glyph = false;
                 auto& p = m_props.back();
                 if (this->empty()) {
-                    m_bank.entries.push_back({image{}, p.glyph}); // blank: region of size 0
+                    m_bank.entries.push_back({image{}, p.glyph}); // blank: a picture of size 0
                     return;
                 }
                 p.bearing_x = to_int16(this->m_min_x, p.glyph);

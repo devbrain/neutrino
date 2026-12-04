@@ -80,7 +80,6 @@ pick another word. *Sheet, visual, appearance, clip/animation, state, instance, 
 | **decoder** | A function from bytes to pixels: `image_decoder` (onyx) → `image`, `image_bank_decoder` → `image_bank`. | — |
 | **picture** | One entry of an atlas, numbered by position: picture `i` is bank entry `i`. `picture_count()`, `picture_size(i)`. | a page; a sprite |
 | **address** | Which picture: `atlas_address {atlas, picture_idx}`. The handle the game keeps; valid from load time, drawable once its atlas is registered. | a rect; a page |
-| **region** | An address plus the game's id (`atlas_region`), as returned by `region(i)` / `find_by_id`. | an animation step |
 | **placement** | Where a picture is stored: `{page, rect}`. Internal to the atlas and the registry; the game never holds one. | an address |
 | **atlas** | An indexed list of pictures (`image_atlas`), identified by an `atlas_id` assigned when it is built. Short-lived on the CPU: load, define sprites, upload. | one page; a GPU object; a JSON descriptor |
 | **page** | One image of an atlas = one GPU texture. Storage, not addressing: an index inside a placement. | — |
@@ -96,7 +95,7 @@ pick another word. *Sheet, visual, appearance, clip/animation, state, instance, 
 | **instance** | A per-entity state plus a lease on its set (`sprite_instance`). | — |
 | **def** | A pure, hashable, GPU-free description (`sprite_def`). | — |
 | **set** / **bundle** | Built, registered resources owned as a unit (`sprite_set`, `tileset_bundle`, base `render_bundle`). | a bank of CPU images |
-| **id** | The game's key for a picture (`image_bank::entry::id`, `atlas_region::id`): opaque to the engine, may repeat. Engine handles are strong types named `*_id` (`atlas_id`, …) and never mix with it. | — |
+| **id** | The game's key for a picture (`image_bank::entry::id`; `find_by_id` turns it into an address): opaque to the engine, may repeat. Engine handles are strong types named `*_id` (`atlas_id`, …) and never mix with it. | — |
 
 ---
 
@@ -179,16 +178,12 @@ struct atlas_address {            // which picture -- known at load time, before
     std::size_t picture_idx;      // == bank position
 };
 
-struct atlas_region : atlas_address {
-    uint32_t id;                  // the game's id, carried from the bank entry
-};
-
 class image_atlas {
     atlas_id    id() const;                                     // assigned by build_atlas, kept on move
     std::size_t picture_count() const;                          // == bank size
     dim         picture_size(std::size_t i) const;
-    const atlas_region&         region(std::size_t i) const;
-    std::optional<atlas_region> find_by_id(uint32_t id) const;  // first match
+    atlas_address                address(std::size_t i) const;
+    std::optional<atlas_address> find_by_id(uint32_t id) const; // first match
   private:                        // storage, read only by build_atlas and the upload
     std::vector<image>           pages;
     std::vector<atlas_placement> placements;                    // {page, rect}, placements[i] == picture i
@@ -204,7 +199,7 @@ image_atlas with_palette(const image_atlas&, const palette&);
 |---|---|
 | `bitmask.hh` | `bitmask`: 1 bit per pixel, `overlaps(other, dx, dy)`; `make_bitmask(image, rect)` builds one on demand. |
 | `atlas_id.hh` | `atlas_id`. |
-| `image_atlas.hh` | `atlas_address`, `atlas_region`, `image_atlas`, `build_atlas`. |
+| `image_atlas.hh` | `atlas_address`, `image_atlas`, `build_atlas`. |
 | `atlas_builder.hh` | `build_atlas`, `with_palette`. |
 
 Rules:
@@ -220,10 +215,10 @@ Rules:
   a lookup is O(1) however many pictures each page holds.
 - **Sizes.** `picture_size(i)` reads the placement; it needs no renderer, so sprite
   definitions and headless tools use it before upload.
-- **The id is the game's key.** `find_by_id(id)` returns the region carrying it, or
-  nullopt; ids are opaque and may repeat, in which case the first region (lowest
-  position) wins. Formats whose numbers are their positions (brix tiles) use
-  `region(i)` directly.
+- **The id is the game's key.** `find_by_id(id)` returns the address of the picture
+  carrying it, or nullopt; ids are opaque and may repeat, in which case the first picture
+  (lowest position) wins. The id is a lookup key only: the address does not carry it.
+  Formats whose numbers are their positions (brix tiles) use `address(i)` directly.
 - **The CPU atlas is short-lived.** Load, define sprites from its addresses, upload. The
   upload consumes it, so its rects are never kept twice.
 - **The atlas id is minted at build time** from an engine-wide counter (no renderer
@@ -282,7 +277,7 @@ Rules:
 
 **Pivots live here.** A decoder never supplies an origin; the sprite layer does, by
 id (`sprite_def_builder::add_visual(name, rect, origin)` or a side table keyed by the
-region's id).
+game's id).
 
 ### 3.6 Appearance, animation, state — `sprite_appearance.hh`, `sprite_animation.hh`, `sprite_state.hh` (current; replaced by §9)
 
@@ -346,10 +341,10 @@ releases them in dependency order: **states → animations → sheets → textur
 |---|---|---|---|
 | **`id`** | one bank / one atlas | the game (usually the file's number); opaque, may repeat | brix sprite number 0x42 |
 | **`atlas_address`** | the whole program | `build_atlas` (atlas id + picture position) | what sprites, side tables and the draw call hold |
-| **position** `i` | one bank / one atlas | order of bank entries; it is the address's `picture_idx` | `region(i)` for formats numbered by position |
+| **position** `i` | one bank / one atlas | order of bank entries; it is the address's `picture_idx` | `address(i)` for formats numbered by position |
 | **name** | one `sprite_def` / `sprite_set` (current) | the author | `"walk_3"` |
 
-The game connects its ids to addresses at load time (`find_by_id`, or `region(i)`); the
+The game connects its ids to addresses at load time (`find_by_id`, or `address(i)`); the
 engine connects addresses to GPU textures and rects at upload (`atlas_id` → pages +
 placements). Neither side needs the other's key.
 
@@ -378,8 +373,8 @@ Status: **done** = in the working tree, **planned** = agreed, not yet applied,
 | `video/sprite/{bitmask,atlas_packer,cpu_texture_atlas}.hh` | `video/atlas/{bitmask,atlas_packer,image_atlas}.hh` | done (uncommitted) |
 | `cpu_texture_atlas` → `image_atlas` (one page) | `image_atlas`: a list of pictures over **all pages** | done (uncommitted) |
 | `packed_atlas`, `frame_ref`, `locate` | merged into `image_atlas` (`placements[i].page`, private) | done (uncommitted) |
-| `atlas_frame` (`atlas_rect`, `mask`) | `atlas_address {atlas, picture_idx}` + `atlas_region` (address + `id`); rect in the private `atlas_placement {page, rect}` — no mask | done (uncommitted) |
-| `image_atlas::surface()`, `frame()`, `frame_count()`, `add_frame()` | `region(i)`, `picture_count()`, `picture_size(i)`; pages private | done (uncommitted) |
+| `atlas_frame` (`atlas_rect`, `mask`) | `atlas_address {atlas, picture_idx}`; rect in the private `atlas_placement {page, rect}` — no mask; the game's id only in the atlas's lookup (`atlas_region`, the address + `id`, dropped 2026-12-04) | done |
+| `image_atlas::surface()`, `frame()`, `frame_count()`, `add_frame()` | `address(i)` (was `region(i)` until 2026-12-04), `picture_count()`, `picture_size(i)`; pages private | done |
 | `image_atlas_old` | removed | done (uncommitted) |
 | `atlas_frame::evaluate_bitmask`, `atlas_mask_options` | `make_bitmask(image, rect)` in `bitmask.hh`, on demand | planned |
 | `atlas_packer.hh`, `pack_*`, stb_rect_pack | removed; placement private to `build_atlas` | files deleted (uncommitted; `image_loader.hh`, `tileset_bundle` still to port); stb_rect_pack planned |
@@ -390,7 +385,7 @@ Status: **done** = in the working tree, **planned** = agreed, not yet applied,
 | `gpu_texture_atlas_id` (one page) | `atlas_id`: one per atlas, minted by `build_atlas`; the per-page `atlas_texture_id` is dropped | done in the registry (uncommitted); sprite layer still to port |
 | `register_atlas(const image_atlas_old&, format)` → id | `register_atlas(image_atlas&&, format)`: consumes the atlas, keeps textures + placements under its id | done (uncommitted) |
 | `gpu_texture_atlas {texture, format, width, height}` | `gpu_texture_atlas {page textures, placements}`; `texture_registry::get(atlas, picture_idx)` → `{texture, rect}` | done (uncommitted) |
-| `image_atlas::find_by_id` → `optional<size_t>` | → `optional<atlas_region>` | done (uncommitted) |
+| `image_atlas::find_by_id` → `optional<size_t>` | → `optional<atlas_address>` | done |
 | `video/sprite/detail/id_strong_type.hh` | `neutrino/detail/id_strong_type.hh` (atlas sits below sprite); `operator<<` for every id | done (uncommitted) |
 | `image_bank_builder::add_empty`, default `id = 0` on `add` | removed; `add(img, id)` requires the id | done (uncommitted) |
 | `atlas_sink`, `frame_info`, `frame_format`, `atlas_layout`, `decode_image_atlas` (draft in `image_loader.hh`) | removed | planned |
@@ -404,7 +399,7 @@ Status: **done** = in the working tree, **planned** = agreed, not yet applied,
 ## 8. Open questions
 
 1. ~~**`id` on bank entries and regions vs the `*_id` handles.**~~ Decided: `id` is the
-   game's opaque key; engine handles are `*_id` strong types (`atlas_id`), and the region
+   game's opaque key; engine handles are `*_id` strong types (`atlas_id`), and the address
    field holding one is named after it (`atlas`), so they never read alike.
 2. **`world_image`** is a *source descriptor* (disk / memory / surface + declared size +
    colour key), not pixels. It lives in `world/` and is shared by sprites. Rename to
@@ -471,8 +466,8 @@ playhead owned by the actor and advanced with `update(dt)`, and `draw_tile(pos, 
 6. **An atlas is a list of pictures; the address is `{atlas, picture_idx}`** (decided
    2026-11-03, replacing "a region carries `{atlas, page, dest, id}`"). Pages are storage;
    each picture has a placement `{page, rect}` in one flat, private table. `find_by_id`
-   returns `optional<atlas_region>` (the address + the game's id); `region(i)` returns the
-   same thing by position. Sprites, side tables and draw calls hold addresses.
+   returns `optional<atlas_address>`; `address(i)` returns the address by position.
+   Sprites, side tables and draw calls hold addresses.
 7. **Upload consumes the atlas.** `register_atlas(image_atlas&&)` keeps the page textures
    and moves the placement table into the registry under the atlas's `atlas_id`; one
    handle per atlas, pages internal. The CPU atlas is short-lived (load → define → upload),
@@ -542,7 +537,7 @@ image_bank load_blocks(std::span<const uint8_t> bytes, const palette& pal) {
 image_atlas blocks = build_atlas(load_blocks(dm.load(BLOCKS), pal));
 
 // DEFINE SPRITES (no GPU): object_templates becomes a table of sprites over addresses
-const sprite GEM1          = still(blocks.region(1));
+const sprite GEM1          = still(blocks.address(1));
 const sprite GEM_EXPLOSION = sequence(blocks, 14, 19, configured::gem_explosion_duration(),
                                       /*loop=*/false);
 
@@ -574,8 +569,10 @@ Gone from brix: the hand-built `SDL_Surface`, `video_assets::texture_atlas`, the
 5. **Recolouring.** brix's 6 font colourways and KE's per-level palettes: `with_palette`
    per colourway gives a new atlas (new `atlas_id`, new addresses) -- or a palette swap on
    a registered atlas that keeps the addresses valid?
-6. **Does `atlas_region` keep the game's id?** The id is only a lookup key; once found,
-   the game keeps the address. `find_by_id` could return a bare `atlas_address`, leaving
-   the id in the bank and the atlas's sorted index only.
+6. ~~**Does `atlas_region` keep the game's id?**~~ Decided 2026-12-04: no, `atlas_region`
+   is dropped. The id is only a lookup key; once found, the game keeps the address.
+   `find_by_id` returns a bare `atlas_address` and `region(i)` became `address(i)`; the id
+   stays in the bank and the atlas's sorted index. Nothing read it from a region. If a game
+   needs picture → id, the atlas can answer it (`id_of(i)`) without widening the address.
 7. **The world path.** `tileset_bundle`, `render_bundle` and `world_image` share these
    types; review the world subsystem before porting it.

@@ -31,7 +31,7 @@ namespace neutrino {
      * sparse. It is opaque to the engine and need not be unique; it is carried through atlas
      * building and looked up with @ref image_atlas::find_by_id. Anything the game knows per
      * picture beyond its pixels (a hit box, a flag) belongs in its own tables keyed by id.
-     * The entry's position (region @c i of the atlas is entry @c i) is an engine-side index.
+     * The entry's position (picture @c i of the atlas is entry @c i) is an engine-side index.
      */
     struct image_bank {
         /// @brief One picture of the bank.

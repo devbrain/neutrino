@@ -53,7 +53,7 @@ namespace {
     // A registered picture of @p size, nearest-filtered so scaled pixels keep their colour.
     atlas_address make_picture(dim size = {4, 4}) {
         image_atlas atlas = build_atlas(picture_image(size));
-        const atlas_address address = atlas.region(0);
+        const atlas_address address = atlas.address(0);
         register_atlas(std::move(atlas), atlas_texture_format::rgba, texture_filter::nearest);
         return address;
     }
@@ -192,8 +192,8 @@ TEST_SUITE("neutrino::video::draw_picture") {
         bank.entries.push_back({picture_image({3, 3}), 1});
         bank.entries.push_back({picture_image({5, 2}), 2});
         image_atlas atlas = build_atlas(bank);
-        const atlas_address second = atlas.region(1);
-        const atlas_address third = atlas.region(2);
+        const atlas_address second = atlas.address(1);
+        const atlas_address third = atlas.address(2);
         register_atlas(std::move(atlas), atlas_texture_format::rgba, texture_filter::nearest);
 
         const image a = drawn([&] { draw_picture(point{8, 8}, second); });
@@ -277,7 +277,7 @@ TEST_SUITE("neutrino::video::draw_picture") {
     TEST_CASE("at a point, a picture lands where the sprite path puts a whole-picture visual") {
         test::test_application app("draw_picture and draw_sprite agree");
         image_atlas atlas = build_atlas(picture_image({4, 3}));
-        const atlas_address picture = atlas.region(0);
+        const atlas_address picture = atlas.address(0);
         sprite_sheet sheet(atlas);
         register_atlas(std::move(atlas), atlas_texture_format::rgba, texture_filter::nearest);
         const sprite_visual_ref visual = visual_ref(register_sprite_sheet(std::move(sheet)), 0);
@@ -527,8 +527,8 @@ TEST_SUITE("neutrino::video::draw_picture") {
         }
         SUBCASE("an atlas that is not registered, or an index out of range, fails") {
             const image_atlas unregistered = build_atlas(picture_image({2, 2}));
-            CHECK_THROWS(draw_picture(point{8, 8}, unregistered.region(0)));
-            CHECK_THROWS(draw_picture(rect{8, 8, 4, 4}, unregistered.region(0)));
+            CHECK_THROWS(draw_picture(point{8, 8}, unregistered.address(0)));
+            CHECK_THROWS(draw_picture(rect{8, 8, 4, 4}, unregistered.address(0)));
             CHECK_THROWS(draw_picture(point{8, 8}, atlas_address{picture.atlas, 1}));
         }
         SUBCASE("wrong arguments fail, also for an invalid address") {

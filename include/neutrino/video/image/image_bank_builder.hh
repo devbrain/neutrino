@@ -91,7 +91,7 @@ namespace neutrino {
              * @param id The game's key for the picture -- typically the file's own number
              *        (block number, character code, cell index). Opaque to the engine and
              *        not required to be unique; @ref image_atlas::find_by_id looks it up.
-             * @return The picture's position in the bank, i.e. the atlas region it becomes.
+             * @return The picture's position in the bank, i.e. the atlas picture it becomes.
              * @throws std::runtime_error when an indexed picture's palette or colour key
              *         differs from the bank's.
              */

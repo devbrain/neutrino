@@ -418,6 +418,8 @@ flowchart TD
   * **`video/atlas/`: atlas building and management** (no decoders, no files):
     ```cpp
     // image_atlas.hh -- pages + a flat list of regions
+    // (superseded: the address is atlas_address {atlas, picture_idx}, images_atlases_sprites.md §3.4;
+    //  atlas_region dropped 2026-12-04)
     class atlas_id;                          // detail::id_strong_type, minted by build_atlas (no GPU)
     struct atlas_region {                    // a picture's complete address, valid from load time
         atlas_id                  atlas;     // which atlas

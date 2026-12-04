@@ -19,15 +19,12 @@
 namespace neutrino {
 
 
+    /// @brief Which picture: picture @c picture_idx of atlas @c atlas. The handle a game keeps;
+    ///        valid from build_atlas, drawable once the atlas is registered.
     struct NEUTRINO_EXPORT atlas_address {
         atlas_address(const atlas_id& atlas, std::size_t picture_idx);
         atlas_id atlas;
         std::size_t picture_idx;
-    };
-
-    struct NEUTRINO_EXPORT atlas_region : public atlas_address{
-        atlas_region(const atlas_id& atlas, std::size_t picture_idx, uint32_t id);
-        uint32_t id = 0;
     };
 
     class image_atlas;
@@ -63,15 +60,16 @@ namespace neutrino {
 
 
             /// @brief Address of picture @p picture_idx, i.e. bank entry @p picture_idx. @throws std::runtime_error when out of range.
-            [[nodiscard]] const atlas_region& region(size_t picture_idx) const;
+            [[nodiscard]] atlas_address address(size_t picture_idx) const;
 
             /// @brief Size of picture @p picture_idx. @throws std::runtime_error when out of range.
             [[nodiscard]] dim picture_size(size_t picture_idx) const;
-            /// @brief The region whose @c id is @p id, or nullopt. Ids are the game's and need
-            /// not be unique: when several regions share @p id, the first one is returned.
-            [[nodiscard]] std::optional <atlas_region> find_by_id(uint32_t id) const;
+            /// @brief The address of the picture whose bank entry had id @p id, or nullopt. Ids are
+            /// the game's and need not be unique: when several pictures share @p id, the first
+            /// one's address is returned.
+            [[nodiscard]] std::optional <atlas_address> find_by_id(uint32_t id) const;
 
-            /// @brief This atlas's id, assigned by build_atlas; every region's @c atlas equals it.
+            /// @brief This atlas's id, assigned by build_atlas; every address's @c atlas equals it.
             [[nodiscard]] atlas_id id() const noexcept;
 
         private:
@@ -85,13 +83,12 @@ namespace neutrino {
                 rect picture;
             };
 
-            image_atlas(atlas_id self_id, std::vector<atlas_placement>&& rects, std::vector <image>&& pages, std::vector <atlas_region>&& regions);
+            image_atlas(atlas_id self_id, std::vector<atlas_placement>&& rects, std::vector <image>&& pages, const std::vector <uint32_t>& ids);
 
         private:
             atlas_id m_atlas;
             std::vector <image> m_pages;
-            std::vector <atlas_region> m_regions; // regions[i] == bank entry i
-            std::vector <atlas_placement> m_rects; // m_rects[i] == where picture i landed
+            std::vector <atlas_placement> m_rects; // m_rects[i] == where picture i (bank entry i) landed
             std::vector <std::pair <uint32_t, std::size_t>> m_by_id; // (id, position), sorted, for find_by_id
     };
 }

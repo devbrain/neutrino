@@ -1,6 +1,6 @@
 //
-// Tests for build_atlas / image_atlas: regions follow bank positions, pixels land in their
-// regions, gutters are extruded, empty space is transparent, indexed banks stay indexed,
+// Tests for build_atlas / image_atlas: pictures follow bank positions, pixels land in their
+// placements, gutters are extruded, empty space is transparent, indexed banks stay indexed,
 // and output-format / size errors throw.
 //
 #include <doctest/doctest.h>
@@ -24,13 +24,9 @@ using atlas_test::page_count;
 using atlas_test::place;
 
 namespace {
-    // find_by_id returned the region at position i (all fields equal).
-    bool is_region_at(const std::optional <atlas_region>& r, const image_atlas& a, std::size_t i) {
-        if (!r) {
-            return false;
-        }
-        const auto& e = a.region(i);
-        return r->atlas == e.atlas && r->picture_idx == e.picture_idx && r->id == e.id;
+    // find_by_id returned the address of picture i.
+    bool is_address_of(const std::optional <atlas_address>& r, const image_atlas& a, std::size_t i) {
+        return r && r->atlas == a.id() && r->picture_idx == i;
     }
 
     palette ramp(int entries, std::uint8_t step) {
@@ -99,7 +95,7 @@ TEST_SUITE("neutrino::build_atlas") {
         CHECK(a.picture_count() == 0);
     }
 
-    TEST_CASE("each region holds its bank entry's pixels and id") {
+    TEST_CASE("each picture holds its bank entry's pixels and is found by its id") {
         image_bank bank;
         bank.entries.push_back({solid_rgba({10, 20}, color{255, 0, 0, 255}), 7});
         bank.entries.push_back({solid_rgba({4, 4}, color{0, 255, 0, 255}), 3});
@@ -115,7 +111,7 @@ TEST_SUITE("neutrino::build_atlas") {
         const std::uint32_t ids[] = {7, 3, 11};
         for (std::size_t i = 0; i < 3; i++) {
             CAPTURE(i);
-            CHECK(a.region(i).id == ids[i]);
+            CHECK(is_address_of(a.find_by_id(ids[i]), a, i));
             CHECK(a.picture_size(i) == sizes[i]);
             const auto r = place(a, i);
             CHECK(r.dest.w == sizes[i].width);
@@ -256,7 +252,7 @@ TEST_SUITE("neutrino::build_atlas") {
         CHECK_THROWS_AS((void)build_atlas(rgba, pixel_format::INDEX8), std::runtime_error);
     }
 
-    TEST_CASE("an empty entry keeps its position with an empty region") {
+    TEST_CASE("an empty entry keeps its position as an empty picture") {
         image_bank bank;
         bank.entries.push_back({solid_rgba({4, 4}, color{9, 9, 9, 255}), 1});
         bank.entries.push_back({image{}, 2});
@@ -265,7 +261,7 @@ TEST_SUITE("neutrino::build_atlas") {
         const auto a = build_atlas(bank);
         REQUIRE(a.picture_count() == 3);
         CHECK(a.picture_size(1) == dim{0, 0});
-        CHECK(a.region(1).id == 2);
+        CHECK(is_address_of(a.find_by_id(2), a, 1));
         const auto r = place(a, 2);
         CHECK(pixel(page(a, r.page), r.dest.x, r.dest.y) == color{9, 9, 9, 255});
     }
@@ -292,14 +288,14 @@ TEST_SUITE("neutrino::build_atlas") {
         CHECK_THROWS_AS((void)build_atlas(bank, {}, dim{40, 40}), std::runtime_error);
     }
 
-    TEST_CASE("find_by_id returns the region at the first position with that id") {
+    TEST_CASE("find_by_id returns the address of the first picture with that id") {
         image_bank bank;
         bank.entries.push_back({solid_rgba({2, 2}, color{1, 1, 1, 255}), 7});
         bank.entries.push_back({solid_rgba({2, 2}, color{1, 1, 1, 255}), 3});
         bank.entries.push_back({solid_rgba({2, 2}, color{1, 1, 1, 255}), 7});
         const auto a = build_atlas(bank);
-        CHECK(is_region_at(a.find_by_id(7), a, 0));
-        CHECK(is_region_at(a.find_by_id(3), a, 1));
+        CHECK(is_address_of(a.find_by_id(7), a, 0));
+        CHECK(is_address_of(a.find_by_id(3), a, 1));
         CHECK_FALSE(a.find_by_id(9).has_value());
         CHECK_FALSE(a.find_by_id(0).has_value());
         CHECK_FALSE(a.find_by_id(UINT32_MAX).has_value());
@@ -325,7 +321,7 @@ TEST_SUITE("neutrino::build_atlas") {
             const auto found = a.find_by_id(probe);
             CHECK(found.has_value() == expected.has_value());
             if (expected) {
-                CHECK(is_region_at(found, a, *expected));
+                CHECK(is_address_of(found, a, *expected));
             }
         }
     }
@@ -342,11 +338,11 @@ TEST_SUITE("neutrino::build_atlas") {
         image_bank bank;
         bank.entries.push_back({solid_rgba({2, 2}, color{1, 1, 1, 255}), 0});
         const auto a = build_atlas(bank);
-        CHECK_THROWS_AS((void)a.region(1), std::runtime_error);
+        CHECK_THROWS_AS((void)a.address(1), std::runtime_error);
         CHECK_THROWS_AS((void)a.picture_size(1), std::runtime_error);
     }
 
-    TEST_CASE("every region carries its atlas's id") {
+    TEST_CASE("every address carries its atlas's id") {
         image_bank bank;
         bank.entries.push_back({solid_rgba({2, 2}, color{1, 1, 1, 255}), 1});
         bank.entries.push_back({solid_rgba({3, 3}, color{1, 1, 1, 255}), 2});
@@ -355,7 +351,8 @@ TEST_SUITE("neutrino::build_atlas") {
         CHECK(a.id().valid());
         for (std::size_t i = 0; i < a.picture_count(); i++) {
             CAPTURE(i);
-            CHECK(a.region(i).atlas == a.id());
+            CHECK(a.address(i).atlas == a.id());
+            CHECK(a.address(i).picture_idx == i);
         }
     }
 
@@ -383,17 +380,17 @@ TEST_SUITE("neutrino::build_atlas") {
 
         const image_atlas moved(std::move(a));
         CHECK(moved.id() == id);
-        CHECK(moved.region(0).atlas == id);
+        CHECK(moved.address(0).atlas == id);
 
         auto source = build_atlas(bank);
         const atlas_id source_id = source.id();
         auto target = build_atlas(bank);
         target = std::move(source);
         CHECK(target.id() == source_id);
-        CHECK(target.region(0).atlas == source_id);
+        CHECK(target.address(0).atlas == source_id);
     }
 
-    TEST_CASE("find_by_id returns the full region") {
+    TEST_CASE("find_by_id returns the picture's address") {
         image_bank bank;
         bank.entries.push_back({solid_rgba({2, 2}, color{1, 1, 1, 255}), 4});
         bank.entries.push_back({solid_rgba({5, 3}, color{1, 1, 1, 255}), 9});
@@ -401,7 +398,6 @@ TEST_SUITE("neutrino::build_atlas") {
         const auto r = a.find_by_id(9);
         REQUIRE(r.has_value());
         CHECK(r->atlas == a.id());
-        CHECK(r->id == 9);
         CHECK(r->picture_idx == 1);
         CHECK(a.picture_size(r->picture_idx) == dim{5, 3});
     }
@@ -429,7 +425,7 @@ TEST_SUITE("neutrino::build_atlas") {
         const auto a = build_atlas(solid_rgba({6, 3}, color{4, 5, 6, 255}));
         REQUIRE(a.picture_count() == 1);
         CHECK(a.picture_size(0) == dim{6, 3});
-        CHECK(a.region(0).atlas == a.id());
+        CHECK(a.address(0).atlas == a.id());
         const auto r = place(a, 0);
         CHECK(pixel(page(a, r.page), r.dest.x + 5, r.dest.y + 2) == color{4, 5, 6, 255});
         CHECK_THROWS_AS((void)build_atlas(image{}), std::runtime_error);

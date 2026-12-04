@@ -143,17 +143,17 @@ namespace neutrino {
     }
 
     image_atlas::image_atlas(atlas_id self_id, std::vector <atlas_placement>&& rects, std::vector <image>&& pages,
-                             std::vector <atlas_region>&& regions)
+                             const std::vector <uint32_t>& ids)
         : m_atlas(self_id),
           m_pages(std::move(pages)),
-          m_regions(std::move(regions)),
           m_rects(std::move(rects)) {
-        // Regions keep bank order and the region is the picture's address; ids are the
+        // Pictures keep bank order, so a picture's position is its address; ids are the
         // game's, so they get their own sorted index. Ties sort by position, so a repeated
         // id finds its first one.
-        m_by_id.reserve(this->m_regions.size());
-        for (std::size_t i = 0; i < this->m_regions.size(); ++i) {
-            m_by_id.emplace_back(this->m_regions[i].id, i);
+        ENFORCE(ids.size() == m_rects.size(), "One id per picture:", ids.size(), "ids for", m_rects.size(), "pictures");
+        m_by_id.reserve(ids.size());
+        for (std::size_t i = 0; i < ids.size(); ++i) {
+            m_by_id.emplace_back(ids[i], i);
         }
         std::sort(m_by_id.begin(), m_by_id.end());
     }
@@ -163,12 +163,12 @@ namespace neutrino {
 
 
     std::size_t image_atlas::picture_count() const noexcept {
-        return m_regions.size();
+        return m_rects.size();
     }
 
-    const atlas_region& image_atlas::region(size_t picture_idx) const {
-        ENFORCE(picture_idx < m_regions.size(), "Picture", picture_idx, "is out of range; the atlas has", m_regions.size(), "pictures");
-        return m_regions[picture_idx];
+    atlas_address image_atlas::address(size_t picture_idx) const {
+        ENFORCE(picture_idx < m_rects.size(), "Picture", picture_idx, "is out of range; the atlas has", m_rects.size(), "pictures");
+        return atlas_address{m_atlas, picture_idx};
     }
 
     dim image_atlas::picture_size(size_t picture_idx) const {
@@ -177,10 +177,10 @@ namespace neutrino {
         return reg.picture.dimensions();
     }
 
-    std::optional <atlas_region> image_atlas::find_by_id(uint32_t id) const {
+    std::optional <atlas_address> image_atlas::find_by_id(uint32_t id) const {
         const auto it = std::lower_bound(m_by_id.begin(), m_by_id.end(), std::pair <uint32_t, std::size_t>{id, 0});
         if (it != m_by_id.end() && it->first == id) {
-            return region(it->second);
+            return address(it->second);
         }
         return std::nullopt;
     }
@@ -192,11 +192,6 @@ namespace neutrino {
     atlas_address::atlas_address(const atlas_id& atlas, std::size_t picture_idx)
         : atlas(atlas),
           picture_idx(picture_idx) {
-    }
-
-    atlas_region::atlas_region(const atlas_id& atlas, std::size_t picture_idx, uint32_t id)
-        : atlas_address(atlas, picture_idx),
-          id(id) {
     }
 
     namespace {
@@ -247,15 +242,15 @@ namespace neutrino {
             placements.emplace_back(p.page, p.dest);
         }
 
-        std::vector <atlas_region> regions;
-        regions.reserve(bank.entries.size());
+        std::vector <uint32_t> ids;
+        ids.reserve(bank.entries.size());
 
         auto current_atlas_id = detail::make_handle <atlas_id>();
 
         for (std::size_t i = 0; i < bank.entries.size(); ++i) {
             const auto& entry = bank.entries[i];
             const auto& placement = layout.placements[i];
-            regions.emplace_back(current_atlas_id, i, entry.id);
+            ids.push_back(entry.id);
             if (is_empty(entry.pixels)) {
                 continue;
             }
@@ -278,7 +273,7 @@ namespace neutrino {
             }
         }
 
-        return image_atlas{current_atlas_id, std::move(placements), std::move(pages), std::move(regions)};
+        return image_atlas{current_atlas_id, std::move(placements), std::move(pages), ids};
     }
 
     image_atlas build_atlas(const image& img, std::optional <pixel_format> atlas_texture_format) {
@@ -296,9 +291,6 @@ namespace neutrino {
         pages.reserve(1);
         pages.push_back(make_page(size, format, indexed_like));
 
-        std::vector <atlas_region> regions;
-        regions.reserve(1);
-
         std::vector <image_atlas::atlas_placement> picture_rects;
 
         const auto placement = detail::shelf_placement{
@@ -307,7 +299,6 @@ namespace neutrino {
         };
 
         picture_rects.emplace_back(0, placement.dest);
-        regions.emplace_back(current_atlas_id, 0, 0);
 
         if (indexed_like) {
             // Same palette: a straight index copy; colour-keyed pixels are skipped and
@@ -323,6 +314,6 @@ namespace neutrino {
             enforced_blit(*converted, pages[0], rect{0, 0, placement.dest.w, placement.dest.h},
                           point{placement.dest.x, placement.dest.y});
         }
-        return image_atlas{current_atlas_id, std::move(picture_rects), std::move(pages), std::move(regions)};
+        return image_atlas{current_atlas_id, std::move(picture_rects), std::move(pages), std::vector <uint32_t>{0}};
     }
 }

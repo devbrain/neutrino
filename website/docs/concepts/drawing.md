@@ -265,7 +265,7 @@ A **picture** is one entry of a registered atlas, named by its `atlas_address`. 
 
 ```cpp
 neutrino::image_atlas atlas = neutrino::build_atlas(neutrino::load_image(bytes));
-const neutrino::atlas_address logo = atlas.region(0);    // valid before the upload
+const neutrino::atlas_address logo = atlas.address(0);   // valid before the upload
 neutrino::register_atlas(std::move(atlas));               // uploads it; the address now draws
 
 // At a point: the picture's top-left at (x, y); scale and rotation work about that point.
