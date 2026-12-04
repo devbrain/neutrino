@@ -12,7 +12,7 @@ Rendering in a 2D engine is often caught between two extremes:
 
 Neutrino resolves this tension by providing **two distinct, complementary rendering paths** built on top of a unified geometry and camera model:
 
-1. **Immediate Primitives ([`draw.hh`](pathname:///api/)):** Unbuffered, direct submissions to the GPU renderer in call order. Ideal for debug shapes, HUD frames, progress bars, and overlays.
+1. **Immediate Primitives ([`painter.hh`](pathname:///api/)):** Unbuffered, direct submissions to the GPU renderer in call order. Ideal for debug shapes, HUD frames, progress bars, and overlays.
 2. **Depth-Sorted Batches ([`sprite_batch`](pathname:///api/)):** A lightweight draw sink that decouples *when* entities decide to draw from *how* they are projected, depth-sorted, and painter-ordered.
 
 Alongside these paths, **Look-at Cameras ([`camera`](pathname:///api/))** provide mathematically exact, drift-free parallax projection, while **Textures ([`texture`](pathname:///api/))** let you bake complex or static scenes to VRAM once and draw them cheaply, or stream CPU-generated pixels every frame. Underneath, a scene can declare **layers** that a **compositor** combines (part 6), and the **painter state** can be saved and restored (part 7).
@@ -54,17 +54,17 @@ flowchart TD
 | Type | Header | Role | Lifetime & Responsibility |
 |---|---|---|---|
 | [`color`, `fcolor`, `colors`](pathname:///api/) | `<neutrino/video/color.hh>` | Colour values | `color` is 8-bit RGBA, `fcolor` float RGBA; `colors::` is the named X11 palette. Plain values, freely copied.
-| [`draw_*`](pathname:///api/) | `<neutrino/video/draw.hh>` | Immediate-mode primitives & sprites | Free functions submitting directly to `get_renderer()` in call order. |
-| [`sprite_draw_params`](pathname:///api/) | `<neutrino/video/draw.hh>` | Draw transform | Value struct: `.scale`, `.flip`, and `.rotation_degrees`. |
-| [`draw_picture`, `quad_params`, `fit`](pathname:///api/) | `<neutrino/video/draw.hh>` | An atlas picture | Draws one picture of a registered atlas, by its `atlas_address`, at a point or fitted into a rectangle; `quad_params` adds tint and crop to scale, flip and rotation. |
+| [`draw_*`](pathname:///api/) | `<neutrino/video/painter.hh>` | Immediate-mode primitives, textures and atlas pictures (`draw_sprite` comes with `<neutrino/video/sprite.hh>`) | Free functions submitting directly to `get_renderer()` in call order. |
+| [`sprite_draw_params`](pathname:///api/) | `<neutrino/video/sprite/draw_sprite.hh>` | Draw transform | Value struct: `.scale`, `.flip`, and `.rotation_degrees`. |
+| [`draw_picture`, `quad_params`, `fit`](pathname:///api/) | `<neutrino/video/painter/draw_picture.hh>` | An atlas picture | Draws one picture of a registered atlas, by its `atlas_address`, at a point or fitted into a rectangle; `quad_params` adds tint and crop to scale, flip and rotation. |
 | [`draw_layer`](pathname:///api/) | `<neutrino/video/world/sprite_batch.hh>` | Coarse ordering band | Strongly-typed integer wrapper sorting categories before continuous depth. |
 | [`sprite_batch`](pathname:///api/) | `<neutrino/video/world/sprite_batch.hh>` | Depth-sorted draw sink | Collects sprite visuals and states, sorts back-to-front, projects through a camera, and flushes. |
 | [`camera`](pathname:///api/) | `<neutrino/video/world/camera.hh>` | 2D look-at camera | Defines viewport center (`target`), `zoom`, and parallax origin (`parallax_rest`). |
 | [`texture`](pathname:///api/) | `<neutrino/video/texture.hh>` | GPU image | One type, three access modes (`fixed`, `streaming`, `target`). Draw it with `draw_texture()`; bake target textures once with `compose()`. |
 | [`render_layer`](pathname:///api/) | `<neutrino/video/world/render_layer.hh>` | Compositor slot | Game-owned layer slotted between static tile map layers in a `world_compositor`. |
-| [`layer_id`, `push_layer`, `scoped_layer`, `layer_style`](pathname:///api/) | `<neutrino/video/layer_ops.hh>` | A scene's layers | Declared with `declare_layer` in the scene's constructor; pushed and popped during its `render()`; styled live with `style_of(id)`. Not to be confused with `draw_layer`, a `sprite_batch` sort band. |
-| [`composition`, `compositor`](pathname:///api/) | `<neutrino/video/composition.hh>` | Combining the layers | What a scene's compositor receives after `render()`; `default_compositor` draws the layers in declaration order. |
-| [`painter_state`, `scoped_state`](pathname:///api/) | `<neutrino/video/painter_state.hh>` | Colour, blend, line style, clip | Each scene's own; saved and restored around helpers; every push popped before the call into the scene returns. |
+| [`layer_id`, `push_layer`, `scoped_layer`, `layer_style`](pathname:///api/) | `<neutrino/video/painter/layer_ops.hh>` | A scene's layers | Declared with `declare_layer` in the scene's constructor; pushed and popped during its `render()`; styled live with `style_of(id)`. Not to be confused with `draw_layer`, a `sprite_batch` sort band. |
+| [`composition`, `compositor`](pathname:///api/) | `<neutrino/video/painter/composition.hh>` | Combining the layers | What a scene's compositor receives after `render()`; `default_compositor` draws the layers in declaration order. |
+| [`painter_state`, `scoped_state`](pathname:///api/) | `<neutrino/video/painter/painter_state.hh>` | Colour, blend, line style, clip | Each scene's own; saved and restored around helpers; every push popped before the call into the scene returns. |
 
 ---
 
@@ -158,14 +158,14 @@ See [Drawing tutorial, Part 5: Colors](../tutorial/drawing/05-colors.md) for a r
 
 ---
 
-## 2. Immediate-Mode Primitives (`<neutrino/video/draw.hh>`)
+## 2. Immediate-Mode Primitives (`<neutrino/video/painter.hh>`)
 
 When you want to draw a health bar, highlight a selected tile, or visualize a physics collider, you do not want to construct a scene node. You want to call a function.
 
 Neutrino provides immediate-mode free functions for points, lines, rectangles, circles, arrows, and crosses:
 
 ```cpp
-#include <neutrino/video/draw.hh>
+#include <neutrino/video/painter.hh>
 #include <neutrino/video/color.hh>
 
 // Draw filled and outlined geometry in render-space coordinates
@@ -209,7 +209,7 @@ cfg.snap = neutrino::pixel_snap::logical;   // round positions, edges and sprite
 
 ### Color scoping & error reporting
 
-Drawing is fire-and-forget: draw and set functions in `draw.hh` return `void`, so there is nothing to check at the call site.
+Drawing is fire-and-forget: draw and set functions in `painter.hh` return `void`, so there is nothing to check at the call site.
 
 - **Invalid arguments throw.** A non-finite or non-positive sprite scale, or a non-finite rotation, is a bug in the calling code and fails loudly.
 - **SDL failures are logged and counted.** If SDL rejects a draw (e.g. an invalidated graphics context), the engine logs SDL's error, rate-limited per call site so a broken renderer cannot flood the log, and increments `neutrino::draw_failure_count()`. Tests and tools can compare the count before and after a span of draws.
@@ -252,7 +252,7 @@ neutrino::draw_sprite(neutrino::point{200, 150}, player_instance.state(), params
 :::tip[Pixel-perfect tile stretching]
 When rendering tile grids under fractional camera zoom, rounding position and size independently causes 1-pixel seams between neighboring tiles.
 
-For this specific use case, `draw.hh` provides an explicit destination rectangle overload:
+For this specific use case, `sprite/draw_sprite.hh` provides an explicit destination rectangle overload:
 ```cpp
 neutrino::draw_sprite(neutrino::rect{x, y, w, h}, tile_visual, neutrino::sprite_flip::none);
 ```
@@ -493,7 +493,7 @@ neutrino::draw_texture(tex, neutrino::render_rect{x, y, 32.0f, 32.0f},
 neutrino::draw_texture_quad(tex, {tl, tr, br, bl});
 ```
 
-`draw_texture` follows the same contract as every other call in `draw.hh`: float render-space coordinates, the `pixel_snap` policy, and draw-failure counting.
+`draw_texture` follows the same contract as every other call in `painter.hh`: float render-space coordinates, the `pixel_snap` policy, and draw-failure counting.
 
 ### Drawing into a target: `compose()` and `bind()`
 
@@ -501,7 +501,7 @@ Redrawing complex static geometry every frame wastes GPU fillrate. A static back
 
 ```cpp
 #include <neutrino/video/texture.hh>
-#include <neutrino/video/draw.hh>
+#include <neutrino/video/painter.hh>
 
 auto rt_opt = neutrino::texture::create(neutrino::dim{320, 240}, neutrino::texture_access::target);
 if (!rt_opt) {
@@ -544,7 +544,7 @@ neutrino::draw_texture(*canvas, viewport);
 
 ### Reading pixels back
 
-`target.to_image()` reads a target texture back into an `image`. `neutrino::screenshot()` (`<neutrino/video/screenshot.hh>`) returns what the window shows -- every visible scene, drawn again at the window's size, opaque -- from anywhere a scene is not being drawn: `fixed_update()`, an event handler, a test. `neutrino::save_bmp(img, path)` writes either to disk:
+`target.to_image()` reads a target texture back into an `image`. `neutrino::screenshot()` (`<neutrino/video/texture/screenshot.hh>`) returns what the window shows -- every visible scene, drawn again at the window's size, opaque -- from anywhere a scene is not being drawn: `fixed_update()`, an event handler, a test. `neutrino::save_bmp(img, path)` writes either to disk:
 
 ```cpp
 void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
@@ -556,7 +556,7 @@ void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in)
 
 ## 6. Layers and the Compositor
 
-Headers: `<neutrino/video/layer_ops.hh>`, `<neutrino/video/composition.hh>`.
+Headers: `<neutrino/video/painter/layer_ops.hh>`, `<neutrino/video/painter/composition.hh>`.
 
 A scene is a logical part of your game — a menu, the gameplay, a game-over screen — and is drawn as it is over the scenes below it (see [Scenes](./scenes.md#how-scenes-are-drawn)). Everything visual a scene wants beyond plain drawing — an order that does not depend on call order, a fade, a shake, a picture kept between frames — it does with **layers**: textures it declares ahead of time and draws into in any order, combined by its **compositor**. Drawing stays immediate: nothing is recorded or sorted.
 
@@ -565,7 +565,7 @@ A scene is a logical part of your game — a menu, the gameplay, a game-over scr
 Declare them in the scene's constructor, normally in member initialisers. Declaration order is the z-order, whatever order you draw them in:
 
 ```cpp
-#include <neutrino/video/layer_ops.hh>
+#include <neutrino/video/painter/layer_ops.hh>
 
 class level_scene : public neutrino::base_scene {
     neutrino::layer_id m_world{declare_layer()};          // under
@@ -630,7 +630,7 @@ A layer is isolated: `mul` or `mod` draws inside it see only that layer — and 
 The default compositor draws each layer with content in declaration order, with its own style. Replace it to say anything a style cannot — a layer drawn twice, one left out, an effect over the result:
 
 ```cpp
-#include <neutrino/video/composition.hh>
+#include <neutrino/video/painter/composition.hh>
 
 // a water reflection: the world drawn a second time, mirrored and faded, under the HUD
 set_compositor([this](neutrino::composition& c) {
@@ -641,19 +641,19 @@ set_compositor([this](neutrino::composition& c) {
 ```
 
 - `layers()` lists the base layer, then the declared ones; `has_content(id)`, `draw_layer(id)`, `draw_layer(id, style)`, `draw_layers(first, last)` and `texture(id)` reach them; `below()` gives the pictures of the visible scenes below, bottom to top.
-- The compositor runs right after `render()`, with the default painter state. The `draw.hh` functions draw onto the scene's picture meanwhile: a vignette, a debug overlay. Pushing a layer there fails: the layers are finished.
+- The compositor runs right after `render()`, with the default painter state. The painter's draw functions draw onto the scene's picture meanwhile: a vignette, a debug overlay. Pushing a layer there fails: the layers are finished.
 - A layer the compositor does not draw is not shown. `set_compositor(neutrino::default_compositor)` puts the default back.
 
 ---
 
 ## 7. The Painter State
 
-Header: `<neutrino/video/painter_state.hh>`.
+Header: `<neutrino/video/painter/painter_state.hh>`.
 
 The draw colour, the blend mode, the line style and the clip are the **painter state** — what every draw call reads. Each scene has its own: a new scene starts from the defaults (opaque black, `blend`, solid lines, no clip), what it sets stays until it changes it, and a colour set in one scene never reaches another. Set them as before (`set_draw_color()`, `set_draw_blend_mode()`, `set_line_style()`); save and restore them around a helper so its changes do not leak into the caller:
 
 ```cpp
-#include <neutrino/video/painter_state.hh>
+#include <neutrino/video/painter/painter_state.hh>
 
 void draw_panel(neutrino::rect area) {
     neutrino::painter_state s = neutrino::get_painter_state();
@@ -677,7 +677,7 @@ Here is how a real game scene coordinates offscreen render textures, camera-awar
 
 ```cpp
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/video/draw.hh>
+#include <neutrino/video/painter.hh>
 #include <neutrino/video/texture.hh>
 #include <neutrino/video/world/camera.hh>
 #include <neutrino/video/world/sprite_batch.hh>
@@ -768,7 +768,7 @@ private:
 
 Neutrino's drawing architecture is designed so you never fight the engine:
 - Use **`color`** for every draw, **`fcolor`** for colour maths, and remember the palette is X11.
-- Use **`draw.hh`** when you want simple, call-order drawing with zero setup.
+- Use **`painter.hh`** when you want simple, call-order drawing with zero setup.
 - Use **`sprite_batch`** when entities need camera transforms and depth sorting across categorical bands.
 - Use **`camera`** for drift-free look-at targeting and parallax math.
 - Use a **target `texture`** to turn expensive repeated draws into a single `draw_texture()`.

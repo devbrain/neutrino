@@ -15,7 +15,7 @@
 #include <neutrino/video/world/resource_cache.hh>
 
 namespace neutrino {
-    struct sprite_draw_params; // <neutrino/video/draw.hh>
+    struct sprite_draw_params; // <neutrino/video/sprite/draw_sprite.hh>
 
     /**
      * @brief Outcome tallies for one @ref world_renderer::draw call.

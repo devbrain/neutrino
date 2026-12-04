@@ -10,7 +10,7 @@
 #include <string>
 
 #include "scene/scene_context_access.hh"
-#include "video/painter_state_stack.hh"
+#include "video/painter/painter_state_stack.hh"
 
 namespace neutrino::test {
     /// A scene that does nothing. Every application has at least one scene; the harness installs

@@ -55,7 +55,7 @@ struct application_config {
 ### The render space + input boundary (the two primitives)
 
 ```cpp
-// video/globals.hh (next to get_renderer/get_window)
+// video/device.hh (next to get_renderer/get_window)
 
 // The size of the coordinate space scenes draw in: the logical size when logical
 // presentation is active, else the drawable pixel size. This is what a scene's viewport
@@ -88,7 +88,7 @@ both "poll `get_output_size` every frame" and "parse `window_event` in `handle_a
 ### Fullscreen
 
 ```cpp
-// free functions (video/globals.hh); application has the same two members
+// free functions (video/device.hh); application has the same two members
 void toggle_fullscreen();            // deferred; any thread
 [[nodiscard]] bool is_fullscreen();  // the window system's answer, now
 ```

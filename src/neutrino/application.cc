@@ -18,15 +18,15 @@
 #include "scene/scenes_manager.hh"
 #include "services/service_locator.hh"
 #include "video/sprite/sprites_manager.hh"
-#include "video/sprite/texture_registry.hh"
+#include "video/atlas/texture_registry.hh"
 #include "video/text/fonts_manager.hh"
 #include "video/fullscreen.hh"
-#include "video/target_geometry.hh"
-#include "video/texture_allocator.hh"
+#include "video/texture/target_geometry.hh"
+#include "video/texture/texture_allocator.hh"
 #include "services/application_scoped.hh"
 #include "services/service_access.hh"
 
-#include <neutrino/video/globals.hh>
+#include <neutrino/video/device.hh>
 #include <neutrino/video/sprite/sprite_cache.hh>
 #include <neutrino/video/world/resource_cache.hh>
 

@@ -115,7 +115,7 @@ def.clips = {
 Instead of verbose manual aggregate initialization, Neutrino provides [`sprite_def_builder`](pathname:///api/) (`<neutrino/video/sprite/sprite_def_builder.hh>`), allowing you to chain image configuration, grid slicing, custom frames, and animation clips fluently:
 
 ```cpp
-#include <neutrino/video/sprites.hh>
+#include <neutrino/video/sprite.hh>
 
 using namespace std::chrono_literals;
 
@@ -328,7 +328,7 @@ In a clean game architecture, scenes should not own asset caches. If each scene 
 To eliminate this fragility entirely, Neutrino hosts `sprite_cache` as an application-level service registered with `service_locator` and managed by `neutrino::application`:
 
 ```cpp
-#include <neutrino/video/sprites.hh>
+#include <neutrino/video/sprite.hh>
 
 void my_scene::on_enter() {
     // Acquire a resident GPU lease directly from the engine-level cache:
@@ -581,7 +581,7 @@ A sprite state represents *what to draw*, not *where to draw*. Placement and tra
 For simple scenes, title menus, or HUD overlays:
 
 ```cpp
-#include <neutrino/video/draw.hh>
+#include <neutrino/video/sprite/draw_sprite.hh>
 
 neutrino::sprite_draw_params params{
     .scale = 2.0f,

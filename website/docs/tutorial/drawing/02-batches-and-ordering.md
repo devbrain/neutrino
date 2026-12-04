@@ -114,7 +114,7 @@ Let's build a top-down scene featuring:
 
 ```cpp
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/video/draw.hh>
+#include <neutrino/video/painter.hh>
 #include <neutrino/video/world/sprite_batch.hh>
 #include <vector>
 

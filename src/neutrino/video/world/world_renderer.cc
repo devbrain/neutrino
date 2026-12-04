@@ -3,7 +3,8 @@
 //
 
 #include <neutrino/video/world/world_renderer.hh>
-#include <neutrino/video/draw.hh>
+#include <neutrino/video/sprite/draw_sprite.hh>
+#include <neutrino/video/device.hh>
 
 #include <algorithm>
 #include <cstdlib>

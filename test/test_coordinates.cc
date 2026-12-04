@@ -9,7 +9,7 @@
 #include <doctest/doctest.h>
 
 #include <neutrino/coordinates.hh>
-#include <neutrino/video/geometry_types.hh>
+#include <neutrino/geometry_types.hh>
 
 #include <type_traits>
 

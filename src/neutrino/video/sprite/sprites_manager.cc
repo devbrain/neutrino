@@ -10,7 +10,7 @@
 #include <utility>
 
 #include "services/service_locator.hh"
-#include "video/sprite/texture_registry.hh"
+#include "video/atlas/texture_registry.hh"
 
 namespace neutrino {
     namespace {

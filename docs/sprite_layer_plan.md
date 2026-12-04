@@ -218,7 +218,7 @@ onto `atlas_id` / `atlas_address`. No new sprite concepts yet. What was done:
    `register_sprite_sheet(image_atlas&&)` consumes the atlas. `sprites.hh` drops
    `image_atlas_old`.
 5. `render_bundle`, `sprites_manager::uses`, `unregister_atlas`: `atlas_id`.
-6. `draw.cc` resolves `{page texture, placement}` with `texture_registry::get(atlas,
+6. `sprite/draw_sprite.cc` resolves `{page texture, placement}` with `texture_registry::get(atlas,
    picture)` and offsets the visual's sub-rect by the placement; the diagonal-flip UVs use
    the page texture's size.
 7. `build_sprite_set`: the def's image becomes a one-picture atlas (`build_atlas(image)`)

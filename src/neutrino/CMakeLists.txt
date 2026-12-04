@@ -43,6 +43,7 @@ neutrino_subsystem(core DIR .
         application.hh
         coordinates.hh
         entry_point.hh
+        geometry_types.hh
         neutrino.hh
     PRIVATE
         application.cc
@@ -173,90 +174,118 @@ neutrino_subsystem(audio
 
 neutrino_subsystem(video
     PUBLIC
-        color.hh
-        draw.hh
-        geometry_types.hh
-        globals.hh
-        palette.hh
-        sprites.hh
-        texture.hh
-        world.hh
-        texture_pool_stats.hh
-        layer_id.hh
-        layer_ops.hh
-        layer_settings.hh
-        layer_style.hh
-        composition.hh
-        screenshot.hh
-        flip_mode.hh
         alpha_mode.hh
         blend_mode.hh
+        color.hh
+        flip_mode.hh
         line_style.hh
-        painter_state.hh
+        device.hh
+        atlas.hh
+        image.hh
+        painter.hh
+        sprite.hh
+        text.hh
+        texture.hh
+        world.hh
     PRIVATE
-        draw.cc
+        device.cc
+        draw_failures.cc
         draw_failures.hh
-        blend_mode_sdl.hh
-        flip_mode_sdl.hh
-        line_style_sdl.hh
-        painter_state.cc
-        painter_context.hh
-        painter_context.cc
-        globals.cc
-        palette.cc
-        sprites.cc
+        fullscreen.cc
+        fullscreen.hh
+        sprite.cc
+        sdl/blend_mode_sdl.hh
+        sdl/flip_mode_sdl.hh
+        sdl/line_style_sdl.hh
+)
+
+neutrino_subsystem(video_texture DIR video/texture
+    PUBLIC
+        screenshot.hh
+        texture.hh
+        texture_pool_stats.hh
+    PRIVATE
+        target_geometry.cc
+        target_geometry.hh
         texture.cc
+        texture_allocator.cc
+        texture_allocator.hh
         texture_handle.cc
         texture_handle.hh
         texture_spec.hh
         texture_table.cc
         texture_table.hh
-        texture_allocator.hh
-        texture_allocator.cc
-        layer_stack.cc
-        layer_stack.hh
+)
+
+neutrino_subsystem(video_painter DIR video/painter
+    PUBLIC
+        composition.hh
+        draw_picture.hh
+        draw_texture.hh
+        layer_id.hh
+        layer_ops.hh
+        layer_settings.hh
+        layer_style.hh
+        painter_state.hh
+        primitives.hh
+    PRIVATE
         canvas.cc
         canvas.hh
         composite_draw.cc
         composite_draw.hh
         composition.cc
-        target_geometry.cc
-        target_geometry.hh
+        draw_common.cc
+        draw_common.hh
+        draw_picture.cc
+        draw_texture.cc
         layer_id.cc
         layer_ops.cc
+        layer_stack.cc
+        layer_stack.hh
+        painter_context.cc
+        painter_context.hh
+        painter_state.cc
         painter_state_stack.cc
         painter_state_stack.hh
-        fullscreen.cc
-        fullscreen.hh
+        primitives.cc
+        texture_target.cc
 )
 
 neutrino_subsystem(video_image DIR video/image
     PUBLIC
+        bitmask.hh
         image.hh
         image_bank.hh
         image_bank_builder.hh
         image_builder.hh
         image_loader.hh
+        palette.hh
     PRIVATE
+        bitmask.cc
         image_bank_builder.cc
         image_builder.cc
+        image_decode.hh
         image_loader.cc
+        palette.cc
 )
 
 neutrino_subsystem(video_atlas DIR video/atlas
     PUBLIC
         atlas_id.hh
-        bitmask.hh
         image_atlas.hh
+        texture_atlas.hh
     PRIVATE
-        bitmask.cc
         image_atlas.cc
         shelf_packer.hh
+        texture_atlas.cc
+        texture_registry.cc
+        texture_registry.hh
 )
 
 neutrino_subsystem(video_sprite DIR video/sprite
     PUBLIC
         atlas_loader.hh
+        draw_sprite.hh
         image_identity.hh
         render_bundle.hh
         sprite_animation.hh
@@ -267,10 +296,9 @@ neutrino_subsystem(video_sprite DIR video/sprite
         sprite_set.hh
         sprite_sheet.hh
         sprite_state.hh
-        texture_atlas.hh
     PRIVATE
         atlas_loader.cc
-        image_decode.hh
+        draw_sprite.cc
         image_identity.cc
         render_bundle.cc
         resource_cache_core.hh
@@ -284,9 +312,6 @@ neutrino_subsystem(video_sprite DIR video/sprite
         sprite_state.cc
         sprites_manager.cc
         sprites_manager.hh
-        texture_atlas.cc
-        texture_registry.cc
-        texture_registry.hh
 )
 
 neutrino_subsystem(video_world DIR video/world
@@ -358,7 +383,6 @@ neutrino_subsystem(text DIR video/text
         PUBLIC
             glyph_atlas.hh
             font.hh
-            text.hh
             text_layout.hh
             glyph_mapping.hh
         PRIVATE

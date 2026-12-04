@@ -8,7 +8,7 @@
 
 #include <luxor/util/expected.hh>
 #include <luxor/resources/storage/vfs.hh>
-#include <neutrino/video/sprites.hh>
+#include <neutrino/video/sprite.hh>
 #include <luxor/resources/parser/font_parser.hh>
 #include <luxor/resources/parser/depth_parser.hh>
 #include <luxor/resources/parser/cfg_parser.hh>

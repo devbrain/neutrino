@@ -37,8 +37,8 @@ Here is the complete source code for Step 2, located in `tutorials/02_one_sprite
 #include <neutrino/input/keys.hh>
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/scene/scene_transitions.hh>
-#include <neutrino/video/draw.hh>
-#include <neutrino/video/sprites.hh>
+#include <neutrino/video/painter.hh>
+#include <neutrino/video/sprite.hh>
 
 #include <neutrino/entry_point.hh>
 #include <neutrino/video/color.hh>

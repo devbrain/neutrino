@@ -13,7 +13,7 @@
 #include "simplex/detail/application_adapter.hh"
 #include "simplex/detail/simplex_scene.hh"
 #include "scene/scene_context_access.hh"
-#include "video/painter_state_stack.hh"
+#include "video/painter/painter_state_stack.hh"
 
 namespace neutrino::simplex::detail {
     namespace {

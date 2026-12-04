@@ -12,12 +12,14 @@
 #include <doctest/doctest.h>
 
 #include <neutrino/video/atlas/image_atlas.hh>
-#include <neutrino/video/draw.hh>
+#include <neutrino/video/painter/draw_texture.hh>
+#include <neutrino/video/painter/draw_picture.hh>
+#include <neutrino/video/sprite/draw_sprite.hh>
 #include <neutrino/video/image/image_bank.hh>
 #include <neutrino/video/image/image_builder.hh>
 #include <neutrino/video/sprite/sprite_sheet.hh>
-#include <neutrino/video/sprite/texture_atlas.hh>
-#include <neutrino/video/texture.hh>
+#include <neutrino/video/atlas/texture_atlas.hh>
+#include <neutrino/video/texture/texture.hh>
 
 #include "test_application.hh"
 

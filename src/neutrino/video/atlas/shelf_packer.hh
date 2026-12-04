@@ -11,7 +11,7 @@
 #include <cmath>
 #include <algorithm>
 #include <failsafe/enforce.hh>
-#include <neutrino/video/geometry_types.hh>
+#include <neutrino/geometry_types.hh>
 
 namespace neutrino::detail {
     struct shelf_placement {

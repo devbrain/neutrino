@@ -12,7 +12,7 @@
 #include <neutrino/neutrino_export.h>
 #include <neutrino/world/world_common.hh>
 #include <neutrino/world/world_layers.hh>
-#include <neutrino/video/geometry_types.hh>
+#include <neutrino/geometry_types.hh>
 
 namespace neutrino {
     /**

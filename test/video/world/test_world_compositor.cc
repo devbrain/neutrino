@@ -6,7 +6,7 @@
 #include <neutrino/video/world/render_layer.hh>
 #include <neutrino/video/world/texture_layer.hh>
 #include <neutrino/video/world/camera.hh>
-#include <neutrino/video/globals.hh>
+#include <neutrino/video/device.hh>
 #include <neutrino/world/world.hh>
 
 #include "test_application.hh"

@@ -9,7 +9,7 @@
 #include <SDL3/SDL.h>
 
 #include <neutrino/application.hh>
-#include <neutrino/video/globals.hh>
+#include <neutrino/video/device.hh>
 
 #include "test_application.hh"
 #include "video/fullscreen.hh"

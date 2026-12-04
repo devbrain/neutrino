@@ -8,9 +8,9 @@
 
 #include <failsafe/enforce.hh>
 
-#include "video/layer_stack.hh"
-#include "video/canvas.hh"
-#include "video/painter_state_stack.hh"
+#include "video/painter/layer_stack.hh"
+#include "video/painter/canvas.hh"
+#include "video/painter/painter_state_stack.hh"
 
 namespace neutrino {
     base_scene::base_scene()

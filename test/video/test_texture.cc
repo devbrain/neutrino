@@ -7,9 +7,10 @@
 //
 #include <doctest/doctest.h>
 
-#include <neutrino/video/draw.hh>
-#include <neutrino/video/globals.hh>
-#include <neutrino/video/texture.hh>
+#include <neutrino/video/painter/primitives.hh>
+#include <neutrino/video/painter/draw_texture.hh>
+#include <neutrino/video/device.hh>
+#include <neutrino/video/texture/texture.hh>
 
 #include "test_application.hh"
 

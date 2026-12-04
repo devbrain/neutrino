@@ -14,16 +14,16 @@
 #include <failsafe/logger.hh>
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/scene/scene_transitions.hh>
-#include <neutrino/video/globals.hh>
+#include <neutrino/video/device.hh>
 #include "scenes_manager.hh"
 #include "scene_context_access.hh"
 #include "scene_frame.hh"
 #include "services/service_locator.hh"
-#include "video/canvas.hh"
-#include "video/composite_draw.hh"
-#include "video/layer_stack.hh"
-#include "video/painter_context.hh"
-#include "video/painter_state_stack.hh"
+#include "video/painter/canvas.hh"
+#include "video/painter/composite_draw.hh"
+#include "video/painter/layer_stack.hh"
+#include "video/painter/painter_context.hh"
+#include "video/painter/painter_state_stack.hh"
 #include "events/event_types.hh"
 #include "input/action_tables.hh"
 

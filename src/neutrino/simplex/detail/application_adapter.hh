@@ -9,7 +9,7 @@
 #include <string>
 #include <neutrino/application.hh>
 #include <optional>
-#include <neutrino/video/draw.hh>
+#include <neutrino/video/texture/texture.hh>
 
 namespace neutrino::simplex {
     class NEUTRINO_EXPORT application;

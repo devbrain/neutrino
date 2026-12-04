@@ -3,12 +3,13 @@
 //
 #include <doctest/doctest.h>
 
-#include <neutrino/video/draw.hh>
+#include <neutrino/video/painter/primitives.hh>
+#include <neutrino/video/painter/painter_state.hh>
 #include <neutrino/video/line_style.hh>
-#include <neutrino/video/texture.hh>
+#include <neutrino/video/texture/texture.hh>
 
 #include "test_application.hh"
-#include "video/line_style_sdl.hh"
+#include "video/sdl/line_style_sdl.hh"
 
 #include <array>
 

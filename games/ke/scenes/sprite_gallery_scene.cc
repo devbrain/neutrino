@@ -18,11 +18,11 @@
 #include <SDL3/SDL.h>
 #include <onyx_font/bios_font.hh>
 
-#include <neutrino/video/draw.hh>
-#include <neutrino/video/globals.hh>
-#include <neutrino/video/sprites.hh>
+#include <neutrino/video/sprite/draw_sprite.hh>
+#include <neutrino/video/device.hh>
+#include <neutrino/video/sprite.hh>
 #include <neutrino/video/atlas/image_atlas.hh>
-#include <neutrino/video/sprite/texture_atlas.hh>
+#include <neutrino/video/atlas/texture_atlas.hh>
 
 #include <ke/assets/sprites.hh>
 

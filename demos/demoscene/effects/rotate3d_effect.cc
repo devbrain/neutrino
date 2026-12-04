@@ -2,7 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include <neutrino/video/draw.hh>
+#include <neutrino/video/painter/primitives.hh>
 
 namespace demoscene {
 

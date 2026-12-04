@@ -3,7 +3,7 @@
 //
 #include <doctest/doctest.h>
 
-#include <neutrino/video/palette.hh>
+#include <neutrino/video/image/palette.hh>
 
 #include <cstddef>
 #include <cstdint>

@@ -16,7 +16,7 @@
 #include <vector>
 
 #include <neutrino/neutrino_export.h>
-#include <neutrino/video/geometry_types.hh>
+#include <neutrino/geometry_types.hh>
 
 #include <neutrino/video/color.hh>
 #include <neutrino/video/image/image.hh>

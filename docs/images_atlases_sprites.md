@@ -101,7 +101,7 @@ pick another word. *Sheet, visual, appearance, clip/animation, state, instance, 
 
 ## 3. Layer by layer
 
-### 3.1 Pixels — `video/image/image.hh`, `video/image/image_builder.hh`, `video/image/image_bank.hh`, `video/palette.hh`
+### 3.1 Pixels — `video/image/image.hh`, `video/image/image_builder.hh`, `video/image/image_bank.hh`, `video/image/palette.hh`, `video/image/bitmask.hh`
 
 | Name | What |
 |---|---|
@@ -197,10 +197,13 @@ image_atlas with_palette(const image_atlas&, const palette&);
 
 | Header | Contents |
 |---|---|
-| `bitmask.hh` | `bitmask`: 1 bit per pixel, `overlaps(other, dx, dy)`; `make_bitmask(image, rect)` builds one on demand. |
 | `atlas_id.hh` | `atlas_id`. |
 | `image_atlas.hh` | `atlas_address`, `image_atlas`, `build_atlas`. |
+| `texture_atlas.hh` | `register_atlas`, `unregister_atlas`, `atlas_texture_format` (§3.4). |
 | `atlas_builder.hh` | `build_atlas`, `with_palette`. |
+
+`bitmask.hh` (`bitmask`: 1 bit per pixel, `overlaps(other, dx, dy)`; `make_bitmask(image, rect)`
+builds one on demand) is CPU pixels, so it lives in `video/image/`.
 
 Rules:
 
@@ -243,14 +246,14 @@ Rules:
 - **Slicing is not decoding.** One image with an externally known layout (a uniform grid)
   is sliced by `sprite_grid`/explicit rects in the sprite layer, without repacking.
 
-### 3.4 GPU upload — `video/sprite/texture_atlas.hh`
+### 3.4 GPU upload — `video/atlas/texture_atlas.hh`
 
 | Name | What |
 |---|---|
 | `register_atlas(image_atlas&&, atlas_texture_format = automatic)` | **Consumes** the CPU atlas: uploads every page and moves the placement table into the registry, **under the atlas's existing `atlas_id`** (returned for convenience). Every address taken from the atlas during loading becomes drawable; nothing is repacked. |
 | `unregister_atlas(atlas_id)` | Releases the atlas's textures and placements. |
 | `picture_size(atlas_id, i)` | A picture's size after upload (before upload: `image_atlas::picture_size`). |
-| `draw_picture(point / rect, atlas_address, …)` | Draws one picture (`video/draw.hh`, render_model.md R50): `registry.get(atlas, picture_idx)` → `{page texture, rect}`, one hash lookup by atlas id, then two indexed reads. |
+| `draw_picture(point / rect, atlas_address, …)` | Draws one picture (`video/painter/draw_picture.hh`, render_model.md R50): `registry.get(atlas, picture_idx)` → `{page texture, rect}`, one hash lookup by atlas id, then two indexed reads. |
 
 - **One handle per atlas, pages internal.** The registry is
   `unordered_map<atlas_id, gpu_texture_atlas>`; a `gpu_texture_atlas` holds the page

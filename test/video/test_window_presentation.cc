@@ -12,10 +12,10 @@
 #include <SDL3/SDL.h>
 
 #include <neutrino/application.hh>
-#include <neutrino/video/texture.hh>
+#include <neutrino/video/texture/texture.hh>
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/scene/scene_transitions.hh>
-#include <neutrino/video/globals.hh>
+#include <neutrino/video/device.hh>
 #include <sdlpp/events/events.hh>
 #include <sdlpp/video/texture.hh>
 

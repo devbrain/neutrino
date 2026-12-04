@@ -2,7 +2,7 @@
 // Neutrino Drawing Tutorial 01: Primitives & UI
 //
 // Demonstrates:
-// 1. Immediate-mode shape drawing with `<neutrino/video/draw.hh>`.
+// 1. Immediate-mode shape drawing with `<neutrino/video/painter/primitives.hh>`.
 // 2. Health and stamina status gauges with borders and fills.
 // 3. Low-health pulsing alerts.
 // 4. Specialized line styles: regular, AA, thick, dashed, and dotted.
@@ -13,7 +13,7 @@
 #include <neutrino/application.hh>
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/scene/scene_transitions.hh>
-#include <neutrino/video/draw.hh>
+#include <neutrino/video/painter/primitives.hh>
 
 #include <neutrino/entry_point.hh>
 #include <neutrino/video/color.hh>

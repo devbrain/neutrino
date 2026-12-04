@@ -4,17 +4,20 @@
 //
 #include <doctest/doctest.h>
 
-#include <neutrino/video/draw.hh>
-#include <neutrino/video/globals.hh>
-#include <neutrino/video/painter_state.hh>
-#include <neutrino/video/texture.hh>
+#include <neutrino/video/painter/primitives.hh>
+#include <neutrino/video/painter/draw_texture.hh>
+#include <neutrino/video/painter/painter_state.hh>
+#include <neutrino/video/device.hh>
+#include <neutrino/video/device.hh>
+#include <neutrino/video/painter/painter_state.hh>
+#include <neutrino/video/texture/texture.hh>
 
 #include "test_application.hh"
 #include "services/service_access.hh"
-#include "video/layer_stack.hh"
-#include "video/painter_context.hh"
-#include "video/target_geometry.hh"
-#include "video/texture_allocator.hh"
+#include "video/painter/layer_stack.hh"
+#include "video/painter/painter_context.hh"
+#include "video/texture/target_geometry.hh"
+#include "video/texture/texture_allocator.hh"
 
 using namespace neutrino;
 using neutrino::detail::layer_stack;

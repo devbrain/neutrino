@@ -1,5 +1,9 @@
 #include <doctest/doctest.h>
-#include <neutrino/video/draw.hh>
+#include <neutrino/video/painter/primitives.hh>
+#include <neutrino/video/painter/draw_picture.hh>
+#include <neutrino/video/sprite/draw_sprite.hh>
+#include <neutrino/video/painter/painter_state.hh>
+#include <neutrino/video/device.hh>
 #include <neutrino/video/sprite/sprite_sheet.hh>
 
 #include "test_application.hh"

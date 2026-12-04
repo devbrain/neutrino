@@ -7,11 +7,14 @@
 
 #include <neutrino/video/alpha_mode.hh>
 #include <neutrino/video/blend_mode.hh>
-#include <neutrino/video/draw.hh>
-#include <neutrino/video/texture.hh>
+#include <neutrino/video/painter/primitives.hh>
+#include <neutrino/video/painter/draw_texture.hh>
+#include <neutrino/video/painter/painter_state.hh>
+#include <neutrino/video/device.hh>
+#include <neutrino/video/texture/texture.hh>
 
 #include "test_application.hh"
-#include "video/blend_mode_sdl.hh"
+#include "video/sdl/blend_mode_sdl.hh"
 
 #include <array>
 #include <cstdint>

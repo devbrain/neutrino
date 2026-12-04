@@ -7,15 +7,17 @@
 
 #include <limits>
 
-#include <neutrino/video/draw.hh>
-#include <neutrino/video/globals.hh>
-#include <neutrino/video/texture.hh>
+#include <neutrino/video/painter/primitives.hh>
+#include <neutrino/video/painter/painter_state.hh>
+#include <neutrino/video/device.hh>
+#include <neutrino/video/device.hh>
+#include <neutrino/video/texture/texture.hh>
 
 #include "test_application.hh"
 #include "services/service_access.hh"
-#include "video/canvas.hh"
-#include "video/target_geometry.hh"
-#include "video/texture_allocator.hh"
+#include "video/painter/canvas.hh"
+#include "video/texture/target_geometry.hh"
+#include "video/texture/texture_allocator.hh"
 
 using namespace neutrino;
 using neutrino::detail::canvas;

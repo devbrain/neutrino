@@ -1,5 +1,5 @@
 #include <doctest/doctest.h>
-#include <neutrino/video/atlas/bitmask.hh>
+#include <neutrino/video/image/bitmask.hh>
 
 #include <limits>
 #include <stdexcept>

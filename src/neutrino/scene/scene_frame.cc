@@ -4,16 +4,16 @@
 
 #include <failsafe/enforce.hh>
 
-#include <neutrino/video/globals.hh>
-#include <neutrino/video/painter_state.hh>
+#include <neutrino/video/device.hh>
+#include <neutrino/video/painter/painter_state.hh>
 
 #include "scene_frame.hh"
 #include "scene_context_access.hh"
-#include "video/canvas.hh"
-#include "video/composite_draw.hh"
-#include "video/layer_stack.hh"
-#include "video/painter_context.hh"
-#include "video/target_geometry.hh"
+#include "video/painter/canvas.hh"
+#include "video/painter/composite_draw.hh"
+#include "video/painter/layer_stack.hh"
+#include "video/painter/painter_context.hh"
+#include "video/texture/target_geometry.hh"
 
 namespace neutrino::detail {
     render_shortcuts& shortcuts() noexcept {

@@ -3,7 +3,7 @@
 #include <cmath>
 #include <format>
 #include <onyx_font/bios_font.hh>
-#include <neutrino/video/draw.hh>
+#include <neutrino/video/painter/primitives.hh>
 
 #include "effects/wormhole_effect.hh"
 #include "effects/voxel_effect.hh"

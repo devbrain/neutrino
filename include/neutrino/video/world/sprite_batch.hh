@@ -29,8 +29,8 @@
 #include <vector>
 
 #include <neutrino/neutrino_export.h>
-#include <neutrino/video/draw.hh>
-#include <neutrino/video/geometry_types.hh>
+#include <neutrino/video/sprite/draw_sprite.hh>
+#include <neutrino/geometry_types.hh>
 #include <neutrino/video/world/camera.hh>
 #include <neutrino/video/sprite/sprite_sheet.hh>
 #include <neutrino/video/sprite/sprite_state.hh>

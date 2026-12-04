@@ -9,7 +9,9 @@
 #include <neutrino/simplex/application.hh>
 #include <euler/vector/vector.hh>
 
-#include "neutrino/video/draw.hh"
+#include "neutrino/video/painter/primitives.hh"
+#include "neutrino/video/painter/painter_state.hh"
+#include "neutrino/video/device.hh"
 
 using namespace neutrino;
 

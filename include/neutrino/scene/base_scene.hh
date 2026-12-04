@@ -10,10 +10,10 @@
 #include <sdlpp/events/event_category.hh>
 #include <neutrino/neutrino_export.h>
 #include <neutrino/input/input_snapshot.hh>
-#include <neutrino/video/geometry_types.hh>
-#include <neutrino/video/composition.hh>
-#include <neutrino/video/layer_id.hh>
-#include <neutrino/video/layer_settings.hh>
+#include <neutrino/geometry_types.hh>
+#include <neutrino/video/painter/composition.hh>
+#include <neutrino/video/painter/layer_id.hh>
+#include <neutrino/video/painter/layer_settings.hh>
 #include <neutrino/detail/enum.hh>
 
 namespace neutrino {
@@ -133,7 +133,7 @@ namespace neutrino {
              * draws as before, straight onto the bound target, and pays nothing.
              *
              * The layers are pushed with the free push_layer() / pop_layer()
-             * (video/layer_ops.hh) during this scene's render(); an id of this scene's is
+             * (video/painter/layer_ops.hh) during this scene's render(); an id of this scene's is
              * refused while another scene renders.
              */
             [[nodiscard]] layer_id declare_layer(const layer_settings& settings = {});

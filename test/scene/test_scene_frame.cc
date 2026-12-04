@@ -1,6 +1,6 @@
 //
 // Tests for a scene's layer frame: detail::scene_frame on its own, the free push_layer /
-// pop_layer (video/layer_ops.hh), and the scene manager running the frame around each
+// pop_layer (video/painter/layer_ops.hh), and the scene manager running the frame around each
 // scene's render() (painter.md §3.2).
 //
 #include <doctest/doctest.h>
@@ -12,19 +12,20 @@
 #include <vector>
 
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/video/draw.hh>
-#include <neutrino/video/globals.hh>
-#include <neutrino/video/layer_ops.hh>
-#include <neutrino/video/texture.hh>
+#include <neutrino/video/painter/primitives.hh>
+#include <neutrino/video/painter/painter_state.hh>
+#include <neutrino/video/device.hh>
+#include <neutrino/video/painter/layer_ops.hh>
+#include <neutrino/video/texture/texture.hh>
 
 #include "scene/scene_context_access.hh"
 #include "scene/scene_frame.hh"
 #include "scene/scenes_manager.hh"
 #include "services/service_locator.hh"
 #include "services/service_access.hh"
-#include "video/canvas.hh"
-#include "video/layer_stack.hh"
-#include "video/texture_allocator.hh"
+#include "video/painter/canvas.hh"
+#include "video/painter/layer_stack.hh"
+#include "video/texture/texture_allocator.hh"
 #include "test_application.hh"
 
 using namespace neutrino;

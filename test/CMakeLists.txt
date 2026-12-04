@@ -158,3 +158,9 @@ set_tests_properties(simplex_entry_smoke PROPERTIES
 add_test(NAME sdlpp_seal
          COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DMODE=fail
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/check_sdlpp_seal.cmake)
+
+# Guard: the video module's directories depend only downward (check_video_layers.cmake lists the
+# order: root, image, texture, atlas, painter, text / sprite, world).
+add_test(NAME video_layers
+         COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DMODE=fail
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/check_video_layers.cmake)

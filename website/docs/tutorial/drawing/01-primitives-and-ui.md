@@ -6,7 +6,7 @@ description: Build a complete player HUD, status gauges, and diagnostic physics 
 
 # Part 1: Primitives & UI
 
-In this tutorial, you will learn how to use Neutrino's immediate-mode drawing library ([`<neutrino/video/draw.hh>`](pathname:///api/)) to render:
+In this tutorial, you will learn how to use Neutrino's immediate-mode drawing library ([`<neutrino/video/painter.hh>`](pathname:///api/)) to render:
 1. **A player status HUD:** Health and stamina gauges with borders, background tracks, and warning alerts.
 2. **Diagnostic physics gizmos:** Bounding box outlines, center markers, and velocity vectors.
 3. **Specialized line styles:** Anti-aliased lines, thick strokes, dashed motion paths, and dotted sensor perimeters.
@@ -43,7 +43,7 @@ A professional health bar consists of three visual layers:
 3. **Border Outline:** A crisp 1-pixel border that clearly defines the gauge boundaries.
 
 ```cpp
-#include <neutrino/video/draw.hh>
+#include <neutrino/video/painter.hh>
 #include <neutrino/video/color.hh>
 #include <algorithm>
 
@@ -213,7 +213,7 @@ Here is a complete, self-contained scene demonstrating all of these primitives w
 ```cpp
 #include <neutrino/application.hh>
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/video/draw.hh>
+#include <neutrino/video/painter.hh>
 #include <neutrino/entry_point.hh>
 #include <neutrino/video/color.hh>
 #include <cmath>

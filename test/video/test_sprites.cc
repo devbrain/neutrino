@@ -1,5 +1,5 @@
 #include <doctest/doctest.h>
-#include <neutrino/video/sprites.hh>
+#include <neutrino/video/sprite.hh>
 
 #include "test_application.hh"
 

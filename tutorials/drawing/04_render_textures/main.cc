@@ -12,8 +12,9 @@
 #include <neutrino/application.hh>
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/scene/scene_transitions.hh>
-#include <neutrino/video/draw.hh>
-#include <neutrino/video/texture.hh>
+#include <neutrino/video/painter/primitives.hh>
+#include <neutrino/video/painter/draw_texture.hh>
+#include <neutrino/video/texture/texture.hh>
 
 #include <neutrino/entry_point.hh>
 #include <neutrino/video/color.hh>

@@ -14,7 +14,7 @@
 #include <neutrino/neutrino_export.h>
 #include <neutrino/detail/id_strong_type.hh>
 #include <neutrino/video/image/image_bank.hh>
-#include <neutrino/video/geometry_types.hh>
+#include <neutrino/geometry_types.hh>
 
 namespace neutrino {
 

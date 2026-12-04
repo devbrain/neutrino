@@ -29,25 +29,18 @@
 
 // ---- video -------------------------------------------------------------------------------------
 #include <neutrino/video/color.hh>
-#include <neutrino/video/draw.hh>
-#include <neutrino/video/globals.hh>
-#include <neutrino/video/image/image_loader.hh>
-#include <neutrino/video/image/image_builder.hh>
-#include <neutrino/video/texture.hh>
-#include <neutrino/video/sprites.hh>
-#include <neutrino/video/world.hh>
-#include <neutrino/video/palette.hh>
-#include <neutrino/video/text/text.hh>
-#include <neutrino/video/texture_pool_stats.hh>
-#include <neutrino/video/layer_id.hh>
-#include <neutrino/video/layer_ops.hh>
 #include <neutrino/video/blend_mode.hh>
 #include <neutrino/video/flip_mode.hh>
-#include <neutrino/video/layer_style.hh>
-#include <neutrino/video/composition.hh>
-#include <neutrino/video/screenshot.hh>
-#include <neutrino/video/painter_state.hh>
-
+#include <neutrino/video/alpha_mode.hh>
+#include <neutrino/video/line_style.hh>
+#include <neutrino/video/device.hh>
+#include <neutrino/video/image.hh>
+#include <neutrino/video/texture.hh>
+#include <neutrino/video/atlas.hh>
+#include <neutrino/video/painter.hh>
+#include <neutrino/video/text.hh>
+#include <neutrino/video/sprite.hh>
+#include <neutrino/video/world.hh>
 
 // ---- world (tile maps) -------------------------------------------------------------------------
 #include <neutrino/world/world.hh>

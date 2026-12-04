@@ -14,12 +14,12 @@
 
 #include <failsafe/enforce.hh>
 
-#include <neutrino/video/sprites.hh>
+#include <neutrino/video/sprite.hh>
 #include <neutrino/video/atlas/image_atlas.hh>
 #include <neutrino/video/image/image_bank.hh>
 #include <neutrino/video/color.hh>
 
-#include "video/sprite/image_decode.hh"
+#include "video/image/image_decode.hh"
 
 namespace neutrino {
     namespace {

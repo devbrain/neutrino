@@ -1,0 +1,128 @@
+//
+// See texture.hh.
+//
+
+#include <neutrino/video/texture/texture.hh>
+#include <neutrino/video/device.hh>
+
+#include <failsafe/enforce.hh>
+#include <failsafe/exception.hh>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <utility>
+
+namespace neutrino {
+    namespace {
+        [[nodiscard]] sdlpp::scale_mode to_sdl(texture_filter filter) noexcept {
+            switch (filter) {
+                case texture_filter::linear: return sdlpp::scale_mode::linear;
+                case texture_filter::pixelart: return sdlpp::scale_mode::pixelart;
+                case texture_filter::nearest: break;
+            }
+            return sdlpp::scale_mode::nearest;
+        }
+
+        [[nodiscard]] sdlpp::texture_access to_sdl(texture_access access) noexcept {
+            switch (access) {
+                case texture_access::streaming: return sdlpp::texture_access::streaming;
+                case texture_access::target: return sdlpp::texture_access::target;
+                case texture_access::fixed: break;
+            }
+            return sdlpp::texture_access::static_access;
+        }
+
+        [[nodiscard]] texture_access from_sdl(sdlpp::texture_access access) noexcept {
+            switch (access) {
+                case sdlpp::texture_access::streaming: return texture_access::streaming;
+                case sdlpp::texture_access::target: return texture_access::target;
+                case sdlpp::texture_access::static_access: break;
+            }
+            return texture_access::fixed;
+        }
+
+        // Engine defaults for every texture: nearest-filtered (pixel art stays crisp). No blend:
+        // every draw sets the painter's on its source (R49).
+        void apply_defaults(sdlpp::texture& tex) {
+            (void) tex.set_scale_mode(sdlpp::scale_mode::nearest);
+        }
+
+    }
+
+    // ---- pixel_lock -----------------------------------------------------------------------------
+
+    pixel_lock::pixel_lock(pixel_lock&& other) noexcept
+        : m_texture(std::exchange(other.m_texture, nullptr)), m_pixels(other.m_pixels),
+          m_pitch(other.m_pitch), m_width(other.m_width), m_height(other.m_height) {
+    }
+
+    pixel_lock::~pixel_lock() {
+        if (m_texture) {
+            m_texture->unlock();
+        }
+    }
+
+    std::span <std::uint32_t> pixel_lock::row(int y) const noexcept {
+        auto* first = reinterpret_cast <std::uint32_t*>(m_pixels + static_cast <std::ptrdiff_t>(y) * m_pitch);
+        return {first, static_cast <std::size_t>(m_width)};
+    }
+
+    // ---- texture --------------------------------------------------------------------------------
+
+    std::optional <texture> texture::from_image(const image& img) {
+        auto tex = sdlpp::texture::create(get_renderer(), img);
+        if (!tex) {
+            return std::nullopt;
+        }
+        apply_defaults(*tex);
+        return texture(std::move(*tex), dim{static_cast <int>(img.width()), static_cast <int>(img.height())}, texture_access::fixed);
+    }
+
+    std::optional <texture> texture::create(dim size, texture_access access, pixel_format format) {
+        if (size.width <= 0 || size.height <= 0) {
+            return std::nullopt;
+        }
+        ENFORCE(access != texture_access::streaming || sdlpp::bytes_per_pixel(format) == 4,
+            "streaming textures must use a 32-bit pixel format");
+        auto tex = sdlpp::texture::create(get_renderer(), format, to_sdl(access), size.width, size.height);
+        if (!tex) {
+            return std::nullopt;
+        }
+        apply_defaults(*tex);
+        return texture(std::move(*tex), size, access);
+    }
+
+    texture texture::adopt(sdlpp::texture raw) {
+        // SDL can bind and draw a texture only with the renderer that created it; neutrino uses
+        // the application's for both, so a texture from another one would fail at first use.
+        const auto owner = raw.get_renderer();
+        ENFORCE(owner.has_value() && *owner == get_renderer().get(),
+                "adopting a texture created on another renderer");
+        const auto size = raw.get_size();
+        ENFORCE(size.has_value(), "adopting a texture whose size cannot be queried");
+        const auto access = raw.get_access();
+        ENFORCE(access.has_value(), "adopting a texture whose access cannot be queried");
+        return {std::move(raw), dim{size->width, size->height}, from_sdl(*access)};
+    }
+
+    void texture::set_filter(texture_filter filter) {
+        (void) m_texture.set_scale_mode(to_sdl(filter));
+    }
+
+    void texture::update(std::span <const std::uint32_t> pixels) {
+        ENFORCE(m_access == texture_access::streaming, "update() needs a streaming texture");
+        ENFORCE(pixels.size() == static_cast <std::size_t>(m_size.width) * static_cast <std::size_t>(m_size.height),
+            "update() needs exactly width * height pixels");
+        const auto result = m_texture.update(pixels.data(), m_size.width * static_cast <int>(sizeof(std::uint32_t)));
+        ENFORCE(result.has_value(), "texture update failed");
+    }
+
+    pixel_lock texture::lock() {
+        ENFORCE(m_access == texture_access::streaming, "lock() needs a streaming texture");
+        auto locked = m_texture.lock();
+        ENFORCE(locked.has_value(), "texture lock failed");
+        return {&m_texture, locked->first, locked->second, m_size.width, m_size.height};
+    }
+}

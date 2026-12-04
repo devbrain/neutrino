@@ -4,9 +4,10 @@
 #undef main
 
 #include <doctest/doctest.h>
-#include <neutrino/video/globals.hh>
-#include <neutrino/video/draw.hh>
-#include <neutrino/video/painter_state.hh>
+#include <neutrino/video/device.hh>
+#include <neutrino/video/painter/primitives.hh>
+#include <neutrino/video/painter/painter_state.hh>
+#include <neutrino/video/painter/painter_state.hh>
 #include <sdlpp/app/game_application.hh>
 #include <functional>
 #include <limits>

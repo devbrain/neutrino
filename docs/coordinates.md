@@ -238,12 +238,12 @@ place in untyped geometry.
   `render_rect` and `window_pos` become aliases of sdlpp's, marked `sdlpp-ok` for the
   public-header seal.
 - **`geometry_types.hh`:** `point`, `rect` and `dim` become render-space int types where
-  they mean render pixels — `draw.hh`'s integer overloads; every other use is retyped;
+  they mean render pixels — `painter.hh`'s integer overloads; every other use is retyped;
   `fpoint`, `world_point` and `world_rect` go.
-- **`globals.hh`:** the `fpoint` forms of `to_render_coords` / `to_window_coords` go, the
+- **`device.hh`:** the `fpoint` forms of `to_render_coords` / `to_window_coords` go, the
   typed ones forward to sdlpp's conversions; `render_size()` returns a render `extent`.
 - **Input:** `input_snapshot` and `mouse_click` take the typed positions from the events.
-- **Drawing:** `draw.hh`'s float overloads take render types (as today), the integer ones
+- **Drawing:** `painter.hh`'s float overloads take render types (as today), the integer ones
   render int types; `texture_draw_params` as in §4.
 - **World drawing:** the camera, `world_renderer`, `sprite_batch` and text layout map
   world to render through the camera (§5).

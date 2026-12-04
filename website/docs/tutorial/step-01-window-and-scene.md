@@ -34,7 +34,7 @@ Here is the complete source code for Step 1, located in `tutorials/01_window_and
 #include <neutrino/input/keys.hh>
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/scene/scene_transitions.hh>
-#include <neutrino/video/draw.hh>
+#include <neutrino/video/painter.hh>
 
 #include <neutrino/entry_point.hh>
 #include <neutrino/video/color.hh>

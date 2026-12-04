@@ -18,25 +18,27 @@
 #include <sdlpp/events/events.hh>
 #include <neutrino/scene/scene_transitions.hh>
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/video/composition.hh>
-#include <neutrino/video/draw.hh>
-#include <neutrino/video/globals.hh>
-#include <neutrino/video/layer_ops.hh>
-#include <neutrino/video/painter_state.hh>
-#include <neutrino/video/screenshot.hh>
-#include <neutrino/video/texture.hh>
+#include <neutrino/video/painter/composition.hh>
+#include <neutrino/video/painter/primitives.hh>
+#include <neutrino/video/painter/painter_state.hh>
+#include <neutrino/video/device.hh>
+#include <neutrino/video/device.hh>
+#include <neutrino/video/painter/layer_ops.hh>
+#include <neutrino/video/painter/painter_state.hh>
+#include <neutrino/video/texture/screenshot.hh>
+#include <neutrino/video/texture/texture.hh>
 
 #include "scene/scene_context_access.hh"
 #include "scene/scene_frame.hh"
 #include "scene/scenes_manager.hh"
 #include "services/service_access.hh"
 #include "services/service_locator.hh"
-#include "video/canvas.hh"
-#include "video/target_geometry.hh"
-#include "video/composite_draw.hh"
-#include "video/layer_stack.hh"
-#include "video/painter_context.hh"
-#include "video/texture_allocator.hh"
+#include "video/painter/canvas.hh"
+#include "video/texture/target_geometry.hh"
+#include "video/painter/composite_draw.hh"
+#include "video/painter/layer_stack.hh"
+#include "video/painter/painter_context.hh"
+#include "video/texture/texture_allocator.hh"
 #include "test_application.hh"
 
 using namespace neutrino;

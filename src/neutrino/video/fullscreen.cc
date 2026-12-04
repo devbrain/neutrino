@@ -4,7 +4,7 @@
 
 #include "fullscreen.hh"
 
-#include <neutrino/video/globals.hh>
+#include <neutrino/video/device.hh>
 #include <failsafe/enforce.hh>
 
 namespace neutrino {

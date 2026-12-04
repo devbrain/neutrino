@@ -83,7 +83,7 @@ is in [`render_model.md`](render_model.md).
 
 | Term | Meaning |
 |---|---|
-| **painter** | the drawing interface, one for the application: the scene context in use; the free functions of `draw.hh` draw with it |
+| **painter** | the drawing interface, one for the application: the scene context in use; the free functions of `painter.hh` draw with it |
 | **scene context** | what a scene draws with and into: its layers, compositor and canvas, its painter state and its save stack. Owned by the scene; in use while the scene is current |
 | **current scene** | the scene the scene manager is calling into — enter, exit, update, events, render, its compositor, pause, resume, resize. Painter calls act on its context and fail when there is none (R48) |
 | **pinned scene** | the one scene in the slot above the stack; push, pop and replace never touch it |
@@ -144,7 +144,7 @@ nuts and bolts — full state, inspection, rendering into a texture (§2.4, §2.
 
 | Today | Contract |
 |---|---|
-| `draw.hh` free functions, all overloads (`int` and `render_pos`), and their names | same signatures and meaning; they draw with the painter |
+| `painter.hh` free functions, all overloads (`int` and `render_pos`), and their names | same signatures and meaning; they draw with the painter |
 | `set_draw_color` / `set_draw_blend_mode` / `set_line_style` and their getters | same calls; the values are the painter's state (§2.4) |
 | `texture::create`, `from_image`, `adopt` | unchanged; what they make belongs to the caller, not to the texture allocator (§3.3); `adopt` rejects a texture made on another renderer |
 | `texture::bind()`, `renderer_target_scope` (was `target_scope`), `compose()`, `draw_texture`, `draw_texture_quad` | unchanged but for the scope's name; inside a layer, `bind()` redirects drawing into the texture, and the layer is current again when the scope ends |
@@ -255,7 +255,7 @@ state.
 - **`blend_mode` is neutrino's own enum** (`video/blend_mode.hh`): none, blend, add, mul and
   mod — the operation. The form SDL uses, straight or premultiplied, follows from what is
   drawn (§2.8, R49). Its values are neutrino's; the engine maps them to SDL's in one
-  internal header (`video/blend_mode_sdl.hh`), so nothing else relies on SDL's numbers
+  internal header (`video/sdl/blend_mode_sdl.hh`), so nothing else relies on SDL's numbers
   (R34). One choice per draw, not flags.
 - **Custom blends are deferred** until a game needs one (R48). `blend_mode`'s underlying
   type leaves room for them (R26); the software renderer, which the tests use, supports
@@ -814,7 +814,7 @@ void draw_picture(const rect& dst, atlas_address picture, fit = fit::stretch, co
 // + render_pos / render_rect forms
 ```
 
-Placement rules — the sprite path's in `draw.cc`, kept, and shared with it:
+Placement rules — the sprite path's in `sprite/draw_sprite.cc`, kept, and shared with it through `painter/draw_common.cc`:
 
 - At a point, `position` is the picture's **top-left**, snapped to whole pixels. Pictures
   have no pivot until the sprite redesign gives them one (sprite plan D9); its default will
@@ -938,7 +938,7 @@ struct painter_context {                     // one: application_scoped<painter_
 ```
 
 - **What is current for drawing is one `detail::painter_context`**
-  (`video/painter_context.hh`), `application_scoped` (`services/application_scoped.hh`):
+  (`video/painter/painter_context.hh`), `application_scoped` (`services/application_scoped.hh`):
   made on first use, destroyed when the application quits, before SDL goes, so each
   application starts with nothing current. It has three axes, each changed by scopes of
   its own: the scene (`painter_state_stack::current_scope`), the frame (`scene_frame`)
@@ -947,7 +947,7 @@ struct painter_context {                     // one: application_scoped<painter_
   the context says of the target bound before it, `detail::target_state`, and puts it
   back). Putting the painter's clip on a target is the context's too; the scene's state
   only holds the clip. A layer push changes the target but not
-  the state (R39), so no scope sets more than one axis. The free functions of `draw.hh`
+  the state (R39), so no scope sets more than one axis. The free functions of `painter.hh`
   reach it through `instance()`; anything that may run during or after quit uses
   `maybe()`, which is null then. *Why one object:* what is current is in one place, and
   a scope that ends out of order cannot leave it set for the next application, as file
@@ -978,7 +978,7 @@ struct painter_context {                     // one: application_scoped<painter_
   enter, exit, update, events, render, the compositor, pause, resume, resize — and is null
   otherwise; painter calls then fail ENFORCE. Making a scene current puts its clip on the
   bound target; nothing else is copied.
-- **`detail::canvas`** (`src/neutrino/video/canvas.hh`) owns a scene's canvas: its texture
+- **`detail::canvas`** (`src/neutrino/video/painter/canvas.hh`) owns a scene's canvas: its texture
   from the allocator, its blend (set from its scene's flags before each copy, R45), its
   redraw mode (every frame; on demand only in its own tests) and the frame's `drawn` flag.
   It knows its size and the allocator, not scenes, so it is tested alone. It is made with
@@ -1063,7 +1063,7 @@ walks the visible scenes bottom to top. With the painter, after the allocator's
    nothing drawn on it this frame is not copied, so a hidden pinned scene costs nothing.
 5. Present.
 
-`screenshot()` (`<neutrino/video/screenshot.hh>`, R46) runs these steps again into a
+`screenshot()` (`<neutrino/video/texture/screenshot.hh>`, R46) runs these steps again into a
 texture of the window's size and logical presentation and reads it back opaque, so it
 shows what the screen shows. It is called outside any scene's frame, with the window
 bound.
@@ -1522,7 +1522,7 @@ dropped once, by the application (`drop_pooled`, §3.3), not by each stack.
 
 **Combining a layer.** `draw_layer(id, settings)` does nothing for a layer without
 content; otherwise it is one texture copy onto the bound canvas
-(`detail::draw_composited`, `src/neutrino/video/composite_draw.hh`), inside a
+(`detail::draw_composited`, `src/neutrino/video/painter/composite_draw.hh`), inside a
 `detail::pixel_space`: the canvas's logical presentation and clip are off while it lasts,
 and it maps render units onto the canvas's pixels (R43).
 
@@ -1557,7 +1557,7 @@ For each layer the compositor draws, and for each canvas drawn into the window:
 - effects draw it through a mesh (§4.2);
 - the texture is scaled from its size to the destination's.
 
-Both go through `src/neutrino/video/composite_draw.hh`: `pixel_space`, and
+Both go through `src/neutrino/video/painter/composite_draw.hh`: `pixel_space`, and
 `draw_composited()` with every flat setting and the alpha rules (`premultiplied()`,
 `apply_style_modulation()`). A canvas is drawn as a layer that mirrors the target, with
 only a blend.
@@ -1602,7 +1602,7 @@ them (`layer_stack::draw_all()`, `draw_declared()`).
   bound. The renderer's own colour, blend and line style are scratch. *Why:* no state
   leaks between helpers, layers or scenes.
 - **A texture's colour and alpha modulation are restored after the call** (as `tint_scope`
-  does in `draw.cc` today), so a texture always rests at white and opaque.
+  does in `painter/draw_common.cc` today), so a texture always rests at white and opaque.
 - **`texture::bind()` inside a layer** pushes the texture as a temporary target; when its
   scope ends, the layer's target is bound again.
 - **Drawing into a layer or canvas whose texture cannot be made does nothing** (R48,
@@ -1626,7 +1626,7 @@ them (`layer_stack::draw_all()`, `draw_declared()`).
 - **Outside scenes there is no painter state:** painter calls fail (R48). The scene
   manager's own drawing — the canvases into the window, the frame's clear, the copies
   that combine layers — is below the painter and sets SDL directly.
-- **The core is today's `draw.cc`:** `resolve_visual` (address → page and rectangle), quad
+- **The core is today's `painter/draw_common.cc` and `sprite/draw_sprite.cc`:** `resolve_visual` (address → page and rectangle), quad
   placement including the diagonal path, line and rectangle tessellation, pixel snapping.
 
 ### 3.7 Backend
@@ -1689,14 +1689,14 @@ not (five 1080p layers ≈ 30 ms); the tests use small sizes.
 
 | Today | Becomes |
 |---|---|
-| `draw.hh` / `draw.cc`: immediate drawing; colour and blend are global SDL_Renderer state | the same calls on the one painter, with the current scene's state; none outside scenes (R48) |
+| `painter.hh` / `painter/*.cc`: immediate drawing; colour and blend are global SDL_Renderer state | the same calls on the one painter, with the current scene's state; none outside scenes (R48) |
 | `application::on_render`: clear → `render_scene()` → present | each scene's context in use during its `render()`, its compositor after it, canvases into the window |
 | `scenes_manager`: one stack, the pinned scene and `passes_input` (RM10, partly done); `on_pause` only to the scene directly below | a scene context per scene; pausing by change of state |
 | simplex adapter: a persistent canvas texture bound around callbacks | unchanged (R47) |
 | `texture` (`target` access), `bind()` / `compose()`, `renderer_target_scope` | unchanged; `bind()` cooperates with the layer stack |
 | render targets created wherever they are needed; nothing reuses them | layer targets and canvases from the internal `texture_allocator` (§3.3) |
 | `blend_mode`: neutrino's own enum, mapped to SDL's internally (R34); the presets; each texture its own blend | the painter's blend for every draw, five operations, SDL's form from the source's alpha mode (R49); `custom_blend` deferred (R48) |
-| `get_renderer()` public (`application.hh`, `draw.hh`, `globals.hh`) | hidden |
+| `get_renderer()` public (`application.hh`, `painter.hh`, `device.hh`) | hidden |
 | `sprite_draw_params`: no tint, crop or fit | `quad_params` and `draw_picture` (done, RM1 step 6); `sprite_draw_params` stays with the old sprite layer |
 | `world_compositor`, `render_layer`, `layer_view`, `world_renderer`, `sprite_batch` camera mode | redesigned on the painter in RM2 |
 | `register_atlas` / `unregister_atlas` public; CPU pages dropped after upload | internal registration; CPU pages kept (RM6) |
@@ -1785,7 +1785,7 @@ The public contract of §2, without effects. Each step is committed on its own.
 *Order* (changed 2026-11-16; was painter core, then scene painters and canvases, then
 layers): layers come before painter state. They only add to what exists — a scene without
 layers draws exactly as today — they hold most of the questions still open, and they give
-the texture allocator its first user. Painter state is a refactor of `draw.hh` with
+the texture allocator its first user. Painter state is a refactor of `painter.hh` with
 nothing new to show, so it follows the canvases. Since R37 (2026-11-17) there is one
 painter, so there are no scene painters to build.
 
@@ -1831,7 +1831,7 @@ painter, so there are no scene painters to build.
    the games unchanged (±1 on blended pixels in overlays).
 4. **Painter state** (R48, R49). Each scene's own `painter_state` and save stack, current
    during every call the scene manager makes into it; painter calls with no scene current
-   fail ENFORCE; `draw.hh` sets the SDL state each call uses from it (colour and blend;
+   fail ENFORCE; `painter.hh` sets the SDL state each call uses from it (colour and blend;
    the line style for `draw_line`; the blend's form for textured draws); the renderer's
    own state is scratch. The default blend `blend`, for every draw, textures included;
    `alpha_mode` on textures (targets premultiplied, the others straight) with
@@ -1987,7 +1987,7 @@ KE frame pixel-identically.
 
 ### RM7 — Text
 
-Planned in [`font_plan.md`](font_plan.md). `draw_text` draws through `draw.hh`, so it lands
+Planned in [`font_plan.md`](font_plan.md). `draw_text` draws through `painter.hh`, so it lands
 on the current layer once RM1 exists, with no change to the call.
 
 ### RM8 — Nuklear (postponed)

@@ -21,7 +21,7 @@ agreed design, without the reasoning trail, is the implementation guide
 | Term | Meaning |
 |---|---|
 | **painter** | the only way to draw in neutrino: every draw call (sprites, text, lines, curves, tiles, meshes) goes to the painter's current layer |
-| **scene context** | every scene has one: its layers, compositor, canvas, painter state and save stack. The one painter uses it while the scene is current — during every call the scene manager makes into it — so the free functions of `draw.hh` draw into it with its state (§5.6, R37, R48) |
+| **scene context** | every scene has one: its layers, compositor, canvas, painter state and save stack. The one painter uses it while the scene is current — during every call the scene manager makes into it — so the free functions of `painter.hh` draw into it with its state (§5.6, R37, R48) |
 | **layer** | a texture the painter draws into, declared ahead of time by the scene; layers are combined in declaration order (§5) |
 | **canvas** | a scene's result, not a layer. Without declared layers draw calls go straight onto it; with layers the compositor draws them onto it. A scene's canvas is what the window shows of that scene (§5.4) |
 | **current layer** | the layer selected by `push_layer`; draw calls go there |
@@ -39,7 +39,7 @@ internals see.
 
 ## 1. Why
 
-Drawing today has three ordering models: `draw.hh` draws immediately in call order with
+Drawing today has three ordering models: `painter.hh` draws immediately in call order with
 global colour and blend state, `sprite_batch` sorts by `(draw_layer, depth, insertion
 order)`, and `world_compositor` orders its slots, with `texture_layer` drawing around the
 batch. Effects that act on a whole layer or on the finished picture — brix's board
@@ -64,7 +64,7 @@ Rules:
   thing to the painter: a quad cut from an atlas picture.
 - **The painter is the only interface for drawing** (R1). The world, simplex, the demos,
   the tutorials and the games all draw through it. `get_renderer()`, public today
-  (`application.hh`, `draw.hh`, `globals.hh`), becomes hidden (RM2), so nothing outside
+  (`application.hh`, `painter.hh`, `device.hh`), becomes hidden (RM2), so nothing outside
   neutrino calls SDL_Renderer. There is no escape hatch: what SDL_Renderer can do is
   reachable through the painter (§3.7). Outside `src/` only four test files call
   `get_renderer()`; tests link `neutrino_objects` and include an internal header instead.
@@ -106,7 +106,7 @@ that is gone:
 |---|---|
 | fewer draw calls | SDL 3.4 already merges consecutive draws with the same texture, blend and scale mode into one GPU draw call on every hardware backend (GL, GLES2, D3D9/11/12, Vulkan, GPU — `gpu/SDL_render_gpu.c:1287`). Those backends queue copies as geometry (`SDL_render.c:4047`) and turn a texture's colour mod into vertex colour, so differently tinted quads still merge |
 | order across producers | layers are combined in declaration order, whatever order the code draws them in (§3.4) |
-| state that cannot leak | each draw call sets the render state it needs, as `draw.cc` does today; `pop_layer` restores the painter state (§3.3) |
+| state that cannot leak | each draw call sets the render state it needs, as the painter's draw calls do today (`painter/draw_common.cc`); `pop_layer` restores the painter state (§3.3) |
 | effects on a whole layer | a layer is a texture, complete at the end of the frame (§5.4) |
 | errors at the caller's line | immediate drawing reports there already (§3.5) |
 | baking and readback as "render boundaries" | nothing is pending; `compose()` works as today, and `screenshot()` draws the scenes again to read them (R46) |
@@ -143,7 +143,7 @@ void draw_picture(const rect& dst, atlas_address picture, fit = fit::stretch, co
 
 The blend mode comes from the painter state (§3.3; a per-call parameter is O8).
 
-Placement rules (the sprite path's in `draw.cc`, kept; the two share the code):
+Placement rules (the sprite path's in `sprite/draw_sprite.cc`, kept; the two share `painter/draw_common.cc`):
 
 - At a point, `position` is the picture's **top-left**, snapped to whole pixels. Pictures
   have no pivot yet: it waits for the sprite redesign (sprite plan D9). When they get one,
@@ -196,7 +196,7 @@ painter's result — not only an atlas picture (the Doom melt, §6.1); `draw_tex
 
 - **Across layers: declaration order**, applied when the layers are combined. Code may draw
   the HUD before the world; the HUD is still on top.
-- **Within a layer: call order** — the painter's algorithm, as `draw.hh` today. In 2D,
+- **Within a layer: call order** — the painter's algorithm, as `painter.hh` today. In 2D,
   order is correctness: nearly everything is alpha-blended, so back-to-front is mandatory
   (Gregory §11.2.7.3).
 - **Depth sorting is a producer's job.** The only user today is y-sorting sprites, which
@@ -206,7 +206,7 @@ painter's result — not only an atlas picture (the Doom melt, §6.1); `draw_tex
 
 ### 3.5 Errors at the call site
 
-- Unknown atlas or picture index: ENFORCE at the caller's line, as `draw.hh` today. An
+- Unknown atlas or picture index: ENFORCE at the caller's line, as `painter.hh` today. An
   invalid address ("no picture") is a silent no-op.
 - `push_layer` with a layer of a scene that is not being rendered, `push_layer` outside a
   scene's `render()`, `pop_layer` with nothing pushed, `pop_layer` when the layer's target
@@ -238,7 +238,7 @@ Agreed 2026-11-10 (R27), two rules:
 
 | Today | Contract |
 |---|---|
-| `draw.hh` free functions, all overloads (`int` and `render_pos`) | same signatures and meaning; they draw with the one painter (R37) |
+| `painter.hh` free functions, all overloads (`int` and `render_pos`) | same signatures and meaning; they draw with the one painter (R37) |
 | `set_draw_color` / `set_draw_blend_mode` / `set_line_style` and their getters | the same calls; the values are the painter's state (§3.3) |
 | `texture::bind()`, `renderer_target_scope` (was `target_scope`), `compose()`, `draw_texture*` | unchanged but for the scope's name; inside a layer, `bind()` redirects drawing into the texture and the layer is current again when the scope ends |
 | `render_size()`, `pixel_snap`, `draw_failure_count()` | unchanged; `capture_frame()` is replaced by `screenshot()` (R46) |
@@ -379,7 +379,7 @@ struct painter_context {             // one: application_scoped<painter_context>
 };
 ```
 
-The helpers in `src/neutrino/video/draw.cc` are its core: `resolve_visual` (address →
+The helpers in `src/neutrino/video/painter/draw_common.cc` and `sprite/draw_sprite.cc` are its core: `resolve_visual` (address →
 page + rect), quad placement including the diagonal path, line / rect tessellation, pixel
 snapping.
 
@@ -388,9 +388,9 @@ GPU (`SDL_render.c:2797`); on mobile GPUs it also writes the previous target's t
 memory. Pushing a layer again later in the frame is allowed but costs another switch; the
 rule of thumb is one push per layer per frame.
 
-### 4.1 Relationship to `draw.hh`
+### 4.1 Relationship to `painter.hh`
 
-`draw.hh` keeps its free functions and their names (R11, proposed): each draws with the
+`painter.hh` keeps its free functions and their names (R11, proposed): each draws with the
 one painter (R37), on the current layer of the scene being rendered.
 
 **A scene with no declared layers draws straight onto its canvas** (R23). Tutorials, demos
@@ -1063,7 +1063,7 @@ board's own render target (`game_board_painter::start_render` / `end_render`), w
   no layers. Blending onto the transparent canvas leaves premultiplied colour, and the
   canvas is combined with premultiplied blending, so the pixels equal drawing straight over
   the game (±1). Moving to neutrino changes two things: the raw `get_renderer()` calls
-  become `draw.hh` calls (R1), and the function-local `static float time` advances in
+  become `painter.hh` calls (R1), and the function-local `static float time` advances in
   `fixed_update` on the scene's clock, since `render()` gets no time argument.
 
   What the model offers beyond that:
@@ -1100,7 +1100,7 @@ Drawing stays immediate, so the audit of the deferred draft shrinks to readback 
 
 | Site | What it does | Here |
 |---|---|---|
-| `texture::to_image()` (`src/neutrino/video/texture.cc`), `screenshot()` | GPU → CPU readback | `to_image()` unchanged; `screenshot()` replaces `capture_frame()` (R46) |
+| `texture::to_image()` (`src/neutrino/video/texture/texture.cc`), `screenshot()` | GPU → CPU readback | `to_image()` unchanged; `screenshot()` replaces `capture_frame()` (R46) |
 | `texture::compose()` / `bind()` (KE `assets/backdrop.cc`, tutorial `04_render_textures`) | bake into a target | unchanged (R37: no explicit painters) |
 | simplex adapter (`application_adapter.cc`, `canvas.bind()`) | persistent canvas target | unchanged (R47) |
 | brix `view.cc:177` `SDL_RenderReadPixels`, `game_board_painter.cc` `SDL_SetRenderTarget` | raw SDL, outside neutrino | a layer or a `compose()`d texture, and a mesh (§7.1) |
@@ -1436,7 +1436,7 @@ rect draw_text(const rect& box, std::string_view, const font&, const text_params
 | Model piece | In the tree today | Gap |
 |---|---|---|
 | atlas + `atlas_address` | `image_atlas`, `texture_registry` (M0, `00c2639`) | — |
-| immediate drawing | `draw.hh` / `draw.cc`: quads (snapping, pivot, flip, diagonal, rotation), primitives, `render_geometry` internally; `texture_draw_params` has a tint for whole-texture draws | colour and blend are global SDL_Renderer state; sprite draws have no tint, crop or fit (`sprite_draw_params`) |
+| immediate drawing | `painter.hh` / `painter/*.cc`: quads (snapping, pivot, flip, diagonal, rotation), primitives, `render_geometry` internally; `texture_draw_params` has a tint for whole-texture draws | colour and blend are global SDL_Renderer state; sprite draws have no tint, crop or fit (`sprite_draw_params`) |
 | painter, layers, compositor | — | §3–§5 (RM1) |
 | sorted sprites | `sprite_batch` (`draw_layer` band, `depth`, stable; screen-space and camera constructors) | stays; draws on the current layer when flushed (§3.4) |
 | world layer order | `world_compositor`, `render_layer`, `layer_view` | becomes declared layers (RM2) |
@@ -1444,10 +1444,10 @@ rect draw_text(const rect& box, std::string_view, const font&, const text_params
 | frame boundary | `application::on_render`: clear → `render_scene()` → present | each scene's context in use during its `render()`, its compositor after it, canvases into the window (RM1) |
 | scene stack | `scenes_manager`: one stack; `hides_below`, `pauses_below`, `passes_input`; the pinned scene (`pin_scene` / `unpin_scene`); `on_pause` only to the scene directly below | a context per scene (RM1); pausing by change of state (§5.7, RM10) |
 | mouse cursor | — (sdlpp wraps `SDL_CreateColorCursor`) | a cursor API over SDL's hardware cursor, scaled to the window (§5.7) |
-| blend modes | `blend_mode`: neutrino's own enum (none, blend, add, mul, mod, `blend_premultiplied`, `add_premultiplied`), mapped to SDL's in `video/blend_mode_sdl.hh` (R34) | painter state; layer blend when combined |
+| blend modes | `blend_mode`: neutrino's own enum (none, blend, add, mul, mod, `blend_premultiplied`, `add_premultiplied`), mapped to SDL's in `video/sdl/blend_mode_sdl.hh` (R34) | painter state; layer blend when combined |
 | meshes + effects | lib_sdlpp `simplex::sprite_mesh`, `mesh_effect`s | not in neutrino; renders directly; uv vs whole texture; white vertices |
-| raw renderer access | `get_renderer()` public (`application.hh`, `draw.hh`, `globals.hh`); used outside `src/` only by four test files | hidden, no escape hatch (R1, RM2) |
-| painter state | colour and blend are global SDL_Renderer state, the line style global state of sdlpp's renderer wrapper; no clip rect in `draw.hh`; `blend_mode` has only the presets | `painter_state` per painter with clip (R25); `push_state` (R24); `custom_blend` (R26) |
+| raw renderer access | `get_renderer()` public (`application.hh`, `painter.hh`, `device.hh`); used outside `src/` only by four test files | hidden, no escape hatch (R1, RM2) |
+| painter state | colour and blend are global SDL_Renderer state, the line style global state of sdlpp's renderer wrapper; no clip rect in `painter.hh`; `blend_mode` has only the presets | `painter_state` per painter with clip (R25); `push_state` (R24); `custom_blend` (R26) |
 | atlas lifetime | `register_atlas` / `unregister_atlas` public; CPU pages dropped after upload | internal registration; keep CPU pages (§8) |
 | device reset | — (no handler for the three render events) | re-upload, redraw flags, notify owners (§8.3) |
 | palette animation | `atlas_texture_format::indexed8`; pages uploaded through `SDL_CreateTextureFromSurface`, which bakes the palette in; `vga_canvas` looks colours up on the CPU | INDEX8 page textures with a live, shared palette; a palette handle (§6.2, RM9) |
@@ -1559,7 +1559,7 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
 - **R34 — `blend_mode` is neutrino's own** (implemented 2026-11-16). An
   `enum class blend_mode : std::uint32_t` in `video/blend_mode.hh` with neutrino's values
   (none, blend, add, mul, mod, `blend_premultiplied`, `add_premultiplied`) replaces the
-  alias of `sdlpp::blend_mode`; `video/blend_mode_sdl.hh` maps it to SDL's and back, the
+  alias of `sdlpp::blend_mode`; `video/sdl/blend_mode_sdl.hh` maps it to SDL's and back, the
   only code that knows both. A value outside the enum maps to SDL's invalid mode, so the
   draw fails and is counted. *Why:* layer composites and draw calls share one type, the
   public headers need no sdlpp, and nothing depends on SDL's numbers — which look like
@@ -1582,7 +1582,7 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
 - **R36 — `line_style` is neutrino's own** (implemented 2026-11-17). A struct in
   `video/line_style.hh` — `line_pattern` (solid, dashed, dotted) plus the dash, gap and dot
   spacing lengths — replaces the alias of `sdlpp::line_style`, which `painter_state.hh`
-  could only see through `draw.hh`. `video/line_style_sdl.hh` maps it to sdlpp's and back.
+  could only see through `painter.hh`. `video/sdl/line_style_sdl.hh` maps it to sdlpp's and back.
   A struct, not an enum: the lengths matter (pixel art wants 2-pixel dashes, not sdlpp's
   default 8). SDL has no line styles; sdlpp keeps the style in its renderer wrapper and
   dashes lines itself, so once the painter holds its own state (RM1 step 4) the mapping may
@@ -1861,7 +1861,7 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
 - **R46 — `screenshot()` replaces `capture_frame()`** (2026-11-22). `capture_frame()` read
   whatever target was bound: inside a scene's `render()` the scene's own unfinished layer,
   outside it the window after the last present, which SDL leaves undefined; the promise
-  that it "combines first" had no user. `screenshot()` (`<neutrino/video/screenshot.hh>`)
+  that it "combines first" had no user. `screenshot()` (`<neutrino/video/texture/screenshot.hh>`)
   returns what the window shows: every visible scene, the pinned one included, drawn again
   into a texture of the window's size and logical presentation, read back opaque. It is
   called from anywhere a scene is not being drawn — `fixed_update()`, an event handler, a
@@ -2120,7 +2120,7 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
      into the window in stack order with the blend its flags give; `below()`;
      `screenshot()` (R46).
   4. *Painter state* — each scene's own `painter_state` and save stack, current during
-     every call into the scene; painter calls outside a scene fail; `draw.hh` sets the
+     every call into the scene; painter calls outside a scene fail; `painter.hh` sets the
      SDL state each call uses (R48); one blend for every draw and textures' alpha modes
      (R49); drawing into a failed layer or canvas does nothing. `custom_blend` deferred. Every
      existing test pixel-identical, except where R49 changes pixels on purpose.
@@ -2154,7 +2154,7 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   textures. Exit: a forced device reset re-renders a KE frame pixel-identically.
 - **RM7 — Text.** Planned in its own document, [`font_plan.md`](font_plan.md) (phases A–D,
   milestones FM0–FM7). Drawing stays immediate, so decision P2 there holds: FM3's
-  `draw_text` draws through `draw.hh` now and lands on the current layer once RM1 exists,
+  `draw_text` draws through `painter.hh` now and lands on the current layer once RM1 exists,
   with no change to the call. Its original exit criteria: KE's BIOS text, a brix-style
   baked-colour font, an indexed-colour glyph-bank font with per-glyph Y offsets
   (Westwood-style, test data) and a TTF label draw through the painter; a forced device

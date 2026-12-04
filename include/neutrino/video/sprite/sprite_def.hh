@@ -26,7 +26,7 @@
 #include <vector>
 
 #include <neutrino/neutrino_export.h>
-#include <neutrino/video/geometry_types.hh>
+#include <neutrino/geometry_types.hh>
 #include <neutrino/video/sprite/image_identity.hh>
 #include <neutrino/video/sprite/sprite_animation.hh>
 #include <neutrino/video/sprite/sprite_appearance.hh>

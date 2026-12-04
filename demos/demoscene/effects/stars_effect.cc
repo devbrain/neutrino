@@ -3,7 +3,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <algorithm>
-#include <neutrino/video/draw.hh>
+#include <neutrino/video/painter/primitives.hh>
 
 namespace demoscene {
 

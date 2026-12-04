@@ -236,7 +236,7 @@ Here is a complete, working scene with player tracking, zoom controls, and paral
 ```cpp
 #include <neutrino/application.hh>
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/video/draw.hh>
+#include <neutrino/video/painter.hh>
 #include <neutrino/video/world/camera.hh>
 #include <neutrino/video/world/sprite_batch.hh>
 #include <neutrino/entry_point.hh>

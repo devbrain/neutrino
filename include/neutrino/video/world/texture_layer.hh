@@ -19,8 +19,8 @@
 #include <optional>
 
 #include <neutrino/neutrino_export.h>
-#include <neutrino/video/geometry_types.hh>
-#include <neutrino/video/draw.hh>
+#include <neutrino/geometry_types.hh>
+#include <neutrino/video/painter/draw_texture.hh>
 #include <neutrino/video/world/render_layer.hh>
 
 

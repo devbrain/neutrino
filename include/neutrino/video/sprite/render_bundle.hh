@@ -23,7 +23,7 @@
 #include <vector>
 
 #include <neutrino/neutrino_export.h>
-#include <neutrino/video/sprite/texture_atlas.hh>
+#include <neutrino/video/atlas/texture_atlas.hh>
 #include <neutrino/video/sprite/sprite_sheet.hh>
 #include <neutrino/video/sprite/sprite_animation.hh>
 #include <neutrino/video/sprite/sprite_state.hh>

@@ -13,7 +13,7 @@
 #include <onyx_font/font_registry.hh>
 
 #include "services/service_access.hh"
-#include "video/sprite/texture_registry.hh"
+#include "video/atlas/texture_registry.hh"
 #include "video/text/fonts_manager.hh"
 #include "video/text/glyph_atlas_access.hh"
 #include "video/text/onyx_bitmap_font.hh"

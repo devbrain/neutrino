@@ -37,8 +37,8 @@
 
 #include <neutrino/neutrino_export.h>
 #include <sdlpp/image/image.hh>
-#include <neutrino/video/geometry_types.hh>
-#include <neutrino/video/palette.hh>
+#include <neutrino/geometry_types.hh>
+#include <neutrino/video/image/palette.hh>
 
 #include <failsafe/exception.hh>
 #include <neutrino/video/image/image.hh>

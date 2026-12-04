@@ -19,7 +19,7 @@
 #include <luxor/resources/parser/cfg_parser.hh>
 #include <luxor/resources/parser/sl3_parser.hh>
 #include <luxor/resources/loader.hh>
-#include <neutrino/video/sprites.hh>
+#include <neutrino/video/sprite.hh>
 #include <neutrino/audio/sound_effect.hh>
 #include <tiny_obj_loader.h>
 

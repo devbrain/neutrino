@@ -2,20 +2,20 @@
 // Created by igor on 22/11/2026.
 //
 
-#include <neutrino/video/screenshot.hh>
+#include <neutrino/video/texture/screenshot.hh>
 
 #include <utility>
 
 #include <failsafe/enforce.hh>
 
-#include <neutrino/video/globals.hh>
-#include <neutrino/video/texture.hh>
+#include <neutrino/video/device.hh>
+#include <neutrino/video/texture/texture.hh>
 
 #include "scene/scene_frame.hh"
 #include "scene/scenes_manager.hh"
 #include "services/service_access.hh"
 #include "services/service_locator.hh"
-#include "video/target_geometry.hh"
+#include "video/texture/target_geometry.hh"
 
 namespace neutrino {
     image screenshot() {

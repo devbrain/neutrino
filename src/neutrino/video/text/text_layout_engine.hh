@@ -12,7 +12,7 @@
 #include <string_view>
 #include <vector>
 
-#include <neutrino/video/geometry_types.hh>
+#include <neutrino/geometry_types.hh>
 #include <neutrino/video/text/text_layout.hh>
 
 #include "video/text/fonts_manager.hh"

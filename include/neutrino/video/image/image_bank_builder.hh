@@ -18,10 +18,10 @@
 #include <optional>
 
 #include <neutrino/neutrino_export.h>
-#include <neutrino/video/geometry_types.hh>
+#include <neutrino/geometry_types.hh>
 #include <neutrino/video/image/image_bank.hh>
 #include <neutrino/video/image/image_builder.hh>
-#include <neutrino/video/palette.hh>
+#include <neutrino/video/image/palette.hh>
 
 namespace neutrino {
     /**

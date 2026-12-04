@@ -7,7 +7,7 @@
 
 #include <neutrino/video/atlas/image_atlas.hh>
 #include <neutrino/video/image/image_builder.hh>
-#include <neutrino/video/palette.hh>
+#include <neutrino/video/image/palette.hh>
 
 #include "image_atlas_access.hh"
 

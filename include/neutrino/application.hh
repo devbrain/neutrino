@@ -12,8 +12,8 @@
 #include <neutrino/neutrino_export.h>
 #include <neutrino/input/input_snapshot.hh>
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/video/geometry_types.hh>
-#include <neutrino/video/globals.hh>
+#include <neutrino/geometry_types.hh>
+#include <neutrino/video/device.hh>
 #include <sdlpp/app/game_application.hh>
 #include <sdlpp/input/gamepad.hh>
 

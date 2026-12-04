@@ -8,16 +8,19 @@
 #include <sdlpp/events/events.hh>
 
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/video/draw.hh>
-#include <neutrino/video/globals.hh>
-#include <neutrino/video/painter_state.hh>
-#include <neutrino/video/texture.hh>
+#include <neutrino/video/painter/primitives.hh>
+#include <neutrino/video/painter/draw_texture.hh>
+#include <neutrino/video/painter/painter_state.hh>
+#include <neutrino/video/device.hh>
+#include <neutrino/video/device.hh>
+#include <neutrino/video/painter/painter_state.hh>
+#include <neutrino/video/texture/texture.hh>
 
 #include "scene/scene_frame.hh"
 #include "scene/scenes_manager.hh"
 #include "services/service_locator.hh"
-#include "video/painter_context.hh"
-#include "video/painter_state_stack.hh"
+#include "video/painter/painter_context.hh"
+#include "video/painter/painter_state_stack.hh"
 #include "test_application.hh"
 
 #include <functional>

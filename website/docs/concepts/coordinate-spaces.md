@@ -133,7 +133,7 @@ If your game passed the raw window coordinates `(640.0, 400.0)` directly into ga
 In Neutrino, `to_render_coords` and `to_window_coords` are strongly typed templates:
 
 ```cpp
-#include <neutrino/video/globals.hh>
+#include <neutrino/video/device.hh>
 #include <neutrino/coordinates.hh>
 
 // Window space -> Render space (Input conversion):

@@ -4,9 +4,9 @@
 
 #include "play_scene.hh"
 #include <neutrino/scene/scene_transitions.hh>
-#include <neutrino/video/draw.hh>
-#include <neutrino/video/sprites.hh>
-#include <neutrino/video/globals.hh>
+#include <neutrino/video/painter/primitives.hh>
+#include <neutrino/video/sprite.hh>
+#include <neutrino/video/device.hh>
 #include <neutrino/video/color.hh>
 
 namespace luxor {

@@ -6,16 +6,16 @@
 #include <doctest/doctest.h>
 
 #include <neutrino/video/atlas/image_atlas.hh>
-#include <neutrino/video/draw.hh>
+#include <neutrino/video/painter/draw_texture.hh>
 #include <neutrino/video/image/image_builder.hh>
-#include <neutrino/video/palette.hh>
-#include <neutrino/video/sprite/texture_atlas.hh>
-#include <neutrino/video/texture.hh>
+#include <neutrino/video/image/palette.hh>
+#include <neutrino/video/atlas/texture_atlas.hh>
+#include <neutrino/video/texture/texture.hh>
 
 #include "test_application.hh"
 #include "image_atlas_access.hh"
 #include "services/service_access.hh"
-#include "video/sprite/texture_registry.hh"
+#include "video/atlas/texture_registry.hh"
 
 #include <sdlpp/video/texture.hh>
 

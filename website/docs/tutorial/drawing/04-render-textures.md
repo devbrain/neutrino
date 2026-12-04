@@ -79,7 +79,7 @@ Drawing to an offscreen target manually is notorious for subtle bugs:
 Neutrino's `compose()` solves all three by wrapping execution in an RAII target guard:
 
 ```cpp
-#include <neutrino/video/draw.hh>
+#include <neutrino/video/painter.hh>
 
 // Render into the texture:
 backdrop.compose([&] {
@@ -144,7 +144,7 @@ We can maintain a **cached minimap**:
 
 ```cpp
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/video/draw.hh>
+#include <neutrino/video/painter.hh>
 #include <neutrino/video/texture.hh>
 #include <optional>
 #include <vector>

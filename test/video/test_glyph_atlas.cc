@@ -13,7 +13,7 @@
 #include "image_atlas_access.hh"
 #include "test_application.hh"
 #include "services/service_access.hh"
-#include "video/sprite/texture_registry.hh"
+#include "video/atlas/texture_registry.hh"
 #include "video/text/fonts_manager.hh"
 #include "video/text/glyph_atlas_access.hh"
 

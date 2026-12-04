@@ -48,7 +48,7 @@ for world positions, camera movement, and the strong quantity types.
 ### Query the size you actually need
 
 ```cpp
-#include <neutrino/video/globals.hh>
+#include <neutrino/video/device.hh>
 #include <stdexcept>
 
 void inspect_sizes() { // Call from ready(), with the window as the render target.
@@ -155,7 +155,7 @@ These numbers explain the transform. In code, use the helpers so SDL handles the
 density, fit mode, and pixel rounding:
 
 ```cpp
-#include <neutrino/video/globals.hh>
+#include <neutrino/video/device.hh>
 
 void convert_position() { // With the window presentation from the example.
     const neutrino::window_pos mouse{200.0f, 200.0f};
@@ -181,7 +181,7 @@ Here is a hit test for a button on the `640 × 360` canvas:
 
 ```cpp
 #include <neutrino/input/input_snapshot.hh>
-#include <neutrino/video/geometry_types.hh>
+#include <neutrino/geometry_types.hh>
 
 bool button_clicked(const neutrino::input_snapshot& input, neutrino::dim canvas) {
     const auto& pointer = input.pointer();

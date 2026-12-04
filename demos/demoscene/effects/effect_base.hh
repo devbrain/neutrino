@@ -3,7 +3,7 @@
 #include <string_view>
 #include <neutrino/input/input_snapshot.hh>
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/video/geometry_types.hh>
+#include <neutrino/geometry_types.hh>
 
 namespace demoscene {
 

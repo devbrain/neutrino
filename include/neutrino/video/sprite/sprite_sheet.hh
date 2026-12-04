@@ -17,8 +17,8 @@
 
 #include <neutrino/neutrino_export.h>
 #include <neutrino/detail/hash.hh>
-#include <neutrino/video/geometry_types.hh>
-#include <neutrino/video/sprite/texture_atlas.hh>
+#include <neutrino/geometry_types.hh>
+#include <neutrino/video/atlas/texture_atlas.hh>
 #include <neutrino/detail/generic_handle.hh>
 #include <neutrino/detail/id_strong_type.hh>
 

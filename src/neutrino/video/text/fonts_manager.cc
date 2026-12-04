@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <utility>
 #include <failsafe/enforce.hh>
-#include <neutrino/video/sprite/texture_atlas.hh>
+#include <neutrino/video/atlas/texture_atlas.hh>
 #include "fonts_manager.hh"
 #include "detail/generic_handle_factory.hh"
 #include "video/text/glyph_mapping_access.hh"

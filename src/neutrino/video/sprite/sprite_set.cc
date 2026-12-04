@@ -16,14 +16,14 @@
 
 #include <failsafe/enforce.hh>
 
-#include <neutrino/video/sprites.hh>
+#include <neutrino/video/sprite.hh>
 #include <neutrino/video/atlas/image_atlas.hh>
-#include <neutrino/video/sprite/texture_atlas.hh>
+#include <neutrino/video/atlas/texture_atlas.hh>
 
 #include <sdlpp/video/surface.hh>
 
 #include "services/service_access.hh"
-#include "video/sprite/image_decode.hh"
+#include "video/image/image_decode.hh"
 #include "video/sprite/sprites_manager.hh"
 
 namespace neutrino {

@@ -60,7 +60,7 @@ right-to-left and complex scripts, and `printf`-style formatting (callers use
 | neutrino | links `neutrino::onyx_font`; `glyph_atlas` and `glyph_atlas_builder`, `font_id` with `register_font` / `unregister_font`, onyx bitmap fonts through decoders and `register_font(bios_font)` (FM1, 2026-11-08); layout queries in `text_layout.hh` (FM1, 2026-11-09); `glyph_mapping` and `register_font(glyph_atlas&&, glyph_mapping)` (FM2, 2026-11-09); no drawing yet |
 | onyx_font | `bitmap_font` (1-bit, `uint8_t` glyph codes in a `charset` — CP437 for BIOS, ABC spacing), `vector_font` (BGI, Microsoft vector), `ttf_font` (behind `NEUTRINO_ONYX_FONT_LOADER_TTF`, needs FreeType), `font_factory` (`analyze`, `load_bitmap` / `load_vector` / `load_ttf`, `load_all_*`), `font_registry` (decoder plugins), `font_source` (one source over every kind), `glyph_cache<Surface>` (rasterises and packs glyphs on demand), `text_renderer` (draw / aligned / wrapped / measure), `bios_font_8x8/14/16` |
 | atlases | `image_atlas`, `build_atlas`, `register_atlas`, `atlas_address` (P3.6, P3.7 M0) — static only: no pictures can be added after registration |
-| drawing | immediate quads from atlas pictures (`draw.cc`); the painter ([P3.8], `render_model.md`) is designed, not built |
+| drawing | immediate quads from atlas pictures (`painter/draw_picture.cc`); the painter ([P3.8], `render_model.md`) is designed, not built |
 
 Prerequisites from other plans that are **not** in the tree yet:
 
@@ -124,7 +124,7 @@ confirmed before the milestone that depends on it.
 | # | Decision | Status |
 |---|---|---|
 | P1 | **Neutrino owns layout.** Measure, wrap, align and caret run in neutrino over the font's glyph table (P3), one code path for every font kind. Reason: glyph-bank fonts are not onyx fonts, so onyx's `text_renderer` (which works over its own `glyph_cache`) cannot lay them out. onyx stays the source of glyph pixels and metrics; its UTF-8 decoder (`utf8.hh`) is reused. onyx's wrapping was checked (2026-11-09) and not reused: it is tied to its `glyph_cache` / `font_source`, breaks at any character, and has no caret, fit or pixel snapping. Refines `render_model.md` §9.2 ("onyx's `text_renderer` does the layout"). | agreed, built 2026-11-09 |
-| P2 | **Fonts ship before the painter.** Phases A–B draw text through today's immediate draw path (one textured quad per glyph, `tint` = colour); Phase C moves the same calls onto the painter. The public API does not change between the two: `draw.hh` calls become painting when the painter's RM2 lands anyway. Reason: KE needs text now, and the painter is a large separate project. | proposed |
+| P2 | **Fonts ship before the painter.** Phases A–B draw text through today's immediate draw path (one textured quad per glyph, `tint` = colour); Phase C moves the same calls onto the painter. The public API does not change between the two: `painter.hh` calls become painting when the painter's RM2 lands anyway. Reason: KE needs text now, and the painter is a large separate project. | proposed |
 | P3 | **One internal glyph table.** Every font, whatever its source, is normalised at construction into one table: mapping (code point → glyph id), glyph id → `{atlas_address, glyph metrics}`, and font metrics. Layout, drawing, CPU rendering and the later Nuklear binding read only this table, so a new font source never touches them. | proposed |
 | P5 | **Glyph pictures are made by a public `glyph_atlas_builder`.** One builder for every source: onyx bitmap faces, onyx's TTF / vector rasteriser, and game decoders (brix, Westwood, …). A glyph is written pixel by pixel relative to the pen on the baseline, between `start_glyph(id, props)` and `end_glyph()`; the builder finds the glyph's bounds from the pixels written, crops to them, and derives `bearing_x` / `y_offset` itself, so nobody sizes a glyph in advance and decoders only state the advance. The pixel kind is a template parameter, `glyph_atlas_builder<glyph_atlas_format>`: `alpha` (white + coverage), `indexed` (palette + transparent index, given to the constructor) or `rgba`; a pixel of the wrong kind does not compile. Font-wide `font_properties` are given to the constructor as they are. `build()` packs the pictures and returns a `glyph_atlas` — what `font::from_glyphs` takes. Refines F3: a glyph-bank decoder fills a builder rather than returning a bank and side tables. | agreed 2026-11-05, shape built 2026-11-08 |
 | P6 | **An empty glyph is a glyph without pixels.** `end_glyph()` with nothing written (or `empty_glyph(id, props)`) adds an empty picture: glyph *i* stays picture *i*, its region is 0×0 and nothing is packed; it only advances the pen. There is no separate "ink" rule: every pixel written counts, and a later write to the same pixel replaces it (all kinds). | agreed 2026-11-08 |
@@ -393,7 +393,7 @@ is the `glyph_atlas_builder`, FM1.)
   (keyed pixels keep the page's key fill); asked for another format, it converts each
   entry first, which turns the colour key into alpha 0. Pictures get a 1-pixel gutter
   with edge extrusion.
-- `register_atlas(atlas, atlas_texture_format)` (`src/neutrino/video/sprite/texture_registry.cc`)
+- `register_atlas(atlas, atlas_texture_format)` (`src/neutrino/video/atlas/texture_registry.cc`)
   uploads each page with `SDL_CreateTextureFromSurface` (format `automatic`) or after a
   conversion, and wraps it with `texture::adopt`, which deliberately applies **no** engine
   defaults. `SDL_CreateTextureFromSurface` promotes a colour key to an alpha format (SDL
@@ -779,7 +779,7 @@ sorts by depth with sprites and geometry and is batched.
 
 1. `paint_list::paint_text(…)` with the FM3 signatures plus depth; glyph quads become
    paint commands resolved at record time, sorted with everything else.
-2. The immediate `draw_text` stays as the `draw.hh` entry point (it records once the
+2. The immediate `draw_text` stays as the `painter.hh` entry point (it records once the
    painter's RM2 lands).
 3. Tests: text interleaves with quads and geometry by depth; a glyph rasterised during
    layout is registered before its command is recorded.

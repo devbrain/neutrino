@@ -8,7 +8,7 @@
 #include <sdlpp/video/renderer.hh>
 
 #include "input/gamepads.hh"
-#include "video/sprite/texture_registry.hh"
+#include "video/atlas/texture_registry.hh"
 #include "video/sprite/sprites_manager.hh"
 
 namespace neutrino {

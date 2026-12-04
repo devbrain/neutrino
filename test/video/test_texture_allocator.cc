@@ -8,18 +8,19 @@
 #include <doctest/doctest.h>
 
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/video/draw.hh>
-#include <neutrino/video/globals.hh>
-#include <neutrino/video/texture.hh>
-#include <neutrino/video/texture_pool_stats.hh>
+#include <neutrino/video/painter/primitives.hh>
+#include <neutrino/video/device.hh>
+#include <neutrino/video/device.hh>
+#include <neutrino/video/texture/texture.hh>
+#include <neutrino/video/texture/texture_pool_stats.hh>
 
 #include "test_application.hh"
 #include "scene/scenes_manager.hh"
 #include "services/service_access.hh"
 #include "services/service_locator.hh"
-#include "video/target_geometry.hh"
-#include "video/texture_allocator.hh"
-#include "video/texture_table.hh"
+#include "video/texture/target_geometry.hh"
+#include "video/texture/texture_allocator.hh"
+#include "video/texture/texture_table.hh"
 
 #include <algorithm>
 #include <atomic>

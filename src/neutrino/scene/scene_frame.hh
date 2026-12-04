@@ -9,11 +9,11 @@
 #include <optional>
 #include <span>
 
-#include <neutrino/video/composition.hh>
-#include <neutrino/video/texture.hh>
+#include <neutrino/video/painter/composition.hh>
+#include <neutrino/video/texture/texture.hh>
 
-#include "video/painter_context.hh"
-#include "video/painter_state_stack.hh"
+#include "video/painter/painter_context.hh"
+#include "video/painter/painter_state_stack.hh"
 
 namespace neutrino {
     class base_scene;
