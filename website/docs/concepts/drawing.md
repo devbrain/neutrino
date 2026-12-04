@@ -56,6 +56,7 @@ flowchart TD
 | [`color`, `fcolor`, `colors`](pathname:///api/) | `<neutrino/video/color.hh>` | Colour values | `color` is 8-bit RGBA, `fcolor` float RGBA; `colors::` is the named X11 palette. Plain values, freely copied.
 | [`draw_*`](pathname:///api/) | `<neutrino/video/draw.hh>` | Immediate-mode primitives & sprites | Free functions submitting directly to `get_renderer()` in call order. |
 | [`sprite_draw_params`](pathname:///api/) | `<neutrino/video/draw.hh>` | Draw transform | Value struct: `.scale`, `.flip`, and `.rotation_degrees`. |
+| [`draw_picture`, `quad_params`, `fit`](pathname:///api/) | `<neutrino/video/draw.hh>` | An atlas picture | Draws one picture of a registered atlas, by its `atlas_address`, at a point or fitted into a rectangle; `quad_params` adds tint and crop to scale, flip and rotation. |
 | [`draw_layer`](pathname:///api/) | `<neutrino/video/world/sprite_batch.hh>` | Coarse ordering band | Strongly-typed integer wrapper sorting categories before continuous depth. |
 | [`sprite_batch`](pathname:///api/) | `<neutrino/video/world/sprite_batch.hh>` | Depth-sorted draw sink | Collects sprite visuals and states, sorts back-to-front, projects through a camera, and flushes. |
 | [`camera`](pathname:///api/) | `<neutrino/video/world/camera.hh>` | 2D look-at camera | Defines viewport center (`target`), `zoom`, and parallax origin (`parallax_rest`). |
@@ -257,6 +258,35 @@ neutrino::draw_sprite(neutrino::rect{x, y, w, h}, tile_visual, neutrino::sprite_
 ```
 Here, the caller derives `rect` from two projected world corners, guaranteeing that adjacent tiles share exact integer boundaries on screen.
 :::
+
+### Atlas pictures
+
+A **picture** is one entry of a registered atlas, named by its `atlas_address`. `draw_picture()` puts it on screen without a sprite sheet, either at a point or fitted into a rectangle:
+
+```cpp
+neutrino::image_atlas atlas = neutrino::build_atlas(neutrino::load_image(bytes));
+const neutrino::atlas_address logo = atlas.region(0);    // valid before the upload
+neutrino::register_atlas(std::move(atlas));               // uploads it; the address now draws
+
+// At a point: the picture's top-left at (x, y); scale and rotation work about that point.
+neutrino::draw_picture(neutrino::point{x, y}, logo);
+neutrino::draw_picture(neutrino::point{x, y}, logo,
+                       {.scale = 2.0f, .rotation_degrees = 30.0f, .tint = neutrino::colors::red});
+
+// Fitted into a rectangle: stretch (the default), aspect (proportions kept, centred) or
+// centre (its own size, centred; it may overflow a smaller rectangle).
+neutrino::draw_picture(neutrino::rect{0, 0, 320, 200}, logo, neutrino::fit::aspect);
+```
+
+`quad_params` holds `scale`, `flip`, `rotation_degrees`, `tint` and `crop`:
+
+- **flip** mirrors the picture. At a point it mirrors the point with it, so a horizontally flipped picture lies to the *left* of the point. In a rectangle it mirrors inside the picture's box. `flip_mode::diagonal` swaps the axes, as Tiled does.
+- **rotation_degrees** turns clockwise: about the point, or about the rectangle's centre. 0 draws exactly as no rotation.
+- **scale** applies at a point only. In a rectangle `fit` sets the size, and a scale other than 1 is an error.
+- **tint** multiplies colour and alpha for this call only.
+- **crop** is an `insets` — pixels taken off the picture's own edges: `{.left = 4}` cuts its four leftmost columns. What remains stays where it would have been drawn, so a picture sliding into view is a crop plus the inset added to the point.
+
+An invalid address (`atlas_address{atlas_id{}, 0}`) means "no picture" and draws nothing. An atlas that is not registered, or a picture index out of range, throws at the call.
 
 ---
 

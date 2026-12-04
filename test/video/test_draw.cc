@@ -22,13 +22,17 @@ namespace {
     // Brace-init pins: a braced {x, y} must keep selecting the integer overloads -- the
     // render_pos / render_rect forms are constrained templates precisely so this stays
     // unambiguous. Never called; it only has to compile.
-    [[maybe_unused]] void brace_init_still_selects_integer_overloads(neutrino::sprite_state_id state) {
+    [[maybe_unused]] void brace_init_still_selects_integer_overloads(neutrino::sprite_state_id state,
+                                                                      neutrino::atlas_address picture) {
         neutrino::draw_point({1, 2});
         neutrino::draw_point({1, 2}, sdlpp::colors::red);
         neutrino::draw_line({0, 0}, {5, 5});
         neutrino::draw_rect({0, 0, 4, 4});
         neutrino::draw_rect_fill({0, 0, 4, 4}, sdlpp::colors::red);
         neutrino::draw_sprite({1, 2}, state);
+        neutrino::draw_picture({1, 2}, picture);
+        neutrino::draw_picture({0, 0, 4, 4}, picture);
+        neutrino::draw_picture({0, 0, 4, 4}, picture, neutrino::fit::aspect, {.flip = neutrino::flip_mode::vertical});
         neutrino::draw_line_aa({0, 0}, {5, 5});
         neutrino::draw_line_thick({0, 0}, {5, 5}, 2.0f);
         neutrino::draw_line_dashed({0, 0}, {5, 5}, 2, 1);
@@ -37,7 +41,8 @@ namespace {
         neutrino::draw_cross({3, 3});
     }
 
-    [[maybe_unused]] void float_overloads_are_reachable(neutrino::sprite_state_id state) {
+    [[maybe_unused]] void float_overloads_are_reachable(neutrino::sprite_state_id state,
+                                                        neutrino::atlas_address picture) {
         neutrino::draw_point(neutrino::render_pos{1.5f, 2.5f});
         neutrino::draw_line(neutrino::render_pos{0.5f, 0.f}, {5.f, 5.f});
         neutrino::draw_rect(neutrino::render_rect{0.5f, 0.5f, 4.f, 4.f});
@@ -45,6 +50,8 @@ namespace {
         neutrino::draw_circle(neutrino::render_pos{8.f, 8.f}, 3.5f);
         neutrino::draw_circle_fill(neutrino::render_pos{8.f, 8.f}, 3.5f, sdlpp::colors::red);
         neutrino::draw_sprite(neutrino::render_pos{1.5f, 2.5f}, state);
+        neutrino::draw_picture(neutrino::render_pos{1.5f, 2.5f}, picture);
+        neutrino::draw_picture(neutrino::render_rect{0.5f, 0.5f, 4.f, 4.f}, picture, neutrino::fit::centre);
         const neutrino::render_pos a{0.5f, 0.5f};
         const neutrino::render_pos b{5.5f, 5.5f};
         neutrino::draw_line_aa(a, b, sdlpp::colors::red);

@@ -794,35 +794,55 @@ old scene's canvas does it).
 
 ### 2.13 Quads
 
+A picture of a registered atlas, named by its `atlas_address`, placed at a point or fitted
+into a rectangle (render_model.md R50). Nothing here uses the sprite layer's words.
+
 ```cpp
 // flip_mode (flip_mode.hh): bit flags none, horizontal, vertical, diagonal (tiles)
-struct quad_params {                         // today's sprite_draw_params plus tint and crop
+// insets (geometry_types.hh): left, top, right, bottom
+struct quad_params {
     float     scale{1.0f};
     flip_mode flip{};
     float     rotation_degrees{0.0f};
     color     tint{colors::white};           // colour and alpha, this call only
-    insets    crop{};                        // source inset, in picture pixels
+    insets    crop{};                        // pixels taken off the picture's own edges
 };
 enum class fit : std::uint8_t { stretch, aspect, centre };
 
-void draw_sprite(point position, atlas_address picture, const quad_params& = {});
-void draw_picture(const rect& dst, atlas_address picture, flip_mode = flip_mode::none, fit = fit::stretch);
+void draw_picture(point position, atlas_address picture, const quad_params& = {});
+void draw_picture(const rect& dst, atlas_address picture, fit = fit::stretch, const quad_params& = {});
+// + render_pos / render_rect forms
 ```
 
-Placement rules — all exist in `draw.cc` today and are kept:
+Placement rules — the sprite path's in `draw.cc`, kept, and shared with it:
 
-- `position` is the picture's **pivot**, snapped to whole pixels.
-- Scale and rotation are about the pivot; flip mirrors the pivot with the picture.
-- A diagonal flip (tiles) goes through textured geometry.
+- At a point, `position` is the picture's **top-left**, snapped to whole pixels. Pictures
+  have no pivot until the sprite redesign gives them one (sprite plan D9); its default will
+  be the top-left, so nothing moves then.
+- Scale and rotation are about that point; flip mirrors it with the picture, so a
+  horizontally flipped picture lies to the left of the point.
+- In a rectangle, `fit` sets the size: `stretch` fills it; `aspect` takes the largest size
+  inside with the proportions kept, centred; `centre` keeps the picture's own size,
+  centred, and overflows a smaller rectangle. A `scale` other than 1 fails. Rotation turns
+  about the rectangle's centre; flip mirrors inside the picture's box; a diagonal flip fits
+  the picture with its axes swapped. The exact-integer `stretch` path is the seam-free one
+  tilemaps use.
+- A diagonal flip (tiles) goes through textured geometry (Tiled: diagonal first, then
+  horizontal, then vertical).
 - At 0° rotation the result is byte-identical to the unrotated path.
-- `tint` modulates colour and alpha for this call only.
-- `crop` insets the source; the destination size follows the cropped source.
-- `draw_picture` fills a rectangle: `stretch`; `aspect` (fit inside, keep the ratio);
-  `centre` (no scaling). The exact-integer `stretch` path is the seam-free one tilemaps use.
+- `tint` modulates colour and alpha for this call only. On a premultiplied source it scales
+  colour as well as alpha — one helper, shared with `draw_texture` and `draw_texture_quad`.
+- `crop` takes pixels off the picture's own edges, before the flip, and leaves the rest
+  where it would have been drawn; a crop that leaves nothing draws nothing. A picture
+  sliding in is a crop plus the inset added to the point.
+- An invalid address (an `atlas_id` never minted) draws nothing; an atlas that is not
+  registered, an index out of range, a non-positive or non-finite scale, a non-finite
+  rotation, a negative inset or an unknown `fit` fail ENFORCE. A rectangle with no area
+  draws nothing.
 - A quad's source may also be a texture and a source rect — a layer, a canvas — not only an
-  atlas picture (the Doom melt, §4.1).
+  atlas picture (the Doom melt, §4.1): that is `draw_texture`, unchanged.
 - The blend mode comes from the painter state, its form from the picture's alpha mode
-  (§2.8). `tint` on a premultiplied source scales colour as well as alpha.
+  (§2.8).
 
 ### 2.14 Inspection
 
@@ -1677,7 +1697,7 @@ not (five 1080p layers ≈ 30 ms); the tests use small sizes.
 | render targets created wherever they are needed; nothing reuses them | layer targets and canvases from the internal `texture_allocator` (§3.3) |
 | `blend_mode`: neutrino's own enum, mapped to SDL's internally (R34); the presets; each texture its own blend | the painter's blend for every draw, five operations, SDL's form from the source's alpha mode (R49); `custom_blend` deferred (R48) |
 | `get_renderer()` public (`application.hh`, `draw.hh`, `globals.hh`) | hidden |
-| `sprite_draw_params`: no tint, crop or fit | `quad_params` and `draw_picture` |
+| `sprite_draw_params`: no tint, crop or fit | `quad_params` and `draw_picture` (done, RM1 step 6); `sprite_draw_params` stays with the old sprite layer |
 | `world_compositor`, `render_layer`, `layer_view`, `world_renderer`, `sprite_batch` camera mode | redesigned on the painter in RM2 |
 | `register_atlas` / `unregister_atlas` public; CPU pages dropped after upload | internal registration; CPU pages kept (RM6) |
 | no handler for the three render events | §3.9 (RM6) |
@@ -1841,7 +1861,12 @@ painter, so there are no scene painters to build.
    wrappers, a wrapper reading `below()`). Transitions over the old scene's last frame
    come with RM5.
 6. **Quads.** `quad_params` with tint and crop; `draw_picture` with the fit modes; every
-   placement rule of §2.13. Independent of the painter; may go first.
+   placement rule of §2.13. Independent of the painter; may go first. *Done (2026-12-04):*
+   `draw_picture` at a point and in a rectangle, `quad_params`, `fit`, `insets`; the
+   premultiplied tint shared with `draw_texture` and `draw_texture_quad`; tests in
+   `test/video/test_draw_picture.cc` (each rule read back from a target, and parity with
+   the sprite path). The software renderer cannot show a diagonal swap (render_model.md
+   R50), so for diagonal flips the tests check where the picture lands.
 
 *Tests:*
 

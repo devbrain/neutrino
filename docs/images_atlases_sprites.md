@@ -255,7 +255,7 @@ Rules:
 | `register_atlas(image_atlas&&, atlas_texture_format = automatic)` | **Consumes** the CPU atlas: uploads every page and moves the placement table into the registry, **under the atlas's existing `atlas_id`** (returned for convenience). Every address taken from the atlas during loading becomes drawable; nothing is repacked. |
 | `unregister_atlas(atlas_id)` | Releases the atlas's textures and placements. |
 | `picture_size(atlas_id, i)` | A picture's size after upload (before upload: `image_atlas::picture_size`). |
-| `draw_sprite(pos, atlas_address)` *(planned)* | `registry.get(atlas, picture_idx)` → `{page texture, rect}`: one hash lookup by atlas id, then two indexed reads. |
+| `draw_picture(point / rect, atlas_address, …)` | Draws one picture (`video/draw.hh`, render_model.md R50): `registry.get(atlas, picture_idx)` → `{page texture, rect}`, one hash lookup by atlas id, then two indexed reads. |
 
 - **One handle per atlas, pages internal.** The registry is
   `unordered_map<atlas_id, gpu_texture_atlas>`; a `gpu_texture_atlas` holds the page
@@ -265,8 +265,9 @@ Rules:
   anything, so the rects live there for the life of the atlas, and one query returns
   texture and rect together. Because the address is an index, the registry rejects an
   out-of-range or stale address, and an atlas could be reloaded under the same id.
-- Drawing an address whose atlas is not registered (yet, or any more) fails through
-  `DRAW_CHECK`, like any other bad draw *(planned)*.
+- Drawing an address whose atlas is not registered (yet, or any more), or whose index is
+  out of range, fails ENFORCE at the call; an invalid address (an `atlas_id` never minted)
+  is "no picture" and draws nothing.
 
 ### 3.5 Sprite sheet and visuals — `video/sprite/sprite_sheet.hh` (current; replaced by §9)
 

@@ -120,44 +120,55 @@ leaves the page's colour and alpha mod set to the last vertex colour (`SDL_rende
 
 ### 3.2 Quads — placing a picture
 
-A quad is a picture from an atlas placed at a position. Its parameters:
+A quad is a picture from an atlas placed at a point or fitted into a rectangle (R50). Its
+parameters:
 
 ```cpp
 // flip_mode (flip_mode.hh): bit flags none, horizontal, vertical, diagonal (tiles) (R35)
+// insets (geometry_types.hh): left, top, right, bottom
 
-struct quad_params {                  // today's sprite_draw_params + tint and crop
+struct quad_params {
     float     scale{1.0f};
     flip_mode flip{};
     float     rotation_degrees{0.0f};
     color     tint{colors::white};    // colour + alpha modulation, this call only
-    insets    crop{};                 // source inset in picture pixels
+    insets    crop{};                 // pixels taken off the picture's own edges
 };
 enum class fit : std::uint8_t { stretch, aspect, centre };
 
-void draw_sprite(point position, atlas_address picture, const quad_params& = {});
-void draw_picture(const rect& dst, atlas_address picture, flip_mode = flip_mode::none, fit = fit::stretch);
+void draw_picture(point position, atlas_address picture, const quad_params& = {});
+void draw_picture(const rect& dst, atlas_address picture, fit = fit::stretch, const quad_params& = {});
+// + render_pos / render_rect forms
 ```
 
 The blend mode comes from the painter state (§3.3; a per-call parameter is O8).
 
-Placement rules (moved here from the sprite plan's D11; all exist in `draw.cc` today and
-are preserved):
+Placement rules (the sprite path's in `draw.cc`, kept; the two share the code):
 
-- `position` is the picture's **pivot** (D9: per-picture default, per-frame override),
-  snapped to whole pixels.
-- Scale and rotation are about the pivot; flip mirrors the pivot with the picture.
+- At a point, `position` is the picture's **top-left**, snapped to whole pixels. Pictures
+  have no pivot yet: it waits for the sprite redesign (sprite plan D9). When they get one,
+  the point becomes the pivot, which defaults to the top-left, so nothing moves.
+- Scale and rotation are about that point; flip mirrors it with the picture, so a
+  horizontally flipped picture lies to the left of the point.
+- In a rectangle, `fit` sets the size: `stretch` fills it; `aspect` takes the largest size
+  inside it with the proportions kept, centred; `centre` keeps the picture's own size,
+  centred, and overflows a smaller rectangle. A `scale` other than 1 fails ENFORCE.
+  Rotation turns about the rectangle's centre; flip mirrors inside the picture's box; a
+  diagonal flip fits the picture with its axes swapped. The exact-integer `stretch` path is
+  the seam-free one tilemaps use (warlords's portraits and shields need the fit modes).
 - Diagonal flip (tiles) goes through textured geometry.
 - Rotation is byte-identical to the unrotated path at 0°.
-- `tint` modulates colour and alpha for this call only.
-- `crop` insets the source; the destination size follows the cropped source (brix's six
-  `draw_tile_*` variants).
-- `draw_picture(dst, address, flip, fit)` fills a destination rect: `stretch`, `aspect`
-  (fit inside, keep ratio), `centre` (no scaling). The exact-integer `stretch` path is the
-  seam-free one tilemaps use (warlords's portraits and shields need the fit modes).
+- `tint` modulates colour and alpha for this call only; on a premultiplied source it scales
+  the colour as well (R49).
+- `crop` takes pixels off the picture's own edges, before the flip, and leaves the rest
+  where it would have been drawn; a crop that leaves nothing draws nothing. brix's six
+  `draw_tile_*` variants are crops: the "shrinked" ones as they are, the sliding ones
+  (`offset_right`, `offset_up`) a crop plus the inset added to the point.
 - Every engine studied has tint; warlords needs colour/alpha mod and the fit modes.
 
 A quad's source may also be a texture plus a source rect — a layer or an explicit
-painter's result — not only an atlas picture (the Doom melt, §6.1).
+painter's result — not only an atlas picture (the Doom melt, §6.1); `draw_texture` /
+`texture_draw_params` cover that and stay as they are.
 
 ### 3.3 Painter state
 
@@ -1947,6 +1958,34 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   pixels (a saved PNG would have dark edges, and `from_image(t.to_image())` would be
   wrong).
 
+- **R50 — Quads in picture words** (2026-12-04; amends §3.2, painter.md §2.13 and sprite
+  plan D17; RM1 step 6). The painter draws an atlas picture with one name,
+  `draw_picture`, at a point or fitted into a rectangle, with the painter's own
+  `quad_params` (scale, flip, rotation, tint, crop). Nothing in it uses the sprite layer's
+  words: `sprite_draw_params` stays with the old sprite layer and is not an alias of
+  `quad_params`. At a point the point is the picture's top-left (pivots wait for the sprite
+  redesign); in a rectangle `fit` sets the size, a `scale` other than 1 fails ENFORCE and
+  rotation turns about the rectangle's centre. `crop`, an `insets`, leaves what remains in
+  place. `fit::aspect` centres; `fit::centre` overflows a smaller rectangle. An invalid
+  address draws nothing; an atlas that is not registered, or an index out of range, fails
+  ENFORCE. `register_atlas` stays public until `atlas_cache` exists (RM6 hides it). The
+  premultiplied tint (R49) is one helper shared with `draw_texture` and
+  `draw_texture_quad`; `texture_draw_params` is unchanged.
+
+  *Why:* the sprite layer is about to be rethought (P3.7), so the painter's API must not
+  borrow its words (visual, origin, sheet, frame); *picture* and *address* are the atlas's
+  reserved words (images_atlases_sprites.md §2). One name with a point or a rectangle
+  mirrors `draw_texture`. An in-place crop keeps rotation and flip consistent with the
+  uncropped picture, and a slide is a crop plus an offset. Considered:
+  `draw_sprite(point, atlas_address)` (the earlier plan), `picture_draw_params`, two names
+  (`draw_picture` / `draw_picture_in`), a crop that moves the rest to the point, clipping
+  `fit::centre` to the rectangle, a smaller parameter struct for the rectangle form.
+
+  *Found while testing:* SDL's software renderer turns an axis-aligned, uniformly coloured
+  quad drawn as geometry back into a plain copy (`SDL_SW_RenderGeometryRaw`, SDL_render.c),
+  keeping only its top-left and bottom-right texture coordinates, so it draws a diagonal
+  flip unswapped — for sprites and tiles as well. GPU renderers are not affected.
+
 **Proposed, not yet agreed:**
 
 - **R7** — superseded by R37: the free functions draw with the one painter; there is no
@@ -2087,7 +2126,8 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
      existing test pixel-identical, except where R49 changes pixels on purpose.
   5. *Custom compositors* — `set_compositor` / `get_compositor`, `composition`, wrapping.
   6. *Quads* — tint, crop and `draw_picture` with the fit modes; independent of the
-     painter, so it may go first. Preserve every placement rule of §3.2.
+     painter, so it may go first. Preserve every placement rule of §3.2. *Status
+     2026-12-04:* done (R50).
 
   Tests: [`painter.md`](painter.md) §5, RM1. Exit: tutorials, demos, simplex and the games
   draw unchanged on their canvases (±1 on blended pixels in overlays, one copy per visible

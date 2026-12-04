@@ -33,6 +33,17 @@ namespace neutrino {
     using circle = sdlpp::circle<int>;  ///< A circle with integer centre and radius in pixels. sdlpp-ok
     using dim = sdlpp::size<int>;       ///< An integer size (width, height) in pixels. sdlpp-ok
 
+    /// @brief Pixels taken off each edge of a rectangle: `{.left = 4}` cuts the leftmost four
+    ///        columns. quad_params::crop uses it on a picture.
+    struct insets {
+        int left = 0;
+        int top = 0;
+        int right = 0;
+        int bottom = 0;
+
+        friend constexpr bool operator==(const insets&, const insets&) = default;
+    };
+
     /// @brief An untyped 2D float point -- for raw coordinate plumbing (window/render mapping,
     ///        parallax factors) where no strong coordinate type applies.
     using fpoint = sdlpp::point<float>; // sdlpp-ok

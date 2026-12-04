@@ -50,6 +50,7 @@ add_executable(neutrino_tests
         video/test_sprite_animation.cc
         video/test_sprite_state.cc
         video/test_draw.cc
+        video/test_draw_picture.cc
         video/test_color.cc
         video/test_palette.cc
         video/test_image_builder.cc
