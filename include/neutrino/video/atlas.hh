@@ -11,4 +11,5 @@
 
 #include <neutrino/video/atlas/atlas_id.hh>
 #include <neutrino/video/atlas/image_atlas.hh>
+#include <neutrino/video/atlas/picture_loader.hh>
 #include <neutrino/video/atlas/texture_atlas.hh>

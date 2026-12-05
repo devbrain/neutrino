@@ -261,13 +261,30 @@ Here, the caller derives `rect` from two projected world corners, guaranteeing t
 
 ### Atlas pictures
 
-A **picture** is one entry of a registered atlas, named by its `atlas_address`. `draw_picture()` puts it on screen without a sprite sheet, either at a point or fitted into a rectangle:
+A **picture** is one entry of a registered atlas, named by its `atlas_address`. `draw_picture()` puts it on screen without a sprite sheet, either at a point or fitted into a rectangle.
+
+One image becomes a picture in one call. `load_picture()` (`<neutrino/video/atlas/picture_loader.hh>`) decodes it, packs it into an atlas of its own and uploads it:
+
+```cpp
+const neutrino::atlas_address logo = neutrino::load_picture(bytes);   // or a file path
+```
+
+- The picture is filtered linearly when drawn at another size, like every atlas. Pass `texture_filter::nearest` for pixel art: `load_picture(bytes, atlas_texture_format::automatic, texture_filter::nearest)`.
+- Each call uploads a new atlas; nothing is cached by path.
+- The atlas stays until `unregister_atlas(logo.atlas)`.
+- An image that cannot be read or decoded throws.
+
+`load_picture()` is shorthand for these three steps, which you write yourself to put several pictures in one atlas (`build_atlas` also takes an `image_bank`):
 
 ```cpp
 neutrino::image_atlas atlas = neutrino::build_atlas(neutrino::load_image(bytes));
 const neutrino::atlas_address logo = atlas.address(0);   // valid before the upload
 neutrino::register_atlas(std::move(atlas));               // uploads it; the address now draws
+```
 
+Drawing it:
+
+```cpp
 // At a point: the picture's top-left at (x, y); scale and rotation work about that point.
 neutrino::draw_picture(neutrino::point{x, y}, logo);
 neutrino::draw_picture(neutrino::point{x, y}, logo,

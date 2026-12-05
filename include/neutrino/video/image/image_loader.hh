@@ -52,6 +52,8 @@ namespace neutrino {
      * @return The decoded surface (ownership transferred to the caller).
      * @throws std::runtime_error carrying the decoder error if the file cannot
      *         be opened or decoded.
+     * @see load_picture() in video/atlas/picture_loader.hh, to load an image straight into a
+     *      picture ready for draw_picture().
      */
     [[nodiscard]] inline image load_image(const std::filesystem::path& pth) {
         auto v = sdlpp::image::load(pth); // sdlpp-ok: implementation
@@ -72,6 +74,8 @@ namespace neutrino {
      * @return The decoded surface (ownership transferred to the caller).
      * @throws std::runtime_error carrying the decoder error if the bytes cannot
      *         be decoded.
+     * @see load_picture() in video/atlas/picture_loader.hh, to load an image straight into a
+     *      picture ready for draw_picture().
      */
     [[nodiscard]] inline image load_image(std::span <const uint8_t> data) {
         auto v = sdlpp::image::load(data); // sdlpp-ok: implementation

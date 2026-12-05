@@ -168,6 +168,11 @@ Rules:
 
 `load_atlas(bytes, decoder, opts)` = decode + `build_atlas`.
 
+`load_picture(path | bytes, format, filter)` = `load_image` + `build_atlas` + `register_atlas`,
+returning picture 0 of the new atlas (`atlas/picture_loader.hh`, done 2026-12-04). It is one
+image straight to something `draw_picture` draws. It is not in `image_loader.hh` because it
+needs `atlas/` and `texture/`, which sit above `image/` (`docs/video_module.md`).
+
 ### 3.3 Atlas — `video/atlas/`
 
 ```cpp
@@ -329,6 +334,7 @@ releases them in dependency order: **states → animations → sheets → textur
 |---|---|
 | One PNG with a uniform grid of sprites | `sprite_def_builder().from_file(…).with_grid(…)` → `acquire_sprite` |
 | A PNG + Aseprite JSON | `sprite_def_builder::from_aseprite_json(…)` → `acquire_sprite` |
+| One image to draw as it is (a title picture, a backdrop) | `load_picture` → `draw_picture` |
 | A custom file with one picture | a parser using `image_builder` → `image` → `from_surface` in a `sprite_def` |
 | A custom file with many pictures | an `image_bank_decoder` → `load_atlas` → `register_sprite_sheet` per page; pivots from the decoder's side table |
 | An indexed sheet in several colourways | `build_atlas(bank, indexed8)` once, `with_palette` per colourway |
@@ -384,6 +390,7 @@ Status: **done** = in the working tree, **planned** = agreed, not yet applied,
 | frame-image draft (`indexed_image`, `rgba_image`, `frame<T>`, `*_frames`, `decoded_frames`, `to_*_image`, `frame_image.hh`) | `image` + `image_builder` + `image_bank` | planned |
 | `atlas_decoder` | `image_bank_decoder` | planned |
 | `load_image_atlas` | `load_atlas` | planned |
+| `register_atlas(build_atlas(load_image(…)))` for one picture | `load_picture(path \| bytes, format, filter)` → `atlas_address`, in `atlas/picture_loader.hh` | done |
 | `atlas_output` (draft) | `atlas_texture_format` | planned |
 | `gpu_texture_atlas_id` (one page) | `atlas_id`: one per atlas, minted by `build_atlas`; the per-page `atlas_texture_id` is dropped | done in the registry (uncommitted); sprite layer still to port |
 | `register_atlas(const image_atlas_old&, format)` → id | `register_atlas(image_atlas&&, format)`: consumes the atlas, keeps textures + placements under its id | done (uncommitted) |
@@ -414,6 +421,12 @@ Status: **done** = in the working tree, **planned** = agreed, not yet applied,
    `image_sink`, `image_decode_result` and `register_image_decoder` to a separate
    `video/codec.hh` would leave `image_loader.hh` as `load_image`, `image_bank_decoder`,
    `load_atlas`.
+   - Note (2026-12-04): `load_atlas` returns an `image_atlas`, which lives in `atlas/`.
+     `image/` sits below `atlas/` and may not include it, so `load_atlas` cannot be in
+     `image_loader.hh`.
+   - `atlas/picture_loader.hh` holds `load_picture` and could hold `load_atlas` too.
+   - `image_bank_decoder` returns an `image_bank`, which is in `image/`, so it can stay in
+     `image_loader.hh`.
 
 ---
 

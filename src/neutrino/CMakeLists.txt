@@ -273,9 +273,11 @@ neutrino_subsystem(video_atlas DIR video/atlas
     PUBLIC
         atlas_id.hh
         image_atlas.hh
+        picture_loader.hh
         texture_atlas.hh
     PRIVATE
         image_atlas.cc
+        picture_loader.cc
         shelf_packer.hh
         texture_atlas.cc
         texture_registry.cc

@@ -10,7 +10,7 @@ keep them there (2026-12-04).
 | *(root)* | Value types every layer shares; the device | `color.hh`, `blend_mode.hh`, `flip_mode.hh`, `alpha_mode.hh`, `line_style.hh`, `device.hh` (renderer, window, fullscreen, render size, pixel snap, coordinate mapping, `draw_failure_count`, `trim_texture_pool`) |
 | `image/` | CPU pixels | `image`, `image_builder`, `image_bank`, `image_bank_builder`, `image_loader`, `palette`, `bitmask` |
 | `texture/` | GPU pixels | `texture`, `texture_pool_stats`, `screenshot` |
-| `atlas/` | Pictures packed into pages, their addresses, their upload | `atlas_id`, `image_atlas`, `texture_atlas` (`register_atlas`) |
+| `atlas/` | Pictures packed into pages, their addresses, their upload | `atlas_id`, `image_atlas`, `texture_atlas` (`register_atlas`), `picture_loader` (`load_picture`: one image to a drawable picture) |
 | `painter/` | The painter: its state, the draw calls, a scene's layers and compositor | `painter_state`, `primitives`, `draw_texture`, `draw_picture`, `layer_id`, `layer_ops`, `layer_settings`, `layer_style`, `composition` |
 | `text/` | Fonts, glyph atlases, text layout | `font`, `glyph_atlas`, `glyph_mapping`, `text_layout` |
 | `sprite/` | The sprite layer (to be redesigned, P3.7), and `draw_sprite` | `sprite_*`, `draw_sprite`, `atlas_loader`; for now also the asset-cache pieces sprite and world share: `image_identity`, `render_bundle` |
