@@ -80,4 +80,8 @@ namespace neutrino {
      * @throws std::runtime_error when @p atlas is not registered or @p picture_idx is out of range.
      */
     [[nodiscard]] NEUTRINO_EXPORT dim picture_size(atlas_id atlas, std::size_t picture_idx);
+
+    [[nodiscard]] inline dim picture_size(const atlas_address& addr) {
+        return picture_size(addr.atlas, addr.picture_idx);
+    }
 }
