@@ -795,12 +795,17 @@ old scene's canvas does it).
 ### 2.13 Quads
 
 A picture of a registered atlas, named by its `atlas_address`, placed at a point or fitted
-into a rectangle (render_model.md R50). Nothing here uses the sprite layer's words.
+into a rectangle (render_model.md R50), held by its pivot (R51). Nothing here uses the
+sprite layer's words.
 
 ```cpp
 // flip_mode (flip_mode.hh): bit flags none, horizontal, vertical, diagonal (tiles)
 // insets (geometry_types.hh): left, top, right, bottom
+// anchor: a point of a picture -- anchor::fraction(x, y), anchor::pixel(x, y), or one of
+// top_left, top_centre, top_right, centre_left, centre, centre_right, bottom_left,
+// bottom_centre, bottom_right
 struct quad_params {
+    std::optional<anchor> pivot{};           // unset: the picture's own (top-left until D9)
     float     scale{1.0f};
     flip_mode flip{};
     float     rotation_degrees{0.0f};
@@ -816,17 +821,20 @@ void draw_picture(const rect& dst, atlas_address picture, fit = fit::stretch, co
 
 Placement rules — the sprite path's in `sprite/draw_sprite.cc`, kept, and shared with it through `painter/draw_common.cc`:
 
-- At a point, `position` is the picture's **top-left**, snapped to whole pixels. Pictures
-  have no pivot until the sprite redesign gives them one (sprite plan D9); its default will
-  be the top-left, so nothing moves then.
-- Scale and rotation are about that point; flip mirrors it with the picture, so a
-  horizontally flipped picture lies to the left of the point.
-- In a rectangle, `fit` sets the size: `stretch` fills it; `aspect` takes the largest size
-  inside with the proportions kept, centred; `centre` keeps the picture's own size,
-  centred, and overflows a smaller rectangle. A `scale` other than 1 fails. Rotation turns
-  about the rectangle's centre; flip mirrors inside the picture's box; a diagonal flip fits
-  the picture with its axes swapped. The exact-integer `stretch` path is the seam-free one
-  tilemaps use.
+- The picture is held by its **pivot**: a point of the whole picture, before crop, flip,
+  scale and rotation, as a fraction of its size or in its own pixels, possibly outside it.
+  Unset, it is the picture's own pivot: the top-left until pictures carry one (sprite plan
+  D9).
+- At a point, the pivot lands on `position`, snapped to whole pixels. In a rectangle, `fit`
+  places the picture and the pivot is where that puts it: `stretch` fills the rectangle;
+  `aspect` takes the largest size inside with the proportions kept, centred; `centre` keeps
+  the picture's own size, centred, and overflows a smaller rectangle.
+- Scale and rotation work about the pivot in both forms; in a rectangle the scale
+  multiplies the fitted size. Flip mirrors the picture and carries the pivot with it: at a
+  point the picture swings round it (held by its top-left, a horizontally flipped picture
+  lies to the left of the point); in a rectangle it stays in its box. A diagonal flip fits
+  the picture with its axes swapped. Unscaled, the exact-integer `stretch` path is the
+  seam-free one tilemaps use.
 - A diagonal flip (tiles) goes through textured geometry (Tiled: diagonal first, then
   horizontal, then vertical).
 - At 0° rotation the result is byte-identical to the unrotated path.
@@ -837,7 +845,7 @@ Placement rules — the sprite path's in `sprite/draw_sprite.cc`, kept, and shar
   sliding in is a crop plus the inset added to the point.
 - An invalid address (an `atlas_id` never minted) draws nothing; an atlas that is not
   registered, an index out of range, a non-positive or non-finite scale, a non-finite
-  rotation, a negative inset or an unknown `fit` fail ENFORCE. A rectangle with no area
+  rotation or pivot, a negative inset or an unknown `fit` fail ENFORCE. A rectangle with no area
   draws nothing.
 - A quad's source may also be a texture and a source rect — a layer, a canvas — not only an
   atlas picture (the Doom melt, §4.1): that is `draw_texture`, unchanged.

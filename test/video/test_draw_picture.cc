@@ -1,8 +1,9 @@
 //
-// draw_picture: an atlas picture at a point (top-left at the point; scale, rotation and flip
-// about it) or fitted into a rectangle (stretch, aspect, centre; flip inside the box, rotation
-// about the rectangle's centre), with tint and an in-place crop. Pixels are read back from an
-// offscreen target, so every placement rule is checked where it lands.
+// draw_picture: an atlas picture held by its pivot (unset: the top-left), at a point (the pivot
+// on the point) or fitted into a rectangle (stretch, aspect, centre; the pivot where the fit puts
+// it, flip inside the box). Scale and rotation work about the pivot in both forms; flip carries
+// it along. Tint, and an in-place crop. Pixels are read back from an offscreen target, so every
+// placement rule is checked where it lands.
 //
 // The software renderer the tests run on turns an axis-aligned quad drawn as geometry back into
 // a plain copy (SDL_SW_RenderGeometryRaw in SDL_render.c), keeping only its top-left and
@@ -276,6 +277,85 @@ TEST_SUITE("neutrino::video::draw_picture") {
         }
     }
 
+    TEST_CASE("the pivot holds the picture: on the point, and scale, rotation and flip work about it") {
+        test::test_application app("draw_picture pivot");
+        const atlas_address picture = make_picture();
+
+        SUBCASE("the named anchors are fractions of the picture") {
+            static_assert(anchor::top_left == anchor::fraction(0.0f, 0.0f));
+            static_assert(anchor::centre == anchor::fraction(0.5f, 0.5f));
+            static_assert(anchor::bottom_centre == anchor::fraction(0.5f, 1.0f));
+            static_assert(anchor::pixel(1.0f, 3.0f).units() == anchor::unit::pixel);
+        }
+        SUBCASE("unset, it is the top-left") {
+            const image unset = drawn([&] { draw_picture(point{8, 8}, picture, {.rotation_degrees = 30.0f}); });
+            const image top_left = drawn([&] {
+                draw_picture(point{8, 8}, picture, {.pivot = anchor::top_left, .rotation_degrees = 30.0f});
+            });
+            CHECK(same_frames(unset, top_left));
+        }
+        SUBCASE("a fraction: the picture's centre lands on the point") {
+            const image frame = drawn([&] { draw_picture(point{16, 16}, picture, {.pivot = anchor::centre}); });
+            check_placed(frame, {4, 4}, [](int x, int y) { return point{14 + x, 14 + y}; });
+            CHECK(lit_count(frame) == 16);
+        }
+        SUBCASE("pixels: that point of the picture lands on the point") {
+            const image frame = drawn([&] {
+                draw_picture(point{16, 16}, picture, {.pivot = anchor::pixel(1.0f, 3.0f)});
+            });
+            check_placed(frame, {4, 4}, [](int x, int y) { return point{15 + x, 13 + y}; });
+        }
+        SUBCASE("scale grows the picture about it") {
+            const image frame = drawn([&] {
+                draw_picture(point{16, 16}, picture, {.pivot = anchor::centre, .scale = 2.0f});
+            });
+            check_placed(frame, {4, 4}, [](int x, int y) { return point{12 + 2 * x, 12 + 2 * y}; });
+            CHECK(lit_count(frame) == 64);
+        }
+        SUBCASE("rotation turns the picture about it") {
+            const image frame = drawn([&] {
+                draw_picture(point{16, 16}, picture, {.pivot = anchor::centre, .rotation_degrees = 90.0f});
+            });
+            check_placed(frame, {4, 4}, [](int x, int y) { return point{17 - y, 14 + x}; });
+            CHECK(lit_count(frame) == 16);
+        }
+        SUBCASE("a flip carries it along, as a point of the picture") {
+            const image off_centre = drawn([&] {
+                draw_picture(point{16, 16}, picture,
+                             {.pivot = anchor::pixel(1.0f, 0.0f), .flip = flip_mode::horizontal});
+            });
+            check_placed(off_centre, {4, 4}, [](int x, int y) { return point{16 - x, 16 + y}; });
+
+            const image centred = drawn([&] {
+                draw_picture(point{16, 16}, picture, {.pivot = anchor::centre, .flip = flip_mode::horizontal});
+            });
+            check_placed(centred, {4, 4}, [](int x, int y) { return point{17 - x, 14 + y}; });
+        }
+        SUBCASE("off the picture: the picture orbits it") {
+            const anchor beside = anchor::pixel(-4.0f, 0.0f);
+            const image still = drawn([&] { draw_picture(point{16, 16}, picture, {.pivot = beside}); });
+            check_placed(still, {4, 4}, [](int x, int y) { return point{20 + x, 16 + y}; });
+
+            const image turned = drawn([&] {
+                draw_picture(point{16, 16}, picture, {.pivot = beside, .rotation_degrees = 90.0f});
+            });
+            check_placed(turned, {4, 4}, [](int x, int y) { return point{15 - y, 20 + x}; });
+        }
+        SUBCASE("a diagonal flip carries it too, also off the picture") {
+            // Only where it lands: see "the software renderer" at the top of this file.
+            const atlas_address wide = make_picture({4, 2});
+            const image corner = drawn([&] {
+                draw_picture(point{16, 16}, wide, {.pivot = anchor::top_right, .flip = flip_mode::diagonal});
+            }); // the top-right becomes the bottom-left of the 2x4 result
+            CHECK(lit_box(corner, rect{16, 12, 2, 4}));
+
+            const image beside = drawn([&] {
+                draw_picture(point{16, 16}, wide, {.pivot = anchor::pixel(-4.0f, 0.0f), .flip = flip_mode::diagonal});
+            }); // 4 pixels left of the picture becomes 4 pixels above it
+            CHECK(lit_box(beside, rect{16, 20, 2, 4}));
+        }
+    }
+
     TEST_CASE("at a point, a picture lands where the sprite path puts a whole-picture visual") {
         test::test_application app("draw_picture and draw_sprite agree");
         image_atlas atlas = build_atlas(picture_image({4, 3}));
@@ -467,12 +547,41 @@ TEST_SUITE("neutrino::video::draw_picture") {
             });
             check_placed(frame, {4, 4}, [](int x, int y) { return point{11 - x, 8 + y}; });
         }
-        SUBCASE("rotation turns it about the rectangle's centre") {
-            const image frame = drawn([&] {
+        SUBCASE("rotation turns it about its pivot, the top-left unless given") {
+            const image by_default = drawn([&] {
                 draw_picture(rect{8, 8, 4, 4}, square, fit::stretch, {.rotation_degrees = 90.0f});
             });
-            check_placed(frame, {4, 4}, [](int x, int y) { return point{11 - y, 8 + x}; });
-            CHECK(lit_count(frame) == 16);
+            check_placed(by_default, {4, 4}, [](int x, int y) { return point{7 - y, 8 + x}; });
+            CHECK(lit_count(by_default) == 16);
+
+            const image centred = drawn([&] {
+                draw_picture(rect{8, 8, 4, 4}, square, fit::stretch,
+                             {.pivot = anchor::centre, .rotation_degrees = 90.0f});
+            });
+            check_placed(centred, {4, 4}, [](int x, int y) { return point{11 - y, 8 + x}; });
+            CHECK(lit_count(centred) == 16);
+        }
+        SUBCASE("scale grows it about its pivot, on top of the fit") {
+            const image by_default = drawn([&] {
+                draw_picture(rect{8, 8, 4, 4}, square, fit::stretch, {.scale = 2.0f});
+            });
+            check_placed(by_default, {4, 4}, [](int x, int y) { return point{8 + 2 * x, 8 + 2 * y}; });
+            CHECK(lit_count(by_default) == 64);
+
+            const image centred = drawn([&] {
+                draw_picture(rect{8, 8, 4, 4}, square, fit::stretch, {.pivot = anchor::centre, .scale = 2.0f});
+            });
+            check_placed(centred, {4, 4}, [](int x, int y) { return point{6 + 2 * x, 6 + 2 * y}; });
+            CHECK(lit_count(centred) == 64);
+        }
+        SUBCASE("a pivot in pixels is a point of the fitted picture") {
+            // Fitted at twice its size, picture pixel (1, 1) is at (10, 10): half a turn about it.
+            const image frame = drawn([&] {
+                draw_picture(rect{8, 8, 8, 8}, square, fit::stretch,
+                             {.pivot = anchor::pixel(1.0f, 1.0f), .rotation_degrees = 180.0f});
+            });
+            check_placed(frame, {4, 4}, [](int x, int y) { return point{10 - 2 * x, 10 - 2 * y}; });
+            CHECK(lit_box(frame, rect{4, 4, 8, 8}));
         }
         SUBCASE("a diagonal flip fits the picture with its axes swapped") {
             const image exact = drawn([&] {
@@ -540,7 +649,11 @@ TEST_SUITE("neutrino::video::draw_picture") {
                 CHECK_THROWS(draw_picture(point{8, 8}, a,
                                           {.rotation_degrees = std::numeric_limits <float>::infinity()}));
                 CHECK_THROWS(draw_picture(point{8, 8}, a, {.crop = {.left = -1}}));
-                CHECK_THROWS(draw_picture(rect{8, 8, 4, 4}, a, fit::stretch, {.scale = 2.0f}));
+                CHECK_THROWS(draw_picture(rect{8, 8, 4, 4}, a, fit::stretch, {.scale = 0.0f}));
+                CHECK_THROWS(draw_picture(point{8, 8}, a,
+                                          {.pivot = anchor::pixel(std::numeric_limits <float>::quiet_NaN(), 0.0f)}));
+                CHECK_THROWS(draw_picture(rect{8, 8, 4, 4}, a, fit::stretch,
+                                          {.pivot = anchor::fraction(0.0f, std::numeric_limits <float>::infinity())}));
                 CHECK_THROWS(draw_picture(rect{8, 8, 4, 4}, a, fit::stretch, {.crop = {.bottom = -1}}));
                 CHECK_THROWS(draw_picture(rect{8, 8, 4, 4}, a, static_cast <fit>(7)));
             }

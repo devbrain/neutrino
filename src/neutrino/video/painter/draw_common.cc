@@ -104,16 +104,24 @@ namespace neutrino::detail::drawing {
     }
 
     namespace {
+        // A coordinate in the picture's box, scaled: the box's edges land exactly on 0 and
+        // @p pixel_extent; a coordinate off the box (a pivot beside the picture) goes on past them.
         [[nodiscard]] float scaled_coordinate(
             float coordinate,
             float extent,
             float pixel_extent,
             float scale,
             bool snap) noexcept {
-            if (coordinate <= 0.0f) {
+            if (coordinate < 0.0f) {
+                return scaled_offset(coordinate, scale, snap);
+            }
+            if (coordinate == 0.0f) {
                 return 0.0f;
             }
-            if (coordinate >= extent) {
+            if (coordinate > extent) {
+                return pixel_extent + scaled_offset(coordinate - extent, scale, snap);
+            }
+            if (coordinate == extent) {
                 return pixel_extent;
             }
             return scaled_offset(coordinate, scale, snap);

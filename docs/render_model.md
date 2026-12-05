@@ -120,14 +120,23 @@ leaves the page's colour and alpha mod set to the last vertex colour (`SDL_rende
 
 ### 3.2 Quads — placing a picture
 
-A quad is a picture from an atlas placed at a point or fitted into a rectangle (R50). Its
-parameters:
+A quad is a picture from an atlas placed at a point or fitted into a rectangle (R50), held
+by its pivot (R51). Its parameters:
 
 ```cpp
 // flip_mode (flip_mode.hh): bit flags none, horizontal, vertical, diagonal (tiles) (R35)
 // insets (geometry_types.hh): left, top, right, bottom
 
+// A point of a picture: a fraction of its size, or its own pixels (R51).
+class anchor {
+    static anchor fraction(float x, float y);   // (0, 0) top-left, (1, 1) bottom-right
+    static anchor pixel(float x, float y);      // from the picture's top-left
+    static const anchor top_left, top_centre, top_right, centre_left, centre, centre_right,
+                        bottom_left, bottom_centre, bottom_right;
+};
+
 struct quad_params {
+    std::optional<anchor> pivot{};    // unset: the picture's own (top-left until D9)
     float     scale{1.0f};
     flip_mode flip{};
     float     rotation_degrees{0.0f};
@@ -145,17 +154,22 @@ The blend mode comes from the painter state (§3.3; a per-call parameter is O8).
 
 Placement rules (the sprite path's in `sprite/draw_sprite.cc`, kept; the two share `painter/draw_common.cc`):
 
-- At a point, `position` is the picture's **top-left**, snapped to whole pixels. Pictures
-  have no pivot yet: it waits for the sprite redesign (sprite plan D9). When they get one,
-  the point becomes the pivot, which defaults to the top-left, so nothing moves.
-- Scale and rotation are about that point; flip mirrors it with the picture, so a
-  horizontally flipped picture lies to the left of the point.
-- In a rectangle, `fit` sets the size: `stretch` fills it; `aspect` takes the largest size
-  inside it with the proportions kept, centred; `centre` keeps the picture's own size,
-  centred, and overflows a smaller rectangle. A `scale` other than 1 fails ENFORCE.
-  Rotation turns about the rectangle's centre; flip mirrors inside the picture's box; a
-  diagonal flip fits the picture with its axes swapped. The exact-integer `stretch` path is
-  the seam-free one tilemaps use (warlords's portraits and shields need the fit modes).
+- One rule for both forms (R51): the picture is held by its **pivot**, a point of the
+  whole picture (before crop, flip, scale and rotation), given as a fraction of its size or
+  in its own pixels, and possibly outside it. Unset, it is the picture's own pivot: the
+  top-left until pictures carry one (sprite plan D9), so nothing moved.
+- At a point, the pivot lands on `position`, snapped to whole pixels. In a rectangle, `fit`
+  places the picture first and the pivot is where that puts it.
+- Scale and rotation work about the pivot, in both forms; in a rectangle scale multiplies
+  the fitted size. Flip mirrors the picture and carries the pivot with it, as a point of the
+  picture: at a point the picture swings round the pivot (held by its top-left, a
+  horizontally flipped picture lies to the left of the point); in a rectangle it stays in
+  its box.
+- `fit::stretch` fills the rectangle; `aspect` takes the largest size inside it with the
+  proportions kept, centred; `centre` keeps the picture's own size, centred, and overflows
+  a smaller rectangle. A diagonal flip fits the picture with its axes swapped. Unscaled, the
+  exact-integer `stretch` path is the seam-free one tilemaps use (warlords's portraits and
+  shields need the fit modes).
 - Diagonal flip (tiles) goes through textured geometry.
 - Rotation is byte-identical to the unrotated path at 0°.
 - `tint` modulates colour and alpha for this call only; on a premultiplied source it scales
@@ -1985,6 +1999,37 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   quad drawn as geometry back into a plain copy (`SDL_SW_RenderGeometryRaw`, SDL_render.c),
   keeping only its top-left and bottom-right texture coordinates, so it draws a diagonal
   flip unswapped — for sprites and tiles as well. GPU renderers are not affected.
+
+- **R51 — Pictures turn about their pivot** (2026-12-05; amends R50, §3.2 and painter.md
+  §2.13). `quad_params` gains `std::optional<anchor> pivot`, first in the struct. An
+  `anchor` is a point of the whole picture, before crop, flip, scale and rotation: a
+  fraction of its size (`anchor::fraction`, and nine named anchors from `top_left` to
+  `bottom_right`) or its own pixels (`anchor::pixel`); any finite value, also outside the
+  picture. One rule for both forms: at a point the pivot lands on the point; in a rectangle
+  `fit` places the picture and the pivot is where that puts it. Scale and rotation work
+  about the pivot in both forms, so the rectangle form now takes a scale (on top of the
+  fit). Flip carries the pivot with the picture, which keeps R50's flips: at a point the
+  picture swings round it, in a rectangle it stays in its box. Unset, the pivot is the
+  picture's own: the top-left until D9 gives pictures one, so point-form draws do not
+  move. A rectangle's rotation now turns about the fitted picture's top-left unless a
+  pivot is given (`anchor::centre` gives R50's). A non-finite pivot fails ENFORCE. The
+  diagonal path no longer clamps an anchor to the picture's box, so a sprite origin
+  outside its visual lands right too.
+
+  *Why:* under R50 where a picture turned depended on the overload (its top-left at a
+  point, the rectangle's centre in a rectangle), the rectangle refused a scale, and
+  turning a picture about its centre took its size and a rectangle drawn around it.
+  LÖVE (`ox, oy`), XNA (`origin`) and raylib (`origin`) all hold a picture by one point
+  that rotation and scale work about. Fractions name the centre and the edges without the
+  picture's size; pixels name an authored hotspot, as D9's atlas pivots will. An optional
+  rather than a top-left default, so that once D9 lands an unset pivot means the
+  picture's own and an explicit one overrides it. Considered: a transform struct
+  (position, pivot, scale, rotation) apart from a look struct (flip, tint, crop), with the
+  rectangle form as layout only; a pivot at a point only, with the rectangle form taking
+  no rotation; fractions only (cocos) or pixels only (LÖVE, XNA); a centre default
+  (Godot, cocos), which moves every point-form draw; per-axis scale now (it can be added
+  later without breaking `.scale = 2.0f`).
+
 
 **Proposed, not yet agreed:**
 

@@ -56,7 +56,7 @@ flowchart TD
 | [`color`, `fcolor`, `colors`](pathname:///api/) | `<neutrino/video/color.hh>` | Colour values | `color` is 8-bit RGBA, `fcolor` float RGBA; `colors::` is the named X11 palette. Plain values, freely copied.
 | [`draw_*`](pathname:///api/) | `<neutrino/video/painter.hh>` | Immediate-mode primitives, textures and atlas pictures (`draw_sprite` comes with `<neutrino/video/sprite.hh>`) | Free functions submitting directly to `get_renderer()` in call order. |
 | [`sprite_draw_params`](pathname:///api/) | `<neutrino/video/sprite/draw_sprite.hh>` | Draw transform | Value struct: `.scale`, `.flip`, and `.rotation_degrees`. |
-| [`draw_picture`, `quad_params`, `fit`](pathname:///api/) | `<neutrino/video/painter/draw_picture.hh>` | An atlas picture | Draws one picture of a registered atlas, by its `atlas_address`, at a point or fitted into a rectangle; `quad_params` adds tint and crop to scale, flip and rotation. |
+| [`draw_picture`, `quad_params`, `fit`](pathname:///api/) | `<neutrino/video/painter/draw_picture.hh>` | An atlas picture | Draws one picture of a registered atlas, by its `atlas_address`, at a point or fitted into a rectangle; `quad_params` holds the pivot it is held by, scale, flip, rotation, tint and crop. |
 | [`draw_layer`](pathname:///api/) | `<neutrino/video/world/sprite_batch.hh>` | Coarse ordering band | Strongly-typed integer wrapper sorting categories before continuous depth. |
 | [`sprite_batch`](pathname:///api/) | `<neutrino/video/world/sprite_batch.hh>` | Depth-sorted draw sink | Collects sprite visuals and states, sorts back-to-front, projects through a camera, and flushes. |
 | [`camera`](pathname:///api/) | `<neutrino/video/world/camera.hh>` | 2D look-at camera | Defines viewport center (`target`), `zoom`, and parallax origin (`parallax_rest`). |
@@ -285,21 +285,25 @@ neutrino::register_atlas(std::move(atlas));               // uploads it; the add
 Drawing it:
 
 ```cpp
-// At a point: the picture's top-left at (x, y); scale and rotation work about that point.
+// At a point: the picture's top-left at (x, y).
 neutrino::draw_picture(neutrino::point{x, y}, logo);
+
+// Held by its centre instead: centred on (x, y), and it zooms and turns about its centre.
 neutrino::draw_picture(neutrino::point{x, y}, logo,
-                       {.scale = 2.0f, .rotation_degrees = 30.0f, .tint = neutrino::colors::red});
+                       {.pivot = neutrino::anchor::centre, .scale = 2.0f, .rotation_degrees = 30.0f,
+                        .tint = neutrino::colors::red});
 
 // Fitted into a rectangle: stretch (the default), aspect (proportions kept, centred) or
 // centre (its own size, centred; it may overflow a smaller rectangle).
 neutrino::draw_picture(neutrino::rect{0, 0, 320, 200}, logo, neutrino::fit::aspect);
 ```
 
-`quad_params` holds `scale`, `flip`, `rotation_degrees`, `tint` and `crop`:
+`quad_params` holds `pivot`, `scale`, `flip`, `rotation_degrees`, `tint` and `crop`:
 
-- **flip** mirrors the picture. At a point it mirrors the point with it, so a horizontally flipped picture lies to the *left* of the point. In a rectangle it mirrors inside the picture's box. `flip_mode::diagonal` swaps the axes, as Tiled does.
-- **rotation_degrees** turns clockwise: about the point, or about the rectangle's centre. 0 draws exactly as no rotation.
-- **scale** applies at a point only. In a rectangle `fit` sets the size, and a scale other than 1 is an error.
+- **pivot** is the point of the picture it is held by. At a point it lands on the point; in a rectangle it is wherever the fit puts it. Scale and rotation work about it. Give it as a fraction of the picture (`anchor::centre`, `anchor::bottom_centre`, `anchor::fraction(0.5f, 0.25f)`) or in the picture's own pixels (`anchor::pixel(12, 31)`, say a character's feet). It may lie outside the picture, which then orbits it. Unset, it is the top-left.
+- **scale** grows or shrinks the picture about the pivot; in a rectangle it multiplies the fitted size.
+- **rotation_degrees** turns clockwise about the pivot. 0 draws exactly as no rotation.
+- **flip** mirrors the picture, and the pivot moves with it as a point of the picture. At a point, a picture held by its top-left and flipped horizontally lies to the *left* of the point; in a rectangle it stays in its box. `flip_mode::diagonal` swaps the axes, as Tiled does.
 - **tint** multiplies colour and alpha for this call only.
 - **crop** is an `insets` — pixels taken off the picture's own edges: `{.left = 4}` cuts its four leftmost columns. What remains stays where it would have been drawn, so a picture sliding into view is a crop plus the inset added to the point.
 

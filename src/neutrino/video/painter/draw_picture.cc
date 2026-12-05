@@ -32,10 +32,26 @@ namespace neutrino {
         }
 
         void check_picture_args(const quad_params& params) {
+            ENFORCE(std::isfinite(params.scale) && params.scale > 0.0f,
+                    "picture scale must be finite and greater than zero");
             ENFORCE(std::isfinite(params.rotation_degrees), "picture rotation must be finite");
+            if (params.pivot) {
+                ENFORCE(std::isfinite(params.pivot->x()) && std::isfinite(params.pivot->y()),
+                        "picture pivot must be finite");
+            }
             const insets& c = params.crop;
             ENFORCE(c.left >= 0 && c.top >= 0 && c.right >= 0 && c.bottom >= 0,
                     "picture crop insets must not be negative");
+        }
+
+        // Where @p pivot is in a @p w x @p h picture, in its own pixels. Unset, it is the picture's
+        // own pivot: its top-left until pictures carry one (sprite plan D9).
+        [[nodiscard]] local_point pivot_in(const std::optional <anchor>& pivot, float w, float h) noexcept {
+            const anchor a = pivot.value_or(anchor::top_left);
+            if (a.units() == anchor::unit::fraction) {
+                return {a.x() * w, a.y() * h};
+            }
+            return {a.x(), a.y()};
         }
 
         // What is left of @p place (page pixels) once @p crop is taken off; nullopt when nothing is.
@@ -60,9 +76,9 @@ namespace neutrino {
                     transform_local_tiled({x1, y1}, w, h, flip), transform_local_tiled({x0, y1}, w, h, flip)};
         }
 
-        // A picture at a point: the placement rules of the sprite path (draw_visual_impl) with the
-        // pivot at the picture's top-left. @p part is what the crop left, on the page; it is drawn
-        // where it lies in the whole picture.
+        // A picture at a point: the placement rules of the sprite path (draw_visual_impl), its
+        // pivot in place of the visual's origin. @p part is what the crop left, on the page; it is
+        // drawn where it lies in the whole picture.
         sdlpp::expected <void, std::string> draw_picture_at(const resolved_visual& whole, const rect& part,
                                                             render_pos position, const quad_params& p) {
             auto& renderer = get_renderer();
@@ -70,9 +86,10 @@ namespace neutrino {
             position = snap_pos(position, snap);
             const auto w = static_cast <float>(whole.src.w);
             const auto h = static_cast <float>(whole.src.h);
+            const local_point pivot = pivot_in(p.pivot, w, h);
 
             if (has_diagonal_flip(p.flip)) {
-                const auto geometry = build_tiled_geometry(w, h, local_point{}, p.flip, p.scale, snap);
+                const auto geometry = build_tiled_geometry(w, h, pivot, p.flip, p.scale, snap);
                 return draw_sprite_diagonal(renderer, whole.page, part, geometry,
                                             cropped_corners(w, h, p.crop, p.flip), position, p.scale,
                                             p.rotation_degrees, snap,
@@ -83,9 +100,15 @@ namespace neutrino {
             const bool flip_v = has_flip(p.flip, flip_mode::vertical);
             const float full_w = scaled_extent(w, p.scale, snap);
             const float full_h = scaled_extent(h, p.scale, snap);
-            // The pivot (the top-left) in the whole picture's box, mirrored with the picture.
-            const float pivot_x = flip_h ? full_w : 0.0f;
-            const float pivot_y = flip_v ? full_h : 0.0f;
+            // The pivot in the whole picture's box, scaled, and carried by the flip.
+            float pivot_x = scaled_offset(pivot.x, p.scale, snap);
+            float pivot_y = scaled_offset(pivot.y, p.scale, snap);
+            if (flip_h) {
+                pivot_x = full_w - pivot_x;
+            }
+            if (flip_v) {
+                pivot_y = full_h - pivot_y;
+            }
             // Where the part lies in that box: the cut edges, mirrored by the flip.
             const float left = scaled_offset(static_cast <float>(p.crop.left), p.scale, snap);
             const float right = scaled_offset(static_cast <float>(p.crop.right), p.scale, snap);
@@ -133,23 +156,32 @@ namespace neutrino {
             return dst;
         }
 
-        // A picture fitted into a rectangle. Flip mirrors it inside its box; rotation turns it
-        // about @p dst's centre; @p part (what the crop left, on the page) is drawn where it lies
-        // in the whole picture's box.
+        // @p v moved away from @p pivot by @p scale. At 1 it is @p v exactly, so an unscaled
+        // picture lands where its fit puts it to the bit (the seam-free tile path).
+        [[nodiscard]] float about(float v, float pivot, float scale) noexcept {
+            return scale == 1.0f ? v : pivot + (v - pivot) * scale;
+        }
+
+        // A picture fitted into a rectangle, then scaled and turned about its pivot. Flip mirrors
+        // it inside its box, carrying the pivot with it; @p part (what the crop left, on the page)
+        // is drawn where it lies in the whole picture's box.
         sdlpp::expected <void, std::string> draw_picture_in(const resolved_visual& whole, const rect& part,
                                                             const render_rect& dst, fit how, const quad_params& p) {
             auto& renderer = get_renderer();
             const bool snap = snapping();
             const auto w = static_cast <float>(whole.src.w);
             const auto h = static_cast <float>(whole.src.h);
-            const float centre_x = dst.x + dst.w / 2.0f;
-            const float centre_y = dst.y + dst.h / 2.0f;
+            // The pivot as a point of the flipped picture: in its box, the flip carries it along.
+            const local_point carried = transform_local_tiled(pivot_in(p.pivot, w, h), w, h, p.flip);
+            const bool rotate = p.rotation_degrees != 0.0f;
 
             if (has_diagonal_flip(p.flip)) {
                 // The axes swap, so the picture is fitted as h x w.
                 const render_rect box = fitted(dst, h, w, how);
                 const float sx = box.w / h;
                 const float sy = box.h / w;
+                const float pivot_x = box.x + carried.x * sx;
+                const float pivot_y = box.y + carried.y * sy;
                 const auto corners = cropped_corners(w, h, p.crop, p.flip);
                 const auto texture_width = static_cast <float>(whole.page.size().width);
                 const auto texture_height = static_cast <float>(whole.page.size().height);
@@ -159,15 +191,16 @@ namespace neutrino {
                 const float v1 = static_cast <float>(part.y + part.h) / texture_height;
                 const std::array <sdlpp::uv_pos, 4> uv{{{u0, v0}, {u1, v0}, {u1, v1}, {u0, v1}}};
                 const sdlpp::fcolor colour = vertex_tint(p.tint, whole.page.alpha_mode());
-                const bool rotate = p.rotation_degrees != 0.0f;
                 const auto rotor = euler::complex <float>::polar(1.0f, euler::degree <float>(p.rotation_degrees));
 
                 std::array <sdlpp::vertex, 4> vertices{};
                 for (std::size_t i = 0; i < vertices.size(); ++i) {
-                    render_pos at = snap_pos({box.x + corners[i].x * sx, box.y + corners[i].y * sy}, snap);
+                    render_pos at = snap_pos({about(box.x + corners[i].x * sx, pivot_x, p.scale),
+                                              about(box.y + corners[i].y * sy, pivot_y, p.scale)},
+                                             snap);
                     if (rotate) {
-                        const auto turned = euler::complex <float>(at.x - centre_x, at.y - centre_y) * rotor;
-                        at = {centre_x + turned.real(), centre_y + turned.imag()};
+                        const auto turned = euler::complex <float>(at.x - pivot_x, at.y - pivot_y) * rotor;
+                        at = {pivot_x + turned.real(), pivot_y + turned.imag()};
                     }
                     vertices[i] = sdlpp::vertex{.position = sdlpp::render_pos{at.x, at.y}, .color = colour,
                                                 .tex_coord = uv[i]};
@@ -176,7 +209,11 @@ namespace neutrino {
                 return renderer.render_geometry(whole.page.native(), vertices, indices);
             }
 
-            const render_rect box = fitted(dst, w, h, how);
+            const render_rect fit_box = fitted(dst, w, h, how);
+            const float pivot_x = fit_box.x + carried.x * fit_box.w / w;
+            const float pivot_y = fit_box.y + carried.y * fit_box.h / h;
+            const render_rect box{about(fit_box.x, pivot_x, p.scale), about(fit_box.y, pivot_y, p.scale),
+                                  fit_box.w * p.scale, fit_box.h * p.scale};
             const float sx = box.w / w;
             const float sy = box.h / h;
             const float left = static_cast <float>(p.crop.left) * sx;
@@ -191,15 +228,14 @@ namespace neutrino {
                 return {}; // fitted down to nothing
             }
 
-            const bool rotate = p.rotation_degrees != 0.0f;
             const tint_scope tint(whole.page, p.tint);
             return renderer.copy_ex(
                 whole.page.native(),
                 std::optional <rect>{part},
                 std::optional <sdlpp::rect <float>>{target},
                 static_cast <double>(p.rotation_degrees),
-                rotate ? std::optional <sdlpp::point <float>>{sdlpp::point <float>{centre_x - target.x,
-                                                                                   centre_y - target.y}}
+                rotate ? std::optional <sdlpp::point <float>>{sdlpp::point <float>{pivot_x - target.x,
+                                                                                   pivot_y - target.y}}
                        : std::optional <sdlpp::point <float>>{},
                 to_sdl_flip(p.flip));
         }
@@ -208,8 +244,6 @@ namespace neutrino {
     namespace detail {
         void draw_picture(render_pos position, atlas_address picture, const quad_params& params) {
             require_scene();
-            ENFORCE(std::isfinite(params.scale) && params.scale > 0.0f,
-                    "picture scale must be finite and greater than zero");
             check_picture_args(params);
             if (!picture.atlas.valid()) {
                 return; // no picture
@@ -225,8 +259,6 @@ namespace neutrino {
 
         void draw_picture(const render_rect& dst, atlas_address picture, fit how, const quad_params& params) {
             require_scene();
-            ENFORCE(params.scale == 1.0f,
-                    "a picture drawn into a rectangle takes no scale: its fit sets the size");
             ENFORCE(how == fit::stretch || how == fit::aspect || how == fit::centre,
                     "unknown fit", static_cast <int>(how));
             check_picture_args(params);
