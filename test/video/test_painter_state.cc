@@ -190,6 +190,80 @@ TEST_SUITE("neutrino::painter_state") {
         CHECK(get_painter_state().draw_color == colors::red);
     }
 
+    TEST_CASE("WITH_STATE runs its block with the state saved; return, break and else act as in plain code") {
+        test::test_application app("painter state block");
+        const auto red_again = [] { return get_painter_state().draw_color == colors::red; };
+        set_draw_color(colors::red);
+
+        WITH_STATE() {
+            set_draw_color(colors::blue);
+        }
+        CHECK(red_again());
+        WITH_STATE(unusual()) {
+            CHECK(same(get_painter_state(), unusual()));
+        }
+        CHECK(red_again());
+        WITH_STATE(painter_state{.draw_color = colors::green, .blend = blend_mode::add}) { // commas pass through
+            CHECK(get_painter_state().draw_color == colors::green);
+            CHECK(get_painter_state().blend == blend_mode::add);
+        }
+        CHECK(red_again());
+
+        SUBCASE("return leaves the caller's function, restoring on the way") {
+            const auto helper = [] {
+                WITH_STATE() {
+                    set_draw_color(colors::blue);
+                    return 1;
+                }
+                return 2;
+            };
+            CHECK(helper() == 1);
+            CHECK(red_again());
+        }
+        SUBCASE("break leaves the caller's loop") {
+            int runs = 0;
+            for (int i = 0; i < 3; ++i) {
+                WITH_STATE() {
+                    set_draw_color(colors::blue);
+                    ++runs;
+                    if (i == 1) {
+                        break;
+                    }
+                }
+            }
+            CHECK(runs == 2);
+            CHECK(red_again());
+        }
+        SUBCASE("an else after the block belongs to the caller's if") {
+            bool other = false;
+            const bool chosen = red_again() && !red_again(); // false, but not a constant
+            if (chosen)
+                WITH_STATE() {
+                    set_draw_color(colors::blue);
+                }
+            else {
+                other = true;
+            }
+            CHECK(other);
+            CHECK(red_again());
+        }
+        SUBCASE("an exception restores it") {
+            CHECK_THROWS([] {
+                WITH_STATE() {
+                    set_draw_color(colors::blue);
+                    throw std::runtime_error("helper failed");
+                }
+            }());
+            CHECK(red_again());
+        }
+        SUBCASE("blocks nest, also on one line") {
+            WITH_STATE() WITH_STATE(unusual()) {
+                CHECK(same(get_painter_state(), unusual()));
+            }
+            CHECK(red_again());
+        }
+    }
+
     TEST_CASE("a moved scope ends once; a scope is replaced by ending it first") {
         // Assigning over a scope would end it after the new one had pushed, popping the new
         // save: so it cannot be assigned.

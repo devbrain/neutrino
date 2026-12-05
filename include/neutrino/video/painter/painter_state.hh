@@ -8,6 +8,7 @@
 #include <optional>
 
 #include <neutrino/neutrino_export.h>
+#include <neutrino/detail/unique_name.hh>
 #include <neutrino/video/blend_mode.hh>
 #include <neutrino/video/color.hh>
 #include <neutrino/geometry_types.hh>
@@ -132,3 +133,26 @@ namespace neutrino {
             void finalize() noexcept;
     };
 }
+
+/**
+ * @brief Runs the block that follows with the painter state saved, and restores it when the
+ *        block ends: scoped_state() as a block. `WITH_STATE()` keeps the current state to
+ *        change; `WITH_STATE(s)` replaces it with @p s.
+ *
+ * @code
+ * WITH_STATE() {
+ *     set_draw_blend_mode(blend_mode::add);
+ *     draw_picture(position, glow);
+ * }
+ * @endcode
+ *
+ * The state is restored when the block ends, also by return, break, continue or an
+ * exception. A statement that runs the block after it: the block is the else branch of an if whose
+ * condition is false, so an else written after the block belongs to the caller's own if,
+ * and return, break and continue act on the caller's function and loop. Do not put a
+ * semicolon after the parentheses: the scope would end at once, before the block (GCC's
+ * -Wempty-body warns; Clang does not).
+ */
+#define WITH_STATE(...) \
+    if (auto NEUTRINO_UNIQUE_NAME(neutrino_state_scope_) = ::neutrino::scoped_state(__VA_ARGS__); false) { \
+    } else

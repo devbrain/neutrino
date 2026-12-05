@@ -35,6 +35,7 @@
 #include <utility>
 
 #include <neutrino/neutrino_export.h>
+#include <neutrino/detail/unique_name.hh>
 #include <neutrino/video/alpha_mode.hh>
 #include <neutrino/video/color.hh>
 #include <neutrino/geometry_types.hh>
@@ -232,3 +233,27 @@ namespace neutrino {
             neutrino::alpha_mode m_alpha{neutrino::alpha_mode::straight};
     };
 }
+
+/**
+ * @brief Runs the block that follows with texture @p tex as the render target, and binds the
+ *        previous target again when the block ends: texture::bind() as a block.
+ *        `WITH_TARGET(tex)` keeps the texture's contents; `WITH_TARGET(tex, colour)` clears it
+ *        to @p colour first.
+ *
+ * @code
+ * WITH_TARGET(m_board, colors::black) {
+ *     draw_rect_fill(rect{0, 0, 8, 8}, colors::red);
+ * }
+ * @endcode
+ *
+ * The previous target is bound again when the block ends, also by return, break, continue
+ * or an exception. A statement that runs the block after it: the block is the else branch of an if whose
+ * condition is false, so an else written after the block belongs to the caller's own if,
+ * and return, break and continue act on the caller's function and loop. Do not put a
+ * semicolon after the parentheses: the scope would end at once, before the block (GCC's
+ * -Wempty-body warns; Clang does not).
+ * ENFORCE: as texture::bind().
+ */
+#define WITH_TARGET(tex, ...) \
+    if (auto NEUTRINO_UNIQUE_NAME(neutrino_target_scope_) = (tex).bind(__VA_ARGS__); false) { \
+    } else

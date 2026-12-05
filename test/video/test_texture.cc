@@ -105,6 +105,29 @@ TEST_SUITE("neutrino::video::texture") {
         CHECK(same_rgb(pixel_at(o, 3, 3), colors::black));    // inner's red never reached outer
     }
 
+    TEST_CASE("WITH_TARGET draws into the texture for its block, then into the previous target") {
+        test::test_application app("texture bind block");
+        auto outer = make_target(4, 4);
+        auto inner = make_target(4, 4);
+        WITH_TARGET(outer, colors::black) {
+            WITH_TARGET(inner, colors::black) {
+                draw_rect_fill(rect{0, 0, 4, 4}, colors::red); // lands in inner
+            }
+            draw_rect_fill(rect{0, 0, 1, 1}, colors::blue);    // back in outer
+        }
+        CHECK(same_rgb(pixel_at(inner.to_image(), 0, 0), colors::red));
+        const image o = outer.to_image();
+        CHECK(same_rgb(pixel_at(o, 0, 0), colors::blue));
+        CHECK(same_rgb(pixel_at(o, 3, 3), colors::black));
+
+        WITH_TARGET(inner) {                                   // no colour: the contents are kept
+            draw_rect_fill(rect{0, 0, 1, 1}, colors::blue);
+        }
+        const image i = inner.to_image();
+        CHECK(same_rgb(pixel_at(i, 0, 0), colors::blue));
+        CHECK(same_rgb(pixel_at(i, 3, 3), colors::red));
+    }
+
     TEST_CASE("a moved-from or ended scope does not restore twice") {
         test::test_application app("texture scope move");
         auto t = make_target(2, 2);

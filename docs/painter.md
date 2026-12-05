@@ -207,6 +207,8 @@ void push_state(const painter_state& s);                   // save, then replace
 void pop_state();
 [[nodiscard]] painter_state_scope scoped_state();          // push_state() now, pop_state() at scope end
 [[nodiscard]] painter_state_scope scoped_state(const painter_state& s);
+WITH_STATE() { ... }                                       // scoped_state() for the block (R52)
+WITH_STATE(s) { ... }                                      // scoped_state(s) for the block
 ```
 
 All of these are free functions, as `set_draw_color` is. They act on the current scene's
@@ -283,6 +285,7 @@ layer_style& style_of(layer_id);                    // live: change it any time 
 void push_layer(layer_id);
 void pop_layer();
 [[nodiscard]] layer_scope scoped_layer(layer_id);   // pushes now, pops at the end of the scope
+WITH_LAYER(lid) { ... }                             // scoped_layer(lid) for the block (R52)
 void clear();
 [[nodiscard]] bool needs_redraw(layer_id);
 ```
@@ -764,7 +767,8 @@ A pixel-art cursor must be scaled to window pixels. neutrino has no cursor API y
 ### 2.12 Rendering into a texture
 
 There are no explicit painters (R37). The one painter draws into a texture with
-`texture::compose()` or `bind()`, as today:
+`texture::compose()` or `bind()`, as today, or `WITH_TARGET(tex[, clear]) { ... }`, which is
+`bind()` for a block (R52):
 
 ```cpp
 auto board = texture::create({256, 256}, texture_access::target);

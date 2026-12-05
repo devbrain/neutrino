@@ -8,6 +8,7 @@
 #pragma once
 
 #include <neutrino/neutrino_export.h>
+#include <neutrino/detail/unique_name.hh>
 #include <neutrino/video/painter/layer_id.hh>
 
 namespace neutrino {
@@ -87,3 +88,24 @@ namespace neutrino {
      */
     NEUTRINO_EXPORT [[nodiscard]] bool needs_redraw(layer_id lid);
 }
+
+/**
+ * @brief Runs the block that follows with layer @p lid pushed: scoped_layer() as a block.
+ *
+ * @code
+ * WITH_LAYER(m_hud) {
+ *     draw_rect_fill(rect{0, 0, 320, 16}, colors::black);
+ * }
+ * @endcode
+ *
+ * The layer is popped when the block ends, also by return, break, continue or an exception.
+ * A statement that runs the block after it: the block is the else branch of an if whose
+ * condition is false, so an else written after the block belongs to the caller's own if,
+ * and return, break and continue act on the caller's function and loop. Do not put a
+ * semicolon after the parentheses: the scope would end at once, before the block (GCC's
+ * -Wempty-body warns; Clang does not).
+ * ENFORCE: as push_layer().
+ */
+#define WITH_LAYER(lid) \
+    if (auto NEUTRINO_UNIQUE_NAME(neutrino_layer_scope_) = ::neutrino::scoped_layer(lid); false) { \
+    } else

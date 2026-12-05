@@ -60,11 +60,11 @@ flowchart TD
 | [`draw_layer`](pathname:///api/) | `<neutrino/video/world/sprite_batch.hh>` | Coarse ordering band | Strongly-typed integer wrapper sorting categories before continuous depth. |
 | [`sprite_batch`](pathname:///api/) | `<neutrino/video/world/sprite_batch.hh>` | Depth-sorted draw sink | Collects sprite visuals and states, sorts back-to-front, projects through a camera, and flushes. |
 | [`camera`](pathname:///api/) | `<neutrino/video/world/camera.hh>` | 2D look-at camera | Defines viewport center (`target`), `zoom`, and parallax origin (`parallax_rest`). |
-| [`texture`](pathname:///api/) | `<neutrino/video/texture.hh>` | GPU image | One type, three access modes (`fixed`, `streaming`, `target`). Draw it with `draw_texture()`; bake target textures once with `compose()`. |
+| [`texture`](pathname:///api/) | `<neutrino/video/texture.hh>` | GPU image | One type, three access modes (`fixed`, `streaming`, `target`). Draw it with `draw_texture()`; bake target textures once with `compose()`, or draw into one with `WITH_TARGET`. |
 | [`render_layer`](pathname:///api/) | `<neutrino/video/world/render_layer.hh>` | Compositor slot | Game-owned layer slotted between static tile map layers in a `world_compositor`. |
-| [`layer_id`, `push_layer`, `scoped_layer`, `layer_style`](pathname:///api/) | `<neutrino/video/painter/layer_ops.hh>` | A scene's layers | Declared with `declare_layer` in the scene's constructor; pushed and popped during its `render()`; styled live with `style_of(id)`. Not to be confused with `draw_layer`, a `sprite_batch` sort band. |
+| [`layer_id`, `push_layer`, `scoped_layer`, `WITH_LAYER`, `layer_style`](pathname:///api/) | `<neutrino/video/painter/layer_ops.hh>` | A scene's layers | Declared with `declare_layer` in the scene's constructor; pushed and popped during its `render()`; styled live with `style_of(id)`. Not to be confused with `draw_layer`, a `sprite_batch` sort band. |
 | [`composition`, `compositor`](pathname:///api/) | `<neutrino/video/painter/composition.hh>` | Combining the layers | What a scene's compositor receives after `render()`; `default_compositor` draws the layers in declaration order. |
-| [`painter_state`, `scoped_state`](pathname:///api/) | `<neutrino/video/painter/painter_state.hh>` | Colour, blend, line style, clip | Each scene's own; saved and restored around helpers; every push popped before the call into the scene returns. |
+| [`painter_state`, `scoped_state`, `WITH_STATE`](pathname:///api/) | `<neutrino/video/painter/painter_state.hh>` | Colour, blend, line style, clip | Each scene's own; saved and restored around helpers; every push popped before the call into the scene returns. |
 
 ---
 
@@ -549,6 +549,14 @@ void begin() { m_painting = m_board.bind(neutrino::colors::black); }
 void end()   { m_painting.reset(); }   // previous target restored
 ```
 
+When the drawing is a block in the middle of other code, `WITH_TARGET` binds the texture for that block, clearing it first if you give a colour:
+
+```cpp
+WITH_TARGET(m_board, neutrino::colors::black) {
+    neutrino::draw_rect_fill(neutrino::rect{0, 0, 8, 8}, neutrino::colors::red);
+}   // the previous target is bound again, also on return, break or an exception
+```
+
 Bindings nest, and inside one the coordinates are the texture's own pixels: (0, 0) is its top-left.
 
 ### Streaming textures
@@ -598,8 +606,7 @@ class level_scene : public neutrino::base_scene {
     }
 
     void render() override {
-        {
-            auto hud = neutrino::scoped_layer(m_hud);     // drawn first, still on top
+        WITH_LAYER(m_hud) {                               // drawn first, still on top
             draw_hud();
         }
         neutrino::push_layer(m_world);
@@ -607,7 +614,7 @@ class level_scene : public neutrino::base_scene {
         neutrino::pop_layer();
 
         if (neutrino::needs_redraw(m_map)) {              // kept between frames: drawn when lost
-            auto map = neutrino::scoped_layer(m_map);
+            auto map = neutrino::scoped_layer(m_map);     // the same, as a scope
             draw_map();
         }
 
@@ -617,7 +624,7 @@ class level_scene : public neutrino::base_scene {
 ```
 
 - **The base layer.** The first `declare_layer` also makes a base layer under every declared one; drawing with no layer pushed goes there, and it is drawn as it is. Drawing that must move or fade goes on a declared layer. A scene that declares no layer draws as before and pays nothing.
-- **Pushes are balanced.** Every `push_layer` is ended by a `pop_layer` before `render()` returns — `scoped_layer` does it for you, also on an exception; a frame left with a layer pushed fails, naming it. Pushing a layer does not change the colour, blend or clip (part 7).
+- **Pushes are balanced.** Every `push_layer` is ended by a `pop_layer` before `render()` returns — `WITH_LAYER(id) { ... }` and `scoped_layer` do it for you, also on `return` or an exception; a frame left with a layer pushed fails, naming it. Pushing a layer does not change the colour, blend or clip (part 7).
 - **`layer_settings`:** `size` (the layer's own resolution; unset, the window's), `redraw` (`every_frame`, cleared at its first push each frame, or `on_demand`, kept between frames: a layer you redraw only when it changes or when `needs_redraw(id)` says it was lost) and `style`, how it is drawn when combined.
 - **`clear()`** empties the current layer — the way to start an on-demand layer again.
 - **Translucent drawing into a layer blends.** Layers are cleared to transparent and combined premultiplied, which the default `blend` leaves in them; drawn with `none`, a translucent colour is kept unmultiplied and comes out too bright.
@@ -685,7 +692,7 @@ void draw_panel(neutrino::rect area) {
 }
 ```
 
-- `push_state()` saves, `push_state(s)` saves and replaces the whole state, `pop_state()` restores; `scoped_state()` / `scoped_state(s)` pop for you, also on an exception. Each call into a scene — an update, an event, a frame — must pop what it pushes: one that ends with a push left fails, after the push is undone.
+- `push_state()` saves, `push_state(s)` saves and replaces the whole state, `pop_state()` restores; `scoped_state()` / `scoped_state(s)` pop for you, also on an exception, and `WITH_STATE() { ... }` / `WITH_STATE(s) { ... }` do it for a block. Each call into a scene — an update, an event, a frame — must pop what it pushes: one that ends with a push left fails, after the push is undone.
 - **Draws set what they use at the call.** State set straight on the renderer through `native()` does not reach neutrino's draws.
 - **The clip follows the painter**, not the target: it applies to whichever texture or layer is bound. A clip set straight on the renderer — by a UI backend — is kept while the painter has none.
 - `line_style` is neutrino's own: `{.pattern = neutrino::line_pattern::dashed, .dash = 6, .gap = 3}`.

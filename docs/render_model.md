@@ -2030,6 +2030,23 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   (Godot, cocos), which moves every point-form draw; per-axis scale now (it can be added
   later without breaking `.scale = 2.0f`).
 
+- **R52 — Scopes as blocks** (2026-12-05). `WITH_LAYER(lid) { ... }`, `WITH_STATE() { ... }` /
+  `WITH_STATE(s) { ... }` and `WITH_TARGET(tex) { ... }` / `WITH_TARGET(tex, clear) { ... }`
+  run the block that follows inside `scoped_layer`, `scoped_state` and `texture::bind`, each
+  defined next to its scope (`layer_ops.hh`, `painter_state.hh`, `texture.hh`). Each expands
+  to `if (auto unique = scope(...); false) {} else`, the name made unique with
+  `__COUNTER__` (`detail/unique_name.hh`), so the scope types gain nothing: no `operator
+  bool`. The scope functions stay, for a scope that outlives a block. The names are not
+  prefixed; the risk of a game's macro of the same name is accepted.
+
+  *Why:* `auto light = scoped_layer(m_light);` names a variable nobody reads, and the block
+  shows where the push ends. The `false`/`else` form keeps a following `else` with the
+  caller's `if` (an `if (auto s = scope())` form would take it, and would need a bool that is
+  always true), and `return`, `break` and `continue` act on the caller's function and loop
+  (unlike a loop-based macro or a lambda, `with_layer(id, [&] { ... })`). A stray semicolon,
+  `WITH_LAYER(id);`, ends the scope before the block; GCC's `-Wempty-body` warns, Clang does
+  not. Considered: `explicit operator bool` on the scopes with `if (auto s = ...)`; a lambda
+  form; prefixed names (`NEUTRINO_WITH_LAYER`), as `NEUTRINO_MAIN` is.
 
 **Proposed, not yet agreed:**
 
