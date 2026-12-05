@@ -371,7 +371,7 @@ the unused part of the step. Visually tolerable today, so below Tiers 0–1.
 ## Tier 3 — Typed world space, on a simplified surface (findings #1) · effort L · ✅ DONE
 
 > **Header hygiene: DONE.** `world_point` / `world_rect` moved out of the heavy tile-world
-> header into `video/geometry_types.hh` (which `world_common.hh` already included, so every
+> header into `video/geometry_types.hh` (since 2026-12-04 `include/neutrino/geometry_types.hh`; which `world_common.hh` already included, so every
 > existing consumer keeps compiling unchanged — the move is source-compatible). KE's three
 > files that pulled in `world/world_common.hh` *purely* for one float point — `backdrop.cc`,
 > `model.hh`, `mechanics.hh` — now include the light header instead, dropping
@@ -397,7 +397,7 @@ the unused part of the step. Visually tolerable today, so below Tiers 0–1.
 | `coordinates.hh` | The vocabulary + algebra. Header-only, `<chrono>`/`<cmath>` only. |
 | `physics::world` | Typed overloads: `set_velocity`, `set_target`, `move_by`, `move_to`, `velocity_of`, `position_of`, `bounds_of`; `world_move_result`. Thin delegations to the `vec` forms. |
 | `geometry_types.hh` | `to_world_point` / `to_world_pos` — the **named**, non-implicit crossing to the untyped point the renderer wants. |
-| `globals.hh` | `to_render_coords(window_pos) -> render_pos`, `to_window_coords(render_pos) -> window_pos`. |
+| `device.hh` | `to_render_coords(window_pos) -> render_pos`, `to_window_coords(render_pos) -> window_pos`. |
 | `input_snapshot` | `pointer_state::window` is a `window_pos`, `::render` a `render_pos` — previously both a bare `point<float>`, hence interchangeable. |
 | KE model | `ball_state`, `brick`, `capsule`, `hit_effect` hold `world_pos` / `world_velocity`. Integration reads as physics: `b.pos += b.vel * dt`. |
 | KE mechanics | `reflect` / `scaled` / `rotate` / `paddle_bounce` take and return `world_velocity`; `tick` takes a `sim_duration`. |

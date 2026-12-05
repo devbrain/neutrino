@@ -4,6 +4,8 @@ Recurring patterns / duplication found in a codebase-wide review (five parallel 
 physics, TMX loader, audio/scene/input, video, tests). Items confirmed by more than one
 sweep are highest-confidence. Ordered by value ÷ risk. Check off as done.
 
+Done items keep the file names they had; `draw.cc` was split on 2026-12-04, its shared helpers now in `src/neutrino/video/painter/draw_common.cc` ([`video_module.md`](video_module.md)).
+
 ## Tier 1 — biggest win, lowest risk
 
 - [x] **A. Service-locator accessor layer.** ✅ New `src/…/services/service_access.hh` with
@@ -29,7 +31,7 @@ sweep are highest-confidence. Ordered by value ÷ risk. Check off as done.
 
 ## Tier 2 — clear dedup, moderate effort
 
-- [x] **F. Image-source decode dedup.** ✅ New internal `src/…/video/sprite/image_decode.hh`
+- [x] **F. Image-source decode dedup.** ✅ New internal `src/…/video/sprite/image_decode.hh` (now `video/image/image_decode.hh`)
   with `detail::load_encoded_image(source)` for the identical disk/memory arms; `tileset_bundle.cc`
   (surface_for) and `sprite_set.cc` (`decode`) both use it, keeping their differing surface-arm
   policies local (tile borrows, sprite clones). Suite green.

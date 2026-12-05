@@ -3,7 +3,7 @@
 The painter is neutrino's only drawing interface. This guide is the reference for building
 it: the model, the public contract, the internals and the milestones, each with its meaning
 and the reason for it. How the design was reached — alternatives, history, open questions —
-is in [`render_model.md`](render_model.md).
+is in [`render_model.md`](render_model.md). Where the files live: [`video_module.md`](video_module.md).
 
 ## Contents
 
@@ -1792,7 +1792,7 @@ painter, so there are no scene painters to build.
 1. **The texture allocator** (§3.3): `texture_allocator` and `texture_handle`, tested
    alone, with the `SDL_EVENT_LOW_MEMORY` and render-reset handlers; failures counted in
    `draw_failure_count()`; `texture_pool_stats()` and `trim_texture_pool()`. *Done
-   2026-11-16:* `src/neutrino/video/texture_allocator.*`, `texture_handle.*`,
+   2026-11-16:* `src/neutrino/video/texture/texture_allocator.*`, `texture_handle.*`,
    `texture_table.*`, `texture_spec.hh`; tests in `test/video/test_texture_allocator.cc`
    (suites `neutrino::detail::texture_allocator` and `neutrino::detail::texture_table`),
    which check the invariants after every step.

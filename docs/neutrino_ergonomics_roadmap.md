@@ -1,5 +1,7 @@
 # Roadmap: Ergonomic & Holistic Neutrino Engine
 
+> **Paths.** Each item keeps the file names it had when it was done; the video module was laid out in layers on 2026-12-04 ([`video_module.md`](video_module.md)): `draw.hh` was split into `painter/primitives.hh`, `painter/draw_texture.hh`, `painter/draw_picture.hh` and `sprite/draw_sprite.hh` (umbrella `video/painter.hh`), `globals.hh` became `device.hh`, `sprites.hh` became `sprite.hh`, and `geometry_types.hh` moved to `include/neutrino/`.
+
 > **Mission**: Transform Neutrino from a collection of loosely coupled helper libraries (`sdlpp`, `euler`, `musac`, raw SDL) into a unified, ergonomic, and holistic 2D game engine. Game developers building with Neutrino should only need `#include <neutrino/neutrino.hh>` and should never have to manually convert between disparate math, color, or input types.
 
 ---
@@ -141,8 +143,8 @@ flowchart TD
 * **Location**: `include/neutrino/neutrino.hh`.
 * **Contents**:
   * Core application: `<neutrino/application.hh>`, `<neutrino/scene/base_scene.hh>`, `<neutrino/scene/scene_transitions.hh>`
-  * Geometry & types: `<neutrino/video/geometry_types.hh>`, `<neutrino/video/color.hh>`, `<neutrino/coordinates.hh>`
-  * Graphics & sprites: `<neutrino/video/draw.hh>`, `<neutrino/video/sprites.hh>`, `<neutrino/video/globals.hh>`
+  * Geometry & types: `<neutrino/geometry_types.hh>`, `<neutrino/video/color.hh>`, `<neutrino/coordinates.hh>`
+  * Graphics & sprites: `<neutrino/video/device.hh>` and the video umbrellas: `image.hh`, `texture.hh`, `atlas.hh`, `painter.hh`, `text.hh`, `sprite.hh`, `world.hh` (until 2026-12-04: `draw.hh`, `sprites.hh`, `globals.hh`)
   * Input: `<neutrino/input/input_snapshot.hh>`, `<neutrino/input/keys.hh>`
   * Audio: `<neutrino/audio/audio.hh>`
 * **Client Impact**: An entire game scene can be written with a single `#include <neutrino/neutrino.hh>`.
@@ -183,7 +185,7 @@ flowchart TD
   * Drop the nine `using sdlpp::game_application::...` re-exports. The raw mouse/key getters are superseded by `input_snapshot`; fullscreen gets neutrino methods.
   * `render_scene(sdlpp::renderer&)` becomes `render_scene()` (there is one renderer).
   * Private inheritance makes the derived-to-base conversion inaccessible outside the class, which `SDLPP_MAIN` and the test harnesses rely on (`static_cast<sdlpp::abstract_application*>(&app)`). So `NEUTRINO_MAIN` gets its own expansion that reaches the base through a friend accessor (`neutrino::detail::application_access`), the pattern `simplex/entry_point.hh` already uses; the harnesses switch to it.
-* **3. Raw SDL access stays where it is.** `get_renderer()` / `get_window()` remain in `globals.hh`: calling them does not make a client spell `sdlpp`, so a separate interop header would buy nothing under option A. They are documented as the escape hatch (they bypass `pixel_snap`, `DRAW_CHECK` and `draw_failure_count()`) and carry a marker the guard accepts.
+* **3. Raw SDL access stays where it is.** `get_renderer()` / `get_window()` remain in `device.hh` (then `globals.hh`): calling them does not make a client spell `sdlpp`, so a separate interop header would buy nothing under option A. They are documented as the escape hatch (they bypass `pixel_snap`, `DRAW_CHECK` and `draw_failure_count()`) and carry a marker the guard accepts.
 * **4. Guard** (CTest, CMake script, no extra dependencies): flags `sdlpp::` / `<sdlpp/` in public headers (except marked lines and `detail/`), tutorials, examples and website snippets. `demos/` and `games/` are allowlisted (the VGA canvas and KE asset loading are genuine low-level code). Starts **warning-only**, reporting the remaining count, and flips to failing once the migration lands.
 * **5. Migration**: move clients and docs off `sdlpp::` (mostly mechanical: keys and colours), then flip the guard to fail.
 * **As implemented** (refinements found while doing it):

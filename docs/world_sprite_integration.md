@@ -4,6 +4,8 @@ Status: **Phases 1–13 done — feature complete** (backlog items in §5 remain
 Owner: igor
 Last updated: 2026-07-09
 
+> **Paths.** The phases keep the file names they had when they were done; the video module was laid out in layers on 2026-12-04 ([`video_module.md`](video_module.md)): `draw.hh` was split into `painter/primitives.hh`, `painter/draw_texture.hh`, `painter/draw_picture.hh` and `sprite/draw_sprite.hh` (umbrella `video/painter.hh`), `globals.hh` became `device.hh`, `sprites.hh` became `sprite.hh`, and `geometry_types.hh` moved to `include/neutrino/`.
+
 This document specifies how a loaded `world` (from the TMX loader today, LDtk
 later) is turned into drawable sprite resources and rendered, with a resource
 cache that loads/unloads only the delta on level switches. It is divided into
@@ -697,7 +699,7 @@ under camera offset/zoom/parallax, honoring per-cell flip + hex-rotation.
 ### Placement model (the part worth pinning down)
 
 Draw is anchor-based: `draw_sprite(position, visual, params)` computes
-`dst_topleft = position - visual.origin·scale` (see `draw.cc`). So *where a tile
+`dst_topleft = position - visual.origin·scale` (see `sprite/draw_sprite.cc`). So *where a tile
 lands is split* between the per-cell `position` the renderer computes and the
 `origin` baked into the visual. Getting that split right is the whole phase.
 
@@ -851,7 +853,7 @@ this phase needs already existed:
   so a switched-away-but-resident tileset stays in phase.
 - **Transform composition is free** — `draw_sprite(pos, state, params)` resolves the
   current frame from the manager and composes `appearance.flip ^ params.flip` and
-  `params.rotation_degrees` (`draw.cc`), so the cell flip and hex-120 apply on top of
+  `params.rotation_degrees` (`sprite/draw_sprite.cc`), so the cell flip and hex-120 apply on top of
   the current frame with no extra code.
 
 ### Design decision (diverges from the original plan above)

@@ -59,7 +59,7 @@ implementation into Neutrino. Simplex source paths in this table are relative to
 | Movement queue and easing (`include/simplex/sprite.hh`, `src/simplex/sprite.cc`) | Extract | A small Neutrino motion-sequence utility independent of sprite images, animation clocks, and renderers. |
 | CPU fire buffer and upload (`examples/simplex/example_fire.cc`) | Generalize | Playground's persistent CPU canvas, dirty upload, logical presentation, and managed shutdown. |
 | WGT loader (`src/simplex/sprite_atlas.cc`) | Migrate separately | An optional Neutrino asset loader using `lib_bstream`, producing CPU image/atlas data before GPU upload. |
-| Atlas ownership, frame rectangles, and collision masks (`include/simplex/sprite_atlas.hh`) | Replace with existing components | [CPU atlases](../include/neutrino/video/atlas/image_atlas.hh), [GPU atlases](../include/neutrino/video/sprite/texture_atlas.hh), and [bitmasks](../include/neutrino/video/atlas/bitmask.hh); add only missing conveniences. |
+| Atlas ownership, frame rectangles, and collision masks (`include/simplex/sprite_atlas.hh`) | Replace with existing components | [CPU atlases](../include/neutrino/video/atlas/image_atlas.hh), [GPU atlases](../include/neutrino/video/atlas/texture_atlas.hh), and [bitmasks](../include/neutrino/video/image/bitmask.hh); add only missing conveniences. |
 | Frame animation (`include/simplex/sprite.hh`) | Replace with existing components | [Animation definitions](../include/neutrino/video/sprite/sprite_animation.hh), [playback state](../include/neutrino/video/sprite/sprite_state.hh), and [sprite builders](../include/neutrino/video/sprite/sprite_def_builder.hh). |
 | Collision math and display bridge (`include/simplex/collide/shapes.hh`, `include/simplex/collide/bridge.hh`) | Consolidate | Existing [Neutrino physics geometry](../include/neutrino/physics/geometry/shapes.hh); preserve useful test cases and explicit coordinate conversion, without another collision implementation. |
 | Application and primitive wrappers (`include/simplex/simplex.hh`, `src/simplex/simplex.cc`) | Retire after consumer migration | Neutrino's application adapter and existing SDL++/Neutrino rendering operations, with the CPU/GPU distinction defined below. |
@@ -403,12 +403,12 @@ existing assets, identifiers, registries, animation clocks, and resource owners.
 
 | Responsibility | Existing component |
 | --- | --- |
-| Editable CPU image | `sdlpp::surface`, loaded through [`load_image()`](../include/neutrino/video/image_loader.hh) or generated in memory; [`image_atlas`](../include/neutrino/video/atlas/image_atlas.hh) adds frame metadata when needed. |
+| Editable CPU image | `sdlpp::surface`, loaded through [`load_image()`](../include/neutrino/video/image/image_loader.hh) or generated in memory; [`image_atlas`](../include/neutrino/video/atlas/image_atlas.hh) adds frame metadata when needed. |
 | Define a single image, sheet, or animation | [`sprite_def_builder`](../include/neutrino/video/sprite/sprite_def_builder.hh), including `from_surface()` for generated images. |
 | Upload and resolve named frames/clips | [`sprite_set`](../include/neutrino/video/sprite/sprite_set.hh), `build_sprite_set()`, and the existing atlas/sheet registries. |
 | Share uploaded assets and own animation instances | [`acquire_sprite()`, `sprite_set_handle`, and `sprite_instance`](../include/neutrino/video/sprite/sprite_cache.hh). |
 | Refer to what should be drawn | `sprite_visual_ref` for a static frame; `sprite_state_id` for a fixed or animated runtime state. |
-| Apply scale, flips, and rotation | [`sprite_draw_params` and `draw_sprite()`](../include/neutrino/video/draw.hh). |
+| Apply scale, flips, and rotation | [`sprite_draw_params` and `draw_sprite()`](../include/neutrino/video/sprite/draw_sprite.hh). |
 | Queue overlays | A screen-space [`sprite_batch`](../include/neutrino/video/world/sprite_batch.hh), with equal layer/depth values for insertion order. |
 | Own uncached registered resources | [`render_bundle`](../include/neutrino/video/sprite/render_bundle.hh), which releases states, animations, sheets, and atlases in dependency order. |
 
@@ -468,7 +468,7 @@ namespace neutrino::pg {
 }
 ```
 
-Use the existing [geometry vocabulary](../include/neutrino/video/geometry_types.hh)
+Use the existing [geometry vocabulary](../include/neutrino/geometry_types.hh)
 and Euler facilities where mathematical vectors are needed. A floating drawing
 point does not replace the engine's distinct `world_pos`, `world_delta`, and other
 [coordinate types](../include/neutrino/coordinates.hh); conversions remain explicit.
@@ -544,7 +544,7 @@ completion, after drawing, so press/release and wheel events remain visible for
 the whole frame.
 
 The engine maps the live window pointer through
-[`to_render_coords()`](../src/neutrino/video/globals.cc) before the adapter binds
+[`to_render_coords()`](../src/neutrino/video/device.cc) before the adapter binds
 the canvas. Use `input.pointer().render` directly, then floor when integer pixel
 indices are needed. Mapping does not clamp. To determine whether the mouse is
 inside the canvas, require `pointer().on_screen` and logical coordinates within
@@ -885,7 +885,7 @@ not a one-to-one translation of the frame callback into a scene callback.
   world-space types.
 - Preserve a pixel-based effect by keeping its CPU canvas and upload path, or
   deliberately replace it with the engine's GPU drawing/sprite APIs. CPU canvas
-  calls are not direct wrappers over [`neutrino::draw_*`](../include/neutrino/video/draw.hh).
+  calls are not direct wrappers over [`neutrino::draw_*`](../include/neutrino/video/painter.hh).
 - Keep the same Neutrino sprite definitions, cache leases, and instance APIs.
   Within one running application they use the same services. When moving to a new
   application lifetime, reacquire uploaded resources from its cache; identifiers

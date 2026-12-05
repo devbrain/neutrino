@@ -395,7 +395,7 @@ Status: **done** = in the working tree, **planned** = agreed, not yet applied,
 | sdlpp `surface`: no colour key | `set_color_key` / `color_key` | planned |
 | `load_aseprite_atlas`, `sprite/atlas_loader.hh` | `load_aseprite_sprite_def`, `sprite/aseprite_loader.hh` | proposed |
 | `sprite_set::frame_rect`, `require_frame_rect` (and on `sprite_set_handle`) | `visual_rect`, `require_visual_rect` — it is a visual's rect, not an animation frame | proposed |
-| `sprites.hh` "Vocabulary" section | rewritten to match this document | planned |
+| `sprite.hh` "Vocabulary" section | rewritten to match this document | planned |
 
 ---
 

@@ -374,7 +374,7 @@ In this order; each step builds and runs on its own.
    (Aseprite), `image_identity` if unused, the `application::on_update` sprite tick, and
    their tests.
 2. Docs: `images_atlases_sprites.md` (§3.5–3.9, §4, §5 rewritten for the new layer; §9
-   becomes the reference), the `sprites.hh` vocabulary section, the tutorials' text,
+   becomes the reference), the `sprite.hh` vocabulary section, the tutorials' text,
    `sprite_asset_pipeline.md` (obsolete: delete or mark superseded),
    `world_sprite_integration.md`, the roadmap.
 
