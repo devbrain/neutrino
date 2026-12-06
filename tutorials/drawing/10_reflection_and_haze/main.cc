@@ -154,7 +154,7 @@ namespace {
                 }
                 if (neutrino::needs_redraw(m_keys)) {
                     WITH_LAYER(m_keys) {
-                        draw_key_bar("1 REFLECTION   2 RIPPLES   3 HAZE   ESC QUIT");
+                        draw_key_bar(m_font, "1 REFLECTION   2 RIPPLES   3 HAZE   ESC QUIT");
                     }
                 }
             }
@@ -198,6 +198,7 @@ namespace {
 
             neutrino::layer_id m_scenery;
             neutrino::layer_id m_keys;
+            bios_text m_font;
 
             float m_time{0.0f};
             bool m_reflection{true};

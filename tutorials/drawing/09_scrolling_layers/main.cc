@@ -180,7 +180,7 @@ namespace {
                 }
                 if (neutrino::needs_redraw(m_keys)) {
                     WITH_LAYER(m_keys) {
-                        draw_key_bar("LEFT/RIGHT SAIL   ESC QUIT");
+                        draw_key_bar(m_font, "LEFT/RIGHT SAIL   ESC QUIT");
                     }
                 }
                 // The boat stays in the middle; the buoys pass it at the world's own speed.
@@ -205,6 +205,7 @@ namespace {
             neutrino::layer_id m_hills;
             neutrino::layer_id m_world;
             neutrino::layer_id m_keys;
+            bios_text m_font;
 
             float m_time{0.0f};
             float m_sailed{0.0f};                       // render units

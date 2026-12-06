@@ -143,14 +143,18 @@ namespace {
                 if (neutrino::needs_redraw(m_veil)) {
                     WITH_LAYER(m_veil) {
                         neutrino::draw_rect_fill(screen, color{0, 0, 0, 170});
-                        draw_text(screen_w / 2 - 72, 30, "PAUSED", text_on, 3);
-                        draw_text(screen_w / 2 - 36, 318, "P RESUMES", text_key);
+                        neutrino::draw_text(point{screen_w / 2, 30}, "PAUSED", m_font,
+                                            {.color = text_on, .align = neutrino::text_align::center,
+                                             .scale = 3.0f});
+                        neutrino::draw_text(point{screen_w / 2, 318}, "P RESUMES", m_font,
+                                            {.color = text_key, .align = neutrino::text_align::center});
                     }
                 }
             }
 
         private:
             neutrino::layer_id m_veil;
+            bios_text m_font;
             float m_time{0.0f};
     };
 
@@ -179,7 +183,7 @@ namespace {
                 }
                 if (neutrino::needs_redraw(m_keys)) {
                     WITH_LAYER(m_keys) {
-                        draw_key_bar("P PAUSE   ESC QUIT");
+                        draw_key_bar(m_font, "P PAUSE   ESC QUIT");
                     }
                 }
                 WITH_LAYER(m_world) {
@@ -192,6 +196,7 @@ namespace {
             neutrino::layer_id m_scenery;
             neutrino::layer_id m_world;
             neutrino::layer_id m_keys;
+            bios_text m_font;
 
             float m_time{0.0f};
             float m_boat_x{world_w / 3.0f};     // in world pixels

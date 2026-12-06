@@ -49,9 +49,10 @@
 //   units and the boat looks chunky next to the finer scenery. It also moves in whole world
 //   pixels: steps of two render units.
 //
-// m_hud, on demand. The speed is drawn as text, and text is slow here (night_lake.hh draws
-//   a rectangle per font pixel). The layer is redrawn only when the speed shown changes:
-//   every frame while Left or Right is held, otherwise never. HUD DRAWN counts the redraws.
+// m_hud, on demand. The speed, as text: neutrino::draw_text() draws each letter as a quad
+//   from the font's texture, here the 8x8 BIOS font that night_lake::bios_text registers
+//   while the scene lives. The layer is redrawn only when the speed shown changes: every
+//   frame while Left or Right is held, otherwise never. HUD DRAWN counts the redraws.
 //
 // ==========================================================================================
 // IN NEUTRINO
@@ -188,9 +189,11 @@ namespace {
                     ++m_hud_draws;
                     WITH_LAYER(m_hud) {
                         neutrino::clear();
-                        draw_text(16, 16, "SPEED " + std::to_string(speed), text_on, 2);
-                        draw_text(16, 40, "HUD DRAWN: " + std::to_string(m_hud_draws), text_key);
-                        draw_key_bar("LEFT/RIGHT SAIL   ESC QUIT");
+                        neutrino::draw_text(point{16, 16}, "SPEED " + std::to_string(speed), m_font,
+                                            {.color = text_on, .scale = 2.0f});
+                        neutrino::draw_text(point{16, 40}, "HUD DRAWN: " + std::to_string(m_hud_draws), m_font,
+                                            {.color = text_key});
+                        draw_key_bar(m_font, "LEFT/RIGHT SAIL   ESC QUIT");
                     }
                 }
             }
@@ -201,6 +204,7 @@ namespace {
             neutrino::layer_id m_scenery;
             neutrino::layer_id m_world;
             neutrino::layer_id m_hud;
+            bios_text m_font;
 
             float m_time{0.0f};
             float m_boat_x{world_w / 2.0f};             // in world pixels

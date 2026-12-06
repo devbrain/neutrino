@@ -196,7 +196,7 @@ namespace {
                 }
                 if (neutrino::needs_redraw(m_keys)) {
                     WITH_LAYER(m_keys) {
-                        draw_key_bar("1 TRAILS   2 SUNSET   3 VIGNETTE   ESC QUIT");
+                        draw_key_bar(m_font, "1 TRAILS   2 SUNSET   3 VIGNETTE   ESC QUIT");
                     }
                 }
 
@@ -227,6 +227,7 @@ namespace {
             neutrino::layer_id m_sunset;
             neutrino::layer_id m_vignette;
             neutrino::layer_id m_keys;
+            bios_text m_font;
 
             fireflies m_flies{make_fireflies()};
             float m_time{0.0f};

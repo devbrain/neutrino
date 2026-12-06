@@ -433,14 +433,18 @@ namespace {
                 if (neutrino::needs_redraw(m_veil)) {
                     WITH_LAYER(m_veil) {
                         neutrino::draw_rect_fill(screen, color{0, 0, 0, 170});
-                        draw_text(screen_w / 2 - 72, 30, "PAUSED", text_on, 3);
-                        draw_text(screen_w / 2 - 36, 318, "P RESUMES", text_key);
+                        neutrino::draw_text(point{screen_w / 2, 30}, "PAUSED", m_font,
+                                            {.color = text_on, .align = neutrino::text_align::center,
+                                             .scale = 3.0f});
+                        neutrino::draw_text(point{screen_w / 2, 318}, "P RESUMES", m_font,
+                                            {.color = text_key, .align = neutrino::text_align::center});
                     }
                 }
             }
 
         private:
             layer_id m_veil;
+            bios_text m_font;
             float m_time{0.0f};
     };
 
@@ -643,15 +647,18 @@ namespace {
                                                   {"5 SUNSET", &m_sunset_fade.on}, {"6 VIGNETTE", &m_vignette_fade.on}}};
                 const std::array <item, 4> second{{{"T TRANSITION", nullptr}, {"P PAUSE", nullptr},
                                                    {"LEFT/RIGHT SAIL", nullptr}, {"ESC QUIT", nullptr}}};
-                const auto line = [](int y, const auto& items) {
-                    int chars = 0;
+                // A row of items two characters apart, centred: measure() gives the row's
+                // width, and each draw_text() returns where its item went.
+                const auto line = [this](int y, const auto& items) {
+                    constexpr int gap = 16;
+                    int width = -gap;
                     for (const auto& it : items) {
-                        chars += static_cast <int>(it.text.size()) + 2;
+                        width += neutrino::measure(it.text, m_font).width + gap;
                     }
-                    int x = (screen_w - (chars - 2) * 8) / 2;
+                    int x = (screen_w - width) / 2;
                     for (const auto& it : items) {
-                        draw_text(x, y, it.text, it.on == nullptr ? text_key : (*it.on ? text_on : text_off));
-                        x += (static_cast <int>(it.text.size()) + 2) * 8;
+                        const color c = it.on == nullptr ? text_key : (*it.on ? text_on : text_off);
+                        x += neutrino::draw_text(point{x, y}, it.text, m_font, {.color = c}).w + gap;
                     }
                 };
                 line(screen_h - 23, first);
@@ -666,6 +673,7 @@ namespace {
             layer_id m_sunset;       // mod
             layer_id m_vignette;     // mul
             layer_id m_hud;
+            bios_text m_font;        // the HUD's text
 
             fireflies m_flies{make_fireflies()};
             float m_time{0.0f};
