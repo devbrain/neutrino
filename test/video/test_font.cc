@@ -195,6 +195,49 @@ TEST_SUITE("neutrino::font onyx bitmap fonts") {
         CHECK(detail::glyph_mapping_access::range_count(c.mapping) == 1);
     }
 
+    TEST_CASE("a font mapping its codes: shared glyphs, code points past a byte, multi-bit pixels") {
+        // Glyph 0: 2x2, 4-bit, values 0 (transparent), 3, 15, 0; glyph 1: 3x1 full; glyph 2: never shown
+        onyx_font::bitmap_builder builder(onyx_font::bit_order::msb_first, 4, 0);
+        {
+            auto w = builder.reserve_glyph(2, 2);
+            w.set_value(1, 0, 3);
+            w.set_value(0, 1, 15);
+        }
+        {
+            auto w = builder.reserve_glyph(3, 1);
+            for (std::uint16_t x = 0; x < 3; x++) {
+                w.set_value(x, 0, 9);
+            }
+        }
+        (void)builder.reserve_glyph(1, 1);
+        onyx_font::font_metrics m;
+        m.ascent = 2;
+        m.pixel_height = 2;
+        m.avg_width = 2;
+        const std::vector <onyx_font::code_glyph> codes{{U'A', 0}, {U'\u00C4', 0}, {U'\u4E00', 1}};
+        const onyx_font::bitmap_font font("mapped", codes, U'A', U' ', m, std::vector <onyx_font::glyph_spacing>(3),
+                                          std::move(builder).build());
+
+        const auto c = convert_bitmap_font(font);
+        CHECK(c.glyphs.glyph_count() == 2); // the glyph no code shows is left out
+        const auto f = c.glyphs.get_font_properties();
+        CHECK(f.default_glyph == 'A');
+        CHECK(f.space_advance == 2); // no space glyph: the average width
+
+        // A glyph's id is the first code that shows it
+        CHECK(c.mapping.find(U'A') == 'A');
+        CHECK(c.mapping.find(U'\u00C4') == 'A');
+        CHECK(c.mapping.find(U'\u4E00') == 0x4E00u);
+        CHECK_FALSE(c.mapping.find(U'B'));
+
+        // Every value but the transparent one is ink
+        const auto& atlas = detail::glyph_atlas_access::atlas(c.glyphs);
+        CHECK(c.glyphs.get_glyph_properties(0).glyph == 'A');
+        CHECK(atlas.picture_size(0) == dim{2, 2});
+        CHECK(c.glyphs.get_glyph_properties(1).glyph == 0x4E00u);
+        CHECK(atlas.picture_size(1) == dim{3, 1});
+    }
+
     TEST_CASE("BIOS 8x16: 256 CP437 glyphs, control-byte pictures reachable") {
         const auto& bios = onyx_font::bios_font_8x16();
         const auto c = convert_bitmap_font(bios);
