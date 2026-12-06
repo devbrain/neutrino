@@ -61,11 +61,13 @@ namespace neutrino {
     }
 
     loaded_font::loaded_font(atlas_id atlas_, font_properties font_props_,
-                             std::vector <glyph_properties>&& glyph_props_, const glyph_mapping& mapping)
+                             std::vector <glyph_properties>&& glyph_props_, const glyph_mapping& mapping,
+                             glyph_pixels pixels_)
         : atlas(atlas_),
           font_props(font_props_),
           glyph_props(std::move(glyph_props_)),
-          lookup(to_glyph_indices(mapping, glyph_props)) {
+          lookup(to_glyph_indices(mapping, glyph_props)),
+          pixels(std::move(pixels_)) {
         advances.reserve(glyph_props.size());
         for (std::size_t i = 0; i < glyph_props.size(); i++) {
             advances.push_back(detail::fixed26_6::from_float(glyph_props[i].advance));
@@ -93,6 +95,12 @@ namespace neutrino {
     }
 
     const loaded_font& fonts_manager::get(font_id fid) const {
+        auto itr = m_fonts.find(fid);
+        ENFORCE(itr != m_fonts.end(), "Font", fid, "not found");
+        return itr->second;
+    }
+
+    loaded_font& fonts_manager::get(font_id fid) {
         auto itr = m_fonts.find(fid);
         ENFORCE(itr != m_fonts.end(), "Font", fid, "not found");
         return itr->second;

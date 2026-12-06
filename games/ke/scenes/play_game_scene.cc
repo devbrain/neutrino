@@ -5,13 +5,11 @@
 #include <algorithm>
 #include <cstddef>
 #include <optional>
-#include <string_view>
 
 #include <failsafe/logger.hh>
 
 
 #include <neutrino/neutrino.hh>
-#include <onyx_font/bios_font.hh>
 
 #include <ke/assets/sprites.hh>
 #include <ke/assets/backdrop.hh>
@@ -106,24 +104,10 @@ namespace {
 
     void draw_game_over() {
         neutrino::draw_rect_fill(neutrino::rect{52, 80, 216, 40}, neutrino::color{0, 0, 0, 255});
-        neutrino::set_draw_color(neutrino::color{255, 235, 120, 255});
-        const auto text = [](std::string_view s, int y) {
-            int x = (320 - static_cast <int>(s.size()) * 8) / 2;
-            const auto& font = onyx_font::bios_font_8x8();
-            for (const auto ch : s) {
-                const auto glyph = font.get_glyph(static_cast <std::uint8_t>(ch));
-                for (std::uint16_t gy = 0; gy < glyph.height(); ++gy) {
-                    for (std::uint16_t gx = 0; gx < glyph.width(); ++gx) {
-                        if (glyph.pixel(gx, gy)) {
-                            neutrino::draw_point(x + gx, y + gy);
-                        }
-                    }
-                }
-                x += 8;
-            }
-        };
-        text("GAME OVER", 86);
-        text("CLICK TO RESTART", 104);
+        const neutrino::font_id font = rs::require_ke_assets().font;
+        const neutrino::text_params params{.color = {255, 235, 120, 255}, .align = neutrino::text_align::center};
+        neutrino::draw_text(neutrino::point{160, 86}, "GAME OVER", font, params); // centred on the 320 screen
+        neutrino::draw_text(neutrino::point{160, 104}, "CLICK TO RESTART", font, params);
     }
 
     void draw_balls(neutrino::sprite_batch& batch) {

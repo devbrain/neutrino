@@ -13,12 +13,38 @@
 #include <onyx_font/font_registry.hh>
 
 #include "services/service_access.hh"
+#include "video/atlas/image_atlas_access.hh"
 #include "video/atlas/texture_registry.hh"
 #include "video/text/fonts_manager.hh"
 #include "video/text/glyph_atlas_access.hh"
 #include "video/text/onyx_bitmap_font.hh"
 
 namespace neutrino {
+    namespace {
+        // RGBA8888 copies of the atlas's pages and its placements, for render_text. A page with
+        // a colour key gets its key as alpha 0, as the texture made from it does.
+        glyph_pixels copy_glyph_pixels(const image_atlas& atlas) {
+            using access = detail::image_atlas_access;
+            glyph_pixels out;
+            out.pages.reserve(access::page_count(atlas));
+            for (std::size_t p = 0; p < access::page_count(atlas); p++) {
+                const image& page = access::page(atlas, p);
+                auto copy = page.format() == pixel_format::RGBA8888 ? page.duplicate()
+                                                                    : page.convert(pixel_format::RGBA8888);
+                if (!copy) {
+                    THROW_RUNTIME(copy.error());
+                }
+                out.pages.push_back(std::move(*copy));
+            }
+            out.places.reserve(atlas.picture_count());
+            for (std::size_t i = 0; i < atlas.picture_count(); i++) {
+                const auto where = access::place(atlas, i);
+                out.places.push_back({where.page, where.dest});
+            }
+            return out;
+        }
+    }
+
     font_id register_font(glyph_atlas&& glyphs, const glyph_mapping& mapping,
                           atlas_texture_format format, texture_filter filter) {
         // Both services first: a missing one must not leave an uploaded atlas behind.
@@ -27,12 +53,13 @@ namespace neutrino {
 
         const font_properties props = glyphs.get_font_properties();
         // The two extracts move out different members of glyphs.
-        const atlas_id atlas = textures.add(service_locator::instance().get_renderer(),
-                                            detail::glyph_atlas_access::extract_atlas(std::move(glyphs)),
+        image_atlas pictures = detail::glyph_atlas_access::extract_atlas(std::move(glyphs));
+        glyph_pixels pixels = copy_glyph_pixels(pictures);
+        const atlas_id atlas = textures.add(service_locator::instance().get_renderer(), std::move(pictures),
                                             format, filter);
         try {
             return fonts.add({atlas, props, detail::glyph_atlas_access::extract_glyphs(std::move(glyphs)),
-                              mapping});
+                              mapping, std::move(pixels)});
         } catch (...) {
             unregister_atlas(atlas);
             throw;

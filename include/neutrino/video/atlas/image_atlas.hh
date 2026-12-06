@@ -31,7 +31,8 @@ namespace neutrino {
     class gpu_texture_atlas;
 
     namespace detail {
-        /// @brief Read access to an atlas's pages and placements, for tests only (defined there).
+        /// @brief Read access to an atlas's pages and placements, for the library and its tests
+        ///        (defined in src/neutrino/video/atlas/image_atlas_access.hh).
         struct image_atlas_access;
     }
     [[nodiscard]] NEUTRINO_EXPORT image_atlas build_atlas(const image_bank& bank,

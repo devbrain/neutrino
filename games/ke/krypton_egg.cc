@@ -146,6 +146,9 @@ class ke : public neutrino::application {
             m_assets->levels = std::move(m_res.levels);
             rs::set_ke_assets(*m_assets);
             rs::define_sprites(m_res);
+            m_assets->font = neutrino::register_font(neutrino::bios_font::cga_8x8,
+                                                     neutrino::atlas_texture_format::automatic,
+                                                     neutrino::texture_filter::nearest);
             m_assets->m_resources = &m_res;
         }
 
@@ -156,6 +159,7 @@ class ke : public neutrino::application {
         void teardown() override {
             if (m_assets) {
                 rs::release_sprites(); // unregister the animations that reference the sheets
+                neutrino::unregister_font(m_assets->font);
                 rs::clear_ke_assets(); // unpublish before the storage goes
                 m_assets.reset();
             }

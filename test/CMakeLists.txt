@@ -62,6 +62,7 @@ add_executable(neutrino_tests
         video/test_glyph_atlas.cc
         video/test_font.cc
         video/test_text_layout.cc
+        video/test_draw_text.cc
         video/test_texture.cc
         video/test_texture_allocator.cc
         video/test_blend_mode.cc

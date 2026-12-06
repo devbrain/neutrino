@@ -29,6 +29,7 @@ namespace rs {
         neutrino::sprite_set_handle digits;  ///< KE_DIGIT score/lives
         neutrino::sprite_set_handle board;   ///< KE_BORD wall pillars (backdrop, top-left pivot)
         neutrino::sprite_set_handle fill;    ///< KE_FILL score/fill tiles (backdrop, top-left pivot)
+        neutrino::font_id           font;    ///< the BIOS 8x8 font (the game-over text)
 
         std::vector<ke_level>       levels;
 

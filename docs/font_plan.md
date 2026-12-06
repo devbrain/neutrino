@@ -1,7 +1,7 @@
 # Fonts — implementation plan
 
-Status: **in progress** — FM0 done, FM1 mostly built, FM2 built (written 2026-11-04, expanded
-2026-11-05, updated 2026-11-09).
+Status: **in progress** — FM0 done, FM1 mostly built, FM2 and FM3 built (written 2026-11-04,
+expanded 2026-11-05, updated 2026-12-06).
 
 This document is self-contained: it states the goal, the vocabulary, every decision that
 shapes the work, the target API and the order of the work. The *reasoning* behind the
@@ -683,7 +683,7 @@ Exit: all four synthetic fonts lay out and rasterise correctly.
   point their charset encodes (BIOS 8×16 ends up as a handful of ranges; conversion time
   unchanged).
 - **Item 3:** indexed (INDEX8 + palette + key) and RGBA glyph atlases register like coverage
-  ones. Still open: the tint-multiplies pixel test needs drawing (FM3); palette variants
+  ones. The tint-multiplies pixel test came with drawing (FM3, done); palette variants
   wait for `with_palette` ([P3.6b]) — until then a variant is a second font.
 - **Item 4:** decoders are plain functions that fill a `glyph_atlas_builder` in their native
   kind and return the atlas and a `glyph_mapping`; the tests below are written that way.
@@ -718,6 +718,68 @@ Why: the first visible result, and the first real user — KE's per-pixel loops 
 
 Exit: KE shows identical text through `draw_text`; no file under `games/` includes
 `onyx_font/…`.
+
+**Progress (2026-12-06): built.**
+
+- **Item 1:** only `text_params::color` (`neutrino::color`, default opaque white), first in
+  the struct so `{.color = …, .align = …}` reads in order; it multiplies the glyphs' colour
+  and alpha, and layout ignores it. Not taken: the proposed `background`, `underline` /
+  `strikethrough` and `shadow` / outline; they can join later without breaking anything.
+  The name is `color`, like the type and `set_draw_color`, not the plan's `colour`.
+- **Item 2:** `include/neutrino/video/text/draw_text.hh`: `rect draw_text(const point&,
+  std::string_view, font_id, const text_params& = {})` and `rect draw_text(const rect& box,
+  …)`. They take a `font_id`, like `measure` (P7), not the sketch's `const font&`. Each glyph
+  is one `draw_picture()` of the font's atlas picture at a whole-pixel point, with
+  `scale = params.scale` and `tint = params.color`, so the painter state (layer, target,
+  clip, blend, snapping) applies; a draw_text call needs a scene, as any painter call does,
+  even for empty text. Decided with the user:
+  - **The point is the anchor:** y is the top of the first line's cell; x is the text's left
+    edge, centre or right edge for left / center / right. Lines are aligned within the
+    widest one, so each centred line is centred on x. KE's `draw_text({160, 86}, …,
+    {.align = center})` centres on its 320-wide screen.
+  - **A box wraps to its width** (as `wrap()`), each line aligned within it; lines past its
+    bottom are drawn too, and a caller who wants them cut sets a clip.
+  - **The return value is the layout box:** from the leftmost line's start to the rightmost
+    line's end, from the top to the last line's bottom; `measure()`'s size, placed. Empty
+    text is a 0-wide line; spaces at a line's end are not in it.
+  - `draw_text.hh` lives in `text/`, which sits above `painter/` in the video layer order
+    (`test/check_video_layers.cmake`), so `painter.hh` does not include it. It is reached
+    through `text.hh` and `neutrino.hh` (amends FM5 item 2).
+- **Item 3:** `void render_text(image&, const point&, std::string_view, font_id, const
+  text_params& = {})`, laid out and placed as `draw_text(point)`. Decided with the user:
+  **a font keeps its glyph pages in system memory.** `register_font` copies the atlas's pages
+  as RGBA8888 (a colour key becomes alpha 0, as in the texture) before uploading them
+  (`glyph_pixels` in `fonts_manager.hh`; the page access `detail::image_atlas_access` moved
+  from the tests into `src/neutrino/video/atlas/` so both use it). `render_text` blits each
+  glyph from those pages, nearest-scaled, with the colour as colour and alpha mod and SDL's
+  blend mode: the formula `draw_text`'s quads use. No GPU readback.
+- **Item 4:** KE's `draw_game_over` and the sprite gallery use `register_font(bios_font::cga_8x8,
+  automatic, nearest)` and `draw_text`; their per-pixel loop and the gallery's hand-built
+  font sheet are gone. KE keeps the font in `ke_assets::font`, registered in `ready()` and
+  unregistered in `teardown()`; the gallery registers it in `on_enter()` and unregisters it
+  in its destructor. **Changed with the user:** `ke_collage.cc` keeps its own per-pixel BIOS
+  loop. It is an offline tool, a plain `main()` that writes PNGs without an application, so
+  it cannot register a font. The exit reads: no game code under `games/` includes
+  `onyx_font/…`; the offline `ke_collage` tool is the exception.
+- **Item 5, tests:** `test/video/test_draw_text.cc` (10 cases):
+  - BIOS text lands on exactly the pixels of KE's old per-pixel loop;
+  - left / centre / right anchors and their layout boxes, multi-line centring;
+  - box wrapping with left / right / centre and lines past the bottom;
+  - layout boxes for empty text, trailing spaces, scale and a final `\n`;
+  - scale 3 as pixel blocks;
+  - the colour on white glyphs and multiplied on RGBA glyphs (FM2 item 3's open test);
+  - an indexed font's transparent index;
+  - what `draw_text` and `render_text` refuse;
+  - `render_text` equal to `draw_text` pixel for pixel, alpha included, on nine samples.
+    These include translucent tints, partly translucent RGBA glyphs, an indexed font at scale
+    2 and text partly off the target.
+- **Found and fixed on the way:**
+  - **`enum class fit` renamed `fit_mode`** (render_model.md R53). It collided with the
+    text-layout function `fit()`; once `text_layout.hh` was seen, `draw_picture.hh` could no
+    longer name the type.
+  - **A temporary palette no longer compiles** in `glyph_atlas_builder<indexed>`. The builder
+    keeps a pointer to the palette, so a temporary dangled and crashed in `end_glyph()`; the
+    `palette&&` constructor is deleted.
 
 ### Phase B — Scalable fonts
 
@@ -779,8 +841,9 @@ sorts by depth with sprites and geometry and is batched.
 
 1. `paint_list::paint_text(…)` with the FM3 signatures plus depth; glyph quads become
    paint commands resolved at record time, sorted with everything else.
-2. The immediate `draw_text` stays as the `painter.hh` entry point (it records once the
-   painter's RM2 lands).
+2. The immediate `draw_text` stays the entry point (it records once the painter's RM2
+   lands). It is declared in `text/draw_text.hh`, not in `painter.hh`, which must not include
+   `text/` (FM3).
 3. Tests: text interleaves with quads and geometry by depth; a glyph rasterised during
    layout is registered before its command is recorded.
 

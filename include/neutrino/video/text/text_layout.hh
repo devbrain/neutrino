@@ -22,6 +22,7 @@
 
 #include <neutrino/neutrino_export.h>
 #include <neutrino/geometry_types.hh>
+#include <neutrino/video/color.hh>
 #include <neutrino/video/text/font.hh>
 
 namespace neutrino {
@@ -31,8 +32,12 @@ namespace neutrino {
         right
     };
 
-    /// How text is laid out. Drawing options (colour, ...) join in FM3.
+    /// How text is laid out and drawn.
     struct text_params {
+        /// The glyphs' tint for draw_text and render_text: multiplies their colour and alpha, so
+        /// white glyphs take this colour and coloured ones are tinted. Layout ignores it.
+        /// (Spelled neutrino::color because the member hides the type's name.)
+        neutrino::color color{255, 255, 255, 255};
         /// Each line within the wrap width, or within the widest line when not wrapping.
         text_align align = text_align::left;
         /// Multiplies every metric; keep it whole for pixel fonts (T3). Must be > 0.

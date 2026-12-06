@@ -10,6 +10,8 @@
 #include <vector>
 
 #include <neutrino/video/atlas/atlas_id.hh>
+#include <neutrino/video/image/image.hh>
+#include <neutrino/geometry_types.hh>
 #include <neutrino/video/text/glyph_atlas.hh>
 #include <neutrino/video/text/font.hh>
 #include <neutrino/video/text/glyph_mapping.hh>
@@ -21,13 +23,27 @@ namespace neutrino {
     /// @throws std::runtime_error when a glyph id is past U+10FFFF.
     [[nodiscard]] glyph_mapping glyph_ids_as_code_points(const std::vector <glyph_properties>& glyphs);
 
+    /// The glyph pictures in system memory, as RGBA8888 copies of the uploaded atlas pages:
+    /// what render_text blits. Glyph i is places[i] on pages[places[i].page].
+    struct glyph_pixels {
+        struct place {
+            unsigned page = 0;
+            rect picture{};
+        };
+
+        std::vector <image> pages;
+        std::vector <place> places;
+    };
+
     struct loaded_font {
         /**
          * @param mapping Code point -> glyph id; kept as code point -> glyph index.
+         * @param pixels_ The glyph pictures in system memory; empty for a font that is only laid
+         *                out (layout tests), which render_text refuses.
          * @throws std::runtime_error when @p mapping names a glyph id the font does not have.
          */
         loaded_font(atlas_id atlas_, font_properties font_props_, std::vector <glyph_properties>&& glyph_props_,
-                    const glyph_mapping& mapping);
+                    const glyph_mapping& mapping, glyph_pixels pixels_ = {});
 
         /// The font's own glyph for @p code_point; the default glyph does not count.
         [[nodiscard]] std::optional <std::size_t> own_glyph(char32_t code_point) const;
@@ -45,12 +61,16 @@ namespace neutrino {
         std::vector <detail::fixed26_6> advances;
         /// Index of the glyph whose id is font_props.default_glyph, when the font has it.
         std::optional <std::size_t> default_index;
+        /// The glyph pictures in system memory (render_text).
+        glyph_pixels pixels;
     };
 
     class fonts_manager {
         public:
             font_id add(loaded_font&& f);
             [[nodiscard]] const loaded_font& get(font_id fid) const;
+            /// Mutable: render_text sets its colour on the font's CPU pages before blitting them.
+            [[nodiscard]] loaded_font& get(font_id fid);
             /// Erase @p fid and unregister its atlas; an unknown id is ignored.
             void erase(font_id fid);
         private:

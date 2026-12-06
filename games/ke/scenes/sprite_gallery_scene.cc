@@ -15,9 +15,6 @@
 
 #include <failsafe/enforce.hh>
 
-#include <SDL3/SDL.h>
-#include <onyx_font/bios_font.hh>
-
 #include <neutrino/video/sprite/draw_sprite.hh>
 #include <neutrino/video/device.hh>
 #include <neutrino/video/sprite.hh>
@@ -76,54 +73,17 @@ namespace {
         return state;
     }
 
-    // A sprite sheet of the embedded BIOS 8x8 font: one visual per printable ASCII glyph
-    // (code 32..126), white on transparent.
-    neutrino::sprite_sheet_id build_font(neutrino::render_bundle& bundle) {
-        const auto& font = onyx_font::bios_font_8x8();
-        constexpr int first = 32;
-        constexpr int last = 126;
-        constexpr int count = last - first + 1;
-        constexpr int gw = 8;
-        constexpr int gh = 8;
+    // The colour of the names.
+    constexpr neutrino::color label_color{225, 225, 235, 255};
+}
 
-        auto se = neutrino::image::create_rgb(count * gw, gh, neutrino::pixel_format::RGBA8888);
-        ENFORCE(se.has_value(), "failed to create font surface");
-        neutrino::image surf = std::move(*se);
-        (void) surf.fill(neutrino::color{0, 0, 0, 0}); // transparent
-
-        for (int i = 0; i < count; ++i) {
-            const auto g = font.get_glyph(static_cast <std::uint8_t>(first + i));
-            for (std::uint16_t gy = 0; gy < g.height(); ++gy) {
-                for (std::uint16_t gx = 0; gx < g.width(); ++gx) {
-                    if (g.pixel(gx, gy)) {
-                        SDL_WriteSurfacePixel(surf.get(), i * gw + gx, gy, 225, 225, 235, 255);
-                    }
-                }
-            }
-        }
-
-        std::vector <neutrino::rect> glyphs;
-        glyphs.reserve(count);
-        for (int i = 0; i < count; ++i) {
-            glyphs.emplace_back(i * gw, 0, gw, gh);
-        }
-        return register_whole(bundle, std::move(surf), glyphs);
-    }
-
-    void draw_text(neutrino::sprite_sheet_id font, point pos, std::string_view text) {
-        int x = pos.x;
-        for (const char c : text) {
-            if (c >= 32 && c <= 126) {
-                neutrino::draw_sprite(point{x, pos.y},
-                    neutrino::visual_ref(font, static_cast <std::size_t>(c - 32)));
-            }
-            x += 8;
-        }
-    }
+sprite_gallery_scene::~sprite_gallery_scene() {
+    neutrino::unregister_font(m_font);
 }
 
 void sprite_gallery_scene::on_enter() {
-    m_font = build_font(m_bundle);
+    m_font = neutrino::register_font(neutrino::bios_font::cga_8x8, neutrino::atlas_texture_format::automatic,
+                                     neutrino::texture_filter::nearest);
 
     if (const auto it = m_res.tile_sheets.find("ke_spell"); it != m_res.tile_sheets.end()) {
         const neutrino::sprite_sheet_id spell = register_sheet(m_bundle, it->second);
@@ -151,22 +111,24 @@ void sprite_gallery_scene::render() {
     const auto v = neutrino::render_size();
     const int cols = std::max(1, (v.width - margin) / cell_w);
 
-    draw_text(m_font, {margin, 2}, "BONUSES");
+    neutrino::draw_text(point{margin, 2}, "BONUSES", m_font, {.color = label_color});
     const int b_top = 12;
     for (std::size_t i = 0; i < m_bonus.size(); ++i) {
         const int cx = margin + static_cast <int>(i) % cols * cell_w;
         const int cy = b_top + static_cast <int>(i) / cols * cell_h;
         neutrino::draw_sprite(point{cx + spr_x, cy + spr_y}, m_bonus[i]);
-        draw_text(m_font, point{cx, cy + name_dy}, rs::bonus_name(static_cast <rs::bonus>(i)));
+        neutrino::draw_text(point{cx, cy + name_dy}, rs::bonus_name(static_cast <rs::bonus>(i)), m_font,
+                           {.color = label_color});
     }
 
     const int b_rows = (static_cast <int>(m_bonus.size()) + cols - 1) / cols;
     const int e_top = b_top + b_rows * cell_h + 12;
-    draw_text(m_font, {margin, e_top - 10}, "ENEMIES");
+    neutrino::draw_text(point{margin, e_top - 10}, "ENEMIES", m_font, {.color = label_color});
     for (std::size_t i = 0; i < m_enemy.size(); ++i) {
         const int cx = margin + static_cast <int>(i) % cols * cell_w;
         const int cy = e_top + static_cast <int>(i) / cols * cell_h;
         neutrino::draw_sprite(point{cx + spr_x, cy + spr_y}, m_enemy[i]);
-        draw_text(m_font, point{cx, cy + name_dy}, rs::enemy_name(static_cast <rs::enemy>(i)));
+        neutrino::draw_text(point{cx, cy + name_dy}, rs::enemy_name(static_cast <rs::enemy>(i)), m_font,
+                           {.color = label_color});
     }
 }

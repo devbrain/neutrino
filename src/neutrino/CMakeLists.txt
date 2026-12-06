@@ -277,6 +277,7 @@ neutrino_subsystem(video_atlas DIR video/atlas
         texture_atlas.hh
     PRIVATE
         image_atlas.cc
+        image_atlas_access.hh
         picture_loader.cc
         shelf_packer.hh
         texture_atlas.cc
@@ -387,7 +388,9 @@ neutrino_subsystem(text DIR video/text
             font.hh
             text_layout.hh
             glyph_mapping.hh
+            draw_text.hh
         PRIVATE
+            draw_text.cc
             glyph_atlas.cc
             glyph_atlas_access.hh
             glyph_mapping_access.hh
