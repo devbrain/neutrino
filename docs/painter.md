@@ -1921,6 +1921,33 @@ painter, so there are no scene painters to build.
 *Exit:* everything that draws today draws unchanged on its canvas; a layered test scene
 renders as specified.
 
+*Exit checked (2026-12-05).* In a real window, each program was captured at the same moment
+of its run in the tree before RM1 (245dd12, built with the lib_sdlpp of its day, 29b0246)
+and now, and the two compared pixel by pixel:
+
+- unchanged: tutorial 01, `neutrino_sprite_demo`, `neutrino_map_viewer`, Luxor (no picture
+  yet: a blue screen in both);
+- changed only where something moves: KE (bricks and frame identical), drawing tutorial 05,
+  the demoscene, the simplex starfield;
+- changed on purpose (R49): translucent primitives blend as their alpha says, where the old
+  tree drew them opaque — the HUD panels of tutorial 03 and drawing tutorials 02–04, the
+  panel and circle of drawing tutorial 01, the demoscene's HUD. Tutorial 03's panel, black
+  at 160/255 over the sky, lands within 1 of the blend formula;
+- broken before, working now: tutorial 02 (black in 245dd12).
+
+The layered test scene is drawing tutorial 12, `tutorials/drawing/12_night_lake`, whose parts
+drawing tutorials 06–11 show one at a time: on-demand scenery that
+its compositor scrolls at three speeds and wraps, a 320×180 world layer under a
+full-resolution on-demand HUD, an `add` layer of trails faded instead of cleared, a `mod`
+grade faded in through its opacity, a `mul` vignette, a reflection drawn in flipped strips, a
+heat haze in shifted strips, a hit's shake and flash that leave the HUD still, TV-off and spin
+transitions in which every part scales and turns about one pivot, and a pause overlay
+(`pauses_below`) that shows the frozen scene on a card through `below()`. Each state was
+checked in a real window, in the debug and the shared builds. Found on the way: a layer kept
+between frames and faded by a small alpha each frame never reaches black — 8-bit rounding
+keeps the last `0.5 / alpha` levels, a faint haze where the trails were — so the tutorials
+fade in steps of alpha ≈ 0.26, which leave at most 1/255.
+
 ### RM10 — The pinned scene
 
 `pin_scene` / `unpin_scene` and the slot in `scenes_manager`; pausing by change of state,

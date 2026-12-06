@@ -671,6 +671,7 @@ set_compositor([this](neutrino::composition& c) {
 - `layers()` lists the base layer, then the declared ones; `has_content(id)`, `draw_layer(id)`, `draw_layer(id, style)`, `draw_layers(first, last)` and `texture(id)` reach them; `below()` gives the pictures of the visible scenes below, bottom to top.
 - The compositor runs right after `render()`, with the default painter state. The painter's draw functions draw onto the scene's picture meanwhile: a vignette, a debug overlay. Pushing a layer there fails: the layers are finished.
 - A layer the compositor does not draw is not shown. `set_compositor(neutrino::default_compositor)` puts the default back.
+- Drawing tutorials 06–11 (`tutorials/drawing/`) show one technique each: declared layers and their redraw modes, blend modes and trails, a shake and transitions through `style_of`, layers scrolled and wrapped by a compositor, a reflection and a heat haze drawn in strips, and a pause overlay that reads `below()`. Tutorial 12 (`12_night_lake`) puts them together in one scene.
 
 ---
 
