@@ -137,11 +137,11 @@ namespace neutrino {
         }
 
         // Where a @p w x @p h picture lies in @p dst, as @p how fits it.
-        [[nodiscard]] render_rect fitted(const render_rect& dst, float w, float h, fit how) noexcept {
+        [[nodiscard]] render_rect fitted(const render_rect& dst, float w, float h, fit_mode how) noexcept {
             switch (how) {
-                case fit::stretch:
+                case fit_mode::stretch:
                     break;
-                case fit::aspect:
+                case fit_mode::aspect:
                     // The bound axis keeps dst's extent exactly; the other is centred.
                     if (dst.w * h <= dst.h * w) {
                         const float fitted_h = h * dst.w / w;
@@ -150,7 +150,7 @@ namespace neutrino {
                         const float fitted_w = w * dst.h / h;
                         return {dst.x + (dst.w - fitted_w) / 2.0f, dst.y, fitted_w, dst.h};
                     }
-                case fit::centre:
+                case fit_mode::centre:
                     return {dst.x + (dst.w - w) / 2.0f, dst.y + (dst.h - h) / 2.0f, w, h};
             }
             return dst;
@@ -166,7 +166,7 @@ namespace neutrino {
         // it inside its box, carrying the pivot with it; @p part (what the crop left, on the page)
         // is drawn where it lies in the whole picture's box.
         sdlpp::expected <void, std::string> draw_picture_in(const resolved_visual& whole, const rect& part,
-                                                            const render_rect& dst, fit how, const quad_params& p) {
+                                                            const render_rect& dst, fit_mode how, const quad_params& p) {
             auto& renderer = get_renderer();
             const bool snap = snapping();
             const auto w = static_cast <float>(whole.src.w);
@@ -257,10 +257,10 @@ namespace neutrino {
             DRAW_CHECK(draw_picture_at(whole, *part, position, params));
         }
 
-        void draw_picture(const render_rect& dst, atlas_address picture, fit how, const quad_params& params) {
+        void draw_picture(const render_rect& dst, atlas_address picture, fit_mode how, const quad_params& params) {
             require_scene();
-            ENFORCE(how == fit::stretch || how == fit::aspect || how == fit::centre,
-                    "unknown fit", static_cast <int>(how));
+            ENFORCE(how == fit_mode::stretch || how == fit_mode::aspect || how == fit_mode::centre,
+                    "unknown fit_mode", static_cast <int>(how));
             check_picture_args(params);
             if (!picture.atlas.valid() || !(dst.w > 0.0f) || !(dst.h > 0.0f)) {
                 return; // no picture, or nowhere to draw it
@@ -279,7 +279,7 @@ namespace neutrino {
         detail::draw_picture(as_render(position), picture, params);
     }
 
-    void draw_picture(const rect& dst, atlas_address picture, fit how, const quad_params& params) {
+    void draw_picture(const rect& dst, atlas_address picture, fit_mode how, const quad_params& params) {
         detail::draw_picture(as_render(dst), picture, how, params);
     }
 }

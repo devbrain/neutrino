@@ -143,10 +143,10 @@ struct quad_params {
     color     tint{colors::white};    // colour + alpha modulation, this call only
     insets    crop{};                 // pixels taken off the picture's own edges
 };
-enum class fit : std::uint8_t { stretch, aspect, centre };
+enum class fit_mode : std::uint8_t { stretch, aspect, centre };
 
 void draw_picture(point position, atlas_address picture, const quad_params& = {});
-void draw_picture(const rect& dst, atlas_address picture, fit = fit::stretch, const quad_params& = {});
+void draw_picture(const rect& dst, atlas_address picture, fit_mode = fit_mode::stretch, const quad_params& = {});
 // + render_pos / render_rect forms
 ```
 
@@ -158,14 +158,14 @@ Placement rules (the sprite path's in `sprite/draw_sprite.cc`, kept; the two sha
   whole picture (before crop, flip, scale and rotation), given as a fraction of its size or
   in its own pixels, and possibly outside it. Unset, it is the picture's own pivot: the
   top-left until pictures carry one (sprite plan D9), so nothing moved.
-- At a point, the pivot lands on `position`, snapped to whole pixels. In a rectangle, `fit`
-  places the picture first and the pivot is where that puts it.
+- At a point, the pivot lands on `position`, snapped to whole pixels. In a rectangle,
+  `fit_mode` places the picture first and the pivot is where that puts it.
 - Scale and rotation work about the pivot, in both forms; in a rectangle scale multiplies
   the fitted size. Flip mirrors the picture and carries the pivot with it, as a point of the
   picture: at a point the picture swings round the pivot (held by its top-left, a
   horizontally flipped picture lies to the left of the point); in a rectangle it stays in
   its box.
-- `fit::stretch` fills the rectangle; `aspect` takes the largest size inside it with the
+- `fit_mode::stretch` fills the rectangle; `aspect` takes the largest size inside it with the
   proportions kept, centred; `centre` keeps the picture's own size, centred, and overflows
   a smaller rectangle. A diagonal flip fits the picture with its axes swapped. Unscaled, the
   exact-integer `stretch` path is the seam-free one tilemaps use (warlords's portraits and
@@ -2047,6 +2047,20 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   `WITH_LAYER(id);`, ends the scope before the block; GCC's `-Wempty-body` warns, Clang does
   not. Considered: `explicit operator bool` on the scopes with `if (auto s = ...)`; a lambda
   form; prefixed names (`NEUTRINO_WITH_LAYER`), as `NEUTRINO_MAIN` is.
+
+- **R53 — `fit` is `fit_mode`** (2026-12-06; amends R50, §3.2 and painter.md §2.13).
+  `draw_picture`'s `enum class fit { stretch, aspect, centre }` is renamed `fit_mode`; the
+  values are unchanged. R50 and R51 above keep the old name as written.
+
+  *Why:* it collided with the text-layout function `fit(text, font, width)`
+  (`text_layout.hh`, font_plan.md FM1) in namespace `neutrino`. A function hides an enum of
+  the same name, so once `text_layout.hh` was seen, `fit` could no longer name the type
+  (`fit how` in `draw_picture.hh` failed to compile; `fit::stretch` still worked). It went
+  unnoticed because `neutrino.hh` includes `painter.hh` before `text.hh`; FM3's
+  `draw_text.hh`, which needs both, exposed it. `fit_mode` matches the engine's other enums
+  (`flip_mode`, `blend_mode`, `alpha_mode`, `redraw_mode`, `scale_mode`), and the text
+  verbs stay a family (`measure`, `wrap`, `fit`, `offset_of`, `index_at`). Considered:
+  renaming the text function `fit_text`.
 
 **Proposed, not yet agreed:**
 

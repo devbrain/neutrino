@@ -395,7 +395,7 @@ TEST_SUITE("neutrino::video::draw_picture") {
             CAPTURE(static_cast <int>(flip));
             const rect dst{4, 6, 12, 8};
             const image as_sprite = drawn([&] { draw_sprite(dst, visual, flip); });
-            const image as_picture = drawn([&] { draw_picture(dst, picture, fit::stretch, {.flip = flip}); });
+            const image as_picture = drawn([&] { draw_picture(dst, picture, fit_mode::stretch, {.flip = flip}); });
             CHECK(same_frames(as_sprite, as_picture));
         }
     }
@@ -500,7 +500,7 @@ TEST_SUITE("neutrino::video::draw_picture") {
             const image frame = drawn([&] {
                 draw_picture(point{8, 8}, picture, {.crop = {.left = 2, .right = 2}});
                 draw_picture(point{8, 8}, picture, {.crop = {.left = huge, .right = huge}});
-                draw_picture(rect{8, 8, 8, 8}, picture, fit::stretch, {.crop = {.top = 4}});
+                draw_picture(rect{8, 8, 8, 8}, picture, fit_mode::stretch, {.crop = {.top = 4}});
             });
             CHECK(lit_count(frame) == 0);
         }
@@ -519,7 +519,7 @@ TEST_SUITE("neutrino::video::draw_picture") {
             CHECK(lit_count(frame) == 32);
         }
         SUBCASE("aspect keeps the proportions, centred across the free axis") {
-            const image tall = drawn([&] { draw_picture(rect{0, 0, 16, 16}, wide, fit::aspect); }); // 16x8 at y 4
+            const image tall = drawn([&] { draw_picture(rect{0, 0, 16, 16}, wide, fit_mode::aspect); }); // 16x8 at y 4
             check_placed(tall, {4, 2}, [](int x, int y) { return point{4 * x + 1, 4 + 4 * y + 1}; });
             CHECK_FALSE(lit(tall, 0, 3));
             CHECK(lit(tall, 0, 4));
@@ -527,35 +527,35 @@ TEST_SUITE("neutrino::video::draw_picture") {
             CHECK_FALSE(lit(tall, 15, 12));
             CHECK(lit_count(tall) == 128);
 
-            const image narrow = drawn([&] { draw_picture(rect{0, 0, 4, 16}, wide, fit::aspect); }); // 4x2 at y 7
+            const image narrow = drawn([&] { draw_picture(rect{0, 0, 4, 16}, wide, fit_mode::aspect); }); // 4x2 at y 7
             check_placed(narrow, {4, 2}, [](int x, int y) { return point{x, 7 + y}; });
             CHECK(lit_count(narrow) == 8);
         }
         SUBCASE("centre keeps its size, centred") {
-            const image frame = drawn([&] { draw_picture(rect{8, 8, 8, 6}, square, fit::centre); });
+            const image frame = drawn([&] { draw_picture(rect{8, 8, 8, 6}, square, fit_mode::centre); });
             check_placed(frame, {4, 4}, [](int x, int y) { return point{10 + x, 9 + y}; });
             CHECK(lit_count(frame) == 16);
         }
         SUBCASE("centre overflows a smaller rectangle") {
-            const image frame = drawn([&] { draw_picture(rect{8, 8, 2, 2}, square, fit::centre); });
+            const image frame = drawn([&] { draw_picture(rect{8, 8, 2, 2}, square, fit_mode::centre); });
             check_placed(frame, {4, 4}, [](int x, int y) { return point{7 + x, 7 + y}; });
             CHECK(lit_count(frame) == 16);
         }
         SUBCASE("a flip mirrors it inside its box") {
             const image frame = drawn([&] {
-                draw_picture(rect{8, 8, 4, 4}, square, fit::stretch, {.flip = flip_mode::horizontal});
+                draw_picture(rect{8, 8, 4, 4}, square, fit_mode::stretch, {.flip = flip_mode::horizontal});
             });
             check_placed(frame, {4, 4}, [](int x, int y) { return point{11 - x, 8 + y}; });
         }
         SUBCASE("rotation turns it about its pivot, the top-left unless given") {
             const image by_default = drawn([&] {
-                draw_picture(rect{8, 8, 4, 4}, square, fit::stretch, {.rotation_degrees = 90.0f});
+                draw_picture(rect{8, 8, 4, 4}, square, fit_mode::stretch, {.rotation_degrees = 90.0f});
             });
             check_placed(by_default, {4, 4}, [](int x, int y) { return point{7 - y, 8 + x}; });
             CHECK(lit_count(by_default) == 16);
 
             const image centred = drawn([&] {
-                draw_picture(rect{8, 8, 4, 4}, square, fit::stretch,
+                draw_picture(rect{8, 8, 4, 4}, square, fit_mode::stretch,
                              {.pivot = anchor::centre, .rotation_degrees = 90.0f});
             });
             check_placed(centred, {4, 4}, [](int x, int y) { return point{11 - y, 8 + x}; });
@@ -563,13 +563,13 @@ TEST_SUITE("neutrino::video::draw_picture") {
         }
         SUBCASE("scale grows it about its pivot, on top of the fit") {
             const image by_default = drawn([&] {
-                draw_picture(rect{8, 8, 4, 4}, square, fit::stretch, {.scale = 2.0f});
+                draw_picture(rect{8, 8, 4, 4}, square, fit_mode::stretch, {.scale = 2.0f});
             });
             check_placed(by_default, {4, 4}, [](int x, int y) { return point{8 + 2 * x, 8 + 2 * y}; });
             CHECK(lit_count(by_default) == 64);
 
             const image centred = drawn([&] {
-                draw_picture(rect{8, 8, 4, 4}, square, fit::stretch, {.pivot = anchor::centre, .scale = 2.0f});
+                draw_picture(rect{8, 8, 4, 4}, square, fit_mode::stretch, {.pivot = anchor::centre, .scale = 2.0f});
             });
             check_placed(centred, {4, 4}, [](int x, int y) { return point{6 + 2 * x, 6 + 2 * y}; });
             CHECK(lit_count(centred) == 64);
@@ -577,7 +577,7 @@ TEST_SUITE("neutrino::video::draw_picture") {
         SUBCASE("a pivot in pixels is a point of the fitted picture") {
             // Fitted at twice its size, picture pixel (1, 1) is at (10, 10): half a turn about it.
             const image frame = drawn([&] {
-                draw_picture(rect{8, 8, 8, 8}, square, fit::stretch,
+                draw_picture(rect{8, 8, 8, 8}, square, fit_mode::stretch,
                              {.pivot = anchor::pixel(1.0f, 1.0f), .rotation_degrees = 180.0f});
             });
             check_placed(frame, {4, 4}, [](int x, int y) { return point{10 - 2 * x, 10 - 2 * y}; });
@@ -585,12 +585,12 @@ TEST_SUITE("neutrino::video::draw_picture") {
         }
         SUBCASE("a diagonal flip fits the picture with its axes swapped") {
             const image exact = drawn([&] {
-                draw_picture(rect{0, 0, 2, 4}, wide, fit::stretch, {.flip = flip_mode::diagonal});
+                draw_picture(rect{0, 0, 2, 4}, wide, fit_mode::stretch, {.flip = flip_mode::diagonal});
             });
             CHECK(lit_box(exact, rect{0, 0, 2, 4}));
 
             const image kept = drawn([&] {
-                draw_picture(rect{0, 0, 8, 8}, wide, fit::aspect, {.flip = flip_mode::diagonal});
+                draw_picture(rect{0, 0, 8, 8}, wide, fit_mode::aspect, {.flip = flip_mode::diagonal});
             }); // fitted as 2x4: 4x8 at x 2
             CHECK(lit_box(kept, rect{2, 0, 4, 8}));
 
@@ -599,7 +599,7 @@ TEST_SUITE("neutrino::video::draw_picture") {
                 CAPTURE(crop.left);
                 CAPTURE(crop.right);
                 const image in_rect = drawn([&] {
-                    draw_picture(rect{8, 8, 4, 4}, square, fit::stretch, {.flip = flip_mode::diagonal, .crop = crop});
+                    draw_picture(rect{8, 8, 4, 4}, square, fit_mode::stretch, {.flip = flip_mode::diagonal, .crop = crop});
                 });
                 const image at_point = drawn([&] {
                     draw_picture(point{8, 8}, square, {.flip = flip_mode::diagonal, .crop = crop});
@@ -609,7 +609,7 @@ TEST_SUITE("neutrino::video::draw_picture") {
         }
         SUBCASE("a crop leaves the rest in place") {
             const image frame = drawn([&] {
-                draw_picture(rect{8, 8, 8, 8}, square, fit::stretch, {.crop = {.left = 1}});
+                draw_picture(rect{8, 8, 8, 8}, square, fit_mode::stretch, {.crop = {.left = 1}});
             });
             check_placed(frame, 1, 4, 0, 4, [](int x, int y) { return point{8 + 2 * x, 8 + 2 * y}; });
             CHECK_FALSE(lit(frame, 9, 8));
@@ -649,13 +649,13 @@ TEST_SUITE("neutrino::video::draw_picture") {
                 CHECK_THROWS(draw_picture(point{8, 8}, a,
                                           {.rotation_degrees = std::numeric_limits <float>::infinity()}));
                 CHECK_THROWS(draw_picture(point{8, 8}, a, {.crop = {.left = -1}}));
-                CHECK_THROWS(draw_picture(rect{8, 8, 4, 4}, a, fit::stretch, {.scale = 0.0f}));
+                CHECK_THROWS(draw_picture(rect{8, 8, 4, 4}, a, fit_mode::stretch, {.scale = 0.0f}));
                 CHECK_THROWS(draw_picture(point{8, 8}, a,
                                           {.pivot = anchor::pixel(std::numeric_limits <float>::quiet_NaN(), 0.0f)}));
-                CHECK_THROWS(draw_picture(rect{8, 8, 4, 4}, a, fit::stretch,
+                CHECK_THROWS(draw_picture(rect{8, 8, 4, 4}, a, fit_mode::stretch,
                                           {.pivot = anchor::fraction(0.0f, std::numeric_limits <float>::infinity())}));
-                CHECK_THROWS(draw_picture(rect{8, 8, 4, 4}, a, fit::stretch, {.crop = {.bottom = -1}}));
-                CHECK_THROWS(draw_picture(rect{8, 8, 4, 4}, a, static_cast <fit>(7)));
+                CHECK_THROWS(draw_picture(rect{8, 8, 4, 4}, a, fit_mode::stretch, {.crop = {.bottom = -1}}));
+                CHECK_THROWS(draw_picture(rect{8, 8, 4, 4}, a, static_cast <fit_mode>(7)));
             }
         }
         SUBCASE("with no scene current it fails") {

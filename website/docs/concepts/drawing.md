@@ -295,7 +295,7 @@ neutrino::draw_picture(neutrino::point{x, y}, logo,
 
 // Fitted into a rectangle: stretch (the default), aspect (proportions kept, centred) or
 // centre (its own size, centred; it may overflow a smaller rectangle).
-neutrino::draw_picture(neutrino::rect{0, 0, 320, 200}, logo, neutrino::fit::aspect);
+neutrino::draw_picture(neutrino::rect{0, 0, 320, 200}, logo, neutrino::fit_mode::aspect);
 ```
 
 `quad_params` holds `pivot`, `scale`, `flip`, `rotation_degrees`, `tint` and `crop`:

@@ -36,7 +36,7 @@ namespace {
         neutrino::draw_sprite({1, 2}, state);
         neutrino::draw_picture({1, 2}, picture);
         neutrino::draw_picture({0, 0, 4, 4}, picture);
-        neutrino::draw_picture({0, 0, 4, 4}, picture, neutrino::fit::aspect, {.flip = neutrino::flip_mode::vertical});
+        neutrino::draw_picture({0, 0, 4, 4}, picture, neutrino::fit_mode::aspect, {.flip = neutrino::flip_mode::vertical});
         neutrino::draw_line_aa({0, 0}, {5, 5});
         neutrino::draw_line_thick({0, 0}, {5, 5}, 2.0f);
         neutrino::draw_line_dashed({0, 0}, {5, 5}, 2, 1);
@@ -55,7 +55,7 @@ namespace {
         neutrino::draw_circle_fill(neutrino::render_pos{8.f, 8.f}, 3.5f, sdlpp::colors::red);
         neutrino::draw_sprite(neutrino::render_pos{1.5f, 2.5f}, state);
         neutrino::draw_picture(neutrino::render_pos{1.5f, 2.5f}, picture);
-        neutrino::draw_picture(neutrino::render_rect{0.5f, 0.5f, 4.f, 4.f}, picture, neutrino::fit::centre);
+        neutrino::draw_picture(neutrino::render_rect{0.5f, 0.5f, 4.f, 4.f}, picture, neutrino::fit_mode::centre);
         const neutrino::render_pos a{0.5f, 0.5f};
         const neutrino::render_pos b{5.5f, 5.5f};
         neutrino::draw_line_aa(a, b, sdlpp::colors::red);

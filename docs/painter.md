@@ -816,10 +816,10 @@ struct quad_params {
     color     tint{colors::white};           // colour and alpha, this call only
     insets    crop{};                        // pixels taken off the picture's own edges
 };
-enum class fit : std::uint8_t { stretch, aspect, centre };
+enum class fit_mode : std::uint8_t { stretch, aspect, centre };
 
 void draw_picture(point position, atlas_address picture, const quad_params& = {});
-void draw_picture(const rect& dst, atlas_address picture, fit = fit::stretch, const quad_params& = {});
+void draw_picture(const rect& dst, atlas_address picture, fit_mode = fit_mode::stretch, const quad_params& = {});
 // + render_pos / render_rect forms
 ```
 
@@ -829,8 +829,8 @@ Placement rules — the sprite path's in `sprite/draw_sprite.cc`, kept, and shar
   scale and rotation, as a fraction of its size or in its own pixels, possibly outside it.
   Unset, it is the picture's own pivot: the top-left until pictures carry one (sprite plan
   D9).
-- At a point, the pivot lands on `position`, snapped to whole pixels. In a rectangle, `fit`
-  places the picture and the pivot is where that puts it: `stretch` fills the rectangle;
+- At a point, the pivot lands on `position`, snapped to whole pixels. In a rectangle,
+  `fit_mode` places the picture and the pivot is where that puts it: `stretch` fills the rectangle;
   `aspect` takes the largest size inside with the proportions kept, centred; `centre` keeps
   the picture's own size, centred, and overflows a smaller rectangle.
 - Scale and rotation work about the pivot in both forms; in a rectangle the scale
@@ -849,7 +849,7 @@ Placement rules — the sprite path's in `sprite/draw_sprite.cc`, kept, and shar
   sliding in is a crop plus the inset added to the point.
 - An invalid address (an `atlas_id` never minted) draws nothing; an atlas that is not
   registered, an index out of range, a non-positive or non-finite scale, a non-finite
-  rotation or pivot, a negative inset or an unknown `fit` fail ENFORCE. A rectangle with no area
+  rotation or pivot, a negative inset or an unknown `fit_mode` fail ENFORCE. A rectangle with no area
   draws nothing.
 - A quad's source may also be a texture and a source rect — a layer, a canvas — not only an
   atlas picture (the Doom melt, §4.1): that is `draw_texture`, unchanged.
@@ -1874,7 +1874,7 @@ painter, so there are no scene painters to build.
    come with RM5.
 6. **Quads.** `quad_params` with tint and crop; `draw_picture` with the fit modes; every
    placement rule of §2.13. Independent of the painter; may go first. *Done (2026-12-04):*
-   `draw_picture` at a point and in a rectangle, `quad_params`, `fit`, `insets`; the
+   `draw_picture` at a point and in a rectangle, `quad_params`, `fit` (now `fit_mode`, R53), `insets`; the
    premultiplied tint shared with `draw_texture` and `draw_texture_quad`; tests in
    `test/video/test_draw_picture.cc` (each rule read back from a target, and parity with
    the sprite path). The software renderer cannot show a diagonal swap (render_model.md

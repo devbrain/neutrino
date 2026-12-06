@@ -30,7 +30,7 @@ namespace neutrino {
     // picture index out of range, fails ENFORCE.
 
     /// @brief How draw_picture() fits a picture into its destination rectangle.
-    enum class fit : std::uint8_t {
+    enum class fit_mode : std::uint8_t {
         stretch, ///< fill the rectangle; the picture's proportions follow it
         aspect,  ///< the largest size that fits inside, proportions kept, centred
         centre   ///< the picture's own size, centred; a picture larger than the rectangle overflows it
@@ -102,7 +102,7 @@ namespace neutrino {
      * @brief How draw_picture() places a picture.
      *
      * One rule for both forms: the picture is held by its @ref pivot. At a point, the pivot
-     * lands on the point; in a rectangle, @ref fit places the picture first and the pivot is
+     * lands on the point; in a rectangle, @ref fit_mode places the picture first and the pivot is
      * where that puts it. @ref scale grows or shrinks the picture about the pivot (in a
      * rectangle, on top of the fit); @ref rotation_degrees turns it clockwise about the pivot,
      * and 0 draws exactly as no rotation. @ref flip mirrors the picture and carries the pivot
@@ -125,7 +125,7 @@ namespace neutrino {
 
     namespace detail {
         NEUTRINO_EXPORT void draw_picture(render_pos position, atlas_address picture, const quad_params& params);
-        NEUTRINO_EXPORT void draw_picture(const render_rect& dst, atlas_address picture, fit how,
+        NEUTRINO_EXPORT void draw_picture(const render_rect& dst, atlas_address picture, fit_mode how,
                                           const quad_params& params);
     }
 
@@ -142,12 +142,12 @@ namespace neutrino {
     /// @brief Draw @p picture fitted into @p dst as @p how says, then scaled and turned about its
     ///        pivot. A rectangle with no area draws nothing. @throws when @p params.scale is not
     ///        finite and positive, the rotation or the pivot is not finite, an inset is negative
-    ///        or @p how is not a fit.
-    NEUTRINO_EXPORT void draw_picture(const rect& dst, atlas_address picture, fit how = fit::stretch,
+    ///        or @p how is not a fit_mode.
+    NEUTRINO_EXPORT void draw_picture(const rect& dst, atlas_address picture, fit_mode how = fit_mode::stretch,
                                       const quad_params& params = {});
-    /// @brief Draw @p picture fitted into render rectangle @p dst. @see draw_picture(const rect&, atlas_address, fit, const quad_params&)
+    /// @brief Draw @p picture fitted into render rectangle @p dst. @see draw_picture(const rect&, atlas_address, fit_mode, const quad_params&)
     template<std::same_as <render_rect> R>
-    void draw_picture(const R& dst, atlas_address picture, fit how = fit::stretch, const quad_params& params = {}) {
+    void draw_picture(const R& dst, atlas_address picture, fit_mode how = fit_mode::stretch, const quad_params& params = {}) {
         detail::draw_picture(dst, picture, how, params);
     }
 }
