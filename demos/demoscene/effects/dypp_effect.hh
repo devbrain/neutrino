@@ -1,7 +1,10 @@
 #pragma once
 
 #include "effect_base.hh"
+#include "../bios_text.hh"
 #include "../vga_canvas.hh"
+
+#include <neutrino/video/image/bitmask.hh>
 
 #include <array>
 #include <string>
@@ -60,6 +63,8 @@ private:
 
     size_t m_current_text_idx = 0;
     std::vector<std::string> m_messages;
+    bios_text m_font;
+    std::vector<neutrino::bitmask> m_masks; // each message's pixels, 1x
 
     struct star {
         float x, y, speed;

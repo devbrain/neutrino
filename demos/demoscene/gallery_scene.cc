@@ -2,8 +2,8 @@
 
 #include <cmath>
 #include <format>
-#include <onyx_font/bios_font.hh>
 #include <neutrino/video/painter/primitives.hh>
+#include <neutrino/video/text/draw_text.hh>
 
 #include "effects/wormhole_effect.hh"
 #include "effects/voxel_effect.hh"
@@ -178,23 +178,6 @@ void gallery_scene::fixed_update(neutrino::sim_duration dt, const neutrino::inpu
     }
 }
 
-void gallery_scene::draw_bios_text(int px, int py, std::string_view text, const neutrino::color& color) {
-    const auto& font = onyx_font::bios_font_8x8();
-    int pen_x = px;
-
-    for (char c : text) {
-        auto glyph = font.get_glyph(static_cast<uint8_t>(c));
-        for (uint16_t y = 0; y < glyph.height(); ++y) {
-            for (uint16_t x = 0; x < glyph.width(); ++x) {
-                if (glyph.pixel(x, y)) {
-                    neutrino::draw_point(neutrino::point{pen_x + x, py + y}, color);
-                }
-            }
-        }
-        pen_x += 8;
-    }
-}
-
 void gallery_scene::render() {
     constexpr int target_width = 640;
     constexpr int target_height = 400; // Mode 13h doubled (320x200 -> 640x400)
@@ -221,11 +204,13 @@ void gallery_scene::render_hud(const neutrino::rect& viewport) {
 
     const std::string title_line = std::format("[{}/{}] {}  ({})",
         m_active_index + 1, m_effects.size(), current->name(), current->original_file());
-    draw_bios_text(header_rect.x + 8, header_rect.y + 8, title_line, neutrino::colors::yellow);
+    neutrino::draw_text(neutrino::point{header_rect.x + 8, header_rect.y + 8}, title_line, m_font,
+                        {.color = neutrino::colors::yellow});
 
     const std::string author_line = std::format("Author: {} | Formula: {}",
         current->author(), current->math_formula());
-    draw_bios_text(header_rect.x + 8, header_rect.y + 26, author_line, neutrino::color{140, 200, 255, 255});
+    neutrino::draw_text(neutrino::point{header_rect.x + 8, header_rect.y + 26}, author_line, m_font,
+                        {.color = neutrino::color{140, 200, 255, 255}});
 
     // Footer Panel: Controls & Telemetry
     const neutrino::rect footer_rect{10, viewport.h - 44, viewport.w - 20, 36};
@@ -233,11 +218,13 @@ void gallery_scene::render_hud(const neutrino::rect& viewport) {
     neutrino::draw_rect(footer_rect, neutrino::color{60, 90, 140, 255});
 
     const std::string controls_line = std::format("Controls: {}", current->controls_hint());
-    draw_bios_text(footer_rect.x + 8, footer_rect.y + 6, controls_line, neutrino::color{230, 230, 230, 255});
+    neutrino::draw_text(neutrino::point{footer_rect.x + 8, footer_rect.y + 6}, controls_line, m_font,
+                        {.color = neutrino::color{230, 230, 230, 255}});
 
     const std::string nav_line = std::format("Tab/PgDn: Next | Bksp/PgUp: Prev (1..{}) | F1: Toggle HUD | FPS: {:.1f}",
         m_effects.size(), m_fps);
-    draw_bios_text(footer_rect.x + 8, footer_rect.y + 20, nav_line, neutrino::color{120, 240, 160, 255});
+    neutrino::draw_text(neutrino::point{footer_rect.x + 8, footer_rect.y + 20}, nav_line, m_font,
+                        {.color = neutrino::color{120, 240, 160, 255}});
 }
 
 } // namespace demoscene

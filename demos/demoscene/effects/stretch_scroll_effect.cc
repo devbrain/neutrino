@@ -1,5 +1,5 @@
 #include "stretch_scroll_effect.hh"
-#include <onyx_font/bios_font.hh>
+#include <neutrino/video/text/draw_text.hh>
 
 #include <cmath>
 #include <cstring>
@@ -32,23 +32,21 @@ stretch_scroll_effect::stretch_scroll_effect() {
         "  ENJOY THE VIBES  "
     };
 
+    for (const auto& msg : m_messages) {
+        m_message_masks.push_back(neutrino::text_mask(msg, m_font));
+    }
+
     // Initialize logo for Accordion Stretcher (EFFECT4.PAS)
-    const auto& font = onyx_font::bios_font_8x8();
     std::fill(m_logo_pixels.begin(), m_logo_pixels.end(), 0);
 
-    auto draw_logo_str = [this, &font](std::string_view str, int px, int py, uint8_t color) {
-        for (size_t ci = 0; ci < str.size(); ++ci) {
-            const auto glyph = font.get_glyph(static_cast<uint8_t>(str[ci]));
-            const int cx = px + static_cast<int>(ci) * 8;
-            for (int gy = 0; gy < 8; ++gy) {
-                for (int gx = 0; gx < 8; ++gx) {
-                    if (glyph.pixel(static_cast<uint16_t>(gx), static_cast<uint16_t>(gy))) {
-                        const int x = cx + gx;
-                        const int y = py + gy;
-                        if (x >= 0 && x < logo_w && y >= 0 && y < logo_h) {
-                            m_logo_pixels[y * logo_w + x] = color;
-                        }
-                    }
+    auto draw_logo_str = [this](std::string_view str, int px, int py, uint8_t color) {
+        const auto text = neutrino::text_mask(str, m_font);
+        for (int ty = 0; ty < text.height(); ++ty) {
+            for (int tx = 0; tx < text.width(); ++tx) {
+                const int x = px + tx;
+                const int y = py + ty;
+                if (text.get(tx, ty) && x >= 0 && x < logo_w && y >= 0 && y < logo_h) {
+                    m_logo_pixels[y * logo_w + x] = color;
                 }
             }
         }
@@ -185,7 +183,6 @@ void stretch_scroll_effect::update(neutrino::sim_duration dt, const neutrino::in
 }
 
 void stretch_scroll_effect::update_text_raster(float delta) {
-    const auto& font = onyx_font::bios_font_8x8();
     m_subpixel_scroll += m_scroll_speed * delta;
 
     while (m_subpixel_scroll >= 1.0f) {
@@ -197,23 +194,18 @@ void stretch_scroll_effect::update_text_raster(float delta) {
         }
         m_bitmap[bitmap_rows - 1].fill(0);
 
-        // Rasterize next scanline of characters onto the bottom row (m_bitmap[40])
-        const auto& line_str = m_messages[m_txt_line_idx];
+        // Rasterize next scanline of characters onto the bottom row (m_bitmap[40]): one row of
+        // the line's pixels, 8 per character; past the line's end get() is false.
+        const auto& line = m_message_masks[m_txt_line_idx];
         const int glyph_row = m_idx1 & 7;
 
-        for (int char_idx = 0; char_idx < 20; ++char_idx) {
-            const char c = (char_idx < static_cast<int>(line_str.size())) ? line_str[char_idx] : ' ';
-            const auto glyph = font.get_glyph(static_cast<uint8_t>(c));
-
-            for (int i = 0; i < 8; ++i) {
-                const int bx = char_idx * 8 + i;
-                if (bx < bitmap_cols) {
-                    if (glyph.pixel(static_cast<uint16_t>(i), static_cast<uint16_t>(glyph_row))) {
-                        // Authentic STRSCR.PAS color formula: 32 + (x + i + idx1) and $3f
-                        const uint8_t col = static_cast<uint8_t>(32 + ((char_idx + i + m_idx1) & 0x3f));
-                        m_bitmap[bitmap_rows - 1][bx] = col;
-                    }
-                }
+        for (int bx = 0; bx < bitmap_cols; ++bx) {
+            if (line.get(bx, glyph_row)) {
+                const int char_idx = bx / 8;
+                const int i = bx % 8;
+                // Authentic STRSCR.PAS color formula: 32 + (x + i + idx1) and $3f
+                const uint8_t col = static_cast<uint8_t>(32 + ((char_idx + i + m_idx1) & 0x3f));
+                m_bitmap[bitmap_rows - 1][bx] = col;
             }
         }
 
@@ -346,15 +338,12 @@ void stretch_scroll_effect::render(const neutrino::rect& viewport) {
     }
 
     // HUD overlay
-    const auto& font = onyx_font::bios_font_8x8();
-    auto draw_text = [this, &font](std::string_view txt, int px, int py, uint8_t color) {
-        for (size_t i = 0; i < txt.size(); ++i) {
-            const auto glyph = font.get_glyph(static_cast<uint8_t>(txt[i]));
-            for (int gy = 0; gy < 8; ++gy) {
-                for (int gx = 0; gx < 8; ++gx) {
-                    if (glyph.pixel(static_cast<uint16_t>(gx), static_cast<uint16_t>(gy))) {
-                        m_canvas.put_pixel(px + static_cast<int>(i) * 8 + gx, py + gy, color);
-                    }
+    auto put_text = [this](std::string_view txt, int px, int py, uint8_t color) {
+        const auto text = neutrino::text_mask(txt, m_font);
+        for (int y = 0; y < text.height(); ++y) {
+            for (int x = 0; x < text.width(); ++x) {
+                if (text.get(x, y)) {
+                    m_canvas.put_pixel(px + x, py + y, color);
                 }
             }
         }
@@ -367,7 +356,7 @@ void stretch_scroll_effect::render(const neutrino::rect& viewport) {
 
     char buf[64];
     std::snprintf(buf, sizeof(buf), "Mode: %s | Stretch: %3.1fx | Wobble: %3.1fx", mode_str.data(), m_stretch_mult, m_wobble_scale);
-    draw_text(buf, 4, 188, 255);
+    put_text(buf, 4, 188, 255);
 
     m_canvas.render_to_screen(viewport);
 }

@@ -1,5 +1,5 @@
 #include "mesh_distort_effect.hh"
-#include <onyx_font/bios_font.hh>
+#include <neutrino/video/text/draw_text.hh>
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +8,9 @@
 
 namespace demoscene {
 
-mesh_distort_effect::mesh_distort_effect() {
+mesh_distort_effect::mesh_distort_effect()
+    : m_title(neutrino::text_mask("NEUTRINO", m_font, {.scale = 3.0f})),
+      m_subtitle(neutrino::text_mask("DEMOSCENE", m_font, {.scale = 3.0f})) {
     init_palette();
     on_enter();
 }
@@ -101,39 +103,25 @@ void mesh_distort_effect::render_source_scene(int scene_id, uint8_t* dst) {
             std::memset(dst + y * w, bg, w);
         }
 
-        const auto& font = onyx_font::bios_font_8x8();
-        constexpr std::string_view line1 = "NEUTRINO";
-        constexpr std::string_view line2 = "DEMOSCENE";
-        constexpr int scale = 3;
-
-        auto draw_text = [&font, dst, w, h](std::string_view text, int cx, int cy, uint8_t color) {
-            for (size_t ci = 0; ci < text.size(); ++ci) {
-                const auto glyph = font.get_glyph(static_cast<uint8_t>(text[ci]));
-                const int px = cx + static_cast<int>(ci) * 8 * scale;
-                for (int gy = 0; gy < 8; ++gy) {
-                    for (int gx = 0; gx < 8; ++gx) {
-                        if (glyph.pixel(static_cast<uint16_t>(gx), static_cast<uint16_t>(gy))) {
-                            for (int sy = 0; sy < scale; ++sy) {
-                                for (int sx = 0; sx < scale; ++sx) {
-                                    const int x = px + gx * scale + sx;
-                                    const int y = cy + gy * scale + sy;
-                                    if (x >= 0 && x < w && y >= 0 && y < h) {
-                                        dst[y * w + x] = color;
-                                    }
-                                }
-                            }
-                        }
+        // Writes the pixels of a text mask into the source buffer in one palette index.
+        auto put_text = [dst, w, h](const neutrino::bitmask& text, int cx, int cy, uint8_t color) {
+            for (int ty = 0; ty < text.height(); ++ty) {
+                for (int tx = 0; tx < text.width(); ++tx) {
+                    const int x = cx + tx;
+                    const int y = cy + ty;
+                    if (text.get(tx, ty) && x >= 0 && x < w && y >= 0 && y < h) {
+                        dst[y * w + x] = color;
                     }
                 }
             }
         };
 
         // Drop shadow + embossed foreground
-        draw_text(line1, (w - static_cast<int>(line1.size()) * 8 * scale) / 2 + 4, 64 + 4, 0);
-        draw_text(line1, (w - static_cast<int>(line1.size()) * 8 * scale) / 2, 64, 55);
+        put_text(m_title, (w - m_title.width()) / 2 + 4, 64 + 4, 0);
+        put_text(m_title, (w - m_title.width()) / 2, 64, 55);
 
-        draw_text(line2, (w - static_cast<int>(line2.size()) * 8 * scale) / 2 + 4, 104 + 4, 0);
-        draw_text(line2, (w - static_cast<int>(line2.size()) * 8 * scale) / 2, 104, 115);
+        put_text(m_subtitle, (w - m_subtitle.width()) / 2 + 4, 104 + 4, 0);
+        put_text(m_subtitle, (w - m_subtitle.width()) / 2, 104, 115);
         break;
     }
 

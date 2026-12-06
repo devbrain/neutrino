@@ -1,5 +1,5 @@
 #include "pixelate_effect.hh"
-#include <onyx_font/bios_font.hh>
+#include <neutrino/video/text/draw_text.hh>
 
 #include <cmath>
 #include <cstring>
@@ -16,7 +16,8 @@ inline uint8_t clamp_u8(int v) noexcept {
 
 } // namespace
 
-pixelate_effect::pixelate_effect() {
+pixelate_effect::pixelate_effect()
+    : m_title(neutrino::text_mask("NEUTRINO", m_font)) {
     init_palette();
 }
 
@@ -252,41 +253,35 @@ void pixelate_effect::render_scene(int scene_id, float time, uint8_t* dst) {
             }
         }
 
-        // Render "NEUTRINO" 3D Embossed Banner
-        const auto& font = onyx_font::bios_font_8x8();
-        constexpr std::string_view title = "NEUTRINO";
+        // Render "NEUTRINO" 3D Embossed Banner: each pixel of the title a 3x3 block
         constexpr int scale = 3;
-        const int title_px = (w - static_cast<int>(title.size()) * 8 * scale) / 2;
+        const int title_px = (w - m_title.width() * scale) / 2;
         constexpr int title_py = 88;
-
-        for (size_t ci = 0; ci < title.size(); ++ci) {
-            const auto glyph = font.get_glyph(static_cast<uint8_t>(title[ci]));
-            const int cx = title_px + static_cast<int>(ci) * 8 * scale;
-            for (int gy = 0; gy < 8; ++gy) {
-                for (int gx = 0; gx < 8; ++gx) {
-                    if (glyph.pixel(static_cast<uint16_t>(gx), static_cast<uint16_t>(gy))) {
-                        // Drop shadow
-                        for (int sy = 0; sy < scale; ++sy) {
-                            for (int sx = 0; sx < scale; ++sx) {
-                                const int px = cx + gx * scale + sx + 3;
-                                const int py = title_py + gy * scale + sy + 3;
-                                if (px >= 0 && px < w && py >= 0 && py < h) {
-                                    dst[py * w + px] = 0;
-                                }
-                            }
-                        }
-                        // Chrome letters
-                        const uint8_t chrome_col = static_cast<uint8_t>(208 + (gy * 5));
-                        for (int sy = 0; sy < scale; ++sy) {
-                            for (int sx = 0; sx < scale; ++sx) {
-                                const int px = cx + gx * scale + sx;
-                                const int py = title_py + gy * scale + sy;
-                                if (px >= 0 && px < w && py >= 0 && py < h) {
-                                    dst[py * w + px] = chrome_col;
-                                }
-                            }
-                        }
+        auto put_block = [dst, w, h](int bx, int by, uint8_t color) {
+            for (int sy = 0; sy < scale; ++sy) {
+                for (int sx = 0; sx < scale; ++sx) {
+                    const int px = bx + sx;
+                    const int py = by + sy;
+                    if (px >= 0 && px < w && py >= 0 && py < h) {
+                        dst[py * w + px] = color;
                     }
+                }
+            }
+        };
+
+        // Drop shadow, then the chrome letters over it
+        for (int gy = 0; gy < m_title.height(); ++gy) {
+            for (int gx = 0; gx < m_title.width(); ++gx) {
+                if (m_title.get(gx, gy)) {
+                    put_block(title_px + gx * scale + 3, title_py + gy * scale + 3, 0);
+                }
+            }
+        }
+        for (int gy = 0; gy < m_title.height(); ++gy) {
+            const uint8_t chrome_col = static_cast<uint8_t>(208 + (gy * 5));
+            for (int gx = 0; gx < m_title.width(); ++gx) {
+                if (m_title.get(gx, gy)) {
+                    put_block(title_px + gx * scale, title_py + gy * scale, chrome_col);
                 }
             }
         }
@@ -494,15 +489,12 @@ void pixelate_effect::render(const neutrino::rect& viewport) {
     apply_pixelation(m_scene_buffer.data(), m_canvas.raw_pixels(), m_block_size, m_block_size_y);
 
     // 3. Render HUD overlay on canvas
-    const auto& font = onyx_font::bios_font_8x8();
-    auto draw_text = [this, &font](std::string_view txt, int px, int py, uint8_t color) {
-        for (size_t i = 0; i < txt.size(); ++i) {
-            const auto glyph = font.get_glyph(static_cast<uint8_t>(txt[i]));
-            for (int gy = 0; gy < 8; ++gy) {
-                for (int gx = 0; gx < 8; ++gx) {
-                    if (glyph.pixel(static_cast<uint16_t>(gx), static_cast<uint16_t>(gy))) {
-                        m_canvas.put_pixel(px + static_cast<int>(i) * 8 + gx, py + gy, color);
-                    }
+    auto put_text = [this](std::string_view txt, int px, int py, uint8_t color) {
+        const auto text = neutrino::text_mask(txt, m_font);
+        for (int y = 0; y < text.height(); ++y) {
+            for (int x = 0; x < text.width(); ++x) {
+                if (text.get(x, y)) {
+                    m_canvas.put_pixel(px + x, py + y, color);
                 }
             }
         }
@@ -521,7 +513,7 @@ void pixelate_effect::render(const neutrino::rect& viewport) {
 
     char buf[64];
     std::snprintf(buf, sizeof(buf), "Block: %4.1fx%4.1f | %s | %s", m_block_size, m_block_size_y, mode_str.data(), sample_str.data());
-    draw_text(buf, 4, 188, 15);
+    put_text(buf, 4, 188, 15);
 
     // Present VGA Canvas to viewport
     m_canvas.render_to_screen(viewport);

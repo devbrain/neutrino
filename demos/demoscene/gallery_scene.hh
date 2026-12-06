@@ -5,6 +5,7 @@
 
 #include <neutrino/neutrino.hh>
 #include <neutrino/video/color.hh>
+#include "bios_text.hh"
 #include "effects/effect_base.hh"
 
 namespace demoscene {
@@ -34,8 +35,8 @@ public:
 
 private:
     void render_hud(const neutrino::rect& viewport);
-    void draw_bios_text(int px, int py, std::string_view text, const neutrino::color& color);
 
+    bios_text m_font; // the HUD's
     std::vector<std::unique_ptr<effect_base>> m_effects;
     size_t m_active_index = 0;
     bool m_show_hud = true;

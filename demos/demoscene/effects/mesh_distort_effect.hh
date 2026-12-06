@@ -1,7 +1,10 @@
 #pragma once
 
 #include "effect_base.hh"
+#include "../bios_text.hh"
 #include "../vga_canvas.hh"
+
+#include <neutrino/video/image/bitmask.hh>
 
 #include <array>
 #include <vector>
@@ -67,6 +70,11 @@ private:
 
     // Internal 320x200 pristine source scene buffer
     std::array<uint8_t, vga_canvas::pixel_count> m_source_buffer{};
+
+    // Scene 0's title lines, the BIOS font at 3x, as pixel masks
+    bios_text m_font;
+    neutrino::bitmask m_title;
+    neutrino::bitmask m_subtitle;
 
     DistortMode m_distort_mode = DistortMode::LiquidRubber;
     int m_scene_id = 0; // 0=Copper Logo, 1=Checker Horizon, 2=Cyber Grid

@@ -2,7 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include <onyx_font/bios_font.hh>
+#include <neutrino/video/text/draw_text.hh>
 
 namespace demoscene {
 
@@ -12,6 +12,9 @@ dypp_effect::dypp_effect() {
         "GREETINGS TO ALL DEMOMAKERS! NEUTRINO RECONSTRUCTION OF BAS VAN GAALEN'S 1994 DOS DEMOS!           ",
         "COMPOUND SINE WAVES + 256 VGA PALETTE + 8x8 BIOS FONT = THE 90s DEMOSCENE MAGIC!           "
     };
+    for (const auto& msg : m_messages) {
+        m_masks.push_back(neutrino::text_mask(msg, m_font));
+    }
 
     // Initialize 60 starry backdrop particles
     for (int i = 0; i < 60; ++i) {
@@ -116,8 +119,8 @@ void dypp_effect::render(const neutrino::rect& viewport) {
         m_canvas.put_pixel(static_cast<int>(s.x), static_cast<int>(s.y), s.color);
     }
 
-    const auto& font = onyx_font::bios_font_8x8();
     const auto& msg = m_messages[m_current_text_idx];
+    const auto& mask = m_masks[m_current_text_idx];
     const int total_pixel_width = static_cast<int>(msg.size() * 16); // 2x scaled character width (16 px)
 
     constexpr int glyph_scale_y = 3;  // 8x8 font scaled 3x vertically = 24 pixels tall ribbon
@@ -134,17 +137,14 @@ void dypp_effect::render(const neutrino::rect& viewport) {
 
         const int col_y = static_cast<int>(wave_y - static_cast<float>(ribbon_height) * 0.5f);
 
-        // Find which character and glyph column correspond to this screen column
+        // The text's pixel column under this screen column (unscale 2x horizontally). The
+        // trailing spaces are not in the mask: get() is false past its edge.
         const int global_x = (static_cast<int>(m_scroll_pos) + x) % total_pixel_width;
-        const size_t char_idx = static_cast<size_t>(global_x / 16);
-        const int char_local_x = (global_x % 16) / 2; // Unscale 2x horizontally
-
-        const char c = msg[char_idx];
-        const auto glyph = font.get_glyph(static_cast<uint8_t>(c));
+        const int text_x = global_x / 2;
 
         // Draw Ribbon Drop Shadow (shifted by +5, +5)
         for (int gy = 0; gy < 8; ++gy) {
-            if (glyph.pixel(static_cast<uint16_t>(char_local_x), static_cast<uint16_t>(gy))) {
+            if (mask.get(text_x, gy)) {
                 for (int sy = 0; sy < glyph_scale_y; ++sy) {
                     m_canvas.put_pixel(x + 5, col_y + gy * glyph_scale_y + sy + 5, 6);
                 }
@@ -153,7 +153,7 @@ void dypp_effect::render(const neutrino::rect& viewport) {
 
         // Draw Ribbon Column with vertical gradient shading
         for (int gy = 0; gy < 8; ++gy) {
-            if (glyph.pixel(static_cast<uint16_t>(char_local_x), static_cast<uint16_t>(gy))) {
+            if (mask.get(text_x, gy)) {
                 for (int sy = 0; sy < glyph_scale_y; ++sy) {
                     const int ribbon_y_idx = gy * glyph_scale_y + sy;
                     const uint8_t color_idx = static_cast<uint8_t>(10 + ribbon_y_idx);

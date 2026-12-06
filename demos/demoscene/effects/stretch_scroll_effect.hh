@@ -1,7 +1,10 @@
 #pragma once
 
 #include "effect_base.hh"
+#include "../bios_text.hh"
 #include "../vga_canvas.hh"
+
+#include <neutrino/video/image/bitmask.hh>
 
 #include <array>
 #include <string_view>
@@ -68,6 +71,7 @@ private:
     void render_accordion_stretcher();
 
     vga_canvas m_canvas;
+    bios_text m_font; // the logo, the scroll text and the HUD
 
     // Authentic tables from STRSCR.PAS
     static constexpr std::array<uint8_t, 64> s_diffsin = {
@@ -100,8 +104,9 @@ private:
     float m_subpixel_scroll = 0.0f;
     float m_time = 0.0f;
 
-    // Text scroll messages
+    // Text scroll messages, and each one's pixels (1x)
     std::vector<std::string> m_messages;
+    std::vector<neutrino::bitmask> m_message_masks;
 };
 
 } // namespace demoscene

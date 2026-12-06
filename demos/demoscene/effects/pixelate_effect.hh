@@ -1,7 +1,10 @@
 #pragma once
 
 #include "effect_base.hh"
+#include "../bios_text.hh"
 #include "../vga_canvas.hh"
+
+#include <neutrino/video/image/bitmask.hh>
 
 #include <array>
 #include <vector>
@@ -73,6 +76,8 @@ private:
     void apply_pixelation(const uint8_t* src, uint8_t* dst, float block_size_x, float block_size_y);
 
     vga_canvas m_canvas;
+    bios_text m_font;           // the banner and the HUD
+    neutrino::bitmask m_title;  // scene 0's banner, "NEUTRINO", 1x
 
     // Internal full-resolution offscreen backbuffer for the source scene (320x200)
     std::array<uint8_t, vga_canvas::pixel_count> m_scene_buffer{};

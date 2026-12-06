@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstring>
 #include <numbers>
-#include <onyx_font/bios_font.hh>
+#include <neutrino/video/text/draw_text.hh>
 
 namespace demoscene {
 
@@ -124,23 +124,16 @@ void multi_sprites_effect::init_background() {
         }
 
         // Draw authentic retro 1995 text: "Apparently this is possible"
-        const auto& font = onyx_font::bios_font_8x8();
-        auto write_text = [this, &font](std::string_view txt, int px, int py, uint8_t col) {
-            int cur_x = px;
-            for (char c : txt) {
-                auto glyph = font.get_glyph(static_cast<uint8_t>(c));
-                for (uint16_t y = 0; y < glyph.height(); ++y) {
-                    for (uint16_t x = 0; x < glyph.width(); ++x) {
-                        if (glyph.pixel(x, y)) {
-                            const int tx = cur_x + x;
-                            const int ty = py + y;
-                            if (tx >= 0 && tx < 320 && ty >= 0 && ty < 200) {
-                                m_background[ty * 320 + tx] = col;
-                            }
-                        }
+        auto write_text = [this](std::string_view txt, int px, int py, uint8_t col) {
+            const auto text = neutrino::text_mask(txt, m_font);
+            for (int y = 0; y < text.height(); ++y) {
+                for (int x = 0; x < text.width(); ++x) {
+                    const int tx = px + x;
+                    const int ty = py + y;
+                    if (text.get(x, y) && tx >= 0 && tx < 320 && ty >= 0 && ty < 200) {
+                        m_background[ty * 320 + tx] = col;
                     }
                 }
-                cur_x += 8;
             }
         };
 
