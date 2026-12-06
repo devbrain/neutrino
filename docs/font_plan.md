@@ -124,7 +124,7 @@ confirmed before the milestone that depends on it.
 | # | Decision | Status |
 |---|---|---|
 | P1 | **Neutrino owns layout.** Measure, wrap, align and caret run in neutrino over the font's glyph table (P3), one code path for every font kind. Reason: glyph-bank fonts are not onyx fonts, so onyx's `text_renderer` (which works over its own `glyph_cache`) cannot lay them out. onyx stays the source of glyph pixels and metrics; its UTF-8 decoder (`utf8.hh`) is reused. onyx's wrapping was checked (2026-11-09) and not reused: it is tied to its `glyph_cache` / `font_source`, breaks at any character, and has no caret, fit or pixel snapping. Refines `render_model.md` §9.2 ("onyx's `text_renderer` does the layout"). | agreed, built 2026-11-09 |
-| P2 | **Fonts ship before the painter.** Phases A–B draw text through today's immediate draw path (one textured quad per glyph, `tint` = colour); Phase C moves the same calls onto the painter. The public API does not change between the two: `painter.hh` calls become painting when the painter's RM2 lands anyway. Reason: KE needs text now, and the painter is a large separate project. | proposed |
+| P2 | **Fonts ship before the painter.** Phases A–B draw text through today's immediate draw path (one textured quad per glyph, `tint` = colour); Phase C moves the same calls onto the painter. The public API does not change between the two: `painter.hh` calls become painting when the painter's RM2 lands anyway. Reason: KE needs text now, and the painter is a large separate project. **Overtaken:** the painter's 2026-11-09/10 redesign made all drawing immediate, with no paint lists, so `draw_text` already is a painter call and Phase C has nothing to move (FM5 closed 2026-12-06). | superseded |
 | P3 | **One internal glyph table.** Every font, whatever its source, is normalised at construction into one table: mapping (code point → glyph id), glyph id → `{atlas_address, glyph metrics}`, and font metrics. Layout, drawing, CPU rendering and the later Nuklear binding read only this table, so a new font source never touches them. | proposed |
 | P5 | **Glyph pictures are made by a public `glyph_atlas_builder`.** One builder for every source: onyx bitmap faces, onyx's TTF / vector rasteriser, and game decoders (brix, Westwood, …). A glyph is written pixel by pixel relative to the pen on the baseline, between `start_glyph(id, props)` and `end_glyph()`; the builder finds the glyph's bounds from the pixels written, crops to them, and derives `bearing_x` / `y_offset` itself, so nobody sizes a glyph in advance and decoders only state the advance. The pixel kind is a template parameter, `glyph_atlas_builder<glyph_atlas_format>`: `alpha` (white + coverage), `indexed` (palette + transparent index, given to the constructor) or `rgba`; a pixel of the wrong kind does not compile. Font-wide `font_properties` are given to the constructor as they are. `build()` packs the pictures and returns a `glyph_atlas` — what `font::from_glyphs` takes. Refines F3: a glyph-bank decoder fills a builder rather than returning a bank and side tables. | agreed 2026-11-05, shape built 2026-11-08 |
 | P6 | **An empty glyph is a glyph without pixels.** `end_glyph()` with nothing written (or `empty_glyph(id, props)`) adds an empty picture: glyph *i* stays picture *i*, its region is 0×0 and nothing is packed; it only advances the pen. There is no separate "ink" rule: every pixel written counts, and a later write to the same pixel replaces it (all kinds). | agreed 2026-11-08 |
@@ -288,7 +288,7 @@ void render_text(image& target, point, std::string_view, const font&, const text
 bitmask text_mask(std::string_view, font_id, const text_params& = {});
 ```
 
-In Phase C, `paint_list::paint_text(…)` joins these with the same parameters plus a depth.
+There is no `paint_text`: drawing is immediate, so these calls already are the painter's (FM5, closed 2026-12-06).
 
 Hidden inside neutrino: `font_source`, `glyph_cache`, `text_renderer`, the
 `raster_target` adaptor feeding a `glyph_atlas_builder`, FreeType. The only onyx type a game may name is `onyx_font::bitmap_font`, and only to hand
@@ -363,7 +363,7 @@ complete table. Until then a code point outside the font's glyph set draws the d
 ```
 Phase A — bitmap fonts, immediate path      FM0 → FM1 → FM2 → FM3
 Phase B — scalable fonts                    FM3 → FM4 (static atlases first; growth later, P8)
-Phase C — painter and lifetime              FM5 (needs painter RM1) → FM6 (needs RM6, §8.2)
+Phase C — lifetime                          FM5 closed; FM6 (needs RM6, §8.2)
 Phase D — later, on demand                  FM7…
 ```
 
@@ -747,7 +747,7 @@ Exit: KE shows identical text through `draw_text`; no file under `games/` includ
     text is a 0-wide line; spaces at a line's end are not in it.
   - `draw_text.hh` lives in `text/`, which sits above `painter/` in the video layer order
     (`test/check_video_layers.cmake`), so `painter.hh` does not include it. It is reached
-    through `text.hh` and `neutrino.hh` (amends FM5 item 2).
+    through `text.hh` and `neutrino.hh` (amends FM5 item 2; FM5 has since been closed).
 - **Item 3:** `void render_text(image&, const point&, std::string_view, font_id, const
   text_params& = {})`, laid out and placed as `draw_text(point)`. Decided with the user:
   **a font keeps its glyph pages in system memory.** `register_font` copies the atlas's pages
@@ -867,20 +867,21 @@ Exit (step 1): a TTF label and a BGI label draw correctly at two sizes.
 
 ### Phase C — Painter integration and lifetime
 
-#### FM5 — `paint_text` on the painter (needs painter RM1)
+#### FM5 — `paint_text` on the painter — closed 2026-12-06
 
-Why: on the immediate path text is always drawn where it is called; on the painter it
-sorts by depth with sprites and geometry and is batched.
+Written for the painter of the 2026-11-04 draft, which recorded paint lists and sorted them
+by depth: `paint_list::paint_text(…)` with the FM3 signatures plus a depth, glyph quads
+resolved into paint commands at record time and sorted with sprites and geometry, the
+immediate `draw_text` recording once the painter's RM2 landed. Exit: KE text sorts with its
+sprites in one layer.
 
-1. `paint_list::paint_text(…)` with the FM3 signatures plus depth; glyph quads become
-   paint commands resolved at record time, sorted with everything else.
-2. The immediate `draw_text` stays the entry point (it records once the painter's RM2
-   lands). It is declared in `text/draw_text.hh`, not in `painter.hh`, which must not include
-   `text/` (FM3).
-3. Tests: text interleaves with quads and geometry by depth; a glyph rasterised during
-   layout is registered before its command is recorded.
-
-Exit: KE text sorts with its sprites in one layer.
+**Closed with the user:** the painter's 2026-11-09/10 redesign dropped paint lists. Drawing is
+immediate and lands on the current layer in call order, so FM3's `draw_text` already is a
+painter draw call: KE's text is drawn with its sprites in the order the game draws them, which
+is what the exit asked for, and SDL 3.4 merges consecutive draws from the same texture, which
+was the batching. There is no depth to sort by and nothing left to build. Item 2's placement
+(`draw_text` in `text/draw_text.hh`, not `painter.hh`) was done in FM3. FM6 and FM7 no longer
+wait for FM5.
 
 #### FM6 — Replacement and device reset (needs painter RM6 and `render_model.md` §8.2)
 
@@ -921,9 +922,9 @@ Each item waits for a game that needs it.
 | FM2 | FM1; `with_palette` ([P3.6b]) for palette variants, optional until then |
 | FM3 | FM2 |
 | FM4 | FM3 (step 1 needs no engine changes); atlas growth for step 2 (FM4.7) |
-| FM5 | FM3; painter RM1 |
-| FM6 | FM4, FM5; painter RM6 and replacement in place (`render_model.md` §8.2) |
-| FM7 | FM5; painter RM3 (geometry) |
+| FM5 | closed 2026-12-06 (no paint lists) |
+| FM6 | FM4; painter RM6 and replacement in place (`render_model.md` §8.2) |
+| FM7 | FM3; painter RM3 (geometry) |
 
 Phase A depends on neither the painter nor the sprite plan, and can run in parallel with
 both.
@@ -934,7 +935,7 @@ both.
 |---|---|
 | Neutrino-owned layout (P1) diverges from onyx's `text_renderer` | Built on its own rules (word wrap, caret, snapping) with onyx's UTF-8 decoding; onyx's wrap breaks at any character, so results differ by design. Kerning (T4) comes later from the shared face |
 | `with_palette` and `image_bank_decoder` are not implemented yet ([P3.6b]) | FM2 built without them (variants as separate fonts, decoders as plain functions that fill a builder); adopt them when they land |
-| One quad per glyph on the immediate path is slow for long text | Acceptable for Phase A — KE draws far less than its current one-point-per-pixel loop; batching comes with the painter (FM5) |
+| One quad per glyph on the immediate path is slow for long text | Acceptable for Phase A — KE draws far less than its old one-point-per-pixel loop; SDL 3.4 merges consecutive draws from the same texture, so a line of text from one atlas page is one batch (FM5, which planned batching through paint lists, is closed) |
 | Pixel fonts blurred by non-integer scale or position | T3: nearest filter, integer scale, snapped positions; a pixel test at scale 2 |
 | FreeType size (several MB) | P4: built from source with no optional deps, so available everywhere; size-sensitive games opt out in onyx_font |
 | Atlas growth touches the atlas core shared with sprites | Deferred to FM4 step 2 (P8); append-only (addresses never move), tested in isolation |
