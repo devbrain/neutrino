@@ -22,10 +22,18 @@
 #include <limits>
 #include <span>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 using namespace neutrino;
+
+// The builder reads its palette at every end_glyph(): a temporary one would dangle, so it does
+// not compile.
+static_assert(std::is_constructible_v <glyph_atlas_builder <glyph_atlas_format::indexed>, font_properties,
+                                       const palette&, std::optional <std::uint8_t>>);
+static_assert(!std::is_constructible_v <glyph_atlas_builder <glyph_atlas_format::indexed>, font_properties,
+                                        palette&&, std::optional <std::uint8_t>>);
 
 namespace {
     const font_properties font{.line_height = 8, .baseline = 7};

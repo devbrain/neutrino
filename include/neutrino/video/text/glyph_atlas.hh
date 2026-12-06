@@ -333,12 +333,19 @@ namespace neutrino {
                   m_font_props(props) {
             }
 
+            /// The glyph pictures share @p pal (SDL palettes are reference counted), and the
+            /// builder reads it at every end_glyph(): keep it alive while glyphs are added. A
+            /// temporary palette does not compile.
             glyph_atlas_builder(font_properties props, const palette& pal,
                                 std::optional <std::uint8_t> transparent_index)
                 requires (format == glyph_atlas_format::indexed)
                 : detail::glyph_canvas <glyph_atlas_format::indexed>(pal, transparent_index),
                   m_font_props(props) {
             }
+
+            glyph_atlas_builder(font_properties props, palette&& pal,
+                                std::optional <std::uint8_t> transparent_index)
+                requires (format == glyph_atlas_format::indexed) = delete;
 
             /**
              * @brief Start glyph @p glyph_id. Pixels written until @ref end_glyph belong to it.
