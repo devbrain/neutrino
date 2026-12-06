@@ -5,6 +5,7 @@
 #pragma once
 
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <unordered_map>
 #include <vector>
@@ -19,6 +20,8 @@
 #include "video/text/fixed26_6.hh"
 
 namespace neutrino {
+    class scalable_face;
+
     /// The identity mapping: each glyph's id is taken as its code point.
     /// @throws std::runtime_error when a glyph id is past U+10FFFF.
     [[nodiscard]] glyph_mapping glyph_ids_as_code_points(const std::vector <glyph_properties>& glyphs);
@@ -40,10 +43,12 @@ namespace neutrino {
          * @param mapping Code point -> glyph id; kept as code point -> glyph index.
          * @param pixels_ The glyph pictures in system memory; empty for a font that is only laid
          *                out (layout tests), which render_text refuses.
+         * @param face_ The scalable face the font was drawn from; null for other fonts.
          * @throws std::runtime_error when @p mapping names a glyph id the font does not have.
          */
         loaded_font(atlas_id atlas_, font_properties font_props_, std::vector <glyph_properties>&& glyph_props_,
-                    const glyph_mapping& mapping, glyph_pixels pixels_ = {});
+                    const glyph_mapping& mapping, glyph_pixels pixels_ = {},
+                    std::shared_ptr <const scalable_face> face_ = {});
 
         /// The font's own glyph for @p code_point; the default glyph does not count.
         [[nodiscard]] std::optional <std::size_t> own_glyph(char32_t code_point) const;
@@ -63,6 +68,9 @@ namespace neutrino {
         std::optional <std::size_t> default_index;
         /// The glyph pictures in system memory (render_text).
         glyph_pixels pixels;
+        /// The scalable face, shared by every size drawn from it (font_at_size, font_plan.md P7);
+        /// null for bitmap fonts and fonts built from a glyph atlas.
+        std::shared_ptr <const scalable_face> face;
     };
 
     class fonts_manager {

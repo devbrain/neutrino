@@ -400,6 +400,8 @@ neutrino_subsystem(text DIR video/text
             fonts_manager.hh
             onyx_bitmap_font.cc
             onyx_bitmap_font.hh
+            onyx_scalable_font.cc
+            onyx_scalable_font.hh
             text_layout.cc
             text_layout_engine.cc
             text_layout_engine.hh

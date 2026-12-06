@@ -398,6 +398,6 @@ TEST_SUITE("neutrino::font registration") {
         CHECK_THROWS_AS((void)register_font(junk), std::runtime_error);         // nobody recognises it
         const synthetic_decoder dec;
         CHECK_THROWS_AS((void)register_font(junk, dec, 1), std::runtime_error); // decoder failure, wrapped
-        CHECK_THROWS_AS(register_font_decoder(nullptr), std::runtime_error);
+        CHECK_THROWS_AS(register_font_decoder(std::unique_ptr <bitmap_font_decoder>{}), std::runtime_error);
     }
 }

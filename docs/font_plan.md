@@ -1,7 +1,7 @@
 # Fonts — implementation plan
 
-Status: **in progress** — FM0 done, FM1 mostly built, FM2 and FM3 built (written 2026-11-04,
-expanded 2026-11-05, updated 2026-12-06).
+Status: **in progress** — FM0 done, FM1 mostly built, FM2, FM3 and FM4 step 1 built, FM5 closed
+(written 2026-11-04, expanded 2026-11-05, updated 2026-12-06).
 
 This document is self-contained: it states the goal, the vocabulary, every decision that
 shapes the work, the target API and the order of the work. The *reasoning* behind the
@@ -133,6 +133,7 @@ confirmed before the milestone that depends on it.
 | P8 | **Scalable fonts: static atlases first.** BGI / Microsoft vector fonts are 8-bit (≤ 256 glyphs, a `charset`): every glyph is rasterised at registration into a static atlas, the FON path. TTF rasterises a glyph set at registration — default `glyph_set::latin1` (U+0020–U+007E, U+00A0–U+00FF, 190 glyphs), or `basic_latin`, plus `extra_glyphs` (€, Cyrillic, curly quotes, …); other code points draw the default glyph. The growing atlas (glyphs added on first use, sub-rect uploads) comes later, when a game needs CJK or typed text; it is internal to the font — `font_id`, layout and drawing do not change. | agreed 2026-11-08 |
 | P9 | **Advances in 26.6 fixed point.** `glyph_properties::advance` is in 1/64 px (FreeType's unit), so fractional TTF advances do not drift (ten glyphs of 6.4 px are 64 px, not 60). Layout carries the fractional pen and rounds each glyph's position to a whole pixel (T3's snapping). Bearings, offsets and font properties stay whole pixels. **As built (2026-11-09):** the public `glyph_properties::advance` is a `float` in pixels, rounded to 1/64 by `start_glyph` (NaN / infinity throw), so decoders write `8` or `6.4f`; the 26.6 type (`detail::fixed26_6`, `src/neutrino/video/text/fixed26_6.hh`) is internal — a registered font keeps its advances in it and layout sums them. | agreed 2026-11-08, built 2026-11-09 |
 | P10 | **No foreign glyph cache.** Checked 2026-11-09: onyx_font's `glyph_cache<Surface>` (its own pages, onyx fonts only — T1), sdlpp's `font_cache` (one texture per glyph, colour mod, string textures — the centurion design) and warlords' `onyx_font_binding` (one hand-made strip atlas per onyx `bitmap_font`, ≤ 256 glyphs, for Nuklear). None can hold glyph-bank fonts or feed neutrino atlases (texture registry, filter, device reset, painter batching), so neutrino keeps one store, `fonts_manager`. Reused from them: onyx's rasterisers, metrics, `charset` / `encode_char`, UTF-8 and later kerning; the named ranges (`store_basic_latin` / `store_latin1` = P8's glyph sets). warlords' binding uses the same recipe as neutrino's FON path (white + alpha, gutter, nearest, colour at draw time) and shrinks to `register_font` + a Nuklear adaptor over layout once `draw_text` exists (FM7). | proposed 2026-11-09 |
+| P11 | **Scalable font options (2026-12-06).** `font_options { pixel_size, glyphs (glyph_set: basic_latin / latin1), extra_glyphs, monochrome, style (font_style: bold, italic flags; onyx's strength and shear), filter (nullopt = nearest for 1-bit glyphs, linear for antialiased ones), format }` replaces the trailing (format, filter) of both byte overloads of `register_font`; the BIOS overload is unchanged. `font_at_size` on a font without a scalable face (bitmap, glyph atlas) throws: bitmap fonts scale with `text_params::scale`. Tests use Noto Sans (SIL OFL) cut down to Latin-1 and a few more characters. | agreed |
 
 ## 4. Target API (sketch)
 
@@ -231,11 +232,29 @@ namespace neutrino {
             const font_properties& metrics() const;
     };
 
-    // Built (FM1): onyx bitmap fonts, the same arrangement as image decoders
+    // Built (FM1, FM4 step 1): font files, the same arrangement as image decoders
     using bitmap_font_decoder = onyx_font::bitmap_font_decoder;
+    using vector_font_decoder = onyx_font::vector_font_decoder;
+    using outline_font_decoder = onyx_font::outline_font_decoder;
     void    register_font_decoder(std::unique_ptr<bitmap_font_decoder>);          // -> onyx font_registry
-    font_id register_font(std::span<const std::uint8_t>, std::size_t face = 0, …);  // first decoder that sniffs it
-    font_id register_font(std::span<const std::uint8_t>, const bitmap_font_decoder&, std::size_t face = 0, …);
+    void    register_font_decoder(std::unique_ptr<vector_font_decoder>);
+    void    register_font_decoder(std::unique_ptr<outline_font_decoder>);
+    enum class glyph_set { basic_latin, latin1 };
+    struct font_style { bool bold = false; bool italic = false; };
+    struct font_options {                                  // P11
+        float pixel_size = 0;                              // scalable fonts; bitmap: 0 or its own
+        glyph_set glyphs = glyph_set::latin1;              // TTF
+        std::u32string_view extra_glyphs{};                // TTF
+        bool monochrome = false;                           // TTF
+        font_style style{};                                // scalable fonts
+        std::optional<texture_filter> filter{};            // nullopt: nearest for 1-bit glyphs
+        atlas_texture_format format = atlas_texture_format::automatic;
+    };
+    // bitmap, then vector, then outline decoders: the first that sniffs it
+    font_id register_font(std::span<const std::uint8_t>, std::size_t face = 0, const font_options& = {});
+    font_id register_font(std::span<const std::uint8_t>, const bitmap_font_decoder&, std::size_t face = 0,
+                          const font_options& = {});
+    font_id font_at_size(font_id, float pixel_size);       // scalable fonts; shares the face
     enum class bios_font { cga_8x8, ega_8x14, vga_8x16 };
     font_id register_font(bios_font, …);
 }
@@ -835,8 +854,10 @@ fonts arrive in two steps, and the first needs nothing new from the engine.
    target, x, y)` (`x` = pen, `y` = baseline) writes 8-bit coverage through onyx's
    `raster_target` concept (`put_pixel`, `width()`, `height()`; optional `put_span`). A
    small internal adaptor forwards that to an `alpha` `glyph_atlas_builder`, with the pen
-   at the origin of a large virtual canvas, so nothing clips and the builder's crop gives
-   the exact bounds — also for synthetic bold / italic (`rasterize_styled_glyph`), which
+   inside a canvas large enough that nothing clips (onyx writes only inside the target's
+   `width()` × `height()` since 2026-12-06; its `glyph_cache` grows its scratch area while
+   pixels touch the edge, and the adaptor does the same), so the builder's crop gives the
+   exact bounds — also for synthetic bold / italic (`rasterize_styled_glyph`), which
    draw past the metrics box. onyx's `put_span` maps onto the builder's `put_span` row
    form when that exists. (`glyph_rasterizer.hh`'s free functions are internal; not used.)
 4. **What is rasterised (P8):** BGI / vector faces: every glyph, through their `charset`
@@ -852,6 +873,35 @@ fonts arrive in two steps, and the first needs nothing new from the engine.
    `ONYX_FONT_HAS_LOADER_TTF`, with a freely licensed test font (not onyx's `ARIAL.TTF`).
 
 Exit (step 1): a TTF label and a BGI label draw correctly at two sizes.
+
+**Step 1 built 2026-12-06** (P11): `register_font(bytes, face, font_options)` tries bitmap, vector,
+then outline decoders; `font_at_size`; `register_font_decoder` for vector and outline decoders;
+`scalable_face` (`onyx_scalable_font.hh`) keeps the face and its options, shared by every size
+through `loaded_font::face`. Tests (`test_scalable_font.cc`) compare every glyph and two-size
+labels drawn by `render_text` with onyx's own drawing, pixel for pixel, plain, bold, italic and
+monochrome; the BGI font is made by the test. Settled while building, against the text above:
+- BGI and other vector fonts are not 1-bit: onyx draws their strokes antialiased, so their
+  automatic filter is linear (item 5 said nearest).
+- The rasteriser draws each glyph into a scratch area (highest coverage wins where strokes
+  cross) that grows while pixels touch its edge, and puts the box of pixels drawn into the
+  builder row by row; forwarding pixels straight to the builder (item 3) would let a crossing
+  stroke's lower coverage overwrite a higher one.
+- Vector glyph ids are the font's byte codes, as for bitmap fonts; each is drawn through the
+  first code point reaching it. TrueType glyph ids are code points; the default glyph is onyx's
+  default character for TrueType, '?'.
+- Advances are the unstyled ones: onyx's own layout does not widen bold glyphs.
+- Bitmap fonts draw unstyled (as in onyx); `glyphs`, `extra_glyphs` and `monochrome` apply to
+  TrueType only. A bitmap font file registered without a filter now gets nearest (it was linear).
+- `register_font_decoder(nullptr)` no longer compiles (three overloads); pass a typed null.
+
+*Fixed in onyx_font first (2026-12-06, `cf7f0c9..2079d23`, pulled into neutrino), found while
+starting step 1:* TrueType glyphs drawn without their left bearing; bitmap and TrueType
+glyphs (and decorations) written outside the target; vector glyphs antialiased differently
+depending on where they are drawn; vector metrics counting the pen's origin and moves; three
+different TrueType size roundings (glyph metrics, bitmaps, font metrics and kerning) and
+integer-ppem faces measured at the fractional size; synthetic bold ignoring its strength;
+`glyph_cache` cutting glyphs (it sized them from metrics); word wrap drawing newlines as glyphs
+and measuring different lines from those it draws.
 
 **Step 2 — growing atlas (when a game needs CJK or typed text):**
 

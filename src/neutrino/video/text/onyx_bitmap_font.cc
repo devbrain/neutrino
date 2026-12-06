@@ -29,7 +29,7 @@ namespace neutrino {
         constexpr char32_t last_code_point = 0xFFFF;
     }
 
-    converted_bitmap_font convert_bitmap_font(const onyx_font::bitmap_font& font) {
+    converted_font convert_bitmap_font(const onyx_font::bitmap_font& font) {
         const unsigned first = font.get_first_char();
         const unsigned last = font.get_last_char();
         ENFORCE(first <= last, "Bitmap font", font.get_name(), ": first char", first, "is after last char", last);

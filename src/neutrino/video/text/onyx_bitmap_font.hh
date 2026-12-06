@@ -12,7 +12,7 @@
 #include <neutrino/video/text/glyph_mapping.hh>
 
 namespace neutrino {
-    struct converted_bitmap_font {
+    struct converted_font {
         glyph_atlas glyphs;
         glyph_mapping mapping;
     };
@@ -26,5 +26,5 @@ namespace neutrino {
      * line height = pixel height + external leading, space advance = the break char's advance,
      * default glyph = the default char. Advance = A + B + C (B defaults to the bitmap width).
      */
-    [[nodiscard]] converted_bitmap_font convert_bitmap_font(const onyx_font::bitmap_font& font);
+    [[nodiscard]] converted_font convert_bitmap_font(const onyx_font::bitmap_font& font);
 }

@@ -62,12 +62,13 @@ namespace neutrino {
 
     loaded_font::loaded_font(atlas_id atlas_, font_properties font_props_,
                              std::vector <glyph_properties>&& glyph_props_, const glyph_mapping& mapping,
-                             glyph_pixels pixels_)
+                             glyph_pixels pixels_, std::shared_ptr <const scalable_face> face_)
         : atlas(atlas_),
           font_props(font_props_),
           glyph_props(std::move(glyph_props_)),
           lookup(to_glyph_indices(mapping, glyph_props)),
-          pixels(std::move(pixels_)) {
+          pixels(std::move(pixels_)),
+          face(std::move(face_)) {
         advances.reserve(glyph_props.size());
         for (std::size_t i = 0; i < glyph_props.size(); i++) {
             advances.push_back(detail::fixed26_6::from_float(glyph_props[i].advance));
