@@ -283,6 +283,9 @@ rect draw_text(const rect& box, std::string_view, const font&, const text_params
 
 // CPU rasterisation into an image, same layout as draw_text.
 void render_text(image& target, point, std::string_view, const font&, const text_params& = {});
+
+// The pixels the text covers, one bit each, in its layout box (built 2026-12-06, after FM3).
+bitmask text_mask(std::string_view, font_id, const text_params& = {});
 ```
 
 In Phase C, `paint_list::paint_text(…)` joins these with the same parameters plus a depth.
@@ -780,6 +783,36 @@ Exit: KE shows identical text through `draw_text`; no file under `games/` includ
   - **A temporary palette no longer compiles** in `glyph_atlas_builder<indexed>`. The builder
     keeps a pointer to the palette, so a temporary dangled and crashed in `end_glyph()`; the
     `palette&&` constructor is deleted.
+
+**After FM3 (2026-12-06): no onyx_font outside neutrino.** A review found the demoscene still
+reading onyx_font's BIOS font in six files: the gallery's HUD drawn pixel by pixel, and five
+effects writing palette indices into their 8-bit VGA buffers, three of them using the glyphs'
+columns or rows as data (the DYPP scroller, STRSCR's row-by-row scroll, PIXELATE's per-row
+chrome). Decided with the user:
+
+- **`text_mask`** (in `draw_text.hh`): `bitmask text_mask(std::string_view, font_id, const
+  text_params& = {})`, the pixels the text covers, one bit each. The mask is the layout box
+  (`measure()`'s size), its (0, 0) where `draw_text(point{0, 0})` would put the box with
+  `text_align::left`; a bit is set where `render_text`, given opaque white, leaves the pixel at
+  least half covered (alpha 128 or more); `text_params::color` is not used; glyph pixels outside
+  the layout box are left out. It needs no scene: it renders with `render_text`'s code into a
+  scratch RGBA image and reads the alpha back. Tests in `test_draw_text.cc` (4 cases): BIOS bits
+  equal KE's old loop at 1x and 2x, alignment within the widest line, leading spaces kept and
+  trailing ones not, the 128 threshold, an indexed font's transparent index, and no scene
+  needed.
+- **The demoscene ported:** a `bios_text` owner (`demos/demoscene/bios_text.hh`, as in the
+  drawing tutorials) per scene and per effect that writes text; the gallery's HUD through
+  `draw_text`; the effects through `text_mask`, constant text masked once in their
+  constructors. Headless captures of every affected effect and mode (DYPP, MULTI-SPRITES,
+  PIXELATE at two times, STRETCH's three text modes, MESH) are identical before and after,
+  except the gallery's "Author | Formula" line: it used to draw each byte of a UTF-8 symbol as
+  a CP437 glyph (`·` as `┬╖`); it now decodes UTF-8 like all neutrino text, so `·` shows, and
+  symbols the BIOS font lacks (`ω`, `Δ`) show its default glyph.
+- **The guard:** ctest `onyx_font_seal` (`test/check_onyx_font_seal.cmake`) fails on any line
+  naming onyx_font in `games/`, `demos/`, `tutorials/` or `examples/` (C++ and CMake files).
+  It allows one file, `games/ke/ke_collage.cc`, the offline tool kept as the exception (item 4).
+  A game that someday implements its own `bitmap_font_decoder` must name onyx_font types and
+  would need its own allow entry.
 
 ### Phase B — Scalable fonts
 

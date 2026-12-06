@@ -161,6 +161,12 @@ add_test(NAME sdlpp_seal
          COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DMODE=fail
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/check_sdlpp_seal.cmake)
 
+# Programs built on neutrino never use onyx_font directly: fails on any onyx_font in games/,
+# demos/, tutorials/ or examples/, outside the files check_onyx_font_seal.cmake allows.
+add_test(NAME onyx_font_seal
+         COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DMODE=fail
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/check_onyx_font_seal.cmake)
+
 # Guard: the video module's directories depend only downward (check_video_layers.cmake lists the
 # order: root, image, texture, atlas, painter, text / sprite, world).
 add_test(NAME video_layers
