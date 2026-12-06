@@ -11,7 +11,7 @@
 
 #include <neutrino/neutrino.hh>
 
-#include <../../../include/neutrino/video/image/image.hh>
+#include <neutrino/video/image/image.hh>
 #include <ke/resources/cell.hh>
 
 namespace rs {
