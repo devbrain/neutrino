@@ -2,7 +2,8 @@
 // draw_text and render_text (font_plan.md FM3): the glyphs land where the layout puts them, the
 // point holds the text by its left edge, centre or right edge, a box wraps it, the colour tints
 // it, and both return the layout box. render_text gives the pixels draw_text gives on a target
-// cleared alike. Pixels are read back from an offscreen target.
+// cleared alike. Pixels are read back from an offscreen target. text_mask gives the bits of the
+// pixels the text covers, in its layout box.
 //
 // This file includes draw_text.hh (and with it text_layout.hh) before draw_picture.hh on
 // purpose: the text function fit() once hid draw_picture's enum, then named fit (R53).
@@ -365,6 +366,104 @@ TEST_SUITE("neutrino::video::render_text") {
         CHECK_THROWS_AS(render_text(*img, point{0, 0}, "A", f, {.scale = -1.0f}), std::runtime_error);
         image empty;
         CHECK_THROWS_AS(render_text(empty, point{0, 0}, "A", f), std::runtime_error);
+        unregister_font(f);
+    }
+}
+
+TEST_SUITE("neutrino::video::text_mask") {
+    // The bits of @p mask equal @p reference (a target-sized grid) in the mask's area.
+    void check_mask_as(const bitmask& mask, const std::vector <bool>& reference) {
+        int wrong = 0;
+        for (int y = 0; y < mask.height(); ++y) {
+            for (int x = 0; x < mask.width(); ++x) {
+                const bool want = reference[static_cast <std::size_t>(y * target_w + x)];
+                if (mask.get(x, y) != want && wrong++ < 5) {
+                    MESSAGE("bit (" << x << ", " << y << ") should " << (want ? "" : "not ") << "be set");
+                }
+            }
+        }
+        CHECK(wrong == 0);
+    }
+
+    std::vector <bool> either(const std::vector <bool>& a, const std::vector <bool>& b) {
+        std::vector <bool> out(a.size());
+        for (std::size_t i = 0; i < a.size(); ++i) {
+            out[i] = a[i] || b[i];
+        }
+        return out;
+    }
+
+    TEST_CASE("a BIOS text's mask has the bits KE's per-pixel loop lit") {
+        neutrino::test::test_application app("text_mask bios");
+        const font_id f = bios();
+        const bitmask mask = text_mask("Ag!{x", f);
+        CHECK(mask.width() == 40);
+        CHECK(mask.height() == 8);
+        check_mask_as(mask, bios_reference("Ag!{x", 0, 0));
+
+        const bitmask scaled = text_mask("Ab", f, {.scale = 2.0f});
+        CHECK(scaled.width() == 32);
+        CHECK(scaled.height() == 16);
+        check_mask_as(scaled, bios_reference("Ab", 0, 0, 2));
+        unregister_font(f);
+    }
+
+    TEST_CASE("the mask is the layout box, its lines aligned within the widest") {
+        neutrino::test::test_application app("text_mask layout");
+        const font_id f = bios();
+        const bitmask centre = text_mask("A\nBBB", f, {.align = text_align::center});
+        CHECK(centre.width() == 24);
+        CHECK(centre.height() == 16);
+        check_mask_as(centre, either(bios_reference("A", 8, 0), bios_reference("BBB", 0, 8)));
+
+        const bitmask right = text_mask("A\nBBB", f, {.align = text_align::right});
+        check_mask_as(right, either(bios_reference("A", 16, 0), bios_reference("BBB", 0, 8)));
+
+        const bitmask empty = text_mask("", f);
+        CHECK(empty.width() == 0);
+        CHECK(empty.height() == 8);
+        CHECK(text_mask("AB  ", f).width() == 16); // spaces at a line's end are not in the box
+        const bitmask leading = text_mask("  A", f); // spaces at its start are
+        CHECK(leading.width() == 24);
+        check_mask_as(leading, bios_reference("  A", 0, 0));
+        unregister_font(f);
+    }
+
+    TEST_CASE("a bit is set where the pixel is at least half covered; the colour is not used") {
+        neutrino::test::test_application app("text_mask coverage");
+        glyph_atlas_builder <glyph_atlas_format::rgba> b({.line_height = 1, .baseline = 1, .space_advance = 3});
+        b.start_glyph(U'A', {.advance = 3});
+        b.put(0, -1, color{255, 255, 255, 127});
+        b.put(1, -1, color{40, 80, 120, 128});
+        b.put(2, -1, color{255, 0, 0, 255});
+        b.end_glyph();
+        const font_id f = register_font(std::move(b).build(), atlas_texture_format::automatic,
+                                        texture_filter::nearest);
+        for (const color c : {colors::white, color{0, 0, 0, 0}}) {
+            const bitmask mask = text_mask("A", f, {.color = c});
+            REQUIRE(mask.width() == 3);
+            CHECK_FALSE(mask.get(0, 0));
+            CHECK(mask.get(1, 0));
+            CHECK(mask.get(2, 0));
+        }
+        unregister_font(f);
+
+        const font_id i = indexed();
+        const bitmask ring = text_mask("O", i);
+        CHECK(ring.get(0, 0));
+        CHECK(ring.get(3, 3));
+        CHECK_FALSE(ring.get(1, 1)); // the transparent index
+        CHECK_FALSE(ring.get(2, 2));
+        unregister_font(i);
+    }
+
+    TEST_CASE("text_mask needs no scene; it refuses an unknown font and a scale that is not positive") {
+        neutrino::test::test_application app("text_mask refuses");
+        const font_id f = bios();
+        app.leave_scene();
+        CHECK(text_mask("A", f).width() == 8);
+        CHECK_THROWS_AS((void) text_mask("A", font_id{}), std::runtime_error);
+        CHECK_THROWS_AS((void) text_mask("A", f, {.scale = 0.0f}), std::runtime_error);
         unregister_font(f);
     }
 }

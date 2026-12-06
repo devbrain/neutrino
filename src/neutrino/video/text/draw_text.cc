@@ -6,7 +6,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <optional>
+#include <string>
+#include <utility>
 
 #include <failsafe/enforce.hh>
 #include <failsafe/exception.hh>
@@ -83,47 +87,92 @@ namespace neutrino {
         return draw_laid_out(f, layout, {box.x, box.y}, params);
     }
 
+    namespace {
+        // Blit the glyphs of @p layout into @p target, the block's top-left at @p origin: the
+        // formula draw_text's quads use (the glyph's colour and alpha times params.color,
+        // blended over the target as SDL_BLENDMODE_BLEND does), scaled by nearest neighbour.
+        // @p caller names the public function in errors.
+        void render_laid_out(image& target, loaded_font& f, const detail::text_layout& layout, point origin,
+                             const text_params& params, const char* caller) {
+            const std::string who = std::string(caller) + ":";
+            ENFORCE(f.pixels.places.size() == f.glyph_props.size(), who, "the font keeps no glyph pixels");
+            for (auto& page : f.pixels.pages) {
+                for (const auto& r : {page.set_color_mod(params.color), page.set_alpha_mod(params.color.a),
+                                      page.set_blend_mode(sdlpp::blend_mode::blend)}) { // sdlpp-ok: CPU blit
+                    if (!r) {
+                        THROW_RUNTIME(who, r.error());
+                    }
+                }
+            }
+
+            for_each_glyph(layout, [&](std::size_t glyph, point at) {
+                const auto& place = f.pixels.places[glyph];
+                if (place.picture.w <= 0 || place.picture.h <= 0) {
+                    return; // an empty glyph only advances the pen
+                }
+                const image& page = f.pixels.pages[place.page];
+                const point dst{origin.x + at.x, origin.y + at.y};
+                if (params.scale == 1.0f) {
+                    if (const auto r = page.blit_to(target, place.picture, dst); !r) {
+                        THROW_RUNTIME(who, r.error());
+                    }
+                    return;
+                }
+                // Sized as draw_picture sizes a snapped quad.
+                const auto extent = [&](int v) {
+                    return std::max(1, static_cast <int>(std::lround(static_cast <float>(v) * params.scale)));
+                };
+                const rect scaled{dst.x, dst.y, extent(place.picture.w), extent(place.picture.h)};
+                if (const auto r = page.blit_scaled_to(target, place.picture, scaled,
+                                                       sdlpp::scale_mode::nearest); !r) { // sdlpp-ok: CPU blit
+                    THROW_RUNTIME(who, r.error());
+                }
+            });
+        }
+    }
+
     void render_text(image& target, const point& position, std::string_view text, font_id font,
                      const text_params& params) {
         ENFORCE(target.width() > 0 && target.height() > 0, "render_text: the target image is empty");
         loaded_font& f = require_fonts_manager().get(font);
         const auto layout = detail::layout_text(text, f, params, std::nullopt);
-        ENFORCE(f.pixels.places.size() == f.glyph_props.size(), "render_text: the font keeps no glyph pixels");
+        render_laid_out(target, f, layout, {block_left(position.x, layout.size.width, params.align), position.y},
+                        params, "render_text");
+    }
 
-        // The quads' blending: the glyph's colour and alpha times the tint, blended over the
-        // target (SDL_BLENDMODE_BLEND).
-        for (auto& page : f.pixels.pages) {
-            for (const auto& r : {page.set_color_mod(params.color), page.set_alpha_mod(params.color.a),
-                                  page.set_blend_mode(sdlpp::blend_mode::blend)}) { // sdlpp-ok: CPU blit
-                if (!r) {
-                    THROW_RUNTIME("render_text:", r.error());
-                }
-            }
+    bitmask text_mask(std::string_view text, font_id font, const text_params& params) {
+        loaded_font& f = require_fonts_manager().get(font);
+        text_params white = params;
+        white.color = neutrino::color{255, 255, 255, 255};
+        const auto layout = detail::layout_text(text, f, white, std::nullopt);
+
+        // The layout box with the block's left edge at 0; its top-left is the mask's (0, 0).
+        const rect box = layout_box(layout, {0, 0});
+        bitmask mask(box.w, box.h);
+        if (box.w <= 0 || box.h <= 0) {
+            return mask;
         }
 
-        const point origin{block_left(position.x, layout.size.width, params.align), position.y};
-        for_each_glyph(layout, [&](std::size_t glyph, point at) {
-            const auto& place = f.pixels.places[glyph];
-            if (place.picture.w <= 0 || place.picture.h <= 0) {
-                return; // an empty glyph only advances the pen
+        auto canvas = image::create_rgb(box.w, box.h, pixel_format::RGBA8888);
+        if (!canvas) {
+            THROW_RUNTIME("text_mask:", canvas.error());
+        }
+        if (const auto r = canvas->fill(neutrino::color{0, 0, 0, 0}); !r) {
+            THROW_RUNTIME("text_mask:", r.error());
+        }
+        render_laid_out(*canvas, f, layout, {-box.x, 0}, white, "text_mask");
+
+        // RGBA8888 is a packed format: each pixel is one 32-bit value, alpha its low byte.
+        const auto bytes = std::as_const(*canvas).pixels();
+        const std::size_t pitch = canvas->pitch();
+        for (int y = 0; y < box.h; y++) {
+            const std::uint8_t* row = bytes.data() + static_cast <std::size_t>(y) * pitch;
+            for (int x = 0; x < box.w; x++) {
+                std::uint32_t pixel = 0;
+                std::memcpy(&pixel, row + static_cast <std::size_t>(x) * sizeof pixel, sizeof pixel);
+                mask.set(x, y, (pixel & 0xFFu) >= 128);
             }
-            const image& page = f.pixels.pages[place.page];
-            const point dst{origin.x + at.x, origin.y + at.y};
-            if (params.scale == 1.0f) {
-                if (const auto r = page.blit_to(target, place.picture, dst); !r) {
-                    THROW_RUNTIME("render_text:", r.error());
-                }
-                return;
-            }
-            // Sized as draw_picture sizes a snapped quad.
-            const auto extent = [&](int v) {
-                return std::max(1, static_cast <int>(std::lround(static_cast <float>(v) * params.scale)));
-            };
-            const rect scaled{dst.x, dst.y, extent(place.picture.w), extent(place.picture.h)};
-            if (const auto r = page.blit_scaled_to(target, place.picture, scaled,
-                                                   sdlpp::scale_mode::nearest); !r) { // sdlpp-ok: CPU blit
-                THROW_RUNTIME("render_text:", r.error());
-            }
-        });
+        }
+        return mask;
     }
 }

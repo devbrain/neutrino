@@ -6,8 +6,8 @@
 
 /**
  * @file draw_text.hh
- * @brief Drawing text (font_plan.md FM3): on the painter, one glyph quad per glyph, or into a
- *        CPU image; both from the layout of text_layout.hh.
+ * @brief Drawing text (font_plan.md FM3): on the painter, one glyph quad per glyph, into a
+ *        CPU image, or as a mask of its pixels; all from the layout of text_layout.hh.
  *
  * draw_text follows the contract of primitives.hh: render-space coordinates, the pixel_snap
  * policy, draw-failure counting, and the current scene's painter state (layer, target, clip,
@@ -31,6 +31,7 @@
 
 #include <neutrino/geometry_types.hh>
 #include <neutrino/neutrino_export.h>
+#include <neutrino/video/image/bitmask.hh>
 #include <neutrino/video/image/image.hh>
 #include <neutrino/video/text/font.hh>
 #include <neutrino/video/text/text_layout.hh>
@@ -69,4 +70,25 @@ namespace neutrino {
      */
     NEUTRINO_EXPORT void render_text(image& target, const point& position, std::string_view text, font_id font,
                                      const text_params& params = {});
+
+    /**
+     * @brief The pixels @p text covers, one bit each: for code that writes text into buffers of
+     *        its own (palette indices, a scroller's columns) and colours it itself.
+     *
+     * The mask is the layout box, measure()'s size: its (0, 0) is the box's top-left, where
+     * draw_text(point) would put it at the point (0, 0) with text_align::left. Lines are
+     * aligned within the widest one as @c text_params::align says. A bit is set where
+     * render_text, given opaque white, would leave the pixel at least half covered (alpha of
+     * 128 or more); @c text_params::color is not used. Glyph pixels outside the layout box
+     * (a negative bearing, a glyph taller than its line) are left out. Empty text gives a mask
+     * 0 pixels wide.
+     *
+     * Needs no scene: the glyphs come from the font's pages in system memory, as render_text's
+     * do.
+     *
+     * @throws std::runtime_error for an unknown font, a scale that is not positive, or a blit
+     *         that fails.
+     */
+    [[nodiscard]] NEUTRINO_EXPORT bitmask text_mask(std::string_view text, font_id font,
+                                                    const text_params& params = {});
 }
