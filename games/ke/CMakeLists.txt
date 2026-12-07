@@ -14,7 +14,8 @@ add_library(ke_format STATIC
 target_include_directories(ke_format PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_link_libraries(ke_format PUBLIC neutrino PRIVATE neutrino::bstream)
 
-add_executable(ke
+# The game without its entry point, so tests can run it (test/).
+add_library(ke_game STATIC
         assets/backdrop.cc
         assets/backdrop.hh
         assets/sprites.cc
@@ -40,8 +41,12 @@ add_executable(ke
         game/sfx.hh
 
         krypton_egg.cc
+        krypton_egg.hh
 )
-target_link_libraries(ke PRIVATE ke_format neutrino neutrino::bstream)
+target_link_libraries(ke_game PUBLIC ke_format neutrino PRIVATE neutrino::bstream)
+
+add_executable(ke main.cc)
+target_link_libraries(ke PRIVATE ke_game)
 
 # Debug tool: labeled contact sheets of KE_SPELL / KE_NMY. Decodes the BOB sheets
 # straight from the archive, so it links only ke_format (not the resource container
