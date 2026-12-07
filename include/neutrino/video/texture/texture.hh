@@ -26,11 +26,19 @@
  * A texture keeps no blend of its own: every draw takes the painter's (painter.md §2.8, R49).
  * What it does keep is its @ref alpha_mode, what its pixels hold, from which a draw picks the
  * form of that blend: @c target textures are premultiplied, the others straight.
+ *
+ * After a render reset (painter.md §3.9, R54) the engine makes every texture again in place,
+ * so a texture object stays valid, and refills it from what its owner gave: a @c fixed
+ * texture from the producer given to from_image(), a @c target or @c streaming texture by its
+ * restorer (on_lost()). See @ref texture_loss_policy for what happens to one that has neither.
  */
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <memory>
 #include <optional>
+#include <source_location>
 #include <span>
 #include <utility>
 
@@ -60,6 +68,9 @@ namespace neutrino {
     class texture;
 
     namespace detail {
+        struct texture_record;
+        struct texture_internal;
+
         /// @brief Internal: what a renderer_target_scope saves of the target bound when it
         ///        begins, and puts back when it ends (painter.md §3.1).
         struct target_state {
@@ -138,8 +149,15 @@ namespace neutrino {
     class NEUTRINO_EXPORT texture {
         public:
             /// @brief A @c fixed texture holding @p img's pixels. Straight alpha, nearest-filtered.
+            ///
+            /// After a device reset it is made again from @p producer, which must return an image
+            /// of the same size (painter.md §3.9). Without one it is lost then, unless the
+            /// application runs with texture_loss_policy::cpu_images, which keeps a copy of @p img.
+            /// @p where names the call in the message of a lost texture.
             /// @return nullopt if the upload fails.
-            [[nodiscard]] static std::optional <texture> from_image(const image& img);
+            [[nodiscard]] static std::optional <texture> from_image(
+                const image& img, std::function <image()> producer = {},
+                std::source_location where = std::source_location::current());
 
             /// @brief A blank texture of @p size, nearest-filtered. A @c target texture is
             ///        premultiplied, the others straight (R49). A @c target texture's contents
@@ -147,8 +165,9 @@ namespace neutrino {
             ///        @c streaming textures must use a 32-bit @p format (update() / lock() are 32-bit).
             /// @return nullopt if @p size is degenerate or the driver cannot create it (e.g. no
             ///         render-target support).
-            [[nodiscard]] static std::optional <texture> create(dim size, texture_access access,
-                                                               pixel_format format = pixel_format::RGBA8888);
+            [[nodiscard]] static std::optional <texture> create(
+                dim size, texture_access access, pixel_format format = pixel_format::RGBA8888,
+                std::source_location where = std::source_location::current());
 
             /// @brief Wrap an existing SDL texture (interop with code that creates its own). Keeps
             ///        the texture's filter as-is -- no engine defaults applied. The size and access
@@ -156,13 +175,31 @@ namespace neutrino {
             ///        set_alpha_mode() when the pixels say otherwise. @p raw must have been created on
             ///        the application's renderer, the only one neutrino draws with: a texture from
             ///        another renderer fails ENFORCE.
-            [[nodiscard]] static texture adopt(sdlpp::texture raw); // sdlpp-ok
+            [[nodiscard]] static texture adopt(sdlpp::texture raw, // sdlpp-ok
+                                               std::source_location where = std::source_location::current());
 
-            texture(texture&&) noexcept = default;
-            texture& operator=(texture&&) noexcept = default;
+            texture(texture&& other) noexcept;
+            texture& operator=(texture&& other) noexcept;
             texture(const texture&) = delete;
             texture& operator=(const texture&) = delete;
-            ~texture() = default;
+            ~texture();
+
+            /**
+             * @brief How to fill this texture again after a render reset (painter.md §3.9): the
+             *        engine makes it again in place, empty, then calls @p restore with it.
+             *
+             * A @c target texture loses its contents at a device reset and at a render-targets
+             * reset; a @c streaming one only at a device reset, and without a restorer it stays
+             * empty (its owner refills it every frame). A @c target texture without a restorer
+             * is lost, which ends the application. Replaces an earlier restorer; an empty
+             * function removes it. ENFORCE: not a @c fixed texture (its producer is given to
+             * from_image()).
+             *
+             * @code
+             * board->on_lost([this](texture& t) { t.compose([&] { draw_board(); }); });
+             * @endcode
+             */
+            void on_lost(std::function <void(texture&)> restore);
 
             [[nodiscard]] dim size() const noexcept { return m_size; }
             [[nodiscard]] texture_access access() const noexcept { return m_access; }
@@ -222,15 +259,17 @@ namespace neutrino {
             [[nodiscard]] sdlpp::texture& native() noexcept { return m_texture; }             // sdlpp-ok
 
         private:
-            texture(sdlpp::texture tex, dim size, texture_access access) noexcept // sdlpp-ok
-                : m_texture(std::move(tex)), m_size(size), m_access(access),
-                  m_alpha(access == texture_access::target ? neutrino::alpha_mode::premultiplied
-                                                           : neutrino::alpha_mode::straight) {}
+            friend struct detail::texture_internal;
+
+            texture(sdlpp::texture tex, dim size, texture_access access, // sdlpp-ok
+                    std::unique_ptr <detail::texture_record> record) noexcept;
 
             sdlpp::texture m_texture; // sdlpp-ok: private
             dim m_size{0, 0};
             texture_access m_access{texture_access::fixed};
             neutrino::alpha_mode m_alpha{neutrino::alpha_mode::straight};
+            /// How to make it again after a render reset; on the engine's list of live textures.
+            std::unique_ptr <detail::texture_record> m_record;
     };
 }
 

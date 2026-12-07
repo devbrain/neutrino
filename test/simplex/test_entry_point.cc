@@ -401,6 +401,33 @@ TEST_SUITE("neutrino::simplex frames") {
         check_pixel(output.renderer, 3, 3, 0, 0, 255);
     }
 
+    TEST_CASE("a render reset clears the canvas to black; a lost device ends the program") {
+        // painter.md §3.9: simplex records nothing to redraw its canvas from.
+        for (const SDL_EventType reset : {SDL_EVENT_RENDER_TARGETS_RESET, SDL_EVENT_RENDER_DEVICE_RESET}) {
+            CAPTURE(static_cast <int>(reset));
+            app_session session;
+            probe.create = [] { neutrino::draw_point(1, 1, sdlpp::colors::green); };
+            REQUIRE(session.init() == SDL_APP_CONTINUE);
+            {
+                capture_target output;
+                session.frame(0.0f);
+                check_pixel(output.renderer, 1, 1, 0, 255, 0);
+            }
+            SDL_Event event{};
+            event.type = reset;
+            REQUIRE(SDL_AppEvent(session.state, &event) == SDL_APP_CONTINUE);
+            capture_target output;
+            session.frame(0.0f); // no tick: the canvas as the reset left it
+            check_pixel(output.renderer, 1, 1, 0, 0, 0);
+        }
+
+        app_session session;
+        REQUIRE(session.init() == SDL_APP_CONTINUE);
+        SDL_Event lost{};
+        lost.type = SDL_EVENT_RENDER_DEVICE_LOST;
+        CHECK(SDL_AppEvent(session.state, &lost) == SDL_APP_FAILURE);
+    }
+
     TEST_CASE("the painter state set in on_create lasts into on_update, between frames") {
         // on_create runs as the simplex scene, so what it sets is the scene's (R48).
         app_session session;

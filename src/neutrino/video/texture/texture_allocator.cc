@@ -15,6 +15,7 @@
 #include "services/application_scoped.hh"
 #include "services/service_access.hh"
 #include "video/draw_failures.hh"
+#include "video/texture/texture_record.hh"
 
 namespace neutrino::detail {
     namespace {
@@ -143,6 +144,8 @@ namespace neutrino::detail {
                 count_draw_failure();
                 return std::nullopt;
             }
+            // Restored by on_targets_reset() / on_device_reset() above, not by a restorer.
+            detail::texture_internal::set_managed(*t);
             ++m_stats.created;
             ++m_stats.held;
             m_stats.held_bytes += texture_bytes(size);

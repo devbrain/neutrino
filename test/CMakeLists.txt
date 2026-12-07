@@ -65,6 +65,7 @@ add_executable(neutrino_tests
         video/test_draw_text.cc
         video/test_texture.cc
         video/test_texture_allocator.cc
+        video/test_texture_loss.cc
         video/test_blend_mode.cc
         video/test_line_style.cc
         video/test_painter_state.cc

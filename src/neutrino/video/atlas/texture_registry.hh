@@ -5,6 +5,8 @@
 #pragma once
 
 #include <cstdint>
+#include <source_location>
+#include <string>
 #include <vector>
 #include <utility>
 #include <unordered_map>
@@ -18,10 +20,15 @@
 namespace neutrino {
     class gpu_texture_atlas {
         public:
+            /// @param producer How to make the atlas again after a device reset; without one,
+            ///        the CPU pages are kept under texture_loss_policy::cpu_images.
+            /// @param where Where it was registered, for the message of a lost atlas.
             explicit gpu_texture_atlas(const sdlpp::renderer& renderer,
                                        image_atlas&& atlas,
                                        atlas_texture_format format,
-                                       texture_filter filter);
+                                       texture_filter filter,
+                                       atlas_producer producer = {},
+                                       std::source_location where = std::source_location::current());
 
             gpu_texture_atlas(const gpu_texture_atlas&) = delete;
             gpu_texture_atlas& operator =(const gpu_texture_atlas&) = delete;
@@ -37,11 +44,23 @@ namespace neutrino {
             [[nodiscard]] std::pair<texture&, rect> get(std::size_t i);
 
             [[nodiscard]] atlas_id id() const noexcept;
+
+            /// After a render device reset: every page uploaded again, in place, from the
+            /// producer or the kept CPU pages. Appends to @p lost why, if it could not be.
+            void restore(const sdlpp::renderer& renderer, std::vector <std::string>& lost);
         private:
+            [[nodiscard]] std::string describe() const;
+
             atlas_id m_atlas;
             std::vector <texture> m_pages;
             std::vector <image_atlas::atlas_placement> m_rects;
             texture_filter m_filter;
+            atlas_texture_format m_format;
+            atlas_producer m_producer;
+            /// The pages as registered, kept under texture_loss_policy::cpu_images when there is
+            /// no producer.
+            std::vector <image> m_cpu_pages;
+            std::source_location m_made_at;
     };
 
     /**
@@ -58,7 +77,9 @@ namespace neutrino {
             atlas_id add(const sdlpp::renderer& renderer,
                      image_atlas&& atlas,
                      atlas_texture_format format = atlas_texture_format::automatic,
-                     texture_filter filter = texture_filter::linear);
+                     texture_filter filter = texture_filter::linear,
+                     atlas_producer producer = {},
+                     std::source_location where = std::source_location::current());
 
             [[nodiscard]] bool contains(atlas_id idx) const;
             [[nodiscard]] bool contains(atlas_id idx, std::size_t picture_idx) const;
@@ -70,6 +91,9 @@ namespace neutrino {
             [[nodiscard]] std::pair<const texture&, rect> get(atlas_id idx, std::size_t picture_idx) const;
 
             void erase(atlas_id idx);
+
+            /// After a render device reset: every atlas uploaded again (gpu_texture_atlas::restore).
+            void restore(const sdlpp::renderer& renderer, std::vector <std::string>& lost);
         private:
             std::unordered_map<atlas_id, gpu_texture_atlas> m_atlas;
     };

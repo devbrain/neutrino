@@ -1,6 +1,9 @@
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include <neutrino/application.hh>
 #include <neutrino/input/input_snapshot.hh>
@@ -23,6 +26,7 @@
 #include "video/fullscreen.hh"
 #include "video/texture/target_geometry.hh"
 #include "video/texture/texture_allocator.hh"
+#include "video/texture/texture_record.hh"
 #include "services/application_scoped.hh"
 #include "services/service_access.hh"
 
@@ -74,6 +78,49 @@ namespace neutrino {
             } else {
                 LOG_ERROR("Failed to switch to", *target ? "fullscreen:" : "windowed:", switched.error());
                 tracker.track(window.is_fullscreen());
+            }
+        }
+
+        // A render reset or a lost device (painter.md §3.9): the textures restored, or a throw,
+        // which ends the application, when the policy forbids it, the device is gone or a texture
+        // could not be restored.
+        void restore_textures(sdlpp::event_type reset, texture_loss_policy policy, texture_registry& atlases) {
+            // Render resets (painter.md §3.9, R54). What cannot be restored ends the application: the
+            // throw leaves through sdlpp's event entry point as SDL_APP_FAILURE, and SDL shuts the
+            // application down in order (on_quit(), teardown(), destructors).
+            if (reset == sdlpp::event_type::render_device_lost) {
+                throw std::runtime_error("the render device was lost (SDL_EVENT_RENDER_DEVICE_LOST)");
+            }
+            const bool device = reset == sdlpp::event_type::render_device_reset;
+            const char* event_name = device ? "SDL_EVENT_RENDER_DEVICE_RESET" : "SDL_EVENT_RENDER_TARGETS_RESET";
+            if (policy == texture_loss_policy::abend) {
+                throw std::runtime_error(std::string("a render reset (") + event_name
+                                         + ") under texture_loss_policy::abend");
+            }
+            // The allocator's layer targets and canvases first: cleared and marked for redraw.
+            if (auto* allocator = maybe_texture_allocator()) {
+                if (device) {
+                    allocator->on_device_reset();
+                } else {
+                    allocator->on_targets_reset();
+                }
+            }
+            // Then every other texture, refilled by what its owner gave: the atlases before the
+            // textures whose restorers may draw from them.
+            std::vector <std::string> lost;
+            if (device) {
+                atlases.restore(get_renderer(), lost);
+                detail::texture_internal::recreate(lost);
+            } else {
+                detail::texture_internal::restore_targets(lost);
+            }
+            if (!lost.empty()) {
+                std::string message = std::string("a render reset (") + event_name + ") lost "
+                                      + std::to_string(lost.size()) + (lost.size() == 1 ? " texture:" : " textures:");
+                for (const auto& one : lost) {
+                    message += "\n  " + one;
+                }
+                throw std::runtime_error(message);
             }
         }
     }
@@ -204,6 +251,8 @@ namespace neutrino {
         failsafe::logger::set_backend(failsafe::logger::backends::make_sdl_backend());
 
         service_locator::instance().set_application(*this);
+        // Before anything makes a texture: from_image() and the texture registry read it.
+        detail::set_texture_loss_policy(m_pimpl->m_cfg.texture_loss);
         // application_scoped objects may be made from here until on_quit() closes the scope.
         detail::open_application_scope();
         m_pimpl->m_scope_open = true;
@@ -456,14 +505,10 @@ namespace neutrino {
                 on_gamepad_disconnected(change->index);
             }
         }
-        // Render resets (painter.md §3.9): the allocator restores its layer targets and
-        // canvases. Atlases and game-owned textures are not covered yet (RM6).
-        if (auto* allocator = maybe_texture_allocator()) {
-            if (e.type() == sdlpp::event_type::render_targets_reset) {
-                allocator->on_targets_reset();
-            } else if (e.type() == sdlpp::event_type::render_device_reset) {
-                allocator->on_device_reset();
-            }
+        if (e.type() == sdlpp::event_type::render_targets_reset
+            || e.type() == sdlpp::event_type::render_device_reset
+            || e.type() == sdlpp::event_type::render_device_lost) {
+            restore_textures(e.type(), m_pimpl->m_cfg.texture_loss, m_pimpl->m_textures);
         }
         // The drawable changed (resize, fullscreen toggle, HiDPI move). Recompute
         // the render space and, if it actually changed, deliver it to the resize hook.
@@ -558,6 +603,7 @@ namespace neutrino {
         detail::fullscreen().end();
         detail::fullscreen_event::drain();
         game_application::on_quit();
+        detail::set_texture_loss_policy(texture_loss_policy::producers);
         service_locator::instance().clear_application(*this);
     }
 }

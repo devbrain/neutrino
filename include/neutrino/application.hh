@@ -12,6 +12,7 @@
 #include <neutrino/neutrino_export.h>
 #include <neutrino/input/input_snapshot.hh>
 #include <neutrino/scene/base_scene.hh>
+#include <neutrino/video/texture/texture_loss_policy.hh>
 #include <neutrino/geometry_types.hh>
 #include <neutrino/video/device.hh>
 #include <sdlpp/app/game_application.hh>
@@ -82,6 +83,10 @@ namespace neutrino {
         /// Fixed-timestep pacing for the simulation (see @ref fixed_step_config). The default
         /// 120 Hz tick decouples the sim from the display rate and keeps physics deterministic.
         fixed_step_config fixed{};
+        /// What a render reset that loses textures costs (see @ref texture_loss_policy): by
+        /// default textures are rebuilt by their producers and restorers, and one without is
+        /// lost, which ends the application.
+        texture_loss_policy texture_loss = texture_loss_policy::producers;
     };
 
     /// @brief Base class for a Neutrino game: owns the window, renderer, main

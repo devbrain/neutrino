@@ -4,7 +4,15 @@
 
 #include "texture_registry.hh"
 
+#include <exception>
+#include <optional>
+#include <sstream>
 #include <utility>
+
+#include <failsafe/enforce.hh>
+#include <failsafe/exception.hh>
+
+#include "video/texture/texture_record.hh"
 
 namespace neutrino {
     namespace {
@@ -23,16 +31,9 @@ namespace neutrino {
         }
     }
 
-    gpu_texture_atlas::gpu_texture_atlas(const sdlpp::renderer& renderer,
-                                         image_atlas&& atlas,
-                                         atlas_texture_format format,
-                                         texture_filter filter)
-        : m_atlas(atlas.id()),
-          m_rects(std::move(atlas.m_rects)),
-          m_filter(filter) {
-        m_pages.reserve(atlas.m_pages.size());
-
-        for (auto& page : atlas.m_pages) {
+    namespace {
+        // One page as a GPU texture, in the requested format.
+        sdlpp::texture upload_page(const sdlpp::renderer& renderer, const image& page, atlas_texture_format format) {
             sdlpp::expected <sdlpp::texture, std::string> tex;
             if (format == atlas_texture_format::automatic) {
                 tex = sdlpp::texture::create(renderer, page);
@@ -46,10 +47,116 @@ namespace neutrino {
                 }
                 tex = sdlpp::texture::create(renderer, *converted);
             }
-            if (tex) {
-                m_pages.emplace_back(texture::adopt(std::move(*tex))).set_filter(filter);
-            } else {
+            if (!tex) {
                 THROW_RUNTIME(tex.error());
+            }
+            return std::move(*tex);
+        }
+
+        [[nodiscard]] std::string what_of(const std::exception_ptr& error) {
+            try {
+                std::rethrow_exception(error);
+            } catch (const std::exception& e) {
+                return e.what();
+            } catch (...) {
+                return "an unknown exception";
+            }
+        }
+    }
+
+    gpu_texture_atlas::gpu_texture_atlas(const sdlpp::renderer& renderer,
+                                         image_atlas&& atlas,
+                                         atlas_texture_format format,
+                                         texture_filter filter,
+                                         atlas_producer producer,
+                                         std::source_location where)
+        : m_atlas(atlas.id()),
+          m_rects(std::move(atlas.m_rects)),
+          m_filter(filter),
+          m_format(format),
+          m_producer(std::move(producer)),
+          m_made_at(where) {
+        m_pages.reserve(atlas.m_pages.size());
+
+        for (auto& page : atlas.m_pages) {
+            auto& made = m_pages.emplace_back(texture::adopt(upload_page(renderer, page, format), where));
+            made.set_filter(filter);
+            // Restored by restore() below, not as a texture of its own.
+            detail::texture_internal::set_managed(made);
+        }
+        if (!m_producer && detail::get_texture_loss_policy() == texture_loss_policy::cpu_images) {
+            m_cpu_pages = std::move(atlas.m_pages);
+        }
+    }
+
+    std::string gpu_texture_atlas::describe() const {
+        std::ostringstream os;
+        os << "atlas " << m_atlas << " (" << m_pages.size() << (m_pages.size() == 1 ? " page" : " pages")
+           << ") registered at " << m_made_at.file_name() << ":" << m_made_at.line();
+        return os.str();
+    }
+
+    void gpu_texture_atlas::restore(const sdlpp::renderer& renderer, std::vector <std::string>& lost) {
+        if (m_pages.empty()) {
+            return; // only empty pictures: nothing on the GPU
+        }
+        std::optional <image_atlas> produced;
+        const std::vector <image>* pages = nullptr;
+        if (m_producer) {
+            std::exception_ptr error;
+            try {
+                produced.emplace(m_producer());
+            } catch (...) {
+                error = std::current_exception();
+            }
+            if (error) {
+                lost.push_back(describe() + ": its producer threw: " + what_of(error));
+                return;
+            }
+            // Every address into the atlas must stay valid: the same pages, the same places.
+            if (produced->m_pages.size() != m_pages.size()) {
+                lost.push_back(describe() + ": its producer gave " + std::to_string(produced->m_pages.size())
+                               + " pages");
+                return;
+            }
+            for (std::size_t p = 0; p < m_pages.size(); p++) {
+                const auto& page = produced->m_pages[p];
+                const dim want = m_pages[p].size();
+                if (static_cast <int>(page.width()) != want.width || static_cast <int>(page.height()) != want.height) {
+                    lost.push_back(describe() + ": its producer gave page " + std::to_string(p) + " as "
+                                   + std::to_string(page.width()) + "x" + std::to_string(page.height()) + ", not "
+                                   + std::to_string(want.width) + "x" + std::to_string(want.height));
+                    return;
+                }
+            }
+            const auto& places = produced->m_rects;
+            bool same = places.size() == m_rects.size();
+            for (std::size_t i = 0; same && i < places.size(); i++) {
+                same = places[i].page == m_rects[i].page && places[i].picture == m_rects[i].picture;
+            }
+            if (!same) {
+                lost.push_back(describe() + ": its producer placed the pictures differently");
+                return;
+            }
+            pages = &produced->m_pages;
+        } else if (!m_cpu_pages.empty()) {
+            pages = &m_cpu_pages;
+        } else {
+            lost.push_back(describe() + " has no producer (register_atlas)");
+            return;
+        }
+
+        for (std::size_t p = 0; p < m_pages.size(); p++) {
+            std::exception_ptr error;
+            try {
+                detail::texture_internal::replace(m_pages[p], upload_page(renderer, (*pages)[p], m_format));
+            } catch (...) {
+                error = std::current_exception();
+            }
+            if (error) {
+                lost.push_back(describe() + ": page " + std::to_string(p) + " could not be uploaded: "
+                               + what_of(error));
+                return;
             }
         }
     }
@@ -90,10 +197,17 @@ namespace neutrino {
 
     atlas_id texture_registry::add(const sdlpp::renderer& renderer,
                                    image_atlas&& atlas, atlas_texture_format format,
-                                   texture_filter filter) {
+                                   texture_filter filter, atlas_producer producer, std::source_location where) {
         ENFORCE(!m_atlas.contains(atlas.id()), "Atlas with id", atlas.id(), "is already registered");
-        auto [itr, _] = m_atlas.emplace(atlas.id(), gpu_texture_atlas(renderer, std::move(atlas), format, filter));
+        auto [itr, _] = m_atlas.emplace(atlas.id(), gpu_texture_atlas(renderer, std::move(atlas), format, filter,
+                                                                      std::move(producer), where));
         return itr->second.id();
+    }
+
+    void texture_registry::restore(const sdlpp::renderer& renderer, std::vector <std::string>& lost) {
+        for (auto& [id, atlas] : m_atlas) {
+            atlas.restore(renderer, lost);
+        }
     }
 
     bool texture_registry::contains(atlas_id idx) const {

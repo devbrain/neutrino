@@ -9,6 +9,7 @@
 #include <utility>
 #include <sdlpp/core/log.hh>
 #include <neutrino/simplex/application.hh>
+#include <neutrino/video/device.hh>
 
 #include "simplex/detail/application_adapter.hh"
 #include "simplex/detail/simplex_scene.hh"
@@ -87,6 +88,14 @@ namespace neutrino::simplex::detail {
         if (!m_canvas) {
             throw std::runtime_error("Simplex canvas texture could not be created");
         }
+        // A render reset empties the canvas (painter.md §3.9): it comes back as it starts, black
+        // and with its logical presentation, and the program draws on it again. Only the picture
+        // is lost; simplex records nothing to redraw it from.
+        m_canvas->on_lost([size = m_canvas_size](neutrino::texture& canvas) {
+            auto target = canvas.bind(neutrino::colors::black);
+            checked(neutrino::get_renderer().set_logical_presentation(size.width, size.height,
+                                                                      sdlpp::logical_presentation::integer_scale));
+        });
         // The scene the user's callbacks run as: on_create here, on_update from its updates.
         m_scene = std::make_unique <simplex_scene>(*this);
 

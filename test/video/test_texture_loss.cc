@@ -1,0 +1,518 @@
+//
+// RM6 (painter.md §3.9, R54): after a render reset every texture is made again behind the same
+// object and refilled by what its owner gave -- a fixed texture by its producer, a target or
+// streaming texture by its restorer, an atlas by its producer -- or, under
+// texture_loss_policy::cpu_images, from the CPU copy the engine kept. What cannot be refilled, a
+// lost device, and any reset under texture_loss_policy::abend end the application: the event
+// handler throws, naming what was lost and where it was made.
+//
+// The dummy renderer loses nothing, so the tests check that each texture was made again (a new
+// SDL texture behind the same object) and that its pixels came from its source.
+//
+#include <doctest/doctest.h>
+
+#include <neutrino/application.hh>
+#include <neutrino/video/atlas/image_atlas.hh>
+#include <neutrino/video/atlas/texture_atlas.hh>
+#include <neutrino/video/device.hh>
+#include <neutrino/video/image/image.hh>
+#include <neutrino/video/image/image_builder.hh>
+#include <neutrino/video/painter/draw_picture.hh>
+#include <neutrino/video/painter/draw_texture.hh>
+#include <neutrino/video/painter/primitives.hh>
+#include <neutrino/video/texture/texture.hh>
+
+#include "test_application.hh"
+#include "image_atlas_access.hh"
+#include "services/service_access.hh"
+#include "video/atlas/texture_registry.hh"
+
+#include <sdlpp/video/texture.hh>
+
+#include <cstdint>
+#include <exception>
+#include <functional>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace neutrino;
+
+namespace {
+    [[nodiscard]] application_config config_with(texture_loss_policy policy) {
+        application_config cfg;
+        cfg.title = "texture loss";
+        cfg.width = 100;
+        cfg.height = 100;
+        cfg.flags = sdlpp::window_flags::hidden;
+        cfg.texture_loss = policy;
+        return cfg;
+    }
+
+    [[nodiscard]] SDL_Event event_of(SDL_EventType type) {
+        SDL_Event ev{};
+        ev.type = type;
+        return ev;
+    }
+
+    // What the reset ended the application with; empty when it did not.
+    [[nodiscard]] std::string failure_of(test::test_application& app, SDL_EventType type) {
+        try {
+            app.feed(event_of(type));
+        } catch (const std::exception& e) {
+            return e.what();
+        }
+        return {};
+    }
+
+    [[nodiscard]] bool contains(const std::string& text, const std::string& part) {
+        return text.find(part) != std::string::npos;
+    }
+
+    // "test_texture_loss.cc:<line>": how a lost texture names where it was made.
+    [[nodiscard]] std::string made_here(int line) {
+        return "test_texture_loss.cc:" + std::to_string(line);
+    }
+
+    [[nodiscard]] SDL_Texture* raw(const texture& t) {
+        return t.native().get();
+    }
+
+    [[nodiscard]] image solid(dim size, color c) {
+        auto b = rgba_image_builder(size);
+        for (int y = 0; y < size.height; ++y) {
+            for (int x = 0; x < size.width; ++x) {
+                b.set(x, y, c);
+            }
+        }
+        return std::move(b).build();
+    }
+
+    // Every pixel a colour of its own, all opaque.
+    [[nodiscard]] color pixel_of(int x, int y) {
+        return color{static_cast <std::uint8_t>(40 + 60 * x), static_cast <std::uint8_t>(60 + 90 * y), 200, 255};
+    }
+
+    constexpr dim sample_size{3, 2};
+
+    [[nodiscard]] image sample() {
+        auto b = rgba_image_builder(sample_size);
+        for (int y = 0; y < sample_size.height; ++y) {
+            for (int x = 0; x < sample_size.width; ++x) {
+                b.set(x, y, pixel_of(x, y));
+            }
+        }
+        return std::move(b).build();
+    }
+
+    [[nodiscard]] texture make_target(dim size) {
+        auto t = texture::create(size, texture_access::target);
+        REQUIRE(t.has_value());
+        return std::move(*t);
+    }
+
+    // What @p draw leaves on a fresh 16x16 target cleared to black.
+    [[nodiscard]] image drawn(const std::function <void()>& draw) {
+        auto t = make_target(dim{16, 16});
+        const auto bound = t.bind(colors::black);
+        draw();
+        return get_renderer().read_pixels().value();
+    }
+
+    [[nodiscard]] color at(const image& img, int x, int y) {
+        const auto px = img.get_pixel(x, y);
+        REQUIRE(px.has_value());
+        return *px;
+    }
+
+    [[nodiscard]] bool same_rgb(const color& a, const color& b) {
+        return a.r == b.r && a.g == b.g && a.b == b.b;
+    }
+
+    [[nodiscard]] bool same_pixels(const image& a, const image& b) {
+        if (a.width() != b.width() || a.height() != b.height()) {
+            return false;
+        }
+        for (int y = 0; y < static_cast <int>(a.height()); ++y) {
+            for (int x = 0; x < static_cast <int>(a.width()); ++x) {
+                const color p = at(a, x, y);
+                const color q = at(b, x, y);
+                if (p.r != q.r || p.g != q.g || p.b != q.b || p.a != q.a) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    // @p picture drawn at (4, 4) shows the sample pixel for pixel.
+    void check_draws_sample(atlas_address picture) {
+        const image frame = drawn([&] { draw_picture(point{4, 4}, picture); });
+        for (int y = 0; y < sample_size.height; ++y) {
+            for (int x = 0; x < sample_size.width; ++x) {
+                CHECK(same_rgb(at(frame, 4 + x, 4 + y), pixel_of(x, y)));
+            }
+        }
+    }
+
+    [[nodiscard]] const texture& page_of(atlas_address picture) {
+        return require_texture_registry().get(picture.atlas, picture.picture_idx).first;
+    }
+}
+
+TEST_SUITE("neutrino::video texture loss") {
+    TEST_CASE("a device reset makes every texture again behind the same object and refills it") {
+        test::test_application app("device reset refills");
+        int produced = 0;
+        auto fixed = texture::from_image(solid(dim{2, 2}, colors::red), [&] {
+            ++produced;
+            return solid(dim{2, 2}, colors::red);
+        });
+        REQUIRE(fixed.has_value());
+        fixed->set_filter(texture_filter::linear);
+
+        auto target = make_target(dim{4, 4});
+        int restored = 0;
+        const texture* restored_with = nullptr;
+        target.on_lost([&](texture& t) {
+            ++restored;
+            restored_with = &t;
+            t.compose([] { draw_rect_fill(rect{0, 0, 4, 4}, colors::blue); });
+        });
+        auto stream = texture::create(dim{2, 1}, texture_access::streaming);
+        REQUIRE(stream.has_value());
+
+        SDL_Texture* const fixed_before = raw(*fixed);
+        SDL_Texture* const target_before = raw(target);
+        SDL_Texture* const stream_before = raw(*stream);
+
+        CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
+        CHECK(produced == 1);
+        CHECK(restored == 1);
+        CHECK(restored_with == &target);
+        CHECK(raw(*fixed) != fixed_before);
+        CHECK(raw(target) != target_before);
+        CHECK(raw(*stream) != stream_before); // made again, empty: its owner refills it
+        CHECK(fixed->size() == dim{2, 2});
+        CHECK(stream->access() == texture_access::streaming);
+
+        // Refilled from their sources, and the filter kept.
+        const image frame = drawn([&] { draw_texture(*fixed, rect{0, 0, 2, 2}); });
+        CHECK(same_rgb(at(frame, 1, 1), colors::red));
+        CHECK(same_rgb(at(target.to_image(), 3, 3), colors::blue));
+        const auto mode = fixed->native().get_scale_mode();
+        REQUIRE(mode.has_value());
+        CHECK(*mode == sdlpp::scale_mode::linear);
+    }
+
+    TEST_CASE("a targets reset refills only target textures, by their restorers, in place") {
+        test::test_application app("targets reset refills");
+        int produced = 0;
+        auto fixed = texture::from_image(solid(dim{2, 2}, colors::red), [&] {
+            ++produced;
+            return solid(dim{2, 2}, colors::red);
+        });
+        REQUIRE(fixed.has_value());
+        auto target = make_target(dim{4, 4});
+        int restored = 0;
+        target.on_lost([&](texture& t) {
+            ++restored;
+            t.fill(colors::blue);
+        });
+        auto stream = texture::create(dim{2, 1}, texture_access::streaming);
+        REQUIRE(stream.has_value());
+        SDL_Texture* const fixed_before = raw(*fixed);
+        SDL_Texture* const target_before = raw(target);
+        SDL_Texture* const stream_before = raw(*stream);
+
+        CHECK(failure_of(app, SDL_EVENT_RENDER_TARGETS_RESET).empty());
+        CHECK(produced == 0);
+        CHECK(restored == 1);
+        CHECK(raw(*fixed) == fixed_before);
+        CHECK(raw(target) == target_before);
+        CHECK(raw(*stream) == stream_before);
+        CHECK(same_rgb(at(target.to_image(), 0, 0), colors::blue));
+    }
+
+    TEST_CASE("a target texture without a restorer is lost, which ends the application, naming it") {
+        test::test_application app("target without restorer");
+        auto t = texture::create(dim{5, 3}, texture_access::target);
+        const int line = __LINE__ - 1;
+        REQUIRE(t.has_value());
+
+        SUBCASE("at a targets reset") {
+            const auto why = failure_of(app, SDL_EVENT_RENDER_TARGETS_RESET);
+            CHECK(contains(why, "SDL_EVENT_RENDER_TARGETS_RESET"));
+            CHECK(contains(why, "lost 1 texture:"));
+            CHECK(contains(why, "a 5x3 target texture made at "));
+            CHECK(contains(why, made_here(line)));
+            CHECK(contains(why, "has no restorer (texture::on_lost)"));
+        }
+        SUBCASE("at a device reset") {
+            const auto why = failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET);
+            CHECK(contains(why, "SDL_EVENT_RENDER_DEVICE_RESET"));
+            CHECK(contains(why, made_here(line)));
+            CHECK(contains(why, "has no restorer (texture::on_lost)"));
+        }
+    }
+
+    TEST_CASE("a fixed texture without a producer is lost at a device reset, not at a targets reset") {
+        test::test_application app("fixed without producer");
+        auto t = texture::from_image(solid(dim{2, 2}, colors::red));
+        const int line = __LINE__ - 1;
+        REQUIRE(t.has_value());
+        CHECK(failure_of(app, SDL_EVENT_RENDER_TARGETS_RESET).empty());
+        const auto why = failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET);
+        CHECK(contains(why, "a 2x2 fixed texture made at "));
+        CHECK(contains(why, made_here(line)));
+        CHECK(contains(why, "has no producer (texture::from_image)"));
+    }
+
+    TEST_CASE("under cpu_images a fixed texture without a producer comes back from its image") {
+        test::test_application app(config_with(texture_loss_policy::cpu_images));
+        image img = solid(dim{2, 2}, colors::red);
+        auto kept = texture::from_image(img);
+        REQUIRE(kept.has_value());
+        REQUIRE(img.fill(colors::lime_green).has_value()); // the texture's copy is its own
+        int produced = 0;
+        auto with_producer = texture::from_image(solid(dim{2, 2}, colors::blue), [&] {
+            ++produced;
+            return solid(dim{2, 2}, colors::blue);
+        });
+        REQUIRE(with_producer.has_value());
+        SDL_Texture* const before = raw(*kept);
+
+        CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
+        CHECK(raw(*kept) != before);
+        CHECK(produced == 1); // a producer still wins
+        const image frame = drawn([&] {
+            draw_texture(*kept, rect{0, 0, 2, 2});
+            draw_texture(*with_producer, rect{2, 0, 2, 2});
+        });
+        CHECK(same_rgb(at(frame, 1, 1), colors::red));
+        CHECK(same_rgb(at(frame, 3, 1), colors::blue));
+    }
+
+    TEST_CASE("under cpu_images a target texture still needs its restorer") {
+        test::test_application app(config_with(texture_loss_policy::cpu_images));
+        auto t = make_target(dim{4, 4});
+        CHECK(contains(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET), "has no restorer"));
+    }
+
+    TEST_CASE("a producer that gives an image of another size, or throws, loses its texture") {
+        test::test_application app("bad producer");
+        SUBCASE("another size") {
+            auto t = texture::from_image(solid(dim{2, 2}, colors::red), [] { return solid(dim{3, 3}, colors::red); });
+            REQUIRE(t.has_value());
+            CHECK(contains(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET), "its producer gave a 3x3 image"));
+        }
+        SUBCASE("throws") {
+            auto t = texture::from_image(solid(dim{2, 2}, colors::red), []() -> image {
+                throw std::runtime_error("the file is gone");
+            });
+            REQUIRE(t.has_value());
+            CHECK(contains(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET), "its producer threw: the file is gone"));
+        }
+    }
+
+    TEST_CASE("a restorer that throws loses its texture; the others are still restored") {
+        test::test_application app("throwing restorer");
+        auto bad = make_target(dim{4, 4});
+        bad.on_lost([](texture&) { throw std::runtime_error("boom"); });
+        auto good = make_target(dim{4, 4});
+        int restored = 0;
+        good.on_lost([&](texture&) { ++restored; });
+        const auto why = failure_of(app, SDL_EVENT_RENDER_TARGETS_RESET);
+        CHECK(contains(why, "lost 1 texture:"));
+        CHECK(contains(why, "its restorer threw: boom"));
+        CHECK(restored == 1);
+    }
+
+    TEST_CASE("several lost textures are all named, in the order they were made") {
+        test::test_application app("several lost");
+        auto first = texture::create(dim{1, 2}, texture_access::target);
+        auto second = texture::create(dim{3, 4}, texture_access::target);
+        REQUIRE(first.has_value());
+        REQUIRE(second.has_value());
+        const auto why = failure_of(app, SDL_EVENT_RENDER_TARGETS_RESET);
+        CHECK(contains(why, "lost 2 textures:"));
+        const auto one = why.find("a 1x2 target texture");
+        const auto two = why.find("a 3x4 target texture");
+        REQUIRE(one != std::string::npos);
+        REQUIRE(two != std::string::npos);
+        CHECK(one < two);
+    }
+
+    TEST_CASE("under texture_loss_policy::abend any render reset ends the application") {
+        test::test_application app(config_with(texture_loss_policy::abend));
+        auto t = make_target(dim{4, 4});
+        int restored = 0;
+        t.on_lost([&](texture&) { ++restored; });
+        SUBCASE("a targets reset") {
+            const auto why = failure_of(app, SDL_EVENT_RENDER_TARGETS_RESET);
+            CHECK(contains(why, "SDL_EVENT_RENDER_TARGETS_RESET"));
+            CHECK(contains(why, "texture_loss_policy::abend"));
+        }
+        SUBCASE("a device reset") {
+            const auto why = failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET);
+            CHECK(contains(why, "SDL_EVENT_RENDER_DEVICE_RESET"));
+            CHECK(contains(why, "texture_loss_policy::abend"));
+        }
+        CHECK(restored == 0);
+    }
+
+    TEST_CASE("a lost device ends the application, whatever the policy") {
+        test::test_application app(config_with(texture_loss_policy::cpu_images));
+        CHECK(contains(failure_of(app, SDL_EVENT_RENDER_DEVICE_LOST), "SDL_EVENT_RENDER_DEVICE_LOST"));
+    }
+
+    TEST_CASE("a moved texture keeps its restorer; a destroyed one is forgotten") {
+        test::test_application app("moved and destroyed");
+        std::vector <texture> kept;
+        {
+            auto t = make_target(dim{4, 4});
+            t.on_lost([](texture& self) { self.fill(colors::blue); });
+            kept.push_back(std::move(t));
+            auto dropped = make_target(dim{4, 4}); // no restorer: would be lost if remembered
+        }
+        kept.reserve(8); // moves it again
+        CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
+        CHECK(same_rgb(at(kept.front().to_image(), 0, 0), colors::blue));
+        const texture moved = std::move(kept.front());
+        CHECK_THROWS(kept.front().on_lost([](texture&) {})); // a moved-from texture has nothing to restore
+    }
+
+    TEST_CASE("a restorer may drop a texture the reset has not reached yet, and make new ones") {
+        test::test_application app("restorer drops and makes");
+        std::optional <texture> later;
+        std::vector <texture> made_during;
+        auto first = make_target(dim{4, 4});
+        first.on_lost([&](texture&) {
+            later.reset();                                          // not restored after this
+            made_during.push_back(make_target(dim{4, 4}));          // made on the new device: not restored
+        });
+        later.emplace(make_target(dim{4, 4}));                      // no restorer: lost if reached
+        CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
+        CHECK_FALSE(later.has_value());
+        CHECK(made_during.size() == 1);
+    }
+
+    TEST_CASE("on_lost is for target and streaming textures") {
+        test::test_application app("on_lost access");
+        auto fixed = texture::from_image(solid(dim{2, 2}, colors::red));
+        REQUIRE(fixed.has_value());
+        CHECK_THROWS(fixed->on_lost([](texture&) {}));
+        auto stream = texture::create(dim{2, 1}, texture_access::streaming);
+        REQUIRE(stream.has_value());
+        CHECK_NOTHROW(stream->on_lost([](texture&) {}));
+    }
+
+    TEST_CASE("a device reset uploads an atlas again from its producer, behind the same pages") {
+        test::test_application app("atlas producer");
+        int produced = 0;
+        const atlas_id id = register_atlas(build_atlas(sample()), atlas_texture_format::automatic,
+                                           texture_filter::nearest, [&] {
+                                               ++produced;
+                                               return build_atlas(sample());
+                                           });
+        const atlas_address picture{id, 0};
+        const texture* const page = &page_of(picture);
+        SDL_Texture* const before = raw(*page);
+
+        CHECK(failure_of(app, SDL_EVENT_RENDER_TARGETS_RESET).empty());
+        CHECK(produced == 0); // atlases are not targets
+        CHECK(raw(*page) == before);
+
+        CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
+        CHECK(produced == 1);
+        CHECK(&page_of(picture) == page);
+        CHECK(raw(*page) != before);
+        const auto mode = page->native().get_scale_mode();
+        REQUIRE(mode.has_value());
+        CHECK(*mode == sdlpp::scale_mode::nearest);
+        check_draws_sample(picture);
+        unregister_atlas(id);
+    }
+
+    TEST_CASE("an atlas without a producer is lost under producers, kept under cpu_images") {
+        SUBCASE("producers") {
+            test::test_application app("atlas without producer");
+            const atlas_id id = register_atlas(build_atlas(sample()));
+            const int line = __LINE__ - 1;
+            const auto why = failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET);
+            CHECK(contains(why, "(1 page) registered at "));
+            CHECK(contains(why, made_here(line)));
+            CHECK(contains(why, "has no producer (register_atlas)"));
+            unregister_atlas(id);
+        }
+        SUBCASE("cpu_images") {
+            test::test_application app(config_with(texture_loss_policy::cpu_images));
+            const atlas_id id = register_atlas(build_atlas(sample()), atlas_texture_format::automatic,
+                                               texture_filter::nearest);
+            const atlas_address picture{id, 0};
+            SDL_Texture* const before = raw(page_of(picture));
+            CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
+            CHECK(raw(page_of(picture)) != before);
+            check_draws_sample(picture);
+            unregister_atlas(id);
+        }
+    }
+
+    TEST_CASE("an atlas producer must give back the same pages with the pictures where they were") {
+        test::test_application app("atlas producer mismatch");
+        SUBCASE("a page of another size") {
+            const atlas_id id = register_atlas(build_atlas(sample()), atlas_texture_format::automatic,
+                                               texture_filter::nearest,
+                                               [] { return build_atlas(solid(dim{7, 5}, colors::red)); });
+            CHECK(contains(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET), "its producer gave page 0 as 7x5"));
+            unregister_atlas(id);
+        }
+        SUBCASE("a picture placed elsewhere") {
+            image_atlas atlas = build_atlas(sample());
+            const auto place = atlas_test::place(atlas, 0);
+            const atlas_id id = register_atlas(
+                std::move(atlas), atlas_texture_format::automatic, texture_filter::nearest, [place] {
+                    image_atlas again = build_atlas(sample());
+                    auto pages = std::vector <image>{};
+                    auto copy = atlas_test::page(again, 0).duplicate();
+                    REQUIRE(copy.has_value());
+                    pages.push_back(std::move(*copy));
+                    rect moved = place.dest;
+                    moved.w -= 1;
+                    return detail::image_atlas_access::make(again.id(), {{place.page, moved}}, std::move(pages));
+                });
+            CHECK(contains(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET),
+                           "its producer placed the pictures differently"));
+            unregister_atlas(id);
+        }
+        SUBCASE("a producer that throws") {
+            const atlas_id id = register_atlas(build_atlas(sample()), atlas_texture_format::automatic,
+                                               texture_filter::nearest,
+                                               []() -> image_atlas { throw std::runtime_error("no archive"); });
+            CHECK(contains(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET), "its producer threw: no archive"));
+            unregister_atlas(id);
+        }
+    }
+
+    TEST_CASE("atlases come back before the restorers that draw from them run") {
+        test::test_application app("atlases first");
+        int produced = 0;
+        const atlas_id id = register_atlas(build_atlas(sample()), atlas_texture_format::automatic,
+                                           texture_filter::nearest, [&] {
+                                               ++produced;
+                                               return build_atlas(sample());
+                                           });
+        auto board = make_target(dim{8, 8});
+        int produced_when_restored = -1;
+        board.on_lost([&](texture& t) {
+            produced_when_restored = produced;
+            t.compose([&] { draw_picture(point{0, 0}, atlas_address{id, 0}); }, colors::black);
+        });
+        CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
+        CHECK(produced_when_restored == 1);
+        CHECK(same_rgb(at(board.to_image(), 2, 1), pixel_of(2, 1)));
+        unregister_atlas(id);
+    }
+}

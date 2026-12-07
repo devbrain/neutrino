@@ -11,9 +11,10 @@
 
 
 namespace neutrino {
-    atlas_id register_atlas(image_atlas&& atlas, atlas_texture_format format, texture_filter filter) {
+    atlas_id register_atlas(image_atlas&& atlas, atlas_texture_format format, texture_filter filter,
+                            atlas_producer producer, std::source_location where) {
         return require_texture_registry().add(
-            service_locator::instance().get_renderer(), std::move(atlas), format, filter);
+            service_locator::instance().get_renderer(), std::move(atlas), format, filter, std::move(producer), where);
     }
 
 
