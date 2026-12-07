@@ -167,5 +167,9 @@ neutrino::application_config krypton_egg::make_config() {
     cfg.logical_size = neutrino::dim{window_width, window_height};
     cfg.scale = neutrino::scale_mode::integer_scale;
     cfg.snap = neutrino::pixel_snap::logical;
+    // KE's sprites are uploaded by the sprite loaders, which give their atlases no producers
+    // until the sprite refactor: the engine keeps their CPU pages to upload them again after a
+    // render device reset (painter.md §3.9).
+    cfg.texture_loss = neutrino::texture_loss_policy::cpu_images;
     return cfg;
 }

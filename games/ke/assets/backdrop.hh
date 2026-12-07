@@ -1,6 +1,6 @@
 //
-// The playfield backdrop: the KE_BORD wall + KE_FILL score/fill sprite sets composed into a
-// static per-level texture (compose_backdrop, presentation) and the playfield geometry the
+// The playfield backdrop: the KE_BORD wall + KE_FILL score/fill sprite sets drawn as the
+// static per-level picture (draw_backdrop, presentation) and the playfield geometry the
 // domain reads (compute_playfield_geometry). Both work off the built sprite sets -- no raw
 // sheets, no manual surface blits.
 //
@@ -8,7 +8,6 @@
 #pragma once
 
 #include <cstddef>
-#include <optional>
 
 #include <neutrino/neutrino.hh>
 
@@ -67,12 +66,12 @@ namespace rs {
         const neutrino::sprite_set_handle& fill,
         const neutrino::sprite_set_handle& paddle);
 
-    // Compose the per-level backdrop as ke_dump does (render_level): a teal base, a tiled
-    // KE_FILL block from y=16, the two KE_BORD wall pillars, and the score bar/dummies -- all
-    // drawn through a sprite_batch into an offscreen texture. @p fill_block selects the KE_FILL
-    // tile (block 6 default). Returns nullopt if the render target cannot be created.
-    [[nodiscard]] std::optional <neutrino::texture> compose_backdrop(
-        const neutrino::sprite_set_handle& board,
-        const neutrino::sprite_set_handle& fill,
-        std::size_t fill_block = ke_default_fill_block);
+    // Draw the per-level backdrop as ke_dump does (render_level) onto the current target, a
+    // ke_screen_w x ke_screen_h one in its own pixels (the scene's backdrop layer): a teal base,
+    // a tiled KE_FILL block from y=16, the two KE_BORD wall pillars, and the score bar/dummies,
+    // through a sprite_batch. It covers the whole target. @p fill_block selects the KE_FILL tile
+    // (block 6 default).
+    void draw_backdrop(const neutrino::sprite_set_handle& board,
+                       const neutrino::sprite_set_handle& fill,
+                       std::size_t fill_block = ke_default_fill_block);
 }

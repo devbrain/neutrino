@@ -9,10 +9,12 @@
 #include <neutrino/neutrino.hh>
 
 #include <ke/game/mechanics.hh>
+#include <ke/assets/backdrop.hh>
 #include <ke/assets/registry.hh>
 
-// The KE gameplay scene: draws the static backdrop texture, then the game's sprites
-// (bricks, paddle, balls) through a screen-space sprite_batch. Physics runs in game_mechanics.
+// The KE gameplay scene: the level's backdrop on a layer drawn on demand, then the game's
+// sprites (bricks, paddle, balls) through a screen-space sprite_batch on a layer drawn every
+// frame. Physics runs in game_mechanics.
 //
 // The assets are INJECTED, not looked up: they belong to the application, which owns them for
 // the whole run and releases them in its teardown(). The scene previously called
@@ -23,7 +25,12 @@
 class play_game_scene : public neutrino::base_scene {
     public:
         explicit play_game_scene(rs::ke_assets& assets)
-            : m_assets(assets) {
+            : m_assets(assets),
+              // KE's 320x200 picture, stretched over the screen when combined. Drawn when the
+              // level changes or the layer has lost what it held (painter.md §3.9).
+              m_backdrop(declare_layer({.size = neutrino::dim{rs::ke_screen_w, rs::ke_screen_h},
+                                        .redraw = neutrino::redraw_mode::on_demand})),
+              m_play(declare_layer()) {
         }
 
         void on_enter() override;
@@ -33,7 +40,9 @@ class play_game_scene : public neutrino::base_scene {
 
     private:
         rs::ke_assets& m_assets;                             // owned by the application
-        std::optional <neutrino::texture> m_backdrop; // the composed level backdrop
+        neutrino::layer_id m_backdrop;                       // the level's backdrop
+        neutrino::layer_id m_play;                           // the sprites, over it
+        std::optional <int> m_backdrop_level;                // the level m_backdrop shows
         game_mechanics m_mechanics;
 
         bool m_ready{false};

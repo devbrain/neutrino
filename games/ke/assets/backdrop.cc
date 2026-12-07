@@ -38,18 +38,14 @@ namespace rs {
         return geo;
     }
 
-    std::optional <neutrino::texture> compose_backdrop(const neutrino::sprite_set_handle& board,
-                                                              const neutrino::sprite_set_handle& fill,
-                                                              std::size_t fill_block) {
-        auto target = neutrino::texture::create(neutrino::dim{ke_screen_w, ke_screen_h}, neutrino::texture_access::target);
-        if (!target) {
-            return std::nullopt;
-        }
-
-        // Teal base (Mode-X colour fill, tab.md §6 / ke_dump render_level) as the clear colour;
-        // every tile then draws over it with its top-left pivot at the given target pixel.
-        target->compose([&] {
-            neutrino::sprite_batch batch; // screen-space: add() positions are texture pixels
+    void draw_backdrop(const neutrino::sprite_set_handle& board,
+                       const neutrino::sprite_set_handle& fill,
+                       std::size_t fill_block) {
+        // Teal base (Mode-X colour fill, tab.md §6 / ke_dump render_level) over the whole
+        // target; every tile then draws over it with its top-left pivot at the given pixel.
+        neutrino::draw_rect_fill(neutrino::rect{0, 0, ke_screen_w, ke_screen_h}, neutrino::color{6, 34, 42, 255});
+        {
+            neutrino::sprite_batch batch; // screen-space: add() positions are target pixels
             const auto put = [&](const neutrino::sprite_set_handle& set, std::size_t i,
                                  int x, int y, float depth) {
                 batch.add(neutrino::world_point{static_cast <float>(x), static_cast <float>(y)},
@@ -87,8 +83,6 @@ namespace rs {
             put(fill, ke_fill_bar, 16, h, 3.0f);
 
             batch.flush();
-        }, neutrino::color{6, 34, 42, 255});
-
-        return target;
+        }
     }
 }

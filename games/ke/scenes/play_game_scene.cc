@@ -4,10 +4,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <optional>
-
-#include <failsafe/logger.hh>
-
 
 #include <neutrino/neutrino.hh>
 
@@ -153,13 +149,7 @@ void play_game_scene::on_enter() {
     m_mechanics.load(model::instance()); // builds the physical world from the domain
     ke::audio::instance().load(*m_assets.m_resources); // load KE_MAIN.DIG SFX
 
-    // Compose the level backdrop into an offscreen texture (blitted each frame in render()).
-    m_backdrop = rs::compose_backdrop(m_assets.board, m_assets.fill,
-                                      rs::ke_fill_block_for_level(model::instance().get_level()));
-    if (!m_backdrop) {
-        LOG_ERROR("ke: could not create the backdrop render target");
-    }
-
+    m_backdrop_level.reset(); // render() draws the backdrop of the level now loaded
     m_ready = true;
 }
 
@@ -167,7 +157,6 @@ void play_game_scene::on_exit() {
     // Only what this scene owns. The assets stay published: they belong to the application and
     // outlive every scene, so re-entering gameplay does not have to re-publish them.
     model::instance().get_level_info().clear(); // unregisters the effect states first
-    m_backdrop.reset(); // destroy the texture while the renderer is still live
 }
 
 void play_game_scene::fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
@@ -194,28 +183,34 @@ void play_game_scene::fixed_update(neutrino::sim_duration dt, const neutrino::in
 }
 
 void play_game_scene::render() {
-    if (!m_ready || !m_backdrop) {
+    if (!m_ready) {
         return;
     }
-    const auto v = neutrino::render_size();
-    const neutrino::rect viewport{0, 0, v.width, v.height};
-
-    // 1. The static backdrop texture, scaled to the target.
-    neutrino::draw_texture(*m_backdrop, viewport);
+    // 1. The backdrop: kept between frames, drawn again for a new level, and in full when the
+    //    layer lost what it held (its first frame, a device reset).
+    const int level = model::instance().get_level();
+    if (neutrino::needs_redraw(m_backdrop) || m_backdrop_level != level) {
+        WITH_LAYER(m_backdrop) {
+            rs::draw_backdrop(m_assets.board, m_assets.fill, rs::ke_fill_block_for_level(level));
+        }
+        m_backdrop_level = level;
+    }
 
     // 2. The game's sprites (bricks, paddle, balls). KE runs at a logical 320x200, so world
     //    positions are already screen pixels -- a plain screen-space batch, no camera.
-    neutrino::sprite_batch batch;
-    draw_bricks(batch);
-    draw_enemies(batch);
-    draw_paddle(batch);
-    draw_balls(batch);
-    draw_effects(batch);
-    draw_capsules(batch);
-    draw_number(batch, model::instance().get_score(), 56, 6);
-    draw_number(batch, std::max(0, model::instance().get_lives()), 153, 2);
-    batch.flush();
-    if (model::instance().get_lives() <= 0 && model::instance().get_level_info().paddle_death_ticks >= 24) {
-        draw_game_over();
+    WITH_LAYER(m_play) {
+        neutrino::sprite_batch batch;
+        draw_bricks(batch);
+        draw_enemies(batch);
+        draw_paddle(batch);
+        draw_balls(batch);
+        draw_effects(batch);
+        draw_capsules(batch);
+        draw_number(batch, model::instance().get_score(), 56, 6);
+        draw_number(batch, std::max(0, model::instance().get_lives()), 153, 2);
+        batch.flush();
+        if (model::instance().get_lives() <= 0 && model::instance().get_level_info().paddle_death_ticks >= 24) {
+            draw_game_over();
+        }
     }
 }
