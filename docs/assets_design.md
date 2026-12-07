@@ -66,7 +66,7 @@ The runtime resource manager:
 | tileset (world) | TMX loader, filesystem paths | `resource_cache`: content-keyed, acquire / release, cold LRU budget | refcount + budget |
 | sound effect | `load_sfx(std::string)`, `load_sfx(std::istream&)` | — | RAII object |
 | music | `load_music(std::string)`, `load_music(std::istream&)`, `play_music(path)` | — | RAII object, streamed |
-| font | — (`font_plan.md`) | — | — |
+| font | `register_font(bytes [, decoder], face, font_options)`, `register_font(bios_font)`, `register_font(glyph_atlas&&, glyph_mapping)`; `font_at_size` (`font_plan.md`) | `font_id` in the application's font registry; no content key; the sizes of a scalable face share it | `unregister_font`; a scalable face is freed with its last size |
 
 Four input types (`std::string`, `std::filesystem::path`, `std::span<const uint8_t>`,
 `std::istream&`) across loaders; path overloads go straight to the OS file system. Decoder
@@ -234,7 +234,7 @@ without game code.
   of §5.4; reload = replacement in place.
 - **Painter** (§8): replacement in place, group release, device reset — the GPU side of
   lifetime; asset groups (§5.5) decide *when* a group is released.
-- **Fonts** (FM4): `load_font(path | bytes)` takes the byte source of §5.1 once it exists;
+- **Fonts** (FM4): `register_font(bytes, …)` takes the byte source of §5.1 once it exists;
   glyph-bank decoders are typed loaders (§5.4).
 - **Audio**: `load_sfx` / `load_music` gain the byte-source overload; music keeps
   streaming.

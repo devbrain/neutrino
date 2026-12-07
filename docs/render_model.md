@@ -1362,6 +1362,10 @@ The [ModdingWiki font category](https://moddingwiki.shikadi.net/wiki/Category:Al
 Storage quirks (compression, interleaving, shared glyph data, unreliable counts) are the
 decoder's business; they never reach the facade.
 
+*Since 2026-12-06/07* onyx_font reads 27 of these game formats itself (onyx's
+`docs/game_fonts.md`), as `bitmap_font`s of 1–8 bits; neutrino draws them in one colour for
+now (`font_plan.md` F8).
+
 ### 9.4 Colour
 
 Two mechanisms, both already in the model:
@@ -1437,7 +1441,9 @@ rect draw_text(const rect& box, std::string_view, const font&, const text_params
 
 - **T1 — who packs TTF glyphs.** onyx_font's packer (pages handed to the atlas as-is) or the
   atlas packer (onyx_font rasterises single glyphs). Proposed: onyx_font packs; the atlas
-  learns "pre-packed pages + rects".
+  learns "pre-packed pages + rects". *Settled 2026-11-08 the other way* (`font_plan.md` T1):
+  onyx rasterises single glyphs into the `glyph_atlas_builder`, and the atlas packer places
+  them (built in FM4 step 1).
 - **T2 — `font`.** Settled by the facade (§9.3, F1–F8).
 - **T3 — pixel fonts and snapping.** Bitmap fonts stay pixel-exact: nearest filtering,
   integer scale, positions snapped like every quad. TTF is positioned at sub-pixel accuracy
@@ -1465,7 +1471,7 @@ rect draw_text(const rect& box, std::string_view, const font&, const text_params
 | atlas lifetime | `register_atlas` / `unregister_atlas` public; CPU pages dropped after upload | internal registration; keep CPU pages (§8) |
 | device reset | — (no handler for the three render events) | re-upload, redraw flags, notify owners (§8.3) |
 | palette animation | `atlas_texture_format::indexed8`; pages uploaded through `SDL_CreateTextureFromSurface`, which bakes the palette in; `vga_canvas` looks colours up on the CPU | INDEX8 page textures with a live, shared palette; a palette handle (§6.2, RM9) |
-| text | `font_id` registry, glyph atlases, `glyph_mapping`, layout (`font_plan.md` FM1–FM2, 2026-11-09); games still draw their own | `draw_text` (FM3); scalable faces (FM4); device reset (FM6) |
+| text | `font_id` registry, glyph atlases, `glyph_mapping`, layout (`font_plan.md` FM1–FM2); `draw_text`, `render_text`, `text_mask` (FM3, 2026-12-06), used by KE, the drawing tutorials and the demoscene; TrueType / OpenType and vector fonts at any size (FM4 step 1, 2026-12-06) | atlas growth (FM4 step 2); device reset and replacement (FM6) |
 
 ## 11. Decisions
 
