@@ -62,7 +62,7 @@ namespace neutrino {
 
     loaded_font::loaded_font(atlas_id atlas_, font_properties font_props_,
                              std::vector <glyph_properties>&& glyph_props_, const glyph_mapping& mapping,
-                             glyph_pixels pixels_, std::shared_ptr <const scalable_face> face_)
+                             std::shared_ptr <glyph_pixels> pixels_, std::shared_ptr <const scalable_face> face_)
         : atlas(atlas_),
           font_props(font_props_),
           glyph_props(std::move(glyph_props_)),

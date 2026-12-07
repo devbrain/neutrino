@@ -95,8 +95,9 @@ namespace neutrino {
         void render_laid_out(image& target, loaded_font& f, const detail::text_layout& layout, point origin,
                              const text_params& params, const char* caller) {
             const std::string who = std::string(caller) + ":";
-            ENFORCE(f.pixels.places.size() == f.glyph_props.size(), who, "the font keeps no glyph pixels");
-            for (auto& page : f.pixels.pages) {
+            ENFORCE(f.pixels != nullptr && f.pixels->places.size() == f.glyph_props.size(), who,
+                    "the font keeps no glyph pixels");
+            for (auto& page : f.pixels->pages) {
                 for (const auto& r : {page.set_color_mod(params.color), page.set_alpha_mod(params.color.a),
                                       page.set_blend_mode(sdlpp::blend_mode::blend)}) { // sdlpp-ok: CPU blit
                     if (!r) {
@@ -106,11 +107,11 @@ namespace neutrino {
             }
 
             for_each_glyph(layout, [&](std::size_t glyph, point at) {
-                const auto& place = f.pixels.places[glyph];
+                const auto& place = f.pixels->places[glyph];
                 if (place.picture.w <= 0 || place.picture.h <= 0) {
                     return; // an empty glyph only advances the pen
                 }
-                const image& page = f.pixels.pages[place.page];
+                const image& page = f.pixels->pages[place.page];
                 const point dst{origin.x + at.x, origin.y + at.y};
                 if (params.scale == 1.0f) {
                     if (const auto r = page.blit_to(target, place.picture, dst); !r) {

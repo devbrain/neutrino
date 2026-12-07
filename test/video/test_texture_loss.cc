@@ -13,13 +13,20 @@
 
 #include <neutrino/application.hh>
 #include <neutrino/video/atlas/image_atlas.hh>
+#include <neutrino/video/atlas/picture_loader.hh>
 #include <neutrino/video/atlas/texture_atlas.hh>
 #include <neutrino/video/device.hh>
 #include <neutrino/video/image/image.hh>
+#include <neutrino/video/image/image_bank_builder.hh>
 #include <neutrino/video/image/image_builder.hh>
+#include <neutrino/video/image/palette.hh>
 #include <neutrino/video/painter/draw_picture.hh>
 #include <neutrino/video/painter/draw_texture.hh>
 #include <neutrino/video/painter/primitives.hh>
+#include <neutrino/video/text/draw_text.hh>
+#include <neutrino/video/text/font.hh>
+#include <neutrino/video/text/glyph_atlas.hh>
+#include <neutrino/video/text/glyph_mapping.hh>
 #include <neutrino/video/texture/texture.hh>
 
 #include "test_application.hh"
@@ -27,10 +34,12 @@
 #include "services/service_access.hh"
 #include "video/atlas/texture_registry.hh"
 
+#include <sdlpp/video/surface.hh>
 #include <sdlpp/video/texture.hh>
 
 #include <cstdint>
 #include <exception>
+#include <filesystem>
 #include <functional>
 #include <optional>
 #include <stdexcept>
@@ -514,5 +523,75 @@ TEST_SUITE("neutrino::video texture loss") {
         CHECK(produced_when_restored == 1);
         CHECK(same_rgb(at(board.to_image(), 2, 1), pixel_of(2, 1)));
         unregister_atlas(id);
+    }
+
+    TEST_CASE("text draws the same after a device reset: a font's atlas comes back from its pages") {
+        test::test_application app("font after reset");
+        const font_id f = register_font(bios_font::cga_8x8, atlas_texture_format::automatic, texture_filter::nearest);
+        const auto write = [&] { draw_text(point{1, 1}, "Ag", f, {.color = colors::yellow}); };
+        const image before = drawn(write);
+        // render_text tints the font's CPU pages, from which its atlas comes back: no tint may
+        // reach the textures.
+        auto canvas = image::create_rgb(32, 16, pixel_format::RGBA8888);
+        REQUIRE(canvas.has_value());
+        render_text(*canvas, point{0, 0}, "Ag", f, {.color = colors::red});
+
+        CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
+        CHECK(same_pixels(drawn(write), before));
+        unregister_font(f);
+    }
+
+    TEST_CASE("an indexed glyph bank font comes back from its own pages, not the RGBA copies") {
+        test::test_application app("indexed font after reset");
+        std::vector <std::uint8_t> rgb;
+        for (int i = 0; i < 16; i++) {
+            rgb.insert(rgb.end(), {static_cast <std::uint8_t>(i * 16), 0, static_cast <std::uint8_t>(255 - i * 16)});
+        }
+        const palette pal = load_palette(rgb, palette_encoding::rgb8);
+        glyph_atlas_builder <glyph_atlas_format::indexed> b({.line_height = 4, .baseline = 3, .space_advance = 2},
+                                                            pal, std::uint8_t{0});
+        b.start_glyph('A', {.advance = 4.0f});
+        for (int y = 0; y < 3; y++) {
+            for (int x = 0; x < 3; x++) {
+                b.put(x, y - 3, static_cast <std::uint8_t>(1 + x + 3 * y));
+            }
+        }
+        b.end_glyph();
+        glyph_mapping mapping;
+        mapping.bind('A', 'A');
+        const font_id f = register_font(std::move(b).build(), mapping, atlas_texture_format::automatic,
+                                        texture_filter::nearest);
+        const auto write = [&] { draw_text(point{2, 2}, "AA", f); };
+        const image before = drawn(write);
+        CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
+        CHECK(same_pixels(drawn(write), before));
+        unregister_font(f);
+    }
+
+    TEST_CASE("load_picture(bytes) is decoded again from its own copy of the bytes") {
+        test::test_application app("load_picture bytes after reset");
+        auto bytes = sdlpp::save_bmp(sample());
+        REQUIRE(bytes.has_value());
+        const atlas_address picture = load_picture(*bytes, atlas_texture_format::automatic, texture_filter::nearest);
+        std::fill(bytes->begin(), bytes->end(), std::uint8_t{0}); // the caller's bytes are only borrowed
+        CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
+        check_draws_sample(picture);
+        unregister_atlas(picture.atlas);
+    }
+
+    TEST_CASE("load_picture(path) reads the file again; once it is gone the picture is lost") {
+        test::test_application app("load_picture path after reset");
+        const auto path = std::filesystem::temp_directory_path() / "neutrino_texture_loss.bmp";
+        save_bmp(sample(), path);
+        const atlas_address picture = load_picture(path, atlas_texture_format::automatic, texture_filter::nearest);
+        const int line = __LINE__ - 1;
+        CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
+        check_draws_sample(picture);
+
+        std::filesystem::remove(path);
+        const auto why = failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET);
+        CHECK(contains(why, made_here(line)));
+        CHECK(contains(why, "its producer threw"));
+        unregister_atlas(picture.atlas);
     }
 }

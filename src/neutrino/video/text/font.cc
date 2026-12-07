@@ -6,7 +6,9 @@
 
 #include <exception>
 #include <memory>
+#include <optional>
 #include <utility>
+#include <vector>
 
 #include <failsafe/enforce.hh>
 #include <failsafe/exception.hh>
@@ -46,6 +48,70 @@ namespace neutrino {
             return out;
         }
 
+        [[nodiscard]] bool is_indexed(pixel_format format) noexcept {
+            switch (format) {
+                case pixel_format::INDEX1LSB:
+                case pixel_format::INDEX1MSB:
+                case pixel_format::INDEX4LSB:
+                case pixel_format::INDEX4MSB:
+                case pixel_format::INDEX8:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        // What a font's glyph atlas is made again from after a device reset (painter.md §3.9):
+        // the RGBA8888 copies of its pages the font keeps for render_text, each converted back to
+        // its page's format. That round trip is exact for a direct-colour page; an indexed page
+        // cannot come back from its copy (the indices and the palette are gone), so it is kept as
+        // it was.
+        struct glyph_atlas_source {
+            atlas_id id;
+            std::shared_ptr <const glyph_pixels> pixels;
+            std::vector <pixel_format> formats;
+            std::vector <std::optional <image>> kept; // the indexed pages
+        };
+
+        atlas_producer glyph_atlas_producer(const image_atlas& atlas, std::shared_ptr <const glyph_pixels> pixels) {
+            using access = detail::image_atlas_access;
+            auto source = std::make_shared <glyph_atlas_source>();
+            source->id = atlas.id();
+            source->pixels = std::move(pixels);
+            for (std::size_t p = 0; p < access::page_count(atlas); p++) {
+                const image& page = access::page(atlas, p);
+                source->formats.push_back(page.format());
+                if (is_indexed(page.format())) {
+                    auto copy = page.duplicate();
+                    if (!copy) {
+                        THROW_RUNTIME(copy.error());
+                    }
+                    source->kept.emplace_back(std::move(*copy));
+                } else {
+                    source->kept.emplace_back();
+                }
+            }
+            return [source = std::shared_ptr <const glyph_atlas_source>(std::move(source))] {
+                using access = detail::image_atlas_access;
+                std::vector <image> pages;
+                pages.reserve(source->formats.size());
+                for (std::size_t p = 0; p < source->formats.size(); p++) {
+                    const image& from = source->kept[p] ? *source->kept[p] : source->pixels->pages[p];
+                    auto page = from.format() == source->formats[p] ? from.duplicate() : from.convert(source->formats[p]);
+                    if (!page) {
+                        THROW_RUNTIME(page.error());
+                    }
+                    pages.push_back(std::move(*page));
+                }
+                std::vector <access::placement> places;
+                places.reserve(source->pixels->places.size());
+                for (const auto& place : source->pixels->places) {
+                    places.push_back({place.page, place.picture});
+                }
+                return access::make(source->id, places, std::move(pages));
+            };
+        }
+
         // Uploads the glyphs and keeps the font; @p face is the scalable face it was drawn from, if any.
         font_id add_font(glyph_atlas&& glyphs, const glyph_mapping& mapping, atlas_texture_format format,
                          texture_filter filter, std::shared_ptr <const scalable_face> face) {
@@ -56,9 +122,10 @@ namespace neutrino {
             const font_properties props = glyphs.get_font_properties();
             // The two extracts move out different members of glyphs.
             image_atlas pictures = detail::glyph_atlas_access::extract_atlas(std::move(glyphs));
-            glyph_pixels pixels = copy_glyph_pixels(pictures);
+            auto pixels = std::make_shared <glyph_pixels>(copy_glyph_pixels(pictures));
+            auto producer = glyph_atlas_producer(pictures, pixels);
             const atlas_id atlas = textures.add(service_locator::instance().get_renderer(), std::move(pictures),
-                                                format, filter);
+                                                format, filter, std::move(producer));
             try {
                 return fonts.add({atlas, props, detail::glyph_atlas_access::extract_glyphs(std::move(glyphs)),
                                   mapping, std::move(pixels), std::move(face)});
