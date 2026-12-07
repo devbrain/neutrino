@@ -1,9 +1,10 @@
 //
 // draw_text and render_text (font_plan.md FM3): the glyphs land where the layout puts them, the
 // point holds the text by its left edge, centre or right edge, a box wraps it, the colour tints
-// it, and both return the layout box. render_text gives the pixels draw_text gives on a target
-// cleared alike. Pixels are read back from an offscreen target. text_mask gives the bits of the
-// pixels the text covers, in its layout box.
+// it (also at the edges linear filtering makes, FM1), and both return the layout box.
+// render_text gives the pixels draw_text gives on a target cleared alike. Pixels are read back
+// from an offscreen target. text_mask gives the bits of the pixels the text covers, in its
+// layout box.
 //
 // This file includes draw_text.hh (and with it text_layout.hh) before draw_picture.hh on
 // purpose: the text function fit() once hid draw_picture's enum, then named fit (R53).
@@ -37,11 +38,11 @@ namespace {
     constexpr int target_h = 32;
     constexpr color backdrop{30, 40, 50, 255};
 
-    // A target to draw into, cleared to the backdrop; frame() reads it back.
+    // A target to draw into, cleared to @p clear; frame() reads it back.
     class target {
         public:
-            target()
-                : m_texture(make()), m_scope(m_texture.bind(backdrop)) {
+            explicit target(const color& clear = backdrop)
+                : m_texture(make()), m_scope(m_texture.bind(clear)) {
             }
 
             [[nodiscard]] image frame() const {
@@ -59,9 +60,9 @@ namespace {
             renderer_target_scope m_scope; // after m_texture: unbinds before it is destroyed
     };
 
-    // What @p draw leaves on a fresh target.
-    image drawn(const std::function <void()>& draw) {
-        const target t;
+    // What @p draw leaves on a fresh target cleared to @p clear.
+    image drawn(const std::function <void()>& draw, const color& clear = backdrop) {
+        const target t(clear);
         draw();
         return t.frame();
     }
@@ -295,6 +296,42 @@ TEST_SUITE("neutrino::video::draw_text") {
         CHECK(same(at(tinted, 0, 0), color{100, 200, 0, 255}, 1));
         CHECK_FALSE(lit(tinted, 3, 0)); // the glyph is 3 wide
         unregister_font(c);
+        unregister_font(f);
+    }
+
+    // FM1 item 2: a coverage picture is white on every pixel, transparent ones included, so
+    // linear filtering blends only coverage, never colour. Drawn on transparent black, a pixel's
+    // alpha is the coverage the filter made, and its colour must be the tint scaled by it; a
+    // picture with black transparent pixels would mix black in (tint x coverage squared).
+    TEST_CASE("at x3 with linear filtering, glyph edges fade in the tint, not towards black") {
+        neutrino::test::test_application app("draw_text linear");
+        const font_id f = register_font(bios_font::cga_8x8, atlas_texture_format::automatic, texture_filter::linear);
+        constexpr color tint{200, 40, 40, 255};
+        const image frame = drawn([&] { draw_text(point{1, 1}, "AO", f, {.color = tint, .scale = 3.0f}); },
+                                  color{0, 0, 0, 0});
+        int full = 0;
+        int edge = 0;
+        int wrong = 0;
+        for (int y = 0; y < target_h; ++y) {
+            for (int x = 0; x < target_w; ++x) {
+                const color p = at(frame, x, y);
+                if (p.a == 0) {
+                    continue;
+                }
+                const auto scaled = [&](std::uint8_t c) {
+                    return static_cast <std::uint8_t>((int{c} * int{p.a} + 127) / 255);
+                };
+                const color want{scaled(tint.r), scaled(tint.g), scaled(tint.b), p.a};
+                (p.a == 255 ? full : edge)++;
+                if (!same(p, want, p.a == 255 ? 0 : 2) && wrong++ < 5) {
+                    MESSAGE("(" << x << ", " << y << "): " << int{p.r} << "," << int{p.g} << "," << int{p.b} << ","
+                            << int{p.a} << ", want " << int{want.r} << "," << int{want.g} << "," << int{want.b});
+                }
+            }
+        }
+        CHECK(full > 0); // full coverage reads the tint
+        CHECK(edge > 0); // the filter blended
+        CHECK(wrong == 0);
         unregister_font(f);
     }
 

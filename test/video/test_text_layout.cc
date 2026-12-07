@@ -2,7 +2,8 @@
 // Tests for text layout: measure (lines, letter / line spacing, scale, spaces, tabs, 26.6
 // advances), wrap (word breaks, long words, space runs, newlines), alignment, fit, caret
 // positions and hit tests (incl. the round trip and multi-byte characters), glyph picture
-// positions, missing glyphs and malformed UTF-8; the public font_id API.
+// positions, missing glyphs and malformed UTF-8; the public font_id API, on a BIOS font and on
+// a proportional FON face laid out as onyx_font lays it out.
 //
 #include <doctest/doctest.h>
 
@@ -13,6 +14,15 @@
 #include "video/text/fonts_manager.hh"
 #include "video/text/text_layout_engine.hh"
 
+#include <onyx_font/font_registry.hh>
+#include <onyx_font/text/font_source.hh>
+#include <onyx_font/text/text_rasterizer.hh>
+
+#include <algorithm>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -258,5 +268,56 @@ TEST_SUITE("neutrino::text_layout public API") {
         CHECK(measure("░☺", id) == dim{16, 16}); // CP437 pictures resolve
         unregister_font(id);
         CHECK_THROWS_AS((void)measure("x", id), std::runtime_error);
+    }
+
+    // FM1's exit: an onyx face that is not a BIOS font measures and wraps correctly. The
+    // reference is onyx_font's own layout of the same face: its widths sum the glyphs' advances
+    // (from their ABC spacing), its line height is the face's, and its word wrap follows the
+    // rules neutrino's does.
+    TEST_CASE("a proportional FON face measures and wraps as onyx_font lays it out") {
+        neutrino::test::test_application app("text layout fon");
+        const auto path = std::filesystem::path(NEUTRINO_FONT_TEST_DATA_DIR) / "HELVA.FON";
+        std::ifstream in(path, std::ios::binary);
+        REQUIRE(in.good());
+        const std::vector <std::uint8_t> data{std::istreambuf_iterator <char>(in), std::istreambuf_iterator <char>()};
+        const font_id id = register_font(data);
+
+        const auto* dec = onyx_font::font_registry::instance().find_bitmap_decoder(data);
+        REQUIRE(dec != nullptr);
+        const onyx_font::bitmap_font face = dec->load(data, 0); // the face register_font took
+        const onyx_font::text_rasterizer onyx(onyx_font::font_source::from_bitmap(face)); // borrows it
+        const auto width_of = [&](std::string_view s) { return static_cast <int>(onyx.measure_text(s).width); };
+        const int line = static_cast <int>(onyx.line_height());
+        REQUIRE(width_of("i") < width_of("W")); // proportional
+
+        for (const std::string_view text : {"Hello, World!", "iiiii WWWWW", "The quick brown fox, 1234567890."}) {
+            INFO(text);
+            CHECK(measure(text, id) == dim{width_of(text), line});
+        }
+        CHECK(measure("iii\nWWW\nmm", id) == dim{width_of("WWW"), 3 * line});
+
+        const std::string_view text = "The quick brown fox jumps over the lazy dog; Wikipedia";
+        for (const int w : {width_of("The quick"), width_of("The quick") - 1, 2 * width_of("W") + 1, width_of("W")}) {
+            INFO("width ", w);
+            const auto lines = wrap(text, id, w);
+            const auto expected = onyx.wrap_lines(text, static_cast <float>(w));
+            REQUIRE(lines.size() == expected.size());
+            int widest = 0;
+            for (std::size_t i = 0; i < lines.size(); i++) {
+                INFO("line ", i);
+                CHECK(text.substr(lines[i].begin, lines[i].end - lines[i].begin) == expected[i]);
+                CHECK(lines[i].width == width_of(expected[i]));
+                widest = std::max(widest, lines[i].width);
+            }
+            CHECK(measure(text, id, {}, w) == dim{widest, static_cast <int>(lines.size()) * line});
+
+            for (std::size_t i = 0; i <= text.size(); i++) {
+                INFO("index ", i);
+                CHECK(index_at(text, id, offset_of(text, id, i, {}, w), {}, w) == i);
+            }
+        }
+        CHECK(offset_of(text, id, 7) == point{width_of("The qui"), 0});
+        CHECK(offset_of(text, id, 12, {}, width_of("The quick")) == point{width_of("br"), line}); // b[r]own
+        unregister_font(id);
     }
 }

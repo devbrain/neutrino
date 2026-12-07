@@ -1,7 +1,7 @@
 # Fonts — implementation plan
 
-Status: **in progress** — FM0 done, FM1 mostly built, FM2, FM3 and FM4 step 1 built, FM5 closed
-(written 2026-11-04, expanded 2026-11-05, updated 2026-12-06).
+Status: **in progress** — FM0 and FM1 done, FM2, FM3 and FM4 step 1 built, FM5 closed
+(written 2026-11-04, expanded 2026-11-05, updated 2026-12-07).
 
 This document is self-contained: it states the goal, the vocabulary, every decision that
 shapes the work, the target API and the order of the work. The *reasoning* behind the
@@ -559,8 +559,8 @@ prove them.
 Exit: a BIOS font and an onyx FNT face measure and wrap correctly; no `onyx_font` include
 in the public headers except the re-exported plugin type.
 
-**Progress (2026-11-09).** Items 1–6 are built in their first form. Left: the two drawing
-tests of item 2 and a layout test on a real FON face (the exit criterion).
+**Progress (2026-11-09; done 2026-12-07).** Items 1–6 were built on 2026-11-09. The drawing
+tests of item 2 waited for drawing (FM3) and came last, with the exit's FON face test.
 - **Built:** `glyph_atlas_builder<alpha | indexed | rgba>` (P5) and `glyph_atlas` in
   `include/neutrino/video/text/glyph_atlas.hh`; `glyph_properties` / `font_properties` (F6);
   Pixels are recorded relative to the pen, cropped to their bounds, and replayed into an `image_builder`; `bearing_x` = left edge, `y_offset` =
@@ -636,8 +636,16 @@ tests of item 2 and a layout test on a real FON face (the exit criterion).
   per-pixel `put` 34 ms, `put_mask` ~21 ms, `put_span` ~15 ms, packing 24–32 ms; BIOS 8×16
   conversion 4.4 ms, most of it the code point lookup. Debug build per pixel: 1652 ms before,
   ~500 ms after. The timings are printed by the cost test cases.
-- **Still to do in item 2:** the tint-over-black and ×3 linear-edge drawing tests.
-- **Still to do for the exit:** measure / wrap on a real proportional FON face (`HELVA.FON`).
+- **Item 2, drawing tests (2026-12-07):** a full-coverage pixel reads the tint exactly (FM3's
+  colour test, and here). At ×3 with `linear`, drawn on transparent black so that a pixel's
+  alpha is the coverage the filter made, every edge pixel is the tint scaled by its coverage,
+  within 2 (`test_draw_text.cc`). Checked against a mutation: with black transparent pixels,
+  327 edge pixels come out darker (tint × coverage²).
+- **Exit, a proportional FON face (2026-12-07):** `HELVA.FON`'s first face (6 px lines) measures
+  and wraps as onyx_font's own layout of the same face does (`text_rasterizer::measure_text`,
+  `wrap_lines`, `line_height`): single and multi-line sizes, four wrap widths down to one `W`
+  (7 to 27 lines, each line's text and width), wrapped `measure`, and the caret round trip at
+  every index (`test_text_layout.cc`).
 - **onyx include (2026-11-09):** `font.hh` includes only `onyx_font/decoder.hh`, the plugin
   type. onyx_font moved `font_type` / `font_entry` from `font_factory.hh` into
   `onyx_font/font_entry.hh` (onyx 30d57c8), so `decoder.hh` is complete on its own.
@@ -983,7 +991,7 @@ both.
 
 | Risk / question | Plan |
 |---|---|
-| Neutrino-owned layout (P1) diverges from onyx's `text_renderer` | Built on its own rules (word wrap, caret, snapping) with onyx's UTF-8 decoding; onyx's wrap breaks at any character, so results differ by design. Kerning (T4) comes later from the shared face |
+| Neutrino-owned layout (P1) diverges from onyx's `text_renderer` | Built on its own rules (word wrap, caret, snapping) with onyx's UTF-8 decoding. onyx's wrap broke at any character until onyx_font fixed it (2026-12-06); it now follows the same word-wrap rules, and FM1's exit test checks measure and wrap against it on `HELVA.FON`. Kerning (T4) comes later from the shared face |
 | `with_palette` and `image_bank_decoder` are not implemented yet ([P3.6b]) | FM2 built without them (variants as separate fonts, decoders as plain functions that fill a builder); adopt them when they land |
 | One quad per glyph on the immediate path is slow for long text | Acceptable for Phase A — KE draws far less than its old one-point-per-pixel loop; SDL 3.4 merges consecutive draws from the same texture, so a line of text from one atlas page is one batch (FM5, which planned batching through paint lists, is closed) |
 | Pixel fonts blurred by non-integer scale or position | T3: nearest filter, integer scale, snapped positions; a pixel test at scale 2 |
