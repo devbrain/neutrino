@@ -55,3 +55,13 @@ add_executable(ke_collage
         ke_collage.cc
 )
 target_link_libraries(ke_collage PRIVATE ke_format neutrino neutrino::bstream)
+
+# Tests: the game run headless through its SDL callbacks, on its resource archive.
+if(NEUTRINO_NEUTRINO_BUILD_TESTS)
+    add_executable(ke_tests
+            tests/test_main.cc
+            tests/test_device_reset.cc
+    )
+    target_link_libraries(ke_tests PRIVATE ke_game doctest::doctest)
+    add_test(NAME ke_tests COMMAND ke_tests)
+endif()
