@@ -67,7 +67,7 @@ Prerequisites from other plans that are **not** in the tree yet:
 - `image_bank_decoder` and `with_palette` — card [P3.6b];
 - per-atlas filter mode and atlas growth after registration — built here (FM0; growth in FM4 step 2, P8);
 - the painter (RM1), replacement in place (`render_model.md` §8.2) and device-reset
-  handling (RM6) — card [P3.8].
+  handling (RM6, built 2026-12-07) — card [P3.8].
 
 ## 2. Vocabulary
 
@@ -382,7 +382,7 @@ complete table. Until then a code point outside the font's glyph set draws the d
 ```
 Phase A — bitmap fonts, immediate path      FM0 → FM1 → FM2 → FM3
 Phase B — scalable fonts                    FM3 → FM4 (static atlases first; growth later, P8)
-Phase C — lifetime                          FM5 closed; FM6 (needs RM6, §8.2)
+Phase C — lifetime                          FM5 closed; FM6 (RM6 built; needs §8.2)
 Phase D — later, on demand                  FM7…
 ```
 
@@ -955,8 +955,10 @@ sets, without games noticing.
    painter's "keep CPU pages" rule (`render_model.md` §8.3). *Taken over by RM6
    (2026-12-07, R54):* every registered atlas is rebuilt by its producer, and a font's
    producer rebuilds its glyph atlas from the RGBA copy of its pages it already keeps for
-   `render_text`, so text survives a device reset without FM6. When the growing atlas of
-   FM4 step 2 lands, its producer is the warm-up set plus the glyphs used so far.
+   `render_text`, so text survives a device reset without FM6 (built: neutrino `670d3a5`;
+   an indexed page is kept as it was, since its copy has lost the indices; tested for BIOS
+   and glyph-bank text, `test_texture_loss.cc`). When the growing atlas of FM4 step 2 lands,
+   its producer is the warm-up set plus the glyphs used so far.
 3. Tests: a forced device reset keeps BIOS, glyph-bank and TTF text pixel-identical; a
    forced replacement keeps addresses valid for code points that still exist.
 

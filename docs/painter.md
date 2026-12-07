@@ -2073,6 +2073,28 @@ layer instead of a baked texture, and runs with `cpu_images` for its sprites.
 `register_atlas` stays public for now. *Exit:* a forced device reset re-renders a KE frame
 pixel-identically.
 
+*Done (2026-12-07):* all of it.
+
+- `66fbfd8`: the live-texture list (`texture_record.hh`: how each texture was made, its
+  factory's `std::source_location`, its producer, restorer or CPU copy), `texture::on_lost`,
+  `application_config::texture_loss`, the reset handler in `application.cc` (atlases, then
+  every other texture; one exception naming every lost texture), atlas producers in the
+  registry (same page count, page sizes and placements, else lost), the simplex canvas
+  cleared. lib_sdlpp `d2b1ef6` added `texture::get_format()` for it.
+- `670d3a5`: `load_picture` reads its file again or keeps a copy of its bytes; a font's
+  atlas comes back from the RGBA copies of its pages it keeps for `render_text` (an indexed
+  page is kept as it was).
+- `253bdbc`, `4c65fd9`: KE's application in `krypton_egg.hh/.cc` and the game in a library;
+  the backdrop on an on-demand 320x200 layer under an every-frame layer for the sprites (a
+  frame is byte-identical to the baked texture's); `cpu_images`.
+- Tests: `test/video/test_texture_loss.cc` (22 cases), the simplex canvas in
+  `test/simplex/test_entry_point.cc`; the exit test is `games/ke/tests/test_device_reset.cc`
+  (`ke_tests`, `52a7d52`), skipped without KE's archive.
+
+*Not covered:* tutorial 04's two baked target textures have no restorers, the render example's
+atlas and luxor's sprite atlases no producers; a reset ends them (none comes on Linux with
+OpenGL).
+
 ### RM7 — Text
 
 Planned in [`font_plan.md`](font_plan.md). `draw_text` draws through `painter.hh`, so it lands
