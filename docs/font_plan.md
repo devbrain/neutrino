@@ -952,7 +952,11 @@ sets, without games noticing.
 2. **Device reset: rebuild from the glyph source, no CPU copy.** Bitmap and glyph-bank
    fonts rebake eagerly (they are small); TTF clears its cache and re-rasterises lazily,
    eagerly only for its warm-up set. Glyph atlases are therefore the exception to the
-   painter's "keep CPU pages" rule (`render_model.md` §8.3).
+   painter's "keep CPU pages" rule (`render_model.md` §8.3). *Taken over by RM6
+   (2026-12-07, R54):* every registered atlas is rebuilt by its producer, and a font's
+   producer rebuilds its glyph atlas from the RGBA copy of its pages it already keeps for
+   `render_text`, so text survives a device reset without FM6. When the growing atlas of
+   FM4 step 2 lands, its producer is the warm-up set plus the glyphs used so far.
 3. Tests: a forced device reset keeps BIOS, glyph-bank and TTF text pixel-identical; a
    forced replacement keeps addresses valid for code points that still exist.
 

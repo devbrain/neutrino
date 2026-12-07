@@ -778,14 +778,21 @@ draw_mesh(*board, rotate_3d{.yaw = angle});        // onto the scene's current l
 
 | Use | How |
 |---|---|
-| baking (KE's backdrop) | `compose()` once |
+| baking a picture once | `compose()` once, and the same drawing as its restorer (below); a backdrop that fills a layer is an on-demand layer instead (KE's, since RM6) |
 | brix's board rotation | a layer with `rotate_3d` in its composite effects (RM5), or a texture made with `compose()` and drawn through a mesh: no readback either way |
 | one effect over several layers (O3) | a compositor that `compose()`s those layers' textures into one texture and draws it through the effect |
 | a picture used many times, or in several scenes | a texture made once with `compose()` |
 
 - **The texture belongs to its owner**, not to the texture allocator: made with
-  `texture::create`, kept as long as the owner likes, rebuilt by the owner after a reset
-  (§3.9).
+  `texture::create`, kept as long as the owner likes. After a reset the engine recreates it
+  in place and calls its **restorer**, which the owner gives with `on_lost` (§3.9):
+
+  ```cpp
+  board->on_lost([this](texture& t) { t.compose([&] { draw_board(); }); });
+  ```
+
+  A target texture with no restorer is lost at a reset, and a lost texture ends the
+  application (§3.9).
 - **Inside `compose()` the painter state is the caller's.** A helper that changes the
   colour while drawing into the texture changes it for its caller too, unless it uses
   `scoped_state()` — the same rule as for layers.
@@ -1095,8 +1102,8 @@ decided in one place and tested without a scene manager.
 | Texture | Made by | Owned by | Pooled | After a reset (§3.9) |
 |---|---|---|---|---|
 | layer targets, scene canvases | `acquire` | the scene context, through a handle | yes | the allocator clears or recreates it and marks it for redraw |
-| baked results (`compose()`), streaming textures, any other game texture | `texture::create`, `from_image` | the game | no | its owner re-bakes or re-creates it |
-| sprite and glyph atlas pages | the texture registry (`adopt`, `from_image`) | the registry | no | re-uploaded or rebuilt |
+| baked results (`compose()`), streaming textures, any other game texture | `texture::create`, `from_image` | the game | no | recreated in place by the engine, refilled by its producer or restorer (§3.9) |
+| sprite and glyph atlas pages | the texture registry (`adopt`, `from_image`) | the registry | no | rebuilt by the atlas's producer, or from its CPU pages (§3.9) |
 
 The simplex picture is a game texture and stays one
 ([`render_model.md`](render_model.md) R47).
@@ -1685,17 +1692,54 @@ not (five 1080p layers ≈ 30 ms); the tests use small sizes.
 
 | SDL event | Meaning | Response |
 |---|---|---|
-| `SDL_EVENT_RENDER_TARGETS_RESET` | render targets lost their contents | `on_targets_reset()` (§3.3): every layer and canvas cleared and marked for redraw, so on-demand layers and on-demand canvases report it; layers drawn every frame are redrawn anyway; baked textures (`compose()`): their owners re-bake |
-| `SDL_EVENT_RENDER_DEVICE_RESET` | every texture must be recreated | re-upload every registered atlas; `on_device_reset()` (§3.3): the pool destroyed, every layer and canvas texture recreated in place, cleared and marked for redraw; owners of game textures re-create them |
-| `SDL_EVENT_RENDER_DEVICE_LOST` | the device is gone | report and shut down cleanly |
+| `SDL_EVENT_RENDER_TARGETS_RESET` | render targets lost their contents | `on_targets_reset()` (§3.3): every layer and canvas cleared and marked for redraw, so on-demand layers and on-demand canvases report it; layers drawn every frame are redrawn anyway. Every other target texture is refilled by its restorer; the simplex canvas is cleared |
+| `SDL_EVENT_RENDER_DEVICE_RESET` | every texture must be recreated | `on_device_reset()` (§3.3): the pool destroyed, every layer and canvas texture recreated in place, cleared and marked for redraw. Every registered atlas rebuilt and uploaded again in place. Every other texture recreated in place, empty, then refilled (below) |
+| `SDL_EVENT_RENDER_DEVICE_LOST` | the device is gone | the application ends with an error |
 
-- **The atlas registry keeps each atlas's CPU pages after upload**, so re-upload needs no
-  loader. Glyph atlases are rebuilt from their glyph source instead.
-- **The painter records nothing, so it cannot redraw lost contents itself.** The owner of a
-  layer that needs a redraw draws it on the next frame.
-- **Game-owned textures** (baked `compose()` results, streaming textures) are rebuilt by
-  their owners on a scene-level notification (`on_textures_lost()`); textures refilled
-  every frame need nothing.
+SDL3 sends them from: D3D11, D3D12 and Vulkan when the GPU driver resets or the GPU goes
+(device reset, or device lost if it cannot recover); Android's GLES when the GL context cannot
+be restored on resume (device reset); D3D9 on every window resize, fullscreen toggle and vsync
+change (targets reset; its other textures survive). OpenGL, Metal and the software renderer
+send none.
+
+**What restores what.** The painter records nothing, so the owner of each texture says how
+to rebuild it, when it is made:
+
+| Texture | Restored by |
+|---|---|
+| layer targets, scene canvases | the texture allocator: cleared, marked for redraw; an on-demand layer's owner draws it again when `needs_redraw()` says so |
+| a registered atlas | its **producer**, `std::function<image_atlas()>` given to `register_atlas`, which rebuilds the CPU atlas; under `cpu_images`, the CPU pages the registry kept |
+| a `fixed` texture | its producer, `std::function<image()>` given to `from_image`; under `cpu_images`, the image it was made from |
+| a `target` texture | its restorer, `on_lost(std::function<void(texture&)>)`, called with the texture recreated empty |
+| a `streaming` texture | its restorer if it has one; without one it stays empty: its owner refills it every frame |
+| the simplex canvas | cleared |
+
+- **A producer gives back the same thing.** An atlas producer returns the same pages and
+  placements, so every address into the atlas stays valid; a fixed texture's producer an
+  image of the same size. A producer that returns something else, or throws, loses its
+  texture.
+- **The engine's loaders supply their own producers:** `load_picture(path)` reads the file
+  again, `load_picture(bytes)` keeps a copy of the encoded bytes, a font rebuilds its glyph
+  atlas from the RGBA copy of its pages it keeps for `render_text`. Sprite sets, sprite
+  sheets and tilesets have none until the sprite refactor: games that use them run with
+  `cpu_images`.
+- **The texture loss policy** (`application_config::texture_loss`, R54) says what a loss
+  costs:
+
+  | `texture_loss_policy` | Meaning |
+  |---|---|
+  | `producers` (default) | textures are restored as above; one that cannot be is lost |
+  | `cpu_images` | the same, but the engine keeps a CPU copy of every atlas and fixed texture that has no producer, and restores from it; a target texture still needs its restorer |
+  | `abend` | any of the three events ends the application, producers or not |
+
+- **A lost texture ends the application.** The handler throws; SDL stops the application
+  with `SDL_APP_FAILURE` after an orderly shutdown (`teardown()`, destructors). The message
+  names each lost texture and where it was made: the factories (`texture::create`,
+  `from_image`, `adopt`, `register_atlas`) record their caller's `std::source_location`.
+  *Why not go on:* a lost texture draws nothing or garbage; a game that did not say how to
+  rebuild it should fail loudly, where the cause can be read, not show a broken picture.
+- **Restoring happens in the event handler**, on the main thread, before the next frame.
+  Producers may be slow (decoding, rasterising); a reset is rare.
 
 ### 3.10 From today's code
 
@@ -1711,8 +1755,8 @@ not (five 1080p layers ≈ 30 ms); the tests use small sizes.
 | `get_renderer()` public (`application.hh`, `painter.hh`, `device.hh`) | hidden |
 | `sprite_draw_params`: no tint, crop or fit | `quad_params` and `draw_picture` (done, RM1 step 6); `sprite_draw_params` stays with the old sprite layer |
 | `world_compositor`, `render_layer`, `layer_view`, `world_renderer`, `sprite_batch` camera mode | redesigned on the painter in RM2 |
-| `register_atlas` / `unregister_atlas` public; CPU pages dropped after upload | internal registration; CPU pages kept (RM6) |
-| no handler for the three render events | §3.9 (RM6) |
+| `register_atlas` / `unregister_atlas` public; CPU pages dropped after upload | public for now (RM6 kept them so); atlases rebuilt by their producers, or from CPU pages under `cpu_images` (RM6) |
+| the allocator handles the two reset events; nothing else does | §3.9 (RM6) |
 | lib_sdlpp `simplex::sprite_mesh` and `mesh_effect`s | `mesh` and effects in neutrino (RM4) |
 
 ---
@@ -2018,11 +2062,16 @@ melt between two scenes.
 
 ### RM6 — Atlas lifetime and device reset
 
-`register_atlas` internal; CPU pages kept; handlers for the three render events (§3.9);
-atlases re-uploaded; the events call the allocator's `on_targets_reset()` /
-`on_device_reset()`, so on-demand layers and on-demand canvases need a redraw;
-`on_textures_lost()` for game-owned textures. *Exit:* a forced device reset re-renders a
-KE frame pixel-identically.
+Built before RM6, with the allocator (RM1, `818072a`): the two reset events call
+`on_targets_reset()` / `on_device_reset()`, so on-demand layers and on-demand canvases need a
+redraw. RM6 adds the rest of §3.9 (decided with the user 2026-12-07, R54): the texture loss
+policy; atlas producers, and CPU pages under `cpu_images`; texture producers and restorers
+(`from_image`, `on_lost`), every texture recreated in place; producers in `load_picture` and
+fonts (not in sprites or tilesets, which are being refactored); the simplex canvas cleared;
+a lost texture or a lost device ends the application. KE draws its backdrop on an on-demand
+layer instead of a baked texture, and runs with `cpu_images` for its sprites.
+`register_atlas` stays public for now. *Exit:* a forced device reset re-renders a KE frame
+pixel-identically.
 
 ### RM7 — Text
 

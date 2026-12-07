@@ -1162,24 +1162,33 @@ SDL reports three render events (`SDL_events.h`):
 | `SDL_EVENT_RENDER_DEVICE_LOST` | device gone, unrecoverable | report and shut down cleanly |
 
 Device reset happens with D3D device loss and can happen on mobile (warlords has an
-Android build); neutrino handles none of these events today.
+Android build). The texture allocator has handled the two reset events since RM1; RM6 adds
+the rest. *Revised 2026-12-07 (R54):* the consequences below as first drafted kept every
+atlas's CPU pages and told game textures' owners through `on_textures_lost()`; instead
+each texture says how to rebuild it, and a policy decides what a loss costs. painter.md §3.9
+is the contract.
 
 Consequences:
 
-- **The registry keeps each atlas's CPU pages after upload**, so re-upload needs no
-  loader. 2-D atlases at this scale are small; the same copy serves CPU-side reads
-  (warlords's minimap, picture pixel queries, `make_bitmask`). An atlas may opt out with a
-  rebuild function instead (large art), decided when one does.
+- **Producers, not copies.** An atlas is rebuilt by the producer given to `register_atlas`
+  (`std::function<image_atlas()>`), a fixed texture by the one given to `from_image`
+  (`std::function<image()>`); a target or streaming texture is recreated empty and refilled
+  by its restorer (`texture::on_lost`). The engine's loaders supply their own producers
+  (`load_picture`, fonts); sprites and tilesets have none until their refactor.
+- **The texture loss policy** (`application_config::texture_loss`): `producers` (default)
+  restores as above; `cpu_images` keeps a CPU copy of every atlas and fixed texture without
+  a producer and restores from it (2-D atlases at this scale are small); `abend` ends the
+  application at any reset. A texture that cannot be restored ends the application, with
+  an orderly shutdown and a message naming the texture and where it was made.
 - **The painter records nothing, so it cannot redraw lost contents itself** (R13,
   proposed). An on-demand layer that needs a redraw is drawn by its owner on the next
   frame: `if (changed || needs_redraw(hud))`.
-- **Game-owned textures** (baked `compose()` results, streaming textures) cannot be
-  rebuilt by the engine: the engine raises a scene-level notification (e.g.
-  `on_textures_lost()`) and the owner re-bakes. Streaming textures refilled every frame
-  need nothing.
-- **Glyph atlases** are the exception to keeping CPU pages: they are rebuilt from their
-  glyph source (§9.5).
-- Test: a forced device-reset path (re-upload everything, then pixel-compare a frame).
+- **Game-owned textures** are recreated in place by the engine, so handles stay valid;
+  their producers or restorers refill them. Streaming textures refilled every frame need
+  nothing.
+- **Glyph atlases** are rebuilt by their font's producer, from the RGBA copy of the pages
+  the font keeps for `render_text` (font_plan.md FM6 then only replaces fonts in place).
+- Test: a forced device-reset path (every texture recreated, then pixel-compare a frame).
 
 ## 9. Text
 
@@ -2067,6 +2076,31 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   (`flip_mode`, `blend_mode`, `alpha_mode`, `redraw_mode`, `scale_mode`), and the text
   verbs stay a family (`measure`, `wrap`, `fit`, `offset_of`, `index_at`). Considered:
   renaming the text function `fit_text`.
+
+- **R54 — Textures say how to rebuild them; a loss the game did not provide for ends it**
+  (2026-12-07; revises §8.3 and painter.md §3.9). An atlas takes an optional producer
+  (`register_atlas(…, std::function<image_atlas()>)`), a fixed texture an optional image
+  producer (`from_image(img, std::function<image()>)`), a target or streaming texture an
+  optional restorer (`texture::on_lost(std::function<void(texture&)>)`). After a device
+  reset the engine recreates every texture in place and refills it from these; after a
+  targets reset only target textures are refilled. `application_config::texture_loss`
+  takes `texture_loss_policy::producers` (default: restore from producers and restorers),
+  `cpu_images` (as `producers`, but keep a CPU copy of every atlas and fixed texture
+  without a producer and restore from it) or `abend` (any reset ends the application).
+  Streaming textures without a restorer stay empty (their owners refill them every frame);
+  the simplex canvas is cleared. A texture that cannot be restored, a producer that returns
+  a different atlas or image, and `SDL_EVENT_RENDER_DEVICE_LOST` end the application: the
+  handler throws, so SDL stops it with `SDL_APP_FAILURE` after an orderly shutdown; the
+  message names each lost texture and the factory call that made it
+  (`std::source_location`).
+
+  *Why:* keeping a CPU copy of every atlas just in case doubles its memory on the platforms
+  where resets happen (Android); a producer costs nothing until a reset. A game that did not
+  say how to rebuild a texture should fail loudly, not draw garbage. Considered: the registry
+  keeping every atlas's CPU pages (§8.3 as first drafted; now `cpu_images`); a scene-level
+  `on_textures_lost()` notification (dropped: restorers sit where the texture is made);
+  reading a target texture back after `compose()` under `cpu_images` (rejected as a hack:
+  KE's backdrop became an on-demand layer instead).
 
 **Proposed, not yet agreed:**
 
