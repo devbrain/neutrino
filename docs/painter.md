@@ -1006,9 +1006,9 @@ void draw_geometry(std::span<const vertex> vertices, std::span<const int> indice
 - **A texture** — a layer's, a canvas, one of the game's own: uv 0..1 spans the whole
   texture. `clamp` holds the edge texels beyond it, `repeat` tiles it. A renderer that cannot
   wrap a texture whose width or height is not a power of two (SDL's `texture_wrapping`
-  property false) draws it clamped; that draw is logged, rate-limited per call site, and
-  counted in `draw_failure_count()`. Drawing a layer's or a canvas's texture into itself fails
-  ENFORCE (§2.15).
+  property false) clamps it along each such side; that draw is logged, rate-limited per call
+  site, and counted in `draw_failure_count()`. Drawing a layer's or a canvas's texture into
+  itself fails ENFORCE (§2.15).
 - The vertex colour multiplies the texel. On a premultiplied source (layers and canvases,
   §2.8) it is premultiplied first, by the helper `tint` uses.
 - ENFORCE: with no indices, a vertex count that is not a multiple of three; an index count
@@ -2253,7 +2253,11 @@ on its own:
 
 1. *Triangles* — `vertex`, `uv_pos`, `uv_wrap`, `draw_geometry` with its three sources and
    its checks. Tests: each source, a premultiplied source, snapping, a picture's uv bounds,
-   a repeat the renderer cannot do counted.
+   a repeat the renderer cannot do counted. *Done (2026-12-08):* all of it; tests in
+   `test/video/test_draw_geometry.cc`, read back from a target (parity with
+   `draw_rect_fill` and `draw_picture`). The software renderer the tests run on wraps any
+   size, so the counted repeat is tested through its rule. lib_sdlpp gained
+   `can_wrap_npot_textures()` and geometry without indices for it.
 2. *Lines* — `line_params` with `draw_line`, `draw_polyline` and `draw_rect`; the width and
    length gradients, ends, corners, the `line_style` patterns; `draw_line_thick` through them. Pixel tests:
    a width-1 line against `draw_line`, a width-5 beam against five lines, the cursor against

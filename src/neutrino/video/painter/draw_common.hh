@@ -176,6 +176,10 @@ namespace neutrino::detail::drawing {
         bool snap,
         const sdlpp::fcolor& colour);
 
+    // Whether SDL clamps a repeated texture of @p size along some side (draw_geometry, R58): a
+    // renderer that cannot wrap a side that is not a power of two clamps that side.
+    [[nodiscard]] bool repeat_drawn_clamped(dim size, bool renderer_wraps_npot) noexcept;
+
     // Drawing is logically const: the only texture state touched (tint) is restored.
     [[nodiscard]] sdlpp::texture& drawable(const texture& t) noexcept;
 
