@@ -1709,7 +1709,7 @@ to rebuild it, when it is made:
 |---|---|
 | layer targets, scene canvases | the texture allocator: cleared, marked for redraw; an on-demand layer's owner draws it again when `needs_redraw()` says so |
 | a registered atlas | its **producer**, `std::function<image_atlas()>` given to `register_atlas`, which rebuilds the CPU atlas; under `cpu_images`, the CPU pages the registry kept |
-| a `fixed` texture | its producer, `std::function<image()>` given to `from_image`; under `cpu_images`, the image it was made from |
+| a `fixed` texture | its producer, `std::function<image()>` given to `from_image`; under `cpu_images`, the image it was made from; an adopted one (`adopt`) is lost: there is no image |
 | a `target` texture | its restorer, `on_lost(std::function<void(texture&)>)`, called with the texture recreated empty |
 | a `streaming` texture | its restorer if it has one; without one it stays empty: its owner refills it every frame |
 | the simplex canvas | cleared |
@@ -1717,7 +1717,12 @@ to rebuild it, when it is made:
 - **A producer gives back the same thing.** An atlas producer returns the same pages and
   placements, so every address into the atlas stays valid; a fixed texture's producer an
   image of the same size. A producer that returns something else, or throws, loses its
-  texture.
+  texture. Only the pixels count: every texture made from an image rests untinted, whatever
+  colour or alpha modulation the image carries (SDL would copy it onto the texture).
+- **Producers and restorers are game code.** One may make or drop textures and register or
+  unregister atlases, its own too; the reset takes what it restores first, runs a copy of
+  each producer and restorer, and looks its texture or atlas up again after it. What is made
+  meanwhile is made on the new device and not restored; what is dropped is skipped.
 - **The engine's loaders supply their own producers:** `load_picture(path)` reads the file
   again, `load_picture(bytes)` keeps a copy of the encoded bytes, a font rebuilds its glyph
   atlas from the RGBA copy of its pages it keeps for `render_text`. Sprite sets, sprite
@@ -1729,7 +1734,7 @@ to rebuild it, when it is made:
   | `texture_loss_policy` | Meaning |
   |---|---|
   | `producers` (default) | textures are restored as above; one that cannot be is lost |
-  | `cpu_images` | the same, but the engine keeps a CPU copy of every atlas and fixed texture that has no producer, and restores from it; a target texture still needs its restorer |
+  | `cpu_images` | the same, but the engine keeps a CPU copy of every atlas and fixed texture that has no producer, and restores from it; a target texture still needs its restorer, and an adopted fixed texture is still lost |
   | `abend` | any of the three events ends the application, producers or not |
 
 - **A lost texture ends the application.** The handler throws; SDL stops the application
@@ -2090,6 +2095,12 @@ pixel-identically.
 - Tests: `test/video/test_texture_loss.cc` (22 cases), the simplex canvas in
   `test/simplex/test_entry_point.cc`; the exit test is `games/ke/tests/test_device_reset.cc`
   (`ke_tests`, `52a7d52`), skipped without KE's archive.
+- Review fixes (2026-12-08): every texture made from an image rests untinted (SDL copied a
+  surface's colour and alpha modulation onto it, so text came back tinted by the last
+  `render_text`); producers and restorers run from a copy, and their texture or atlas is
+  looked up again after them (one may move or drop its own, or change the registry); an
+  adopted fixed texture is named as such when lost; `from_image` returns nullopt when the
+  `cpu_images` copy cannot be made. Tests: 26 cases now.
 
 *Not covered:* tutorial 04's two baked target textures have no restorers, the render example's
 atlas and luxor's sprite atlases no producers; a reset ends them (none comes on Linux with

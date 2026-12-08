@@ -47,6 +47,8 @@ namespace neutrino::detail {
         /// Restored by its manager, not here: the texture allocator's layer targets and
         /// canvases, the texture registry's atlas pages.
         bool managed{false};
+        /// Made by texture::adopt(): a fixed one has no image to be made again from.
+        bool adopted{false};
 
         /// Its place in the order textures were made: unique, so a record made at the address
         /// of one destroyed during a reset is not taken for it.
@@ -57,6 +59,13 @@ namespace neutrino::detail {
 
     /// The private side of texture, for the engine.
     struct texture_internal {
+        /// A GPU texture of @p img, at rest: untinted and opaque, as tint_scope leaves every
+        /// texture. SDL gives a texture made from a surface that surface's colour and alpha
+        /// modulation, which a CPU blit may have left set (render_text tints a font's pages);
+        /// every texture the engine makes from an image is made here.
+        [[nodiscard]] static sdlpp::expected <sdlpp::texture, std::string> upload( // sdlpp-ok
+            const sdlpp::renderer& renderer, const image& img); // sdlpp-ok
+
         /// Its restoring belongs to a manager (the allocator, the texture registry), so the
         /// reset steps below skip it.
         static void set_managed(texture& t) noexcept;

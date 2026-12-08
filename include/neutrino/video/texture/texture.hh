@@ -148,13 +148,14 @@ namespace neutrino {
      */
     class NEUTRINO_EXPORT texture {
         public:
-            /// @brief A @c fixed texture holding @p img's pixels. Straight alpha, nearest-filtered.
+            /// @brief A @c fixed texture holding @p img's pixels. Straight alpha, nearest-filtered,
+            ///        untinted: @p img's colour and alpha modulation (a CPU blit's) are not taken.
             ///
             /// After a device reset it is made again from @p producer, which must return an image
             /// of the same size (painter.md §3.9). Without one it is lost then, unless the
             /// application runs with texture_loss_policy::cpu_images, which keeps a copy of @p img.
             /// @p where names the call in the message of a lost texture.
-            /// @return nullopt if the upload fails.
+            /// @return nullopt if the upload fails, or the copy for cpu_images cannot be made.
             [[nodiscard]] static std::optional <texture> from_image(
                 const image& img, std::function <image()> producer = {},
                 std::source_location where = std::source_location::current());
@@ -175,6 +176,11 @@ namespace neutrino {
             ///        set_alpha_mode() when the pixels say otherwise. @p raw must have been created on
             ///        the application's renderer, the only one neutrino draws with: a texture from
             ///        another renderer fails ENFORCE.
+            ///
+            ///        A @c fixed texture adopted is lost at a device reset under every
+            ///        texture_loss_policy: there is no image to make it again from (a GPU texture
+            ///        cannot be read back). A @c target or @c streaming one is restored by its
+            ///        restorer (on_lost()), as one made by create().
             [[nodiscard]] static texture adopt(sdlpp::texture raw, // sdlpp-ok
                                                std::source_location where = std::source_location::current());
 

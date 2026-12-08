@@ -5,6 +5,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <source_location>
 #include <string>
 #include <vector>
@@ -45,12 +46,23 @@ namespace neutrino {
 
             [[nodiscard]] atlas_id id() const noexcept;
 
-            /// After a render device reset: every page uploaded again, in place, from the
-            /// producer or the kept CPU pages. Appends to @p lost why, if it could not be.
-            void restore(const sdlpp::renderer& renderer, std::vector <std::string>& lost);
-        private:
-            [[nodiscard]] std::string describe() const;
+            /// How to make it again after a device reset; empty without one.
+            [[nodiscard]] const atlas_producer& producer() const noexcept;
 
+            /// Whether it has pages on the GPU: an atlas of empty pictures has none.
+            [[nodiscard]] bool has_pages() const noexcept;
+
+            /// After a render device reset: every page uploaded again, in place, from
+            /// @p produced -- what producer() gave; the registry runs it, since it is game code
+            /// that may unregister this very atlas -- or else from the kept CPU pages. Appends to
+            /// @p lost why, if it could not be. ENFORCE: @p produced is given iff there is a
+            /// producer.
+            void restore(const sdlpp::renderer& renderer, std::optional <image_atlas> produced,
+                         std::vector <std::string>& lost);
+
+            /// "atlas N (k pages) registered at file:line": how a lost atlas is named.
+            [[nodiscard]] std::string describe() const;
+        private:
             atlas_id m_atlas;
             std::vector <texture> m_pages;
             std::vector <image_atlas::atlas_placement> m_rects;

@@ -9,6 +9,7 @@
 
 #include <failsafe/enforce.hh>
 #include <failsafe/exception.hh>
+#include <failsafe/logger.hh>
 
 #include <algorithm>
 #include <cstddef>
@@ -147,14 +148,17 @@ namespace neutrino {
                     }
                     continue;
                 }
+                // A copy runs: the restorer may drop its own texture, and its record with it.
+                const auto restorer = r->restorer;
+                const std::string name = describe(*r);
                 std::exception_ptr error;
                 try {
-                    r->restorer(*r->owner);
+                    restorer(*r->owner);
                 } catch (...) {
                     error = std::current_exception();
                 }
                 if (error) {
-                    lost.push_back(describe(*r) + ": its restorer threw: " + what_of(error));
+                    lost.push_back(name + ": its restorer threw: " + what_of(error));
                 }
             }
         }
@@ -199,6 +203,16 @@ namespace neutrino {
                    + " texture made at " + made_at.file_name() + ":" + std::to_string(made_at.line());
         }
 
+        sdlpp::expected <sdlpp::texture, std::string> texture_internal::upload(const sdlpp::renderer& renderer,
+                                                                              const image& img) {
+            auto tex = sdlpp::texture::create(renderer, img);
+            if (tex) {
+                (void) tex->set_color_mod(color{255, 255, 255, 255});
+                (void) tex->set_alpha_mod(255);
+            }
+            return tex;
+        }
+
         void texture_internal::set_managed(texture& t) noexcept {
             if (t.m_record) {
                 t.m_record->managed = true;
@@ -236,27 +250,34 @@ namespace neutrino {
                 if (!all.live(e) || e.record->owner == nullptr) {
                     continue;
                 }
-                auto* r = e.record;
-                texture& t = *r->owner;
-                if (t.m_access == texture_access::fixed) {
+                if (e.record->owner->m_access == texture_access::fixed) {
+                    // The producer is game code: it may move or drop this texture, its record
+                    // and producer with it. A copy runs, and the texture is looked up after it.
                     std::optional <image> produced;
-                    const image* source = nullptr;
-                    if (r->producer) {
+                    if (const auto producer = e.record->producer) {
+                        const std::string name = describe(*e.record);
                         std::exception_ptr error;
                         try {
-                            produced = r->producer();
+                            produced = producer();
                         } catch (...) {
                             error = std::current_exception();
                         }
                         if (error) {
-                            lost.push_back(describe(*r) + ": its producer threw: " + what_of(error));
+                            lost.push_back(name + ": its producer threw: " + what_of(error));
                             continue;
                         }
-                        source = &*produced;
-                    } else if (r->cpu_copy) {
-                        source = &*r->cpu_copy;
-                    } else {
-                        lost.push_back(describe(*r) + " has no producer (texture::from_image)");
+                        if (!all.live(e) || e.record->owner == nullptr) {
+                            continue; // dropped by its own producer: nothing to restore
+                        }
+                    }
+                    auto* r = e.record;
+                    texture& t = *r->owner;
+                    const image* source = produced ? &*produced : r->cpu_copy ? &*r->cpu_copy : nullptr;
+                    if (source == nullptr) {
+                        lost.push_back(describe(*r) + (r->adopted
+                                                           ? " was adopted (texture::adopt): it has no image "
+                                                             "to be made again from"
+                                                           : " has no producer (texture::from_image)"));
                         continue;
                     }
                     const dim got{static_cast <int>(source->width()), static_cast <int>(source->height())};
@@ -265,7 +286,7 @@ namespace neutrino {
                                        + std::to_string(got.height) + " image");
                         continue;
                     }
-                    auto tex = sdlpp::texture::create(renderer, *source);
+                    auto tex = upload(renderer, *source);
                     if (!tex) {
                         lost.push_back(describe(*r) + " could not be made again: " + tex.error());
                         continue;
@@ -273,6 +294,8 @@ namespace neutrino {
                     (void) tex->set_scale_mode(to_sdl(r->filter));
                     t.m_texture = std::move(*tex);
                 } else {
+                    auto* r = e.record;
+                    texture& t = *r->owner;
                     auto tex = sdlpp::texture::create(renderer, r->format, to_sdl(t.m_access), t.m_size.width,
                                                       t.m_size.height);
                     if (!tex) {
@@ -345,7 +368,16 @@ namespace neutrino {
 
     std::optional <texture> texture::from_image(const image& img, std::function <image()> producer,
                                                 std::source_location where) {
-        auto tex = sdlpp::texture::create(get_renderer(), img);
+        std::optional <image> cpu_copy;
+        if (!producer && detail::get_texture_loss_policy() == texture_loss_policy::cpu_images) {
+            auto copy = img.duplicate();
+            if (!copy) {
+                LOG_ERROR("texture::from_image: no CPU copy for texture_loss_policy::cpu_images:", copy.error());
+                return std::nullopt;
+            }
+            cpu_copy = std::move(*copy);
+        }
+        auto tex = detail::texture_internal::upload(get_renderer(), img);
         if (!tex) {
             return std::nullopt;
         }
@@ -353,11 +385,7 @@ namespace neutrino {
         const auto format = tex->get_format();
         auto record = std::make_unique <detail::texture_record>(format ? *format : img.format(), where);
         record->producer = std::move(producer);
-        if (!record->producer && detail::get_texture_loss_policy() == texture_loss_policy::cpu_images) {
-            auto copy = img.duplicate();
-            ENFORCE(copy.has_value(), "from_image: could not keep a CPU copy for texture_loss_policy::cpu_images");
-            record->cpu_copy = std::move(*copy);
-        }
+        record->cpu_copy = std::move(cpu_copy);
         return texture(std::move(*tex), dim{static_cast <int>(img.width()), static_cast <int>(img.height())},
                        texture_access::fixed, std::move(record));
     }
@@ -390,6 +418,7 @@ namespace neutrino {
         const auto format = raw.get_format();
         ENFORCE(format.has_value(), "adopting a texture whose format cannot be queried");
         auto record = std::make_unique <detail::texture_record>(*format, where);
+        record->adopted = true;
         // An adopted texture keeps its filter (above): remember it, so it is made again with it.
         if (const auto mode = raw.get_scale_mode()) {
             record->filter = *mode == sdlpp::scale_mode::linear     ? texture_filter::linear

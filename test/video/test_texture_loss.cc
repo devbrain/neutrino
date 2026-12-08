@@ -304,6 +304,18 @@ TEST_SUITE("neutrino::video texture loss") {
         CHECK(same_rgb(at(frame, 3, 1), colors::blue));
     }
 
+    TEST_CASE("an adopted fixed texture is lost at a device reset, under cpu_images too, naming adopt") {
+        test::test_application app(config_with(texture_loss_policy::cpu_images));
+        auto made = sdlpp::texture::create(get_renderer(), solid(dim{2, 2}, colors::red));
+        REQUIRE(made.has_value());
+        const texture adopted = texture::adopt(std::move(*made));
+        const int line = __LINE__ - 1;
+        const auto why = failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET);
+        CHECK(contains(why, "a 2x2 fixed texture made at "));
+        CHECK(contains(why, made_here(line)));
+        CHECK(contains(why, "was adopted (texture::adopt): it has no image to be made again from"));
+    }
+
     TEST_CASE("under cpu_images a target texture still needs its restorer") {
         test::test_application app(config_with(texture_loss_policy::cpu_images));
         auto t = make_target(dim{4, 4});
@@ -406,6 +418,42 @@ TEST_SUITE("neutrino::video texture loss") {
         CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
         CHECK_FALSE(later.has_value());
         CHECK(made_during.size() == 1);
+    }
+
+    TEST_CASE("a producer or a restorer may move or drop its own texture") {
+        test::test_application app("producer moves or drops");
+        std::vector <texture> textures;
+        SUBCASE("a producer moves it") {
+            textures.reserve(1);
+            auto t = texture::from_image(solid(dim{2, 2}, colors::red), [&] {
+                auto more = texture::from_image(solid(dim{1, 1}, colors::white)); // made on the new device
+                REQUIRE(more.has_value());
+                textures.push_back(std::move(*more)); // the vector grows: the texture restored moves
+                return solid(dim{2, 2}, colors::blue);
+            });
+            REQUIRE(t.has_value());
+            textures.push_back(std::move(*t));
+            CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
+            REQUIRE(textures.size() == 2);
+            const image frame = drawn([&] { draw_texture(textures.front(), rect{0, 0, 2, 2}); });
+            CHECK(same_rgb(at(frame, 1, 1), colors::blue));
+        }
+        SUBCASE("a producer drops it") {
+            auto t = texture::from_image(solid(dim{2, 2}, colors::red), [&] {
+                textures.clear();
+                return solid(dim{2, 2}, colors::blue);
+            });
+            REQUIRE(t.has_value());
+            textures.push_back(std::move(*t));
+            CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
+            CHECK(textures.empty());
+        }
+        SUBCASE("a restorer drops it") {
+            textures.push_back(make_target(dim{4, 4}));
+            textures.back().on_lost([&](texture&) { textures.clear(); });
+            CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
+            CHECK(textures.empty());
+        }
     }
 
     TEST_CASE("on_lost is for target and streaming textures") {
@@ -525,16 +573,87 @@ TEST_SUITE("neutrino::video texture loss") {
         unregister_atlas(id);
     }
 
+    TEST_CASE("an atlas producer may register and unregister atlases, its own too") {
+        test::test_application app("atlas producers change the registry");
+        const auto again = [] { return build_atlas(sample()); };
+        const atlas_id other = register_atlas(again(), atlas_texture_format::automatic, texture_filter::nearest,
+                                              again);
+        std::optional <atlas_id> self;
+        self = register_atlas(again(), atlas_texture_format::automatic, texture_filter::nearest, [&] {
+            unregister_atlas(*self);
+            return again();
+        });
+        std::vector <atlas_id> made_during;
+        int made_during_produced = 0;
+        const atlas_id busy = register_atlas(again(), atlas_texture_format::automatic, texture_filter::nearest, [&] {
+            for (int i = 0; i < 64; i++) { // enough for the registry to grow
+                made_during.push_back(register_atlas(again(), atlas_texture_format::automatic,
+                                                     texture_filter::nearest, [&] {
+                                                         ++made_during_produced;
+                                                         return again();
+                                                     }));
+            }
+            unregister_atlas(other); // restored already, or never
+            return again();
+        });
+
+        CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
+        CHECK(made_during_produced == 0); // made on the new device
+        CHECK_FALSE(require_texture_registry().contains(other));
+        CHECK_FALSE(require_texture_registry().contains(*self));
+        check_draws_sample(atlas_address{busy, 0});
+        REQUIRE(made_during.size() == 64);
+        check_draws_sample(atlas_address{made_during.back(), 0});
+        for (const atlas_id id : made_during) {
+            unregister_atlas(id);
+        }
+        unregister_atlas(busy);
+    }
+
+    TEST_CASE("a texture made from an image rests untinted, whatever modulation the image carries") {
+        test::test_application app("untinted uploads");
+        // What a CPU blit's tint leaves on an image; SDL copies it onto a texture made from it.
+        const auto tinted = [](image img) {
+            REQUIRE(img.set_color_mod(colors::red).has_value());
+            REQUIRE(img.set_alpha_mod(128).has_value());
+            return img;
+        };
+        auto fixed = texture::from_image(tinted(solid(dim{2, 2}, colors::white)),
+                                         [&] { return tinted(solid(dim{2, 2}, colors::white)); });
+        REQUIRE(fixed.has_value());
+        image_atlas atlas = build_atlas(sample());
+        const auto place = atlas_test::place(atlas, 0);
+        const atlas_id id = register_atlas(
+            std::move(atlas), atlas_texture_format::automatic, texture_filter::nearest, [&] {
+                image_atlas again = build_atlas(sample());
+                auto copy = atlas_test::page(again, 0).duplicate();
+                REQUIRE(copy.has_value());
+                std::vector <image> pages;
+                pages.push_back(tinted(std::move(*copy)));
+                return detail::image_atlas_access::make(again.id(), {{place.page, place.dest}}, std::move(pages));
+            });
+        const auto check_untinted = [&] {
+            const image frame = drawn([&] { draw_texture(*fixed, rect{0, 0, 2, 2}); });
+            CHECK(same_rgb(at(frame, 1, 1), colors::white));
+            check_draws_sample(atlas_address{id, 0});
+        };
+        check_untinted(); // as made
+        CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
+        check_untinted(); // as made again
+        unregister_atlas(id);
+    }
+
     TEST_CASE("text draws the same after a device reset: a font's atlas comes back from its pages") {
         test::test_application app("font after reset");
         const font_id f = register_font(bios_font::cga_8x8, atlas_texture_format::automatic, texture_filter::nearest);
-        const auto write = [&] { draw_text(point{1, 1}, "Ag", f, {.color = colors::yellow}); };
+        // Untinted: a tint would set the textures' modulation for the draw and hide their own.
+        const auto write = [&] { draw_text(point{1, 1}, "Ag", f); };
         const image before = drawn(write);
         // render_text tints the font's CPU pages, from which its atlas comes back: no tint may
         // reach the textures.
         auto canvas = image::create_rgb(32, 16, pixel_format::RGBA8888);
         REQUIRE(canvas.has_value());
-        render_text(*canvas, point{0, 0}, "Ag", f, {.color = colors::red});
+        render_text(*canvas, point{0, 0}, "Ag", f, {.color = color{255, 0, 0, 128}});
 
         CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
         CHECK(same_pixels(drawn(write), before));

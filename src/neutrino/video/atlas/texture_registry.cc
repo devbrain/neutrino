@@ -36,7 +36,7 @@ namespace neutrino {
         sdlpp::texture upload_page(const sdlpp::renderer& renderer, const image& page, atlas_texture_format format) {
             sdlpp::expected <sdlpp::texture, std::string> tex;
             if (format == atlas_texture_format::automatic) {
-                tex = sdlpp::texture::create(renderer, page);
+                tex = detail::texture_internal::upload(renderer, page);
             } else {
                 const auto requested_format = to_sdl_format(format, page);
                 auto converted = page.format() == requested_format
@@ -45,7 +45,7 @@ namespace neutrino {
                 if (!converted) {
                     THROW_RUNTIME(converted.error());
                 }
-                tex = sdlpp::texture::create(renderer, *converted);
+                tex = detail::texture_internal::upload(renderer, *converted);
             }
             if (!tex) {
                 THROW_RUNTIME(tex.error());
@@ -96,23 +96,23 @@ namespace neutrino {
         return os.str();
     }
 
-    void gpu_texture_atlas::restore(const sdlpp::renderer& renderer, std::vector <std::string>& lost) {
+    const atlas_producer& gpu_texture_atlas::producer() const noexcept {
+        return m_producer;
+    }
+
+    bool gpu_texture_atlas::has_pages() const noexcept {
+        return !m_pages.empty();
+    }
+
+    void gpu_texture_atlas::restore(const sdlpp::renderer& renderer, std::optional <image_atlas> produced,
+                                    std::vector <std::string>& lost) {
+        ENFORCE(produced.has_value() == static_cast <bool>(m_producer),
+                "gpu_texture_atlas::restore: what the producer gave is given iff there is one");
         if (m_pages.empty()) {
             return; // only empty pictures: nothing on the GPU
         }
-        std::optional <image_atlas> produced;
         const std::vector <image>* pages = nullptr;
-        if (m_producer) {
-            std::exception_ptr error;
-            try {
-                produced.emplace(m_producer());
-            } catch (...) {
-                error = std::current_exception();
-            }
-            if (error) {
-                lost.push_back(describe() + ": its producer threw: " + what_of(error));
-                return;
-            }
+        if (produced) {
             // Every address into the atlas must stay valid: the same pages, the same places.
             if (produced->m_pages.size() != m_pages.size()) {
                 lost.push_back(describe() + ": its producer gave " + std::to_string(produced->m_pages.size())
@@ -205,8 +205,38 @@ namespace neutrino {
     }
 
     void texture_registry::restore(const sdlpp::renderer& renderer, std::vector <std::string>& lost) {
-        for (auto& [id, atlas] : m_atlas) {
-            atlas.restore(renderer, lost);
+        // Producers are game code: one may register atlases, or unregister any, its own too. So
+        // the atlases are taken first, a copy of each producer runs, and its atlas is looked up
+        // again after it. One registered meanwhile was made on the new device: not taken.
+        std::vector <atlas_id> taken;
+        taken.reserve(m_atlas.size());
+        for (const auto& [id, atlas] : m_atlas) {
+            taken.push_back(id);
+        }
+        for (const atlas_id id : taken) {
+            auto it = m_atlas.find(id);
+            if (it == m_atlas.end() || !it->second.has_pages()) {
+                continue; // unregistered by an earlier producer, or nothing on the GPU
+            }
+            std::optional <image_atlas> produced;
+            if (const auto producer = it->second.producer()) {
+                const std::string name = it->second.describe();
+                std::exception_ptr error;
+                try {
+                    produced.emplace(producer());
+                } catch (...) {
+                    error = std::current_exception();
+                }
+                if (error) {
+                    lost.push_back(name + ": its producer threw: " + what_of(error));
+                    continue;
+                }
+                it = m_atlas.find(id); // ids are never reused: still found means the same atlas
+                if (it == m_atlas.end()) {
+                    continue; // unregistered by its own producer: nothing to restore
+                }
+            }
+            it->second.restore(renderer, std::move(produced), lost);
         }
     }
 

@@ -30,7 +30,8 @@ namespace neutrino {
         producers,
         /// @brief As @c producers, but the engine keeps a CPU copy of every atlas and fixed
         ///        texture made without a producer, and restores it from that copy. A target
-        ///        texture still needs its restorer.
+        ///        texture still needs its restorer, and a fixed texture made by
+        ///        texture::adopt() is still lost: there is no image to copy.
         cpu_images,
         /// @brief Any render reset ends the application, producers or not.
         abend,
