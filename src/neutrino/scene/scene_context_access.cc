@@ -54,4 +54,12 @@ namespace neutrino::detail {
         }
         return fixed;
     }
+
+    bool scene_context_access::paused(const base_scene& scene) noexcept {
+        return scene.m_paused;
+    }
+
+    void scene_context_access::set_paused(base_scene& scene, bool paused) noexcept {
+        scene.m_paused = paused;
+    }
 }

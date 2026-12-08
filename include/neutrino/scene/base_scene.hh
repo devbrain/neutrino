@@ -35,8 +35,8 @@ namespace neutrino {
     enum class scene_flags : std::uint8_t {
         none         = 0, ///< An overlay: the scenes below keep updating and are drawn.
         hides_below  = 1, ///< The scenes below are not drawn (this scene covers the display).
-        pauses_below = 2, ///< The scenes below are not updated; the one directly below gets
-                          ///< on_pause when this scene is pushed and on_resume when it is popped.
+        pauses_below = 2, ///< The scenes below are not updated: each gets on_pause when it stops
+                          ///< being updated and on_resume when it starts again (R29).
         passes_input = 4  ///< The scene sees the live input and the events, and passes them on
                           ///< to the scene below. Input runs from the top down through such
                           ///< scenes and stops at the first scene without this flag; it never
@@ -71,13 +71,17 @@ namespace neutrino {
             virtual void on_exit() {
             }
 
-            /// @brief Called when a scene with scene_flags::pauses_below is pushed on top of this
-            /// one: fixed_update stops until on_resume.
+            /// @brief Called when this scene stops being updated: a scene above it with
+            /// scene_flags::pauses_below was pushed, replaced in or pinned. fixed_update stops
+            /// until on_resume. A scene that enters the stack under such a scene (below a
+            /// pinned one) gets it right after on_enter, so every on_resume follows an
+            /// on_pause (R29).
             virtual void on_pause() {
             }
 
-            /// @brief Called when the scene above, which paused this one, is popped: fixed_update
-            /// runs again.
+            /// @brief Called when this scene is updated again: no scene above it has
+            /// scene_flags::pauses_below any more. A paused scene that leaves the stack gets
+            /// on_exit only.
             virtual void on_resume() {
             }
 
@@ -168,5 +172,8 @@ namespace neutrino {
             /// What flags() returned when the scene entered the stack: its flags while it is
             /// there (R55). Empty until then.
             std::optional <scene_flags> m_flags_on_stack;
+            /// Whether the scene manager has it paused: set when it is told on_pause, cleared
+            /// when it is told on_resume (R29).
+            bool m_paused{false};
     };
 }

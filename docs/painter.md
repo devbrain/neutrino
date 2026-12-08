@@ -693,12 +693,25 @@ console.
 scene whose `flags()` later returns something else fails ENFORCE at the manager's next
 read. A scene that needs other flags is another scene.
 
-**Pausing follows changes of state.** After every change of the stack or of the slot, the
-scene manager works out which scenes are updated: a scene gets `on_pause` when it stops
-being updated and `on_resume` when it starts again. *Why:* scenes are pushed and popped
-underneath a pinned scene that pauses, so "the scene directly below" is not stable; state
-changes are balanced by construction. Under a pause menu, a busy spinner and the game below
-it both get `on_pause`. (Not implemented yet — RM10.)
+**Pausing follows changes of state** (R29). After every change of the stack or of the
+slot, the scene manager works out which scenes are updated: a scene gets `on_pause` when it
+stops being updated and `on_resume` when it starts again. *Why:* scenes are pushed and
+popped underneath a pinned scene that pauses, so "the scene directly below" is not stable;
+state changes are balanced by construction. Under a pause menu, a busy spinner and the game
+below it both get `on_pause`.
+
+- The scenes a push, replace or pin stops are told before the new scene's `on_enter`, those
+  a pop or unpin starts again after the old scene's `on_exit`; `on_pause` goes from the top
+  down, `on_resume` from the bottom up.
+- A scene that enters paused (pushed below a pinned scene that pauses) gets `on_pause` right
+  after `on_enter`, so every `on_resume` follows an `on_pause`. A paused scene that leaves
+  gets `on_exit` only.
+- A notification that throws is logged; the stack change goes on and the other scenes are
+  still told.
+
+**The safety net** (R56). When a frame's update or render throws, the application drops the
+broken scene: the pinned scene if a call into it threw (its `fixed_update`, its `render`
+with its compositor, or its changed flags), otherwise the top of the stack, as before.
 
 **`passes_input`**, a scene flag:
 
@@ -2030,22 +2043,21 @@ rendering, updating and the input chain need no change; `active_count()` and
 `active_top()` give the part of the stack push, pop and replace act on. Tests:
 `test/scene/test_scenes_manager.cc`, suites `passes_input` and `pinned scene`.
 
-*Remaining:*
+*Done (2026-12-08):*
 
-- pausing by change of state (of the stack and the slot: flags are fixed, R55);
-- the safety net: when a frame throws, `application` pops "the top scene", which with a
-  pinned scene is the scene below it — it needs to know which scene threw, or the pinned
-  scene's calls need their own guard;
-- the exit demo.
+- Fixed flags (R55): the scene manager reads `flags()` when a scene enters the stack and
+  fails ENFORCE when it later changes, `passes_input` included; the console is pinned while
+  open and toggled by a `global_action`.
+- Pausing by change of state (R29): `follow_pauses()` after every push, pop, replace, pin and
+  unpin; each scene records whether it was told `on_pause`. `replace_scene` now pauses and
+  resumes too.
+- The safety net (R56, closes O14): `scenes_manager::drop_faulted_scene()`.
+- Tests (`test_scenes_manager.cc`): the busy spinner and the game both paused; the order of
+  the notifications around `on_enter` / `on_exit`; replace; a throwing `on_pause`; the
+  pairs balanced under a pausing pinned scene; the safety net for a pinned scene's update
+  and render, and for a stack scene under a pinned one.
 
-*Tests still to add:*
-
-- pushing and popping under a pausing pinned scene keeps `on_pause` / `on_resume` balanced;
-- under a pause menu, a busy spinner and the game below it both get `on_pause`.
-
-*Fixed flags (2026-12-08, R55):* the scene manager reads `flags()` when a scene enters the
-stack and fails ENFORCE when it later changes, `passes_input` included; the console is
-pinned while open and toggled by a `global_action`.
+*Remaining:* the exit demo.
 
 *Exit:* a console-style scene pinned over KE while open, toggled on `~` by a
 `global_action`, that slides down, takes the keyboard and freezes the game. Text input, a log backend and a command registry are

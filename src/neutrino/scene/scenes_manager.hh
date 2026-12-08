@@ -14,7 +14,8 @@ namespace neutrino {
     /// @brief Manages a stack of base_scene instances, dispatching lifecycle and frame events.
     /// Input runs from the top down through scene_flags::passes_input scenes. Rendering walks
     /// down to the nearest scene with scene_flags::hides_below, updating to the nearest one with
-    /// scene_flags::pauses_below. on_pause / on_resume of the scene below follow pauses_below.
+    /// scene_flags::pauses_below. After every change of the stack or the slot, a scene gets
+    /// on_pause when it stops being updated and on_resume when it starts again (R29).
     /// An optional pinned scene sits above the stack: push, pop and replace act below it, and
     /// otherwise it is the topmost scene (kept as the last element of the stack).
     class scenes_manager {
@@ -22,11 +23,11 @@ namespace neutrino {
             scenes_manager();
             ~scenes_manager();
 
-            /// @brief Push a new scene on top; the current one gets on_pause if the new scene
-            /// has scene_flags::pauses_below.
+            /// @brief Push a new scene on top; the scenes it stops updating get on_pause, before
+            /// its on_enter.
             static void push_scene(std::unique_ptr <base_scene>&& scene);
-            /// @brief Pop the topmost scene; the one below gets on_resume if the popped scene
-            /// had scene_flags::pauses_below.
+            /// @brief Pop the topmost scene; the scenes updated again get on_resume, after its
+            /// on_exit.
             static void pop_scene();
             /// @brief Replace the topmost scene (pop + push as a single operation).
             static void replace_scene(std::unique_ptr <base_scene>&& scene);
@@ -41,6 +42,10 @@ namespace neutrino {
             void push_scene_sync(std::unique_ptr <base_scene>&& scene);
 
             void fixed_update(sim_duration dt, const input_snapshot& in);
+            /// @brief After fixed_update() or render() threw (the application's safety net):
+            /// unpins the pinned scene if a call into it threw (O14), otherwise pops the top of
+            /// the stack. Both are requests, applied at the next event pump.
+            void drop_faulted_scene();
             /// @brief Clears the target bound now to black, unless covers_target(), and draws
             ///        the visible scenes into it, bottom to top (painter.md §3.2).
             void render();
@@ -91,7 +96,19 @@ namespace neutrino {
             };
             [[nodiscard]] frame_plan plan() const;
             /// The blend @p scene's picture is copied with: from its flags alone (R45).
-            [[nodiscard]] static blend_mode scene_blend(const base_scene* scene);
+            [[nodiscard]] blend_mode scene_blend(const base_scene* scene) const;
+            /// The flags @p scene entered the stack with (R55); ENFORCE: unchanged. A scene that
+            /// fails it is the one that threw, for drop_faulted_scene().
+            [[nodiscard]] scene_flags flags_of(const base_scene& scene) const;
+            /// After a change of the stack or the slot (R29): the scenes below the topmost one
+            /// with pauses_below are not updated. Each whose state changed is told, on_pause
+            /// from the top down, then on_resume from the bottom up -- except @p entering, not
+            /// entered yet, whose state is only recorded (tell_if_paused() after its on_enter).
+            /// A throwing notification is logged; the state changes anyway.
+            void follow_pauses(const base_scene* entering);
+            /// A scene that has just entered paused (under a pinned scene that pauses) gets
+            /// on_pause.
+            void tell_if_paused(base_scene* entered);
 
             void apply_push(std::unique_ptr <base_scene>&& scene);
             void apply_pop();
@@ -114,5 +131,8 @@ namespace neutrino {
             std::vector <const texture*> m_below;
             std::vector <detail::canvas*> m_finished;
             bool m_pinned = false; ///< m_stack.back() is the pinned scene
+            /// The scene a call into which threw in this frame's fixed_update() or render(), for
+            /// drop_faulted_scene(); compared, never dereferenced.
+            mutable const base_scene* m_threw = nullptr;
     };
 }

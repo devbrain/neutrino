@@ -34,5 +34,9 @@ namespace neutrino::detail {
         /// @brief The flags @p scene entered the stack with. ENFORCE: it has entered, and its
         ///        flags() still returns them.
         [[nodiscard]] static scene_flags flags_of(const base_scene& scene);
+
+        /// @brief Whether the scene manager has @p scene paused (R29).
+        [[nodiscard]] static bool paused(const base_scene& scene) noexcept;
+        static void set_paused(base_scene& scene, bool paused) noexcept;
     };
 }

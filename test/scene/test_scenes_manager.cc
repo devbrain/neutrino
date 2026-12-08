@@ -190,6 +190,55 @@ namespace {
         neutrino::unpin_scene();
         deliver(mgr);
     }
+    // A scene that logs its lifecycle calls as "name:call", in order.
+    class logging_scene : public base_scene {
+        public:
+            logging_scene(scene_flags flags, std::vector <std::string>& log, std::string name)
+                : m_flags(flags), m_log(log), m_name(std::move(name)) {
+            }
+            [[nodiscard]] scene_flags flags() const override { return m_flags; }
+            void on_enter() override { m_log.push_back(m_name + ":enter"); }
+            void on_exit() override { m_log.push_back(m_name + ":exit"); }
+            void on_pause() override { m_log.push_back(m_name + ":pause"); }
+            void on_resume() override { m_log.push_back(m_name + ":resume"); }
+            void fixed_update(sim_duration, const input_snapshot&) override {}
+            void render() override {}
+        private:
+            scene_flags m_flags;
+            std::vector <std::string>& m_log;
+            std::string m_name;
+    };
+
+    // A scene whose fixed_update, render or on_pause throws, as told.
+    class throwing_scene : public base_scene {
+        public:
+            enum class where { update, render, pause };
+            throwing_scene(scene_flags flags, where at, probe_counts& counts)
+                : m_flags(flags), m_at(at), m_counts(counts) {
+            }
+            [[nodiscard]] scene_flags flags() const override { return m_flags; }
+            void on_exit() override { ++m_counts.exits; }
+            void on_pause() override {
+                if (m_at == where::pause) {
+                    throw std::runtime_error("cannot pause");
+                }
+                ++m_counts.pauses;
+            }
+            void fixed_update(sim_duration, const input_snapshot&) override {
+                if (m_at == where::update) {
+                    throw std::runtime_error("broken update");
+                }
+            }
+            void render() override {
+                if (m_at == where::render) {
+                    throw std::runtime_error("broken render");
+                }
+            }
+        private:
+            scene_flags m_flags;
+            where m_at;
+            probe_counts& m_counts;
+    };
 } // namespace
 
 TEST_SUITE("neutrino::scene scenes_manager shutdown") {
@@ -486,6 +535,79 @@ TEST_SUITE("neutrino::scene scenes_manager flags") {
 
         CHECK(below.pauses == 0);
         CHECK(below.resumes == 0);
+        mgr.finish();
+    }
+
+    using strings = std::vector <std::string>;
+
+    TEST_CASE("under a pause menu, a busy spinner and the game below it both get on_pause") {
+        // R29: a scene is told when it stops being updated, not only the one directly below.
+        probe_counts game;
+        probe_counts spinner;
+        probe_counts menu;
+        const input_snapshot live{};
+        neutrino::test::test_application app("scenes_manager pause under a spinner");
+        scenes_manager& mgr = empty_manager();
+        mgr.push_scene_sync(std::make_unique <flagged_scene>(both, game, &live));
+        mgr.push_scene_sync(std::make_unique <flagged_scene>(scene_flags::none, spinner, &live));
+        CHECK(game.pauses == 0);
+
+        push_now(mgr, std::make_unique <flagged_scene>(scene_flags::pauses_below, menu, &live));
+        CHECK(spinner.pauses == 1);
+        CHECK(game.pauses == 1);
+
+        pop_now(mgr);
+        CHECK(spinner.resumes == 1);
+        CHECK(game.resumes == 1);
+        mgr.finish();
+    }
+
+    TEST_CASE("the scenes a push stops are told before its on_enter, those a pop starts after its on_exit") {
+        strings log;
+        neutrino::test::test_application app("scenes_manager pause order");
+        scenes_manager& mgr = empty_manager();
+        mgr.push_scene_sync(std::make_unique <logging_scene>(both, log, "game"));
+        mgr.push_scene_sync(std::make_unique <logging_scene>(scene_flags::none, log, "spinner"));
+        log.clear();
+        push_now(mgr, std::make_unique <logging_scene>(scene_flags::pauses_below, log, "menu"));
+        pop_now(mgr);
+        // Paused from the top down, resumed from the bottom up.
+        CHECK(log == strings{"spinner:pause", "game:pause", "menu:enter", "menu:exit", "game:resume",
+                             "spinner:resume"});
+        mgr.finish();
+    }
+
+    TEST_CASE("replace follows pauses_below too") {
+        probe_counts game;
+        probe_counts first;
+        probe_counts second;
+        const input_snapshot live{};
+        neutrino::test::test_application app("scenes_manager replace pauses");
+        scenes_manager& mgr = empty_manager();
+        mgr.push_scene_sync(std::make_unique <flagged_scene>(both, game, &live));
+        mgr.push_scene_sync(std::make_unique <flagged_scene>(scene_flags::pauses_below, first, &live));
+        CHECK(game.pauses == 1);
+
+        replace_now(mgr, std::make_unique <flagged_scene>(scene_flags::none, second, &live));
+        CHECK(game.resumes == 1); // an overlay in place of the pause menu: the game runs again
+        replace_now(mgr, std::make_unique <flagged_scene>(scene_flags::pauses_below, first, &live));
+        CHECK(game.pauses == 2);
+        mgr.finish();
+    }
+
+    TEST_CASE("a throwing on_pause is logged: the push goes on and the others are still told") {
+        probe_counts broken;
+        probe_counts game;
+        probe_counts menu;
+        const input_snapshot live{};
+        neutrino::test::test_application app("scenes_manager throwing on_pause");
+        scenes_manager& mgr = empty_manager();
+        mgr.push_scene_sync(std::make_unique <flagged_scene>(both, game, &live));
+        mgr.push_scene_sync(std::make_unique <throwing_scene>(scene_flags::none, throwing_scene::where::pause,
+                                                              broken));
+        CHECK_NOTHROW(push_now(mgr, std::make_unique <flagged_scene>(scene_flags::pauses_below, menu, &live)));
+        CHECK(menu.enters == 1);
+        CHECK(game.pauses == 1);
         mgr.finish();
     }
 }
@@ -865,5 +987,62 @@ TEST_SUITE("neutrino::scene scenes_manager pinned scene") {
         CHECK_NOTHROW(pop_now(mgr));
         CHECK(again.exits == 1);
         CHECK(mgr.empty());
+    }
+
+    TEST_CASE("pushing and popping under a pausing pinned scene keeps on_pause / on_resume balanced") {
+        strings log;
+        neutrino::test::test_application app("scenes_manager balance under a pin");
+        scenes_manager& mgr = empty_manager();
+        mgr.push_scene_sync(std::make_unique <logging_scene>(both, log, "game"));
+        pin_now(mgr, std::make_unique <logging_scene>(scene_flags::pauses_below, log, "console"));
+        push_now(mgr, std::make_unique <logging_scene>(scene_flags::pauses_below, log, "menu"));
+        pop_now(mgr);
+        unpin_now(mgr);
+        // The menu enters paused, so it is told right after on_enter; the game, paused already,
+        // is told nothing until the pinned scene goes.
+        CHECK(log == strings{"game:enter", "game:pause", "console:enter", "menu:enter", "menu:pause",
+                             "menu:exit", "console:exit", "game:resume"});
+        mgr.finish();
+    }
+
+    TEST_CASE("the safety net unpins a pinned scene that threw, and pops the top otherwise") {
+        probe_counts game;
+        probe_counts menu;
+        probe_counts broken;
+        const input_snapshot live{};
+        neutrino::test::test_application app("scenes_manager safety net");
+        scenes_manager& mgr = empty_manager();
+        mgr.push_scene_sync(std::make_unique <flagged_scene>(both, game, &live));
+        mgr.push_scene_sync(std::make_unique <flagged_scene>(scene_flags::none, menu, &live));
+        SUBCASE("the pinned scene's update threw") {
+            pin_now(mgr, std::make_unique <throwing_scene>(scene_flags::none, throwing_scene::where::update,
+                                                           broken));
+            CHECK_THROWS(mgr.fixed_update(sim_duration{1.0f / 60.0f}, live));
+            mgr.drop_faulted_scene();
+            deliver(mgr);
+            CHECK(broken.exits == 1);
+            CHECK(menu.exits == 0);
+        }
+        SUBCASE("the pinned scene's render threw") {
+            pin_now(mgr, std::make_unique <throwing_scene>(scene_flags::none, throwing_scene::where::render,
+                                                           broken));
+            CHECK_THROWS(mgr.render());
+            mgr.drop_faulted_scene();
+            deliver(mgr);
+            CHECK(broken.exits == 1);
+            CHECK(menu.exits == 0);
+        }
+        SUBCASE("a stack scene threw under a pinned scene: the top of the stack goes, as before") {
+            pin_now(mgr, std::make_unique <throwing_scene>(scene_flags::passes_input,
+                                                           throwing_scene::where::pause, broken));
+            push_now(mgr, std::make_unique <throwing_scene>(scene_flags::none, throwing_scene::where::update,
+                                                            broken));
+            CHECK_THROWS(mgr.fixed_update(sim_duration{1.0f / 60.0f}, live));
+            mgr.drop_faulted_scene();
+            deliver(mgr);
+            CHECK(broken.exits == 1); // the pushed one; the pinned one stays
+            CHECK(menu.exits == 0);
+        }
+        mgr.finish();
     }
 }

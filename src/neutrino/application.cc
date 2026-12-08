@@ -348,9 +348,10 @@ namespace neutrino {
             const input_snapshot held_only = input.without_edges();
             m_pimpl->m_accum += std::min(dt, fx.max_frame.count());
             // Safety net: an exception escaping to SDL would become SDL_APP_FAILURE and terminate the
-            // process. Log it and drop the top scene (it's clearly broken) so the next frame runs a
-            // known-good one. The pop is enqueued via the SDL event queue and takes effect when the
-            // next handle_event drains it.
+            // process. Log it and drop the broken scene so the next frame runs a known-good one: the
+            // pinned scene if a call into it threw (O14), otherwise the top of the stack. The drop
+            // is enqueued via the SDL event queue and takes effect when the next handle_event
+            // drains it.
             try {
                 int step = 0;
                 for (; m_pimpl->m_accum >= period && step < fx.max_substeps; ++step) {
@@ -369,11 +370,11 @@ namespace neutrino {
                 }
             } catch (const std::exception& ex) {
                 LOG_ERROR("Scene update threw:", ex.what());
-                pop_scene();
+                m_pimpl->m_scenes_manager.drop_faulted_scene();
                 m_pimpl->m_scene_faulted = true;
             } catch (...) {
                 LOG_ERROR("Scene update threw an unknown exception");
-                pop_scene();
+                m_pimpl->m_scenes_manager.drop_faulted_scene();
                 m_pimpl->m_scene_faulted = true;
             }
         } else {
@@ -476,10 +477,10 @@ namespace neutrino {
                 m_pimpl->m_scenes_manager.render();
             } catch (const std::exception& ex) {
                 LOG_ERROR("Scene render threw:", ex.what());
-                pop_scene();
+                m_pimpl->m_scenes_manager.drop_faulted_scene();
             } catch (...) {
                 LOG_ERROR("Scene render threw an unknown exception");
-                pop_scene();
+                m_pimpl->m_scenes_manager.drop_faulted_scene();
             }
         }
     }

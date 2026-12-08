@@ -827,17 +827,18 @@ void unpin_scene();                                  // exits and destroys it; n
 - **At shutdown** `finish()` exits it before the stack and clears the slot.
 - **One slot.** A console that also shows the FPS, or one debug scene hosting both.
 
-**Pausing follows changes of state** (R29, amended by R55). Today `on_pause` goes to the
-scene directly below a pushed `pauses_below` scene, and `on_resume` when that scene is
-popped. With a pinned scene that pauses, scenes are pushed and popped underneath it, so
+**Pausing follows changes of state** (R29, amended by R55; implemented 2026-12-08). Before,
+`on_pause` went to the scene directly below a pushed `pauses_below` scene, and `on_resume`
+when that scene was popped. With a pinned scene that pauses, scenes are pushed and popped underneath it, so
 "directly below" is not stable and the pairs would break. Instead, after every change of
 the stack or of the slot, the manager works out which scenes are updated: a scene gets
 `on_pause` when it stops being updated and `on_resume` when it starts again. That is
 balanced by construction. A scene's flags are fixed while it is on the stack (R55): read
 when it enters, a later change fails ENFORCE. The cases of the existing tests (`test_scenes_manager.cc:314–411`) keep their
 results. One case changes, as a fix: with game → busy spinner (no flags) → pause menu,
-today only the spinner gets `on_pause` and the game stops updating unannounced; now both
-get `on_pause`.
+only the spinner got `on_pause` and the game stopped updating unannounced; now both get
+`on_pause`. A scene that enters paused, below a pinned scene that pauses, gets `on_pause`
+right after `on_enter` (painter.md §2.11 has the order of the notifications).
 
 **`passes_input`** (R30), a new scene flag:
 
@@ -932,9 +933,8 @@ The scene manager change is independent of the painter (RM10).
 pinned scene is the last element of `m_stack`, marked by a `bool m_pinned`, so rendering,
 updating and the input chain treat it as the topmost scene unchanged; `active_count()` and
 `active_top()` give the part of the stack push, pop and replace act on. Not yet
-implemented: pausing by change of state (R29). Until it is, a pinned scene with
-`pauses_below` can still unbalance `on_pause` / `on_resume` when scenes are pushed or popped
-beneath it. Flags are fixed since 2026-12-08 (R55).
+implemented then: pausing by change of state (R29), built 2026-12-08 with fixed flags (R55)
+and the safety net (R56).
 
 **The mouse cursor is not a scene**, and not a painter matter. SDL's hardware cursor is
 drawn by the OS: no layer and no lag. sdlpp wraps `SDL_CreateColorCursor`
@@ -1566,7 +1566,8 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   with all its flags (§5.7).
 - **R29 — Pausing follows changes of state.** `on_pause` when a scene stops being updated,
   `on_resume` when it starts again; `flags()` may change at any time (§5.7). *Amended
-  2026-12-08 by R55:* the changes are of the stack and the slot; flags are fixed.
+  2026-12-08 by R55:* the changes are of the stack and the slot; flags are fixed. A scene
+  that enters paused gets `on_pause` right after `on_enter` (implemented 2026-12-08).
 - **R30 — `passes_input`** (implemented 2026-11-14). A scene with it sees input and events and passes them on to
   the scene below; input stops at the first scene without it (§5.7).
 
@@ -2125,6 +2126,14 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   scene. Pausing then follows changes of the stack and the slot only. Considered: flags
   read every frame (R29 as agreed); fixed flags read once and a change ignored; flags as a
   `base_scene` constructor argument (checked by the compiler, but every scene changes).
+- **R56 — The safety net drops the scene that threw if it is the pinned one** (2026-12-08;
+  closes O14). The scene manager records the scene a call into which threw in
+  `fixed_update()` or `render()` (its update, its render with its compositor, its changed
+  flags); `drop_faulted_scene()` unpins it if it is the pinned scene, and otherwise pops the
+  top of the stack, as before. *Why:* the smallest change that stops a broken pinned scene
+  from dropping the scenes below it one frame after another. Considered: dropping exactly
+  the scene that threw, with the scenes above it (would also spare an overlay above a
+  broken game scene); a guard of its own around the pinned scene's calls.
 
 **Proposed, not yet agreed:**
 
@@ -2201,7 +2210,7 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   throws, `application` calls `pop_scene()` to drop "the top scene". With a pinned scene,
   `pop_scene` acts below it, so a pinned scene that throws drops the active scene instead
   and keeps throwing. The safety net needs to know which scene threw (and unpin it), or the
-  pinned scene's calls need their own guard.
+  pinned scene's calls need their own guard. *Closed 2026-12-08 by R56.*
 - **O15 — Evicting pooled textures by age.** A pooled texture stays until it is reused or
   trimmed (R20). The textures of one size never outnumber the most held at once, so only
   many different sizes make the pool grow; the render size is handled, layers with a
@@ -2319,8 +2328,9 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   R55); `passes_input`; resize notices to the pinned scene (§5.7). *Status 2026-11-14:* done —
   `pin_scene` / `unpin_scene`, the slot, `passes_input`, resize notices, rollback, `finish()`,
   with tests; remaining — pausing by change of state and its tests (the balanced pairs
-  under a pausing pinned scene, the busy-spinner case), O14, the exit demo. Flags fixed
-  2026-12-08 (R55). Tests: the pinned scene is
+  under a pausing pinned scene, the busy-spinner case), O14, the exit demo. *Status
+  2026-12-08:* flags fixed (R55), pausing by change of state (R29) and the safety net (R56,
+  O14) built with their tests; remaining — the exit demo. Tests: the pinned scene is
   drawn above every stack scene; push, pop and replace act below it; its `pauses_below`
   freezes the stack and unpinning resumes it; pushing and popping under a pausing pinned
   scene keeps `on_pause` / `on_resume` balanced; under a pause menu, a busy spinner and the

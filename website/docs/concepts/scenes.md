@@ -37,7 +37,7 @@ beneath it. The bits are independent; the scene carrying them is always updated 
 | Flag | The scenes below |
 |---|---|
 | `hides_below` | are not drawn: this scene covers the display |
-| `pauses_below` | are not updated; the one directly below gets `on_pause` when this scene is pushed and `on_resume` when it is popped |
+| `pauses_below` | are not updated: each gets `on_pause` when it stops being updated and `on_resume` when it starts again |
 | `passes_input` | see the live input and events after this scene: input runs from the top down through such scenes |
 | `none` | keep updating and are drawn: an overlay |
 
@@ -114,8 +114,8 @@ straight into the window.
 |---|---|
 | `on_enter` | The scene has been added to the stack |
 | `on_exit` | The scene is being removed |
-| `on_pause` | A scene with `pauses_below` was pushed directly on top |
-| `on_resume` | That scene was popped |
+| `on_pause` | The scene stopped being updated: a scene above it with `pauses_below` was pushed, replaced in or pinned. A scene that enters under one gets it right after `on_enter` |
+| `on_resume` | The scene is updated again: no scene above it has `pauses_below` any more |
 | `on_resize` | The scene becomes active, and whenever the render space changes |
 
 ### Pause and resume are for mode changes, not overlays
