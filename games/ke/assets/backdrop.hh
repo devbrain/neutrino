@@ -40,8 +40,8 @@ namespace rs {
     inline constexpr std::size_t ke_fill_block_count = 41; // blocks 6..46
 
     // The KE_FILL block for a level, cycling through 6..46 (level 0 -> ke_default_fill_block).
-    // compose_backdrop clamps an out-of-range block, so this stays safe regardless of how
-    // many tiles the KE_FILL sheet actually holds.
+    // draw_backdrop requires the block (require_frame_rect): a KE_FILL sheet without it aborts,
+    // naming the block.
     [[nodiscard]] inline std::size_t ke_fill_block_for_level(int level) {
         const auto l = static_cast <std::size_t>(level < 0 ? 0 : level);
         return ke_fill_block_first + (l % ke_fill_block_count);
