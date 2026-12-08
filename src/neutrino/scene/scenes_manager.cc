@@ -64,6 +64,11 @@ namespace neutrino {
         current.finish(what);
     }
 
+    // The flags @p scene entered the stack with (R55). ENFORCE: its flags() still returns them.
+    static scene_flags flags_of(const base_scene& scene) {
+        return detail::scene_context_access::flags_of(scene);
+    }
+
     static void queue_scene(scene_manager_events code, std::unique_ptr <base_scene> scene) {
         ENFORCE(scene != nullptr);
         auto* scene_ptr = scene.get();
@@ -178,7 +183,7 @@ namespace neutrino {
         const sdlpp::window* window = service_locator::instance().maybe_window(); // sdlpp-ok: internal
         const bool see_through = window != nullptr
                 && (window->get_flags() & sdlpp::window_flags::transparent) != sdlpp::window_flags::none; // sdlpp-ok: internal
-        return has(scene->flags(), scene_flags::hides_below) && !see_through ? blend_mode::none : blend_mode::blend;
+        return has(flags_of(*scene), scene_flags::hides_below) && !see_through ? blend_mode::none : blend_mode::blend;
     }
 
     bool scenes_manager::enter_or_roll_back(base_scene* scene) {
@@ -213,7 +218,8 @@ namespace neutrino {
         // dismissed -- spawning duplicate background syncs during in-flight async work.
         // hides_below is irrelevant here: a hidden scene that still updates is not paused.
         // The new scene goes on top of the stack, below the pinned scene if there is one.
-        const bool pauses = has(scene->flags(), scene_flags::pauses_below);
+        detail::scene_context_access::fix_flags(*scene);
+        const bool pauses = has(flags_of(*scene), scene_flags::pauses_below);
         if (base_scene* below = active_top(); pauses && below) {
             as_current(below, "on_pause", [below] { below->on_pause(); });
         }
@@ -233,7 +239,7 @@ namespace neutrino {
     void scenes_manager::apply_pop() {
         ENFORCE(active_count() > 0, "pop_scene: the stack has no scene to pop");
         const std::size_t top = active_count() - 1;
-        const bool pauses = has(m_stack[top]->flags(), scene_flags::pauses_below);
+        const bool pauses = has(flags_of(*m_stack[top]), scene_flags::pauses_below);
         base_scene* const leaving = m_stack[top].get();
         as_current(leaving, "on_exit", [leaving] { leaving->on_exit(); });
         m_stack.erase(m_stack.begin() + static_cast <std::ptrdiff_t>(top));
@@ -249,6 +255,7 @@ namespace neutrino {
         auto& slot = m_stack[active_count() - 1];
         base_scene* const leaving = slot.get();
         as_current(leaving, "on_exit", [leaving] { leaving->on_exit(); });
+        detail::scene_context_access::fix_flags(*scene);
         slot = std::move(scene);
         base_scene* const entering = slot.get();
         as_current(entering, "on_enter", [entering] { entering->on_enter(); });
@@ -257,7 +264,8 @@ namespace neutrino {
 
     void scenes_manager::apply_pin(std::unique_ptr <base_scene>&& scene) {
         apply_unpin(); // pinning replaces the pinned scene, if any
-        const bool pauses = has(scene->flags(), scene_flags::pauses_below);
+        detail::scene_context_access::fix_flags(*scene);
+        const bool pauses = has(flags_of(*scene), scene_flags::pauses_below);
         if (base_scene* below = active_top(); pauses && below) {
             as_current(below, "on_pause", [below] { below->on_pause(); });
         }
@@ -279,7 +287,7 @@ namespace neutrino {
         if (!m_pinned) {
             return;
         }
-        const bool pauses = has(m_stack.back()->flags(), scene_flags::pauses_below);
+        const bool pauses = has(flags_of(*m_stack.back()), scene_flags::pauses_below);
         base_scene* const leaving = m_stack.back().get();
         as_current(leaving, "on_exit", [leaving] { leaving->on_exit(); });
         m_stack.pop_back();
@@ -316,8 +324,7 @@ namespace neutrino {
         // shown on top.
         size_t index = 0;
         for (size_t i = m_stack.size(); i-- > 0;) {
-            const auto flags = m_stack[i]->flags();
-            if (has(flags, scene_flags::pauses_below)) {
+            if (has(flags_of(*m_stack[i]), scene_flags::pauses_below)) {
                 index = i;
                 break;
             }
@@ -330,7 +337,7 @@ namespace neutrino {
         // background scene react to clicks *through* a modal or busy overlay. It gets a neutral
         // snapshot -- nothing held, nothing pressed, pointer off-screen.
         size_t floor = m_stack.size() - 1;
-        while (floor > index && has(m_stack[floor]->flags(), scene_flags::passes_input)) {
+        while (floor > index && has(flags_of(*m_stack[floor]), scene_flags::passes_input)) {
             --floor;
         }
 
@@ -349,13 +356,13 @@ namespace neutrino {
         }
         // Every scene from the topmost hides_below one upward is drawn, bottom to top.
         for (size_t i = m_stack.size(); i-- > 0;) {
-            if (has(m_stack[i]->flags(), scene_flags::hides_below)) {
+            if (has(flags_of(*m_stack[i]), scene_flags::hides_below)) {
                 p.bottom = i;
                 break;
             }
         }
         base_scene* const bottom = m_stack[p.bottom].get();
-        if (!has(bottom->flags(), scene_flags::hides_below)) {
+        if (!has(flags_of(*bottom), scene_flags::hides_below)) {
             return p;                          // an overlay at the bottom: through its canvas
         }
         const detail::canvas* canvas = detail::scene_context_access::canvas_of(bottom);
@@ -522,11 +529,10 @@ namespace neutrino {
         }
         if (!m_stack.empty()) {
             // Events follow the same chain as the live input in fixed_update: from the top down
-            // through passes_input scenes, never past a pauses_below one. The flags are read
-            // before delivering, so a handle_event that changes them routes the next event.
+            // through passes_input scenes, never past a pauses_below one.
             for (size_t i = m_stack.size(); i-- > 0;) {
                 base_scene* const scene = m_stack[i].get();
-                const auto f = scene->flags();
+                const auto f = flags_of(*scene);
                 as_current(scene, "handle_event", [scene, &ev] { scene->handle_event(ev); });
                 if (!has(f, scene_flags::passes_input) || has(f, scene_flags::pauses_below)) {
                     break;

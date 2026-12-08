@@ -4,6 +4,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <cstdint>
 #include <chrono>
 
@@ -103,10 +104,10 @@ namespace neutrino {
             /// @brief What this scene does to the scenes beneath it (see @ref scene_flags).
             /// Default: `hides_below | pauses_below` -- a full-screen scene. Overlays override it:
             /// a pause menu returns `pauses_below`, a busy spinner returns `none`.
-            /// `passes_input` may change at any time: it only routes input and is read on every
-            /// update and every event. The other bits must not change while the scene is on the
-            /// stack: push and pop each read `pauses_below`, and a change in between would
-            /// unbalance on_pause / on_resume.
+            /// Read when the scene enters the stack (push, replace, pin) and fixed from then on:
+            /// it must return the same flags for as long as the scene is there, or the scene
+            /// manager fails ENFORCE when it next reads them (R55). A scene that needs other
+            /// flags is another scene, pushed, replaced or pinned in its place.
             [[nodiscard]] virtual scene_flags flags() const;
 
             /**
@@ -164,5 +165,8 @@ namespace neutrino {
             /// The scene's painter state and its saves (R48): current during every call the
             /// scene manager makes into the scene.
             std::unique_ptr <detail::painter_state_stack> m_painter_state_stack;
+            /// What flags() returned when the scene entered the stack: its flags while it is
+            /// there (R55). Empty until then.
+            std::optional <scene_flags> m_flags_on_stack;
     };
 }

@@ -688,14 +688,17 @@ console.
 - **At shutdown** `finish()` exits it before the stack and clears the slot.
 - **One slot:** a console that also shows the FPS, or one debug scene hosting both.
 
-**Pausing follows changes of state.** After every change of the stack, of the slot or of a
-scene's flags, the scene manager works out which scenes are updated: a scene gets
-`on_pause` when it stops being updated and `on_resume` when it starts again. *Why:* scenes
-are pushed and popped underneath a pinned scene that pauses, so "the scene directly below"
-is not stable; state changes are balanced by construction. So `flags()` may change at any
-time; the manager reads it every frame. Under a pause menu, a busy spinner and the game
-below it both get `on_pause`. (Not implemented yet — RM10. Until then only `passes_input`
-may change while a scene is on the stack.)
+**A scene's flags are fixed while it is on the stack** (R55). The scene manager reads
+`flags()` when the scene enters the stack (push, replace, pin) and keeps that value; a
+scene whose `flags()` later returns something else fails ENFORCE at the manager's next
+read. A scene that needs other flags is another scene.
+
+**Pausing follows changes of state.** After every change of the stack or of the slot, the
+scene manager works out which scenes are updated: a scene gets `on_pause` when it stops
+being updated and `on_resume` when it starts again. *Why:* scenes are pushed and popped
+underneath a pinned scene that pauses, so "the scene directly below" is not stable; state
+changes are balanced by construction. Under a pause menu, a busy spinner and the game below
+it both get `on_pause`. (Not implemented yet — RM10.)
 
 **`passes_input`**, a scene flag:
 
@@ -711,38 +714,52 @@ enum class scene_flags : std::uint8_t {
 Input and events go down from the top, the pinned scene first, and stop at the first scene
 without `passes_input`; the scenes passed on the way see them too. The scenes below that
 one get the neutral snapshot and no events, as covered scenes do today. Input never reaches
-a scene paused by `pauses_below`. The flags are read before an event is delivered, so a
-`handle_event` that changes them routes the next event. *Why "sees and passes on":* a
-closed console must see its toggle key.
+a scene paused by `pauses_below`. *Why "sees and passes on":* an FPS counter or a debug
+overlay watches input without taking it.
 
 | Scene | Flags |
 |---|---|
 | FPS counter | `passes_input` |
-| console, closed | `passes_input` |
-| console, open | `pauses_below` (freezes the game) or `none` (the game runs on) |
+| console, pinned while open | `pauses_below` (freezes the game) or `none` (the game runs on) |
 | pause menu, busy spinner | as today |
 
-**A Quake-style console:**
+**A Quake-style console** is pinned while it is open, and toggled by a `global_action`
+(`input_actions.md`), which fires even under a pausing scene and takes its press out of the
+scenes' input:
 
 ```cpp
+// What outlives the scene: the scene is pinned only while the console is open.
+struct console {
+    log_lines log;
+    bool open = false;                                   // where the slide heads
+    bool pinned = false;
+    global_action toggle{"Console", {key::grave}, [this] {
+        open = !open;                                    // closing: the scene slides up, then unpins
+        if (open && !pinned) {
+            pinned = true;
+            pin_scene(std::make_unique<console_scene>(*this));
+        }
+    }};
+};
+
 class console_scene : public neutrino::base_scene {
-    bool  m_open  = false;
+    console& m_console;
     float m_slide = 0.0f;                                // 0: hidden, 1: fully down
     layer_id m_panel{declare_layer()};                   // what slides
 
-    scene_flags flags() const override {
-        return m_open ? scene_flags::pauses_below : scene_flags::passes_input;
-    }
+    // Fixed while pinned (R55): freezes the game, takes the keyboard.
+    scene_flags flags() const override { return scene_flags::pauses_below; }
     void handle_event(const event& e) override {
-        if (is_key_down(e, key::grave)) { m_open = !m_open; return; }   // seen while closed too
-        if (m_open) m_line.edit(e);                      // text, history, completion
+        m_line.edit(e);                                  // text, history; drops the toggle's backquote
     }
     void fixed_update(sim_duration dt, const input_snapshot&) override {
-        m_slide = approach(m_slide, m_open ? 1.0f : 0.0f, dt.count() / 0.25f);   // always updated
+        m_slide = approach(m_slide, m_console.open ? 1.0f : 0.0f, dt.count() / 0.25f);
+        if (m_slide == 0.0f && !m_console.open && m_console.pinned) {
+            m_console.pinned = false;
+            unpin_scene();                               // slid up: gone
+        }
     }
     void render() override {
-        draw_fps();                                      // on the base layer: never slides
-        if (m_slide == 0.0f) return;                     // the panel not pushed: not shown
         style_of(m_panel).offset = {0, int((m_slide - 1.0f) * m_height)};
         auto panel = scoped_layer(m_panel);
         set_draw_blend_mode(blend_mode::blend);
@@ -751,9 +768,12 @@ class console_scene : public neutrino::base_scene {
         draw_prompt();
     }
 };
-
-pin_scene(std::make_unique<console_scene>());            // once, at startup
 ```
+
+The toggle pressed while the panel slides up turns it back down: the scene is still pinned.
+The global action takes the key press from the scenes' snapshot, but the raw key and text
+events still reach `handle_event()`, so the console drops the backquote that closes it. One
+slot: while the console is open it is the pinned scene.
 
 The slide is the panel layer's `offset`; the translucency is the scene's blend over the
 game — an overlay's, from its flags. Beyond the scene manager and the painter, the console
@@ -1999,9 +2019,9 @@ fade in steps of alpha ≈ 0.26, which leave at most 1/255.
 
 ### RM10 — The pinned scene
 
-`pin_scene` / `unpin_scene` and the slot in `scenes_manager`; pausing by change of state,
-with `flags()` read every frame; `passes_input`; resize notices to the pinned scene
-(§2.11).
+`pin_scene` / `unpin_scene` and the slot in `scenes_manager`; pausing by change of state
+(of the stack and the slot; flags are fixed, R55); `passes_input`; resize notices to the
+pinned scene (§2.11).
 
 *Done (2026-11-14):* `pin_scene` / `unpin_scene` (`scene_transitions.hh`), the slot,
 `passes_input`, resize notices, rollback of a failed pin, `finish()` clearing the slot.
@@ -2012,7 +2032,7 @@ rendering, updating and the input chain need no change; `active_count()` and
 
 *Remaining:*
 
-- pausing by change of state, with `flags()` read every frame;
+- pausing by change of state (of the stack and the slot: flags are fixed, R55);
 - the safety net: when a frame throws, `application` pops "the top scene", which with a
   pinned scene is the scene below it — it needs to know which scene threw, or the pinned
   scene's calls need their own guard;
@@ -2021,11 +2041,14 @@ rendering, updating and the input chain need no change; `active_count()` and
 *Tests still to add:*
 
 - pushing and popping under a pausing pinned scene keeps `on_pause` / `on_resume` balanced;
-- under a pause menu, a busy spinner and the game below it both get `on_pause`;
-- a `pauses_below` changed at run time takes effect at the next frame.
+- under a pause menu, a busy spinner and the game below it both get `on_pause`.
 
-*Exit:* a console-style scene pinned over KE that slides down on `~`, takes the keyboard
-while open and freezes the game. Text input, a log backend and a command registry are
+*Fixed flags (2026-12-08, R55):* the scene manager reads `flags()` when a scene enters the
+stack and fails ENFORCE when it later changes, `passes_input` included; the console is
+pinned while open and toggled by a `global_action`.
+
+*Exit:* a console-style scene pinned over KE while open, toggled on `~` by a
+`global_action`, that slides down, takes the keyboard and freezes the game. Text input, a log backend and a command registry are
 follow-ups outside RM10.
 
 ### RM2 — World and sprites on the painter

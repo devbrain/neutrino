@@ -26,5 +26,13 @@ namespace neutrino::detail {
 
         /// @brief The painter state and saves of @p scene (R48): null if @p scene is null.
         [[nodiscard]] static painter_state_stack* painter_state_stack_of(base_scene* scene) noexcept;
+
+        /// @brief Reads @p scene's flags() as it enters the stack: they are its flags for as
+        ///        long as it is there (R55).
+        static void fix_flags(base_scene& scene);
+
+        /// @brief The flags @p scene entered the stack with. ENFORCE: it has entered, and its
+        ///        flags() still returns them.
+        [[nodiscard]] static scene_flags flags_of(const base_scene& scene);
     };
 }

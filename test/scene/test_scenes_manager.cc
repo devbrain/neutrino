@@ -13,6 +13,7 @@
 #include <memory>
 #include <optional>
 #include <stdexcept>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -78,9 +79,9 @@ namespace {
 
             [[nodiscard]] scene_flags flags() const override { return m_flags; }
 
-            // passes_input may change while the scene is on the stack.
+            // To change the flags while the scene is on the stack, which fails (R55).
             void set_flags(scene_flags flags) { m_flags = flags; }
-            // Flags to switch to inside the next handle_event, as a console does when it opens.
+            // Flags to switch to inside the next handle_event.
             void set_flags_on_action(scene_flags flags) { m_flags_on_action = flags; }
 
             void fixed_update(sim_duration, const input_snapshot& in) override {
@@ -592,51 +593,47 @@ TEST_SUITE("neutrino::scene scenes_manager passes_input") {
         mgr.finish();
     }
 
-    TEST_CASE("a scene that drops passes_input while handling an event still passes that event on") {
-        // A closed console sees its toggle key and opens: the key that opened it still reaches
-        // the game, the next one does not.
-        probe_counts game;
-        probe_counts console;
-        const input_snapshot live{};
-        neutrino::test::test_application app("scenes_manager passes_input read before delivery");
-        scenes_manager& mgr = empty_manager();
-        mgr.push_scene_sync(std::make_unique <flagged_scene>(both, game, &live));
-        auto top = std::make_unique <flagged_scene>(scene_flags::passes_input, console, &live);
-        top->set_flags_on_action(scene_flags::none);
-        mgr.push_scene_sync(std::move(top));
-
-        key_event(mgr);
-        CHECK(console.actions == 1);
-        CHECK(game.actions == 1);
-
-        key_event(mgr);
-        CHECK(console.actions == 2);
-        CHECK(game.actions == 1);
-        mgr.finish();
-    }
-
-    TEST_CASE("changing passes_input at run time reroutes the next frame") {
+    TEST_CASE("a scene's flags are fixed while it is on the stack: a change fails at the next read") {
         probe_counts game;
         probe_counts top;
         const input_snapshot live{};
-        neutrino::test::test_application app("scenes_manager passes_input at run time");
+        neutrino::test::test_application app("scenes_manager fixed flags");
         scenes_manager& mgr = empty_manager();
         mgr.push_scene_sync(std::make_unique <flagged_scene>(both, game, &live));
-        auto scene = std::make_unique <flagged_scene>(scene_flags::none, top, &live);
+        auto scene = std::make_unique <flagged_scene>(scene_flags::passes_input, top, &live);
         flagged_scene* const raw = scene.get();
         mgr.push_scene_sync(std::move(scene));
-
-        frame(mgr, live);
-        CHECK(game.live_input == 0);
-
-        raw->set_flags(scene_flags::passes_input);
         frame(mgr, live);
         CHECK(game.live_input == 1);
 
-        raw->set_flags(scene_flags::none);
-        frame(mgr, live);
-        CHECK(game.live_input == 1);
-        CHECK(top.live_input == 3);
+        const auto failure = [](const std::function <void()>& call) -> std::string {
+            try {
+                call();
+            } catch (const std::exception& e) {
+                return e.what();
+            }
+            return {};
+        };
+        SUBCASE("between frames: the next update fails, naming the change") {
+            raw->set_flags(scene_flags::none);
+            const std::string why = failure([&] { mgr.fixed_update(sim_duration{1.0f / 60.0f}, live); });
+            CHECK(why.find("changed while it is on the stack") != std::string::npos);
+            CHECK(why.find("from passes_input to none") != std::string::npos);
+        }
+        SUBCASE("hides_below: the next frame's plan fails") {
+            raw->set_flags(scene_flags::passes_input | scene_flags::hides_below);
+            CHECK(failure([&] { mgr.render(); }).find("from passes_input to hides_below | passes_input")
+                  != std::string::npos);
+        }
+        SUBCASE("inside handle_event: that event was routed by the flags it had, the next fails") {
+            raw->set_flags_on_action(scene_flags::none);
+            key_event(mgr);
+            CHECK(top.actions == 1);
+            CHECK(game.actions == 1);
+            CHECK_FALSE(failure([&] { key_event(mgr); }).empty());
+            CHECK(game.actions == 1);
+        }
+        raw->set_flags(scene_flags::passes_input); // back as it entered, so finish() can run
         mgr.finish();
     }
 }

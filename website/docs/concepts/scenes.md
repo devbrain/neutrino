@@ -65,8 +65,11 @@ spinner_overlay      none                          yes        yes      yes   ←
 `gameplay` is below an overlay, so it still runs — that is the entire point of an overlay. A
 spinner shown over a loading screen must not freeze the work it is waiting on.
 
-`passes_input` may change at any time; the other bits must not change while the scene is on the
-stack, because push and pop each read `pauses_below`.
+A scene's flags are fixed while it is on the stack: they are read when it is pushed, replaced or
+pinned, and a scene whose `flags()` later returns something else fails. A scene that needs other
+flags is another scene. A console, for example, is pinned while it is open (`pauses_below`, so it
+freezes the game and takes the keyboard) and toggled by a `global_action` (see the input page),
+which fires even under a pausing scene.
 
 ## Input runs from the top down
 
