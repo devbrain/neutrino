@@ -786,7 +786,8 @@ class console_scene : public neutrino::base_scene {
 The toggle pressed while the panel slides up turns it back down: the scene is still pinned.
 The global action takes the key press from the scenes' snapshot, but the raw key and text
 events still reach `handle_event()`, so the console drops the backquote that closes it. One
-slot: while the console is open it is the pinned scene.
+slot: while the console is open it is the pinned scene. KE runs a console like this one
+without the typing (`games/ke/scenes/console_scene.hh`, RM10's exit demo).
 
 The slide is the panel layer's `offset`; the translucency is the scene's blend over the
 game — an overlay's, from its flags. Beyond the scene manager and the painter, the console
@@ -1785,7 +1786,7 @@ to rebuild it, when it is made:
 |---|---|
 | `painter.hh` / `painter/*.cc`: immediate drawing; colour and blend are global SDL_Renderer state | the same calls on the one painter, with the current scene's state; none outside scenes (R48) |
 | `application::on_render`: clear → `render_scene()` → present | each scene's context in use during its `render()`, its compositor after it, canvases into the window |
-| `scenes_manager`: one stack, the pinned scene and `passes_input` (RM10, partly done); `on_pause` only to the scene directly below | a scene context per scene; pausing by change of state |
+| `scenes_manager`: one stack, the pinned scene, `passes_input`, fixed flags and pausing by change of state (RM10) | a scene context per scene |
 | simplex adapter: a persistent canvas texture bound around callbacks | unchanged (R47) |
 | `texture` (`target` access), `bind()` / `compose()`, `renderer_target_scope` | unchanged; `bind()` cooperates with the layer stack |
 | render targets created wherever they are needed; nothing reuses them | layer targets and canvases from the internal `texture_allocator` (§3.3) |
@@ -2057,11 +2058,16 @@ rendering, updating and the input chain need no change; `active_count()` and
   pairs balanced under a pausing pinned scene; the safety net for a pinned scene's update
   and render, and for a stack scene under a pinned one.
 
-*Remaining:* the exit demo.
+- The exit demo: KE's console (`games/ke/scenes/console_scene.{hh,cc}`), toggled on `` ` ``
+  by a `global_action` the application owns; the scene, pinned while the console is open,
+  slides a translucent panel with the level, score and lives down over the frozen game,
+  and unpins itself once it has slid back up. No typing. Test: `ke_tests`
+  (`games/ke/tests/test_console.cc`) — the game's clock stops while the console is open and
+  runs again once it has gone; skipped without KE's archive.
 
 *Exit:* a console-style scene pinned over KE while open, toggled on `~` by a
 `global_action`, that slides down, takes the keyboard and freezes the game. Text input, a log backend and a command registry are
-follow-ups outside RM10.
+follow-ups outside RM10. *Met 2026-12-08: RM10 is done.*
 
 ### RM2 — World and sprites on the painter
 

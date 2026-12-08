@@ -15,6 +15,7 @@
 
 #include <ke/assets/registry.hh>
 #include <ke/resources/resources.hh>
+#include <ke/scenes/console_scene.hh>
 
 class krypton_egg : public neutrino::application {
     public:
@@ -48,4 +49,7 @@ class krypton_egg : public neutrino::application {
         // is non-copyable/non-movable (it holds a live sprite_cache), so a by-value member could
         // only be destroyed with the application itself, which is too late.
         std::unique_ptr <rs::ke_assets> m_assets;
+        // The console (` toggles it, RM10's exit demo): made once the assets are published, which
+        // its scene draws with, and released before them.
+        std::unique_ptr <ke_console> m_console;
 };

@@ -145,9 +145,11 @@ void krypton_egg::ready() {
                                              neutrino::atlas_texture_format::automatic,
                                              neutrino::texture_filter::nearest);
     m_assets->m_resources = &m_res;
+    m_console = std::make_unique <ke_console>();
 }
 
 void krypton_egg::teardown() {
+    m_console.reset(); // the scenes are gone already; its toggle goes before the assets
     if (m_assets) {
         rs::release_sprites(); // unregister the animations that reference the sheets
         neutrino::unregister_font(m_assets->font);

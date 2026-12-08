@@ -1,16 +1,12 @@
 //
 // RM6's exit test (painter.md §3.9): a forced device reset re-renders a KE frame pixel for
-// pixel. The real game runs through its SDL callbacks (NEUTRINO_MAIN, as in main.cc) on KE's
-// resource archive; without the archive the test is skipped.
+// pixel. The real game runs through its SDL callbacks on KE's resource archive (ke_session.hh);
+// without the archive the test is skipped.
 //
 // screenshot() draws every scene again, so the frame after the reset is drawn from what the
 // reset restored: the sprite atlases (from their CPU pages, texture_loss_policy::cpu_images),
 // the font's atlas (from its producer) and the backdrop layer (redrawn by the scene).
 //
-#define SDL_MAIN_HANDLED
-#include <neutrino/entry_point.hh>
-#undef main
-
 #include <doctest/doctest.h>
 
 #include <neutrino/video/image/image.hh>
@@ -18,34 +14,12 @@
 
 #include <ke/krypton_egg.hh>
 
-#include <SDL3/SDL.h>
+#include "ke_session.hh"
 
 #include <filesystem>
 #include <string>
-#include <utility>
-
-NEUTRINO_MAIN(krypton_egg)
 
 namespace {
-    class session {
-        public:
-            ~session() {
-                SDL_AppQuit(std::exchange(state, nullptr), SDL_APP_SUCCESS);
-            }
-
-            SDL_AppResult init(std::string archive) {
-                m_archive = std::move(archive);
-                char name[] = "ke";
-                char* argv[] = {name, m_archive.data(), nullptr};
-                return SDL_AppInit(&state, 2, argv);
-            }
-
-            void* state = nullptr;
-
-        private:
-            std::string m_archive;
-    };
-
     // How many pixels differ; -1 when the sizes do.
     [[nodiscard]] long differing(const neutrino::image& a, const neutrino::image& b) {
         if (a.width() != b.width() || a.height() != b.height()) {
@@ -73,7 +47,7 @@ TEST_CASE("a forced device reset re-renders a KE frame pixel for pixel") {
         MESSAGE("no KE archive at ", archive, ": skipped");
         return;
     }
-    session game;
+    ke_test::session game;
     REQUIRE(game.init(archive) == SDL_APP_CONTINUE);
     for (int frame = 0; frame < 3; ++frame) {
         REQUIRE(SDL_AppIterate(game.state) == SDL_APP_CONTINUE);

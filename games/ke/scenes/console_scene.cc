@@ -1,0 +1,60 @@
+//
+// Created by igor on 08/12/2026.
+//
+
+#include <ke/scenes/console_scene.hh>
+
+#include <algorithm>
+#include <cstdio>
+#include <memory>
+
+#include <ke/assets/backdrop.hh>
+#include <ke/assets/registry.hh>
+#include <ke/game/model.hh>
+
+ke_console::ke_console()
+    : m_toggle("Console", {neutrino::key::grave}, [this] { toggle(); }) {
+}
+
+void ke_console::toggle() {
+    m_open = !m_open;
+    // Closing: the scene slides up, then unpins itself. Opening while it is still sliding up
+    // turns it back down: it is still pinned.
+    if (m_open && !m_pinned) {
+        m_pinned = true;
+        neutrino::pin_scene(std::make_unique <console_scene>(*this));
+    }
+}
+
+console_scene::console_scene(ke_console& console)
+    : m_console(console),
+      m_panel(declare_layer()) {
+}
+
+void console_scene::fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) {
+    const float step = dt.count() / slide_seconds;
+    m_slide = m_console.is_open() ? std::min(1.0f, m_slide + step) : std::max(0.0f, m_slide - step);
+    if (m_slide == 0.0f && !m_console.is_open() && m_console.is_pinned()) {
+        m_console.scene_gone();
+        neutrino::unpin_scene(); // slid up: gone
+    }
+}
+
+void console_scene::render() {
+    style_of(m_panel).offset = neutrino::point{0, static_cast <int>((m_slide - 1.0f) * panel_height)};
+    const neutrino::font_id font = rs::require_ke_assets().font;
+    const model& m = model::instance();
+    char status[48];
+    std::snprintf(status, sizeof status, "LEVEL %d  SCORE %06ld  LIVES %d", m.get_level() + 1, m.get_score(),
+                  std::max(0, m.get_lives()));
+    WITH_LAYER(m_panel) {
+        neutrino::draw_rect_fill(neutrino::rect{0, 0, rs::ke_screen_w, panel_height},
+                                 neutrino::color{0, 0, 0, 200});
+        neutrino::draw_rect_fill(neutrino::rect{0, panel_height - 1, rs::ke_screen_w, 1},
+                                 neutrino::color{255, 235, 120, 255});
+        const neutrino::text_params title{.color = {255, 235, 120, 255}};
+        neutrino::draw_text(neutrino::point{4, 4}, "KRYPTON EGG CONSOLE", font, title);
+        neutrino::draw_text(neutrino::point{4, 20}, status, font);
+        neutrino::draw_text(neutrino::point{4, 32}, "THE GAME IS PAUSED. ` CLOSES.", font);
+    }
+}

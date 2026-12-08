@@ -1484,7 +1484,7 @@ rect draw_text(const rect& box, std::string_view, const font&, const text_params
 | world layer order | `world_compositor`, `render_layer`, `layer_view` | becomes declared layers (RM2) |
 | render targets | `texture` (`target` access), `bind()` / `compose()`, `renderer_target_scope` | not tied to layers; how the game renders into a texture (R37) |
 | frame boundary | `application::on_render`: clear → `render_scene()` → present | each scene's context in use during its `render()`, its compositor after it, canvases into the window (RM1) |
-| scene stack | `scenes_manager`: one stack; `hides_below`, `pauses_below`, `passes_input`; the pinned scene (`pin_scene` / `unpin_scene`); `on_pause` only to the scene directly below | a context per scene (RM1); pausing by change of state (§5.7, RM10) |
+| scene stack | `scenes_manager`: one stack; `hides_below`, `pauses_below`, `passes_input`, fixed while on the stack (R55); the pinned scene (`pin_scene` / `unpin_scene`); pausing by change of state (§5.7, RM10) | a context per scene (RM1) |
 | mouse cursor | — (sdlpp wraps `SDL_CreateColorCursor`) | a cursor API over SDL's hardware cursor, scaled to the window (§5.7) |
 | blend modes | `blend_mode`: neutrino's own enum (none, blend, add, mul, mod, `blend_premultiplied`, `add_premultiplied`), mapped to SDL's in `video/sdl/blend_mode_sdl.hh` (R34) | painter state; layer blend when combined |
 | meshes + effects | lib_sdlpp `simplex::sprite_mesh`, `mesh_effect`s | not in neutrino; renders directly; uv vs whole texture; white vertices |
@@ -2330,7 +2330,8 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   with tests; remaining — pausing by change of state and its tests (the balanced pairs
   under a pausing pinned scene, the busy-spinner case), O14, the exit demo. *Status
   2026-12-08:* flags fixed (R55), pausing by change of state (R29) and the safety net (R56,
-  O14) built with their tests; remaining — the exit demo. Tests: the pinned scene is
+  O14) built with their tests, and the exit demo, KE's console
+  (`games/ke/scenes/console_scene.hh`, tested in `ke_tests`): RM10 is done. Tests: the pinned scene is
   drawn above every stack scene; push, pop and replace act below it; its `pauses_below`
   freezes the stack and unpinning resumes it; pushing and popping under a pausing pinned
   scene keeps `on_pause` / `on_resume` balanced; under a pause menu, a busy spinner and the

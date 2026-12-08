@@ -28,6 +28,8 @@ add_library(ke_game STATIC
         resources/cell.cc
         resources/cell.hh
 
+        scenes/console_scene.cc
+        scenes/console_scene.hh
         scenes/play_game_scene.cc
         scenes/play_game_scene.hh
         scenes/sprite_gallery_scene.cc
@@ -60,6 +62,9 @@ target_link_libraries(ke_collage PRIVATE ke_format neutrino neutrino::bstream)
 if(NEUTRINO_NEUTRINO_BUILD_TESTS)
     add_executable(ke_tests
             tests/test_main.cc
+            tests/ke_app.cc
+            tests/ke_session.hh
+            tests/test_console.cc
             tests/test_device_reset.cc
     )
     target_link_libraries(ke_tests PRIVATE ke_game doctest::doctest)
