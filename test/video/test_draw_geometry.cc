@@ -31,6 +31,7 @@
 #include <cstdlib>
 #include <functional>
 #include <limits>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -287,13 +288,31 @@ TEST_SUITE("neutrino::video::draw_geometry") {
         CHECK(same_rgb(at(repeated, 10, 1), pixel_of(0, 0)));
         CHECK(same_rgb(at(repeated, 1, 10), pixel_of(0, 0)));
 
-        SUBCASE("a repeat puts the clamp back for the draws after it") {
+        SUBCASE("each textured draw puts back the renderer's address mode it found") {
+            image_atlas atlas = build_atlas(picture_image({2, 2}));
+            const atlas_address picture = atlas.address(0);
+            register_atlas(std::move(atlas), atlas_texture_format::rgba, texture_filter::nearest);
             const target t;
+            auto& renderer = get_renderer();
+            const auto mode = [&] {
+                const auto m = renderer.get_texture_address_mode();
+                REQUIRE(m.has_value());
+                return *m;
+            };
+            // SDL's default (auto, unnamed by sdlpp), then a mode set by someone else.
+            const auto found = mode();
+            draw_geometry(triangle, {}, source);
             draw_geometry(triangle, {}, source, uv_wrap::repeat);
-            const auto mode = get_renderer().get_texture_address_mode();
-            REQUIRE(mode.has_value());
-            CHECK(mode->first == sdlpp::texture_address_mode::clamp);
-            CHECK(mode->second == sdlpp::texture_address_mode::clamp);
+            draw_geometry(quad({4.0f, 4.0f, 2.0f, 2.0f}), quad_indices, picture);
+            CHECK(mode() == found);
+
+            constexpr auto wrapped = std::pair{sdlpp::texture_address_mode::wrap, sdlpp::texture_address_mode::wrap};
+            REQUIRE(renderer.set_texture_address_mode(sdlpp::texture_address_mode::wrap));
+            draw_geometry(triangle, {}, source);
+            CHECK(mode() == wrapped);
+            draw_geometry(quad({4.0f, 4.0f, 2.0f, 2.0f}), quad_indices, picture);
+            CHECK(mode() == wrapped);
+            REQUIRE(renderer.set_texture_address_mode(found.first, found.second));
         }
         SUBCASE("a renderer that wraps any size counts no failure for a texture of three by two") {
             const texture odd = picture_texture({3, 2});
@@ -304,13 +323,29 @@ TEST_SUITE("neutrino::video::draw_geometry") {
         }
     }
 
-    TEST_CASE("a repeat is drawn clamped where the renderer cannot wrap a side that is not a power of two") {
+    TEST_CASE("a repeat is drawn clamped where a uv leaves 0..1 along a side the renderer cannot wrap") {
         using detail::drawing::repeat_drawn_clamped;
-        CHECK_FALSE(repeat_drawn_clamped({4, 8}, false));
-        CHECK(repeat_drawn_clamped({3, 4}, false));
-        CHECK(repeat_drawn_clamped({4, 6}, false));
-        CHECK_FALSE(repeat_drawn_clamped({3, 6}, true));
-        CHECK_FALSE(repeat_drawn_clamped({1, 1}, false));
+        const auto with_uv = [](uv_pos a, uv_pos b) {
+            return std::array <vertex, 3>{vertex{{0.0f, 0.0f}, colors::white, {0.0f, 0.0f}},
+                                          vertex{{4.0f, 0.0f}, colors::white, a},
+                                          vertex{{0.0f, 4.0f}, colors::white, b}};
+        };
+        const auto inside = with_uv({1.0f, 0.0f}, {0.0f, 1.0f});
+        const auto beyond_u = with_uv({2.0f, 0.0f}, {0.0f, 1.0f});
+        const auto beyond_v = with_uv({1.0f, 0.0f}, {0.0f, -0.5f});
+
+        // Within 0..1 a clamp draws the same: nothing to count.
+        CHECK_FALSE(repeat_drawn_clamped(inside, {3, 6}, false));
+        // Beyond it, only along a side that is not a power of two.
+        CHECK(repeat_drawn_clamped(beyond_u, {3, 4}, false));
+        CHECK_FALSE(repeat_drawn_clamped(beyond_u, {4, 6}, false));
+        CHECK(repeat_drawn_clamped(beyond_v, {4, 6}, false));
+        CHECK_FALSE(repeat_drawn_clamped(beyond_v, {3, 4}, false));
+        CHECK_FALSE(repeat_drawn_clamped(beyond_u, {4, 8}, false));
+        CHECK_FALSE(repeat_drawn_clamped(beyond_u, {1, 1}, false));
+        // A renderer that wraps any size clamps nothing.
+        CHECK_FALSE(repeat_drawn_clamped(beyond_u, {3, 6}, true));
+        CHECK_FALSE(repeat_drawn_clamped(std::span <const vertex>{}, {3, 6}, false));
     }
 
     TEST_CASE("on a premultiplied texture the vertex colour scales its colour as well as its alpha") {

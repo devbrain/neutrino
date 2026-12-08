@@ -245,6 +245,13 @@ TEST_SUITE("neutrino::video::texture") {
             CHECK_NOTHROW(draw_texture(out));
             CHECK_NOTHROW(draw_texture_quad(out, corners));
         }, colors::black);
+
+        SUBCASE("with no scene current, the scene is what fails first") {
+            app.leave_scene();
+            const auto bound = out.bind(colors::black);
+            CHECK_THROWS_WITH(draw_texture(out), doctest::Contains("no scene current"));
+            CHECK_THROWS_WITH(draw_texture_quad(out, corners), doctest::Contains("no scene current"));
+        }
     }
 
     TEST_CASE("adopt wraps a raw texture without applying engine defaults") {

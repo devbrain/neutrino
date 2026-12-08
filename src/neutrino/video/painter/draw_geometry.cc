@@ -6,8 +6,10 @@
 #include <neutrino/video/device.hh>
 #include <failsafe/enforce.hh>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <utility>
 #include <vector>
 
 #include "services/service_access.hh"
@@ -18,9 +20,17 @@ namespace neutrino {
     using namespace detail::drawing;
 
     namespace detail::drawing {
-        bool repeat_drawn_clamped(dim size, bool renderer_wraps_npot) noexcept {
+        bool repeat_drawn_clamped(std::span <const vertex> vertices, dim size, bool renderer_wraps_npot) noexcept {
+            if (renderer_wraps_npot) {
+                return false;
+            }
             const auto power_of_two = [](int n) { return n > 0 && (n & (n - 1)) == 0; };
-            return !renderer_wraps_npot && !(power_of_two(size.width) && power_of_two(size.height));
+            const auto outside = [](float c) { return c < 0.0f || c > 1.0f; };
+            const bool u_clamped = !power_of_two(size.width);
+            const bool v_clamped = !power_of_two(size.height);
+            return std::ranges::any_of(vertices, [&](const vertex& v) {
+                return (u_clamped && outside(v.uv.u)) || (v_clamped && outside(v.uv.v));
+            });
         }
     }
 
@@ -71,6 +81,28 @@ namespace neutrino {
             return out;
         }
 
+        // The renderer's texture address mode is shared state, read by every geometry draw;
+        // SDL's default, auto, repeats where a uv leaves 0..1. Set for one draw, and the mode
+        // found is put back.
+        class address_mode_scope {
+            public:
+                address_mode_scope(sdlpp::renderer& renderer, sdlpp::texture_address_mode mode)
+                    : m_renderer(renderer), m_found(DRAW_CHECK(renderer.get_texture_address_mode())) {
+                    DRAW_CHECK(renderer.set_texture_address_mode(mode));
+                }
+
+                ~address_mode_scope() {
+                    DRAW_CHECK(m_renderer.set_texture_address_mode(m_found.first, m_found.second));
+                }
+
+                address_mode_scope(const address_mode_scope&) = delete;
+                address_mode_scope& operator=(const address_mode_scope&) = delete;
+
+            private:
+                sdlpp::renderer& m_renderer;
+                std::pair <sdlpp::texture_address_mode, sdlpp::texture_address_mode> m_found;
+        };
+
         [[nodiscard]] sdlpp::expected <void, std::string> submit(const sdlpp::texture* source,
                                                                std::span <const sdlpp::vertex> vertices,
                                                                std::span <const int> indices) {
@@ -118,9 +150,8 @@ namespace neutrino {
             return sdlpp::uv_pos{(static_cast <float>(place.x) + uv.u * static_cast <float>(place.w)) / page_w,
                                  (static_cast <float>(place.y) + uv.v * static_cast <float>(place.h)) / page_h};
         });
-        auto& renderer = get_renderer();
         blend_source(page);
-        DRAW_CHECK(renderer.set_texture_address_mode(sdlpp::texture_address_mode::clamp));
+        const address_mode_scope address(get_renderer(), sdlpp::texture_address_mode::clamp);
         DRAW_CHECK(submit(&drawable(page), sdl_vertices, indices));
     }
 
@@ -137,23 +168,15 @@ namespace neutrino {
             return sdlpp::uv_pos{uv.u, uv.v};
         });
         auto& renderer = get_renderer();
-        const sdlpp::texture& native = drawable(source);
-        blend_source(source);
-        if (wrap == uv_wrap::clamp) {
-            DRAW_CHECK(renderer.set_texture_address_mode(sdlpp::texture_address_mode::clamp));
-            DRAW_CHECK(submit(&native, sdl_vertices, indices));
-            return;
-        }
-        const auto wraps_npot = renderer.can_wrap_npot_textures();
-        if (repeat_drawn_clamped(source.size(), wraps_npot.value_or(false))) {
+        if (wrap == uv_wrap::repeat
+            && repeat_drawn_clamped(vertices, source.size(), renderer.can_wrap_npot_textures().value_or(false))) {
             DRAW_CHECK(sdlpp::expected <void, std::string>{sdlpp::make_unexpectedf(
                 "draw_geometry: the renderer cannot repeat a texture side that is not a power of two; "
                 "it is clamped there")});
         }
-        DRAW_CHECK(renderer.set_texture_address_mode(sdlpp::texture_address_mode::wrap));
-        DRAW_CHECK(submit(&native, sdl_vertices, indices));
-        // Every other textured geometry draw keeps its uv within 0..1 and leaves the mode alone:
-        // put back the clamp they see.
-        DRAW_CHECK(renderer.set_texture_address_mode(sdlpp::texture_address_mode::clamp));
+        blend_source(source);
+        const address_mode_scope address(renderer, wrap == uv_wrap::repeat ? sdlpp::texture_address_mode::wrap
+                                                                            : sdlpp::texture_address_mode::clamp);
+        DRAW_CHECK(submit(&drawable(source), sdl_vertices, indices));
     }
 }

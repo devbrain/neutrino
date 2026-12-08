@@ -83,8 +83,8 @@ namespace neutrino {
      *        colour is premultiplied first.
      *
      * A renderer that cannot repeat a texture whose width or height is not a power of two clamps
-     * it along each such side; that draw is logged, rate-limited per call site, and counted in
-     * draw_failure_count().
+     * it along each such side; a draw whose uv leave 0..1 along such a side is logged,
+     * rate-limited per call site, and counted in draw_failure_count().
      * @throws as the untextured form, and when @p source is the texture being drawn into or
      *         @p wrap is not a uv_wrap.
      */

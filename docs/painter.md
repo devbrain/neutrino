@@ -1006,9 +1006,10 @@ void draw_geometry(std::span<const vertex> vertices, std::span<const int> indice
 - **A texture** — a layer's, a canvas, one of the game's own: uv 0..1 spans the whole
   texture. `clamp` holds the edge texels beyond it, `repeat` tiles it. A renderer that cannot
   wrap a texture whose width or height is not a power of two (SDL's `texture_wrapping`
-  property false) clamps it along each such side; that draw is logged, rate-limited per call
-  site, and counted in `draw_failure_count()`. Drawing a layer's or a canvas's texture into
-  itself fails ENFORCE (§2.15).
+  property false) clamps it along each such side; a draw whose uv leave 0..1 along such a
+  side is logged, rate-limited per call site, and counted in `draw_failure_count()`. The
+  renderer's address mode is set for the draw and put back after it. Drawing a layer's or a
+  canvas's texture into itself fails ENFORCE (§2.15).
 - The vertex colour multiplies the texel. On a premultiplied source (layers and canvases,
   §2.8) it is premultiplied first, by the helper `tint` uses.
 - ENFORCE: with no indices, a vertex count that is not a multiple of three; an index count

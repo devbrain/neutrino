@@ -56,6 +56,7 @@ namespace neutrino {
 
     void draw_texture_quad(const texture& t, const std::array <render_pos, 4>& corners, std::optional <rect> src,
                            const color& tint) {
+        require_scene();
         require_not_target(t, "draw_texture_quad");
         if (!target_draws()) {
             return;

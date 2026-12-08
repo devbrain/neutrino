@@ -12,6 +12,7 @@
 #include <neutrino/video/alpha_mode.hh>
 #include <neutrino/video/color.hh>
 #include <neutrino/video/flip_mode.hh>
+#include <neutrino/video/painter/draw_geometry.hh>
 #include <neutrino/video/painter/painter_state.hh>
 #include <neutrino/video/texture/texture.hh>
 #include <failsafe/exception.hh>
@@ -23,6 +24,7 @@
 #include <cmath>
 #include <cstdint>
 #include <source_location>
+#include <span>
 #include <string>
 
 #include "video/draw_failures.hh"
@@ -176,9 +178,11 @@ namespace neutrino::detail::drawing {
         bool snap,
         const sdlpp::fcolor& colour);
 
-    // Whether SDL clamps a repeated texture of @p size along some side (draw_geometry, R58): a
-    // renderer that cannot wrap a side that is not a power of two clamps that side.
-    [[nodiscard]] bool repeat_drawn_clamped(dim size, bool renderer_wraps_npot) noexcept;
+    // Whether a repeat of a texture of @p size is drawn clamped instead (draw_geometry, R58): a
+    // renderer that cannot wrap a side that is not a power of two clamps that side, which
+    // changes the draw where a uv of @p vertices leaves 0..1 along it.
+    [[nodiscard]] bool repeat_drawn_clamped(std::span <const vertex> vertices, dim size,
+                                            bool renderer_wraps_npot) noexcept;
 
     // Drawing is logically const: the only texture state touched (tint) is restored.
     [[nodiscard]] sdlpp::texture& drawable(const texture& t) noexcept;
