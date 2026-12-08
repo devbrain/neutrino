@@ -772,26 +772,17 @@ TEST_SUITE("neutrino::render shortcuts") {
         CHECK(scene_context_access::canvas_of(overlay)->blend() == blend_mode::blend);
     }
 
-    TEST_CASE("a covering canvas replaces the window's clear; one that shows nothing is cleared late") {
+    TEST_CASE("a covering canvas replaces the window's clear") {
+        // (A scene whose render threw used to be cleared late here; since R57 the application
+        // ends and that frame is never shown.)
         fixture f;
         (void)f.scene->add();                      // a layered scene: through its canvas
-        bool fail = false;
-        f.scene->draw = [&] {
-            if (fail) {
-                throw std::runtime_error("render failed");
-            }
-        };
         CHECK(f.mgr.covers_target());
         f.out.fill(GREEN);                         // stale pixels, as a window has after present
         f.mgr.render();
         const color covered = pixel(f.out, 1, 1);
         CHECK(covered.r == 0);                     // written over by the canvas, not left green
         CHECK(covered.g == 0);
-
-        fail = true;
-        f.out.fill(GREEN);
-        CHECK_THROWS_WITH(f.mgr.render(), doctest::Contains("render failed"));
-        CHECK(pixel(f.out, 1, 1) == BLACK);        // nothing to show: cleared after all
     }
 }
 

@@ -126,7 +126,8 @@ namespace neutrino {
         }
         // Orderly teardown of the scene stack (top to bottom).
         //
-        // Each on_exit is guarded INDIVIDUALLY and the scene is popped either way. A single throw
+        // The one place a throwing scene does not end the application (R57): the application is
+        // ending already. Each on_exit is guarded INDIVIDUALLY and the scene is popped either way. A single throw
         // used to escape this loop with that scene and everything under it still on the stack --
         // and shutdown continues regardless, so the application's own teardown would then release
         // assets those surviving scenes still reference, leaving them to be destroyed later
@@ -170,73 +171,92 @@ namespace neutrino {
         return n == 0 ? nullptr : m_stack[n - 1].get();
     }
 
-    scene_flags scenes_manager::flags_of(const base_scene& scene) const {
-        try {
-            return detail::scene_context_access::flags_of(scene);
-        } catch (...) {
-            m_threw = &scene;
-            throw;
-        }
+    // The flags @p scene entered the stack with (R55); ENFORCE: its flags() still returns them.
+    // A scene that changed them ends the application, as a scene that throws does (R57).
+    static scene_flags flags_of(const base_scene& scene) {
+        return detail::scene_context_access::flags_of(scene);
     }
 
-    // A pause notification: logged if it throws, so the other scenes are still told and the
-    // stack change goes on (R29).
-    static void notify(base_scene* scene, const char* what, void (base_scene::*call)()) {
-        try {
-            as_current(scene, what, [scene, call] { (scene->*call)(); });
-        } catch (const std::exception& e) {
-            LOG_ERROR("Scene", what, "threw:", e.what());
-        } catch (...) {
-            LOG_ERROR("Scene", what, "threw an unknown exception");
-        }
-    }
-
-    void scenes_manager::follow_pauses(const base_scene* entering) {
+    void scenes_manager::change_stack(std::size_t at, bool leaves, std::unique_ptr <base_scene> entering,
+                                      bool pins) {
         using access = detail::scene_context_access;
+        // 1. The flags of the stack as it will be, read before anything changes: a scene whose
+        //    flags() changed (R55) ends the application with the stack as it was.
+        if (entering) {
+            access::fix_flags(*entering);
+        }
+        std::vector <const base_scene*> next;
+        next.reserve(m_stack.size() + 1);
+        for (std::size_t i = 0; i <= m_stack.size(); i++) {
+            if (i == at && entering) {
+                next.push_back(entering.get());
+            }
+            if (i < m_stack.size() && !(i == at && leaves)) {
+                next.push_back(m_stack[i].get());
+            }
+        }
         // Updated: the topmost scene with pauses_below and everything above it.
         std::size_t first_updated = 0;
-        for (std::size_t i = m_stack.size(); i-- > 0;) {
-            if (has(flags_of(*m_stack[i]), scene_flags::pauses_below)) {
+        for (std::size_t i = next.size(); i-- > 0;) {
+            if (has(flags_of(*next[i]), scene_flags::pauses_below)) {
                 first_updated = i;
                 break;
             }
         }
+
+        // 2. The leaving scene is taken out of the stack, so nothing draws or updates it while
+        //    it exits, then exits. One whose on_exit throws is gone too.
+        if (leaves) {
+            if (m_pinned && at + 1 == m_stack.size()) {
+                m_pinned = false;
+            }
+            const std::unique_ptr <base_scene> leaving = std::move(m_stack[at]);
+            m_stack.erase(m_stack.begin() + static_cast <std::ptrdiff_t>(at));
+            base_scene* const scene = leaving.get();
+            as_current(scene, "on_exit", [scene] { scene->on_exit(); });
+        }
+
+        // 3. The scenes whose state changes are told (R29): on_pause from the top down, then
+        //    on_resume from the bottom up. Neither the leaving scene nor the entering one is on
+        //    the stack meanwhile, so a screenshot() taken in on_pause shows only entered scenes.
+        //    A scene on the stack now at @p i is at i + 1 in the next stack from @p at up, when
+        //    a scene enters there.
+        const auto paused_next = [&](std::size_t i) {
+            return (entering && i >= at ? i + 1 : i) < first_updated;
+        };
         for (std::size_t i = m_stack.size(); i-- > 0;) {
             base_scene* const scene = m_stack[i].get();
-            if (i < first_updated && !access::paused(*scene)) {
+            if (paused_next(i) && !access::paused(*scene)) {
                 access::set_paused(*scene, true);
-                if (scene != entering) {
-                    notify(scene, "on_pause", &base_scene::on_pause);
-                }
+                as_current(scene, "on_pause", [scene] { scene->on_pause(); });
             }
         }
         for (std::size_t i = 0; i < m_stack.size(); i++) {
             base_scene* const scene = m_stack[i].get();
-            if (i >= first_updated && access::paused(*scene)) {
+            if (!paused_next(i) && access::paused(*scene)) {
                 access::set_paused(*scene, false);
-                if (scene != entering) {
-                    notify(scene, "on_resume", &base_scene::on_resume);
-                }
+                as_current(scene, "on_resume", [scene] { scene->on_resume(); });
+            }
+        }
+
+        // 4. The entering scene goes in and enters. One that enters paused (below a pinned
+        //    scene that pauses) gets on_pause right after on_enter, so every on_resume follows
+        //    an on_pause.
+        if (entering) {
+            base_scene* const scene = entering.get();
+            access::set_paused(*scene, at < first_updated);
+            m_stack.insert(m_stack.begin() + static_cast <std::ptrdiff_t>(at), std::move(entering));
+            if (pins) {
+                m_pinned = true;
+            }
+            as_current(scene, "on_enter", [scene] { scene->on_enter(); });
+            if (access::paused(*scene)) {
+                as_current(scene, "on_pause", [scene] { scene->on_pause(); });
             }
         }
     }
 
-    void scenes_manager::tell_if_paused(base_scene* entered) {
-        if (detail::scene_context_access::paused(*entered)) {
-            notify(entered, "on_pause", &base_scene::on_pause);
-        }
-    }
-
-    void scenes_manager::drop_faulted_scene() {
-        const base_scene* const threw = std::exchange(m_threw, nullptr);
-        if (m_pinned && threw != nullptr && threw == m_stack.back().get()) {
-            unpin_scene();
-        } else {
-            pop_scene();
-        }
-    }
-
-    blend_mode scenes_manager::scene_blend(const base_scene* scene) const {
+    blend_mode scenes_manager::scene_blend(const base_scene* scene) {
         // The scene's flags are the only source (painter.md §2.3, R45): a full-screen scene is
         // a plain copy, an overlay is blended over what is below. A transparent window shows
         // what its alpha says: a none copy would leave see-through what the scene left empty,
@@ -247,103 +267,47 @@ namespace neutrino {
         return has(flags_of(*scene), scene_flags::hides_below) && !see_through ? blend_mode::none : blend_mode::blend;
     }
 
-    bool scenes_manager::enter_or_roll_back(base_scene* scene) {
-        // Isolate the new scene's on_enter. If initialization throws (missing
-        // asset, bad data, etc.) we roll back cleanly: give the partially-
-        // entered scene a chance to clean up and drop it from the stack. The
-        // app stays responsive instead of letting the exception escape to
-        // SDL, which would turn it into SDL_APP_FAILURE and terminate.
-        try {
-            as_current(scene, "on_enter", [scene] { scene->on_enter(); });
-            return true;
-        } catch (const std::exception& ex) {
-            LOG_ERROR("Scene on_enter threw:", ex.what());
-        } catch (...) {
-            LOG_ERROR("Scene on_enter threw an unknown exception");
-        }
-        try { as_current(scene, "on_exit", [scene] { scene->on_exit(); }); } catch (...) {}
-        for (auto i = m_stack.begin(); i != m_stack.end(); ++i) {
-            if (i->get() == scene) {
-                m_stack.erase(i);
-                break;
-            }
-        }
-        return false;
-    }
-
     void scenes_manager::apply_push(std::unique_ptr <base_scene>&& scene) {
-        // on_pause / on_resume follow pauses_below: they tell the scene below that its
-        // fixed_update stops and starts again. A scene without pauses_below (e.g. busy_scene)
-        // leaves the scene below running, so that scene must NOT receive on_pause, otherwise
-        // any refresh logic wired to on_resume would fire every time the overlay is
-        // dismissed -- spawning duplicate background syncs during in-flight async work.
-        // hides_below is irrelevant here: a hidden scene that still updates is not paused.
-        // The new scene goes on top of the stack, below the pinned scene if there is one; the
-        // scenes it stops updating are told before its on_enter (R29).
-        detail::scene_context_access::fix_flags(*scene);
-        const auto at = m_stack.begin() + static_cast <std::ptrdiff_t>(active_count());
-        base_scene* const entered = m_stack.insert(at, std::move(scene))->get();
-        follow_pauses(entered);
-        if (enter_or_roll_back(entered)) {
-            tell_if_paused(entered);
-        } else {
-            follow_pauses(nullptr); // the scenes it paused run again
-        }
-        // Whatever ended up on top (the pushed scene, or the resumed scene below
-        // after a rolled-back on_enter) becomes active now: size it once here so
-        // it never has to poll the render size.
+        // on_pause / on_resume follow pauses_below: they tell a scene that its fixed_update stops
+        // and starts again. A scene without pauses_below (e.g. busy_scene) leaves the scenes
+        // below running, so they must NOT receive on_pause, otherwise any refresh logic wired to
+        // on_resume would fire every time the overlay is dismissed -- spawning duplicate
+        // background syncs during in-flight async work. hides_below is irrelevant here: a hidden
+        // scene that still updates is not paused. The new scene goes on top of the stack, below
+        // the pinned scene if there is one.
+        change_stack(active_count(), /*leaves=*/false, std::move(scene), /*pins=*/false);
+        // The pushed scene is active now: size it once here so it never has to poll the render
+        // size.
         notify_top_resized();
     }
 
     void scenes_manager::apply_pop() {
         ENFORCE(active_count() > 0, "pop_scene: the stack has no scene to pop");
-        const std::size_t top = active_count() - 1;
-        base_scene* const leaving = m_stack[top].get();
-        as_current(leaving, "on_exit", [leaving] { leaving->on_exit(); });
-        m_stack.erase(m_stack.begin() + static_cast <std::ptrdiff_t>(top));
-        follow_pauses(nullptr); // the scenes it paused run again, after its on_exit
+        change_stack(active_count() - 1, /*leaves=*/true, nullptr, /*pins=*/false);
         notify_top_resized();
     }
 
     void scenes_manager::apply_replace(std::unique_ptr <base_scene>&& scene) {
         ENFORCE(active_count() > 0, "replace_scene: the stack has no scene to replace");
-        auto& slot = m_stack[active_count() - 1];
-        base_scene* const leaving = slot.get();
-        as_current(leaving, "on_exit", [leaving] { leaving->on_exit(); });
-        detail::scene_context_access::fix_flags(*scene);
-        slot = std::move(scene);
-        base_scene* const entering = slot.get();
-        follow_pauses(entering);
-        as_current(entering, "on_enter", [entering] { entering->on_enter(); });
-        tell_if_paused(entering);
+        change_stack(active_count() - 1, /*leaves=*/true, std::move(scene), /*pins=*/false);
         notify_top_resized();
     }
 
     void scenes_manager::apply_pin(std::unique_ptr <base_scene>&& scene) {
-        apply_unpin(); // pinning replaces the pinned scene, if any
-        detail::scene_context_access::fix_flags(*scene);
-        m_stack.emplace_back(std::move(scene));
-        m_pinned = true;
+        // Pinning replaces the pinned scene, if any, in one change: the scenes below are told
+        // only what changes for them.
+        const bool replaces = m_pinned;
+        change_stack(replaces ? m_stack.size() - 1 : m_stack.size(), replaces, std::move(scene), /*pins=*/true);
         base_scene* const pinned = m_stack.back().get();
-        follow_pauses(pinned);
-        if (enter_or_roll_back(pinned)) {
-            const dim size = render_size();
-            as_current(pinned, "on_resize", [pinned, size] { pinned->on_resize(size); });
-            return;
-        }
-        m_pinned = false;
-        follow_pauses(nullptr); // the scenes it paused run again
+        const dim size = render_size();
+        as_current(pinned, "on_resize", [pinned, size] { pinned->on_resize(size); });
     }
 
     void scenes_manager::apply_unpin() {
         if (!m_pinned) {
             return;
         }
-        base_scene* const leaving = m_stack.back().get();
-        as_current(leaving, "on_exit", [leaving] { leaving->on_exit(); });
-        m_stack.pop_back();
-        m_pinned = false;
-        follow_pauses(nullptr);
+        change_stack(m_stack.size() - 1, /*leaves=*/true, nullptr, /*pins=*/false);
     }
 
     void scenes_manager::notify_top_resized() {
@@ -364,7 +328,6 @@ namespace neutrino {
     }
 
     void scenes_manager::fixed_update(sim_duration dt, const input_snapshot& in) {
-        m_threw = nullptr;
         if (m_stack.empty()) return;
 
         // Propagate the fixed-step update to every scene from the topmost pauses_below one
@@ -395,12 +358,7 @@ namespace neutrino {
         for (size_t i = index; i < m_stack.size(); i++) {
             base_scene* const scene = m_stack[i].get();
             const input_snapshot& input = i >= floor ? in : no_input;
-            try {
-                as_current(scene, "fixed_update", [scene, dt, &input] { scene->fixed_update(dt, input); });
-            } catch (...) {
-                m_threw = scene;
-                throw;
-            }
+            as_current(scene, "fixed_update", [scene, dt, &input] { scene->fixed_update(dt, input); });
         }
     }
 
@@ -456,7 +414,6 @@ namespace neutrino {
             idle_check(const idle_check&) = delete;
             idle_check& operator=(const idle_check&) = delete;
         } const idle;
-        m_threw = nullptr;
 
         // The target is cleared here, once, to black — unless the bottom scene's canvas will
         // cover it with an opaque copy (R44). Then it is cleared only if nothing ends up
@@ -482,76 +439,54 @@ namespace neutrino {
         std::vector <detail::canvas*>& finished = m_finished;
         below.clear();
         finished.clear();
-        try {
-            const frame_plan p = plan();
-            if (!p.covers) {
-                clear_once();
-            }
-            if (m_stack.empty()) {
-                return;
-            }
-            const size_t index = p.bottom;
+        const frame_plan p = plan();
+        if (!p.covers) {
+            clear_once();
+        }
+        if (m_stack.empty()) {
+            return;
+        }
+        const size_t index = p.bottom;
 
-            // A scene hidden under one with hides_below gives back the textures of its
-            // every-frame canvas and layers (R41), first, so the scenes drawn this frame can
-            // reuse them.
-            for (size_t i = 0; i < index; i++) {
-                base_scene* const hidden = m_stack[i].get();
-                if (detail::canvas* canvas = detail::scene_context_access::canvas_of(hidden)) {
-                    canvas->release_every_frame();
-                }
-                if (detail::layer_stack* layers = detail::scene_context_access::layer_stack_of(hidden)) {
-                    layers->release_every_frame();
-                }
+        // A scene hidden under one with hides_below gives back the textures of its every-frame
+        // canvas and layers (R41), first, so the scenes drawn this frame can reuse them.
+        for (size_t i = 0; i < index; i++) {
+            base_scene* const hidden = m_stack[i].get();
+            if (detail::canvas* canvas = detail::scene_context_access::canvas_of(hidden)) {
+                canvas->release_every_frame();
             }
+            if (detail::layer_stack* layers = detail::scene_context_access::layer_stack_of(hidden)) {
+                layers->release_every_frame();
+            }
+        }
 
-            for (size_t i = index; i < m_stack.size(); i++) {
-                base_scene* const scene = m_stack[i].get();
-                {
-                    // The scene draws onto its canvas, or into its layers, which its compositor
-                    // then combines onto the canvas; the free push_layer / pop_layer reach them
-                    // meanwhile. The bottom scene may draw straight into the target (R44), and
-                    // does if its canvas cannot be made: its picture is the first there. Any
-                    // other scene's failed canvas discards its drawing (painter.md §3.6). If
-                    // render() or the compositor throws, the frame unwinds.
-                    const auto onto = i != index ? detail::frame_target::canvas
-                                      : p.direct ? detail::frame_target::bound_target
-                                                 : detail::frame_target::canvas_or_bound_target;
-                    try {
-                        detail::scene_frame frame(scene, below, onto);
-                        if (i == index && frame.draws_into_target()) {
-                            clear_once();      // its drawing lands in the target: clear it first
-                        }
-                        scene->render();
-                        frame.finish();
-                    } catch (...) {
-                        m_threw = scene;
-                        throw;
-                    }
+        for (size_t i = index; i < m_stack.size(); i++) {
+            base_scene* const scene = m_stack[i].get();
+            {
+                // The scene draws onto its canvas, or into its layers, which its compositor then
+                // combines onto the canvas; the free push_layer / pop_layer reach them meanwhile.
+                // The bottom scene may draw straight into the target (R44), and does if its
+                // canvas cannot be made: its picture is the first there. Any other scene's failed
+                // canvas discards its drawing (painter.md §3.6). If render() or the compositor
+                // throws, the frame unwinds and the application ends (R57).
+                const auto onto = i != index ? detail::frame_target::canvas
+                                  : p.direct ? detail::frame_target::bound_target
+                                             : detail::frame_target::canvas_or_bound_target;
+                detail::scene_frame frame(scene, below, onto);
+                if (i == index && frame.draws_into_target()) {
+                    clear_once();              // its drawing lands in the target: clear it first
                 }
-                detail::canvas* canvas = detail::scene_context_access::canvas_of(scene);
-                if (canvas) {
-                    canvas->set_blend(scene_blend(scene));
-                }
-                finished.push_back(canvas);
-                if (canvas && canvas->has_content()) {
-                    below.push_back(canvas->get());
-                }
+                scene->render();
+                frame.finish();
             }
-        } catch (...) {
-            // The scenes finished below the one that threw still show, as they did when they
-            // drew straight into the window; the application then pops the scene.
-            try {
-                if (!bottom_shows()) {
-                    clear_once();
-                }
-                detail::draw_canvases(finished);
-            } catch (const std::exception& e) {
-                LOG_ERROR("cannot draw the scenes below a scene that threw:", e.what());
-            } catch (...) {
-                LOG_ERROR("cannot draw the scenes below a scene that threw");
+            detail::canvas* canvas = detail::scene_context_access::canvas_of(scene);
+            if (canvas) {
+                canvas->set_blend(scene_blend(scene));
             }
-            throw;
+            finished.push_back(canvas);
+            if (canvas && canvas->has_content()) {
+                below.push_back(canvas->get());
+            }
         }
 
         // The canvases into the target bound now, bottom to top (painter.md §3.2).

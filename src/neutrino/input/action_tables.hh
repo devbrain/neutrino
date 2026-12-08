@@ -79,7 +79,8 @@ namespace neutrino {
                  *        fired, so the ones after it and the scenes' snapshot do not have them.
                  *
                  * A callback runs outside the lock, may add or remove records (a removed one is
-                 * skipped, a new one is checked next time), and is contained if it throws.
+                 * skipped, a new one is checked next time). One that throws is logged and the
+                 * exception leaves: the application ends (R57).
                  *
                  * @return @p in without the edges taken; nothing if no global action fired, so
                  *         the scenes get @p in itself.

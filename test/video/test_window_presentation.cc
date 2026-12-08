@@ -234,7 +234,7 @@ TEST_SUITE("neutrino::video window presentation") {
         }
     }
 
-    TEST_CASE("scene render failures are contained") {
+    TEST_CASE("a scene render failure leaves the frame: the application ends (R57)") {
         app_harness<probe_app> h(base_config("default scene render failure"));
         REQUIRE(h.app().probe);
         int renders = 0;
@@ -242,7 +242,7 @@ TEST_SUITE("neutrino::video window presentation") {
             ++renders;
             throw std::runtime_error("scene render failed");
         };
-        CHECK_NOTHROW(h.iterate());
+        CHECK_THROWS_WITH(h.iterate(), doctest::Contains("scene render failed"));
         CHECK(renders == 1);
     }
 
@@ -419,7 +419,7 @@ TEST_SUITE("neutrino::application frame updates") {
         CHECK(inputs.size() == 3);
     }
 
-    TEST_CASE("scene update failures are contained and suppress that frame's render") {
+    TEST_CASE("a scene update failure leaves the frame before its render: the application ends (R57)") {
         auto cfg = base_config("default update failure");
         cfg.fixed.period = sim_duration{0.125f};
         app_harness<probe_app> h(cfg);
@@ -431,7 +431,7 @@ TEST_SUITE("neutrino::application frame updates") {
             throw std::runtime_error("scene update failed");
         };
         h.app().probe->draw = [&] { ++renders; };
-        CHECK_NOTHROW(h.frame(0.125f));
+        CHECK_THROWS_WITH(h.frame(0.125f), doctest::Contains("scene update failed"));
         CHECK(updates == 1);
         CHECK(renders == 0);
     }
@@ -439,7 +439,7 @@ TEST_SUITE("neutrino::application frame updates") {
 
 
 TEST_SUITE("neutrino::application event hooks") {
-    TEST_CASE("default event dispatch reaches scenes and contains scene errors") {
+    TEST_CASE("default event dispatch reaches scenes; a scene error leaves the event (R57)") {
         app_harness<probe_app> h(base_config("default scene events"));
         int calls = 0;
         h.app().probe->action = [&](const sdlpp::event& e) {
@@ -451,9 +451,9 @@ TEST_SUITE("neutrino::application event hooks") {
         key.type = SDL_EVENT_KEY_DOWN;
         key.key.scancode = SDL_SCANCODE_SPACE;
         key.key.down = true;
-        CHECK_NOTHROW(h.feed(key));
+        CHECK_THROWS_WITH(h.feed(key), doctest::Contains("scene event failed"));
         CHECK(calls == 1);
-        CHECK(frame_driver::key(sdl_base(h.app()), sdlpp::scancode::space).pressed);
+        CHECK(frame_driver::key(sdl_base(h.app()), sdlpp::scancode::space).pressed); // tracked first
     }
 
     TEST_CASE("event overrides replace scene dispatch after input tracking") {
@@ -624,7 +624,7 @@ TEST_SUITE("neutrino::application event hooks") {
         CHECK_THROWS_AS(h.feed(pixel_size_changed_event()), std::runtime_error);
     }
 
-    TEST_CASE("default resize failures are contained and raw event dispatch continues") {
+    TEST_CASE("a scene resize failure leaves the event before its dispatch (R57)") {
         app_harness<probe_app> h(base_config("scene resize failure"));
         int events = 0;
         h.app().probe->action = [&](const sdlpp::event&) { ++events; };
@@ -635,26 +635,8 @@ TEST_SUITE("neutrino::application event hooks") {
             h.app().probe->resized = [](dim) { throw 42; };
         }
         REQUIRE(get_renderer().set_logical_presentation(320, 200, sdlpp::logical_presentation::letterbox));
-        CHECK_NOTHROW(h.feed(pixel_size_changed_event()));
-        CHECK(events == 1);
+        CHECK_THROWS(h.feed(pixel_size_changed_event()));
+        CHECK(events == 0);
         CHECK(h.app().probe->resizes.size() == 2);
-    }
-
-    TEST_CASE("a scene update failure suppresses only that frame's render") {
-        auto cfg = base_config("scene failure frame lifetime");
-        cfg.fixed.period = sim_duration{0.125f};
-        app_harness<probe_app> h(cfg);
-        int renders = 0;
-        h.app().probe->draw = [&] { ++renders; };
-        auto failing = std::make_unique<probe_scene>();
-        failing->tick = [](sim_duration, const input_snapshot&) { throw std::runtime_error("update failed"); };
-        failing->draw = [&] { FAIL("failed scene must not render"); };
-        push_scene(std::move(failing));
-        h.feed(take_transition_event());
-        h.frame(0.125f);
-        CHECK(renders == 0);
-        h.feed(take_transition_event()); // Apply recovery pop, revealing the healthy scene.
-        h.frame(0.0f);
-        CHECK(renders == 1);
     }
 }

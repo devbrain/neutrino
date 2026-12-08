@@ -934,7 +934,7 @@ pinned scene is the last element of `m_stack`, marked by a `bool m_pinned`, so r
 updating and the input chain treat it as the topmost scene unchanged; `active_count()` and
 `active_top()` give the part of the stack push, pop and replace act on. Not yet
 implemented then: pausing by change of state (R29), built 2026-12-08 with fixed flags (R55)
-and the safety net (R56).
+and the safety net (R56), which R57 replaced the same day.
 
 **The mouse cursor is not a scene**, and not a painter matter. SDL's hardware cursor is
 drawn by the OS: no layer and no lag. sdlpp wraps `SDL_CreateColorCursor`
@@ -1771,7 +1771,8 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     cleared unless it is redrawn on demand; the compositor runs; the canvas is unbound;
     the layers pushed this frame and the canvas are marked drawn. Each scene is combined
     before the scene above it renders, so `below()` is ready. A compositor that throws is
-    treated like a `render()` that throws: the scene is popped. A canvas that cannot be
+    treated like a `render()` that throws: the scene is popped (the application ends since
+    R57). A canvas that cannot be
     made skips the compositor, and the scene shows nothing in that frame.
   - **Painter state:** the compositor starts with the default state
     (`scoped_state(painter_state{})`), whatever `render()` left.
@@ -1804,6 +1805,7 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     layer's opaque pixels (§5.4.1).
   - **A scene that throws** in `render()` or in its compositor still shows the scenes
     finished below it in that frame: their canvases are drawn before the exception goes on.
+    *Dropped 2026-12-08 by R57:* the application ends, and that frame is never shown.
   - **Bad settings** (a diagonal flip; a non-finite rotation, scale or opacity; a
     negative scale) fail ENFORCE. A canvas's are checked at the end of its scene's frame,
     so the scene with them fails; one changed after that is skipped and counted when the
@@ -2133,7 +2135,21 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   top of the stack, as before. *Why:* the smallest change that stops a broken pinned scene
   from dropping the scenes below it one frame after another. Considered: dropping exactly
   the scene that threw, with the scenes above it (would also spare an overlay above a
-  broken game scene); a guard of its own around the pinned scene's calls.
+  broken game scene); a guard of its own around the pinned scene's calls. *Superseded
+  2026-12-08 by R57.*
+- **R57 — A scene that throws ends the application** (2026-12-08; replaces R56 and the
+  containment before it). An exception from any call into a scene (`on_enter`, `on_exit`,
+  `on_pause`, `on_resume`, `on_resize`, `handle_event`, `fixed_update`, `render` and its
+  compositor, flags changed while on the stack) or from a `global_action` callback is logged
+  and reaches SDL, which ends the application with `SDL_APP_FAILURE`, in order: every scene's
+  `on_exit` (`finish()`), then `teardown()`. Nothing is rolled back or dropped: the rollback
+  of a failed `on_enter`, the logged pause notifications, the logged events and resizes and
+  `drop_faulted_scene()` are gone. At shutdown a throwing `on_exit` is still logged and the
+  other scenes still exit: the application is ending already. *Why:* a throw is a bug;
+  dropping scenes to keep a broken game running hides it, and each repair (which scene to
+  drop, what to roll back) was a policy of its own with its own gaps. Considered: ending the
+  application only for `fixed_update` and `render`, keeping the rest contained; keeping
+  `global_action` callbacks contained.
 
 **Proposed, not yet agreed:**
 
@@ -2210,7 +2226,8 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   throws, `application` calls `pop_scene()` to drop "the top scene". With a pinned scene,
   `pop_scene` acts below it, so a pinned scene that throws drops the active scene instead
   and keeps throwing. The safety net needs to know which scene threw (and unpin it), or the
-  pinned scene's calls need their own guard. *Closed 2026-12-08 by R56.*
+  pinned scene's calls need their own guard. *Closed 2026-12-08 by R56; R57 replaced the
+  safety net the same day: a scene that throws ends the application.*
 - **O15 — Evicting pooled textures by age.** A pooled texture stays until it is reused or
   trimmed (R20). The textures of one size never outnumber the most held at once, so only
   many different sizes make the pool grow; the render size is handled, layers with a
@@ -2330,7 +2347,8 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   with tests; remaining — pausing by change of state and its tests (the balanced pairs
   under a pausing pinned scene, the busy-spinner case), O14, the exit demo. *Status
   2026-12-08:* flags fixed (R55), pausing by change of state (R29) and the safety net (R56,
-  O14) built with their tests, and the exit demo, KE's console
+  O14) built with their tests, the safety net then replaced by R57 (a scene that throws ends
+  the application), and the exit demo, KE's console
   (`games/ke/scenes/console_scene.hh`, tested in `ke_tests`): RM10 is done. Tests: the pinned scene is
   drawn above every stack scene; push, pop and replace act below it; its `pauses_below`
   freezes the stack and unpinning resumes it; pushing and popping under a pausing pinned

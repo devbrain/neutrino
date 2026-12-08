@@ -619,27 +619,6 @@ TEST_SUITE("neutrino::scene layers") {
         CHECK(pixel_is(*layers.target(tint), 0, 0, colors::white));
     }
 
-    TEST_CASE("a scene that throws still shows the scenes below it in that frame") {
-        // An overlay whose render() fails.
-        class failing_overlay : public base_scene {
-            public:
-                void fixed_update(sim_duration, const input_snapshot&) override {}
-                void render() override { throw std::runtime_error("overlay failed"); }
-                [[nodiscard]] scene_flags flags() const override { return scene_flags::none; }
-        };
-        test::test_application app("scene canvas throw below");
-        scenes_manager& mgr = empty_manager();
-        texture out = make_output(dim{8, 8});
-        auto scope = out.bind();
-        mgr.push_scene_sync(std::make_unique <painting_scene>(rect{0, 0, 8, 8}, colors::red,
-                                                              scene_flags::hides_below));
-        mgr.push_scene_sync(std::make_unique <failing_overlay>());
-        CHECK_THROWS_WITH(mgr.render(), doctest::Contains("overlay failed"));
-        CHECK(pixel(out, 2, 2) == colors::red);                   // not a black frame
-        CHECK(bound() == out.native().get());
-        mgr.finish();
-    }
-
     TEST_CASE("a scene whose render() throws leaves the target as it was") {
         render_probe probe;
         test::test_application app("scene layers throw");

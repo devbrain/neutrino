@@ -209,14 +209,15 @@ TEST_SUITE("neutrino::detail::action_table global actions") {
         CHECK(fired == 1);
     }
 
-    TEST_CASE("a throwing callback is logged and contained; the others still fire") {
+    TEST_CASE("a throwing callback is logged and its exception leaves: the application ends (R57)") {
         detail::action_table table;
         int fired = 0;
         (void)table.add(global({key::f11}, [] { throw std::runtime_error("callback failed"); }));
         (void)table.add(global({key::f12}, [&fired] { ++fired; }));
         scoped_log_capture logs;
-        (void)table.fire_globals(pressing({key::f11, key::f12}));
-        CHECK(fired == 1);
+        CHECK_THROWS_WITH((void)table.fire_globals(pressing({key::f11, key::f12})),
+                          doctest::Contains("callback failed"));
+        CHECK(fired == 0);
         CHECK(logs.count("callback failed") == 1);
     }
 

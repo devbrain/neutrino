@@ -188,12 +188,15 @@ namespace neutrino::detail {
                 }
                 fire = e.fire;
             }
+            // A global action that throws ends the application, as a scene does (R57).
             try {
                 (*fire)();
             } catch (const std::exception& ex) {
                 LOG_ERROR("A global action threw:", ex.what());
+                throw;
             } catch (...) {
                 LOG_ERROR("A global action threw an unknown exception");
+                throw;
             }
         }
         return taken;

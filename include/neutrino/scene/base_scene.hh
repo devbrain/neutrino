@@ -55,7 +55,9 @@ namespace neutrino {
     class texture;
 
     /// @brief Abstract scene interface with lifecycle hooks and per-frame callbacks.
-    /// Scenes are managed in a stack by scenes_manager.
+    /// Scenes are managed in a stack by scenes_manager. An exception from any call into a scene
+    /// ends the application in order (R57): it is logged, SDL ends with SDL_APP_FAILURE, and
+    /// every scene still gets on_exit.
     class NEUTRINO_EXPORT base_scene {
         friend struct detail::scene_context_access;
 

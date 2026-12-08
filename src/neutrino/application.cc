@@ -141,9 +141,6 @@ namespace neutrino {
         std::unique_ptr <fonts_manager> m_fonts_manager;
         // This application opened the application scope (on_ready) and has not closed it.
         bool m_scope_open = false;
-        // A scene faulted during this frame's update: its pop is already queued and
-        // this frame's render is skipped. Reset at the start of every update.
-        bool m_scene_faulted = false;
         // Last render_size() delivered via on_resize, so a window_pixel_size_changed
         // that leaves the render space unchanged (e.g. a logical-mode resize) does
         // not spuriously re-fire the hook.
@@ -316,7 +313,6 @@ namespace neutrino {
     }
 
     void application::on_update(float dt) {
-        m_pimpl->m_scene_faulted = false;
         // Fire any audio finish/loop callbacks (relayed from the audio thread) on the main
         // thread, before this frame's simulation so a callback can affect it same-frame.
         m_pimpl->m_sound_system.dispatch_callbacks();
@@ -347,11 +343,9 @@ namespace neutrino {
             // The first substep sees the transitions, the rest see held-only.
             const input_snapshot held_only = input.without_edges();
             m_pimpl->m_accum += std::min(dt, fx.max_frame.count());
-            // Safety net: an exception escaping to SDL would become SDL_APP_FAILURE and terminate the
-            // process. Log it and drop the broken scene so the next frame runs a known-good one: the
-            // pinned scene if a call into it threw (O14), otherwise the top of the stack. The drop
-            // is enqueued via the SDL event queue and takes effect when the next handle_event
-            // drains it.
+            // A scene that throws ends the application (R57): the exception leaves through sdlpp's
+            // iterate entry point as SDL_APP_FAILURE, and SDL shuts the application down in order
+            // (on_quit(): every scene's on_exit, then teardown()). Logged here with what threw.
             try {
                 int step = 0;
                 for (; m_pimpl->m_accum >= period && step < fx.max_substeps; ++step) {
@@ -370,12 +364,10 @@ namespace neutrino {
                 }
             } catch (const std::exception& ex) {
                 LOG_ERROR("Scene update threw:", ex.what());
-                m_pimpl->m_scenes_manager.drop_faulted_scene();
-                m_pimpl->m_scene_faulted = true;
+                throw;
             } catch (...) {
                 LOG_ERROR("Scene update threw an unknown exception");
-                m_pimpl->m_scenes_manager.drop_faulted_scene();
-                m_pimpl->m_scene_faulted = true;
+                throw;
             }
         } else {
             quit();
@@ -453,11 +445,7 @@ namespace neutrino {
         // Read while the window is bound: the size the canvases and layers mirror this frame.
         const dim window_pixels = detail::bound_target_geometry().size;
         r.set_draw_color(sdlpp::colors::black);
-        // The scene manager clears the window itself, unless a full-screen canvas covers it
-        // (R44); without it running, the clear is here.
-        if (m_pimpl->m_scene_faulted) {
-            r.clear();
-        }
+        // The scene manager clears the window itself, unless a full-screen canvas covers it (R44).
         render_scene();
         r.present();
         drop_old_window_size(m_pimpl->m_last_frame_pixels, window_pixels);
@@ -472,16 +460,15 @@ namespace neutrino {
     }
 
     void application::render_scene() {
-        if (!m_pimpl->m_scene_faulted) {
-            try {
-                m_pimpl->m_scenes_manager.render();
-            } catch (const std::exception& ex) {
-                LOG_ERROR("Scene render threw:", ex.what());
-                m_pimpl->m_scenes_manager.drop_faulted_scene();
-            } catch (...) {
-                LOG_ERROR("Scene render threw an unknown exception");
-                m_pimpl->m_scenes_manager.drop_faulted_scene();
-            }
+        // A scene that throws ends the application (R57); logged here with what threw.
+        try {
+            m_pimpl->m_scenes_manager.render();
+        } catch (const std::exception& ex) {
+            LOG_ERROR("Scene render threw:", ex.what());
+            throw;
+        } catch (...) {
+            LOG_ERROR("Scene render threw an unknown exception");
+            throw;
         }
     }
 
@@ -529,22 +516,30 @@ namespace neutrino {
     }
 
     void application::event(const neutrino::event& e) {
+        // A scene that throws -- in handle_event, or in a scene change applied here (on_enter,
+        // on_exit, on_pause, on_resume, on_resize) -- ends the application (R57): the exception
+        // leaves through sdlpp's event entry point as SDL_APP_FAILURE. Logged here.
         try {
             m_pimpl->m_scenes_manager.handle_event(e);
         } catch (const std::exception& ex) {
             LOG_ERROR("Scene event handler threw:", ex.what());
+            throw;
         } catch (...) {
             LOG_ERROR("Scene event handler threw an unknown exception");
+            throw;
         }
     }
 
     void application::resize_scene(dim size) {
+        // A scene that throws ends the application (R57); logged here.
         try {
             m_pimpl->m_scenes_manager.notify_resize(size);
         } catch (const std::exception& ex) {
             LOG_ERROR("Scene resize handler threw:", ex.what());
+            throw;
         } catch (...) {
             LOG_ERROR("Scene resize handler threw an unknown exception");
+            throw;
         }
     }
 

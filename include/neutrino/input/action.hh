@@ -150,8 +150,8 @@ namespace neutrino {
      * One shot: it fires once on the press, checked once per frame before the fixed steps, and
      * takes that press (the edges of the bindings that fired) out of the scenes' input
      * snapshot; holding the key does not repeat it. The raw events still reach handle_event().
-     * Two on one input: the first registered takes it. A throwing callback is logged and
-     * contained. No scene is current while it runs. Default-constructed it is empty and never
+     * Two on one input: the first registered takes it. A throwing callback is logged and ends
+     * the application, as a throwing scene does (R57). No scene is current while it runs. Default-constructed it is empty and never
      * fires; rebind() keeps the callback. Movable, not copyable.
      */
     class NEUTRINO_EXPORT global_action : public detail::action_handle {

@@ -158,37 +158,24 @@ The consequence to remember: **the stack does not change on the line you call it
 `push_scene()` still runs in the current scene, and the pushed scene's `on_enter` has not happened
 yet.
 
-## Failures are contained
+## A scene that throws ends the application
 
-No scene callback can take the process down. An exception escaping to SDL becomes
-`SDL_APP_FAILURE` and terminates, so the engine catches at every boundary. What differs is how much
-is *repaired* afterwards.
+An exception from any call into a scene ends the application: `on_enter`, `on_exit`, `on_pause`,
+`on_resume`, `on_resize`, `handle_event`, `fixed_update`, `render` and its compositor, and a
+scene whose `flags()` changed while it is on the stack. The engine logs which call threw and lets
+the exception reach SDL, which ends the application with `SDL_APP_FAILURE`, in order: every
+scene's `on_exit`, then the application's `teardown()`. A `global_action` callback that throws
+does the same.
 
-**A throwing `on_enter` under `push_scene` is rolled back.** The engine gives the scene `on_exit`
-to clean up, drops it from the stack, resumes the scene below, and logs. The application stays
-responsive on the scene that was already working.
+Nothing is rolled back or dropped to keep a broken game running: a throw is a bug, and carrying on
+past it hides it. A failure the game expects, such as a missing save file, is the scene's to
+catch and handle.
 
-**A throwing `fixed_update` or `render` drops that scene.** The error is logged and the top scene is
-popped, so the next frame runs a known-good one. The scenes finished below a scene whose `render`
-threw are still shown in that frame.
-
-**At shutdown, every scene exits.** `on_exit` is guarded per scene and the scene is popped either
-way, so one scene failing to exit cannot strand the rest. This matters more than it looks: the
-application's `teardown()` runs immediately after and may release assets the scenes were using, so
-a scene surviving shutdown would be holding freed resources.
-
-:::warning[`replace_scene` and `pop_scene` are not rolled back]
-
-The rollback above applies to `push_scene` only. On the other two paths an exception is caught one
-level up — logged, so the application survives — but the stack is **not** repaired:
-
-- `replace_scene` with a throwing `on_enter` leaves the half-initialised new scene on top.
-- `pop_scene` with a throwing `on_exit` leaves the scene on the stack, because the throw happens
-  before it is popped.
-
-Both are recoverable in practice, but a scene whose `on_enter` can fail is safer to `push` than to
-`replace`. If your `on_exit` can throw, catch inside it.
-:::
+**At shutdown, every scene exits.** The application is ending already, so there a throwing
+`on_exit` is logged and the other scenes still exit: one scene failing to exit cannot strand the
+rest. This matters more than it looks: the application's `teardown()` runs immediately after and
+may release assets the scenes were using, so a scene surviving shutdown would be holding freed
+resources. A scene whose `on_enter` threw is on the stack, so it gets `on_exit` here too.
 
 ## Worked shape
 
@@ -196,7 +183,7 @@ Both are recoverable in practice, but a scene whose `on_enter` can fail is safer
 class gameplay_scene : public neutrino::base_scene {
   public:
     void on_enter() override {
-        m_level.load();                 // throwing here is safe: rolled back
+        m_level.load();                 // a throw here ends the application
     }
 
     void on_exit() override {

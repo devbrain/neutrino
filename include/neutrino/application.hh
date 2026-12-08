@@ -191,8 +191,8 @@ namespace neutrino {
             /// @brief Provide the first scene of the game. Called once after
             /// ready(); the scene is pushed synchronously, so the stack is
             /// populated before the first frame. Required: every application has
-            /// a scene. Returning nullptr fails startup. If the scene's on_enter
-            /// throws, it is rolled back and the application quits on its first frame.
+            /// a scene. Returning nullptr fails startup, and so does a throwing
+            /// on_enter: a scene that throws ends the application (R57).
             virtual std::unique_ptr <base_scene> create_initial_scene() = 0;
         private:
             // SDL application plumbing (overrides of the private base), configured through
@@ -209,11 +209,10 @@ namespace neutrino {
             [[nodiscard]] input_snapshot sample_input();
             /// @brief Drive the scene stack's fixed-step scheduler for one frame: up to
             /// fixed_step_config::max_substeps ticks, input edges on the first only. A scene
-            /// exception is logged, its scene popped, and this frame's render skipped. Quits when
-            /// the stack is empty.
+            /// exception is logged and ends the application (R57). Quits when the stack is empty.
             void update_scene(float dt, const input_snapshot& input);
-            /// @brief Render the scene stack (after the renderer was cleared), unless a scene
-            /// failed this frame. A scene exception is logged and its scene popped.
+            /// @brief Render the scene stack. A scene exception is logged and ends the
+            /// application (R57).
             void render_scene();
         private:
             struct impl;

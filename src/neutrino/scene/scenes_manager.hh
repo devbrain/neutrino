@@ -18,6 +18,7 @@ namespace neutrino {
     /// on_pause when it stops being updated and on_resume when it starts again (R29).
     /// An optional pinned scene sits above the stack: push, pop and replace act below it, and
     /// otherwise it is the topmost scene (kept as the last element of the stack).
+    /// A call into a scene that throws leaves the manager: the application ends (R57).
     class scenes_manager {
         public:
             scenes_manager();
@@ -42,10 +43,6 @@ namespace neutrino {
             void push_scene_sync(std::unique_ptr <base_scene>&& scene);
 
             void fixed_update(sim_duration dt, const input_snapshot& in);
-            /// @brief After fixed_update() or render() threw (the application's safety net):
-            /// unpins the pinned scene if a call into it threw (O14), otherwise pops the top of
-            /// the stack. Both are requests, applied at the next event pump.
-            void drop_faulted_scene();
             /// @brief Clears the target bound now to black, unless covers_target(), and draws
             ///        the visible scenes into it, bottom to top (painter.md §3.2).
             void render();
@@ -65,7 +62,8 @@ namespace neutrino {
 
             [[nodiscard]] bool empty() const;
 
-            /// @brief Exit all scenes cleanly (called on application shutdown).
+            /// @brief Exit all scenes cleanly (called on application shutdown). The application is
+            /// ending already: a throwing on_exit is logged and the other scenes still exit.
             void finish();
 
             static void register_events();
@@ -96,19 +94,16 @@ namespace neutrino {
             };
             [[nodiscard]] frame_plan plan() const;
             /// The blend @p scene's picture is copied with: from its flags alone (R45).
-            [[nodiscard]] blend_mode scene_blend(const base_scene* scene) const;
-            /// The flags @p scene entered the stack with (R55); ENFORCE: unchanged. A scene that
-            /// fails it is the one that threw, for drop_faulted_scene().
-            [[nodiscard]] scene_flags flags_of(const base_scene& scene) const;
-            /// After a change of the stack or the slot (R29): the scenes below the topmost one
-            /// with pauses_below are not updated. Each whose state changed is told, on_pause
-            /// from the top down, then on_resume from the bottom up -- except @p entering, not
-            /// entered yet, whose state is only recorded (tell_if_paused() after its on_enter).
-            /// A throwing notification is logged; the state changes anyway.
-            void follow_pauses(const base_scene* entering);
-            /// A scene that has just entered paused (under a pinned scene that pauses) gets
-            /// on_pause.
-            void tell_if_paused(base_scene* entered);
+            [[nodiscard]] static blend_mode scene_blend(const base_scene* scene);
+            /// One change of the stack or the slot. If @p leaves, the scene at @p at leaves; if
+            /// @p entering, it enters at @p at -- as the pinned scene if @p pins. In order: the
+            /// flags of the stack as it will be are read (a changed one fails, R55, with nothing
+            /// changed); the leaving scene is taken out and exits; the scenes below the topmost
+            /// one with pauses_below are not updated, and each whose state changes is told
+            /// (R29), on_pause from the top down, then on_resume from the bottom up; the
+            /// entering scene goes in and enters, and gets on_pause right after if it entered
+            /// paused.
+            void change_stack(std::size_t at, bool leaves, std::unique_ptr <base_scene> entering, bool pins);
 
             void apply_push(std::unique_ptr <base_scene>&& scene);
             void apply_pop();
@@ -118,8 +113,6 @@ namespace neutrino {
             /// Fire on_resize on the top stack scene (below the pinned one) with the live
             /// render_size().
             void notify_top_resized();
-            /// Run on_enter; if it throws, give the scene on_exit and erase it. False on rollback.
-            bool enter_or_roll_back(base_scene* scene);
             /// The scenes push, pop and replace act on: the stack without the pinned scene.
             [[nodiscard]] std::size_t active_count() const noexcept;
             /// The top of those scenes, or nullptr.
@@ -131,8 +124,5 @@ namespace neutrino {
             std::vector <const texture*> m_below;
             std::vector <detail::canvas*> m_finished;
             bool m_pinned = false; ///< m_stack.back() is the pinned scene
-            /// The scene a call into which threw in this frame's fixed_update() or render(), for
-            /// drop_faulted_scene(); compared, never dereferenced.
-            mutable const base_scene* m_threw = nullptr;
     };
 }

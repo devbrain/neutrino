@@ -352,7 +352,8 @@ released, and the raw key events still reach `handle_event()`. Holding the key d
 repeat it. If two global actions
 share an input, the one registered first takes it; a disabled one is skipped. No scene is
 current while the callback runs, so drawing fails there; `toggle_fullscreen()`,
-`pin_scene()` and `screenshot()` work. A throwing callback is logged and contained.
+`pin_scene()` and `screenshot()` work. A throwing callback is logged and ends the application,
+as a throwing scene does.
 `rebind()` keeps the callback.
 
 A `global_actions_suspended` object suspends every global action while it lives (they nest),

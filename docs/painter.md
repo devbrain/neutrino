@@ -579,7 +579,8 @@ puts it back.
   unless it is redrawn on demand; then the layers pushed this frame and the canvas are
   marked drawn. Each scene is combined before the scene above it renders, so `below()` is
   ready. The compositor starts with the default painter state, whatever `render()` left. A
-  compositor that throws is treated like a `render()` that throws: the scene is popped.
+  compositor that throws is treated like a `render()` that throws: the application ends
+  (R57).
 - **`draw_layer` draws in the canvas's pixels**, with the presentation and the clip off,
   so a layer that mirrors the canvas is copied exactly; the clip does not apply to it.
 - **`below()`** is the canvases of the visible scenes below, bottom to top, without those
@@ -706,12 +707,19 @@ below it both get `on_pause`.
 - A scene that enters paused (pushed below a pinned scene that pauses) gets `on_pause` right
   after `on_enter`, so every `on_resume` follows an `on_pause`. A paused scene that leaves
   gets `on_exit` only.
-- A notification that throws is logged; the stack change goes on and the other scenes are
-  still told.
+- A change reads the flags of the stack as it will be before it changes anything, so a
+  scene whose flags changed (R55) fails it with the stack as it was. The leaving scene is
+  taken out of the stack and exits; the scenes whose state changes are told; then the
+  entering scene goes in and enters. Neither is on the stack while the others are told, so
+  a `screenshot()` taken in `on_pause` shows only scenes that have entered. A pinned scene
+  replaced by another tells the scenes below only what changes for them.
 
-**The safety net** (R56). When a frame's update or render throws, the application drops the
-broken scene: the pinned scene if a call into it threw (its `fixed_update`, its `render`
-with its compositor, or its changed flags), otherwise the top of the stack, as before.
+**A scene that throws ends the application** (R57). An exception from any call into a
+scene — `on_enter`, `on_exit`, `on_pause`, `on_resume`, `on_resize`, `handle_event`,
+`fixed_update`, `render` and its compositor, changed flags — and from a `global_action`
+callback is logged and reaches SDL, which ends the application with `SDL_APP_FAILURE`, in
+order: `finish()` gives every scene `on_exit`, then `teardown()`. Nothing is rolled back or
+dropped. At shutdown a throwing `on_exit` is logged and the other scenes still exit.
 
 **`passes_input`**, a scene flag:
 
@@ -1095,8 +1103,7 @@ walks the visible scenes bottom to top. With the painter, after the allocator's
       its first push (§3.4);
    4. call `render()`; if it throws, `abort_frame()` ends every layer push and every
       `push_state()` left, and the canvas's binding ends, so the target and state from
-      before the scene are back. The canvases of the scenes finished below it are still
-      drawn into the window, as in step 4, before the exception goes on, so they show;
+      before the scene are back, and the exception goes on: the application ends (R57);
    5. `end_frame()` checks that only the base layer is left pushed and pops it, then gives
       back the targets of the every-frame layers that were not pushed;
    6. if the scene declared layers, combine them (R43): choose the canvas's texture
@@ -2049,14 +2056,21 @@ rendering, updating and the input chain need no change; `active_count()` and
 - Fixed flags (R55): the scene manager reads `flags()` when a scene enters the stack and
   fails ENFORCE when it later changes, `passes_input` included; the console is pinned while
   open and toggled by a `global_action`.
-- Pausing by change of state (R29): `follow_pauses()` after every push, pop, replace, pin and
-  unpin; each scene records whether it was told `on_pause`. `replace_scene` now pauses and
-  resumes too.
-- The safety net (R56, closes O14): `scenes_manager::drop_faulted_scene()`.
+- Pausing by change of state (R29): after every push, pop, replace, pin and unpin; each
+  scene records whether it was told `on_pause`. `replace_scene` now pauses and resumes too.
+- The safety net (R56, closes O14): `scenes_manager::drop_faulted_scene()`; replaced the
+  same day by R57: a scene that throws ends the application, and nothing is dropped or
+  rolled back (the rollback of a failed `on_enter` went too). Review fixes with it: one
+  routine for every change of the stack (`change_stack()`), which reads the flags first,
+  tells the scenes only while neither the leaving nor the entering scene is on the stack,
+  and sends nothing to the scenes below a pinned scene replaced by another.
 - Tests (`test_scenes_manager.cc`): the busy spinner and the game both paused; the order of
   the notifications around `on_enter` / `on_exit`; replace; a throwing `on_pause`; the
-  pairs balanced under a pausing pinned scene; the safety net for a pinned scene's update
-  and render, and for a stack scene under a pinned one.
+  pairs balanced under a pausing pinned scene; R57 (suite `a scene that throws ends the
+  application`: a throw in `fixed_update`, `render` and `handle_event` leaves the frame or
+  the event, and shutdown exits the scene; a throwing `on_enter` and `on_pause`; a throwing
+  `global_action` in `test_action_table.cc`); the flags read first; a `screenshot()` in
+  `on_pause`; a pinned scene replaced in place.
 
 - The exit demo: KE's console (`games/ke/scenes/console_scene.{hh,cc}`), toggled on `` ` ``
   by a `global_action` the application owns; the scene, pinned while the console is open,
