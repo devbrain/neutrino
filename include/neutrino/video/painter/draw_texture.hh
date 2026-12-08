@@ -11,6 +11,9 @@
  * The contract of primitives.hh applies: render-space coordinates, the pixel_snap policy,
  * draw-failure counting, and the current scene's painter state, whose blend is used in the
  * form the texture's alpha mode needs (R49).
+ *
+ * Drawing the texture being drawn into -- a layer's or a canvas's own while it is bound --
+ * fails ENFORCE (painter.md §2.15).
  */
 
 #include <neutrino/geometry_types.hh>

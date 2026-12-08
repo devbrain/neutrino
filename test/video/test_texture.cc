@@ -225,6 +225,28 @@ TEST_SUITE("neutrino::video::texture") {
         CHECK(same_rgb(pixel_at(img, 3, 1), colors::red));
     }
 
+    TEST_CASE("a texture cannot be drawn into itself (painter.md §2.15)") {
+        test::test_application app("texture self draw");
+        auto out = make_target(4, 4);
+        auto other = make_target(4, 4);
+        const std::array <render_pos, 4> corners{render_pos{0.0f, 0.0f}, render_pos{4.0f, 0.0f},
+                                                 render_pos{4.0f, 4.0f}, render_pos{0.0f, 4.0f}};
+        out.compose([&] {
+            CHECK_THROWS_WITH(draw_texture(out), doctest::Contains("draw_texture cannot draw a texture into itself"));
+            CHECK_THROWS_WITH(draw_texture(out, rect{0, 0, 2, 2}), doctest::Contains("into itself"));
+            CHECK_THROWS_WITH(draw_texture(out, render_rect{0.0f, 0.0f, 2.0f, 2.0f}), doctest::Contains("into itself"));
+            CHECK_THROWS_WITH(draw_texture_quad(out, corners),
+                              doctest::Contains("draw_texture_quad cannot draw a texture into itself"));
+            CHECK_NOTHROW(draw_texture(other));
+            CHECK_NOTHROW(draw_texture_quad(other, corners));
+        }, colors::black);
+        // Once its compose has ended, it is a source like any other.
+        other.compose([&] {
+            CHECK_NOTHROW(draw_texture(out));
+            CHECK_NOTHROW(draw_texture_quad(out, corners));
+        }, colors::black);
+    }
+
     TEST_CASE("adopt wraps a raw texture without applying engine defaults") {
         test::test_application app("texture adopt");
         auto raw = sdlpp::texture::create(get_renderer(), pixel_format::RGBA8888, sdlpp::texture_access::target, 5, 3);

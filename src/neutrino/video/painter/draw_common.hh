@@ -183,6 +183,10 @@ namespace neutrino::detail::drawing {
     // Drawing is logically const: the only texture state touched (tint) is restored.
     [[nodiscard]] sdlpp::texture& drawable(const texture& t) noexcept;
 
+    // ENFORCE (painter.md §2.15): @p source is not the texture being drawn into, a layer's or
+    // a canvas's own while it is bound. @p call names the draw call in the message.
+    void require_not_target(const texture& source, const char* call);
+
     // The tint as a vertex colour, for the textured-geometry paths (painter.md §2.13): on a
     // premultiplied source the tint's alpha scales its colour too.
     [[nodiscard]] sdlpp::fcolor vertex_tint(const color& tint, alpha_mode mode) noexcept;

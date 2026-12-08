@@ -5,6 +5,7 @@
 #include "video/painter/draw_common.hh"
 
 #include <neutrino/video/device.hh>
+#include <failsafe/enforce.hh>
 #include <euler/complex/complex.hh>
 #include <euler/angles/degree.hh>
 
@@ -214,6 +215,11 @@ namespace neutrino::detail::drawing {
 
     sdlpp::texture& drawable(const texture& t) noexcept {
         return const_cast <sdlpp::texture&>(t.native());
+    }
+
+    void require_not_target(const texture& source, const char* call) {
+        const sdlpp::texture& native = source.native();
+        ENFORCE(!(native && get_renderer().is_target(native)), call, "cannot draw a texture into itself");
     }
 
     namespace {

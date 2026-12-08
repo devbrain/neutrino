@@ -23,6 +23,7 @@ namespace neutrino {
             ENFORCE(!has_diagonal_flip(params.flip), "draw_texture: diagonal flip is not supported; "
                                                      "use draw_texture_quad");
             ENFORCE(std::isfinite(params.rotation_degrees), "texture rotation must be finite");
+            require_not_target(t, "draw_texture");
             if (!target_draws()) {
                 return;
             }
@@ -55,6 +56,7 @@ namespace neutrino {
 
     void draw_texture_quad(const texture& t, const std::array <render_pos, 4>& corners, std::optional <rect> src,
                            const color& tint) {
+        require_not_target(t, "draw_texture_quad");
         if (!target_draws()) {
             return;
         }

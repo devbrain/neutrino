@@ -129,15 +129,15 @@ namespace neutrino {
         require_scene();
         ENFORCE(wrap == uv_wrap::clamp || wrap == uv_wrap::repeat, "unknown uv_wrap", static_cast <int>(wrap));
         check_triangles(vertices, indices);
-        auto& renderer = get_renderer();
-        const sdlpp::texture& native = drawable(source);
-        ENFORCE(!(native && renderer.is_target(native)), "draw_geometry: a texture cannot be drawn into itself");
+        require_not_target(source, "draw_geometry");
         if (vertices.empty() || !target_draws()) {
             return;
         }
         const auto sdl_vertices = converted(vertices, source.alpha_mode(), [](uv_pos uv) {
             return sdlpp::uv_pos{uv.u, uv.v};
         });
+        auto& renderer = get_renderer();
+        const sdlpp::texture& native = drawable(source);
         blend_source(source);
         if (wrap == uv_wrap::clamp) {
             DRAW_CHECK(renderer.set_texture_address_mode(sdlpp::texture_address_mode::clamp));
