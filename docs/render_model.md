@@ -1157,13 +1157,13 @@ SDL reports three render events (`SDL_events.h`):
 
 | Event | Meaning | Painter response |
 |---|---|---|
-| `SDL_EVENT_RENDER_TARGETS_RESET` | render targets lost their *contents* | the texture allocator's `on_targets_reset()`: every layer and canvas cleared and marked for redraw, so on-demand layers and on-demand canvases report it; layers drawn every frame are redrawn anyway; baked targets (`compose()`): owners must re-bake |
-| `SDL_EVENT_RENDER_DEVICE_RESET` | **all textures must be recreated** | re-upload every registered atlas; the texture allocator's `on_device_reset()` (§5.6): the pool destroyed, every layer and canvas texture recreated in place, cleared and marked for redraw; owners of game textures must re-create / re-bake |
+| `SDL_EVENT_RENDER_TARGETS_RESET` | render targets lost their *contents* | the texture allocator's `on_targets_reset()`: every layer and canvas cleared and marked for redraw, so on-demand layers and on-demand canvases report it; layers drawn every frame are redrawn anyway; baked targets (`compose()`): refilled by their restorers (`texture::on_lost`) |
+| `SDL_EVENT_RENDER_DEVICE_RESET` | **all textures must be recreated** | the texture allocator's `on_device_reset()` (§5.6): the pool destroyed, every layer and canvas texture recreated in place, cleared and marked for redraw; every registered atlas uploaded again from its producer; every game texture recreated in place and refilled by its producer or restorer |
 | `SDL_EVENT_RENDER_DEVICE_LOST` | device gone, unrecoverable | report and shut down cleanly |
 
 Device reset happens with D3D device loss and can happen on mobile (warlords has an
-Android build). The texture allocator has handled the two reset events since RM1; RM6 adds
-the rest. *Revised 2026-12-07 (R54):* the consequences below as first drafted kept every
+Android build). The texture allocator has handled the two reset events since RM1; RM6
+added the rest (built 2026-12-07; painter.md RM6 lists the commits). *Revised 2026-12-07 (R54):* the consequences below as first drafted kept every
 atlas's CPU pages and told game textures' owners through `on_textures_lost()`; instead
 each texture says how to rebuild it, and a policy decides what a loss costs. painter.md §3.9
 is the contract.
@@ -1997,7 +1997,7 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   rotation turns about the rectangle's centre. `crop`, an `insets`, leaves what remains in
   place. `fit::aspect` centres; `fit::centre` overflows a smaller rectangle. An invalid
   address draws nothing; an atlas that is not registered, or an index out of range, fails
-  ENFORCE. `register_atlas` stays public until `atlas_cache` exists (RM6 hides it). The
+  ENFORCE. `register_atlas` stays public until `atlas_cache` exists (RM6 left it so). The
   premultiplied tint (R49) is one helper shared with `draw_texture` and
   `draw_texture_quad`; `texture_draw_params` is unchanged.
 
@@ -2266,11 +2266,13 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   effects on part of a layer; transitions as wrapping compositors over the old scene's
   canvas, which the scene manager keeps until the transition ends. Exit: brix-style board
   rotation with no readback; a Doom-style melt between two scenes.
-- **RM6 — Atlas lifetime and device reset.** `register_atlas` internal; CPU pages kept;
-  handlers for the three render events; re-upload of atlases; the events call the texture
-  allocator's `on_targets_reset()` / `on_device_reset()`, so on-demand layers and canvases
-  need a redraw; `on_textures_lost()` for game-owned
-  textures. Exit: a forced device reset re-renders a KE frame pixel-identically.
+- **RM6 — Atlas lifetime and device reset.** Handlers for the three render events; the
+  events call the texture allocator's `on_targets_reset()` / `on_device_reset()`, so
+  on-demand layers and canvases need a redraw; atlases rebuilt by their producers and game
+  textures recreated in place, refilled by their producers or restorers; the texture loss
+  policy (R54, revised from "CPU pages kept" and `on_textures_lost()`). Exit: a forced
+  device reset re-renders a KE frame pixel-identically. *Done 2026-12-07* (painter.md RM6;
+  review fixes 2026-12-08).
 - **RM7 — Text.** Planned in its own document, [`font_plan.md`](font_plan.md) (phases A–D,
   milestones FM0–FM7). Drawing stays immediate, so decision P2 there holds: FM3's
   `draw_text` draws through `painter.hh` now and lands on the current layer once RM1 exists,

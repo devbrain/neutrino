@@ -941,7 +941,7 @@ was the batching. There is no depth to sort by and nothing left to build. Item 2
 (`draw_text` in `text/draw_text.hh`, not `painter.hh`) was done in FM3. FM6 and FM7 no longer
 wait for FM5.
 
-#### FM6 — Replacement and device reset (needs painter RM6 and `render_model.md` §8.2)
+#### FM6 — Replacement and device reset (needs `render_model.md` §8.2; painter RM6 built)
 
 Why: glyph atlases must survive the GPU losing its textures and the game swapping data
 sets, without games noticing.
@@ -957,7 +957,8 @@ sets, without games noticing.
    producer rebuilds its glyph atlas from the RGBA copy of its pages it already keeps for
    `render_text`, so text survives a device reset without FM6 (built: neutrino `670d3a5`;
    an indexed page is kept as it was, since its copy has lost the indices; tested for BIOS
-   and glyph-bank text, `test_texture_loss.cc`). When the growing atlas of FM4 step 2 lands,
+   and glyph-bank text, `test_texture_loss.cc`. `0a4e5b0` fixed the pages coming back
+   tinted by the last `render_text`: every texture made from an image now rests untinted). When the growing atlas of FM4 step 2 lands,
    its producer is the warm-up set plus the glyphs used so far.
 3. Tests: a forced device reset keeps BIOS, glyph-bank and TTF text pixel-identical; a
    forced replacement keeps addresses valid for code points that still exist.
@@ -988,7 +989,7 @@ Each item waits for a game that needs it.
 | FM3 | FM2 |
 | FM4 | FM3 (step 1 needs no engine changes); atlas growth for step 2 (FM4.7) |
 | FM5 | closed 2026-12-06 (no paint lists) |
-| FM6 | FM4; painter RM6 and replacement in place (`render_model.md` §8.2) |
+| FM6 | FM4; replacement in place (`render_model.md` §8.2); painter RM6 (built 2026-12-07) |
 | FM7 | FM3; painter RM3 (geometry) |
 
 Phase A depends on neither the painter nor the sprite plan, and can run in parallel with
