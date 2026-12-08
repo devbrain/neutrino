@@ -19,10 +19,11 @@ ke_console::ke_console()
 void ke_console::toggle() {
     m_open = !m_open;
     // Closing: the scene slides up, then unpins itself. Opening while it is still sliding up
-    // turns it back down: it is still pinned.
-    if (m_open && !m_pinned) {
-        m_pinned = true;
-        neutrino::pin_scene(std::make_unique <console_scene>(*this));
+    // turns it back down: it still shows the console.
+    if (m_open && m_scene == nullptr) {
+        auto scene = std::make_unique <console_scene>(*this);
+        m_scene = scene.get();
+        neutrino::pin_scene(std::move(scene));
     }
 }
 
@@ -31,11 +32,15 @@ console_scene::console_scene(ke_console& console)
       m_panel(declare_layer()) {
 }
 
+void console_scene::on_exit() {
+    m_console.scene_gone(this); // whichever way it left the slot
+}
+
 void console_scene::fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) {
     const float step = dt.count() / slide_seconds;
     m_slide = m_console.is_open() ? std::min(1.0f, m_slide + step) : std::max(0.0f, m_slide - step);
-    if (m_slide == 0.0f && !m_console.is_open() && m_console.is_pinned()) {
-        m_console.scene_gone();
+    if (m_slide == 0.0f && !m_console.is_open() && m_console.shown_by(this)) {
+        m_console.scene_gone(this);
         neutrino::unpin_scene(); // slid up: gone
     }
 }

@@ -16,8 +16,10 @@
 
 #include <neutrino/neutrino.hh>
 
-// What outlives the console scene: whether the console is open, and the toggle. Owned by the
-// application while the game's assets are published.
+class console_scene;
+
+// What outlives the console scene: whether the console is open, which scene shows it, and the
+// toggle. Owned by the application while the game's assets are published.
 class ke_console {
     public:
         ke_console();
@@ -28,15 +30,25 @@ class ke_console {
         /// Where the panel heads: down when open, up when closed.
         [[nodiscard]] bool is_open() const noexcept { return m_open; }
 
-        /// The scene, once slid up, asks to be unpinned.
-        void scene_gone() noexcept { m_pinned = false; }
-        [[nodiscard]] bool is_pinned() const noexcept { return m_pinned; }
+        /// Does @p scene show the console? Pinned, or its pin request on the way.
+        [[nodiscard]] bool shown_by(const console_scene* scene) const noexcept { return m_scene == scene; }
+
+        /// @p scene no longer shows the console: it has slid up and asked to be unpinned, or it
+        /// left the slot some other way (another scene pinned in its place). The console is
+        /// closed then. A scene that no longer shows it changes nothing: one that slid up and
+        /// left after ` had pinned the next.
+        void scene_gone(const console_scene* scene) noexcept {
+            if (m_scene == scene) {
+                m_scene = nullptr;
+                m_open = false;
+            }
+        }
 
     private:
         void toggle();
 
         bool m_open{false};
-        bool m_pinned{false}; ///< the scene is pinned, or its pin request is on the way
+        const console_scene* m_scene{nullptr}; ///< the scene showing the console; compared only
         neutrino::global_action m_toggle;
 };
 
@@ -50,6 +62,7 @@ class console_scene : public neutrino::base_scene {
         [[nodiscard]] neutrino::scene_flags flags() const override {
             return neutrino::scene_flags::pauses_below;
         }
+        void on_exit() override;
         void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
         void render() override;
 
