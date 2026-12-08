@@ -1065,11 +1065,12 @@ board's own render target (`game_board_painter::start_render` / `end_render`), w
 `present()` composites onto the screen.
 
 - **Laser** (`view::draw_laser`): five parallel 1-px lines, alpha `{128, 200, 255, 200,
-  128}` pulsed by `beam_func(seq)`, axis-aligned only. Here: one geometry strip with
-  per-vertex alpha (edge → centre → edge) — smoother, one call instead of five, and
-  diagonal beams for free (RM3).
+  128}` pulsed by `beam_func(seq)`, axis-aligned only. Here: one `draw_line` of width 5 with
+  an alpha `width_gradient` (edge → centre → edge) — smoother, one call instead of five, and
+  diagonal beams for free (RM3, R58).
 - **Cursor** (`game_board_painter::draw_cursor`): three rect outlines with phase-shifted
-  pulsing alpha → three outline calls after the lasers.
+  pulsing alpha → one `draw_rect(r, line_params)` of width 3 whose `width_gradient` runs
+  from the outside in (R58).
 - **Board rotation**: renders the board, `SDL_RenderReadPixels` → surface → new texture,
   then `rotor.cc`'s `rotate_texture` projects a 3-D-rotated quad. The board already is a
   target, so the readback is unnecessary. Here: the board is a layer with a `rotate_3d`
@@ -2150,6 +2151,54 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   drop, what to roll back) was a policy of its own with its own gaps. Considered: ending the
   application only for `fixed_update` and `render`, keeping the rest contained; keeping
   `global_action` callbacks contained.
+- **R58 — Geometry, lines and curves** (2026-12-08; RM3, painter.md §2.17).
+  - **Triangles.** `draw_geometry` draws triangles of vertices `{position, color, uv}`, with
+    the same 8-bit `color` every other call takes. They are drawn untextured, with an atlas
+    picture, or with a texture:
+    - a picture: uv 0..1 over the picture; outside that range fails ENFORCE;
+    - a texture: uv 0..1 over the whole texture, clamped or repeated. A repeat the renderer
+      cannot do is drawn clamped, logged and counted.
+  - **Lines.** How a line is drawn is a `line_params` value passed with each call, as
+    `quad_params` is to `draw_picture`. It carries:
+    - its `width`;
+    - a `width_gradient` (edge to edge) and a `length_gradient` (first point to last):
+      colours spread evenly, the two multiplied;
+    - its `ends`: flat, extended or round;
+    - its `corners`: sharp, cut or round, with sharp ones narrower than `cut_angle`
+      degrees drawn cut.
+
+    `draw_line`, `draw_polyline` and `draw_rect` draw it, and the scene's `line_style`
+    dashes and dots it. Points name pixels, as in `draw_line`: the centre line runs through
+    pixel centres, while fills and geometry are continuous.
+  - **Curves and fills.** Curves are functions returning points flattened to a tolerance:
+    quadratic and cubic Bézier, centripetal Catmull-Rom, arc and ellipse. `fill_polygon`
+    fills a simple polygon and fails ENFORCE on a self-crossing one.
+  - **Existing calls.** `draw_line_thick` draws through `line_params` with round ends on the
+    GPU instead of a brush on the CPU. One-pixel lines, anti-aliased lines and circles keep
+    sdlpp's pixel-exact drawing.
+
+  *Why:* the brix beam and cursor are each a colour profile across a line. One value covers
+  both, at any angle, in one draw call. The vertex takes the colour every other call takes,
+  and one rule dashes every line.
+
+  *Considered:*
+  - a float vertex laid out as `SDL_Vertex` (no copy, but a second colour type);
+  - uv in pixels;
+  - no pictures until meshes (RM4);
+  - a path builder with any fills (needs a tessellator);
+  - one call per shape;
+  - a minimal `line_params` (no ends or corners), or one with soft edges;
+  - a dash pattern in `line_params`;
+  - continuous coordinates for wide lines (fills and outlines agree, but a width-1 line
+    misses `draw_line`'s row);
+  - the names `stroke` (PostScript, SVG, canvas; unclear to many game programmers) and `pen`
+    (Qt, GDI; there the painter holds the pen, here it is passed with each call);
+  - SVG's words for the fields: `cap` (butt, square, round), `join` (miter, bevel, round),
+    `miter_limit` (spike length in widths), colour stops at positions along the length;
+    graphics jargon, unclear to many. The limit is an angle now, what one sees, and an
+    uneven gradient repeats a colour instead of placing stops;
+  - every wide shape on the GPU;
+  - self-crossing polygons left unchecked.
 
 **Proposed, not yet agreed:**
 
@@ -2308,7 +2357,9 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   outside `src/` calls SDL_Renderer.
 - **RM3 — Geometry and primitives.** Public `draw_geometry` (textured triangles,
   per-vertex colour); thick and gradient lines, curves. Exit: a brix-style beam and cursor
-  demo.
+  demo. *Designed 2026-12-08* (R58; painter.md §2.17 and RM3): wide lines (`line_params`) with
+  width and length gradients, ends and corners; curves as point functions; `fill_polygon`;
+  the exit is drawing tutorial 13.
 - **RM4 — Meshes and effects.** Port `sprite_mesh` (as `mesh`) + `mesh_effect`s from
   lib_sdlpp simplex with the changes in §6; `draw_mesh` on atlas pictures and textures.
   Exit: each effect has a pixel test; subdivided `rotate_3d` shows no seam.

@@ -28,6 +28,7 @@ is in [`render_model.md`](render_model.md). Where the files live: [`video_module
    - [2.14 Inspection](#214-inspection)
    - [2.15 Errors](#215-errors)
    - [2.16 Below the painter](#216-below-the-painter)
+   - [2.17 Geometry, lines and curves](#217-geometry-lines-and-curves)
 3. [Internals](#3-internals)
    - [3.1 Data](#31-data)
    - [3.2 A frame](#32-a-frame)
@@ -942,7 +943,8 @@ canvases can be dumped with `texture::to_image()`.
   - `set_compositor` with an empty compositor, or inside the scene's own compositor;
   - a diagonal flip, a non-finite rotation or opacity, or a negative or non-finite scale
     in the style of a layer being drawn;
-  - `pop_scene` or `replace_scene` with no scene below the pinned scene.
+  - `pop_scene` or `replace_scene` with no scene below the pinned scene;
+  - the argument checks of geometry, lines, fills and curves (§2.17).
 - **Silent no-op:** an invalid address ("no picture"); drawing into a layer or canvas whose
   texture could not be made (§3.6), counted once, when the texture is refused.
 - **Wrong arguments throw**, as today: a non-finite or non-positive scale, a non-finite
@@ -957,13 +959,156 @@ canvases can be dumped with `texture::to_image()`.
 
 Still public, built on the same painter:
 
-- **`draw_geometry`** — textured triangles with per-vertex colour; every other draw can be
-  expressed with it (RM3).
+- **`draw_geometry`, wide lines and curves** — triangles with per-vertex colour, untextured or
+  showing a picture or a texture; every other draw can be expressed with them (§2.17, RM3).
 - **Meshes and effects** — `draw_mesh` on atlas pictures, layer textures and canvases (§4.2,
   RM4).
 - **Text** — `draw_text(point, std::string_view, const font&, const text_params& = {})` and
   the wrapped `rect` form, drawn immediately on the current layer; planned in
   [`font_plan.md`](font_plan.md) (RM7).
+
+### 2.17 Geometry, lines and curves
+
+RM3, designed 2026-12-08 (render_model.md R58). Three headers in `video/painter/`. What
+draws goes through the painter like every other draw: the painter state's blend, clip and
+target; ENFORCE with no scene current; what only SDL can reject logged and counted (§2.15).
+
+**Triangles** (`draw_geometry.hh`):
+
+```cpp
+struct uv_pos { float u{}; float v{}; };       // 0..1 across the picture or the texture
+struct vertex {
+    render_pos position;                        // render space; a whole number is a pixel's corner
+    color      color{colors::white};            // multiplies the texture; untextured, the colour
+    uv_pos     uv{};                            // unused untextured
+};
+enum class uv_wrap : std::uint8_t { clamp, repeat };
+
+void draw_geometry(std::span<const vertex> vertices, std::span<const int> indices = {});
+void draw_geometry(std::span<const vertex> vertices, std::span<const int> indices,
+                   atlas_address picture);
+void draw_geometry(std::span<const vertex> vertices, std::span<const int> indices,
+                   const texture& source, uv_wrap wrap = uv_wrap::clamp);
+```
+
+- Coordinates are continuous, as for `draw_rect_fill`: a pixel is drawn when its centre is
+  inside a triangle, so the vertices (x, y), (x + w, y), (x + w, y + h), (x, y + h) cover the
+  pixels of `draw_rect_fill(rect{x, y, w, h})`. Under `pixel_snap::logical` every position is
+  rounded to a whole logical pixel, as `draw_texture_quad`'s corners are.
+- With no indices the vertices are taken in threes; otherwise every three indices make a
+  triangle. No vertices draw nothing.
+- Untextured, the vertex colours are the colours, interpolated across each triangle; the
+  draw colour is not read.
+- **An atlas picture:** uv 0..1 spans the picture, wherever its atlas put it; its page and
+  placement are resolved at the call. A uv outside 0..1 fails ENFORCE: it would show the
+  picture's neighbours on the page. An invalid address draws nothing; an unknown atlas or
+  index fails ENFORCE, as in §2.13.
+- **A texture** — a layer's, a canvas, one of the game's own: uv 0..1 spans the whole
+  texture. `clamp` holds the edge texels beyond it, `repeat` tiles it. A renderer that cannot
+  wrap a texture whose width or height is not a power of two (SDL's `texture_wrapping`
+  property false) draws it clamped; that draw is logged, rate-limited per call site, and
+  counted in `draw_failure_count()`. Drawing a layer's or a canvas's texture into itself fails
+  ENFORCE (§2.15).
+- The vertex colour multiplies the texel. On a premultiplied source (layers and canvases,
+  §2.8) it is premultiplied first, by the helper `tint` uses.
+- ENFORCE: with no indices, a vertex count that is not a multiple of three; an index count
+  that is not; an index out of range; a non-finite position or uv.
+
+**Lines** (`lines.hh`):
+
+```cpp
+enum class line_end    : std::uint8_t { flat, extended, round };
+enum class line_corner : std::uint8_t { sharp, cut, round };
+struct line_params {
+    float              width{1.0f};
+    std::vector<color> width_gradient;          // edge to edge, spread evenly
+    std::vector<color> length_gradient;         // first point to last, spread evenly
+    line_end           ends{line_end::flat};
+    line_corner        corners{line_corner::sharp};
+    float              cut_angle{29.0f};        // degrees; sharp corners narrower are cut
+};
+enum class closed : bool { no, yes };
+
+void draw_line(point a, point b, const line_params& p);                                  // + render_pos form
+void draw_polyline(std::span<const point> points, const line_params& p, closed = closed::no); // + render_pos form
+void draw_rect(const rect& r, const line_params& p);
+void fill_polygon(std::span<const render_pos> points);                                   // the draw colour; + point form
+void fill_polygon(std::span<const render_pos> points, const color& c);                   // + point form
+```
+
+`line_params` says how a line is drawn and is passed with each call, as `quad_params` is to
+`draw_picture`; the pattern (solid, dashed, dotted) is the scene's `line_style` (§2.4).
+
+- **Points name pixels**, int and float alike, as in `draw_line` and SDL: the point (x, y)
+  is the pixel whose top-left corner it is, and the centre line runs through pixel centres,
+  (x + 0.5, y + 0.5). A line of width 1 covers the pixels the one-pixel `draw_line` covers,
+  and odd widths are crisp: a line of width 5 along row y covers rows y − 2 … y + 2. Fills are
+  continuous, like `draw_geometry`, so a 1-px outline drawn on the points of a fill lies on
+  its left and top edge pixels and just outside its right and bottom ones. Under
+  `pixel_snap::logical` the points are rounded before the line is built, so its width stays
+  exact.
+- **Colour.** Both gradients are colours spread evenly and interpolated between; one colour
+  is a solid line.
+  - `width_gradient` runs from the left edge to the right edge, as seen walking from the
+    first point to the last on screen.
+  - `length_gradient` runs over the whole length; a closed polyline's comes back round to
+    its first point.
+  - Spacing is even; a colour given more than once holds over more of the line:
+    `{red, red, red, clear}` fades only in the last third.
+  - Given both, they multiply per channel: an alpha profile across the width, a colour ramp
+    along the length. Given neither, the draw colour.
+- **Ends** of an open polyline and of every dash: `flat` at the end point; `extended` goes on
+  half the width past it, square; `round` adds a half disc. **Corners** of a polyline:
+  `sharp`, the edges meet in a point; `cut`, the point is cut off flat; `round`. A sharp
+  corner narrower than `cut_angle` degrees is drawn cut, so narrow angles make no long
+  spikes; the default, 29°, is SVG's miter limit of 4. Round ends and corners are flattened
+  to the curves' default tolerance, 0.25 px.
+- **Pattern:** the scene's `line_style` (§2.4) applies, as it does to the one-pixel
+  `draw_line`. Dashed, the centre line is cut into dashes of `dash` and gaps of `gap` pixels,
+  counted along the whole polyline and across its corners; each dash has the line's ends,
+  and a corner inside a dash keeps the line's corners. Dotted, a dot as wide as the line
+  every `spacing` pixels: a square, or a disc with round ends.
+- `draw_line(a, b, p)` is `draw_polyline` over {a, b}. `draw_rect(r, p)` draws along the
+  border pixels of `r` — those `draw_rect(r)` draws — closed and clockwise, so
+  `width_gradient` runs from the outside in; a wider line grows to both sides. A polyline of
+  fewer than two distinct points draws nothing; repeated points in a row count once.
+- Each call is one draw: all its triangles, dashes included, reach SDL in one geometry call.
+- `fill_polygon` fills a simple polygon of either winding, by ear clipping; a convex one is a
+  fan. A self-crossing polygon fails ENFORCE: its edges are checked on every call, O(n²) like
+  the clipping (a 200-point ellipse is about 20 000 segment tests); convex polygons skip
+  both. Fewer than three points, or no area, draw nothing. Gradients and textures are
+  `draw_geometry`'s.
+- ENFORCE: a non-positive or non-finite width, a `cut_angle` outside 0..180 or non-finite, a
+  non-finite point, an unknown end or corner.
+- `draw_line_thick` keeps its calls and draws through `line_params` with round ends on the
+  GPU; it swept a round brush on the CPU, a pixel at a time, before. Its pixels differ
+  slightly. One-pixel lines, anti-aliased lines and circles keep sdlpp's pixel-exact
+  drawing.
+
+**Curves** (`curves.hh`) are functions returning points. They draw nothing and need no
+scene; the points are drawn with `draw_polyline` or filled with `fill_polygon`.
+
+```cpp
+std::vector<render_pos> quadratic_bezier(render_pos p0, render_pos c, render_pos p1, float tolerance = 0.25f);
+std::vector<render_pos> cubic_bezier(render_pos p0, render_pos c0, render_pos c1, render_pos p1,
+                                     float tolerance = 0.25f);
+std::vector<render_pos> catmull_rom(std::span<const render_pos> through, closed = closed::no,
+                                    float tolerance = 0.25f);
+std::vector<render_pos> arc(render_pos centre, float radius, float from_degrees, float to_degrees,
+                            float tolerance = 0.25f);
+std::vector<render_pos> ellipse(render_pos centre, float rx, float ry, float tolerance = 0.25f);
+```
+
+- `tolerance` is the furthest, in pixels, the straight segments between the points stray
+  from the true curve.
+- The end points are included. An ellipse is closed and its first point is not repeated:
+  `draw_polyline(…, closed::yes)` or `fill_polygon`.
+- `catmull_rom` passes through every point; it is centripetal, so close points make no cusps
+  or loops. Closed, it joins the last point to the first.
+- Angles are degrees clockwise from +x on screen, as rotations are; `arc` runs from
+  `from_degrees` to `to_degrees`, clockwise when `to_degrees` is the larger.
+- ENFORCE: a non-finite point or angle, a non-positive or non-finite tolerance, a negative
+  radius.
 
 ---
 
@@ -2103,8 +2248,27 @@ blended pixels; nothing outside `src/` calls SDL_Renderer.
 ### RM3 — Geometry and primitives
 
 Public `draw_geometry` (textured triangles, per-vertex colour); thick and gradient lines,
-curves. *Exit:* a brix-style beam (one strip with per-vertex alpha instead of five lines)
-and cursor demo.
+curves. *Designed 2026-12-08* (§2.17, render_model.md R58). Steps, each green and committed
+on its own:
+
+1. *Triangles* — `vertex`, `uv_pos`, `uv_wrap`, `draw_geometry` with its three sources and
+   its checks. Tests: each source, a premultiplied source, snapping, a picture's uv bounds,
+   a repeat the renderer cannot do counted.
+2. *Lines* — `line_params` with `draw_line`, `draw_polyline` and `draw_rect`; the width and
+   length gradients, ends, corners, the `line_style` patterns; `draw_line_thick` through them. Pixel tests:
+   a width-1 line against `draw_line`, a width-5 beam against five lines, the cursor against
+   three rectangles, each end and corner, `cut_angle`, dashes across a corner.
+3. *Curves and fills* — the five curve functions, tested against the exact curves for the
+   tolerance; `fill_polygon` (the convex fan, ear clipping, the crossing check).
+4. *Exit* — drawing tutorial 13 and its page: a brix-style board with pulsing beams
+   (horizontal, vertical, diagonal), each one `draw_line` with an alpha `width_gradient`; the 3-px
+   cursor as one `draw_rect`; a Bézier and a filled polygon. The page opens with the theory
+   (triangles and the fill rule, strips, ends and corners, flattening), its mechanics and the
+   engine side. Checked in a real window.
+
+*Exit:* a brix-style beam (one `draw_line` with an alpha `width_gradient` instead of five
+lines, diagonal too) and cursor (one `draw_rect` with `line_params` instead of three) demo:
+drawing tutorial 13.
 
 ### RM4 — Meshes and effects
 
