@@ -2158,6 +2158,11 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     - a picture: uv 0..1 over the picture; outside that range fails ENFORCE;
     - a texture: uv 0..1 over the whole texture, clamped or repeated. A repeat the renderer
       cannot do is drawn clamped, logged and counted.
+
+    Without indices the vertices are taken in threes; with them every three indices make a
+    triangle, so indices given and none of them draw nothing. Each form is its own
+    overload. SDL's software renderer draws a one-colour axis-aligned rectangle through a
+    shortcut with three defects (painter.md §2.17); they are accepted.
   - **Lines.** How a line is drawn is a `line_params` value passed with each call, as
     `quad_params` is to `draw_picture`. It carries:
     - its `width`;
@@ -2198,7 +2203,11 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     graphics jargon, unclear to many. The limit is an angle now, what one sees, and an
     uneven gradient repeats a colour instead of placing stops;
   - every wide shape on the GPU;
-  - self-crossing polygons left unchecked.
+  - self-crossing polygons left unchecked;
+  - one `indices` parameter, empty meaning none: a mesh whose triangles were all culled
+    would draw its vertices in threes;
+  - fixing SDL's software shortcut (upstream, with a patch carried until a release), or
+    putting the texture's colour back in neutrino after each geometry draw.
 
 **Proposed, not yet agreed:**
 

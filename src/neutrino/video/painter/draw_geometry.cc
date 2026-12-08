@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -35,21 +36,32 @@ namespace neutrino {
     }
 
     namespace {
+        // The triangles of a call: the vertices in threes, or every three indices.
+        struct triangles {
+            std::span <const vertex> vertices;
+            std::optional <std::span <const int>> indices; // none: the vertices in threes
+
+            // Nothing to draw: no vertices, or indices given and none of them.
+            [[nodiscard]] bool none() const noexcept {
+                return indices ? indices->empty() : vertices.empty();
+            }
+        };
+
         // ENFORCE: the triangles are well formed, whatever they show.
-        void check_triangles(std::span <const vertex> vertices, std::span <const int> indices) {
-            if (indices.empty()) {
-                ENFORCE(vertices.size() % 3 == 0,
-                        "draw_geometry: with no indices, the vertex count must be a multiple of three:",
-                        vertices.size());
+        void check_triangles(const triangles& t) {
+            if (!t.indices) {
+                ENFORCE(t.vertices.size() % 3 == 0,
+                        "draw_geometry: without indices, the vertex count must be a multiple of three:",
+                        t.vertices.size());
             } else {
-                ENFORCE(indices.size() % 3 == 0, "draw_geometry: the index count must be a multiple of three:",
-                        indices.size());
-                for (const int i : indices) {
-                    ENFORCE(i >= 0 && static_cast <std::size_t>(i) < vertices.size(),
-                            "draw_geometry: index", i, "is out of range for", vertices.size(), "vertices");
+                ENFORCE(t.indices->size() % 3 == 0, "draw_geometry: the index count must be a multiple of three:",
+                        t.indices->size());
+                for (const int i : *t.indices) {
+                    ENFORCE(i >= 0 && static_cast <std::size_t>(i) < t.vertices.size(),
+                            "draw_geometry: index", i, "is out of range for", t.vertices.size(), "vertices");
                 }
             }
-            for (const vertex& v : vertices) {
+            for (const vertex& v : t.vertices) {
                 ENFORCE(std::isfinite(v.position.x) && std::isfinite(v.position.y),
                         "draw_geometry: a vertex position is not finite");
                 ENFORCE(std::isfinite(v.uv.u) && std::isfinite(v.uv.v), "draw_geometry: a vertex uv is not finite");
@@ -82,8 +94,8 @@ namespace neutrino {
         }
 
         // The renderer's texture address mode is shared state, read by every geometry draw;
-        // SDL's default, auto, repeats where a uv leaves 0..1. Set for one draw, and the mode
-        // found is put back.
+        // SDL's default, automatic, repeats where a uv leaves 0..1. Set for one draw, and the
+        // mode found is put back.
         class address_mode_scope {
             public:
                 address_mode_scope(sdlpp::renderer& renderer, sdlpp::texture_address_mode mode)
@@ -105,78 +117,103 @@ namespace neutrino {
 
         [[nodiscard]] sdlpp::expected <void, std::string> submit(const sdlpp::texture* source,
                                                                std::span <const sdlpp::vertex> vertices,
-                                                               std::span <const int> indices) {
+                                                               std::optional <std::span <const int>> indices) {
             auto& renderer = get_renderer();
             if (source == nullptr) {
-                return indices.empty() ? renderer.render_geometry(vertices) : renderer.render_geometry(vertices, indices);
+                return indices ? renderer.render_geometry(vertices, *indices) : renderer.render_geometry(vertices);
             }
-            return indices.empty() ? renderer.render_geometry(*source, vertices)
-                                   : renderer.render_geometry(*source, vertices, indices);
+            return indices ? renderer.render_geometry(*source, vertices, *indices)
+                           : renderer.render_geometry(*source, vertices);
         }
+
+        void draw_untextured(const triangles& t) {
+            require_scene();
+            check_triangles(t);
+            if (t.none() || !target_draws()) {
+                return;
+            }
+            const auto sdl_vertices = converted(t.vertices, alpha_mode::straight,
+                                                [](uv_pos) { return sdlpp::uv_pos{}; });
+            // The draw colour is set too, from the painter state, so nothing is left from an earlier
+            // call; the vertices' colours are what is drawn.
+            (void) paint(painter().draw_color);
+            DRAW_CHECK(submit(nullptr, sdl_vertices, t.indices));
+        }
+
+        void draw_picture_geometry(const triangles& t, atlas_address picture) {
+            require_scene();
+            check_triangles(t);
+            for (const vertex& v : t.vertices) {
+                ENFORCE(v.uv.u >= 0.0f && v.uv.u <= 1.0f && v.uv.v >= 0.0f && v.uv.v <= 1.0f,
+                        "draw_geometry: a picture's uv must be within 0..1, outside it shows its neighbours:", v.uv.u,
+                        v.uv.v);
+            }
+            if (!picture.atlas.valid()) {
+                return; // no picture
+            }
+            const auto [page, place] = require_texture_registry().get(picture.atlas, picture.picture_idx);
+            if (t.none() || !target_draws()) {
+                return;
+            }
+            const dim page_size = page.size();
+            const float page_w = static_cast <float>(page_size.width);
+            const float page_h = static_cast <float>(page_size.height);
+            const auto sdl_vertices = converted(t.vertices, page.alpha_mode(), [&](uv_pos uv) {
+                return sdlpp::uv_pos{(static_cast <float>(place.x) + uv.u * static_cast <float>(place.w)) / page_w,
+                                     (static_cast <float>(place.y) + uv.v * static_cast <float>(place.h)) / page_h};
+            });
+            blend_source(page);
+            const address_mode_scope address(get_renderer(), sdlpp::texture_address_mode::clamp);
+            DRAW_CHECK(submit(&drawable(page), sdl_vertices, t.indices));
+        }
+
+        void draw_texture_geometry(const triangles& t, const texture& source, uv_wrap wrap) {
+            require_scene();
+            ENFORCE(wrap == uv_wrap::clamp || wrap == uv_wrap::repeat, "unknown uv_wrap", static_cast <int>(wrap));
+            check_triangles(t);
+            require_not_target(source, "draw_geometry");
+            if (t.none() || !target_draws()) {
+                return;
+            }
+            const auto sdl_vertices = converted(t.vertices, source.alpha_mode(), [](uv_pos uv) {
+                return sdlpp::uv_pos{uv.u, uv.v};
+            });
+            auto& renderer = get_renderer();
+            if (wrap == uv_wrap::repeat
+                && repeat_drawn_clamped(t.vertices, source.size(), renderer.can_wrap_npot_textures().value_or(false))) {
+                DRAW_CHECK(sdlpp::expected <void, std::string>{sdlpp::make_unexpectedf(
+                    "draw_geometry: the renderer cannot repeat a texture side that is not a power of two; "
+                    "it is clamped there")});
+            }
+            blend_source(source);
+            const address_mode_scope address(renderer, wrap == uv_wrap::repeat ? sdlpp::texture_address_mode::wrap
+                                                                                : sdlpp::texture_address_mode::clamp);
+            DRAW_CHECK(submit(&drawable(source), sdl_vertices, t.indices));
+        }
+    }
+
+    void draw_geometry(std::span <const vertex> vertices) {
+        draw_untextured({vertices, std::nullopt});
     }
 
     void draw_geometry(std::span <const vertex> vertices, std::span <const int> indices) {
-        require_scene();
-        check_triangles(vertices, indices);
-        if (vertices.empty() || !target_draws()) {
-            return;
-        }
-        const auto sdl_vertices = converted(vertices, alpha_mode::straight, [](uv_pos) { return sdlpp::uv_pos{}; });
-        // The draw colour is set too, from the painter state, so nothing is left from an earlier
-        // call; the vertices' colours are what is drawn.
-        (void) paint(painter().draw_color);
-        DRAW_CHECK(submit(nullptr, sdl_vertices, indices));
+        draw_untextured({vertices, indices});
+    }
+
+    void draw_geometry(std::span <const vertex> vertices, atlas_address picture) {
+        draw_picture_geometry({vertices, std::nullopt}, picture);
     }
 
     void draw_geometry(std::span <const vertex> vertices, std::span <const int> indices, atlas_address picture) {
-        require_scene();
-        check_triangles(vertices, indices);
-        for (const vertex& v : vertices) {
-            ENFORCE(v.uv.u >= 0.0f && v.uv.u <= 1.0f && v.uv.v >= 0.0f && v.uv.v <= 1.0f,
-                    "draw_geometry: a picture's uv must be within 0..1, outside it shows its neighbours:", v.uv.u,
-                    v.uv.v);
-        }
-        if (!picture.atlas.valid()) {
-            return; // no picture
-        }
-        const auto [page, place] = require_texture_registry().get(picture.atlas, picture.picture_idx);
-        if (vertices.empty() || !target_draws()) {
-            return;
-        }
-        const dim page_size = page.size();
-        const float page_w = static_cast <float>(page_size.width);
-        const float page_h = static_cast <float>(page_size.height);
-        const auto sdl_vertices = converted(vertices, page.alpha_mode(), [&](uv_pos uv) {
-            return sdlpp::uv_pos{(static_cast <float>(place.x) + uv.u * static_cast <float>(place.w)) / page_w,
-                                 (static_cast <float>(place.y) + uv.v * static_cast <float>(place.h)) / page_h};
-        });
-        blend_source(page);
-        const address_mode_scope address(get_renderer(), sdlpp::texture_address_mode::clamp);
-        DRAW_CHECK(submit(&drawable(page), sdl_vertices, indices));
+        draw_picture_geometry({vertices, indices}, picture);
+    }
+
+    void draw_geometry(std::span <const vertex> vertices, const texture& source, uv_wrap wrap) {
+        draw_texture_geometry({vertices, std::nullopt}, source, wrap);
     }
 
     void draw_geometry(std::span <const vertex> vertices, std::span <const int> indices, const texture& source,
                        uv_wrap wrap) {
-        require_scene();
-        ENFORCE(wrap == uv_wrap::clamp || wrap == uv_wrap::repeat, "unknown uv_wrap", static_cast <int>(wrap));
-        check_triangles(vertices, indices);
-        require_not_target(source, "draw_geometry");
-        if (vertices.empty() || !target_draws()) {
-            return;
-        }
-        const auto sdl_vertices = converted(vertices, source.alpha_mode(), [](uv_pos uv) {
-            return sdlpp::uv_pos{uv.u, uv.v};
-        });
-        auto& renderer = get_renderer();
-        if (wrap == uv_wrap::repeat
-            && repeat_drawn_clamped(vertices, source.size(), renderer.can_wrap_npot_textures().value_or(false))) {
-            DRAW_CHECK(sdlpp::expected <void, std::string>{sdlpp::make_unexpectedf(
-                "draw_geometry: the renderer cannot repeat a texture side that is not a power of two; "
-                "it is clamped there")});
-        }
-        blend_source(source);
-        const address_mode_scope address(renderer, wrap == uv_wrap::repeat ? sdlpp::texture_address_mode::wrap
-                                                                            : sdlpp::texture_address_mode::clamp);
-        DRAW_CHECK(submit(&drawable(source), sdl_vertices, indices));
+        draw_texture_geometry({vertices, indices}, source, wrap);
     }
 }

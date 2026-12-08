@@ -55,32 +55,43 @@ namespace neutrino {
     };
 
     /**
-     * @brief Draw untextured triangles in their corners' colours, interpolated; the draw colour
-     *        is not read.
-     *
-     * With no @p indices the vertices are taken in threes; otherwise every three indices make a
-     * triangle. No vertices draw nothing.
-     * @throws with no indices, when the vertex count is not a multiple of three; when the index
-     *         count is not one, or an index is out of range; when a position or uv is not finite.
+     * @brief Draw untextured triangles, the vertices taken in threes, in their corners'
+     *        colours, interpolated; the draw colour is not read. No vertices draw nothing.
+     * @throws when the vertex count is not a multiple of three, or a position or uv is not
+     *         finite.
      */
-    NEUTRINO_EXPORT void draw_geometry(std::span <const vertex> vertices, std::span <const int> indices = {});
+    NEUTRINO_EXPORT void draw_geometry(std::span <const vertex> vertices);
 
     /**
-     * @brief Draw triangles showing @p picture, a picture of a registered atlas: uv 0..1 spans the
-     *        picture, wherever its atlas put it. Each vertex's colour multiplies it.
+     * @brief Draw untextured triangles, every three @p indices making one; as the form without
+     *        indices otherwise. No indices draw nothing, whatever the vertices: a mesh whose
+     *        triangles were all culled draws nothing.
+     * @throws when the index count is not a multiple of three, an index is out of range, or a
+     *         position or uv is not finite.
+     */
+    NEUTRINO_EXPORT void draw_geometry(std::span <const vertex> vertices, std::span <const int> indices);
+
+    /**
+     * @brief Draw triangles, the vertices taken in threes, showing @p picture, a picture of a
+     *        registered atlas: uv 0..1 spans the picture, wherever its atlas put it. Each
+     *        vertex's colour multiplies it.
      *
      * An invalid address (an atlas_id never minted) is "no picture" and draws nothing.
      * @throws as the untextured form, and when a uv is outside 0..1 (it would show the picture's
      *         neighbours on its page), the atlas is not registered or the index is out of range.
      */
+    NEUTRINO_EXPORT void draw_geometry(std::span <const vertex> vertices, atlas_address picture);
+
+    /// @brief draw_geometry(vertices, picture) with every three @p indices making a triangle;
+    ///        no indices draw nothing.
     NEUTRINO_EXPORT void draw_geometry(std::span <const vertex> vertices, std::span <const int> indices,
                                        atlas_address picture);
 
     /**
-     * @brief Draw triangles showing @p source, a texture: a layer's, a canvas, one of the game's
-     *        own. uv 0..1 spans the whole texture; beyond it @p wrap says what is shown. Each
-     *        vertex's colour multiplies it; on a premultiplied source (layers, canvases) the
-     *        colour is premultiplied first.
+     * @brief Draw triangles, the vertices taken in threes, showing @p source, a texture: a
+     *        layer's, a canvas, one of the game's own. uv 0..1 spans the whole texture; beyond
+     *        it @p wrap says what is shown. Each vertex's colour multiplies it; on a
+     *        premultiplied source (layers, canvases) the colour is premultiplied first.
      *
      * A renderer that cannot repeat a texture whose width or height is not a power of two clamps
      * it along each such side; a draw whose uv leave 0..1 along such a side is logged,
@@ -88,6 +99,11 @@ namespace neutrino {
      * @throws as the untextured form, and when @p source is the texture being drawn into or
      *         @p wrap is not a uv_wrap.
      */
+    NEUTRINO_EXPORT void draw_geometry(std::span <const vertex> vertices, const texture& source,
+                                       uv_wrap wrap = uv_wrap::clamp);
+
+    /// @brief draw_geometry(vertices, source, wrap) with every three @p indices making a
+    ///        triangle; no indices draw nothing.
     NEUTRINO_EXPORT void draw_geometry(std::span <const vertex> vertices, std::span <const int> indices,
                                        const texture& source, uv_wrap wrap = uv_wrap::clamp);
 }

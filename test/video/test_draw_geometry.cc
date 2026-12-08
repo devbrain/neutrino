@@ -244,7 +244,9 @@ TEST_SUITE("neutrino::video::draw_geometry") {
 
         const image by_picture = drawn([&] { draw_picture(point{8, 8}, third); });
         const image by_geometry = drawn([&] { draw_geometry(quad({8.0f, 8.0f, 5.0f, 2.0f}), quad_indices, third); });
+        const image listed = drawn([&] { draw_geometry(quad_list({8.0f, 8.0f, 5.0f, 2.0f}, colors::white), third); });
         CHECK(same_frames(by_picture, by_geometry));
+        CHECK(same_frames(by_picture, listed));
 
         SUBCASE("a part of it") {
             const image part = drawn([&] {
@@ -276,13 +278,13 @@ TEST_SUITE("neutrino::video::draw_geometry") {
                                               vertex{{16.0f, 0.0f}, colors::white, {2.0f, 0.0f}},
                                               vertex{{0.0f, 16.0f}, colors::white, {0.0f, 2.0f}}};
 
-        const image clamped = drawn([&] { draw_geometry(triangle, {}, source); });
+        const image clamped = drawn([&] { draw_geometry(triangle, source); });
         CHECK(same_rgb(at(clamped, 1, 1), pixel_of(0, 0)));
         CHECK(same_rgb(at(clamped, 6, 1), pixel_of(1, 0)));
         CHECK(same_rgb(at(clamped, 10, 1), pixel_of(1, 0)));
         CHECK(same_rgb(at(clamped, 1, 10), pixel_of(0, 1)));
 
-        const image repeated = drawn([&] { draw_geometry(triangle, {}, source, uv_wrap::repeat); });
+        const image repeated = drawn([&] { draw_geometry(triangle, source, uv_wrap::repeat); });
         CHECK(same_rgb(at(repeated, 1, 1), pixel_of(0, 0)));
         CHECK(same_rgb(at(repeated, 6, 1), pixel_of(1, 0)));
         CHECK(same_rgb(at(repeated, 10, 1), pixel_of(0, 0)));
@@ -299,16 +301,17 @@ TEST_SUITE("neutrino::video::draw_geometry") {
                 REQUIRE(m.has_value());
                 return *m;
             };
-            // SDL's default (auto, unnamed by sdlpp), then a mode set by someone else.
+            // SDL's default, automatic, then a mode set by someone else.
             const auto found = mode();
-            draw_geometry(triangle, {}, source);
-            draw_geometry(triangle, {}, source, uv_wrap::repeat);
+            CHECK(found == std::pair{sdlpp::texture_address_mode::automatic, sdlpp::texture_address_mode::automatic});
+            draw_geometry(triangle, source);
+            draw_geometry(triangle, source, uv_wrap::repeat);
             draw_geometry(quad({4.0f, 4.0f, 2.0f, 2.0f}), quad_indices, picture);
             CHECK(mode() == found);
 
             constexpr auto wrapped = std::pair{sdlpp::texture_address_mode::wrap, sdlpp::texture_address_mode::wrap};
             REQUIRE(renderer.set_texture_address_mode(sdlpp::texture_address_mode::wrap));
-            draw_geometry(triangle, {}, source);
+            draw_geometry(triangle, source);
             CHECK(mode() == wrapped);
             draw_geometry(quad({4.0f, 4.0f, 2.0f, 2.0f}), quad_indices, picture);
             CHECK(mode() == wrapped);
@@ -317,7 +320,7 @@ TEST_SUITE("neutrino::video::draw_geometry") {
         SUBCASE("a renderer that wraps any size counts no failure for a texture of three by two") {
             const texture odd = picture_texture({3, 2});
             const auto failures = draw_failure_count();
-            const image frame = drawn([&] { draw_geometry(triangle, {}, odd, uv_wrap::repeat); });
+            const image frame = drawn([&] { draw_geometry(triangle, odd, uv_wrap::repeat); });
             CHECK(draw_failure_count() == failures);
             CHECK(same_rgb(at(frame, 1, 1), pixel_of(0, 0)));
         }
@@ -381,9 +384,9 @@ TEST_SUITE("neutrino::video::draw_geometry") {
             CHECK_THROWS_WITH(draw_geometry(q, four_indices), doctest::Contains("multiple of three"));
             CHECK_THROWS_WITH(draw_geometry(q, beyond), doctest::Contains("out of range"));
             CHECK_THROWS(draw_geometry(q, negative));
-            CHECK_THROWS(draw_geometry(four, {}, picture));
+            CHECK_THROWS(draw_geometry(four, picture));
             CHECK_THROWS(draw_geometry(q, beyond, none));
-            CHECK_THROWS(draw_geometry(four, {}, source));
+            CHECK_THROWS(draw_geometry(four, source));
             CHECK_THROWS(draw_geometry(std::span <const vertex>{}, beyond));
         }
         SUBCASE("positions and uv must be finite") {
@@ -417,8 +420,21 @@ TEST_SUITE("neutrino::video::draw_geometry") {
             const image frame = drawn([&] {
                 CHECK_NOTHROW(draw_geometry(q, quad_indices, none));
                 CHECK_NOTHROW(draw_geometry(std::span <const vertex>{}));
-                CHECK_NOTHROW(draw_geometry(std::span <const vertex>{}, {}, picture));
-                CHECK_NOTHROW(draw_geometry(std::span <const vertex>{}, {}, source));
+                CHECK_NOTHROW(draw_geometry(std::span <const vertex>{}, picture));
+                CHECK_NOTHROW(draw_geometry(std::span <const vertex>{}, source));
+            });
+            CHECK(lit_box(frame, rect{0, 0, 0, 0}));
+        }
+        SUBCASE("indices given and none of them draw nothing, whatever the vertices") {
+            // Four vertices: taken in threes they would fail, six would draw two triangles.
+            const std::array <vertex, 4> four = q;
+            const auto six = quad_list({4.0f, 4.0f, 4.0f, 4.0f}, colors::red);
+            const std::span <const int> no_indices{};
+            const image frame = drawn([&] {
+                CHECK_NOTHROW(draw_geometry(four, no_indices));
+                CHECK_NOTHROW(draw_geometry(six, no_indices));
+                CHECK_NOTHROW(draw_geometry(four, no_indices, picture));
+                CHECK_NOTHROW(draw_geometry(four, no_indices, source));
             });
             CHECK(lit_box(frame, rect{0, 0, 0, 0}));
         }

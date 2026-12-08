@@ -984,7 +984,13 @@ struct vertex {
 };
 enum class uv_wrap : std::uint8_t { clamp, repeat };
 
-void draw_geometry(std::span<const vertex> vertices, std::span<const int> indices = {});
+// the vertices in threes
+void draw_geometry(std::span<const vertex> vertices);
+void draw_geometry(std::span<const vertex> vertices, atlas_address picture);
+void draw_geometry(std::span<const vertex> vertices, const texture& source,
+                   uv_wrap wrap = uv_wrap::clamp);
+// every three indices a triangle
+void draw_geometry(std::span<const vertex> vertices, std::span<const int> indices);
 void draw_geometry(std::span<const vertex> vertices, std::span<const int> indices,
                    atlas_address picture);
 void draw_geometry(std::span<const vertex> vertices, std::span<const int> indices,
@@ -995,8 +1001,9 @@ void draw_geometry(std::span<const vertex> vertices, std::span<const int> indice
   inside a triangle, so the vertices (x, y), (x + w, y), (x + w, y + h), (x, y + h) cover the
   pixels of `draw_rect_fill(rect{x, y, w, h})`. Under `pixel_snap::logical` every position is
   rounded to a whole logical pixel, as `draw_texture_quad`'s corners are.
-- With no indices the vertices are taken in threes; otherwise every three indices make a
-  triangle. No vertices draw nothing.
+- Without indices the vertices are taken in threes; with them every three indices make a
+  triangle, so indices given and none of them draw nothing, whatever the vertices (a mesh
+  whose triangles were all culled). No vertices draw nothing.
 - Untextured, the vertex colours are the colours, interpolated across each triangle; the
   draw colour is not read.
 - **An atlas picture:** uv 0..1 spans the picture, wherever its atlas put it; its page and
@@ -1012,8 +1019,20 @@ void draw_geometry(std::span<const vertex> vertices, std::span<const int> indice
   canvas's texture into itself fails ENFORCE (§2.15).
 - The vertex colour multiplies the texel. On a premultiplied source (layers and canvases,
   §2.8) it is premultiplied first, by the helper `tint` uses.
-- ENFORCE: with no indices, a vertex count that is not a multiple of three; an index count
+- ENFORCE: without indices, a vertex count that is not a multiple of three; an index count
   that is not; an index out of range; a non-finite position or uv.
+- **The software renderer** — SDL 3.4's, the fallback without a GPU and the renderer the
+  tests run on — draws two triangles that make an axis-aligned rectangle in one colour as
+  a copy or a fill, and that shortcut has three defects, accepted (R58):
+  - a textured rectangle leaves its colour on the texture: the texture's next draw without
+    a tint comes out tinted;
+  - its uv are read from two corners, `v` unchecked: a clamp beyond the edge stretches the
+    texture over the rectangle, and a mapping turned against the corners comes out
+    unturned;
+  - an untextured rectangle is blended with `blend`, whatever the painter's blend.
+
+  `draw_texture_quad` goes the same way. GPU renderers draw them as triangles; the tests
+  use triangles where the shortcut would change the result.
 
 **Lines** (`lines.hh`):
 
