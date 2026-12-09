@@ -2251,8 +2251,11 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     scissors as the painter's clip. The `nk_user_font` needs only `measure`.
   - **A component, built in `render()`** (agreed the same day, as the rest of R59). A
     `ui_context` is a member a scene owns; any scene may have none, one or several, and
-    there is no scene kind for UI. The scene forwards `handle_event` to it, which opens
-    Nuklear's input at the frame's first event and feeds it. In `render()`, a
+    there is no scene kind for UI. It attaches itself to its scene
+    (`ui_context m_ui{*this, config}`), and the scene manager feeds it each event before the
+    scene's own `handle_event`: no forwarding line, no override to chain. Its first event of
+    a frame opens Nuklear's input. The facility that lets a component see input first is
+    new in `base_scene`; its form is settled with the input design. In `render()`, a
     `WITH_UI(context, ui) { ... }` block (as `WITH_LAYER`, R52) closes the input, opening it
     first in a frame without events, and runs the toolkit's frame around the body. `draw()`
     then walks the commands on whatever layer is current, clears them and opens the next
@@ -2319,6 +2322,10 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     or a layer of its own size (O7);
   - font objects the game creates and keeps alive, as `nkx::sdlpp::font`;
   - a widget API of neutrino's own over nkx: two ways to write a widget;
+  - the scene forwarding `handle_event` to the context by hand (a forgotten line leaves the
+    UI deaf), or a mixin (`with_ui<base_scene>`) feeding it: a scene overriding
+    `handle_event` must call the mixin's, or the mixin makes it final and scenes with a UI
+    get other hooks; one UI per scene;
   - engine drawing run later, when `draw()` reaches it: a callback (a capture of the build
     block's locals reads a dead variable, and nothing can check it), or a function that
     captures nothing with a copied payload (pointers in the payload can still dangle);
