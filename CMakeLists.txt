@@ -50,6 +50,16 @@ set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 set(CMAKE_FOLDER "Dependencies")
 
 # ============================================================================
+# Dependency tests
+# ============================================================================
+# neutrino builds its own tests (NEUTRINO_NEUTRINO_BUILD_TESTS), never a dependency's.
+# BUILD_TESTING is CTest's switch for a project's test tree; OFF, a dependency that calls
+# include(CTest) (pugixml) enables no tests and adds no CTest dashboard targets
+# (Nightly*, Experimental*, Continuous*).
+
+set(BUILD_TESTING OFF)
+
+# ============================================================================
 # Shared build
 # ============================================================================
 # neutrino's public API exposes SDL (image = sdlpp::surface), sdlpp, musac, onyx_image and
