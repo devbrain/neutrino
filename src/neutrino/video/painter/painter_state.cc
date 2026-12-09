@@ -2,6 +2,8 @@
 // Created by igor on 17/11/2026.
 //
 
+#include <cmath>
+#include <cstdint>
 #include <exception>
 #include <utility>
 
@@ -10,9 +12,34 @@
 #include "video/draw_failures.hh"
 #include "video/sdl/blend_mode_sdl.hh"
 
+#include <failsafe/enforce.hh>
 #include <failsafe/logger.hh>
 
 namespace neutrino {
+    namespace {
+        // ENFORCE (painter.md §2.4): the lengths @p style's pattern uses are finite and at least
+        // one pixel, so every dashed or dotted line ends.
+        void check_line_style(const line_style& style) {
+            const auto length = [](float v, const char* name) {
+                ENFORCE(std::isfinite(v) && v >= 1.0f, "line_style:", name, "must be finite and at least one pixel:",
+                        v);
+            };
+            if (style.pattern == line_pattern::dashed) {
+                length(style.dash, "dash");
+                length(style.gap, "gap");
+            } else if (style.pattern == line_pattern::dotted) {
+                length(style.spacing, "spacing");
+            }
+        }
+
+        // push_state(@p s): the save's id.
+        std::uint64_t push_checked(const painter_state& s) {
+            auto& stack = detail::painter_state_stack::instance();
+            check_line_style(s.line);
+            return stack.push(s);
+        }
+    }
+
     painter_state_scope scoped_state() {
         return {};
     }
@@ -30,7 +57,7 @@ namespace neutrino {
     }
 
     void push_state(const painter_state& s) {
-        (void) detail::painter_state_stack::instance().push(s);
+        (void) push_checked(s);
     }
 
     void pop_state() {
@@ -50,7 +77,7 @@ namespace neutrino {
     }
 
     painter_state_scope::painter_state_scope(const painter_state& state)
-        : m_save(detail::painter_state_stack::instance().push(state)) {
+        : m_save(push_checked(state)) {
     }
 
     void painter_state_scope::finalize() noexcept {
@@ -97,7 +124,9 @@ namespace neutrino {
     }
 
     void set_line_style(const line_style& style) {
-        detail::painter_state_stack::instance().set_line(style);
+        auto& stack = detail::painter_state_stack::instance();
+        check_line_style(style);
+        stack.set_line(style);
     }
 
     line_style get_line_style() {

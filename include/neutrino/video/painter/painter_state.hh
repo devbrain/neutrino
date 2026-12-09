@@ -69,8 +69,10 @@ namespace neutrino {
     NEUTRINO_EXPORT [[nodiscard]] blend_mode get_draw_blend_mode();
 
     /// @brief Set the current scene's line style (solid, dashed or dotted, with its lengths),
-    ///        used by its subsequent draw_line(), draw_line_thick(), draw_arrow() and
-    ///        draw_cross() calls.
+    ///        used by its subsequent draw_line(), draw_line_thick(), draw_arrow(), draw_cross()
+    ///        and wide-line calls (lines.hh).
+    /// @throws when a length @p style's pattern uses is not finite or is less than one pixel,
+    ///         so every pattern ends; the lengths it does not use are not read.
     NEUTRINO_EXPORT void set_line_style(const line_style& style);
     /// @brief Read the current scene's line style.
     NEUTRINO_EXPORT [[nodiscard]] line_style get_line_style();
@@ -79,7 +81,8 @@ namespace neutrino {
 
     /// @brief push_state() now; pop_state() when the returned scope ends.
     NEUTRINO_EXPORT [[nodiscard]] painter_state_scope scoped_state();
-    /// @brief push_state(@p s) now; pop_state() when the returned scope ends.
+    /// @brief push_state(@p s) now; pop_state() when the returned scope ends. @throws as
+    ///        push_state(@p s).
     NEUTRINO_EXPORT [[nodiscard]] painter_state_scope scoped_state(const painter_state& s);
 
     /// @brief A copy of the current state: inspect it, or change it and pass it to push_state().
@@ -89,6 +92,7 @@ namespace neutrino {
     NEUTRINO_EXPORT void push_state();
     /// @brief Save the current state, then make @p s the state: a helper that wants a known
     ///        state whatever its caller set (`push_state(painter_state{})`: the defaults).
+    /// @throws when @p s's line style would fail set_line_style(); nothing is pushed then.
     NEUTRINO_EXPORT void push_state(const painter_state& s);
     /// @brief Restore the state the most recent push_state() saved. ENFORCE: something is
     ///        pushed.

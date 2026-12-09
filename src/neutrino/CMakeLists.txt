@@ -227,6 +227,7 @@ neutrino_subsystem(video_painter DIR video/painter
         layer_ops.hh
         layer_settings.hh
         layer_style.hh
+        lines.hh
         painter_state.hh
         primitives.hh
     PRIVATE
@@ -244,6 +245,9 @@ neutrino_subsystem(video_painter DIR video/painter
         layer_ops.cc
         layer_stack.cc
         layer_stack.hh
+        line_mesh.cc
+        line_mesh.hh
+        lines.cc
         painter_context.cc
         painter_context.hh
         painter_state.cc

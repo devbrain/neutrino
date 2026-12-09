@@ -236,6 +236,11 @@ state.
   changes the colour cannot leave it changed for its caller. `scoped_state` pops with
   RAII, so an exception cannot leave a save behind. Each call into a scene pops what it
   pushes: one that ends with a push left fails ENFORCE, after the push is undone.
+- **A line style's lengths are at least one pixel.** `set_line_style`, and `push_state` /
+  `scoped_state` given a state, fail ENFORCE when a length the style's pattern uses — a
+  dash and a gap, or the dot spacing — is not finite or is less than one pixel; nothing
+  is set or pushed then. *Why:* a pattern is drawn a dash or a dot at a time, and a
+  length near zero would never end (§2.17).
 - **A layer push does not touch the state** (R39): the state says how to draw, a layer
   where. A helper that pushes a layer and wants its colour changes undone wraps them in
   `scoped_state()` too.
@@ -1032,7 +1037,9 @@ void draw_geometry(std::span<const vertex> vertices, std::span<const int> indice
   - an untextured rectangle is blended with `blend`, whatever the painter's blend.
 
   `draw_texture_quad` goes the same way. GPU renderers draw them as triangles; the tests
-  use triangles where the shortcut would change the result.
+  use triangles where the shortcut would change the result. It also cuts every vertex
+  position to whole pixels, toward zero (`SW_QueueGeometry`), so a fractional corner lands
+  up to a pixel up and left; GPU renderers keep the fraction.
 
 **Lines** (`lines.hh`):
 
@@ -1061,8 +1068,10 @@ void fill_polygon(std::span<const render_pos> points, const color& c);          
 
 - **Points name pixels**, int and float alike, as in `draw_line` and SDL: the point (x, y)
   is the pixel whose top-left corner it is, and the centre line runs through pixel centres,
-  (x + 0.5, y + 0.5). A line of width 1 covers the pixels the one-pixel `draw_line` covers,
-  and odd widths are crisp: a line of width 5 along row y covers rows y − 2 … y + 2. Fills are
+  (x + 0.5, y + 0.5). A line of width 1 along a row or a column covers the pixels the
+  one-pixel `draw_line` covers (a diagonal one covers what its polygon covers, which a
+  stepped one-pixel line does not), and odd widths are crisp: a line of width 5 along row y
+  covers rows y − 2 … y + 2. Fills are
   continuous, like `draw_geometry`, so a 1-px outline drawn on the points of a fill lies on
   its left and top edge pixels and just outside its right and bottom ones. Under
   `pixel_snap::logical` the points are rounded before the line is built, so its width stays
@@ -1077,21 +1086,40 @@ void fill_polygon(std::span<const render_pos> points, const color& c);          
     `{red, red, red, clear}` fades only in the last third.
   - Given both, they multiply per channel: an alpha profile across the width, a colour ramp
     along the length. Given neither, the draw colour.
-- **Ends** of an open polyline and of every dash: `flat` at the end point; `extended` goes on
-  half the width past it, square; `round` adds a half disc. **Corners** of a polyline:
-  `sharp`, the edges meet in a point; `cut`, the point is cut off flat; `round`. A sharp
-  corner narrower than `cut_angle` degrees is drawn cut, so narrow angles make no long
-  spikes; the default, 29°, is SVG's miter limit of 4. Round ends and corners are flattened
-  to the curves' default tolerance, 0.25 px.
+- **Ends** of an open polyline and of every dash: `flat` at the end pixels' outer edges, so
+  the end points' pixels are covered as `draw_line` covers them; `extended` goes on half the
+  width past the end points, square, and at least half a pixel, so at width 1 it is `flat`;
+  `round` adds a half disc of half the width round each end point, its left half in the
+  `width_gradient`'s left colours and its right half in the right ones. **Corners** of a
+  polyline: `sharp`, the edges meet in a point; `cut`, the point is cut off flat; `round`. A
+  sharp corner narrower than `cut_angle` degrees is drawn cut, so narrow angles make no long
+  spikes; the default, 29°, is SVG's miter limit of 4. A U-turn is cut at the turn pixel's
+  outer edge, as a flat end is, or round with round corners. Round ends and corners are
+  flattened to the curves' default tolerance, 0.25 px, never more than a quarter turn a
+  step.
+- **Corners do not overlap.** Where the line turns, the segments' outer sides end square at
+  the point and a wedge fills between them, to the point, cut or round; their inner sides
+  meet on the bisector. A translucent line is so blended once everywhere, except where it
+  crosses itself, and where it turns on a segment shorter than the corner needs (half the
+  width at a right angle; a segment between two corners lends each half its length) —
+  which includes a dash that ends or starts just past a corner. There the inner sides
+  overlap; nothing is drawn beyond the line.
 - **Pattern:** the scene's `line_style` (§2.4) applies, as it does to the one-pixel
   `draw_line`. Dashed, the centre line is cut into dashes of `dash` and gaps of `gap` pixels,
-  counted along the whole polyline and across its corners; each dash has the line's ends,
-  and a corner inside a dash keeps the line's corners. Dotted, a dot as wide as the line
-  every `spacing` pixels: a square, or a disc with round ends.
+  counted along the whole polyline and across its corners from the first pixel's outer
+  edge, so the first dash covers `dash` pixels; each dash has the line's ends, and a corner
+  inside a dash keeps the line's corners. A closed polyline is dashed once round. Dotted, a
+  dot as wide as the line every `spacing` pixels from the first point, centred on a pixel:
+  a square, or a disc with round ends. The lengths a pattern uses are finite and at least
+  one pixel: `set_line_style`, `push_state` and `scoped_state` fail ENFORCE otherwise (§2.4),
+  so every pattern ends.
 - `draw_line(a, b, p)` is `draw_polyline` over {a, b}. `draw_rect(r, p)` draws along the
   border pixels of `r` — those `draw_rect(r)` draws — closed and clockwise, so
-  `width_gradient` runs from the outside in; a wider line grows to both sides. A polyline of
-  fewer than two distinct points draws nothing; repeated points in a row count once.
+  `width_gradient` runs from the outside in; a wider line grows to both sides. A rectangle
+  one pixel wide or high is the line along it, with flat ends; one of a single pixel, or
+  with no area, draws nothing. A polyline of fewer than two distinct points draws nothing;
+  points in a row closer than a thousandth of a pixel count once, as does a closed
+  polyline's last point that close to its first.
 - Each call is one draw: all its triangles, dashes included, reach SDL in one geometry call.
 - `fill_polygon` fills a simple polygon of either winding, by ear clipping; a convex one is a
   fan. A self-crossing polygon fails ENFORCE: its edges are checked on every call, O(n²) like
@@ -1102,8 +1130,13 @@ void fill_polygon(std::span<const render_pos> points, const color& c);          
   non-finite point, an unknown end or corner.
 - `draw_line_thick` keeps its calls and draws through `line_params` with round ends on the
   GPU; it swept a round brush on the CPU, a pixel at a time, before. Its pixels differ
-  slightly. One-pixel lines, anti-aliased lines and circles keep sdlpp's pixel-exact
-  drawing.
+  slightly; a width that is not positive and finite fails ENFORCE, where it was a counted
+  draw failure, and equal points draw nothing, as for every wide line. One-pixel lines,
+  anti-aliased lines and circles keep sdlpp's pixel-exact drawing.
+- On the software renderer (below) a line's fractional vertices are cut to whole pixels:
+  gradient bands, round ends and corners and diagonal edges land up to a pixel up and left.
+  The renderer's rectangle shortcut never applies to a line: no two of its triangles in a
+  row share two corners, so the painter's blend is kept.
 
 **Curves** (`curves.hh`) are functions returning points. They draw nothing and need no
 scene; the points are drawn with `draw_polyline` or filled with `fill_polygon`.
@@ -2281,7 +2314,22 @@ on its own:
 2. *Lines* — `line_params` with `draw_line`, `draw_polyline` and `draw_rect`; the width and
    length gradients, ends, corners, the `line_style` patterns; `draw_line_thick` through them. Pixel tests:
    a width-1 line against `draw_line`, a width-5 beam against five lines, the cursor against
-   three rectangles, each end and corner, `cut_angle`, dashes across a corner.
+   three rectangles, each end and corner, `cut_angle`, dashes across a corner. *Done
+   (2026-12-09):* all of it; the triangles are built in `line_mesh.cc`, apart from the
+   renderer. Tests in `test/video/test_lines.cc`, in two kinds. Read back from a target
+   where every vertex is whole, since the software renderer cuts vertices to whole pixels:
+   rows and columns against `draw_line`, crisp widths, flat and extended ends, the length
+   gradient, dashes across a corner, square dots, a translucent polyline blended once in
+   every corner style, the painter's blend kept through corners and dashes, points closer
+   than a thousandth of a pixel as one, a U-turn's turn pixel, `draw_line_thick`,
+   snapping, the checks. On the triangles themselves, drawn by a reference rasteriser that
+   samples pixel centres and owns shared edges by the top-left rule, as GPUs do: the
+   cursor against three rectangles, round ends and their two colours, each corner,
+   `cut_angle`, the width gradient's sides, round dots, round shapes at width 0.5, no two
+   triangles in a row sharing two corners, an end segment lending its corner all its
+   length, and no pixel covered twice for every corner, end and width, open and closed,
+   with both gradients. An independent review's findings are fixed and each has its test;
+   every test was checked to fail with its fix undone.
 3. *Curves and fills* — the five curve functions, tested against the exact curves for the
    tolerance; `fill_polygon` (the convex fan, ear clipping, the crossing check).
 4. *Exit* — drawing tutorial 13 and its page: a brix-style board with pulsing beams

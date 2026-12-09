@@ -12,6 +12,7 @@
 #include "video/sdl/line_style_sdl.hh"
 
 #include <array>
+#include <limits>
 
 using namespace neutrino;
 using neutrino::detail::from_sdl_line;
@@ -110,6 +111,38 @@ TEST_SUITE("neutrino::line_style") {
         CHECK_FALSE(dotted[2]);
         CHECK_FALSE(dotted[6]);
 
+        set_line_style(line_style::solid());
+    }
+
+    TEST_CASE("a line style's lengths are finite and at least one pixel") {
+        test::test_application app("line style lengths");
+        constexpr float inf = std::numeric_limits <float>::infinity();
+        constexpr float nan = std::numeric_limits <float>::quiet_NaN();
+        const std::array bad{
+            line_style::dashed(0.5f, 4.0f), line_style::dashed(4.0f, 0.0f), line_style::dashed(inf, 4.0f),
+            line_style::dashed(4.0f, nan), line_style::dotted(0.999f), line_style::dotted(-4.0f),
+            line_style::dotted(nan),
+        };
+        for (const line_style& style : bad) {
+            CHECK_THROWS_WITH(set_line_style(style), doctest::Contains("at least one pixel"));
+            CHECK(get_line_style() == line_style::solid());
+            painter_state s = get_painter_state();
+            s.line = style;
+            CHECK_THROWS(push_state(s));
+            CHECK_THROWS([&] { auto scope = scoped_state(s); }());
+            CHECK_THROWS(pop_state());                                   // nothing was pushed
+        }
+
+        // The lengths a pattern does not use are not read; one pixel is enough.
+        line_style solid = line_style::solid();
+        solid.dash = 0.0f;
+        solid.gap = nan;
+        solid.spacing = -1.0f;
+        CHECK_NOTHROW(set_line_style(solid));
+        line_style dotted = line_style::dotted(1.0f);
+        dotted.dash = 0.0f;
+        CHECK_NOTHROW(set_line_style(dotted));
+        CHECK_NOTHROW(set_line_style(line_style::dashed(1.0f, 1.0f)));
         set_line_style(line_style::solid());
     }
 }

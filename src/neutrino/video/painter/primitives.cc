@@ -8,6 +8,7 @@
 #include <cstdlib>
 
 #include "video/painter/draw_common.hh"
+#include "video/painter/line_mesh.hh"
 
 namespace neutrino {
     using namespace detail::drawing;
@@ -75,14 +76,12 @@ namespace neutrino {
             draw_line_thick(a, b, w, painter().draw_color);
         }
 
+        // A wide line with round ends (painter.md §2.17), in the scene's line style.
         void draw_line_thick(render_pos a, render_pos b, float w, const sdlpp::color& c) {
-            if (!target_draws()) {
-                return;
-            }
-            const bool snap = snapping();
-            a = snap_pos(a, snap);
-            b = snap_pos(b, snap);
-            DRAW_CHECK(paint(c, reads_line::yes).draw_line_thick(a.x, a.y, b.x, b.y, w));
+            line_params p;
+            p.width = w;
+            p.ends = line_end::round;
+            drawing::draw_thick_line(a, b, p, c);
         }
 
         void draw_line_dashed(render_pos a, render_pos b, float dash, float gap) {

@@ -19,8 +19,9 @@ namespace neutrino {
      *        (set_line_style()).
      *
      * The lengths are in render-space pixels along the line, starting at its first point. Only
-     * the lengths of the current @ref pattern are used. Build one with solid(), dashed() or
-     * dotted(); the defaults are sdlpp's, 8-pixel dashes and 4-pixel dot spacing.
+     * the lengths of the current @ref pattern are used, and set_line_style() requires them to be
+     * finite and at least one pixel. Build one with solid(), dashed() or dotted(); the defaults
+     * are sdlpp's, 8-pixel dashes and 4-pixel dot spacing.
      */
     struct line_style {
         line_pattern pattern{line_pattern::solid}; ///< Which pattern; the default draws solid lines.

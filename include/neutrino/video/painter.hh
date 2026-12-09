@@ -14,6 +14,7 @@
 #include <neutrino/video/painter/draw_texture.hh>
 #include <neutrino/video/painter/draw_picture.hh>
 #include <neutrino/video/painter/draw_geometry.hh>
+#include <neutrino/video/painter/lines.hh>
 #include <neutrino/video/painter/layer_id.hh>
 #include <neutrino/video/painter/layer_ops.hh>
 #include <neutrino/video/painter/layer_settings.hh>

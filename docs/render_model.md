@@ -2175,6 +2175,13 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     `draw_line`, `draw_polyline` and `draw_rect` draw it, and the scene's `line_style`
     dashes and dots it. Points name pixels, as in `draw_line`: the centre line runs through
     pixel centres, while fills and geometry are continuous.
+
+    Corners do not overlap (decided 2026-12-09): the outer sides end square and a wedge fills
+    between them; the inner sides meet on the bisector. A translucent line is blended once,
+    except where it crosses itself or turns on a segment shorter than the corner needs.
+    Flat ends are at the end pixels' outer edges, so a line covers the pixels its points
+    name, as `draw_line` does. Round ends take their colour radially: each half of the disc
+    has its side's colours.
   - **Curves and fills.** Curves are functions returning points flattened to a tolerance:
     quadratic and cubic Bézier, centripetal Catmull-Rom, arc and ellipse. `fill_polygon`
     fills a simple polygon and fails ENFORCE on a self-crossing one.
@@ -2207,7 +2214,11 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   - one `indices` parameter, empty meaning none: a mesh whose triangles were all culled
     would draw its vertices in threes;
   - fixing SDL's software shortcut (upstream, with a patch carried until a release), or
-    putting the texture's colour back in neutrino after each geometry draw.
+    putting the texture's colour back in neutrino after each geometry draw;
+  - corners whose pieces overlap (each segment a full rectangle, a wedge on top): simpler,
+    but a translucent line is blended twice at every corner;
+  - flat ends at the end points' centres: half a pixel short of `draw_line` at each end;
+  - round ends in the centre line's colour, or the end's nearest edge colour.
 
 **Proposed, not yet agreed:**
 
