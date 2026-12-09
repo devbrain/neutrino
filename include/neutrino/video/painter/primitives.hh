@@ -110,7 +110,9 @@ namespace neutrino {
     NEUTRINO_EXPORT void draw_line_thick(const line& l, float w, const color& c);
 
     /// @brief Draw a dashed line from @p p1 to @p p2: @p dash-pixel marks separated by
-    ///        @p gap-pixel gaps, in the current draw colour.
+    ///        @p gap-pixel gaps, in the current draw colour. When @p dash + @p gap is under one
+    ///        pixel, or a length is not finite, it makes no pattern and the line is drawn solid;
+    ///        so are the other dashed overloads.
     NEUTRINO_EXPORT void draw_line_dashed(const point& p1, const point& p2, int dash, int gap);
     /// @brief Draw a dashed line from @p p1 to @p p2 (@p dash-px marks, @p gap-px gaps) in colour @p c.
     NEUTRINO_EXPORT void draw_line_dashed(const point& p1, const point& p2, int dash, int gap, const color& c);
@@ -120,7 +122,8 @@ namespace neutrino {
     NEUTRINO_EXPORT void draw_line_dashed(const line& l, int dash, int gap, const color& c);
 
     /// @brief Draw a dotted line from @p p1 to @p p2 with dots every @p spacing pixels,
-    ///        in the current draw colour.
+    ///        in the current draw colour. A @p spacing under one pixel, or not finite, makes no
+    ///        pattern and the line is drawn solid; so are the other dotted overloads.
     NEUTRINO_EXPORT void draw_line_dotted(const point& p1, const point& p2, int spacing);
     /// @brief Draw a dotted line from @p p1 to @p p2 with dots every @p spacing pixels, in colour @p c.
     NEUTRINO_EXPORT void draw_line_dotted(const point& p1, const point& p2, int spacing, const color& c);
