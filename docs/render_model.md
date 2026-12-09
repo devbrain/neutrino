@@ -2184,7 +2184,15 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     has its side's colours.
   - **Curves and fills.** Curves are functions returning points flattened to a tolerance:
     quadratic and cubic Bézier, centripetal Catmull-Rom, arc and ellipse. `fill_polygon`
-    fills a simple polygon and fails ENFORCE on a self-crossing one.
+    fills a simple polygon and fails ENFORCE on a self-crossing one. Decided 2026-12-09: the
+    maths is euler's new geometry module (`euler/geometry`: flattening, convexity,
+    simplicity, ear clipping), not the engine's — euler's `dda` only rasterises curves into
+    pixels; an open Catmull-Rom mirrors each end's neighbour through it; a curve segment is
+    cut into at most 65 536 pieces; a polygon that touches itself is not simple. After euler's
+    review (same day): under `pixel_snap::logical` a fill is checked and cut as given and only
+    its triangles' corners are rounded; an ellipse too thin for its coordinates is its long
+    axis; euler's polygon functions take any contiguous range of points, and an area of
+    whole-number points is a double.
   - **Existing calls.** `draw_line_thick` draws through `line_params` with round ends on the
     GPU instead of a brush on the CPU. One-pixel lines, anti-aliased lines and circles keep
     sdlpp's pixel-exact drawing.

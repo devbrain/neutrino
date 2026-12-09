@@ -1122,10 +1122,18 @@ void fill_polygon(std::span<const render_pos> points, const color& c);          
   polyline's last point that close to its first.
 - Each call is one draw: all its triangles, dashes included, reach SDL in one geometry call.
 - `fill_polygon` fills a simple polygon of either winding, by ear clipping; a convex one is a
-  fan. A self-crossing polygon fails ENFORCE: its edges are checked on every call, O(n²) like
-  the clipping (a 200-point ellipse is about 20 000 segment tests); convex polygons skip
-  both. Fewer than three points, or no area, draw nothing. Gradients and textures are
-  `draw_geometry`'s.
+  fan. A polygon that is not simple fails ENFORCE: an edge crossing another, or touching it —
+  a corner on another edge, two corners meeting; split such a shape into two calls. Its edges
+  are checked on every call, O(n²) like the clipping (a 200-point ellipse is about 20 000
+  segment tests); convex polygons skip both. Points in a row closer than a thousandth of a
+  pixel count once, as does a last point that close to the first. Fewer than three points, or
+  all of them on one line, draw nothing. Gradients and textures are `draw_geometry`'s. The
+  maths — convexity, simplicity, ear clipping — is euler's (`euler/geometry/polygon.hh`); its
+  triangles have no T-junctions, which rounded corners could open into cracks.
+- Under `pixel_snap::logical` the polygon is checked and cut as given, and only the corners
+  of its triangles are rounded, as `draw_geometry` rounds its vertices. Rounding first would
+  fail valid shapes: the top and bottom of a thin ellipse fall on the same pixel row and the
+  polygon touches itself. Where rounding folds a sliver over, a few pixels can blend twice.
 - ENFORCE: a non-positive or non-finite width, a `cut_angle` outside 0..180 or non-finite, a
   non-finite point, an unknown end or corner.
 - `draw_line_thick` keeps its calls and draws through `line_params` with round ends on the
@@ -1135,10 +1143,12 @@ void fill_polygon(std::span<const render_pos> points, const color& c);          
   anti-aliased lines and circles keep sdlpp's pixel-exact drawing.
 - On the software renderer (below) a line's fractional vertices are cut to whole pixels:
   gradient bands, round ends and corners and diagonal edges land up to a pixel up and left.
-  The renderer's rectangle shortcut never applies to a line: no two of its triangles in a
-  row share two corners, so the painter's blend is kept.
+  The renderer's rectangle shortcut never applies to a line or a fill: no two of their
+  triangles in a row share two corners, so the painter's blend is kept. (The renderer tells
+  shared corners by index; given no indices it takes equal vertices for shared ones, so lines
+  and fills are always drawn indexed.)
 
-**Curves** (`curves.hh`) are functions returning points. They draw nothing and need no
+**Curves** (`draw_curves.hh`) are functions returning points. They draw nothing and need no
 scene; the points are drawn with `draw_polyline` or filled with `fill_polygon`.
 
 ```cpp
@@ -1156,12 +1166,25 @@ std::vector<render_pos> ellipse(render_pos centre, float rx, float ry, float tol
   from the true curve.
 - The end points are included. An ellipse is closed and its first point is not repeated:
   `draw_polyline(…, closed::yes)` or `fill_polygon`.
+- An ellipse is always a simple polygon, the ends of both axes among its points: a point that
+  float rounding would put on an axis, or on the point before it, is left out (it is within a
+  float step of the axis). One too thin to keep three points that way — a radius of zero, or
+  one rounding away at its coordinates, as in a squash animation reaching zero — comes back as
+  its long axis, two points: it fills nothing and outlines a line, and never fails
+  `fill_polygon`.
 - `catmull_rom` passes through every point; it is centripetal, so close points make no cusps
-  or loops. Closed, it joins the last point to the first.
+  or loops. Open, the missing neighbour at each end is the end's neighbour mirrored through
+  it, so the end pieces leave straight towards the next point. Closed, it joins the last
+  point to the first. Points repeated in a row count once.
 - Angles are degrees clockwise from +x on screen, as rotations are; `arc` runs from
   `from_degrees` to `to_degrees`, clockwise when `to_degrees` is the larger.
-- ENFORCE: a non-finite point or angle, a non-positive or non-finite tolerance, a negative
-  radius.
+- A curve segment is cut into at most 65 536 pieces: one so large that it would need more —
+  a radius around 10⁸ px at the default tolerance — comes out coarser, so its points stay
+  bounded.
+- The flattening is euler's (`euler/geometry/flatten.hh`): the points lie on the curve, and
+  how many follows from a bound on its second derivative, so the tolerance holds everywhere.
+- ENFORCE: a non-finite point or angle, a non-positive or non-finite tolerance, a negative or
+  non-finite radius.
 
 ---
 

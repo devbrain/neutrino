@@ -112,6 +112,30 @@ namespace neutrino {
      */
     NEUTRINO_EXPORT void draw_rect(const rect& r, const line_params& p);
 
+    /**
+     * @brief Fill the polygon with corners @p points, in the draw colour.
+     *
+     * A fill is continuous, as draw_geometry() is: a point is a position, not a pixel, and the
+     * pixels whose centres lie inside are drawn, so a rectangle's corners fill what
+     * draw_rect_fill() fills. Either winding. Points in a row closer than a thousandth of a pixel
+     * count once, as does a last point that close to the first. A convex polygon is drawn as a
+     * fan, any other cut by ear clipping; fewer than three points, or all on one line, draw
+     * nothing. The polygon is checked and cut as given; under pixel_snap::logical the corners of
+     * the triangles are then rounded, as draw_geometry() rounds its vertices, so rounding never
+     * fails a polygon -- where it folds a sliver over, a few pixels can be blended twice. One
+     * draw. Gradients and textures are draw_geometry()'s.
+     * @throws when a point is not finite, or when the polygon is not simple: an edge crosses or
+     *         touches another. The edges are checked at every call, O(n^2) in the corners; a
+     *         convex polygon skips the check.
+     */
+    NEUTRINO_EXPORT void fill_polygon(std::span <const render_pos> points);
+    /// @brief fill_polygon() in colour @p c.
+    NEUTRINO_EXPORT void fill_polygon(std::span <const render_pos> points, const color& c);
+    /// @brief fill_polygon() with whole-pixel corners.
+    NEUTRINO_EXPORT void fill_polygon(std::span <const point> points);
+    /// @brief fill_polygon() with whole-pixel corners, in colour @p c.
+    NEUTRINO_EXPORT void fill_polygon(std::span <const point> points, const color& c);
+
     namespace detail {
         NEUTRINO_EXPORT void draw_line(render_pos a, render_pos b, const line_params& p);
     }

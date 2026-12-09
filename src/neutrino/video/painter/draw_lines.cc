@@ -4,6 +4,7 @@
 
 #include <neutrino/video/painter/draw_lines.hh>
 #include <neutrino/video/device.hh>
+#include <euler/geometry/polygon.hh>
 #include <failsafe/enforce.hh>
 
 #include <cmath>
@@ -78,6 +79,80 @@ namespace neutrino {
             DRAW_CHECK(get_renderer().render_geometry(mesh.vertices, mesh.indices));
         }
 
+        // The corners of a polygon to fill as given, rebuilt at each call in a scratch buffer that
+        // keeps its capacity: points in a row closer than line_same_point once, and a last point
+        // that close to the first dropped. ENFORCE: every point is finite.
+        [[nodiscard]] const std::vector <euler::point2f>& corners(std::span <const render_pos> points) {
+            static std::vector <euler::point2f> buffer;
+            buffer.clear();
+            for (const render_pos& p : points) {
+                ENFORCE(std::isfinite(p.x) && std::isfinite(p.y), "fill_polygon: a point is not finite:", p.x, p.y);
+                if (buffer.empty() || !same_point(render_pos{buffer.back().x, buffer.back().y}, p)) {
+                    buffer.push_back({p.x, p.y});
+                }
+            }
+            if (buffer.size() > 2 && same_point(render_pos{buffer.back().x, buffer.back().y},
+                                                render_pos{buffer.front().x, buffer.front().y})) {
+                buffer.pop_back();
+            }
+            return buffer;
+        }
+
+        // Whether every corner of @p polygon, two or more of them, lies on one line.
+        [[nodiscard]] bool on_one_line(std::span <const euler::point2f> polygon) noexcept {
+            const double ax = static_cast <double>(polygon[0].x);
+            const double ay = static_cast <double>(polygon[0].y);
+            const double bx = static_cast <double>(polygon[1].x) - ax;
+            const double by = static_cast <double>(polygon[1].y) - ay;
+            for (std::size_t i = 2; i < polygon.size(); ++i) {
+                const double cx = static_cast <double>(polygon[i].x) - ax;
+                const double cy = static_cast <double>(polygon[i].y) - ay;
+                if (bx * cy - by * cx != 0.0) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // The polygon with corners @p points in @p c: one draw.
+        void fill(std::span <const render_pos> points, const color& c) {
+            require_scene();
+            const std::span <const euler::point2f> polygon(corners(points));
+            if (polygon.size() < 3 || on_one_line(polygon)) {
+                return;
+            }
+            ENFORCE(euler::geometry::is_convex(polygon) || euler::geometry::is_simple(polygon),
+                    "fill_polygon: the polygon is not simple: an edge crosses or touches another");
+            if (!target_draws()) {
+                return;
+            }
+            const std::vector <int> triangles = euler::geometry::triangulate <int>(polygon);
+            if (triangles.empty()) {
+                return;
+            }
+            static line_mesh mesh;
+            mesh.vertices.clear();
+            mesh.indices.clear();
+            const sdlpp::fcolor colour = vertex_tint(c, alpha_mode::straight);
+            // The polygon is checked and cut as given; the snapping policy rounds only the corners
+            // drawn, as draw_geometry rounds its vertices, so rounding cannot fail a polygon.
+            const bool snap = snapping();
+            for (const euler::point2f& p : polygon) {
+                const render_pos at = snap_pos(render_pos{p.x, p.y}, snap);
+                mesh.vertices.push_back(sdlpp::vertex{.position = sdlpp::render_pos{at.x, at.y}, .color = colour,
+                                                      .tex_coord = {}});
+            }
+            // No two triangles in a row share two corners, so the software renderer's rectangle
+            // shortcut keeps off (append_triangle).
+            for (std::size_t i = 0; i < triangles.size(); i += 3) {
+                append_triangle(mesh, triangles[i], triangles[i + 1], triangles[i + 2]);
+            }
+            // The draw colour is set too, from the painter state, so nothing is left from an
+            // earlier call; the vertices' colours are what is drawn.
+            (void) paint(painter().draw_color);
+            DRAW_CHECK(get_renderer().render_geometry(mesh.vertices, mesh.indices));
+        }
+
         [[nodiscard]] std::vector <render_pos>& converted(std::span <const point> points) {
             static std::vector <render_pos> buffer;
             buffer.clear();
@@ -133,5 +208,21 @@ namespace neutrino {
         }
         const render_pos points[] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
         draw_lines(points, p, closed::yes, painter().draw_color);
+    }
+
+    void fill_polygon(std::span <const render_pos> points) {
+        fill(points, painter().draw_color);
+    }
+
+    void fill_polygon(std::span <const render_pos> points, const color& c) {
+        fill(points, c);
+    }
+
+    void fill_polygon(std::span <const point> points) {
+        fill(std::span <const render_pos>(converted(points)), painter().draw_color);
+    }
+
+    void fill_polygon(std::span <const point> points, const color& c) {
+        fill(std::span <const render_pos>(converted(points)), c);
     }
 }

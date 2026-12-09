@@ -220,6 +220,7 @@ neutrino_subsystem(video_texture DIR video/texture
 neutrino_subsystem(video_painter DIR video/painter
     PUBLIC
         composition.hh
+        draw_curves.hh
         draw_geometry.hh
         draw_lines.hh
         draw_picture.hh
@@ -238,6 +239,7 @@ neutrino_subsystem(video_painter DIR video/painter
         composition.cc
         draw_common.cc
         draw_common.hh
+        draw_curves.cc
         draw_geometry.cc
         draw_lines.cc
         draw_picture.cc

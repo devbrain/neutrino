@@ -240,36 +240,13 @@ namespace neutrino::detail::drawing {
                     return static_cast <int>(m_out.vertices.size() - 1);
                 }
 
-                // A triangle sharing at most one corner with the one before: the others it
-                // shares are copied. SDL's software renderer fills two triangles in a row that
-                // share two corners and make a one-colour axis-aligned rectangle as a rect, cut
-                // to whole pixels and blended with `blend` whatever the painter's blend, and
-                // leaves that blend for the rest of the call (SDL_SW_RenderGeometryRaw).
                 void triangle(int a, int b, int c) {
-                    const std::size_t n = m_out.indices.size();
-                    if (n >= 3) {
-                        const std::array <int, 3> last{m_out.indices[n - 3], m_out.indices[n - 2], m_out.indices[n - 1]};
-                        bool kept = false;
-                        for (int* v : {&a, &b, &c}) {
-                            if (std::ranges::find(last, *v) != last.end()) {
-                                if (kept) {
-                                    *v = copy(*v);
-                                }
-                                kept = true;
-                            }
-                        }
-                    }
-                    m_out.indices.insert(m_out.indices.end(), {a, b, c});
+                    append_triangle(m_out, a, b, c);
                 }
 
                 void quad(int a, int b, int c, int d) {
                     triangle(a, b, c);
                     triangle(a, c, d);
-                }
-
-                int copy(int v) {
-                    m_out.vertices.push_back(m_out.vertices[static_cast <std::size_t>(v)]);
-                    return static_cast <int>(m_out.vertices.size() - 1);
                 }
 
                 // A cross-section: one vertex per rail at @p positions, in the colours at @p u.
@@ -709,6 +686,24 @@ namespace neutrino::detail::drawing {
                 std::vector <vec> m_section;
                 std::vector <std::size_t> m_side;
         };
+    }
+
+    void append_triangle(line_mesh& out, int a, int b, int c) {
+        const std::size_t n = out.indices.size();
+        if (n >= 3) {
+            const std::array <int, 3> last{out.indices[n - 3], out.indices[n - 2], out.indices[n - 1]};
+            bool kept = false;
+            for (int* v : {&a, &b, &c}) {
+                if (std::ranges::find(last, *v) != last.end()) {
+                    if (kept) {
+                        out.vertices.push_back(out.vertices[static_cast <std::size_t>(*v)]);
+                        *v = static_cast <int>(out.vertices.size() - 1);
+                    }
+                    kept = true;
+                }
+            }
+        }
+        out.indices.insert(out.indices.end(), {a, b, c});
     }
 
     void build_line(line_mesh& out, std::span <const render_pos> centres, closed shape, const line_params& p,

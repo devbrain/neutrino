@@ -44,6 +44,15 @@ namespace neutrino::detail::drawing {
     // Where the line turns, its pieces meet on the corner's bisector or around it without
     // overlapping; a corner whose bisector would reach back past half a segment (a sharp turn
     // on a short segment) lets its inner side overlap instead.
+    // Appends the triangle @p a @p b @p c, indices into @p out's vertices, sharing at most one
+    // corner with the triangle before it: the others it shares are copied. SDL's software
+    // renderer fills two triangles in a row that share two corners and make a one-colour
+    // axis-aligned rectangle as a rect, cut to whole pixels and blended with `blend` whatever
+    // the painter's blend, and leaves that blend for the rest of the call
+    // (SDL_SW_RenderGeometryRaw). It tells shared corners by their indices; given no indices, it
+    // takes equal vertices for shared ones, so only an indexed draw escapes it.
+    void append_triangle(line_mesh& out, int a, int b, int c);
+
     void build_line(line_mesh& out, std::span <const render_pos> centres, closed shape, const line_params& p,
                     const line_style& style, const color& base);
 

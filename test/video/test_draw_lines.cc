@@ -12,6 +12,7 @@
 
 #include <neutrino/video/device.hh>
 #include <neutrino/video/line_style.hh>
+#include <neutrino/video/painter/draw_curves.hh>
 #include <neutrino/video/painter/draw_lines.hh>
 #include <neutrino/video/painter/painter_state.hh>
 #include <neutrino/video/painter/primitives.hh>
@@ -72,8 +73,8 @@ namespace {
     }
 
     bool same_rgb(const color& a, const color& b, int tolerance = 0) {
-        const auto near = [&](std::uint8_t p, std::uint8_t q) { return std::abs(int{p} - int{q}) <= tolerance; };
-        return near(a.r, b.r) && near(a.g, b.g) && near(a.b, b.b);
+        const auto close = [&](std::uint8_t p, std::uint8_t q) { return std::abs(int{p} - int{q}) <= tolerance; };
+        return close(a.r, b.r) && close(a.g, b.g) && close(a.b, b.b);
     }
 
     bool lit(const image& frame, int x, int y) {
@@ -412,10 +413,10 @@ TEST_SUITE("neutrino::video::draw_lines") {
         test::test_application app("lines near points");
         set_draw_color(colors::white);
         const line_params p = width(5.0f);
-        const std::array <render_pos, 3> near{render_pos{4.0f, 10.0f}, render_pos{4.0f, 10.000001f},
-                                              render_pos{20.0f, 10.0f}};
+        const std::array <render_pos, 3> nearly_same{render_pos{4.0f, 10.0f}, render_pos{4.0f, 10.000001f},
+                                                     render_pos{20.0f, 10.0f}};
         const std::array <render_pos, 2> plain{render_pos{4.0f, 10.0f}, render_pos{20.0f, 10.0f}};
-        CHECK(same_frames(drawn([&] { draw_polyline(near, p); }), drawn([&] { draw_polyline(plain, p); })));
+        CHECK(same_frames(drawn([&] { draw_polyline(nearly_same, p); }), drawn([&] { draw_polyline(plain, p); })));
 
         line_params round = p;
         round.corners = line_corner::round;
@@ -859,3 +860,152 @@ TEST_SUITE("neutrino::video::line_mesh") {
         }
     }
 }
+
+namespace {
+    // The corners of a 16 x 20 L, as fill_polygon takes them: its pixels are those whose centres
+    // lie inside.
+    const std::array <render_pos, 6> l_shape{render_pos{4, 4}, render_pos{20, 4}, render_pos{20, 10},
+                                             render_pos{10, 10}, render_pos{10, 24}, render_pos{4, 24}};
+
+    bool in_l_shape(int x, int y) {
+        return (x >= 4 && x < 20 && y >= 4 && y < 10) || (x >= 4 && x < 10 && y >= 4 && y < 24);
+    }
+
+    template<std::size_t N>
+    std::array <render_pos, N> reversed(std::array <render_pos, N> points) {
+        std::reverse(points.begin(), points.end());
+        return points;
+    }
+}
+
+TEST_SUITE("neutrino::video::fill_polygon") {
+    TEST_CASE("a rectangle's corners fill what draw_rect_fill fills, either winding, either form") {
+        test::test_application app("fill rect");
+        set_draw_color(colors::white);
+        const image expected = drawn([] { draw_rect_fill(rect{2, 3, 10, 7}); });
+        const std::array <render_pos, 4> corners{render_pos{2, 3}, render_pos{12, 3}, render_pos{12, 10},
+                                                 render_pos{2, 10}};
+        CHECK(same_frames(drawn([&] { fill_polygon(corners); }), expected));
+        CHECK(same_frames(drawn([&] { fill_polygon(reversed(corners)); }), expected));
+        const std::array <point, 4> pixels{point{2, 3}, point{12, 3}, point{12, 10}, point{2, 10}};
+        CHECK(same_frames(drawn([&] { fill_polygon(pixels); }), expected));
+        CHECK(same_frames(drawn([&] { fill_polygon(pixels, colors::white); }), expected));
+    }
+
+    TEST_CASE("a concave polygon fills the pixels whose centres are inside") {
+        test::test_application app("fill concave");
+        const image frame = drawn([] { fill_polygon(l_shape, colors::white); });
+        CHECK(lit_where(frame, in_l_shape));
+        CHECK(lit_where(drawn([] { fill_polygon(reversed(l_shape), colors::white); }), in_l_shape));
+    }
+
+    TEST_CASE("a translucent fill is blended once, fan and ear clipping alike") {
+        test::test_application app("fill once");
+        set_draw_color(color{255, 0, 0, 128});
+        const color once{128, 0, 0, 255};
+        const std::array <render_pos, 4> square{render_pos{3, 3}, render_pos{25, 3}, render_pos{25, 20},
+                                                render_pos{3, 20}};
+        CHECK(uniform(drawn([&] { fill_polygon(square); }), once));
+        CHECK(uniform(drawn([] { fill_polygon(l_shape); }), once));
+        const std::vector <render_pos> oval = ellipse(render_pos{16, 16}, 12, 9);
+        CHECK(uniform(drawn([&] { fill_polygon(oval); }), once));
+        const std::vector <render_pos> star{{16, 2}, {19, 12}, {30, 12}, {21, 18}, {25, 29},
+                                            {16, 22}, {7, 29}, {11, 18}, {2, 12}, {13, 12}};
+        CHECK(uniform(drawn([&] { fill_polygon(star); }), once));
+    }
+
+    TEST_CASE("the painter's blend holds for a filled rectangle") {
+        test::test_application app("fill blend");
+        const color grey{100, 100, 100, 255};
+        const color added{200, 100, 100, 255};
+        const std::array <render_pos, 4> square{render_pos{6, 6}, render_pos{24, 6}, render_pos{24, 20},
+                                                render_pos{6, 20}};
+        const image frame = drawn([&] {
+            const auto state = scoped_state();
+            set_draw_blend_mode(blend_mode::none);
+            draw_rect_fill(rect{0, 0, target_size, target_size}, grey);
+            set_draw_blend_mode(blend_mode::add);
+            fill_polygon(square, color{100, 0, 0, 255});
+        });
+        for (int y = 0; y < target_size; ++y) {
+            for (int x = 0; x < target_size; ++x) {
+                const bool inside = x >= 6 && x < 24 && y >= 6 && y < 20;
+                CAPTURE(x);
+                CAPTURE(y);
+                CHECK(same_rgb(at(frame, x, y), inside ? added : grey, 2));
+            }
+        }
+    }
+
+    TEST_CASE("under pixel_snap::logical the corners drawn are rounded") {
+        test::test_application app("fill snap");
+        const snap_scope snap(pixel_snap::logical);
+        const std::array <render_pos, 4> off_grid{render_pos{2.4f, 3.4f}, render_pos{11.6f, 2.6f},
+                                                  render_pos{12.4f, 9.6f}, render_pos{1.6f, 10.4f}};
+        CHECK(lit_box(drawn([&] { fill_polygon(off_grid, colors::white); }), rect{2, 3, 10, 7}));
+    }
+
+    TEST_CASE("under pixel_snap::logical a thin polygon is checked as given, not as rounded") {
+        // Rounded to whole pixels, the top and bottom of a thin ellipse fall on the same row and
+        // the polygon would touch itself; as given it is simple, and fills.
+        test::test_application app("fill snap thin");
+        const snap_scope snap(pixel_snap::logical);
+        int filled = 0;
+        for (const float rx : {3.0f, 5.0f, 10.0f, 14.0f}) {
+            for (const float ry : {0.3f, 0.6f, 1.0f, 1.5f, 2.0f}) {
+                for (const float cx : {16.0f, 16.25f, 16.5f, 16.7f}) {
+                    for (const float cy : {16.0f, 16.3f, 16.5f, 16.8f}) {
+                        CAPTURE(rx);
+                        CAPTURE(ry);
+                        CAPTURE(cx);
+                        CAPTURE(cy);
+                        const std::vector <render_pos> oval = ellipse(render_pos{cx, cy}, rx, ry);
+                        CHECK_NOTHROW((void) drawn([&] { fill_polygon(oval, colors::white); }));
+                        ++filled;
+                    }
+                }
+            }
+        }
+        CHECK(filled == 320);
+    }
+
+    TEST_CASE("few points, points on one line and repeated points") {
+        test::test_application app("fill points");
+        const image nothing = drawn([] {});
+        CHECK(same_frames(drawn([] { fill_polygon(std::span <const render_pos>{}, colors::white); }), nothing));
+        const std::array <render_pos, 2> two{render_pos{2, 2}, render_pos{20, 20}};
+        CHECK(same_frames(drawn([&] { fill_polygon(two, colors::white); }), nothing));
+        const std::array <render_pos, 4> line{render_pos{2, 2}, render_pos{10, 10}, render_pos{20, 20},
+                                              render_pos{5, 5}};
+        CHECK(same_frames(drawn([&] { fill_polygon(line, colors::white); }), nothing));
+
+        // Repeats in a row, and the first point again at the end, count once.
+        const std::array <render_pos, 9> repeated{l_shape[0], l_shape[0], l_shape[1], l_shape[2], l_shape[2],
+                                                  l_shape[3], l_shape[4], l_shape[5], l_shape[0]};
+        CHECK(lit_where(drawn([&] { fill_polygon(repeated, colors::white); }), in_l_shape));
+    }
+
+    TEST_CASE("fill_polygon is checked") {
+        test::test_application app("fill checks");
+        // Crossing, a corner on another edge, two corners meeting.
+        const std::array <render_pos, 4> bowtie{render_pos{2, 2}, render_pos{20, 20}, render_pos{20, 2},
+                                                render_pos{2, 20}};
+        const std::array <render_pos, 7> touching{render_pos{0, 0}, render_pos{16, 0}, render_pos{16, 16},
+                                                  render_pos{10, 16}, render_pos{8, 0}, render_pos{6, 16},
+                                                  render_pos{0, 16}};
+        const std::array <render_pos, 6> eight{render_pos{0, 0}, render_pos{8, 8}, render_pos{16, 0},
+                                               render_pos{16, 16}, render_pos{8, 8}, render_pos{0, 16}};
+        CHECK_THROWS_WITH(fill_polygon(bowtie), doctest::Contains("not simple"));
+        CHECK_THROWS_WITH(fill_polygon(touching), doctest::Contains("not simple"));
+        CHECK_THROWS_WITH(fill_polygon(eight), doctest::Contains("not simple"));
+        const std::array <render_pos, 3> nan{render_pos{1, 1}, render_pos{std::numeric_limits <float>::quiet_NaN(), 2},
+                                             render_pos{5, 9}};
+        CHECK_THROWS_WITH(fill_polygon(nan), doctest::Contains("not finite"));
+
+        SUBCASE("with no scene current it fails") {
+            app.leave_scene();
+            CHECK_THROWS_WITH(fill_polygon(l_shape), doctest::Contains("no scene current"));
+        }
+    }
+}
+
