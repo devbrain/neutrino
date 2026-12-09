@@ -2250,6 +2250,16 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     `draw_geometry`, text with `draw_text`, images with `draw_picture` (tint applied),
     scissors as the painter's clip, custom commands through a callback, in order. The
     `nk_user_font` needs only `measure`.
+  - **A component, built in `render()`** (agreed the same day). A Nuklear context is a
+    member a scene owns; any scene may have none, one or several, and there is no scene
+    kind for UI. The scene forwards `handle_event` to it, which opens Nuklear's input at the
+    frame's first event and feeds it. In `render()`, a `WITH_NUKLEAR(context, ui) { ... }`
+    block (as `WITH_LAYER`, R52) closes the input, opening it first in a frame without
+    events, and runs the toolkit's frame around the body. `draw()` then walks the commands
+    on whatever layer is current, clears them and opens the next frame's input. The context
+    always owns the toolkit's context and feeds it keys. Dialogs that are not game states
+    (a confirmation, a file picker) are toolkit modals inside the scene's context, not
+    scenes.
 
   *Why:* `nk_convert` gives a font one texture, and a glyph atlas can span pages; it drops
   custom commands, where warlords draws its map between UI pieces; and it reads text as
@@ -2260,7 +2270,10 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   SDL itself (`SDL_RenderGeometryRaw` and others), takes every image handle as an
   `SDL_Texture*`, maps the mouse through the window's view instead of the layer's, starts
   text input inside `render()`, and keeps font textures outside the atlases, unrestored
-  after a device reset.
+  after a device reset. A scene is a game state (an intro, the main map, a level), and
+  how it draws is its layers' business (R45), so a UI is something a scene has, not a kind
+  of scene. `render()` is the one hook that runs once per frame, and a Nuklear frame is
+  built once for each draw; `fixed_update` runs 0..N times.
 
   *Considered:*
   - `nk_convert` into `draw_geometry` (the plan before R59): each Nuklear font on one atlas
@@ -2268,7 +2281,14 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   - raw Nuklear, pinned and configured by neutrino (warlords' way), without lib_nuklearpp;
   - lib_nuklearpp's core without the toolkit;
   - the backend inside lib_nuklearpp, as a `nuklearpp_neutrino` target depending on
-    neutrino.
+    neutrino;
+  - a `ui_scene` (or `nuklear_scene`, as warlords' bane has) owning the context and calling
+    a `build_ui()` hook, alone or beside the component: it sorts scenes by how they draw,
+    not by the game state they are;
+  - a new per-frame hook on `base_scene` for building UIs, so that `render()` only draws;
+  - the game owning the toolkit's context;
+  - the frame written as a lambda (`build([&](auto& ui) { ... })`) or as paired
+    `begin_frame()` / `end_frame()` calls.
 
 **Proposed, not yet agreed:**
 

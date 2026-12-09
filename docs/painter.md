@@ -2454,10 +2454,13 @@ public API. It walks Nuklear's command list instead of `nk_convert`: lines, rect
 polylines with `line_params`, curves and arcs with `draw_curves.hh`, polygons with
 `fill_polygon`, multi-colour rectangles with `draw_geometry`, text with `draw_text`, images
 with `draw_picture` (tinted), scissors as the painter's clip, custom commands through a
-callback in order. The `nk_user_font` needs only `measure`. Still to design: the backend's
-API and how a scene holds a Nuklear context, input from `sdlpp::event`s (the frame's input
-window, the layer's coordinates, the UI taking input first), text input through sdlpp,
-image handles naming atlas pictures and textures, and the exit demo.
+callback in order. The `nk_user_font` needs only `measure`. A scene owns the Nuklear
+context as a member (there is no UI scene kind), forwards `handle_event` to it, builds the
+UI in `render()` inside `WITH_NUKLEAR(context, ui) { ... }` and draws it with `draw()` on
+the layer it chooses; the context owns the toolkit's context. Still to design: the
+context's names, settings, fonts and custom-draw calls; input (the layer's coordinates,
+the UI taking input before the game); text input through sdlpp; image handles naming atlas
+pictures and textures; the exit demo.
 
 ---
 
