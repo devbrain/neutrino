@@ -51,12 +51,12 @@ namespace luxor::rc {
                     // Check if trailing comment exists after the closing quote
                     size_t closing = line.find('"', 1);
                     if (closing == std::string_view::npos) {
-                        return tl::make_unexpected("Line " + std::to_string(line_no) + ": Unclosed quote in \"" + std::string(line) + "\"");
+                        return make_unexpected("Line " + std::to_string(line_no) + ": Unclosed quote in \"" + std::string(line) + "\"");
                     }
                     std::string_view content = line.substr(1, closing - 1);
                     std::string_view rest = trim_whitespace(line.substr(closing + 1));
                     if (!rest.empty() && !rest.starts_with("//") && !rest.starts_with(';')) {
-                        return tl::make_unexpected("Line " + std::to_string(line_no) + ": Unexpected trailing content after closing quote");
+                        return make_unexpected("Line " + std::to_string(line_no) + ": Unexpected trailing content after closing quote");
                     }
                     return std::string(content);
                 }
@@ -94,7 +94,7 @@ namespace luxor::rc {
 
                 auto processed = process_line(line, line_no);
                 if (!processed) {
-                    return tl::make_unexpected(processed.error());
+                    return make_unexpected(processed.error());
                 }
 
                 if (!processed->empty()) {
@@ -167,11 +167,11 @@ namespace luxor::rc {
     expected<depth_table, std::string> parse_depths(std::string_view content) {
         auto raw_lines = parse_lines(content);
         if (!raw_lines) {
-            return tl::make_unexpected(raw_lines.error());
+            return make_unexpected(raw_lines.error());
         }
 
         if (raw_lines->size() > depth_table::MAX_LAYERS) {
-            return tl::make_unexpected("Exceeded maximum depth layers capacity (" +
+            return make_unexpected("Exceeded maximum depth layers capacity (" +
                                        std::to_string(raw_lines->size()) + " > " +
                                        std::to_string(depth_table::MAX_LAYERS) + ")");
         }
@@ -180,7 +180,7 @@ namespace luxor::rc {
         for (size_t i = 0; i < raw_lines->size(); ++i) {
             const auto& layer_name = (*raw_lines)[i];
             if (dt.has(layer_name)) {
-                return tl::make_unexpected("Duplicate depth layer defined: " + layer_name);
+                return make_unexpected("Duplicate depth layer defined: " + layer_name);
             }
             dt.layers.push_back(layer_name);
         }
@@ -191,7 +191,7 @@ namespace luxor::rc {
     expected<depth_table, std::string> parse_depths_file(const std::filesystem::path& path) {
         std::ifstream ifs(path, std::ios::binary);
         if (!ifs.is_open()) {
-            return tl::make_unexpected("Failed to open file: " + path.string());
+            return make_unexpected("Failed to open file: " + path.string());
         }
         std::ostringstream ss;
         ss << ifs.rdbuf();
@@ -231,7 +231,7 @@ namespace luxor::rc {
     expected<string_list, std::string> parse_string_list(std::string_view content) {
         auto raw_lines = parse_lines(content);
         if (!raw_lines) {
-            return tl::make_unexpected(raw_lines.error());
+            return make_unexpected(raw_lines.error());
         }
         return string_list{std::move(*raw_lines)};
     }
@@ -239,7 +239,7 @@ namespace luxor::rc {
     expected<string_list, std::string> parse_string_list_file(const std::filesystem::path& path) {
         std::ifstream ifs(path, std::ios::binary);
         if (!ifs.is_open()) {
-            return tl::make_unexpected("Failed to open file: " + path.string());
+            return make_unexpected("Failed to open file: " + path.string());
         }
         std::ostringstream ss;
         ss << ifs.rdbuf();
