@@ -2248,18 +2248,42 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     command with the painter: lines, rectangles and polylines with `line_params`, curves and
     arcs with `draw_curves.hh`, polygons with `fill_polygon`, multi-colour rectangles with
     `draw_geometry`, text with `draw_text`, images with `draw_picture` (tint applied),
-    scissors as the painter's clip, custom commands through a callback, in order. The
-    `nk_user_font` needs only `measure`.
-  - **A component, built in `render()`** (agreed the same day). A Nuklear context is a
-    member a scene owns; any scene may have none, one or several, and there is no scene
-    kind for UI. The scene forwards `handle_event` to it, which opens Nuklear's input at the
-    frame's first event and feeds it. In `render()`, a `WITH_NUKLEAR(context, ui) { ... }`
-    block (as `WITH_LAYER`, R52) closes the input, opening it first in a frame without
-    events, and runs the toolkit's frame around the body. `draw()` then walks the commands
-    on whatever layer is current, clears them and opens the next frame's input. The context
-    always owns the toolkit's context and feeds it keys. Dialogs that are not game states
-    (a confirmation, a file picker) are toolkit modals inside the scene's context, not
-    scenes.
+    scissors as the painter's clip. The `nk_user_font` needs only `measure`.
+  - **A component, built in `render()`** (agreed the same day, as the rest of R59). A
+    `ui_context` is a member a scene owns; any scene may have none, one or several, and
+    there is no scene kind for UI. The scene forwards `handle_event` to it, which opens
+    Nuklear's input at the frame's first event and feeds it. In `render()`, a
+    `WITH_UI(context, ui) { ... }` block (as `WITH_LAYER`, R52) closes the input, opening it
+    first in a frame without events, and runs the toolkit's frame around the body. `draw()`
+    then walks the commands on whatever layer is current, clears them and opens the next
+    frame's input. The context always owns the toolkit's context and feeds it keys. Dialogs
+    that are not game states (a confirmation, a file picker) are toolkit modals inside the
+    scene's context, not scenes.
+  - **Names for the role.** `neutrino::ui_context`, its settings `ui_config`, the block
+    `WITH_UI`, headers under `<neutrino/ui/...>`, the target `neutrino::ui` behind the CMake
+    option `NEUTRINO_WITH_UI`. Nuklear shows only in lib_nuklearpp's own calls (`nkx::`,
+    `nk_`) inside the block.
+  - **A UI scale.** `ui_config::scale` (default 1): the UI is laid out in units of `scale`
+    render pixels; the backend multiplies positions, line widths and text scale by it and
+    divides mouse positions by it. Whole values keep bitmap fonts and one-pixel bevels
+    crisp.
+  - **Fonts the context owns.** `ui_context::font(font_id, text_params = {})` returns an
+    `nkx::font_ref`, made on first use and kept for the context's life, one per font and
+    layout params; `ui_config` names the default font.
+  - **Widgets the lib_nuklearpp way.** A new widget is an `nkx::custom_widget` (a layout
+    cell and the mouse on it) drawn through its `nkx::canvas`; an existing one changes its
+    look through Nuklear's styles and the toolkit's painters. neutrino adds only bridges to
+    the engine: fonts (above), atlas pictures and textures as `nk_image` (to design), and
+    engine drawing inside a widget.
+  - **Engine drawing inside a widget runs at once.** `ui_context::draw_in(widget, fn)` calls
+    `fn(cell)` during the build, with the painter drawing into a render target the cell's
+    size in render pixels (the UI scale applied), which the context keeps and reuses while
+    the size stays. The UI shows the target as an image at the widget's place in its order,
+    the window's scissor applied. Whatever `fn` captures is alive while it runs. Inside it
+    only painter calls are allowed: pushing a layer fails ENFORCE. A blend other than
+    `blend` combines with the cell's transparent background, not with the UI under the
+    widget. Content that changes rarely (a minimap) can instead live in the game's own
+    texture or on-demand layer, shown as an image.
 
   *Why:* `nk_convert` gives a font one texture, and a glyph atlas can span pages; it drops
   custom commands, where warlords draws its map between UI pieces; and it reads text as
@@ -2288,7 +2312,18 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   - a new per-frame hook on `base_scene` for building UIs, so that `render()` only draws;
   - the game owning the toolkit's context;
   - the frame written as a lambda (`build([&](auto& ui) { ... })`) or as paired
-    `begin_frame()` / `end_frame()` calls.
+    `begin_frame()` / `end_frame()` calls;
+  - names for the library: `neutrino::nuklear::context` with `context_config`, or
+    `nuklear_context`, and the block `WITH_NUKLEAR`;
+  - no UI scale: the UI in render units, bigger through the window's logical presentation
+    or a layer of its own size (O7);
+  - font objects the game creates and keeps alive, as `nkx::sdlpp::font`;
+  - a widget API of neutrino's own over nkx: two ways to write a widget;
+  - engine drawing run later, when `draw()` reaches it: a callback (a capture of the build
+    block's locals reads a dead variable, and nothing can check it), or a function that
+    captures nothing with a copied payload (pointers in the payload can still dangle);
+  - widgets showing only textures the game draws itself, even for content that changes
+    every frame.
 
 **Proposed, not yet agreed:**
 

@@ -2453,14 +2453,17 @@ and toolkit, its sdlpp backend off. The backend is an optional neutrino target o
 public API. It walks Nuklear's command list instead of `nk_convert`: lines, rectangles and
 polylines with `line_params`, curves and arcs with `draw_curves.hh`, polygons with
 `fill_polygon`, multi-colour rectangles with `draw_geometry`, text with `draw_text`, images
-with `draw_picture` (tinted), scissors as the painter's clip, custom commands through a
-callback in order. The `nk_user_font` needs only `measure`. A scene owns the Nuklear
-context as a member (there is no UI scene kind), forwards `handle_event` to it, builds the
-UI in `render()` inside `WITH_NUKLEAR(context, ui) { ... }` and draws it with `draw()` on
-the layer it chooses; the context owns the toolkit's context. Still to design: the
-context's names, settings, fonts and custom-draw calls; input (the layer's coordinates,
-the UI taking input before the game); text input through sdlpp; image handles naming atlas
-pictures and textures; the exit demo.
+with `draw_picture` (tinted), scissors as the painter's clip. The `nk_user_font` needs only
+`measure`. A scene owns a `ui_context` as a member (there is no UI scene kind), forwards
+`handle_event` to it, builds the UI in `render()` inside `WITH_UI(context, ui) { ... }` and
+draws it with `draw()` on the layer it chooses; the context owns the toolkit's context.
+`ui_config` holds the UI scale and the default font; `ui_context::font(font_id)` makes the
+`nk_user_font`s. Widgets are written the lib_nuklearpp way (`nkx::custom_widget`, its
+canvas, styles, toolkit painters); `ui_context::draw_in(widget, fn)` runs engine drawing at
+once into a target the cell's size, shown as an image in the UI's order. Headers under
+`<neutrino/ui/...>`, target `neutrino::ui` (`NEUTRINO_WITH_UI`). Still to design: input
+(the layer's coordinates, the UI taking input before the game); text input through sdlpp;
+image handles naming atlas pictures and textures; the exit demo.
 
 ---
 
