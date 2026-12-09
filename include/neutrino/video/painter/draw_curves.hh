@@ -63,7 +63,9 @@ namespace neutrino {
                                                               float to_degrees, float tolerance = curve_tolerance);
 
     /// @brief The ellipse round @p centre with radii @p rx and @p ry, from its rightmost point
-    ///        clockwise; closed, its first point not repeated, at least three points.
+    ///        clockwise; closed, its first point not repeated. Always a simple polygon: one too
+    ///        thin to keep three points -- a radius of zero, or one that rounds away at its
+    ///        coordinates -- comes back as its long axis, two points, which fill nothing.
     NEUTRINO_EXPORT [[nodiscard]] std::vector <render_pos> ellipse(render_pos centre, float rx, float ry,
                                                                   float tolerance = curve_tolerance);
 }
