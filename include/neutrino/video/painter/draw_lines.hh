@@ -5,7 +5,7 @@
 #pragma once
 
 /**
- * @file lines.hh
+ * @file draw_lines.hh
  * @brief Wide lines: polylines and rectangles of any width, with colour gradients across and
  *        along them, chosen ends and corners (painter.md §2.17, render_model.md R58).
  *

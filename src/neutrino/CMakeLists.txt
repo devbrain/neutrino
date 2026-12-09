@@ -221,13 +221,13 @@ neutrino_subsystem(video_painter DIR video/painter
     PUBLIC
         composition.hh
         draw_geometry.hh
+        draw_lines.hh
         draw_picture.hh
         draw_texture.hh
         layer_id.hh
         layer_ops.hh
         layer_settings.hh
         layer_style.hh
-        lines.hh
         painter_state.hh
         primitives.hh
     PRIVATE
@@ -239,6 +239,7 @@ neutrino_subsystem(video_painter DIR video/painter
         draw_common.cc
         draw_common.hh
         draw_geometry.cc
+        draw_lines.cc
         draw_picture.cc
         draw_texture.cc
         layer_id.cc
@@ -247,7 +248,6 @@ neutrino_subsystem(video_painter DIR video/painter
         layer_stack.hh
         line_mesh.cc
         line_mesh.hh
-        lines.cc
         painter_context.cc
         painter_context.hh
         painter_state.cc

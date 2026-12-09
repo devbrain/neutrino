@@ -12,7 +12,7 @@
 
 #include <neutrino/video/device.hh>
 #include <neutrino/video/line_style.hh>
-#include <neutrino/video/painter/lines.hh>
+#include <neutrino/video/painter/draw_lines.hh>
 #include <neutrino/video/painter/painter_state.hh>
 #include <neutrino/video/painter/primitives.hh>
 #include <neutrino/video/texture/texture.hh>
@@ -167,7 +167,7 @@ namespace {
     }
 }
 
-TEST_SUITE("neutrino::video::lines") {
+TEST_SUITE("neutrino::video::draw_lines") {
     TEST_CASE("width 1 along a row or a column covers what the one-pixel draw_line covers") {
         test::test_application app("lines width 1");
         set_draw_color(colors::red);

@@ -70,7 +70,7 @@ namespace neutrino {
 
     /// @brief Set the current scene's line style (solid, dashed or dotted, with its lengths),
     ///        used by its subsequent draw_line(), draw_line_thick(), draw_arrow(), draw_cross()
-    ///        and wide-line calls (lines.hh).
+    ///        and wide-line calls (draw_lines.hh).
     /// @throws when a length @p style's pattern uses is not finite or is less than one pixel,
     ///         so every pattern ends; the lengths it does not use are not read.
     NEUTRINO_EXPORT void set_line_style(const line_style& style);

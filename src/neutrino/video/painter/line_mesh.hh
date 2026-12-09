@@ -10,7 +10,7 @@
 #include <neutrino/coordinates.hh>
 #include <neutrino/video/color.hh>
 #include <neutrino/video/line_style.hh>
-#include <neutrino/video/painter/lines.hh>
+#include <neutrino/video/painter/draw_lines.hh>
 #include <sdlpp/video/vertex.hh>
 
 #include <span>
@@ -48,6 +48,6 @@ namespace neutrino::detail::drawing {
                     const line_style& style, const color& base);
 
     // draw_line(a, b, p) in @p c where @p p has no gradient: draw_line_thick's forms that are
-    // given a colour (lines.cc).
+    // given a colour (draw_lines.cc).
     void draw_thick_line(render_pos a, render_pos b, const line_params& p, const color& c);
 }

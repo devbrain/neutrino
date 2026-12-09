@@ -1041,7 +1041,7 @@ void draw_geometry(std::span<const vertex> vertices, std::span<const int> indice
   position to whole pixels, toward zero (`SW_QueueGeometry`), so a fractional corner lands
   up to a pixel up and left; GPU renderers keep the fraction.
 
-**Lines** (`lines.hh`):
+**Lines** (`draw_lines.hh`):
 
 ```cpp
 enum class line_end    : std::uint8_t { flat, extended, round };
@@ -2316,7 +2316,7 @@ on its own:
    a width-1 line against `draw_line`, a width-5 beam against five lines, the cursor against
    three rectangles, each end and corner, `cut_angle`, dashes across a corner. *Done
    (2026-12-09):* all of it; the triangles are built in `line_mesh.cc`, apart from the
-   renderer. Tests in `test/video/test_lines.cc`, in two kinds. Read back from a target
+   renderer. Tests in `test/video/test_draw_lines.cc`, in two kinds. Read back from a target
    where every vertex is whole, since the software renderer cuts vertices to whole pixels:
    rows and columns against `draw_line`, crisp widths, flat and extended ends, the length
    gradient, dashes across a corner, square dots, a translucent polyline blended once in

@@ -2,7 +2,7 @@
 // Created by igor on 09/12/2026.
 //
 
-#include <neutrino/video/painter/lines.hh>
+#include <neutrino/video/painter/draw_lines.hh>
 #include <neutrino/video/device.hh>
 #include <failsafe/enforce.hh>
 
