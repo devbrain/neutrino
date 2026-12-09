@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="470" viewBox="0 0 860 470" role="img" aria-labelledby="title desc">
+  <title id="title">A colour given twice holds over its pixel</title>
+  <desc id="desc">Two rows of five pixels across a line five pixels wide. With five gradient stops the pixel centres fall between different stops and the colours blend. With each of the five colours given twice, ten stops, every pixel centre lies between two equal stops and takes that colour exactly.</desc>
+  <rect width="860" height="470" rx="16" fill="#f8fafc"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="32" y="38" font-size="22" text-anchor="start" fill="#0f172a" font-weight="700">A colour given twice holds over its pixel</text>
+    <text x="32" y="64" font-size="16" text-anchor="start" fill="#64748b">Gradient colours are spread evenly across the width and blended between; pixels sample at their centres.</text>
+  </g>
+  <g font-family="system-ui, sans-serif">
+    <text x="32" y="160" font-size="16" text-anchor="start" fill="#0f172a" font-weight="700">Five colours</text>
+    <text x="32" y="182" font-size="14" text-anchor="start" fill="#64748b">centres fall between unlike stops</text>
+    <rect x="300" y="130" width="80" height="80" fill="#dc2626" fill-opacity="0.615" stroke="#cbd5e1" stroke-width="1"/>
+    <circle cx="340" cy="170" r="4" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <text x="340" y="192" font-size="13" text-anchor="middle" fill="#0f172a">157</text>
+    <rect x="380" y="130" width="80" height="80" fill="#dc2626" fill-opacity="0.827" stroke="#cbd5e1" stroke-width="1"/>
+    <circle cx="420" cy="170" r="4" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <text x="420" y="192" font-size="13" text-anchor="middle" fill="#0f172a">211</text>
+    <rect x="460" y="130" width="80" height="80" fill="#dc2626" fill-opacity="1.000" stroke="#cbd5e1" stroke-width="1"/>
+    <circle cx="500" cy="170" r="4" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <text x="500" y="192" font-size="13" text-anchor="middle" fill="#0f172a">255</text>
+    <rect x="540" y="130" width="80" height="80" fill="#dc2626" fill-opacity="0.827" stroke="#cbd5e1" stroke-width="1"/>
+    <circle cx="580" cy="170" r="4" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <text x="580" y="192" font-size="13" text-anchor="middle" fill="#0f172a">211</text>
+    <rect x="620" y="130" width="80" height="80" fill="#dc2626" fill-opacity="0.615" stroke="#cbd5e1" stroke-width="1"/>
+    <circle cx="660" cy="170" r="4" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <text x="660" y="192" font-size="13" text-anchor="middle" fill="#0f172a">157</text>
+    <line x1="300" y1="112" x2="300" y2="130" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="293" y="96" width="14" height="14" rx="3" fill="#dc2626" fill-opacity="0.502" stroke="#0f172a" stroke-width="1"/>
+    <line x1="400" y1="112" x2="400" y2="130" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="393" y="96" width="14" height="14" rx="3" fill="#dc2626" fill-opacity="0.784" stroke="#0f172a" stroke-width="1"/>
+    <line x1="500" y1="112" x2="500" y2="130" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="493" y="96" width="14" height="14" rx="3" fill="#dc2626" fill-opacity="1.000" stroke="#0f172a" stroke-width="1"/>
+    <line x1="600" y1="112" x2="600" y2="130" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="593" y="96" width="14" height="14" rx="3" fill="#dc2626" fill-opacity="0.784" stroke="#0f172a" stroke-width="1"/>
+    <line x1="700" y1="112" x2="700" y2="130" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="693" y="96" width="14" height="14" rx="3" fill="#dc2626" fill-opacity="0.502" stroke="#0f172a" stroke-width="1"/>
+    <text x="32" y="320" font-size="16" text-anchor="start" fill="#0f172a" font-weight="700">Each colour twice</text>
+    <text x="32" y="342" font-size="14" text-anchor="start" fill="#64748b">each centre lies between a pair</text>
+    <rect x="300" y="290" width="80" height="80" fill="#dc2626" fill-opacity="0.502" stroke="#cbd5e1" stroke-width="1"/>
+    <circle cx="340" cy="330" r="4" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <text x="340" y="352" font-size="13" text-anchor="middle" fill="#0f172a">128</text>
+    <rect x="380" y="290" width="80" height="80" fill="#dc2626" fill-opacity="0.784" stroke="#cbd5e1" stroke-width="1"/>
+    <circle cx="420" cy="330" r="4" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <text x="420" y="352" font-size="13" text-anchor="middle" fill="#0f172a">200</text>
+    <rect x="460" y="290" width="80" height="80" fill="#dc2626" fill-opacity="1.000" stroke="#cbd5e1" stroke-width="1"/>
+    <circle cx="500" cy="330" r="4" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <text x="500" y="352" font-size="13" text-anchor="middle" fill="#0f172a">255</text>
+    <rect x="540" y="290" width="80" height="80" fill="#dc2626" fill-opacity="0.784" stroke="#cbd5e1" stroke-width="1"/>
+    <circle cx="580" cy="330" r="4" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <text x="580" y="352" font-size="13" text-anchor="middle" fill="#0f172a">200</text>
+    <rect x="620" y="290" width="80" height="80" fill="#dc2626" fill-opacity="0.502" stroke="#cbd5e1" stroke-width="1"/>
+    <circle cx="660" cy="330" r="4" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <text x="660" y="352" font-size="13" text-anchor="middle" fill="#0f172a">128</text>
+    <line x1="300" y1="272" x2="300" y2="290" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="293" y="256" width="14" height="14" rx="3" fill="#dc2626" fill-opacity="0.502" stroke="#0f172a" stroke-width="1"/>
+    <line x1="344.44" y1="272" x2="344.44" y2="290" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="337.44" y="256" width="14" height="14" rx="3" fill="#dc2626" fill-opacity="0.502" stroke="#0f172a" stroke-width="1"/>
+    <line x1="388.89" y1="272" x2="388.89" y2="290" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="381.89" y="256" width="14" height="14" rx="3" fill="#dc2626" fill-opacity="0.784" stroke="#0f172a" stroke-width="1"/>
+    <line x1="433.33" y1="272" x2="433.33" y2="290" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="426.33" y="256" width="14" height="14" rx="3" fill="#dc2626" fill-opacity="0.784" stroke="#0f172a" stroke-width="1"/>
+    <line x1="477.78" y1="272" x2="477.78" y2="290" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="470.78" y="256" width="14" height="14" rx="3" fill="#dc2626" fill-opacity="1.000" stroke="#0f172a" stroke-width="1"/>
+    <line x1="522.22" y1="272" x2="522.22" y2="290" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="515.22" y="256" width="14" height="14" rx="3" fill="#dc2626" fill-opacity="1.000" stroke="#0f172a" stroke-width="1"/>
+    <line x1="566.67" y1="272" x2="566.67" y2="290" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="559.67" y="256" width="14" height="14" rx="3" fill="#dc2626" fill-opacity="0.784" stroke="#0f172a" stroke-width="1"/>
+    <line x1="611.11" y1="272" x2="611.11" y2="290" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="604.11" y="256" width="14" height="14" rx="3" fill="#dc2626" fill-opacity="0.784" stroke="#0f172a" stroke-width="1"/>
+    <line x1="655.56" y1="272" x2="655.56" y2="290" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="648.56" y="256" width="14" height="14" rx="3" fill="#dc2626" fill-opacity="0.502" stroke="#0f172a" stroke-width="1"/>
+    <line x1="700" y1="272" x2="700" y2="290" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="693" y="256" width="14" height="14" rx="3" fill="#dc2626" fill-opacity="0.502" stroke="#0f172a" stroke-width="1"/>
+    <text x="32" y="420" font-size="15" text-anchor="start" fill="#0f172a">brix's five one-pixel lines, alphas 128, 200, 255, 200 and 128, as one line five pixels wide.</text>
+    <text x="32" y="444" font-size="14" text-anchor="start" fill="#64748b">The alpha read at each pixel centre is printed in its pixel.</text>
+  </g>
+</svg>

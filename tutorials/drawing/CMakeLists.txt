@@ -16,3 +16,5 @@ add_subdirectory(09_scrolling_layers)
 add_subdirectory(10_reflection_and_haze)
 add_subdirectory(11_pause_overlay)
 add_subdirectory(12_night_lake)
+
+add_subdirectory(13_lines_curves_and_fills)

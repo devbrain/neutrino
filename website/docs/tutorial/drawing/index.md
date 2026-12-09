@@ -1,7 +1,7 @@
 ---
 sidebar_position: 0
 title: "Drawing Tutorial"
-description: A hands-on guide to 2D rendering in Neutrino — immediate primitives, depth sorting, look-at cameras, parallax, offscreen render textures, and colours.
+description: A hands-on guide to 2D rendering in Neutrino — immediate primitives, depth sorting, look-at cameras, parallax, offscreen render textures, colours, and lines, curves and fills.
 ---
 
 # Drawing Tutorial
@@ -12,7 +12,11 @@ Rendering in games is much more than putting a sprite on screen. Real games need
 - **Camera projection** with smooth tracking, zoom, and parallax backgrounds that never drift out of alignment.
 - **Offscreen composition** to bake static or procedural scenery once and blit it cheaply each frame.
 
-This 5-part tutorial series teaches Neutrino's rendering architecture from the ground up through practical, working C++20 code.
+This tutorial series teaches Neutrino's rendering architecture from the ground up through practical, working C++20 code.
+
+:::note[Parts 6–12]
+Drawing tutorials 6–12 (`tutorials/drawing/06_layers` to `12_night_lake`) show one layer technique each — declared layers, blend modes and trails, shakes and transitions, scrolling layers, reflections and haze, a pause overlay — and put them together in one scene. They have no pages yet; the [Drawing concept page](../../concepts/drawing.md#6-layers-and-the-compositor) describes what they use.
+:::
 
 :::tip[Companion Concept Pages]
 While these tutorials focus on practical, step-by-step implementation, the theory and engine mechanics are explained in:
@@ -23,7 +27,7 @@ While these tutorials focus on practical, step-by-step implementation, the theor
 
 ---
 
-## The 5-Part Roadmap
+## The Roadmap
 
 ```mermaid
 flowchart LR
@@ -32,8 +36,9 @@ flowchart LR
     P3["<b>Part 3: Camera & Parallax</b><br/>Look-at tracking, zoom,<br/>and multi-plane parallax"]
     P4["<b>Part 4: Render Textures</b><br/>Offscreen targets, bake-once<br/>scenery, and cached minimaps"]
     P5["<b>Part 5: Colors</b><br/>Mixing, brightness, grayscale,<br/>and float colour maths"]
+    P13["<b>Part 13: Lines, Curves & Fills</b><br/>Wide lines with gradients,<br/>curves, and polygon fills"]
 
-    P1 --> P2 --> P3 --> P4 --> P5
+    P1 --> P2 --> P3 --> P4 --> P5 --> P13
 ```
 
 | Part | Title | What you build | Key engine APIs |
@@ -43,6 +48,7 @@ flowchart LR
 | **3** | [**Camera & Parallax**](./03-camera-and-parallax.md) | A scrolling world with smooth player tracking, zoom controls, and 3-plane parallax | `camera`, `to_screen()`, `visible_cell_range` |
 | **4** | [**Offscreen Render Textures**](./04-render-textures.md) | A bake-once procedural background, cached minimap, and stylized 9-slice frame | target `texture`, `compose()`, `draw_texture()` |
 | **5** | [**Colors**](./05-colors.md) | A six-row colour lab: gradients, premultiplied alpha, grayscale, additive light, brightness ramps, float colour maths | `color`, `fcolor`, `colors::`, `mix`, `lerp`, `premultiply`, `to_grayscale`, `+`, `*` |
+| **13** | [**Lines, Curves & Fills**](./13-lines-curves-and-fills.md) | A brix-style board: pulsing lasers and a cursor in one call each, polygon gems, a Bézier beam you drag | `line_params`, `draw_line`, `draw_polyline`, `draw_rect`, `cubic_bezier`, `ellipse`, `fill_polygon` |
 
 ---
 

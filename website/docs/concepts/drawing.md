@@ -57,6 +57,8 @@ flowchart TD
 | [`draw_*`](pathname:///api/) | `<neutrino/video/painter.hh>` | Immediate-mode primitives, textures and atlas pictures (`draw_sprite` comes with `<neutrino/video/sprite.hh>`) | Free functions submitting directly to `get_renderer()` in call order. |
 | [`sprite_draw_params`](pathname:///api/) | `<neutrino/video/sprite/draw_sprite.hh>` | Draw transform | Value struct: `.scale`, `.flip`, and `.rotation_degrees`. |
 | [`draw_picture`, `quad_params`, `fit`](pathname:///api/) | `<neutrino/video/painter/draw_picture.hh>` | An atlas picture | Draws one picture of a registered atlas, by its `atlas_address`, at a point or fitted into a rectangle; `quad_params` holds the pivot it is held by, scale, flip, rotation, tint and crop. |
+| [`line_params`, `draw_polyline`, `fill_polygon`, `draw_geometry`](pathname:///api/) | `<neutrino/video/painter/draw_lines.hh>`, `draw_geometry.hh` | Lines, fills and triangles | Wide lines with gradients, ends and corners; simple polygons filled; triangles with a colour at each corner, textured or not. Each call is one draw. |
+| [`cubic_bezier`, `catmull_rom`, `arc`, `ellipse`](pathname:///api/) | `<neutrino/video/painter/draw_curves.hh>` | Curves | Functions returning points, within a tolerance, to draw with `draw_polyline` or fill with `fill_polygon`. |
 | [`draw_layer`](pathname:///api/) | `<neutrino/video/world/sprite_batch.hh>` | Coarse ordering band | Strongly-typed integer wrapper sorting categories before continuous depth. |
 | [`sprite_batch`](pathname:///api/) | `<neutrino/video/world/sprite_batch.hh>` | Depth-sorted draw sink | Collects sprite visuals and states, sorts back-to-front, projects through a camera, and flushes. |
 | [`camera`](pathname:///api/) | `<neutrino/video/world/camera.hh>` | 2D look-at camera | Defines viewport center (`target`), `zoom`, and parallax origin (`parallax_rest`). |
@@ -308,6 +310,100 @@ neutrino::draw_picture(neutrino::rect{0, 0, 320, 200}, logo, neutrino::fit_mode:
 - **crop** is an `insets` — pixels taken off the picture's own edges: `{.left = 4}` cuts its four leftmost columns. What remains stays where it would have been drawn, so a picture sliding into view is a crop plus the inset added to the point.
 
 An invalid address (`atlas_address{atlas_id{}, 0}`) means "no picture" and draws nothing. An atlas that is not registered, or a picture index out of range, throws at the call.
+
+### Wide lines (`<neutrino/video/painter/draw_lines.hh>`)
+
+The one-pixel `draw_line` and `draw_rect` above have a second form that takes a `line_params`: how wide the line is, its colours across and along it, and its ends and corners. It is passed with each call, as `quad_params` is to `draw_picture`.
+
+```cpp
+struct line_params {
+    float              width{1.0f};
+    std::vector<color> width_gradient;   // from the left edge to the right, spread evenly
+    std::vector<color> length_gradient;  // from the first pixel to the last, spread evenly
+    line_end           ends{line_end::flat};          // flat, extended, round
+    line_corner        corners{line_corner::sharp};   // sharp, cut, round
+    float              cut_angle{29.0f};  // degrees: a sharp corner narrower than this is cut
+};
+
+void draw_line(const point& a, const point& b, const line_params& p);
+void draw_polyline(std::span<const point> points, const line_params& p, closed shape = closed::no);
+void draw_rect(const rect& r, const line_params& p);
+// draw_line and draw_polyline also take render_pos points.
+```
+
+```cpp
+neutrino::line_params beam;
+beam.width = 5.0f;
+beam.width_gradient = {neutrino::color{255, 0, 0, 0}, neutrino::colors::red, neutrino::color{255, 0, 0, 0}};
+beam.ends = neutrino::line_end::round;
+neutrino::draw_line(neutrino::point{20, 40}, neutrino::point{300, 40}, beam);
+```
+
+- **Points name pixels**, as in the one-pixel `draw_line`: the centre line runs through pixel centres, (x + 0.5, y + 0.5). Odd widths are crisp: a line of width 5 along row y covers rows y − 2 … y + 2. A `render_pos` point is a pixel too, at a fraction.
+- **Colours.** Each gradient is colours spread evenly and interpolated between them; one colour is a solid line. `width_gradient` runs from the left edge to the right, as seen walking from the first point to the last; `length_gradient` runs over the whole length, and round a closed polyline back to its start. A colour given more than once holds over more of the line: `{red, red, red, clear}` fades only in the last third. Given both, they multiply per channel, so an alpha profile across and a colour ramp along make a glowing beam. Given neither, the line is in the draw colour.
+- **Ends** of an open polyline and of every dash: `flat` at the end pixels' outer edges; `extended`, square, half the width past the end points; `round`, a half disc. **Corners**: `sharp`, `cut` or `round`; a sharp corner narrower than `cut_angle` is cut, so narrow angles make no long spikes.
+- **Blended once.** The pieces of a line never overlap at its corners, so a translucent line is as translucent everywhere, except where it crosses itself.
+- **The line style applies.** Under `set_line_style(line_style::dashed(...))` the polyline is cut into dashes counted along its whole length and across its corners, each dash with the line's ends; dotted, it is dots as wide as the line.
+- `draw_rect(r, p)` draws along the border pixels `draw_rect(r)` draws, closed and clockwise, so its `width_gradient` runs from the outside in and a wider line grows to both sides: width 3 covers the borders of `r` grown by one, `r`, and `r` shrunk by one.
+- **One call, one draw**: all its triangles, dashes included, reach the renderer together.
+- A width that is not positive and finite, a `cut_angle` outside 0–180, or a point that is not finite throws.
+
+### Curves (`<neutrino/video/painter/draw_curves.hh>`)
+
+Curves are functions that return points; they draw nothing and need no scene. Draw the points with `draw_polyline`, or fill them with `fill_polygon`.
+
+| Function | The curve |
+|---|---|
+| `quadratic_bezier(p0, c, p1)` | from `p0` to `p1`, pulled towards `c` |
+| `cubic_bezier(p0, c0, c1, p1)` | from `p0` to `p1`, leaving towards `c0` and arriving from `c1` |
+| `catmull_rom(through, closed)` | a smooth curve through every point; centripetal, so close points make no loops |
+| `arc(centre, radius, from_degrees, to_degrees)` | part of a circle, clockwise when `to_degrees` is the larger |
+| `ellipse(centre, rx, ry)` | closed, from its rightmost point clockwise; its first point not repeated |
+
+```cpp
+const auto beam = neutrino::cubic_bezier(start, pull_a, pull_b, end);
+neutrino::draw_polyline(beam, glow);                                    // the curve as a wide line
+neutrino::fill_polygon(neutrino::ellipse(neutrino::render_pos{160, 90}, 30, 12), neutrino::colors::gold);
+```
+
+- Each takes a last `tolerance` argument, `curve_tolerance` (0.25 px) by default: the furthest the straight pieces between the points stray from the true curve. A larger tolerance gives fewer points.
+- The points are in the space of the points given, so a curve through pixels draws through those pixels.
+- Angles are degrees clockwise from +x on screen, as rotations are.
+- An ellipse is always a simple polygon, so it never fails `fill_polygon`. One too thin to keep three points (a radius of zero, say, at the end of a squash animation) comes back as its long axis: two points, which fill nothing and outline a line.
+
+### Filled polygons (`fill_polygon`)
+
+```cpp
+void fill_polygon(std::span<const render_pos> points);                 // in the draw colour
+void fill_polygon(std::span<const render_pos> points, const color& c);
+// and the same two with whole-pixel point corners
+```
+
+- **Positions, not pixels.** A fill is continuous, like `draw_rect_fill`: the pixels whose centres lie inside are drawn, so a rectangle's four corners fill what `draw_rect_fill` fills. Lines run through pixel centres, so a disc filled round a line's point (x, y) is centred on (x + 0.5, y + 0.5).
+- **Any simple polygon**, of either winding. A convex one is cut into a fan of triangles, any other by ear clipping; either way the triangles meet edge to edge, so the fill is blended once.
+- A polygon that is not simple throws: an edge that crosses or touches another. Split such a shape into two calls. The edges are checked at every call, O(n²) in the corners; convex polygons skip the check.
+- Fewer than three points, or all on one line, draw nothing. Points closer than a thousandth of a pixel count once.
+- Under `pixel_snap::logical` the polygon is checked and cut as given, and only the corners of its triangles are rounded.
+
+### Triangles (`<neutrino/video/painter/draw_geometry.hh>`)
+
+Under all of these is `draw_geometry`: triangles with a colour at each corner, interpolated across, untextured or showing an atlas picture or a texture.
+
+```cpp
+const std::array<neutrino::vertex, 3> tri{{
+    {.position = {100, 20}, .color = neutrino::colors::red},
+    {.position = {160, 120}, .color = neutrino::colors::green},
+    {.position = {40, 120}, .color = neutrino::colors::blue},
+}};
+neutrino::draw_geometry(tri);
+```
+
+- A `vertex` is a `render_pos`, a colour and a `uv_pos` (0–1 across the picture or texture). Positions are continuous, as for fills.
+- The vertices are taken in threes, or by `indices`, three to a triangle. Textured, the colour multiplies the texture; `uv_wrap::repeat` tiles it.
+
+:::note[The software renderer]
+SDL's software renderer cuts every vertex to whole pixels before it draws. A gradient whose colours change between pixel edges, or a shape whose corners fall between them, then lands up to a pixel off, and neighbouring colours blend; GPU renderers keep the fractions and sample each pixel at its centre. The headless tests run on the software renderer, and check geometry there only where every vertex is whole.
+:::
 
 ---
 
@@ -798,6 +894,7 @@ private:
 Neutrino's drawing architecture is designed so you never fight the engine:
 - Use **`color`** for every draw, **`fcolor`** for colour maths, and remember the palette is X11.
 - Use **`painter.hh`** when you want simple, call-order drawing with zero setup.
+- Use **`line_params`** for lines wider than a pixel, with gradients, ends and corners, the **curve functions** for their points, and **`fill_polygon`** for shapes.
 - Use **`sprite_batch`** when entities need camera transforms and depth sorting across categorical bands.
 - Use **`camera`** for drift-free look-at targeting and parallax math.
 - Use a **target `texture`** to turn expensive repeated draws into a single `draw_texture()`.

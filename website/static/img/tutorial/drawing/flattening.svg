@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="500" viewBox="0 0 920 500" role="img" aria-labelledby="title desc">
+  <title id="title">Flattening</title>
+  <desc id="desc">A cubic Bezier curve in orange with its dashed control polygon, and the six straight pieces it is flattened into in blue, their points on the curve. A red mark shows the largest distance between a piece and the curve, which the tolerance bounds.</desc>
+  <rect width="920" height="500" rx="16" fill="#f8fafc"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="32" y="38" font-size="22" text-anchor="start" fill="#0f172a" font-weight="700">Flattening</text>
+    <text x="32" y="64" font-size="16" text-anchor="start" fill="#64748b">A curve is drawn as straight pieces whose points lie on it; the tolerance bounds how far a piece strays.</text>
+  </g>
+  <g font-family="system-ui, sans-serif">
+    <polyline points="60,400 120,110 420,470 520,140" fill="none" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6 5" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="120" cy="110" r="6" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+    <circle cx="420" cy="470" r="6" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+    <path d="M 60 400 C 120 110, 420 470, 520 140" fill="none" stroke="#ea580c" stroke-width="3"/>
+    <polyline points="60,400 107.96,302.96 183.7,277.04 275,285 369.63,289.63 455.37,253.7 520,140" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="60" cy="400" r="5" fill="#2563eb" stroke="none" stroke-width="1.5"/>
+    <circle cx="107.96" cy="302.96" r="5" fill="#2563eb" stroke="none" stroke-width="1.5"/>
+    <circle cx="183.7" cy="277.04" r="5" fill="#2563eb" stroke="none" stroke-width="1.5"/>
+    <circle cx="275" cy="285" r="5" fill="#2563eb" stroke="none" stroke-width="1.5"/>
+    <circle cx="369.63" cy="289.63" r="5" fill="#2563eb" stroke="none" stroke-width="1.5"/>
+    <circle cx="455.37" cy="253.7" r="5" fill="#2563eb" stroke="none" stroke-width="1.5"/>
+    <circle cx="520" cy="140" r="5" fill="#2563eb" stroke="none" stroke-width="1.5"/>
+    <line x1="492.06" y1="207.21" x2="484.31" y2="202.8" stroke="#dc2626" stroke-width="2.5"/>
+    <circle cx="492.06" cy="207.21" r="3.5" fill="#dc2626" stroke="none" stroke-width="1.5"/>
+    <line x1="492.06" y1="207.21" x2="404" y2="150" stroke="#dc2626" stroke-width="1"/>
+    <text x="400" y="146" font-size="15" text-anchor="end" fill="#dc2626">the furthest a piece strays</text>
+    <text x="600" y="130" font-size="15" text-anchor="start" fill="#0f172a" font-weight="700">cubic_bezier(p0, c0, c1, p1, tolerance)</text>
+    <text x="600" y="162" font-size="15" text-anchor="start" fill="#0f172a">orange: the true curve</text>
+    <text x="600" y="186" font-size="15" text-anchor="start" fill="#0f172a">blue: the points it returns, joined</text>
+    <text x="600" y="210" font-size="15" text-anchor="start" fill="#0f172a">grey, dashed: the control polygon</text>
+    <text x="600" y="250" font-size="15" text-anchor="start" fill="#0f172a">The pieces are as many as the</text>
+    <text x="600" y="274" font-size="15" text-anchor="start" fill="#0f172a">tolerance needs, from a bound on the</text>
+    <text x="600" y="298" font-size="15" text-anchor="start" fill="#0f172a">curve’s bending, so it holds along</text>
+    <text x="600" y="322" font-size="15" text-anchor="start" fill="#0f172a">every piece. The default, 0.25 px,</text>
+    <text x="600" y="346" font-size="15" text-anchor="start" fill="#0f172a">is finer than a pixel; tutorial 13’s T</text>
+    <text x="600" y="370" font-size="15" text-anchor="start" fill="#0f172a">key draws at 6 px so the pieces show.</text>
+    <text x="50" y="428" font-size="15" text-anchor="start" fill="#0f172a" font-weight="700">p0</text>
+    <text x="530" y="130" font-size="15" text-anchor="start" fill="#0f172a" font-weight="700">p1</text>
+    <text x="132" y="114" font-size="15" text-anchor="start" fill="#64748b">c0</text>
+    <text x="432" y="474" font-size="15" text-anchor="start" fill="#64748b">c1</text>
+  </g>
+</svg>

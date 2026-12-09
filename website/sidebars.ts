@@ -52,6 +52,8 @@ const sidebars: SidebarsConfig = {
             'tutorial/drawing/batches-and-ordering',
             'tutorial/drawing/camera-and-parallax',
             'tutorial/drawing/render-textures',
+            'tutorial/drawing/colors',
+            'tutorial/drawing/lines-curves-and-fills',
           ],
         },
       ],

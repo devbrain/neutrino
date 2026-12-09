@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="530" viewBox="0 0 840 530" role="img" aria-labelledby="title desc">
+  <title id="title">Fans and ears</title>
+  <desc id="desc">A convex hexagon cut into four triangles fanned from its first corner, and an arrow cut by ear clipping into five triangles, numbered in the order they are cut off.</desc>
+  <rect width="840" height="530" rx="16" fill="#f8fafc"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="32" y="38" font-size="22" text-anchor="start" fill="#0f172a" font-weight="700">Fans and ears</text>
+    <text x="32" y="64" font-size="16" text-anchor="start" fill="#64748b">fill_polygon cuts a convex polygon into a fan, any other simple polygon by ear clipping.</text>
+  </g>
+  <g font-family="system-ui, sans-serif">
+    <polygon points="200,140 329.9,215 329.9,365" fill="#bfdbfe" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/>
+    <text x="286.6" y="245" font-size="15" text-anchor="middle" fill="#0f172a" font-weight="700">1</text>
+    <polygon points="200,140 329.9,365 200,440" fill="#bfdbfe" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/>
+    <text x="243.3" y="320" font-size="15" text-anchor="middle" fill="#0f172a" font-weight="700">2</text>
+    <polygon points="200,140 200,440 70.1,365" fill="#bfdbfe" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/>
+    <text x="156.7" y="320" font-size="15" text-anchor="middle" fill="#0f172a" font-weight="700">3</text>
+    <polygon points="200,140 70.1,365 70.1,215" fill="#bfdbfe" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/>
+    <text x="113.4" y="245" font-size="15" text-anchor="middle" fill="#0f172a" font-weight="700">4</text>
+    <circle cx="200" cy="140" r="5" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <circle cx="329.9" cy="215" r="5" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <circle cx="329.9" cy="365" r="5" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <circle cx="200" cy="440" r="5" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <circle cx="70.1" cy="365" r="5" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <circle cx="70.1" cy="215" r="5" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <text x="200" y="476" font-size="16" text-anchor="middle" fill="#0f172a" font-weight="700">Convex: a fan from the first corner</text>
+    <text x="200" y="500" font-size="14" text-anchor="middle" fill="#64748b">n corners, n − 2 triangles, no checks needed</text>
+    <polygon points="440,350 440,230 620,230" fill="#fed7aa" stroke="#ea580c" stroke-width="2" stroke-linejoin="round"/>
+    <text x="500" y="275" font-size="14" text-anchor="middle" fill="#0f172a" font-weight="700">1</text>
+    <polygon points="620,350 440,350 620,230" fill="#fed7aa" stroke="#ea580c" stroke-width="2" stroke-linejoin="round"/>
+    <text x="560" y="315" font-size="14" text-anchor="middle" fill="#0f172a" font-weight="700">2</text>
+    <polygon points="620,230 620,150 770,290" fill="#fed7aa" stroke="#ea580c" stroke-width="2" stroke-linejoin="round"/>
+    <text x="670" y="228.33" font-size="14" text-anchor="middle" fill="#0f172a" font-weight="700">3</text>
+    <polygon points="620,350 620,230 770,290" fill="#fed7aa" stroke="#ea580c" stroke-width="2" stroke-linejoin="round"/>
+    <text x="670" y="295" font-size="14" text-anchor="middle" fill="#0f172a" font-weight="700">4</text>
+    <polygon points="620,430 620,350 770,290" fill="#fed7aa" stroke="#ea580c" stroke-width="2" stroke-linejoin="round"/>
+    <text x="670" y="361.67" font-size="14" text-anchor="middle" fill="#0f172a" font-weight="700">5</text>
+    <circle cx="440" cy="230" r="5" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <circle cx="620" cy="230" r="5" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <circle cx="620" cy="150" r="5" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <circle cx="770" cy="290" r="5" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <circle cx="620" cy="430" r="5" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <circle cx="620" cy="350" r="5" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <circle cx="440" cy="350" r="5" fill="#0f172a" stroke="none" stroke-width="1.5"/>
+    <text x="600" y="476" font-size="16" text-anchor="middle" fill="#0f172a" font-weight="700">Concave: ears cut off in turn</text>
+    <text x="600" y="500" font-size="14" text-anchor="middle" fill="#64748b">an ear: a convex corner whose triangle holds no other corner</text>
+  </g>
+</svg>
