@@ -2366,7 +2366,7 @@ on its own:
    (horizontal, vertical, diagonal), each one `draw_line` with an alpha `width_gradient`; the 3-px
    cursor as one `draw_rect`; a Bézier and a filled polygon. The page opens with the theory
    (triangles and the fill rule, strips, ends and corners, flattening), its mechanics and the
-   engine side. Checked in a real window. *Built (2026-12-09), the real window still to check:*
+   engine side. Checked in a real window. *Done (2026-12-09), checked in a real window:*
    `tutorials/drawing/13_lines_curves_and_fills` and its page
    (`website/docs/tutorial/drawing/13-lines-curves-and-fills.md`, five diagrams computed from
    the geometry), and the reference on the Drawing concept page (§2: wide lines, curves,
@@ -2380,7 +2380,7 @@ on its own:
 
 *Exit:* a brix-style beam (one `draw_line` with an alpha `width_gradient` instead of five
 lines, diagonal too) and cursor (one `draw_rect` with `line_params` instead of three) demo:
-drawing tutorial 13.
+drawing tutorial 13. *Met 2026-12-09: RM3 is done.*
 
 ### RM4 — Meshes and effects
 

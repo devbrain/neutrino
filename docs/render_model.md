@@ -2387,7 +2387,7 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   per-vertex colour); thick and gradient lines, curves. Exit: a brix-style beam and cursor
   demo. *Designed 2026-12-08* (R58; painter.md §2.17 and RM3): wide lines (`line_params`) with
   width and length gradients, ends and corners; curves as point functions; `fill_polygon`;
-  the exit is drawing tutorial 13.
+  the exit is drawing tutorial 13. *Done 2026-12-09* (painter.md RM3).
 - **RM4 — Meshes and effects.** Port `sprite_mesh` (as `mesh`) + `mesh_effect`s from
   lib_sdlpp simplex with the changes in §6; `draw_mesh` on atlas pictures and textures.
   Exit: each effect has a pixel test; subdivided `rotate_3d` shows no seam.
