@@ -2448,6 +2448,17 @@ A Nuklear backend drawing `nk_convert` output as geometry with atlas addresses (
 atlases included), clipped with the painter's clip rect, and an engine `nk_user_font` over
 `font`. *Exit:* a warlords-style UI panel on its own layer over the world.
 
+*Direction set 2026-12-09* (render_model.md R59): neutrino builds on lib_nuklearpp's core
+and toolkit, its sdlpp backend off. The backend is an optional neutrino target on the
+public API. It walks Nuklear's command list instead of `nk_convert`: lines, rectangles and
+polylines with `line_params`, curves and arcs with `draw_curves.hh`, polygons with
+`fill_polygon`, multi-colour rectangles with `draw_geometry`, text with `draw_text`, images
+with `draw_picture` (tinted), scissors as the painter's clip, custom commands through a
+callback in order. The `nk_user_font` needs only `measure`. Still to design: the backend's
+API and how a scene holds a Nuklear context, input from `sdlpp::event`s (the frame's input
+window, the layer's coordinates, the UI taking input first), text input through sdlpp,
+image handles naming atlas pictures and textures, and the exit demo.
+
 ---
 
 ## 6. References

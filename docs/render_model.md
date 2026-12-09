@@ -1367,7 +1367,9 @@ Decisions (agreed 2026-11-04):
   game or a formats add-on. Nothing depends on onyx_font growing an indexed-colour glyph
   type; if it does, decoders can move into it.
 - **Postponed — Nuklear.** An engine-provided `nk_user_font` binding and Nuklear as a
-  painter producer (RM8) wait until a Nuklear user moves onto neutrino.
+  painter producer (RM8) wait until a Nuklear user moves onto neutrino. *Direction set
+  2026-12-09 (R59):* lib_nuklearpp, its commands drawn by the painter; the font needs only
+  `measure`.
 
 #### 9.3.1 Evidence: the classic game font formats
 
@@ -1456,7 +1458,9 @@ rect draw_text(const rect& box, std::string_view, const font&, const text_params
   `std::format`.
 - **Nuklear (postponed).** Nuklear's output is already a vertex / index list with a texture
   per command (`nk_convert`), so when it comes, a Nuklear backend is a producer drawing
-  `draw_geometry` with atlas addresses, glyph atlases included (RM8).
+  `draw_geometry` with atlas addresses, glyph atlases included (RM8). *Amended 2026-12-09
+  by R59:* the backend walks Nuklear's commands instead, text drawn by `draw_text`, since
+  `nk_convert` gives a font one texture and a glyph atlas can span pages.
 - **BIOS pixel-rect text** (warlords `bios_text`) becomes glyph quads from a static BIOS
   atlas.
 
@@ -2227,6 +2231,44 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     but a translucent line is blended twice at every corner;
   - flat ends at the end points' centres: half a pixel short of `draw_line` at each end;
   - round ends in the centre line's colour, or the end's nearest edge colour.
+- **R59 — Nuklear through lib_nuklearpp, its commands drawn by the painter** (2026-12-09;
+  RM8; amends §9.6 and FM7's `nk_convert` plan). Direction only; the API is designed with
+  RM8.
+  - **The library.** neutrino builds on lib_nuklearpp's core (`nuklearpp`) and toolkit
+    (`nuklearpp_ui`, menus, modals, dialogs, keyboard focus, MDI, a file selector), with
+    its sdlpp backend off. Both link only Nuklear and failsafe; raw `nk_*` calls work
+    beside the wrapper. Nuklear is included only through `nuklearpp/nuklear.hh` and
+    compiled once, inside `nuklearpp`.
+  - **Where the backend lives.** An optional neutrino target behind a CMake option, using
+    neutrino's public API only; neutrino-cmake gains `deps/nuklearpp.cmake`. The backend
+    is what lib_nuklearpp's sdlpp one does, done the engine's way: drawing, input from the
+    scene's `sdlpp::event`s, an `nk_user_font` over `font`, image handles that name atlas
+    pictures or textures.
+  - **Commands, not `nk_convert`.** The backend walks Nuklear's command list and draws each
+    command with the painter: lines, rectangles and polylines with `line_params`, curves and
+    arcs with `draw_curves.hh`, polygons with `fill_polygon`, multi-colour rectangles with
+    `draw_geometry`, text with `draw_text`, images with `draw_picture` (tint applied),
+    scissors as the painter's clip, custom commands through a callback, in order. The
+    `nk_user_font` needs only `measure`.
+
+  *Why:* `nk_convert` gives a font one texture, and a glyph atlas can span pages; it drops
+  custom commands, where warlords draws its map between UI pieces; and it reads text as
+  UTF-8, so warlords' Latin-1 strings stop at the first byte above 0x7F. The painter's lines
+  are `draw_line`'s pixels (R58), which warlords' one-pixel Win3.1 bevels need. RM3 already
+  draws every command Nuklear makes, and RM7's `measure` and `draw_text` are what the font
+  needs, so RM8 waits for nothing. lib_nuklearpp's sdlpp backend cannot be hosted: it calls
+  SDL itself (`SDL_RenderGeometryRaw` and others), takes every image handle as an
+  `SDL_Texture*`, maps the mouse through the window's view instead of the layer's, starts
+  text input inside `render()`, and keeps font textures outside the atlases, unrestored
+  after a device reset.
+
+  *Considered:*
+  - `nk_convert` into `draw_geometry` (the plan before R59): each Nuklear font on one atlas
+    page with a glyph query, a sentinel command for custom draws, Nuklear's anti-aliasing;
+  - raw Nuklear, pinned and configured by neutrino (warlords' way), without lib_nuklearpp;
+  - lib_nuklearpp's core without the toolkit;
+  - the backend inside lib_nuklearpp, as a `nuklearpp_neutrino` target depending on
+    neutrino.
 
 **Proposed, not yet agreed:**
 
@@ -2412,7 +2454,9 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
 - **RM8 — Nuklear as a producer (postponed).** A Nuklear backend that draws `nk_convert`
   output as geometry with atlas addresses (glyph atlases included), and an engine
   `nk_user_font` over `font`. Exit: a warlords-style UI panel on its own layer over the
-  world.
+  world. *Direction set 2026-12-09* (R59): lib_nuklearpp's core and toolkit, a backend in
+  an optional neutrino target that walks Nuklear's commands and draws them with the painter
+  (not `nk_convert`), an `nk_user_font` over `measure`; the API is still to design.
 - **RM9 — Palette animation.** `indexed8` atlas pages uploaded as INDEX8 textures with
   palette alpha instead of a colour key and blend mode blend; a palette handle (O11);
   `vga_canvas` on an INDEX8 streaming texture. Tests on the software renderer: one picture

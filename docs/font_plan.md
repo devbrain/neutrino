@@ -971,6 +971,8 @@ Each item waits for a game that needs it.
 
 - **FM7 — Nuklear** (postponed, painter RM8): an engine `nk_user_font` over `font`
   (width = `measure`, glyph query = the glyph table) and Nuklear as a geometry producer.
+  *Amended 2026-12-09 by render_model.md R59:* the backend draws Nuklear's text commands with
+  `draw_text`, so the `nk_user_font` needs only width = `measure`, and no glyph query.
 - **Kerning** (T4): pair kerning for TTF.
 - **Vector strokes as geometry:** BGI / Microsoft vector glyphs painted as lines at any
   scale, without an atlas.
