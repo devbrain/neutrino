@@ -40,6 +40,16 @@ neutrino_option(
     ON)
 
 # ============================================================================
+# IDE folders
+# ============================================================================
+# Targets are grouped by kind in IDEs (CLion's run configurations, Visual Studio, Xcode):
+# each subdirectory names its folder; dependencies without a folder of their own land
+# in Dependencies.
+
+set_property(GLOBAL PROPERTY USE_FOLDERS ON)
+set(CMAKE_FOLDER "Dependencies")
+
+# ============================================================================
 # Shared build
 # ============================================================================
 # neutrino's public API exposes SDL (image = sdlpp::surface), sdlpp, musac, onyx_image and

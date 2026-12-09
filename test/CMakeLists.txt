@@ -2,6 +2,8 @@
 # Neutrino Test Suite
 # =============================================================================
 
+set(CMAKE_FOLDER "Tests")
+
 add_executable(neutrino_tests
         physics/test_collide.cc
         physics/test_enclose.cc

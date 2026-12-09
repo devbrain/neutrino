@@ -46,7 +46,7 @@ function(_neutrino_ensure_bin2c)
     get_target_property(_imported neutrino_bin2c IMPORTED)
     if(NOT _imported)
         target_compile_features(neutrino_bin2c PRIVATE cxx_std_20)
-        set_target_properties(neutrino_bin2c PROPERTIES FOLDER "neutrino/tools")
+        set_target_properties(neutrino_bin2c PROPERTIES FOLDER "Tools")
     endif()
 endfunction()
 

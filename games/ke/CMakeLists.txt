@@ -68,5 +68,6 @@ if(NEUTRINO_NEUTRINO_BUILD_TESTS)
             tests/test_device_reset.cc
     )
     target_link_libraries(ke_tests PRIVATE ke_game doctest::doctest)
+    set_target_properties(ke_tests PROPERTIES FOLDER "Tests")
     add_test(NAME ke_tests COMMAND ke_tests)
 endif()

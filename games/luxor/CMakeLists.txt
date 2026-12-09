@@ -163,4 +163,5 @@ target_link_libraries(luxor_unittest PRIVATE
         doctest::doctest
 )
 
+set_target_properties(luxor_unittest PROPERTIES FOLDER "Tests")
 add_test(NAME luxor_unittest COMMAND luxor_unittest)
