@@ -2354,7 +2354,14 @@ on its own:
    with both gradients. An independent review's findings are fixed and each has its test;
    every test was checked to fail with its fix undone.
 3. *Curves and fills* — the five curve functions, tested against the exact curves for the
-   tolerance; `fill_polygon` (the convex fan, ear clipping, the crossing check).
+   tolerance; `fill_polygon` (the convex fan, ear clipping, the crossing check). *Done
+   (2026-12-09):* `draw_curves.hh` and `fill_polygon`; the maths is euler's new geometry
+   module (`euler/geometry`), reviewed independently, its tests checked to fail with each fix
+   undone: the tolerance both ways against the exact curves, random grid polygons tiled
+   exactly with no T-junctions. Tests here in `test/video/test_draw_curves.cc` (conventions
+   and checks, no scene) and `test/video/test_draw_lines.cc` (a rectangle's corners against
+   `draw_rect_fill`, concave shapes, a translucent fill blended once, the painter's blend
+   kept, thin shapes under `pixel_snap::logical`, the checks).
 4. *Exit* — drawing tutorial 13 and its page: a brix-style board with pulsing beams
    (horizontal, vertical, diagonal), each one `draw_line` with an alpha `width_gradient`; the 3-px
    cursor as one `draw_rect`; a Bézier and a filled polygon. The page opens with the theory
