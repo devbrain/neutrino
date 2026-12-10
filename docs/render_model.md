@@ -2232,8 +2232,8 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   - flat ends at the end points' centres: half a pixel short of `draw_line` at each end;
   - round ends in the centre line's colour, or the end's nearest edge colour.
 - **R59 — UI through lib_nuklearpp, a core subsystem drawn by the painter** (2026-12-09/10;
-  RM8; amends §9.6 and FM7's `nk_convert` plan, and what a `passes_input` scene passes
-  below: what its UIs did not claim).
+  RM8; amends §9.6 and FM7's `nk_convert` plan, what a `passes_input` scene passes below
+  (what its UIs did not claim), and global actions, which skip a text field's keys).
   - **The library.** neutrino builds on lib_nuklearpp's core (`nuklearpp`) and toolkit
     (`nuklearpp_ui`, menus, modals, dialogs, keyboard focus, MDI, a file selector), with
     its sdlpp backend off. Both link only Nuklear and failsafe; raw `nk_*` calls work
@@ -2267,8 +2267,13 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     The mouse is mapped from the window through render space and the inverse of the UI
     layer's style into UI units. Text input is started and stopped through sdlpp when a UI
     begins or stops wanting the keyboard, its IME area at the caret, at the end of the
-    frame's build, never while drawing. Open: whether global actions bound to printable
-    keys fire while a text field has the keyboard.
+    frame's build, never while drawing. Global actions (agreed 2026-12-10), which fire
+    before the scenes, do not fire on a key a text field with the keyboard uses: its text
+    keys (without Ctrl or Alt; Shift included), its editing keys (Backspace, Delete, Enter,
+    Tab, Esc, the arrows, Home, End, Page Up and Down) and its shortcuts (Ctrl+A, C, X, V, Z
+    and Y, as its flags enable them); those reach the field. Every other key fires them as
+    before: the F keys, Alt combinations (Alt+Enter), Ctrl combinations the field does not
+    use (Ctrl+S). Typing "m" in a name field does not toggle a map bound to M.
   - **Views.** A game's UI is classes deriving `ui_view`, whose `build(ui_frame&)` describes
     its windows from its state once per frame; hierarchies are the game's (a dialog with
     OK / Cancel, a tabbed dialog), and a view may build child views. `ui(id).show(view)`
@@ -2427,6 +2432,8 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     replaced 2026-12-10): a call at every use, for widths that do not depend on the UI;
   - conversion concepts for images only, with fonts kept per UI and ids only integers and
     names.
+  - global actions firing on every key while a text field has the keyboard (typing fires
+    them), or on none (Alt+Enter and the F keys stop working while typing).
 
 **Proposed, not yet agreed:**
 
