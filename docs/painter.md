@@ -2448,24 +2448,25 @@ A Nuklear backend drawing `nk_convert` output as geometry with atlas addresses (
 atlases included), clipped with the painter's clip rect, and an engine `nk_user_font` over
 `font`. *Exit:* a warlords-style UI panel on its own layer over the world.
 
-*Direction set 2026-12-09* (render_model.md R59): neutrino builds on lib_nuklearpp's core
-and toolkit, its sdlpp backend off. The backend is an optional neutrino target on the public
-API. It walks Nuklear's command list instead of `nk_convert`: lines, rectangles and
-polylines with `line_params`, curves and arcs with `draw_curves.hh`, polygons with
-`fill_polygon`, multi-colour rectangles with `draw_geometry`, text with `draw_text`, images
-with `draw_picture` (tinted), scissors as the painter's clip. The `nk_user_font` needs only
-`measure`. A scene owns a `ui_context` as a member (there is no UI scene kind), builds the
-UI in `render()` inside `WITH_UI(context, ui) { ... }` and draws it with `draw()` on the
-layer it chooses; the context owns the toolkit's context. `ui_config` holds the UI scale and
-the default font; `ui_context::font(font_id)` makes the `nk_user_font`s. Widgets are written
+*Designed 2026-12-09/10* (render_model.md R59): neutrino builds on lib_nuklearpp's core and
+toolkit, its sdlpp backend off, as a core subsystem behind `NEUTRINO_WITH_UI`. A scene
+declares a UI as it declares layers, `ui_id declare_ui(const ui_config&)`, with a layer of
+its own. The engine feeds it events before the scene, keeps from the game what it claims
+(events, and the input snapshot's buttons and keys), maps the mouse through the layer's
+style, and starts text input through sdlpp. Games write views, classes deriving `ui_view`
+with `build(ui_frame&)`, shown with `ui(id).show(view)` or made with
+`ui(id).open<T>(args...)`; the engine builds them after `fixed_update` and before
+`render()`, `render()` may add windows inline with `WITH_UI(id, ui) { ... }`, and after it
+the engine ends the frame and draws it on the UI's layer by walking Nuklear's command list
+with the painter (not `nk_convert`): lines, rectangles and polylines with `line_params`,
+curves and arcs with `draw_curves.hh`, polygons with `fill_polygon`, multi-colour rectangles
+with `draw_geometry`, text with `draw_text`, images with `draw_picture` (tinted), scissors
+as the painter's clip. `ui_config` holds the UI scale, the default font and the theme;
+`font(font_id)` makes the `nk_user_font`s, which need only `measure`. Widgets are written
 the lib_nuklearpp way (`nkx::custom_widget`, its canvas, styles, toolkit painters);
-`ui_context::draw_in(widget, fn)` runs engine drawing at once into a target the cell's size,
-shown as an image in the UI's order. Headers under `<neutrino/ui/...>`, target
-`neutrino::ui` (`NEUTRINO_WITH_UI`). The context attaches to its scene
-(`ui_context m_ui{*this, config}`) and is fed events before the scene. Still to design:
-input (the facility for components that see input first, the layer's coordinates, the UI
-taking input before the game); text input through sdlpp; image handles naming atlas pictures
-and textures; the exit demo.
+`draw_in(widget, fn)` runs engine drawing at once into a target the cell's size, shown as an
+image in the frame's order. Still to design: image handles naming atlas pictures and
+textures; the exit demo.
 
 ---
 

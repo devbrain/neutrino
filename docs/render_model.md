@@ -2231,76 +2231,101 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     but a translucent line is blended twice at every corner;
   - flat ends at the end points' centres: half a pixel short of `draw_line` at each end;
   - round ends in the centre line's colour, or the end's nearest edge colour.
-- **R59 — Nuklear through lib_nuklearpp, its commands drawn by the painter** (2026-12-09;
-  RM8; amends §9.6 and FM7's `nk_convert` plan). Direction only; the API is designed with
-  RM8.
+- **R59 — UI through lib_nuklearpp, a core subsystem drawn by the painter** (2026-12-09/10;
+  RM8; amends §9.6 and FM7's `nk_convert` plan, and what a `passes_input` scene passes
+  below: what its UIs did not claim).
   - **The library.** neutrino builds on lib_nuklearpp's core (`nuklearpp`) and toolkit
     (`nuklearpp_ui`, menus, modals, dialogs, keyboard focus, MDI, a file selector), with
     its sdlpp backend off. Both link only Nuklear and failsafe; raw `nk_*` calls work
     beside the wrapper. Nuklear is included only through `nuklearpp/nuklear.hh` and
-    compiled once, inside `nuklearpp`.
-  - **Where the backend lives.** An optional neutrino target behind a CMake option, using
-    neutrino's public API only; neutrino-cmake gains `deps/nuklearpp.cmake`. The backend
-    is what lib_nuklearpp's sdlpp one does, done the engine's way: drawing, input from the
-    scene's `sdlpp::event`s, an `nk_user_font` over `font`, image handles that name atlas
-    pictures or textures.
-  - **Commands, not `nk_convert`.** The backend walks Nuklear's command list and draws each
-    command with the painter: lines, rectangles and polylines with `line_params`, curves and
+    compiled once, inside `nuklearpp`, so one Nuklear configuration serves every game.
+  - **A core subsystem.** The UI is compiled into `neutrino`, as audio and physics are,
+    behind the CMake option `NEUTRINO_WITH_UI` (default on); neutrino-cmake gains
+    `deps/nuklearpp.cmake`, and `nuklearpp` / `nuklearpp_ui` are public dependencies
+    (shared in the shared build). `base_scene` has the same layout either way; with the
+    option off the UI API is absent, and CI builds both. `base_scene.hh` needs only an
+    opaque `ui_id`, so Nuklear's headers reach only code that includes `<neutrino/ui/...>`.
+  - **Commands, not `nk_convert`.** The UI's frame is drawn by walking Nuklear's command
+    list with the painter: lines, rectangles and polylines with `line_params`, curves and
     arcs with `draw_curves.hh`, polygons with `fill_polygon`, multi-colour rectangles with
     `draw_geometry`, text with `draw_text`, images with `draw_picture` (tint applied),
     scissors as the painter's clip. The `nk_user_font` needs only `measure`.
-  - **A component, built in `render()`** (agreed the same day, as the rest of R59). A
-    `ui_context` is a member a scene owns; any scene may have none, one or several, and
-    there is no scene kind for UI. It attaches itself to its scene
-    (`ui_context m_ui{*this, config}`), and the scene manager feeds it each event before the
-    scene's own `handle_event`: no forwarding line, no override to chain. Its first event of
-    a frame opens Nuklear's input. The facility that lets a component see input first is
-    new in `base_scene`; its form is settled with the input design. In `render()`, a
-    `WITH_UI(context, ui) { ... }` block (as `WITH_LAYER`, R52) closes the input, opening it
-    first in a frame without events, and runs the toolkit's frame around the body. `draw()`
-    then walks the commands on whatever layer is current, clears them and opens the next
-    frame's input. The context always owns the toolkit's context and feeds it keys. Dialogs
-    that are not game states (a confirmation, a file picker) are toolkit modals inside the
-    scene's context, not scenes.
-  - **Names for the role.** `neutrino::ui_context`, its settings `ui_config`, the block
-    `WITH_UI`, headers under `<neutrino/ui/...>`, the target `neutrino::ui` behind the CMake
-    option `NEUTRINO_WITH_UI`. Nuklear shows only in lib_nuklearpp's own calls (`nkx::`,
-    `nk_`) inside the block.
+  - **Declared like layers.** `ui_id declare_ui(const ui_config&)`, protected on
+    `base_scene` and called in the constructor as `declare_layer` is, makes a UI with a
+    layer of its own at its place in declaration order; `ui(id)` reaches it (a
+    `ui_context`). A scene may have none, one or several; there is no scene kind for UI.
+    Dialogs that are not game states (a confirmation, a file picker) are views or toolkit
+    modals in the scene's UI, not scenes.
+  - **The engine routes input.** Before a scene's `handle_event`, its UIs, the topmost
+    first, are offered each event; all of it is fed to Nuklear, and the scene gets the event
+    only if no UI claims it. Claims come from the UI's previous frame: the mouse while it is
+    over a UI window or a widget holds a press, the keyboard while a text field or the
+    toolkit's focus has it. A release goes where its press went, so a drag that starts on
+    the world stays the game's. The scene's `fixed_update` gets the input snapshot with the
+    claimed mouse buttons or keys cleared. Between scenes, a `passes_input` scene passes on
+    only what its UIs left, and the scenes below get the snapshot masked by the UIs above.
+    The mouse is mapped from the window through render space and the inverse of the UI
+    layer's style into UI units. Text input is started and stopped through sdlpp when a UI
+    begins or stops wanting the keyboard, its IME area at the caret, at the end of the
+    frame's build, never while drawing. Open: whether global actions bound to printable
+    keys fire while a text field has the keyboard.
+  - **Views.** A game's UI is classes deriving `ui_view`, whose `build(ui_frame&)` describes
+    its windows from its state once per frame; hierarchies are the game's (a dialog with
+    OK / Cancel, a tabbed dialog), and a view may build child views. `ui(id).show(view)`
+    shows a view the scene keeps; `ui(id).open<T>(args...)` makes a view the UI owns and
+    returns it to wire, and `close()` drops it after the frame.
+  - **One frame, built in two places.** After `fixed_update` and before `render()`, the
+    engine closes the UI's input, opens the toolkit's frame and builds its views, so a
+    view's clicks change game state outside drawing. In `render()` the scene may add windows
+    inline, `WITH_UI(id, ui) { ... }` (as `WITH_LAYER`, R52), to the same open frame, for
+    debug overlays and quick tools. After `render()` the engine ends the frame (the toolkit
+    raises modals and draws menus), records the claims, starts or stops text input, draws
+    the frame on the UI's layer and opens the next frame's input. Views and inline windows
+    share z-order, keyboard focus, modals and claims.
+  - **Names for the role.** `ui_id`, `declare_ui`, `ui_config`, `ui_context` (a UI,
+    reached by `ui(id)`), `ui_view`, `ui_frame` (what `build` gets: it converts to
+    `nkx::ui::context&` and carries the engine's calls), `WITH_UI`, headers under
+    `<neutrino/ui/...>`. Nuklear shows only in lib_nuklearpp's own calls (`nkx::`, `nk_`).
   - **A UI scale.** `ui_config::scale` (default 1): the UI is laid out in units of `scale`
-    render pixels; the backend multiplies positions, line widths and text scale by it and
-    divides mouse positions by it. Whole values keep bitmap fonts and one-pixel bevels
-    crisp.
-  - **Fonts the context owns.** `ui_context::font(font_id, text_params = {})` returns an
-    `nkx::font_ref`, made on first use and kept for the context's life, one per font and
-    layout params; `ui_config` names the default font.
+    render pixels; positions, line widths and text scale are multiplied by it and mouse
+    positions divided by it. Whole values keep bitmap fonts and one-pixel bevels crisp.
+  - **Fonts the UI owns.** `font(font_id, text_params = {})` returns an `nkx::font_ref`,
+    made on first use and kept for the UI's life, one per font and layout params;
+    `ui_config` names the default font.
   - **Widgets the lib_nuklearpp way.** A new widget is an `nkx::custom_widget` (a layout
-    cell and the mouse on it) drawn through its `nkx::canvas`; an existing one changes its
-    look through Nuklear's styles and the toolkit's painters. neutrino adds only bridges to
-    the engine: fonts (above), atlas pictures and textures as `nk_image` (to design), and
-    engine drawing inside a widget.
-  - **Engine drawing inside a widget runs at once.** `ui_context::draw_in(widget, fn)` calls
-    `fn(cell)` during the build, with the painter drawing into a render target the cell's
-    size in render pixels (the UI scale applied), which the context keeps and reuses while
-    the size stays. The UI shows the target as an image at the widget's place in its order,
-    the window's scissor applied. Whatever `fn` captures is alive while it runs. Inside it
-    only painter calls are allowed: pushing a layer fails ENFORCE. A blend other than
-    `blend` combines with the cell's transparent background, not with the UI under the
-    widget. Content that changes rarely (a minimap) can instead live in the game's own
-    texture or on-demand layer, shown as an image.
+    cell and the mouse on it) drawn through its `nkx::canvas`, reusable in any view as a
+    function or class; an existing one changes its look through Nuklear's styles and the
+    toolkit's painters, a theme set in `ui_config` or overridden per view. neutrino adds
+    only bridges to the engine: fonts (above), atlas pictures and textures as `nk_image`
+    (to design), and engine drawing inside a widget.
+  - **Engine drawing inside a widget runs at once.** `draw_in(widget, fn)` calls `fn(cell)`
+    during the build, with the painter drawing into a render target the cell's size in
+    render pixels (the UI scale applied), which the UI keeps and reuses while the size
+    stays. The frame shows the target as an image at the widget's place in its order, the
+    window's scissor applied. Whatever `fn` captures is alive while it runs. Inside it only
+    painter calls are allowed: pushing a layer fails ENFORCE. A blend other than `blend`
+    combines with the cell's transparent background, not with the UI under the widget.
+    Content that changes rarely (a minimap) can instead live in the game's own texture or
+    on-demand layer, shown as an image.
 
   *Why:* `nk_convert` gives a font one texture, and a glyph atlas can span pages; it drops
-  custom commands, where warlords draws its map between UI pieces; and it reads text as
-  UTF-8, so warlords' Latin-1 strings stop at the first byte above 0x7F. The painter's lines
-  are `draw_line`'s pixels (R58), which warlords' one-pixel Win3.1 bevels need. RM3 already
-  draws every command Nuklear makes, and RM7's `measure` and `draw_text` are what the font
-  needs, so RM8 waits for nothing. lib_nuklearpp's sdlpp backend cannot be hosted: it calls
-  SDL itself (`SDL_RenderGeometryRaw` and others), takes every image handle as an
-  `SDL_Texture*`, maps the mouse through the window's view instead of the layer's, starts
-  text input inside `render()`, and keeps font textures outside the atlases, unrestored
-  after a device reset. A scene is a game state (an intro, the main map, a level), and
-  how it draws is its layers' business (R45), so a UI is something a scene has, not a kind
-  of scene. `render()` is the one hook that runs once per frame, and a Nuklear frame is
-  built once for each draw; `fixed_update` runs 0..N times.
+  custom commands; and it reads text as UTF-8, so warlords' Latin-1 strings stop at the
+  first byte above 0x7F. The painter's lines are `draw_line`'s pixels (R58), which warlords'
+  one-pixel Win3.1 bevels need. RM3 already draws every command Nuklear makes, and RM7's
+  `measure` and `draw_text` are what the font needs, so RM8 waits for nothing.
+  lib_nuklearpp's sdlpp backend cannot be hosted: it calls SDL itself
+  (`SDL_RenderGeometryRaw` and others), takes every image handle as an `SDL_Texture*`, maps
+  the mouse through the window's view instead of the layer's, starts text input inside
+  `render()`, and keeps font textures outside the atlases, unrestored after a device reset.
+  A scene is a game state (an intro, the main map, a level), and how it draws is its
+  layers' business (R45), so a UI is something a scene declares, as it declares layers, not
+  a kind of scene. Declared, the UI is the engine's: it knows the UI's layer and its place
+  among the scenes, so it can map the mouse, keep the game from seeing what the UI used and
+  pass the rest down the scenes, which nothing outside the scene manager could. That needs
+  the UI in the core; neutrino is one library with every subsystem already (a silent game
+  links musac). Real UIs are classes (warlords' dialogs and panels, lib_nuklearpp's
+  notepad), so views are what a game writes, built by the engine before `render()`, with
+  inline windows kept for quick work.
 
   *Considered:*
   - `nk_convert` into `draw_geometry` (the plan before R59): each Nuklear font on one atlas
@@ -2309,10 +2334,21 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   - lib_nuklearpp's core without the toolkit;
   - the backend inside lib_nuklearpp, as a `nuklearpp_neutrino` target depending on
     neutrino;
-  - a `ui_scene` (or `nuklear_scene`, as warlords' bane has) owning the context and calling
-    a `build_ui()` hook, alone or beside the component: it sorts scenes by how they draw,
-    not by the game state they are;
-  - a new per-frame hook on `base_scene` for building UIs, so that `render()` only draws;
+  - the UI as an optional target on neutrino's public API (R59's first form, 2026-12-09):
+    the engine cannot route input to a UI it does not know; or a plug-in point in the core
+    for such a target to fill;
+  - a `ui_context` member the scene owns, wired to it by hand forwarding (a forgotten line
+    leaves the UI deaf), a mixin (`with_ui<base_scene>`: a scene overriding `handle_event`
+    must call the mixin's), or attaching itself (`ui_context m_ui{*this, config}`: a
+    back-reference and a component registry in `base_scene`); in each the UI's layer and
+    the input masking are wired by the scene;
+  - input routed by the scene itself (`if (m_ui.take(ev)) return;`, `m_ui.filter(in)`):
+    nothing hidden, two lines in every scene and the layer mapping told by hand;
+  - a `ui_scene` (or `nuklear_scene`, as warlords' bane has) owning the UI and calling a
+    `build_ui()` hook: it sorts scenes by how they draw, not by the game state they are;
+  - UIs built only inline in `render()` (clicks change game state while drawing), or only
+    through views (no quick inline windows); a per-frame build hook every scene overrides;
+  - views as any class with a `build()` method, type-erased; only `show` or only `open`;
   - the game owning the toolkit's context;
   - the frame written as a lambda (`build([&](auto& ui) { ... })`) or as paired
     `begin_frame()` / `end_frame()` calls;
@@ -2322,13 +2358,9 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     or a layer of its own size (O7);
   - font objects the game creates and keeps alive, as `nkx::sdlpp::font`;
   - a widget API of neutrino's own over nkx: two ways to write a widget;
-  - the scene forwarding `handle_event` to the context by hand (a forgotten line leaves the
-    UI deaf), or a mixin (`with_ui<base_scene>`) feeding it: a scene overriding
-    `handle_event` must call the mixin's, or the mixin makes it final and scenes with a UI
-    get other hooks; one UI per scene;
-  - engine drawing run later, when `draw()` reaches it: a callback (a capture of the build
-    block's locals reads a dead variable, and nothing can check it), or a function that
-    captures nothing with a copied payload (pointers in the payload can still dangle);
+  - engine drawing run later, when the frame is drawn: a callback (a capture of the build's
+    locals reads a dead variable, and nothing can check it), or a function that captures
+    nothing with a copied payload (pointers in the payload can still dangle);
   - widgets showing only textures the game draws itself, even for content that changes
     every frame.
 
@@ -2516,9 +2548,13 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
 - **RM8 — Nuklear as a producer (postponed).** A Nuklear backend that draws `nk_convert`
   output as geometry with atlas addresses (glyph atlases included), and an engine
   `nk_user_font` over `font`. Exit: a warlords-style UI panel on its own layer over the
-  world. *Direction set 2026-12-09* (R59): lib_nuklearpp's core and toolkit, a backend in
-  an optional neutrino target that walks Nuklear's commands and draws them with the painter
-  (not `nk_convert`), an `nk_user_font` over `measure`; the API is still to design.
+  world. *Designed 2026-12-09/10* (R59): lib_nuklearpp's core and toolkit in a core UI
+  subsystem (`NEUTRINO_WITH_UI`); `declare_ui` gives a scene a UI on a layer of its own,
+  fed and drawn by the engine, which routes input (claims, masking, the layer's
+  coordinates, text input); games write `ui_view`s, built before `render()`, and may add
+  inline windows with `WITH_UI`; Nuklear's commands drawn with the painter (not
+  `nk_convert`), an `nk_user_font` over `measure`. Still to design: image handles, the
+  exit demo.
 - **RM9 — Palette animation.** `indexed8` atlas pages uploaded as INDEX8 textures with
   palette alpha instead of a colour key and blend mode blend; a palette handle (O11);
   `vga_canvas` on an INDEX8 streaming texture. Tests on the software renderer: one picture
