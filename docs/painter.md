@@ -2461,14 +2461,17 @@ the engine ends the frame and draws it on the UI's layer by walking Nuklear's co
 with the painter (not `nk_convert`): lines, rectangles and polylines with `line_params`,
 curves and arcs with `draw_curves.hh`, polygons with `fill_polygon`, multi-colour rectangles
 with `draw_geometry`, text with `draw_text`, images with `draw_picture` (tinted), scissors
-as the painter's clip. `ui_config` holds the UI scale, the default font and the theme;
-`font(font_id)` makes the `nk_user_font`s, which need only `measure`. Widgets are written
-the lib_nuklearpp way (`nkx::custom_widget`, its canvas, styles, toolkit painters);
-`draw_in(widget, fn)` runs engine drawing at once into a target the cell's size, shown as an
-image in the frame's order. Images are atlas pictures: an `atlas_address` is accepted
-wherever lib_nuklearpp takes an image (through an adapter added to lib_nuklearpp), drawn
-with `draw_picture`, and stays valid across a device reset; the scene's layers are images by
-`layer_id`; game textures are not. Still to design: the exit demo.
+as the painter's clip. `ui_config` holds the UI scale, the default font and the theme; a
+`font_id` is a font wherever lib_nuklearpp takes one (an application-wide `nk_user_font` per
+font and layout params, needing only `measure`). Widgets are written the lib_nuklearpp way
+(`nkx::custom_widget`, its canvas, styles, toolkit painters); `draw_in(widget, fn)` runs
+engine drawing at once into a target the cell's size, shown as an image in the frame's
+order. Images are atlas pictures: an `atlas_address` is accepted wherever lib_nuklearpp
+takes an image (through concepts added to lib_nuklearpp, which also take engine handles as
+ids, any point and rectangle type in style fields and enums as choices, and refuse world-
+and window-space coordinates), drawn with `draw_picture`, and stays valid across a device
+reset; the scene's layers are images by `layer_id`; game textures are not. Still to design:
+the exit demo.
 
 ---
 

@@ -2289,21 +2289,46 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   - **A UI scale.** `ui_config::scale` (default 1): the UI is laid out in units of `scale`
     render pixels; positions, line widths and text scale are multiplied by it and mouse
     positions divided by it. Whole values keep bitmap fonts and one-pixel bevels crisp.
-  - **Fonts the UI owns.** `font(font_id, text_params = {})` returns an `nkx::font_ref`,
-    made on first use and kept for the UI's life, one per font and layout params;
-    `ui_config` names the default font.
+  - **Fonts are neutrino's fonts** (agreed 2026-12-10). A `font_id` is a font wherever
+    lib_nuklearpp takes one: canvas text, window titles, menus, icon views, the toolkit's
+    painters, `ui_config`'s default font (`.font = m_title_font`). Other layout params go
+    with it as `ui_font{font, text_params}` (`ui_font{m_title_font, {.scale = 2}}`). An
+    application-wide table keeps one `nk_user_font` per font and layout params (scale,
+    letter spacing, tab width; colour and alignment do not change widths), made on first
+    use, its width `measure`. A font's widths do not depend on the UI using it: the UI
+    scale is applied when drawing.
   - **Widgets the lib_nuklearpp way.** A new widget is an `nkx::custom_widget` (a layout
     cell and the mouse on it) drawn through its `nkx::canvas`, reusable in any view as a
     function or class; an existing one changes its look through Nuklear's styles and the
     toolkit's painters, a theme set in `ui_config` or overridden per view. neutrino adds
     only bridges to the engine: fonts (above), images (below), and engine drawing inside a
     widget.
+  - **Engine types in lib_nuklearpp's calls, through concepts** (agreed 2026-12-10).
+    lib_nuklearpp's concepts on fields (`vector2_like`, `size_like`, `rect_like`,
+    `color_like`, `text_like`, as lib_sdlpp's `point_like` and `rect_like`) already accept
+    `point`, `dim`, `rect`, `render_pos`, `render_rect` and `color`. A type whose fields do
+    not say how to show it is accepted through a concept on a conversion its own library
+    defines, found by argument-dependent lookup: `image_like` (`to_nk_image()`),
+    `font_like` (`to_nk_font()`) and `id_like` (`to_nk_id()`) constrain the converting
+    constructors of `nkx::image_ref`, `nkx::font_ref` and `nkx::id`, so option fields take
+    these types as function parameters do. neutrino defines `to_nk_image` for
+    `atlas_address`, `to_nk_font` for `font_id` and `ui_font`, and `to_nk_id` for its
+    handles; an `enum class` is an id with no conversion. lib_nuklearpp changes with them
+    (in lib_nuklearpp, tested and pushed before neutrino uses it):
+    - every place taking an `nk_image` takes an `nkx::image_ref`: icons, the toolkit's
+      options, style backgrounds and nine-slices, cursors;
+    - style overrides take any point, size and rectangle type through the field concepts
+      (only `nkx::point`, `nkx::size` and `nkx::rect` now), and a background an image as
+      well as a colour;
+    - a trait excludes a type from the field concepts: neutrino excludes its world- and
+      window-space types (`world_pos`, `world_delta`, `world_velocity`, `window_pos`), so
+      passing one as a UI coordinate does not compile;
+    - an enum declares its names once, and `nkx::combo`, the toolkit's `combo_box` and
+      `property_row` take its variable directly.
   - **Images are atlas pictures** (agreed 2026-12-10). An `atlas_address` is an image
     wherever lib_nuklearpp takes one: `nkx::image(ui, coin)`, a button's or menu's symbol,
-    `canvas.image(r, coin)`, a style's image or nine-slice. lib_nuklearpp gains an image
-    adapter like its colour and rectangle ones (`nkx::image_ref`, made from an `nk_image`
-    or from any type with a `to_nk_image()` found by argument-dependent lookup), and
-    neutrino defines `to_nk_image(const atlas_address&)`; helpers make a part of a picture
+    `canvas.image(r, coin)`, a style's image or nine-slice, through `image_like` (above)
+    and neutrino's `to_nk_image(const atlas_address&)`; helpers make a part of a picture
     and a nine-slice. An application-wide table gives each address a small id the first
     time it is used, the same id every time after, and the `nk_image` carries that id, the
     picture's size and the whole picture as its region; a 16-byte address does not fit an
@@ -2386,7 +2411,11 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     bits;
   - images of atlas pictures only (a layer shown through `draw_in`, copied every frame),
     or of game `texture` objects too (a destroyed texture's handle dangles unless checked
-    against the texture registry).
+    against the texture registry);
+  - fonts each UI owns, reached through `ui(id).font(font_id, params)` (agreed 2026-12-09,
+    replaced 2026-12-10): a call at every use, for widths that do not depend on the UI;
+  - conversion concepts for images only, with fonts kept per UI and ids only integers and
+    names.
 
 **Proposed, not yet agreed:**
 
@@ -2577,9 +2606,10 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   fed and drawn by the engine, which routes input (claims, masking, the layer's
   coordinates, text input); games write `ui_view`s, built before `render()`, and may add
   inline windows with `WITH_UI`; Nuklear's commands drawn with the painter (not
-  `nk_convert`), an `nk_user_font` over `measure`; images are atlas pictures (an
-  `atlas_address` passed wherever an image is taken) and the scene's layers. Still to
-  design: the exit demo.
+  `nk_convert`); a `font_id` is a font and an `atlas_address` an image wherever
+  lib_nuklearpp takes one (concepts added to lib_nuklearpp over conversions neutrino
+  defines, also for ids, style fields, enum choices, and excluding world coordinates), and
+  the scene's layers are images too. Still to design: the exit demo.
 - **RM9 — Palette animation.** `indexed8` atlas pages uploaded as INDEX8 textures with
   palette alpha instead of a colour key and blend mode blend; a palette handle (O11);
   `vga_canvas` on an INDEX8 streaming texture. Tests on the software renderer: one picture
