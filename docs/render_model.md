@@ -2349,6 +2349,17 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     combines with the cell's transparent background, not with the UI under the widget.
     Content that changes rarely (a minimap) can instead live in the game's own texture or
     on-demand layer, shown as an image.
+  - **The exit** (agreed 2026-12-10): drawing tutorial 14 and its page, checked in a real
+    window: a scrolling world map with a Win3.1-style side panel on the UI's layer at UI
+    scale 2. The panel is a `ui_view` class: buttons and icons from an atlas (an
+    `atlas_address` passed as it is), titles in a `font_id`, a text field, and a minimap
+    drawn with `draw_in` or kept on an on-demand layer and shown by `layer_id`; `render()`
+    adds an inline `WITH_UI` info window. A click on the panel or typing in the field never
+    reaches the world; a click beside the panel scrolls the map. Headless tests: input
+    claims and the masked input snapshot, the mouse mapped through the layer's style and the
+    UI scale, Nuklear's commands drawn by the painter (pixel tests), and a forced device
+    reset keeping the images and fonts. The lib_nuklearpp changes (R59's concepts) come
+    first.
 
   *Why:* `nk_convert` gives a font one texture, and a glyph atlas can span pages; it drops
   custom commands; and it reads text as UTF-8, so warlords' Latin-1 strings stop at the
@@ -2609,7 +2620,8 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   `nk_convert`); a `font_id` is a font and an `atlas_address` an image wherever
   lib_nuklearpp takes one (concepts added to lib_nuklearpp over conversions neutrino
   defines, also for ids, style fields, enum choices, and excluding world coordinates), and
-  the scene's layers are images too. Still to design: the exit demo.
+  the scene's layers are images too. Exit: drawing tutorial 14, a world map
+  with a Win3.1-style UI panel, and headless tests (R59).
 - **RM9 — Palette animation.** `indexed8` atlas pages uploaded as INDEX8 textures with
   palette alpha instead of a colour key and blend mode blend; a palette handle (O11);
   `vga_canvas` on an INDEX8 streaming texture. Tests on the software renderer: one picture

@@ -2470,8 +2470,18 @@ order. Images are atlas pictures: an `atlas_address` is accepted wherever lib_nu
 takes an image (through concepts added to lib_nuklearpp, which also take engine handles as
 ids, any point and rectangle type in style fields and enums as choices, and refuse world-
 and window-space coordinates), drawn with `draw_picture`, and stays valid across a device
-reset; the scene's layers are images by `layer_id`; game textures are not. Still to design:
-the exit demo.
+reset; the scene's layers are images by `layer_id`; game textures are not.
+
+*Exit (agreed 2026-12-10):* drawing tutorial 14 and its page, checked in a real window: a
+scrolling world map with a Win3.1-style side panel on the UI's layer at UI scale 2. The
+panel is a `ui_view` class: buttons and icons from an atlas (an `atlas_address` passed as it
+is), titles in a `font_id`, a text field, and a minimap drawn with `draw_in` or kept on an
+on-demand layer and shown by `layer_id`; `render()` adds an inline `WITH_UI` info window. A
+click on the panel or typing in the field never reaches the world; a click beside the panel
+scrolls the map. Headless tests: input claims and the masked input snapshot, the mouse
+mapped through the layer's style and the UI scale, Nuklear's commands drawn by the painter
+(pixel tests), and a forced device reset keeping the images and fonts. The lib_nuklearpp
+changes (R59's concepts) come first.
 
 ---
 
