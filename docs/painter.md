@@ -2465,8 +2465,10 @@ as the painter's clip. `ui_config` holds the UI scale, the default font and the 
 `font(font_id)` makes the `nk_user_font`s, which need only `measure`. Widgets are written
 the lib_nuklearpp way (`nkx::custom_widget`, its canvas, styles, toolkit painters);
 `draw_in(widget, fn)` runs engine drawing at once into a target the cell's size, shown as an
-image in the frame's order. Still to design: image handles naming atlas pictures and
-textures; the exit demo.
+image in the frame's order. Images are atlas pictures: an `atlas_address` is accepted
+wherever lib_nuklearpp takes an image (through an adapter added to lib_nuklearpp), drawn
+with `draw_picture`, and stays valid across a device reset; the scene's layers are images by
+`layer_id`; game textures are not. Still to design: the exit demo.
 
 ---
 

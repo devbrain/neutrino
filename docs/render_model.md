@@ -2296,8 +2296,25 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     cell and the mouse on it) drawn through its `nkx::canvas`, reusable in any view as a
     function or class; an existing one changes its look through Nuklear's styles and the
     toolkit's painters, a theme set in `ui_config` or overridden per view. neutrino adds
-    only bridges to the engine: fonts (above), atlas pictures and textures as `nk_image`
-    (to design), and engine drawing inside a widget.
+    only bridges to the engine: fonts (above), images (below), and engine drawing inside a
+    widget.
+  - **Images are atlas pictures** (agreed 2026-12-10). An `atlas_address` is an image
+    wherever lib_nuklearpp takes one: `nkx::image(ui, coin)`, a button's or menu's symbol,
+    `canvas.image(r, coin)`, a style's image or nine-slice. lib_nuklearpp gains an image
+    adapter like its colour and rectangle ones (`nkx::image_ref`, made from an `nk_image`
+    or from any type with a `to_nk_image()` found by argument-dependent lookup), and
+    neutrino defines `to_nk_image(const atlas_address&)`; helpers make a part of a picture
+    and a nine-slice. An application-wide table gives each address a small id the first
+    time it is used, the same id every time after, and the `nk_image` carries that id, the
+    picture's size and the whole picture as its region; a 16-byte address does not fit an
+    `nk_handle`, and the table works on 32-bit targets too. Drawing an image command looks
+    the id up and calls `draw_picture` with the command's rectangle, its tint, and its
+    region as a crop; a nine-slice arrives as nine such commands. Atlases are rebuilt in
+    place under their id after a device reset (RM6), so every handle stays valid, those in
+    styles and themes included. A scene's own layers are images too, by `layer_id`,
+    resolved when the frame is drawn (a minimap kept on an on-demand layer). Game `texture`
+    objects are not: a handle would point at something the game can destroy before the
+    frame is drawn; such content goes through `draw_in` or into an atlas.
   - **Engine drawing inside a widget runs at once.** `draw_in(widget, fn)` calls `fn(cell)`
     during the build, with the painter drawing into a render target the cell's size in
     render pixels (the UI scale applied), which the UI keeps and reuses while the size
@@ -2362,7 +2379,14 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     locals reads a dead variable, and nothing can check it), or a function that captures
     nothing with a copied payload (pointers in the payload can still dangle);
   - widgets showing only textures the game draws itself, even for content that changes
-    every frame.
+    every frame;
+  - games converting at each call (`nkx::image(ui, neutrino::to_nk_image(coin))`), with
+    no change to lib_nuklearpp;
+  - the address packed into the handle's pointer: 64-bit only, and the index cut to 32
+    bits;
+  - images of atlas pictures only (a layer shown through `draw_in`, copied every frame),
+    or of game `texture` objects too (a destroyed texture's handle dangles unless checked
+    against the texture registry).
 
 **Proposed, not yet agreed:**
 
@@ -2553,8 +2577,9 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   fed and drawn by the engine, which routes input (claims, masking, the layer's
   coordinates, text input); games write `ui_view`s, built before `render()`, and may add
   inline windows with `WITH_UI`; Nuklear's commands drawn with the painter (not
-  `nk_convert`), an `nk_user_font` over `measure`. Still to design: image handles, the
-  exit demo.
+  `nk_convert`), an `nk_user_font` over `measure`; images are atlas pictures (an
+  `atlas_address` passed wherever an image is taken) and the scene's layers. Still to
+  design: the exit demo.
 - **RM9 — Palette animation.** `indexed8` atlas pages uploaded as INDEX8 textures with
   palette alpha instead of a colour key and blend mode blend; a palette handle (O11);
   `vga_canvas` on an INDEX8 streaming texture. Tests on the software renderer: one picture
