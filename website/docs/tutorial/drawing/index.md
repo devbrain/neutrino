@@ -1,7 +1,7 @@
 ---
 sidebar_position: 0
 title: "Drawing Tutorial"
-description: A hands-on guide to 2D rendering in Neutrino — immediate primitives, depth sorting, look-at cameras, parallax, offscreen render textures, colours, and lines, curves and fills.
+description: A hands-on guide to 2D rendering in Neutrino — immediate primitives, depth sorting, look-at cameras, parallax, offscreen render textures, colours, lines, curves and fills, and a UI panel.
 ---
 
 # Drawing Tutorial
@@ -37,8 +37,9 @@ flowchart LR
     P4["<b>Part 4: Render Textures</b><br/>Offscreen targets, bake-once<br/>scenery, and cached minimaps"]
     P5["<b>Part 5: Colors</b><br/>Mixing, brightness, grayscale,<br/>and float colour maths"]
     P13["<b>Part 13: Lines, Curves & Fills</b><br/>Wide lines with gradients,<br/>curves, and polygon fills"]
+    P14["<b>Part 14: A UI Panel</b><br/>A declared UI, views,<br/>custom widgets, and input"]
 
-    P1 --> P2 --> P3 --> P4 --> P5 --> P13
+    P1 --> P2 --> P3 --> P4 --> P5 --> P13 --> P14
 ```
 
 | Part | Title | What you build | Key engine APIs |
@@ -49,6 +50,7 @@ flowchart LR
 | **4** | [**Offscreen Render Textures**](./04-render-textures.md) | A bake-once procedural background, cached minimap, and stylized 9-slice frame | target `texture`, `compose()`, `draw_texture()` |
 | **5** | [**Colors**](./05-colors.md) | A six-row colour lab: gradients, premultiplied alpha, grayscale, additive light, brightness ramps, float colour maths | `color`, `fcolor`, `colors::`, `mix`, `lerp`, `premultiply`, `to_grayscale`, `+`, `*` |
 | **13** | [**Lines, Curves & Fills**](./13-lines-curves-and-fills.md) | A brix-style board: pulsing lasers and a cursor in one call each, polygon gems, a Bézier beam you drag | `line_params`, `draw_line`, `draw_polyline`, `draw_rect`, `cubic_bezier`, `ellipse`, `fill_polygon` |
+| **14** | [**A UI Panel**](./14-ui-panel.md) | A scrolling world map with a Windows 3.1-style panel: a minimap from a layer, bevelled buttons, a compass, a name field | `declare_ui`, `ui_view`, `nkx::custom_widget`, `draw_in`, `WITH_UI` |
 
 ---
 

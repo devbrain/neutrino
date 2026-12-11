@@ -54,6 +54,7 @@ const sidebars: SidebarsConfig = {
             'tutorial/drawing/render-textures',
             'tutorial/drawing/colors',
             'tutorial/drawing/lines-curves-and-fills',
+            'tutorial/drawing/ui-panel',
           ],
         },
       ],

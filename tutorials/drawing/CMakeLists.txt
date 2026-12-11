@@ -18,3 +18,8 @@ add_subdirectory(11_pause_overlay)
 add_subdirectory(12_night_lake)
 
 add_subdirectory(13_lines_curves_and_fills)
+
+# The UI (render_model.md R59) is built only with NEUTRINO_NEUTRINO_ENABLE_UI.
+if(NEUTRINO_NEUTRINO_ENABLE_UI)
+    add_subdirectory(14_ui_panel)
+endif()
