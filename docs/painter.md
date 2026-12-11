@@ -2483,15 +2483,15 @@ mapped through the layer's style and the UI scale, Nuklear's commands drawn by t
 (pixel tests), and a forced device reset keeping the images and fonts. The lib_nuklearpp
 changes (R59's concepts) come first.
 
-*Status 2026-12-10:* built behind the CMake option `NEUTRINO_NEUTRINO_ENABLE_UI` (code tests
-`NEUTRINO_WITH_UI` from `<neutrino/neutrino_config.h>`; the design above names the macro),
-with its headless tests (`test/ui/test_ui.cc`) and drawing tutorial 14
+*Status 2026-12-10:* built behind the CMake option `NEUTRINO_NEUTRINO_ENABLE_UI` (code
+tests `NEUTRINO_WITH_UI` from `<neutrino/neutrino_config.h>`; the design above names the
+macro), with its headless tests (`test/ui/test_ui.cc`) and drawing tutorial 14
 (`tutorials/drawing/14_ui_panel`, page `website/docs/tutorial/drawing/14-ui-panel.md`), run
-headless with scripted input; the check in a real window is left. What the implementation
-settles (where the frame is built and ended, which UIs take input, a text field's keys,
-images drawn with `draw_geometry` rather than `draw_picture`, `draw_in`'s state, strokes,
-the input-method area, the open same-frame click) is in render_model.md R59, *Built
-2026-12-10*.
+headless with scripted input. *Met 2026-12-11: RM8 is done,* tutorial 14 checked in a real
+window. What the implementation settles (where the frame is built and ended, which UIs take
+input, a text field's keys, images drawn with `draw_geometry` rather than `draw_picture`,
+`draw_in`'s state, strokes, the input-method area, the open same-frame click) is in
+render_model.md R59, *Built 2026-12-10*.
 
 ---
 

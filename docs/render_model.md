@@ -2700,8 +2700,8 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   lib_nuklearpp's concepts, its headless tests (`test/ui/test_ui.cc`: ids, claims,
   releases, the masked snapshot, the layer's mapping, the global-action key rule, command
   pixels, `draw_in`, layer and atlas images, a device reset) and drawing tutorial 14 with
-  its page, run headless with scripted input on the GL and software renderers. Left: the
-  check in a real window.
+  its page, run headless with scripted input on the GL and software renderers. *Done
+  2026-12-11,* tutorial 14 checked in a real window (painter.md RM8).
 - **RM9 — Palette animation.** `indexed8` atlas pages uploaded as INDEX8 textures with
   palette alpha instead of a colour key and blend mode blend; a palette handle (O11);
   `vga_canvas` on an INDEX8 streaming texture. Tests on the software renderer: one picture
