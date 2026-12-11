@@ -415,6 +415,27 @@ neutrino_subsystem(text DIR video/text
             text_layout_engine.hh
             glyph_mapping.cc
 )
+if(NEUTRINO_NEUTRINO_ENABLE_UI)
+    neutrino_subsystem(ui
+        PUBLIC
+            engine_types.hh
+            ui.hh
+            ui_id.hh
+        PRIVATE
+            scene_uis.cc
+            scene_uis.hh
+            ui.cc
+            ui_draw.cc
+            ui_draw.hh
+            ui_fonts.cc
+            ui_fonts.hh
+            ui_images.cc
+            ui_images.hh
+            ui_state.cc
+            ui_state.hh
+    )
+endif()
+
 # ----------------------------------------------------------------------------
 # Target
 # ----------------------------------------------------------------------------
@@ -447,6 +468,14 @@ target_link_libraries(neutrino_objects
         neutrino::bstream
         nlohmann_json::nlohmann_json
         pugixml::pugixml)
+
+if(NEUTRINO_NEUTRINO_ENABLE_UI)
+        # Public: the UI's headers include lib_nuklearpp's, and a game calls nkx:: (R59).
+        target_link_libraries(neutrino_objects
+                PUBLIC
+                neutrino::nuklearpp
+                neutrino::nuklearpp_ui)
+endif()
 
 if(NEUTRINO_NEUTRINO_TMX_ENABLE_ZSTD)
         target_compile_definitions(neutrino_objects
@@ -485,3 +514,8 @@ generate_export_header(neutrino
         BASE_NAME NEUTRINO
         EXPORT_FILE_NAME ${PROJECT_BINARY_DIR}/include/neutrino/neutrino_export.h
 )
+
+# How this neutrino was built, for its headers and its clients (neutrino_config.h).
+set(NEUTRINO_WITH_UI ${NEUTRINO_NEUTRINO_ENABLE_UI})
+configure_file(${PROJECT_SOURCE_DIR}/cmake/neutrino_config.h.in
+        ${PROJECT_BINARY_DIR}/include/neutrino/neutrino_config.h)

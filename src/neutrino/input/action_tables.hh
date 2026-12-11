@@ -87,6 +87,17 @@ namespace neutrino {
                  */
                 [[nodiscard]] std::optional <input_snapshot> fire_globals(const input_snapshot& in);
 
+                /**
+                 * @brief As fire_globals(in), with the global actions checked against
+                 *        @p checked instead of @p in: @p in with some keys left out (those a text
+                 *        field with the keyboard uses, R59). The edges of the bindings that fired
+                 *        are taken from both, so the scenes get @p in without them.
+                 *
+                 * @return @p in without the edges taken; nothing if no global action fired.
+                 */
+                [[nodiscard]] std::optional <input_snapshot> fire_globals(const input_snapshot& in,
+                                                                          const input_snapshot& checked);
+
                 /// @brief Moves every record of @p other into this table; @p other is left empty.
                 ///        ENFORCE: no handle is in both (handles are minted once, by make_handle()).
                 void merge(action_table&& other);

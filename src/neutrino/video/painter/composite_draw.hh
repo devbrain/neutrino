@@ -5,8 +5,10 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 #include <neutrino/video/blend_mode.hh>
+#include <neutrino/video/flip_mode.hh>
 #include <neutrino/geometry_types.hh>
 #include <neutrino/video/painter/layer_style.hh>
 #include <sdlpp/video/blend_mode.hh>
@@ -116,6 +118,48 @@ namespace neutrino::detail {
         /// The texture has a size of its own: it is stretched over the render area.
         render_area,
     };
+
+    /**
+     * @brief Where draw_composited() puts a texture (R43): the part drawn, the rectangle it
+     *        lands on, and its flip and turn about the pivot.
+     */
+    struct composite_placement {
+        /// The part drawn, in the texture's pixels; unset: all of it.
+        std::optional <sdlpp::rect <float>> source; // sdlpp-ok: internal
+        /// The part drawn: @c source, or all of the texture.
+        sdlpp::rect <float> part; // sdlpp-ok: internal
+        /// The rectangle the part lands on, in the target's pixels, before the rotation.
+        sdlpp::rect <float> destination; // sdlpp-ok: internal
+        /// The centre of the rotation, from @c destination's top-left, in pixels.
+        fpoint pivot;
+        /// Clockwise, in degrees, about @c pivot.
+        float rotation_degrees{0.0f};
+        /// Applied to the part within @c destination, before the rotation.
+        flip_mode flip{flip_mode::none};
+    };
+
+    /**
+     * @brief Where draw_composited() puts a texture of @p size drawn with @p s through @p px;
+     *        nothing for an empty texture or one that a scale of 0 makes vanish. The rules
+     *        are draw_composited()'s. ENFORCE: validate_style().
+     */
+    [[nodiscard]] std::optional <composite_placement> place_composited(dim size, const layer_style& s,
+                                                                       in_place where,
+                                                                       const pixel_mapping& px);
+
+    /**
+     * @brief The point of the texture, in its pixels, that lands on @p target_pixel when
+     *        @p p draws it: the inverse of the placement's rotation, flip and stretch. A point
+     *        outside the texture's drawn part maps outside @c part, on the same line.
+     */
+    [[nodiscard]] fpoint texture_point(const composite_placement& p, fpoint target_pixel) noexcept;
+
+    /**
+     * @brief The pixel of the target that the texture's point @p texel lands on when @p p
+     *        draws it: the placement's stretch, flip and rotation. The inverse of
+     *        texture_point().
+     */
+    [[nodiscard]] fpoint target_point(const composite_placement& p, fpoint texel) noexcept;
 
     /**
      * @brief Draws @p t into the bound target with @p s, inside @p space (R43).

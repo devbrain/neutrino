@@ -38,6 +38,10 @@ namespace neutrino::detail {
         /// Drawing into the bound target does nothing: it is a layer's or a canvas's whose
         /// texture could not be made (§3.6).
         bool discards{false};
+        /// A function given to ui_frame::draw_in() is running: it draws into a cell's target,
+        /// so the scene's layers are out of its reach (push_layer, pop_layer, needs_redraw and
+        /// clear() fail).
+        bool layers_closed{false};
 
         /// The application's, made now if there is none. ENFORCE: the application is
         /// running (between on_ready() and on_quit()).

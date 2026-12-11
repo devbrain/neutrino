@@ -405,6 +405,79 @@ TEST_SUITE("neutrino::compositor") {
         CHECK_THROWS_WITH(f.frame(), doctest::Contains("diagonal"));
     }
 
+    TEST_CASE("layer_point maps a point of the target back into the layer, through its style; render_point "
+              "maps it forth again") {
+        fixture f;
+        // The scene's layers, made by its first declare_layer.
+        const auto layers = [&] { return scene_context_access::layer_stack_of(f.scene); };
+        // Every pixel the marked pixel of layer `id` lands on maps back into it. `per_unit`:
+        // pixels per render unit.
+        const auto lands_back = [&](layer_id id, rect marked, float per_unit) {
+            f.scene->draw = [&] { paint(id, marked, RED); };
+            f.frame();
+            const detail::layer_stack* stack = layers();
+            REQUIRE(stack != nullptr);
+            int found = 0;
+            for (int y = 0; y < 8; ++y) {
+                for (int x = 0; x < 8; ++x) {
+                    if (f.at(x, y) != RED) {
+                        continue;
+                    }
+                    ++found;
+                    const fpoint centre{(static_cast <float>(x) + 0.5f) / per_unit,
+                                        (static_cast <float>(y) + 0.5f) / per_unit};
+                    const auto back = stack->layer_point(id, centre);
+                    REQUIRE(back.has_value());
+                    CHECK(back->x >= static_cast <float>(marked.x));
+                    CHECK(back->x < static_cast <float>(marked.x + marked.w));
+                    CHECK(back->y >= static_cast <float>(marked.y));
+                    CHECK(back->y < static_cast <float>(marked.y + marked.h));
+                    const auto there = stack->render_point(id, *back); // and forth again
+                    REQUIRE(there.has_value());
+                    CHECK(there->x == doctest::Approx(centre.x).epsilon(1e-4));
+                    CHECK(there->y == doctest::Approx(centre.y).epsilon(1e-4));
+                }
+            }
+            CHECK(found > 0);
+        };
+        SUBCASE("an offset") {
+            const layer_id a = f.scene->add({.style = {.offset = {3, 1}}});
+            lands_back(a, rect{1, 2, 1, 1}, 1.0f);
+        }
+        SUBCASE("a scale about a pivot") {
+            const layer_id a = f.scene->add({.style = {.scale = 2.0f, .pivot = point{1, 1}}});
+            lands_back(a, rect{2, 2, 1, 1}, 1.0f);
+        }
+        SUBCASE("a rotation about the centre") {
+            const layer_id a = f.scene->add({.style = {.rotation_degrees = 90.0f}});
+            lands_back(a, rect{1, 2, 1, 1}, 1.0f);
+        }
+        SUBCASE("flips and a rotation") {
+            const layer_id a = f.scene->add({.style = {.rotation_degrees = 270.0f,
+                                                       .flip = flip_mode::horizontal | flip_mode::vertical}});
+            lands_back(a, rect{1, 2, 1, 1}, 1.0f);
+        }
+        SUBCASE("a source part stretched onto a destination") {
+            const layer_id a = f.scene->add({.style = {.source = rect{0, 0, 4, 4}, .destination = rect{0, 0, 8, 8}}});
+            lands_back(a, rect{1, 2, 1, 1}, 1.0f);
+        }
+        SUBCASE("a layer with its own size: its own pixels") {
+            const layer_id a = f.scene->add({.size = dim{4, 4}, .style = {.offset = {-2, 0}}});
+            lands_back(a, rect{2, 1, 1, 1}, 1.0f);
+        }
+        SUBCASE("under a logical presentation: render units") {
+            REQUIRE(get_renderer().set_logical_presentation(4, 4, sdlpp::logical_presentation::letterbox));
+            const layer_id a = f.scene->add({.style = {.offset = {1, 0}}});
+            lands_back(a, rect{1, 1, 1, 1}, 2.0f);
+        }
+        SUBCASE("a scale of 0 hides the layer: no point") {
+            const layer_id a = f.scene->add({.style = {.scale = 0.0f}});
+            REQUIRE(layers() != nullptr);
+            CHECK_FALSE(layers()->layer_point(a, fpoint{1.0f, 1.0f}).has_value());
+            CHECK_FALSE(layers()->render_point(a, fpoint{1.0f, 1.0f}).has_value());
+        }
+    }
+
     TEST_CASE("a source part stays where it was; with a destination it is stretched onto it") {
         fixture f;
         const layer_id a = f.scene->add();

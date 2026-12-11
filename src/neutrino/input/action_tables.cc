@@ -145,12 +145,19 @@ namespace neutrino::detail {
     }
 
     std::optional <input_snapshot> action_table::fire_globals(const input_snapshot& live) {
+        return fire_globals(live, live);
+    }
+
+    std::optional <input_snapshot> action_table::fire_globals(const input_snapshot& live,
+                                                              const input_snapshot& checked) {
         if (global_actions_suspended::active()) {
             return std::nullopt;
         }
-        // Copied at the first press taken; later global actions check the copy.
+        // Copied at the first press taken; later global actions check the copy of what they
+        // check, and the scenes get the copy of the live input.
         std::optional <input_snapshot> taken;
-        const auto current = [&]() -> const input_snapshot& { return taken ? *taken : live; };
+        std::optional <input_snapshot> checked_taken;
+        const auto current = [&]() -> const input_snapshot& { return checked_taken ? *checked_taken : checked; };
         std::vector <action_id> globals;
         {
             const std::lock_guard lock(m_mutex);
@@ -182,9 +189,11 @@ namespace neutrino::detail {
                 }
                 if (!taken) {
                     taken = live;
+                    checked_taken = checked;
                 }
                 for (const auto& b : fired) {
                     take_edges(*taken, b);
+                    take_edges(*checked_taken, b);
                 }
                 fire = e.fire;
             }

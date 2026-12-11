@@ -330,7 +330,7 @@ namespace neutrino {
             // Global actions fire once per frame, before the fixed steps: a frame that runs no
             // step does not lose their press. Each takes the press it fires on from the
             // snapshot the scenes get (P3.11).
-            const auto taken = scenes_manager::fire_global_actions(sampled);
+            const auto taken = m_pimpl->m_scenes_manager.fire_global_actions(sampled);
             const input_snapshot& input = taken ? *taken : sampled;
             // Fixed-step scheduler: the sim advances in constant `period` ticks decoupled from the
             // display rate. Clamp the frame delta (a stall must not spiral) into the accumulator, then

@@ -29,6 +29,10 @@ namespace neutrino::detail {
         return scene ? scene->m_layer_stack.get() : nullptr;
     }
 
+    scene_uis* scene_context_access::uis_of(base_scene* scene) noexcept {
+        return scene ? scene->m_uis.get() : nullptr;
+    }
+
     canvas* scene_context_access::canvas_of(base_scene* scene) noexcept {
         return scene ? scene->m_canvas.get() : nullptr;
     }

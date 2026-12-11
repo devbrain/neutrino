@@ -226,6 +226,66 @@ namespace neutrino::detail {
         return m_layers[lid.m_index].settings.style;
     }
 
+    std::optional <fpoint> layer_stack::layer_point(layer_id lid, fpoint render_pt) const {
+        ENFORCE(is_valid(lid), "layer", lid, "is not one of this stack's");
+        const layer_settings& settings = m_layers[lid.m_index].settings;
+        const pixel_mapping px = pixel_mapping::of_bound_target();
+        // A layer that mirrors the target has the target's pixels (R42); one with a size, that.
+        const in_place where = settings.size ? in_place::render_area : in_place::mirrored;
+        const auto placed = place_composited(settings.size.value_or(px.target.size), settings.style, where, px);
+        if (!placed) {
+            return std::nullopt;
+        }
+        const fpoint pixel{px.area.x + render_pt.x * px.scale_x, px.area.y + render_pt.y * px.scale_y};
+        const fpoint texel = texture_point(*placed, pixel);
+        if (settings.size) {
+            return texel;
+        }
+        // Drawn into with the target's presentation: render units land as they do on the target.
+        return fpoint{(texel.x - px.area.x) / px.scale_x, (texel.y - px.area.y) / px.scale_y};
+    }
+
+    std::optional <fpoint> layer_stack::render_point(layer_id lid, fpoint layer_pt) const {
+        ENFORCE(is_valid(lid), "layer", lid, "is not one of this stack's");
+        const layer_settings& settings = m_layers[lid.m_index].settings;
+        const pixel_mapping px = pixel_mapping::of_bound_target();
+        const in_place where = settings.size ? in_place::render_area : in_place::mirrored;
+        const auto placed = place_composited(settings.size.value_or(px.target.size), settings.style, where, px);
+        if (!placed) {
+            return std::nullopt;
+        }
+        const fpoint texel = settings.size
+                                 ? layer_pt
+                                 : fpoint{px.area.x + layer_pt.x * px.scale_x, px.area.y + layer_pt.y * px.scale_y};
+        const fpoint pixel = target_point(*placed, texel);
+        return fpoint{(pixel.x - px.area.x) / px.scale_x, (pixel.y - px.area.y) / px.scale_y};
+    }
+
+    dim layer_stack::units(layer_id lid) const {
+        ENFORCE(is_valid(lid), "layer", lid, "is not one of this stack's");
+        const layer_settings& settings = m_layers[lid.m_index].settings;
+        if (settings.size) {
+            return *settings.size;
+        }
+        // The target's render space (R42): during the frame the one the layers mirror; between
+        // frames the target bound now, which the next frame mirrors.
+        const target_geometry g = m_stack.empty() ? bound_target_geometry() : m_geometry;
+        const bool presented = g.mode != sdlpp::logical_presentation::disabled && !g.logical.empty(); // sdlpp-ok: internal
+        return presented ? g.logical : g.size;
+    }
+
+    sdlpp::rect <float> layer_stack::texture_part(layer_id lid, const sdlpp::rect <float>& part) const { // sdlpp-ok: internal
+        ENFORCE(is_valid(lid), "layer", lid, "is not one of this stack's");
+        if (m_layers[lid.m_index].settings.size) {
+            return part;
+        }
+        // A mirrored layer has the target's pixels, render space where the presentation puts it.
+        const pixel_mapping px = pixel_mapping::of_bound_target();
+        ENFORCE(px.target == m_geometry, "texture_part of a mirroring layer while a target it does not mirror is bound");
+        return {px.area.x + part.x * px.scale_x, px.area.y + part.y * px.scale_y, part.w * px.scale_x,
+                part.h * px.scale_y};
+    }
+
     bool layer_stack::has_content(layer_id lid) const {
         ENFORCE(is_valid(lid), "layer", lid, "is not one of this stack's");
         return has_content_index(lid.m_index);

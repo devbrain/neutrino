@@ -10,12 +10,16 @@
 
 #include <sdlpp/events/event_category.hh>
 #include <neutrino/neutrino_export.h>
+#include <neutrino/neutrino_config.h>
 #include <neutrino/input/input_snapshot.hh>
 #include <neutrino/geometry_types.hh>
 #include <neutrino/video/painter/composition.hh>
 #include <neutrino/video/painter/layer_id.hh>
 #include <neutrino/video/painter/layer_settings.hh>
 #include <neutrino/detail/enum.hh>
+#if NEUTRINO_WITH_UI
+#include <neutrino/ui/ui_id.hh>
+#endif
 
 namespace neutrino {
     /// @brief Floating-point milliseconds. Wall-clock frame delta for render-rate cosmetics; the
@@ -50,9 +54,20 @@ namespace neutrino {
         struct scene_context_access;
         class canvas;
         class painter_state_stack;
+        class scene_uis;
+
+        /// @brief Destroys a scene's UIs; a scene without UIs, or neutrino without the UI
+        ///        subsystem, never has any (R59).
+        struct NEUTRINO_EXPORT scene_uis_deleter {
+            void operator()(scene_uis* uis) const noexcept;
+        };
     }
 
     class texture;
+#if NEUTRINO_WITH_UI
+    struct ui_config;
+    class ui_context;
+#endif
 
     /// @brief Abstract scene interface with lifecycle hooks and per-frame callbacks.
     /// Scenes are managed in a stack by scenes_manager. An exception from any call into a scene
@@ -160,10 +175,36 @@ namespace neutrino {
              */
             [[nodiscard]] layer_style& style_of(layer_id lid);
 
+#if NEUTRINO_WITH_UI
+            /**
+             * @brief Declares a UI of this scene, above the layers and UIs declared before it,
+             *        and returns its id (render_model.md R59, <neutrino/ui/ui.hh>).
+             *
+             * Meant for the scene's constructor or member initialisers, as declare_layer() is:
+             * the UI gets a layer of its own, declared now (its style moves, scales or fades the
+             * whole UI), and is drawn there after each render(). Events reach the scene's UIs,
+             * the topmost first, before its handle_event(), and its fixed_update() gets the
+             * input snapshot without what they took.
+             *
+             * ENFORCE: @p config's scale is finite and positive; as declare_layer().
+             */
+            [[nodiscard]] ui_id declare_ui(const ui_config& config);
+            /// @brief declare_ui() with the default ui_config.
+            [[nodiscard]] ui_id declare_ui();
+
+            /// @brief The UI @p id names: to show and close views, to reach its frame (WITH_UI).
+            ///        ENFORCE: one of this scene's UIs.
+            [[nodiscard]] ui_context& ui(ui_id id);
+#endif
+
         private:
             /// The scene's layers; made by the first declare_layer(), null until then. Reached
             /// by the scene manager through detail::scene_context_access.
             std::unique_ptr <detail::layer_stack> m_layer_stack;
+            /// The scene's UIs, on layers of m_layer_stack: made by the first declare_ui(),
+            /// null until then, and always without the UI subsystem. After the layers, so it
+            /// is destroyed first.
+            std::unique_ptr <detail::scene_uis, detail::scene_uis_deleter> m_uis;
             /// The scene's result; made with the scene, its texture taken when first drawn (R41).
             std::unique_ptr <detail::canvas> m_canvas;
             /// Draws the layers onto the canvas after render(); run by detail::scene_frame.

@@ -26,6 +26,10 @@
 #include "video/painter/painter_state_stack.hh"
 #include "events/event_types.hh"
 #include "input/action_tables.hh"
+#if NEUTRINO_WITH_UI
+#include "ui/scene_uis.hh"
+#include "ui/ui_state.hh"
+#endif
 
 namespace neutrino {
 
@@ -124,6 +128,9 @@ namespace neutrino {
             }
             // Destroy outside the lock: scene destructors can call engine services.
         }
+        // Text input ends with the UIs that wanted it, before the window goes.
+        m_text_input.reset();
+        m_text_area.reset();
         // Orderly teardown of the scene stack (top to bottom).
         //
         // The one place a throwing scene does not end the application (R57): the application is
@@ -158,7 +165,17 @@ namespace neutrino {
         detail::return_actions();
     }
 
-    std::optional <input_snapshot> scenes_manager::fire_global_actions(const input_snapshot& live) {
+    std::optional <input_snapshot> scenes_manager::fire_global_actions(const input_snapshot& live) const {
+#if NEUTRINO_WITH_UI
+        if (const detail::ui_state* const field = typing_ui()) {
+            // The keys the field uses reach it, not the global actions. The scenes get the live
+            // input without the edges that fired: the field's UI takes its keys from its own
+            // scene and those below, and a scene above it sees them.
+            input_snapshot view = live;
+            field->mask_field_keys(view);
+            return detail::current_action_table().fire_globals(live, view);
+        }
+#endif
         return detail::current_action_table().fire_globals(live);
     }
 
@@ -335,31 +352,43 @@ namespace neutrino {
         // beneath an overlay without pauses_below (e.g. busy_scene) stay alive: their
         // async_task::poll() keeps running, so completion callbacks fire while a spinner is
         // shown on top.
-        size_t index = 0;
-        for (size_t i = m_stack.size(); i-- > 0;) {
-            if (has(flags_of(*m_stack[i]), scene_flags::pauses_below)) {
-                index = i;
-                break;
-            }
-        }
+        const size_t index = update_floor();
         // Live input runs from the top scene down through scenes with passes_input and stops at
         // the first scene without it -- or at the topmost pauses_below scene, since a paused
         // scene gets no input. Raw events follow the same chain (handle_event). Every other
         // covered scene keeps updating (that is the point of running it under an overlay) but
         // must not act on the pointer or buttons: handing it the real snapshot would let a
         // background scene react to clicks *through* a modal or busy overlay. It gets a neutral
-        // snapshot -- nothing held, nothing pressed, pointer off-screen.
-        size_t floor = m_stack.size() - 1;
-        while (floor > index && has(flags_of(*m_stack[floor]), scene_flags::passes_input)) {
-            --floor;
-        }
+        // snapshot -- nothing held, nothing pressed, pointer off-screen. A scene the input
+        // reaches gets it without what its UIs and those above took (R59).
+        const size_t floor = input_floor();
+        mask_inputs(in, floor);
 
         static constexpr input_snapshot no_input{};
         for (size_t i = index; i < m_stack.size(); i++) {
             base_scene* const scene = m_stack[i].get();
-            const input_snapshot& input = i >= floor ? in : no_input;
+            const input_snapshot& input = i >= floor ? *m_inputs[i] : no_input;
             as_current(scene, "fixed_update", [scene, dt, &input] { scene->fixed_update(dt, input); });
         }
+    }
+
+    size_t scenes_manager::update_floor() const {
+        for (size_t i = m_stack.size(); i-- > 0;) {
+            if (has(flags_of(*m_stack[i]), scene_flags::pauses_below)) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
+    size_t scenes_manager::input_floor() const {
+        ENFORCE(!m_stack.empty(), "input_floor of an empty scene stack");
+        const size_t index = update_floor();
+        size_t floor = m_stack.size() - 1;
+        while (floor > index && has(flags_of(*m_stack[floor]), scene_flags::passes_input)) {
+            --floor;
+        }
+        return floor;
     }
 
     scenes_manager::frame_plan scenes_manager::plan() const {
@@ -460,6 +489,9 @@ namespace neutrino {
             }
         }
 
+        // The UIs' views, after the fixed steps and before any scene draws (R59).
+        build_uis(index);
+
         for (size_t i = index; i < m_stack.size(); i++) {
             base_scene* const scene = m_stack[i].get();
             {
@@ -476,7 +508,7 @@ namespace neutrino {
                 if (i == index && frame.draws_into_target()) {
                     clear_once();              // its drawing lands in the target: clear it first
                 }
-                scene->render();
+                render_with_uis(scene);
                 frame.finish();
             }
             detail::canvas* canvas = detail::scene_context_access::canvas_of(scene);
@@ -494,6 +526,7 @@ namespace neutrino {
             clear_once();
         }
         detail::draw_canvases(finished);
+        update_text_input();
     }
 
     void scenes_manager::handle_event(const sdlpp::event& ev) {
@@ -523,18 +556,161 @@ namespace neutrino {
                 return;
             }
         }
+        track_mouse_buttons(ev);
         if (!m_stack.empty()) {
             // Events follow the same chain as the live input in fixed_update: from the top down
-            // through passes_input scenes, never past a pauses_below one.
-            for (size_t i = m_stack.size(); i-- > 0;) {
+            // through passes_input scenes, never past a pauses_below one. A scene's UIs see each
+            // first (R59): what one takes goes no further.
+            const size_t floor = input_floor();
+            for (size_t i = m_stack.size(); i-- > floor;) {
                 base_scene* const scene = m_stack[i].get();
-                const auto f = flags_of(*scene);
-                as_current(scene, "handle_event", [scene, &ev] { scene->handle_event(ev); });
-                if (!has(f, scene_flags::passes_input) || has(f, scene_flags::pauses_below)) {
+                if (uis_take(scene, ev)) {
+                    if (ev.as <sdlpp::mouse_motion_event>() != nullptr) {
+                        uis_mouse_away(floor, i);
+                    }
                     break;
+                }
+                as_current(scene, "handle_event", [scene, &ev] { scene->handle_event(ev); });
+            }
+        }
+    }
+
+    // ---- the scenes' UIs (R59) ------------------------------------------------------------
+
+    void scenes_manager::track_mouse_buttons(const sdlpp::event& ev) noexcept {
+        if (const auto* m = ev.as <sdlpp::mouse_motion_event>()) {
+            m_mouse_buttons = static_cast <std::uint32_t>(m->state);
+        } else if (const auto* b = ev.as <sdlpp::mouse_button_event>()) {
+            if (b->button >= 1 && b->button <= 32) {
+                const std::uint32_t mask = 1u << (b->button - 1);
+                m_mouse_buttons = b->down ? (m_mouse_buttons | mask) : (m_mouse_buttons & ~mask);
+            }
+        }
+    }
+
+    bool scenes_manager::uis_take(base_scene* scene, const sdlpp::event& ev) const {
+#if NEUTRINO_WITH_UI
+        detail::scene_uis* const uis = detail::scene_context_access::uis_of(scene);
+        if (uis == nullptr) {
+            return false;
+        }
+        bool taken = false;
+        const std::uint32_t held = m_mouse_buttons;
+        as_current(scene, "a UI's input", [uis, &ev, held, &taken] { taken = uis->offer(ev, held); });
+        return taken;
+#else
+        (void) scene;
+        (void) ev;
+        return false;
+#endif
+    }
+
+    void scenes_manager::uis_mouse_away(size_t from, size_t to) const {
+#if NEUTRINO_WITH_UI
+        for (size_t i = from; i < to; i++) {
+            if (detail::scene_uis* const uis = detail::scene_context_access::uis_of(m_stack[i].get())) {
+                uis->mouse_away();
+            }
+        }
+#else
+        (void) from;
+        (void) to;
+#endif
+    }
+
+    void scenes_manager::mask_inputs(const input_snapshot& in, size_t floor) {
+        m_inputs.assign(m_stack.size(), nullptr);
+        m_masked.clear();
+        // One copy at most per scene: no reallocation, so the pointers into it stay good.
+        m_masked.reserve(m_stack.size());
+        const input_snapshot* live = &in;
+        for (size_t i = m_stack.size(); i-- > floor;) {
+#if NEUTRINO_WITH_UI
+            if (const detail::scene_uis* const uis = detail::scene_context_access::uis_of(m_stack[i].get())) {
+                m_masked.push_back(*live);
+                uis->mask(m_masked.back());
+                live = &m_masked.back();
+            }
+#endif
+            m_inputs[i] = live;
+        }
+    }
+
+    void scenes_manager::build_uis(size_t bottom) {
+#if NEUTRINO_WITH_UI
+        const size_t floor = input_floor();
+        for (size_t i = 0; i < m_stack.size(); i++) {
+            base_scene* const scene = m_stack[i].get();
+            detail::scene_uis* const uis = detail::scene_context_access::uis_of(scene);
+            if (uis == nullptr) {
+                continue;
+            }
+            if (i < bottom) {
+                uis->skip_frame();             // hidden: not drawn this frame
+                continue;
+            }
+            if (i < floor) {
+                uis->let_go();                 // drawn, but no event reaches it
+            }
+            as_current(scene, "a UI's build", [uis] { uis->build(); });
+        }
+#else
+        (void) bottom;
+#endif
+    }
+
+    void scenes_manager::render_with_uis(base_scene* scene) {
+#if NEUTRINO_WITH_UI
+        if (detail::scene_uis* const uis = detail::scene_context_access::uis_of(scene)) {
+            // WITH_UI in render() adds to the frames built; to_nk_image(layer_id) reads them.
+            const detail::scene_uis::current_scope current(*uis);
+            scene->render();
+            uis->finish();                     // on the UIs' layers, before they are combined
+            return;
+        }
+#endif
+        scene->render();
+    }
+
+    const detail::ui_state* scenes_manager::typing_ui() const {
+#if NEUTRINO_WITH_UI
+        if (m_stack.empty()) {
+            return nullptr;
+        }
+        const size_t floor = input_floor();
+        for (size_t i = m_stack.size(); i-- > floor;) {
+            if (const detail::scene_uis* const uis = detail::scene_context_access::uis_of(m_stack[i].get())) {
+                if (const detail::ui_state* const typing = uis->typing()) {
+                    return typing;
                 }
             }
         }
+#endif
+        return nullptr;
+    }
+
+    void scenes_manager::update_text_input() {
+#if NEUTRINO_WITH_UI
+        const detail::ui_state* const typing = typing_ui();
+        if (typing == nullptr) {
+            m_text_input.reset();              // stops what it started
+            m_text_area.reset();
+            return;
+        }
+        const std::optional <rect> area = typing->text_area();
+        const bool started = !m_text_input;
+        if (started) {
+            m_text_input.emplace(get_window(), std::nullopt);
+        }
+        if (started || area != m_text_area) {
+            if (area) {
+                m_text_input->set_input_area(*area);
+            } else {
+                m_text_input->set_input_area(std::nullopt);
+            }
+            m_text_area = area;
+        }
+#endif
     }
 
     bool scenes_manager::empty() const {

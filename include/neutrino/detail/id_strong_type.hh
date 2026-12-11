@@ -16,12 +16,18 @@
 namespace neutrino::detail {
     /**
      * @brief Passkey factory so internal registries can mint strong ids without
-     *        public headers befriending internal manager classes.
+     *        public headers befriending internal manager classes, and read their value back
+     *        where an id must become a plain key (the UI's widget ids, R59).
      */
     struct id_access {
         template <typename Id>
         [[nodiscard]] static Id make(std::uint32_t value) noexcept {
             return Id(value);
+        }
+
+        template <typename Id>
+        [[nodiscard]] static std::uint32_t value(const Id& id) noexcept {
+            return id.m_value;
         }
     };
 

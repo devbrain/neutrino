@@ -11,6 +11,10 @@
 #include "video/painter/layer_stack.hh"
 #include "video/painter/canvas.hh"
 #include "video/painter/painter_state_stack.hh"
+#if NEUTRINO_WITH_UI
+#include <neutrino/ui/ui.hh>
+#include "ui/scene_uis.hh"
+#endif
 
 namespace neutrino {
     base_scene::base_scene()
@@ -55,6 +59,38 @@ namespace neutrino {
             m_layer_stack = std::make_unique <detail::layer_stack>(detail::target_geometry{});
         }
         return m_layer_stack->declare(settings);
+    }
+
+#if NEUTRINO_WITH_UI
+    ui_id base_scene::declare_ui(const ui_config& config) {
+        ENFORCE(!m_uis || !m_uis->building(),
+                "declare_ui() while the scene's UIs are built: declare UIs in the scene's constructor");
+        const layer_id layer = declare_layer();   // the UI's own, above what came before
+        if (!m_uis) {
+            m_uis.reset(new detail::scene_uis(*m_layer_stack));
+        }
+        return m_uis->declare(layer, config);
+    }
+
+    ui_id base_scene::declare_ui() {
+        return declare_ui(ui_config{});
+    }
+
+    ui_context& base_scene::ui(ui_id id) {
+        ENFORCE(m_uis != nullptr, "ui() in a scene that declared no UI");
+        return m_uis->get(id);
+    }
+#endif
+
+    namespace detail {
+        void scene_uis_deleter::operator()(scene_uis* uis) const noexcept {
+#if NEUTRINO_WITH_UI
+            delete uis;
+#else
+            // Without the UI subsystem nothing makes one: the pointer is always null.
+            (void) uis;
+#endif
+        }
     }
 }
 

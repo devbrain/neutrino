@@ -1247,7 +1247,7 @@ Every case above is the same model with different parameters:
 | advance | rect width | `a_space` + `advance` | fixed cell | bearings + advance (+ kerning) |
 | colour | baked variants | tint | tint | tint |
 | scaling | 1:1 | integer, nearest | integer, nearest | rasterised at size, linear |
-| consumer | painter | Nuklear (postponed, §9.3) | painter | painter |
+| consumer | painter | Nuklear (RM8, R59) | painter | painter |
 
 - **Glyph source** — owns the codepoint → glyph mapping (including brix's offset and case
   folding), the glyph pixels and the per-glyph metrics. onyx_font's `bitmap_font` and
@@ -1366,10 +1366,12 @@ Decisions (agreed 2026-11-04):
   (TTF/OTF/TTC, FNT, FON, GEM, BGI). Every other format is a glyph-bank decoder in the
   game or a formats add-on. Nothing depends on onyx_font growing an indexed-colour glyph
   type; if it does, decoders can move into it.
-- **Postponed — Nuklear.** An engine-provided `nk_user_font` binding and Nuklear as a
-  painter producer (RM8) wait until a Nuklear user moves onto neutrino. *Direction set
-  2026-12-09 (R59):* lib_nuklearpp, its commands drawn by the painter; the font needs only
-  `measure`.
+- **Nuklear.** An engine-provided `nk_user_font` binding and Nuklear as a painter
+  producer (RM8). *Direction set 2026-12-09 (R59), built 2026-12-10:* lib_nuklearpp, its
+  commands drawn by the painter; a `font_id` is a font wherever lib_nuklearpp takes one,
+  through an application-wide table of `nk_user_font`s, one per font and layout (scale,
+  letter spacing, tab width): widths from `measure`, the height from the font's line
+  height at the layout's scale.
 
 #### 9.3.1 Evidence: the classic game font formats
 
@@ -1456,11 +1458,12 @@ rect draw_text(const rect& box, std::string_view, const font&, const text_params
   `FC_GetPositionFromOffset`)*.
 - **No printf-style formatting** in the API *(FC has it on every call)*; callers use
   `std::format`.
-- **Nuklear (postponed).** Nuklear's output is already a vertex / index list with a texture
-  per command (`nk_convert`), so when it comes, a Nuklear backend is a producer drawing
-  `draw_geometry` with atlas addresses, glyph atlases included (RM8). *Amended 2026-12-09
-  by R59:* the backend walks Nuklear's commands instead, text drawn by `draw_text`, since
-  `nk_convert` gives a font one texture and a glyph atlas can span pages.
+- **Nuklear (RM8).** Nuklear's output is already a vertex / index list with a texture
+  per command (`nk_convert`), so a Nuklear backend could be a producer drawing
+  `draw_geometry` with atlas addresses, glyph atlases included. *Amended 2026-12-09 by
+  R59, built 2026-12-10:* the backend walks Nuklear's commands instead, text drawn by
+  `draw_text`, since `nk_convert` gives a font one texture and a glyph atlas can span
+  pages.
 - **BIOS pixel-rect text** (warlords `bios_text`) becomes glyph quads from a static BIOS
   atlas.
 
@@ -2240,7 +2243,8 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     beside the wrapper. Nuklear is included only through `nuklearpp/nuklear.hh` and
     compiled once, inside `nuklearpp`, so one Nuklear configuration serves every game.
   - **A core subsystem.** The UI is compiled into `neutrino`, as audio and physics are,
-    behind the CMake option `NEUTRINO_WITH_UI` (default on); neutrino-cmake gains
+    behind a CMake option (default on; built as `NEUTRINO_NEUTRINO_ENABLE_UI`, the code's
+    macro `NEUTRINO_WITH_UI`, see *Built* below); neutrino-cmake gains
     `deps/nuklearpp.cmake`, and `nuklearpp` / `nuklearpp_ui` are public dependencies
     (shared in the shared build). `base_scene` has the same layout either way; with the
     option off the UI API is absent, and CI builds both. `base_scene.hh` needs only an
@@ -2435,6 +2439,69 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   - global actions firing on every key while a text field has the keyboard (typing fires
     them), or on none (Alt+Enter and the F keys stop working while typing).
 
+  *Built 2026-12-10* (RM8). How the implementation settles what R59 left open:
+  - **The option** is `NEUTRINO_NEUTRINO_ENABLE_UI` (default on), as neutrino-cmake names
+    a component's options (`NEUTRINO_<COMPONENT>_<CATEGORY>_<NAME>`); code tests
+    `NEUTRINO_WITH_UI`, 0 or 1, from the generated `<neutrino/neutrino_config.h>`, which
+    `base_scene.hh` includes. `base_scene` holds the UIs through a pointer with a deleter
+    of the library's, so its layout is the same either way.
+  - **Where the frame is built and ended.** `scenes_manager::render()` builds the UIs of
+    every scene it draws before any scene draws, so a view's clicks land before any
+    `render()`, and ends a scene's UI frame right after that scene's `render()`. Text
+    input is started, moved or stopped after the scenes' canvases are drawn, not before
+    the UI is drawn as "One frame" above lists it: SDL is called outside drawing.
+    `screenshot()` and `declare_ui()` from a view's build fail ENFORCE, naming the build
+    (frames do not nest; a view would add a UI under the loop running it).
+  - **Which UIs take input.** A UI is offered events only if it was drawn in the last
+    frame. The UIs of a scene that is not drawn (under one that hides it) skip the frame:
+    no build, their input drained, everything held let go. The UIs of a scene drawn but
+    below the input (under a scene without `passes_input`) let go of what they hold and
+    are still built. A press a UI let through keeps the motion with the scene below while
+    it is held, even over the UI; so does a press the UI never saw (made before it was
+    shown, or taken by a UI above it), read from SDL's buttons as the engine follows them
+    over every event (a UI is offered only some), and the pointer stays in that scene's
+    snapshot. The wheel follows the same rule. A UI holding
+    a press keeps its mouse when a UI above it takes a motion. Over the UI or not is
+    recomputed after each frame, and a wheel is judged where SDL says it turned, so
+    windows opened or closed under a still mouse move the wheel and the pointer at once.
+    A new UI's mouse is nowhere until SDL gives one (Nuklear's starts at (0, 0)).
+  - **The keyboard is claimed** while a text field types, or a modal or a menu is open
+    (and Escape while one would close a popup); R59's "the toolkit's focus" alone, on a
+    button, claims nothing, so the game's keys keep working beside a focused dialog.
+  - **A text field's keys** (global actions): with Alt or GUI held, every key is the
+    application's; the editing keys include Insert and the keypad's; the Ctrl+letter keys
+    are those lib_nuklearpp's input gives a field (`nkx::text_shortcut`: A, Z, Y, R, B,
+    E), Ctrl+C, X and V only when its flags give it the clipboard. A key is read by the
+    keycode its key events carry, as lib_nuklearpp reads it (`sdlpp::scancode_to_keycode`
+    with `key_event`: a layout without Latin letters gives QWERTY's). The engine knows a
+    field's flags from the toolkit (`nkx::ui::context::text_focus()`); for a core field
+    (`nkx::edit`) it assumes the clipboard. The global actions are checked against the
+    input without those keys; the scenes get the live input without the edges that
+    fired, so a scene above the field's sees its keys as before, and the field's own UI
+    keeps them from its scene and those below. While a field types, an input method's
+    composition and candidate events (`TEXT_EDITING`, `TEXT_EDITING_CANDIDATES`) are the
+    UI's too.
+  - **Images are drawn with `draw_geometry`** on the picture, not `draw_picture` as R59
+    says: an image command is a destination rectangle and a region of the image, which a
+    textured quad's coordinates give exactly, and layers and `draw_in` targets take the
+    same path. A region with an empty side (a nine-slice's empty middle) draws nothing; a
+    layer shows only when it has content this frame, as the compositor reads it. A
+    layer's image id is forgotten when its scene's UIs go.
+  - **`draw_in`'s function** draws with the scene's painter state without its clip, and
+    the layer calls (`push_layer`, `pop_layer`, `needs_redraw`, `clear`) fail inside it,
+    in `render()` as in a view's build.
+  - **Strokes.** A line's, a curve's, a triangle's or a polygon's stroke runs through the
+    units its points name, as `draw_line`'s pixels; a rectangle's, a circle's or an arc's
+    lies inside its shape (a curve within the curves' tolerance). An arc's runs inside the
+    pie its fill covers, along the curve and both radii, and fills a pie too narrow for
+    it; a whole-turn arc's fill is the disc.
+  - **The input-method area** is a toolkit field's caret, mapped to window pixels. A core
+    field reports its caret only in its own result, so for one the platform places the
+    window.
+  - **Open:** Nuklear reads a mouse button once per frame, and a field takes the keyboard
+    only while the button is down at the build. A press and release within one frame (a
+    fast touchpad tap at a low frame rate) is a click a button sees and a field does not.
+
 **Proposed, not yet agreed:**
 
 - **R7** — superseded by R37: the free functions draw with the one painter; there is no
@@ -2616,11 +2683,11 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   baked-colour font, an indexed-colour glyph-bank font with per-glyph Y offsets
   (Westwood-style, test data) and a TTF label draw through the painter; a forced device
   reset and a forced font replacement keep all of them; no game includes `onyx_font/…`.
-- **RM8 — Nuklear as a producer (postponed).** A Nuklear backend that draws `nk_convert`
+- **RM8 — Nuklear as a producer.** A Nuklear backend that draws `nk_convert`
   output as geometry with atlas addresses (glyph atlases included), and an engine
   `nk_user_font` over `font`. Exit: a warlords-style UI panel on its own layer over the
   world. *Designed 2026-12-09/10* (R59): lib_nuklearpp's core and toolkit in a core UI
-  subsystem (`NEUTRINO_WITH_UI`); `declare_ui` gives a scene a UI on a layer of its own,
+  subsystem (`NEUTRINO_NEUTRINO_ENABLE_UI`); `declare_ui` gives a scene a UI on a layer of its own,
   fed and drawn by the engine, which routes input (claims, masking, the layer's
   coordinates, text input); games write `ui_view`s, built before `render()`, and may add
   inline windows with `WITH_UI`; Nuklear's commands drawn with the painter (not
@@ -2628,7 +2695,13 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   lib_nuklearpp takes one (concepts added to lib_nuklearpp over conversions neutrino
   defines, also for ids, style fields, enum choices, and excluding world coordinates), and
   the scene's layers are images too. Exit: drawing tutorial 14, a world map
-  with a Win3.1-style UI panel, and headless tests (R59).
+  with a Win3.1-style UI panel, and headless tests (R59). *Status 2026-12-10:* built — the
+  UI subsystem (`src/neutrino/ui/`), its routing in `scenes_manager`, the layer mappings,
+  lib_nuklearpp's concepts, its headless tests (`test/ui/test_ui.cc`: ids, claims,
+  releases, the masked snapshot, the layer's mapping, the global-action key rule, command
+  pixels, `draw_in`, layer and atlas images, a device reset) and drawing tutorial 14 with
+  its page, run headless with scripted input on the GL and software renderers. Left: the
+  check in a real window.
 - **RM9 — Palette animation.** `indexed8` atlas pages uploaded as INDEX8 textures with
   palette alpha instead of a colour key and blend mode blend; a palette handle (O11);
   `vga_canvas` on an INDEX8 streaming texture. Tests on the software renderer: one picture
@@ -2657,7 +2730,7 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
 
 Dependencies: RM1 → RM2; RM1 → RM3 → RM4 → RM5; RM1 → RM6 → RM7 (text uses RM6's
 device-reset handling and replacement; `font_plan.md` §5 has the detail — its Phases A–B
-run before the painter); RM3 + RM7 → RM8 (postponed). RM9 needs only the atlases (M0) and
+run before the painter); RM3 + RM7 → RM8. RM9 needs only the atlases (M0) and
 can run before the painter; device reset (RM6) must keep page palettes. RM10 changes only
 the scene manager and can run before or after RM1. Sprite plan P3.7: its M3 (drawing
 sprites) needs RM1 (tint, crop); its M1 / M2 do not depend on the painter.

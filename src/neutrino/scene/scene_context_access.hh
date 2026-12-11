@@ -18,6 +18,10 @@ namespace neutrino::detail {
         /// @brief The layers of @p scene: null if it declared none, or if @p scene is null.
         [[nodiscard]] static layer_stack* layer_stack_of(base_scene* scene) noexcept;
 
+        /// @brief The UIs of @p scene (R59): null if it declared none, if @p scene is null, or
+        ///        without the UI subsystem.
+        [[nodiscard]] static scene_uis* uis_of(base_scene* scene) noexcept;
+
         /// @brief The canvas of @p scene: null if @p scene is null.
         [[nodiscard]] static canvas* canvas_of(base_scene* scene) noexcept;
 

@@ -38,6 +38,13 @@ neutrino_option(
     NEUTRINO_NEUTRINO_TMX_ENABLE_ZSTD
     "Enable zstd-compressed TMX data support"
     ON)
+# The UI (render_model.md R59): lib_nuklearpp's core and toolkit on a scene's layers, its input
+# routed by the scene manager. OFF, <neutrino/ui/...>, declare_ui() and ui() are absent;
+# base_scene keeps the same layout either way.
+neutrino_option(
+    NEUTRINO_NEUTRINO_ENABLE_UI
+    "Build the UI subsystem (lib_nuklearpp)"
+    ON)
 
 # ============================================================================
 # IDE folders
@@ -68,7 +75,7 @@ set(BUILD_TESTING OFF)
 # Private dependencies (pugixml, zstd) stay static: built position-independent, linked into
 # the .so and hidden there (see --exclude-libs in src/neutrino/CMakeLists.txt).
 if(NEUTRINO_NEUTRINO_BUILD_SHARED)
-    foreach(_dep SDLPP MUSAC ONYX_IMAGE ONYX_FONT)
+    foreach(_dep SDLPP MUSAC ONYX_IMAGE ONYX_FONT NUKLEARPP)
         set(NEUTRINO_${_dep}_BUILD_SHARED ON CACHE BOOL "" FORCE)
     endforeach()
     unset(_dep)
@@ -115,6 +122,11 @@ neutrino_fetch_onyx_anim()
 
 include(${NEUTRINO_CMAKE_DIR}/deps/musac.cmake)
 neutrino_fetch_musac()
+
+if(NEUTRINO_NEUTRINO_ENABLE_UI)
+    include(${NEUTRINO_CMAKE_DIR}/deps/nuklearpp.cmake)
+    neutrino_fetch_nuklearpp()
+endif()
 
 FetchContent_Declare(pugixml
     GIT_REPOSITORY https://github.com/zeux/pugixml.git

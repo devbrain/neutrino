@@ -12,11 +12,20 @@
 
 #include "scene/scene_frame.hh"
 #include "video/painter/layer_stack.hh"
+#include "video/painter/painter_context.hh"
 
 namespace neutrino {
     namespace {
+        // ENFORCE: not inside a function given to ui_frame::draw_in(), which draws into a cell.
+        void require_layers_open(const char* what) {
+            const detail::painter_context* c = detail::painter_context::maybe();
+            ENFORCE(c == nullptr || !c->layers_closed, what,
+                    "inside draw_in(): a cell is drawn with painter calls only");
+        }
+
         // The layers of the scene being rendered. ENFORCE: there is one, and it has layers.
         [[nodiscard]] detail::layer_stack& current_layers(const char* what) {
+            require_layers_open(what);
             ENFORCE(detail::scene_frame::rendering(), what, "outside a scene's render()");
             auto* layers = detail::scene_frame::get_current_layers_stack();
             ENFORCE(layers != nullptr, what, "in a scene that declared no layers");
@@ -60,6 +69,7 @@ namespace neutrino {
     }
 
     void clear() {
+        require_layers_open("clear");
         ENFORCE(detail::scene_frame::rendering(), "clear outside a scene's render()");
         detail::scene_frame::clear_current();
     }

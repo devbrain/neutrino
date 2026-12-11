@@ -4,13 +4,21 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <vector>
 
+#include <sdlpp/input/keyboard.hh>
+
+#include <neutrino/geometry_types.hh>
 #include <neutrino/scene/base_scene.hh>
 
 namespace neutrino {
+    namespace detail {
+        class ui_state;
+    }
+
     /// @brief Manages a stack of base_scene instances, dispatching lifecycle and frame events.
     /// Input runs from the top down through scene_flags::passes_input scenes. Rendering walks
     /// down to the nearest scene with scene_flags::hides_below, updating to the nearest one with
@@ -19,6 +27,8 @@ namespace neutrino {
     /// An optional pinned scene sits above the stack: push, pop and replace act below it, and
     /// otherwise it is the topmost scene (kept as the last element of the stack).
     /// A call into a scene that throws leaves the manager: the application ends (R57).
+    /// A scene's UIs (R59) are offered each event before the scene, take their share of its
+    /// input snapshot, are built before the scenes draw and drawn after the scene's render().
     class scenes_manager {
         public:
             scenes_manager();
@@ -80,9 +90,10 @@ namespace neutrino {
 
             /// The global actions pressed in @p live fire, once per frame, before the fixed
             /// steps: each takes the press it fires on from the scenes' snapshot (P3.11). No scene
-            /// is current while they run. Returns @p live without the taken edges, or nothing
-            /// if none fired (the scenes then get @p live itself).
-            [[nodiscard]] static std::optional <input_snapshot> fire_global_actions(const input_snapshot& live);
+            /// is current while they run. While a UI the input reaches has a text field with the
+            /// keyboard, they do not fire on the keys it uses (R59). Returns @p live without the
+            /// taken edges, or nothing if none fired (the scenes then get @p live itself).
+            [[nodiscard]] std::optional <input_snapshot> fire_global_actions(const input_snapshot& live) const;
         private:
             /// What render() does this frame: the bottom visible scene (the topmost with
             /// hides_below, or the first), whether it draws straight into the target (R44),
@@ -93,6 +104,37 @@ namespace neutrino {
                 bool covers{false};
             };
             [[nodiscard]] frame_plan plan() const;
+            /// The topmost scene with pauses_below, or the first: the scenes from it up are
+            /// updated.
+            [[nodiscard]] std::size_t update_floor() const;
+            /// The lowest scene live input and events reach: from the top down through scenes
+            /// with passes_input, never below update_floor().
+            [[nodiscard]] std::size_t input_floor() const;
+
+            // The scenes' UIs (R59). Without the UI subsystem no scene has any, and these do
+            // what a scene without UIs needs.
+
+            /// Offers @p ev to @p scene's UIs, with the scene's painter state current; true if
+            /// one took it: the scene and those under it do not get it.
+            [[nodiscard]] bool uis_take(base_scene* scene, const sdlpp::event& ev) const;
+            /// Follows SDL's mouse buttons through @p ev (m_mouse_buttons).
+            void track_mouse_buttons(const sdlpp::event& ev) noexcept;
+            /// The mouse is over something above the UIs of the scenes [from, to).
+            void uis_mouse_away(std::size_t from, std::size_t to) const;
+            /// Points m_inputs[i] at the input of each scene i from @p floor up: @p in without
+            /// what the UIs at and above it took.
+            void mask_inputs(const input_snapshot& in, std::size_t floor);
+            /// Before the scenes draw: the UIs of the scenes drawn from @p bottom up are
+            /// built, those below skip the frame, and those of drawn scenes that events do not
+            /// reach let go.
+            void build_uis(std::size_t bottom);
+            /// @p scene's render(), then its UIs' frames drawn on their layers, inside its frame.
+            static void render_with_uis(base_scene* scene);
+            /// After the frame: text input runs while a UI the input reaches has a text field
+            /// with the keyboard, its input method's area at the caret.
+            void update_text_input();
+            /// The topmost UI the input reaches whose text field has the keyboard; null if none.
+            [[nodiscard]] const detail::ui_state* typing_ui() const;
             /// The blend @p scene's picture is copied with: from its flags alone (R45).
             [[nodiscard]] static blend_mode scene_blend(const base_scene* scene);
             /// One change of the stack or the slot. If @p leaves, the scene at @p at leaves; if
@@ -123,6 +165,17 @@ namespace neutrino {
             /// for below(), and the canvases to draw into the target.
             std::vector <const texture*> m_below;
             std::vector <detail::canvas*> m_finished;
+            /// fixed_update()'s inputs: per scene, the snapshot it gets (mask_inputs()), and
+            /// the masked copies they point into.
+            std::vector <const input_snapshot*> m_inputs;
+            std::vector <input_snapshot> m_masked;
+            /// While a UI's text field has the keyboard: text input, and the area last given.
+            std::optional <sdlpp::text_input_session> m_text_input;
+            std::optional <rect> m_text_area;
+            /// The mouse buttons SDL holds down (SDL_BUTTON_MASK), as of the last mouse event:
+            /// followed here, where every event passes, for the UIs, which see only those
+            /// offered to them.
+            std::uint32_t m_mouse_buttons{0};
             bool m_pinned = false; ///< m_stack.back() is the pinned scene
     };
 }

@@ -146,6 +146,33 @@ namespace neutrino::detail {
             [[nodiscard]] layer_style& style(layer_id lid);
             /// @brief See style(layer_id).
             [[nodiscard]] const layer_style& style(layer_id lid) const;
+            /// @brief Where a point of the target lands in the layer, in the units drawn into
+            ///        it: render units for a layer that mirrors the target, its own pixels for
+            ///        one with a size (R43). The inverse of drawing the layer with its style
+            ///        onto the target bound now, as the default compositor does
+            ///        (draw_composited()); nothing while a scale of 0 hides it. The UI maps the
+            ///        mouse with it (R59). @p render_pt is in the bound target's render units.
+            ///        ENFORCE: a layer of this stack; validate_style().
+            [[nodiscard]] std::optional <fpoint> layer_point(layer_id lid, fpoint render_pt) const;
+            /// @brief The point of the bound target, in its render units, that the layer's
+            ///        point @p layer_pt (as layer_point() gives it) is drawn at: the inverse of
+            ///        layer_point(). Nothing while a scale of 0 hides the layer. The UI places
+            ///        the input method's area with it (R59). ENFORCE: a layer of this stack;
+            ///        validate_style().
+            [[nodiscard]] std::optional <fpoint> render_point(layer_id lid, fpoint layer_pt) const;
+            /// @brief The layer's size in the units drawn into it: its own pixels for a layer
+            ///        with a size; for one that mirrors the target (R42), the target's render
+            ///        space: during the frame, the target the layers mirror; between frames,
+            ///        the target bound now. The UI lays its windows out within it (R59).
+            ///        ENFORCE: a layer of this stack.
+            [[nodiscard]] dim units(layer_id lid) const;
+            /// @brief Where @p part, a rectangle in the layer's units (units()), lies on the
+            ///        layer's texture, in its pixels: the same for a layer with a size; through
+            ///        the target's presentation for one that mirrors it, read from the target
+            ///        bound now. ENFORCE: a layer of this stack; for a mirroring layer, the
+            ///        target bound now is one the stack's layers mirror (one of them, or the
+            ///        target itself, during the frame).
+            [[nodiscard]] sdlpp::rect <float> texture_part(layer_id lid, const sdlpp::rect <float>& part) const; // sdlpp-ok: internal
             /// @brief True if the layer has something to show: a texture, and pushed this
             ///        frame or redrawn on demand without needing a redraw. One answer for the
             ///        whole frame: the layers are marked drawn only after combining. ENFORCE:

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <numbers>
 #include <optional>
 
 #include <failsafe/enforce.hh>
@@ -139,32 +140,31 @@ namespace neutrino::detail {
         ENFORCE(std::isfinite(s.opacity), "a layer's or canvas's opacity must be finite");
     }
 
-    void draw_composited(texture& t, const layer_style& s, in_place where,
-                         const pixel_space& space) {
-        const pixel_mapping& px = space.mapping();
+    std::optional <composite_placement> place_composited(dim size, const layer_style& s, in_place where,
+                                                         const pixel_mapping& px) {
         validate_style(s);
 
-        const dim size = t.size();
         if (size.empty()) {
-            return;
+            return std::nullopt;
         }
         using frect = sdlpp::rect <float>; // sdlpp-ok: internal
+        composite_placement placed;
         // The part drawn, in the texture's pixels. A texture that mirrors the target takes its
         // source in render units, like everything else drawn into it; one with a size of its
         // own in its own pixels (R43).
-        std::optional <frect> src;
         if (s.source) {
             const rect& r = *s.source;
-            src = where == in_place::mirrored
-                      ? px.to_pixels(r)
-                      : frect{static_cast <float>(r.x), static_cast <float>(r.y),
-                              static_cast <float>(r.w), static_cast <float>(r.h)};
+            placed.source = where == in_place::mirrored
+                                ? px.to_pixels(r)
+                                : frect{static_cast <float>(r.x), static_cast <float>(r.y),
+                                        static_cast <float>(r.w), static_cast <float>(r.h)};
         } else if (s.destination && where == in_place::mirrored) {
             // Stretched onto a destination: the picture, not the letterbox bars around it.
-            src = px.area;
+            placed.source = px.area;
         }
-        const frect part = src.value_or(frect{0.0f, 0.0f, static_cast <float>(size.width),
-                                              static_cast <float>(size.height)});
+        placed.part = placed.source.value_or(frect{0.0f, 0.0f, static_cast <float>(size.width),
+                                                   static_cast <float>(size.height)});
+        const frect& part = placed.part;
 
         // The rectangle the texture is drawn onto, in pixels.
         frect dst;
@@ -194,23 +194,87 @@ namespace neutrino::detail {
         dst.x += offset.x;
         dst.y += offset.y;
         if (dst.w <= 0.0f || dst.h <= 0.0f) {
+            return std::nullopt;
+        }
+        // The rotation's centre is measured from the destination's top-left (copy_ex's).
+        placed.pivot = {pivot.x + offset.x - dst.x, pivot.y + offset.y - dst.y};
+        placed.destination = dst;
+        placed.rotation_degrees = s.rotation_degrees;
+        placed.flip = s.flip;
+        return placed;
+    }
+
+    fpoint texture_point(const composite_placement& p, fpoint target_pixel) noexcept {
+        const auto& dst = p.destination;
+        // Undo the rotation about the pivot: SDL turns a point (x, y) from the centre to
+        // (x cos a - y sin a, x sin a + y cos a), clockwise on a target whose y grows down.
+        float x = target_pixel.x - dst.x - p.pivot.x;
+        float y = target_pixel.y - dst.y - p.pivot.y;
+        if (p.rotation_degrees != 0.0f) {
+            const double radians = static_cast <double>(p.rotation_degrees) * std::numbers::pi / 180.0;
+            const auto sine = static_cast <float>(std::sin(radians));
+            const auto cosine = static_cast <float>(std::cos(radians));
+            const float turned_x = x * cosine + y * sine;
+            const float turned_y = y * cosine - x * sine;
+            x = turned_x;
+            y = turned_y;
+        }
+        // From the destination's top-left, as a fraction of it, the flips undone.
+        float u = (x + p.pivot.x) / dst.w;
+        float v = (y + p.pivot.y) / dst.h;
+        if (has(p.flip, flip_mode::horizontal)) {
+            u = 1.0f - u;
+        }
+        if (has(p.flip, flip_mode::vertical)) {
+            v = 1.0f - v;
+        }
+        return {p.part.x + u * p.part.w, p.part.y + v * p.part.h};
+    }
+
+    fpoint target_point(const composite_placement& p, fpoint texel) noexcept {
+        const auto& dst = p.destination;
+        // As a fraction of the drawn part, flipped, then from the pivot in the destination.
+        float u = (texel.x - p.part.x) / p.part.w;
+        float v = (texel.y - p.part.y) / p.part.h;
+        if (has(p.flip, flip_mode::horizontal)) {
+            u = 1.0f - u;
+        }
+        if (has(p.flip, flip_mode::vertical)) {
+            v = 1.0f - v;
+        }
+        float x = u * dst.w - p.pivot.x;
+        float y = v * dst.h - p.pivot.y;
+        if (p.rotation_degrees != 0.0f) {
+            // SDL's turn: (x cos a - y sin a, x sin a + y cos a), clockwise as y grows down.
+            const double radians = static_cast <double>(p.rotation_degrees) * std::numbers::pi / 180.0;
+            const auto sine = static_cast <float>(std::sin(radians));
+            const auto cosine = static_cast <float>(std::cos(radians));
+            const float turned_x = x * cosine - y * sine;
+            const float turned_y = x * sine + y * cosine;
+            x = turned_x;
+            y = turned_y;
+        }
+        return {dst.x + p.pivot.x + x, dst.y + p.pivot.y + y};
+    }
+
+    void draw_composited(texture& t, const layer_style& s, in_place where,
+                         const pixel_space& space) {
+        const auto placed = place_composited(t.size(), s, where, space.mapping());
+        if (!placed) {
             return;
         }
-        // copy_ex's centre is measured from the destination's top-left.
-        pivot.x += offset.x - dst.x;
-        pivot.y += offset.y - dst.y;
-
         if (!apply_style_modulation(t, s)) {
             count_draw_failure();
             return;
         }
         auto& r = get_renderer();
         const auto& native = t.native();
-        const bool ok = (s.rotation_degrees == 0.0f && s.flip == flip_mode::none)
-                            ? r.copy(native, src, dst).has_value()
-                            : r.copy_ex(native, src, dst, static_cast <double>(s.rotation_degrees),
-                                        sdlpp::point <float>{pivot.x, pivot.y}, // sdlpp-ok: internal
-                                        to_sdl_flip(s.flip)).has_value();
+        const bool ok = (placed->rotation_degrees == 0.0f && placed->flip == flip_mode::none)
+                            ? r.copy(native, placed->source, placed->destination).has_value()
+                            : r.copy_ex(native, placed->source, placed->destination,
+                                        static_cast <double>(placed->rotation_degrees),
+                                        sdlpp::point <float>{placed->pivot.x, placed->pivot.y}, // sdlpp-ok: internal
+                                        to_sdl_flip(placed->flip)).has_value();
         if (!ok) {
             count_draw_failure();
         }

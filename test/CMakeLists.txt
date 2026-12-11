@@ -142,6 +142,10 @@ target_compile_definitions(neutrino_tests
         PRIVATE
         NEUTRINO_EMBED_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tools/embed")
 
+if(NEUTRINO_NEUTRINO_ENABLE_UI)
+        target_sources(neutrino_tests PRIVATE ui/test_ui.cc)
+endif()
+
 add_test(NAME neutrino_tests COMMAND neutrino_tests)
 
 # Game formats are tested with literal wire bytes, independently of the writer.

@@ -8,6 +8,7 @@
 
 #include <failsafe/enforce.hh>
 
+#include <neutrino/neutrino_config.h>
 #include <neutrino/video/device.hh>
 #include <neutrino/video/texture/texture.hh>
 
@@ -16,12 +17,20 @@
 #include "services/service_access.hh"
 #include "services/service_locator.hh"
 #include "video/texture/target_geometry.hh"
+#if NEUTRINO_WITH_UI
+#include "ui/scene_uis.hh"
+#endif
 
 namespace neutrino {
     image screenshot() {
         ENFORCE(maybe_application() != nullptr, "screenshot() needs a running application");
         ENFORCE(!detail::scene_frame::rendering(),
                 "screenshot() inside a scene's render() or compositor: frames do not nest");
+#if NEUTRINO_WITH_UI
+        ENFORCE(detail::scene_uis::current() == nullptr,
+                "screenshot() inside a UI's build: frames do not nest; let the view set a flag and take "
+                "the screenshot in fixed_update() or handle_event()");
+#endif
         ENFORCE(!get_renderer().has_texture_target(),
                 "screenshot() while a texture is bound: call it with the window as the target");
 
