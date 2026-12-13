@@ -10,6 +10,7 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <new>
 #include <numbers>
 #include <optional>
 #include <string>
@@ -173,6 +174,12 @@ namespace {
                 events.push_back(ev.type());
             }
 
+            void on_exit() override {
+                if (exited) {
+                    exited();
+                }
+            }
+
             [[nodiscard]] scene_flags flags() const override {
                 return m_flags;
             }
@@ -189,6 +196,7 @@ namespace {
             std::optional <input_snapshot> last_input;
             std::function <void()> draw;
             std::function <void(ui_frame&)> inline_ui;
+            std::function <void()> exited;
 
         private:
             scene_flags m_flags;
@@ -535,6 +543,24 @@ TEST_SUITE("neutrino::ui") {
         };
         f.frame();
         CHECK(tried);
+    }
+
+    TEST_CASE("a view's build that throws ends the application (R57): the exception leaves the frame, then the "
+              "scene exits in order") {
+        // (as a text field's throw does, from its row, when the clipboard runs out of memory: lib_nuklearpp throws
+        // it after Nuklear's call)
+        fixture f;
+        bool exited = false;
+        f.scene->exited = [&exited] { exited = true; };
+        f.scene->view.extra = [](ui_frame& ui) {
+            nkx_row(nkx::context_ref(ui), 2, 1) {
+                throw std::bad_alloc();
+            }
+        };
+        CHECK_THROWS_AS(f.frame(), std::bad_alloc);
+        // The application ending: finish() gives the scene on_exit, and its UI goes with it
+        f.mgr.finish();
+        CHECK(exited);
     }
 
     TEST_CASE("a scene's layers shown as images are forgotten with it; their image ids are not used again") {
