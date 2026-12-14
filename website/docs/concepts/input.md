@@ -130,29 +130,26 @@ or charging. A snapshot describes state and edges, not a queue counting every ph
 
 A frame samples input once, but [may run several fixed substeps](./the-frame.md). Passing
 the full snapshot to every substep would repeat the same one-shot action within that frame.
-The default scene scheduler therefore delivers edges to **at most one substep**:
+The default scene scheduler therefore delivers edges to **one substep**:
 
-- **Substep 0**, if it runs, gets the full snapshot, including edges and wheel movement.
+- **Substep 0** gets the full snapshot, including edges and wheel movement.
 - **Later substeps** get `input.without_edges()`: `pressed`, `released`, and wheel movement
   are cleared; held state, axes, modifiers, and pointer position remain available.
+- **A frame that runs no substep** keeps its edges and wheel movement for the next substep
+  that runs, which gets them added to its own frame's snapshot. A display faster than the
+  simulation has such frames: at 144 Hz with the default 120 Hz simulation, one frame in six.
+
+Edges kept over several frames add up. A key pressed in one frame and released in the next
+arrives as `pressed` and `released`, not `held`, as a tap within one frame does, and wheel
+movement is summed. Held state, axes, modifiers and the pointer are those of the frame that
+runs the substep. What a scene's UI took in its frame stays the UI's. A scene that leaves the
+stack, or that input stops reaching (a pause menu pushed over it), loses what was kept for it.
 
 This applies to the snapshot supplied to `fixed_update()`, which is the engine's input API:
 there is no separate live-polling call that could report the same `pressed` edge in several
 substeps.
 
-:::caution[Frames with no simulation steps]
-
-The current scene scheduler does **not** latch edges for a future simulation step. If a
-frame runs zero substeps, its press/release edges and wheel movement are cleared at frame
-completion without reaching `fixed_update()`.
-
-This also affects a press that remains held: the next stepping frame sees `held == true`
-but `pressed == false`. It does not require a short click; for example, a 144 Hz display
-with a 120 Hz simulation can have frames with no simulation step.
-
-Simplex's `on_update()` runs on the same ticks and follows the same rule. Guaranteed delivery to fixed-step logic would require buffering actions until
-a simulation step consumes them; the default scheduler currently does not do this.
-:::
+Simplex's `on_update()` runs on the same ticks and follows the same rules.
 
 ## Pointer position: two spaces
 

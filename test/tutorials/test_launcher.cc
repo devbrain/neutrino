@@ -43,7 +43,7 @@ namespace {
             launcher_run& operator =(const launcher_run&) = delete;
 
             /// @p n frames, each longer than a fixed step (1/120 s), so each runs at least one:
-            /// a frame without a step would not show its key presses to the scenes.
+            /// the scenes act on a key in the frame it is pressed in.
             void frames(int n) {
                 for (int i = 0; i < n && running(); ++i) {
                     std::this_thread::sleep_for(std::chrono::milliseconds(10));

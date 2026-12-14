@@ -217,7 +217,8 @@ namespace neutrino {
             /// into render space, mouse-button edge/held), sampled once per frame for update_scene.
             [[nodiscard]] input_snapshot sample_input();
             /// @brief Drive the scene stack's fixed-step scheduler for one frame: up to
-            /// fixed_step_config::max_substeps ticks, input edges on the first only. A scene
+            /// fixed_step_config::max_substeps ticks, input edges on the first only; a frame that
+            /// runs none keeps its edges for the next tick that runs. A scene
             /// exception is logged and ends the application (R57). Quits when the stack is empty.
             void update_scene(float dt, const input_snapshot& input);
             /// @brief Render the scene stack. A scene exception is logged and ends the

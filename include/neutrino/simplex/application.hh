@@ -35,7 +35,8 @@ namespace neutrino::simplex {
             /// Runs on every fixed simulation tick with the constant tick length @p dt in
             /// seconds (1/120 s by default) and an immutable input snapshot. A frame runs as many
             /// ticks as its elapsed time accrued: zero, one or several. Only the first tick of a
-            /// frame sees input edges (pressed / released); later ticks see held state only.
+            /// frame sees input edges (pressed / released); later ticks see held state only. A
+            /// frame that runs no tick keeps its edges for the next tick that runs.
             /// Input is captured before binding the canvas; pointer().render is in logical
             /// canvas coordinates. The reference is valid only during this callback.
             /// Canvas contents persist; clear explicitly when needed.

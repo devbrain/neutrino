@@ -52,7 +52,16 @@ namespace neutrino {
             /// application to install the initial scene before the first frame.
             void push_scene_sync(std::unique_ptr <base_scene>&& scene);
 
+            /// @brief One fixed step of the scenes updated: each gets @p in as far as it reaches
+            ///        it, without what the UIs at and above it took, with what keep_edges() kept
+            ///        for it added once.
             void fixed_update(sim_duration dt, const input_snapshot& in);
+            /// @brief A frame that runs no fixed step: the presses, releases and wheel turns of
+            ///        @p in that reach each scene, without what the UIs at and above it took, are
+            ///        kept for its next fixed_update(), added to the input of that frame. They add
+            ///        up over such frames. A scene that leaves the stack, or that input stops
+            ///        reaching, loses what was kept for it.
+            void keep_edges(const input_snapshot& in);
             /// @brief Clears the target bound now to black, unless covers_target(), and draws
             ///        the visible scenes into it, bottom to top (painter.md §3.2).
             void render();
@@ -124,6 +133,14 @@ namespace neutrino {
             /// Points m_inputs[i] at the input of each scene i from @p floor up: @p in without
             /// what the UIs at and above it took.
             void mask_inputs(const input_snapshot& in, std::size_t floor);
+            /// What keep_edges() kept for a scene: the input of the last frame that ran no step,
+            /// with the edges of the frames before it since the scene's last fixed_update().
+            struct kept_input {
+                const base_scene* scene;
+                input_snapshot input;
+            };
+            /// What was kept for @p scene, or null.
+            [[nodiscard]] kept_input* kept_for(const base_scene* scene) noexcept;
             /// Before the scenes draw: the UIs of the scenes drawn from @p bottom up are
             /// built, those below skip the frame, and those of drawn scenes that events do not
             /// reach let go.
@@ -169,6 +186,8 @@ namespace neutrino {
             /// the masked copies they point into.
             std::vector <const input_snapshot*> m_inputs;
             std::vector <input_snapshot> m_masked;
+            /// keep_edges()'s inputs, by scene.
+            std::vector <kept_input> m_kept;
             /// While a UI's text field has the keyboard: text input, and the area last given.
             std::optional <sdlpp::text_input_session> m_text_input;
             std::optional <rect> m_text_area;

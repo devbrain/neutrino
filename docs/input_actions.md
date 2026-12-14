@@ -105,6 +105,14 @@ file records the design and how it is built.
 - `application::update_scene()` calls `scenes_manager::fire_global_actions()` on the frame's
   snapshot before the steps. It returns a copy without the taken edges only when something
   fired, so the scenes otherwise get the snapshot object itself.
+- The scenes' presses are not lost to a frame that runs no step either (2026-12-14, option A of
+  three: keep them for the next step; the others were a per-frame scene callback, and forcing a
+  step, which breaks the fixed timing). Such a frame calls `scenes_manager::keep_edges()` with
+  the snapshot after the global actions took theirs. Each scene's input is masked there as in a
+  step, because a UI's claims (its keys released that frame) last one frame, and its edges are
+  added to what was kept for that scene. The scene's next `fixed_update()` gets them added to
+  that frame's input, once. What was kept goes when the scene leaves the stack or input stops
+  reaching it.
 - `binding.cc`: `check()` and the text form, through sdlpp's scancode-name wrappers.
 
 ## Tests
@@ -115,4 +123,6 @@ firing: order, edges, disabled, suspended, throwing, add/remove during the walk)
 `test_action.cc` (actions, explicit construction, global actions through real frames including
 one with no step and as application members, records for rebinding screens, `action_bindings`
 on string and file streams and its defaults, lifetime across applications, actions made on a
-thread while applications start and stop).
+thread while applications start and stop). The scenes' kept edges: `test_scenes_manager.cc`
+(suite "frames without a step": once, adding up, covered scenes, a scene made at a left one's
+address, a real application frame) and `test_ui.cc` (what a UI took in such a frame stays its).

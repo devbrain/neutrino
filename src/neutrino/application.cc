@@ -371,7 +371,8 @@ namespace neutrino {
             const float period = fx.period.count();
             // Edges belong to ONE substep. A 120 Hz sim on a 60 Hz display runs 2 substeps per
             // frame, so passing all edges to both would fire every one-shot action twice per click.
-            // The first substep sees the transitions, the rest see held-only.
+            // The first substep sees the transitions, the rest see held-only. A frame that runs no
+            // substep (a display faster than the sim) keeps its edges for the next one that runs.
             const input_snapshot held_only = input.without_edges();
             m_pimpl->m_accum += std::min(dt, fx.max_frame.count());
             // A scene that throws ends the application (R57): the exception leaves through sdlpp's
@@ -383,6 +384,9 @@ namespace neutrino {
                     m_pimpl->m_scenes_manager.fixed_update(sim_duration{period},
                                                            step == 0 ? input : held_only);
                     m_pimpl->m_accum -= period;
+                }
+                if (step == 0) {
+                    m_pimpl->m_scenes_manager.keep_edges(input);
                 }
                 // Hit the substep cap with time still owed: the machine cannot keep up. DROP the
                 // backlog instead of carrying it -- otherwise, at any frame rate below

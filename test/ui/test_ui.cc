@@ -968,6 +968,49 @@ TEST_SUITE("neutrino::ui") {
         CHECK(screenshots == 3);
     }
 
+    TEST_CASE("in a frame without a fixed step, what the UI takes stays the UI's, and the rest reaches the scene at the next step") {
+        fixture f;
+        std::string text;
+        f.scene->view.extra = [&](ui_frame& ui) {
+            const nkx::context_ref ctx = ui;
+            nkx_row(ctx, 8.0f, 1) {
+                (void) nkx::edit(ctx, text);
+            }
+        };
+        f.frame();
+        SUBCASE("a key typed into a field with the keyboard") {
+            f.feed(motion(16, 12));
+            f.feed(button(16, 12, true));
+            f.frame();
+            f.feed(button(16, 12, false));
+            f.frame();
+            REQUIRE(f.scene->the_ui().typing());
+            // M tapped within the frame: the UI took the press and the release.
+            f.feed(key_event(SDL_SCANCODE_M, SDLK_M, true));
+            f.feed(text_event("m"));
+            f.feed(key_event(SDL_SCANCODE_M, SDLK_M, false));
+            input_snapshot tapped;
+            tapped.set_key(key::m, button_state{.pressed = true, .released = true});
+            f.mgr.keep_edges(tapped);
+            f.frame();                         // the UI forgets what it took that frame
+            const input_snapshot got = f.updated(input_snapshot{});
+            CHECK_FALSE(got.pressed(key::m));
+            CHECK_FALSE(got.released(key::m));
+            CHECK(text == "m");
+        }
+        SUBCASE("a click beside the window") {
+            f.feed(motion(60, 44));
+            f.feed(button(60, 44, true));
+            f.mgr.keep_edges(left_pressed_at(60, 44));
+            f.frame();
+            input_snapshot holding = left_pressed_at(60, 44);
+            holding.set_mouse(mouse_button::left, button_state{.held = true});
+            const input_snapshot got = f.updated(holding);
+            CHECK(got.pressed(mouse_button::left));
+            CHECK(got.held(mouse_button::left));
+        }
+    }
+
     TEST_CASE("a toolkit field without the clipboard leaves Ctrl+C, X and V to the global actions") {
         fixture f;
         std::string text;

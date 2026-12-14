@@ -396,16 +396,11 @@ firing a projectile need the edge to be delivered only once. The supplied snapsh
 input source a scene needs, and it already carries this filtering.
 :::
 
+A display faster than the simulation also has frames that run **no** substep. Their edges
+are kept for the next substep that runs, so a tap of Space in such a frame still jumps; see
+[Input](../concepts/input.md#input-across-simulation-substeps).
+
 ---
-
-:::caution[The current zero-step limitation]
-
-If a frame runs zero simulation steps, its press/release edges and wheel movement are cleared
-without reaching this scene. A key can still be held on the next stepping frame while its
-`pressed` edge has already been lost. This can miss a jump or Escape press even when the key
-is held for longer than one frame. The default scheduler does not currently buffer those edges.
-See [Input](../concepts/input.md#input-across-simulation-substeps) for the full limitation.
-:::
 
 ## 4. Facing Direction & Visual Flipping
 

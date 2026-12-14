@@ -34,17 +34,20 @@ on the initial state, input sequence, randomness, and the simulation's numerical
 ## The loop
 
 Each frame, the scheduler adds elapsed time to an accumulator, then drains it
-in whole ticks. In this simplified pseudocode, `input` is the frame snapshot:
+in whole ticks. In this simplified pseudocode, `input` is the frame snapshot, and `kept`
+the edges of earlier frames that ran no step:
 
 ```text
 accumulator += min(frame_delta, max_frame)
 steps = 0
 
 while accumulator >= period and steps < max_substeps:
-    step_input = input if steps == 0 else input.without_edges()
+    step_input = kept + input if steps == 0 else input.without_edges()
     fixed_update(period, step_input)
     accumulator -= period
     steps += 1
+
+kept = edges of (kept + input) if steps == 0 else nothing   # for the next step that runs
 
 if steps == max_substeps and accumulator >= period:
     accumulator = 0
@@ -63,13 +66,16 @@ flowchart TD
     Accum --> Check{"accumulator >= period<br/>and steps < max_substeps?"}
     
     Check -- Yes --> Substep{"steps == 0?"}
-    Substep -- Yes --> FullIn["fixed_update(period, in)<br/>Edges intact (pressed/released)"]
+    Substep -- Yes --> FullIn["fixed_update(period, kept + in)<br/>Edges intact (pressed/released)"]
     Substep -- No --> StripIn["fixed_update(period, in.without_edges())<br/>Held state only"]
     FullIn --> Drain["accumulator -= period<br/>steps += 1"]
     StripIn --> Drain
     Drain --> Check
     
-    Check -- No --> CapCheck{"Hit max_substeps<br/>with time still owed?"}
+    Check -- No --> NoStep{"steps == 0?"}
+    NoStep -- Yes --> Keep["kept += edges of in<br/>For the next step that runs"]
+    NoStep -- No --> CapCheck{"Hit max_substeps<br/>with time still owed?"}
+    Keep --> Render
     CapCheck -- "Yes (Stall)" --> Drop["Discard backlog: accumulator = 0<br/>Prevents spiral of death"]
     CapCheck -- "No" --> Render["render()<br/>Draw latest committed state"]
     Drop --> Render
@@ -119,18 +125,19 @@ every substep would let one-shot actions repeat within the frame.
 
 So the engine splits the snapshot:
 
-- **Substep 0**, if it runs, receives the full snapshot, including edges and wheel movement.
+- **Substep 0** receives the full snapshot, including edges and wheel movement.
 - **Later substeps** receive `without_edges()`: edges and wheel movement are cleared, while
   held state, axes, modifiers, and pointer position are preserved.
+- **A frame that runs no substep** keeps its edges and wheel movement for the next substep
+  that runs, which receives them with its own frame's snapshot.
 
 The snapshot is the engine's only input API, so there is no live-polling path that could bypass
 this filtering and repeat an edge across substeps.
 
-If a frame runs zero substeps, its edges and wheel movement are cleared without reaching a
-scene update. Holding a key into the next stepping frame preserves `held`, but does not
-recover `pressed`. The scheduler currently has no latch for those missed edges. The application
-and Simplex per-frame hooks still receive the frame snapshot; see
-[Input](./input.md#input-across-simulation-substeps) for the delivery rules and limitation.
+A display faster than the simulation has frames that run no substep: at 144 Hz with the default
+120 Hz simulation, one frame in six. Their edges are kept for the next substep that runs, so a
+press in such a frame is neither lost nor seen twice. Simplex's `on_update()` runs on the same
+ticks with the same rules; see [Input](./input.md#input-across-simulation-substeps).
 
 ## Rendering
 

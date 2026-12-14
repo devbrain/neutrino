@@ -2,9 +2,11 @@
 // Created by igor on 04/03/2026.
 //
 
+#include <algorithm>
 #include <exception>
 #include <limits>
 #include <mutex>
+#include <optional>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -66,6 +68,43 @@ namespace neutrino {
             *detail::scene_context_access::painter_state_stack_of(scene));
         std::forward <Call>(call)();
         current.finish(what);
+    }
+
+    // Adds to @p into the edges of @p earlier, the input of a frame that ran no fixed step: its
+    // presses, releases and wheel turns. Held state, axes, modifiers and the pointer stay
+    // @p into's, the later frame's. A key pressed then and released since shows pressed,
+    // released and not held, as a tap within one frame does. A pad's edges count while it is
+    // connected in @p into.
+    static void add_edges(input_snapshot& into, const input_snapshot& earlier) noexcept {
+        const auto merged = [](button_state now, button_state then) {
+            return button_state{now.pressed || then.pressed, now.released || then.released, now.held};
+        };
+        for (std::size_t i = 0; i < input_snapshot::max_scancodes; ++i) {
+            const auto scan = static_cast <key>(i);
+            const button_state then = earlier.key(scan);
+            if (then.pressed || then.released) {
+                into.set_key(scan, merged(into.key(scan), then));
+            }
+        }
+        for (const auto b : {mouse_button::left, mouse_button::middle, mouse_button::right,
+                             mouse_button::x1, mouse_button::x2}) {
+            into.set_mouse(b, merged(into.mouse(b), earlier.mouse(b)));
+        }
+        into.set_wheel(into.wheel() + earlier.wheel());
+        for (int slot = 0; slot < static_cast <int>(input_snapshot::max_gamepad_slots); ++slot) {
+            if (!into.gamepad_connected(slot)) {
+                continue;
+            }
+            const auto& then = earlier.gamepad(slot);
+            for (std::size_t b = 0; b < input_snapshot::max_gamepad_buttons; ++b) {
+                if (then.pressed.test(b) || then.released.test(b)) {
+                    const auto button = static_cast <pad_button>(b);
+                    into.set_gamepad_button(slot, button, merged(into.gamepad_button_state(slot, button),
+                                                                 button_state{then.pressed.test(b),
+                                                                              then.released.test(b), false}));
+                }
+            }
+        }
     }
 
     static void queue_scene(scene_manager_events code, std::unique_ptr <base_scene> scene) {
@@ -151,6 +190,7 @@ namespace neutrino {
             m_stack.pop_back(); // pop regardless: the stack must be empty when finish() returns
         }
         m_pinned = false;
+        m_kept.clear();
     }
 
     void scenes_manager::register_events() {
@@ -230,6 +270,8 @@ namespace neutrino {
             const std::unique_ptr <base_scene> leaving = std::move(m_stack[at]);
             m_stack.erase(m_stack.begin() + static_cast <std::ptrdiff_t>(at));
             base_scene* const scene = leaving.get();
+            // What was kept for it goes with it: a scene made later at its address gets none.
+            std::erase_if(m_kept, [scene](const kept_input& k) { return k.scene == scene; });
             as_current(scene, "on_exit", [scene] { scene->on_exit(); });
         }
 
@@ -364,12 +406,50 @@ namespace neutrino {
         const size_t floor = input_floor();
         mask_inputs(in, floor);
 
+        // A scene the input reaches gets what frames without a step kept for it (keep_edges())
+        // added once, here; the others lose it.
         static constexpr input_snapshot no_input{};
+        std::optional <input_snapshot> with_kept;
         for (size_t i = index; i < m_stack.size(); i++) {
             base_scene* const scene = m_stack[i].get();
-            const input_snapshot& input = i >= floor ? *m_inputs[i] : no_input;
-            as_current(scene, "fixed_update", [scene, dt, &input] { scene->fixed_update(dt, input); });
+            const input_snapshot* input = i >= floor ? m_inputs[i] : &no_input;
+            if (const kept_input* kept = i >= floor ? kept_for(scene) : nullptr) {
+                with_kept = *input;
+                add_edges(*with_kept, kept->input);
+                input = &*with_kept;
+            }
+            as_current(scene, "fixed_update", [scene, dt, input] { scene->fixed_update(dt, *input); });
         }
+        m_kept.clear();
+    }
+
+    void scenes_manager::keep_edges(const input_snapshot& in) {
+        if (m_stack.empty()) return;
+        // The input each scene would get in a step of this frame, as fixed_update() masks it:
+        // what the UIs took is decided by this frame's events.
+        const size_t floor = input_floor();
+        mask_inputs(in, floor);
+        for (size_t i = 0; i < m_stack.size(); i++) {
+            const base_scene* const scene = m_stack[i].get();
+            kept_input* const kept = kept_for(scene);
+            if (i < floor) {
+                // Input does not reach it: what was kept for it is lost, as in fixed_update().
+                if (kept != nullptr) {
+                    std::erase_if(m_kept, [scene](const kept_input& k) { return k.scene == scene; });
+                }
+            } else if (kept != nullptr) {
+                input_snapshot latest = *m_inputs[i];
+                add_edges(latest, kept->input);
+                kept->input = latest;
+            } else {
+                m_kept.push_back(kept_input{scene, *m_inputs[i]});
+            }
+        }
+    }
+
+    scenes_manager::kept_input* scenes_manager::kept_for(const base_scene* scene) noexcept {
+        const auto it = std::ranges::find(m_kept, scene, &kept_input::scene);
+        return it == m_kept.end() ? nullptr : &*it;
     }
 
     size_t scenes_manager::update_floor() const {

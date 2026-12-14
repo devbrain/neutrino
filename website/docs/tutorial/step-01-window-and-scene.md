@@ -188,8 +188,8 @@ At a steady 60 Hz display rate, the default scheduler runs about two substeps pe
 Longer frames can run catch-up ticks, within the configured cap. Fixed steps keep the integration
 interval consistent; reproducibility also depends on the initial state, input sequence,
 randomness, and numerical behavior. Fixed timing alone does not guarantee identical results
-across machines. Input edges go only to the first substep, and are currently lost if a frame
-runs no substeps; see [Input](../concepts/input.md#input-across-simulation-substeps).
+across machines. Input edges go only to the first substep, and a frame that runs no substep
+keeps them for the next one that runs; see [Input](../concepts/input.md#input-across-simulation-substeps).
 
 ### 3. Transitions and quitting
 

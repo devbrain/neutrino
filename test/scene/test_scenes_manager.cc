@@ -9,6 +9,8 @@
 //
 #include <doctest/doctest.h>
 
+#include <array>
+#include <cstddef>
 #include <exception>
 #include <memory>
 #include <chrono>
@@ -22,6 +24,7 @@
 #include <SDL3/SDL.h>
 #include <sdlpp/events/events.hh>
 
+#include <neutrino/application.hh>
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/scene/scene_transitions.hh>
 #include <neutrino/video/texture/screenshot.hh>
@@ -1119,5 +1122,233 @@ TEST_SUITE("neutrino::scene a scene that throws ends the application") {
         CHECK(broken.exits == 0);  // still on the stack: nothing is dropped
         app.shutdown();
         CHECK(broken.exits == 1);  // the orderly shutdown exits it
+    }
+}
+
+namespace {
+    constexpr sim_duration one_step{1.0f / 120.0f};
+    constexpr button_state pressed_held{.pressed = true, .released = false, .held = true};
+    constexpr button_state held_only{.pressed = false, .released = false, .held = true};
+    constexpr button_state released_now{.pressed = false, .released = true, .held = false};
+
+    // Records the input of every fixed_update it gets.
+    class seeing_scene : public base_scene {
+        public:
+            explicit seeing_scene(std::vector <input_snapshot>& seen, scene_flags flags = both)
+                : m_seen(seen), m_flags(flags) {
+            }
+
+            [[nodiscard]] scene_flags flags() const override { return m_flags; }
+            void fixed_update(sim_duration, const input_snapshot& in) override { m_seen.push_back(in); }
+            void render() override {}
+
+        private:
+            std::vector <input_snapshot>& m_seen;
+            scene_flags m_flags;
+    };
+
+    // A seeing_scene made at the same address every time: one made after another left the stack
+    // is where that one was.
+    class same_place_scene final : public seeing_scene {
+        public:
+            using seeing_scene::seeing_scene;
+
+            static void* operator new(std::size_t size) {
+                REQUIRE(size <= s_place.size());
+                REQUIRE_FALSE(s_taken);
+                s_taken = true;
+                return s_place.data();
+            }
+
+            static void operator delete(void*) noexcept {
+                s_taken = false;
+            }
+
+        private:
+            alignas(std::max_align_t) static inline std::array <std::byte, 4096> s_place{};
+            static inline bool s_taken = false;
+    };
+
+    [[nodiscard]] input_snapshot with_key(key k, button_state s) {
+        input_snapshot in;
+        in.set_key(k, s);
+        return in;
+    }
+
+    [[nodiscard]] pointer_state pointer_at(float x, float y) {
+        pointer_state p;
+        p.window = window_pos{x, y};
+        p.render = render_pos{x, y};
+        p.on_screen = true;
+        return p;
+    }
+}
+
+// A display faster than the simulation has frames that run no fixed step. Their presses,
+// releases and wheel turns reach the scenes at the next step that runs.
+TEST_SUITE("neutrino::scene scenes_manager frames without a step") {
+    TEST_CASE("a frame without a step keeps its edges for the next step, which sees them once") {
+        std::vector <input_snapshot> seen;
+        neutrino::test::test_application app("frames without a step: once");
+        scenes_manager& mgr = empty_manager();
+        mgr.push_scene_sync(std::make_unique <seeing_scene>(seen));
+
+        mgr.keep_edges(with_key(key::b, pressed_held));
+        CHECK(seen.empty());
+        const input_snapshot holding = with_key(key::b, held_only);
+        mgr.fixed_update(one_step, holding);   // the next frame's first step
+        mgr.fixed_update(one_step, holding);   // its second
+        mgr.fixed_update(one_step, holding);   // the frame after it
+        REQUIRE(seen.size() == 3);
+        CHECK(seen[0].pressed(key::b));
+        CHECK(seen[0].held(key::b));
+        CHECK_FALSE(seen[1].pressed(key::b));
+        CHECK(seen[1].held(key::b));
+        CHECK_FALSE(seen[2].pressed(key::b));
+        mgr.finish();
+    }
+
+    TEST_CASE("the edges of frames without a step add up; held state, axes and the pointer are the step's") {
+        std::vector <input_snapshot> seen;
+        neutrino::test::test_application app("frames without a step: add up");
+        scenes_manager& mgr = empty_manager();
+        mgr.push_scene_sync(std::make_unique <seeing_scene>(seen));
+
+        input_snapshot first = with_key(key::b, pressed_held);
+        first.set_mouse(mouse_button::left, pressed_held);
+        first.set_wheel(1);
+        first.set_pointer(pointer_at(1, 1));
+        first.set_gamepad_connected(0, true);
+        first.set_gamepad_button(0, pad_button::south, pressed_held);
+        first.set_gamepad_connected(1, true);
+        first.set_gamepad_button(1, pad_button::south, pressed_held);
+        mgr.keep_edges(first);
+
+        input_snapshot second = with_key(key::b, released_now);
+        second.set_mouse(mouse_button::left, held_only);
+        second.set_wheel(2);
+        second.set_gamepad_connected(0, true);
+        second.set_gamepad_connected(1, true);
+        mgr.keep_edges(second);
+
+        input_snapshot step;                   // B up, the button held, pad 1 gone
+        step.set_mouse(mouse_button::left, held_only);
+        step.set_wheel(4);
+        step.set_pointer(pointer_at(5, 5));
+        step.set_gamepad_connected(0, true);
+        step.set_gamepad_button(0, pad_button::south, held_only);
+        step.set_gamepad_axis(0, pad_axis::leftx, 0.5f);
+        mgr.fixed_update(one_step, step);
+
+        REQUIRE(seen.size() == 1);
+        const input_snapshot& got = seen[0];
+        CHECK(got.pressed(key::b));            // pressed and released since, as a tap
+        CHECK(got.released(key::b));
+        CHECK_FALSE(got.held(key::b));
+        CHECK(got.pressed(mouse_button::left));
+        CHECK(got.held(mouse_button::left));
+        CHECK(got.wheel() == 7);
+        CHECK(got.pointer().render.x == doctest::Approx(5.0f));
+        CHECK(got.gamepad_button_state(0, pad_button::south).pressed);
+        CHECK(got.gamepad_button_state(0, pad_button::south).held);
+        CHECK(got.gamepad_axis(0, pad_axis::leftx) == doctest::Approx(0.5f));
+        CHECK_FALSE(got.gamepad_button_state(1, pad_button::south).pressed);   // disconnected
+        CHECK(got.gamepad(1).pressed.none());
+        mgr.finish();
+    }
+
+    TEST_CASE("a scene that input stops reaching loses what was kept for it") {
+        std::vector <input_snapshot> game_seen;
+        std::vector <input_snapshot> pause_seen;
+        neutrino::test::test_application app("frames without a step: covered");
+        scenes_manager& mgr = empty_manager();
+        mgr.push_scene_sync(std::make_unique <seeing_scene>(game_seen));
+        mgr.keep_edges(with_key(key::b, pressed_held));
+
+        push_now(mgr, std::make_unique <seeing_scene>(pause_seen, scene_flags::pauses_below));
+        SUBCASE("a frame without a step while it is covered") {
+            mgr.keep_edges(input_snapshot{});
+        }
+        SUBCASE("a step while it is covered") {
+            mgr.fixed_update(one_step, input_snapshot{});
+            REQUIRE(pause_seen.size() == 1);
+            CHECK_FALSE(pause_seen[0].pressed(key::b));   // it entered after the press
+        }
+        pop_now(mgr);
+        mgr.fixed_update(one_step, input_snapshot{});
+        REQUIRE(game_seen.size() == 1);
+        CHECK_FALSE(game_seen[0].pressed(key::b));
+        mgr.finish();
+    }
+
+    TEST_CASE("a scene updated under an overlay that passes no input gets nothing that was kept for it") {
+        std::vector <input_snapshot> game_seen;
+        std::vector <input_snapshot> spinner_seen;
+        neutrino::test::test_application app("frames without a step: spinner");
+        scenes_manager& mgr = empty_manager();
+        mgr.push_scene_sync(std::make_unique <seeing_scene>(game_seen));
+        mgr.keep_edges(with_key(key::b, pressed_held));
+
+        push_now(mgr, std::make_unique <seeing_scene>(spinner_seen, scene_flags::none));
+        mgr.fixed_update(one_step, input_snapshot{});      // the game updates, with no input
+        pop_now(mgr);
+        mgr.fixed_update(one_step, input_snapshot{});
+        REQUIRE(game_seen.size() == 2);
+        CHECK_FALSE(game_seen[0].pressed(key::b));
+        CHECK_FALSE(game_seen[1].pressed(key::b));
+        REQUIRE(spinner_seen.size() == 1);
+        CHECK_FALSE(spinner_seen[0].pressed(key::b));
+        mgr.finish();
+    }
+
+    TEST_CASE("what was kept for a scene that left the stack does not reach one made at its address") {
+        std::vector <input_snapshot> first_seen;
+        std::vector <input_snapshot> next_seen;
+        neutrino::test::test_application app("frames without a step: left");
+        scenes_manager& mgr = empty_manager();
+        auto first = std::make_unique <same_place_scene>(first_seen);
+        const void* const place = first.get();
+        mgr.push_scene_sync(std::move(first));
+        mgr.keep_edges(with_key(key::b, pressed_held));
+        pop_now(mgr);
+
+        auto next = std::make_unique <same_place_scene>(next_seen);
+        REQUIRE(static_cast <const void*>(next.get()) == place);
+        mgr.push_scene_sync(std::move(next));
+        mgr.fixed_update(one_step, input_snapshot{});
+        REQUIRE(next_seen.size() == 1);
+        CHECK_FALSE(next_seen[0].pressed(key::b));
+        CHECK(first_seen.empty());
+        mgr.finish();
+    }
+
+    TEST_CASE("the application keeps the edges of a frame that runs no step") {
+        // A step of 0.4 s: a frame right after the start runs none, one 0.45 s later one.
+        application_config cfg;
+        cfg.title = "frames without a step: application";
+        cfg.width = 100;
+        cfg.height = 100;
+        cfg.flags = window_flags::hidden;
+        cfg.fixed.period = sim_duration{0.4f};
+        cfg.fixed.max_frame = sim_duration{1.0f};
+        std::vector <input_snapshot> seen;
+        neutrino::test::test_application app(cfg);
+        scenes_manager& mgr = empty_manager();
+        mgr.push_scene_sync(std::make_unique <seeing_scene>(seen));
+
+        SDL_Event down{};
+        down.type = SDL_EVENT_KEY_DOWN;
+        down.key.scancode = SDL_SCANCODE_B;
+        down.key.down = true;
+        app.feed(down);
+        app.iterate();
+        REQUIRE(seen.empty());                 // no step ran
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(450));
+        app.iterate();
+        REQUIRE(seen.size() == 1);
+        CHECK(seen[0].pressed(key::b));
+        CHECK(seen[0].held(key::b));
+        mgr.finish();
     }
 }

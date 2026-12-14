@@ -112,7 +112,9 @@ namespace neutrino {
 
             /// @brief Fixed-timestep logic update. Called 0..N times per frame with a CONSTANT @p dt
             /// and the frame's @p in input snapshot. The first substep receives input edges;
-            /// later substeps receive held state without edges. Covered scenes receive neutral
+            /// later substeps receive held state without edges. A frame that runs no substep
+            /// keeps its edges (presses, releases, wheel turns) for the next substep that runs,
+            /// which gets them with its own frame's input. Covered scenes receive neutral
             /// input, unless every scene above them carries scene_flags::passes_input. This is
             /// where input is polled and state advances.
             virtual void fixed_update(sim_duration dt, const input_snapshot& in) = 0;
