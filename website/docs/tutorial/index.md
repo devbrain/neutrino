@@ -34,11 +34,6 @@ A complete journey building a 2D platformer from an empty window up to moving pl
 | 1 | [A window and an empty scene](./step-01-window-and-scene.md) | The application, the frame loop, the scene stack |
 | 2 | [One sprite on screen](./step-02-one-sprite.md) | Sprite definitions, sets, and the draw batch |
 | 3 | [Moving it with the keyboard](./step-03-moving-with-keyboard.md) | The input snapshot; edges versus held state |
-| 4 | Standing on ground | The physics world, kinematic bodies, move-and-slide |
-| 5 | A real level | Loading a Tiled map; the camera following the player |
-| 6 | Platforms that move, ledges you jump through | Carrier bodies and one-way response modes |
-| 7 | Pickups and hazards | Sensors, trigger events, and the collider owner slot |
-| 8 | Sound, and a clean exit | Audio playback and resource lifetime |
 
 ### 2. [Drawing Tutorial Series](./drawing/index.md) (Rendering Deep Dive)
 

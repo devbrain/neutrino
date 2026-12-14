@@ -34,7 +34,7 @@ flowchart LR
     P1["<b>Part 1: Primitives & UI</b><br/>Immediate shapes, lines, colors,<br/>and HUD overlays"]
     P2["<b>Part 2: Batches & Ordering</b><br/>Depth sorting, draw layers,<br/>and tie-breaking"]
     P3["<b>Part 3: Camera & Parallax</b><br/>Look-at tracking, zoom,<br/>and multi-plane parallax"]
-    P4["<b>Part 4: Render Textures</b><br/>Offscreen targets, bake-once<br/>scenery, and cached minimaps"]
+    P4["<b>Part 4: Render Textures</b><br/>One picture drawn many times,<br/>a minimap, and restorers"]
     P5["<b>Part 5: Colors</b><br/>Mixing, brightness, grayscale,<br/>and float colour maths"]
     P13["<b>Part 13: Lines, Curves & Fills</b><br/>Wide lines with gradients,<br/>curves, and polygon fills"]
     P14["<b>Part 14: A UI Panel</b><br/>A declared UI, views,<br/>custom widgets, and input"]
@@ -47,7 +47,7 @@ flowchart LR
 | **1** | [**Primitives & UI**](./01-primitives-and-ui.md) | A complete player status HUD, diagnostic shape gizmos, and custom line styles | `painter.hh`, `draw_rect_fill`, `draw_line_aa`, `draw_arrow`, `draw_cross` |
 | **2** | [**Batches & Ordering Bands**](./02-batches-and-ordering.md) | A top-down multi-entity scene with Y-sorting, shadows, characters, and spell effects | `sprite_batch`, `draw_layer`, `plan()`, `flush()` |
 | **3** | [**Camera & Parallax**](./03-camera-and-parallax.md) | A scrolling world with smooth player tracking, zoom controls, and 3-plane parallax | `camera`, `to_screen()`, `visible_cell_range` |
-| **4** | [**Offscreen Render Textures**](./04-render-textures.md) | A bake-once procedural background, cached minimap, and stylized 9-slice frame | target `texture`, `compose()`, `draw_texture()` |
+| **4** | [**Offscreen Render Textures**](./04-render-textures.md) | Six drones from one picture, each turned and tinted, and a minimap drawn small; each texture restored after a GPU reset | target `texture`, `compose()`, `draw_texture()`, `on_lost()` |
 | **5** | [**Colors**](./05-colors.md) | A six-row colour lab: gradients, premultiplied alpha, grayscale, additive light, brightness ramps, float colour maths | `color`, `fcolor`, `colors::`, `mix`, `lerp`, `premultiply`, `to_grayscale`, `+`, `*` |
 | **13** | [**Lines, Curves & Fills**](./13-lines-curves-and-fills.md) | A brix-style board: pulsing lasers and a cursor in one call each, polygon gems, a Bézier beam you drag | `line_params`, `draw_line`, `draw_polyline`, `draw_rect`, `cubic_bezier`, `ellipse`, `fill_polygon` |
 | **14** | [**A UI Panel**](./14-ui-panel.md) | A scrolling world map with a Windows 3.1-style panel: a minimap from a layer, bevelled buttons, a compass, a name field | `declare_ui`, `ui_view`, `nkx::custom_widget`, `draw_in`, `WITH_UI` |

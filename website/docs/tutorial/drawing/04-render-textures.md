@@ -1,264 +1,192 @@
 ---
 sidebar_position: 4
 title: "Part 4: Offscreen Render Textures"
-description: Maximize rendering efficiency by baking complex static artwork, cached minimaps, and procedural frames into offscreen textures.
+description: Draw a picture once into a target texture and use it many times — a drone drawn six times, turned and tinted, and a minimap drawn small — and give each texture a restorer, so a GPU reset brings it back.
 ---
 
 # Part 4: Offscreen Render Textures
 
-In the previous parts of this tutorial, we learned how to draw shapes immediately, sort sprites into batches, and track players across parallaxed worlds.
+A target texture is a picture the GPU draws into. You make it once, then draw it as often as you like: anywhere, scaled, turned and tinted. In this part you use two, one for each job a texture does that a [layer](../../concepts/drawing.md#6-layers-and-the-compositor) does not, and you give each one the thing every target texture needs: a way to draw it again.
 
-However, drawing hundreds of static background tiles, complex procedural mountain silhouettes, or ornate HUD frames **every single frame** wastes CPU cycles and GPU fillrate.
+| Picture | How it is made | How it is drawn |
+|---|---|---|
+| A drone, in six colours, one of them twice the size | drawn once, in white and greys, into a 32 × 32 texture | six `draw_texture` calls a frame, each with its own place, size, turn and tint |
+| A minimap of the land | the land drawn once at a fifth of its size into a 128 × 72 texture; drawn again when the land changes | one `draw_texture` into a corner, then the moving blips over it |
+| The sky, the hills and the ground | — | drawn every frame, straight onto the screen |
 
-In this tutorial, you will learn how to use a target [`neutrino::texture`](pathname:///api/) to:
-1. **Bake complex scenery once into VRAM** and blit it as a single texture every frame.
-2. Build a **cached minimap** that updates on demand rather than on every render tick.
-3. Use the safe, RAII-guarded **`compose()` pattern** to eliminate render target bugs.
-
----
-
-## What is a target `texture`?
-
-In GPU architectures, textures typically reside in VRAM as read-only image data sampled by shaders.
-
-A **render texture** (or offscreen render target) is a GPU texture configured with *target access* (SDL's *target* texture access). This allows the GPU to redirect drawing commands into the texture's pixel buffer instead of the screen window.
-
-```mermaid
-flowchart TD
-    subgraph Bake ["Level Load (Done Once)"]
-        DrawOps["Complex Draw Operations:<br/>• 500 procedural stars<br/>• Gradient nebula background<br/>• Layered mountain contours"]
-        TargetTex["target texture (RGBA8888 in VRAM)"]
-        DrawOps -->|"compose(Fn)"| TargetTex
-    end
-
-    subgraph FrameLoop ["Every Frame (60+ FPS)"]
-        TargetTex -->|"draw_texture() [Single Draw Call!]"| Screen["GPU Screen Backbuffer"]
-        DynamicActors["Dynamic Actors & Player"] -->|"sprite_batch::flush()"| Screen
-        HUD["Screen-space HUD"] -->|"draw_*"| Screen
-    end
-```
+The full source is `tutorials/drawing/04_render_textures/main.cc`. Everything it uses is described under [Textures on the Drawing concept page](../../concepts/drawing.md#5-textures-neutrinovideotexturehh).
 
 ---
 
-## Step 1: Creating a Render Texture
+## The theory
 
-Allocate an offscreen render target by calling `texture::create(size, texture_access::target)`:
+### A texture the GPU draws into
+
+A texture is an image the GPU keeps in its own memory. Most textures are filled from an image you load. A **target** texture is filled by drawing: while it is bound, every draw call lands in it instead of on the screen. Once drawn, it is a picture like any other. One `draw_texture` call puts it anywhere, stretched to any size, turned about its centre, and tinted.
+
+That makes two jobs cheap:
+
+- **A picture used many times.** Draw it once, then copy it: each copy is one textured rectangle, however many calls the picture took to draw.
+- **A small picture of something big.** A minimap draws the whole level, scaled down. Drawing it once into a small texture, and again only when the level changes, leaves one copy a frame.
+
+### A texture or a layer
+
+A [layer](../../concepts/drawing.md#6-layers-and-the-compositor) is a texture too, but one the engine owns: it is as big as the screen (or the size you give it), it belongs to one scene, and the scene's compositor draws it in place. An on-demand layer keeps its picture between frames and tells you when to draw it again. So:
+
+| You want | Use |
+|---|---|
+| a backdrop that fills the screen, drawn once | an on-demand layer (part 6) |
+| a picture drawn many times, at different places, sizes, turns or tints | a target texture |
+| a small picture to draw in a corner, such as a minimap | a target texture |
+| a picture shared by several scenes | a target texture |
+
+This program draws its backdrop every frame: a sky, 200 stars, two rows of hills and the ground strip are cheap, and part 6 shows how to keep them in a layer.
+
+### What a reset takes away
+
+The GPU can lose what a target texture holds. A driver update, a laptop switching graphics cards, Android sending the app to the background: SDL reports a *device reset* (or a *render-targets reset*), and every target texture is empty. Nothing records what was drawn into it, so only its owner knows how to draw it again.
+
+That is what `on_lost` is for. You give each target texture a **restorer**, a function that draws it again. After a reset the engine makes the texture again, empty, behind the same `texture` object, and calls the restorer with it. A target texture without a restorer ends the application at a reset, with a message naming it and the line that made it: drawing garbage would be worse.
+
+A restorer draws from the state the program has **now**. Press Space and the land changes; the minimap is drawn again from the new land. If a reset comes after that, the restorer must bring back the new land, not the land the program started with. So the restorer is the same function the program uses to draw the texture, reading the same data.
+
+---
+
+## The mechanics
+
+### Step 1: Making a target texture
 
 ```cpp
-#include <neutrino/video/texture.hh>
-#include <iostream>
-
-// Allocate a 640x360 offscreen target texture
-auto rt_opt = neutrino::texture::create(neutrino::dim{640, 360}, neutrino::texture_access::target);
-
-if (!rt_opt) {
-    std::cerr << "Failed to allocate render texture (check VRAM or driver support)\n";
-    return;
-}
-
-neutrino::texture backdrop = std::move(*rt_opt);
+m_drone = neutrino::texture::create(neutrino::dim{drone_size, drone_size},
+                                    neutrino::texture_access::target);
 ```
 
-When created, a target `texture`:
-- Allocates an `RGBA8888` texture on the active GPU renderer.
-- Is premultiplied (`alpha_mode()`): what blended drawing into a transparent target leaves in it. Drawn with the default `neutrino::blend_mode::blend`, its transparent areas composite over whatever lies beneath, translucent edges included.
-- Is nearest-filtered, so scaled draws keep crisp pixels (`set_filter()` to change).
-- Is movable but non-copyable (strictly owns its GPU texture handle).
+`texture::create` returns `std::optional<texture>`: empty when the driver cannot make it (no render-target support, or no memory). The program keeps it as an optional and draws nothing from it if it is empty.
 
-`texture_access::target` is one of three access modes; `fixed` (from an image) and `streaming` (CPU-written) textures are drawn the same way. See [Drawing: Textures](../../concepts/drawing.md).
+A new target texture's pixels are undefined. `compose()` clears it before you draw.
 
----
-
-## Step 2: The `compose()` Idiom
-
-Drawing to an offscreen target manually is notorious for subtle bugs:
-- Forgetting to reset the render target back to the window leaves the screen pitch black.
-- Changing draw colors inside the target corrupts the draw color of your main scene.
-- Uninitialized textures start with undefined, noisy memory.
-
-Neutrino's `compose()` solves all three by wrapping execution in an RAII target guard:
+### Step 2: Drawing into it with `compose()`
 
 ```cpp
-#include <neutrino/video/painter.hh>
+m_drone->compose(draw_drone);
+```
 
-// Render into the texture:
-backdrop.compose([&] {
-    // 1. Fill entire texture with deep midnight blue
-    neutrino::draw_rect_fill(neutrino::rect{0, 0, 640, 360}, neutrino::color{10, 15, 30, 255});
+`compose(fn)` binds the texture, clears it to transparent, runs `fn`, and binds the previous target again, also when `fn` throws. Inside, coordinates are the texture's own pixels: (0, 0) is its top-left. The drone is drawn in white and greys, with a black eye:
 
-    // 2. Draw 200 random stars
-    for (int i = 0; i < 200; ++i) {
-        int x = std::rand() % 640;
-        int y = std::rand() % 240;
-        uint8_t brightness = static_cast<uint8_t>(150 + std::rand() % 105);
-        neutrino::draw_point(x, y, neutrino::color{brightness, brightness, brightness, 255});
+```cpp
+void draw_drone() {
+    const color arm{150, 150, 150, 255};
+    constexpr int c = drone_size / 2;
+    neutrino::draw_line(point{6, 6}, point{25, 25}, arm);
+    neutrino::draw_line(point{25, 6}, point{6, 25}, arm);
+    for (const point rotor : {point{6, 6}, point{25, 6}, point{6, 25}, point{25, 25}}) {
+        neutrino::draw_circle(circle{rotor, 5}, neutrino::colors::white);
     }
-
-    // 3. Draw mountain silhouettes
-    neutrino::draw_circle_fill(neutrino::circle{neutrino::point{160, 360}, 180}, neutrino::color{20, 25, 45, 255});
-    neutrino::draw_circle_fill(neutrino::circle{neutrino::point{480, 360}, 220}, neutrino::color{15, 20, 38, 255});
-}, /* clear_color = */ neutrino::colors::transparent);
-```
-
-### What `compose()` does behind the scenes:
-1. **Binding:** Makes the texture the active render target and guarantees the previous target is restored when the lambda exits -- even if it throws.
-2. **Clearing:** Clears the texture to the requested clear colour (default transparent; pass `std::nullopt` to keep the existing contents) without disturbing the renderer's draw colour.
-3. **Arbitrary Draws:** Any Neutrino drawing code executed inside the lambda — immediate primitives, `draw_sprite`, or `sprite_batch::flush()` — automatically renders into the texture!
-
----
-
-## Step 3: Drawing the Texture
-
-During your scene's `render()` method, drawing the entire pre-baked scenery takes just **one line of code**:
-
-```cpp
-void render() override {
-    // 1. Blit the entire baked backdrop 1:1 at (0, 0)
-    neutrino::draw_texture(backdrop);
-
-    // 2. Render dynamic gameplay actors on top
-    actor_batch.flush();
-
-    // 3. Render HUD
-    draw_hud();
+    neutrino::draw_circle_fill(circle{point{c, c}, 7}, neutrino::colors::white);
+    neutrino::draw_circle(circle{point{c, c}, 7}, arm);
+    neutrino::draw_circle_fill(circle{point{c, c - 3}, 2}, neutrino::colors::black);
 }
 ```
 
-You can also blit the texture into a specific destination rectangle (scaled or repositioned):
+A tint multiplies each pixel's colour, so white takes the tint's colour, grey a darker shade of it, and black stays black. The eye shows which way a drone faces when it turns.
+
+### Step 3: Saying how to draw it again
 
 ```cpp
-// Blit a 128x128 preview into the bottom-right corner
-neutrino::draw_texture(backdrop, neutrino::rect{500, 220, 128, 72});
+m_drone->on_lost([](neutrino::texture& t) { t.compose(draw_drone); });
 ```
+
+The restorer gets the texture, made again and empty, and draws it the way Step 2 did. The drone never changes, so its restorer needs nothing else.
+
+### Step 4: One picture, many copies
+
+Each drone flies around an ellipse, described by a `flight`: its centre and radii, how fast it goes round, how fast it turns, its size and its tint. Every frame draws the one texture once per drone:
+
+```cpp
+for (const flight& f : flights) {
+    const render_pos at = position_of(f);
+    const render_rect place{at.x - f.size / 2.0f, at.y - f.size / 2.0f, f.size, f.size};
+    neutrino::draw_texture(*m_drone, place,
+                           {.rotation_degrees = std::fmod(m_time * f.spin, 360.0f), .tint = f.tint});
+}
+```
+
+`draw_texture` stretches the texture over `place`, so the sixth drone, 64 pixels wide, is the 32-pixel picture at twice its size. The texture is nearest-filtered, so it stays crisp: each pixel becomes a 2 × 2 block. `rotation_degrees` turns the copy clockwise about the centre of `place`; `tint` colours this copy only.
+
+### Step 5: A minimap
+
+The minimap's texture is the screen at a fifth of its size, 128 × 72. It is drawn by the function that draws the screen's land, given a scale:
+
+```cpp
+void bake_minimap(neutrino::texture& t) const {
+    t.compose([this] {
+        draw_land(m_land, minimap_scale);
+        neutrino::draw_rect(rect{0, 0, minimap_size.width, minimap_size.height},
+                            color{200, 210, 230, 255});
+    });
+}
+```
+
+The program calls it in three places:
+
+```cpp
+// When the scene starts:
+bake_minimap(*m_minimap);
+m_minimap->on_lost([this](neutrino::texture& t) { bake_minimap(t); });
+
+// When Space makes new land:
+m_land = make_land(++m_seed);
+bake_minimap(*m_minimap);
+```
+
+and the engine calls it as the restorer after a reset. Each time it draws `m_land` as it is then: that is what makes the restorer bring back the land you see, whichever it is.
+
+Every frame, the texture is drawn into its corner and the blips over it. The blips move, so they are not part of the texture:
+
+```cpp
+neutrino::draw_texture(*m_minimap, minimap_place);
+for (const flight& f : flights) {
+    neutrino::draw_circle_fill(on_minimap(position_of(f)), 1.5f, f.tint);
+}
+neutrino::draw_circle_fill(on_minimap(m_ship), 2.0f, neutrino::colors::lime_green);
+```
+
+`minimap_place` is as big as the texture, so the minimap is drawn 1:1.
 
 ---
 
-## Step 4: Practical Example — A Cached Minimap
+## The engine side
 
-Minimaps often redraw the entire world layout, player markers, and enemy dots. Redrawing 500 room outlines every frame is wasteful when rooms don't move!
-
-We can maintain a **cached minimap**:
-1. Bake the static walls and terrain into a 160 × 160 target `texture` **once**.
-2. Each frame, blit the cached map texture.
-3. Draw only the moving entity dots (player, enemies) immediately on top!
-
-```cpp
-#include <neutrino/scene/base_scene.hh>
-#include <neutrino/video/painter.hh>
-#include <neutrino/video/texture.hh>
-#include <optional>
-#include <vector>
-
-class minimap_scene final : public neutrino::base_scene {
-public:
-    void on_enter() override {
-        // Allocate 120x120 minimap target
-        m_minimap = neutrino::texture::create(neutrino::dim{120, 120}, neutrino::texture_access::target);
-
-        if (m_minimap) {
-            // Bake static dungeon walls into the minimap texture ONCE:
-            m_minimap->compose([&] {
-                // Background
-                neutrino::draw_rect_fill(neutrino::rect{0, 0, 120, 120}, neutrino::color{20, 20, 25, 200});
-
-                // Static dungeon room outlines (scaled 1:10)
-                neutrino::draw_rect(neutrino::rect{10, 10, 40, 30}, neutrino::colors::light_gray);
-                neutrino::draw_rect(neutrino::rect{45, 20, 30, 50}, neutrino::colors::light_gray);
-                neutrino::draw_rect(neutrino::rect{70, 50, 40, 40}, neutrino::colors::light_gray);
-
-                // Minimap outer border
-                neutrino::draw_rect(neutrino::rect{0, 0, 120, 120}, neutrino::colors::gold);
-            });
-        }
-    }
-
-    void render() override {
-        // [Main gameplay rendering happens here...]
-
-        // Draw the Minimap Overlay at top-right (x = 500, y = 16):
-        const neutrino::rect minimap_dst{504, 16, 120, 120};
-
-        if (m_minimap) {
-            // 1. Blit the pre-baked static rooms (1 draw call!)
-            neutrino::draw_texture(*m_minimap, minimap_dst);
-
-            // 2. Draw dynamic entity blips on top, scaled 1:10 into the minimap
-            const auto to_minimap = [&](neutrino::render_pos p) {
-                return neutrino::render_pos{static_cast<float>(minimap_dst.x) + p.x * 0.1f,
-                                            static_cast<float>(minimap_dst.y) + p.y * 0.1f};
-            };
-            // Player blip (green dot)
-            neutrino::draw_circle_fill(to_minimap(m_player_pos), 2.0f, neutrino::colors::lime_green);
-
-            // Enemy blip (red dot)
-            neutrino::draw_circle_fill(to_minimap(m_enemy_pos), 2.0f, neutrino::colors::red);
-        }
-    }
-
-private:
-    std::optional<neutrino::texture> m_minimap;
-    neutrino::render_pos m_player_pos{250.0f, 200.0f};
-    neutrino::render_pos m_enemy_pos{800.0f, 600.0f};
-};
-```
+- **What `compose()` does.** It binds the texture, clears it (to transparent by default; `std::nullopt` keeps what is there), runs your function, and binds the previous target again. Bindings nest. `bind()` does the same for drawing that spans several calls, and `WITH_TARGET(tex[, clear]) { … }` for a block.
+- **The painter state inside `compose()` is the caller's.** A colour set while drawing into the texture stays set afterwards, unless the drawing uses `scoped_state()`.
+- **A target texture is premultiplied.** Blended drawing into a transparent target leaves colour already multiplied by alpha, so the texture says so (`alpha_mode()`), and `draw_texture` picks the blend form that draws it correctly. A tint works on it like on any texture.
+- **After a reset,** the engine makes every texture again behind the same object, then calls each restorer with its texture. Restorers run outside every scene, with a painter state of their own: the defaults (opaque black, `blend`, no clip, solid lines). What a restorer sets stays with it.
+- **Without a restorer,** a target texture is lost at a reset, and a lost texture ends the application, naming each texture and where it was made. `application_config::texture_loss` chooses what a reset costs: `producers` (the default: restore from restorers and producers), `cpu_images`, or `abend` (any reset ends the application).
+- **Layers and scenes' pictures** are the engine's own textures: it restores them itself, and an on-demand layer's `needs_redraw()` says when to draw it again.
 
 ---
 
-## Running the Executable
-
-Build and run the Part 4 executable:
+## Build and run
 
 ```bash
-cmake --build cmake-build-debug --target neutrino_tutorial_drawing_04_render_textures
-./cmake-build-debug/tutorials/drawing/04_render_textures/neutrino_tutorial_drawing_04_render_textures
+cmake --build build --target neutrino_tutorial_drawing_04_render_textures
+./build/bin/neutrino_tutorial_drawing_04_render_textures
 ```
 
-### What You See:
-- **Offscreen Static Canvas:** A complex grid and room layout pre-rendered once into an offscreen render texture and blitted to the screen each frame in a single draw call.
-- **Dynamic Entities:** Use Arrow Keys or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move the player around the main view.
-- **Interactive Minimap:** A dedicated top-right radar display with a 1:10 scaled overview of the static map and real-time blips for player and patrol drone.
-- Press <kbd>Escape</kbd> to exit cleanly.
+| Key | Action |
+|---|---|
+| Arrows or WASD | Move the ship |
+| Space | New land: the screen and the minimap change together |
+| Escape | Quit |
+
+You see a night sky over two rows of hills and a landing strip, a green ship, and six drones circling and turning, each its own colour; the orange one is twice the size. In the top-right corner is the minimap: the hills and the strip at a fifth of their size, a blip for each drone in its colour, and a green one for the ship.
 
 ---
 
-## When to Invalidate and Re-compose
+## Summary
 
-A target `texture` remains valid in VRAM until its destructor runs or `compose()` is called again.
+- A target texture is a picture you draw once with `compose()` and use with `draw_texture()`: many copies, each placed, sized, turned and tinted its own way, or a small picture of something big.
+- A backdrop that fills the screen is a layer's job (part 6), not a texture's.
+- Every target texture gets a restorer with `on_lost`: the function that draws it, reading the program's current state. The engine calls it after a reset; without one, a reset ends the application.
 
-### Rules of thumb:
-- **Level Load / Scene Transition:** Bake static background scenery once when the scene loads (`on_enter()`).
-- **Window Resize:** If your render target depends on window dimensions, re-allocate and re-compose during `on_resize()`.
-- **Low-Frequency Timers:** For dynamic systems like weather maps or minimap fog-of-war, re-compose on a periodic timer (e.g. 2 times per second) instead of 60 times per second.
-
----
-
-## Series Conclusion: The Complete 2D Drawing Toolkit
-
-Congratulations! You now have a complete mastery of Neutrino's 2D rendering pipeline:
-
-```mermaid
-flowchart TD
-    subgraph Primitives ["Part 1: Immediate Primitives"]
-        P["draw_rect_fill, draw_line_aa, draw_arrow<br/><i>Perfect for HUDs, bars, and physics gizmos</i>"]
-    end
-
-    subgraph Batches ["Part 2: Batches & Ordering"]
-        B["sprite_batch & draw_layer<br/><i>3-tier key prevents Z-fighting & depth bugs</i>"]
-    end
-
-    subgraph Cameras ["Part 3: Camera & Parallax"]
-        C["camera, to_screen, parallax_rest<br/><i>Smooth tracking, zoom, and drift-free parallax</i>"]
-    end
-
-    subgraph Textures ["Part 4: Offscreen Render Textures"]
-        T["texture::compose & draw_texture<br/><i>Bake static art & minimaps to VRAM once</i>"]
-    end
-
-    Primitives & Batches & Cameras & Textures --> Master["High-Performance, Drift-Free 2D Game"]
-```
-
-### Where to go from here:
-- Continue to **[Part 5: Colors](./05-colors.md)** to mix, fade, and brighten the colours you draw with.
-- Read the **[Drawing Concept Page](../../concepts/drawing.md)** for deep reference on signatures and mathematical guarantees.
-- Explore the **[Sprites Concept Page](../../concepts/sprites.md)** to see how texture atlases and animations are managed in cache.
-- Jump into the **[Platformer Tutorial](../index.md)** to connect this rendering pipeline to physics, collision detection, and player controls!
+Continue to **[Part 5: Colors](./05-colors.md)** to mix, fade and brighten the colours you draw with.
