@@ -18,7 +18,7 @@ A strategy game needs a map you scroll and a panel beside it: a minimap, buttons
 | The name field | Its keys are the field's, Escape and M included | `nkx::edit`, global actions |
 | Info | A window `render()` adds inline | `WITH_UI` |
 
-The full source is `tutorials/drawing/14_ui_panel/main.cc`. The UI is built into neutrino with the CMake option `NEUTRINO_NEUTRINO_ENABLE_UI`, which is on by default. The toolkit is [lib_nuklearpp](https://github.com/devbrain/lib_nuklearpp), a C++ wrapper of [Nuklear](https://github.com/Immediate-Mode-UI/Nuklear).
+The full source is `tutorials/drawing/14_ui_panel/tutorial.cc`. The UI is built into neutrino with the CMake option `NEUTRINO_NEUTRINO_ENABLE_UI`, which is on by default. The toolkit is [lib_nuklearpp](https://github.com/devbrain/lib_nuklearpp), a C++ wrapper of [Nuklear](https://github.com/Immediate-Mode-UI/Nuklear).
 
 ---
 
@@ -295,7 +295,7 @@ neutrino::global_action m_toggle_minimap{
     "Minimap", {neutrino::key::m}, [this] { m_state.minimap = !m_state.minimap; }};
 ```
 
-It fires on M everywhere except while a field has the keyboard. Escape, the application's quit action, works the same way.
+It fires on M everywhere except while a field has the keyboard. Escape goes back to the launcher's cards: `fixed_update()` pops the scene when its snapshot has Escape pressed. While the field has the keyboard, Escape is the field's and never reaches the snapshot.
 
 ### Step 7: An inline window
 
@@ -329,9 +329,11 @@ Nuklear reads a mouse button once per frame. A text field takes the keyboard, or
 ## Build and run
 
 ```bash
-cmake --build build --target neutrino_tutorial_drawing_14_ui_panel
-./build/bin/neutrino_tutorial_drawing_14_ui_panel
+cmake --build build --target neutrino_tutorials
+./build/bin/neutrino_tutorials 14
 ```
+
+The drawing tutorials run in one program, the launcher ([Running the parts](./index.md#running-the-parts)): `neutrino_tutorials 14` opens this part at once, and Escape goes back to the launcher's cards.
 
 | Input | Action |
 |---|---|
@@ -341,7 +343,7 @@ cmake --build build --target neutrino_tutorial_drawing_14_ui_panel
 | Type a name, then Enter or **Mark here** | Mark the middle of the view |
 | Click a mark | Choose it: the compass points to it |
 | M | Show or hide the minimap and the compass (types "m" in the field) |
-| Escape | Quit (the field's while it has the keyboard) |
+| Escape | Back to the cards (the field's while it has the keyboard) |
 
 ---
 

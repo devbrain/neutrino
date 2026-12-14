@@ -11,17 +11,16 @@
 //                          and the truncation that conversion performs.
 //
 // Controls: Left/Right pick the FROM colour, Up/Down pick the TO colour, Space pauses the
-// animation, Escape quits.
+// animation, Escape goes back to the cards.
 //
 
-#include <neutrino/application.hh>
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/scene/scene_transitions.hh>
 #include <neutrino/video/color.hh>
 #include <neutrino/video/painter/primitives.hh>
 #include <neutrino/video/painter/painter_state.hh>
+#include <tutorials.hh>
 
-#include <neutrino/entry_point.hh>
 
 #include <algorithm>
 #include <array>
@@ -35,8 +34,6 @@ namespace {
 
     constexpr int logical_width = 640;
     constexpr int logical_height = 360;
-    constexpr int window_width = 1280;
-    constexpr int window_height = 720;
 
     // Every row spans the same horizontal band.
     constexpr int left = 20;
@@ -61,7 +58,7 @@ namespace {
                          "  4. operator+: R | R+G | R+G+B | G+B | B, then a dim colour added to itself\n"
                          "  5. operator*: FROM scaled by 0.0 .. 2.0\n"
                          "  6. color <-> fcolor: a float-channel pulse; fcolor gray 0.5 -> 127 vs colors::gray 190\n"
-                         "Left/Right: FROM colour, Up/Down: TO colour, Space: pause, Escape: quit\n";
+                         "Left/Right: FROM colour, Up/Down: TO colour, Space: pause, Escape: back\n";
         }
 
         void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
@@ -236,31 +233,10 @@ namespace {
         float m_time{0.0f};
         bool m_paused{false};
     };
-
-    class tutorial_app final : public neutrino::application {
-    public:
-        tutorial_app()
-            : neutrino::application(make_config()) {
-        }
-
-    protected:
-        std::unique_ptr<neutrino::base_scene> create_initial_scene() override {
-            return std::make_unique<colors_scene>();
-        }
-
-    private:
-        static neutrino::application_config make_config() {
-            neutrino::application_config cfg;
-            cfg.title = "Neutrino Drawing Tutorial 05: Colors";
-            cfg.width = window_width;
-            cfg.height = window_height;
-            cfg.flags = neutrino::window_flags::resizable;
-            cfg.logical_size = neutrino::dim{logical_width, logical_height};
-            cfg.scale = neutrino::scale_mode::letterbox;
-            return cfg;
-        }
-    };
-
 } // namespace
 
-NEUTRINO_MAIN(tutorial_app)
+const tutorials::tutorial tutorials::drawing_05_colors{
+    .part = 5,
+    .title = "Working with Colors",
+    .summary = "A colour lab: gradients, alpha, grey, light and ramps",
+    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <colors_scene>(); }};

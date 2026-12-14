@@ -274,18 +274,18 @@ private:
 
 ## Running the Executable
 
-Build and run the Part 1 executable:
+Part 1 runs in the tutorials' launcher ([Running the parts](./index.md#running-the-parts)):
 
 ```bash
-cmake --build cmake-build-debug --target neutrino_tutorial_drawing_01_primitives
-./cmake-build-debug/tutorials/drawing/01_primitives_and_ui/neutrino_tutorial_drawing_01_primitives
+cmake --build build --target neutrino_tutorials
+./build/bin/neutrino_tutorials 1
 ```
 
 ### What You See:
 - **Left Panel:** All five line rendering styles (regular, AA, thick, dashed, dotted), plus arrows and crosses.
 - **Right Area:** An interactive proximity sensor circle that lights up when the orbiting actor enters range, along with bounding box outlines and velocity vectors.
 - **Top-Left:** Player health and stamina HUD with smooth pulsating alerts.
-- Press <kbd>Escape</kbd> to exit cleanly.
+- Press <kbd>Escape</kbd> to go back to the launcher's cards.
 
 ---
 

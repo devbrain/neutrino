@@ -3,7 +3,7 @@
 //
 // The boat sails past mountains and hills that move at different speeds and never end.
 //
-// Controls: Left/Right sail, Escape quits.
+// Controls: Left/Right sail, Escape goes back to the cards.
 //
 // ==========================================================================================
 // THEORY: PARALLAX
@@ -103,13 +103,12 @@
 //   picture looks wrong at once.
 //
 
-#include <neutrino/application.hh>
-#include <neutrino/entry_point.hh>
-#include <neutrino/input/action.hh>
 #include <neutrino/scene/base_scene.hh>
+#include <neutrino/scene/scene_transitions.hh>
 #include <neutrino/video/painter.hh>
 
 #include <night_lake.hh>
+#include <tutorials.hh>
 
 #include <algorithm>
 #include <cmath>
@@ -151,6 +150,10 @@ namespace {
             }
 
             void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+                if (in.pressed(neutrino::key::escape)) {
+                    neutrino::pop_scene();
+                    return;
+                }
                 const float seconds = dt.count();
                 m_time += seconds;
                 if (in.held(neutrino::key::left)) {
@@ -180,7 +183,7 @@ namespace {
                 }
                 if (neutrino::needs_redraw(m_keys)) {
                     WITH_LAYER(m_keys) {
-                        draw_key_bar(m_font, "LEFT/RIGHT SAIL   ESC QUIT");
+                        draw_key_bar(m_font, "LEFT/RIGHT SAIL   ESC BACK");
                     }
                 }
                 // The boat stays in the middle; the buoys pass it at the world's own speed.
@@ -211,32 +214,10 @@ namespace {
             float m_sailed{0.0f};                       // render units
             float m_speed{60.0f};                       // render units per second
     };
-
-    class tutorial_app final : public neutrino::application {
-        neutrino::global_action m_quit{"Quit", {neutrino::key::escape}, [this] { quit(); }};
-
-        public:
-            tutorial_app()
-                : neutrino::application(make_config()) {
-            }
-
-        protected:
-            std::unique_ptr <neutrino::base_scene> create_initial_scene() override {
-                return std::make_unique <scrolling_scene>();
-            }
-
-        private:
-            static neutrino::application_config make_config() {
-                neutrino::application_config cfg;
-                cfg.title = "Neutrino Drawing Tutorial 09 - Scrolling Layers";
-                cfg.width = 2 * screen_w;
-                cfg.height = 2 * screen_h;
-                cfg.flags = neutrino::window_flags::resizable;
-                cfg.logical_size = neutrino::dim{screen_w, screen_h};
-                cfg.scale = neutrino::scale_mode::integer_scale;
-                return cfg;
-            }
-    };
 }
 
-NEUTRINO_MAIN(tutorial_app)
+const tutorials::tutorial tutorials::drawing_09_scrolling_layers{
+    .part = 9,
+    .title = "Scrolling Layers",
+    .summary = "Mountains and hills scrolling at speeds of their own",
+    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <scrolling_scene>(); }};

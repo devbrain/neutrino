@@ -159,6 +159,15 @@ add_executable(simplex_entry_tests test_main.cc simplex/test_entry_point.cc)
 target_link_libraries(simplex_entry_tests PRIVATE neutrino doctest::doctest)
 add_test(NAME simplex_entry_tests COMMAND simplex_entry_tests)
 
+# The tutorials' launcher, run headless: every tutorial opens, runs and goes back on Escape. It
+# links the public library, as the tutorials do, so the engine is in the process once.
+if(NEUTRINO_NEUTRINO_BUILD_TUTORIALS AND NEUTRINO_NEUTRINO_ENABLE_UI)
+    add_executable(neutrino_tutorials_tests test_main.cc tutorials/test_launcher.cc)
+    target_link_libraries(neutrino_tutorials_tests PRIVATE neutrino_tutorials_launcher doctest::doctest)
+    add_test(NAME neutrino_tutorials_tests COMMAND neutrino_tutorials_tests)
+    set_tests_properties(neutrino_tutorials_tests PROPERTIES TIMEOUT 300)
+endif()
+
 # This target uses SDL's generated main, including the normal platform bootstrap.
 add_executable(simplex_entry_smoke simplex/entry_point_smoke.cc)
 target_link_libraries(simplex_entry_smoke PRIVATE neutrino)

@@ -54,6 +54,19 @@ flowchart LR
 
 ---
 
+## Running the parts
+
+The parts run in one program, the tutorials' launcher. `neutrino_tutorials` shows a card for each part: click one, or choose it with the arrows or Tab and press Enter. Escape in a part goes back to the cards, and Escape on the cards quits. `neutrino_tutorials 6` opens part 6 at once.
+
+```bash
+cmake --build build --target neutrino_tutorials
+./build/bin/neutrino_tutorials
+```
+
+The cards are a UI, so the launcher is built with the CMake option `NEUTRINO_NEUTRINO_ENABLE_UI`, which is on by default. Parts 2 and 3 draw with the sprite API, which is being redone; until then they are programs of their own, `neutrino_tutorial_drawing_02_batches` and `neutrino_tutorial_drawing_03_camera`.
+
+---
+
 ## Prerequisites
 
 Before starting this series, you should be familiar with:

@@ -10,13 +10,12 @@
 // 6. Proximity sensor circles with dynamic triggering.
 //
 
-#include <neutrino/application.hh>
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/scene/scene_transitions.hh>
 #include <neutrino/video/painter/primitives.hh>
 
-#include <neutrino/entry_point.hh>
 #include <neutrino/video/color.hh>
+#include <tutorials.hh>
 
 #include <algorithm>
 #include <cmath>
@@ -27,8 +26,6 @@ namespace {
 
     constexpr int logical_width = 640;
     constexpr int logical_height = 360;
-    constexpr int window_width = 1280;
-    constexpr int window_height = 720;
 
     void draw_gauge(int x, int y, int width, int height,
                     float current, float maximum,
@@ -181,31 +178,10 @@ namespace {
         float m_actor_vel_x = 0.0f;
         float m_actor_vel_y = 0.0f;
     };
-
-    class tutorial_app final : public neutrino::application {
-    public:
-        tutorial_app()
-            : neutrino::application(make_config()) {
-        }
-
-    protected:
-        std::unique_ptr<neutrino::base_scene> create_initial_scene() override {
-            return std::make_unique<primitives_demo_scene>();
-        }
-
-    private:
-        static neutrino::application_config make_config() {
-            neutrino::application_config cfg;
-            cfg.title = "Neutrino Drawing Tutorial 01 - Primitives & UI";
-            cfg.width = window_width;
-            cfg.height = window_height;
-            cfg.flags = neutrino::window_flags::resizable;
-            cfg.logical_size = neutrino::dim{logical_width, logical_height};
-            cfg.scale = neutrino::scale_mode::letterbox;
-            return cfg;
-        }
-    };
-
 } // namespace
 
-NEUTRINO_MAIN(tutorial_app)
+const tutorials::tutorial tutorials::drawing_01_primitives_and_ui{
+    .part = 1,
+    .title = "Primitives & UI",
+    .summary = "A health HUD, gizmos and line styles, drawn with primitives",
+    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <primitives_demo_scene>(); }};

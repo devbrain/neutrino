@@ -14,10 +14,9 @@
 //
 // Controls: arrows move the cursor, Space selects its tile, B draws the lasers and the cursor
 // brix's way (five lines, three rectangles), T makes every curve coarse (a tolerance of 6
-// pixels), P shows the Bezier's points, Escape quits.
+// pixels), P shows the Bezier's points, Escape goes back to the cards.
 //
 
-#include <neutrino/application.hh>
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/scene/scene_transitions.hh>
 #include <neutrino/video/color.hh>
@@ -28,8 +27,8 @@
 #include <neutrino/video/painter/primitives.hh>
 #include <neutrino/video/text/draw_text.hh>
 #include <neutrino/video/text/font.hh>
+#include <tutorials.hh>
 
-#include <neutrino/entry_point.hh>
 
 #include <algorithm>
 #include <array>
@@ -51,8 +50,6 @@ namespace {
 
     constexpr int logical_width = 640;
     constexpr int logical_height = 360;
-    constexpr int window_width = 1280;
-    constexpr int window_height = 720;
 
     // The board: 8 x 8 tiles of 36 pixels.
     constexpr int tile = 36;
@@ -331,7 +328,7 @@ namespace {
                              "  the board's three lasers are one draw_line each, the cursor one draw_rect,\n"
                              "  the gems fill_polygon; the panel's beam is a cubic Bezier (drag its points)\n"
                              "Arrows: cursor, Space: select, B: brix's way, T: coarse curves, P: points, "
-                             "Escape: quit\n";
+                             "Escape: back\n";
             }
 
             void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
@@ -484,7 +481,7 @@ namespace {
             void draw_keys() const {
                 neutrino::draw_rect_fill(rect{0, logical_height - 16, logical_width, 16}, color{0, 0, 0, 150});
                 neutrino::draw_text(point{logical_width / 2, logical_height - 12},
-                                    "ARROWS CURSOR  SPACE SELECT  B BRIX  T COARSE  P POINTS  ESC QUIT",
+                                    "ARROWS CURSOR  SPACE SELECT  B BRIX  T COARSE  P POINTS  ESC BACK",
                                     m_font, {.color = text_bright, .align = neutrino::text_align::center});
                 neutrino::draw_text(point{board_x, board_y + board_size + 8},
                                     m_coarse ? "T: every curve at 6 px tolerance" : "fills: fans and ear clipping",
@@ -504,30 +501,10 @@ namespace {
             std::optional <std::size_t> m_dragged;
             float m_time{0.0f};
     };
-
-    class tutorial_app final : public neutrino::application {
-        public:
-            tutorial_app()
-                : neutrino::application(make_config()) {
-            }
-
-        protected:
-            std::unique_ptr <neutrino::base_scene> create_initial_scene() override {
-                return std::make_unique <lines_scene>();
-            }
-
-        private:
-            static neutrino::application_config make_config() {
-                neutrino::application_config cfg;
-                cfg.title = "Neutrino Drawing Tutorial 13: Lines, Curves and Fills";
-                cfg.width = window_width;
-                cfg.height = window_height;
-                cfg.flags = neutrino::window_flags::resizable;
-                cfg.logical_size = neutrino::dim{logical_width, logical_height};
-                cfg.scale = neutrino::scale_mode::letterbox;
-                return cfg;
-            }
-    };
 } // namespace
 
-NEUTRINO_MAIN(tutorial_app)
+const tutorials::tutorial tutorials::drawing_13_lines_curves_and_fills{
+    .part = 13,
+    .title = "Lines, Curves and Fills",
+    .summary = "Lasers, a cursor, polygon gems and a Bezier beam",
+    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <lines_scene>(); }};

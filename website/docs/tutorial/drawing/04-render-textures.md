@@ -14,7 +14,7 @@ A target texture is a picture the GPU draws into. You make it once, then draw it
 | A minimap of the land | the land drawn once at a fifth of its size into a 128 × 72 texture; drawn again when the land changes | one `draw_texture` into a corner, then the moving blips over it |
 | The sky, the hills and the ground | — | drawn every frame, straight onto the screen |
 
-The full source is `tutorials/drawing/04_render_textures/main.cc`. Everything it uses is described under [Textures on the Drawing concept page](../../concepts/drawing.md#5-textures-neutrinovideotexturehh).
+The full source is `tutorials/drawing/04_render_textures/tutorial.cc`. Everything it uses is described under [Textures on the Drawing concept page](../../concepts/drawing.md#5-textures-neutrinovideotexturehh).
 
 ---
 
@@ -169,15 +169,17 @@ neutrino::draw_circle_fill(on_minimap(m_ship), 2.0f, neutrino::colors::lime_gree
 ## Build and run
 
 ```bash
-cmake --build build --target neutrino_tutorial_drawing_04_render_textures
-./build/bin/neutrino_tutorial_drawing_04_render_textures
+cmake --build build --target neutrino_tutorials
+./build/bin/neutrino_tutorials 4
 ```
+
+The drawing tutorials run in one program, the launcher ([Running the parts](./index.md#running-the-parts)): `neutrino_tutorials 4` opens this part at once, and Escape goes back to the launcher's cards.
 
 | Key | Action |
 |---|---|
 | Arrows or WASD | Move the ship |
 | Space | New land: the screen and the minimap change together |
-| Escape | Quit |
+| Escape | Back to the cards |
 
 You see a night sky over two rows of hills and a landing strip, a green ship, and six drones circling and turning, each its own colour; the orange one is twice the size. In the top-right corner is the minimap: the hills and the strip at a fifth of their size, a blip for each drone in its colour, and a green one for the ship.
 

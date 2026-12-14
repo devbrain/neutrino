@@ -4,7 +4,7 @@
 // A hit that shakes the picture and flashes it red, an old TV switching off, and a spin
 // about the boat. All three move the layers; none draws them differently.
 //
-// Controls: 1 hit, 2 TV off, 3 spin, Escape quits.
+// Controls: 1 hit, 2 TV off, 3 spin, Escape goes back to the cards.
 //
 // ==========================================================================================
 // THEORY: MOVING A PICTURE AS A WHOLE
@@ -109,13 +109,12 @@
 // - Collapse the TV to a vertical scale of 0 instead of 0.006: the line never shows.
 //
 
-#include <neutrino/application.hh>
-#include <neutrino/entry_point.hh>
-#include <neutrino/input/action.hh>
 #include <neutrino/scene/base_scene.hh>
+#include <neutrino/scene/scene_transitions.hh>
 #include <neutrino/video/painter.hh>
 
 #include <night_lake.hh>
+#include <tutorials.hh>
 
 #include <algorithm>
 #include <cmath>
@@ -135,6 +134,10 @@ namespace {
             }
 
             void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+                if (in.pressed(neutrino::key::escape)) {
+                    neutrino::pop_scene();
+                    return;
+                }
                 const float seconds = dt.count();
                 m_time += seconds;
                 if (in.pressed(neutrino::key::num_1)) {
@@ -201,7 +204,7 @@ namespace {
                 }
                 if (neutrino::needs_redraw(m_keys)) {
                     WITH_LAYER(m_keys) {
-                        draw_key_bar(m_font, "1 HIT   2 TV OFF   3 SPIN   ESC QUIT");
+                        draw_key_bar(m_font, "1 HIT   2 TV OFF   3 SPIN   ESC BACK");
                     }
                 }
                 WITH_LAYER(m_world) {
@@ -242,32 +245,10 @@ namespace {
             float m_transition{-1.0f};         // seconds into a transition; < 0: none
             bool m_spin{false};                // the transition is a spin, not a TV off
     };
-
-    class tutorial_app final : public neutrino::application {
-        neutrino::global_action m_quit{"Quit", {neutrino::key::escape}, [this] { quit(); }};
-
-        public:
-            tutorial_app()
-                : neutrino::application(make_config()) {
-            }
-
-        protected:
-            std::unique_ptr <neutrino::base_scene> create_initial_scene() override {
-                return std::make_unique <shake_scene>();
-            }
-
-        private:
-            static neutrino::application_config make_config() {
-                neutrino::application_config cfg;
-                cfg.title = "Neutrino Drawing Tutorial 08 - Shake and Transitions";
-                cfg.width = 2 * screen_w;
-                cfg.height = 2 * screen_h;
-                cfg.flags = neutrino::window_flags::resizable;
-                cfg.logical_size = neutrino::dim{screen_w, screen_h};
-                cfg.scale = neutrino::scale_mode::integer_scale;
-                return cfg;
-            }
-    };
 }
 
-NEUTRINO_MAIN(tutorial_app)
+const tutorials::tutorial tutorials::drawing_08_shake_and_transitions{
+    .part = 8,
+    .title = "Shake and Transitions",
+    .summary = "A hit that shakes the picture, a TV off, a spin",
+    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <shake_scene>(); }};

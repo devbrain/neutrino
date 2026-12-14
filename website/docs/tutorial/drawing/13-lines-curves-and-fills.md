@@ -15,7 +15,7 @@ brix, the puzzle game these pictures come from, drew each of its lasers as five 
 | Gems: diamond, octagon, hexagon, star, cross, pearl | tiles from an atlas | `fill_polygon`, the pearls from `ellipse()` |
 | A curved beam | — | `cubic_bezier()` drawn with `draw_polyline`, round ends, coloured along its length |
 
-The full source is `tutorials/drawing/13_lines_curves_and_fills/main.cc`. Everything it uses is listed under [Wide lines, curves and fills on the Drawing concept page](../../concepts/drawing.md#wide-lines-neutrinovideopainterdraw_lineshh).
+The full source is `tutorials/drawing/13_lines_curves_and_fills/tutorial.cc`. Everything it uses is listed under [Wide lines, curves and fills on the Drawing concept page](../../concepts/drawing.md#wide-lines-neutrinovideopainterdraw_lineshh).
 
 ---
 
@@ -257,9 +257,11 @@ SDL's software renderer cuts every vertex to whole pixels before it draws. The l
 ## Build and run
 
 ```bash
-cmake --build build --target neutrino_tutorial_drawing_13_lines_curves_and_fills
-./build/bin/neutrino_tutorial_drawing_13_lines_curves_and_fills
+cmake --build build --target neutrino_tutorials
+./build/bin/neutrino_tutorials 13
 ```
+
+The drawing tutorials run in one program, the launcher ([Running the parts](./index.md#running-the-parts)): `neutrino_tutorials 13` opens this part at once, and Escape goes back to the launcher's cards.
 
 | Key | Action |
 |---|---|
@@ -269,7 +271,7 @@ cmake --build build --target neutrino_tutorial_drawing_13_lines_curves_and_fills
 | T | Draw every curve at a tolerance of 6 px |
 | P | Show the Bézier's points |
 | Mouse | Drag the Bézier's four points |
-| Escape | Quit |
+| Escape | Back to the cards |
 
 ---
 

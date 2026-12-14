@@ -16,13 +16,14 @@
 //
 // Controls: click the map or the minimap to scroll there, arrows scroll, type a name and press
 // Enter or "Mark here" to mark the middle of the view, click a mark to choose it, M shows or
-// hides the minimap and the compass, Escape quits. While the text field has the keyboard, the keys are the field's: M
-// types an "m" and Escape is the field's; click the map to leave the field.
+// hides the minimap and the compass, Escape goes back to the cards. While the text field has
+// the keyboard, the keys are the field's: M types an "m" and Escape is the field's; click the
+// map to leave the field.
 //
 
-#include <neutrino/application.hh>
 #include <neutrino/input/action.hh>
 #include <neutrino/scene/base_scene.hh>
+#include <neutrino/scene/scene_transitions.hh>
 #include <neutrino/ui/ui.hh>
 #include <neutrino/video/atlas/image_atlas.hh>
 #include <neutrino/video/atlas/texture_atlas.hh>
@@ -37,8 +38,8 @@
 #include <neutrino/video/painter/primitives.hh>
 #include <neutrino/video/text/draw_text.hh>
 #include <neutrino/video/text/font.hh>
+#include <tutorials.hh>
 
-#include <neutrino/entry_point.hh>
 
 #include <algorithm>
 #include <array>
@@ -61,8 +62,6 @@ namespace {
 
     constexpr int logical_width = 640;
     constexpr int logical_height = 360;
-    constexpr int window_width = 1280;
-    constexpr int window_height = 720;
 
     // The world: 64 x 48 tiles of 16 pixels.
     constexpr int tile = 16;
@@ -575,6 +574,10 @@ namespace {
             }
 
             void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+                if (in.pressed(neutrino::key::escape)) {
+                    neutrino::pop_scene();
+                    return;
+                }
                 const float seconds = dt.count();
                 // A press the panel took is not in the snapshot; one on the map is. The pointer is
                 // on the screen over the letterbox bars too, and a drag that began on the map
@@ -673,7 +676,7 @@ namespace {
 
             void draw_keys() const {
                 neutrino::draw_rect_fill(rect{0, logical_height - 14, map_view_width, 14}, color{0, 0, 0, 160});
-                neutrino::draw_text(point{4, logical_height - 11}, "CLICK/ARROWS SCROLL  M MINIMAP  ESC QUIT",
+                neutrino::draw_text(point{4, logical_height - 11}, "CLICK/ARROWS SCROLL  M MINIMAP  ESC BACK",
                                     m_small, {.color = win_white});
             }
 
@@ -711,32 +714,10 @@ namespace {
             neutrino::global_action m_toggle_minimap{
                 "Minimap", {neutrino::key::m}, [this] { m_state.minimap = !m_state.minimap; }};
     };
-
-    class tutorial_app final : public neutrino::application {
-        neutrino::global_action m_quit{"Quit", {neutrino::key::escape}, [this] { quit(); }};
-
-        public:
-            tutorial_app()
-                : neutrino::application(make_config()) {
-            }
-
-        protected:
-            std::unique_ptr <neutrino::base_scene> create_initial_scene() override {
-                return std::make_unique <map_scene>();
-            }
-
-        private:
-            static neutrino::application_config make_config() {
-                neutrino::application_config cfg;
-                cfg.title = "Neutrino Drawing Tutorial 14: A UI Panel";
-                cfg.width = window_width;
-                cfg.height = window_height;
-                cfg.flags = neutrino::window_flags::resizable;
-                cfg.logical_size = neutrino::dim{logical_width, logical_height};
-                cfg.scale = neutrino::scale_mode::letterbox;
-                return cfg;
-            }
-    };
 } // namespace
 
-NEUTRINO_MAIN(tutorial_app)
+const tutorials::tutorial tutorials::drawing_14_ui_panel{
+    .part = 14,
+    .title = "A UI Panel",
+    .summary = "A world map with a Windows 3.1-style side panel",
+    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <map_scene>(); }};

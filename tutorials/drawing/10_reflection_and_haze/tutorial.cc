@@ -4,7 +4,7 @@
 // The hills and the sky reflected in the lake, rippling, and the land wavering in a heat
 // haze. Both are the scenery layer drawn again, in pieces.
 //
-// Controls: 1 reflection, 2 ripples, 3 haze, Escape quits.
+// Controls: 1 reflection, 2 ripples, 3 haze, Escape goes back to the cards.
 //
 // ==========================================================================================
 // THEORY: REFLECTION
@@ -95,13 +95,12 @@
 // - Raise the haze's 2.5 to 8: the land swims.
 //
 
-#include <neutrino/application.hh>
-#include <neutrino/entry_point.hh>
-#include <neutrino/input/action.hh>
 #include <neutrino/scene/base_scene.hh>
+#include <neutrino/scene/scene_transitions.hh>
 #include <neutrino/video/painter.hh>
 
 #include <night_lake.hh>
+#include <tutorials.hh>
 
 #include <cmath>
 #include <memory>
@@ -134,6 +133,10 @@ namespace {
             }
 
             void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+                if (in.pressed(neutrino::key::escape)) {
+                    neutrino::pop_scene();
+                    return;
+                }
                 m_time += dt.count();
                 if (in.pressed(neutrino::key::num_1)) {
                     m_reflection = !m_reflection;
@@ -154,7 +157,7 @@ namespace {
                 }
                 if (neutrino::needs_redraw(m_keys)) {
                     WITH_LAYER(m_keys) {
-                        draw_key_bar(m_font, "1 REFLECTION   2 RIPPLES   3 HAZE   ESC QUIT");
+                        draw_key_bar(m_font, "1 REFLECTION   2 RIPPLES   3 HAZE   ESC BACK");
                     }
                 }
             }
@@ -205,32 +208,10 @@ namespace {
             bool m_ripples{true};
             bool m_haze{false};
     };
-
-    class tutorial_app final : public neutrino::application {
-        neutrino::global_action m_quit{"Quit", {neutrino::key::escape}, [this] { quit(); }};
-
-        public:
-            tutorial_app()
-                : neutrino::application(make_config()) {
-            }
-
-        protected:
-            std::unique_ptr <neutrino::base_scene> create_initial_scene() override {
-                return std::make_unique <reflection_scene>();
-            }
-
-        private:
-            static neutrino::application_config make_config() {
-                neutrino::application_config cfg;
-                cfg.title = "Neutrino Drawing Tutorial 10 - Reflection and Haze";
-                cfg.width = 2 * screen_w;
-                cfg.height = 2 * screen_h;
-                cfg.flags = neutrino::window_flags::resizable;
-                cfg.logical_size = neutrino::dim{screen_w, screen_h};
-                cfg.scale = neutrino::scale_mode::integer_scale;
-                return cfg;
-            }
-    };
 }
 
-NEUTRINO_MAIN(tutorial_app)
+const tutorials::tutorial tutorials::drawing_10_reflection_and_haze{
+    .part = 10,
+    .title = "Reflection and Haze",
+    .summary = "The hills reflected in the lake, ripples, and a heat haze",
+    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <reflection_scene>(); }};

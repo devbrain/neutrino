@@ -3,7 +3,7 @@
 //
 // P pauses the lake: a veil dims it, and the frozen lake is shown again on a card.
 //
-// Controls: P pauses and resumes, Escape quits.
+// Controls: P pauses, P or Escape resumes, Escape goes back to the cards.
 //
 // ==========================================================================================
 // THEORY: A STACK OF SCENES
@@ -27,12 +27,13 @@
 //
 // lake_scene: the scenery (on demand), the boat and the buoys (every frame), the key bar. P
 // pushes a pause_scene. Its flags are the default, hides_below | pauses_below, those of a
-// full-screen scene; at the bottom of the stack there is nothing for them to hide or pause.
+// full-screen scene: the launcher's cards under it are neither drawn nor updated. Escape pops
+// it, which goes back to the cards.
 //
 // pause_scene: flags pauses_below only. One on-demand layer, the veil: translucent black
-// (alpha 170) over the whole screen, with PAUSED and P RESUMES. Its compositor draws the
+// (alpha 170) over the whole screen, with PAUSED and P OR ESC RESUMES. Its compositor draws the
 // veil, then the lake's finished picture onto a card 400x225 (0.625 of the screen), bobbing
-// gently, with a shadow and a frame. P pops it.
+// gently, with a shadow and a frame. P or Escape pops it.
 //
 // In the window, bottom to top:
 //
@@ -74,9 +75,8 @@
 // stops. m_time and the boat's place stand still, so every frame draws the same picture. A
 // scene that draws only from the state fixed_update() keeps freezes whole when paused.
 //
-// Input. Only the top scene gets the input, so while paused P reaches the pause scene, which
-// pops itself. Escape is a global action of the application: it fires before any scene sees
-// the input, whatever scene is on top.
+// Input. Only the top scene gets the input, so while paused P and Escape reach the pause
+// scene, which pops itself: a first Escape resumes the lake, a second leaves it.
 //
 // The dim. A scene's layers are combined onto its own picture, never onto the scenes below,
 // so the pause scene cannot darken the lake with a mul layer. It dims it the way any overlay
@@ -92,14 +92,12 @@
 // - Make the veil opaque (alpha 255): the lake behind it is gone, and only the card shows it.
 //
 
-#include <neutrino/application.hh>
-#include <neutrino/entry_point.hh>
-#include <neutrino/input/action.hh>
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/scene/scene_transitions.hh>
 #include <neutrino/video/painter.hh>
 
 #include <night_lake.hh>
+#include <tutorials.hh>
 
 #include <cmath>
 #include <memory>
@@ -134,7 +132,7 @@ namespace {
 
             void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
                 m_time += dt.count();
-                if (in.pressed(neutrino::key::p)) {
+                if (in.pressed(neutrino::key::p) || in.pressed(neutrino::key::escape)) {
                     neutrino::pop_scene();
                 }
             }
@@ -146,7 +144,7 @@ namespace {
                         neutrino::draw_text(point{screen_w / 2, 30}, "PAUSED", m_font,
                                             {.color = text_on, .align = neutrino::text_align::center,
                                              .scale = 3.0f});
-                        neutrino::draw_text(point{screen_w / 2, 318}, "P RESUMES", m_font,
+                        neutrino::draw_text(point{screen_w / 2, 318}, "P OR ESC RESUMES", m_font,
                                             {.color = text_key, .align = neutrino::text_align::center});
                     }
                 }
@@ -167,6 +165,10 @@ namespace {
             }
 
             void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+                if (in.pressed(neutrino::key::escape)) {
+                    neutrino::pop_scene();
+                    return;
+                }
                 const float seconds = dt.count();
                 m_time += seconds;
                 m_boat_x = std::fmod(m_boat_x + 25.0f * seconds, static_cast <float>(world_w));
@@ -183,7 +185,7 @@ namespace {
                 }
                 if (neutrino::needs_redraw(m_keys)) {
                     WITH_LAYER(m_keys) {
-                        draw_key_bar(m_font, "P PAUSE   ESC QUIT");
+                        draw_key_bar(m_font, "P PAUSE   ESC BACK");
                     }
                 }
                 WITH_LAYER(m_world) {
@@ -201,32 +203,10 @@ namespace {
             float m_time{0.0f};
             float m_boat_x{world_w / 3.0f};     // in world pixels
     };
-
-    class tutorial_app final : public neutrino::application {
-        neutrino::global_action m_quit{"Quit", {neutrino::key::escape}, [this] { quit(); }};
-
-        public:
-            tutorial_app()
-                : neutrino::application(make_config()) {
-            }
-
-        protected:
-            std::unique_ptr <neutrino::base_scene> create_initial_scene() override {
-                return std::make_unique <lake_scene>();
-            }
-
-        private:
-            static neutrino::application_config make_config() {
-                neutrino::application_config cfg;
-                cfg.title = "Neutrino Drawing Tutorial 11 - A Pause Overlay";
-                cfg.width = 2 * screen_w;
-                cfg.height = 2 * screen_h;
-                cfg.flags = neutrino::window_flags::resizable;
-                cfg.logical_size = neutrino::dim{screen_w, screen_h};
-                cfg.scale = neutrino::scale_mode::integer_scale;
-                return cfg;
-            }
-    };
 }
 
-NEUTRINO_MAIN(tutorial_app)
+const tutorials::tutorial tutorials::drawing_11_pause_overlay{
+    .part = 11,
+    .title = "A Pause Overlay",
+    .summary = "P pauses the lake: a veil, and the frozen lake on a card",
+    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <lake_scene>(); }};

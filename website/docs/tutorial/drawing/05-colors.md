@@ -19,7 +19,7 @@ You will build a single screen with six rows, one per operation:
 | 5 | `operator*` | A brightness ramp from ×0 to ×2 |
 | 6 | `color` ↔ `fcolor` | An animation computed in floats, and the truncation the conversion performs |
 
-The full source is `tutorials/drawing/05_colors/main.cc`. The reference for everything here is the [Colors section of the Drawing concept page](../../concepts/drawing.md#1-colors-neutrinovideocolorhh).
+The full source is `tutorials/drawing/05_colors/tutorial.cc`. The reference for everything here is the [Colors section of the Drawing concept page](../../concepts/drawing.md#1-colors-neutrinovideocolorhh).
 
 ---
 
@@ -169,16 +169,18 @@ The right pair is a `color` → `fcolor` → `color` round trip, which always re
 ## Build and run
 
 ```bash
-cmake --build build --target neutrino_tutorial_drawing_05_colors
-./build/bin/neutrino_tutorial_drawing_05_colors
+cmake --build build --target neutrino_tutorials
+./build/bin/neutrino_tutorials 5
 ```
+
+The drawing tutorials run in one program, the launcher ([Running the parts](./index.md#running-the-parts)): `neutrino_tutorials 5` opens this part at once, and Escape goes back to the launcher's cards.
 
 | Key | Action |
 |---|---|
 | Left / Right | Change the FROM colour |
 | Up / Down | Change the TO colour |
 | Space | Pause the animation |
-| Escape | Quit |
+| Escape | Back to the cards |
 
 ---
 

@@ -23,10 +23,9 @@
 // backdrop that fills the screen is a layer's job: an on-demand layer keeps it between
 // frames and says when to draw it again (part 6).
 //
-// Controls: arrows or WASD move the ship, Space makes new land, Escape quits.
+// Controls: arrows or WASD move the ship, Space makes new land, Escape goes back to the cards.
 //
 
-#include <neutrino/application.hh>
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/scene/scene_transitions.hh>
 #include <neutrino/video/color.hh>
@@ -36,8 +35,8 @@
 #include <neutrino/video/text/font.hh>
 #include <neutrino/video/text/text_layout.hh>
 #include <neutrino/video/texture/texture.hh>
+#include <tutorials.hh>
 
-#include <neutrino/entry_point.hh>
 
 #include <algorithm>
 #include <array>
@@ -58,8 +57,6 @@ namespace {
 
     constexpr int logical_width = 640;
     constexpr int logical_height = 360;
-    constexpr int window_width = 1280;
-    constexpr int window_height = 720;
 
     /// The top of the landing strip.
     constexpr int ground_y = logical_height - 30;
@@ -310,7 +307,7 @@ namespace {
             }
 
             void draw_banner() const {
-                constexpr std::string_view help = "arrows or wasd: move   space: new land   esc: quit";
+                constexpr std::string_view help = "arrows or wasd: move   space: new land   esc: back";
                 const neutrino::dim size = neutrino::measure(help, m_font);
                 neutrino::draw_rect_fill(rect{16, 16, size.width + 12, size.height + 10}, banner);
                 neutrino::draw_text(point{22, 21}, help, m_font);
@@ -325,30 +322,10 @@ namespace {
             render_pos m_ship{320.0f, 200.0f};
             float m_time = 0.0f;
     };
-
-    class tutorial_app final : public neutrino::application {
-        public:
-            tutorial_app()
-                : neutrino::application(make_config()) {
-            }
-
-        protected:
-            std::unique_ptr <neutrino::base_scene> create_initial_scene() override {
-                return std::make_unique <render_texture_scene>();
-            }
-
-        private:
-            static neutrino::application_config make_config() {
-                neutrino::application_config cfg;
-                cfg.title = "Neutrino Drawing Tutorial 04 - Offscreen Render Textures";
-                cfg.width = window_width;
-                cfg.height = window_height;
-                cfg.flags = neutrino::window_flags::resizable;
-                cfg.logical_size = neutrino::dim{logical_width, logical_height};
-                cfg.scale = neutrino::scale_mode::letterbox;
-                return cfg;
-            }
-    };
 } // namespace
 
-NEUTRINO_MAIN(tutorial_app)
+const tutorials::tutorial tutorials::drawing_04_render_textures{
+    .part = 4,
+    .title = "Offscreen Render Textures",
+    .summary = "One drone drawn six times, a minimap, and restorers",
+    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <render_texture_scene>(); }};
