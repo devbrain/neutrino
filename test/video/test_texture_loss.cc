@@ -22,6 +22,7 @@
 #include <neutrino/video/image/palette.hh>
 #include <neutrino/video/painter/draw_picture.hh>
 #include <neutrino/video/painter/draw_texture.hh>
+#include <neutrino/video/painter/painter_state.hh>
 #include <neutrino/video/painter/primitives.hh>
 #include <neutrino/video/text/draw_text.hh>
 #include <neutrino/video/text/font.hh>
@@ -349,6 +350,77 @@ TEST_SUITE("neutrino::video texture loss") {
         CHECK(contains(why, "lost 1 texture:"));
         CHECK(contains(why, "its restorer threw: boom"));
         CHECK(restored == 1);
+    }
+
+    TEST_CASE("a restorer draws with a painter state of its own, the defaults, a scene current or not") {
+        // An application handles a reset outside every scene, and a painter call needs one
+        // current (R48): each restorer runs with a painter state of its own (painter.md §3.9).
+        // It starts from the defaults, and what it sets stays with it: neither the next
+        // restorer nor the scene current around the reset sees it.
+        test::test_application app("restorer painter state");
+        auto first = make_target(dim{4, 4});
+        auto second = make_target(dim{4, 4});
+        std::vector <painter_state> seen;
+        const auto restore = [&seen](texture& t) {
+            seen.push_back(get_painter_state());
+            t.compose([] { draw_rect_fill(rect{1, 1, 2, 2}, colors::blue); });
+            set_draw_color(colors::red);
+            set_draw_blend_mode(blend_mode::add);
+            set_line_style(line_style::dashed());
+        };
+        first.on_lost(restore);
+        second.on_lost(restore);
+
+        const auto check_resets = [&] {
+            for (const SDL_EventType reset : {SDL_EVENT_RENDER_TARGETS_RESET, SDL_EVENT_RENDER_DEVICE_RESET}) {
+                CAPTURE(static_cast <int>(reset));
+                seen.clear();
+                CHECK(failure_of(app, reset).empty());
+                REQUIRE(seen.size() == 2);
+                for (const painter_state& s : seen) {
+                    CHECK(s.draw_color == painter_state{}.draw_color);
+                    CHECK(s.blend == blend_mode::blend);
+                    CHECK(s.line == line_style{});
+                    CHECK_FALSE(s.clip.has_value());
+                }
+                for (const texture* t : {&first, &second}) {
+                    const image restored = t->to_image();
+                    CHECK(same_rgb(at(restored, 1, 1), colors::blue));
+                    CHECK(at(restored, 0, 0).a == 0);
+                }
+            }
+        };
+
+        SUBCASE("no scene current, as an application handles it") {
+            app.leave_scene();
+            check_resets();
+        }
+        SUBCASE("a scene current: its state is its own") {
+            const painter_state own{colors::lime_green, blend_mode::mul, line_style::dotted(), rect{0, 0, 2, 2}};
+            push_state(own);
+            check_resets();
+            const painter_state after = get_painter_state();
+            CHECK(after.draw_color == own.draw_color);
+            CHECK(after.blend == own.blend);
+            CHECK(after.line == own.line);
+            REQUIRE(after.clip.has_value());
+            CHECK(after.clip->w == 2);
+            pop_state();
+        }
+    }
+
+    TEST_CASE("a restorer that leaves a push_state() loses its texture, the push undone") {
+        test::test_application app("restorer push left");
+        app.leave_scene();
+        auto t = make_target(dim{4, 4});
+        t.on_lost([](texture&) {
+            push_state();
+            set_draw_color(colors::red);
+        });
+        const auto why = failure_of(app, SDL_EVENT_RENDER_TARGETS_RESET);
+        CHECK(contains(why, "lost 1 texture:"));
+        CHECK(contains(why, "its restorer threw:"));
+        CHECK(contains(why, "push_state() not popped"));
     }
 
     TEST_CASE("several lost textures are all named, in the order they were made") {

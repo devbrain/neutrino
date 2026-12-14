@@ -2126,6 +2126,13 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   `on_textures_lost()` notification (dropped: restorers sit where the texture is made);
   reading a target texture back after `compose()` under `cpu_images` (rejected as a hack:
   KE's backdrop became an on-demand layer instead).
+
+  *Amended 2026-12-14:* a restorer runs with a painter state of its own, the defaults
+  (painter.md §3.9). The reset is handled outside every scene, so with R48 any draw in a
+  restorer failed and lost its texture; the tests had run as a scene of their own. What a
+  restorer sets stays with it, and a push it leaves loses its texture. Considered: painter
+  calls allowed outside scenes while a texture is bound (loosens R48 everywhere); restorers
+  run at the next frame (no scene owns a texture, and a frame would draw empty textures).
 - **R55 — A scene's flags are fixed while it is on the stack** (2026-12-08; amends R29,
   and R30's `passes_input` that could change at run time). The scene manager reads
   `flags()` when a scene enters the stack (push, replace, pin) and uses that value; a scene

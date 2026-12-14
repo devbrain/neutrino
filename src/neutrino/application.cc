@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -24,6 +25,7 @@
 #include "video/atlas/texture_registry.hh"
 #include "video/text/fonts_manager.hh"
 #include "video/fullscreen.hh"
+#include "video/painter/painter_state_stack.hh"
 #include "video/texture/target_geometry.hh"
 #include "video/texture/texture_allocator.hh"
 #include "video/texture/texture_record.hh"
@@ -81,6 +83,18 @@ namespace neutrino {
             }
         }
 
+        // Runs one restorer (texture::on_lost) with a painter state of its own, the defaults
+        // (painter.md §3.9): a reset is handled outside every scene, and painter calls need one
+        // current (R48). What the restorer sets stays with it, so neither the next restorer nor
+        // a scene current around the reset sees it; a push it leaves is undone and fails, which
+        // loses its texture.
+        void run_restorer(const std::function <void()>& restore) {
+            detail::painter_state_stack defaults;
+            detail::painter_state_stack::current_scope current(defaults);
+            restore();
+            current.finish("a restorer (texture::on_lost)");
+        }
+
         // A render reset or a lost device (painter.md §3.9): the textures restored, or a throw,
         // which ends the application, when the policy forbids it, the device is gone or a texture
         // could not be restored.
@@ -110,9 +124,9 @@ namespace neutrino {
             std::vector <std::string> lost;
             if (device) {
                 atlases.restore(get_renderer(), lost);
-                detail::texture_internal::recreate(lost);
+                detail::texture_internal::recreate(run_restorer, lost);
             } else {
-                detail::texture_internal::restore_targets(lost);
+                detail::texture_internal::restore_targets(run_restorer, lost);
             }
             if (!lost.empty()) {
                 std::string message = std::string("a render reset (") + event_name + ") lost "

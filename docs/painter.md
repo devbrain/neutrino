@@ -843,7 +843,8 @@ draw_mesh(*board, rotate_3d{.yaw = angle});        // onto the scene's current l
   application (§3.9).
 - **Inside `compose()` the painter state is the caller's.** A helper that changes the
   colour while drawing into the texture changes it for its caller too, unless it uses
-  `scoped_state()` — the same rule as for layers.
+  `scoped_state()` — the same rule as for layers. A restorer's caller is the engine: it
+  draws with a state of its own, the defaults (§3.9).
 - **A layered render-to-texture** — a texture with its own layers and compositor — is not
   supported. Nothing needs it yet; if something does, the painter can hold a stack of
   scene contexts and a scope can push one (R37).
@@ -1985,6 +1986,13 @@ to rebuild it, when it is made:
   unregister atlases, its own too; the reset takes what it restores first, runs a copy of
   each producer and restorer, and looks its texture or atlas up again after it. What is made
   meanwhile is made on the new device and not restored; what is dropped is skipped.
+- **A restorer draws with a painter state of its own, the defaults.** The reset is handled
+  outside every scene, and painter calls need one current (R48), so the engine makes a fresh
+  state current for each restorer: default colour, `blend`, no clip, solid lines. What a
+  restorer sets stays with it: neither the next restorer nor a scene current around the
+  reset sees it. A push it leaves is undone and fails, which loses its texture, as a scene's
+  call that leaves one fails. *Fixed 2026-12-14:* restorers ran with no state current, so
+  any draw in one failed and lost its texture.
 - **The engine's loaders supply their own producers:** `load_picture(path)` reads the file
   again, `load_picture(bytes)` keeps a copy of the encoded bytes, a font rebuilds its glyph
   atlas from the RGBA copy of its pages it keeps for `render_text`. Sprite sets, sprite

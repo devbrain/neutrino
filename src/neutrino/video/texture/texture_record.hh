@@ -75,15 +75,21 @@ namespace neutrino::detail {
         /// texture's size and access.
         static void replace(texture& t, sdlpp::texture raw); // sdlpp-ok
 
+        /// Runs one restorer, @p restore, which calls it with its texture. The application's
+        /// gives it a painter state of its own (painter.md §3.9): textures sit below the
+        /// painter, so the reset steps below take it from above. What it throws loses the
+        /// texture.
+        using restorer_runner = void (*)(const std::function <void()>& restore);
+
         /// After SDL_EVENT_RENDER_TARGETS_RESET: every unmanaged target texture refilled by its
-        /// restorer. Appends to @p lost each one that could not be.
-        static void restore_targets(std::vector <std::string>& lost);
+        /// restorer, each run by @p run. Appends to @p lost each one that could not be.
+        static void restore_targets(restorer_runner run, std::vector <std::string>& lost);
 
         /// After SDL_EVENT_RENDER_DEVICE_RESET: every unmanaged texture made again in place, then
         /// refilled -- fixed ones from their producer or CPU copy, then target and streaming ones
-        /// by their restorers, in the order the textures were made. Appends to @p lost each one
-        /// that could not be.
-        static void recreate(std::vector <std::string>& lost);
+        /// by their restorers, each run by @p run, in the order the textures were made. Appends
+        /// to @p lost each one that could not be.
+        static void recreate(restorer_runner run, std::vector <std::string>& lost);
     };
 
     /// The application's texture_loss_policy: set at startup, back to the default at shutdown.

@@ -201,6 +201,10 @@ namespace neutrino {
              * function removes it. ENFORCE: not a @c fixed texture (its producer is given to
              * from_image()).
              *
+             * @p restore runs outside every scene, with a painter state of its own: the
+             * defaults (default colour, @c blend, no clip, solid lines). What it sets stays with
+             * it; a push_state() it leaves is undone and loses the texture.
+             *
              * @code
              * board->on_lost([this](texture& t) { t.compose([&] { draw_board(); }); });
              * @endcode

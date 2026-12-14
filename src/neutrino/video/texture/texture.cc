@@ -133,10 +133,10 @@ namespace neutrino {
             return detail::describe_texture(r.owner->size(), r.owner->access(), r.made_at);
         }
 
-        // Runs the restorers of the textures @p which picks from @p taken, in order. A target
-        // texture without one is lost; a restorer that throws loses its texture.
+        // Runs the restorers of the textures @p which picks from @p taken, in order, each through
+        // @p run. A target texture without one is lost; a restorer that throws loses its texture.
         void run_restorers(const snapshot& taken, const std::vector <snapshot_entry>& which,
-                           std::vector <std::string>& lost) {
+                           detail::texture_internal::restorer_runner run, std::vector <std::string>& lost) {
             for (const auto& e : which) {
                 if (!taken.live(e) || e.record->owner == nullptr) {
                     continue;
@@ -153,7 +153,7 @@ namespace neutrino {
                 const std::string name = describe(*r);
                 std::exception_ptr error;
                 try {
-                    restorer(*r->owner);
+                    run([&] { restorer(*r->owner); });
                 } catch (...) {
                     error = std::current_exception();
                 }
@@ -232,14 +232,14 @@ namespace neutrino {
             t.m_texture = std::move(raw);
         }
 
-        void texture_internal::restore_targets(std::vector <std::string>& lost) {
+        void texture_internal::restore_targets(restorer_runner run, std::vector <std::string>& lost) {
             const snapshot targets([](const texture_record& r) {
                 return r.owner->access() == texture_access::target;
             });
-            run_restorers(targets, targets.entries(), lost);
+            run_restorers(targets, targets.entries(), run, lost);
         }
 
-        void texture_internal::recreate(std::vector <std::string>& lost) {
+        void texture_internal::recreate(restorer_runner run, std::vector <std::string>& lost) {
             auto& renderer = get_renderer();
             const snapshot all([](const texture_record&) { return true; });
 
@@ -307,7 +307,7 @@ namespace neutrino {
                     refill.push_back(e);
                 }
             }
-            run_restorers(all, refill, lost);
+            run_restorers(all, refill, run, lost);
         }
     }
 
