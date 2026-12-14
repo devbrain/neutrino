@@ -9,7 +9,6 @@
 #pragma once
 
 #include <memory>
-#include <string>
 
 #include <neutrino/application.hh>
 
@@ -19,7 +18,7 @@
 
 class krypton_egg : public neutrino::application {
     public:
-        /// The resource archive read when argv[1] names none.
+        /// The resource archive read when the command line names none (`ke <archive>`).
         static constexpr const char* default_archive = "/home/igor/games/ke/Krypton-Egg_DOS_EN/ke.rsc";
 
         krypton_egg();
@@ -28,8 +27,6 @@ class krypton_egg : public neutrino::application {
         // Default to the sprite gallery (built from m_res, loaded in ready()). Swap for
         // play_game_scene to run the game.
         std::unique_ptr <neutrino::base_scene> create_initial_scene() override;
-
-        void on_config(int argc, char* argv[]) override;
 
         void ready() override;
 
@@ -42,7 +39,6 @@ class krypton_egg : public neutrino::application {
     private:
         static neutrino::application_config make_config();
 
-        std::string m_path_to_rs;
         rs::game_resources m_res;
         // Owned here for the whole run, published via set_ke_assets and injected into the
         // gameplay scene. Indirect so teardown() can release it at the right moment -- ke_assets

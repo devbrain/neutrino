@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <neutrino/neutrino_export.h>
 #include <neutrino/input/input_snapshot.hh>
@@ -139,6 +140,12 @@ namespace neutrino {
             /// assets or configure global state. Default: no-op.
             virtual void ready() {}
 
+            /// @brief The program's arguments after its name, as given on the command line:
+            ///        `neutrino_tutorials 6` gives {"6"}. Set before ready(), so ready(),
+            ///        create_initial_scene() and everything after can read them; empty when the
+            ///        program was given none.
+            [[nodiscard]] const std::vector <std::string>& arguments() const noexcept;
+
             /// @brief One-time release hook -- the counterpart to @ref ready.
             ///
             /// Called once during shutdown, **after** the scene stack has been finished (so no
@@ -197,6 +204,8 @@ namespace neutrino {
         private:
             // SDL application plumbing (overrides of the private base), configured through
             // application_config rather than by subclasses.
+            /// Keeps the arguments for arguments(); the window does not exist yet.
+            void on_config(int argc, char* argv[]) final;
             sdlpp::window_config get_window_config() final; // sdlpp-ok
             void on_ready() final;
             void on_update(float dt) final;

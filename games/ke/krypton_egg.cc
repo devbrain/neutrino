@@ -104,14 +104,9 @@ std::unique_ptr <neutrino::base_scene> krypton_egg::create_initial_scene() {
     return std::make_unique <play_game_scene>(*m_assets);
 }
 
-void krypton_egg::on_config(int argc, char* argv[]) {
-    if (argc == 2) {
-        m_path_to_rs = argv[1];
-    }
-}
-
 void krypton_egg::ready() {
-    const std::string path = m_path_to_rs.empty() ? default_archive : m_path_to_rs;
+    // `ke <archive>` reads that archive; no argument, or more than one, the default.
+    const std::string path = arguments().size() == 1 ? arguments().front() : default_archive;
     std::ifstream ifs(path.c_str(), std::ios::binary);
     if (!ifs) {
         // The path that was actually tried, not the default -- naming the built-in path

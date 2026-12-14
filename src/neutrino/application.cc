@@ -173,6 +173,8 @@ namespace neutrino {
         // promise is broken exactly when it matters, turning a recoverable startup failure into
         // a crash inside the subclass's own cleanup.
         bool m_services_published = false;
+        // The program's arguments after its name (arguments()), kept by on_config().
+        std::vector <std::string> m_arguments;
 
         explicit impl(const application_config& cfg)
             : m_cfg(cfg) {
@@ -255,6 +257,21 @@ namespace neutrino {
             flags,
             m_pimpl->m_cfg.target_fps
         };
+    }
+
+    void application::on_config(int argc, char* argv[]) {
+        // argv[0] names the program. A harness may start one with no arguments at all.
+        m_pimpl->m_arguments.clear();
+        if (argv == nullptr) {
+            return;
+        }
+        for (int i = 1; i < argc; ++i) {
+            m_pimpl->m_arguments.emplace_back(argv[i]);
+        }
+    }
+
+    const std::vector <std::string>& application::arguments() const noexcept {
+        return m_pimpl->m_arguments;
     }
 
     void application::on_ready() {

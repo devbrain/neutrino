@@ -28,6 +28,7 @@ add_executable(neutrino_tests
 
         test_main.cc
         test_coordinates.cc
+        test_application_arguments.cc
 
         audio/test_audio.cc
         scene/test_base_scene.cc
