@@ -2603,8 +2603,8 @@ R60). Steps, each green and committed on its own:
    and `wave_vertical`; G draws every mesh's grid with one more effect. The launcher's 13
    cards scroll, and a card the keys move to is scrolled into view; its tests click a card
    below the first screen. One independent review; its findings are fixed, the launcher's
-   tests checked to fail with the scrolling or the arrows broken. Checked in screenshots from
-   the OpenGL renderer, headless; not yet in a real window.
+   tests checked to fail with the scrolling or the arrows broken. Checked in a real window
+   (2026-12-15).
 
 *Exit:* every effect has a pixel test; a subdivided `rotate_3d` shows no seam; drawing
 tutorial 15.
