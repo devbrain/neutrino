@@ -700,7 +700,7 @@ transition needs none either: the old scene's canvas is its last frame (§5.6).
 ```cpp
 auto board = texture::create({256, 256}, texture_access::target);
 board->compose([&] { draw_board(); });               // free functions draw into board
-draw_mesh(*board, rotate_3d{.yaw = angle});          // on the scene's current layer
+draw_mesh(board_rect, *board, {rotate_3d{.yaw = angle}});   // on the scene's current layer (R60)
 ```
 
 Earlier (R5, R7, O5) the game could create explicit painters, each with its own state,
@@ -960,7 +960,9 @@ the call to page + placement) or a texture — a layer, a `compose()`d texture �
 same effects work on one picture, on a layer when it is combined (§5.4) and on a whole
 frame.
 
-Notes for the port into neutrino:
+Notes for the port into neutrino. *Designed 2026-12-15* (R60, painter.md §2.18): `draw_mesh`
+lays the grid in each call (no `mesh` object), effects are function objects working on the
+whole grid of vertices, and the scene owns their values.
 
 - **Subdivision is required for correctness.** `SDL_RenderGeometry` interpolates uv
   affinely per triangle; a 1×1 quad under `rotate_3d` or `perspective` shows the
@@ -2508,6 +2510,69 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   - **Open:** Nuklear reads a mouse button once per frame, and a field takes the keyboard
     only while the button is down at the build. A press and release within one frame (a
     fast touchpad tap at a low frame rate) is a click a button sees and a field does not.
+- **R60 — Meshes and effects** (2026-12-15; RM4, painter.md §2.18).
+  - **One call.** `draw_mesh(dst, source, effects, params)` lays a grid over `dst`, applies
+    the effects in order and draws the grid with `draw_geometry`. The source is an atlas
+    picture or a texture (a layer's, a canvas, one made with `compose()`), or a part of it
+    (`params.source`, in the source's own pixels). Nothing is kept between calls: there is
+    no mesh object, and Simplex's `sprite_mesh` is not ported as a class. The grid an effect
+    is given is a `mesh_grid`.
+  - **An effect is a function object**, `using mesh_effect = std::function<void(mesh_grid&)>`,
+    as `compositor` is. The built-in effects are objects with `operator()` and named fields.
+    A game's own effect may be an object, a plain function or a lambda, and a new effect,
+    the game's or the engine's, changes nothing else. `per_corner(rule)` makes an effect of a
+    rule for one corner.
+  - **An effect works on the whole grid.** It is called once per draw and may read and
+    change every corner, so perspective, pivots on the current shape and effects that look at
+    neighbours are possible. Neighbouring cells share their corners, so the picture stays in
+    one piece; columns that come apart, as in the melt, are quads (§6.1).
+  - **Each corner is a `vertex`**: its position, its colour (starting as `params.tint`,
+    multiplying the source) and the point of the source shown. `place(col, row)`, where it
+    sits in the grid (0..1), never changes; `bounds()` is the corners' box after the effects
+    so far. After the effects a picture's points are clamped to 0..1, so its neighbours on
+    the atlas page never show and an effect that reaches past an edge stretches the edge
+    pixels; a texture follows `params.wrap`.
+  - **Time.** Effects are values the scene owns: their fields change in `fixed_update` and
+    they are drawn in `render()`. The built-in effects that move (the waves, `rotate_3d`)
+    have speed fields and `advance(dt)`. A paused scene's effects stand still. This settles
+    §6's timing note for effects; the sprite plan answers it for animations on its own.
+  - **The grid** is `params.grid`, columns and rows apart, with a fixed default (8×8 until
+    RM4's seam test sets it), 1 to 256 each way. A draw with no effects is one quad.
+  - **The built-in effects** are Simplex's, in neutrino's units: `wave_horizontal` and
+    `wave_vertical` (amplitude in render pixels, frequency, phase and speed counted in whole
+    waves), `skew_horizontal` and `skew_vertical` (an angle in degrees, about the middle
+    row or column), `perspective` (the top and bottom rows' widths as fractions), `pinch_punch`
+    (a centre anchor, a radius as a fraction of the grid, an amount: above 0 bulges, below 0
+    pinches) and `rotate_3d` (pitch, yaw and roll in degrees and their speeds, a pivot anchor,
+    the perspective strength, and `shade`, off by default, darkening the far corners).
+    Anchors are measured on the shape's current box.
+
+  *Why:* one call draws a deformed picture the way `draw_picture` draws a flat one, with
+  nothing to keep in step. Function objects leave room for new effects, the games' and the
+  engine's, in the form the engine already takes compositors. Values the scene owns stop
+  when it is paused and change only in simulation steps. Vertices let an effect shade (a
+  card darkening as it turns) and bend the contents inside a still outline (a lens, a swirl,
+  haze whose edges stay put), not only move the outline.
+
+  *Considered:*
+  - a mesh object kept and laid out by the game, as in Simplex, or both forms;
+  - the effects as a closed `std::variant`: no room for new effects without changing it;
+  - classes with a virtual `apply()` held by pointer: a copied layer style would share its
+    effects;
+  - a value type of the engine's own with storage sized for the built-ins (no allocation per
+    draw, typed access to a stored effect): a hundred lines for gains that matter mostly in
+    RM5; possible later behind the same name;
+  - built-in effects as functions returning an effect (`wave(3, 1.5f, phase)`): the
+    arguments have no names, and there is nothing to keep and change;
+  - a scene clock read by the effects: new API on every scene, and no time defined in
+    `compose()` from `ready()` or in a restorer;
+  - effects advanced by the engine, as sprites will be: a copied function object cannot be
+    stepped;
+  - a grid chosen from the rectangle's size: sized by area, not by need; the effects are
+    opaque, so it cannot be chosen from them;
+  - an effect called per cell or per corner: perspective, pivots and neighbours need the
+    whole grid;
+  - effects that move positions only, as Simplex's, or positions and colours.
 
 **Proposed, not yet agreed:**
 
@@ -2671,7 +2736,9 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   the exit is drawing tutorial 13. *Done 2026-12-09* (painter.md RM3).
 - **RM4 — Meshes and effects.** Port `sprite_mesh` (as `mesh`) + `mesh_effect`s from
   lib_sdlpp simplex with the changes in §6; `draw_mesh` on atlas pictures and textures.
-  Exit: each effect has a pixel test; subdivided `rotate_3d` shows no seam.
+  Exit: each effect has a pixel test; subdivided `rotate_3d` shows no seam. *Designed
+  2026-12-15* (R60; painter.md §2.18 and RM4): one `draw_mesh` call, no mesh object; effects
+  as function objects on a grid of vertices; the exit adds drawing tutorial 15.
 - **RM5 — Layer effects and transitions.** Composite `effects` applied when combined;
   effects on part of a layer; transitions as wrapping compositors over the old scene's
   canvas, which the scene manager keeps until the transition ends. Exit: brix-style board

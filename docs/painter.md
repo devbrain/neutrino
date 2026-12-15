@@ -29,6 +29,7 @@ is in [`render_model.md`](render_model.md). Where the files live: [`video_module
    - [2.15 Errors](#215-errors)
    - [2.16 Below the painter](#216-below-the-painter)
    - [2.17 Geometry, lines and curves](#217-geometry-lines-and-curves)
+   - [2.18 Meshes](#218-meshes)
 3. [Internals](#3-internals)
    - [3.1 Data](#31-data)
    - [3.2 A frame](#32-a-frame)
@@ -1187,6 +1188,103 @@ std::vector<render_pos> ellipse(render_pos centre, float rx, float ry, float tol
 - ENFORCE: a non-finite point or angle, a non-positive or non-finite tolerance, a negative or
   non-finite radius.
 
+### 2.18 Meshes
+
+RM4, designed 2026-12-15 (render_model.md R60). A picture or a texture drawn through a grid
+whose corners effects move, recolour or point elsewhere: a waving flag, a card turning in
+3-D, a lens, heat haze. Two headers in `video/painter/`; drawing goes through `draw_geometry`
+(§2.17), so the painter state, snapping and the checks there apply.
+
+**Drawing** (`draw_mesh.hh`):
+
+```cpp
+struct grid_size { int cols{8}; int rows{8}; };   // the default is set by RM4's seam test
+
+struct mesh_params {
+    grid_size grid{};                  // ignored with no effects: one quad
+    color tint{colors::white};         // every corner's starting colour
+    std::optional<rect> source;        // the part shown, in the source's own pixels
+    uv_wrap wrap{uv_wrap::clamp};      // a texture's; a picture always clamps
+};
+
+class mesh_grid {                       // what an effect is given
+public:
+    int cols() const;
+    int rows() const;
+    vertex& at(int col, int row);              // (cols + 1) × (rows + 1) corners
+    std::span<vertex> corners();               // the same, row by row
+    uv_pos place(int col, int row) const;      // where it sits in the grid, 0..1; never changes
+    rect bounds() const;                       // the corners' box now, after the effects so far
+};
+
+using mesh_effect = std::function<void(mesh_grid&)>;
+mesh_effect per_corner(std::function<void(uv_pos place, vertex& corner)> rule);
+
+void draw_mesh(const rect& dst, atlas_address picture,
+               std::span<const mesh_effect> effects, const mesh_params& params = {});
+void draw_mesh(const rect& dst, const texture& source,
+               std::span<const mesh_effect> effects, const mesh_params& params = {});
+// and the same with a braced list of effects, and with a render_rect
+```
+
+One call:
+
+1. lays (cols + 1) × (rows + 1) corners evenly over `dst`; each shows the matching point of
+   the source, or of its `source` part, and has `tint` as its colour;
+2. calls each effect in order with the whole grid;
+3. clamps a picture's points to 0..1, so its neighbours on the atlas page never show;
+4. draws the cells, two triangles each, with `draw_geometry`.
+
+- **An effect** is any callable taking `mesh_grid&`: an object with `operator()`, a plain
+  function, a lambda. It may read and change every corner: its position, its colour, the
+  point it shows. Neighbouring cells share corners, so the picture stays in one piece.
+  Effects multiply colours rather than set them, so the tint and earlier effects stay.
+- **The scene owns its effects.** It keeps them as members, changes their fields in
+  `fixed_update` (or calls `advance(dt)`) and draws them in `render()`; a paused scene's
+  effects stand still. `{m_wave}` copies an effect into the draw's list; `std::ref(m_wave)`
+  does not.
+- **The grid** is the caller's: 8×8 suits a picture of ordinary size; a large layer or a
+  wave with several crests needs more along its direction (`{.grid = {2, 32}}`). Between two
+  corners an edge is straight; under perspective a cell's two triangles stretch the source
+  differently, which shows as a bend along its diagonal unless the cells are small.
+- **No effects** draw one quad, as `draw_picture` / `draw_texture` stretched over `dst`.
+- **A picture's points are clamped** after the effects: an effect reaching past its edge
+  stretches the edge pixels. A texture follows `wrap`: `repeat` tiles, so contents can
+  scroll inside it.
+- An invalid picture address draws nothing. ENFORCE: an unregistered atlas or an index out
+  of range, the texture being drawn into, a grid below 1 or above 256 either way, a
+  `source` part outside the source, a non-finite corner after the effects.
+
+**The built-in effects** (`mesh_effects.hh`), Simplex's in neutrino's units. Distances are
+render pixels, angles degrees, anchors measured on the shape's current box:
+
+| Effect | Fields | What it does |
+|---|---|---|
+| `wave_horizontal` | `amplitude`, `frequency` (waves down the grid), `phase` (in waves), `speed` (waves a second) | moves each row sideways along a sine; `advance(dt)` moves the phase |
+| `wave_vertical` | the same, across the grid | moves each column up and down |
+| `skew_horizontal` | `angle` | slants the shape about its middle row |
+| `skew_vertical` | `angle` | slants it about its middle column |
+| `perspective` | `top`, `bottom` (fractions of the width) | narrows the rows from top to bottom: a trapezoid |
+| `pinch_punch` | `centre` (anchor), `radius` (fraction of the grid), `amount` | above 0 bulges out, below 0 pinches in |
+| `rotate_3d` | `pitch`, `yaw`, `roll` and their `*_speed`, `pivot` (centre), `perspective` (2), `shade` (0) | turns the grid in 3-D and projects it; `advance(dt)`; `shade` darkens the far corners |
+
+A shape turned past 90° shows its mirrored back; a card flip changes pictures at 90°.
+
+```cpp
+wave_horizontal m_wave{.amplitude = 3, .frequency = 1.5f, .speed = 1};
+rotate_3d m_turn{.yaw_speed = 90, .shade = 0.5f};
+
+void fixed_update(sim_duration dt, const input_snapshot&) override {
+    m_wave.advance(dt);
+    m_turn.advance(dt);
+}
+void render() override {
+    draw_mesh(flag_rect, m_flag, {m_wave}, {.grid = {2, 24}});
+    draw_mesh(card_rect, m_card, {m_turn});
+    draw_mesh(lens_rect, m_map, {per_corner([](uv_pos place, vertex& c) { /* pull c.uv to the middle */ })});
+}
+```
+
 ---
 
 ## 3. Internals
@@ -2065,6 +2163,10 @@ to rebuild it, when it is made:
 
 ### 4.2 Meshes
 
+*Designed 2026-12-15* in §2.18 (render_model.md R60). The notes below are where it started;
+as designed there is no `mesh` object (each `draw_mesh` call lays its grid), effects are
+function objects on a grid of vertices, and the scene owns their values.
+
 Meshes come from lib_sdlpp's `simplex` (`include/simplex/mesh.hh`, `effects.hh`):
 
 - **`sprite_mesh`**, renamed **`mesh`** — a quad subdivided into `cols × rows` cells
@@ -2393,8 +2495,24 @@ drawing tutorial 13. *Met 2026-12-09: RM3 is done.*
 ### RM4 — Meshes and effects
 
 `mesh` and the `mesh_effect`s ported from lib_sdlpp with the changes of §4.2; `draw_mesh` on
-atlas pictures, layer textures and canvases. *Exit:* every effect has a pixel test; a
-subdivided `rotate_3d` shows no seam.
+atlas pictures, layer textures and canvases. *Designed 2026-12-15* (§2.18, render_model.md
+R60). Steps, each green and committed on its own:
+
+1. *Core* — `mesh_grid`, `mesh_params`, `draw_mesh` for pictures and textures,
+   `per_corner`. Tests: with no effects a mesh is `draw_picture` / `draw_texture` pixel for
+   pixel; the grid's corners, points and colours as laid; the `source` part; a picture's
+   clamp, a texture's clamp and repeat; two effects in both orders differ; every ENFORCE.
+2. *The effects* — the seven of §2.18 with `advance` and `rotate_3d`'s `shade`. Tests: each
+   effect's corners against the formula, and a pixel test of each read back from a target.
+   The seam test finds the grid at which a turned picture shows no bend along a cell's
+   diagonal; the default grid is set from it.
+3. *Exit* — drawing tutorial 15, "Meshes and effects", in the launcher, and its page: a
+   waving flag, a card flip with shading, a lens made with `per_corner`, heat haze over part
+   of a layer in a compositor, a brix-style board made with `compose()` and turned with
+   `rotate_3d`. Checked in a real window.
+
+*Exit:* every effect has a pixel test; a subdivided `rotate_3d` shows no seam; drawing
+tutorial 15.
 
 ### RM5 — Layer effects and transitions
 
