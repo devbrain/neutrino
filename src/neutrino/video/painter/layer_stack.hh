@@ -150,15 +150,16 @@ namespace neutrino::detail {
             ///        it: render units for a layer that mirrors the target, its own pixels for
             ///        one with a size (R43). The inverse of drawing the layer with its style
             ///        onto the target bound now, as the default compositor does
-            ///        (draw_composited()); nothing while a scale of 0 hides it. The UI maps the
-            ///        mouse with it (R59). @p render_pt is in the bound target's render units.
-            ///        ENFORCE: a layer of this stack; validate_style().
+            ///        (draw_composited()); nothing while a scale of 0 hides it. The style's
+            ///        flat fields only: its effects are not undone. The UI maps the mouse with
+            ///        it (R59). @p render_pt is in the bound target's render units. ENFORCE: a
+            ///        layer of this stack; validate_style().
             [[nodiscard]] std::optional <fpoint> layer_point(layer_id lid, fpoint render_pt) const;
             /// @brief The point of the bound target, in its render units, that the layer's
             ///        point @p layer_pt (as layer_point() gives it) is drawn at: the inverse of
-            ///        layer_point(). Nothing while a scale of 0 hides the layer. The UI places
-            ///        the input method's area with it (R59). ENFORCE: a layer of this stack;
-            ///        validate_style().
+            ///        layer_point(). Nothing while a scale of 0 hides the layer. The style's
+            ///        flat fields only, as layer_point(). The UI places the input method's area
+            ///        with it (R59). ENFORCE: a layer of this stack; validate_style().
             [[nodiscard]] std::optional <fpoint> render_point(layer_id lid, fpoint layer_pt) const;
             /// @brief The layer's size in the units drawn into it: its own pixels for a layer
             ///        with a size; for one that mirrors the target (R42), the target's render

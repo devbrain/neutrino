@@ -243,6 +243,15 @@ namespace neutrino::detail::drawing {
                              static_cast <float>(m.b) / 255.0f, static_cast <float>(m.a) / 255.0f};
     }
 
+    address_mode_scope::address_mode_scope(sdlpp::renderer& renderer, sdlpp::texture_address_mode mode)
+        : m_renderer(renderer), m_found(DRAW_CHECK(renderer.get_texture_address_mode())) {
+        DRAW_CHECK(renderer.set_texture_address_mode(mode));
+    }
+
+    address_mode_scope::~address_mode_scope() {
+        DRAW_CHECK(m_renderer.set_texture_address_mode(m_found.first, m_found.second));
+    }
+
     tint_scope::tint_scope(const texture& t, const color& tint) noexcept
         : m_texture(drawable(t)), m_active(tint != color{255, 255, 255, 255}) {
         if (m_active) {

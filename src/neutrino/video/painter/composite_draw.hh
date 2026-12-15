@@ -58,6 +58,9 @@ namespace neutrino::detail {
         /// Pixels per render unit.
         float scale_x{1.0f};
         float scale_y{1.0f};
+        /// The render area's size in render units: the logical size under a presentation, the
+        /// target's otherwise.
+        dim units;
 
         /// @brief The mapping of the target bound now.
         [[nodiscard]] static pixel_mapping of_bound_target();
@@ -99,14 +102,15 @@ namespace neutrino::detail {
 
     /// True when drawing a texture with @p s, in place, onto a transparent target or onto the
     /// black window, gives the texture's pixels unchanged, alpha included: opacity 1, a white
-    /// tint, no offset, scale, rotation, flip, source or destination, and a blend of none or
-    /// blend (add keeps the target's alpha). What
-    /// lets a copy be skipped: the base layer's texture serving as the canvas (R41), the
-    /// bottom scene drawing straight into the window (R44).
+    /// tint, no offset, scale, rotation, flip, source, destination or effects, and a blend of
+    /// none or blend (add keeps the target's alpha). What lets a copy be skipped: the base
+    /// layer's texture serving as the canvas (R41), the bottom scene drawing straight into the
+    /// window (R44).
     [[nodiscard]] bool is_identity_style(const layer_style& s) noexcept;
 
     /// ENFORCE what draw_composited() needs of @p s: no diagonal flip; a finite rotation; a
-    /// finite scale that is not negative; a finite opacity. A scene's frame checks its
+    /// finite scale that is not negative; a finite opacity; a grid, if set, of 1 to 256 cells
+    /// each way; no empty effect. A scene's frame checks its
     /// canvas's settings with it, so a bad one fails that scene's frame, not the copy into the
     /// window after every scene.
     void validate_style(const layer_style& s);
@@ -141,7 +145,9 @@ namespace neutrino::detail {
     /**
      * @brief Where draw_composited() puts a texture of @p size drawn with @p s through @p px;
      *        nothing for an empty texture or one that a scale of 0 makes vanish. The rules
-     *        are draw_composited()'s. ENFORCE: validate_style().
+     *        are draw_composited()'s. ENFORCE: validate_style(); a @c source with area,
+     *        inside the texture: inside the render area, in render units, for a texture
+     *        that mirrors the target.
      */
     [[nodiscard]] std::optional <composite_placement> place_composited(dim size, const layer_style& s,
                                                                        in_place where,
@@ -170,8 +176,13 @@ namespace neutrino::detail {
      * unset, where @p where says: its @c source part, or all of it, in place. It is then flipped, scaled and rotated
      * about the pivot, measured from that rectangle — from the render area for a texture that
      * mirrors the target drawn whole — and moved by the offset, with
-     * apply_style_modulation(). A scale of 0 draws nothing. A draw SDL refuses is counted
-     * in draw_failure_count(). ENFORCE: validate_style().
+     * apply_style_modulation(). With effects (painter.md §2.19), a grid is laid over that
+     * part — over the render area for a texture that mirrors the target drawn whole — where
+     * those settings put its points, in render units, run through the effects and drawn as
+     * draw_mesh() draws a texture: every corner tint × opacity, the blend composite_blend()'s,
+     * the texture clamped. A scale of 0 draws nothing and runs no effect. A draw SDL refuses
+     * is counted in draw_failure_count(). ENFORCE: place_composited()'s; a corner finite after
+     * the effects.
      */
     void draw_composited(texture& t, const layer_style& s, in_place where,
                          const pixel_space& space);

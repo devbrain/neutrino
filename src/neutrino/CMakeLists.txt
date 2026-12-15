@@ -255,6 +255,8 @@ neutrino_subsystem(video_painter DIR video/painter
         line_mesh.hh
         mesh_clamp.hh
         mesh_effects.cc
+        mesh_lay.cc
+        mesh_lay.hh
         painter_context.cc
         painter_context.hh
         painter_state.cc

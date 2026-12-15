@@ -93,28 +93,6 @@ namespace neutrino {
             return out;
         }
 
-        // The renderer's texture address mode is shared state, read by every geometry draw;
-        // SDL's default, automatic, repeats where a uv leaves 0..1. Set for one draw, and the
-        // mode found is put back.
-        class address_mode_scope {
-            public:
-                address_mode_scope(sdlpp::renderer& renderer, sdlpp::texture_address_mode mode)
-                    : m_renderer(renderer), m_found(DRAW_CHECK(renderer.get_texture_address_mode())) {
-                    DRAW_CHECK(renderer.set_texture_address_mode(mode));
-                }
-
-                ~address_mode_scope() {
-                    DRAW_CHECK(m_renderer.set_texture_address_mode(m_found.first, m_found.second));
-                }
-
-                address_mode_scope(const address_mode_scope&) = delete;
-                address_mode_scope& operator=(const address_mode_scope&) = delete;
-
-            private:
-                sdlpp::renderer& m_renderer;
-                std::pair <sdlpp::texture_address_mode, sdlpp::texture_address_mode> m_found;
-        };
-
         [[nodiscard]] sdlpp::expected <void, std::string> submit(const sdlpp::texture* source,
                                                                std::span <const sdlpp::vertex> vertices,
                                                                std::optional <std::span <const int>> indices) {

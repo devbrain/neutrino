@@ -20,18 +20,10 @@
 #include "video/atlas/texture_registry.hh"
 #include "video/painter/draw_common.hh"
 #include "video/painter/mesh_clamp.hh"
+#include "video/painter/mesh_lay.hh"
 
 namespace neutrino {
     using namespace detail::drawing;
-
-    namespace detail {
-        // mesh_grid is made only here: an effect is given one and cannot make its own.
-        struct mesh_grid_access {
-            [[nodiscard]] static mesh_grid make(int cols, int rows, std::span <vertex> corners) noexcept {
-                return {cols, rows, corners};
-            }
-        };
-    }
 
     std::size_t mesh_grid::index(int col, int row) const {
         ENFORCE(col >= 0 && col <= m_cols && row >= 0 && row <= m_rows, "mesh_grid: corner", col, row,
@@ -125,20 +117,7 @@ namespace neutrino {
                     {static_cast <float>(part.x + part.w) / w, static_cast <float>(part.y + part.h) / h}};
         }
 
-        // A grid of corners and its triangles, laid over a rectangle and changed by the effects.
-        struct laid_mesh {
-            std::vector <vertex> corners;
-            std::vector <int> indices;
-        };
-
-        [[nodiscard]] float lerp(float a, float b, int i, int n) noexcept {
-            // Exact at both ends: i == n gives b, not a + (b - a) rounded.
-            if (i == n) {
-                return b;
-            }
-            return a + (b - a) * (static_cast <float>(i) / static_cast <float>(n));
-        }
-
+        // A grid laid over a rectangle and changed by the effects.
         [[nodiscard]] laid_mesh lay(const render_rect& dst, uv_span uv, std::span <const mesh_effect> effects,
                                     const mesh_params& params) {
             const int cols = params.grid.cols;
@@ -148,32 +127,13 @@ namespace neutrino {
             for (int row = 0; row <= rows; ++row) {
                 for (int col = 0; col <= cols; ++col) {
                     m.corners.push_back(vertex{
-                        .position = {lerp(dst.x, dst.x + dst.w, col, cols), lerp(dst.y, dst.y + dst.h, row, rows)},
+                        .position = {lerp_exact(dst.x, dst.x + dst.w, col, cols),
+                                     lerp_exact(dst.y, dst.y + dst.h, row, rows)},
                         .color = params.tint,
-                        .uv = {lerp(uv.from.u, uv.to.u, col, cols), lerp(uv.from.v, uv.to.v, row, rows)}});
+                        .uv = {lerp_exact(uv.from.u, uv.to.u, col, cols), lerp_exact(uv.from.v, uv.to.v, row, rows)}});
                 }
             }
-            auto grid = detail::mesh_grid_access::make(cols, rows, m.corners);
-            for (const mesh_effect& effect : effects) {
-                effect(grid);
-            }
-            for (const vertex& v : m.corners) {
-                ENFORCE(std::isfinite(v.position.x) && std::isfinite(v.position.y) && std::isfinite(v.uv.u)
-                        && std::isfinite(v.uv.v),
-                        "draw_mesh: a corner is not finite after the effects");
-            }
-            // Each cell two triangles, top-left / top-right / bottom-right and top-left /
-            // bottom-right / bottom-left, as a quad is drawn.
-            m.indices.reserve(static_cast <std::size_t>(cols) * static_cast <std::size_t>(rows) * 6);
-            for (int row = 0; row < rows; ++row) {
-                for (int col = 0; col < cols; ++col) {
-                    const int tl = row * (cols + 1) + col;
-                    const int tr = tl + 1;
-                    const int bl = tl + cols + 1;
-                    const int br = bl + 1;
-                    m.indices.insert(m.indices.end(), {tl, tr, br, tl, br, bl});
-                }
-            }
+            apply_effects(m, cols, rows, effects, "draw_mesh: a corner is not finite after the effects");
             return m;
         }
 
@@ -323,26 +283,6 @@ namespace neutrino {
                 clamp_uv(corners[k]);
             }
             indices = std::move(kept);
-        }
-    }
-
-    namespace {
-        // Each triangle given its own three corners. SDL's software renderer takes two triangles in
-        // a row that share two corners and make an axis-aligned rectangle for a copy (painter.md
-        // §2.17): it truncates the copy's position and size apart, so cells at fractional places
-        // leave a pixel between them, and it leaves the corners' colour on the texture. A mesh's
-        // cells are drawn as triangles everywhere. GPU renderers expand indices into vertices
-        // anyway, so this costs them nothing.
-        void separate(laid_mesh& m) {
-            std::vector <vertex> corners;
-            corners.reserve(m.indices.size());
-            for (const int k : m.indices) {
-                corners.push_back(m.corners[static_cast <std::size_t>(k)]);
-            }
-            m.corners = std::move(corners);
-            for (std::size_t i = 0; i < m.indices.size(); ++i) {
-                m.indices[i] = static_cast <int>(i);
-            }
         }
     }
 

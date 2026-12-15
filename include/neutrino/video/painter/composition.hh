@@ -49,8 +49,9 @@ namespace neutrino {
             ///        nothing for a layer without content. ENFORCE: a layer of this scene.
             void draw_layer(layer_id lid);
             /// @brief Draws the layer onto the canvas with @p settings instead of its own: a
-            ///        second copy, a part, another blend. Does nothing for a layer without
-            ///        content. ENFORCE: a layer of this scene; @p settings as the struct says.
+            ///        second copy, a part, another blend, effects. Does nothing for a layer
+            ///        without content. ENFORCE: a layer of this scene; @p settings as the struct
+            ///        says.
             void draw_layer(layer_id lid, const layer_style& settings);
             /// @brief draw_layer() for each layer from @p first to @p last, both included, in
             ///        declaration order. ENFORCE: both are this scene's, @p first not after

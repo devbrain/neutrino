@@ -598,8 +598,9 @@ namespace neutrino {
         // stack above is now drained (finish() guards each on_exit individually, so one failure
         // cannot leave a scene holding what we are about to release), and the renderer/audio those
         // resources unregister through are alive. Members released here instead of in the subclass
-        // destructor, which runs long after game_application::on_quit() has taken the renderer
-        // down.
+        // destructor, which runs long after the renderer is gone: right after on_quit(), sdlpp
+        // releases the window and the renderer (game_application::on_sdl_shutdown()) and quits
+        // SDL.
         //
         // Skipped entirely if startup never reached on_ready: SDL still calls on_quit() after a
         // failed renderer/window creation, and teardown() documents that ready() has run and the

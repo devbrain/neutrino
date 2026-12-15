@@ -454,7 +454,7 @@ struct layer_style {
     float      rotation_degrees{0.0f};
     std::optional<point> pivot;            // centre of scale and rotation; unset: the middle
     flip_mode  flip{};                     // flip_mode.hh; diagonal: refused (R35)
-    std::optional<rect> source;            // only part of it: render units, or its pixels
+    std::optional<rect> source;            // only part of it: render units, or its pixels; inside it
     std::optional<rect> destination;       // where it lands, in render units; unset: in place
     std::vector<mesh_effect> effects;      // ordered: rotate_3d, wave, perspective… (§2.19)
     std::optional<grid_size> grid;         // the effects' grid; unset: sized from the layer
@@ -1395,8 +1395,11 @@ style_of(m_world).effects = {m_wobble};           // or a copy, set again when i
   (§2.12).
 - **Part of a layer** stays compositor code: `draw_mesh` over part of `c.texture(id)`
   (§2.9, §4.1).
+- **The mouse** reaches a UI on the layer through the flat style only: a bent layer is
+  clicked where the unbent one would be (decided with the user, R61).
 - **Checks,** when the layer is combined: those of `draw_mesh` (a grid outside 1 to 256,
-  an empty effect, a corner not finite after the effects).
+  an empty effect, a corner not finite after the effects), and, with effects or without,
+  a `source` with no area or not inside the layer (decided with the user, R61).
 
 **Transitions** (`scene/transition.hh`; the built-ins in `scene/transitions.hh`; the calls
 in `scene_transitions.hh`):
@@ -1894,10 +1897,10 @@ atomic flag outside the allocator. Nothing else locks.
   handles.
 - **It is destroyed in `on_quit()`, when the application scope closes**: after `finish()`
   has emptied the scene stack and `teardown()` has run, and before the resource caches and
-  `game_application::on_quit()`. *Why there, not in the application's destructor:* sdlpp's
-  quit callback calls `SDL_Quit` right after `on_quit()`. That destroys the window and its
-  renderer, and with the renderer every texture made on it, long before the application's
-  members are destroyed.
+  `game_application::on_quit()`. *Why there, not in the application's destructor:* right
+  after `on_quit()`, sdlpp's quit callback releases the window and its renderer and calls
+  `SDL_Quit`. With the renderer goes every texture made on it, long before the
+  application's members are destroyed.
 - **Destroying the allocator frees every texture**, pooled or held, and detaches the live
   and failed handles: a detached handle is empty and its destructor does nothing. *Why:* a
   scene that outlives the application, or a handle in a static, is harmless.
@@ -2742,6 +2745,26 @@ and committed on its own:
    the rectangle the flat style gives, for each flat field, a `source`, a `destination` and
    a layer with its own size; the grid's rule, and a grid set; the effects in order after
    the flat style; `tint × opacity` and the blend; the checks.
+   *Done (2026-12-15):* `layer_style::effects` and `grid`, drawn by `draw_composited`
+   (`composite_draw.cc`) with the grid and effects code `draw_mesh` uses (`mesh_lay.hh`).
+   The user decided two things R61 left open: the mouse is mapped through the flat style
+   only, and a layer's `source` must have area and lie inside the layer, with effects or
+   without. Tests in `test/scene/test_layer_effects.cc`: the grid's first corners for each
+   flat field, a source part, a destination, a layer with its own size and letterbox bars;
+   the grid's rule from 9 to 256 cells, in render units, the same as the layer turns or
+   moves, and a grid set; the same pixels as `draw_mesh` of the layer's texture; an effect
+   that changes nothing on a grid of whole cells, the same pixels as the quad, and over a
+   layer below with each blend at full and half opacity; the effects after the flat style
+   and in order; the texture clamped; `draw_layer` with effects; effects through
+   `std::ref`; a scale of 0; the mouse through the flat style; every check, by its message.
+   One independent review; its findings are fixed, and every test was checked to fail with
+   its code broken. The blend test found that SDL 3.4.0's software renderer draws
+   premultiplied textured triangles as a plain copy, so meshes of layer textures replaced
+   what was below them. neutrino-cmake now pins SDL 3.4.22, the first release with the fix
+   (`55c3dac`). Under 3.4.22 a KE test failed now and then: sdlpp's `game_application` kept
+   its window past `SDL_Quit()`, and a second start of the same application destroyed its
+   new window through the old one's address. It now releases them just before SDL quits
+   (lib_sdlpp `6553986`). The tests also pass on OpenGL.
 2. *Transitions* — `transition`, `transition_frame`, the three stack calls with one; the old
    picture, the pinned scene excepted; the held new scene (`on_pause` / `on_resume`, no
    updates, no input, its UIs); updates on fixed steps, stopped by a pausing pinned scene;

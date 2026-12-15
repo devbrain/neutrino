@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <numbers>
 #include <optional>
+#include <vector>
 
 #include <failsafe/enforce.hh>
 
@@ -17,6 +18,8 @@
 
 #include "video/sdl/blend_mode_sdl.hh"
 #include "video/draw_failures.hh"
+#include "video/painter/draw_common.hh"
+#include "video/painter/mesh_lay.hh"
 #include "video/sdl/flip_mode_sdl.hh"
 
 namespace neutrino::detail {
@@ -38,6 +41,97 @@ namespace neutrino::detail {
             }
             const fpoint d = px.scaled(*pivot);
             return {frame.x + d.x, frame.y + d.y};
+        }
+
+        constexpr int max_cells = 256; // each way, as draw_mesh()'s
+
+        [[nodiscard]] bool valid_grid(grid_size g) noexcept {
+            return g.cols >= 1 && g.cols <= max_cells && g.rows >= 1 && g.rows <= max_cells;
+        }
+
+        // An unset grid's cells each way for a layer whose larger side is @p larger render units:
+        // the fewest with which it strays under half a render unit, turned any way, as
+        // draw_mesh()'s default does for a 128-unit picture (painter.md §2.19): the error grows
+        // with the side and falls with the square of the cells.
+        [[nodiscard]] int cells_for(double larger) noexcept {
+            const double n = std::ceil(9.0 * std::sqrt(larger / 128.0));
+            return static_cast <int>(std::clamp(n, 9.0, static_cast <double>(max_cells)));
+        }
+
+        // Draws @p t through @p s's effects (painter.md §2.19): a grid over @p grid_part (in
+        // the texture's pixels) is laid where @p p puts those points, in render units, run
+        // through the effects, and drawn in the target's pixels, clamped.
+        void draw_through_effects(texture& t, const layer_style& s, const composite_placement& p,
+                                  const sdlpp::rect <float>& grid_part, const pixel_mapping& px) { // sdlpp-ok: internal
+            using drawing::laid_mesh;
+            using drawing::lerp_exact;
+            const auto in_render = [&px](fpoint pixel) {
+                return render_pos{(pixel.x - px.area.x) / px.scale_x, (pixel.y - px.area.y) / px.scale_y};
+            };
+            const auto placed = [&](float tx, float ty) { return target_point(p, fpoint{tx, ty}); };
+            const float x0 = grid_part.x;
+            const float y0 = grid_part.y;
+            const float x1 = grid_part.x + grid_part.w;
+            const float y1 = grid_part.y + grid_part.h;
+
+            // The sides of the rectangle the flat settings give, in render units: the larger
+            // sizes an unset grid. Measured before the turn and away from the target's corner,
+            // so the grid stays as the layer turns or moves.
+            // @p shown of the @p part placed on @p on pixels, at @p per_unit pixels a unit.
+            const auto side = [](float shown, float part, float on, float per_unit) {
+                return static_cast <double>(shown) * static_cast <double>(on)
+                       / (static_cast <double>(part) * static_cast <double>(per_unit));
+            };
+            const double across = side(grid_part.w, p.part.w, p.destination.w, px.scale_x);
+            const double down = side(grid_part.h, p.part.h, p.destination.h, px.scale_y);
+            const int n = cells_for(std::max(across, down));
+            const grid_size grid = s.grid.value_or(grid_size{n, n});
+
+            const float opacity = std::clamp(s.opacity, 0.0f, 1.0f);
+            const color start{s.tint.r, s.tint.g, s.tint.b, times(255, opacity)};
+            const dim size = t.size();
+            const auto w = static_cast <float>(size.width);
+            const auto h = static_cast <float>(size.height);
+            laid_mesh m;
+            m.corners.reserve(static_cast <std::size_t>(grid.cols + 1) * static_cast <std::size_t>(grid.rows + 1));
+            for (int row = 0; row <= grid.rows; ++row) {
+                for (int col = 0; col <= grid.cols; ++col) {
+                    const float tx = lerp_exact(x0, x1, col, grid.cols);
+                    const float ty = lerp_exact(y0, y1, row, grid.rows);
+                    m.corners.push_back(vertex{.position = in_render(placed(tx, ty)), .color = start,
+                                               .uv = {tx / w, ty / h}});
+                }
+            }
+            drawing::apply_effects(m, grid.cols, grid.rows, s.effects,
+                                   "a layer's effects left a corner that is not finite");
+            drawing::separate(m);
+
+            // Into the target's pixels. The colour is in the corners: the texture's own
+            // modulation is left neutral, so nothing multiplies twice.
+            auto& native = t.native();
+            if (!native.set_blend_mode(composite_blend(s.blend, opacity)).has_value()
+                || !native.set_color_mod(color{255, 255, 255, 255}).has_value()
+                || !native.set_alpha_mod(255).has_value()) {
+                count_draw_failure();
+                return;
+            }
+            std::vector <sdlpp::vertex> out; // sdlpp-ok: internal
+            out.reserve(m.corners.size());
+            for (const vertex& v : m.corners) {
+                out.push_back(sdlpp::vertex{ // sdlpp-ok: internal
+                    .position = sdlpp::render_pos{px.area.x + v.position.x * px.scale_x, // sdlpp-ok: internal
+                                                  px.area.y + v.position.y * px.scale_y},
+                    .color = drawing::vertex_tint(v.color, t.alpha_mode()),
+                    .tex_coord = sdlpp::uv_pos{v.uv.u, v.uv.v}}); // sdlpp-ok: internal
+            }
+            auto& r = get_renderer();
+            const drawing::address_mode_scope clamp(r, sdlpp::texture_address_mode::clamp); // sdlpp-ok: internal
+            // With separate()'s indices: given none, SDL's software renderer finds shared corners
+            // by their values and takes the rectangle shortcut separate() keeps it from.
+            if (!r.render_geometry(native, std::span <const sdlpp::vertex>(out), // sdlpp-ok: internal
+                                   std::span <const int>(m.indices)).has_value()) {
+                count_draw_failure();
+            }
         }
     }
 
@@ -69,11 +163,13 @@ namespace neutrino::detail {
         pixel_mapping m;
         m.target = bound_target_geometry();
         m.area = {0.0f, 0.0f, static_cast <float>(m.target.size.width), static_cast <float>(m.target.size.height)};
+        m.units = m.target.size;
         if (m.target.mode != sdlpp::logical_presentation::disabled && !m.target.logical.empty()) { // sdlpp-ok: internal
             if (const auto shown = get_renderer().get_logical_presentation_rect()) {
                 m.area = sdlpp::rect <float>{shown->x, shown->y, shown->w, shown->h}; // sdlpp-ok: internal
                 m.scale_x = shown->w / static_cast <float>(m.target.logical.width);
                 m.scale_y = shown->h / static_cast <float>(m.target.logical.height);
+                m.units = m.target.logical;
             }
         }
         return m;
@@ -129,7 +225,7 @@ namespace neutrino::detail {
         const bool copies = s.blend == blend_mode::none || s.blend == blend_mode::blend;
         return copies && s.opacity >= 1.0f && s.tint == colors::white && s.offset == point{0, 0}
                && s.scale == layer_scale{1.0f} && s.rotation_degrees == 0.0f && s.flip == flip_mode::none
-               && !s.source && !s.destination;
+               && !s.source && !s.destination && s.effects.empty();
     }
 
     void validate_style(const layer_style& s) {
@@ -138,6 +234,11 @@ namespace neutrino::detail {
         ENFORCE(valid_scale(s.scale.x) && valid_scale(s.scale.y),
                 "a layer's or canvas's scale must be finite and not negative:", s.scale.x, s.scale.y);
         ENFORCE(std::isfinite(s.opacity), "a layer's or canvas's opacity must be finite");
+        const grid_size grid = s.grid.value_or(grid_size{});
+        ENFORCE(valid_grid(grid), "a layer's grid is 1 to", max_cells, "cells each way, not", grid.cols, "x",
+                grid.rows);
+        ENFORCE(std::ranges::all_of(s.effects, [](const mesh_effect& e) { return static_cast <bool>(e); }),
+                "a layer's effect is empty");
     }
 
     std::optional <composite_placement> place_composited(dim size, const layer_style& s, in_place where,
@@ -146,6 +247,16 @@ namespace neutrino::detail {
 
         if (size.empty()) {
             return std::nullopt;
+        }
+        if (s.source) {
+            // In the units it is given in: the render area's for a texture that mirrors the
+            // target, the texture's own pixels otherwise.
+            const rect& r = *s.source;
+            const dim layer = where == in_place::mirrored ? px.units : size;
+            ENFORCE(r.w > 0 && r.h > 0 && r.x >= 0 && r.y >= 0 && std::int64_t{r.x} + r.w <= layer.width
+                    && std::int64_t{r.y} + r.h <= layer.height,
+                    "a layer's source part", r.x, r.y, r.w, r.h, "is not inside the", layer.width, "x", layer.height,
+                    "layer, or has no area");
         }
         using frect = sdlpp::rect <float>; // sdlpp-ok: internal
         composite_placement placed;
@@ -261,6 +372,14 @@ namespace neutrino::detail {
                          const pixel_space& space) {
         const auto placed = place_composited(t.size(), s, where, space.mapping());
         if (!placed) {
+            return;
+        }
+        if (!s.effects.empty()) {
+            // A texture that mirrors the target, drawn whole, is placed as the render area it
+            // shows (its pivot too): the grid covers that, not the bars around it.
+            const bool whole_mirrored = !s.source && !s.destination && where == in_place::mirrored;
+            draw_through_effects(t, s, *placed, whole_mirrored ? space.mapping().area : placed->part,
+                                 space.mapping());
             return;
         }
         if (!apply_style_modulation(t, s)) {

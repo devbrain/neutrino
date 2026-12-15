@@ -2598,6 +2598,14 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   - **The effects in a style are values the scene owns** (R60): it changes them through
     `style_of(id)` in `fixed_update`, by setting the list again or through `std::ref` to an
     effect it keeps as a member.
+  - **The mouse is mapped through the flat style only** (decided with the user in step 1):
+    a UI on a bent layer is clicked where the unbent layer would be. A bent UI is rare; a
+    turning board is an animation, not clicked while it turns.
+  - **A layer's `source` is checked** when it is combined, with effects or without (decided
+    with the user in step 1): it has area and lies inside the layer, in render units for a
+    layer that mirrors the canvas, as `draw_mesh` refuses a part outside its source. Before,
+    a copy drew SDL's guess for such a part (a smeared edge texel, or the part clipped and
+    stretched) and a mesh could not match it.
   - **O3 is closed with no new API.** The same effect in each world layer's style warps
     them alike, one mesh per layer. One warp over the layers together is a compositor that
     `compose()`s them into one texture and draws it through the effect.

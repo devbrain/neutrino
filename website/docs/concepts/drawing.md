@@ -766,7 +766,7 @@ class level_scene : public neutrino::base_scene {
 
 ### Layer style
 
-`layer_style` says how a layer is drawn when the scene's layers are combined: `blend`, `opacity` (which fades colour as well as alpha), `tint`, `offset` (screen shake), a per-axis `scale` and `rotation_degrees` about an optional `pivot` (unset: the centre), `flip`, `source` (only part of the layer) and `destination` (where it lands). Positions and sizes are in render units; `source` is in the layer's own pixels for a layer with its own `size`.
+`layer_style` says how a layer is drawn when the scene's layers are combined: `blend`, `opacity` (which fades colour as well as alpha), `tint`, `offset` (screen shake), a per-axis `scale` and `rotation_degrees` about an optional `pivot` (unset: the centre), `flip`, `source` (only part of the layer) and `destination` (where it lands). Positions and sizes are in render units; `source` is in the layer's own pixels for a layer with its own `size`, and must have area and lie inside the layer, or the scene's frame fails.
 
 Give it at declaration as `layer_settings::style`, and change it at any time — in `fixed_update()`, in `render()` — through `style_of(id)`: the compositor reads it after `render()`. Animating it frame by frame is how a layer fades, shakes or turns; nothing is redrawn into the layer.
 

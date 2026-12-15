@@ -26,6 +26,7 @@
 #include <source_location>
 #include <span>
 #include <string>
+#include <utility>
 
 #include "video/draw_failures.hh"
 
@@ -194,6 +195,22 @@ namespace neutrino::detail::drawing {
     // The tint as a vertex colour, for the textured-geometry paths (painter.md §2.13): on a
     // premultiplied source the tint's alpha scales its colour too.
     [[nodiscard]] sdlpp::fcolor vertex_tint(const color& tint, alpha_mode mode) noexcept;
+
+    // The renderer's texture address mode is shared state, read by every geometry draw;
+    // SDL's default, automatic, repeats where a uv leaves 0..1. Set for one draw, and the
+    // mode found is put back.
+    class address_mode_scope {
+        public:
+            address_mode_scope(sdlpp::renderer& renderer, sdlpp::texture_address_mode mode);
+            ~address_mode_scope();
+
+            address_mode_scope(const address_mode_scope&) = delete;
+            address_mode_scope& operator=(const address_mode_scope&) = delete;
+
+        private:
+            sdlpp::renderer& m_renderer;
+            std::pair <sdlpp::texture_address_mode, sdlpp::texture_address_mode> m_found;
+    };
 
     // Tint is per-texture state in SDL: apply it around one draw and put the neutral value
     // back, so a texture always rests at white / opaque. A white tint touches nothing.
