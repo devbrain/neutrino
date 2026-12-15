@@ -658,21 +658,19 @@ set_compositor([&](composition& c) {
 });
 ```
 
-**Wrapping the current compositor.** A transition does not need to know how the game
-composes its frame. It wraps whatever compositor is current, the default or the game's own,
-and puts it back when it ends:
+**Wrapping the current compositor.** A compositor can wrap whatever compositor is
+current, the default or the game's own, without knowing how the game composes its frame:
 
 ```cpp
-// a Doom melt (§6.1): the new scene composed as usual, columns of the old scene's
-// canvas (kept until the melt ends, §5.6) falling over it
-const compositor scene = next.get_compositor();      // next: the scene coming in
-next.set_compositor([scene, &melt](composition& c) {
-    scene(c);
-    melt.draw();
+const compositor scene = get_compositor();
+set_compositor([scene](composition& c) {
+    scene(c);            // the frame, composed as the game composes it
+    draw_vignette();     // something over all of it
 });
-// when the melt ends:
-next.set_compositor(scene);
 ```
+
+Transitions were first meant to be drawn this way. Since R61 the engine draws a transition
+over the new scene itself, and a scene's compositor stays the game's.
 
 The compositor belongs to the scene, with its layers (R18; was O10). Today's
 `world_compositor` (the world's layer order) becomes declared layers in RM2 (§10), so the
@@ -695,7 +693,7 @@ Rendering into a texture is `texture::compose()` / `bind()`, as today:
 | a picture used many times or in several scenes | a texture made once with `compose()`; it can be drawn anywhere, any number of times, through any mesh |
 
 A HUD needs no texture of its own: it is an on-demand layer of its scene. A scene
-transition needs none either: the old scene's canvas is its last frame (§5.6).
+transition has one while it runs, the old picture (R61).
 
 ```cpp
 auto board = texture::create({256, 256}, texture_access::target);
@@ -740,9 +738,9 @@ nothing else is needed.
   ENFORCE error: the painter knows which scene is being rendered.
 - **The compositor goes with the layers.** The scene that declared the water layer is the
   one that knows to draw the reflection.
-- **Transitions need no capture** (was O6). The old scene's canvas is its last frame; the
-  scene manager keeps it until the transition ends, and a wrapping compositor (§5.4.4) draws
-  it with the new scene.
+- **Transitions** (was O6; R61). The old picture is the window's last frame before the
+  change, drawn again into a texture of its own; the transition draws it over the new
+  scene until it ends.
 - **A scene with no declared layers** draws straight onto its canvas (R23). Existing
   scenes draw unchanged.
 - **Simplex is not a special case.** `application_adapter::create_initial_scene()` already
@@ -769,7 +767,8 @@ included, is made on the application's renderer; `adopt` rejects one made on ano
   undefined contents are never shown.
 - **Destroying a handle gives the texture back to the pool.** A scene's handles die with
   its context when it leaves the stack; pushing and popping a pause menu allocates nothing
-  after the first time. A transition keeps the old canvas by moving its handle out.
+  after the first time. A transition's old picture is a pooled texture of its own, given back
+  when the transition ends (R61).
 - **`needs_redraw()` / `mark_drawn()`.** A handle that needs a redraw holds only its clear
   colour. The allocator sets the flag (acquire, resize, resets); the painter calls
   `mark_drawn()` at the end of a frame on every handle drawn on in it. `needs_redraw(id)`
@@ -994,7 +993,7 @@ whole grid of vertices, and the scene owns their values.
 | deformed picture | waving flag, 3-D card flip | `draw_mesh` on an atlas picture |
 | whole-layer transform / deformation | brix board rotation, underwater wobble, screen shake | the layer's style (§5.4.2), or a `compose()`d texture drawn through a mesh |
 | part of a layer | heat haze over a fire, a ripple | a mesh over a sub-rect of the layer's texture, drawn by a compositor (§5.4.4) |
-| transition over the finished picture | Doom melt, crossfade, wipe | the old scene's canvas, kept until the transition ends, drawn with the new scene by a wrapping compositor (§5.4.4, §5.6) |
+| transition over the finished picture | Doom melt, crossfade, wipe | the window's last frame before the change, drawn over the new scene by a transition given to the stack call (R61) |
 | colour cycling | water, lava, a fade of indexed art | a palette shared by indexed atlas pages (§6.2) |
 | many short-lived quads | particles, sparks (none in tree yet) | producer drawing quads |
 | per-pixel shader effect | distortion, bloom, lighting | needs a GPU backend (§12) |
@@ -1005,7 +1004,8 @@ frame's texture moved down. It cannot be one grid mesh, because neighbouring col
 share vertices and shear instead of separating. It is N quads with a source rect each,
 which is why a quad's source may be a texture and a rect (§3.2).
 
-One effect over several layers — wobble every world layer but not the HUD — is open (O3).
+One effect over several layers — wobble every world layer but not the HUD — is the same
+effect in each layer's style, or a compositor drawing them together through it (R61, O3).
 
 ### 6.2 Palette animation
 
@@ -1555,7 +1555,9 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
 - **R21** — superseded by R28 (top-level scenes through a `stays_on_top` flag). The mouse
   cursor is not a scene: SDL's hardware cursor (§5.7).
 - **R22 — `below()`.** A compositor reads the canvases of the scenes below, never their
-  layers; the old scene's canvas serves transitions (resolves O6) (§5.6).
+  layers; the old scene's canvas serves transitions (resolves O6) (§5.6). Amended
+  2026-12-15 by R61: a transition's old picture is the window's last frame, drawn again at
+  the change, not the old scene's canvas.
 - **R23 — The canvas is the result, not a layer.** `declare_layer` says which layers exist
   and their default order; `push_layer` / `pop_layer` say where drawing goes; the
   compositor decides the final z-order. Without declared layers draw calls go onto the
@@ -1736,7 +1738,8 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     to show it.
   - **Lifetime:** the base layer's texture is cleared or resized only at the scene's next
     frame, after the copy into the window. A transition that keeps an old scene's last
-    frame keeps the scene, not only its canvas.
+    frame keeps the scene, not only its canvas. (Moot since R61: the old picture is drawn
+    again into a texture of its own.)
   - **A scene not rendered in a frame**, hidden under one with `hides_below`, gives its
     every-frame canvas's texture back to the pool at the end of that frame and takes one
     again when it is next drawn. An on-demand canvas keeps its texture: its contents are
@@ -2578,6 +2581,87 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     whole grid;
   - effects that move positions only, as Simplex's, or positions and colours.
 
+- **R61 — Layer effects and transitions** (2026-12-15; RM5, painter.md §2.19).
+  - **Layer effects are style fields.** `layer_style` gains `effects`, an ordered list of
+    R60's `mesh_effect`s, and `grid`. With effects, the layer is combined through a mesh:
+    the grid is laid where the flat style puts the layer (its `source` part, on its
+    `destination` or in place, flipped, scaled and turned about the pivot, moved by the
+    offset), the effects run on it in order, in render units, and it is drawn as
+    `draw_mesh` draws a texture, with `tint × opacity` as every corner's starting colour,
+    the style's blend, and the texture clamped. With no effects the layer is one quad, as
+    before, pixel for pixel. `draw_layer(id, settings)` takes them too.
+  - **The grid**, unset, is sized from the layer: ⌈9 × √(L / 128)⌉ cells each way and at
+    least 9, L the larger side of the rectangle the flat style gives, in render units. That
+    keeps the user's measure for `draw_mesh`'s default (RM4: a picture turned any way
+    strays under half a render unit) at any size: 21 × 21 for a layer 640 units wide. Set,
+    it is used as given, 1 to 256 each way.
+  - **The effects in a style are values the scene owns** (R60): it changes them through
+    `style_of(id)` in `fixed_update`, by setting the list again or through `std::ref` to an
+    effect it keeps as a member.
+  - **O3 is closed with no new API.** The same effect in each world layer's style warps
+    them alike, one mesh per layer. One warp over the layers together is a compositor that
+    `compose()`s them into one texture and draws it through the effect.
+  - **Transitions are given to the stack calls:** `push_scene(next, t)`,
+    `replace_scene(next, t)` and `pop_scene(t)`. `pin_scene` and `unpin_scene` take none;
+    the pinned scene takes no part in a transition and is drawn above it.
+  - **A transition is a value**, as an effect is. The built-ins have named fields. A game's
+    own is any movable type with `update(sim_duration)`, `draw(const transition_frame&)
+    const` and `finished() const`, held type-erased and move-only in `transition`.
+  - **The old picture is the window's last frame**, the pinned scene excepted: at the
+    change, before it is made, the visible scenes are drawn again into a texture of the
+    render area at the window's pixel size, as `screenshot()` draws them (R46). It is freed
+    when the transition ends. This amends R22: the old scene's canvas alone would melt an
+    overlay without what it covered.
+  - **The change is made at once.** A replaced or popped scene exits as it would without a
+    transition; only its picture stays. The new scene (pushed, replacing, or uncovered by
+    the pop) is entered and drawn every frame but held: no `fixed_update` and no input
+    (events, the snapshot, its UIs') until the transition ends. By R29's rule it gets
+    `on_pause` right after `on_enter` (uncovered by a pop, it is not resumed), and
+    `on_resume` at the end. Global actions and the pinned scene run as always.
+  - **Its time is the fixed steps.** `update(dt)` runs once per fixed step, before the
+    scenes', unless a pausing pinned scene stops the stack; then it stops too. `finished()`
+    is read after each update; true ends the transition: the old picture is freed, the new
+    scene resumed, and it takes input from the next step.
+  - **It draws over the new scene.** Every frame, after the new scene's `render()` and
+    compositor, `draw()` is called with the old picture, onto the new scene's canvas (or
+    into the window, where that scene draws straight there, R44), before any scene above
+    it and the pinned scene. The engine does this itself; `get_compositor()` and
+    `set_compositor()` stay the game's.
+  - **A change while one runs** ends it first. The new change's old picture is taken with
+    the running transition drawn, as the screen shows it; the running transition then
+    ends, its scene resumed, and the change is made, with its own transition or none.
+    Nothing queues and nothing is refused. A change that leaves no scene drops its
+    transition.
+  - **The built-ins:** `melt` (Doom's: columns falling after random delays, each within one
+    step of its neighbour's, with Doom's acceleration), `crossfade`, `fade_through` (the old
+    picture to a colour, then the colour to the new scene), `wipe` (an edge moving across
+    uncovers the new scene; the old picture stays still) and `slide` (the old picture slides
+    out, uncovering the new scene). The timed ones are linear in time.
+  - **A transition that throws ends the application** (R57), as any game code.
+
+  *Why:* a layer turned or wobbled every frame is a style setting, as a shake or a fade is,
+  so brix's board rotation needs no code; the flat style first keeps a layer where it is
+  and lets the effects bend it there, with R60's rules unchanged (anchors on the current
+  box). Transitions as values read as effects do and keep the call short. The window's last
+  frame is what the player saw, whatever the scenes were. Holding the new scene is Doom's
+  wipe: the game starts when the melt has finished, not under it. One rule for every change,
+  overlap included, leaves nothing to queue.
+
+  *Considered:*
+  - effects only in compositors, as tutorial 15's haze: brix's board rotation would need a
+    compositor;
+  - the effects before the flat style (bent in place, then moved);
+  - a fixed 9 × 9 for layers: a layer 640 units wide, turned, strays about 2 units;
+  - layer groups for O3: a new concept and a pooled texture per group;
+  - the pieces only (the old picture handed to the new scene, which wraps its own
+    compositor and says when it ends), or both the pieces and the transition object;
+  - transitions as classes derived from a base, held by `std::unique_ptr`;
+  - the old scene's canvas as the old picture (R22), the old scene kept alive until the
+    end (R41's note);
+  - the new scene running under the transition, or a flag on the transition choosing;
+  - a change during a transition queued, or refused;
+  - easing: linear only for now; a field can be added later without breaking code.
+
 **Proposed, not yet agreed:**
 
 - **R7** — superseded by R37: the free functions draw with the one painter; there is no
@@ -2617,16 +2701,17 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
 
 - **O1 — Layers per scene or per application.** Resolved 2026-11-10: per scene (R18).
 - **O2 — `push_state` / `pop_state`.** Resolved 2026-11-10: yes (R24).
-- **O3 — One effect over several layers** (wobble the world, not the HUD): the same effect
-  on each layer, layer groups, or a compositor that `compose()`s those layers' textures
-  into one texture and draws it through the effect.
+- **O3 — One effect over several layers** (wobble the world, not the HUD). Closed
+  2026-12-15 by R61, with no new API: the same effect in each layer's style, or a
+  compositor that `compose()`s those layers into one texture and draws it through the
+  effect.
 - **O4 — Where a layer's transform is applied:** the painter applies camera × parallax ×
   zoom to every call on a camera layer, or producers keep applying it (`world_renderer`,
   `sprite_batch`, as today).
 - **O5 — Explicit painters.** Closed 2026-11-17 by R37: there are none; rendering into a
   texture is `compose()`.
 - **O6 — Transitions.** Resolved 2026-11-10: the old scene's canvas is its last frame
-  (R22).
+  (R22). Amended 2026-12-15 by R61: the window's last frame.
 - **O7 — Layer resolution:** settled for layers without a size of their own and for the
   canvas (R42: the target's pixel size and logical presentation). Open for a layer with
   its own `size`: whether render space maps onto its pixels, and how pixel snapping
@@ -2747,7 +2832,12 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
 - **RM5 — Layer effects and transitions.** Composite `effects` applied when combined;
   effects on part of a layer; transitions as wrapping compositors over the old scene's
   canvas, which the scene manager keeps until the transition ends. Exit: brix-style board
-  rotation with no readback; a Doom-style melt between two scenes.
+  rotation with no readback; a Doom-style melt between two scenes. *Designed 2026-12-15*
+  (R61; painter.md §2.19 and RM5): effects and a grid in the layer style, after the flat
+  style; O3 closed with no new API; transitions as values given to push, replace and pop,
+  drawn by the engine over the held new scene with the window's last frame; melt,
+  crossfade, fade through a colour, wipe and slide built in; the exit adds drawing
+  tutorial 16.
 - **RM6 — Atlas lifetime and device reset.** Handlers for the three render events; the
   events call the texture allocator's `on_targets_reset()` / `on_device_reset()`, so
   on-demand layers and canvases need a redraw; atlases rebuilt by their producers and game
