@@ -76,7 +76,9 @@ namespace neutrino {
         /// @brief Only this part of the layer. In render units for a layer without a size of
         ///        its own, like everything drawn into it; in its own pixels for a layer with one.
         ///        Unset: all of it. ENFORCE when the layer is combined: it has area and lies
-        ///        inside the layer.
+        ///        inside the layer; for one without a size of its own, inside the render area
+        ///        and on the part of it the target holds (an overscan or an integer scale can
+        ///        cut some off).
         std::optional <rect> source;
         /// @brief Where the layer, or its @ref source part, lands: stretched onto this
         ///        rectangle. Unset: in place — a layer that mirrors the canvas lands on the same

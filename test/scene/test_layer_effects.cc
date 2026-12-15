@@ -141,6 +141,16 @@ namespace {
             mgr.render();
             return out.to_image();
         }
+
+        // The frame with the target presented as @p units render units, read back with the
+        // presentation off: the target's own pixels, bars and all.
+        image frame_presented(dim units, sdlpp::logical_presentation mode) {
+            out.fill(colors::black);
+            REQUIRE(get_renderer().set_logical_presentation(units.width, units.height, mode));
+            mgr.render();
+            REQUIRE(get_renderer().set_logical_presentation(0, 0, sdlpp::logical_presentation::disabled));
+            return out.to_image();
+        }
     };
 
     // What an effect was given: the grid's size and its corners, as they were.
@@ -261,6 +271,85 @@ TEST_SUITE("neutrino::layer effects") {
         check_corner(s.at(0, 0), 0, 0, 0, 0.25f);
         check_corner(s.at(s.cols, 0), 16, 0, 1, 0.25f);
         check_corner(s.at(0, s.rows), 0, 8, 0, 0.75f);
+    }
+
+    TEST_CASE("under an overscan or an integer scale the grid covers the part of the render area the layer holds") {
+        // A layer that mirrors the target holds only the pixels the target shows.
+        const auto first_corners = [](int units_w, int units_h, sdlpp::logical_presentation mode) {
+            fixture f;
+            seen s;
+            const layer_id a = f.scene->add();
+            f.scene->style(a).effects = {record(s)};
+            f.scene->draw = [&] { paint(a, rect{0, 0, units_w, units_h}, RED); };
+            (void) f.frame_presented(dim{units_w, units_h}, mode);
+            REQUIRE(s.calls == 1);
+            return s;
+        };
+        SUBCASE("an overscan: 16 × 8 units, four pixels each, of which columns 4 to 12 are shown") {
+            const seen s = first_corners(16, 8, sdlpp::logical_presentation::overscan);
+            check_corner(s.at(0, 0), 4, 0, 0, 0);
+            check_corner(s.at(s.cols, 0), 12, 0, 1, 0);
+            check_corner(s.at(0, s.rows), 4, 8, 0, 1);
+        }
+        SUBCASE("an integer scale on a smaller target: 64 × 64 units at 1:1, of which 16 to 48 are shown") {
+            const seen s = first_corners(64, 64, sdlpp::logical_presentation::integer_scale);
+            check_corner(s.at(0, 0), 16, 16, 0, 0);
+            check_corner(s.at(s.cols, 0), 48, 16, 1, 0);
+            check_corner(s.at(0, s.rows), 16, 48, 0, 1);
+        }
+    }
+
+    TEST_CASE("under an overscan or an integer scale, an effect that changes nothing draws the quad's pixels") {
+        // Red then green, split off the middle of the part shown, so the picture squeezed into
+        // part of its place looks different: drawn whole, scaled, turned, or stretched onto a
+        // destination.
+        const auto same = [](int units_w, int units_h, sdlpp::logical_presentation mode, layer_style style) {
+            fixture f;
+            const layer_id a = f.scene->add();
+            const int split = units_w * 7 / 16;
+            f.scene->draw = [&] {
+                paint(a, rect{0, 0, split, units_h}, RED);
+                paint(a, rect{split, 0, units_w - split, units_h}, GREEN);
+            };
+            f.scene->style(a) = style;
+            const image quad = f.frame_presented(dim{units_w, units_h}, mode);
+            style.effects = {[](mesh_grid&) {}};
+            style.grid = grid_size{4, 4};
+            f.scene->style(a) = style;
+            CHECK(differing(quad, f.frame_presented(dim{units_w, units_h}, mode)) == 0);
+        };
+        constexpr auto overscan = sdlpp::logical_presentation::overscan;
+        SUBCASE("an overscan, scaled") { same(16, 8, overscan, {.scale = 0.5f}); }
+        SUBCASE("an overscan, scaled and turned a half turn") {
+            same(16, 8, overscan, {.scale = 0.5f, .rotation_degrees = 180.0f});
+        }
+        SUBCASE("an overscan, stretched onto a destination") {
+            same(16, 8, overscan, {.destination = rect{6, 2, 4, 4}});
+        }
+        SUBCASE("an integer scale on a smaller target, scaled") {
+            same(64, 64, sdlpp::logical_presentation::integer_scale, {.scale = 0.5f});
+        }
+    }
+
+    TEST_CASE("under an overscan a layer's picture on a destination is the part it holds: the mouse maps through it") {
+        // 16 × 8 units over 32 × 32 pixels, four each: the render area reaches 16 pixels past
+        // either side.
+        detail::pixel_mapping px;
+        px.area = {-16.0f, 0.0f, 64.0f, 32.0f};
+        px.scale_x = 4.0f;
+        px.scale_y = 4.0f;
+        px.units = dim{16, 8};
+        const auto placed = detail::place_composited(dim{side, side}, {.destination = rect{6, 2, 4, 4}},
+                                                     detail::in_place::mirrored, px);
+        REQUIRE(placed.has_value());
+        CHECK(placed->part.x == 0.0f);
+        CHECK(placed->part.y == 0.0f);
+        CHECK(placed->part.w == static_cast <float>(side));
+        CHECK(placed->part.h == static_cast <float>(side));
+        // The destination's top-left, pixel (8, 8), shows the texture's.
+        const fpoint top_left = detail::texture_point(*placed, fpoint{8.0f, 8.0f});
+        CHECK(top_left.x == doctest::Approx(0.0f));
+        CHECK(top_left.y == doctest::Approx(0.0f));
     }
 
     TEST_CASE("an unset grid is sized from the layer's larger side; a set one is used as given") {
@@ -406,40 +495,47 @@ TEST_SUITE("neutrino::layer effects") {
 
     TEST_CASE("a source with no area, or not inside the layer, fails the frame, with effects or without") {
         // The frame with @p style on a layer of @p size (none: one that mirrors the target),
-        // under @p units render units over the 32-pixel target (none: no presentation).
-        const auto combine = [](std::optional <dim> size, layer_style style, std::optional <dim> units) {
+        // under @p units render units over the 32-pixel target (none: no presentation),
+        // presented as @p mode.
+        using presentation = sdlpp::logical_presentation;
+        const auto combine = [](std::optional <dim> size, layer_style style, std::optional <dim> units,
+                                presentation mode) {
             fixture f;
             const layer_id a = f.scene->add({.size = size});
             f.scene->style(a) = std::move(style);
             f.scene->draw = [&] { paint(a, rect{0, 0, 4, 4}, RED); };
             if (units) {
-                REQUIRE(get_renderer().set_logical_presentation(units->width, units->height,
-                                                                sdlpp::logical_presentation::letterbox));
+                REQUIRE(get_renderer().set_logical_presentation(units->width, units->height, mode));
             }
             struct presentation_off {
                 ~presentation_off() {
                     (void) get_renderer().set_logical_presentation(0, 0, sdlpp::logical_presentation::disabled);
                 }
             } const off;
-            (void) f.frame();
+            f.mgr.render();                    // drawn only: the check is in the drawing
         };
         const std::vector <mesh_effect> none;
         const std::vector <mesh_effect> one{[](mesh_grid&) {}};
         for (const auto& effects : {none, one}) {
             CAPTURE(effects.size());
-            const auto refused = [&](std::optional <dim> size, rect source, std::optional <dim> units = {}) {
+            const auto refused = [&](std::optional <dim> size, rect source, std::optional <dim> units = {},
+                                     presentation mode = presentation::letterbox) {
                 CAPTURE(source.x);
                 CAPTURE(source.y);
                 CAPTURE(source.w);
                 CAPTURE(source.h);
                 CHECK_THROWS_WITH(combine(size, {.source = source, .destination = rect{0, 0, 16, 16}, .effects = effects},
-                                          units),
+                                          units, mode),
                                   doctest::Contains("a layer's source part"));
             };
-            const auto taken = [&](std::optional <dim> size, rect source, std::optional <dim> units = {}) {
+            const auto taken = [&](std::optional <dim> size, rect source, std::optional <dim> units = {},
+                                   presentation mode = presentation::letterbox) {
+                CAPTURE(source.x);
+                CAPTURE(source.y);
                 CAPTURE(source.w);
+                CAPTURE(source.h);
                 CHECK_NOTHROW(combine(size, {.source = source, .destination = rect{0, 0, 16, 16}, .effects = effects},
-                                      units));
+                                      units, mode));
             };
             refused(std::nullopt, rect{0, 0, 0, 8});
             refused(std::nullopt, rect{0, 0, 8, 0});
@@ -454,6 +550,21 @@ TEST_SUITE("neutrino::layer effects") {
             taken(std::nullopt, rect{0, 0, 16, 8}, dim{16, 8});
             refused(std::nullopt, rect{0, 0, 17, 8}, dim{16, 8});
             refused(std::nullopt, rect{0, 1, 16, 8}, dim{16, 8});
+            // Under an overscan or an integer scale it holds only the part the target shows:
+            // of 16 × 8 units, four pixels each, columns 4 to 12; of 64 × 64 at 1:1, 16 to 48
+            // each way; of 9 × 3 at 32 / 3 pixels each, columns 3 to 6, and column 5's right
+            // edge exactly on the texture's, which float pixels would put past it.
+            taken(std::nullopt, rect{4, 0, 8, 8}, dim{16, 8}, presentation::overscan);
+            refused(std::nullopt, rect{3, 0, 8, 8}, dim{16, 8}, presentation::overscan);
+            refused(std::nullopt, rect{4, 0, 9, 8}, dim{16, 8}, presentation::overscan);
+            refused(std::nullopt, rect{0, 0, 4, 8}, dim{16, 8}, presentation::overscan);
+            taken(std::nullopt, rect{16, 16, 32, 32}, dim{64, 64}, presentation::integer_scale);
+            refused(std::nullopt, rect{15, 16, 4, 4}, dim{64, 64}, presentation::integer_scale);
+            refused(std::nullopt, rect{16, 16, 4, 33}, dim{64, 64}, presentation::integer_scale);
+            taken(std::nullopt, rect{3, 0, 3, 3}, dim{9, 3}, presentation::overscan);
+            taken(std::nullopt, rect{5, 0, 1, 3}, dim{9, 3}, presentation::overscan);
+            refused(std::nullopt, rect{2, 0, 4, 3}, dim{9, 3}, presentation::overscan);
+            refused(std::nullopt, rect{3, 0, 4, 3}, dim{9, 3}, presentation::overscan);
         }
     }
 

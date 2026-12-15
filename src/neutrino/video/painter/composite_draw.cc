@@ -45,6 +45,37 @@ namespace neutrino::detail {
 
         constexpr int max_cells = 256; // each way, as draw_mesh()'s
 
+        // The pixels of a texture of @p size that mirrors the target that hold the render
+        // area: the area itself inside letterbox bars, all of the texture where the area
+        // reaches past the target (an overscan, or an integer scale on a smaller target), whose
+        // texture holds only the part shown. Empty if they miss.
+        [[nodiscard]] sdlpp::rect <float> held_area(dim size, const pixel_mapping& px) noexcept { // sdlpp-ok: internal
+            const float x0 = std::max(px.area.x, 0.0f);
+            const float y0 = std::max(px.area.y, 0.0f);
+            const float x1 = std::min(px.area.x + px.area.w, static_cast <float>(size.width));
+            const float y1 = std::min(px.area.y + px.area.h, static_cast <float>(size.height));
+            return {x0, y0, std::max(x1 - x0, 0.0f), std::max(y1 - y0, 0.0f)};
+        }
+
+        // Whether @p r, in render units, lies on a texture of @p size that mirrors the target:
+        // inside the render area, and on the pixels the texture holds (held_area()). Its edges
+        // are turned into pixels in doubles, multiplied before divided, so an edge exactly on
+        // the texture's is judged exactly.
+        [[nodiscard]] bool on_mirrored_texture(const rect& r, dim size, const pixel_mapping& px) noexcept {
+            if (r.x < 0 || r.y < 0 || std::int64_t{r.x} + r.w > px.units.width
+                || std::int64_t{r.y} + r.h > px.units.height) {
+                return false;
+            }
+            const auto pixel = [](float area_at, float area_side, int units, std::int64_t at) {
+                return static_cast <double>(area_at)
+                       + static_cast <double>(at) * static_cast <double>(area_side) / units;
+            };
+            return pixel(px.area.x, px.area.w, px.units.width, r.x) >= 0.0
+                   && pixel(px.area.x, px.area.w, px.units.width, std::int64_t{r.x} + r.w) <= size.width
+                   && pixel(px.area.y, px.area.h, px.units.height, r.y) >= 0.0
+                   && pixel(px.area.y, px.area.h, px.units.height, std::int64_t{r.y} + r.h) <= size.height;
+        }
+
         [[nodiscard]] bool valid_grid(grid_size g) noexcept {
             return g.cols >= 1 && g.cols <= max_cells && g.rows >= 1 && g.rows <= max_cells;
         }
@@ -250,13 +281,20 @@ namespace neutrino::detail {
         }
         if (s.source) {
             // In the units it is given in: the render area's for a texture that mirrors the
-            // target, the texture's own pixels otherwise.
+            // target, of which it holds only the part shown; the texture's own pixels
+            // otherwise.
             const rect& r = *s.source;
-            const dim layer = where == in_place::mirrored ? px.units : size;
-            ENFORCE(r.w > 0 && r.h > 0 && r.x >= 0 && r.y >= 0 && std::int64_t{r.x} + r.w <= layer.width
-                    && std::int64_t{r.y} + r.h <= layer.height,
-                    "a layer's source part", r.x, r.y, r.w, r.h, "is not inside the", layer.width, "x", layer.height,
-                    "layer, or has no area");
+            const bool has_area = r.w > 0 && r.h > 0;
+            if (where == in_place::mirrored) {
+                ENFORCE(has_area && on_mirrored_texture(r, size, px), "a layer's source part", r.x, r.y, r.w, r.h,
+                        "is not on the part of the", px.units.width, "x", px.units.height,
+                        "render area that the layer holds, or has no area");
+            } else {
+                ENFORCE(has_area && r.x >= 0 && r.y >= 0 && std::int64_t{r.x} + r.w <= size.width
+                        && std::int64_t{r.y} + r.h <= size.height,
+                        "a layer's source part", r.x, r.y, r.w, r.h, "is not inside the", size.width, "x", size.height,
+                        "layer, or has no area");
+            }
         }
         using frect = sdlpp::rect <float>; // sdlpp-ok: internal
         composite_placement placed;
@@ -270,8 +308,12 @@ namespace neutrino::detail {
                                 : frect{static_cast <float>(r.x), static_cast <float>(r.y),
                                         static_cast <float>(r.w), static_cast <float>(r.h)};
         } else if (s.destination && where == in_place::mirrored) {
-            // Stretched onto a destination: the picture, not the letterbox bars around it.
-            placed.source = px.area;
+            // Stretched onto a destination: the picture the texture holds, not the letterbox
+            // bars around it, nor what an overscan cuts off.
+            placed.source = held_area(size, px);
+            if (placed.source->w <= 0.0f || placed.source->h <= 0.0f) {
+                return std::nullopt;
+            }
         }
         placed.part = placed.source.value_or(frect{0.0f, 0.0f, static_cast <float>(size.width),
                                                    static_cast <float>(size.height)});
@@ -376,10 +418,13 @@ namespace neutrino::detail {
         }
         if (!s.effects.empty()) {
             // A texture that mirrors the target, drawn whole, is placed as the render area it
-            // shows (its pivot too): the grid covers that, not the bars around it.
+            // shows (its pivot too): the grid covers the part of it the texture holds, not the
+            // bars around it.
             const bool whole_mirrored = !s.source && !s.destination && where == in_place::mirrored;
-            draw_through_effects(t, s, *placed, whole_mirrored ? space.mapping().area : placed->part,
-                                 space.mapping());
+            const auto grid_part = whole_mirrored ? held_area(t.size(), space.mapping()) : placed->part;
+            if (grid_part.w > 0.0f && grid_part.h > 0.0f) {
+                draw_through_effects(t, s, *placed, grid_part, space.mapping());
+            }
             return;
         }
         if (!apply_style_modulation(t, s)) {

@@ -146,8 +146,9 @@ namespace neutrino::detail {
      * @brief Where draw_composited() puts a texture of @p size drawn with @p s through @p px;
      *        nothing for an empty texture or one that a scale of 0 makes vanish. The rules
      *        are draw_composited()'s. ENFORCE: validate_style(); a @c source with area,
-     *        inside the texture: inside the render area, in render units, for a texture
-     *        that mirrors the target.
+     *        inside the texture: for a texture that mirrors the target, in render units,
+     *        inside the render area and on the part of it the texture holds (all of it but
+     *        what an overscan or an integer scale cuts off).
      */
     [[nodiscard]] std::optional <composite_placement> place_composited(dim size, const layer_style& s,
                                                                        in_place where,
@@ -172,12 +173,13 @@ namespace neutrino::detail {
      *
      * @c source is in render units for a texture that mirrors the target, in its own pixels
      * otherwise; unset, all of it, or, stretched onto a @c destination, the render area of a
-     * texture that mirrors the target. The rectangle it is drawn onto is @c destination, or,
+     * texture that mirrors the target, as far as the texture holds it. The rectangle it is drawn onto is @c destination, or,
      * unset, where @p where says: its @c source part, or all of it, in place. It is then flipped, scaled and rotated
      * about the pivot, measured from that rectangle — from the render area for a texture that
      * mirrors the target drawn whole — and moved by the offset, with
      * apply_style_modulation(). With effects (painter.md §2.19), a grid is laid over that
-     * part — over the render area for a texture that mirrors the target drawn whole — where
+     * part — over the render area for a texture that mirrors the target drawn whole, as far
+     * as the texture holds it — where
      * those settings put its points, in render units, run through the effects and drawn as
      * draw_mesh() draws a texture: every corner tint × opacity, the blend composite_blend()'s,
      * the texture clamped. A scale of 0 draws nothing and runs no effect. A draw SDL refuses

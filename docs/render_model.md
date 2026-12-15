@@ -1801,7 +1801,8 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
       where it was in the layer.
     - *Set:* the layer, or its `source` part, is stretched onto it, as `draw_texture(t,
       dst, params)` does. A layer that mirrors the canvas, without a `source`, gives its
-      picture, the render area, not the letterbox bars around it. Brix's plasma behind the options menu is a layer one texel per
+      picture, the render area, not the letterbox bars around it, as far as the target
+      holds it (an overscan cuts some off; RM5 step 1's review). Brix's plasma behind the options menu is a layer one texel per
       4×4 cell, with `destination` the board rectangle (§7.1).
   - **Transform order:** flip, then scale and rotation about the pivot, then the offset.
   - **Fields in RM1:** blend, opacity, tint, offset, scale, rotation, pivot, flip, source,
@@ -2762,7 +2763,7 @@ Text decisions T1–T4 are in §9.7; facade decisions F1–F8 in §9.3.
 
 SDL_Renderer gives textured triangles, per-vertex colour, blend modes (including additive
 and custom) and render targets — enough for every case in §7 and every mesh effect in §6.
-Per-pixel effects (distortion, bloom, lighting) need shaders. The build uses SDL 3.4.0,
+Per-pixel effects (distortion, bloom, lighting) need shaders. The build uses SDL 3.4.22,
 which offers two routes; both change only the internals (§4):
 
 | Route | Gains | Costs |

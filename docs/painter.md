@@ -480,7 +480,8 @@ style_of(m_board).effects = {rotate_3d{.yaw = m_angle}};
   the same pixels, a layer with its own `size` is stretched over the render area (not the
   letterbox bars). A `source` part stays where it was, or is stretched onto `destination`;
   without a `source`, a layer that mirrors the canvas gives `destination` its picture, the
-  render area, not the bars.
+  render area, not the bars, as far as the target holds it (an overscan, or an integer
+  scale on a smaller target, cuts some off).
   Then the layer is flipped, scaled and rotated about the pivot (unset: the rectangle's
   centre), and moved by the offset. A scale of 0 hides it.
 - **Brix's plasma** (render_model.md §7.1) as a layer: one texel per 4×4 cell,
@@ -1379,8 +1380,8 @@ style_of(m_world).effects = {m_wobble};           // or a copy, set again when i
 - **Drawn as `draw_mesh` draws a texture:** every corner starts as `tint × opacity`, the
   blend is the style's (§2.8), and the layer's texture is clamped. With no effects the
   layer is one quad, as before, pixel for pixel.
-- **The grid, unset, is sized from the layer:** ⌈9 × √(L / 128)⌉ cells each way and at
-  least 9, L the larger side of the rectangle the flat style gives, in render units. A
+- **The grid, unset, is sized from the layer:** ⌈9 × √(L / 128)⌉ cells each way, at
+  least 9 and at most 256, L the larger side of the rectangle the flat style gives, in render units. A
   layer turned any way then strays under half a render unit, the measure of
   `draw_mesh`'s default (§2.18): 21 × 21 for a layer 640 units wide. Set, it is used as
   given.
@@ -1399,7 +1400,9 @@ style_of(m_world).effects = {m_wobble};           // or a copy, set again when i
   clicked where the unbent one would be (decided with the user, R61).
 - **Checks,** when the layer is combined: those of `draw_mesh` (a grid outside 1 to 256,
   an empty effect, a corner not finite after the effects), and, with effects or without,
-  a `source` with no area or not inside the layer (decided with the user, R61).
+  a `source` with no area or not inside the layer (decided with the user, R61). For a
+  layer that mirrors the canvas, inside means inside the render area and on the part of
+  it the target holds: an overscan or an integer scale can cut some off.
 
 **Transitions** (`scene/transition.hh`; the built-ins in `scene/transitions.hh`; the calls
 in `scene_transitions.hh`):
@@ -2764,7 +2767,11 @@ and committed on its own:
    (`55c3dac`). Under 3.4.22 a KE test failed now and then: sdlpp's `game_application` kept
    its window past `SDL_Quit()`, and a second start of the same application destroyed its
    new window through the old one's address. It now releases them just before SDL quits
-   (lib_sdlpp `6553986`). The tests also pass on OpenGL.
+   (lib_sdlpp `6553986`). The tests also pass on OpenGL. A second review found that a
+   layer that mirrors the canvas holds only the part of the render area its target shows:
+   under an overscan, or an integer scale on a smaller target, the render area reaches
+   past it. The grid over such a layer drawn whole, its picture stretched onto a
+   destination and the `source` check now keep to the part the texture holds.
 2. *Transitions* — `transition`, `transition_frame`, the three stack calls with one; the old
    picture, the pinned scene excepted; the held new scene (`on_pause` / `on_resume`, no
    updates, no input, its UIs); updates on fixed steps, stopped by a pausing pinned scene;
