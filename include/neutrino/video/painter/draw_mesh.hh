@@ -39,10 +39,12 @@ namespace neutrino {
         struct mesh_grid_access;
     }
 
-    /// @brief How many cells a mesh has across (@ref cols) and down (@ref rows).
+    /// @brief How many cells a mesh has across (@ref cols) and down (@ref rows). The default,
+    ///        9 × 9, is the fewest with which a 128-pixel picture, turned in 3-D any way, strays
+    ///        under half a pixel from its true projection (painter.md §2.18).
     struct grid_size {
-        int cols{8};
-        int rows{8};
+        int cols{9};
+        int rows{9};
         [[nodiscard]] friend constexpr bool operator==(grid_size, grid_size) = default;
     };
 

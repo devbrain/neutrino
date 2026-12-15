@@ -822,7 +822,7 @@ There are no explicit painters (R37). The one painter draws into a texture with
 ```cpp
 auto board = texture::create({256, 256}, texture_access::target);
 board->compose([&] { draw_board(); });             // the free functions draw into board
-draw_mesh(*board, rotate_3d{.yaw = angle});        // onto the scene's current layer (RM4)
+draw_mesh(place, *board, {rotate_3d{.yaw = angle}}); // onto the scene's current layer (RM4)
 ```
 
 | Use | How |
@@ -1198,7 +1198,7 @@ whose corners effects move, recolour or point elsewhere: a waving flag, a card t
 **Drawing** (`draw_mesh.hh`):
 
 ```cpp
-struct grid_size { int cols{8}; int rows{8}; };   // the default is set by RM4's seam test
+struct grid_size { int cols{9}; int rows{9}; };   // the default is RM4's seam test's
 
 struct mesh_params {
     grid_size grid{};                  // unused with no effects (one quad), but checked
@@ -1244,7 +1244,7 @@ One call:
   `fixed_update` (or calls `advance(dt)`) and draws them in `render()`; a paused scene's
   effects stand still. `{m_wave}` copies an effect into the draw's list; `std::ref(m_wave)`
   does not.
-- **The grid** is the caller's: 8×8 suits a picture of ordinary size; a large layer or a
+- **The grid** is the caller's: the default, 9×9, suits a picture of ordinary size; a large layer or a
   wave with several crests needs more along its direction (`{.grid = {2, 32}}`). Between two
   corners an edge is straight; under perspective a cell's two triangles stretch the source
   differently, which shows as a bend along its diagonal unless the cells are small.
@@ -1277,19 +1277,63 @@ One call:
   after the effects.
 
 **The built-in effects** (`mesh_effects.hh`), Simplex's in neutrino's units. Distances are
-render pixels, angles degrees, anchors measured on the shape's current box:
+render pixels, angles degrees, anchors measured on the shape's current box (a fraction of its
+width and height, or `anchor::pixel` render pixels from its top-left corner):
 
 | Effect | Fields | What it does |
 |---|---|---|
 | `wave_horizontal` | `amplitude`, `frequency` (waves down the grid), `phase` (in waves), `speed` (waves a second) | moves each row sideways along a sine; `advance(dt)` moves the phase |
 | `wave_vertical` | the same, across the grid | moves each column up and down |
-| `skew_horizontal` | `angle` | slants the shape about its middle row |
-| `skew_vertical` | `angle` | slants it about its middle column |
-| `perspective` | `top`, `bottom` (fractions of the width) | narrows the rows from top to bottom: a trapezoid |
-| `pinch_punch` | `centre` (anchor), `radius` (fraction of the grid), `amount` | above 0 bulges out, below 0 pinches in |
+| `skew_horizontal` | `angle` (−90..90) | slants the shape about its middle: the vertical edges turn clockwise |
+| `skew_vertical` | `angle` (−90..90) | slants it about its middle: the horizontal edges turn clockwise |
+| `perspective` | `top`, `bottom` (fractions of each row's width) | narrows the rows from top to bottom: a trapezoid |
+| `pinch_punch` | `centre` (anchor), `radius` (fraction of the box), `amount` | above 0 bulges out, below 0 pinches in |
 | `rotate_3d` | `pitch`, `yaw`, `roll` and their `*_speed`, `pivot` (centre), `perspective` (2), `shade` (0) | turns the grid in 3-D and projects it; `advance(dt)`; `shade` darkens the far corners |
 
 A shape turned past 90° shows its mirrored back; a card flip changes pictures at 90°.
+
+- **A default-made effect changes nothing**: no amplitude, no angle, widths kept, no
+  amount, no turn. Each checks its fields when it runs and fails (ENFORCE, naming itself)
+  on one it cannot draw with: a field that is not finite; a skew of 90° or more either
+  way; a negative `radius` or `perspective`; a `shade` outside 0..1. `advance()` fails on a
+  speed or a step that is not finite, and changes nothing then. What the effects work out
+  from finite fields stays finite, however far from 1 they are: the waves' angles and
+  `rotate_3d`'s projection are worked out in double.
+- **The waves** move a row (a column) by `amplitude × sin(2π(frequency × v + phase))`,
+  `v` where the row sits in the grid (`place`), so the wave is laid on the grid, not on
+  the shape the effects before left.
+- **The skews** turn the edges about the middle of the shape's box, clockwise for a
+  positive angle, as rotations are: `skew_horizontal` moves each corner sideways by its
+  height above the middle × tan(angle) (the top right, the bottom left); `skew_vertical`
+  moves it down by its distance right of the middle × tan(angle).
+- **`perspective`** moves each row's corners across, about the row's own middle (halfway
+  between its end corners), scaling their distances from it by `top` at the top row,
+  `bottom` at the bottom and in between along the grid: a row a wave moved keeps its
+  place. Only across: a row an effect before tilted gets steeper, not shorter.
+- **`pinch_punch`** measures a corner's distance from `centre` in the box's width and
+  height; within `radius` it moves the corner away from the centre by a factor of
+  `1 + amount × (1 − distance / radius)²`. A `radius` of 0, or a box with no width or
+  height, changes nothing.
+- **`rotate_3d`** turns about `pivot` by `roll` in the plane, then `yaw` about the
+  vertical axis (above 0 the right side goes away), then `pitch` about the horizontal
+  axis (above 0 the top goes away), and projects from `perspective` × the box's larger
+  side away: a corner `z` further away is drawn `eye / (eye + z)` as large (at most 100
+  times, for one that comes near the eye). A `perspective` of 0 draws it flat. `shade`
+  multiplies the colour (not the alpha) of a corner that went away by
+  `1 − shade × min(z / (larger side / 2), 1)`, so with `shade` 1 one half the larger side
+  away or further is black; corners that came nearer keep theirs.
+- **`advance(dt)`** adds `speed × dt` to a wave's phase, kept within 0..1, and each
+  `*_speed × dt` to its angle, kept within 0..360, so a value advanced for hours keeps
+  its precision. It takes any `std::chrono` duration (`sim_duration` is one).
+- **The default grid, 9 × 9,** is the seam test's (RM4 step 2, decided with the user
+  2026-12-15): the fewest cells with which a turned picture shows no bend. Under a turn
+  each triangle shows the picture affinely, where the true projection is not, and the
+  difference shows as a bend along a cell's diagonal. The test turns a 128-pixel picture
+  every way (pitch and yaw 0..85°, roll 0..90°) at the default perspective and measures,
+  in render pixels, how far a point drawn strays from where the true projection puts the
+  point of the picture it shows: 0.45 with 9 × 9 cells, under half a pixel, and 0.57
+  with 8 × 8 (7 × 7: 0.72, 6 × 6: 0.96; 10 × 10: 0.37). A larger picture needs more
+  cells: the stray grows with the size and falls with the square of the cells.
 
 ```cpp
 wave_horizontal m_wave{.amplitude = 3, .frequency = 1.5f, .speed = 1};
@@ -1939,7 +1983,7 @@ and it maps render units onto the canvas's pixels (R43).
 
 - *Why the blend mode is set every time:* the texture comes from the pool, and its
   previous owner may have left another one on it.
-- `effects` come with RM4.
+- `effects` come with RM5.
 
 **What is checked** (ENFORCE, §2.15): pushing a layer of another stack, or `layer_id{}`;
 `pop` with nothing pushed, or when the bound target is not the layer's; a frame ending
@@ -2204,7 +2248,7 @@ layer when it is combined, and on a whole frame.
 Changes in the port:
 
 - **Subdivide.** `SDL_RenderGeometry` interpolates uv affinely per triangle; a 1×1 quad
-  under `rotate_3d` or `perspective` shows the diagonal seam. A grid (e.g. 8×8) hides it.
+  under `rotate_3d` or `perspective` shows the diagonal seam. A grid (9×9 by default) hides it.
   Plain 2-D rotation, scale and flip stay single quads.
 - **Draw through the painter**, not `sprite_mesh::render(renderer, texture)`.
 - **Resolve against the page.** `layout_rect(atlas, frame)` normalises uv against the whole
@@ -2539,6 +2583,16 @@ R60). Steps, each green and committed on its own:
    effect's corners against the formula, and a pixel test of each read back from a target.
    The seam test finds the grid at which a turned picture shows no bend along a cell's
    diagonal; the default grid is set from it.
+   *Done (2026-12-15):* `mesh_effects.hh`, `mesh_effects.cc`. Tests in
+   `test/video/test_mesh_effects.cc`: each effect's corners against its formula, on the grid
+   as laid and after an effect that moved part of it (anchors, middles and distances on the
+   current box, the waves on the grid); a pixel test of each of the seven; rotate_3d's
+   order, pivot, larger side, its clamp at 100 times and its shade, clamped; advance()
+   wrapping, a vast step and one just below 0; effects as values; every refusal, by its
+   message; values far from 1 drawn finite. The seam test set the default grid to 9 × 9 (the
+   user chose the measure: any turn, in render pixels): 0.45 pixels, 8 × 8 0.57. One
+   independent review; its findings are fixed, each test checked to fail with its code
+   broken.
 3. *Exit* — drawing tutorial 15, "Meshes and effects", in the launcher, and its page: a
    waving flag, a card flip with shading, a lens made with `per_corner`, heat haze over part
    of a layer in a compositor, a brix-style board made with `compose()` and turned with

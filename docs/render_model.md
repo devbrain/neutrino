@@ -966,7 +966,7 @@ whole grid of vertices, and the scene owns their values.
 
 - **Subdivision is required for correctness.** `SDL_RenderGeometry` interpolates uv
   affinely per triangle; a 1×1 quad under `rotate_3d` or `perspective` shows the
-  diagonal-seam warp. A grid (e.g. 8×8) hides it. Plain 2-D rotation/scale/flip needs no
+  diagonal-seam warp. A grid (9×9 by default, RM4) hides it. Plain 2-D rotation/scale/flip needs no
   subdivision — that stays a quad.
 - **Draw through the painter.** `sprite_mesh::render(renderer, texture)` renders directly;
   in neutrino the mesh and effects are public and drawing goes to the current layer.
@@ -2537,14 +2537,17 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     they are drawn in `render()`. The built-in effects that move (the waves, `rotate_3d`)
     have speed fields and `advance(dt)`. A paused scene's effects stand still. This settles
     §6's timing note for effects; the sprite plan answers it for animations on its own.
-  - **The grid** is `params.grid`, columns and rows apart, with a fixed default (8×8 until
-    RM4's seam test sets it), 1 to 256 each way. A draw with no effects is one quad.
+  - **The grid** is `params.grid`, columns and rows apart, with a fixed default, 1 to 256
+    each way. A draw with no effects is one copy. RM4's seam test set the default to 9×9
+    (2026-12-15, the measure the user's): the fewest cells with which a 128-pixel picture,
+    turned any way, strays under half a render pixel from its true projection along its
+    cells' diagonals: 0.45, where 8×8 strays 0.57 (painter.md §2.18).
   - **The built-in effects** are Simplex's, in neutrino's units: `wave_horizontal` and
     `wave_vertical` (amplitude in render pixels, frequency, phase and speed counted in whole
-    waves), `skew_horizontal` and `skew_vertical` (an angle in degrees, about the middle
-    row or column), `perspective` (the top and bottom rows' widths as fractions), `pinch_punch`
-    (a centre anchor, a radius as a fraction of the grid, an amount: above 0 bulges, below 0
-    pinches) and `rotate_3d` (pitch, yaw and roll in degrees and their speeds, a pivot anchor,
+    waves), `skew_horizontal` and `skew_vertical` (an angle in degrees about the shape's
+    middle, the edges turning clockwise for a positive one, as rotations do), `perspective`
+    (the top and bottom rows' widths as fractions), `pinch_punch` (a centre anchor, a radius
+    as a fraction of the box, an amount: above 0 bulges, below 0 pinches) and `rotate_3d` (pitch, yaw and roll in degrees and their speeds, a pivot anchor,
     the perspective strength, and `shade`, off by default, darkening the far corners).
     Anchors are measured on the shape's current box.
 
