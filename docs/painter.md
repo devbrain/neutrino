@@ -1201,7 +1201,7 @@ whose corners effects move, recolour or point elsewhere: a waving flag, a card t
 struct grid_size { int cols{8}; int rows{8}; };   // the default is set by RM4's seam test
 
 struct mesh_params {
-    grid_size grid{};                  // ignored with no effects: one quad
+    grid_size grid{};                  // unused with no effects (one quad), but checked
     color tint{colors::white};         // every corner's starting colour
     std::optional<rect> source;        // the part shown, in the source's own pixels
     uv_wrap wrap{uv_wrap::clamp};      // a texture's; a picture always clamps
@@ -1214,7 +1214,7 @@ public:
     vertex& at(int col, int row);              // (cols + 1) × (rows + 1) corners
     std::span<vertex> corners();               // the same, row by row
     uv_pos place(int col, int row) const;      // where it sits in the grid, 0..1; never changes
-    rect bounds() const;                       // the corners' box now, after the effects so far
+    render_rect bounds() const;                // the corners' box now, after the effects so far
 };
 
 using mesh_effect = std::function<void(mesh_grid&)>;
@@ -1232,7 +1232,8 @@ One call:
 1. lays (cols + 1) × (rows + 1) corners evenly over `dst`; each shows the matching point of
    the source, or of its `source` part, and has `tint` as its colour;
 2. calls each effect in order with the whole grid;
-3. clamps a picture's points to 0..1, so its neighbours on the atlas page never show;
+3. for a picture, cuts each triangle that shows beyond its edges along them and clamps the
+   points, so its neighbours on the atlas page never show;
 4. draws the cells, two triangles each, with `draw_geometry`.
 
 - **An effect** is any callable taking `mesh_grid&`: an object with `operator()`, a plain
@@ -1247,13 +1248,33 @@ One call:
   wave with several crests needs more along its direction (`{.grid = {2, 32}}`). Between two
   corners an edge is straight; under perspective a cell's two triangles stretch the source
   differently, which shows as a bend along its diagonal unless the cells are small.
-- **No effects** draw one quad, as `draw_picture` / `draw_texture` stretched over `dst`.
-- **A picture's points are clamped** after the effects: an effect reaching past its edge
-  stretches the edge pixels. A texture follows `wrap`: `repeat` tiles, so contents can
-  scroll inside it.
-- An invalid picture address draws nothing. ENFORCE: an unregistered atlas or an index out
-  of range, the texture being drawn into, a grid below 1 or above 256 either way, a
-  `source` part outside the source, a non-finite corner after the effects.
+- **A picture is clamped per pixel**, as a texture's `clamp` is: an effect reaching past its
+  edge stretches the edge pixels. Clamping the corners alone would squeeze the picture into
+  the cells that cross an edge, so a triangle crossing one is cut along it first (a
+  triangle is affine in what it shows, so the cut is exact; an edge two triangles share is
+  cut at one point, so no crack opens). A texture follows `wrap`: `repeat` tiles, so
+  contents can scroll inside it.
+- **The corners are checked after the effects**: one not finite fails before it is
+  clamped or drawn. `mesh_grid::at` and `place` fail outside the grid.
+- **With effects, each triangle is drawn with corners of its own.** The software renderer
+  (§2.17) draws two triangles in a row that share two corners and make an axis-aligned
+  rectangle as a copy, which cuts its position and size to whole pixels apart — cells at
+  fractional places would leave a pixel between them — and leaves the corners' colour on
+  the texture. GPU renderers expand indices into vertices anyway.
+- **With no effects the mesh is one copy** of the source or its part, as `draw_texture`
+  draws one (and `draw_picture` a stretched picture): pixel for pixel the same, the tint
+  put back after. As a quad of triangles the software renderer would rebuild the copy's
+  source from the points and truncate it, a texel off on a page whose width is not a
+  power of two, and leave the tint on the texture. On the software renderer, at a
+  fractional `dst` without snapping, the copy and the triangles of a mesh with effects can
+  end a pixel apart at the right and bottom: the copy cuts its position and size to whole
+  pixels apart, the triangles each corner.
+- An invalid picture address and a `dst` with no area draw nothing and call no effect.
+  ENFORCE: no scene current; a rectangle that is not finite, or whose far edges are not; a
+  grid below 1 or above 256 either way; an empty effect; an unknown `wrap` (a texture's);
+  an unregistered atlas or an index out of range; a `source` part outside the source or
+  with no area; the texture being drawn into (before any effect runs); a corner not finite
+  after the effects.
 
 **The built-in effects** (`mesh_effects.hh`), Simplex's in neutrino's units. Distances are
 render pixels, angles degrees, anchors measured on the shape's current box:
@@ -2502,6 +2523,18 @@ R60). Steps, each green and committed on its own:
    `per_corner`. Tests: with no effects a mesh is `draw_picture` / `draw_texture` pixel for
    pixel; the grid's corners, points and colours as laid; the `source` part; a picture's
    clamp, a texture's clamp and repeat; two effects in both orders differ; every ENFORCE.
+   *Done (2026-12-15):* `draw_mesh.hh`, `draw_mesh.cc` and the picture's clamp
+   (`mesh_clamp.hh`, private). Tests in `test/video/test_draw_mesh.cc`, read back from a
+   target: no effects against `draw_picture` / `draw_texture` on pages and textures whose
+   width is not a power of two, a part included, the tint put back; the grid as an effect
+   finds it, the far corners exact; `place`, `at`, `bounds`; effects in order, of any kind;
+   `per_corner`; the clamp per pixel along all four edges, against the squeeze of clamping
+   corners; a texture's wrap; cells at fractional places meeting, no tint left; every
+   ENFORCE and what draws nothing. On the clamp itself: 300 random grids whose pieces pair
+   every inner edge bit for bit, and points near the largest floats cut into finite pieces.
+   Two independent reviews; their findings are fixed and each has its test, every test
+   checked to fail with its fix undone. The canonical crossing has a directed test: an edge
+   whose crossing, worked out from its two ends, differs in its last bit.
 2. *The effects* — the seven of §2.18 with `advance` and `rotate_3d`'s `shade`. Tests: each
    effect's corners against the formula, and a pixel test of each read back from a target.
    The seam test finds the grid at which a turned picture shows no bend along a cell's

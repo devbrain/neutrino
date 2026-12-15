@@ -2531,7 +2531,8 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     sits in the grid (0..1), never changes; `bounds()` is the corners' box after the effects
     so far. After the effects a picture's points are clamped to 0..1, so its neighbours on
     the atlas page never show and an effect that reaches past an edge stretches the edge
-    pixels; a texture follows `params.wrap`.
+    pixels; a triangle crossing an edge is cut along it first, so the clamp is per pixel, as
+    a texture's. A texture follows `params.wrap`.
   - **Time.** Effects are values the scene owns: their fields change in `fixed_update` and
     they are drawn in `render()`. The built-in effects that move (the waves, `rotate_3d`)
     have speed fields and `advance(dt)`. A paused scene's effects stand still. This settles

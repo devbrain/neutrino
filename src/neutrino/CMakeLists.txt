@@ -223,6 +223,7 @@ neutrino_subsystem(video_painter DIR video/painter
         draw_curves.hh
         draw_geometry.hh
         draw_lines.hh
+        draw_mesh.hh
         draw_picture.hh
         draw_texture.hh
         layer_id.hh
@@ -242,6 +243,7 @@ neutrino_subsystem(video_painter DIR video/painter
         draw_curves.cc
         draw_geometry.cc
         draw_lines.cc
+        draw_mesh.cc
         draw_picture.cc
         draw_texture.cc
         layer_id.cc
@@ -250,6 +252,7 @@ neutrino_subsystem(video_painter DIR video/painter
         layer_stack.hh
         line_mesh.cc
         line_mesh.hh
+        mesh_clamp.hh
         painter_context.cc
         painter_context.hh
         painter_state.cc
