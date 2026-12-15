@@ -63,6 +63,42 @@ namespace {
                 frames(1);
             }
 
+            /// A left click at @p x, @p y in render units (the window is twice as large): the
+            /// mouse moves there, is pressed in one frame and let go in the next.
+            void click(float x, float y) {
+                SDL_Event e{};
+                e.type = SDL_EVENT_MOUSE_MOTION;
+                e.motion.x = 2 * x;
+                e.motion.y = 2 * y;
+                feed(e);
+                frames(1);
+                for (const bool down : {true, false}) {
+                    e = SDL_Event{};
+                    e.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+                    e.button.button = SDL_BUTTON_LEFT;
+                    e.button.down = down;
+                    e.button.clicks = 1;
+                    e.button.x = 2 * x;
+                    e.button.y = 2 * y;
+                    feed(e);
+                    frames(1);
+                }
+            }
+
+            /// P, then Escape twice, in whatever part is open: true when that went back to the
+            /// cards, as from a part where P pauses (11, 12); false when it quit, as from one
+            /// where P does nothing.
+            [[nodiscard]] bool paused_with_p() {
+                frames(20);
+                press(SDL_SCANCODE_P);
+                frames(5);
+                press(SDL_SCANCODE_ESCAPE);
+                frames(5);
+                press(SDL_SCANCODE_ESCAPE);
+                frames(5);
+                return running();
+            }
+
             [[nodiscard]] bool running() const {
                 return m_app.is_running();
             }
@@ -130,6 +166,47 @@ TEST_SUITE("tutorials::launcher") {
         run.press(SDL_SCANCODE_ESCAPE);         // quits
         run.frames(2);
         CHECK_FALSE(run.running());
+    }
+
+    // The cards' rows are 90 units high, 98 apart, from y 44; the group shows y 40 to 332. The
+    // fourth row (part 15 alone) is below it until the cards scroll.
+    TEST_CASE("the cards scroll: End shows the last card, below the first screen, where a click opens it") {
+        SUBCASE("End scrolls to the last card: a click on it opens part 15") {
+            launcher_run run({});
+            run.frames(5);
+            run.press(SDL_SCANCODE_END);
+            run.frames(5);
+            run.click(90, 290);                 // unscrolled, part 11 is there
+            CHECK_FALSE(run.paused_with_p());
+        }
+        SUBCASE("unscrolled, the same click opens part 11") {
+            launcher_run run({});
+            run.frames(5);
+            run.click(90, 290);
+            CHECK(run.paused_with_p());
+        }
+        SUBCASE("Home scrolls back: the same click opens part 11 again") {
+            launcher_run run({});
+            run.frames(5);
+            run.press(SDL_SCANCODE_END);
+            run.frames(5);
+            run.press(SDL_SCANCODE_HOME);
+            run.frames(5);
+            run.click(90, 290);                 // still scrolled, part 15 is there
+            CHECK(run.paused_with_p());
+        }
+    }
+
+    TEST_CASE("Down from the row above the shorter last row goes to the last card") {
+        launcher_run run({});
+        run.frames(5);
+        // Right, Down, Down: part 12 (pauses with P); Down again: part 15 (does not).
+        for (const SDL_Scancode arrow : {SDL_SCANCODE_RIGHT, SDL_SCANCODE_DOWN, SDL_SCANCODE_DOWN,
+                                         SDL_SCANCODE_DOWN}) {
+            run.press(arrow);
+        }
+        run.press(SDL_SCANCODE_RETURN);
+        CHECK_FALSE(run.paused_with_p());
     }
 
     TEST_CASE("a pause overlay: Escape resumes, and a second Escape goes back to the cards") {

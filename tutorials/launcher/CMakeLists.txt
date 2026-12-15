@@ -19,6 +19,7 @@ target_link_libraries(neutrino_tutorials_launcher
     neutrino_tutorial_drawing_12_night_lake
     neutrino_tutorial_drawing_13_lines_curves_and_fills
     neutrino_tutorial_drawing_14_ui_panel
+    neutrino_tutorial_drawing_15_meshes_and_effects
 )
 
 target_compile_features(neutrino_tutorials_launcher PRIVATE cxx_std_20)

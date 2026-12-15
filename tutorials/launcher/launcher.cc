@@ -1,10 +1,11 @@
 //
 // The tutorials' launcher: a card for each tutorial, drawn with the UI (render_model.md R59).
 //
-// The cards are one window over the whole screen. Each card is a custom widget drawn on its
-// canvas and registered with the toolkit's keyboard (nkx::ui::focusable), so Tab and the
-// arrows move the focus between the cards and Enter opens the focused one; a click opens the
-// card it hits. A tutorial opens as a scene pushed over the cards: it hides and pauses them,
+// The cards are one window over the whole screen, the cards themselves in a group that
+// scrolls between the heading and the keys. Each card is a custom widget drawn on its canvas
+// and registered with the toolkit's keyboard (nkx::ui::focusable), so Tab and the arrows move
+// the focus between the cards and Enter opens the focused one; a click opens the card it
+// hits. A card that takes the focus is scrolled into view. A tutorial opens as a scene pushed over the cards: it hides and pauses them,
 // and pops itself on Escape, which brings them back.
 //
 
@@ -15,6 +16,7 @@
 #include <neutrino/video/color.hh>
 #include <neutrino/video/text/font.hh>
 
+#include <algorithm>
 #include <array>
 #include <iostream>
 #include <optional>
@@ -32,6 +34,13 @@ namespace {
     constexpr int window_height = 720;
 
     constexpr int columns = 4;
+    constexpr nkx::point window_padding{16, 12};
+    constexpr nkx::point window_spacing{8, 8};
+    constexpr float heading_height = 20;
+    constexpr float keys_height = 8;
+    /// What the heading and the keys leave of the screen: the cards' group, which scrolls.
+    constexpr float cards_height = static_cast <float>(logical_height) - 2 * window_padding.y - heading_height
+                                   - keys_height - 2 * window_spacing.y;
     constexpr float card_height = 90;
     constexpr float card_padding = 6;
 
@@ -45,7 +54,7 @@ namespace {
     constexpr color summary_text{150, 160, 178, 255};
 
     /// The tutorials, in the order of their cards: a row of four after another.
-    constexpr std::array <const tutorials::tutorial*, 12> cards{
+    constexpr std::array <const tutorials::tutorial*, 13> cards{
         &tutorials::drawing_01_primitives_and_ui,
         &tutorials::drawing_04_render_textures,
         &tutorials::drawing_05_colors,
@@ -58,6 +67,7 @@ namespace {
         &tutorials::drawing_12_night_lake,
         &tutorials::drawing_13_lines_curves_and_fills,
         &tutorials::drawing_14_ui_panel,
+        &tutorials::drawing_15_meshes_and_effects,
     };
 
     /// A BIOS font, registered while this lives.
@@ -92,7 +102,8 @@ namespace {
         return t;
     }
 
-    /// The cards: a window over the whole screen, a header, the cards in rows, the keys.
+    /// The cards: a window over the whole screen, a header, the cards in rows in a group that
+    /// scrolls, the keys.
     class cards_view final : public neutrino::ui_view {
         public:
             cards_view(neutrino::font_id heading, neutrino::font_id text)
@@ -108,36 +119,58 @@ namespace {
             void build(neutrino::ui_frame& ui) override {
                 const nkx::context_ref ctx = ui;
                 auto& style = nkx::style(ctx);
-                const nkx::style_override padding(style.window.padding, nkx::point{16, 12});
-                const nkx::style_override spacing(style.window.spacing, nkx::point{8, 8});
+                const nkx::style_override padding(style.window.padding, window_padding);
+                const nkx::style_override spacing(style.window.spacing, window_spacing);
                 nkx_window(ctx, "tutorials", nkx::rect{0, 0, logical_width, logical_height},
                            nkx::window_flags::no_scrollbar) {
-                    nkx_row(ctx, 20, 1) {
+                    nkx_row(ctx, heading_height, 1) {
                         heading(ctx);
                     }
-                    std::optional <int> focused;
-                    for (int row = 0; row * columns < static_cast <int>(cards.size()); ++row) {
-                        nkx_row(ctx, card_height, columns) {
-                            for (int column = 0; column < columns; ++column) {
-                                const int index = row * columns + column;
-                                if (index >= static_cast <int>(cards.size())) {
-                                    nkx::spacing(ctx);
-                                    continue;
-                                }
-                                if (card(ui, index, focused)) {
-                                    m_opened = cards[static_cast <std::size_t>(index)];
+                    std::optional <focused_card> focused;
+                    nkx::rect shown{};
+                    // The scroll the cards are laid out with; the group applies the wheel's at its end.
+                    const nkx::point scroll = nkx::group_scroll(ctx, cards_group);
+                    nkx_row(ctx, cards_height, 1) {
+                        // The cards scroll up and down only: no room is kept for a scrollbar across.
+                        const nkx::style_override no_bar_across(style.window.scrollbar_size.y, 0.0f);
+                        nkx_group(ctx, cards_group) {
+                            shown = nkx::content_region(ctx);
+                            for (int row = 0; row * columns < static_cast <int>(cards.size()); ++row) {
+                                nkx_row(ctx, card_height, columns) {
+                                    for (int column = 0; column < columns; ++column) {
+                                        const int index = row * columns + column;
+                                        if (index >= static_cast <int>(cards.size())) {
+                                            nkx::spacing(ctx);
+                                            continue;
+                                        }
+                                        if (card(ui, index, focused)) {
+                                            m_opened = cards[static_cast <std::size_t>(index)];
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
-                    nkx_row(ctx, 8, 1) {
+                    nkx_row(ctx, keys_height, 1) {
                         keys(ctx);
                     }
-                    move_focus(ui, focused);
+                    scroll_into_view(ctx, focused, shown, scroll);
+                    if (move_focus(ui, focused ? std::optional <int>(focused->index) : std::nullopt)) {
+                        m_scrolled_to = -1;   // asked for again: shown again, if the wheel took it away
+                    }
                 }
             }
 
         private:
+            /// The group the cards scroll in.
+            static constexpr std::string_view cards_group = "cards";
+
+            /// The card that has the focus, and where it is on the screen.
+            struct focused_card {
+                int index;
+                nkx::rect bounds;
+            };
+
             void heading(nkx::context_ref ctx) const {
                 const nkx::custom_widget_result w = nkx::custom_widget(ctx);
                 if (!w.visible) {
@@ -160,14 +193,14 @@ namespace {
             }
 
             /// One card; true when it is opened: clicked, or Enter while it has the focus.
-            /// @p focused is set to its index while it has the focus.
-            bool card(neutrino::ui_frame& ui, int index, std::optional <int>& focused) {
+            /// @p focused is set to it while it has the focus.
+            bool card(neutrino::ui_frame& ui, int index, std::optional <focused_card>& focused) {
                 const tutorials::tutorial& t = *cards[static_cast <std::size_t>(index)];
                 const nkx::context_ref ctx = ui;
                 const nkx::custom_widget_result w = nkx::custom_widget(ctx);
                 const nkx::ui::focus_result focus = nkx::ui::focusable(ui, nkx::id{index}, w.bounds);
                 if (focus.focused) {
-                    focused = index;
+                    focused = focused_card{index, w.bounds};
                 }
                 if (w.visible) {
                     const nkx::canvas c = w.canvas();
@@ -194,13 +227,39 @@ namespace {
                 return w.clicked || (focus.focused && nkx::ui::take_key(ui, "Enter"));
             }
 
+            /// A card that took the focus since the last frame, or that a key asked for again, is
+            /// scrolled into view: the cards move just far enough for it to show whole within
+            /// @p shown, the group's area, a row's spacing from its edge. @p scroll is what the
+            /// cards were laid out with. The scroll is the group's, so the mouse wheel and the
+            /// scrollbar move it freely meanwhile; it takes effect when the group is next built.
+            void scroll_into_view(nkx::context_ref ctx, const std::optional <focused_card>& focused,
+                                  const nkx::rect& shown, nkx::point scroll) {
+                if (!focused || focused->index == m_scrolled_to) {
+                    return;
+                }
+                m_scrolled_to = focused->index;
+                const nkx::rect& card = focused->bounds;
+                float y = scroll.y;
+                if (card.y < shown.y) {
+                    y -= shown.y - card.y + window_spacing.y;
+                } else if (card.y + card.h > shown.y + shown.h) {
+                    y += card.y + card.h - (shown.y + shown.h) + window_spacing.y;
+                } else {
+                    return;
+                }
+                // Nuklear keeps the scroll within the cards at their end.
+                nkx::set_group_scroll(ctx, cards_group, nkx::point{scroll.x, std::max(y, 0.0f)});
+            }
+
             /// The arrows, Home and End move the focus between the cards, from the focused one;
-            /// with none focused (the first frame), the first card takes it.
-            void move_focus(neutrino::ui_frame& ui, std::optional <int> focused) const {
+            /// with none focused (the first frame), the first card takes it. Down from the row
+            /// above a shorter last row goes to its last card. True when one of the keys was
+            /// pressed, whether or not the focus moved.
+            bool move_focus(neutrino::ui_frame& ui, std::optional <int> focused) const {
                 const int last = static_cast <int>(cards.size()) - 1;
                 if (!focused) {
                     nkx::ui::set_focus(ui, nkx::id{0});
-                    return;
+                    return false;
                 }
                 int next = *focused;
                 if (nkx::ui::take_key(ui, "Left")) {
@@ -210,20 +269,25 @@ namespace {
                 } else if (nkx::ui::take_key(ui, "Up")) {
                     next -= columns;
                 } else if (nkx::ui::take_key(ui, "Down")) {
-                    next += columns;
+                    next = std::min(next + columns, last);
                 } else if (nkx::ui::take_key(ui, "Home")) {
                     next = 0;
                 } else if (nkx::ui::take_key(ui, "End")) {
                     next = last;
+                } else {
+                    return false;
                 }
                 if (next != *focused && next >= 0 && next <= last) {
                     nkx::ui::set_focus(ui, nkx::id{next});
                 }
+                return true;
             }
 
             neutrino::font_id m_heading;
             neutrino::font_id m_text;
             const tutorials::tutorial* m_opened{nullptr};
+            /// The card scroll_into_view() last showed; none before the first.
+            int m_scrolled_to{-1};
     };
 
     /// The cards. A tutorial opens over them, pushed, and pops itself on Escape.

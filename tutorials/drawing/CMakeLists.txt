@@ -25,4 +25,5 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
 
     add_subdirectory(13_lines_curves_and_fills)
     add_subdirectory(14_ui_panel)
+    add_subdirectory(15_meshes_and_effects)
 endif()

@@ -2742,7 +2742,8 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   lib_sdlpp simplex with the changes in §6; `draw_mesh` on atlas pictures and textures.
   Exit: each effect has a pixel test; subdivided `rotate_3d` shows no seam. *Designed
   2026-12-15* (R60; painter.md §2.18 and RM4): one `draw_mesh` call, no mesh object; effects
-  as function objects on a grid of vertices; the exit adds drawing tutorial 15.
+  as function objects on a grid of vertices; the exit adds drawing tutorial 15. *Done
+  2026-12-15* (painter.md RM4), but for the check in a real window.
 - **RM5 — Layer effects and transitions.** Composite `effects` applied when combined;
   effects on part of a layer; transitions as wrapping compositors over the old scene's
   canvas, which the scene manager keeps until the transition ends. Exit: brix-style board

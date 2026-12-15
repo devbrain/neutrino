@@ -1,7 +1,7 @@
 ---
 sidebar_position: 0
 title: "Drawing Tutorial"
-description: A hands-on guide to 2D rendering in Neutrino — immediate primitives, depth sorting, look-at cameras, parallax, offscreen render textures, colours, lines, curves and fills, and a UI panel.
+description: A hands-on guide to 2D rendering in Neutrino — immediate primitives, depth sorting, look-at cameras, parallax, offscreen render textures, colours, lines, curves and fills, a UI panel, and meshes with effects.
 ---
 
 # Drawing Tutorial
@@ -38,8 +38,9 @@ flowchart LR
     P5["<b>Part 5: Colors</b><br/>Mixing, brightness, grayscale,<br/>and float colour maths"]
     P13["<b>Part 13: Lines, Curves & Fills</b><br/>Wide lines with gradients,<br/>curves, and polygon fills"]
     P14["<b>Part 14: A UI Panel</b><br/>A declared UI, views,<br/>custom widgets, and input"]
+    P15["<b>Part 15: Meshes & Effects</b><br/>Pictures drawn through grids:<br/>waves, 3-D turns, a lens"]
 
-    P1 --> P2 --> P3 --> P4 --> P5 --> P13 --> P14
+    P1 --> P2 --> P3 --> P4 --> P5 --> P13 --> P14 --> P15
 ```
 
 | Part | Title | What you build | Key engine APIs |
@@ -51,12 +52,13 @@ flowchart LR
 | **5** | [**Colors**](./05-colors.md) | A six-row colour lab: gradients, premultiplied alpha, grayscale, additive light, brightness ramps, float colour maths | `color`, `fcolor`, `colors::`, `mix`, `lerp`, `premultiply`, `to_grayscale`, `+`, `*` |
 | **13** | [**Lines, Curves & Fills**](./13-lines-curves-and-fills.md) | A brix-style board: pulsing lasers and a cursor in one call each, polygon gems, a Bézier beam you drag | `line_params`, `draw_line`, `draw_polyline`, `draw_rect`, `cubic_bezier`, `ellipse`, `fill_polygon` |
 | **14** | [**A UI Panel**](./14-ui-panel.md) | A scrolling world map with a Windows 3.1-style panel: a minimap from a layer, bevelled buttons, a compass, a name field | `declare_ui`, `ui_view`, `nkx::custom_widget`, `draw_in`, `WITH_UI` |
+| **15** | [**Meshes & Effects**](./15-meshes-and-effects.md) | A waving flag, a card flip with shading, a lens over a map, heat haze over a layer, a board turned in 3-D | `draw_mesh`, `mesh_params`, `per_corner`, `rotate_3d`, `wave_horizontal`, `pinch_punch` |
 
 ---
 
 ## Running the parts
 
-The parts run in one program, the tutorials' launcher. `neutrino_tutorials` shows a card for each part: click one, or choose it with the arrows or Tab and press Enter. Escape in a part goes back to the cards, and Escape on the cards quits. `neutrino_tutorials 6` opens part 6 at once.
+The parts run in one program, the tutorials' launcher. `neutrino_tutorials` shows a card for each part: click one, or choose it with the arrows or Tab and press Enter. The cards scroll, with the mouse wheel or as the arrows move along them. Escape in a part goes back to the cards, and Escape on the cards quits. `neutrino_tutorials 6` opens part 6 at once.
 
 ```bash
 cmake --build build --target neutrino_tutorials

@@ -2597,6 +2597,14 @@ R60). Steps, each green and committed on its own:
    waving flag, a card flip with shading, a lens made with `per_corner`, heat haze over part
    of a layer in a compositor, a brix-style board made with `compose()` and turned with
    `rotate_3d`. Checked in a real window.
+   *Done (2026-12-15):* `tutorials/drawing/15_meshes_and_effects`, the page
+   `website/docs/tutorial/drawing/15-meshes-and-effects.md` and a Meshes section on the
+   Drawing concept page. The board also goes through the skews, `perspective`, `pinch_punch`
+   and `wave_vertical`; G draws every mesh's grid with one more effect. The launcher's 13
+   cards scroll, and a card the keys move to is scrolled into view; its tests click a card
+   below the first screen. One independent review; its findings are fixed, the launcher's
+   tests checked to fail with the scrolling or the arrows broken. Checked in screenshots from
+   the OpenGL renderer, headless; not yet in a real window.
 
 *Exit:* every effect has a pixel test; a subdivided `rotate_3d` shows no seam; drawing
 tutorial 15.

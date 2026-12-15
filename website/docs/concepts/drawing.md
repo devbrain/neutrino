@@ -58,6 +58,7 @@ flowchart TD
 | [`sprite_draw_params`](pathname:///api/) | `<neutrino/video/sprite/draw_sprite.hh>` | Draw transform | Value struct: `.scale`, `.flip`, and `.rotation_degrees`. |
 | [`draw_picture`, `quad_params`, `fit`](pathname:///api/) | `<neutrino/video/painter/draw_picture.hh>` | An atlas picture | Draws one picture of a registered atlas, by its `atlas_address`, at a point or fitted into a rectangle; `quad_params` holds the pivot it is held by, scale, flip, rotation, tint and crop. |
 | [`line_params`, `draw_polyline`, `fill_polygon`, `draw_geometry`](pathname:///api/) | `<neutrino/video/painter/draw_lines.hh>`, `draw_geometry.hh` | Lines, fills and triangles | Wide lines with gradients, ends and corners; simple polygons filled; triangles with a colour at each corner, textured or not. Each call is one draw. |
+| [`draw_mesh`, `mesh_params`, `mesh_grid`, `per_corner`](pathname:///api/) | `<neutrino/video/painter/draw_mesh.hh>`, `mesh_effects.hh` | Meshes and effects | A picture or a texture drawn through a grid whose corners effects move, recolour or point elsewhere; the built-in effects are values the scene owns. Each call is one draw. |
 | [`cubic_bezier`, `catmull_rom`, `arc`, `ellipse`](pathname:///api/) | `<neutrino/video/painter/draw_curves.hh>` | Curves | Functions returning points, within a tolerance, to draw with `draw_polyline` or fill with `fill_polygon`. |
 | [`draw_layer`](pathname:///api/) | `<neutrino/video/world/sprite_batch.hh>` | Coarse ordering band | Strongly-typed integer wrapper sorting categories before continuous depth. |
 | [`sprite_batch`](pathname:///api/) | `<neutrino/video/world/sprite_batch.hh>` | Depth-sorted draw sink | Collects sprite visuals and states, sorts back-to-front, projects through a camera, and flushes. |
@@ -400,6 +401,44 @@ neutrino::draw_geometry(tri);
 
 - A `vertex` is a `render_pos`, a colour and a `uv_pos` (0–1 across the picture or texture). Positions are continuous, as for fills.
 - The vertices are taken in threes, or by `indices`, three to a triangle. Textured, the colour multiplies the texture; `uv_wrap::repeat` tiles it.
+
+### Meshes (`<neutrino/video/painter/draw_mesh.hh>`)
+
+`draw_mesh` lays a grid of vertices over a rectangle, calls effects with the whole grid, and draws its cells through `draw_geometry`: a waving flag, a card turning in 3-D, a lens. The source is an atlas picture or a texture (a layer's, a canvas, one made with `compose()`), or a part of it.
+
+```cpp
+neutrino::wave_horizontal m_wave{.amplitude = 3, .frequency = 1.5f, .speed = 1};
+neutrino::rotate_3d m_turn{.yaw_speed = 90, .shade = 0.5f};
+
+void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) override {
+    m_wave.advance(dt);
+    m_turn.advance(dt);
+}
+void render() override {
+    neutrino::draw_mesh(flag_rect, m_flag, {m_wave}, {.grid = {2, 24}});
+    neutrino::draw_mesh(card_rect, m_card, {m_turn});
+    neutrino::draw_mesh(lens_rect, m_map, {neutrino::per_corner([](neutrino::uv_pos place, neutrino::vertex& c) {
+        /* point c.uv nearer the middle */
+    })});
+}
+```
+
+- **`mesh_params`:** `grid`, the cells across and down (9 × 9 by default, 1–256 each way); `tint`, every corner's starting colour; `source`, the part shown, in the source's own pixels; `wrap`, a texture's `uv_wrap`. With no effects the call is one copy, as `draw_texture` draws it.
+- **An effect** is anything callable with a `mesh_grid&` (`mesh_effect`): an object with `operator()`, a plain function, a lambda. Effects run in the order given. The grid has `(cols + 1) × (rows + 1)` corners: `at(col, row)`, `corners()` row by row, `place(col, row)` (0–1 across and down, fixed), and `bounds()`, the box of the shape as it is now. `per_corner(rule)` makes an effect of a rule for one corner.
+- **The built-in effects** (`<neutrino/video/painter/mesh_effects.hh>`) are values with named fields, in render pixels and degrees:
+
+  | Effect | Fields | What it does |
+  |---|---|---|
+  | `wave_horizontal`, `wave_vertical` | `amplitude`, `frequency` (waves over the grid), `phase` (in waves), `speed` | move rows sideways, or columns up and down, along a sine; `advance(dt)` moves the phase |
+  | `skew_horizontal`, `skew_vertical` | `angle` (−90..90) | slant the shape about its middle, its edges turning clockwise for a positive angle |
+  | `perspective` | `top`, `bottom` | narrow the rows from top to bottom, each about its own middle |
+  | `pinch_punch` | `centre`, `radius`, `amount` | bulge out (above 0) or pinch in (below 0) round the centre |
+  | `rotate_3d` | `pitch`, `yaw`, `roll`, their `*_speed`, `pivot`, `perspective`, `shade` | turn in 3-D (roll, then yaw, then pitch) and project; `shade` darkens what went away |
+
+- **The scene owns its effects.** It keeps them as members, changes them in `fixed_update` and draws them in `render()`, so a paused scene's effects stand still. `{m_wave}` gives the draw a copy; `std::ref(m_wave)` does not.
+- **Clamping.** A picture is clamped per pixel: a triangle that would show past the picture's edge is cut along it, so a neighbour on the atlas page never shows. A texture follows `wrap`.
+- **The default grid** is the fewest cells with which a 128-pixel picture, turned in 3-D any way, strays less than half a pixel from its true projection. A triangle shows its part affinely, so a coarse grid bends the picture along each cell's diagonal. A larger picture needs more cells.
+- **Checks** (exceptions): no scene; a rectangle or its far edges not finite; a grid outside 1–256; an empty effect; an atlas not registered or an index out of range; an unknown wrap; a texture drawn into itself; a source part outside the source or with no area; a corner not finite after the effects. Each built-in effect checks its own fields. An invalid atlas address, or a rectangle with no area, draws nothing.
 
 :::note[The software renderer]
 SDL's software renderer cuts every vertex to whole pixels before it draws. A gradient whose colours change between pixel edges, or a shape whose corners fall between them, then lands up to a pixel off, and neighbouring colours blend; GPU renderers keep the fractions and sample each pixel at its centre. The headless tests run on the software renderer, and check geometry there only where every vertex is whole.
