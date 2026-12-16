@@ -18,7 +18,7 @@
 //
 
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/scene/scene_transitions.hh>
+#include <neutrino/scene/scene_stack.hh>
 #include <neutrino/video/color.hh>
 #include <neutrino/video/line_style.hh>
 #include <neutrino/video/painter/draw_curves.hh>

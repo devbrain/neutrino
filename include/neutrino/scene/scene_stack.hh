@@ -1,10 +1,9 @@
-/// @file scene_transitions.hh
-/// @brief Global scene-stack transition functions.
+/// @file scene_stack.hh
+/// @brief The scene stack's calls: push, pop and replace a scene, and pin one above the stack.
 ///
-/// The application is effectively a singleton, so scene transitions are
-/// exposed as free functions. They post a request to the SDL event queue
-/// (applied on the next event pump), which makes them safe to call from
-/// within scene callbacks and from any point in the frame.
+/// The application is effectively a singleton, so they are free functions. They post a
+/// request to the SDL event queue (applied on the next event pump), which makes them safe to
+/// call from within scene callbacks and from any point in the frame.
 ///
 /// push_scene, pop_scene and replace_scene also take a @ref transition: the window's last
 /// frame drawn over the new scene until it ends, while the new scene is held (transition.hh,

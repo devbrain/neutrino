@@ -928,7 +928,7 @@ The scene manager change is independent of the painter (RM10).
 
 **Implemented 2026-11-14** (`src/neutrino/scene/scenes_manager.cc`; tests in
 `test/scene/test_scenes_manager.cc`, suites `passes_input` and `pinned scene`):
-`pin_scene` / `unpin_scene` in `scene_transitions.hh`; `passes_input`; the rules above. The
+`pin_scene` / `unpin_scene` in `scene_stack.hh`; `passes_input`; the rules above. The
 pinned scene is the last element of `m_stack`, marked by a `bool m_pinned`, so rendering,
 updating and the input chain treat it as the topmost scene unchanged; `active_count()` and
 `active_top()` give the part of the stack push, pop and replace act on. Not yet
@@ -2588,8 +2588,8 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     the grid is laid where the flat style puts the layer (its `source` part, on its
     `destination` or in place, flipped, scaled and turned about the pivot, moved by the
     offset), the effects run on it in order, in render units, and it is drawn as
-    `draw_mesh` draws a texture, with `tint × opacity` as every corner's starting colour,
-    the style's blend, and the texture clamped. With no effects the layer is one quad, as
+    `draw_mesh` draws a texture, every corner's colour starting as the `tint` and its alpha
+    as the `opacity`, with the style's blend, and the texture clamped. With no effects the layer is one quad, as
     before, pixel for pixel. `draw_layer(id, settings)` takes them too.
   - **The grid**, unset, is sized from the layer: ⌈9 × √(L / 128)⌉ cells each way and at
     least 9, L the larger side of the rectangle the flat style gives, in render units. That
@@ -2607,8 +2607,13 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     layer that mirrors the canvas, as `draw_mesh` refuses a part outside its source. Before,
     a copy drew SDL's guess for such a part (a smeared edge texel, or the part clipped and
     stretched) and a mesh could not match it.
+  - **A layer that mirrors the canvas is laid over the render area** (amended 2026-12-16,
+    RM5 step 4, decided with the user), as one with its own `size` is, though it holds only
+    the pixels the window shows: the cells laid where an overscan or a smaller window cuts
+    the render area off are cut off by where they were laid and not drawn. Laid over the
+    part held, the same wave fell on other rows in each, and a boat moved against its water.
   - **O3 is closed with no new API.** The same effect in each world layer's style warps
-    them alike, one mesh per layer. One warp over the layers together is a compositor that
+    them alike, one mesh per layer, under any presentation. One warp over the layers together is a compositor that
     `compose()`s them into one texture and draws it through the effect.
   - **Transitions are given to the stack calls:** `push_scene(next, t)`,
     `replace_scene(next, t)` and `pop_scene(t)`. `pin_scene` and `unpin_scene` take none;
@@ -2619,7 +2624,10 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   - **The old picture is the window's last frame**, the pinned scene excepted: at the
     change, before it is made, the visible scenes are drawn again as `screenshot()` draws
     them (R46), and the window pixels whose centres are in the render area are kept, on the
-    window's pixel grid. It is freed when the transition ends. This amends R22: the old scene's canvas alone would melt an
+    window's pixel grid. Where the render area reaches past the window, the picture holds
+    nothing there and none of it is drawn: a slide or a melt shows the new scene where it
+    moves that part (amended 2026-12-16, RM5 step 4, decided with the user). It is freed
+    when the transition ends. This amends R22: the old scene's canvas alone would melt an
     overlay without what it covered.
   - **The change is made at once.** A replaced or popped scene exits as it would without a
     transition; only its picture stays. The new scene (pushed, replacing, or uncovered by

@@ -2,7 +2,7 @@
 // Created by igor on 16/12/2026.
 //
 
-#include <neutrino/scene/transitions.hh>
+#include <neutrino/scene/builtin_transitions.hh>
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +13,7 @@
 #include <euler/random/random.hh>
 #include <failsafe/enforce.hh>
 
-#include "scene/builtin_transitions.hh"
+#include "scene/transition_math.hh"
 #include "scene/running_transition.hh"
 
 namespace neutrino::detail {

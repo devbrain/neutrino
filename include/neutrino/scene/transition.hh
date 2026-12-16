@@ -9,7 +9,7 @@
  * @brief One scene changing into another: the window's last frame drawn over the new scene
  *        until the transition ends (painter.md §2.19, render_model.md R61).
  *
- * A transition is given to a stack call (scene_transitions.hh):
+ * A transition is given to a stack call (scene_stack.hh):
  * @code
  * replace_scene(std::make_unique<play_scene>(), my_iris{});
  * @endcode
@@ -59,7 +59,9 @@ namespace neutrino {
      *
      * The old picture is the window's last frame before the change, the pinned scene
      * excepted: the window pixels whose centres are in its render area, opaque. It covers
-     * area(), the render area in render units, and lies on the window's pixel grid.
+     * area(), the render area in render units, and lies on the window's pixel grid. Where
+     * the render area reaches past the window (an overscan, an integer scale on a smaller
+     * window), it holds nothing: draw_old() draws none of that part, and what is below shows.
      */
     class NEUTRINO_EXPORT transition_frame {
         public:
@@ -84,8 +86,10 @@ namespace neutrino {
              * another size, it covers the pixels whose centres are in @p dst with the old
              * pixels from the one under the first one's centre to the one under the last
              * one's, stretched: parts that meet cover pixels that meet, and a part narrower
-             * than a pixel draws too. Nothing is drawn outside the render area, as with
-             * every draw. With the painter state's blend and clip, the default state unless
+             * than a pixel draws too. Only the pixels that take an old pixel the window
+             * showed are drawn: what the window did not show, where the render area reached
+             * past it, is not. Nothing is drawn outside the render area, as with every draw.
+             * With the painter state's blend and clip, the default state unless
              * draw() changed it. ENFORCE: @p part is finite and pixels(@p part) lies inside
              * the old picture.
              */

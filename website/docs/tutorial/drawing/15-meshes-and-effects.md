@@ -162,15 +162,15 @@ Part 10 (`tutorials/drawing/10_reflection_and_haze`) made the same haze from str
 
 ### Step 5: A board drawn once, turned every frame
 
-The board is drawn once into a texture with `compose()`, as [part 4](./04-render-textures.md) bakes its drone. It is drawn again only if the GPU loses it:
+The board is drawn once into a texture with `compose()`, as [part 4](./04-render-textures.md) bakes its drone. It is drawn again only if the GPU loses it. The drawing is `brix_board::draw`, in `tutorials/drawing/common/brix_board.hh`, which [part 16](./16-layer-effects-and-transitions.md) draws too:
 
 ```cpp
 void on_enter() override {
-    m_board = neutrino::texture::create(neutrino::dim{board_pixels, board_pixels},
+    m_board = neutrino::texture::create(neutrino::dim{brix_board::pixels, brix_board::pixels},
                                         neutrino::texture_access::target);
     if (m_board) {
-        m_board->compose(draw_board);
-        m_board->on_lost([](neutrino::texture& t) { t.compose(draw_board); });
+        m_board->compose(brix_board::draw);
+        m_board->on_lost([](neutrino::texture& t) { t.compose(brix_board::draw); });
     }
 }
 ```

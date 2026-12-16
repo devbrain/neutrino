@@ -26,7 +26,7 @@
 
 #include <neutrino/application.hh>
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/scene/scene_transitions.hh>
+#include <neutrino/scene/scene_stack.hh>
 #include <neutrino/video/texture/screenshot.hh>
 
 #include "scene/scenes_manager.hh"        // internal: the shutdown path under test

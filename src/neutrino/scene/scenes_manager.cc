@@ -16,7 +16,7 @@
 #include <failsafe/enforce.hh>
 #include <failsafe/logger.hh>
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/scene/scene_transitions.hh>
+#include <neutrino/scene/scene_stack.hh>
 #include <neutrino/video/device.hh>
 #include "scenes_manager.hh"
 #include "scene_context_access.hh"

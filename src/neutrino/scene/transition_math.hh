@@ -7,8 +7,8 @@
 #include <cstdint>
 #include <vector>
 
-// The built-in transitions' arithmetic (painter.md §2.19, transitions.hh), apart from their
-// drawing, so the tests can check it.
+// The built-in transitions' arithmetic (painter.md §2.19, builtin_transitions.hh), apart from
+// their drawing, so the tests can check it.
 
 namespace neutrino::detail {
     /// Doom's ticks a second: a melt's at speed 1.

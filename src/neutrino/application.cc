@@ -8,7 +8,7 @@
 
 #include <neutrino/application.hh>
 #include <neutrino/input/input_snapshot.hh>
-#include <neutrino/scene/scene_transitions.hh>
+#include <neutrino/scene/scene_stack.hh>
 #include <sdlpp/core/error.hh>
 #include <sdlpp/input/mouse.hh>
 #include <sdlpp/video/display.hh>

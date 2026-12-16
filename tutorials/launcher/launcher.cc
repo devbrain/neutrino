@@ -11,7 +11,7 @@
 
 #include "launcher.hh"
 
-#include <neutrino/scene/scene_transitions.hh>
+#include <neutrino/scene/scene_stack.hh>
 #include <neutrino/ui/ui.hh>
 #include <neutrino/video/color.hh>
 #include <neutrino/video/text/font.hh>
@@ -54,7 +54,7 @@ namespace {
     constexpr color summary_text{150, 160, 178, 255};
 
     /// The tutorials, in the order of their cards: a row of four after another.
-    constexpr std::array <const tutorials::tutorial*, 13> cards{
+    constexpr std::array <const tutorials::tutorial*, 14> cards{
         &tutorials::drawing_01_primitives_and_ui,
         &tutorials::drawing_04_render_textures,
         &tutorials::drawing_05_colors,
@@ -68,6 +68,7 @@ namespace {
         &tutorials::drawing_13_lines_curves_and_fills,
         &tutorials::drawing_14_ui_panel,
         &tutorials::drawing_15_meshes_and_effects,
+        &tutorials::drawing_16_layer_effects_and_transitions,
     };
 
     /// A BIOS font, registered while this lives.

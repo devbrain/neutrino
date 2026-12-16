@@ -36,4 +36,5 @@ namespace tutorials {
     extern const tutorial drawing_13_lines_curves_and_fills;
     extern const tutorial drawing_14_ui_panel;
     extern const tutorial drawing_15_meshes_and_effects;
+    extern const tutorial drawing_16_layer_effects_and_transitions;
 }

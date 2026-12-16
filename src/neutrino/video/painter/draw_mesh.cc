@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -139,45 +140,64 @@ namespace neutrino {
 
     }
 
-    // --- A picture's clamp (painter.md §2.18) ---------------------------------------------------
+    // --- A picture's clamp (painter.md §2.18) and a layer's cut (§2.19) ------------------------
     //
-    // A triangle whose points leave the picture is cut along its edges (u and v at 0 and 1), and
-    // each piece's points are clamped: inside, the picture as the effects left it; beyond an edge,
-    // its edge pixels, stretched -- as a texture's clamp draws per pixel. Clamping the corners
-    // alone would squeeze the picture into the cells that cross an edge. A triangle is affine in
-    // what it shows, so a cut is exact.
+    // A picture's clamp: a triangle whose points leave the picture is cut along its edges (u and
+    // v at 0 and 1), and each piece's points are clamped: inside, the picture as the effects left
+    // it; beyond an edge, its edge pixels, stretched -- as a texture's clamp draws per pixel.
+    // Clamping the corners alone would squeeze the picture into the cells that cross an edge.
+    //
+    // A layer's cut: a triangle laid partly past the pixels the layer's texture holds is cut
+    // along their edges by the points its corners were laid on, before the effects, and the
+    // pieces past them are dropped. What the effects did is kept: a point they moved past the
+    // texture's edge is still clamped by the texture.
+    //
+    // A triangle is affine in all it carries, so a cut is exact either way.
     namespace {
+        // A corner as the cuts see it: the vertex drawn, and the point it is cut by -- its own
+        // point of the picture for a picture's clamp, the point it was laid on for a layer's cut.
+        struct cut_corner {
+            vertex drawn;
+            uv_pos at;
+        };
+
+        // What a cut is by: the drawn point itself (a picture's clamp), or a point of its own (a
+        // layer's cut).
+        enum class cut_by : bool { drawn_point, laid_point };
+
         // A piece of a triangle. A crossing's coordinate along its cut is set to the cut exactly,
         // so the cuts along u leave at most 5 corners (a triangle cut twice). Its other coordinate
         // is rounded, and for points far outside the picture a piece can come out of the u cuts
         // no longer convex in v: the two cuts along v then leave at most 9 corners (each corner
         // pattern of a piece of 5, counted). Never more, so add() cannot fail.
         struct piece {
-            std::array <vertex, 9> corners{};
+            std::array <cut_corner, 9> corners{};
             std::size_t n{};
 
-            void add(const vertex& v) {
+            void add(const cut_corner& c) {
                 ENFORCE(n < corners.size(), "draw_mesh: a cut piece has more than", corners.size(), "corners");
-                corners[n++] = v;
+                corners[n++] = c;
             }
         };
 
         enum class uv_axis : bool { u, v };
 
-        [[nodiscard]] float along(const vertex& v, uv_axis axis) noexcept {
-            return axis == uv_axis::u ? v.uv.u : v.uv.v;
+        [[nodiscard]] float along(const cut_corner& c, uv_axis axis) noexcept {
+            return axis == uv_axis::u ? c.at.u : c.at.v;
         }
 
         // Where the edge a-b crosses @p axis = @p value, worked out in double from the edge's
         // lesser end: the same point from either end, so an edge two triangles share is cut at
         // one point in both and no crack opens between them; and finite for any finite points.
-        [[nodiscard]] vertex crossing(const vertex& a, const vertex& b, uv_axis axis, float value) noexcept {
-            const auto key = [](const vertex& x) {
-                return std::tuple{x.position.x, x.position.y, x.uv.u, x.uv.v};
+        [[nodiscard]] cut_corner crossing(const cut_corner& a, const cut_corner& b, uv_axis axis, float value,
+                                          cut_by by) noexcept {
+            const auto key = [](const cut_corner& x) {
+                return std::tuple{x.drawn.position.x, x.drawn.position.y, x.drawn.uv.u, x.drawn.uv.v, x.at.u,
+                                  x.at.v};
             };
             const bool a_first = key(a) < key(b);
-            const vertex& p = a_first ? a : b;
-            const vertex& q = a_first ? b : a;
+            const cut_corner& p = a_first ? a : b;
+            const cut_corner& q = a_first ? b : a;
             const double from = along(p, axis);
             const double t = (static_cast <double>(value) - from) / (static_cast <double>(along(q, axis)) - from);
             const auto at = [t](float f, float to) {
@@ -187,32 +207,37 @@ namespace neutrino {
                 const double c = f + (static_cast <double>(to) - f) * t;
                 return static_cast <std::uint8_t>(std::clamp(std::lround(c), 0L, 255L));
             };
-            vertex x;
-            x.position = {at(p.position.x, q.position.x), at(p.position.y, q.position.y)};
-            x.color = color{mix(p.color.r, q.color.r), mix(p.color.g, q.color.g), mix(p.color.b, q.color.b),
-                            mix(p.color.a, q.color.a)};
-            x.uv = axis == uv_axis::u ? uv_pos{value, at(p.uv.v, q.uv.v)} : uv_pos{at(p.uv.u, q.uv.u), value};
+            cut_corner x;
+            x.at = axis == uv_axis::u ? uv_pos{value, at(p.at.v, q.at.v)} : uv_pos{at(p.at.u, q.at.u), value};
+            vertex& d = x.drawn;
+            d.position = {at(p.drawn.position.x, q.drawn.position.x), at(p.drawn.position.y, q.drawn.position.y)};
+            d.color = color{mix(p.drawn.color.r, q.drawn.color.r), mix(p.drawn.color.g, q.drawn.color.g),
+                            mix(p.drawn.color.b, q.drawn.color.b), mix(p.drawn.color.a, q.drawn.color.a)};
+            d.uv = by == cut_by::drawn_point ? x.at : uv_pos{at(p.drawn.uv.u, q.drawn.uv.u), at(p.drawn.uv.v, q.drawn.uv.v)};
             return x;
         }
 
-        // @p in cut along @p axis = @p value into what lies on each side, or kept whole when the
-        // line misses it.
-        void cut(const piece& in, uv_axis axis, float value, std::vector <piece>& out) {
-            bool below = false;
-            bool above = false;
+        // Whether any of @p in lies below, and any above, @p axis = @p value.
+        struct sides {
+            bool below{false};
+            bool above{false};
+        };
+
+        [[nodiscard]] sides sides_of(const piece& in, uv_axis axis, float value) noexcept {
+            sides s;
             for (std::size_t i = 0; i < in.n; ++i) {
-                below = below || along(in.corners[i], axis) < value;
-                above = above || along(in.corners[i], axis) > value;
+                s.below = s.below || along(in.corners[i], axis) < value;
+                s.above = s.above || along(in.corners[i], axis) > value;
             }
-            if (!(below && above)) {
-                out.push_back(in);
-                return;
-            }
-            piece lo;
-            piece hi;
+            return s;
+        }
+
+        // @p in, which the line crosses, split along @p axis = @p value into what lies on each
+        // side.
+        void split(const piece& in, uv_axis axis, float value, cut_by by, piece& lo, piece& hi) {
             for (std::size_t i = 0; i < in.n; ++i) {
-                const vertex& a = in.corners[i];
-                const vertex& b = in.corners[(i + 1) % in.n];
+                const cut_corner& a = in.corners[i];
+                const cut_corner& b = in.corners[(i + 1) % in.n];
                 const float ca = along(a, axis);
                 const float cb = along(b, axis);
                 if (ca <= value) {
@@ -222,13 +247,53 @@ namespace neutrino {
                     hi.add(a);
                 }
                 if ((ca < value && cb > value) || (ca > value && cb < value)) {
-                    const vertex x = crossing(a, b, axis, value);
+                    const cut_corner x = crossing(a, b, axis, value, by);
                     lo.add(x);
                     hi.add(x);
                 }
             }
+        }
+
+        // @p in cut along @p axis = @p value into what lies on each side, or kept whole when the
+        // line misses it.
+        void cut(const piece& in, uv_axis axis, float value, std::vector <piece>& out) {
+            const sides s = sides_of(in, axis, value);
+            if (!(s.below && s.above)) {
+                out.push_back(in);
+                return;
+            }
+            piece lo;
+            piece hi;
+            split(in, axis, value, cut_by::drawn_point, lo, hi);
             out.push_back(lo);
             out.push_back(hi);
+        }
+
+        // What of @p in lies on the kept side of @p axis = @p value, above it if @p keep_above,
+        // else below; the line itself is on both.
+        void keep_side(const piece& in, uv_axis axis, float value, bool keep_above, std::vector <piece>& out) {
+            const sides s = sides_of(in, axis, value);
+            if (!(s.below && s.above)) {
+                if (keep_above ? !s.below : !s.above) {
+                    out.push_back(in);
+                }
+                return;
+            }
+            piece lo;
+            piece hi;
+            split(in, axis, value, cut_by::laid_point, lo, hi);
+            out.push_back(keep_above ? hi : lo);
+        }
+
+        // Adds @p p's corners to @p corners and its triangles, a fan, to @p kept.
+        void add_piece(const piece& p, std::vector <vertex>& corners, std::vector <int>& kept) {
+            const auto first = static_cast <int>(corners.size());
+            for (std::size_t k = 0; k < p.n; ++k) {
+                corners.push_back(p.corners[k].drawn);
+            }
+            for (std::size_t k = 1; k + 1 < p.n; ++k) {
+                kept.insert(kept.end(), {first, first + static_cast <int>(k), first + static_cast <int>(k) + 1});
+            }
         }
 
         [[nodiscard]] bool within_picture(const vertex& v) noexcept {
@@ -258,7 +323,7 @@ namespace neutrino {
                 }
                 piece whole;
                 for (const int k : tri) {
-                    whole.add(corner(k));
+                    whole.add({corner(k), corner(k).uv});
                 }
                 pieces.assign(1, whole);
                 for (const auto& [axis, value] : edges) {
@@ -269,18 +334,56 @@ namespace neutrino {
                     std::swap(pieces, next);
                 }
                 for (piece& p : pieces) {
-                    const auto first = static_cast <int>(corners.size());
                     for (std::size_t k = 0; k < p.n; ++k) {
-                        clamp_uv(p.corners[k]);
-                        corners.push_back(p.corners[k]);
+                        clamp_uv(p.corners[k].drawn);
                     }
-                    for (std::size_t k = 1; k + 1 < p.n; ++k) {
-                        kept.insert(kept.end(), {first, first + static_cast <int>(k), first + static_cast <int>(k) + 1});
-                    }
+                    add_piece(p, corners, kept);
                 }
             }
             for (std::size_t k = 0; k < laid; ++k) {
                 clamp_uv(corners[k]);
+            }
+            indices = std::move(kept);
+        }
+
+        void keep_laid_within(std::vector <vertex>& corners, std::vector <int>& indices,
+                              std::span <const uv_pos> laid, uv_pos from, uv_pos to) {
+            ENFORCE(laid.size() == corners.size(), "a layer's cut: laid points for", laid.size(), "of",
+                    corners.size(), "corners");
+            const auto inside = [&](int k) {
+                const uv_pos& p = laid[static_cast <std::size_t>(k)];
+                return p.u >= from.u && p.u <= to.u && p.v >= from.v && p.v <= to.v;
+            };
+            // Each edge, and whether what is kept lies above it.
+            const std::array <std::tuple <uv_axis, float, bool>, 4> edges{
+                {{uv_axis::u, from.u, true}, {uv_axis::u, to.u, false}, {uv_axis::v, from.v, true},
+                 {uv_axis::v, to.v, false}}};
+            std::vector <int> kept;
+            kept.reserve(indices.size());
+            std::vector <piece> pieces;
+            std::vector <piece> next;
+            for (std::size_t i = 0; i + 2 < indices.size(); i += 3) {
+                const std::array <int, 3> tri{indices[i], indices[i + 1], indices[i + 2]};
+                if (std::ranges::all_of(tri, inside)) {
+                    kept.insert(kept.end(), tri.begin(), tri.end());
+                    continue;
+                }
+                piece whole;
+                for (const int k : tri) {
+                    const auto at = static_cast <std::size_t>(k);
+                    whole.add({corners[at], laid[at]});
+                }
+                pieces.assign(1, whole);
+                for (const auto& [axis, value, keep_above] : edges) {
+                    next.clear();
+                    for (const piece& p : pieces) {
+                        keep_side(p, axis, value, keep_above, next);
+                    }
+                    std::swap(pieces, next);
+                }
+                for (const piece& p : pieces) {
+                    add_piece(p, corners, kept);
+                }
             }
             indices = std::move(kept);
         }

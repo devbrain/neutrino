@@ -18,7 +18,8 @@ namespace neutrino::detail {
      * It holds the window pixels whose centres are in the render area, as @c taken maps it:
      * copied from the window and drawn back in whole pixels, so it lands where it was on
      * every renderer, also under a render area that starts inside a pixel (an overscan, an
-     * integer scale larger than the window).
+     * integer scale larger than the window). Where the render area reaches past the window,
+     * the picture covers it all but holds nothing there: only @c shown is drawn.
      */
     struct old_picture {
         /// From the pool; given back with the picture.
@@ -28,14 +29,17 @@ namespace neutrino::detail {
         /// The window pixel at the picture's top-left: off the window where the render area
         /// is larger than it.
         point origin;
+        /// The picture's pixels the window showed, the only ones drawn: all of it unless the
+        /// render area reaches past the window.
+        rect shown;
     };
 
     /**
      * @brief Makes the old picture from @p shot, a texture like the window that holds what the
      *        window shows, mapped by @p window: the pixels whose centres are in the render
      *        area, 1:1, over black, so opaque, with no colour or alpha modulation of its own (a
-     *        pooled texture keeps its last owner's). Its texture is failed if one could not be
-     *        made (logged).
+     *        pooled texture keeps its last owner's), and the part of it the window showed. Its
+     *        texture is failed if one could not be made (logged).
      */
     [[nodiscard]] old_picture picture_of(texture& shot, const pixel_mapping& window);
 

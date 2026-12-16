@@ -32,7 +32,7 @@ Here is the complete source code for Step 3, located in `tutorials/03_keyboard_m
 ```cpp
 #include <neutrino/application.hh>
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/scene/scene_transitions.hh>
+#include <neutrino/scene/scene_stack.hh>
 #include <neutrino/video/painter.hh>
 #include <neutrino/video/sprite.hh>
 

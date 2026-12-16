@@ -142,7 +142,7 @@ flowchart TD
 #### 1.5 The Umbrella "Front Door" (`<neutrino/neutrino.hh>`)
 * **Location**: `include/neutrino/neutrino.hh`.
 * **Contents**:
-  * Core application: `<neutrino/application.hh>`, `<neutrino/scene/base_scene.hh>`, `<neutrino/scene/scene_transitions.hh>`
+  * Core application: `<neutrino/application.hh>`, `<neutrino/scene/base_scene.hh>`, `<neutrino/scene/scene_stack.hh>`
   * Geometry & types: `<neutrino/geometry_types.hh>`, `<neutrino/video/color.hh>`, `<neutrino/coordinates.hh>`
   * Graphics & sprites: `<neutrino/video/device.hh>` and the video umbrellas: `image.hh`, `texture.hh`, `atlas.hh`, `painter.hh`, `text.hh`, `sprite.hh`, `world.hh` (until 2026-12-04: `draw.hh`, `sprites.hh`, `globals.hh`)
   * Input: `<neutrino/input/input_snapshot.hh>`, `<neutrino/input/keys.hh>`

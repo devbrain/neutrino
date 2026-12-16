@@ -14,7 +14,7 @@
 #include <neutrino/application.hh>
 #include <neutrino/video/texture/texture.hh>
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/scene/scene_transitions.hh>
+#include <neutrino/scene/scene_stack.hh>
 #include <neutrino/video/device.hh>
 #include <sdlpp/events/events.hh>
 #include <sdlpp/video/texture.hh>

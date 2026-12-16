@@ -273,8 +273,9 @@ TEST_SUITE("neutrino::layer effects") {
         check_corner(s.at(0, s.rows), 0, 8, 0, 0.75f);
     }
 
-    TEST_CASE("under an overscan or an integer scale the grid covers the part of the render area the layer holds") {
-        // A layer that mirrors the target holds only the pixels the target shows.
+    TEST_CASE("under an overscan or an integer scale the grid covers the whole render area, past what the layer holds") {
+        // A layer that mirrors the target holds only the pixels the target shows; its grid is
+        // laid over the render area all the same, as a layer with a size of its own is.
         const auto first_corners = [](int units_w, int units_h, sdlpp::logical_presentation mode) {
             fixture f;
             seen s;
@@ -287,15 +288,118 @@ TEST_SUITE("neutrino::layer effects") {
         };
         SUBCASE("an overscan: 16 × 8 units, four pixels each, of which columns 4 to 12 are shown") {
             const seen s = first_corners(16, 8, sdlpp::logical_presentation::overscan);
-            check_corner(s.at(0, 0), 4, 0, 0, 0);
-            check_corner(s.at(s.cols, 0), 12, 0, 1, 0);
-            check_corner(s.at(0, s.rows), 4, 8, 0, 1);
+            check_corner(s.at(0, 0), 0, 0, -0.5f, 0);
+            check_corner(s.at(s.cols, 0), 16, 0, 1.5f, 0);
+            check_corner(s.at(0, s.rows), 0, 8, -0.5f, 1);
         }
         SUBCASE("an integer scale on a smaller target: 64 × 64 units at 1:1, of which 16 to 48 are shown") {
             const seen s = first_corners(64, 64, sdlpp::logical_presentation::integer_scale);
-            check_corner(s.at(0, 0), 16, 16, 0, 0);
-            check_corner(s.at(s.cols, 0), 48, 16, 1, 0);
-            check_corner(s.at(0, s.rows), 16, 48, 0, 1);
+            check_corner(s.at(0, 0), 0, 0, -0.5f, -0.5f);
+            check_corner(s.at(s.cols, 0), 64, 0, 1.5f, -0.5f);
+            check_corner(s.at(0, s.rows), 0, 64, -0.5f, 1.5f);
+        }
+    }
+
+    TEST_CASE("one effect moves a layer that mirrors the target and one with a size of its own alike, "
+              "under any presentation") {
+        // The same wave in both styles, each layer over the whole render area: their grids,
+        // unset, and their corners after the wave are the same, in render units.
+        const auto alike = [](int units_w, int units_h, std::optional <sdlpp::logical_presentation> mode) {
+            fixture f;
+            seen mirrored;
+            seen own;
+            const layer_id a = f.scene->add();
+            const layer_id b = f.scene->add({.size = dim{units_w, units_h}});
+            const wave_horizontal wave{.amplitude = 1.5f, .frequency = 3.0f, .phase = 0.3f};
+            f.scene->style(a).effects = {wave, record(mirrored)};
+            f.scene->style(b).effects = {wave, record(own)};
+            f.scene->draw = [&] {
+                paint(a, rect{0, 0, 1, 1}, RED);
+                paint(b, rect{0, 0, 1, 1}, GREEN);
+            };
+            if (mode) {
+                (void) f.frame_presented(dim{units_w, units_h}, *mode);
+            } else {
+                (void) f.frame();
+            }
+            REQUIRE(mirrored.calls == 1);
+            REQUIRE(own.calls == 1);
+            CHECK(mirrored.cols == own.cols);
+            CHECK(mirrored.rows == own.rows);
+            REQUIRE(mirrored.corners.size() == own.corners.size());
+            for (std::size_t i = 0; i < own.corners.size(); ++i) {
+                CHECK(mirrored.corners[i].position.x == doctest::Approx(own.corners[i].position.x).epsilon(1e-4));
+                CHECK(mirrored.corners[i].position.y == doctest::Approx(own.corners[i].position.y).epsilon(1e-4));
+            }
+        };
+        SUBCASE("no presentation") { alike(side, side, std::nullopt); }
+        SUBCASE("letterbox bars") { alike(16, 8, sdlpp::logical_presentation::letterbox); }
+        SUBCASE("an overscan") { alike(16, 8, sdlpp::logical_presentation::overscan); }
+        SUBCASE("an integer scale on a smaller target") { alike(64, 64, sdlpp::logical_presentation::integer_scale); }
+        SUBCASE("an integer scale on a target smaller one way only") {
+            alike(16, 64, sdlpp::logical_presentation::integer_scale);
+        }
+    }
+
+    TEST_CASE("under an overscan the cells laid past what the layer holds are not drawn") {
+        // 16 × 8 units, four pixels each, of which columns 4 to 12 are shown: red left of the
+        // middle, green right of it. Moved 6 units right, the grid's columns 0 to 16 land on 6
+        // to 22, the shown part on 10 to 18: columns 6 to 10 of the target show the cells laid
+        // past what the layer holds, and nothing is drawn there.
+        fixture f;
+        const layer_id a = f.scene->add();
+        f.scene->draw = [&] {
+            paint(a, rect{0, 0, 8, 8}, RED);
+            paint(a, rect{8, 0, 8, 8}, GREEN);
+        };
+        f.scene->style(a).effects = {move_by{.dx = 6.0f}};
+        const image shot = f.frame_presented(dim{16, 8}, sdlpp::logical_presentation::overscan);
+        for (int y : {0, 16, 31}) {
+            CHECK(pixel_of(shot, 10, y) == BLACK);  // laid at column 0.6: not held
+            CHECK(pixel_of(shot, 22, y) == BLACK);  // laid at column 3.6: not held
+            CHECK(pixel_of(shot, 25, y) == RED);    // laid at column 4.4: held
+        }
+    }
+
+    TEST_CASE("under an overscan a point an effect moves past the layer's edge still shows the edge") {
+        // The cut is by where the cells were laid, not by what the effects make them show: a
+        // corner pointed a quarter of the texture past its edge shows the edge stretched, as
+        // without an overscan. 16 × 8 units, four pixels each, of which columns 4 to 12 are
+        // shown: the texture's pixel x shows column 4 + x / 4.
+        fixture f;
+        const layer_id a = f.scene->add();
+        f.scene->draw = [&] {
+            paint(a, rect{0, 0, 8, 8}, RED);
+            paint(a, rect{8, 0, 8, 8}, GREEN);
+            paint(a, rect{4, 0, 1, 8}, BLUE);         // the texture's pixels 0 to 3
+            paint(a, rect{11, 0, 1, 8}, YELLOW);      // its pixels 28 to 31
+        };
+        const auto shifted = [&](float du) {
+            f.scene->style(a).effects = {[du](mesh_grid& g) {
+                for (vertex& v : g.corners()) {
+                    v.uv.u += du;
+                }
+            }};
+            return f.frame_presented(dim{16, 8}, sdlpp::logical_presentation::overscan);
+        };
+        SUBCASE("a quarter to the left: the left edge") {
+            const image shot = shifted(-0.25f);
+            for (int y : {0, 16, 31}) {
+                CHECK(pixel_of(shot, 1, y) == BLUE);  // shows u -0.20: the edge's column
+                CHECK(pixel_of(shot, 7, y) == BLUE);  // shows u -0.02
+                CHECK(pixel_of(shot, 10, y) == BLUE); // shows u 0.08: the edge's own column
+                CHECK(pixel_of(shot, 20, y) == RED);  // shows u 0.39
+                CHECK(pixel_of(shot, 30, y) == GREEN);// shows u 0.70
+            }
+        }
+        SUBCASE("a quarter to the right: the right edge, and the cells cut at the left show what they point at") {
+            const image shot = shifted(0.25f);
+            for (int y : {0, 16, 31}) {
+                CHECK(pixel_of(shot, 1, y) == RED);     // shows u 0.30, in a cell cut at the target's edge
+                CHECK(pixel_of(shot, 14, y) == GREEN);  // shows u 0.70
+                CHECK(pixel_of(shot, 20, y) == YELLOW); // shows u 0.89: the edge's own column
+                CHECK(pixel_of(shot, 30, y) == YELLOW); // shows u 1.20: the edge's column
+            }
         }
     }
 

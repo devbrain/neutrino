@@ -114,8 +114,8 @@ straight into the window.
 |---|---|
 | `on_enter` | The scene has been added to the stack |
 | `on_exit` | The scene is being removed |
-| `on_pause` | The scene stopped being updated: a scene above it with `pauses_below` was pushed, replaced in or pinned. A scene that enters under one gets it right after `on_enter` |
-| `on_resume` | The scene is updated again: no scene above it has `pauses_below` any more |
+| `on_pause` | The scene stopped being updated: a scene above it with `pauses_below` was pushed, replaced in or pinned, or a [transition](#through-a-transition) holds it. A scene that enters under one, or through a transition, gets it right after `on_enter`; one a pop uncovers through a transition gets it then, unless it is paused already |
+| `on_resume` | The scene is updated again: no scene above it has `pauses_below` any more, and no transition holds it |
 | `on_resize` | The scene becomes active, and whenever the render space changes |
 
 ### Pause and resume are for mode changes, not overlays
@@ -157,6 +157,58 @@ destroying the object it is currently executing in.
 The consequence to remember: **the stack does not change on the line you call it.** Code after a
 `push_scene()` still runs in the current scene, and the pushed scene's `on_enter` has not happened
 yet.
+
+### Through a transition
+
+`push_scene`, `pop_scene` and `replace_scene` also take a transition, drawn over the new scene
+until it ends:
+
+```cpp
+#include <neutrino/scene/builtin_transitions.hh>
+
+neutrino::replace_scene(std::make_unique<level_scene>(), neutrino::melt{.seed = 7});
+neutrino::pop_scene(neutrino::crossfade{.duration = neutrino::sim_duration{0.3f}});
+neutrino::push_scene(std::make_unique<map_scene>(),
+                     neutrino::slide{.direction = neutrino::transition_direction::up});
+```
+
+- **The old picture is the window's last frame** before the change, the pinned scene excepted:
+  at the change the visible scenes are drawn again, as `screenshot()` draws them, and the
+  window's pixels in the render area are kept, on the window's pixel grid, so the picture
+  lands where it was on every renderer. Where the render area reaches past the window (an
+  overscan, an integer scale on a smaller window), the picture holds nothing, and a slide or
+  a melt that moves that part into view shows the new scene there. It is freed when the
+  transition ends.
+- **The change is made at once.** A replaced or popped scene gets `on_exit` as without a
+  transition; only its picture stays. The new scene — pushed, replacing, or uncovered by a
+  pop — is drawn every frame under the transition, but **held**: no `fixed_update()` and no
+  input. It gets `on_pause` at the change — a pushed or replacing scene right after
+  `on_enter`; one a pop uncovers stays paused if it was — and `on_resume` when the transition
+  ends, and is updated from the next step, as Doom's game starts when its melt has finished.
+- **A change while one runs ends it first.** The new change's old picture is the screen as it
+  shows then, the running transition included. Nothing queues and nothing is refused. A
+  change that leaves no scene drops its transition.
+- **The pinned scene** takes no part: `pin_scene` and `unpin_scene` take no transition, and the
+  pinned scene is drawn above a running one.
+
+| Built-in | Fields (defaults) | What it does |
+|---|---|---|
+| `crossfade` | `duration` (0.5 s) | the old picture fades out over the new scene |
+| `fade_through` | `duration` (1 s), `color` (black) | the old picture fades to the colour in the first half; the colour fades to the new scene in the second |
+| `wipe` | `duration` (0.5 s), `direction` (left) | an edge moving in the direction uncovers the new scene |
+| `slide` | `duration` (0.5 s), `direction` (left) | the whole old picture slides out in the direction |
+| `melt` | `columns` (160), `speed` (1), `seed` (0) | Doom's: columns that fall after random delays, each within one step of its neighbour's; the same seed falls the same way on every platform |
+
+The timed ones are linear in time, summed from the fixed steps, and end at the step nearest
+their duration. Each
+built-in checks its fields when it is given — a duration not finite or below 0, a speed not
+above 0, `columns` outside 1 to 4096, a `fade_through` colour that is not opaque, a direction not
+one of the four — and a check
+that fails throws, which ends the application. A game's own transition is any movable type with
+`update(sim_duration)`, `draw(const transition_frame&) const` and `finished() const`; it draws
+the old picture, or parts of it, with `transition_frame::draw_old`. Drawing [part
+16](../tutorial/drawing/16-layer-effects-and-transitions.md) switches two scenes through each
+built-in.
 
 ## A scene that throws ends the application
 

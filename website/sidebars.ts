@@ -56,6 +56,7 @@ const sidebars: SidebarsConfig = {
             'tutorial/drawing/lines-curves-and-fills',
             'tutorial/drawing/ui-panel',
             'tutorial/drawing/meshes-and-effects',
+            'tutorial/drawing/layer-effects-and-transitions',
           ],
         },
       ],

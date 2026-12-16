@@ -169,9 +169,9 @@ TEST_SUITE("tutorials::launcher") {
     }
 
     // The cards' rows are 90 units high, 98 apart, from y 44; the group shows y 40 to 332. The
-    // fourth row (part 15 alone) is below it until the cards scroll.
-    TEST_CASE("the cards scroll: End shows the last card, below the first screen, where a click opens it") {
-        SUBCASE("End scrolls to the last card: a click on it opens part 15") {
+    // fourth row (parts 15 and 16) is below it until the cards scroll.
+    TEST_CASE("the cards scroll: End shows the last row, below the first screen, where a click opens a card") {
+        SUBCASE("End scrolls to the last card: a click on its row's first card opens part 15") {
             launcher_run run({});
             run.frames(5);
             run.press(SDL_SCANCODE_END);
@@ -200,13 +200,17 @@ TEST_SUITE("tutorials::launcher") {
     TEST_CASE("Down from the row above the shorter last row goes to the last card") {
         launcher_run run({});
         run.frames(5);
-        // Right, Down, Down: part 12 (pauses with P); Down again: part 15 (does not).
-        for (const SDL_Scancode arrow : {SDL_SCANCODE_RIGHT, SDL_SCANCODE_DOWN, SDL_SCANCODE_DOWN,
-                                         SDL_SCANCODE_DOWN}) {
+        // Right three times, Down twice: part 14, the third row's fourth card. Down again: the
+        // last row has two cards, so part 16, the last. Left: part 15; Up: part 11, which
+        // pauses with P. Had Down stayed on part 14, Left and Up would end on part 9; had it
+        // gone to part 15, on part 10: neither pauses.
+        for (const SDL_Scancode arrow : {SDL_SCANCODE_RIGHT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_RIGHT,
+                                         SDL_SCANCODE_DOWN, SDL_SCANCODE_DOWN, SDL_SCANCODE_DOWN,
+                                         SDL_SCANCODE_LEFT, SDL_SCANCODE_UP}) {
             run.press(arrow);
         }
         run.press(SDL_SCANCODE_RETURN);
-        CHECK_FALSE(run.paused_with_p());
+        CHECK(run.paused_with_p());
     }
 
     TEST_CASE("a pause overlay: Escape resumes, and a second Escape goes back to the cards") {

@@ -1,5 +1,5 @@
 //
-// Tests for the built-in transitions (painter.md §2.19, transitions.hh): melt, crossfade,
+// Tests for the built-in transitions (painter.md §2.19, builtin_transitions.hh): melt, crossfade,
 // fade_through, wipe and slide. Their fields and the checks made when one is given; each
 // one's picture at set times, read back with screenshot(), on a render area that starts
 // inside a pixel too; the step each ends at; the melt's delays, its fall and its seed.
@@ -24,14 +24,14 @@
 #include <sdlpp/events/events.hh>
 
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/scene/scene_transitions.hh>
-#include <neutrino/scene/transitions.hh>
+#include <neutrino/scene/builtin_transitions.hh>
+#include <neutrino/scene/scene_stack.hh>
 #include <neutrino/video/device.hh>
 #include <neutrino/video/painter/painter_state.hh>
 #include <neutrino/video/painter/primitives.hh>
 #include <neutrino/video/texture/screenshot.hh>
 
-#include "scene/builtin_transitions.hh"
+#include "scene/transition_math.hh"
 #include "scene/scenes_manager.hh"
 #include "services/service_locator.hh"
 #include "test_application.hh"
@@ -266,9 +266,9 @@ namespace {
     }
 
     // What a pixel of the old picture moved by whole pixels shows at (@p x, @p y): the old
-    // pixel the move brings there if it is one of the old picture's (black off the window,
-    // where the render area is larger than it), the new scene GREEN otherwise; the bars
-    // outside the render area as they were.
+    // pixel the move brings there if it is one the window showed, the new scene GREEN
+    // otherwise, also where the render area reaches past the window and the picture holds
+    // nothing; the bars outside the render area as they were.
     [[nodiscard]] bool moved_fits(const image& before, const presented& p, int x, int y, color got,
                                   double dx, double dy) {
         if (!p.inside(x, y)) {
@@ -279,7 +279,7 @@ namespace {
                 const int sx = x - mx;
                 const int sy = y - my;
                 const bool on_window = sx >= 0 && sx < 100 && sy >= 0 && sy < 100;
-                const color want = !p.inside(sx, sy) ? GREEN : on_window ? at(before, sx, sy) : BLACK;
+                const color want = p.inside(sx, sy) && on_window ? at(before, sx, sy) : GREEN;
                 if (got == want) {
                     return true;
                 }

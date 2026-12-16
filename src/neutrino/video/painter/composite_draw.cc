@@ -19,6 +19,7 @@
 #include "video/sdl/blend_mode_sdl.hh"
 #include "video/draw_failures.hh"
 #include "video/painter/draw_common.hh"
+#include "video/painter/mesh_clamp.hh"
 #include "video/painter/mesh_lay.hh"
 #include "video/sdl/flip_mode_sdl.hh"
 
@@ -91,9 +92,11 @@ namespace neutrino::detail {
 
         // Draws @p t through @p s's effects (painter.md §2.19): a grid over @p grid_part (in
         // the texture's pixels) is laid where @p p puts those points, in render units, run
-        // through the effects, and drawn in the target's pixels, clamped.
+        // through the effects, and drawn in the target's pixels, clamped. The cells laid past
+        // @p held, the pixels the texture holds, are not drawn (keep_laid_within()).
         void draw_through_effects(texture& t, const layer_style& s, const composite_placement& p,
-                                  const sdlpp::rect <float>& grid_part, const pixel_mapping& px) { // sdlpp-ok: internal
+                                  const sdlpp::rect <float>& grid_part, const sdlpp::rect <float>& held, // sdlpp-ok: internal
+                                  const pixel_mapping& px) {
             using drawing::laid_mesh;
             using drawing::lerp_exact;
             const auto in_render = [&px](fpoint pixel) {
@@ -133,8 +136,22 @@ namespace neutrino::detail {
                                                .uv = {tx / w, ty / h}});
                 }
             }
+            // A grid laid past the pixels the texture holds: the point each corner is laid on,
+            // to cut it by after the effects.
+            const bool past_held = x0 < held.x || y0 < held.y || x1 > held.x + held.w || y1 > held.y + held.h;
+            std::vector <uv_pos> laid;
+            if (past_held) {
+                laid.reserve(m.corners.size());
+                for (const vertex& v : m.corners) {
+                    laid.push_back(v.uv);
+                }
+            }
             drawing::apply_effects(m, grid.cols, grid.rows, s.effects,
                                    "a layer's effects left a corner that is not finite");
+            if (past_held) {
+                drawing::keep_laid_within(m.corners, m.indices, laid, uv_pos{held.x / w, held.y / h},
+                                          uv_pos{(held.x + held.w) / w, (held.y + held.h) / h});
+            }
             drawing::separate(m);
 
             // Into the target's pixels. The colour is in the corners: the texture's own
@@ -418,12 +435,16 @@ namespace neutrino::detail {
         }
         if (!s.effects.empty()) {
             // A texture that mirrors the target, drawn whole, is placed as the render area it
-            // shows (its pivot too): the grid covers the part of it the texture holds, not the
-            // bars around it.
+            // shows (its pivot too), and its grid covers the render area, not the bars around
+            // it: laid as a layer with a size of its own is, so the same effect on the same
+            // grid moves both alike under any presentation. It holds only the pixels the
+            // target shows: the cells laid where an overscan or a smaller target cuts the
+            // render area off are not drawn.
             const bool whole_mirrored = !s.source && !s.destination && where == in_place::mirrored;
-            const auto grid_part = whole_mirrored ? held_area(t.size(), space.mapping()) : placed->part;
-            if (grid_part.w > 0.0f && grid_part.h > 0.0f) {
-                draw_through_effects(t, s, *placed, grid_part, space.mapping());
+            const auto grid_part = whole_mirrored ? space.mapping().area : placed->part;
+            const auto held = whole_mirrored ? held_area(t.size(), space.mapping()) : placed->part;
+            if (held.w > 0.0f && held.h > 0.0f) {
+                draw_through_effects(t, s, *placed, grid_part, held, space.mapping());
             }
             return;
         }

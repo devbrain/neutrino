@@ -23,7 +23,7 @@
 
 #include <neutrino/input/action.hh>
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/scene/scene_transitions.hh>
+#include <neutrino/scene/scene_stack.hh>
 #include <neutrino/ui/ui.hh>
 #include <neutrino/video/atlas/image_atlas.hh>
 #include <neutrino/video/atlas/texture_atlas.hh>

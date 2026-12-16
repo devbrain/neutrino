@@ -1377,9 +1377,17 @@ style_of(m_world).effects = {m_wobble};           // or a copy, set again when i
   turned about the pivot, moved by the offset. The effects then run on it in order, as in
   `draw_mesh` (§2.18): in render units, anchors on the shape's current box, the waves laid
   on the grid.
-- **Drawn as `draw_mesh` draws a texture:** every corner starts as `tint × opacity`, the
-  blend is the style's (§2.8), and the layer's texture is clamped. With no effects the
-  layer is one quad, as before, pixel for pixel.
+- **A layer that mirrors the canvas, drawn whole, is laid over the render area,** as a
+  layer with its own `size` is, though it holds only the pixels the window shows. Where
+  an overscan or an integer scale on a smaller window cuts the render area off, the cells
+  laid there are cut off by where they were laid, before the effects, and not drawn; a
+  point an effect moves past the texture's edge is still clamped. So the same effect on
+  the same grid moves both kinds of layer alike under any presentation (decided with the
+  user in step 4: laid over the part held, as step 1 had it, the wave's rows fell
+  elsewhere in each).
+- **Drawn as `draw_mesh` draws a texture:** every corner's colour starts as the `tint`,
+  its alpha as the `opacity`, the blend is the style's (§2.8), and the layer's texture is
+  clamped. With no effects the layer is one quad, as before, pixel for pixel.
 - **The grid, unset, is sized from the layer:** ⌈9 × √(L / 128)⌉ cells each way, at
   least 9 and at most 256, L the larger side of the rectangle the flat style gives, in render units. A
   layer turned any way then strays under half a render unit, the measure of
@@ -1391,7 +1399,8 @@ style_of(m_world).effects = {m_wobble};           // or a copy, set again when i
 - **`draw_layer(id, settings)`** takes effects and a grid too: a compositor can draw a
   layer twice, once bent.
 - **One effect over several layers** (O3, closed by R61): the same effect in each layer's
-  style warps them alike, one mesh per layer. One warp over the layers together is a
+  style warps them alike, one mesh per layer, on the same rectangle with the same grid,
+  under any presentation. One warp over the layers together is a
   compositor that `compose()`s them into one texture and draws it through the effect
   (§2.12).
 - **Part of a layer** stays compositor code: `draw_mesh` over part of `c.texture(id)`
@@ -1404,8 +1413,8 @@ style_of(m_world).effects = {m_wobble};           // or a copy, set again when i
   layer that mirrors the canvas, inside means inside the render area and on the part of
   it the target holds: an overscan or an integer scale can cut some off.
 
-**Transitions** (`scene/transition.hh`; the built-ins in `scene/transitions.hh`; the calls
-in `scene_transitions.hh`):
+**Transitions** (`scene/transition.hh`; the built-ins in `scene/builtin_transitions.hh`; the calls
+in `scene_stack.hh`):
 
 ```cpp
 replace_scene(std::make_unique<play_scene>(), melt{.seed = 7});
@@ -1439,7 +1448,11 @@ struct iris {                                  // a game's own: any movable type
   integer scale larger than the window) lands where it was on every renderer. The texture
   comes from the pool and goes back when the transition ends (§3.3). It is the stack as it
   is at the change: of several changes in one event pump, a later one shows the stack the
-  earlier ones left (decided with the user in the step-2 review).
+  earlier ones left (decided with the user in the step-2 review). Where the render area
+  reaches past the window (an overscan, an integer scale on a smaller window), the picture
+  covers it all but holds nothing there: `draw_old` draws only the pixels the window
+  showed, and what is below shows where a slide or a melt moves the rest (decided with the
+  user in step 4: black there, the slide showed a black band and the melt black chunks).
 - **The change is made at once.** A replaced or popped scene gets `on_exit` as without a
   transition; only its picture stays. The new scene (pushed, replacing, or uncovered by the
   pop) is entered and drawn every frame, but held until the transition ends: no
@@ -2650,7 +2663,7 @@ fade in steps of alpha ≈ 0.26, which leave at most 1/255.
 (of the stack and the slot; flags are fixed, R55); `passes_input`; resize notices to the
 pinned scene (§2.11).
 
-*Done (2026-11-14):* `pin_scene` / `unpin_scene` (`scene_transitions.hh`), the slot,
+*Done (2026-11-14):* `pin_scene` / `unpin_scene` (`scene_stack.hh`), the slot,
 `passes_input`, resize notices, rollback of a failed pin, `finish()` clearing the slot.
 The pinned scene is the last element of `m_stack`, marked by `bool m_pinned`, so
 rendering, updating and the input chain need no change; `active_count()` and
@@ -2863,7 +2876,7 @@ and committed on its own:
    a change that leaves no scene; a transition that throws. Tests with a transition that
    records its calls.
    *Done (2026-12-16):* `transition` and `transition_frame` (`scene/transition.hh`), the
-   three stack calls with one (`scene_transitions.hh`), run by the scene manager
+   three stack calls with one (`scene_stack.hh`), run by the scene manager
    (`running_transition.hh`, `scenes_manager.cc`) and drawn at the end of the new scene's
    frame (`scene_frame.cc`). The old picture is drawn as `screenshot()` draws, into a pooled
    texture like the window; the pixels whose centres are in its render area are then copied
@@ -2904,10 +2917,10 @@ and committed on its own:
    picture at set times, read back with `screenshot()`; the melt repeatable by its seed,
    each column's delay within one step of its neighbour's; every refusal.
    *Done (2026-12-16):* `melt`, `crossfade`, `fade_through`, `wipe`, `slide` and
-   `transition_direction` (`scene/transitions.hh`, in `neutrino.hh` too), each a struct of
-   fields that becomes a transition when given (`transitions.cc`); the melt's delays and fall
-   in `builtin_transitions.hh`, and `fade_through`'s colour filled by `fill_whole_pixels`
-   (`running_transition.cc`), on the pixels `draw_old` draws. The user decided seven things
+   `transition_direction` (`scene/builtin_transitions.hh`, in `neutrino.hh` too), each a struct of
+   fields that becomes a transition when given (`builtin_transitions.cc`); the melt's delays
+   and fall in `transition_math.hh`, and `fade_through`'s colour filled by
+   `fill_whole_pixels` (`running_transition.cc`), on the pixels `draw_old` draws. The user decided seven things
    the design left open: the shape (fields and a conversion), a melt that moves between ticks,
    a speed of 0 refused, a seed of 0 when not given, a `fade_through` colour that must be
    opaque, a frame before the first update of a duration of 0 showing the end, and `left`
@@ -2962,6 +2975,50 @@ and committed on its own:
    page: brix's board as a layer turned with `rotate_3d` in its style; the world's layers
    wobbled by one wave each under a still HUD (O3); two scenes switched by keys through each
    built-in, the melt among them. Checked in a real window.
+   *Designed (2026-12-16), decided with the user:* two scenes, each switching to the other:
+   the night lake (`common/night_lake.hh`), its world layers wobbled under a still HUD, and
+   brix's board as a layer turned with `rotate_3d`. A key per built-in makes the switch: M
+   melt, C crossfade, F fade_through, W wipe, S slide, the arrows setting the direction of
+   the wipe and the slide. Each melt is given a new seed, a counter shown on the HUD, as a
+   game passes its own. Tutorial 15's board drawing moves to `tutorials/drawing/common`,
+   shared by 15 and 16.
+   *Done (2026-12-16):* `tutorials/drawing/16_layer_effects_and_transitions`, the launcher's
+   fourteenth card, and its page (`website/docs/tutorial/drawing/16-layer-effects-and-transitions.md`),
+   with a section on layer effects on the Drawing concept page and one on transitions on the
+   Scenes page. The board drawing is `tutorials/drawing/common/brix_board.hh`; drawn through
+   it, tutorial 15's board is the same, pixel for pixel. The launcher tests open part 16 and
+   reach the last card from the row above the shorter last row; the latter fails with the
+   clamp undone. Its frames were checked on the software renderer and OpenGL, at the
+   window's size and at 560 × 300 and 600 × 400, where the render area reaches past the
+   window. An independent review found no defect in the tutorial; it found doc errors, fixed
+   (tutorial 15's page still drew `draw_board`; the melt's delays step by -1, 0 or +1; a
+   scene a pop uncovers stays paused, it gets no second `on_pause`), and two engine defects
+   the tutorial shows on a small window, each fixed as the user decided:
+   - *A layer that mirrors the canvas was gridded over the part the window holds* (step 1's
+     rule): under an overscan or a too-small window its wave's rows fell elsewhere than a
+     layer of its own size's, and the boat moved against its water. It is now laid over the
+     render area, and the cells laid past what it holds are cut off by where they were
+     laid, before the effects, and dropped (`keep_laid_within`, with `draw_mesh`'s cutting,
+     which now carries the point a corner is cut by): a point an effect moves past the edge
+     is still clamped. Tests: the grid's corners under an overscan and a smaller target; one
+     wave giving a mirrored layer and one of its own size the same corners under no
+     presentation, letterbox bars, an overscan and an integer scale on a target smaller
+     both ways and one way; the cells laid past what is held not drawn; a point moved past
+     the edge showing the edge both ways. Each of 8 breaks fails them.
+   - *A transition's old picture was black where the window had not shown the render
+     area*, and a slide or a melt moved it into view: a black band, black chunks. The
+     picture now records the pixels the window showed (`old_picture::shown`), and
+     `draw_old` draws only the target's pixels that take one of them, at its own size and
+     stretched (by the centre rule, found by halving). Tests: `draw_old` moved and stretched
+     under an overscan; the wipe, slide and melt rules under every presentation now expect
+     the new scene there. Each of 6 breaks fails them.
+   The headers were renamed, as the user decided: the built-ins' `scene/transitions.hh` to
+   `scene/builtin_transitions.hh` (its source `builtin_transitions.cc`), the stack calls'
+   `scene/scene_transitions.hh` to `scene/scene_stack.hh`, and the internal
+   `scene/builtin_transitions.hh` to `scene/transition_math.hh`; `scene/transition.hh`
+   keeps the type. The engine tests pass on the software renderer (1416 cases), in the
+   debug, release, shared-library and no-UI builds; the layer-effect, mesh and transition
+   tests pass on OpenGL. The check in a real window is the user's.
 
 *Exit:* brix-style board rotation with no readback; a Doom-style melt between two scenes;
 drawing tutorial 16.

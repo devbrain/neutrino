@@ -788,6 +788,20 @@ style_of(m_menu).opacity = m_fade_in.value();             // the pause menu fade
 
 A layer is isolated: `mul` or `mod` draws inside it see only that layer — and only that scene: to dim the scenes below an overlay, the overlay draws a translucent rectangle.
 
+**Effects.** A style can also hold [mesh effects](#meshes-neutrinovideopainterdraw_meshhh), `effects`, and their grid, `grid`. The layer is then combined through a mesh: the grid is laid where the flat fields put it (its `source` part, on its `destination` or in place, flipped, scaled and turned about the pivot, moved by the offset), the effects run on it in order, in render units, and the layer's texture is drawn through it, every corner's colour starting as the `tint`, its alpha as the `opacity`, with the style's blend. With no effects the layer is one quad, as before.
+
+```cpp
+style_of(m_board).effects = {std::ref(m_turn)};   // once: m_turn changes in fixed_update()
+style_of(m_world).effects = {m_wobble};           // or a copy, set again when it changes
+```
+
+- **The grid**, unset, is sized from the layer: ⌈9 × √(L / 128)⌉ cells each way, 9 to 256, L the larger side of the rectangle the flat fields give, in render units — 21 × 21 for a layer 640 units wide, so a layer turned in 3-D strays under half a unit. Set it for a wave over many rows.
+- **The effects are values the scene owns.** Change them through `style_of(id)` in `fixed_update()`, so a paused scene's layers stand still.
+- **One effect over several layers** is the same effect in each layer's style: on the same rectangle with the same grid, they move alike, and a layer without it, a HUD, stays still. That holds under any presentation: a layer the size of the window is laid over the whole render area too, as one of its own size is. Where an overscan or a smaller window cuts the render area off, such a layer holds nothing, and the cells laid there are not drawn. One warp over several layers together is a compositor that `compose()`s them into one texture and draws it through the effect.
+- **`draw_layer(id, style)`** in a compositor takes effects and a grid too: a layer can be drawn twice, once bent.
+- **The mouse** reaches a UI on a bent layer through the flat fields only: it is clicked where the unbent layer would be.
+- **Checked when the layer is combined:** no effect is empty, the grid is 1 to 256 each way, every corner is finite after the effects; with effects or without, a `source` has area and lies inside the layer.
+
 ### A compositor of your own
 
 The default compositor draws each layer with content in declaration order, with its own style. Replace it to say anything a style cannot — a layer drawn twice, one left out, an effect over the result:
@@ -806,7 +820,7 @@ set_compositor([this](neutrino::composition& c) {
 - `layers()` lists the base layer, then the declared ones; `has_content(id)`, `draw_layer(id)`, `draw_layer(id, style)`, `draw_layers(first, last)` and `texture(id)` reach them; `below()` gives the pictures of the visible scenes below, bottom to top.
 - The compositor runs right after `render()`, with the default painter state. The painter's draw functions draw onto the scene's picture meanwhile: a vignette, a debug overlay. Pushing a layer there fails: the layers are finished.
 - A layer the compositor does not draw is not shown. `set_compositor(neutrino::default_compositor)` puts the default back.
-- Drawing tutorials 06–11 (`tutorials/drawing/`) show one technique each: declared layers and their redraw modes, blend modes and trails, a shake and transitions through `style_of`, layers scrolled and wrapped by a compositor, a reflection and a heat haze drawn in strips, and a pause overlay that reads `below()`. Tutorial 12 (`12_night_lake`) puts them together in one scene.
+- Drawing tutorials 06–11 (`tutorials/drawing/`) show one technique each: declared layers and their redraw modes, blend modes and trails, a shake and transitions through `style_of`, layers scrolled and wrapped by a compositor, a reflection and a heat haze drawn in strips, and a pause overlay that reads `below()`. Tutorial 12 (`12_night_lake`) puts them together in one scene. [Part 16](../tutorial/drawing/16-layer-effects-and-transitions.md) bends layers through effects in their styles.
 
 ---
 

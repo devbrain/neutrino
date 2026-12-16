@@ -26,7 +26,7 @@
 #include <neutrino/video/atlas/texture_atlas.hh>
 #include <neutrino/video/image/image_builder.hh>
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/scene/scene_transitions.hh>
+#include <neutrino/scene/scene_stack.hh>
 #include <neutrino/ui/ui.hh>
 #include <neutrino/video/device.hh>
 #include <neutrino/video/painter/layer_ops.hh>

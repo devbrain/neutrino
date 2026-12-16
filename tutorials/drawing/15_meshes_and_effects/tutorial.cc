@@ -89,9 +89,9 @@
 //   The compositor draws it, then the band round its horizon again, from the layer's
 //   texture, through wave_horizontal: one cell across, one a pixel high down. The clip keeps
 //   the band's rows, moved sideways, inside the desert picture.
-// - The board: a brix-style board drawn once into a texture with compose(), then drawn every
-//   frame through 1 rotate_3d, 2 both skews, 3 perspective, 4 pinch_punch or
-//   5 wave_vertical.
+// - The board: a brix-style board (common/brix_board.hh) drawn once into a texture with
+//   compose(), then drawn every frame through 1 rotate_3d, 2 both skews, 3 perspective,
+//   4 pinch_punch or 5 wave_vertical. Tutorial 16 turns the same board as a layer.
 // - G adds one more effect to each mesh: one that changes nothing and keeps a copy of the
 //   grid, so its lines can be drawn over the mesh.
 //
@@ -129,7 +129,7 @@
 //
 
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/scene/scene_transitions.hh>
+#include <neutrino/scene/scene_stack.hh>
 #include <neutrino/video/atlas/image_atlas.hh>
 #include <neutrino/video/atlas/texture_atlas.hh>
 #include <neutrino/video/color.hh>
@@ -146,6 +146,7 @@
 #include <neutrino/video/text/draw_text.hh>
 #include <neutrino/video/text/font.hh>
 #include <neutrino/video/texture/texture.hh>
+#include <brix_board.hh>
 #include <tutorials.hh>
 
 #include <algorithm>
@@ -199,11 +200,8 @@ namespace {
     constexpr int horizon = 70;                   // in the desert's pixels
     constexpr rect haze_band{0, 56, 292, 36};     // the part that shimmers, in its pixels
 
-    // The board: 8 x 8 tiles of 12 pixels in a texture, drawn as large; through any of its
-    // effects, it stays inside its panel.
-    constexpr int board_tiles = 8;
-    constexpr int board_tile = 12;
-    constexpr int board_pixels = board_tiles * board_tile;
+    // The board (brix_board.hh): 8 x 8 tiles of 12 pixels in a texture, drawn as large;
+    // through any of its effects, it stays inside its panel.
     constexpr render_rect board_place{430.0f, 226.0f, 96.0f, 96.0f};
 
     constexpr color background{18, 20, 30, 255};
@@ -406,30 +404,6 @@ namespace {
 
     // ---- the board -----------------------------------------------------------------------
 
-    /// The board, drawn into its texture: tiles, gems on some of them, and a frame. Drawn once,
-    /// and again only if the GPU loses the texture.
-    void draw_board() {
-        constexpr std::array <color, 5> gems{
-            color{231, 76, 60, 255}, color{241, 196, 15, 255}, color{46, 204, 113, 255},
-            color{52, 152, 219, 255}, color{155, 89, 182, 255}};
-        for (int row = 0; row < board_tiles; ++row) {
-            for (int col = 0; col < board_tiles; ++col) {
-                const rect tile{col * board_tile, row * board_tile, board_tile, board_tile};
-                neutrino::draw_rect_fill(tile, (col + row) % 2 == 0 ? color{28, 32, 46, 255} : color{40, 46, 64, 255});
-                if (hash01(col, row + 50) < 0.6f) {
-                    const float cx = static_cast <float>(tile.x) + 6.0f;
-                    const float cy = static_cast <float>(tile.y) + 6.0f;
-                    const std::array <render_pos, 4> diamond{
-                        render_pos{cx, cy - 5.0f}, render_pos{cx + 4.0f, cy},
-                        render_pos{cx, cy + 5.0f}, render_pos{cx - 4.0f, cy}};
-                    const auto which = static_cast <std::size_t>(hash01(col + 7, row) * static_cast <float>(gems.size()));
-                    neutrino::fill_polygon(diamond, gems[std::min(which, gems.size() - 1)]);
-                }
-            }
-        }
-        neutrino::draw_rect(rect{0, 0, board_pixels, board_pixels}, color{120, 126, 160, 255});
-    }
-
     /// What the board is drawn through, chosen with 1 to 5.
     enum class board_effect { turn, skew, narrow, pinch, wave };
 
@@ -463,11 +437,12 @@ namespace {
             }
 
             void on_enter() override {
-                m_board = neutrino::texture::create(neutrino::dim{board_pixels, board_pixels},
+                // The board, drawn once into its texture, and again only if the GPU loses it.
+                m_board = neutrino::texture::create(neutrino::dim{brix_board::pixels, brix_board::pixels},
                                                     neutrino::texture_access::target);
                 if (m_board) {
-                    m_board->compose(draw_board);
-                    m_board->on_lost([](neutrino::texture& t) { t.compose(draw_board); });
+                    m_board->compose(brix_board::draw);
+                    m_board->on_lost([](neutrino::texture& t) { t.compose(brix_board::draw); });
                 }
             }
 

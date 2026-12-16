@@ -10,7 +10,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
     add_subdirectory(04_render_textures)
     add_subdirectory(05_colors)
 
-    # The pictures tutorials 06-12 draw into their layers (common/night_lake.hh).
+    # The pictures tutorials 06-12 and 16 draw into their layers (common/night_lake.hh).
     add_library(neutrino_tutorial_drawing_night_lake INTERFACE)
     target_include_directories(neutrino_tutorial_drawing_night_lake INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/common)
     target_link_libraries(neutrino_tutorial_drawing_night_lake INTERFACE neutrino::neutrino)
@@ -23,7 +23,13 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
     add_subdirectory(11_pause_overlay)
     add_subdirectory(12_night_lake)
 
+    # The board tutorials 15 and 16 turn in 3-D (common/brix_board.hh).
+    add_library(neutrino_tutorial_drawing_brix_board INTERFACE)
+    target_include_directories(neutrino_tutorial_drawing_brix_board INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/common)
+    target_link_libraries(neutrino_tutorial_drawing_brix_board INTERFACE neutrino::neutrino)
+
     add_subdirectory(13_lines_curves_and_fills)
     add_subdirectory(14_ui_panel)
     add_subdirectory(15_meshes_and_effects)
+    add_subdirectory(16_layer_effects_and_transitions)
 endif()

@@ -92,12 +92,16 @@ namespace neutrino {
          * The grid's corners start where the flat settings put the layer's points: its
          * @ref source part, on its @ref destination or in place, flipped, scaled and turned
          * about the pivot, moved by the offset; every corner's colour is @ref tint, its alpha
-         * @ref opacity. The effects work as in draw_mesh(): in render units, anchors on the
-         * shape's current box. The layer's texture is clamped. Values the scene owns: change
-         * them through style_of() in fixed_update(), by setting the list again or through
-         * `std::ref` to an effect it keeps. A UI on the layer maps the mouse through the flat
-         * settings only. ENFORCE when the layer is combined: no effect is empty; every corner
-         * is finite after them.
+         * @ref opacity. A layer the size of the target, drawn whole in place, is laid over the
+         * whole render area, as one with a size of its own is, so the same effect on the same
+         * grid moves both alike under any presentation; where an overscan or a smaller target
+         * cuts the render area off, it holds nothing, and the cells laid there are not drawn.
+         * The effects work as in draw_mesh(): in render units, anchors on the shape's current
+         * box. The layer's texture is clamped. Values the scene owns: change them through
+         * style_of() in fixed_update(), by setting the list again or through `std::ref` to an
+         * effect it keeps. A UI on the layer maps the mouse through the flat settings only.
+         * ENFORCE when the layer is combined: no effect is empty; every corner is finite after
+         * them.
          */
         std::vector <mesh_effect> effects;
         /// @brief The cells across and down of @ref effects' grid, 1 to 256 each way. Unset:

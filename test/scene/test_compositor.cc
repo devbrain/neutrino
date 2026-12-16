@@ -16,7 +16,7 @@
 
 #include <SDL3/SDL.h>
 #include <sdlpp/events/events.hh>
-#include <neutrino/scene/scene_transitions.hh>
+#include <neutrino/scene/scene_stack.hh>
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/video/painter/composition.hh>
 #include <neutrino/video/painter/primitives.hh>

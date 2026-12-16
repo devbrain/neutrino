@@ -46,7 +46,7 @@
 // ==========================================================================================
 //
 // push_scene(std::make_unique<pause_scene>()) and pop_scene()
-// (<neutrino/scene/scene_transitions.hh>) put a scene on top of the stack and take it off.
+// (<neutrino/scene/scene_stack.hh>) put a scene on top of the stack and take it off.
 //
 // flags() says what a scene does to the scenes below it (scene_flags, base_scene.hh):
 //
@@ -93,7 +93,7 @@
 //
 
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/scene/scene_transitions.hh>
+#include <neutrino/scene/scene_stack.hh>
 #include <neutrino/video/painter.hh>
 
 #include <night_lake.hh>

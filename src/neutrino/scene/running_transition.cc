@@ -174,15 +174,22 @@ namespace neutrino::detail {
         // One axis of a draw_old of the part at @p p, @p length long, in the units @p t maps
         // (the picture's, taken), whose pixels in the picture are [@p src0, @p src1), onto
         // @p d, @p dst_length long, in the units @p n maps (the target's now). The picture
-        // starts at pixel @p origin of the taken target and is @p size pixels long.
+        // starts at pixel @p origin of the taken target and is @p size pixels long, of which
+        // the window showed [@p shown0, @p shown1): only the target's pixels that take one of
+        // those are drawn.
         [[nodiscard]] drawn_axis draw_axis(const axis& t, const axis& n, double origin, double size,
                                            double p, double length, double src0, double src1,
-                                           double d, double dst_length) noexcept {
+                                           double d, double dst_length, double shown0, double shown1) noexcept {
             if (n.length(dst_length) == t.length(length)) {
                 // At its own size: moved by whole pixels, the pixels kept, so parts moved
                 // together still meet.
                 const double to0 = src0 + origin + pixel_edge(n.at(d) - t.at(p));
-                return {src0, src1, to0, to0 + (src1 - src0)};
+                const double from = std::max(src0, shown0);
+                const double to = std::min(src1, shown1);
+                if (!(to > from)) {
+                    return {0.0, 0.0, 0.0, 0.0};
+                }
+                return {from, to, to0 + (from - src0), to0 + (to - src0)};
             }
             // Stretched: the pixels whose centres are in dst, with the old pixels from the one
             // under the first one's centre to the one under the last one's, so parts that meet
@@ -198,7 +205,29 @@ namespace neutrino::detail {
                 const double old = std::floor(t.at(p + (centre - from) / span * length)) - origin;
                 return std::clamp(old, 0.0, size - 1.0);
             };
-            return {under(to0 + 0.5), under(to1 - 0.5) + 1.0, to0, to1};
+            // The first of the target's pixels whose old pixel is @p v or past it; to1 if none.
+            // under() never falls as the centre moves on, so the pixels whose old pixel the
+            // window showed are one run, found by halving; a range of any double's size
+            // takes fewer than 1100 halvings.
+            const auto first_from = [&](double v) {
+                double lo = to0;
+                double hi = to1;
+                for (int i = 0; i < 1100 && lo < hi; ++i) {
+                    const double mid = std::min(std::floor(lo + (hi - lo) / 2.0), hi - 1.0);
+                    if (under(mid + 0.5) >= v) {
+                        hi = mid;
+                    } else {
+                        lo = mid + 1.0;
+                    }
+                }
+                return lo;
+            };
+            const double q0 = first_from(shown0);
+            const double q1 = first_from(shown1);
+            if (!(q1 > q0)) {
+                return {0.0, 0.0, 0.0, 0.0};
+            }
+            return {under(q0 + 0.5), under(q1 - 0.5) + 1.0, q0, q1};
         }
     }
 
@@ -228,6 +257,17 @@ namespace neutrino::detail {
                                                      static_cast <float>(window.units.height)}, window);
         p.origin = point{saturated(area.x0), saturated(area.y0)};
         const dim size{saturated(area.x1 - area.x0), saturated(area.y1 - area.y0)};
+        // The window's pixels in it: where the render area reaches past the window, the rest
+        // is black, and never drawn.
+        const auto shown_from = [](double origin) { return std::max(0.0, -origin); };
+        const auto shown_to = [](double origin, int window, int length) {
+            return std::min(static_cast <double>(length), static_cast <double>(window) - origin);
+        };
+        const double sx0 = shown_from(area.x0);
+        const double sy0 = shown_from(area.y0);
+        const double sx1 = std::max(sx0, shown_to(area.x0, window.target.size.width, size.width));
+        const double sy1 = std::max(sy0, shown_to(area.y0, window.target.size.height, size.height));
+        p.shown = pixel_box{sx0, sy0, sx1, sy1}.to_rect();
         auto into_picture = bind_pooled(p.texture, {size, colors::black}, true, target_geometry{size});
         if (!into_picture) {
             return p;                          // could not be made (logged)
@@ -323,12 +363,15 @@ namespace neutrino {
         const std::optional <rect> clip = detail::drawing::painter().clip;
         const detail::pixel_space px;
         const detail::pixel_mapping& now = px.mapping();
+        // Only the pixels the window showed: where the render area reached past it, the
+        // picture holds nothing, and what is below shows.
+        const rect& shown = m_picture->shown;
         const detail::drawn_axis x = detail::draw_axis(detail::x_of(taken), detail::x_of(now), m_picture->origin.x,
                                                        size.width, part_taken.x, part_taken.w, src.x0, src.x1,
-                                                       dst.x, dst.w);
+                                                       dst.x, dst.w, shown.x, static_cast <double>(shown.x) + shown.w);
         const detail::drawn_axis y = detail::draw_axis(detail::y_of(taken), detail::y_of(now), m_picture->origin.y,
                                                        size.height, part_taken.y, part_taken.h, src.y0, src.y1,
-                                                       dst.y, dst.h);
+                                                       dst.y, dst.h, shown.y, static_cast <double>(shown.y) + shown.h);
         const detail::pixel_box from{x.src0, y.src0, x.src1, y.src1};
         const detail::pixel_box to{x.to0, y.to0, x.to1, y.to1};
         if (from.empty() || to.empty()) {

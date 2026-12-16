@@ -141,12 +141,12 @@ neutrino_subsystem(physics
 neutrino_subsystem(scene
     PUBLIC
         base_scene.hh
-        scene_transitions.hh
+        builtin_transitions.hh
+        scene_stack.hh
         transition.hh
-        transitions.hh
     PRIVATE
         base_scene.cc
-        builtin_transitions.hh
+        builtin_transitions.cc
         running_transition.cc
         running_transition.hh
         scenes_manager.cc
@@ -156,7 +156,7 @@ neutrino_subsystem(scene
         scene_frame.cc
         scene_frame.hh
         screenshot.cc
-        transitions.cc
+        transition_math.hh
 )
 
 neutrino_subsystem(audio

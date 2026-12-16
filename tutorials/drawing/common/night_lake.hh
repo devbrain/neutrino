@@ -4,9 +4,9 @@
 
 /**
  * @file night_lake.hh
- * @brief The pictures the layer tutorials (06 to 12) draw into their layers: a night sky over
- *        a lake, mountains, hills with pines, a boat, buoys, fireflies, and a key bar; and the
- *        font their text is drawn in.
+ * @brief The pictures the layer tutorials (06 to 12, and 16) draw into their layers: a night
+ *        sky over a lake, mountains, hills with pines, a boat, buoys, fireflies, and a key bar;
+ *        and the font their text is drawn in.
  *
  * Plain drawing with the painter's primitives, nothing about layers: it lives here so that
  * each tutorial shows only what it teaches. Every picture is drawn in render units of a

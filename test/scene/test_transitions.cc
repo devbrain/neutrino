@@ -23,7 +23,7 @@
 #include <sdlpp/events/events.hh>
 
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/scene/scene_transitions.hh>
+#include <neutrino/scene/scene_stack.hh>
 #include <neutrino/scene/transition.hh>
 #include <neutrino/video/device.hh>
 #include <neutrino/video/painter/layer_ops.hh>
@@ -970,6 +970,54 @@ TEST_SUITE("neutrino::scene transitions") {
         }
         CHECK(pixel_of(after, 74, 50) != GREEN);  // the picture reaches the area's last pixel
         CHECK(pixel_of(after, 24, 50) == GREEN);  // the new scene where it moved from
+    }
+
+    TEST_CASE("draw_old draws none of what the window did not show: the new scene shows there") {
+        // 200 × 100 units overscanned on 100 × 100, a pixel a unit: the render area is the
+        // pixels -50 .. 150, of which the window showed 0 .. 100. The whole old picture moved
+        // 60 units right brings the part off the window's left edge, its pixels -50 .. 0, onto
+        // 10 .. 60: it holds nothing, and the new scene shows there.
+        fixture f;
+        record r;
+        const presentation_off restore;
+        REQUIRE(get_renderer().set_logical_presentation(200, 100, sdlpp::logical_presentation::overscan));
+        color_scene& a = f.first("A", RED);
+        a.draw = [] { checkerboard(render_size()); };
+        f.mgr.render();
+        const image before = f.shot();
+        SUBCASE("at its own size") {
+            r.paint = [](const transition_frame& t) { t.draw_old(t.area(), render_rect{60, 0, 200, 100}); };
+            neutrino::replace_scene(fixture::make(f.log, "B", GREEN), recording_transition{&r});
+            deliver(f.mgr);
+            const image after = f.shot();
+            for (int y = 0; y < 100; y += 9) {
+                for (int x = 0; x < 100; ++x) {
+                    CAPTURE(x);
+                    CAPTURE(y);
+                    CHECK(pixel_of(after, x, y) == (x < 60 ? GREEN : pixel_of(before, x - 60, y)));
+                }
+            }
+        }
+        SUBCASE("stretched across: the pixels whose centres take a pixel off the window show the new scene") {
+            // 220 units from 60: pixel q's centre takes the old pixel -50 + (q + 0.5 - 10) / 1.1,
+            // off the window up to q = 64.
+            r.paint = [](const transition_frame& t) { t.draw_old(t.area(), render_rect{60, 0, 220, 100}); };
+            neutrino::replace_scene(fixture::make(f.log, "B", GREEN), recording_transition{&r});
+            deliver(f.mgr);
+            const image after = f.shot();
+            for (int y = 0; y < 100; y += 9) {
+                for (int x = 0; x < 100; ++x) {
+                    CAPTURE(x);
+                    CAPTURE(y);
+                    const color got = pixel_of(after, x, y);
+                    if (x < 65) {
+                        CHECK(got == GREEN);
+                    } else {
+                        CHECK((got == RED || got == BLUE));  // the window's pixels, none black
+                    }
+                }
+            }
+        }
     }
 
     TEST_CASE("draw_old: an edge an ulp outside an area edge that lies on a pixel centre takes no pixel outside") {

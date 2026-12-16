@@ -12,7 +12,7 @@
 #include <neutrino/application.hh>
 #include <neutrino/input/keys.hh>
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/scene/scene_transitions.hh>
+#include <neutrino/scene/scene_stack.hh>
 #include <neutrino/video/painter/primitives.hh>
 
 #include <neutrino/entry_point.hh>

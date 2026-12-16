@@ -22,8 +22,8 @@
 #include <neutrino/application.hh>
 #include <neutrino/coordinates.hh>
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/scene/scene_transitions.hh>
-#include <neutrino/scene/transitions.hh>
+#include <neutrino/scene/builtin_transitions.hh>
+#include <neutrino/scene/scene_stack.hh>
 
 // ---- input -------------------------------------------------------------------------------------
 #include <neutrino/input/input.hh>

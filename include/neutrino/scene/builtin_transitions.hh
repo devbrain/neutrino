@@ -5,12 +5,12 @@
 #pragma once
 
 /**
- * @file transitions.hh
+ * @file builtin_transitions.hh
  * @brief The built-in transitions: melt, crossfade, fade_through, wipe and slide (painter.md
  *        §2.19, render_model.md R61).
  *
  * Each is a struct of fields, written with designated initialisers and given to a stack call
- * (scene_transitions.hh):
+ * (scene_stack.hh):
  * @code
  * replace_scene(std::make_unique<play_scene>(), melt{.seed = 7});
  * push_scene(std::make_unique<map_scene>(), slide{.direction = transition_direction::left});
