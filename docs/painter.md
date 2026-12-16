@@ -1483,20 +1483,60 @@ struct iris {                                  // a game's own: any movable type
 
 | Transition | Fields | What it does |
 |---|---|---|
-| `melt` | `columns` (160), `speed` (1: Doom's), `seed` | Doom's: the old picture in columns that start falling after random delays, each within one step of its neighbour's, with Doom's acceleration; the same seed falls the same way |
+| `melt` | `columns` (160), `speed` (1: Doom's), `seed` (0) | Doom's: the old picture in columns that start falling after random delays, each within one step of its neighbour's, with Doom's acceleration; the same seed falls the same way |
 | `crossfade` | `duration` (0.5 s) | the old picture fades out over the new scene |
 | `fade_through` | `duration` (1 s), `color` (black) | the old picture fades to the colour in the first half; the colour fades to the new scene in the second |
-| `wipe` | `duration` (0.5 s), `direction` | an edge moving in the direction uncovers the new scene; the old picture stays still |
-| `slide` | `duration` (0.5 s), `direction` | the old picture slides out in the direction, uncovering the new scene |
+| `wipe` | `duration` (0.5 s), `direction` (left) | an edge moving in the direction uncovers the new scene; the old picture stays still |
+| `slide` | `duration` (0.5 s), `direction` (left) | the old picture slides out in the direction, uncovering the new scene |
 
+```cpp
+struct melt {                          // each built-in: fields, and a transition when given
+    int columns = 160;
+    float speed = 1.0f;
+    std::uint64_t seed = 0;
+    operator transition() const;       // checks the fields, then holds the running state
+};
+
+transition inner = crossfade{};        // a game's own transition can draw through one
+```
+
+- **A built-in is a struct of fields,** written with designated initialisers, with an
+  implicit conversion to `transition`. Given to a stack call, its fields are checked once
+  and it becomes a transition that holds its running state, out of sight. A game's own
+  transition can hold one and call its `update`, `draw` and `finished` (decided with the
+  user in step 3).
 - `direction` is `transition_direction::left`, `right`, `up` or `down`: where the edge or
-  the old picture moves.
-- **Linear in time.** A game wanting another curve writes its own transition.
-- **Each built-in checks its fields** when it is given: a duration or a speed that is not
-  finite or is below 0, `columns` outside 1 to 4096. A duration of 0 ends at the first
-  update.
+  the old picture moves. Left when not given (decided with the user in step 3).
+- **Linear in time.** The progress is the time since the change over the duration, at most
+  1, summed from the fixed steps; a built-in ends at the first update that reaches its
+  duration. A game wanting another curve writes its own transition.
+- **Each built-in checks its fields** when it is given: a duration that is not finite or is
+  below 0; a speed that is not finite or not above 0 (a melt of speed 0 would never end);
+  `columns` outside 1 to 4096; a `fade_through` colour that is not opaque (a translucent
+  one would cut from the old picture to the new scene at the middle); a direction that is
+  none of the four. A duration of 0 ends at the first update, and a frame drawn before it
+  shows the end, the new scene alone: a transition of 0 s looks like none (speed 0, the
+  colour and the duration of 0 decided with the user in step 3).
+- **The melt in numbers, Doom's:** each column waits 0 to 15 ticks, the first a random
+  number, each next one its neighbour's delay, the same, one more or one fewer, kept within
+  0 to 15. Then it falls 1, 2, 4, 8 and 16 rows in its first ticks and 8 rows a tick after.
+  A row is 1/200 of the render area's height and a tick 1/35 s at speed 1, so a melt takes
+  the same time at any size: at most 1.2 s at speed 1. It ends at the first update after
+  which every column has fallen out of the render area.
+- **Between ticks a column moves linearly** (decided with the user in step 3): it moves at
+  every fixed step and is on Doom's curve at every tick. Drawn on whole ticks, a 120 Hz
+  game would see it jerk on one step in three or four.
+- **The seed is 0 when not given** (decided with the user in step 3): every `melt{}` falls
+  the same way, and the engine draws no hidden randomness; a game wanting variety passes its
+  own. The delays come from euler's PCG32, with no standard distribution, so a seed falls
+  the same way on every platform and standard library.
 - **The melt cannot be one grid mesh:** neighbouring columns would share corners and shear
-  instead of coming apart. It is one `draw_old` per column (§4.1).
+  instead of coming apart. It is one `draw_old` per column (§4.1), each part moved by whole
+  pixels. Neighbouring columns share their edge as the same float, so no pixel falls
+  between them or into both, also where an edge lies on a pixel's centre.
+- **`fade_through`'s colour is filled in whole pixels,** as `draw_old` draws: the pixels
+  whose centres are in the render area, the ones the old picture covers, with the painter
+  state's blend and clip.
 
 ---
 
@@ -2843,6 +2883,32 @@ and committed on its own:
 3. *The built-ins* — `melt`, `crossfade`, `fade_through`, `wipe`, `slide`. Tests: each one's
    picture at set times, read back with `screenshot()`; the melt repeatable by its seed,
    each column's delay within one step of its neighbour's; every refusal.
+   *Done (2026-12-16):* `melt`, `crossfade`, `fade_through`, `wipe`, `slide` and
+   `transition_direction` (`scene/transitions.hh`, in `neutrino.hh` too), each a struct of
+   fields that becomes a transition when given (`transitions.cc`); the melt's delays and fall
+   in `builtin_transitions.hh`, and `fade_through`'s colour filled by `fill_whole_pixels`
+   (`running_transition.cc`), on the pixels `draw_old` draws. The user decided seven things
+   the design left open: the shape (fields and a conversion), a melt that moves between ticks,
+   a speed of 0 refused, a seed of 0 when not given, a `fade_through` colour that must be
+   opaque, a frame before the first update of a duration of 0 showing the end, and `left`
+   when no direction is given. Tests in `test/scene/test_builtin_transitions.cc`: the fields,
+   their defaults and every refusal, a refused one queueing nothing; the crossfade and the
+   fade through black and through a colour at each quarter; the fade's colour on the old
+   picture's pixels on a render area that starts inside a pixel; the wipe and the slide in
+   each direction, a quarter in, and on a render area that starts inside a pixel; a duration
+   of 0; the step each ends at; the melt's delays for 64 seeds and their values for one,
+   its fall, its picture at set times at two speeds, the same and another seed, the step it
+   ends at at three speeds, and columns that meet, with edges on pixel centres and more
+   columns than pixels; a built-in drawn through a game's own transition, with a clip. The
+   fade's colour is checked under the ten presentations step 2's picture is. The time is
+   summed in double: at the default step of 1/120 s, summed in float, a 0.5 s transition
+   would end a step late. The tests pass on OpenGL. Every test was checked to fail with its
+   code broken, except for two breaks that change nothing at these sizes: a melt column's
+   width computed on its own rather than as the difference of shared edges (it opens a gap
+   only on targets thousands of pixels wide), and the colour filled through SDL's
+   presentation rather than in whole pixels (on the software renderer and OpenGL it lands
+   on the same pixels at all ten presentations). Both are kept, the same by construction on
+   any renderer.
 4. *Exit* — drawing tutorial 16, "Layer effects and transitions", in the launcher, and its
    page: brix's board as a layer turned with `rotate_3d` in its style; the world's layers
    wobbled by one wave each under a still HUD (O3); two scenes switched by keys through each

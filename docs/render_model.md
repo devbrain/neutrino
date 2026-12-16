@@ -2662,6 +2662,16 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     `draw()` is not called meanwhile. **Of several changes in one event pump,** a later
     one's old picture is the stack the earlier ones left (both decided with the user in the
     step-2 review).
+  - **A built-in is a struct of fields** with an implicit conversion to `transition`: given,
+    its fields are checked once and it becomes a transition holding its running state; a
+    game's own transition can hold one (decided with the user in step 3). Not given, the
+    melt's seed is 0 and a direction is `left`. Refused: a duration that is not finite or
+    is below 0, a speed that is not finite or not above 0, `columns` outside 1 to 4096, a
+    `fade_through` colour that is not opaque, a direction none of the four. A duration of
+    0 ends at the first update and shows the end before it.
+    The melt moves linearly between Doom's ticks (1/35 s at speed 1; a row 1/200 of the
+    render area's height), so it moves at every fixed step; its delays come from euler's
+    PCG32, the same on every platform (all decided with the user in step 3).
 
   *Why:* a layer turned or wobbled every frame is a style setting, as a shake or a fade is,
   so brix's board rotation needs no code; the flat style first keeps a layer where it is

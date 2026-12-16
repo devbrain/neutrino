@@ -37,6 +37,7 @@ add_executable(neutrino_tests
         scene/test_compositor.cc
         scene/test_layer_effects.cc
         scene/test_transitions.cc
+        scene/test_builtin_transitions.cc
         input/test_input.cc
         input/test_input_snapshot.cc
         input/test_action.cc

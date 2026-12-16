@@ -23,6 +23,7 @@
 #include <neutrino/coordinates.hh>
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/scene/scene_transitions.hh>
+#include <neutrino/scene/transitions.hh>
 
 // ---- input -------------------------------------------------------------------------------------
 #include <neutrino/input/input.hh>

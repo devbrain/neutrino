@@ -143,8 +143,10 @@ neutrino_subsystem(scene
         base_scene.hh
         scene_transitions.hh
         transition.hh
+        transitions.hh
     PRIVATE
         base_scene.cc
+        builtin_transitions.hh
         running_transition.cc
         running_transition.hh
         scenes_manager.cc
@@ -154,6 +156,7 @@ neutrino_subsystem(scene
         scene_frame.cc
         scene_frame.hh
         screenshot.cc
+        transitions.cc
 )
 
 neutrino_subsystem(audio

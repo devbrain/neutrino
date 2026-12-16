@@ -40,6 +40,14 @@ namespace neutrino::detail {
     [[nodiscard]] old_picture picture_of(texture& shot, const pixel_mapping& window);
 
     /**
+     * @brief Fills the pixels whose centres are in @p r, in render units of the bound target,
+     *        with @p c: in whole pixels, as transition_frame::draw_old() draws, so a fill of
+     *        the area covers the pixels the old picture drawn whole covers. With the painter
+     *        state's blend and clip. A painter call: ENFORCE a scene is current.
+     */
+    void fill_whole_pixels(const render_rect& r, const color& c);
+
+    /**
      * @brief A transition while it runs (painter.md §2.19): the transition, its old picture
      *        and the scene it holds.
      *

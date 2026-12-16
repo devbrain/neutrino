@@ -117,6 +117,39 @@ namespace neutrino::detail {
             const pixel_box b = pixels_in(in_taken_units(part, area, p.taken), p.taken);
             return {b.x0 - p.origin.x, b.y0 - p.origin.y, b.x1 - p.origin.x, b.y1 - p.origin.y};
         }
+
+        // The painter's clip @p clip, in render units, on the same pixels as a draw in
+        // pixel space under @p now. Set while a pixel_space lives, which puts the target's
+        // clip back.
+        void clip_in_pixels(sdlpp::renderer& r, const std::optional <rect>& clip, // sdlpp-ok: internal
+                            const pixel_mapping& now) {
+            if (!clip) {
+                return;
+            }
+            const pixel_box c = pixels_in(render_rect{static_cast <float>(clip->x), static_cast <float>(clip->y),
+                                                      static_cast <float>(clip->w), static_cast <float>(clip->h)},
+                                          now);
+            if (!r.set_clip_rect(c.to_rect())) {
+                count_draw_failure();
+            }
+        }
+    }
+
+    void fill_whole_pixels(const render_rect& r, const color& c) {
+        if (!drawing::target_draws()) {
+            return;
+        }
+        const std::optional <rect> clip = drawing::painter().clip;
+        const pixel_space px;
+        const pixel_box box = pixels_in(r, px.mapping());
+        if (box.empty()) {
+            return;
+        }
+        auto& renderer = drawing::paint(c);
+        clip_in_pixels(renderer, clip, px.mapping());
+        const rect d = box.to_rect();
+        DRAW_CHECK(renderer.fill_rect(sdlpp::rect <float>{ // sdlpp-ok: internal
+            static_cast <float>(d.x), static_cast <float>(d.y), static_cast <float>(d.w), static_cast <float>(d.h)}));
     }
 
     old_picture picture_of(texture& shot, const pixel_mapping& window) {
@@ -247,16 +280,7 @@ namespace neutrino {
             return;
         }
         auto& r = get_renderer();
-        if (clip) {
-            // The painter's clip, in render units, on the same pixels.
-            const detail::pixel_box c = detail::pixels_in(render_rect{static_cast <float>(clip->x),
-                                                                      static_cast <float>(clip->y),
-                                                                      static_cast <float>(clip->w),
-                                                                      static_cast <float>(clip->h)}, now);
-            if (!r.set_clip_rect(c.to_rect())) {
-                detail::count_draw_failure();
-            }
-        }
+        detail::clip_in_pixels(r, clip, now);
         detail::drawing::blend_source(picture);
         const detail::drawing::tint_scope tinted(picture, tint);
         const rect d = to.to_rect();
