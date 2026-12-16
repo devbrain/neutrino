@@ -2647,6 +2647,11 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     uncovers the new scene; the old picture stays still) and `slide` (the old picture slides
     out, uncovering the new scene). The timed ones are linear in time.
   - **A transition that throws ends the application** (R57), as any game code.
+  - **`draw_old` draws `pixels(part)`**, each edge rounded to the nearest pixel (decided
+    with the user in step 2): a part with no area draws nothing, a part not inside the old
+    picture fails ENFORCE. **An old picture that cannot be made** drops the transition: the
+    change is made as without one, logged. **A transition that holds none** fails ENFORCE
+    at the stack call.
 
   *Why:* a layer turned or wobbled every frame is a style setting, as a shake or a fade is,
   so brix's board rotation needs no code; the flat style first keeps a layer where it is

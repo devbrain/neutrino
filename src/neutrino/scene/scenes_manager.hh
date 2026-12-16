@@ -13,6 +13,10 @@
 
 #include <neutrino/geometry_types.hh>
 #include <neutrino/scene/base_scene.hh>
+#include <neutrino/scene/transition.hh>
+
+#include "scene/running_transition.hh"
+#include "video/texture/texture_handle.hh"
 
 namespace neutrino {
     namespace detail {
@@ -26,6 +30,8 @@ namespace neutrino {
     /// on_pause when it stops being updated and on_resume when it starts again (R29).
     /// An optional pinned scene sits above the stack: push, pop and replace act below it, and
     /// otherwise it is the topmost scene (kept as the last element of the stack).
+    /// A change given a transition (painter.md §2.19) holds the new scene while it runs: no
+    /// fixed_update and no input until it ends; it draws over that scene's picture.
     /// A call into a scene that throws leaves the manager: the application ends (R57).
     /// A scene's UIs (R59) are offered each event before the scene, take their share of its
     /// input snapshot, are built before the scenes draw and drawn after the scene's render().
@@ -35,13 +41,14 @@ namespace neutrino {
             ~scenes_manager();
 
             /// @brief Push a new scene on top; the scenes it stops updating get on_pause, before
-            /// its on_enter.
-            static void push_scene(std::unique_ptr <base_scene>&& scene);
+            /// its on_enter. With a transition @p t, if not empty (ENFORCE: not moved from).
+            static void push_scene(std::unique_ptr <base_scene>&& scene, transition t = {});
             /// @brief Pop the topmost scene; the scenes updated again get on_resume, after its
-            /// on_exit.
-            static void pop_scene();
-            /// @brief Replace the topmost scene (pop + push as a single operation).
-            static void replace_scene(std::unique_ptr <base_scene>&& scene);
+            /// on_exit. With a transition @p t, if not empty.
+            static void pop_scene(transition t = {});
+            /// @brief Replace the topmost scene (pop + push as a single operation). With a
+            /// transition @p t, if not empty.
+            static void replace_scene(std::unique_ptr <base_scene>&& scene, transition t = {});
             /// @brief Pin a scene above the stack, replacing the pinned scene if there is one.
             static void pin_scene(std::unique_ptr <base_scene>&& scene);
             /// @brief Exit and destroy the pinned scene; a no-op when none is pinned.
@@ -52,9 +59,11 @@ namespace neutrino {
             /// application to install the initial scene before the first frame.
             void push_scene_sync(std::unique_ptr <base_scene>&& scene);
 
-            /// @brief One fixed step of the scenes updated: each gets @p in as far as it reaches
-            ///        it, without what the UIs at and above it took, with what keep_edges() kept
-            ///        for it added once.
+            /// @brief One fixed step: first the running transition's, unless a pinned scene
+            ///        with pauses_below stops the stack; if it finished, it ends. Then the scenes
+            ///        updated but the one a transition held at the step's start: each gets @p in
+            ///        as far as it reaches it, without what the UIs at and above it took, with
+            ///        what keep_edges() kept for it added once.
             void fixed_update(sim_duration dt, const input_snapshot& in);
             /// @brief A frame that runs no fixed step: the presses, releases and wheel turns of
             ///        @p in that reach each scene, without what the UIs at and above it took, are
@@ -63,7 +72,8 @@ namespace neutrino {
             ///        reaching, loses what was kept for it.
             void keep_edges(const input_snapshot& in);
             /// @brief Clears the target bound now to black, unless covers_target(), and draws
-            ///        the visible scenes into it, bottom to top (painter.md §3.2).
+            ///        the visible scenes into it, bottom to top (painter.md §3.2); a running
+            ///        transition over the scene it holds.
             void render();
             /// @brief True when this frame's render() will cover the whole target with an
             ///        opaque copy — the bottom visible scene's canvas, drawn with @c none in
@@ -112,12 +122,17 @@ namespace neutrino {
                 bool direct{false};
                 bool covers{false};
             };
-            [[nodiscard]] frame_plan plan() const;
+            /// The plan of the first @p count scenes of the stack.
+            [[nodiscard]] frame_plan plan(std::size_t count) const;
+            /// render() of the first @p count scenes of the stack: all of them, or all but the
+            /// pinned scene for a transition's old picture.
+            void render_scenes(std::size_t count);
             /// The topmost scene with pauses_below, or the first: the scenes from it up are
             /// updated.
             [[nodiscard]] std::size_t update_floor() const;
             /// The lowest scene live input and events reach: from the top down through scenes
-            /// with passes_input, never below update_floor().
+            /// with passes_input, never below update_floor(), nor down to a scene a transition
+            /// holds: then it may be the stack's size, and no scene gets input.
             [[nodiscard]] std::size_t input_floor() const;
 
             // The scenes' UIs (R59). Without the UI subsystem no scene has any, and these do
@@ -141,10 +156,10 @@ namespace neutrino {
             };
             /// What was kept for @p scene, or null.
             [[nodiscard]] kept_input* kept_for(const base_scene* scene) noexcept;
-            /// Before the scenes draw: the UIs of the scenes drawn from @p bottom up are
-            /// built, those below skip the frame, and those of drawn scenes that events do not
-            /// reach let go.
-            void build_uis(std::size_t bottom);
+            /// Before the scenes draw: the UIs of the scenes drawn from @p bottom up to
+            /// @p count are built, those below skip the frame, and those of drawn scenes that
+            /// events do not reach let go. Those from @p count up are left alone.
+            void build_uis(std::size_t bottom, std::size_t count);
             /// @p scene's render(), then its UIs' frames drawn on their layers, inside its frame.
             static void render_with_uis(base_scene* scene);
             /// After the frame: text input runs while a UI the input reaches has a text field
@@ -161,17 +176,40 @@ namespace neutrino {
             /// one with pauses_below are not updated, and each whose state changes is told
             /// (R29), on_pause from the top down, then on_resume from the bottom up; the
             /// entering scene goes in and enters, and gets on_pause right after if it entered
-            /// paused.
-            void change_stack(std::size_t at, bool leaves, std::unique_ptr <base_scene> entering, bool pins);
+            /// paused. @p held, if not null, is the scene a transition holds after the change:
+            /// paused, whatever the flags say.
+            void change_stack(std::size_t at, bool leaves, std::unique_ptr <base_scene> entering, bool pins,
+                              const base_scene* held);
 
-            void apply_push(std::unique_ptr <base_scene>&& scene);
-            void apply_pop();
-            void apply_replace(std::unique_ptr <base_scene>&& scene);
+            void apply_push(std::unique_ptr <base_scene>&& scene, transition t);
+            void apply_pop(transition t);
+            void apply_replace(std::unique_ptr <base_scene>&& scene, transition t);
             void apply_pin(std::unique_ptr <base_scene>&& scene);
             void apply_unpin();
             /// Fire on_resize on the top stack scene (below the pinned one) with the live
             /// render_size().
             void notify_top_resized();
+            // ---- transitions (painter.md §2.19) ----------------------------------------------
+
+            /// Before a change of the scenes push, pop and replace act on, given @p t: if
+            /// @p keeps_a_scene, takes the old picture with the running transition drawn;
+            /// then ends the running transition. The picture is empty without @p t or a scene
+            /// kept, and empty if it could not be made (logged): the change then drops @p t.
+            [[nodiscard]] detail::texture_handle begin_change(const transition& t, bool keeps_a_scene);
+            /// After the change: @p t runs over @p scene, if @p picture is live.
+            void start_transition(transition t, detail::texture_handle picture, base_scene* scene);
+            /// The window's last frame, the pinned scene excepted, drawn again: its render
+            /// area at the window's pixels, opaque. Empty or failed if a texture could not be
+            /// made. ENFORCE: no texture is bound, no frame is open.
+            [[nodiscard]] detail::texture_handle take_old_picture();
+            /// Ends the running transition, if any: its picture goes back to the pool and its
+            /// scene gets on_resume, unless a pinned scene's pauses_below stops it.
+            void end_transition();
+            /// The scene a transition holds, or null.
+            [[nodiscard]] const base_scene* held() const noexcept;
+            /// The index of the scene a transition holds; ENFORCE: one does.
+            [[nodiscard]] std::size_t held_index() const;
+
             /// The scenes push, pop and replace act on: the stack without the pinned scene.
             [[nodiscard]] std::size_t active_count() const noexcept;
             /// The top of those scenes, or nullptr.
@@ -196,5 +234,7 @@ namespace neutrino {
             /// offered to them.
             std::uint32_t m_mouse_buttons{0};
             bool m_pinned = false; ///< m_stack.back() is the pinned scene
+            /// The running transition: the active top scene is the one it holds.
+            std::optional <detail::running_transition> m_transition;
     };
 }

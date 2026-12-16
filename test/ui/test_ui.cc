@@ -26,6 +26,7 @@
 #include <neutrino/video/atlas/texture_atlas.hh>
 #include <neutrino/video/image/image_builder.hh>
 #include <neutrino/scene/base_scene.hh>
+#include <neutrino/scene/scene_transitions.hh>
 #include <neutrino/ui/ui.hh>
 #include <neutrino/video/device.hh>
 #include <neutrino/video/painter/layer_ops.hh>
@@ -1052,6 +1053,49 @@ TEST_SUITE("neutrino::ui") {
         f.frame();
         CHECK(f.at(52, 2) == WINDOW);
         CHECK(f.at(50, 2) == BLACK);
+    }
+
+    TEST_CASE("a scene held by a transition: its UI gets no events until the transition ends") {
+        // Drawn into the window: a change with a transition takes its old picture from it.
+        test::test_application app{"ui held"};
+        scenes_manager& mgr = empty_manager();
+        mgr.push_scene_sync(std::make_unique <test::idle_scene>());
+        int clicks = 0;
+        auto owned = std::make_unique <ui_scene>();
+        ui_scene& held = *owned;
+        held.view.extra = [&clicks](ui_frame& ui) {
+            const nkx::context_ref ctx = ui;
+            nkx_row(ctx, 8.0f, 1, 16.0f) {     // pixels 8 .. 39 × 8 .. 23
+                if (nkx::button(ctx, "B").clicked) {
+                    ++clicks;
+                }
+            }
+        };
+        // Ends at its first update.
+        struct one_step {
+            int left = 1;
+            void update(sim_duration) { --left; }
+            void draw(const transition_frame&) const {}
+            [[nodiscard]] bool finished() const { return left <= 0; }
+        };
+        neutrino::push_scene(std::move(owned), one_step{});
+        deliver(mgr);
+        const auto click = [&mgr] {
+            mgr.render();                      // shown
+            mgr.handle_event(motion(20, 14));
+            mgr.handle_event(button(20, 14, true));
+            mgr.render();
+            mgr.handle_event(button(20, 14, false));
+            mgr.render();
+            mgr.render();
+        };
+        click();
+        CHECK(clicks == 0);
+        CHECK(held.events.empty());
+        mgr.fixed_update(sim_duration{1.0f / 60.0f}, {}); // the transition ends
+        click();
+        CHECK(clicks == 1);
+        mgr.finish();
     }
 
     TEST_CASE("a scene covered by a full-screen one: its UI is not drawn and lets go") {

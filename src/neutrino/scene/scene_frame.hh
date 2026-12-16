@@ -22,6 +22,7 @@ namespace neutrino {
 namespace neutrino::detail {
     class canvas;
     class layer_stack;
+    class running_transition;
 
     /**
      * @brief Switches for the shortcuts that give the same pixels with less work. Both are on;
@@ -92,6 +93,12 @@ namespace neutrino::detail {
      * frame is bound again. If the compositor throws, its bindings and state end with it.
      * Either way the destructor ends the frame: no scene's layers are current afterwards.
      *
+     * A transition given to the frame (painter.md §2.19) is drawn over the scene's picture at
+     * the end of finish(), after render() and the compositor: onto the canvas, or into the
+     * target where the scene draws straight there (R44), with the default painter state. Then
+     * the base layer's texture never serves as the canvas (R41): the transition would draw on
+     * the base layer. A canvas that cannot be made discards it, as it does the scene's drawing.
+     *
      * A null scene makes a frame with nothing in it: nothing is bound or pushed, push_layer()
      * fails as in a scene without layers, and the painter state current before stays so.
      *
@@ -101,10 +108,13 @@ namespace neutrino::detail {
         public:
             /// @brief Starts the frame of @p scene, or an empty frame if null. @p below: the
             ///        canvases of the scenes drawn under it, bottom to top, for its compositor;
-            ///        they must outlive the frame. @p onto: where it draws. ENFORCE: no other
-            ///        frame is open; a scene drawn onto the bound target has no layers.
+            ///        they must outlive the frame. @p onto: where it draws. @p over: a
+            ///        transition drawn over its picture, or null; it must outlive the frame.
+            ///        ENFORCE: no other frame is open; a scene drawn onto the bound target has
+            ///        no layers.
             explicit scene_frame(base_scene* scene, std::span <const texture* const> below = {},
-                                 frame_target onto = frame_target::canvas);
+                                 frame_target onto = frame_target::canvas,
+                                 const running_transition* over = nullptr);
             /// @brief Ends the frame: aborts it if finish() was not reached. Never throws.
             ~scene_frame();
 
@@ -112,10 +122,12 @@ namespace neutrino::detail {
             scene_frame& operator=(const scene_frame&) = delete;
 
             /// @brief render() returned: without layers, marks the canvas drawn; with layers,
-            ///        ends the layer frame and combines. Then ends the canvas's frame and
-            ///        binding. ENFORCE (from end_frame()): only the base layer is left pushed;
-            ///        on that failure every push has already been ended, so the destructor has
-            ///        nothing to undo. What the compositor throws passes through.
+            ///        ends the layer frame and combines. Then draws the transition, if given,
+            ///        and ends the canvas's frame and binding. ENFORCE (from end_frame()): only
+            ///        the base layer is left pushed; on that failure every push has already
+            ///        been ended, so the destructor has nothing to undo; a push the transition
+            ///        leaves is popped, then fails. What the compositor or the transition
+            ///        throws passes through.
             void finish();
 
             /// @brief True when render() draws straight into the target bound before the frame:
@@ -137,6 +149,8 @@ namespace neutrino::detail {
         private:
             /// Runs the compositor onto the canvas, then marks the pushed layers drawn.
             void combine();
+            /// Draws m_over over the scene's picture, with the default painter state.
+            void draw_over();
 
             /// The scene's painter state, current for the frame; none for a null scene. Made
             /// before anything is bound, so the canvas and the layers take its clip, and ended
@@ -146,6 +160,8 @@ namespace neutrino::detail {
             canvas* m_canvas;
             const compositor* m_compositor;
             std::span <const texture* const> m_below;
+            /// The transition drawn over the scene's picture, or null.
+            const running_transition* m_over;
             /// The canvas bound for render() in a scene without layers.
             std::optional <renderer_target_scope> m_canvas_binding;
             /// Instead of the binding, when the canvas could not be made and the scene may not

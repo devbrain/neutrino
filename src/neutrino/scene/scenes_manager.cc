@@ -3,6 +3,7 @@
 //
 
 #include <algorithm>
+#include <cmath>
 #include <exception>
 #include <limits>
 #include <mutex>
@@ -20,12 +21,16 @@
 #include "scenes_manager.hh"
 #include "scene_context_access.hh"
 #include "scene_frame.hh"
+#include "services/service_access.hh"
 #include "services/service_locator.hh"
+#include "video/draw_failures.hh"
 #include "video/painter/canvas.hh"
 #include "video/painter/composite_draw.hh"
 #include "video/painter/layer_stack.hh"
 #include "video/painter/painter_context.hh"
 #include "video/painter/painter_state_stack.hh"
+#include "video/texture/target_geometry.hh"
+#include "video/texture/texture_allocator.hh"
 #include "events/event_types.hh"
 #include "input/action_tables.hh"
 #if NEUTRINO_WITH_UI
@@ -52,10 +57,36 @@ namespace neutrino {
     static std::mutex s_pending_mutex;
     static std::unordered_map <base_scene*, std::unique_ptr <base_scene>> s_pending_scenes;
 
+    // The transitions given to queued changes, as their scenes are, keyed by address: the
+    // event carries it in data2 (null: none).
+    static std::unordered_map <transition*, std::unique_ptr <transition>> s_pending_transitions;
+
     static std::unique_ptr <base_scene> take_pending_scene(void* id) {
         const std::lock_guard lock(s_pending_mutex);
         auto node = s_pending_scenes.extract(static_cast <base_scene*>(id));
         return node.empty() ? nullptr : std::move(node.mapped());
+    }
+
+    // Keeps @p t until its change is applied; its key, or null for none.
+    static void* keep_pending_transition(transition t) {
+        if (!t) {
+            return nullptr;
+        }
+        auto held = std::make_unique <transition>(std::move(t));
+        transition* const id = held.get();
+        const std::lock_guard lock(s_pending_mutex);
+        s_pending_transitions.emplace(id, std::move(held));
+        return id;
+    }
+
+    // The transition kept under @p id; none for null.
+    static transition take_pending_transition(void* id) {
+        if (id == nullptr) {
+            return {};
+        }
+        const std::lock_guard lock(s_pending_mutex);
+        auto node = s_pending_transitions.extract(static_cast <transition*>(id));
+        return node.empty() ? transition{} : std::move(*node.mapped());
     }
 
 
@@ -107,17 +138,20 @@ namespace neutrino {
         }
     }
 
-    static void queue_scene(scene_manager_events code, std::unique_ptr <base_scene> scene) {
+    static void queue_scene(scene_manager_events code, std::unique_ptr <base_scene> scene, transition t = {}) {
         ENFORCE(scene != nullptr);
         auto* scene_ptr = scene.get();
         {
             const std::lock_guard lock(s_pending_mutex);
             s_pending_scenes.emplace(scene.get(), std::move(scene));
         }
+        void* transition_id = nullptr;
         try {
-            events::push(code, scene_ptr);
+            transition_id = keep_pending_transition(std::move(t));
+            events::push(code, scene_ptr, transition_id);
         } catch (...) {
             auto discarded = take_pending_scene(scene_ptr);
+            auto dropped = take_pending_transition(transition_id);
             throw;
         }
     }
@@ -131,12 +165,18 @@ namespace neutrino {
         s_scenes_manager_initialized = false;
     }
 
-    void scenes_manager::push_scene(std::unique_ptr <base_scene>&& scene) {
-        queue_scene(PUSH_SCENE, std::move(scene));
+    void scenes_manager::push_scene(std::unique_ptr <base_scene>&& scene, transition t) {
+        queue_scene(PUSH_SCENE, std::move(scene), std::move(t));
     }
 
-    void scenes_manager::pop_scene() {
-        events::push(POP_SCENE, nullptr, nullptr);
+    void scenes_manager::pop_scene(transition t) {
+        void* const transition_id = keep_pending_transition(std::move(t));
+        try {
+            events::push(POP_SCENE, nullptr, transition_id);
+        } catch (...) {
+            auto dropped = take_pending_transition(transition_id);
+            throw;
+        }
     }
 
     void scenes_manager::pin_scene(std::unique_ptr <base_scene>&& scene) {
@@ -147,12 +187,12 @@ namespace neutrino {
         events::push(UNPIN_SCENE, nullptr, nullptr);
     }
 
-    void scenes_manager::replace_scene(std::unique_ptr <base_scene>&& scene) {
-        queue_scene(REPLACE_SCENE, std::move(scene));
+    void scenes_manager::replace_scene(std::unique_ptr <base_scene>&& scene, transition t) {
+        queue_scene(REPLACE_SCENE, std::move(scene), std::move(t));
     }
 
     void scenes_manager::push_scene_sync(std::unique_ptr <base_scene>&& scene) {
-        apply_push(std::move(scene));
+        apply_push(std::move(scene), {});
     }
 
     void scenes_manager::finish() {
@@ -161,12 +201,17 @@ namespace neutrino {
         events::drain();
         {
             decltype(s_pending_scenes) discarded;
+            decltype(s_pending_transitions) dropped;
             {
                 const std::lock_guard lock(s_pending_mutex);
                 discarded.swap(s_pending_scenes);
+                dropped.swap(s_pending_transitions);
             }
             // Destroy outside the lock: scene destructors can call engine services.
         }
+        // A running transition ends without its scene resumed: every scene exits next. Its
+        // old picture goes back to the pool while there is one.
+        m_transition.reset();
         // Text input ends with the UIs that wanted it, before the window goes.
         m_text_input.reset();
         m_text_area.reset();
@@ -235,7 +280,7 @@ namespace neutrino {
     }
 
     void scenes_manager::change_stack(std::size_t at, bool leaves, std::unique_ptr <base_scene> entering,
-                                      bool pins) {
+                                      bool pins, const base_scene* held) {
         using access = detail::scene_context_access;
         // 1. The flags of the stack as it will be, read before anything changes: a scene whose
         //    flags() changed (R55) ends the application with the stack as it was.
@@ -279,9 +324,9 @@ namespace neutrino {
         //    on_resume from the bottom up. Neither the leaving scene nor the entering one is on
         //    the stack meanwhile, so a screenshot() taken in on_pause shows only entered scenes.
         //    A scene on the stack now at @p i is at i + 1 in the next stack from @p at up, when
-        //    a scene enters there.
+        //    a scene enters there. A scene a transition holds is paused, whatever the flags say.
         const auto paused_next = [&](std::size_t i) {
-            return (entering && i >= at ? i + 1 : i) < first_updated;
+            return (entering && i >= at ? i + 1 : i) < first_updated || m_stack[i].get() == held;
         };
         for (std::size_t i = m_stack.size(); i-- > 0;) {
             base_scene* const scene = m_stack[i].get();
@@ -299,11 +344,11 @@ namespace neutrino {
         }
 
         // 4. The entering scene goes in and enters. One that enters paused (below a pinned
-        //    scene that pauses) gets on_pause right after on_enter, so every on_resume follows
-        //    an on_pause.
+        //    scene that pauses, or held by a transition) gets on_pause right after on_enter, so
+        //    every on_resume follows an on_pause.
         if (entering) {
             base_scene* const scene = entering.get();
-            access::set_paused(*scene, at < first_updated);
+            access::set_paused(*scene, at < first_updated || scene == held);
             m_stack.insert(m_stack.begin() + static_cast <std::ptrdiff_t>(at), std::move(entering));
             if (pins) {
                 m_pinned = true;
@@ -326,29 +371,43 @@ namespace neutrino {
         return has(flags_of(*scene), scene_flags::hides_below) && !see_through ? blend_mode::none : blend_mode::blend;
     }
 
-    void scenes_manager::apply_push(std::unique_ptr <base_scene>&& scene) {
+    void scenes_manager::apply_push(std::unique_ptr <base_scene>&& scene, transition t) {
         // on_pause / on_resume follow pauses_below: they tell a scene that its fixed_update stops
         // and starts again. A scene without pauses_below (e.g. busy_scene) leaves the scenes
         // below running, so they must NOT receive on_pause, otherwise any refresh logic wired to
         // on_resume would fire every time the overlay is dismissed -- spawning duplicate
         // background syncs during in-flight async work. hides_below is irrelevant here: a hidden
         // scene that still updates is not paused. The new scene goes on top of the stack, below
-        // the pinned scene if there is one.
-        change_stack(active_count(), /*leaves=*/false, std::move(scene), /*pins=*/false);
+        // the pinned scene if there is one. With a transition it is held (painter.md §2.19).
+        detail::texture_handle picture = begin_change(t, /*keeps_a_scene=*/true);
+        base_scene* const next = scene.get();
+        change_stack(active_count(), /*leaves=*/false, std::move(scene), /*pins=*/false,
+                     picture ? next : nullptr);
+        start_transition(std::move(t), std::move(picture), next);
         // The pushed scene is active now: size it once here so it never has to poll the render
         // size.
         notify_top_resized();
     }
 
-    void scenes_manager::apply_pop() {
+    void scenes_manager::apply_pop(transition t) {
         ENFORCE(active_count() > 0, "pop_scene: the stack has no scene to pop");
-        change_stack(active_count() - 1, /*leaves=*/true, nullptr, /*pins=*/false);
+        // With a transition, the scene the pop uncovers is held; with none, the transition is
+        // dropped.
+        detail::texture_handle picture = begin_change(t, /*keeps_a_scene=*/active_count() > 1);
+        base_scene* const uncovered = active_count() > 1 ? m_stack[active_count() - 2].get() : nullptr;
+        change_stack(active_count() - 1, /*leaves=*/true, nullptr, /*pins=*/false,
+                     picture ? uncovered : nullptr);
+        start_transition(std::move(t), std::move(picture), uncovered);
         notify_top_resized();
     }
 
-    void scenes_manager::apply_replace(std::unique_ptr <base_scene>&& scene) {
+    void scenes_manager::apply_replace(std::unique_ptr <base_scene>&& scene, transition t) {
         ENFORCE(active_count() > 0, "replace_scene: the stack has no scene to replace");
-        change_stack(active_count() - 1, /*leaves=*/true, std::move(scene), /*pins=*/false);
+        detail::texture_handle picture = begin_change(t, /*keeps_a_scene=*/true);
+        base_scene* const next = scene.get();
+        change_stack(active_count() - 1, /*leaves=*/true, std::move(scene), /*pins=*/false,
+                     picture ? next : nullptr);
+        start_transition(std::move(t), std::move(picture), next);
         notify_top_resized();
     }
 
@@ -356,7 +415,8 @@ namespace neutrino {
         // Pinning replaces the pinned scene, if any, in one change: the scenes below are told
         // only what changes for them.
         const bool replaces = m_pinned;
-        change_stack(replaces ? m_stack.size() - 1 : m_stack.size(), replaces, std::move(scene), /*pins=*/true);
+        change_stack(replaces ? m_stack.size() - 1 : m_stack.size(), replaces, std::move(scene), /*pins=*/true,
+                     held());
         base_scene* const pinned = m_stack.back().get();
         const dim size = render_size();
         as_current(pinned, "on_resize", [pinned, size] { pinned->on_resize(size); });
@@ -366,7 +426,92 @@ namespace neutrino {
         if (!m_pinned) {
             return;
         }
-        change_stack(m_stack.size() - 1, /*leaves=*/true, nullptr, /*pins=*/false);
+        change_stack(m_stack.size() - 1, /*leaves=*/true, nullptr, /*pins=*/false, held());
+    }
+
+    // ---- transitions (painter.md §2.19) -----------------------------------------------------
+
+    detail::texture_handle scenes_manager::begin_change(const transition& t, bool keeps_a_scene) {
+        // The old picture first, as the screen shows it: with the running transition drawn.
+        detail::texture_handle picture;
+        if (t && keeps_a_scene) {
+            picture = take_old_picture();
+            if (!picture) {
+                // The texture's failure is logged and counted where it was made.
+                LOG_ERROR("a transition's old picture could not be made: the scene changes without it");
+            }
+        }
+        end_transition();
+        return picture;
+    }
+
+    void scenes_manager::start_transition(transition t, detail::texture_handle picture, base_scene* scene) {
+        if (t && picture && scene != nullptr) {
+            m_transition.emplace(std::move(t), std::move(picture), scene);
+        }
+    }
+
+    detail::texture_handle scenes_manager::take_old_picture() {
+        ENFORCE(!detail::scene_frame::rendering(), "a scene change inside a scene's render() or compositor");
+        ENFORCE(!get_renderer().has_texture_target(),
+                "a scene change with a transition while a texture is bound: the window must be the target");
+        // The window: its size, its mapping of render space and where that puts the render area.
+        const detail::pixel_mapping window = detail::pixel_mapping::of_bound_target();
+        // The scenes, the pinned one excepted, drawn again as screenshot() draws them: into a
+        // texture like the window, on the same pixels (R42).
+        detail::texture_handle shot;
+        {
+            auto into_shot = detail::bind_pooled(shot, {window.target.size, colors::black}, true, window.target);
+            if (!into_shot) {
+                return shot;                   // could not be made (logged)
+            }
+            render_scenes(active_count());
+        }
+        // Its render area, opaque: where a scene left a pixel transparent the window shows
+        // black, so does the picture. The shot's premultiplied colour, blended over black.
+        const dim size{static_cast <int>(std::lround(window.area.w)), static_cast <int>(std::lround(window.area.h))};
+        detail::texture_handle picture;
+        {
+            auto into_picture = detail::bind_pooled(picture, {size, colors::black}, true, detail::target_geometry{size});
+            if (!into_picture) {
+                return picture;                // could not be made (logged)
+            }
+            texture& t = shot.get();
+            const sdlpp::rect <float> at{-window.area.x, -window.area.y, // sdlpp-ok: internal
+                                         static_cast <float>(window.target.size.width),
+                                         static_cast <float>(window.target.size.height)};
+            if (!detail::apply_style_modulation(t, layer_style{.blend = blend_mode::blend})
+                || !get_renderer().copy(t.native(), std::nullopt, at).has_value()) {
+                detail::count_draw_failure();
+            }
+        }
+        return picture;
+    }
+
+    void scenes_manager::end_transition() {
+        if (!m_transition) {
+            return;
+        }
+        base_scene* const scene = m_transition->scene();
+        const std::size_t at = held_index();
+        m_transition.reset();                  // the old picture goes back to the pool
+        // Resumed, unless the flags stop it: a pinned scene with pauses_below.
+        using access = detail::scene_context_access;
+        if (at >= update_floor() && access::paused(*scene)) {
+            access::set_paused(*scene, false);
+            as_current(scene, "on_resume", [scene] { scene->on_resume(); });
+        }
+    }
+
+    const base_scene* scenes_manager::held() const noexcept {
+        return m_transition ? m_transition->scene() : nullptr;
+    }
+
+    std::size_t scenes_manager::held_index() const {
+        ENFORCE(m_transition.has_value(), "no transition runs");
+        const auto it = std::ranges::find(m_stack, m_transition->scene(), &std::unique_ptr <base_scene>::get);
+        ENFORCE(it != m_stack.end(), "the scene a transition holds is not on the stack");
+        return static_cast <std::size_t>(it - m_stack.begin());
     }
 
     void scenes_manager::notify_top_resized() {
@@ -404,6 +549,18 @@ namespace neutrino {
         // snapshot -- nothing held, nothing pressed, pointer off-screen. A scene the input
         // reaches gets it without what its UIs and those above took (R59).
         const size_t floor = input_floor();
+
+        // A running transition's step comes first, unless a pinned scene with pauses_below
+        // stops the stack, and the scene it holds stops with it (painter.md §2.19). If it
+        // finished, it ends: its scene is resumed, but is updated and gets input only from the
+        // next step, as the floors above were read with it held.
+        const base_scene* const held_now = held();
+        if (m_transition && held_index() >= index) {
+            m_transition->update(dt);
+            if (m_transition->finished()) {
+                end_transition();
+            }
+        }
         mask_inputs(in, floor);
 
         // A scene the input reaches gets what frames without a step kept for it (keep_edges())
@@ -412,6 +569,9 @@ namespace neutrino {
         std::optional <input_snapshot> with_kept;
         for (size_t i = index; i < m_stack.size(); i++) {
             base_scene* const scene = m_stack[i].get();
+            if (scene == held_now) {
+                continue;                      // held: no fixed_update
+            }
             const input_snapshot* input = i >= floor ? m_inputs[i] : &no_input;
             if (const kept_input* kept = i >= floor ? kept_for(scene) : nullptr) {
                 with_kept = *input;
@@ -468,16 +628,20 @@ namespace neutrino {
         while (floor > index && has(flags_of(*m_stack[floor]), scene_flags::passes_input)) {
             --floor;
         }
+        // Not down to a scene a transition holds: above it, or past the top if it is the top.
+        if (m_transition) {
+            floor = std::max(floor, held_index() + 1);
+        }
         return floor;
     }
 
-    scenes_manager::frame_plan scenes_manager::plan() const {
+    scenes_manager::frame_plan scenes_manager::plan(std::size_t count) const {
         frame_plan p;
-        if (m_stack.empty()) {
+        if (count == 0) {
             return p;
         }
         // Every scene from the topmost hides_below one upward is drawn, bottom to top.
-        for (size_t i = m_stack.size(); i-- > 0;) {
+        for (size_t i = count; i-- > 0;) {
             if (has(flags_of(*m_stack[i]), scene_flags::hides_below)) {
                 p.bottom = i;
                 break;
@@ -497,7 +661,7 @@ namespace neutrino {
         bool direct = detail::shortcuts().bottom_scene_into_target
                       && detail::scene_context_access::layer_stack_of(bottom) == nullptr
                       && canvas->redraw() == redraw_mode::every_frame;
-        for (size_t i = p.bottom + 1; direct && i < m_stack.size(); i++) {
+        for (size_t i = p.bottom + 1; direct && i < count; i++) {
             base_scene* const above = m_stack[i].get();
             if (detail::scene_context_access::layer_stack_of(above) != nullptr
                 && !detail::is_default_compositor(*detail::scene_context_access::compositor_of(above))) {
@@ -511,10 +675,15 @@ namespace neutrino {
     }
 
     bool scenes_manager::covers_target() const {
-        return plan().covers;
+        return plan(m_stack.size()).covers;
     }
 
     void scenes_manager::render() {
+        render_scenes(m_stack.size());
+        update_text_input();
+    }
+
+    void scenes_manager::render_scenes(std::size_t count) {
         // Nothing is left current from before the frame, nor after it (painter.md §3.1): what
         // a scope that ended out of order left is reset, logged and counted.
         struct idle_check {
@@ -548,11 +717,11 @@ namespace neutrino {
         std::vector <detail::canvas*>& finished = m_finished;
         below.clear();
         finished.clear();
-        const frame_plan p = plan();
+        const frame_plan p = plan(count);
         if (!p.covers) {
             clear_once();
         }
-        if (m_stack.empty()) {
+        if (count == 0) {
             return;
         }
         const size_t index = p.bottom;
@@ -570,9 +739,9 @@ namespace neutrino {
         }
 
         // The UIs' views, after the fixed steps and before any scene draws (R59).
-        build_uis(index);
+        build_uis(index, count);
 
-        for (size_t i = index; i < m_stack.size(); i++) {
+        for (size_t i = index; i < count; i++) {
             base_scene* const scene = m_stack[i].get();
             {
                 // The scene draws onto its canvas, or into its layers, which its compositor then
@@ -580,11 +749,14 @@ namespace neutrino {
                 // The bottom scene may draw straight into the target (R44), and does if its
                 // canvas cannot be made: its picture is the first there. Any other scene's failed
                 // canvas discards its drawing (painter.md §3.6). If render() or the compositor
-                // throws, the frame unwinds and the application ends (R57).
+                // throws, the frame unwinds and the application ends (R57). A running transition
+                // draws over the picture of the scene it holds, in its frame (painter.md §2.19).
                 const auto onto = i != index ? detail::frame_target::canvas
                                   : p.direct ? detail::frame_target::bound_target
                                              : detail::frame_target::canvas_or_bound_target;
-                detail::scene_frame frame(scene, below, onto);
+                const detail::running_transition* const over =
+                    m_transition && m_transition->scene() == scene ? &*m_transition : nullptr;
+                detail::scene_frame frame(scene, below, onto, over);
                 if (i == index && frame.draws_into_target()) {
                     clear_once();              // its drawing lands in the target: clear it first
                 }
@@ -606,7 +778,6 @@ namespace neutrino {
             clear_once();
         }
         detail::draw_canvases(finished);
-        update_text_input();
     }
 
     void scenes_manager::handle_event(const sdlpp::event& ev) {
@@ -616,14 +787,16 @@ namespace neutrino {
             if (type == events::category()) {
                 if (ue->code == PUSH_SCENE) {
                     auto scene = take_pending_scene(ue->data1);
+                    auto t = take_pending_transition(ue->data2);
                     ENFORCE(scene != nullptr);
-                    apply_push(std::move(scene));
+                    apply_push(std::move(scene), std::move(t));
                 } else if (ue->code == POP_SCENE) {
-                    apply_pop();
+                    apply_pop(take_pending_transition(ue->data2));
                 } else if (ue->code == REPLACE_SCENE) {
                     auto scene = take_pending_scene(ue->data1);
+                    auto t = take_pending_transition(ue->data2);
                     ENFORCE(scene != nullptr);
-                    apply_replace(std::move(scene));
+                    apply_replace(std::move(scene), std::move(t));
                 } else if (ue->code == PIN_SCENE) {
                     auto scene = take_pending_scene(ue->data1);
                     ENFORCE(scene != nullptr);
@@ -716,10 +889,10 @@ namespace neutrino {
         }
     }
 
-    void scenes_manager::build_uis(size_t bottom) {
+    void scenes_manager::build_uis(size_t bottom, size_t count) {
 #if NEUTRINO_WITH_UI
         const size_t floor = input_floor();
-        for (size_t i = 0; i < m_stack.size(); i++) {
+        for (size_t i = 0; i < count; i++) {
             base_scene* const scene = m_stack[i].get();
             detail::scene_uis* const uis = detail::scene_context_access::uis_of(scene);
             if (uis == nullptr) {
@@ -736,6 +909,7 @@ namespace neutrino {
         }
 #else
         (void) bottom;
+        (void) count;
 #endif
     }
 
@@ -801,12 +975,27 @@ namespace neutrino {
         scenes_manager::push_scene(std::move(scene));
     }
 
+    void push_scene(std::unique_ptr <base_scene> scene, transition t) {
+        ENFORCE(static_cast <bool>(t), "push_scene: the transition holds none (moved from?)");
+        scenes_manager::push_scene(std::move(scene), std::move(t));
+    }
+
     void pop_scene() {
         scenes_manager::pop_scene();
     }
 
+    void pop_scene(transition t) {
+        ENFORCE(static_cast <bool>(t), "pop_scene: the transition holds none (moved from?)");
+        scenes_manager::pop_scene(std::move(t));
+    }
+
     void replace_scene(std::unique_ptr <base_scene> scene) {
         scenes_manager::replace_scene(std::move(scene));
+    }
+
+    void replace_scene(std::unique_ptr <base_scene> scene, transition t) {
+        ENFORCE(static_cast <bool>(t), "replace_scene: the transition holds none (moved from?)");
+        scenes_manager::replace_scene(std::move(scene), std::move(t));
     }
 
     void pin_scene(std::unique_ptr <base_scene> scene) {

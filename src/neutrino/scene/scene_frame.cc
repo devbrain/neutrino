@@ -9,6 +9,7 @@
 
 #include "scene_frame.hh"
 #include "scene_context_access.hh"
+#include "running_transition.hh"
 #include "video/painter/canvas.hh"
 #include "video/painter/composite_draw.hh"
 #include "video/painter/layer_stack.hh"
@@ -26,11 +27,13 @@ namespace neutrino::detail {
         return f && *f == &default_compositor;
     }
 
-    scene_frame::scene_frame(base_scene* scene, std::span <const texture* const> below, frame_target onto)
+    scene_frame::scene_frame(base_scene* scene, std::span <const texture* const> below, frame_target onto,
+                             const running_transition* over)
         : m_layers(scene_context_access::layer_stack_of(scene)),
           m_canvas(scene_context_access::canvas_of(scene)),
           m_compositor(scene_context_access::compositor_of(scene)),
-          m_below(below) {
+          m_below(below),
+          m_over(over) {
         ENFORCE(!rendering(), "a scene is already being rendered");
         // The scene's painter state for render() and its compositor (R48), before anything is
         // bound: the canvas or the base layer takes its clip.
@@ -78,6 +81,7 @@ namespace neutrino::detail {
             // counts as having drawn.
             m_canvas->note_drawn();
         }
+        draw_over();
         if (m_canvas) {
             m_canvas->end_frame();
         }
@@ -101,7 +105,7 @@ namespace neutrino::detail {
         // The base layer's texture as the canvas (R41): drawing it onto a cleared canvas would
         // copy it exactly, so the declared layers go straight onto it instead.
         texture* base = m_layers->base_texture();
-        const bool share = shortcuts().base_layer_as_canvas && base && m_canvas
+        const bool share = shortcuts().base_layer_as_canvas && !m_over && base && m_canvas
                            && m_canvas->redraw() == redraw_mode::every_frame && m_compositor
                            && is_default_compositor(*m_compositor)
                            && is_identity_style(m_layers->style(m_layers->base_layer()));
@@ -131,6 +135,35 @@ namespace neutrino::detail {
         }
         // After the compositor: needs_redraw() keeps one answer for the whole frame.
         m_layers->mark_drawn();
+    }
+
+    void scene_frame::draw_over() {
+        if (!m_over || m_discard) {
+            return;                            // none, or the canvas could not be made
+        }
+        // Onto the canvas: still bound from render() in a scene without layers; bound again
+        // after the compositor in one with layers, which continues on what it drew. A canvas
+        // that cannot be made discards the transition, as it does the scene's drawing. With
+        // neither, into the target bound before the frame, where the scene drew (R44).
+        const bool into_target = draws_into_target();
+        std::optional <renderer_target_scope> binding;
+        if (!into_target && !m_canvas_binding) {
+            binding = m_canvas ? m_canvas->bind() : std::nullopt;
+            if (!binding) {
+                return;
+            }
+        }
+        {
+            // The default painter state, not what render() left, as for a compositor (R43).
+            const auto state = scoped_state(painter_state{});
+            painter_state_stack& painter = painter_state_stack::instance();
+            const std::size_t inside = painter.depth();
+            m_over->draw();
+            painter.end_call(inside, "the transition");
+        }
+        if (!into_target) {
+            m_canvas->note_drawn();
+        }
     }
 
     scene_frame::~scene_frame() {

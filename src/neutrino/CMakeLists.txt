@@ -142,8 +142,11 @@ neutrino_subsystem(scene
     PUBLIC
         base_scene.hh
         scene_transitions.hh
+        transition.hh
     PRIVATE
         base_scene.cc
+        running_transition.cc
+        running_transition.hh
         scenes_manager.cc
         scenes_manager.hh
         scene_context_access.hh

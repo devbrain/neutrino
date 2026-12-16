@@ -1456,6 +1456,16 @@ struct iris {                                  // a game's own: any movable type
   scene resumed), and the change is made, with its own transition or none. Nothing queues
   and nothing is refused. A change that leaves no scene drops its transition.
 - **A transition that throws ends the application** (R57).
+- **`pixels(part)` rounds each edge** to the nearest pixel of the old picture, so parts
+  that meet give pixel rectangles that meet. **`draw_old` draws `pixels(part)`:** a part
+  with no area there draws nothing, as a wipe's or a slide's does at its end; a part not
+  inside the old picture fails ENFORCE, as a layer's `source` does (decided with the user
+  in step 2). An edge less than half a pixel outside rounds onto the picture's edge, so a
+  part computed in floats is not refused for a rounding error.
+- **An old picture that cannot be made** (no texture: memory, a size refused) drops the
+  transition: the change is made as without one, and logged; the texture's failure is
+  counted (§3.6). **A transition that holds none** (moved from) fails ENFORCE at the
+  stack call; nothing is queued (both decided with the user in step 2).
 
 | Transition | Fields | What it does |
 |---|---|---|
@@ -2778,6 +2788,28 @@ and committed on its own:
    drawing over the new scene, into the window too (R44); the end; a change while one runs;
    a change that leaves no scene; a transition that throws. Tests with a transition that
    records its calls.
+   *Done (2026-12-16):* `transition` and `transition_frame` (`scene/transition.hh`), the
+   three stack calls with one (`scene_transitions.hh`), run by the scene manager
+   (`running_transition.hh`, `scenes_manager.cc`) and drawn at the end of the new scene's
+   frame (`scene_frame.cc`). The old picture is drawn as `screenshot()` draws, into a pooled
+   texture like the window; its render area is then copied over black onto a second pooled
+   texture, opaque, and the first goes back at once. While a transition runs, the base
+   layer's texture never serves as its scene's canvas (R41): the transition would draw on
+   the base layer. The user decided three things the design left open: `draw_old`'s parts
+   (no area: nothing; not inside the picture: refused, judged in its pixels), an old picture
+   that cannot be made (the change without the transition) and a transition that holds none
+   (refused at the call). Tests in `test/scene/test_transitions.cc` and one in
+   `test/ui/test_ui.cc`: the value and its refusal; each stack call; `pixels()`' rounding and
+   `draw_old` moved, tinted, empty, outside and not finite; the old picture without the
+   pinned scene, of the render area under a letterbox, black where a scene left it
+   transparent; the held scene's `on_pause` / `on_resume`, no update, no events, no input,
+   its UI's clicks, the scenes below an overlay updated without input; a scene a pop uncovers
+   kept or made paused; the steps before the scenes', stopped by a pausing pinned scene;
+   drawing into the window, onto a canvas, with layers and a compositor, under an overlay,
+   below the pinned scene, with the default painter state, a push left; the end and the
+   picture back in the pool; a change while one runs, with a transition, without one, and
+   pinning; a change that leaves no scene; a picture that cannot be made; a throw in each
+   call; `finish()`. Every test was checked to fail with its code broken.
 3. *The built-ins* — `melt`, `crossfade`, `fade_through`, `wipe`, `slide`. Tests: each one's
    picture at set times, read back with `screenshot()`; the melt repeatable by its seed,
    each column's delay within one step of its neighbour's; every refusal.
