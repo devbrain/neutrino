@@ -77,6 +77,41 @@ TEST_SUITE("neutrino::video::texture") {
         CHECK(same_rgb(pixel_at(img, 3, 0), colors::blue));
     }
 
+    TEST_CASE("to_image reads all of a target's pixels under any logical presentation, which it keeps") {
+        test::test_application app("texture readback under a presentation");
+        // Blue, with a red pixel at two corners: in the bars of a 16 × 8 letterbox; past
+        // nothing for an overscan, whose render area reaches past them; the same for an
+        // integer scale of 64 × 64 units, shown at 1:1.
+        auto t = make_target(32, 32);
+        t.compose([] {
+            draw_rect_fill(rect{0, 0, 1, 1}, colors::red);
+            draw_rect_fill(rect{31, 31, 1, 1}, colors::red);
+        }, colors::blue);
+        using presentation = sdlpp::logical_presentation;
+        for (const auto& [mode, units] : {std::pair{presentation::letterbox, dim{16, 8}},
+                                          std::pair{presentation::overscan, dim{16, 8}},
+                                          std::pair{presentation::integer_scale, dim{64, 64}}}) {
+            CAPTURE(static_cast <int>(mode));
+            {
+                auto bound = t.bind();
+                REQUIRE(get_renderer().set_logical_presentation(units.width, units.height, mode));
+            }
+            const image img = t.to_image();
+            CHECK(img.width() == 32);
+            CHECK(img.height() == 32);
+            CHECK(same_rgb(pixel_at(img, 0, 0), colors::red));
+            CHECK(same_rgb(pixel_at(img, 31, 31), colors::red));
+            CHECK(same_rgb(pixel_at(img, 16, 16), colors::blue));
+            auto bound = t.bind();
+            const auto kept = get_renderer().get_logical_presentation();
+            REQUIRE(kept.has_value());
+            CHECK(kept->mode == mode);
+            CHECK(kept->width == units.width);
+            CHECK(kept->height == units.height);
+            REQUIRE(get_renderer().set_logical_presentation(0, 0, presentation::disabled));
+        }
+    }
+
     TEST_CASE("composing with no clear colour keeps the existing contents") {
         test::test_application app("texture persistent compose");
         auto t = make_target(4, 4);

@@ -16,6 +16,7 @@
 #include <span>
 #include <utility>
 
+#include "video/draw_failures.hh"
 #include "video/painter/painter_context.hh"
 #include "video/texture/target_geometry.hh"
 
@@ -79,6 +80,31 @@ namespace neutrino {
             }
             return img;
         }
+
+        // The bound target's logical presentation off while it lives, put back when it ends:
+        // under one SDL reads back only the render area, and fails where an overscan reaches
+        // past the target.
+        class presentation_off {
+            public:
+                presentation_off()
+                    : m_held(detail::bound_target_geometry()) {
+                    detail::apply_presentation(detail::target_geometry{m_held.size});
+                }
+
+                ~presentation_off() {
+                    try {
+                        detail::apply_presentation(m_held);
+                    } catch (...) {
+                        detail::count_draw_failure();
+                    }
+                }
+
+                presentation_off(const presentation_off&) = delete;
+                presentation_off& operator=(const presentation_off&) = delete;
+
+            private:
+                detail::target_geometry m_held;
+        };
 
         // Make @p tex the render target; a failure is an error, not a no-op.
         void set_render_target(const sdlpp::texture& tex) {
@@ -147,7 +173,10 @@ namespace neutrino {
         ENFORCE(m_access == texture_access::target, "to_image() needs a target texture");
         renderer_target_scope restore(get_renderer());
         set_render_target(m_texture);
-        image img = read_current_target();
+        image img = [] {
+            const presentation_off all_of_it;
+            return read_current_target();
+        }();
         if (m_alpha == neutrino::alpha_mode::premultiplied) {
             return straight_from_premultiplied(std::move(img));
         }

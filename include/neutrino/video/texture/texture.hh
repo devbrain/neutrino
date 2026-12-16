@@ -258,7 +258,9 @@ namespace neutrino {
             /// @brief Read the texture's pixels back to the CPU (target textures only), as
             ///        straight colour (R49): a premultiplied texture's colour is divided by its
             ///        alpha. A pixel with alpha 0 has no straight colour and reads back as
-            ///        transparent black, even if additive light gave it colour.
+            ///        transparent black, even if additive light gave it colour. All of its
+            ///        pixels, whatever logical presentation it has: the bars too, and the
+            ///        whole texture where an overscan reaches past it.
             [[nodiscard]] image to_image() const;
 
             // ---- escape hatch ------------------------------------------------------------------

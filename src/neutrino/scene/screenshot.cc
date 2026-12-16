@@ -43,8 +43,6 @@ namespace neutrino {
             auto into_shot = shot->bind(colors::black);
             detail::apply_presentation(window);
             service_locator::instance().get_scenes_manager().render();
-            // Off for the read: under a presentation a readback sees only the render area.
-            detail::apply_presentation(detail::target_geometry{window.size});
         }
         image img = shot->to_image();
 
