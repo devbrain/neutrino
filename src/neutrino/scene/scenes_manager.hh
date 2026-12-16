@@ -195,13 +195,13 @@ namespace neutrino {
             /// @p keeps_a_scene, takes the old picture with the running transition drawn;
             /// then ends the running transition. The picture is empty without @p t or a scene
             /// kept, and empty if it could not be made (logged): the change then drops @p t.
-            [[nodiscard]] detail::texture_handle begin_change(const transition& t, bool keeps_a_scene);
-            /// After the change: @p t runs over @p scene, if @p picture is live.
-            void start_transition(transition t, detail::texture_handle picture, base_scene* scene);
+            [[nodiscard]] detail::old_picture begin_change(const transition& t, bool keeps_a_scene);
+            /// After the change: @p t runs over @p scene, if @p picture's texture is live.
+            void start_transition(transition t, detail::old_picture picture, base_scene* scene);
             /// The window's last frame, the pinned scene excepted, drawn again: its render
-            /// area at the window's pixels, opaque. Empty or failed if a texture could not be
-            /// made. ENFORCE: no texture is bound, no frame is open.
-            [[nodiscard]] detail::texture_handle take_old_picture();
+            /// area on the window's pixels, opaque. Its texture is empty or failed if one could
+            /// not be made. ENFORCE: no texture is bound, no frame is open.
+            [[nodiscard]] detail::old_picture take_old_picture();
             /// Ends the running transition, if any: its picture goes back to the pool and its
             /// scene gets on_resume, unless a pinned scene's pauses_below stops it.
             void end_transition();

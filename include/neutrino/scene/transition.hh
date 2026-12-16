@@ -28,8 +28,11 @@
  * update() runs once per fixed step, before the scenes', unless a pinned scene with
  * @c pauses_below stops the stack. draw() runs every frame, after the new scene's render() and
  * compositor, onto its picture, with the default painter state. A change while a transition
- * runs ends it first; a change that leaves no scene drops its transition. A transition that
- * throws ends the application (R57).
+ * runs ends it first; a change that leaves no scene drops its transition. The old picture is
+ * the stack as it is at the change: of several changes in one event pump, a later one shows
+ * the stack the earlier ones left. A reset of the renderer that loses the old picture ends
+ * the transition at the next fixed step, and draw() is not called meanwhile. A transition
+ * that throws ends the application (R57).
  */
 
 #include <concepts>
@@ -47,6 +50,7 @@ namespace neutrino {
     class texture;
 
     namespace detail {
+        struct old_picture;
         class running_transition;
     }
 
@@ -54,8 +58,8 @@ namespace neutrino {
      * @brief What a transition's draw() is given: the old picture, and where it lands.
      *
      * The old picture is the window's last frame before the change, the pinned scene
-     * excepted: its render area, at the window's pixel size, opaque. It covers area(), the
-     * render area in render units.
+     * excepted: the window pixels whose centres are in its render area, opaque. It covers
+     * area(), the render area in render units, and lies on the window's pixel grid.
      */
     class NEUTRINO_EXPORT transition_frame {
         public:
@@ -63,26 +67,29 @@ namespace neutrino {
             [[nodiscard]] const texture& old_picture() const noexcept;
             /// @brief The render area, in render units: where the old picture lands whole.
             [[nodiscard]] render_rect area() const noexcept;
-            /// @brief @p part of area(), in old_picture()'s pixels; each edge is rounded to the
-            ///        nearest pixel, so parts that meet give pixel rectangles that meet.
+            /// @brief @p part of area(), in old_picture()'s pixels: the pixels whose centres are
+            ///        in it, so parts that meet give pixel rectangles that meet.
             [[nodiscard]] rect pixels(const render_rect& part) const;
             /**
              * @brief Draws @p part of the old picture, in render units of area(), onto @p dst,
              *        multiplied by @p tint: moved, stretched or faded.
              *
              * The part drawn is pixels(@p part): one with no area there draws nothing, as a
-             * wipe's at its end. As draw_texture() draws: in render space, with the painter
-             * state, the default one unless draw() changed it. ENFORCE: @p part is finite and
-             * pixels(@p part) lies inside the old picture (an edge less than half a pixel
-             * outside area() rounds onto it).
+             * wipe's at its end. It is drawn in whole pixels of the target, which lies on the
+             * window's pixel grid as the old picture does: a part drawn where it was lands on
+             * the pixels it came from, one drawn at its own size moves by whole pixels and keeps
+             * them, and one drawn at another size covers the pixels whose centres are in
+             * @p dst. With the painter state's blend and clip, the default state unless draw()
+             * changed it. ENFORCE: @p part is finite and pixels(@p part) lies inside the old
+             * picture (an edge less than half a pixel outside area() takes no pixel outside).
              */
             void draw_old(const render_rect& part, const render_rect& dst,
                           const color& tint = colors::white) const;
         private:
             friend class detail::running_transition;
-            transition_frame(const texture& picture, render_rect area) noexcept;
+            transition_frame(const detail::old_picture& picture, render_rect area) noexcept;
 
-            const texture* m_picture;
+            const detail::old_picture* m_picture;
             render_rect m_area;
     };
 

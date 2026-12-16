@@ -2617,9 +2617,9 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     own is any movable type with `update(sim_duration)`, `draw(const transition_frame&)
     const` and `finished() const`, held type-erased and move-only in `transition`.
   - **The old picture is the window's last frame**, the pinned scene excepted: at the
-    change, before it is made, the visible scenes are drawn again into a texture of the
-    render area at the window's pixel size, as `screenshot()` draws them (R46). It is freed
-    when the transition ends. This amends R22: the old scene's canvas alone would melt an
+    change, before it is made, the visible scenes are drawn again as `screenshot()` draws
+    them (R46), and the window pixels whose centres are in the render area are kept, on the
+    window's pixel grid. It is freed when the transition ends. This amends R22: the old scene's canvas alone would melt an
     overlay without what it covered.
   - **The change is made at once.** A replaced or popped scene exits as it would without a
     transition; only its picture stays. The new scene (pushed, replacing, or uncovered by
@@ -2647,11 +2647,21 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     uncovers the new scene; the old picture stays still) and `slide` (the old picture slides
     out, uncovering the new scene). The timed ones are linear in time.
   - **A transition that throws ends the application** (R57), as any game code.
-  - **`draw_old` draws `pixels(part)`**, each edge rounded to the nearest pixel (decided
+  - **`draw_old` draws `pixels(part)`**, the pixels whose centres are in the part (decided
     with the user in step 2): a part with no area draws nothing, a part not inside the old
     picture fails ENFORCE. **An old picture that cannot be made** drops the transition: the
     change is made as without one, logged. **A transition that holds none** fails ENFORCE
     at the stack call.
+  - **The old picture is kept on the window's pixel grid** and `draw_old` draws in whole
+    pixels (decided with the user in the step-2 review): a part drawn where it was lands
+    on its pixels, one at its own size moves by whole pixels, one at another size covers
+    the pixels whose centres are in `dst`; with the painter's blend and clip. Under a render
+    area that starts inside a pixel, SDL's presentation would put a part a pixel off, a
+    different pixel on each renderer.
+  - **A reset that loses the old picture** ends the transition at the next fixed step;
+    `draw()` is not called meanwhile. **Of several changes in one event pump,** a later
+    one's old picture is the stack the earlier ones left (both decided with the user in the
+    step-2 review).
 
   *Why:* a layer turned or wobbled every frame is a style setting, as a shake or a fade is,
   so brix's board rotation needs no code; the flat style first keeps a layer where it is

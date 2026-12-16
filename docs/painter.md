@@ -1433,9 +1433,13 @@ struct iris {                                  // a game's own: any movable type
   move-only in `transition`. `pin_scene` and `unpin_scene` take none; the pinned scene
   takes no part and is drawn above any transition.
 - **The old picture is the window's last frame,** the pinned scene excepted. At the
-  change, before it is made, the visible scenes are drawn again into a texture of the
-  render area at the window's pixel size, as `screenshot()` draws them (§2.10). The texture
-  comes from the pool and goes back when the transition ends (§3.3).
+  change, before it is made, the visible scenes are drawn again as `screenshot()` draws
+  them (§2.10), and the window pixels whose centres are in the render area are kept, 1:1,
+  on the window's pixel grid: a render area that starts inside a pixel (an overscan, an
+  integer scale larger than the window) lands where it was on every renderer. The texture
+  comes from the pool and goes back when the transition ends (§3.3). It is the stack as it
+  is at the change: of several changes in one event pump, a later one shows the stack the
+  earlier ones left (decided with the user in the step-2 review).
 - **The change is made at once.** A replaced or popped scene gets `on_exit` as without a
   transition; only its picture stays. The new scene (pushed, replacing, or uncovered by the
   pop) is entered and drawn every frame, but held until the transition ends: no
@@ -1456,16 +1460,26 @@ struct iris {                                  // a game's own: any movable type
   scene resumed), and the change is made, with its own transition or none. Nothing queues
   and nothing is refused. A change that leaves no scene drops its transition.
 - **A transition that throws ends the application** (R57).
-- **`pixels(part)` rounds each edge** to the nearest pixel of the old picture, so parts
-  that meet give pixel rectangles that meet. **`draw_old` draws `pixels(part)`:** a part
-  with no area there draws nothing, as a wipe's or a slide's does at its end; a part not
-  inside the old picture fails ENFORCE, as a layer's `source` does (decided with the user
-  in step 2). An edge less than half a pixel outside rounds onto the picture's edge, so a
-  part computed in floats is not refused for a rounding error.
+- **`pixels(part)` is the pixels whose centres are in the part,** so parts that meet give
+  pixel rectangles that meet. **`draw_old` draws `pixels(part)`:** a part with no area
+  there draws nothing, as a wipe's or a slide's does at its end; a part not inside the old
+  picture fails ENFORCE, as a layer's `source` does (decided with the user in step 2), a
+  part far outside too: it is judged in double, not wrapped. An edge less than half a pixel
+  outside takes no pixel outside, so a part computed in floats is not refused for a
+  rounding error. It draws **in whole pixels** of the target, which lies on the window's
+  grid as the old picture does: a part drawn where it was lands on the pixels it came
+  from, one drawn at its own size moves by whole pixels and keeps them (parts moved
+  together still meet), one drawn at another size covers the pixels whose centres are in
+  `dst`; with the painter state's blend and clip (decided with the user in the step-2
+  review).
 - **An old picture that cannot be made** (no texture: memory, a size refused) drops the
   transition: the change is made as without one, and logged; the texture's failure is
   counted (§3.6). **A transition that holds none** (moved from) fails ENFORCE at the
   stack call; nothing is queued (both decided with the user in step 2).
+- **A reset that loses the old picture** (a targets reset clears it; a device reset makes
+  it again cleared, or cannot make it) ends the transition at the next fixed step, its
+  scene resumed then; until then `draw()` is not called (decided with the user in the
+  step-2 review). The picture cannot be taken again: the scenes it showed may be gone.
 
 | Transition | Fields | What it does |
 |---|---|---|
@@ -2792,8 +2806,9 @@ and committed on its own:
    three stack calls with one (`scene_transitions.hh`), run by the scene manager
    (`running_transition.hh`, `scenes_manager.cc`) and drawn at the end of the new scene's
    frame (`scene_frame.cc`). The old picture is drawn as `screenshot()` draws, into a pooled
-   texture like the window; its render area is then copied over black onto a second pooled
-   texture, opaque, and the first goes back at once. While a transition runs, the base
+   texture like the window; the pixels whose centres are in its render area are then copied
+   1:1 over black onto a second pooled texture, opaque, with no modulation of its own, and
+   the first goes back at once. While a transition runs, the base
    layer's texture never serves as its scene's canvas (R41): the transition would draw on
    the base layer. The user decided three things the design left open: `draw_old`'s parts
    (no area: nothing; not inside the picture: refused, judged in its pixels), an old picture
@@ -2810,6 +2825,21 @@ and committed on its own:
    picture back in the pool; a change while one runs, with a transition, without one, and
    pinning; a change that leaves no scene; a picture that cannot be made; a throw in each
    call; `finish()`. Every test was checked to fail with its code broken.
+   *Reviewed (2026-12-16):* an independent review found the old picture a pixel off where
+   the render area starts inside a pixel (an overscan, an integer scale larger than the
+   window): copied and drawn back through SDL's presentation, it moved by a pixel on the
+   software renderer and left a black edge on OpenGL. It is now kept on the window's pixel
+   grid and drawn in whole pixels (the user's choice). A device reset that could not make the
+   picture again ended the application; a reset that loses it now ends the transition at
+   the next step (the user's choice). A part far outside wrapped in `int` and drew nothing
+   instead of being refused; it is judged in double. A pooled texture kept its last owner's
+   colour and alpha modulation, so `draw_old` with a white tint could draw a faded picture;
+   the picture now has none of its own. Of several changes in one event pump, a later one's
+   picture is the stack the earlier ones left: kept and documented (the user's choice).
+   Tests: the whole picture drawn back under ten presentations, on the software renderer
+   and OpenGL; a part moved by a fraction across and down, one stretched, one clipped; a
+   texture's leftover modulation; each reset; a part far outside; two changes in one pump.
+   Each was checked to fail with its fix undone.
 3. *The built-ins* — `melt`, `crossfade`, `fade_through`, `wipe`, `slide`. Tests: each one's
    picture at set times, read back with `screenshot()`; the melt repeatable by its seed,
    each column's delay within one step of its neighbour's; every refusal.

@@ -379,10 +379,10 @@ namespace neutrino {
         // background syncs during in-flight async work. hides_below is irrelevant here: a hidden
         // scene that still updates is not paused. The new scene goes on top of the stack, below
         // the pinned scene if there is one. With a transition it is held (painter.md §2.19).
-        detail::texture_handle picture = begin_change(t, /*keeps_a_scene=*/true);
+        detail::old_picture picture = begin_change(t, /*keeps_a_scene=*/true);
         base_scene* const next = scene.get();
         change_stack(active_count(), /*leaves=*/false, std::move(scene), /*pins=*/false,
-                     picture ? next : nullptr);
+                     picture.texture ? next : nullptr);
         start_transition(std::move(t), std::move(picture), next);
         // The pushed scene is active now: size it once here so it never has to poll the render
         // size.
@@ -393,20 +393,20 @@ namespace neutrino {
         ENFORCE(active_count() > 0, "pop_scene: the stack has no scene to pop");
         // With a transition, the scene the pop uncovers is held; with none, the transition is
         // dropped.
-        detail::texture_handle picture = begin_change(t, /*keeps_a_scene=*/active_count() > 1);
+        detail::old_picture picture = begin_change(t, /*keeps_a_scene=*/active_count() > 1);
         base_scene* const uncovered = active_count() > 1 ? m_stack[active_count() - 2].get() : nullptr;
         change_stack(active_count() - 1, /*leaves=*/true, nullptr, /*pins=*/false,
-                     picture ? uncovered : nullptr);
+                     picture.texture ? uncovered : nullptr);
         start_transition(std::move(t), std::move(picture), uncovered);
         notify_top_resized();
     }
 
     void scenes_manager::apply_replace(std::unique_ptr <base_scene>&& scene, transition t) {
         ENFORCE(active_count() > 0, "replace_scene: the stack has no scene to replace");
-        detail::texture_handle picture = begin_change(t, /*keeps_a_scene=*/true);
+        detail::old_picture picture = begin_change(t, /*keeps_a_scene=*/true);
         base_scene* const next = scene.get();
         change_stack(active_count() - 1, /*leaves=*/true, std::move(scene), /*pins=*/false,
-                     picture ? next : nullptr);
+                     picture.texture ? next : nullptr);
         start_transition(std::move(t), std::move(picture), next);
         notify_top_resized();
     }
@@ -431,12 +431,12 @@ namespace neutrino {
 
     // ---- transitions (painter.md §2.19) -----------------------------------------------------
 
-    detail::texture_handle scenes_manager::begin_change(const transition& t, bool keeps_a_scene) {
+    detail::old_picture scenes_manager::begin_change(const transition& t, bool keeps_a_scene) {
         // The old picture first, as the screen shows it: with the running transition drawn.
-        detail::texture_handle picture;
+        detail::old_picture picture;
         if (t && keeps_a_scene) {
             picture = take_old_picture();
-            if (!picture) {
+            if (!picture.texture) {
                 // The texture's failure is logged and counted where it was made.
                 LOG_ERROR("a transition's old picture could not be made: the scene changes without it");
             }
@@ -445,13 +445,13 @@ namespace neutrino {
         return picture;
     }
 
-    void scenes_manager::start_transition(transition t, detail::texture_handle picture, base_scene* scene) {
-        if (t && picture && scene != nullptr) {
+    void scenes_manager::start_transition(transition t, detail::old_picture picture, base_scene* scene) {
+        if (t && picture.texture && scene != nullptr) {
             m_transition.emplace(std::move(t), std::move(picture), scene);
         }
     }
 
-    detail::texture_handle scenes_manager::take_old_picture() {
+    detail::old_picture scenes_manager::take_old_picture() {
         ENFORCE(!detail::scene_frame::rendering(), "a scene change inside a scene's render() or compositor");
         ENFORCE(!get_renderer().has_texture_target(),
                 "a scene change with a transition while a texture is bound: the window must be the target");
@@ -463,29 +463,12 @@ namespace neutrino {
         {
             auto into_shot = detail::bind_pooled(shot, {window.target.size, colors::black}, true, window.target);
             if (!into_shot) {
-                return shot;                   // could not be made (logged)
+                return {};                     // could not be made (logged)
             }
             render_scenes(active_count());
         }
-        // Its render area, opaque: where a scene left a pixel transparent the window shows
-        // black, so does the picture. The shot's premultiplied colour, blended over black.
-        const dim size{static_cast <int>(std::lround(window.area.w)), static_cast <int>(std::lround(window.area.h))};
-        detail::texture_handle picture;
-        {
-            auto into_picture = detail::bind_pooled(picture, {size, colors::black}, true, detail::target_geometry{size});
-            if (!into_picture) {
-                return picture;                // could not be made (logged)
-            }
-            texture& t = shot.get();
-            const sdlpp::rect <float> at{-window.area.x, -window.area.y, // sdlpp-ok: internal
-                                         static_cast <float>(window.target.size.width),
-                                         static_cast <float>(window.target.size.height)};
-            if (!detail::apply_style_modulation(t, layer_style{.blend = blend_mode::blend})
-                || !get_renderer().copy(t.native(), std::nullopt, at).has_value()) {
-                detail::count_draw_failure();
-            }
-        }
-        return picture;
+        // Its render area on the window's pixels, opaque.
+        return detail::picture_of(shot.get(), window);
     }
 
     void scenes_manager::end_transition() {
@@ -555,7 +538,9 @@ namespace neutrino {
         // finished, it ends: its scene is resumed, but is updated and gets input only from the
         // next step, as the floors above were read with it held.
         const base_scene* const held_now = held();
-        if (m_transition && held_index() >= index) {
+        if (m_transition && m_transition->lost()) {
+            end_transition();                  // a reset lost its old picture: it cannot be drawn
+        } else if (m_transition && held_index() >= index) {
             m_transition->update(dt);
             if (m_transition->finished()) {
                 end_transition();
@@ -755,7 +740,8 @@ namespace neutrino {
                                   : p.direct ? detail::frame_target::bound_target
                                              : detail::frame_target::canvas_or_bound_target;
                 const detail::running_transition* const over =
-                    m_transition && m_transition->scene() == scene ? &*m_transition : nullptr;
+                    m_transition && m_transition->scene() == scene && !m_transition->lost() ? &*m_transition
+                                                                                            : nullptr;
                 detail::scene_frame frame(scene, below, onto, over);
                 if (i == index && frame.draws_into_target()) {
                     clear_once();              // its drawing lands in the target: clear it first

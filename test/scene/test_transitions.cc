@@ -1,9 +1,10 @@
 //
 // Tests for transitions (painter.md §2.19, render_model.md R61): the transition value, what
-// draw() is given, the three stack calls with one; the old picture; the held new scene; the
-// updates on fixed steps; the drawing over the new scene; the end; a change while one runs;
-// a change that leaves no scene; a transition that throws. The tests use a transition that
-// records its calls.
+// draw() is given, the three stack calls with one; the old picture, on the window's pixel
+// grid; draw_old in whole pixels; the held new scene; the updates on fixed steps; the drawing
+// over the new scene; the end; a change while one runs; a change that leaves no scene; a
+// reset that loses the old picture; a transition that throws. The tests use a transition
+// that records its calls.
 //
 #include <doctest/doctest.h>
 
@@ -240,6 +241,33 @@ namespace {
     [[nodiscard]] std::size_t held_textures() {
         return texture_pool_stats().held;
     }
+
+    // A pattern that changes every render unit: RED and BLUE unit cells, as a checkerboard.
+    void checkerboard(dim units) {
+        for (int y = 0; y < units.height; ++y) {
+            for (int x = 0; x < units.width; ++x) {
+                draw_rect_fill(rect{x, y, 1, 1}, (x + y) % 2 == 0 ? RED : BLUE);
+            }
+        }
+    }
+
+    // How many of the 100 × 100 window's pixels differ between @p a and @p b.
+    [[nodiscard]] int differences(const image& a, const image& b) {
+        int n = 0;
+        for (int y = 0; y < 100; ++y) {
+            for (int x = 0; x < 100; ++x) {
+                n += pixel_of(a, x, y) != pixel_of(b, x, y) ? 1 : 0;
+            }
+        }
+        return n;
+    }
+
+    // Puts the presentation back off when a test ends, however it ends.
+    struct presentation_off {
+        ~presentation_off() {
+            (void) get_renderer().set_logical_presentation(0, 0, sdlpp::logical_presentation::disabled);
+        }
+    };
 }
 
 TEST_SUITE("neutrino::scene transitions") {
@@ -340,7 +368,7 @@ TEST_SUITE("neutrino::scene transitions") {
         }
     }
 
-    TEST_CASE("transition_frame::pixels rounds each edge, so parts that meet give pixel rectangles that meet") {
+    TEST_CASE("transition_frame::pixels: the pixels whose centres are in a part, so parts that meet give pixel rectangles that meet") {
         fixture f;
         record r;
         rect left{};
@@ -840,5 +868,214 @@ TEST_SUITE("neutrino::scene transitions") {
                 CHECK_THROWS_WITH(f.mgr.render(), doctest::Contains("draw_old: the part is not finite"));
             }
         }
+        SUBCASE("far outside: refused, not wrapped") {
+            for (const render_rect part : {render_rect{0, 0, 3e9f, 10}, render_rect{0, 0, 1e30f, 10},
+                                           render_rect{-3e9f, 0, 10, 10}, render_rect{0, -1e30f, 10, 1e30f}}) {
+                CAPTURE(part.x);
+                CAPTURE(part.y);
+                CAPTURE(part.w);
+                r.paint = [part](const transition_frame& t) { t.draw_old(part, t.area()); };
+                CHECK_THROWS_WITH(f.mgr.render(), doctest::Contains("draw_old: the part"));
+            }
+            rect px{};
+            r.paint = [&px](const transition_frame& t) { px = t.pixels(render_rect{0, 0, 3e9f, 10}); };
+            (void) f.shot();
+            CHECK(px == rect{0, 0, std::numeric_limits <int>::max(), 10}); // cut, not wrapped
+        }
+    }
+
+    TEST_CASE("the old picture lies on the window's pixels: drawn whole where it was, it is the window's last frame") {
+        // The render area can start inside a pixel, at x.5: SDL centres it. The old picture
+        // holds the pixels whose centres are in it, so it is the same on every renderer.
+        fixture f;
+        record r;
+        const presentation_off restore;
+        int lw = 0;
+        int lh = 0;
+        sdlpp::logical_presentation mode = sdlpp::logical_presentation::letterbox;
+        SUBCASE("letterbox, a whole pixel in") { lw = 50; lh = 25; }
+        SUBCASE("letterbox, half a pixel in: y 24.5") { lw = 100; lh = 51; }
+        SUBCASE("letterbox, half a pixel in: x 24.5") { lw = 51; lh = 100; }
+        SUBCASE("integer scale, half a pixel in: 0.5, 0.5") { lw = 33; lh = 33; mode = sdlpp::logical_presentation::integer_scale; }
+        SUBCASE("integer scale larger than the window: x -0.5") { lw = 101; lh = 100; mode = sdlpp::logical_presentation::integer_scale; }
+        SUBCASE("overscan: x -50") { lw = 200; lh = 100; mode = sdlpp::logical_presentation::overscan; }
+        SUBCASE("overscan: x -0.5") { lw = 101; lh = 100; mode = sdlpp::logical_presentation::overscan; }
+        SUBCASE("overscan: y -0.5") { lw = 100; lh = 101; mode = sdlpp::logical_presentation::overscan; }
+        SUBCASE("overscan: x -1.5") { lw = 103; lh = 100; mode = sdlpp::logical_presentation::overscan; }
+        SUBCASE("stretch") { lw = 30; lh = 40; mode = sdlpp::logical_presentation::stretch; }
+        CAPTURE(lw);
+        CAPTURE(lh);
+        REQUIRE(get_renderer().set_logical_presentation(lw, lh, mode));
+        color_scene& a = f.first("A", RED);
+        a.draw = [] { checkerboard(render_size()); };
+        f.mgr.render();
+        const image before = f.shot();
+        neutrino::replace_scene(fixture::make(f.log, "B", GREEN), recording_transition{&r});
+        deliver(f.mgr);
+        const image after = f.shot();
+        REQUIRE(r.draws >= 1);
+        CHECK(differences(before, after) == 0);
+    }
+
+    TEST_CASE("draw_old in whole pixels: a part moved keeps its pixels; one stretched covers those whose centres are in dst") {
+        // 51 × 100 units letterboxed on 100 × 100: a pixel a unit, the render area at x 24.5.
+        fixture f;
+        record r;
+        const presentation_off restore;
+        REQUIRE(get_renderer().set_logical_presentation(51, 100, sdlpp::logical_presentation::letterbox));
+        color_scene& a = f.first("A", RED);
+        a.draw = [] { checkerboard(render_size()); };
+        f.mgr.render();
+        const image before = f.shot();
+        SUBCASE("moved by a fraction: by whole pixels, unscaled") {
+            // 20.5 units from x 24.5 hold the 21 pixels 24 .. 44; moved by 1.3 they land a
+            // pixel over, on 25 .. 45, as they are: not squeezed onto the 20 pixels 26 .. 45
+            // whose centres are there.
+            r.paint = [](const transition_frame& t) {
+                t.draw_old(render_rect{0, 0, 20.5f, 10}, render_rect{1.3f, 0, 20.5f, 10});
+            };
+            neutrino::replace_scene(fixture::make(f.log, "B", GREEN), recording_transition{&r});
+            deliver(f.mgr);
+            const image after = f.shot();
+            int moved = 0;
+            for (int y = 0; y < 10; ++y) {
+                for (int x = 24; x <= 44; ++x) {
+                    moved += pixel_of(after, x + 1, y) == pixel_of(before, x, y) ? 1 : 0;
+                }
+            }
+            CHECK(moved == 21 * 10);
+            CHECK(pixel_of(after, 24, 5) == GREEN);
+            CHECK(pixel_of(after, 46, 5) == GREEN);
+        }
+        SUBCASE("stretched: the pixels whose centres are in dst") {
+            // dst x 0 .. 25.5 units is 24.5 .. 50 pixels: 24 .. 49; y 0 .. 50: 0 .. 49.
+            r.paint = [](const transition_frame& t) {
+                t.draw_old(t.area(), render_rect{0, 0, 25.5f, 50});
+            };
+            neutrino::replace_scene(fixture::make(f.log, "B", GREEN), recording_transition{&r});
+            deliver(f.mgr);
+            const image after = f.shot();
+            CHECK(pixel_of(after, 24, 10) != GREEN);
+            CHECK(pixel_of(after, 49, 10) != GREEN);
+            CHECK(pixel_of(after, 49, 49) != GREEN);
+            CHECK(pixel_of(after, 50, 10) == GREEN);
+            CHECK(pixel_of(after, 30, 50) == GREEN);
+        }
+        SUBCASE("with the painter's clip") {
+            r.paint = [](const transition_frame& t) {
+                painter_state s;
+                s.clip = rect{0, 0, 10, 10};   // pixels 24 .. 33, 0 .. 9
+                const auto clipped = scoped_state(s);
+                t.draw_old(t.area(), t.area());
+            };
+            neutrino::replace_scene(fixture::make(f.log, "B", GREEN), recording_transition{&r});
+            deliver(f.mgr);
+            const image after = f.shot();
+            CHECK(pixel_of(after, 24, 0) == pixel_of(before, 24, 0));
+            CHECK(pixel_of(after, 33, 9) == pixel_of(before, 33, 9));
+            CHECK(pixel_of(after, 34, 5) == GREEN);
+            CHECK(pixel_of(after, 30, 10) == GREEN);
+        }
+    }
+
+    TEST_CASE("draw_old in whole pixels: a part moved down keeps its pixels") {
+        // 100 × 51 units letterboxed on 100 × 100: a pixel a unit, the render area at y 24.5.
+        // 20.5 units from y 24.5 hold the 21 rows 24 .. 44; moved down by 1.3 they land on
+        // 25 .. 45 as they are.
+        fixture f;
+        record r;
+        const presentation_off restore;
+        REQUIRE(get_renderer().set_logical_presentation(100, 51, sdlpp::logical_presentation::letterbox));
+        color_scene& a = f.first("A", RED);
+        a.draw = [] { checkerboard(render_size()); };
+        f.mgr.render();
+        const image before = f.shot();
+        r.paint = [](const transition_frame& t) {
+            t.draw_old(render_rect{0, 0, 10, 20.5f}, render_rect{0, 1.3f, 10, 20.5f});
+        };
+        neutrino::replace_scene(fixture::make(f.log, "B", GREEN), recording_transition{&r});
+        deliver(f.mgr);
+        const image after = f.shot();
+        int moved = 0;
+        for (int y = 24; y <= 44; ++y) {
+            for (int x = 0; x < 10; ++x) {
+                moved += pixel_of(after, x, y + 1) == pixel_of(before, x, y) ? 1 : 0;
+            }
+        }
+        CHECK(moved == 10 * 21);
+        CHECK(pixel_of(after, 5, 24) == GREEN);
+        CHECK(pixel_of(after, 5, 46) == GREEN);
+    }
+
+    TEST_CASE("the old picture carries no colour or alpha of a texture's last owner") {
+        fixture f;
+        record r;
+        f.first("A", RED);
+        f.mgr.render();
+        {
+            // Two pooled textures of the window's size, left faded and tinted: the shot and
+            // the old picture take them.
+            detail::texture_allocator& pool = require_texture_allocator();
+            detail::texture_handle one = pool.acquire({dim{100, 100}, colors::black});
+            detail::texture_handle two = pool.acquire({dim{100, 100}, colors::black});
+            REQUIRE(one);
+            REQUIRE(two);
+            for (detail::texture_handle* h : {&one, &two}) {
+                REQUIRE(h->get().native().set_alpha_mod(10));
+                REQUIRE(h->get().native().set_color_mod(color{0, 0, 255, 255}));
+            }
+        }
+        neutrino::replace_scene(fixture::make(f.log, "B", GREEN), recording_transition{&r});
+        deliver(f.mgr);
+        CHECK(pixel_of(f.shot(), 50, 50) == RED);
+    }
+
+    TEST_CASE("a reset that loses the old picture: nothing is drawn over the scene, and the transition ends at the next step") {
+        fixture f;
+        record r;
+        r.log = &f.log;
+        f.first("A", RED);
+        f.mgr.render();
+        neutrino::replace_scene(fixture::make(f.log, "B", GREEN), recording_transition{&r});
+        deliver(f.mgr);
+        CHECK(pixel_of(f.shot(), 50, 50) == RED);
+        const std::size_t running = held_textures();
+        detail::texture_allocator& pool = require_texture_allocator();
+        SUBCASE("a targets reset clears it") {
+            pool.on_targets_reset();
+        }
+        SUBCASE("a device reset makes it again, cleared") {
+            pool.on_device_reset();
+        }
+        SUBCASE("a device reset cannot make it again") {
+            pool.refuse_textures(true);
+            pool.on_device_reset();
+            pool.refuse_textures(false);
+        }
+        const int draws = r.draws;
+        const image shot = f.shot();
+        CHECK(r.draws == draws);
+        CHECK(pixel_of(shot, 50, 50) == GREEN);
+        f.clear_log();
+        f.steps(1);
+        CHECK(f.log == log_t{"B:resume"});     // ended, not updated; B is updated from the next step
+        CHECK(held_textures() == running - 1); // the old picture
+        f.clear_log();
+        f.steps(1);
+        CHECK(f.log == log_t{"B:update"});
+        CHECK(r.updates == 0);
+    }
+
+    TEST_CASE("of two changes in one event pump, the second's old picture is the stack the first left") {
+        fixture f;
+        record r;
+        f.first("A", RED);
+        f.mgr.render();                        // the window shows A
+        neutrino::pop_scene();
+        neutrino::push_scene(fixture::make(f.log, "B", GREEN), recording_transition{&r});
+        deliver(f.mgr);
+        f.mgr.render();
+        REQUIRE(r.picture != nullptr);
+        CHECK(pixel_of(r.picture->to_image(), 50, 50) == BLACK); // no scene after the pop
     }
 }
