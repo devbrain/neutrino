@@ -2644,20 +2644,25 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   - **The built-ins:** `melt` (Doom's: columns falling after random delays, each within one
     step of its neighbour's, with Doom's acceleration), `crossfade`, `fade_through` (the old
     picture to a colour, then the colour to the new scene), `wipe` (an edge moving across
-    uncovers the new scene; the old picture stays still) and `slide` (the old picture slides
-    out, uncovering the new scene). The timed ones are linear in time.
+    uncovers the new scene; the old picture stays still) and `slide` (the whole old picture
+    slides out, uncovering the new scene). The timed ones are linear in time and end at the
+    step nearest their duration, the first update after which less than half a step remains
+    (decided with the user in the step-3 review).
   - **A transition that throws ends the application** (R57), as any game code.
-  - **`draw_old` draws `pixels(part)`**, the pixels whose centres are in the part (decided
-    with the user in step 2): a part with no area draws nothing, a part not inside the old
-    picture fails ENFORCE. **An old picture that cannot be made** drops the transition: the
+  - **`pixels(part)` is the pixels whose centres are in the part** (decided with the user in
+    step 2); an edge less than half a pixel outside the render area takes no pixel outside,
+    also where the area's edge lies on a pixel's centre. A part with no area draws nothing,
+    a part whose pixels are not inside the old picture fails ENFORCE. **An old picture that cannot be made** drops the transition: the
     change is made as without one, logged. **A transition that holds none** fails ENFORCE
     at the stack call.
   - **The old picture is kept on the window's pixel grid** and `draw_old` draws in whole
     pixels (decided with the user in the step-2 review): a part drawn where it was lands
-    on its pixels, one at its own size moves by whole pixels, one at another size covers
-    the pixels whose centres are in `dst`; with the painter's blend and clip. Under a render
-    area that starts inside a pixel, SDL's presentation would put a part a pixel off, a
-    different pixel on each renderer.
+    on its pixels, one at its own size moves its pixels by whole pixels, one at another
+    size covers the pixels whose centres are in `dst` with the old pixels under their
+    centres, so a part narrower than a pixel draws too (decided with the user in the step-3
+    review); with the painter's blend and clip, and never outside the render area, as every
+    draw. Under a render area that starts inside a pixel, SDL's presentation would put a
+    part a pixel off, a different pixel on each renderer.
   - **A reset that loses the old picture** ends the transition at the next fixed step;
     `draw()` is not called meanwhile. **Of several changes in one event pump,** a later
     one's old picture is the stack the earlier ones left (both decided with the user in the
@@ -2671,7 +2676,9 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     0 ends at the first update and shows the end before it.
     The melt moves linearly between Doom's ticks (1/35 s at speed 1; a row 1/200 of the
     render area's height), so it moves at every fixed step; its delays come from euler's
-    PCG32, the same on every platform (all decided with the user in step 3).
+    PCG32, the same on every platform (all decided with the user in step 3). The melt moves
+    each whole column and the slide the whole old picture, what leaves the render area not
+    drawn (decided with the user in the step-3 review).
 
   *Why:* a layer turned or wobbled every frame is a style setting, as a shake or a fade is,
   so brix's board rotation needs no code; the flat style first keeps a layer where it is

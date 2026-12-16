@@ -54,6 +54,10 @@ namespace neutrino::detail {
         return std::min(elapsed / duration, 1.0);
     }
 
+    bool transition_ended(double elapsed, double step, double duration) noexcept {
+        return duration - elapsed < step / 2.0;
+    }
+
     std::uint8_t alpha_of(double amount) noexcept {
         return static_cast <std::uint8_t>(std::lround(255.0 * std::clamp(amount, 0.0, 1.0)));
     }
@@ -74,8 +78,10 @@ namespace neutrino {
                     std::string(name) + ": the direction", static_cast <int>(d), "is not left, right, up or down");
         }
 
-        // The time since the change, summed from the fixed steps in double, so a duration
-        // ends at the step that reaches it.
+        // The time since the change, summed from the fixed steps in double: in float, a 60 s
+        // one would be off by more than half a step of 1/120 s. It ends at the step nearest
+        // the duration: the first after which less than half a step remains, so a step that
+        // float holds a little short (1/100 s) does not add one more.
         class timeline {
             public:
                 explicit timeline(sim_duration duration) noexcept
@@ -84,6 +90,7 @@ namespace neutrino {
 
                 void update(sim_duration dt) noexcept {
                     m_elapsed += dt.count();
+                    m_step = dt.count();
                 }
 
                 [[nodiscard]] double progress() const noexcept {
@@ -91,11 +98,12 @@ namespace neutrino {
                 }
 
                 [[nodiscard]] bool finished() const noexcept {
-                    return m_elapsed >= m_duration;
+                    return detail::transition_ended(m_elapsed, m_step, m_duration);
                 }
             private:
                 double m_duration;
                 double m_elapsed{0.0};
+                double m_step{0.0};
         };
 
         [[nodiscard]] color with_alpha(color c, std::uint8_t a) noexcept {
@@ -103,10 +111,10 @@ namespace neutrino {
             return c;
         }
 
-        // A part of the old picture and where it goes, the same size: draw_old moves it by
-        // whole pixels and keeps them only when its size is the same float in both.
-        void draw_moved(const transition_frame& f, float x, float y, float to_x, float to_y, float w, float h) {
-            f.draw_old(render_rect{x, y, w, h}, render_rect{to_x, to_y, w, h});
+        // @p part of the old picture moved by @p dx, @p dy, at its own size: draw_old moves it
+        // by whole pixels and keeps them, and draws nothing outside the render area.
+        void draw_moved(const transition_frame& f, const render_rect& part, float dx, float dy) {
+            f.draw_old(part, render_rect{part.x + dx, part.y + dy, part.w, part.h});
         }
 
         class running_melt {
@@ -138,9 +146,9 @@ namespace neutrino {
                                                 : static_cast <float>(area.x + width * static_cast <double>(i + 1) / n);
                         const double fallen = height * detail::melt_fallen(ticks - m_delays[i]) / detail::melt_rows;
                         if (fallen < height) {
-                            // The column's top, what is still in the area, moved down.
-                            const auto kept = static_cast <float>(height - fallen);
-                            draw_moved(f, left, area.y, left, static_cast <float>(area.y + fallen), right - left, kept);
+                            // The whole column moved down; what leaves the area is not drawn.
+                            draw_moved(f, render_rect{left, area.y, right - left, area.h}, 0.0f,
+                                       static_cast <float>(fallen));
                         }
                         left = right;
                     }
@@ -261,24 +269,15 @@ namespace neutrino {
                 void draw(const transition_frame& f) const {
                     const render_rect a = f.area();
                     const double p = m_time.progress();
-                    // The part of the old picture still in the area, moved by the distance.
+                    // The whole old picture moved by the distance; what leaves the area is not
+                    // drawn.
                     const auto dx = static_cast <float>(a.w * p);
                     const auto dy = static_cast <float>(a.h * p);
-                    const auto w = static_cast <float>(a.w - static_cast <double>(dx));
-                    const auto h = static_cast <float>(a.h - static_cast <double>(dy));
                     switch (m_direction) {
-                        case transition_direction::left:
-                            draw_moved(f, a.x + dx, a.y, a.x, a.y, w, a.h);
-                            break;
-                        case transition_direction::right:
-                            draw_moved(f, a.x, a.y, a.x + dx, a.y, w, a.h);
-                            break;
-                        case transition_direction::up:
-                            draw_moved(f, a.x, a.y + dy, a.x, a.y, a.w, h);
-                            break;
-                        case transition_direction::down:
-                            draw_moved(f, a.x, a.y, a.x, a.y + dy, a.w, h);
-                            break;
+                        case transition_direction::left: draw_moved(f, a, -dx, 0.0f); break;
+                        case transition_direction::right: draw_moved(f, a, dx, 0.0f); break;
+                        case transition_direction::up: draw_moved(f, a, 0.0f, -dy); break;
+                        case transition_direction::down: draw_moved(f, a, 0.0f, dy); break;
                     }
                 }
 
@@ -291,7 +290,7 @@ namespace neutrino {
 
     melt::operator transition() const {
         ENFORCE(columns >= 1 && columns <= 4096, "melt: columns", columns, "is outside 1 to 4096");
-        ENFORCE(std::isfinite(speed) && speed > 0.0f, "melt: the speed", speed, "is not finite and above 0");
+        ENFORCE(std::isfinite(speed) && speed > 0.0f, "melt: the speed", speed, "is not finite, or is not above 0");
         return running_melt{*this};
     }
 

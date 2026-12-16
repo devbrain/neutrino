@@ -4,6 +4,7 @@
 
 #include "scene/running_transition.hh"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <optional>
@@ -110,28 +111,94 @@ namespace neutrino::detail {
             return r;
         }
 
-        // @p part of @p area in the old picture's pixels: the window pixels it took in, from
-        // the picture's origin.
-        [[nodiscard]] pixel_box picture_pixels(const old_picture& p, const render_rect& area,
-                                               const render_rect& part) noexcept {
-            const pixel_box b = pixels_in(in_taken_units(part, area, p.taken), p.taken);
-            return {b.x0 - p.origin.x, b.y0 - p.origin.y, b.x1 - p.origin.x, b.y1 - p.origin.y};
+        // An edge at pixel position @p at, moved onto the area's edge, @p from or @p to, when it
+        // lies less than half a pixel outside it: such an edge takes no pixel outside, also
+        // where the area's edge lies on a pixel's centre and the next pixel starts at once.
+        [[nodiscard]] double onto_area(double at, double from, double to) noexcept {
+            if (at < from && at > from - 0.5) {
+                return from;
+            }
+            if (at > to && at < to + 0.5) {
+                return to;
+            }
+            return at;
         }
 
-        // The painter's clip @p clip, in render units, on the same pixels as a draw in
-        // pixel space under @p now. Set while a pixel_space lives, which puts the target's
-        // clip back.
-        void clip_in_pixels(sdlpp::renderer& r, const std::optional <rect>& clip, // sdlpp-ok: internal
-                            const pixel_mapping& now) {
-            if (!clip) {
-                return;
+        // @p part of @p area in the old picture's pixels: the window pixels whose centres are
+        // in it, from the picture's origin. An edge less than half a pixel outside the area
+        // is taken on the area's edge.
+        [[nodiscard]] pixel_box picture_pixels(const old_picture& p, const render_rect& area,
+                                               const render_rect& part) noexcept {
+            const render_rect r = in_taken_units(part, area, p.taken);
+            const axis x = x_of(p.taken);
+            const axis y = y_of(p.taken);
+            const double x0 = x.at(0.0);
+            const double x1 = x.at(x.units);
+            const double y0 = y.at(0.0);
+            const double y1 = y.at(y.units);
+            return {pixel_edge(onto_area(x.at(r.x), x0, x1)) - p.origin.x,
+                    pixel_edge(onto_area(y.at(r.y), y0, y1)) - p.origin.y,
+                    pixel_edge(onto_area(x.at(static_cast <double>(r.x) + r.w), x0, x1)) - p.origin.x,
+                    pixel_edge(onto_area(y.at(static_cast <double>(r.y) + r.h), y0, y1)) - p.origin.y};
+        }
+
+        // Keeps a draw in pixel space under @p now to the pixels of the render area, as the
+        // logical presentation keeps every other draw, and to the painter's clip @p clip, in
+        // render units, on the same pixels. Set while a pixel_space lives, which puts the
+        // target's clip back. False when that leaves no pixel to draw on.
+        [[nodiscard]] bool keep_to_area(sdlpp::renderer& r, const std::optional <rect>& clip, // sdlpp-ok: internal
+                                        const pixel_mapping& now) {
+            pixel_box box = pixels_in(render_rect{0.0f, 0.0f, static_cast <float>(now.units.width),
+                                                  static_cast <float>(now.units.height)}, now);
+            if (clip) {
+                const pixel_box c = pixels_in(render_rect{static_cast <float>(clip->x), static_cast <float>(clip->y),
+                                                          static_cast <float>(clip->w), static_cast <float>(clip->h)},
+                                              now);
+                box = {std::max(box.x0, c.x0), std::max(box.y0, c.y0), std::min(box.x1, c.x1), std::min(box.y1, c.y1)};
             }
-            const pixel_box c = pixels_in(render_rect{static_cast <float>(clip->x), static_cast <float>(clip->y),
-                                                      static_cast <float>(clip->w), static_cast <float>(clip->h)},
-                                          now);
-            if (!r.set_clip_rect(c.to_rect())) {
+            if (box.empty()) {
+                return false;
+            }
+            if (!r.set_clip_rect(box.to_rect())) {
                 count_draw_failure();
             }
+            return true;
+        }
+
+        // One axis of a draw_old: the old pixels [src0, src1) drawn and the target's pixels
+        // [to0, to1) they land on.
+        struct drawn_axis {
+            double src0, src1, to0, to1;
+        };
+
+        // One axis of a draw_old of the part at @p p, @p length long, in the units @p t maps
+        // (the picture's, taken), whose pixels in the picture are [@p src0, @p src1), onto
+        // @p d, @p dst_length long, in the units @p n maps (the target's now). The picture
+        // starts at pixel @p origin of the taken target and is @p size pixels long.
+        [[nodiscard]] drawn_axis draw_axis(const axis& t, const axis& n, double origin, double size,
+                                           double p, double length, double src0, double src1,
+                                           double d, double dst_length) noexcept {
+            if (n.length(dst_length) == t.length(length)) {
+                // At its own size: moved by whole pixels, the pixels kept, so parts moved
+                // together still meet.
+                const double to0 = src0 + origin + pixel_edge(n.at(d) - t.at(p));
+                return {src0, src1, to0, to0 + (src1 - src0)};
+            }
+            // Stretched: the pixels whose centres are in dst, with the old pixels from the one
+            // under the first one's centre to the one under the last one's, so parts that meet
+            // cover pixels that meet, and a part narrower than a pixel draws too.
+            const double to0 = pixel_edge(n.at(d));
+            const double to1 = pixel_edge(n.at(d + dst_length));
+            if (!(to1 > to0)) {
+                return {0.0, 0.0, 0.0, 0.0};
+            }
+            const double from = n.at(d);
+            const double span = n.length(dst_length);
+            const auto under = [&](double centre) {
+                const double old = std::floor(t.at(p + (centre - from) / span * length)) - origin;
+                return std::clamp(old, 0.0, size - 1.0);
+            };
+            return {under(to0 + 0.5), under(to1 - 0.5) + 1.0, to0, to1};
         }
     }
 
@@ -146,7 +213,9 @@ namespace neutrino::detail {
             return;
         }
         auto& renderer = drawing::paint(c);
-        clip_in_pixels(renderer, clip, px.mapping());
+        if (!keep_to_area(renderer, clip, px.mapping())) {
+            return;
+        }
         const rect d = box.to_rect();
         DRAW_CHECK(renderer.fill_rect(sdlpp::rect <float>{ // sdlpp-ok: internal
             static_cast <float>(d.x), static_cast <float>(d.y), static_cast <float>(d.w), static_cast <float>(d.h)}));
@@ -231,13 +300,13 @@ namespace neutrino {
 
     void transition_frame::draw_old(const render_rect& part, const render_rect& dst, const color& tint) const {
         ENFORCE(detail::finite(part), "draw_old: the part is not finite");
+        if (!(part.w > 0.0f && part.h > 0.0f)) {
+            return;                            // no area: nothing, as a wipe's at its end
+        }
         // Judged in the old picture's pixels: an edge less than half a pixel outside area()
         // takes no pixel outside, so a part computed in floats is not refused for a rounding
         // error.
         const detail::pixel_box src = detail::picture_pixels(*m_picture, m_area, part);
-        if (src.empty()) {
-            return;                            // no area: nothing, as a wipe's at its end
-        }
         const texture& picture = m_picture->texture.get();
         const dim size = picture.size();
         ENFORCE(src.x0 >= 0.0 && src.y0 >= 0.0 && src.x1 <= size.width && src.y1 <= size.height,
@@ -254,37 +323,25 @@ namespace neutrino {
         const std::optional <rect> clip = detail::drawing::painter().clip;
         const detail::pixel_space px;
         const detail::pixel_mapping& now = px.mapping();
-        const detail::axis tx = detail::x_of(taken);
-        const detail::axis ty = detail::y_of(taken);
-        const detail::axis nx = detail::x_of(now);
-        const detail::axis ny = detail::y_of(now);
-        detail::pixel_box to;
-        // A part drawn at its own size moves by whole pixels and keeps them, so parts moved
-        // together still meet; one drawn at another size takes the pixels whose centres are
-        // in dst.
-        if (nx.length(dst.w) == tx.length(part_taken.w)) {
-            to.x0 = src.x0 + m_picture->origin.x + detail::pixel_edge(nx.at(dst.x) - tx.at(part_taken.x));
-            to.x1 = to.x0 + (src.x1 - src.x0);
-        } else {
-            to.x0 = detail::pixel_edge(nx.at(dst.x));
-            to.x1 = detail::pixel_edge(nx.at(static_cast <double>(dst.x) + dst.w));
-        }
-        if (ny.length(dst.h) == ty.length(part_taken.h)) {
-            to.y0 = src.y0 + m_picture->origin.y + detail::pixel_edge(ny.at(dst.y) - ty.at(part_taken.y));
-            to.y1 = to.y0 + (src.y1 - src.y0);
-        } else {
-            to.y0 = detail::pixel_edge(ny.at(dst.y));
-            to.y1 = detail::pixel_edge(ny.at(static_cast <double>(dst.y) + dst.h));
-        }
-        if (to.empty()) {
-            return;
+        const detail::drawn_axis x = detail::draw_axis(detail::x_of(taken), detail::x_of(now), m_picture->origin.x,
+                                                       size.width, part_taken.x, part_taken.w, src.x0, src.x1,
+                                                       dst.x, dst.w);
+        const detail::drawn_axis y = detail::draw_axis(detail::y_of(taken), detail::y_of(now), m_picture->origin.y,
+                                                       size.height, part_taken.y, part_taken.h, src.y0, src.y1,
+                                                       dst.y, dst.h);
+        const detail::pixel_box from{x.src0, y.src0, x.src1, y.src1};
+        const detail::pixel_box to{x.to0, y.to0, x.to1, y.to1};
+        if (from.empty() || to.empty()) {
+            return;                            // no pixel of it there
         }
         auto& r = get_renderer();
-        detail::clip_in_pixels(r, clip, now);
+        if (!detail::keep_to_area(r, clip, now)) {
+            return;
+        }
         detail::drawing::blend_source(picture);
         const detail::drawing::tint_scope tinted(picture, tint);
         const rect d = to.to_rect();
-        DRAW_CHECK(r.copy(detail::drawing::drawable(picture), std::optional <rect>{src.to_rect()},
+        DRAW_CHECK(r.copy(detail::drawing::drawable(picture), std::optional <rect>{from.to_rect()},
                           std::optional <sdlpp::rect <float>>{sdlpp::rect <float>{ // sdlpp-ok: internal
                               static_cast <float>(d.x), static_cast <float>(d.y),
                               static_cast <float>(d.w), static_cast <float>(d.h)}}));

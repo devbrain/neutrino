@@ -195,6 +195,161 @@ namespace {
 
     constexpr sim_duration quarter{0.25f};
     constexpr sim_duration one_second{1.0f};
+
+    // A pixel of @p img, read without an assertion of its own: for checks over every pixel.
+    [[nodiscard]] color at(const image& img, int x, int y) {
+        const auto px = img.get_pixel(x, y);
+        return px ? color{px->r, px->g, px->b, px->a} : color{1, 2, 3, 4};
+    }
+
+    // How many of the 100 × 100 window's pixels @p fits refuses.
+    [[nodiscard]] int wrong(const image& shot, const std::function <bool(int, int, color)>& fits) {
+        int n = 0;
+        for (int y = 0; y < 100; ++y) {
+            for (int x = 0; x < 100; ++x) {
+                n += fits(x, y, at(shot, x, y)) ? 0 : 1;
+            }
+        }
+        return n;
+    }
+
+    // How far from a tie a value is taken to be on its side: the docs' rules are checked,
+    // not the floats the engine computes them in.
+    constexpr double tie = 1e-3;
+
+    // Where the presentation puts the render area in the window: its pixels, and its units.
+    struct presented {
+        double x, y, w, h;
+        double units_w, units_h;
+
+        [[nodiscard]] static presented now() {
+            const auto r = get_renderer().get_logical_presentation_rect();
+            REQUIRE(r.has_value());
+            const dim units = render_size();
+            const auto uw = static_cast <double>(units.width);
+            const auto uh = static_cast <double>(units.height);
+            if (!(r->w > 0.0f && r->h > 0.0f)) {
+                return {0.0, 0.0, uw, uh, uw, uh};     // no presentation: the window, 1:1
+            }
+            return {r->x, r->y, r->w, r->h, uw, uh};
+        }
+
+        // A position in render units, in window pixels.
+        [[nodiscard]] double px(double u) const { return x + u * w / units_w; }
+        [[nodiscard]] double py(double u) const { return y + u * h / units_h; }
+        // The pixels per render unit.
+        [[nodiscard]] double scale_x() const { return w / units_w; }
+        [[nodiscard]] double scale_y() const { return h / units_h; }
+
+        // Whether the pixel's centre is in the render area: the old picture's pixels.
+        [[nodiscard]] bool inside(int px_x, int px_y) const {
+            const double cx = px_x + 0.5;
+            const double cy = px_y + 0.5;
+            return cx >= x && cx < x + w && cy >= y && cy < y + h;
+        }
+    };
+
+    // The whole-pixel moves the centre rule gives for a move of @p d pixels: one, or both
+    // at a tie.
+    [[nodiscard]] std::vector <int> moves_of(double d) {
+        const auto lo = static_cast <int>(std::ceil(d - tie - 0.5));
+        const auto hi = static_cast <int>(std::ceil(d + tie - 0.5));
+        return lo == hi ? std::vector <int>{lo} : std::vector <int>{lo, hi};
+    }
+
+    // Whether a pixel centre at @p c is in [@p from, @p to): 1 in, 0 out, -1 at a tie.
+    [[nodiscard]] int in_span(double c, double from, double to) {
+        if (std::abs(c - from) < tie || std::abs(c - to) < tie) {
+            return -1;
+        }
+        return c >= from && c < to ? 1 : 0;
+    }
+
+    // What a pixel of the old picture moved by whole pixels shows at (@p x, @p y): the old
+    // pixel the move brings there if it is one of the old picture's (black off the window,
+    // where the render area is larger than it), the new scene GREEN otherwise; the bars
+    // outside the render area as they were.
+    [[nodiscard]] bool moved_fits(const image& before, const presented& p, int x, int y, color got,
+                                  double dx, double dy) {
+        if (!p.inside(x, y)) {
+            return got == at(before, x, y);
+        }
+        for (const int mx : moves_of(dx)) {
+            for (const int my : moves_of(dy)) {
+                const int sx = x - mx;
+                const int sy = y - my;
+                const bool on_window = sx >= 0 && sx < 100 && sy >= 0 && sy < 100;
+                const color want = !p.inside(sx, sy) ? GREEN : on_window ? at(before, sx, sy) : BLACK;
+                if (got == want) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // None, the ten presentations step 2's old picture is checked under (render areas on
+    // whole pixels and inside pixels, bars and overscan), and two at 1.25 pixels a unit. SDL
+    // floors a presented size and centres it, so a render area's edges lie on whole or half
+    // pixels.
+    struct presentation {
+        const char* name;
+        int w;
+        int h;
+        sdlpp::logical_presentation mode;
+    };
+
+    constexpr presentation presentations[] = {
+        {"none", 0, 0, sdlpp::logical_presentation::disabled},
+        {"letterbox, a whole pixel in", 50, 25, sdlpp::logical_presentation::letterbox},
+        {"letterbox, y 24.5", 100, 51, sdlpp::logical_presentation::letterbox},
+        {"letterbox, x 24.5", 51, 100, sdlpp::logical_presentation::letterbox},
+        {"integer scale, 0.5, 0.5", 33, 33, sdlpp::logical_presentation::integer_scale},
+        {"integer scale larger than the window, x -0.5", 101, 100, sdlpp::logical_presentation::integer_scale},
+        {"overscan, x -50", 200, 100, sdlpp::logical_presentation::overscan},
+        {"overscan, x -0.5", 101, 100, sdlpp::logical_presentation::overscan},
+        {"overscan, y -0.5", 100, 101, sdlpp::logical_presentation::overscan},
+        {"overscan, x -1.5", 103, 100, sdlpp::logical_presentation::overscan},
+        {"stretch", 30, 40, sdlpp::logical_presentation::stretch},
+        {"letterbox, 1.25 a unit: y 23.5", 80, 43, sdlpp::logical_presentation::letterbox},
+        {"letterbox, 1.25 a unit: x 23.5", 43, 80, sdlpp::logical_presentation::letterbox},
+    };
+
+    // How many of the 100 × 100 window's pixels @p shot does not show as a melt of columns
+    // with @p delays shows them @p ticks after the change, over the window @p before, under
+    // the presentation @p p. A column is the pixels whose centres are between its edges; it
+    // moves down by its fall, rounded to whole pixels by the centre rule; what leaves the
+    // render area is not drawn, and nothing changes outside it.
+    [[nodiscard]] int melt_wrong(const image& shot, const image& before, const presented& p,
+                                 const std::vector <int>& delays, double ticks) {
+        const auto columns = static_cast <int>(delays.size());
+        std::vector <double> edges;            // the columns' edges, in window pixels
+        for (int i = 0; i <= columns; ++i) {
+            edges.push_back(p.px(p.units_w * i / columns));
+        }
+        return wrong(shot, [&](int x, int y, color got) {
+            if (!p.inside(x, y)) {
+                return got == at(before, x, y);
+            }
+            const double c = x + 0.5;
+            const auto i = static_cast <int>(std::upper_bound(edges.begin(), edges.end(), c) - edges.begin()) - 1;
+            for (int k = std::max(0, i - 1); k <= std::min(columns - 1, i + 1); ++k) {
+                const auto at_k = static_cast <std::size_t>(k);
+                if (in_span(c, edges[at_k], edges[at_k + 1]) == 0) {
+                    continue;                  // not this column's pixel
+                }
+                const double fallen = p.units_h * detail::melt_fallen(ticks - delays[at_k]) / 200.0;
+                const double down = fallen >= p.units_h ? 1e9 : fallen * p.scale_y();
+                if (moved_fits(before, p, x, y, got, 0.0, down)) {
+                    return true;
+                }
+            }
+            return false;
+        });
+    }
+
+    constexpr transition_direction directions[] = {transition_direction::left, transition_direction::right,
+                                                   transition_direction::up, transition_direction::down};
 }
 
 TEST_SUITE("neutrino::scene built-in transitions") {
@@ -254,8 +409,10 @@ TEST_SUITE("neutrino::scene built-in transitions") {
                           doctest::Contains("wipe: the direction 4 is not left, right, up or down"));
         CHECK_THROWS_WITH(give(slide{.direction = nowhere}),
                           doctest::Contains("slide: the direction 4 is not left, right, up or down"));
+        // Each throws while the argument is made, before the stack call is entered: nothing
+        // reaches the stack.
         deliver(f.mgr);
-        CHECK(f.log == log_t{"A:enter"});      // nothing was queued
+        CHECK(f.log == log_t{"A:enter"});
 
         // The edges are given.
         const transition given[] = {melt{.columns = 1}, melt{.columns = 4096}, melt{.speed = 1e-3f},
@@ -407,43 +564,70 @@ TEST_SUITE("neutrino::scene built-in transitions") {
         CHECK(mismatches(fixture::shot(), [](int, int) { return GREEN; }) == 0);
     }
 
-    TEST_CASE("wipe and slide on a render area that starts inside a pixel: the old picture keeps its pixels") {
-        // 51 × 100 units letterboxed on 100 × 100: the render area at x 24.5, a pixel a unit.
-        // The old picture holds the pixels 24 .. 74.
-        fixture f;
-        const presentation_off restore;
-        REQUIRE(get_renderer().set_logical_presentation(51, 100, sdlpp::logical_presentation::letterbox));
-        painted_scene& a = f.first("A", RED);
-        a.draw = gradient;
-        SUBCASE("wipe left, a quarter: the pixels whose centres are left of the edge stay") {
-            // The edge at 51 × 0.75 = 38.25 units, pixel 62.75: the pixels 24 .. 62 stay.
-            const image before = f.change(wipe{.duration = one_second});
-            f.step(quarter);
-            const image shot = fixture::shot();
-            for (int y : {0, 50, 99}) {
-                CAPTURE(y);
-                for (int x = 24; x <= 62; ++x) {
-                    CAPTURE(x);
-                    CHECK(pixel_of(shot, x, y) == pixel_of(before, x, y));
+    TEST_CASE("wipe and slide, every direction, under every presentation: the pixels the rules give, within the render area") {
+        // Every step of a quarter-second wipe or slide at 1/120 s. A wipe keeps the old pixels
+        // whose centres the edge has not passed; a slide moves the whole old picture by whole
+        // pixels, the move rounded by the centre rule. Outside the render area nothing changes,
+        // and no draw is refused: a part's edge an ulp past an area edge on a pixel centre
+        // takes no pixel outside.
+        for (const presentation& pr : presentations) {
+            for (const transition_direction d : directions) {
+                for (const bool sliding : {false, true}) {
+                    CAPTURE(pr.name);
+                    CAPTURE(static_cast <int>(d));
+                    CAPTURE(sliding);
+                    fixture f;
+                    const presentation_off restore;
+                    REQUIRE(get_renderer().set_logical_presentation(pr.w, pr.h, pr.mode));
+                    painted_scene& a = f.first("A", RED);
+                    a.draw = gradient;
+                    const sim_duration duration{0.25f};
+                    const image before = sliding ? f.change(slide{.duration = duration, .direction = d})
+                                                 : f.change(wipe{.duration = duration, .direction = d});
+                    const presented p = presented::now();
+                    int refused = 0;
+                    for (int i = 1; i < 30; ++i) {
+                        f.step(sim_duration{1.0f / 120.0f});
+                        const double progress = f.elapsed / duration.count();
+                        const double ux = p.units_w * progress;
+                        const double uy = p.units_h * progress;
+                        const image shot = fixture::shot();
+                        refused += wrong(shot, [&](int x, int y, color got) {
+                            if (sliding) {
+                                const double dx = d == transition_direction::left ? -ux
+                                                  : d == transition_direction::right ? ux : 0.0;
+                                const double dy = d == transition_direction::up ? -uy
+                                                  : d == transition_direction::down ? uy : 0.0;
+                                return moved_fits(before, p, x, y, got, dx * p.scale_x(), dy * p.scale_y());
+                            }
+                            if (!p.inside(x, y)) {
+                                return got == at(before, x, y);
+                            }
+                            // The part the edge has not passed, in window pixels.
+                            double x0 = p.px(0.0);
+                            double x1 = p.px(p.units_w);
+                            double y0 = p.py(0.0);
+                            double y1 = p.py(p.units_h);
+                            switch (d) {
+                                case transition_direction::left: x1 = p.px(p.units_w - ux); break;
+                                case transition_direction::right: x0 = p.px(ux); break;
+                                case transition_direction::up: y1 = p.py(p.units_h - uy); break;
+                                case transition_direction::down: y0 = p.py(uy); break;
+                            }
+                            const int ix = in_span(x + 0.5, x0, x1);
+                            const int iy = in_span(y + 0.5, y0, y1);
+                            const bool old = got == at(before, x, y);
+                            if (ix == -1 || iy == -1) {
+                                return old || got == GREEN;
+                            }
+                            return ix == 1 && iy == 1 ? old : got == GREEN;
+                        });
+                    }
+                    CHECK(refused == 0);
+                    CHECK_FALSE(f.ended());
+                    f.step(sim_duration{1.0f / 120.0f});
+                    CHECK(f.ended());                  // 30 steps: 0.25 s
                 }
-                CHECK(pixel_of(shot, 63, y) == GREEN);
-                CHECK(pixel_of(shot, 73, y) == GREEN);
-            }
-        }
-        SUBCASE("slide left, a quarter: moved by whole pixels, as they are") {
-            // 12.75 units out: the part from pixel 37.25 holds the pixels 37 .. 74; moved by
-            // 13 pixels it lands on 24 .. 61.
-            const image before = f.change(slide{.duration = one_second});
-            f.step(quarter);
-            const image shot = fixture::shot();
-            for (int y : {0, 50, 99}) {
-                CAPTURE(y);
-                for (int x = 24; x <= 61; ++x) {
-                    CAPTURE(x);
-                    CHECK(pixel_of(shot, x, y) == pixel_of(before, x + 13, y));
-                }
-                CHECK(pixel_of(shot, 62, y) == GREEN);
-                CHECK(pixel_of(shot, 73, y) == GREEN);
             }
         }
     }
@@ -465,23 +649,61 @@ TEST_SUITE("neutrino::scene built-in transitions") {
         CHECK(f.ended());
     }
 
-    TEST_CASE("a timed one ends at the first step that reaches its duration") {
-        // The application's default step, 1/120 s, as a float: 60 of them summed in float come
-        // to 0.49999985 s, short of 0.5 s; the time is summed in double.
-        fixture f;
-        f.first("A", RED);
-        constexpr sim_duration step{1.0f / 120.0f};
-        int steps = 0;
-        SUBCASE("crossfade") { (void) f.change(crossfade{}); steps = 60; }
-        SUBCASE("fade_through") { (void) f.change(fade_through{}); steps = 120; }
-        SUBCASE("wipe") { (void) f.change(wipe{}); steps = 60; }
-        SUBCASE("slide") { (void) f.change(slide{}); steps = 60; }
-        for (int i = 1; i < steps; ++i) {
-            f.step(step);
+    TEST_CASE("a timed one ends at the step nearest its duration, whatever the step's float error") {
+        // 1/100 s and 1/50 s are a little short as floats: 50 of the one come to 0.49999999 s.
+        // A timed built-in ends at the first update after which less than half a step remains.
+        struct period {
+            float step;
+            int crossfade;                     // steps for 0.5 s
+            int fade_through;                  // steps for 1 s
+        };
+        for (const period pe : {period{1.0f / 120.0f, 60, 120}, period{1.0f / 100.0f, 50, 100},
+                                period{1.0f / 60.0f, 30, 60}, period{1.0f / 50.0f, 25, 50},
+                                period{1.0f / 30.0f, 15, 30}}) {
+            for (int which = 0; which < 4; ++which) {
+                CAPTURE(pe.step);
+                CAPTURE(which);
+                fixture f;
+                f.first("A", RED);
+                int steps = pe.crossfade;
+                switch (which) {
+                    case 0: (void) f.change(crossfade{}); break;
+                    case 1: (void) f.change(fade_through{}); steps = pe.fade_through; break;
+                    case 2: (void) f.change(wipe{}); break;
+                    default: (void) f.change(slide{}); break;
+                }
+                for (int i = 1; i < steps; ++i) {
+                    f.step(sim_duration{pe.step});
+                }
+                CHECK_FALSE(f.ended());
+                f.step(sim_duration{pe.step});
+                CHECK(f.ended());
+            }
         }
-        CHECK_FALSE(f.ended());
-        f.step(step);
-        CHECK(f.ended());                      // the step that reaches the duration
+        // Between two steps, the nearer: 0.504 s is 50 steps of 1/100 s, 0.506 s is 51.
+        CHECK(detail::transition_ended(50 * 0.01, 0.01, 0.504));
+        CHECK_FALSE(detail::transition_ended(49 * 0.01, 0.01, 0.504));
+        CHECK_FALSE(detail::transition_ended(50 * 0.01, 0.01, 0.506));
+        CHECK(detail::transition_ended(51 * 0.01, 0.01, 0.506));
+        CHECK(detail::transition_ended(1.0 / 120.0, 1.0 / 120.0, 0.0));  // a duration of 0: at the first
+        CHECK_FALSE(detail::transition_ended(0.0, 0.0, 0.0));            // not before it
+    }
+
+    TEST_CASE("a long one ends at the step nearest its duration too: the time is summed in double") {
+        // Summed in float, 7200 steps of 1/120 s fall short of 60 s by more than half a step,
+        // and 14400 pass 120 s by more: the one would end a step early, the other a step late.
+        for (const int steps : {7200, 14400}) {
+            CAPTURE(steps);
+            fixture f;
+            f.first("A", RED);
+            (void) f.change(crossfade{.duration = sim_duration{static_cast <float>(steps) / 120.0f}});
+            for (int i = 1; i < steps; ++i) {
+                f.step(sim_duration{1.0f / 120.0f});
+            }
+            CHECK_FALSE(f.ended());
+            f.step(sim_duration{1.0f / 120.0f});
+            CHECK(f.ended());
+        }
     }
 
     TEST_CASE("melt's delays: the first 0 to 15 ticks, each next one within one step of its neighbour's, within 0 to 15") {
@@ -529,40 +751,57 @@ TEST_SUITE("neutrino::scene built-in transitions") {
         CHECK(detail::melt_fallen(5.5) == 35.0);
     }
 
-    TEST_CASE("melt: the picture at set times, each column's top fallen by its delay and Doom's fall, the new scene above") {
+    TEST_CASE("melt, under every presentation: each whole column moved down by whole pixels, by its delay and Doom's fall") {
+        // Every step at 1/120 s of a melt at speed 4, whose columns' edges the window's pixel
+        // centres are on (51 columns of a unit) or are not (160).
+        for (const presentation& pr : presentations) {
+            for (const int columns : {51, 160}) {
+                CAPTURE(pr.name);
+                CAPTURE(columns);
+                fixture f;
+                const presentation_off restore;
+                REQUIRE(get_renderer().set_logical_presentation(pr.w, pr.h, pr.mode));
+                painted_scene& a = f.first("A", RED);
+                a.draw = gradient;
+                constexpr std::uint64_t seed = 11;
+                constexpr float speed = 4.0f;
+                const std::vector <int> delays = detail::melt_delays(seed, columns);
+                const image before = f.change(melt{.columns = columns, .speed = speed, .seed = seed});
+                const presented p = presented::now();
+                int refused = 0;
+                int steps = 0;
+                while (!f.ended()) {
+                    REQUIRE(steps < 200);
+                    f.step(sim_duration{1.0f / 120.0f});
+                    ++steps;
+                    refused += melt_wrong(fixture::shot(), before, p, delays, f.elapsed * 35.0 * speed);
+                }
+                CHECK(refused == 0);
+                CHECK(steps > 1);
+            }
+        }
+    }
+
+    TEST_CASE("melt: a column fallen an exact half pixel keeps its bottom row the old picture's") {
+        // With no presentation a row is half a pixel; after exactly 0.5 s at speed 1, 17.5
+        // ticks, every column has fallen an odd number of rows, and none out. Moved as a
+        // whole, a column covers the area to its bottom; its top part alone, the area's height
+        // less the fall, would end on a pixel's centre and leave the bottom row to the new
+        // scene.
         fixture f;
         painted_scene& a = f.first("A", RED);
         a.draw = gradient;
-        constexpr std::uint64_t seed = 11;
-        constexpr int columns = 50;            // 2 pixels each
-        float speed = 1.0f;
-        SUBCASE("speed 1") { speed = 1.0f; }
-        SUBCASE("speed 2") { speed = 2.0f; }
-        CAPTURE(speed);
-        const std::vector <int> delays = detail::melt_delays(seed, columns);
-        const image before = f.change(melt{.columns = columns, .speed = speed, .seed = seed});
-        // The rule the docs give, on the float parts the melt draws: a column's part still in
-        // the area, the pixels whose centres are in it, moved down by whole pixels.
-        const auto expected = [&](int x, int y) {
-            const double ticks = f.elapsed * (35.0 * speed);
-            const double fallen = 100.0 * detail::melt_fallen(ticks - delays[static_cast <std::size_t>(x / 2)]) / 200.0;
-            if (fallen >= 100.0) {
-                return GREEN;
-            }
-            const auto moved = static_cast <int>(std::ceil(static_cast <double>(static_cast <float>(fallen)) - 0.5));
-            const auto kept = static_cast <int>(std::ceil(static_cast <double>(static_cast <float>(100.0 - fallen)) - 0.5));
-            return y >= moved && y < moved + kept ? pixel_of(before, x, y - moved) : GREEN;
-        };
-        CHECK(mismatches(fixture::shot(), expected) == 0);
-        int moving = 0;
-        for (int i = 0; i < 6; ++i) {
-            f.step(sim_duration{0.1f});
-            CAPTURE(f.elapsed);
-            const image shot = fixture::shot();
-            CHECK(mismatches(shot, expected) == 0);
-            moving += pixel_of(shot, 0, 0) == GREEN ? 1 : 0;
+        const std::vector <int> delays = detail::melt_delays(0, 160);
+        const image before = f.change(melt{});
+        f.step(sim_duration{0.25f});
+        f.step(sim_duration{0.25f});
+        REQUIRE(f.elapsed == 0.5);
+        for (const int d : delays) {
+            const double rows = detail::melt_fallen(17.5 - d);
+            REQUIRE(rows < 200.0);
+            REQUIRE(std::fmod(rows, 2.0) == 1.0);
         }
-        CHECK(moving > 0);
+        CHECK(melt_wrong(fixture::shot(), before, presented::now(), delays, 17.5) == 0);
     }
 
     TEST_CASE("melt: the same seed falls the same way; another seed another way") {
@@ -636,6 +875,61 @@ TEST_SUITE("neutrino::scene built-in transitions") {
         CAPTURE(columns);
         const image before = f.change(melt{.columns = columns});
         CHECK(mismatches(fixture::shot(), [&before](int x, int y) { return pixel_of(before, x, y); }) == 0);
+    }
+
+    TEST_CASE("the render size changing while one runs: nothing refused, and the melt's columns still meet") {
+        // The old picture is taken on a render area at x 24.5, 51 pixels wide; then the render
+        // size changes and the picture is stretched over the new area. A melt of 160 columns
+        // has columns narrower than a pixel of the old picture: each still draws, so the
+        // bottom row, which nothing has fallen from yet, is the old picture's all along.
+        struct change {
+            int w;
+            int h;
+            sdlpp::logical_presentation mode;
+        };
+        for (const change ch : {change{20, 100, sdlpp::logical_presentation::letterbox},
+                                change{26, 100, sdlpp::logical_presentation::letterbox},
+                                change{33, 33, sdlpp::logical_presentation::stretch},
+                                change{77, 91, sdlpp::logical_presentation::stretch},
+                                change{101, 100, sdlpp::logical_presentation::letterbox},
+                                change{150, 100, sdlpp::logical_presentation::letterbox},
+                                change{200, 100, sdlpp::logical_presentation::overscan},
+                                change{0, 0, sdlpp::logical_presentation::disabled}}) {
+            for (int which = 0; which < 5; ++which) {
+                CAPTURE(ch.w);
+                CAPTURE(ch.h);
+                CAPTURE(which);
+                fixture f;
+                const presentation_off restore;
+                REQUIRE(get_renderer().set_logical_presentation(51, 100, sdlpp::logical_presentation::letterbox));
+                painted_scene& a = f.first("A", RED);
+                a.draw = gradient;
+                switch (which) {
+                    case 0: (void) f.change(melt{}); break;
+                    case 1: (void) f.change(crossfade{}); break;
+                    case 2: (void) f.change(fade_through{}); break;
+                    case 3: (void) f.change(wipe{.direction = transition_direction::right}); break;
+                    default: (void) f.change(slide{.direction = transition_direction::left}); break;
+                }
+                REQUIRE(get_renderer().set_logical_presentation(ch.w, ch.h, ch.mode));
+                const presented p = presented::now();
+                for (int i = 0; i < 3; ++i) {
+                    const image shot = fixture::shot();       // nothing refused
+                    if (which == 0) {
+                        int seams = 0;
+                        int bottom = 99;
+                        while (bottom > 0 && !p.inside(50, bottom)) {
+                            --bottom;
+                        }
+                        for (int x = 0; x < 100; ++x) {
+                            seams += p.inside(x, bottom) && at(shot, x, bottom) == GREEN ? 1 : 0;
+                        }
+                        CHECK(seams == 0);
+                    }
+                    f.step(sim_duration{1.0f / 120.0f});
+                }
+            }
+        }
     }
 
     TEST_CASE("a game's own transition can hold a built-in and draw through it") {

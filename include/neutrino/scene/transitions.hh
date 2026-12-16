@@ -23,10 +23,11 @@
  * @endcode
  *
  * The timed ones are linear in time: the progress is the time since the change over the
- * duration, at most 1, counted in fixed steps. They end at the first update that reaches the
- * duration; a duration of 0 ends at the first update, and a frame drawn before it shows the
- * end, the new scene alone. They draw the old picture with transition_frame::draw_old(), on
- * the window's pixel grid.
+ * duration, at most 1, summed from the fixed steps. They end at the step nearest the
+ * duration: the first update after which less than half a step remains. A duration of 0
+ * ends at the first update, and a frame drawn before it shows the end, the new scene alone.
+ * They draw the old picture with transition_frame::draw_old(), on the window's pixel grid
+ * and within the render area.
  */
 
 #include <cstdint>
@@ -50,12 +51,13 @@ namespace neutrino {
      *        the new scene.
      *
      * Each column waits 0 to 15 ticks: the first a random number of them, each next one its
-     * neighbour's delay, the same, one more or one fewer, kept within 0 to 15. Then it falls with Doom's
-     * acceleration: 1, 2, 4, 8 and 16 rows in its first ticks, 8 rows a tick after. A row is
-     * 1/200 of the render area's height and a tick 1/35 s at speed 1, so a melt takes the same
-     * time at any size: at most 1.2 s at speed 1. Between ticks a column moves linearly, so it
-     * moves at every fixed step. The same seed falls the same way, on every platform. It ends
-     * at the first update after which every column has fallen out of the render area.
+     * neighbour's delay, the same, one more or one fewer, kept within 0 to 15. Then it falls
+     * with Doom's acceleration: 1, 2, 4, 8 and 16 rows in its first ticks, 8 rows a tick
+     * after; what falls out of the render area is not drawn. A row is 1/200 of the render
+     * area's height and a tick 1/35 s at speed 1, so a melt takes the same time at any size:
+     * at most 1.2 s at speed 1. Between ticks a column moves linearly, so it moves at every
+     * fixed step. The same seed falls the same way, on every platform. It ends at the first
+     * update after which every column has fallen out of the render area.
      */
     struct NEUTRINO_EXPORT melt {
         /// Columns of equal width across the render area: 1 to 4096. 160 is Doom's, 2 pixels
@@ -104,7 +106,8 @@ namespace neutrino {
         operator transition() const; // NOLINT(google-explicit-constructor): a stack call takes one as written
     };
 
-    /// @brief The old picture slides out in the direction, uncovering the new scene.
+    /// @brief The whole old picture slides out in the direction, moved by whole pixels,
+    ///        uncovering the new scene.
     struct NEUTRINO_EXPORT slide {
         /// How long it takes. Finite, not below 0.
         sim_duration duration{0.5f};

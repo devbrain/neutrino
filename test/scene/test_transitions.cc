@@ -831,14 +831,25 @@ TEST_SUITE("neutrino::scene transitions") {
         deliver(f.mgr);
         SUBCASE("no area: nothing") {
             for (const render_rect part : {render_rect{0, 0, 0, 100}, render_rect{10, 10, 100, 0},
-                                           render_rect{10, 10, 0.4f, 10}, render_rect{10, 10, -5, 10},
-                                           render_rect{200, 0, 0, 10}}) {
+                                           render_rect{10, 10, -5, 10}, render_rect{200, 0, 0, 10}}) {
                 CAPTURE(part.x);
                 CAPTURE(part.w);
                 r.paint = [part](const transition_frame& t) { t.draw_old(part, t.area()); };
                 const image shot = f.shot();
                 CHECK(pixel_of(shot, 50, 50) == GREEN);
             }
+        }
+        SUBCASE("no pixel there: nothing at its own size; stretched, the pixels under its destination") {
+            // 0.4 units holds no pixel centre: moved as it is, it has no pixel to move;
+            // stretched over the area, every pixel there shows the old pixel under it.
+            const render_rect thin{10, 10, 0.4f, 10};
+            r.paint = [thin](const transition_frame& t) { t.draw_old(thin, render_rect{50, 50, 0.4f, 10}); };
+            CHECK(pixel_of(f.shot(), 50, 55) == GREEN);
+            r.paint = [thin](const transition_frame& t) { t.draw_old(thin, t.area()); };
+            const image shot = f.shot();
+            CHECK(pixel_of(shot, 0, 0) == RED);
+            CHECK(pixel_of(shot, 50, 50) == RED);
+            CHECK(pixel_of(shot, 99, 99) == RED);
         }
         SUBCASE("less than half a pixel outside: on the edge") {
             r.paint = [](const transition_frame& t) {
@@ -915,6 +926,120 @@ TEST_SUITE("neutrino::scene transitions") {
         const image after = f.shot();
         REQUIRE(r.draws >= 1);
         CHECK(differences(before, after) == 0);
+    }
+
+    TEST_CASE("draw_old keeps to the render area, as every draw does: nothing in the bars") {
+        // 51 × 100 units letterboxed on 100 × 100: the render area is the pixels 24 .. 74.
+        // The whole old picture moved 10 units right lands on 34 .. 84; the pixels past 74 are
+        // the bar's, and stay black.
+        fixture f;
+        record r;
+        const presentation_off restore;
+        REQUIRE(get_renderer().set_logical_presentation(51, 100, sdlpp::logical_presentation::letterbox));
+        color_scene& a = f.first("A", RED);
+        a.draw = [] { checkerboard(render_size()); };
+        f.mgr.render();
+        const image before = f.shot();
+        SUBCASE("at its own size") {
+            r.paint = [](const transition_frame& t) {
+                t.draw_old(t.area(), render_rect{10, 0, 51, 100});
+            };
+        }
+        SUBCASE("stretched") {
+            r.paint = [](const transition_frame& t) {
+                t.draw_old(t.area(), render_rect{10, -20, 60, 140});
+            };
+        }
+        SUBCASE("under a clip of the painter's that reaches into the bars") {
+            r.paint = [](const transition_frame& t) {
+                painter_state s;
+                s.clip = rect{-30, 0, 200, 100};   // pixels -5.5 .. 194.5
+                const auto clipped = scoped_state(s);
+                t.draw_old(t.area(), render_rect{10, 0, 51, 100});
+            };
+        }
+        neutrino::replace_scene(fixture::make(f.log, "B", GREEN), recording_transition{&r});
+        deliver(f.mgr);
+        const image after = f.shot();
+        for (int y = 0; y < 100; ++y) {
+            for (int x : {0, 23, 75, 80, 84, 99}) {
+                CAPTURE(x);
+                CAPTURE(y);
+                CHECK(pixel_of(after, x, y) == pixel_of(before, x, y));
+            }
+        }
+        CHECK(pixel_of(after, 74, 50) != GREEN);  // the picture reaches the area's last pixel
+        CHECK(pixel_of(after, 24, 50) == GREEN);  // the new scene where it moved from
+    }
+
+    TEST_CASE("draw_old: an edge an ulp outside an area edge that lies on a pixel centre takes no pixel outside") {
+        // 51 × 100 units letterboxed on 100 × 100: the area's right edge is at pixel 75.5,
+        // the centre of the bar's first pixel. 0.3 + 50.7 in floats ends an ulp past 51.
+        fixture f;
+        record r;
+        const presentation_off restore;
+        REQUIRE(get_renderer().set_logical_presentation(51, 100, sdlpp::logical_presentation::letterbox));
+        color_scene& a = f.first("A", RED);
+        a.draw = [] { checkerboard(render_size()); };
+        f.mgr.render();
+        const image before = f.shot();
+        rect px{};
+        r.paint = [&px](const transition_frame& t) {
+            const render_rect part{0.3f, 0, 50.7f, 100};
+            REQUIRE(static_cast <double>(part.x) + part.w > 51.0);
+            px = t.pixels(part);
+            t.draw_old(part, part);
+        };
+        neutrino::replace_scene(fixture::make(f.log, "B", GREEN), recording_transition{&r});
+        deliver(f.mgr);
+        const image after = f.shot();
+        CHECK(px == rect{1, 0, 50, 100});         // the picture's pixels 1 .. 50: window 25 .. 74
+        CHECK(pixel_of(after, 74, 50) == pixel_of(before, 74, 50));
+        CHECK(pixel_of(after, 75, 50) == pixel_of(before, 75, 50));
+        SUBCASE("half a pixel or more outside: refused") {
+            r.paint = [](const transition_frame& t) { t.draw_old(render_rect{0, 0, 51.5f, 100}, t.area()); };
+            CHECK_THROWS_WITH(f.mgr.render(), doctest::Contains("draw_old: the part"));
+        }
+    }
+
+    TEST_CASE("draw_old stretched after the render size changes: parts narrower than a pixel of the old picture still meet") {
+        // The old picture is taken 51 pixels wide; the render area then stretches over the
+        // whole window, about 1.96 pixels a unit. 160 parts of 51/160 units, each drawn where
+        // it was: most hold no pixel of the old picture, yet every window pixel shows the old
+        // pixel under its centre.
+        fixture f;
+        record r;
+        const presentation_off restore;
+        REQUIRE(get_renderer().set_logical_presentation(51, 100, sdlpp::logical_presentation::letterbox));
+        color_scene& a = f.first("A", RED);
+        a.draw = [] { checkerboard(render_size()); };
+        f.mgr.render();
+        const image before = f.shot();
+        r.paint = [](const transition_frame& t) {
+            float left = 0.0f;
+            for (int i = 0; i < 160; ++i) {
+                const auto right = i == 159 ? 51.0f : static_cast <float>(51.0 * (i + 1) / 160.0);
+                const render_rect part{left, 0, right - left, 100};
+                t.draw_old(part, part);
+                left = right;
+            }
+        };
+        neutrino::replace_scene(fixture::make(f.log, "B", GREEN), recording_transition{&r});
+        deliver(f.mgr);
+        REQUIRE(get_renderer().set_logical_presentation(51, 100, sdlpp::logical_presentation::stretch));
+        const image after = f.shot();
+        int gaps = 0;
+        for (int x = 0; x < 100; ++x) {
+            gaps += pixel_of(after, x, 50) == GREEN ? 1 : 0;
+        }
+        CHECK(gaps == 0);
+        // A window pixel's centre, x + 0.5, is unit (x + 0.5) × 51 / 100, the old picture's
+        // pixel 24 + that, away from the parts' edges.
+        for (int x : {1, 10, 33, 50, 77, 98}) {
+            CAPTURE(x);
+            const auto old = static_cast <int>(std::floor(24.5 + (x + 0.5) * 51.0 / 100.0));
+            CHECK(pixel_of(after, x, 50) == pixel_of(before, old, 50));
+        }
     }
 
     TEST_CASE("draw_old in whole pixels: a part moved keeps its pixels; one stretched covers those whose centres are in dst") {

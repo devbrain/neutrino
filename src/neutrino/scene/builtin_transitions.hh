@@ -37,6 +37,13 @@ namespace neutrino::detail {
      */
     [[nodiscard]] double transition_progress(double elapsed, double duration) noexcept;
 
+    /**
+     * @brief Whether a timed transition ends at the update that brought it to @p elapsed with
+     *        a step of @p step: at the step nearest @p duration, the first after which less
+     *        than half a step remains. A duration of 0 ends at the first update.
+     */
+    [[nodiscard]] bool transition_ended(double elapsed, double step, double duration) noexcept;
+
     /// @brief An alpha for @p amount of 0 to 1: 255 × @p amount, rounded.
     [[nodiscard]] std::uint8_t alpha_of(double amount) noexcept;
 }

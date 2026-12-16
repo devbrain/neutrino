@@ -68,20 +68,26 @@ namespace neutrino {
             /// @brief The render area, in render units: where the old picture lands whole.
             [[nodiscard]] render_rect area() const noexcept;
             /// @brief @p part of area(), in old_picture()'s pixels: the pixels whose centres are
-            ///        in it, so parts that meet give pixel rectangles that meet.
+            ///        in it, so parts that meet give pixel rectangles that meet. An edge less
+            ///        than half a pixel outside area() is taken on its edge: it takes no pixel
+            ///        outside.
             [[nodiscard]] rect pixels(const render_rect& part) const;
             /**
              * @brief Draws @p part of the old picture, in render units of area(), onto @p dst,
              *        multiplied by @p tint: moved, stretched or faded.
              *
-             * The part drawn is pixels(@p part): one with no area there draws nothing, as a
-             * wipe's at its end. It is drawn in whole pixels of the target, which lies on the
-             * window's pixel grid as the old picture does: a part drawn where it was lands on
-             * the pixels it came from, one drawn at its own size moves by whole pixels and keeps
-             * them, and one drawn at another size covers the pixels whose centres are in
-             * @p dst. With the painter state's blend and clip, the default state unless draw()
-             * changed it. ENFORCE: @p part is finite and pixels(@p part) lies inside the old
-             * picture (an edge less than half a pixel outside area() takes no pixel outside).
+             * A part with no area draws nothing, as a wipe's at its end. It is drawn in whole
+             * pixels of the target, which lies on the window's pixel grid as the old picture
+             * does. Drawn where it was, it lands on the pixels it came from, pixels(@p part).
+             * Drawn at its own size, those pixels move by whole pixels as they are, so parts
+             * moved together still meet; a part with no pixel there draws nothing. Drawn at
+             * another size, it covers the pixels whose centres are in @p dst with the old
+             * pixels from the one under the first one's centre to the one under the last
+             * one's, stretched: parts that meet cover pixels that meet, and a part narrower
+             * than a pixel draws too. Nothing is drawn outside the render area, as with
+             * every draw. With the painter state's blend and clip, the default state unless
+             * draw() changed it. ENFORCE: @p part is finite and pixels(@p part) lies inside
+             * the old picture.
              */
             void draw_old(const render_rect& part, const render_rect& dst,
                           const color& tint = colors::white) const;

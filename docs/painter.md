@@ -1461,17 +1461,29 @@ struct iris {                                  // a game's own: any movable type
   and nothing is refused. A change that leaves no scene drops its transition.
 - **A transition that throws ends the application** (R57).
 - **`pixels(part)` is the pixels whose centres are in the part,** so parts that meet give
-  pixel rectangles that meet. **`draw_old` draws `pixels(part)`:** a part with no area
-  there draws nothing, as a wipe's or a slide's does at its end; a part not inside the old
-  picture fails ENFORCE, as a layer's `source` does (decided with the user in step 2), a
-  part far outside too: it is judged in double, not wrapped. An edge less than half a pixel
-  outside takes no pixel outside, so a part computed in floats is not refused for a
-  rounding error. It draws **in whole pixels** of the target, which lies on the window's
-  grid as the old picture does: a part drawn where it was lands on the pixels it came
-  from, one drawn at its own size moves by whole pixels and keeps them (parts moved
-  together still meet), one drawn at another size covers the pixels whose centres are in
-  `dst`; with the painter state's blend and clip (decided with the user in the step-2
-  review).
+  pixel rectangles that meet. An edge less than half a pixel outside the render area is
+  taken on its edge: it takes no pixel outside, also where the area's edge lies on a
+  pixel's centre and the next pixel starts at once, so a part computed in floats is not
+  refused for a rounding error (fixed in the step-3 review: `0.3 + 50.7` ends an ulp past
+  51 and was refused on a render area at x 24.5). A part with no area draws nothing, as a
+  wipe's does at its end; a part whose `pixels(part)` is not inside the old picture fails
+  ENFORCE, as a layer's `source` does (decided with the user in step 2), a part far outside
+  too: it is judged in double, not wrapped.
+- **`draw_old` draws in whole pixels** of the target, which lies on the window's grid as
+  the old picture does. A part drawn where it was lands on `pixels(part)`, the pixels it
+  came from. One drawn at its own size moves those pixels by whole pixels as they are, so
+  parts moved together still meet; a part with no pixel there draws nothing (decided with
+  the user in the step-2 review). One drawn at another size covers the pixels whose
+  centres are in `dst`, with the old pixels from the one under the first one's centre to
+  the one under the last one's: parts that meet cover pixels that meet, and a part
+  narrower than a pixel of the old picture draws too, as a melt's columns are after the
+  render size grows (decided with the user in the step-3 review; drawn as `pixels(part)`
+  stretched, such a column had no pixel and left a seam). With the painter state's blend
+  and clip (decided with the user in the step-2 review).
+- **Nothing `draw_old` draws leaves the render area,** as with every draw: the logical
+  presentation keeps a draw to its pixels, and `draw_old` and `fade_through`'s fill, drawn
+  with it off, keep to the same pixels themselves, and to the painter state's clip on them
+  (fixed in the step-3 review: a slide drew into a letterbox's bars).
 - **An old picture that cannot be made** (no texture: memory, a size refused) drops the
   transition: the change is made as without one, and logged; the texture's failure is
   counted (§3.6). **A transition that holds none** (moved from) fails ENFORCE at the
@@ -1487,7 +1499,7 @@ struct iris {                                  // a game's own: any movable type
 | `crossfade` | `duration` (0.5 s) | the old picture fades out over the new scene |
 | `fade_through` | `duration` (1 s), `color` (black) | the old picture fades to the colour in the first half; the colour fades to the new scene in the second |
 | `wipe` | `duration` (0.5 s), `direction` (left) | an edge moving in the direction uncovers the new scene; the old picture stays still |
-| `slide` | `duration` (0.5 s), `direction` (left) | the old picture slides out in the direction, uncovering the new scene |
+| `slide` | `duration` (0.5 s), `direction` (left) | the whole old picture slides out in the direction, moved by whole pixels, uncovering the new scene |
 
 ```cpp
 struct melt {                          // each built-in: fields, and a transition when given
@@ -1508,8 +1520,11 @@ transition inner = crossfade{};        // a game's own transition can draw throu
 - `direction` is `transition_direction::left`, `right`, `up` or `down`: where the edge or
   the old picture moves. Left when not given (decided with the user in step 3).
 - **Linear in time.** The progress is the time since the change over the duration, at most
-  1, summed from the fixed steps; a built-in ends at the first update that reaches its
-  duration. A game wanting another curve writes its own transition.
+  1, summed from the fixed steps. A game wanting another curve writes its own transition.
+- **A timed built-in ends at the step nearest its duration:** the first update after which
+  less than half a step remains (decided with the user in the step-3 review). 1/100 s and
+  1/50 s are a little short as floats, and 50 steps of 1/100 s sum to just under 0.5 s:
+  ending at the first update that reaches the duration, a 0.5 s crossfade took 51 of them.
 - **Each built-in checks its fields** when it is given: a duration that is not finite or is
   below 0; a speed that is not finite or not above 0 (a melt of speed 0 would never end);
   `columns` outside 1 to 4096; a `fade_through` colour that is not opaque (a translucent
@@ -1531,9 +1546,14 @@ transition inner = crossfade{};        // a game's own transition can draw throu
   own. The delays come from euler's PCG32, with no standard distribution, so a seed falls
   the same way on every platform and standard library.
 - **The melt cannot be one grid mesh:** neighbouring columns would share corners and shear
-  instead of coming apart. It is one `draw_old` per column (§4.1), each part moved by whole
-  pixels. Neighbouring columns share their edge as the same float, so no pixel falls
-  between them or into both, also where an edge lies on a pixel's centre.
+  instead of coming apart. It is one `draw_old` per column (§4.1): the whole column, the
+  render area's height, moved down by whole pixels, what leaves the area not drawn.
+  Neighbouring columns share their edge as the same float, so no pixel falls between them
+  or into both, also where an edge lies on a pixel's centre.
+- **The slide moves the whole old picture,** what leaves the area not drawn, so its pixels
+  keep together: the part still inside, drawn moved, came to a pixel more or less than the
+  edge the new scene uncovered and left a sliver of either (the slide and the melt both
+  decided with the user in the step-3 review).
 - **`fade_through`'s colour is filled in whole pixels,** as `draw_old` draws: the pixels
   whose centres are in the render area, the ones the old picture covers, with the painter
   state's blend and clip.
@@ -2909,6 +2929,35 @@ and committed on its own:
    presentation rather than in whole pixels (on the software renderer and OpenGL it lands
    on the same pixels at all ten presentations). Both are kept, the same by construction on
    any renderer.
+   *Reviewed (2026-12-16):* an independent review found five defects, each reproduced.
+   A part's far edge an ulp past a render-area edge on a pixel centre was refused: the
+   wipe right or down and the slide left or up threw on a render area at x 24.5, and the
+   melt threw after the render size changed (in 90 of 181 sizes). The slide and the melt
+   drew into a letterbox's bars, and the slide's part still inside left a sliver of the old
+   picture or the new scene where it met the uncovered edge. After the render size grew, the
+   melt's columns narrower than a pixel of the old picture drew nothing, a seam. And at a
+   step of 1/100 s or 1/50 s a timed one ended a step late. Fixed: an edge less than half a
+   pixel outside is taken on the area's edge, and `draw_old` and the fill keep to the render
+   area's pixels. The user decided the rest: the slide moves the whole old picture and the
+   melt each whole column, what leaves the area not drawn; a part drawn at another size
+   takes the old pixels under its pixels' centres; and a timed one ends at the step nearest
+   its duration. The time is still summed in double: with the nearest step a 0.5 s one no
+   longer needs it, but summed in float a 60 s one ends a step early at 1/120 s and a
+   120 s one a step late. The roadmap had claimed the wipe and the slide were tested in
+   each direction on a render area that starts inside a pixel; only the left ones were.
+   Tests added: every step of the wipe and the slide in each direction, and of the melt
+   with edges on pixel centres and not, checked pixel by pixel against the rules under no
+   presentation, the ten, and two at 1.25 pixels a unit; the render size changing under
+   each built-in, the melt's bottom row without a seam; `draw_old` keeping to the render
+   area, at its own size, stretched and under a clip that reaches into the bars, an edge an
+   ulp past it on a pixel centre, and parts narrower than a pixel stretched; the end at the
+   step nearest the duration at five steps, between two steps, and at 60 s and 120 s; a
+   melt whose columns have fallen an exact half pixel. Every fix was checked to fail its
+   tests when undone, in 24 ways. A melt drawing each column's top part rather than the
+   whole column is caught only where a column has fallen an exact half pixel, leaving the
+   bottom row to the new scene: SDL floors a presented size and centres it, so a render
+   area's edges lie on whole or half pixels, where elsewhere the top part, moved, comes to
+   the area's edge or past it. The tests pass on OpenGL.
 4. *Exit* — drawing tutorial 16, "Layer effects and transitions", in the launcher, and its
    page: brix's board as a layer turned with `rotate_3d` in its style; the world's layers
    wobbled by one wave each under a still HUD (O3); two scenes switched by keys through each
