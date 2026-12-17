@@ -6,6 +6,8 @@
 
 #include <failsafe/exception.hh>
 
+#include <algorithm>
+#include <cstdint>
 #include <limits>
 
 namespace neutrino {
@@ -66,39 +68,43 @@ namespace neutrino {
         if (tile_width == 0 || tile_height == 0) {
             THROW_LOGIC("tileset tile size is zero");
         }
+        constexpr auto int_limit = static_cast <std::uint64_t>(std::numeric_limits <int>::max());
+        if (tile_width > int_limit || tile_height > int_limit) {
+            THROW_LOGIC("tileset tile size", tile_width, "x", tile_height, "is larger than a rect holds");
+        }
         if (tile_count != 0 && id >= tile_count) {
             THROW_OUT_OF_RANGE("tileset tile id", id, "is out of range for tile count", tile_count);
         }
+        // As Tiled counts (Tileset::columnCountForWidth): the margin comes before the first
+        // row and column only; the far edges need none.
         const auto image_width = image->width;
-        if (image_width < 2 * margin + tile_width) {
+        if (std::uint64_t{image_width} < std::uint64_t{margin} + tile_width) {
             THROW_LOGIC("tileset image is too small for the tile size and margin");
         }
         const auto image_height = image->height;
-        if (image_height < 2 * margin + tile_height) {
+        if (std::uint64_t{image_height} < std::uint64_t{margin} + tile_height) {
             THROW_LOGIC("tileset image is too small for the tile size and margin");
         }
-        const auto usable_width = image_width - 2 * margin + spacing;
-        const auto stride_x = tile_width + spacing;
-        const auto computed_columns = stride_x == 0 ? 0 : usable_width / stride_x;
+        const auto usable_width = std::uint64_t{image_width} - margin + spacing;
+        const auto stride_x = std::uint64_t{tile_width} + spacing;
+        const auto computed_columns = usable_width / stride_x; // stride_x >= tile_width > 0
         const auto actual_columns = columns == 0 ? computed_columns : columns;
         if (actual_columns == 0) {
             THROW_LOGIC("tileset has no columns");
         }
 
-        const auto tile_x = static_cast <std::size_t>(id % actual_columns);
-        const auto tile_y = static_cast <std::size_t>(id / actual_columns);
-        const auto stride_x_size = static_cast <std::size_t>(tile_width) + spacing;
-        const auto stride_y_size = static_cast <std::size_t>(tile_height) + spacing;
-        const auto margin_size = static_cast <std::size_t>(margin);
-        if (tile_x > (std::numeric_limits <std::size_t>::max() - margin_size) / stride_x_size ||
-            tile_y > (std::numeric_limits <std::size_t>::max() - margin_size) / stride_y_size) {
+        // In 64 bits whatever size_t is: a 32-bit sum would wrap a stride to 0.
+        const std::uint64_t tile_x = id % actual_columns;
+        const std::uint64_t tile_y = id / actual_columns;
+        const std::uint64_t stride_y = std::uint64_t{tile_height} + spacing;
+        constexpr std::uint64_t most = std::numeric_limits <std::uint64_t>::max();
+        if (tile_x > (most - margin) / stride_x || tile_y > (most - margin) / stride_y) {
             THROW_OUT_OF_RANGE("tileset tile id", id, "is out of range");
         }
-        const auto x = margin_size + tile_x * stride_x_size;
-        const auto y = margin_size + tile_y * stride_y_size;
-        if (x + tile_width > image_width || y + tile_height > image_height ||
-            x > static_cast <std::size_t>(std::numeric_limits <int>::max()) ||
-            y > static_cast <std::size_t>(std::numeric_limits <int>::max())) {
+        const std::uint64_t x = margin + tile_x * stride_x;
+        const std::uint64_t y = margin + tile_y * stride_y;
+        // The int limit first: below it, adding a tile's size cannot wrap.
+        if (x > int_limit || y > int_limit || x + tile_width > image_width || y + tile_height > image_height) {
             THROW_OUT_OF_RANGE("tileset tile id", id, "does not fit the tileset image");
         }
         return {
@@ -114,20 +120,23 @@ namespace neutrino {
             return tile_count;
         }
         // Derive from the shared image, mirroring Tiled and the TMX loader: columns
-        // from the image width, rows from the height, both net of margin/spacing.
+        // from the image width, rows from the height, both past the margin, which comes
+        // before the first row and column only (Tileset::columnCountForWidth).
         if (!image || tile_width == 0 || tile_height == 0) {
             return 0;
         }
-        const unsigned two_margin = margin * 2;
-        unsigned cols = columns;
-        if (cols == 0 && image->width > two_margin) {
-            cols = (image->width - two_margin + spacing) / (tile_width + spacing);
+        // In 64 bits, as tile_rect counts: no sum wraps, so no stride is 0.
+        std::uint64_t cols = columns;
+        if (cols == 0 && image->width > margin) {
+            cols = (std::uint64_t{image->width} - margin + spacing) / (std::uint64_t{tile_width} + spacing);
         }
-        if (cols == 0 || image->height <= two_margin) {
+        if (cols == 0 || image->height <= margin) {
             return 0;
         }
-        const unsigned rows = (image->height - two_margin + spacing) / (tile_height + spacing);
-        return cols * rows;
+        const std::uint64_t rows = (std::uint64_t{image->height} - margin + spacing) /
+                                   (std::uint64_t{tile_height} + spacing);
+        // More slots than an unsigned holds: as many as it holds.
+        return static_cast <unsigned>(std::min <std::uint64_t>(cols * rows, std::numeric_limits <unsigned>::max()));
     }
 
     tile_drawable world_tileset::drawable(world_local_tile_id id) const {

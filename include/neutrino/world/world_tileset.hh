@@ -74,7 +74,7 @@ namespace neutrino {
         unsigned tile_width{};  ///< Tile width in pixels (uniform grid).
         unsigned tile_height{}; ///< Tile height in pixels (uniform grid).
         unsigned spacing{};     ///< Gap in pixels between tiles in the shared image.
-        unsigned margin{};      ///< Border in pixels around the shared image before the first tile.
+        unsigned margin{};      ///< Pixels before the first row and column of the shared image (none needed at the far edges, as in Tiled).
         unsigned tile_count{};  ///< Number of tiles (0 => derive from the shared image).
         unsigned columns{};     ///< Columns in the shared image (0 => derive from its width).
         int offset_x{};         ///< Per-tile draw offset in x, in pixels.
@@ -97,8 +97,8 @@ namespace neutrino {
          * meaningful for uniform-grid tilesets that own a shared @ref image.
          *
          * @throws std::logic_error when the tileset has no shared image, its tile size
-         *         is zero, the image is too small for the tile size plus margin, or no
-         *         columns can be derived.
+         *         is zero or larger than a rect holds (INT_MAX), the image is too small for
+         *         the tile size plus margin, or no columns can be derived.
          * @throws std::out_of_range when @p id is at or beyond @ref tile_count, or the
          *         computed rect falls outside the shared image.
          */
@@ -112,6 +112,7 @@ namespace neutrino {
          * tileset that omitted tile_count still yields the right slot count instead of
          * building zero visuals. Returns 0 when it cannot be derived (no shared image,
          * or zero tile size) -- collection tilesets number their slots from @ref tiles.
+         * A count past what an unsigned holds is that maximum.
          */
         [[nodiscard]] unsigned effective_tile_count() const noexcept;
 

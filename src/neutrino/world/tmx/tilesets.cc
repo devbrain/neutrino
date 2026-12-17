@@ -9,7 +9,10 @@
 #include "world/tmx/image.hh"
 #include "world/tmx/objects.hh"
 
+#include <algorithm>
 #include <chrono>
+#include <cstdint>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -174,17 +177,24 @@ namespace neutrino::world_tmx {
 
             // Older/hand-authored TMX may omit columns/tilecount for a uniform (shared
             // image) tileset; Tiled derives them from the image. Do the same, or the
-            // tileset builds zero visuals and every cell referencing it is skipped.
+            // tileset builds zero visuals and every cell referencing it is skipped. As
+            // Tiled counts (Tileset::columnCountForWidth), the margin comes before the
+            // first row and column only.
+            // In 64 bits, as world_tileset counts: no sum wraps, so no stride is 0.
             if (result.image && result.tile_width > 0 && result.tile_height > 0) {
-                const unsigned iw = result.image->width;
-                const unsigned ih = result.image->height;
-                const unsigned two_margin = result.margin * 2;
-                if (result.columns == 0 && iw > two_margin) {
-                    result.columns = (iw - two_margin + result.spacing) / (result.tile_width + result.spacing);
+                const std::uint64_t iw = result.image->width;
+                const std::uint64_t ih = result.image->height;
+                if (result.columns == 0 && iw > result.margin) {
+                    // At most iw: fits.
+                    result.columns = static_cast <unsigned>((iw - result.margin + result.spacing) /
+                                                            (std::uint64_t{result.tile_width} + result.spacing));
                 }
-                if (result.tile_count == 0 && result.columns > 0 && ih > two_margin) {
-                    const unsigned rows = (ih - two_margin + result.spacing) / (result.tile_height + result.spacing);
-                    result.tile_count = result.columns * rows;
+                if (result.tile_count == 0 && result.columns > 0 && ih > result.margin) {
+                    const std::uint64_t rows = (ih - result.margin + result.spacing) /
+                                               (std::uint64_t{result.tile_height} + result.spacing);
+                    // More tiles than an unsigned holds: as many as it holds.
+                    result.tile_count = static_cast <unsigned>(std::min <std::uint64_t>(
+                        std::uint64_t{result.columns} * rows, std::numeric_limits <unsigned>::max()));
                 }
             }
 

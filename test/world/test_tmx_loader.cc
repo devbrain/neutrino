@@ -8,6 +8,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 
@@ -1459,4 +1460,87 @@ TEST_CASE("tmx loader derives columns/tilecount from the image when omitted") {
     REQUIRE(world.tilesets().size() == 1);
     CHECK(world.tilesets()[0].columns == 4);     // 64 / 16
     CHECK(world.tilesets()[0].tile_count == 12); // 4 columns * (48/16 = 3) rows
+}
+
+TEST_CASE("tmx loader derives columns/tilecount past the margin as Tiled does") {
+    // margin 1, spacing 2, tiles 2 x 3: across 1 + 2 + 2 + 2 = 7, down 1 + 3 + 2 + 3 = 9 --
+    // two columns and two rows, the margin before the first only (Tileset::columnCountForWidth).
+    const auto world = neutrino::load_tmx_world(R"(<?xml version="1.0"?>
+<map version="1.0" orientation="orthogonal" width="2" height="2" tilewidth="2" tileheight="3" infinite="0">
+ <tileset firstgid="1" name="t" tilewidth="2" tileheight="3" spacing="2" margin="1">
+  <image source="x.png" width="7" height="9"/>
+ </tileset>
+ <layer id="1" name="L" width="2" height="2"><data encoding="csv">1,2,3,4</data></layer>
+</map>)");
+
+    REQUIRE(world.tilesets().size() == 1);
+    CHECK(world.tilesets()[0].columns == 2);
+    CHECK(world.tilesets()[0].tile_count == 4);
+}
+
+TEST_CASE("a spacing that would wrap 32 bits counts as it should, with no division by zero") {
+    // tile_width + spacing is 2^32: 0 in 32 bits. One 16 x 16 tile fits the 64 x 64 image.
+    constexpr unsigned wide = 4294967280u;
+    neutrino::world_tileset tileset;
+    tileset.tile_width = 16;
+    tileset.tile_height = 16;
+    tileset.spacing = wide;
+    tileset.image = neutrino::world_image{};
+    tileset.image->width = 64;
+    tileset.image->height = 64;
+    CHECK(tileset.effective_tile_count() == 1);
+    CHECK(tileset.tile_rect(0) == neutrino::rect{0, 0, 16, 16});
+
+    const auto world = neutrino::load_tmx_world(R"(<?xml version="1.0"?>
+<map version="1.0" orientation="orthogonal" width="1" height="1" tilewidth="16" tileheight="16" infinite="0">
+ <tileset firstgid="1" name="t" tilewidth="16" tileheight="16" spacing="4294967280">
+  <image source="x.png" width="64" height="64"/>
+ </tileset>
+ <layer id="1" name="L" width="1" height="1"><data encoding="csv">1</data></layer>
+</map>)");
+    REQUIRE(world.tilesets().size() == 1);
+    CHECK(world.tilesets()[0].spacing == wide);
+    CHECK(world.tilesets()[0].columns == 1);
+    CHECK(world.tilesets()[0].tile_count == 1);
+}
+
+TEST_CASE("world tileset caps a count past an unsigned, and refuses a tile wider than an int") {
+    neutrino::world_tileset tileset;
+    tileset.tile_width = 1;
+    tileset.tile_height = 1;
+    tileset.image = neutrino::world_image{};
+    tileset.image->width = 1u << 17;
+    tileset.image->height = 1u << 16; // 2^33 one-pixel tiles
+    CHECK(tileset.effective_tile_count() == std::numeric_limits <unsigned>::max());
+
+    tileset.tile_width = 1u << 31; // INT_MAX + 1
+    tileset.image->width = 1u << 31;
+    CHECK_THROWS_WITH(static_cast <void>(tileset.tile_rect(0)), doctest::Contains("larger than a rect holds"));
+}
+
+TEST_CASE("world tileset places tiles past the margin as Tiled does") {
+    // margin 1, spacing 2, tiles 2 x 3 in a 7 x 9 image: two columns, two rows.
+    neutrino::world_tileset tileset;
+    tileset.tile_width = 2;
+    tileset.tile_height = 3;
+    tileset.margin = 1;
+    tileset.spacing = 2;
+    tileset.image = neutrino::world_image{};
+    tileset.image->width = 7;
+    tileset.image->height = 9;
+
+    CHECK(tileset.effective_tile_count() == 4);
+    CHECK(tileset.tile_rect(0) == neutrino::rect{1, 1, 2, 3});
+    CHECK(tileset.tile_rect(1) == neutrino::rect{5, 1, 2, 3});
+    CHECK(tileset.tile_rect(2) == neutrino::rect{1, 6, 2, 3});
+    CHECK(tileset.tile_rect(3) == neutrino::rect{5, 6, 2, 3});
+
+    // The margin and one tile fill the image: one tile, no margin needed after it.
+    tileset.image->width = 3;
+    tileset.image->height = 4;
+    CHECK(tileset.effective_tile_count() == 1);
+    CHECK(tileset.tile_rect(0) == neutrino::rect{1, 1, 2, 3});
+    tileset.image->width = 2;
+    CHECK(tileset.effective_tile_count() == 0);
+    CHECK_THROWS_AS(static_cast <void>(tileset.tile_rect(0)), std::logic_error);
 }
