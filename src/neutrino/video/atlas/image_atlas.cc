@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <optional>
 #include <utility>
 
 #include "neutrino/video/atlas/image_atlas.hh"
@@ -14,6 +15,7 @@
 #include <neutrino/video/color.hh>
 
 #include "shelf_packer.hh"
+#include "video/image/exact_copy.hh"
 #include "services/service_locator.hh"
 #include "detail/generic_handle_factory.hh"
 
@@ -92,6 +94,38 @@ namespace neutrino {
         // in an otherwise "successful" atlas.
         void enforced_blit(const image& src, image& dst, const rect& src_rect, point at) {
             ENFORCE(src.blit_to <rect>(dst, src_rect, at).has_value());
+        }
+
+        // A picture's colour and alpha modulation and its blend mode say how a draw would put
+        // it down, not what its pixels are: a page stores the pixels without them, as
+        // texture::from_image does.
+        [[nodiscard]] bool is_modulated_or_blended(const image& img) {
+            const auto c = img.get_color_mod();
+            const auto a = img.get_alpha_mod();
+            const auto blend = img.get_blend_mode();
+            ENFORCE(c.has_value() && a.has_value() && blend.has_value(), "Can not read how a picture is blitted");
+            return c->r != 255 || c->g != 255 || c->b != 255 || *a != 255 || *blend != sdlpp::blend_mode::none;
+        }
+
+        void clear_modulation(image& img) {
+            ENFORCE(img.set_color_mod(color{255, 255, 255, 255}).has_value());
+            ENFORCE(img.set_alpha_mod(255).has_value());
+        }
+
+        // @p img to copy indices from: itself, or, when it carries a modulation or a blend mode,
+        // an exact copy without them (detail::exact_copy), kept in @p holder. Either would make
+        // SDL copy by colour, which can store another index of the same colour. The picture given
+        // is not changed.
+        [[nodiscard]] const image& exact_indices(const image& img, std::optional <image>& holder) {
+            if (!is_modulated_or_blended(img)) {
+                return img;
+            }
+            auto copy = detail::exact_copy(img);
+            if (!copy) {
+                THROW_RUNTIME("Can not copy a picture to pack it:", copy.error());
+            }
+            holder = std::move(*copy);
+            return *holder;
         }
 
         // Extrude the picture's border outward into its gutter, so sampling past an edge
@@ -264,15 +298,19 @@ namespace neutrino {
             if (indexed_like) {
                 // Same palette: a straight index copy; colour-keyed pixels are skipped and
                 // keep the page's key fill.
-                enforced_blit(entry.pixels, page, rect{0, 0, placement.dest.w, placement.dest.h},
+                std::optional <image> exact;
+                const image& source = exact_indices(entry.pixels, exact);
+                enforced_blit(source, page, rect{0, 0, placement.dest.w, placement.dest.h},
                               point{placement.dest.x, placement.dest.y});
-                extrude_border(entry.pixels, page, placement.dest, gutter);
+                extrude_border(source, page, placement.dest, gutter);
             } else {
-                // Convert first (a colour key becomes alpha 0), then copy with blending off
-                // so partial alpha is stored as-is instead of blended onto the clear page.
+                // Convert first (a colour key becomes alpha 0), then copy with blending and
+                // modulation off, so partial alpha is stored as-is instead of blended onto the
+                // clear page, and the picture's own colours are stored, not tinted ones.
                 auto converted = entry.pixels.convert(format);
                 ENFORCE(converted.has_value(), "Can not convert entry", i, "to the atlas format");
                 ENFORCE(converted->set_blend_mode(sdlpp::blend_mode::none).has_value());
+                clear_modulation(*converted);
                 enforced_blit(*converted, page, rect{0, 0, placement.dest.w, placement.dest.h},
                               point{placement.dest.x, placement.dest.y});
                 extrude_border(*converted, page, placement.dest, gutter);
@@ -309,14 +347,17 @@ namespace neutrino {
         if (indexed_like) {
             // Same palette: a straight index copy; colour-keyed pixels are skipped and
             // keep the page's key fill.
-            enforced_blit(img, pages[0], rect{0, 0, placement.dest.w, placement.dest.h},
-                          point{placement.dest.x, placement.dest.y});
+            std::optional <image> exact;
+            enforced_blit(exact_indices(img, exact), pages[0],
+                          rect{0, 0, placement.dest.w, placement.dest.h}, point{placement.dest.x, placement.dest.y});
         } else {
-            // Convert first (a colour key becomes alpha 0), then copy with blending off
-            // so partial alpha is stored as-is instead of blended onto the clear page.
+            // Convert first (a colour key becomes alpha 0), then copy with blending and
+            // modulation off, so partial alpha is stored as-is instead of blended onto the
+            // clear page, and the picture's own colours are stored, not tinted ones.
             auto converted = img.convert(format);
             ENFORCE(converted.has_value(), "Can not convert image to the atlas format");
             ENFORCE(converted->set_blend_mode(sdlpp::blend_mode::none).has_value());
+            clear_modulation(*converted);
             enforced_blit(*converted, pages[0], rect{0, 0, placement.dest.w, placement.dest.h},
                           point{placement.dest.x, placement.dest.y});
         }

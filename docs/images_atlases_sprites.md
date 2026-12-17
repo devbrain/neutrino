@@ -238,7 +238,10 @@ Rules:
   the same palette (the same refcounted SDL palette, or equal colours), else throws.
   `rgba` expands. `automatic` picks indexed when the bank qualifies, RGBA otherwise.
 - **Compositing is a blit.** Each page is first filled with the colour key (indexed) or
-  alpha 0 (RGBA), so keyed pixels stay transparent.
+  alpha 0 (RGBA), so keyed pixels stay transparent. A page stores each picture's own
+  pixels: a colour or alpha modulation or a blend mode the picture carries is how a draw
+  would put it down, and is left out, as `texture::from_image` leaves it out. Indexed pages
+  keep every index, also of two palette entries of one colour.
 - **No collision masks.** The atlas stages pixels for upload; nothing reads a mask from it,
   and the CPU atlas is dropped after upload. A game that wants pixel-perfect collision
   calls `make_bitmask(image, rect)` on its bank images and keeps the masks in its own

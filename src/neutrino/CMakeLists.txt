@@ -285,6 +285,8 @@ neutrino_subsystem(video_image DIR video/image
         palette.hh
     PRIVATE
         bitmask.cc
+        exact_copy.cc
+        exact_copy.hh
         image_bank_builder.cc
         image_builder.cc
         image_decode.hh

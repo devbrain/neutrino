@@ -1,7 +1,7 @@
 //
 // Tests for build_atlas / image_atlas: pictures follow bank positions, pixels land in their
 // placements, gutters are extruded, empty space is transparent, indexed banks stay indexed,
-// and output-format / size errors throw.
+// a picture's modulation is not stored, and output-format / size errors throw.
 //
 #include <doctest/doctest.h>
 
@@ -16,6 +16,7 @@
 #include <stdexcept>
 #include <unordered_set>
 #include <utility>
+#include <functional>
 #include <vector>
 
 using namespace neutrino;
@@ -419,6 +420,116 @@ TEST_SUITE("neutrino::build_atlas") {
         valid << a.id();
         CHECK_FALSE(valid.str().empty());
         CHECK(valid.str() != "<invalid>");
+    }
+
+    TEST_CASE("a page holds a picture's own pixels, whatever modulation the picture carries") {
+        const auto modulate = [](image& img) {
+            REQUIRE(img.set_color_mod(color{255, 0, 0, 255}).has_value());
+            REQUIRE(img.set_alpha_mod(128).has_value());
+        };
+        const color own{200, 100, 50, 255};
+
+        SUBCASE("a colour bank, the gutter too; the bank's picture keeps its modulation") {
+            image tinted = solid_rgba({3, 2}, own);
+            modulate(tinted);
+            image_bank bank;
+            bank.entries.push_back({std::move(tinted), 0});
+            const auto a = build_atlas(bank);
+            const auto r = place(a, 0);
+            const auto& pg = page(a, r.page);
+            CHECK(pixel(pg, r.dest.x, r.dest.y) == own);
+            CHECK(pixel(pg, r.dest.x + 2, r.dest.y + 1) == own);
+            CHECK(pixel(pg, r.dest.x - gutter, r.dest.y) == own);
+            CHECK(bank.entries[0].pixels.get_alpha_mod().value_or(0) == 128);
+        }
+        SUBCASE("one colour image") {
+            image tinted = solid_rgba({3, 2}, own);
+            modulate(tinted);
+            const auto a = build_atlas(tinted);
+            CHECK(pixel(page(a, 0), 0, 0) == own);
+            CHECK(pixel(page(a, 0), 2, 1) == own);
+        }
+        SUBCASE("indexed pictures keep their indices, the gutter too") {
+            const palette pal = ramp(8, 30);
+            image tinted = pattern_indexed({3, 3}, pal, std::nullopt);
+            modulate(tinted);
+            const auto check_indices = [](const image& pg, const rect& dest) {
+                REQUIRE(pg.format() == pixel_format::INDEX8);
+                for (int y = 0; y < 3; y++) {
+                    for (int x = 0; x < 3; x++) {
+                        CAPTURE(x);
+                        CAPTURE(y);
+                        CHECK(index_at(pg, dest.x + x, dest.y + y) == (x + y) % 4 + 1);
+                    }
+                }
+            };
+            image_bank bank;
+            bank.entries.push_back({pattern_indexed({2, 2}, pal, std::nullopt), 0});
+            bank.entries.push_back({std::move(tinted), 1});
+            const auto a = build_atlas(bank);
+            const auto r = place(a, 1);
+            check_indices(page(a, r.page), r.dest);
+            CHECK(index_at(page(a, r.page), r.dest.x - gutter, r.dest.y) == 1);
+
+            image one = pattern_indexed({3, 3}, pal, std::nullopt);
+            modulate(one);
+            const auto single = build_atlas(one);
+            check_indices(page(single, 0), rect{0, 0, 3, 3});
+        }
+        SUBCASE("indexed pictures keep indices of the same colour, and any palette") {
+            // Indices 3 and 7 share a colour: a copy by colour would store 7 as 3, and SDL copies
+            // by colour when the picture is modulated or blended. A palette of only white is one
+            // SDL's surface conversion refuses.
+            std::vector <std::uint8_t> twins;
+            for (int i = 0; i < 8; i++) {
+                const auto v = static_cast <std::uint8_t>(i == 7 ? 3 * 30 : i * 30);
+                twins.insert(twins.end(), {v, v, v});
+            }
+            const palette shared = load_palette(twins, palette_encoding::rgb8);
+            const palette white = load_palette(std::vector <std::uint8_t>(8 * 3, 255), palette_encoding::rgb8);
+            const std::vector <std::function <void(image&)>> ways{
+                modulate,
+                [](image& img) { REQUIRE(img.set_blend_mode(sdlpp::blend_mode::blend).has_value()); },
+                [](image& img) { REQUIRE(img.set_blend_mode(sdlpp::blend_mode::add).has_value()); },
+            };
+            for (const palette* pal : {&shared, &white})
+            for (std::size_t way = 0; way < ways.size(); ++way) {
+                CAPTURE(way);
+                auto b = indexed_image_builder({4, 2}, *pal, std::nullopt);
+                for (int x = 0; x < 4; x++) {
+                    b.set(x, 0, std::uint8_t{7});
+                    b.set(x, 1, std::uint8_t{3});
+                }
+                image tinted = std::move(b).build();
+                ways[way](tinted);
+                image_bank bank;
+                bank.entries.push_back({std::move(tinted), 0});
+                const auto a = build_atlas(bank);
+                const auto r = place(a, 0);
+                const auto& pg = page(a, r.page);
+                REQUIRE(pg.format() == pixel_format::INDEX8);
+                for (int x = 0; x < 4; x++) {
+                    CAPTURE(x);
+                    CHECK(index_at(pg, r.dest.x + x, r.dest.y) == 7);
+                    CHECK(index_at(pg, r.dest.x + x, r.dest.y + 1) == 3);
+                }
+                CHECK(index_at(pg, r.dest.x - gutter, r.dest.y) == 7);
+            }
+        }
+    }
+
+    TEST_CASE("a keyed pixel is transparent on the page, whatever alpha it had") {
+        auto b = rgba_image_builder({2, 1});
+        b.set(0, 0, color{10, 20, 30, 105}); // the key's colour, partial alpha
+        b.set(1, 0, color{40, 50, 60, 255});
+        image keyed = std::move(b).build();
+        REQUIRE(keyed.set_color_key(color{10, 20, 30, 105}).has_value());
+        image_bank bank;
+        bank.entries.push_back({std::move(keyed), 0});
+        const auto a = build_atlas(bank);
+        const auto r = place(a, 0);
+        CHECK(pixel(page(a, r.page), r.dest.x, r.dest.y).a == 0);
+        CHECK(pixel(page(a, r.page), r.dest.x + 1, r.dest.y) == color{40, 50, 60, 255});
     }
 
     TEST_CASE("a single image is a one-picture atlas") {

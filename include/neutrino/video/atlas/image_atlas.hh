@@ -36,10 +36,16 @@ namespace neutrino {
         ///        (defined in src/neutrino/video/atlas/image_atlas_access.hh).
         struct image_atlas_access;
     }
+    /// @brief Pack @p bank's pictures onto pages (docs/images_atlases_sprites.md §3.3). The pages
+    ///        hold each picture's own pixels: a colour or alpha modulation or a blend mode it
+    ///        carries is how a draw would put it down, and is left out (a draw tints with
+    ///        quad_params::tint and blends with the painter state).
     [[nodiscard]] NEUTRINO_EXPORT image_atlas build_atlas(const image_bank& bank,
                                                           std::optional <pixel_format> atlas_texture_format = {},
                                                           std::optional <dim> max_page = {});
 
+    /// @brief @p img as an atlas of one picture on one page; its modulation and blend mode are
+    ///        left out too.
     [[nodiscard]] NEUTRINO_EXPORT image_atlas build_atlas(const image& img,
                                                           std::optional <pixel_format> atlas_texture_format = {});
 
