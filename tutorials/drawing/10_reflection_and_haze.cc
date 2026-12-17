@@ -208,10 +208,10 @@ namespace {
             bool m_ripples{true};
             bool m_haze{false};
     };
-}
 
-const tutorials::tutorial tutorials::drawing_10_reflection_and_haze{
-    .part = 10,
-    .title = "Reflection and Haze",
-    .summary = "The hills reflected in the lake, ripples, and a heat haze",
-    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <reflection_scene>(); }};
+    const tutorials::registration card{{
+        .part = 10,
+        .title = "Reflection and Haze",
+        .summary = "The hills reflected in the lake, ripples, and a heat haze",
+        .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <reflection_scene>(); }}};
+}

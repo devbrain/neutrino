@@ -203,10 +203,10 @@ namespace {
             float m_time{0.0f};
             float m_boat_x{world_w / 3.0f};     // in world pixels
     };
-}
 
-const tutorials::tutorial tutorials::drawing_11_pause_overlay{
-    .part = 11,
-    .title = "A Pause Overlay",
-    .summary = "P pauses the lake: a veil, and the frozen lake on a card",
-    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <lake_scene>(); }};
+    const tutorials::registration card{{
+        .part = 11,
+        .title = "A Pause Overlay",
+        .summary = "P pauses the lake: a veil, and the frozen lake on a card",
+        .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <lake_scene>(); }}};
+}

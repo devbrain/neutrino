@@ -239,10 +239,10 @@ namespace {
             bool m_sunset_on{false};
             bool m_vignette_on{true};
     };
-}
 
-const tutorials::tutorial tutorials::drawing_07_blend_modes{
-    .part = 7,
-    .title = "Blend Modes and Trails",
-    .summary = "Firefly trails, a sunset and a vignette: blend modes",
-    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <blend_modes_scene>(); }};
+    const tutorials::registration card{{
+        .part = 7,
+        .title = "Blend Modes and Trails",
+        .summary = "Firefly trails, a sunset and a vignette: blend modes",
+        .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <blend_modes_scene>(); }}};
+}

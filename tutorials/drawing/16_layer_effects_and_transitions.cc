@@ -332,12 +332,12 @@ namespace {
     std::unique_ptr <neutrino::base_scene> make_board(std::shared_ptr <switching> s) {
         return std::make_unique <board_scene>(std::move(s));
     }
-}
 
-const tutorials::tutorial tutorials::drawing_16_layer_effects_and_transitions{
-    .part = 16,
-    .title = "Layer Effects and Transitions",
-    .summary = "A wobbling lake, a turning board, and a melt between them",
-    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> {
-        return make_lake(std::make_shared <switching>());
-    }};
+    const tutorials::registration card{{
+        .part = 16,
+        .title = "Layer Effects and Transitions",
+        .summary = "A wobbling lake, a turning board, and a melt between them",
+        .make_scene = []() -> std::unique_ptr <neutrino::base_scene> {
+            return make_lake(std::make_shared <switching>());
+        }}};
+}

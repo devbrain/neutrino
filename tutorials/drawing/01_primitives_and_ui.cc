@@ -178,10 +178,10 @@ namespace {
         float m_actor_vel_x = 0.0f;
         float m_actor_vel_y = 0.0f;
     };
-} // namespace
 
-const tutorials::tutorial tutorials::drawing_01_primitives_and_ui{
-    .part = 1,
-    .title = "Primitives & UI",
-    .summary = "A health HUD, gizmos and line styles, drawn with primitives",
-    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <primitives_demo_scene>(); }};
+    const tutorials::registration card{{
+        .part = 1,
+        .title = "Primitives & UI",
+        .summary = "A health HUD, gizmos and line styles, drawn with primitives",
+        .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <primitives_demo_scene>(); }}};
+} // namespace

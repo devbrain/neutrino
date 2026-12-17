@@ -319,7 +319,7 @@ Build and run the Part 3 executable:
 
 ```bash
 cmake --build cmake-build-debug --target neutrino_tutorial_drawing_03_camera
-./cmake-build-debug/tutorials/drawing/03_camera_and_parallax/neutrino_tutorial_drawing_03_camera
+./cmake-build-debug/bin/neutrino_tutorial_drawing_03_camera
 ```
 
 ### What You See:

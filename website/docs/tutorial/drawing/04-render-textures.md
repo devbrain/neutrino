@@ -14,7 +14,7 @@ A target texture is a picture the GPU draws into. You make it once, then draw it
 | A minimap of the land | the land drawn once at a fifth of its size into a 128 × 72 texture; drawn again when the land changes | one `draw_texture` into a corner, then the moving blips over it |
 | The sky, the hills and the ground | — | drawn every frame, straight onto the screen |
 
-The full source is `tutorials/drawing/04_render_textures/tutorial.cc`. Everything it uses is described under [Textures on the Drawing concept page](../../concepts/drawing.md#5-textures-neutrinovideotexturehh).
+The full source is `tutorials/drawing/04_render_textures.cc`. Everything it uses is described under [Textures on the Drawing concept page](../../concepts/drawing.md#5-textures-neutrinovideotexturehh).
 
 ---
 

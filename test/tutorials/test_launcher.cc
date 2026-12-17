@@ -123,6 +123,14 @@ namespace {
 }
 
 TEST_SUITE("tutorials::launcher") {
+    TEST_CASE("every tutorial's card is registered, in the order of the parts") {
+        std::vector <int> parts;
+        for (const tutorials::tutorial* t : tutorials::all()) {
+            parts.push_back(t->part);
+        }
+        CHECK(parts == std::vector <int>{1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16});
+    }
+
     TEST_CASE("each tutorial opens from the command line and runs; Escape goes back to the cards") {
         for (const tutorials::tutorial* t : tutorials::all()) {
             CAPTURE(t->part);

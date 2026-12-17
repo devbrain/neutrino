@@ -689,10 +689,10 @@ namespace {
             bool m_haze{false};
             bool m_hud_changed{true};
     };
-}
 
-const tutorials::tutorial tutorials::drawing_12_night_lake{
-    .part = 12,
-    .title = "The Night Lake",
-    .summary = "Parts 6 to 11 together in one scene",
-    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <lake_scene>(); }};
+    const tutorials::registration card{{
+        .part = 12,
+        .title = "The Night Lake",
+        .summary = "Parts 6 to 11 together in one scene",
+        .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <lake_scene>(); }}};
+}

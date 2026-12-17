@@ -15,7 +15,7 @@ Rendering in games is much more than putting a sprite on screen. Real games need
 This tutorial series teaches Neutrino's rendering architecture from the ground up through practical, working C++20 code.
 
 :::note[Parts 6–12]
-Drawing tutorials 6–12 (`tutorials/drawing/06_layers` to `12_night_lake`) show one layer technique each — declared layers, blend modes and trails, shakes and transitions, scrolling layers, reflections and haze, a pause overlay — and put them together in one scene. They have no pages yet; the [Drawing concept page](../../concepts/drawing.md#6-layers-and-the-compositor) describes what they use.
+Drawing tutorials 6–12 (`tutorials/drawing/06_layers.cc` to `12_night_lake.cc`) show one layer technique each — declared layers, blend modes and trails, shakes and transitions, scrolling layers, reflections and haze, a pause overlay — and put them together in one scene. They have no pages yet; the [Drawing concept page](../../concepts/drawing.md#6-layers-and-the-compositor) describes what they use.
 :::
 
 :::tip[Companion Concept Pages]

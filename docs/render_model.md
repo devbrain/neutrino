@@ -2861,7 +2861,7 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   scene); a layered test scene renders as specified. *Exit checked 2026-12-05* in a real
   window against the tree before RM1 (painter.md §5, RM1): unchanged but for what moves and
   for R49's translucent primitives, which blend now; the layered scene is drawing tutorial 12
-  (`tutorials/drawing/12_night_lake`).
+  (`tutorials/drawing/12_night_lake.cc`).
 - **RM2 — Producers on layers.** `world_compositor`'s slots become declared layers;
   `world_renderer`, `sprite_batch` and `texture_layer` draw on the current layer; KE and
   Luxor declare their layers; `get_renderer()` becomes hidden (tests move to an internal

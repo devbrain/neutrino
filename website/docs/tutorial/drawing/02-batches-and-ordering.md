@@ -249,7 +249,7 @@ Build and run the Part 2 executable:
 
 ```bash
 cmake --build cmake-build-debug --target neutrino_tutorial_drawing_02_batches
-./cmake-build-debug/tutorials/drawing/02_batches_and_ordering/neutrino_tutorial_drawing_02_batches
+./cmake-build-debug/bin/neutrino_tutorial_drawing_02_batches
 ```
 
 ### Controls & Observations:

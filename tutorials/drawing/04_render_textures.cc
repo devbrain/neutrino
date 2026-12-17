@@ -295,10 +295,10 @@ namespace {
             render_pos m_ship{320.0f, 200.0f};
             float m_time = 0.0f;
     };
-} // namespace
 
-const tutorials::tutorial tutorials::drawing_04_render_textures{
-    .part = 4,
-    .title = "Offscreen Render Textures",
-    .summary = "One drone drawn six times, a minimap, and restorers",
-    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <render_texture_scene>(); }};
+    const tutorials::registration card{{
+        .part = 4,
+        .title = "Offscreen Render Textures",
+        .summary = "One drone drawn six times, a minimap, and restorers",
+        .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <render_texture_scene>(); }}};
+} // namespace

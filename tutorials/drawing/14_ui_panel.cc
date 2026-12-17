@@ -38,6 +38,7 @@
 #include <neutrino/video/painter/primitives.hh>
 #include <neutrino/video/text/draw_text.hh>
 #include <neutrino/video/text/font.hh>
+#include <hash01.hh>
 #include <tutorials.hh>
 
 
@@ -95,14 +96,6 @@ namespace {
         return names[static_cast <std::size_t>(t)];
     }
 
-    /// A pseudo-random number in [0, 1) for a lattice point.
-    [[nodiscard]] float hash01(int x, int y) {
-        std::uint32_t h = static_cast <std::uint32_t>(x) * 374761393u + static_cast <std::uint32_t>(y) * 668265263u;
-        h = (h ^ (h >> 13u)) * 1274126177u;
-        h ^= h >> 16u;
-        return static_cast <float>(h >> 8u) / 16777216.0f;
-    }
-
     /// Value noise: hash01() at the lattice points, blended smoothly between them.
     [[nodiscard]] float noise(float x, float y) {
         const float fx = std::floor(x);
@@ -113,8 +106,8 @@ namespace {
         const float ty = y - fy;
         const float sx = tx * tx * (3.0f - 2.0f * tx);
         const float sy = ty * ty * (3.0f - 2.0f * ty);
-        const float top = std::lerp(hash01(x0, y0), hash01(x0 + 1, y0), sx);
-        const float bottom = std::lerp(hash01(x0, y0 + 1), hash01(x0 + 1, y0 + 1), sx);
+        const float top = std::lerp(tutorials::hash01(x0, y0), tutorials::hash01(x0 + 1, y0), sx);
+        const float bottom = std::lerp(tutorials::hash01(x0, y0 + 1), tutorials::hash01(x0 + 1, y0 + 1), sx);
         return std::lerp(top, bottom, sy);
     }
 
@@ -130,7 +123,7 @@ namespace {
             return terrain::sea;
         }
         if (height < 0.55f) {
-            return hash01(column + 101, row + 7) < 0.04f ? terrain::town : terrain::grass;
+            return tutorials::hash01(column + 101, row + 7) < 0.04f ? terrain::town : terrain::grass;
         }
         return height < 0.68f ? terrain::forest : terrain::hills;
     }
@@ -213,7 +206,7 @@ namespace {
     }
 
     [[nodiscard]] color grass_at(int x, int y) {
-        return hash01(x + 40, y + 9) < 0.12f ? color{112, 184, 76, 255} : color{78, 150, 62, 255};
+        return tutorials::hash01(x + 40, y + 9) < 0.12f ? color{112, 184, 76, 255} : color{78, 150, 62, 255};
     }
 
     /// The pictures, in terrain order, then the flag: 16 x 16 tiles and an 8 x 8 icon.
@@ -688,10 +681,10 @@ namespace {
             neutrino::global_action m_toggle_minimap{
                 "Minimap", {neutrino::key::m}, [this] { m_state.minimap = !m_state.minimap; }};
     };
-} // namespace
 
-const tutorials::tutorial tutorials::drawing_14_ui_panel{
-    .part = 14,
-    .title = "A UI Panel",
-    .summary = "A world map with a Windows 3.1-style side panel",
-    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <map_scene>(); }};
+    const tutorials::registration card{{
+        .part = 14,
+        .title = "A UI Panel",
+        .summary = "A world map with a Windows 3.1-style side panel",
+        .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <map_scene>(); }}};
+} // namespace

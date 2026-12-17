@@ -233,10 +233,10 @@ namespace {
         float m_time{0.0f};
         bool m_paused{false};
     };
-} // namespace
 
-const tutorials::tutorial tutorials::drawing_05_colors{
-    .part = 5,
-    .title = "Working with Colors",
-    .summary = "A colour lab: gradients, alpha, grey, light and ramps",
-    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <colors_scene>(); }};
+    const tutorials::registration card{{
+        .part = 5,
+        .title = "Working with Colors",
+        .summary = "A colour lab: gradients, alpha, grey, light and ramps",
+        .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <colors_scene>(); }}};
+} // namespace

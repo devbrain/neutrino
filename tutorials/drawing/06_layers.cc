@@ -216,10 +216,10 @@ namespace {
             int m_shown_speed{0};
             int m_hud_draws{0};
     };
-}
 
-const tutorials::tutorial tutorials::drawing_06_layers{
-    .part = 6,
-    .title = "Layers",
-    .summary = "A night lake in three layers, each redrawn when it must",
-    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <layers_scene>(); }};
+    const tutorials::registration card{{
+        .part = 6,
+        .title = "Layers",
+        .summary = "A night lake in three layers, each redrawn when it must",
+        .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <layers_scene>(); }}};
+}

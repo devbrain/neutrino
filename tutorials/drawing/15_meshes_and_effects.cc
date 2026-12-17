@@ -147,6 +147,7 @@
 #include <neutrino/video/text/font.hh>
 #include <neutrino/video/texture/texture.hh>
 #include <brix_board.hh>
+#include <hash01.hh>
 #include <tutorials.hh>
 
 #include <algorithm>
@@ -213,14 +214,6 @@ namespace {
     constexpr color clear{0, 0, 0, 0};
 
     // ---- pictures ------------------------------------------------------------------------
-
-    /// A number from 0 to 1 that looks random, the same for the same (x, y).
-    [[nodiscard]] float hash01(int x, int y) {
-        std::uint32_t h = static_cast <std::uint32_t>(x) * 374761393u + static_cast <std::uint32_t>(y) * 668265263u;
-        h = (h ^ (h >> 13u)) * 1274126177u;
-        h ^= h >> 16u;
-        return static_cast <float>(h >> 8u) / 16777216.0f;
-    }
 
     /// @p c with its colour, not its alpha, multiplied by @p k (0..1).
     [[nodiscard]] color darker(color c, float k) {
@@ -310,7 +303,7 @@ namespace {
         } else if (d < 0.32f) {
             c = color{140, 116, 92, 255};                           // the mountain
         } else if (d < 0.84f) {
-            c = hash01(x, y) < 0.22f ? color{36, 96, 48, 255} : color{84, 152, 70, 255};
+            c = tutorials::hash01(x, y) < 0.22f ? color{36, 96, 48, 255} : color{84, 152, 70, 255};
         } else if (d < 0.96f) {
             c = color{222, 204, 146, 255};                          // the beach
         } else if (d < 1.12f) {
@@ -720,10 +713,10 @@ namespace {
             bool m_haze_on{true};
             bool m_paused{false};
     };
-} // namespace
 
-const tutorials::tutorial tutorials::drawing_15_meshes_and_effects{
-    .part = 15,
-    .title = "Meshes and Effects",
-    .summary = "A flag, a card flip, a lens, heat haze and a turning board",
-    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <meshes_scene>(); }};
+    const tutorials::registration card{{
+        .part = 15,
+        .title = "Meshes and Effects",
+        .summary = "A flag, a card flip, a lens, heat haze and a turning board",
+        .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <meshes_scene>(); }}};
+} // namespace

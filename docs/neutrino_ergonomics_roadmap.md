@@ -97,7 +97,7 @@ flowchart TD
   * The palette keeps sdlpp's X11 values (`gray` 190, `dark_gray` 169, `green` 0,255,0), which differ from CSS. Changing them would silently alter existing output, so they are documented instead (`color.hh`, concepts/drawing.md section 1).
   * `<neutrino/neutrino.hh>` includes `color.hh` directly.
   * Tests: `test/video/test_color.cc` pins the aliases, the packing, the X11 values and the documented member behaviour (truncating `mix`, saturating `+`, alpha-preserving `*`, explicit `color` <-> `fcolor`).
-  * Docs and demo: a Colors section in concepts/drawing.md, and drawing tutorial Part 5 (`tutorials/drawing/05_colors`) with one row per operation.
+  * Docs and demo: a Colors section in concepts/drawing.md, and drawing tutorial Part 5 (`tutorials/drawing/05_colors.cc`) with one row per operation.
 
 #### 1.2 Native Input Enums & Fluent Queries
 * **Location**: `<neutrino/input/keys.hh>` and `<neutrino/input/input_snapshot.hh>`.
@@ -357,7 +357,7 @@ flowchart TD
     * KE `games/ke/assets/backdrop.cc` + `scenes/play_game_scene.cc:221` (`render_texture::create`, `blit`) -> `texture::create(..., target)`, `draw_texture`.
     * KE `games/ke/tests/enemies.cc:172` (`SDL_RenderReadPixels` screenshot) -> `capture_frame()` (+ `image` save).
     * demoscene `demos/demoscene/vga_canvas.cc` (streaming texture + raw `copy`) -> streaming `texture` + `lock()` + `draw_texture` now; replaced by `palette_canvas` in P3.5.
-    * `tutorials/drawing/04_render_textures` + `website/docs/tutorial/drawing/04-render-textures.md` + `concepts/drawing.md` §4 -> the texture API.
+    * `tutorials/drawing/04_render_textures.cc` + `website/docs/tutorial/drawing/04-render-textures.md` + `concepts/drawing.md` §4 -> the texture API.
   * Tests (raw `SDL_CreateTexture` targets + `SDL_RenderReadPixels`): `test/video/test_draw.cc`, `test_window_presentation.cc`, `world/test_world_compositor.cc`, `test/simplex/test_entry_point.cc` -> `texture` targets + `to_image()` / `capture_frame()`.
   * brix (future port), for the design check: `video/video_assets.cc` + `video/video_system.cc` (static textures, ~12 sub-rect draws, flip) -> `texture::from_image` + `draw_texture`; `game/view/game_board_painter.cc` (target begin/end, `get_texture()`) -> `bind()`; `game/view/view.cc:177` (read screen back to rotate it) -> rotate the board target directly with `draw_texture_quad`; `game/view/rotor.cc` (textured `SDL_RenderGeometry`) -> `draw_texture_quad`; `libs/gfx/*framebuffer*` -> `palette_canvas`.
 

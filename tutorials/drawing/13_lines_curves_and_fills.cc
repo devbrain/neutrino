@@ -474,10 +474,10 @@ namespace {
             std::optional <std::size_t> m_dragged;
             float m_time{0.0f};
     };
-} // namespace
 
-const tutorials::tutorial tutorials::drawing_13_lines_curves_and_fills{
-    .part = 13,
-    .title = "Lines, Curves and Fills",
-    .summary = "Lasers, a cursor, polygon gems and a Bezier beam",
-    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <lines_scene>(); }};
+    const tutorials::registration card{{
+        .part = 13,
+        .title = "Lines, Curves and Fills",
+        .summary = "Lasers, a cursor, polygon gems and a Bezier beam",
+        .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <lines_scene>(); }}};
+} // namespace

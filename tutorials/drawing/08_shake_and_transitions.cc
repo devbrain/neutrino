@@ -245,10 +245,10 @@ namespace {
             float m_transition{-1.0f};         // seconds into a transition; < 0: none
             bool m_spin{false};                // the transition is a spin, not a TV off
     };
-}
 
-const tutorials::tutorial tutorials::drawing_08_shake_and_transitions{
-    .part = 8,
-    .title = "Shake and Transitions",
-    .summary = "A hit that shakes the picture, a TV off, a spin",
-    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <shake_scene>(); }};
+    const tutorials::registration card{{
+        .part = 8,
+        .title = "Shake and Transitions",
+        .summary = "A hit that shakes the picture, a TV off, a spin",
+        .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <shake_scene>(); }}};
+}

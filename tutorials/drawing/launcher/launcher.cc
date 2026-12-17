@@ -17,9 +17,10 @@
 #include <neutrino/video/text/font.hh>
 
 #include <algorithm>
-#include <array>
 #include <iostream>
+#include <iterator>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -53,23 +54,25 @@ namespace {
     constexpr color title_text{236, 236, 236, 255};
     constexpr color summary_text{150, 160, 178, 255};
 
-    /// The tutorials, in the order of their cards: a row of four after another.
-    constexpr std::array <const tutorials::tutorial*, 14> cards{
-        &tutorials::drawing_01_primitives_and_ui,
-        &tutorials::drawing_04_render_textures,
-        &tutorials::drawing_05_colors,
-        &tutorials::drawing_06_layers,
-        &tutorials::drawing_07_blend_modes,
-        &tutorials::drawing_08_shake_and_transitions,
-        &tutorials::drawing_09_scrolling_layers,
-        &tutorials::drawing_10_reflection_and_haze,
-        &tutorials::drawing_11_pause_overlay,
-        &tutorials::drawing_12_night_lake,
-        &tutorials::drawing_13_lines_curves_and_fills,
-        &tutorials::drawing_14_ui_panel,
-        &tutorials::drawing_15_meshes_and_effects,
-        &tutorials::drawing_16_layer_effects_and_transitions,
-    };
+    /// The tutorials registered so far, in the order the program's static initialisation met
+    /// them: no order between files. A function's static, so it is there for the first.
+    [[nodiscard]] std::vector <const tutorials::tutorial*>& registered() {
+        static std::vector <const tutorials::tutorial*> list;
+        return list;
+    }
+
+    /// The registered tutorials, sorted by part. @throws std::logic_error for two with one part.
+    [[nodiscard]] std::vector <const tutorials::tutorial*> sorted_by_part() {
+        std::vector <const tutorials::tutorial*> sorted = registered();
+        std::ranges::sort(sorted, {}, &tutorials::tutorial::part);
+        const auto same = std::ranges::adjacent_find(sorted, {}, &tutorials::tutorial::part);
+        if (same != sorted.end()) {
+            throw std::logic_error("tutorials \"" + std::string((*same)->title) + "\" and \""
+                                   + std::string((*std::next(same))->title) + "\" are both part "
+                                   + std::to_string((*same)->part));
+        }
+        return sorted;
+    }
 
     /// The colours Nuklear's style is built from: Nuklear's dark ones, on the launcher's
     /// background.
@@ -113,16 +116,16 @@ namespace {
                         const nkx::style_override no_bar_across(style.window.scrollbar_size.y, 0.0f);
                         nkx_group(ctx, cards_group) {
                             shown = nkx::content_region(ctx);
-                            for (int row = 0; row * columns < static_cast <int>(cards.size()); ++row) {
+                            for (int row = 0; row * columns < static_cast <int>(tutorials::all().size()); ++row) {
                                 nkx_row(ctx, card_height, columns) {
                                     for (int column = 0; column < columns; ++column) {
                                         const int index = row * columns + column;
-                                        if (index >= static_cast <int>(cards.size())) {
+                                        if (index >= static_cast <int>(tutorials::all().size())) {
                                             nkx::spacing(ctx);
                                             continue;
                                         }
                                         if (card(ui, index, focused)) {
-                                            m_opened = cards[static_cast <std::size_t>(index)];
+                                            m_opened = tutorials::all()[static_cast <std::size_t>(index)];
                                         }
                                     }
                                 }
@@ -173,7 +176,7 @@ namespace {
             /// One card; true when it is opened: clicked, or Enter while it has the focus.
             /// @p focused is set to it while it has the focus.
             bool card(neutrino::ui_frame& ui, int index, std::optional <focused_card>& focused) {
-                const tutorials::tutorial& t = *cards[static_cast <std::size_t>(index)];
+                const tutorials::tutorial& t = *tutorials::all()[static_cast <std::size_t>(index)];
                 const nkx::context_ref ctx = ui;
                 const nkx::custom_widget_result w = nkx::custom_widget(ctx);
                 const nkx::ui::focus_result focus = nkx::ui::focusable(ui, nkx::id{index}, w.bounds);
@@ -234,7 +237,7 @@ namespace {
             /// above a shorter last row goes to its last card. True when one of the keys was
             /// pressed, whether or not the focus moved.
             bool move_focus(neutrino::ui_frame& ui, std::optional <int> focused) const {
-                const int last = static_cast <int>(cards.size()) - 1;
+                const int last = static_cast <int>(tutorials::all().size()) - 1;
                 if (!focused) {
                     nkx::ui::set_focus(ui, nkx::id{0});
                     return false;
@@ -314,14 +317,14 @@ namespace {
             return nullptr;
         }
         if (arguments.size() == 1) {
-            for (const tutorials::tutorial* t : cards) {
+            for (const tutorials::tutorial* t : tutorials::all()) {
                 if (arguments.front() == std::to_string(t->part)) {
                     return t;
                 }
             }
         }
         std::cerr << "usage: neutrino_tutorials [part]; the parts are";
-        for (const tutorials::tutorial* t : cards) {
+        for (const tutorials::tutorial* t : tutorials::all()) {
             std::cerr << ' ' << t->part;
         }
         std::cerr << '\n';
@@ -341,7 +344,13 @@ namespace {
 }
 
 namespace tutorials {
+    registration::registration(const tutorial& t)
+        : m_tutorial(t) {
+        registered().push_back(&m_tutorial);
+    }
+
     std::span <const tutorial* const> all() {
+        static const std::vector <const tutorial*> cards = sorted_by_part();
         return cards;
     }
 

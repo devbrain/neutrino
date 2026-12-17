@@ -16,7 +16,7 @@ A flat picture is drawn as two triangles. Lay a grid over it instead and move th
 | Heat haze | The air over a desert road shimmers | `wave_horizontal` on part of a layer, in a compositor |
 | A board | A brix-style board drawn once, then drawn every frame through an effect | `compose()`, `rotate_3d`, the skews, `perspective`, `pinch_punch`, `wave_vertical` |
 
-The full source is `tutorials/drawing/15_meshes_and_effects/tutorial.cc`. Everything it uses is listed under [Meshes on the Drawing concept page](../../concepts/drawing.md#meshes-neutrinovideopainterdraw_meshhh).
+The full source is `tutorials/drawing/15_meshes_and_effects.cc`. Everything it uses is listed under [Meshes on the Drawing concept page](../../concepts/drawing.md#meshes-neutrinovideopainterdraw_meshhh).
 
 ---
 
@@ -158,7 +158,7 @@ void draw_haze(neutrino::composition& c) const {
 
 `.source` picks the band out of the texture, in the texture's own pixels. The layer has a size of its own, 292 × 128, and the compositor draws it at that size, so one of its pixels is one render unit. The grid is one cell across and one pixel high per row, and `wave_horizontal` moves each row sideways: 1.5 units, 6 waves down the band, running at 1.5 waves a second (`m_haze.advance(dt)`). A row moved away from an edge of the picture leaves a gap, and the desert drawn whole underneath fills it. The clip keeps a row moved the other way inside the picture. H turns the haze off.
 
-Part 10 (`tutorials/drawing/10_reflection_and_haze`) made the same haze from strips 2 render units high, each shifted a whole unit. A mesh shifts each row by a fraction and blends between rows, so the shimmer is smooth.
+Part 10 (`tutorials/drawing/10_reflection_and_haze.cc`) made the same haze from strips 2 render units high, each shifted a whole unit. A mesh shifts each row by a fraction and blends between rows, so the shimmer is smooth.
 
 ### Step 5: A board drawn once, turned every frame
 

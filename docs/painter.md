@@ -2644,7 +2644,7 @@ and now, and the two compared pixel by pixel:
   at 160/255 over the sky, lands within 1 of the blend formula;
 - broken before, working now: tutorial 02 (black in 245dd12).
 
-The layered test scene is drawing tutorial 12, `tutorials/drawing/12_night_lake`, whose parts
+The layered test scene is drawing tutorial 12, `tutorials/drawing/12_night_lake.cc`, whose parts
 drawing tutorials 06–11 show one at a time: on-demand scenery that
 its compositor scrolls at three speeds and wraps, a 320×180 world layer under a
 full-resolution on-demand HUD, an `add` layer of trails faded instead of cleared, a `mod`
@@ -2765,7 +2765,7 @@ on its own:
    cursor as one `draw_rect`; a Bézier and a filled polygon. The page opens with the theory
    (triangles and the fill rule, strips, ends and corners, flattening), its mechanics and the
    engine side. Checked in a real window. *Done (2026-12-09), checked in a real window:*
-   `tutorials/drawing/13_lines_curves_and_fills` and its page
+   `tutorials/drawing/13_lines_curves_and_fills.cc` and its page
    (`website/docs/tutorial/drawing/13-lines-curves-and-fills.md`, five diagrams computed from
    the geometry), and the reference on the Drawing concept page (§2: wide lines, curves,
    fills, triangles). Each laser is brix's five alphas, each given twice so it holds over its
@@ -2820,7 +2820,7 @@ R60). Steps, each green and committed on its own:
    waving flag, a card flip with shading, a lens made with `per_corner`, heat haze over part
    of a layer in a compositor, a brix-style board made with `compose()` and turned with
    `rotate_3d`. Checked in a real window.
-   *Done (2026-12-15):* `tutorials/drawing/15_meshes_and_effects`, the page
+   *Done (2026-12-15):* `tutorials/drawing/15_meshes_and_effects.cc`, the page
    `website/docs/tutorial/drawing/15-meshes-and-effects.md` and a Meshes section on the
    Drawing concept page. The board also goes through the skews, `perspective`, `pinch_punch`
    and `wave_vertical`; G draws every mesh's grid with one more effect. The launcher's 13
@@ -2982,7 +2982,7 @@ and committed on its own:
    the wipe and the slide. Each melt is given a new seed, a counter shown on the HUD, as a
    game passes its own. Tutorial 15's board drawing moves to `tutorials/drawing/common`,
    shared by 15 and 16.
-   *Done (2026-12-16):* `tutorials/drawing/16_layer_effects_and_transitions`, the launcher's
+   *Done (2026-12-16):* `tutorials/drawing/16_layer_effects_and_transitions.cc`, the launcher's
    fourteenth card, and its page (`website/docs/tutorial/drawing/16-layer-effects-and-transitions.md`),
    with a section on layer effects on the Drawing concept page and one on transitions on the
    Scenes page. The board drawing is `tutorials/drawing/common/brix_board.hh`; drawn through
@@ -3113,7 +3113,7 @@ changes (R59's concepts) come first.
 *Status 2026-12-10:* built behind the CMake option `NEUTRINO_NEUTRINO_ENABLE_UI` (code
 tests `NEUTRINO_WITH_UI` from `<neutrino/neutrino_config.h>`; the design above names the
 macro), with its headless tests (`test/ui/test_ui.cc`) and drawing tutorial 14
-(`tutorials/drawing/14_ui_panel`, page `website/docs/tutorial/drawing/14-ui-panel.md`), run
+(`tutorials/drawing/14_ui_panel.cc`, page `website/docs/tutorial/drawing/14-ui-panel.md`), run
 headless with scripted input. *Met 2026-12-11: RM8 is done,* tutorial 14 checked in a real
 window. What the implementation settles (where the frame is built and ended, which UIs take
 input, a text field's keys, images drawn with `draw_geometry` rather than `draw_picture`,

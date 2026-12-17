@@ -214,10 +214,10 @@ namespace {
             float m_sailed{0.0f};                       // render units
             float m_speed{60.0f};                       // render units per second
     };
-}
 
-const tutorials::tutorial tutorials::drawing_09_scrolling_layers{
-    .part = 9,
-    .title = "Scrolling Layers",
-    .summary = "Mountains and hills scrolling at speeds of their own",
-    .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <scrolling_scene>(); }};
+    const tutorials::registration card{{
+        .part = 9,
+        .title = "Scrolling Layers",
+        .summary = "Mountains and hills scrolling at speeds of their own",
+        .make_scene = []() -> std::unique_ptr <neutrino::base_scene> { return std::make_unique <scrolling_scene>(); }}};
+}

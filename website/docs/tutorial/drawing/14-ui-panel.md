@@ -18,7 +18,7 @@ A strategy game needs a map you scroll and a panel beside it: a minimap, buttons
 | The name field | Its keys are the field's, Escape and M included | `nkx::edit`, global actions |
 | Info | A window `render()` adds inline | `WITH_UI` |
 
-The full source is `tutorials/drawing/14_ui_panel/tutorial.cc`. The UI is built into neutrino with the CMake option `NEUTRINO_NEUTRINO_ENABLE_UI`, which is on by default. The toolkit is [lib_nuklearpp](https://github.com/devbrain/lib_nuklearpp), a C++ wrapper of [Nuklear](https://github.com/Immediate-Mode-UI/Nuklear).
+The full source is `tutorials/drawing/14_ui_panel.cc`. The UI is built into neutrino with the CMake option `NEUTRINO_NEUTRINO_ENABLE_UI`, which is on by default. The toolkit is [lib_nuklearpp](https://github.com/devbrain/lib_nuklearpp), a C++ wrapper of [Nuklear](https://github.com/Immediate-Mode-UI/Nuklear).
 
 ---
 

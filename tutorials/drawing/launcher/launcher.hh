@@ -13,7 +13,8 @@
 #include <span>
 
 namespace tutorials {
-    /// The tutorials the launcher shows, in the order of their cards.
+    /// @brief The tutorials registered (tutorials::registration), in the order of their cards:
+    ///        by part. @throws std::logic_error for two tutorials with one part.
     [[nodiscard]] std::span <const tutorial* const> all();
 
     /// @brief The tutorials' launcher: a card for each tutorial. A click or Enter on a card opens
