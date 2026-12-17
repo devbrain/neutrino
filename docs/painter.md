@@ -3018,10 +3018,11 @@ and committed on its own:
    `scene/builtin_transitions.hh` to `scene/transition_math.hh`; `scene/transition.hh`
    keeps the type. The engine tests pass on the software renderer (1416 cases), in the
    debug, release, shared-library and no-UI builds; the layer-effect, mesh and transition
-   tests pass on OpenGL. The check in a real window is the user's.
+   tests pass on OpenGL. Checked in a real window (2026-12-17), with the launcher after the
+   tutorials' restructure.
 
 *Exit:* brix-style board rotation with no readback; a Doom-style melt between two scenes;
-drawing tutorial 16.
+drawing tutorial 16. *Done 2026-12-17.*
 
 ### RM6 — Atlas lifetime and device reset
 

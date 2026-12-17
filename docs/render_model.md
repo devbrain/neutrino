@@ -2886,7 +2886,7 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   style; O3 closed with no new API; transitions as values given to push, replace and pop,
   drawn by the engine over the held new scene with the window's last frame; melt,
   crossfade, fade through a colour, wipe and slide built in; the exit adds drawing
-  tutorial 16.
+  tutorial 16. *Done 2026-12-17* (painter.md RM5), checked in a real window.
 - **RM6 — Atlas lifetime and device reset.** Handlers for the three render events; the
   events call the texture allocator's `on_targets_reset()` / `on_device_reset()`, so
   on-demand layers and canvases need a redraw; atlases rebuilt by their producers and game
