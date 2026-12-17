@@ -129,10 +129,12 @@ namespace neutrino {
             if (!picture.atlas.valid()) {
                 return; // no picture
             }
-            const auto [page, place] = require_texture_registry().get(picture.atlas, picture.picture_idx);
-            if (t.none() || !target_draws()) {
-                return;
+            const auto found = require_texture_registry().picture(picture.atlas, picture.picture_idx);
+            if (!found.page || t.none() || !target_draws()) {
+                return; // an empty picture, or nothing to draw it with
             }
+            const texture& page = *found.page;
+            const rect& place = found.where.place;
             const dim page_size = page.size();
             const float page_w = static_cast <float>(page_size.width);
             const float page_h = static_cast <float>(page_size.height);

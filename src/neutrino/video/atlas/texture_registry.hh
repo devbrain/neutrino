@@ -35,7 +35,7 @@ namespace neutrino {
 
     /// @brief A picture of a registered atlas as the draw calls need it: its page too.
     struct registered_picture {
-        const texture& page; ///< the page texture it lies on
+        const texture* page; ///< the page texture it lies on; null for an empty picture, which draws nothing
         picture_place where; ///< its rect on @ref page, and its pivot
     };
 
@@ -119,8 +119,9 @@ namespace neutrino {
             [[nodiscard]] std::size_t picture_count(atlas_id idx) const;
 
             /// @brief Picture @p picture_idx of atlas @p idx: its page, its rect there, its pivot.
-            ///        ENFORCE: the atlas is registered, the index is in range and the picture
-            ///        lies on a page.
+            ///        An empty picture has no page: it draws nothing, and an atlas of only empty
+            ///        pictures has no pages. ENFORCE: the atlas is registered and the index is
+            ///        in range.
             [[nodiscard]] registered_picture picture(atlas_id idx, std::size_t picture_idx) const;
             /// @brief Where picture @p picture_idx of atlas @p idx lies, and its pivot; an empty
             ///        picture of an atlas with no pages has one too. ENFORCE: the atlas is

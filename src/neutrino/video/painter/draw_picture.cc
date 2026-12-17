@@ -30,11 +30,15 @@ namespace neutrino {
             local_point pivot;
         };
 
-        // ENFORCE (the registry's): the atlas is registered and the index is in range.
-        [[nodiscard]] resolved_picture resolve_picture(atlas_address picture) {
+        // ENFORCE (the registry's): the atlas is registered and the index is in range. nullopt
+        // for an empty picture, which draws nothing.
+        [[nodiscard]] std::optional <resolved_picture> resolve_picture(atlas_address picture) {
             const auto found = require_texture_registry().picture(picture.atlas, picture.picture_idx);
+            if (!found.page) {
+                return std::nullopt;
+            }
             const fpoint own = found.where.pivot_point();
-            return {{found.page, found.where.place}, {own.x, own.y}};
+            return resolved_picture{{*found.page, found.where.place}, {own.x, own.y}};
         }
 
         void check_picture_args(const quad_params& params) {
@@ -259,12 +263,15 @@ namespace neutrino {
                 return; // no picture
             }
             const auto resolved = resolve_picture(picture);
-            const auto part = cropped(resolved.whole.src, params.crop);
+            if (!resolved) {
+                return; // an empty picture
+            }
+            const auto part = cropped(resolved->whole.src, params.crop);
             if (!part || !target_draws()) {
                 return;
             }
-            blend_source(resolved.whole.page);
-            DRAW_CHECK(draw_picture_at(resolved, *part, position, params));
+            blend_source(resolved->whole.page);
+            DRAW_CHECK(draw_picture_at(*resolved, *part, position, params));
         }
 
         void draw_picture(const render_rect& dst, atlas_address picture, fit_mode how, const quad_params& params) {
@@ -276,12 +283,15 @@ namespace neutrino {
                 return; // no picture, or nowhere to draw it
             }
             const auto resolved = resolve_picture(picture);
-            const auto part = cropped(resolved.whole.src, params.crop);
+            if (!resolved) {
+                return; // an empty picture
+            }
+            const auto part = cropped(resolved->whole.src, params.crop);
             if (!part || !target_draws()) {
                 return;
             }
-            blend_source(resolved.whole.page);
-            DRAW_CHECK(draw_picture_in(resolved, *part, dst, how, params));
+            blend_source(resolved->whole.page);
+            DRAW_CHECK(draw_picture_in(*resolved, *part, dst, how, params));
         }
     }
 

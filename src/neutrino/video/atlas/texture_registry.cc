@@ -264,8 +264,11 @@ namespace neutrino {
     registered_picture texture_registry::picture(atlas_id idx, std::size_t picture_idx) const {
         auto itr = m_atlas.find(idx);
         ENFORCE(itr != m_atlas.end(), "Atlas with id", idx, "does not exist");
-        const auto [page, place] = itr->second.get(picture_idx);
-        return {page, {place, itr->second.place(picture_idx).pivot}};
+        const picture_place where = itr->second.place(picture_idx);
+        if (where.place.w <= 0 || where.place.h <= 0) {
+            return {nullptr, where}; // nothing to draw, and an atlas of only empty pictures has no pages
+        }
+        return {&itr->second.get(picture_idx).first, where};
     }
 
     picture_place texture_registry::place(atlas_id idx, std::size_t picture_idx) const {

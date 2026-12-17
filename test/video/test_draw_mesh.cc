@@ -749,6 +749,26 @@ TEST_SUITE("neutrino::video::draw_mesh") {
             CHECK_THROWS(draw_mesh(rect{0, 0, 8, 8}, source, {}, {.source = rect{0, 1, 4, 2}}));
             CHECK_NOTHROW(draw_mesh(rect{0, 0, 8, 8}, source, {}, {.source = rect{0, 0, 4, 2}}));
         }
+        SUBCASE("an empty picture draws nothing, in an atlas of pages or of none; a part of it is not inside it") {
+            image_bank only_empty;
+            only_empty.entries.push_back({image{}, 0});
+            const atlas no_pages = atlas::create(build_atlas(only_empty));
+            image_bank mixed;
+            mixed.entries.push_back({picture_image({2, 2}), 0});
+            mixed.entries.push_back({image{}, 1});
+            const atlas paged = atlas::create(build_atlas(mixed), atlas_texture_format::rgba, texture_filter::nearest);
+            const target fresh;
+            int calls = 0;
+            const mesh_effect count = [&](mesh_grid&) { ++calls; };
+            for (const atlas_address& a : {no_pages.address(0), paged.address(1)}) {
+                CHECK_NOTHROW(draw_mesh(rect{0, 0, 8, 8}, a, {}));
+                CHECK_NOTHROW(draw_mesh(rect{0, 0, 8, 8}, a, {count}));
+                CHECK_THROWS_WITH(draw_mesh(rect{0, 0, 8, 8}, a, {}, {.source = rect{0, 0, 1, 1}}),
+                                  doctest::Contains("not inside"));
+            }
+            CHECK(calls == 0);
+            CHECK(blank(fresh.frame()));
+        }
         SUBCASE("an atlas that is not registered, or an index out of range") {
             const image_atlas unregistered = build_atlas(picture_image({2, 2}));
             CHECK_THROWS(draw_mesh(rect{0, 0, 8, 8}, unregistered.address(0), {}));

@@ -396,8 +396,13 @@ namespace neutrino {
             if (!picture.atlas.valid() || !has_area(dst)) {
                 return; // no picture, or nowhere to draw it
             }
-            auto [page, place] = require_texture_registry().get(picture.atlas, picture.picture_idx);
-            const rect part = shown_part(params.source, dim{place.w, place.h});
+            const auto found = require_texture_registry().picture(picture.atlas, picture.picture_idx);
+            const rect& place = found.where.place;
+            const rect part = shown_part(params.source, dim{place.w, place.h}); // none is inside an empty picture
+            if (!found.page) {
+                return; // an empty picture
+            }
+            const texture& page = *found.page;
             if (effects.empty()) {
                 // One quad: the part's copy, as draw_picture stretches a picture.
                 draw_texture(page, dst, {.src = rect{place.x + part.x, place.y + part.y, part.w, part.h},

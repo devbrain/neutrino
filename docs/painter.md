@@ -909,7 +909,8 @@ Placement rules — the sprite path's in `sprite/draw_sprite.cc`, kept, and shar
 - `crop` takes pixels off the picture's own edges, before the flip, and leaves the rest
   where it would have been drawn; a crop that leaves nothing draws nothing. A picture
   sliding in is a crop plus the inset added to the point.
-- An invalid address (an `atlas_id` never minted) draws nothing; an atlas that is not
+- An invalid address (an `atlas_id` never minted) draws nothing, and so does an empty
+  picture (an atlas of only empty ones has no pages); an atlas that is not
   registered, an index out of range, a non-positive or non-finite scale, a non-finite
   rotation or pivot, a negative inset or an unknown `fit_mode` fail ENFORCE. A rectangle with no area
   draws nothing.
@@ -1020,8 +1021,8 @@ void draw_geometry(std::span<const vertex> vertices, std::span<const int> indice
   draw colour is not read.
 - **An atlas picture:** uv 0..1 spans the picture, wherever its atlas put it; its page and
   placement are resolved at the call. A uv outside 0..1 fails ENFORCE: it would show the
-  picture's neighbours on the page. An invalid address draws nothing; an unknown atlas or
-  index fails ENFORCE, as in §2.13.
+  picture's neighbours on the page. An invalid address or an empty picture draws nothing;
+  an unknown atlas or index fails ENFORCE, as in §2.13.
 - **A texture** — a layer's, a canvas, one of the game's own: uv 0..1 spans the whole
   texture. `clamp` holds the edge texels beyond it, `repeat` tiles it. A renderer that cannot
   wrap a texture whose width or height is not a power of two (SDL's `texture_wrapping`
@@ -1274,7 +1275,8 @@ One call:
   fractional `dst` without snapping, the copy and the triangles of a mesh with effects can
   end a pixel apart at the right and bottom: the copy cuts its position and size to whole
   pixels apart, the triangles each corner.
-- An invalid picture address and a `dst` with no area draw nothing and call no effect.
+- An invalid picture address, an empty picture and a `dst` with no area draw nothing and
+  call no effect; a `source` part given for an empty picture is not inside it.
   ENFORCE: no scene current; a rectangle that is not finite, or whose far edges are not; a
   grid below 1 or above 256 either way; an empty effect; an unknown `wrap` (a texture's);
   an unregistered atlas or an index out of range; a `source` part outside the source or

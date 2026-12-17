@@ -27,8 +27,8 @@
 namespace neutrino {
     // A picture is one entry of a registered atlas, named by its atlas_address. draw_picture()
     // places it at a point or fits it into a rectangle. An invalid address (an atlas_id that was
-    // never minted) is "no picture" and draws nothing; an atlas that is not registered, or a
-    // picture index out of range, fails ENFORCE.
+    // never minted) is "no picture" and draws nothing, and so does an empty picture; an atlas
+    // that is not registered, or a picture index out of range, fails ENFORCE.
 
     /// @brief How draw_picture() fits a picture into its destination rectangle.
     enum class fit_mode : std::uint8_t {

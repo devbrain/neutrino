@@ -424,6 +424,20 @@ TEST_SUITE("neutrino::video::draw_geometry") {
             });
             CHECK(lit_box(frame, rect{0, 0, 0, 0}));
         }
+        SUBCASE("an empty picture draws nothing, in an atlas of pages or of none") {
+            image_bank only_empty;
+            only_empty.entries.push_back({image{}, 0});
+            const atlas no_pages = atlas::create(build_atlas(only_empty));
+            image_bank mixed;
+            mixed.entries.push_back({picture_image({2, 2}), 0});
+            mixed.entries.push_back({image{}, 1});
+            const atlas paged = atlas::create(build_atlas(mixed), atlas_texture_format::rgba, texture_filter::nearest);
+            const image frame = drawn([&] {
+                CHECK_NOTHROW(draw_geometry(q, quad_indices, no_pages.address(0)));
+                CHECK_NOTHROW(draw_geometry(q, quad_indices, paged.address(1)));
+            });
+            CHECK(lit_box(frame, rect{0, 0, 0, 0}));
+        }
         SUBCASE("indices given and none of them draw nothing, whatever the vertices") {
             // Four vertices: taken in threes they would fail, six would draw two triangles.
             const std::array <vertex, 4> four = q;

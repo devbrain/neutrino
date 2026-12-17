@@ -691,6 +691,29 @@ TEST_SUITE("neutrino::video::draw_picture") {
             });
             CHECK(lit_count(frame) == 0);
         }
+        SUBCASE("an empty picture draws nothing, in an atlas of pages or of none") {
+            image_bank only_empty;
+            only_empty.entries.push_back({image{}, 0});
+            const atlas no_pages = atlas::create(build_atlas(only_empty));
+            image_bank mixed;
+            mixed.entries.push_back({picture_image({2, 2}), 0});
+            mixed.entries.push_back({image{}, 1});
+            const atlas paged = atlas::create(build_atlas(mixed), atlas_texture_format::rgba, texture_filter::nearest);
+            const image frame = drawn([&] {
+                for (const atlas_address& a : {no_pages.address(0), paged.address(1)}) {
+                    CHECK_NOTHROW(draw_picture(point{8, 8}, a));
+                    CHECK_NOTHROW(draw_picture(point{8, 8}, a, {.scale = 3.0f, .flip = flip_mode::diagonal,
+                                                                 .rotation_degrees = 30.0f}));
+                    CHECK_NOTHROW(draw_picture(rect{8, 8, 4, 4}, a));
+                    CHECK_NOTHROW(draw_picture(rect{8, 8, 4, 4}, a, fit_mode::aspect));
+                    CHECK_NOTHROW(draw_picture(rect{8, 8, 4, 4}, a, fit_mode::centre));
+                }
+            });
+            CHECK(lit_count(frame) == 0);
+            // Its arguments are still checked.
+            CHECK_THROWS_WITH(draw_picture(point{8, 8}, no_pages.address(0), {.scale = 0.0f}),
+                              doctest::Contains("scale"));
+        }
         SUBCASE("an atlas that is not registered, or an index out of range, fails") {
             const image_atlas unregistered = build_atlas(picture_image({2, 2}));
             CHECK_THROWS(draw_picture(point{8, 8}, unregistered.address(0)));

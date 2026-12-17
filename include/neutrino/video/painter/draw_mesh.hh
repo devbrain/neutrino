@@ -137,8 +137,8 @@ namespace neutrino {
      * it first). With no effects the picture, or its part, is one copy, as draw_picture()
      * stretches it.
      *
-     * An invalid address (an atlas_id never minted) and a @p dst with no area draw nothing and
-     * call no effect.
+     * An invalid address (an atlas_id never minted), an empty picture and a @p dst with no area
+     * draw nothing and call no effect.
      * @throws when no scene is current, @p dst or its far edges are not finite, the grid is below 1 or above 256
      *         either way, an effect is empty, the atlas is not registered or the index is out of
      *         range, @c params.source is not inside the picture or has no area, or a corner is not

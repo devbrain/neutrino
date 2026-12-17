@@ -76,7 +76,8 @@ namespace neutrino {
      *        registered atlas: uv 0..1 spans the picture, wherever its atlas put it. Each
      *        vertex's colour multiplies it.
      *
-     * An invalid address (an atlas_id never minted) is "no picture" and draws nothing.
+     * An invalid address (an atlas_id never minted) is "no picture" and draws nothing, and so
+     * does an empty picture.
      * @throws as the untextured form, and when a uv is outside 0..1 (it would show the picture's
      *         neighbours on its page), the atlas is not registered or the index is out of range.
      */
