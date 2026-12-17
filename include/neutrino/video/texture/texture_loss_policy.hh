@@ -18,7 +18,7 @@ namespace neutrino {
      *        render targets have lost their contents. Set once, in application_config.
      *
      * Every texture is recreated in place and refilled by what its owner gave when making it:
-     * an atlas by the producer given to register_atlas(), a fixed texture by the one given to
+     * an atlas by the producer given to atlas::create(), a fixed texture by the one given to
      * texture::from_image(), a target or streaming texture by its restorer
      * (texture::on_lost()). A streaming texture without a restorer stays empty: its owner
      * refills it every frame. A texture that cannot be refilled is lost, and a lost texture

@@ -871,7 +871,7 @@ sprite layer's words.
 // top_left, top_centre, top_right, centre_left, centre, centre_right, bottom_left,
 // bottom_centre, bottom_right
 struct quad_params {
-    std::optional<anchor> pivot{};           // unset: the picture's own (top-left until D9)
+    std::optional<anchor> pivot{};           // unset: the picture's own (image_bank_builder::add; top-left by default)
     float     scale{1.0f};
     flip_mode flip{};
     float     rotation_degrees{0.0f};
@@ -889,8 +889,8 @@ Placement rules — the sprite path's in `sprite/draw_sprite.cc`, kept, and shar
 
 - The picture is held by its **pivot**: a point of the whole picture, before crop, flip,
   scale and rotation, as a fraction of its size or in its own pixels, possibly outside it.
-  Unset, it is the picture's own pivot: the top-left until pictures carry one (sprite plan
-  D9).
+  Unset, it is the picture's own pivot, given with it to `image_bank_builder::add` or set on
+  its `image_bank::entry` (top-left by default; §2.20).
 - At a point, the pivot lands on `position`, snapped to whole pixels. In a rectangle,
   `fit_mode` places the picture and the pivot is where that puts it: `stretch` fills the rectangle;
   `aspect` takes the largest size inside with the proportions kept, centred; `centre` keeps
@@ -1592,6 +1592,10 @@ picture_properties p = get_picture_properties(sheet.address(3));   // rect {0, 0
 - **An image carries a pivot** (S3), given to `image_bank_builder::add` with the image,
   top-left by default. `draw_picture` and `draw_sprite` hold an image by it when
   `quad_params::pivot` is unset (§2.13).
+- **A sheet image is cut into a bank** (S5): `slice_image(sheet, rects, pivot)` and
+  `slice_grid(sheet, grid_params{cell, margin, spacing, count}, pivot)` return an
+  `image_bank`, picture *i* with id *i* and the one pivot given. The grid is counted as Tiled
+  counts a tileset's: the margin before the first cell only.
 
 **Sprites** (`video/sprite/`):
 
@@ -2436,7 +2440,7 @@ to rebuild it, when it is made:
 | Texture | Restored by |
 |---|---|
 | layer targets, scene canvases | the texture allocator: cleared, marked for redraw; an on-demand layer's owner draws it again when `needs_redraw()` says so |
-| a registered atlas | its **producer**, `std::function<image_atlas()>` given to `register_atlas`, which rebuilds the CPU atlas; under `cpu_images`, the CPU pages the registry kept |
+| an uploaded atlas | its **producer**, `std::function<image_atlas()>` given to `atlas::create`, which rebuilds the CPU atlas; under `cpu_images`, the CPU pages the registry kept |
 | a `fixed` texture | its producer, `std::function<image()>` given to `from_image`; under `cpu_images`, the image it was made from; an adopted one (`adopt`) is lost: there is no image |
 | a `target` texture | its restorer, `on_lost(std::function<void(texture&)>)`, called with the texture recreated empty |
 | a `streaming` texture | its restorer if it has one; without one it stays empty: its owner refills it every frame |
@@ -2475,7 +2479,7 @@ to rebuild it, when it is made:
 - **A lost texture ends the application.** The handler throws; SDL stops the application
   with `SDL_APP_FAILURE` after an orderly shutdown (`teardown()`, destructors). The message
   names each lost texture and where it was made: the factories (`texture::create`,
-  `from_image`, `adopt`, `register_atlas`) record their caller's `std::source_location`.
+  `from_image`, `adopt`, `atlas::create`) record their caller's `std::source_location`.
   *Why not go on:* a lost texture draws nothing or garbage; a game that did not say how to
   rebuild it should fail loudly, where the cause can be read, not show a broken picture.
 - **Restoring happens in the event handler**, on the main thread, before the next frame.
@@ -2496,7 +2500,7 @@ to rebuild it, when it is made:
 | `sprite_draw_params`: no tint, crop or fit | `quad_params` and `draw_picture` (done, RM1 step 6); `sprite_draw_params` stays with the old sprite layer |
 | `world_compositor`, `render_layer`, `layer_view`, `texture_layer`, `sprite_batch` | deleted in RM2 (§2.20): order is the scene's, the camera is painter state |
 | `world_renderer` | draws from atlases and sprites in RM2 (types only); drawn a map layer at a time in RM11 |
-| `register_atlas` / `unregister_atlas` public; CPU pages dropped after upload | public for now (RM6 kept them so); atlases rebuilt by their producers, or from CPU pages under `cpu_images` (RM6) |
+| `register_atlas` / `unregister_atlas` public; CPU pages dropped after upload | `atlas`, an owner (RM2 step 1), the two calls internal; atlases rebuilt by their producers, or from CPU pages under `cpu_images` (RM6) |
 | the allocator handles the two reset events; nothing else does | §3.9 (RM6) |
 | lib_sdlpp `simplex::sprite_mesh` and `mesh_effect`s | `mesh` and effects in neutrino (RM4) |
 
@@ -2799,7 +2803,7 @@ No backward compatibility (S19): each step ports its users and deletes, in the s
 what it leaves without users (sprite_layer_plan.md §3). Steps, each green and committed on
 its own, each with an independent review:
 
-1. *The atlas owner* (S1–S5):
+1. *The atlas owner* (S1–S5). *Done 2026-12-17.*
    - `atlas::create`, `load_picture` returning an `atlas`, and pivots on images through
      `image_bank_builder::add` into the atlas;
    - `draw_picture` holding an image by its pivot when `quad_params::pivot` is unset;

@@ -66,9 +66,10 @@ add_executable(neutrino_tests
         video/test_palette.cc
         video/test_image_builder.cc
         video/test_image_bank_builder.cc
+        video/test_image_slicer.cc
         video/test_shelf_packer.cc
         video/test_build_atlas.cc
-        video/test_register_atlas.cc
+        video/test_atlas.cc
         video/test_load_picture.cc
         video/test_glyph_atlas.cc
         video/test_font.cc

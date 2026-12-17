@@ -14,7 +14,7 @@
 #include <neutrino/application.hh>
 #include <neutrino/video/atlas/image_atlas.hh>
 #include <neutrino/video/atlas/picture_loader.hh>
-#include <neutrino/video/atlas/texture_atlas.hh>
+#include <neutrino/video/atlas/atlas.hh>
 #include <neutrino/video/device.hh>
 #include <neutrino/video/image/image.hh>
 #include <neutrino/video/image/image_bank_builder.hh>
@@ -541,12 +541,12 @@ TEST_SUITE("neutrino::video texture loss") {
     TEST_CASE("a device reset uploads an atlas again from its producer, behind the same pages") {
         test::test_application app("atlas producer");
         int produced = 0;
-        const atlas_id id = register_atlas(build_atlas(sample()), atlas_texture_format::automatic,
-                                           texture_filter::nearest, [&] {
-                                               ++produced;
-                                               return build_atlas(sample());
-                                           });
-        const atlas_address picture{id, 0};
+        const atlas uploaded = atlas::create(build_atlas(sample()), atlas_texture_format::automatic,
+                                             texture_filter::nearest, [&] {
+                                                 ++produced;
+                                                 return build_atlas(sample());
+                                             });
+        const atlas_address picture = uploaded.address(0);
         const texture* const page = &page_of(picture);
         SDL_Texture* const before = raw(*page);
 
@@ -562,47 +562,62 @@ TEST_SUITE("neutrino::video texture loss") {
         REQUIRE(mode.has_value());
         CHECK(*mode == sdlpp::scale_mode::nearest);
         check_draws_sample(picture);
-        unregister_atlas(id);
+    }
+
+    TEST_CASE("an atlas keeps its pictures' pivots through a device reset") {
+        test::test_application app("atlas pivots after reset");
+        const auto bank = [](anchor pivot) {
+            image_bank b;
+            b.entries.push_back({sample(), 0, pivot});
+            return build_atlas(b);
+        };
+        // The producer gives the pixels again; the pivots are the ones the atlas was made with.
+        const atlas uploaded = atlas::create(bank(anchor::bottom_centre), atlas_texture_format::automatic,
+                                             texture_filter::nearest, [&] { return bank(anchor::top_left); });
+        const picture_properties before = get_picture_properties(uploaded.address(0));
+        CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
+        const picture_properties after = get_picture_properties(uploaded.address(0));
+        CHECK(after.rect == before.rect);
+        CHECK(after.pivot == before.pivot);
+        CHECK(after.pivot == fpoint{static_cast <float>(sample_size.width) / 2.0f,
+                                    static_cast <float>(sample_size.height)});
     }
 
     TEST_CASE("an atlas without a producer is lost under producers, kept under cpu_images") {
         SUBCASE("producers") {
             test::test_application app("atlas without producer");
-            const atlas_id id = register_atlas(build_atlas(sample()));
+            const atlas uploaded = atlas::create(build_atlas(sample()));
             const int line = __LINE__ - 1;
             const auto why = failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET);
             CHECK(contains(why, "(1 page) registered at "));
             CHECK(contains(why, made_here(line)));
-            CHECK(contains(why, "has no producer (register_atlas)"));
-            unregister_atlas(id);
+            CHECK(contains(why, "has no producer (atlas::create)"));
         }
         SUBCASE("cpu_images") {
             test::test_application app(config_with(texture_loss_policy::cpu_images));
-            const atlas_id id = register_atlas(build_atlas(sample()), atlas_texture_format::automatic,
-                                               texture_filter::nearest);
-            const atlas_address picture{id, 0};
+            const atlas uploaded = atlas::create(build_atlas(sample()), atlas_texture_format::automatic,
+                                                 texture_filter::nearest);
+            const atlas_address picture = uploaded.address(0);
             SDL_Texture* const before = raw(page_of(picture));
             CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
             CHECK(raw(page_of(picture)) != before);
             check_draws_sample(picture);
-            unregister_atlas(id);
         }
     }
 
     TEST_CASE("an atlas producer must give back the same pages with the pictures where they were") {
         test::test_application app("atlas producer mismatch");
         SUBCASE("a page of another size") {
-            const atlas_id id = register_atlas(build_atlas(sample()), atlas_texture_format::automatic,
-                                               texture_filter::nearest,
-                                               [] { return build_atlas(solid(dim{7, 5}, colors::red)); });
+            const atlas uploaded = atlas::create(build_atlas(sample()), atlas_texture_format::automatic,
+                                                 texture_filter::nearest,
+                                                 [] { return build_atlas(solid(dim{7, 5}, colors::red)); });
             CHECK(contains(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET), "its producer gave page 0 as 7x5"));
-            unregister_atlas(id);
         }
         SUBCASE("a picture placed elsewhere") {
-            image_atlas atlas = build_atlas(sample());
-            const auto place = atlas_test::place(atlas, 0);
-            const atlas_id id = register_atlas(
-                std::move(atlas), atlas_texture_format::automatic, texture_filter::nearest, [place] {
+            image_atlas cpu = build_atlas(sample());
+            const auto place = atlas_test::place(cpu, 0);
+            const atlas uploaded = atlas::create(
+                std::move(cpu), atlas_texture_format::automatic, texture_filter::nearest, [place] {
                     image_atlas again = build_atlas(sample());
                     auto pages = std::vector <image>{};
                     auto copy = atlas_test::page(again, 0).duplicate();
@@ -614,72 +629,68 @@ TEST_SUITE("neutrino::video texture loss") {
                 });
             CHECK(contains(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET),
                            "its producer placed the pictures differently"));
-            unregister_atlas(id);
         }
         SUBCASE("a producer that throws") {
-            const atlas_id id = register_atlas(build_atlas(sample()), atlas_texture_format::automatic,
-                                               texture_filter::nearest,
-                                               []() -> image_atlas { throw std::runtime_error("no archive"); });
+            const atlas uploaded = atlas::create(build_atlas(sample()), atlas_texture_format::automatic,
+                                                 texture_filter::nearest,
+                                                 []() -> image_atlas { throw std::runtime_error("no archive"); });
             CHECK(contains(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET), "its producer threw: no archive"));
-            unregister_atlas(id);
         }
     }
 
     TEST_CASE("atlases come back before the restorers that draw from them run") {
         test::test_application app("atlases first");
         int produced = 0;
-        const atlas_id id = register_atlas(build_atlas(sample()), atlas_texture_format::automatic,
-                                           texture_filter::nearest, [&] {
-                                               ++produced;
-                                               return build_atlas(sample());
-                                           });
+        const atlas uploaded = atlas::create(build_atlas(sample()), atlas_texture_format::automatic,
+                                             texture_filter::nearest, [&] {
+                                                 ++produced;
+                                                 return build_atlas(sample());
+                                             });
+        const atlas_address picture = uploaded.address(0);
         auto board = make_target(dim{8, 8});
         int produced_when_restored = -1;
         board.on_lost([&](texture& t) {
             produced_when_restored = produced;
-            t.compose([&] { draw_picture(point{0, 0}, atlas_address{id, 0}); }, colors::black);
+            t.compose([&] { draw_picture(point{0, 0}, picture); }, colors::black);
         });
         CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
         CHECK(produced_when_restored == 1);
         CHECK(same_rgb(at(board.to_image(), 2, 1), pixel_of(2, 1)));
-        unregister_atlas(id);
     }
 
-    TEST_CASE("an atlas producer may register and unregister atlases, its own too") {
+    TEST_CASE("an atlas producer may make and release atlases, its own too") {
         test::test_application app("atlas producers change the registry");
         const auto again = [] { return build_atlas(sample()); };
-        const atlas_id other = register_atlas(again(), atlas_texture_format::automatic, texture_filter::nearest,
-                                              again);
-        std::optional <atlas_id> self;
-        self = register_atlas(again(), atlas_texture_format::automatic, texture_filter::nearest, [&] {
-            unregister_atlas(*self);
+        std::optional <atlas> other = atlas::create(again(), atlas_texture_format::automatic, texture_filter::nearest,
+                                                    again);
+        const atlas_id other_id = *other;
+        std::optional <atlas> self;
+        self = atlas::create(again(), atlas_texture_format::automatic, texture_filter::nearest, [&] {
+            self.reset();
             return again();
         });
-        std::vector <atlas_id> made_during;
+        const atlas_id self_id = *self;
+        std::vector <atlas> made_during;
         int made_during_produced = 0;
-        const atlas_id busy = register_atlas(again(), atlas_texture_format::automatic, texture_filter::nearest, [&] {
+        const atlas busy = atlas::create(again(), atlas_texture_format::automatic, texture_filter::nearest, [&] {
             for (int i = 0; i < 64; i++) { // enough for the registry to grow
-                made_during.push_back(register_atlas(again(), atlas_texture_format::automatic,
-                                                     texture_filter::nearest, [&] {
-                                                         ++made_during_produced;
-                                                         return again();
-                                                     }));
+                made_during.push_back(atlas::create(again(), atlas_texture_format::automatic,
+                                                    texture_filter::nearest, [&] {
+                                                        ++made_during_produced;
+                                                        return again();
+                                                    }));
             }
-            unregister_atlas(other); // restored already, or never
+            other.reset(); // restored already, or never
             return again();
         });
 
         CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
         CHECK(made_during_produced == 0); // made on the new device
-        CHECK_FALSE(require_texture_registry().contains(other));
-        CHECK_FALSE(require_texture_registry().contains(*self));
-        check_draws_sample(atlas_address{busy, 0});
+        CHECK_FALSE(require_texture_registry().contains(other_id));
+        CHECK_FALSE(require_texture_registry().contains(self_id));
+        check_draws_sample(busy.address(0));
         REQUIRE(made_during.size() == 64);
-        check_draws_sample(atlas_address{made_during.back(), 0});
-        for (const atlas_id id : made_during) {
-            unregister_atlas(id);
-        }
-        unregister_atlas(busy);
+        check_draws_sample(made_during.back().address(0));
     }
 
     TEST_CASE("a texture made from an image rests untinted, whatever modulation the image carries") {
@@ -693,10 +704,10 @@ TEST_SUITE("neutrino::video texture loss") {
         auto fixed = texture::from_image(tinted(solid(dim{2, 2}, colors::white)),
                                          [&] { return tinted(solid(dim{2, 2}, colors::white)); });
         REQUIRE(fixed.has_value());
-        image_atlas atlas = build_atlas(sample());
-        const auto place = atlas_test::place(atlas, 0);
-        const atlas_id id = register_atlas(
-            std::move(atlas), atlas_texture_format::automatic, texture_filter::nearest, [&] {
+        image_atlas cpu = build_atlas(sample());
+        const auto place = atlas_test::place(cpu, 0);
+        const atlas uploaded = atlas::create(
+            std::move(cpu), atlas_texture_format::automatic, texture_filter::nearest, [&] {
                 image_atlas again = build_atlas(sample());
                 auto copy = atlas_test::page(again, 0).duplicate();
                 REQUIRE(copy.has_value());
@@ -707,12 +718,11 @@ TEST_SUITE("neutrino::video texture loss") {
         const auto check_untinted = [&] {
             const image frame = drawn([&] { draw_texture(*fixed, rect{0, 0, 2, 2}); });
             CHECK(same_rgb(at(frame, 1, 1), colors::white));
-            check_draws_sample(atlas_address{id, 0});
+            check_draws_sample(uploaded.address(0));
         };
         check_untinted(); // as made
         CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
         check_untinted(); // as made again
-        unregister_atlas(id);
     }
 
     TEST_CASE("text draws the same after a device reset: a font's atlas comes back from its pages") {
@@ -761,26 +771,24 @@ TEST_SUITE("neutrino::video texture loss") {
         test::test_application app("load_picture bytes after reset");
         auto bytes = sdlpp::save_bmp(sample());
         REQUIRE(bytes.has_value());
-        const atlas_address picture = load_picture(*bytes, atlas_texture_format::automatic, texture_filter::nearest);
+        const atlas loaded = load_picture(*bytes, atlas_texture_format::automatic, texture_filter::nearest);
         std::fill(bytes->begin(), bytes->end(), std::uint8_t{0}); // the caller's bytes are only borrowed
         CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
-        check_draws_sample(picture);
-        unregister_atlas(picture.atlas);
+        check_draws_sample(loaded.address(0));
     }
 
     TEST_CASE("load_picture(path) reads the file again; once it is gone the picture is lost") {
         test::test_application app("load_picture path after reset");
         const auto path = std::filesystem::temp_directory_path() / "neutrino_texture_loss.bmp";
         save_bmp(sample(), path);
-        const atlas_address picture = load_picture(path, atlas_texture_format::automatic, texture_filter::nearest);
+        const atlas loaded = load_picture(path, atlas_texture_format::automatic, texture_filter::nearest);
         const int line = __LINE__ - 1;
         CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
-        check_draws_sample(picture);
+        check_draws_sample(loaded.address(0));
 
         std::filesystem::remove(path);
         const auto why = failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET);
         CHECK(contains(why, made_here(line)));
         CHECK(contains(why, "its producer threw"));
-        unregister_atlas(picture.atlas);
     }
 }

@@ -23,8 +23,11 @@ class sprite_gallery_scene : public neutrino::base_scene {
 
     private:
         const rs::game_resources& m_res;
-        // Owns every registered resource this scene builds (atlases, sheets, animations,
-        // states) and tears them down in dependency order when the scene is destroyed.
+        // The uploaded sheets. Declared before m_bundle, so they go after the sprite sheets
+        // over them.
+        std::vector <neutrino::atlas> m_atlases;
+        // Owns the sprite resources this scene registers (sheets, animations, states) and
+        // tears them down in dependency order when the scene is destroyed.
         neutrino::render_bundle m_bundle;
         std::optional <neutrino::font> m_font; // made in on_enter()
         std::vector <neutrino::sprite_state_id> m_bonus; // one per bonus (0..27)

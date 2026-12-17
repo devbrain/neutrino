@@ -142,7 +142,7 @@ namespace neutrino {
         } else if (!m_cpu_pages.empty()) {
             pages = &m_cpu_pages;
         } else {
-            lost.push_back(describe() + " has no producer (register_atlas)");
+            lost.push_back(describe() + " has no producer (atlas::create)");
             return;
         }
 
@@ -169,10 +169,10 @@ namespace neutrino {
         return m_rects.size();
     }
 
-    dim gpu_texture_atlas::picture_size(std::size_t i) const {
+    picture_place gpu_texture_atlas::place(std::size_t i) const {
         ENFORCE(i < m_rects.size(), "Picture index", i, "is out of range. Number of pictures for atlas", m_atlas,
                 "is", m_rects.size());
-        return m_rects[i].picture.dimensions();
+        return {m_rects[i].picture, m_rects[i].pivot};
     }
 
     std::pair <const texture&, rect> gpu_texture_atlas::get(std::size_t i) const {
@@ -259,10 +259,17 @@ namespace neutrino {
         return itr->second.picture_count();
     }
 
-    dim texture_registry::picture_size(atlas_id idx, std::size_t picture_idx) const {
+    registered_picture texture_registry::picture(atlas_id idx, std::size_t picture_idx) const {
         auto itr = m_atlas.find(idx);
         ENFORCE(itr != m_atlas.end(), "Atlas with id", idx, "does not exist");
-        return itr->second.picture_size(picture_idx);
+        const auto [page, place] = itr->second.get(picture_idx);
+        return {page, {place, itr->second.place(picture_idx).pivot}};
+    }
+
+    picture_place texture_registry::place(atlas_id idx, std::size_t picture_idx) const {
+        auto itr = m_atlas.find(idx);
+        ENFORCE(itr != m_atlas.end(), "Atlas with id", idx, "does not exist");
+        return itr->second.place(picture_idx);
     }
 
     std::pair <texture&, rect> texture_registry::get(atlas_id idx, std::size_t picture_idx) {

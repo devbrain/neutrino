@@ -24,11 +24,17 @@ namespace neutrino {
     using detail::to_sdl_flip;
 
     namespace {
-        // The page texture of @p picture and its rect there. ENFORCE (the registry's): the atlas
-        // is registered and the index is in range.
-        [[nodiscard]] resolved_visual resolve_picture(atlas_address picture) {
-            const auto [page, place] = require_texture_registry().get(picture.atlas, picture.picture_idx);
-            return {page, place};
+        // A picture as drawn: its page texture, its rect there and its own pivot (picture pixels).
+        struct resolved_picture {
+            resolved_visual whole;
+            local_point pivot;
+        };
+
+        // ENFORCE (the registry's): the atlas is registered and the index is in range.
+        [[nodiscard]] resolved_picture resolve_picture(atlas_address picture) {
+            const auto found = require_texture_registry().picture(picture.atlas, picture.picture_idx);
+            const fpoint own = found.where.pivot_point();
+            return {{found.page, found.where.place}, {own.x, own.y}};
         }
 
         void check_picture_args(const quad_params& params) {
@@ -44,14 +50,16 @@ namespace neutrino {
                     "picture crop insets must not be negative");
         }
 
-        // Where @p pivot is in a @p w x @p h picture, in its own pixels. Unset, it is the picture's
-        // own pivot: its top-left until pictures carry one (sprite plan D9).
-        [[nodiscard]] local_point pivot_in(const std::optional <anchor>& pivot, float w, float h) noexcept {
-            const anchor a = pivot.value_or(anchor::top_left);
-            if (a.units() == anchor::unit::fraction) {
-                return {a.x() * w, a.y() * h};
+        // Where the draw holds @p picture, in its own pixels: @p pivot, or unset, the picture's own.
+        [[nodiscard]] local_point pivot_in(const std::optional <anchor>& pivot, const resolved_picture& picture) noexcept {
+            if (!pivot) {
+                return picture.pivot;
             }
-            return {a.x(), a.y()};
+            if (pivot->units() == anchor::unit::fraction) {
+                return {pivot->x() * static_cast <float>(picture.whole.src.w),
+                        pivot->y() * static_cast <float>(picture.whole.src.h)};
+            }
+            return {pivot->x(), pivot->y()};
         }
 
         // What is left of @p place (page pixels) once @p crop is taken off; nullopt when nothing is.
@@ -79,14 +87,15 @@ namespace neutrino {
         // A picture at a point: the placement rules of the sprite path (draw_visual_impl), its
         // pivot in place of the visual's origin. @p part is what the crop left, on the page; it is
         // drawn where it lies in the whole picture.
-        sdlpp::expected <void, std::string> draw_picture_at(const resolved_visual& whole, const rect& part,
+        sdlpp::expected <void, std::string> draw_picture_at(const resolved_picture& picture, const rect& part,
                                                             render_pos position, const quad_params& p) {
+            const resolved_visual& whole = picture.whole;
             auto& renderer = get_renderer();
             const bool snap = snapping();
             position = snap_pos(position, snap);
             const auto w = static_cast <float>(whole.src.w);
             const auto h = static_cast <float>(whole.src.h);
-            const local_point pivot = pivot_in(p.pivot, w, h);
+            const local_point pivot = pivot_in(p.pivot, picture);
 
             if (has_diagonal_flip(p.flip)) {
                 const auto geometry = build_tiled_geometry(w, h, pivot, p.flip, p.scale, snap);
@@ -165,14 +174,15 @@ namespace neutrino {
         // A picture fitted into a rectangle, then scaled and turned about its pivot. Flip mirrors
         // it inside its box, carrying the pivot with it; @p part (what the crop left, on the page)
         // is drawn where it lies in the whole picture's box.
-        sdlpp::expected <void, std::string> draw_picture_in(const resolved_visual& whole, const rect& part,
+        sdlpp::expected <void, std::string> draw_picture_in(const resolved_picture& picture, const rect& part,
                                                             const render_rect& dst, fit_mode how, const quad_params& p) {
+            const resolved_visual& whole = picture.whole;
             auto& renderer = get_renderer();
             const bool snap = snapping();
             const auto w = static_cast <float>(whole.src.w);
             const auto h = static_cast <float>(whole.src.h);
             // The pivot as a point of the flipped picture: in its box, the flip carries it along.
-            const local_point carried = transform_local_tiled(pivot_in(p.pivot, w, h), w, h, p.flip);
+            const local_point carried = transform_local_tiled(pivot_in(p.pivot, picture), w, h, p.flip);
             const bool rotate = p.rotation_degrees != 0.0f;
 
             if (has_diagonal_flip(p.flip)) {
@@ -248,13 +258,13 @@ namespace neutrino {
             if (!picture.atlas.valid()) {
                 return; // no picture
             }
-            const auto whole = resolve_picture(picture);
-            const auto part = cropped(whole.src, params.crop);
+            const auto resolved = resolve_picture(picture);
+            const auto part = cropped(resolved.whole.src, params.crop);
             if (!part || !target_draws()) {
                 return;
             }
-            blend_source(whole.page);
-            DRAW_CHECK(draw_picture_at(whole, *part, position, params));
+            blend_source(resolved.whole.page);
+            DRAW_CHECK(draw_picture_at(resolved, *part, position, params));
         }
 
         void draw_picture(const render_rect& dst, atlas_address picture, fit_mode how, const quad_params& params) {
@@ -265,13 +275,13 @@ namespace neutrino {
             if (!picture.atlas.valid() || !(dst.w > 0.0f) || !(dst.h > 0.0f)) {
                 return; // no picture, or nowhere to draw it
             }
-            const auto whole = resolve_picture(picture);
-            const auto part = cropped(whole.src, params.crop);
+            const auto resolved = resolve_picture(picture);
+            const auto part = cropped(resolved.whole.src, params.crop);
             if (!part || !target_draws()) {
                 return;
             }
-            blend_source(whole.page);
-            DRAW_CHECK(draw_picture_in(whole, *part, dst, how, params));
+            blend_source(resolved.whole.page);
+            DRAW_CHECK(draw_picture_in(resolved, *part, dst, how, params));
         }
     }
 

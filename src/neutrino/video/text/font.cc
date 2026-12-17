@@ -22,6 +22,7 @@
 #include "video/text/glyph_atlas_access.hh"
 #include "video/text/onyx_bitmap_font.hh"
 #include "video/text/onyx_scalable_font.hh"
+#include "video/atlas/atlas_registration.hh"
 
 namespace neutrino {
     namespace {

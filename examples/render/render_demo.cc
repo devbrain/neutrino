@@ -40,19 +40,11 @@ namespace {
         return std::move(b).build();
     }
 
-    // @p img as the only picture of a new registered atlas.
-    neutrino::atlas_address upload(const neutrino::image& img) {
-        neutrino::image_atlas atlas = neutrino::build_atlas(img);
-        const neutrino::atlas_address address = atlas.address(0);
-        neutrino::register_atlas(std::move(atlas));
-        return address;
-    }
-
     class main_scene : public neutrino::base_scene {
         public:
             explicit main_scene()
                 : m_img(neutrino::load_picture(assets::rotozoom_bmp)),
-                  m_glow(upload(make_glow())),
+                  m_glow(neutrino::atlas::create(neutrino::build_atlas(make_glow()))),
                   // A mod layer multiplies what is below by its colour. It starts each frame
                   // white (no change); render() paints the night into it and the torch adds
                   // light back.
@@ -70,7 +62,7 @@ namespace {
 
             void render() override {
                 // Held by its centre at the window's centre, it turns about its own centre.
-                neutrino::draw_picture(neutrino::point{window_width / 2, window_height / 2}, m_img,
+                neutrino::draw_picture(neutrino::point{window_width / 2, window_height / 2}, m_img.address(0),
                                        {.pivot = neutrino::anchor::centre, .rotation_degrees = m_alpha});
 
                 // The light map, multiplied over everything drawn above.
@@ -81,7 +73,7 @@ namespace {
                         // A flame does not hold still: two waves out of step make it flicker.
                         const float flicker = 1.0f + 0.04f * std::sin(m_time * 11.0f)
                                               + 0.03f * std::sin(m_time * 27.0f);
-                        neutrino::draw_picture(m_torch, m_glow,
+                        neutrino::draw_picture(m_torch, m_glow.address(0),
                                                {.pivot = neutrino::anchor::centre, .scale = 1.6f * flicker,
                                                 .tint = torch_colour});
                     }
@@ -89,8 +81,8 @@ namespace {
             }
 
         private:
-            neutrino::atlas_address m_img;
-            neutrino::atlas_address m_glow;
+            neutrino::atlas m_img;
+            neutrino::atlas m_glow;
             neutrino::layer_id m_light;
             neutrino::render_pos m_torch{window_width / 2.0f, window_height / 2.0f};
             float m_alpha{0.0f};

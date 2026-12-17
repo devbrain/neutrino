@@ -12,8 +12,8 @@
 #include "video/texture/texture_record.hh"
 
 namespace neutrino {
-    atlas_address load_picture(const std::filesystem::path& path, atlas_texture_format format,
-                               texture_filter filter, std::source_location where) {
+    atlas load_picture(const std::filesystem::path& path, atlas_texture_format format,
+                       texture_filter filter, std::source_location where) {
         // Read again after a device reset: from the same file, wherever the working directory
         // is by then.
         std::error_code ec;
@@ -22,11 +22,11 @@ namespace neutrino {
             absolute = path;
         }
         atlas_producer producer = [absolute] { return build_atlas(load_image(absolute)); };
-        return {register_atlas(build_atlas(load_image(path)), format, filter, std::move(producer), where), 0};
+        return atlas::create(build_atlas(load_image(path)), format, filter, std::move(producer), where);
     }
 
-    atlas_address load_picture(std::span <const std::uint8_t> bytes, atlas_texture_format format,
-                               texture_filter filter, std::source_location where) {
+    atlas load_picture(std::span <const std::uint8_t> bytes, atlas_texture_format format,
+                       texture_filter filter, std::source_location where) {
         // Decoded again after a device reset, from a copy: the caller's bytes are only borrowed.
         // Under texture_loss_policy::abend no reset is survived, so nothing is kept.
         atlas_producer producer;
@@ -34,6 +34,6 @@ namespace neutrino {
             auto kept = std::make_shared <const std::vector <std::uint8_t>>(bytes.begin(), bytes.end());
             producer = [kept] { return build_atlas(load_image(std::span <const std::uint8_t>(*kept))); };
         }
-        return {register_atlas(build_atlas(load_image(bytes)), format, filter, std::move(producer), where), 0};
+        return atlas::create(build_atlas(load_image(bytes)), format, filter, std::move(producer), where);
     }
 }

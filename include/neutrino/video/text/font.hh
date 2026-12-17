@@ -18,7 +18,7 @@
 #include <neutrino/neutrino_export.h>
 #include <neutrino/detail/generic_handle.hh>
 
-#include <neutrino/video/atlas/texture_atlas.hh>
+#include <neutrino/video/atlas/atlas.hh>
 
 namespace neutrino {
     namespace detail {

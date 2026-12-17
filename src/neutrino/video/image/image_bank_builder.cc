@@ -43,7 +43,7 @@ namespace neutrino {
     }
 
     template<image_kind K>
-    std::size_t image_bank_builder <K>::add(image_builder <K>&& picture, uint32_t id) {
+    std::size_t image_bank_builder <K>::add(image_builder <K>&& picture, uint32_t id, anchor pivot) {
         image img = std::move(picture).build();
         const std::size_t position = m_bank.entries.size();
 
@@ -57,7 +57,7 @@ namespace neutrino {
                 "Picture", position, "does not use the bank's transparent index");
         }
 
-        m_bank.entries.push_back({std::move(img), id});
+        m_bank.entries.push_back({std::move(img), id, pivot});
         return position;
     }
 

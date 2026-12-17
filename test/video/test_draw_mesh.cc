@@ -10,7 +10,7 @@
 #include <doctest/doctest.h>
 
 #include <neutrino/video/atlas/image_atlas.hh>
-#include <neutrino/video/atlas/texture_atlas.hh>
+#include <neutrino/video/atlas/atlas.hh>
 #include <neutrino/video/device.hh>
 #include <neutrino/video/image/image_bank.hh>
 #include <neutrino/video/image/image_builder.hh>
@@ -185,6 +185,7 @@ namespace {
     constexpr color neighbour{255, 0, 255, 255};
 
     struct packed_picture {
+        atlas pictures;
         atlas_address address; // 5 x 2
         atlas_address tall;    // 2 x 5
     };
@@ -195,10 +196,10 @@ namespace {
         bank.entries.push_back({picture_image({5, 2}), 1});
         bank.entries.push_back({plain_image({4, 2}, neighbour), 2});
         bank.entries.push_back({picture_image({2, 5}), 3});
-        image_atlas atlas = build_atlas(bank);
-        const packed_picture packed{atlas.address(1), atlas.address(3)};
-        register_atlas(std::move(atlas), atlas_texture_format::rgba, texture_filter::nearest);
-        return packed;
+        atlas pictures = atlas::create(build_atlas(bank), atlas_texture_format::rgba, texture_filter::nearest);
+        const atlas_address address = pictures.address(1);
+        const atlas_address tall = pictures.address(3);
+        return {std::move(pictures), address, tall};
     }
 
     void nothing(mesh_grid&) {
@@ -208,7 +209,8 @@ namespace {
 TEST_SUITE("neutrino::video::draw_mesh") {
     TEST_CASE("with no effects a mesh is draw_picture and draw_texture, stretched over its rectangle") {
         test::test_application app("draw_mesh no effects");
-        const atlas_address picture = register_packed().address;
+        const packed_picture packed = register_packed();
+        const atlas_address picture = packed.address;
         const texture source = picture_texture({4, 2});
 
         CHECK(same_frames(drawn([&] { draw_picture(rect{4, 4, 20, 8}, picture); }),
@@ -255,9 +257,8 @@ TEST_SUITE("neutrino::video::draw_mesh") {
             image_bank bank;
             bank.entries.push_back({picture_image({10, 19}), 0});
             bank.entries.push_back({picture_image({8, 19}), 1});
-            image_atlas atlas = build_atlas(bank);
-            const atlas_address second = atlas.address(1);
-            register_atlas(std::move(atlas), atlas_texture_format::rgba, texture_filter::nearest);
+            const atlas uploaded = atlas::create(build_atlas(bank), atlas_texture_format::rgba, texture_filter::nearest);
+            const atlas_address second = uploaded.address(1);
             CHECK(same_frames(drawn([&] { draw_picture(rect{0, 0, 24, 30}, second); }),
                               drawn([&] { draw_mesh(rect{0, 0, 24, 30}, second, {}); })));
             const texture odd = picture_texture({23, 2});
@@ -268,7 +269,8 @@ TEST_SUITE("neutrino::video::draw_mesh") {
 
     TEST_CASE("the grid as an effect finds it: corners spread over the rectangle, the source across them") {
         test::test_application app("draw_mesh grid");
-        const atlas_address picture = register_packed().address;
+        const packed_picture packed = register_packed();
+        const atlas_address picture = packed.address;
         const texture source = picture_texture({4, 2});
         const target t;
         seen_grid seen;
@@ -404,7 +406,8 @@ TEST_SUITE("neutrino::video::draw_mesh") {
 
     TEST_CASE("a part of the source is drawn over the rectangle") {
         test::test_application app("draw_mesh part");
-        const atlas_address picture = register_packed().address;
+        const packed_picture packed = register_packed();
+        const atlas_address picture = packed.address;
         const texture source = picture_texture({4, 2});
 
         // Columns 2 and 3 of the picture's two rows, each pixel 4 x 4.
@@ -425,7 +428,8 @@ TEST_SUITE("neutrino::video::draw_mesh") {
 
     TEST_CASE("a picture is clamped per pixel: an effect reaching past its edge stretches the edge pixels") {
         test::test_application app("draw_mesh picture clamp");
-        const atlas_address picture = register_packed().address;
+        const packed_picture packed = register_packed();
+        const atlas_address picture = packed.address;
         const auto slide = [](float du, float dv) {
             return [du, dv](mesh_grid& g) {
                 for (vertex& v : g.corners()) {
@@ -460,7 +464,8 @@ TEST_SUITE("neutrino::video::draw_mesh") {
         CHECK(never_shows(left, neighbour));
 
         SUBCASE("down and up: rows 2, 3 and 4, then the last row; or the first row, then rows 1 and 2") {
-            const atlas_address tall = register_packed().tall;
+            const packed_picture packed = register_packed();
+            const atlas_address tall = packed.tall;
             // 2 x 5 over 8 x 20: each pixel of the picture 4 x 4.
             const image down = drawn([&] { draw_mesh(rect{0, 0, 8, 20}, tall, {slide(0.0f, 0.4f)}, {.grid = {1, 1}}); });
             for (int x : {1, 6}) {
@@ -705,7 +710,8 @@ TEST_SUITE("neutrino::video::draw_mesh") {
 
     TEST_CASE("what draw_mesh refuses, and what it skips") {
         test::test_application app("draw_mesh errors");
-        const atlas_address picture = register_packed().address;
+        const packed_picture packed = register_packed();
+        const atlas_address picture = packed.address;
         const texture source = picture_texture({4, 2});
         const atlas_address none{atlas_id{}, 0};
         constexpr float nan = std::numeric_limits <float>::quiet_NaN();

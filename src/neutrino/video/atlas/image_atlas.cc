@@ -3,6 +3,7 @@
 //
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <utility>
 
@@ -223,6 +224,11 @@ namespace neutrino {
 
         // Output format: indexed when asked for (the bank must qualify) or, by default,
         // when the bank qualifies; otherwise the requested format, RGBA32 by default.
+        for (std::size_t i = 0; i < bank.entries.size(); ++i) {
+            const anchor& pivot = bank.entries[i].pivot;
+            ENFORCE(std::isfinite(pivot.x()) && std::isfinite(pivot.y()), "The pivot of picture", i,
+                    "is not finite");
+        }
         const image* indexed_like = indexed_source(bank);
         const bool has_pictures = std::any_of(bank.entries.begin(), bank.entries.end(),
                                               [](const auto& e) { return !is_empty(e.pixels); });
@@ -238,8 +244,8 @@ namespace neutrino {
         for (const auto& size : layout.pages) {
             pages.push_back(make_page(size, format, indexed_like));
         }
-        for (const auto& p : layout.placements) {
-            placements.emplace_back(p.page, p.dest);
+        for (std::size_t i = 0; i < layout.placements.size(); ++i) {
+            placements.emplace_back(layout.placements[i].page, layout.placements[i].dest, bank.entries[i].pivot);
         }
 
         std::vector <uint32_t> ids;
@@ -298,7 +304,7 @@ namespace neutrino {
             .dest = rect{point{0, 0}, img.dimensions <dim>()}
         };
 
-        picture_rects.emplace_back(0, placement.dest);
+        picture_rects.emplace_back(0, placement.dest, anchor::top_left);
 
         if (indexed_like) {
             // Same palette: a straight index copy; colour-keyed pixels are skipped and

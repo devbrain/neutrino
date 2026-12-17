@@ -9,7 +9,7 @@
 
 #include <neutrino/detail/hash.hh>
 #include <neutrino/ui/engine_types.hh>
-#include <neutrino/video/atlas/texture_atlas.hh>
+#include <neutrino/video/atlas/atlas.hh>
 
 #include "services/application_scoped.hh"
 #include "ui/ui_images.hh"
@@ -96,12 +96,12 @@ namespace neutrino::detail {
 
 namespace neutrino {
     struct nk_image to_nk_image(const atlas_address& picture) {
-        const dim size = picture_size(picture); // throws for a picture that is not registered
+        const dim size = get_picture_properties(picture).rect.dimensions(); // throws for a picture not registered
         return detail::ui_image(detail::require_ui_images().id_of(picture), size, rect{0, 0, size.width, size.height});
     }
 
     struct nk_image picture_part(const atlas_address& picture, const rect& part) {
-        const dim size = picture_size(picture);
+        const dim size = get_picture_properties(picture).rect.dimensions();
         ENFORCE(part.w > 0 && part.h > 0 && part.x >= 0 && part.y >= 0 && part.x + part.w <= size.width &&
                 part.y + part.h <= size.height,
                 "picture_part: the part", part.x, part.y, part.w, part.h, "is not inside the picture of",

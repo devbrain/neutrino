@@ -3,6 +3,7 @@
 //
 
 #include <neutrino/video/sprite/render_bundle.hh>
+#include "video/atlas/atlas_registration.hh"
 
 namespace neutrino {
     void render_bundle::release() noexcept {

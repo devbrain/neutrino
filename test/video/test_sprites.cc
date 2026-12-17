@@ -2,6 +2,7 @@
 #include <neutrino/video/sprite.hh>
 
 #include "test_application.hh"
+#include "video/atlas/atlas_registration.hh"
 
 #include <initializer_list>
 #include <utility>

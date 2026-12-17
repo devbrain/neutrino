@@ -14,11 +14,31 @@
 
 #include <neutrino/video/atlas/image_atlas.hh>
 #include <neutrino/video/texture/texture.hh>
-#include <neutrino/video/atlas/texture_atlas.hh>
-
+#include <neutrino/video/atlas/atlas.hh>
 
 
 namespace neutrino {
+    /// @brief Where a picture of a registered atlas lies, and where it is held: what the queries
+    ///        need. An empty picture has a place, but no page to lie on.
+    struct picture_place {
+        rect place;   ///< its rect on its page; {w, h} is its size
+        anchor pivot; ///< where it is held when drawn
+
+        /// @brief The pivot in the picture's own pixels.
+        [[nodiscard]] fpoint pivot_point() const noexcept {
+            if (pivot.units() == anchor::unit::fraction) {
+                return {pivot.x() * static_cast <float>(place.w), pivot.y() * static_cast <float>(place.h)};
+            }
+            return {pivot.x(), pivot.y()};
+        }
+    };
+
+    /// @brief A picture of a registered atlas as the draw calls need it: its page too.
+    struct registered_picture {
+        const texture& page; ///< the page texture it lies on
+        picture_place where; ///< its rect on @ref page, and its pivot
+    };
+
     class gpu_texture_atlas {
         public:
             /// @param producer How to make the atlas again after a device reset; without one,
@@ -37,9 +57,9 @@ namespace neutrino {
             gpu_texture_atlas(gpu_texture_atlas&&) noexcept;
             gpu_texture_atlas& operator =(gpu_texture_atlas&&) noexcept;
 
-
             [[nodiscard]] std::size_t picture_count() const noexcept;
-            [[nodiscard]] dim picture_size(std::size_t i) const;
+            /// @brief Where picture @p i lies and where it is held; no page needed.
+            [[nodiscard]] picture_place place(std::size_t i) const;
 
             [[nodiscard]] std::pair<const texture&, rect> get(std::size_t i) const;
             [[nodiscard]] std::pair<texture&, rect> get(std::size_t i);
@@ -98,7 +118,14 @@ namespace neutrino {
 
             [[nodiscard]] std::size_t picture_count(atlas_id idx) const;
 
-            [[nodiscard]] dim picture_size(atlas_id idx, std::size_t picture_idx) const;
+            /// @brief Picture @p picture_idx of atlas @p idx: its page, its rect there, its pivot.
+            ///        ENFORCE: the atlas is registered, the index is in range and the picture
+            ///        lies on a page.
+            [[nodiscard]] registered_picture picture(atlas_id idx, std::size_t picture_idx) const;
+            /// @brief Where picture @p picture_idx of atlas @p idx lies, and its pivot; an empty
+            ///        picture of an atlas with no pages has one too. ENFORCE: the atlas is
+            ///        registered and the index is in range.
+            [[nodiscard]] picture_place place(atlas_id idx, std::size_t picture_idx) const;
             std::pair<texture&, rect> get(atlas_id idx, std::size_t picture_idx);
             [[nodiscard]] std::pair<const texture&, rect> get(atlas_id idx, std::size_t picture_idx) const;
 

@@ -130,8 +130,8 @@
 
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/scene/scene_stack.hh>
+#include <neutrino/video/atlas/atlas.hh>
 #include <neutrino/video/atlas/image_atlas.hh>
-#include <neutrino/video/atlas/texture_atlas.hh>
 #include <neutrino/video/color.hh>
 #include <neutrino/video/image/image_bank.hh>
 #include <neutrino/video/image/image_builder.hh>
@@ -331,41 +331,19 @@ namespace {
         return neutrino::build_atlas(bank);
     }
 
-    /// The atlas of build_art(), registered while this lives; it makes itself again after a
+    /// The pictures of build_art(), uploaded while this lives; it makes them again after a
     /// device reset.
     class art {
         public:
-            art()
-                : art(build_art()) {
-            }
-
-            ~art() {
-                neutrino::unregister_atlas(m_atlas);
-            }
-
-            art(const art&) = delete;
-            art& operator =(const art&) = delete;
-
-            [[nodiscard]] neutrino::atlas_address flag() const { return m_flag; }
-            [[nodiscard]] neutrino::atlas_address card_front() const { return m_card_front; }
-            [[nodiscard]] neutrino::atlas_address card_back() const { return m_card_back; }
-            [[nodiscard]] neutrino::atlas_address map() const { return m_map; }
+            [[nodiscard]] neutrino::atlas_address flag() const { return m_atlas.address(0); }
+            [[nodiscard]] neutrino::atlas_address card_front() const { return m_atlas.address(1); }
+            [[nodiscard]] neutrino::atlas_address card_back() const { return m_atlas.address(2); }
+            [[nodiscard]] neutrino::atlas_address map() const { return m_atlas.address(3); }
 
         private:
-            explicit art(neutrino::image_atlas atlas)
-                : m_flag(atlas.address(0)),
-                  m_card_front(atlas.address(1)),
-                  m_card_back(atlas.address(2)),
-                  m_map(atlas.address(3)),
-                  m_atlas(neutrino::register_atlas(std::move(atlas), neutrino::atlas_texture_format::rgba,
-                                                   neutrino::texture_filter::nearest, [] { return build_art(); })) {
-            }
-
-            neutrino::atlas_address m_flag;
-            neutrino::atlas_address m_card_front;
-            neutrino::atlas_address m_card_back;
-            neutrino::atlas_address m_map;
-            neutrino::atlas_id m_atlas;
+            neutrino::atlas m_atlas = neutrino::atlas::create(build_art(), neutrino::atlas_texture_format::rgba,
+                                                              neutrino::texture_filter::nearest,
+                                                              [] { return build_art(); });
     };
 
     // ---- the board -----------------------------------------------------------------------

@@ -1,6 +1,6 @@
 # Sprites — the RM2 plan
 
-Status: **designed with the user 2026-12-17, not started.** Decision record:
+Status: **designed with the user 2026-12-17; step 1 (the atlas owner) done.** Decision record:
 [`render_model.md`](render_model.md) R62. Public contract and steps:
 [`painter.md`](painter.md) §2.20 and RM2. Trello: **[P3.7]**.
 
@@ -88,8 +88,13 @@ All of these were decided with the user on 2026-12-17.
   like the sprite and font queries.
 - **S5. No file format in RM2.**
   - Games build atlases in code, with `image_bank_builder` and pivots.
-  - `slice_image(image, rects)` and `slice_grid(image, cell size, …)` cut a sheet image into
-    pictures for the builder. The code exists inside `tileset_bundle` today.
+  - `slice_image(sheet, rects, pivot)` and `slice_grid(sheet, grid_params, pivot)` cut a
+    sheet image into an `image_bank`, what `build_atlas` takes (decided with the user while
+    building step 1). Picture *i* has id *i* and the pivot given, top-left by default; a game
+    whose pictures need different pivots sets `bank.entries[i].pivot`. `grid_params` is
+    Tiled's tileset grid: `cell`, a `margin` before the first row and column (none needed at
+    the far edges, as Tiled counts), `spacing` between cells, and a `count` (unset: every
+    whole cell), row by row. Each picture keeps the sheet's format, palette and colour key.
   - A data format comes when a game asks.
 
 ### Sprite objects

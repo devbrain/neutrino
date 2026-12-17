@@ -4,7 +4,7 @@
 #
 # The directories of include/neutrino/video/ and src/neutrino/video/, lowest first:
 #
-#   (root)    value types (color, blend_mode, flip_mode, alpha_mode, line_style), device.hh;
+#   (root)    value types (color, blend_mode, flip_mode, alpha_mode, line_style, anchor), device.hh;
 #             in src also the draw-failure counter, fullscreen and the SDL mappings (sdl/)
 #   image     CPU pixels
 #   texture   GPU pixels
@@ -38,9 +38,9 @@ set(dirs image texture atlas painter text sprite world)
 
 # Known exceptions, "<file relative to ROOT> -> <included path>", each with its reason.
 set(allowed
-    # unregister_atlas() refuses to drop an atlas a sprite sheet still uses; inverting that
-    # (the registry asking its users) belongs to the sprite redesign (P3.7).
-    "src/neutrino/video/atlas/texture_atlas.cc -> video/sprite/sprites_manager.hh"
+    # The internal unregister_atlas() refuses to drop an atlas an old sprite sheet still uses;
+    # it goes with the old sprite layer in RM2 step 6 (sprite_layer_plan.md §3).
+    "src/neutrino/video/atlas/atlas.cc -> video/sprite/sprites_manager.hh"
 )
 
 # group_of(<path below video/> <out>): the directory a path belongs to.

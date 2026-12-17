@@ -19,7 +19,7 @@
 #include <neutrino/video/image/image_bank.hh>
 #include <neutrino/video/image/image_builder.hh>
 #include <neutrino/video/sprite/sprite_sheet.hh>
-#include <neutrino/video/atlas/texture_atlas.hh>
+#include <neutrino/video/atlas/atlas.hh>
 #include <neutrino/video/texture/texture.hh>
 
 #include "test_application.hh"
@@ -53,12 +53,16 @@ namespace {
         return std::move(b).build();
     }
 
-    // A registered picture of @p size, nearest-filtered so scaled pixels keep their colour.
-    atlas_address make_picture(dim size = {4, 4}) {
-        image_atlas atlas = build_atlas(picture_image(size));
-        const atlas_address address = atlas.address(0);
-        register_atlas(std::move(atlas), atlas_texture_format::rgba, texture_filter::nearest);
-        return address;
+    // An uploaded picture of @p size, nearest-filtered so scaled pixels keep their colour.
+    atlas make_picture(dim size = {4, 4}) {
+        return atlas::create(build_atlas(picture_image(size)), atlas_texture_format::rgba, texture_filter::nearest);
+    }
+
+    // make_picture(), held by @p pivot of its own.
+    atlas make_held_picture(anchor pivot, dim size = {4, 4}) {
+        image_bank bank;
+        bank.entries.push_back({picture_image(size), 0, pivot});
+        return atlas::create(build_atlas(bank), atlas_texture_format::rgba, texture_filter::nearest);
     }
 
     // A target to draw into, cleared to black; frame() reads it back.
@@ -181,7 +185,8 @@ namespace {
 TEST_SUITE("neutrino::video::draw_picture") {
     TEST_CASE("at a point: the picture's top-left is at the point") {
         test::test_application app("draw_picture at a point");
-        const atlas_address picture = make_picture();
+        const atlas picture_atlas = make_picture();
+        const atlas_address picture = picture_atlas.address(0);
 
         const image frame = drawn([&] { draw_picture(point{8, 8}, picture); });
         check_placed(frame, {4, 4}, [](int x, int y) { return point{8 + x, 8 + y}; });
@@ -194,10 +199,9 @@ TEST_SUITE("neutrino::video::draw_picture") {
         bank.entries.push_back({picture_image({2, 2}), 0});
         bank.entries.push_back({picture_image({3, 3}), 1});
         bank.entries.push_back({picture_image({5, 2}), 2});
-        image_atlas atlas = build_atlas(bank);
-        const atlas_address second = atlas.address(1);
-        const atlas_address third = atlas.address(2);
-        register_atlas(std::move(atlas), atlas_texture_format::rgba, texture_filter::nearest);
+        const atlas uploaded = atlas::create(build_atlas(bank), atlas_texture_format::rgba, texture_filter::nearest);
+        const atlas_address second = uploaded.address(1);
+        const atlas_address third = uploaded.address(2);
 
         const image a = drawn([&] { draw_picture(point{8, 8}, second); });
         check_placed(a, {3, 3}, [](int x, int y) { return point{8 + x, 8 + y}; });
@@ -210,7 +214,8 @@ TEST_SUITE("neutrino::video::draw_picture") {
 
     TEST_CASE("the render_pos form snaps to whole pixels under pixel_snap::logical") {
         test::test_application app("draw_picture float position");
-        const atlas_address picture = make_picture();
+        const atlas picture_atlas = make_picture();
+        const atlas_address picture = picture_atlas.address(0);
         const snap_scope snap(pixel_snap::logical);
 
         const image whole = drawn([&] { draw_picture(point{8, 8}, picture); });
@@ -220,7 +225,8 @@ TEST_SUITE("neutrino::video::draw_picture") {
 
     TEST_CASE("scale works about the top-left") {
         test::test_application app("draw_picture scale");
-        const atlas_address picture = make_picture();
+        const atlas picture_atlas = make_picture();
+        const atlas_address picture = picture_atlas.address(0);
 
         const image frame = drawn([&] { draw_picture(point{8, 8}, picture, {.scale = 2.0f}); });
         for (const point d : {point{0, 0}, point{1, 0}, point{0, 1}, point{1, 1}}) {
@@ -231,7 +237,8 @@ TEST_SUITE("neutrino::video::draw_picture") {
 
     TEST_CASE("a flip mirrors the picture, and its top-left with it") {
         test::test_application app("draw_picture flip");
-        const atlas_address picture = make_picture();
+        const atlas picture_atlas = make_picture();
+        const atlas_address picture = picture_atlas.address(0);
 
         SUBCASE("horizontal: the picture lies to the left of the point") {
             const image frame = drawn([&] { draw_picture(point{16, 8}, picture, {.flip = flip_mode::horizontal}); });
@@ -251,7 +258,8 @@ TEST_SUITE("neutrino::video::draw_picture") {
         }
         SUBCASE("diagonal swaps the axes (Tiled)") {
             // Only where it lands: see "the software renderer" at the top of this file.
-            const atlas_address wide = make_picture({4, 2});
+            const atlas wide_atlas = make_picture({4, 2});
+            const atlas_address wide = wide_atlas.address(0);
             const image frame = drawn([&] { draw_picture(point{8, 8}, wide, {.flip = flip_mode::diagonal}); });
             CHECK(lit_box(frame, rect{8, 8, 2, 4}));
         }
@@ -259,7 +267,8 @@ TEST_SUITE("neutrino::video::draw_picture") {
 
     TEST_CASE("rotation turns clockwise about the top-left") {
         test::test_application app("draw_picture rotation");
-        const atlas_address picture = make_picture();
+        const atlas picture_atlas = make_picture();
+        const atlas_address picture = picture_atlas.address(0);
 
         SUBCASE("90") {
             const image frame = drawn([&] { draw_picture(point{16, 16}, picture, {.rotation_degrees = 90.0f}); });
@@ -279,7 +288,8 @@ TEST_SUITE("neutrino::video::draw_picture") {
 
     TEST_CASE("the pivot holds the picture: on the point, and scale, rotation and flip work about it") {
         test::test_application app("draw_picture pivot");
-        const atlas_address picture = make_picture();
+        const atlas picture_atlas = make_picture();
+        const atlas_address picture = picture_atlas.address(0);
 
         SUBCASE("the named anchors are fractions of the picture") {
             static_assert(anchor::top_left == anchor::fraction(0.0f, 0.0f));
@@ -343,7 +353,8 @@ TEST_SUITE("neutrino::video::draw_picture") {
         }
         SUBCASE("a diagonal flip carries it too, also off the picture") {
             // Only where it lands: see "the software renderer" at the top of this file.
-            const atlas_address wide = make_picture({4, 2});
+            const atlas wide_atlas = make_picture({4, 2});
+            const atlas_address wide = wide_atlas.address(0);
             const image corner = drawn([&] {
                 draw_picture(point{16, 16}, wide, {.pivot = anchor::top_right, .flip = flip_mode::diagonal});
             }); // the top-right becomes the bottom-left of the 2x4 result
@@ -358,10 +369,10 @@ TEST_SUITE("neutrino::video::draw_picture") {
 
     TEST_CASE("at a point, a picture lands where the sprite path puts a whole-picture visual") {
         test::test_application app("draw_picture and draw_sprite agree");
-        image_atlas atlas = build_atlas(picture_image({4, 3}));
-        const atlas_address picture = atlas.address(0);
-        sprite_sheet sheet(atlas);
-        register_atlas(std::move(atlas), atlas_texture_format::rgba, texture_filter::nearest);
+        image_atlas cpu = build_atlas(picture_image({4, 3}));
+        sprite_sheet sheet(cpu);
+        const atlas uploaded = atlas::create(std::move(cpu), atlas_texture_format::rgba, texture_filter::nearest);
+        const atlas_address picture = uploaded.address(0);
         const sprite_visual_ref visual = visual_ref(register_sprite_sheet(std::move(sheet)), 0);
 
         using f = flip_mode;
@@ -402,7 +413,8 @@ TEST_SUITE("neutrino::video::draw_picture") {
 
     TEST_CASE("tint multiplies colour and alpha for one call only") {
         test::test_application app("draw_picture tint");
-        const atlas_address picture = make_picture();
+        const atlas picture_atlas = make_picture();
+        const atlas_address picture = picture_atlas.address(0);
         const color half_red{128, 255, 255, 255};
         const auto tinted = [&](int x, int y) {
             const color c = pixel_of(x, y);
@@ -454,7 +466,8 @@ TEST_SUITE("neutrino::video::draw_picture") {
 
     TEST_CASE("a crop takes pixels off the picture and leaves the rest in place") {
         test::test_application app("draw_picture crop");
-        const atlas_address picture = make_picture();
+        const atlas picture_atlas = make_picture();
+        const atlas_address picture = picture_atlas.address(0);
 
         SUBCASE("every edge") {
             const image frame = drawn([&] { draw_picture(point{8, 8}, picture, {.crop = {1, 1, 1, 1}}); });
@@ -484,7 +497,8 @@ TEST_SUITE("neutrino::video::draw_picture") {
         }
         SUBCASE("under a diagonal flip") {
             // The picture's right column is cut: after the swap, its bottom row.
-            const atlas_address wide = make_picture({4, 2});
+            const atlas wide_atlas = make_picture({4, 2});
+            const atlas_address wide = wide_atlas.address(0);
             const image frame = drawn([&] {
                 draw_picture(point{8, 8}, wide, {.flip = flip_mode::diagonal, .crop = {.right = 1}});
             });
@@ -506,10 +520,50 @@ TEST_SUITE("neutrino::video::draw_picture") {
         }
     }
 
+    TEST_CASE("unset, the pivot is the picture's own, given when its atlas was built") {
+        test::test_application app("draw_picture own pivot");
+        const atlas centred_atlas = make_held_picture(anchor::centre);
+        const atlas_address centred = centred_atlas.address(0);
+        const atlas footed_atlas = make_held_picture(anchor::pixel(1.0f, 3.0f));
+        const atlas_address footed = footed_atlas.address(0);
+
+        SUBCASE("at a point, it lands on the point") {
+            const image frame = drawn([&] { draw_picture(point{16, 16}, centred); });
+            check_placed(frame, {4, 4}, [](int x, int y) { return point{14 + x, 14 + y}; });
+            CHECK(lit_count(frame) == 16);
+            const image by_pixel = drawn([&] { draw_picture(point{16, 16}, footed); });
+            check_placed(by_pixel, {4, 4}, [](int x, int y) { return point{15 + x, 13 + y}; });
+        }
+        SUBCASE("scale, rotation and flip work about it, as about a pivot given to the call") {
+            const quad_params turned{.scale = 2.0f, .flip = flip_mode::horizontal, .rotation_degrees = 90.0f};
+            quad_params given = turned;
+            given.pivot = anchor::centre;
+            CHECK(same_frames(drawn([&] { draw_picture(point{16, 16}, centred, turned); }),
+                              drawn([&] { draw_picture(point{16, 16}, centred, given); })));
+        }
+        SUBCASE("a pivot given to the call holds it instead") {
+            const image frame = drawn([&] { draw_picture(point{16, 16}, centred, {.pivot = anchor::top_left}); });
+            check_placed(frame, {4, 4}, [](int x, int y) { return point{16 + x, 16 + y}; });
+        }
+        SUBCASE("in a rectangle, rotation turns it about its own pivot") {
+            const quad_params turned{.rotation_degrees = 90.0f};
+            quad_params given = turned;
+            given.pivot = anchor::centre;
+            CHECK(same_frames(drawn([&] { draw_picture(rect{8, 8, 8, 8}, centred, fit_mode::stretch, turned); }),
+                              drawn([&] { draw_picture(rect{8, 8, 8, 8}, centred, fit_mode::stretch, given); })));
+            const atlas plain_atlas = make_picture();
+            CHECK_FALSE(same_frames(
+                drawn([&] { draw_picture(rect{8, 8, 8, 8}, centred, fit_mode::stretch, turned); }),
+                drawn([&] { draw_picture(rect{8, 8, 8, 8}, plain_atlas.address(0), fit_mode::stretch, turned); })));
+        }
+    }
+
     TEST_CASE("fitted into a rectangle") {
         test::test_application app("draw_picture fitted");
-        const atlas_address square = make_picture();
-        const atlas_address wide = make_picture({4, 2});
+        const atlas square_atlas = make_picture();
+        const atlas_address square = square_atlas.address(0);
+        const atlas wide_atlas = make_picture({4, 2});
+        const atlas_address wide = wide_atlas.address(0);
 
         SUBCASE("stretch fills it") {
             const image frame = drawn([&] { draw_picture(rect{8, 8, 8, 4}, square); });
@@ -626,7 +680,8 @@ TEST_SUITE("neutrino::video::draw_picture") {
 
     TEST_CASE("what draw_picture refuses, and what it skips") {
         test::test_application app("draw_picture errors");
-        const atlas_address picture = make_picture();
+        const atlas picture_atlas = make_picture();
+        const atlas_address picture = picture_atlas.address(0);
         const atlas_address none{atlas_id{}, 0};
 
         SUBCASE("an invalid address is no picture: nothing is drawn") {

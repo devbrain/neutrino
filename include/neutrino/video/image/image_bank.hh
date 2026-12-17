@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <vector>
 
+#include <neutrino/video/anchor.hh>
 #include <neutrino/video/image/image.hh>
 
 namespace neutrino {
@@ -30,7 +31,13 @@ namespace neutrino {
      * typically the file's own number (a BOB block, a tile number, a character code), possibly
      * sparse. It is opaque to the engine and need not be unique; it is carried through atlas
      * building and looked up with @ref image_atlas::find_by_id. Anything the game knows per
-     * picture beyond its pixels (a hit box, a flag) belongs in its own tables keyed by id.
+     * picture beyond its pixels and its pivot (a hit box, a flag) belongs in its own tables
+     * keyed by id.
+     *
+     * **The pivot is where the picture is held when drawn** (sprite_layer_plan.md S3): the
+     * atlas keeps it, and draw_picture() holds the picture by it unless the call gives its own.
+     * Frames of different sizes line up by it. It must be finite: build_atlas() checks.
+     *
      * The entry's position (picture @c i of the atlas is entry @c i) is an engine-side index.
      */
     struct image_bank {
@@ -38,6 +45,7 @@ namespace neutrino {
         struct entry {
             image pixels; ///< The picture's pixels.
             uint32_t id = 0; ///< The game's key for this picture (usually the file's own number).
+            anchor pivot{anchor::top_left}; ///< Where the picture is held when drawn.
         };
 
         std::vector <entry> entries; ///< The pictures, in order.

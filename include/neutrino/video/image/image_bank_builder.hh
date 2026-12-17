@@ -32,8 +32,8 @@ namespace neutrino {
      * for (const auto& blk : blocks) {
      *     auto img = bank.next({blk.w, blk.h});
      *     decode_planes(blk, img);                         // img.row(y) / img.set(...)
-     *     bank.add(std::move(img), blk.number);            // the game's key for it
-     *     hotspots[blk.number] = blk.hotspot;              // side table by id
+     *     bank.add(std::move(img), blk.number,             // the game's key for it,
+     *              anchor::pixel(blk.hot_x, blk.hot_y));   // and where it is held when drawn
      * }
      * image_bank result = std::move(bank).build();
      * @endcode
@@ -91,11 +91,12 @@ namespace neutrino {
              * @param id The game's key for the picture -- typically the file's own number
              *        (block number, character code, cell index). Opaque to the engine and
              *        not required to be unique; @ref image_atlas::find_by_id looks it up.
+             * @param pivot Where the picture is held when drawn (image_bank::entry::pivot).
              * @return The picture's position in the bank, i.e. the atlas picture it becomes.
              * @throws std::runtime_error when an indexed picture's palette or colour key
              *         differs from the bank's.
              */
-            std::size_t add(image_builder <K>&& picture, uint32_t id);
+            std::size_t add(image_builder <K>&& picture, uint32_t id, anchor pivot = anchor::top_left);
 
             /// @brief Number of entries added so far.
             [[nodiscard]] std::size_t size() const noexcept;

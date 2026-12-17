@@ -26,7 +26,7 @@ sprite types, which RM2 deletes, and go with them.
      │ onyx codecs: load_image / decode_image   │ image_bank_decoder
      │ or a game parser using image_builder     │ (game parser using image_bank_builder)
      ▼                                          ▼
-   image ──── crop / slice ────────────────► image_bank {entries: image + id}
+   image ──── slice_image / slice_grid ────► image_bank {entries: image + id + pivot}
                                                 │
                                                 │ build_atlas          (CPU, load time)
                                                 ▼
@@ -36,9 +36,9 @@ sprite types, which RM2 deletes, and go with them.
                                                 │            ▲
         LOAD: the game keeps atlas_addresses    │            │ with_palette (recolour)
         {atlas, picture_idx} and defines        │
-        sprites from them                       │ register_atlas(std::move(atlas))  -- consumes it
+        sprites from them                       │ atlas::create(std::move(atlas))  -- consumes it
                                                 ▼
- ───── registry: atlas_id → {page textures, placements} ─────  GPU, registry-owned
+ ───── atlas (owner) → registry: atlas_id → {page textures, placements, pivots} ─────  GPU
                                                 │
                      sprite = frames {address, duration, flip} (+ loop); a still = 1 frame
                                                 │
@@ -49,9 +49,10 @@ sprite types, which RM2 deletes, and go with them.
 An atlas is a **list of pictures**: picture `i` is bank entry `i`. Pages are how the
 pictures are stored, not how they are named. Loading never touches the GPU: an address
 `{atlas, picture_idx}` is valid from the moment `build_atlas` returns, because the atlas's
-`atlas_id` is assigned then. `register_atlas` later consumes the CPU atlas and keeps its
-page textures and placements under that same id, so every address taken during loading
-becomes drawable.
+`atlas_id` is assigned then. `atlas::create` later consumes the CPU atlas and keeps its
+page textures, placements and pivots under that same id, so every address taken during
+loading becomes drawable. The `atlas` it returns is an owner, as a `font` is: the pictures
+are released when it goes.
 
 The sprite half of the diagram is redone in RM2 ([`sprite_layer_plan.md`](sprite_layer_plan.md)). Today
 the path from upload to screen still goes through `sprite_sheet` / `sprite_visual` /
@@ -168,8 +169,9 @@ Rules:
 
 `load_atlas(bytes, decoder, opts)` = decode + `build_atlas`.
 
-`load_picture(path | bytes, format, filter)` = `load_image` + `build_atlas` + `register_atlas`,
-returning picture 0 of the new atlas (`atlas/picture_loader.hh`, done 2026-12-04). It is one
+`load_picture(path | bytes, format, filter)` = `load_image` + `build_atlas` + `atlas::create`,
+returning the new `atlas`, whose one picture is `address(0)` (`atlas/picture_loader.hh`;
+an `atlas` since RM2 step 1). It is one
 image straight to something `draw_picture` draws. It is not in `image_loader.hh` because it
 needs `atlas/` and `texture/`, which sit above `image/` (`docs/video_module.md`).
 
@@ -204,7 +206,7 @@ image_atlas with_palette(const image_atlas&, const palette&);
 |---|---|
 | `atlas_id.hh` | `atlas_id`. |
 | `image_atlas.hh` | `atlas_address`, `image_atlas`, `build_atlas`. |
-| `texture_atlas.hh` | `register_atlas`, `unregister_atlas`, `atlas_texture_format` (§3.4). |
+| `atlas.hh` | `atlas` (`atlas::create`), `atlas_texture_format`, `atlas_producer`, `picture_properties`, `get_picture_properties` (§3.4). |
 | `atlas_builder.hh` | `build_atlas`, `with_palette`. |
 
 `bitmask.hh` (`bitmask`: 1 bit per pixel, `overlaps(other, dx, dy)`; `make_bitmask(image, rect)`
@@ -248,16 +250,19 @@ Rules:
   and no layout parameter.
 - **Recolouring.** `with_palette` swaps the palette of every indexed page: one brix font
   sheet + six palettes, not six sheets.
-- **Slicing is not decoding.** One image with an externally known layout (a uniform grid)
-  is sliced by `sprite_grid`/explicit rects in the sprite layer, without repacking.
+- **Slicing is not decoding.** One image with an externally known layout is cut into a
+  bank by `slice_grid` (cells, margin, spacing, count, as Tiled's tileset) or `slice_image`
+  (explicit rects), in `image/image_slicer.hh`; the bank is then packed as any other.
+- **Each picture carries a pivot**, an `anchor` given with it to the bank
+  (`image_bank_builder::add(img, id, pivot)`, top-left by default). `draw_picture` holds the
+  picture by it unless a call gives its own (sprite_layer_plan.md S3).
 
-### 3.4 GPU upload — `video/atlas/texture_atlas.hh`
+### 3.4 GPU upload — `video/atlas/atlas.hh`
 
 | Name | What |
 |---|---|
-| `register_atlas(image_atlas&&, atlas_texture_format = automatic)` | **Consumes** the CPU atlas: uploads every page and moves the placement table into the registry, **under the atlas's existing `atlas_id`** (returned for convenience). Every address taken from the atlas during loading becomes drawable; nothing is repacked. |
-| `unregister_atlas(atlas_id)` | Releases the atlas's textures and placements. |
-| `picture_size(atlas_id, i)` | A picture's size after upload (before upload: `image_atlas::picture_size`). |
+| `atlas::create(image_atlas&&, atlas_texture_format = automatic, texture_filter, atlas_producer)` | **Consumes** the CPU atlas: uploads every page and moves the placement table and pivots into the registry, **under the atlas's existing `atlas_id`**. Every address taken from the atlas during loading becomes drawable; nothing is repacked. The `atlas` returned is move-only and releases the pictures when it goes; it converts to `atlas_id`, and `address(i)` names picture `i`, from an lvalue only. |
+| `get_picture_properties(atlas_address)` | A picture's `rect` (`{0, 0, w, h}`) and `pivot` (its own pixels) after upload (before upload: `image_atlas::picture_size`). |
 | `draw_picture(point / rect, atlas_address, …)` | Draws one picture (`video/painter/draw_picture.hh`, render_model.md R50): `registry.get(atlas, picture_idx)` → `{page texture, rect}`, one hash lookup by atlas id, then two indexed reads. |
 
 - **One handle per atlas, pages internal.** The registry is
@@ -394,6 +399,7 @@ Status: **done** = in the working tree, **planned** = agreed, not yet applied,
 | `atlas_output` (draft) | `atlas_texture_format` | planned |
 | `gpu_texture_atlas_id` (one page) | `atlas_id`: one per atlas, minted by `build_atlas`; the per-page `atlas_texture_id` is dropped | done in the registry (uncommitted); sprite layer still to port |
 | `register_atlas(const image_atlas_old&, format)` → id | `register_atlas(image_atlas&&, format)`: consumes the atlas, keeps textures + placements under its id | done (uncommitted) |
+| public `register_atlas` / `unregister_atlas`, `picture_size`, `load_picture` → `atlas_address` | `atlas::create` → `atlas` (an owner), the two calls internal; `get_picture_properties`; `load_picture` → `atlas` | done (RM2 step 1) |
 | `gpu_texture_atlas {texture, format, width, height}` | `gpu_texture_atlas {page textures, placements}`; `texture_registry::get(atlas, picture_idx)` → `{texture, rect}` | done (uncommitted) |
 | `image_atlas::find_by_id` → `optional<size_t>` | → `optional<atlas_address>` | done |
 | `video/sprite/detail/id_strong_type.hh` | `neutrino/detail/id_strong_type.hh` (atlas sits below sprite); `operator<<` for every id | done (uncommitted) |

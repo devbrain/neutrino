@@ -16,6 +16,7 @@
 #include <neutrino/geometry_types.hh>
 #include <neutrino/video/atlas/image_atlas.hh>
 #include <neutrino/video/color.hh>
+#include <neutrino/video/anchor.hh>
 #include <neutrino/video/flip_mode.hh>
 #include <neutrino/neutrino_export.h>
 
@@ -37,68 +38,6 @@ namespace neutrino {
     };
 
     /**
-     * @brief A point of a picture: where draw_picture() holds it, and what it turns about.
-     *
-     * Either a fraction of the picture's size -- the named anchors, or fraction() -- or a position
-     * in the picture's own pixels, pixel(). Measured on the whole picture, before crop, flip,
-     * scale and rotation. It may lie outside the picture: a picture held by a point beside it
-     * orbits that point when it turns.
-     */
-    class anchor {
-        public:
-            /// @brief How an anchor's coordinates are measured.
-            enum class unit : std::uint8_t {
-                fraction, ///< of the picture's width and height: (0, 0) top-left, (1, 1) bottom-right
-                pixel     ///< in the picture's own pixels, from its top-left
-            };
-
-            /// @brief The point @p x, @p y fractions of the picture's width and height in.
-            [[nodiscard]] static constexpr anchor fraction(float x, float y) noexcept {
-                return {x, y, unit::fraction};
-            }
-
-            /// @brief The point @p x, @p y pixels right of and below the picture's top-left.
-            [[nodiscard]] static constexpr anchor pixel(float x, float y) noexcept {
-                return {x, y, unit::pixel};
-            }
-
-            static const anchor top_left;      ///< fraction(0, 0)
-            static const anchor top_centre;    ///< fraction(0.5, 0)
-            static const anchor top_right;     ///< fraction(1, 0)
-            static const anchor centre_left;   ///< fraction(0, 0.5)
-            static const anchor centre;        ///< fraction(0.5, 0.5)
-            static const anchor centre_right;  ///< fraction(1, 0.5)
-            static const anchor bottom_left;   ///< fraction(0, 1)
-            static const anchor bottom_centre; ///< fraction(0.5, 1)
-            static const anchor bottom_right;  ///< fraction(1, 1)
-
-            [[nodiscard]] constexpr float x() const noexcept { return m_x; }
-            [[nodiscard]] constexpr float y() const noexcept { return m_y; }
-            [[nodiscard]] constexpr unit units() const noexcept { return m_unit; }
-
-            [[nodiscard]] friend constexpr bool operator==(const anchor&, const anchor&) noexcept = default;
-
-        private:
-            constexpr anchor(float x, float y, unit u) noexcept
-                : m_x(x), m_y(y), m_unit(u) {
-            }
-
-            float m_x;
-            float m_y;
-            unit m_unit;
-    };
-
-    inline constexpr anchor anchor::top_left = anchor::fraction(0.0f, 0.0f);
-    inline constexpr anchor anchor::top_centre = anchor::fraction(0.5f, 0.0f);
-    inline constexpr anchor anchor::top_right = anchor::fraction(1.0f, 0.0f);
-    inline constexpr anchor anchor::centre_left = anchor::fraction(0.0f, 0.5f);
-    inline constexpr anchor anchor::centre = anchor::fraction(0.5f, 0.5f);
-    inline constexpr anchor anchor::centre_right = anchor::fraction(1.0f, 0.5f);
-    inline constexpr anchor anchor::bottom_left = anchor::fraction(0.0f, 1.0f);
-    inline constexpr anchor anchor::bottom_centre = anchor::fraction(0.5f, 1.0f);
-    inline constexpr anchor anchor::bottom_right = anchor::fraction(1.0f, 1.0f);
-
-    /**
      * @brief How draw_picture() places a picture.
      *
      * One rule for both forms: the picture is held by its @ref pivot. At a point, the pivot
@@ -114,7 +53,7 @@ namespace neutrino {
      * and leaves the rest where it would have been drawn.
      */
     struct quad_params {
-        /// Unset: the picture's own pivot -- its top-left until pictures carry one (sprite plan D9).
+        /// Unset: the picture's own pivot, given with it to image_bank_builder::add (top-left by default).
         std::optional <anchor> pivot{};
         float scale{1.0f};
         flip_mode flip{flip_mode::none};

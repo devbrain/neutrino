@@ -9,6 +9,7 @@
 
 #include "services/service_access.hh"
 #include "video/sprite/sprites_manager.hh"
+#include "video/atlas/atlas_registration.hh"
 
 namespace neutrino {
     namespace {

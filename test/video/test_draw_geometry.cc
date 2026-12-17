@@ -13,7 +13,7 @@
 #include <doctest/doctest.h>
 
 #include <neutrino/video/atlas/image_atlas.hh>
-#include <neutrino/video/atlas/texture_atlas.hh>
+#include <neutrino/video/atlas/atlas.hh>
 #include <neutrino/video/device.hh>
 #include <neutrino/video/image/image_bank.hh>
 #include <neutrino/video/image/image_builder.hh>
@@ -238,9 +238,8 @@ TEST_SUITE("neutrino::video::draw_geometry") {
         bank.entries.push_back({picture_image({2, 2}), 0});
         bank.entries.push_back({picture_image({3, 3}), 1});
         bank.entries.push_back({picture_image({5, 2}), 2});
-        image_atlas atlas = build_atlas(bank);
-        const atlas_address third = atlas.address(2);
-        register_atlas(std::move(atlas), atlas_texture_format::rgba, texture_filter::nearest);
+        const atlas uploaded = atlas::create(build_atlas(bank), atlas_texture_format::rgba, texture_filter::nearest);
+        const atlas_address third = uploaded.address(2);
 
         const image by_picture = drawn([&] { draw_picture(point{8, 8}, third); });
         const image by_geometry = drawn([&] { draw_geometry(quad({8.0f, 8.0f, 5.0f, 2.0f}), quad_indices, third); });
@@ -291,9 +290,9 @@ TEST_SUITE("neutrino::video::draw_geometry") {
         CHECK(same_rgb(at(repeated, 1, 10), pixel_of(0, 0)));
 
         SUBCASE("each textured draw puts back the renderer's address mode it found") {
-            image_atlas atlas = build_atlas(picture_image({2, 2}));
-            const atlas_address picture = atlas.address(0);
-            register_atlas(std::move(atlas), atlas_texture_format::rgba, texture_filter::nearest);
+            const atlas uploaded = atlas::create(build_atlas(picture_image({2, 2})), atlas_texture_format::rgba,
+                                                 texture_filter::nearest);
+            const atlas_address picture = uploaded.address(0);
             const target t;
             auto& renderer = get_renderer();
             const auto mode = [&] {
@@ -367,9 +366,9 @@ TEST_SUITE("neutrino::video::draw_geometry") {
 
     TEST_CASE("what draw_geometry refuses, and what it skips") {
         test::test_application app("draw_geometry errors");
-        image_atlas atlas = build_atlas(picture_image({2, 2}));
-        const atlas_address picture = atlas.address(0);
-        register_atlas(std::move(atlas), atlas_texture_format::rgba, texture_filter::nearest);
+        const atlas uploaded = atlas::create(build_atlas(picture_image({2, 2})), atlas_texture_format::rgba,
+                                             texture_filter::nearest);
+        const atlas_address picture = uploaded.address(0);
         const atlas_address none{atlas_id{}, 0};
         const texture source = picture_texture({2, 2});
         const auto q = quad({4.0f, 4.0f, 4.0f, 4.0f});

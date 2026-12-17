@@ -23,7 +23,7 @@
  * # Vocabulary
  *
  * - **image_atlas** -- an indexed list of pictures packed into CPU pages (`build_atlas`).
- * - **atlas_id** -- names an atlas; `register_atlas` consumes and uploads it under that id.
+ * - **atlas_id** -- names an atlas; `atlas::create` consumes and uploads it under that id.
  * - **sprite_visual** -- one static frame: (a sub-rect of) an atlas picture plus a pivot/origin.
  *   Addressed within a sheet by @ref sprite_visual_id, or globally by @ref sprite_visual_ref
  *   (sheet + visual).
@@ -61,7 +61,7 @@
  *
  * # Two paths
  *
- * - **Manual** -- `register_atlas` / `register_sprite_sheet` / `register_sprite_animation` /
+ * - **Manual** -- `atlas::create` / `register_sprite_sheet` / `register_sprite_animation` /
  *   `create_sprite_state`, drawing by id. Full control; you own teardown. Good for
  *   procedural or one-off sheets, and for tiles.
  * - **Asset pipeline** -- author or load a @ref sprite_def, `acquire` it from a
@@ -179,7 +179,7 @@
 #include <neutrino/video/sprite/sprite_sheet.hh>
 #include <neutrino/video/sprite/sprite_state.hh>
 #include <neutrino/video/sprite/draw_sprite.hh>
-#include <neutrino/video/atlas/texture_atlas.hh>
+#include <neutrino/video/atlas/atlas.hh>
 
 namespace neutrino {
     /**

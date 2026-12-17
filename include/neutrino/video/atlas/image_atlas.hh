@@ -13,6 +13,7 @@
 #include <neutrino/video/atlas/atlas_id.hh>
 #include <neutrino/neutrino_export.h>
 #include <neutrino/detail/id_strong_type.hh>
+#include <neutrino/video/anchor.hh>
 #include <neutrino/video/image/image_bank.hh>
 #include <neutrino/geometry_types.hh>
 
@@ -76,12 +77,14 @@ namespace neutrino {
         private:
 
             struct atlas_placement {
-                atlas_placement(unsigned page, const rect& picture)
+                atlas_placement(unsigned page, const rect& picture, anchor pivot)
                     : page(page),
-                      picture(picture) {
+                      picture(picture),
+                      pivot(pivot) {
                 }
                 unsigned page;
                 rect picture;
+                anchor pivot; // where the picture is held when drawn (image_bank::entry::pivot)
             };
 
             image_atlas(atlas_id self_id, std::vector<atlas_placement>&& rects, std::vector <image>&& pages, const std::vector <uint32_t>& ids);

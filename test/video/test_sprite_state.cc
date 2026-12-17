@@ -2,9 +2,9 @@
 #include <neutrino/video/atlas/image_atlas.hh>
 #include <neutrino/video/sprite/sprite_sheet.hh>
 #include <neutrino/video/sprite/sprite_state.hh>
-#include <neutrino/video/atlas/texture_atlas.hh>
 
 #include "test_application.hh"
+#include "video/atlas/atlas_registration.hh"
 
 #include <chrono>
 #include <thread>

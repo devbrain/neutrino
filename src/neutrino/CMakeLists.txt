@@ -181,6 +181,7 @@ neutrino_subsystem(audio
 neutrino_subsystem(video
     PUBLIC
         alpha_mode.hh
+        anchor.hh
         blend_mode.hh
         color.hh
         flip_mode.hh
@@ -280,6 +281,7 @@ neutrino_subsystem(video_image DIR video/image
         image_bank_builder.hh
         image_builder.hh
         image_loader.hh
+        image_slicer.hh
         palette.hh
     PRIVATE
         bitmask.cc
@@ -287,21 +289,23 @@ neutrino_subsystem(video_image DIR video/image
         image_builder.cc
         image_decode.hh
         image_loader.cc
+        image_slicer.cc
         palette.cc
 )
 
 neutrino_subsystem(video_atlas DIR video/atlas
     PUBLIC
+        atlas.hh
         atlas_id.hh
         image_atlas.hh
         picture_loader.hh
-        texture_atlas.hh
     PRIVATE
+        atlas.cc
+        atlas_registration.hh
         image_atlas.cc
         image_atlas_access.hh
         picture_loader.cc
         shelf_packer.hh
-        texture_atlas.cc
         texture_registry.cc
         texture_registry.hh
 )

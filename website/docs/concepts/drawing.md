@@ -56,7 +56,7 @@ flowchart TD
 | [`color`, `fcolor`, `colors`](pathname:///api/) | `<neutrino/video/color.hh>` | Colour values | `color` is 8-bit RGBA, `fcolor` float RGBA; `colors::` is the named X11 palette. Plain values, freely copied.
 | [`draw_*`](pathname:///api/) | `<neutrino/video/painter.hh>` | Immediate-mode primitives, textures and atlas pictures (`draw_sprite` comes with `<neutrino/video/sprite.hh>`) | Free functions submitting directly to `get_renderer()` in call order. |
 | [`sprite_draw_params`](pathname:///api/) | `<neutrino/video/sprite/draw_sprite.hh>` | Draw transform | Value struct: `.scale`, `.flip`, and `.rotation_degrees`. |
-| [`draw_picture`, `quad_params`, `fit`](pathname:///api/) | `<neutrino/video/painter/draw_picture.hh>` | An atlas picture | Draws one picture of a registered atlas, by its `atlas_address`, at a point or fitted into a rectangle; `quad_params` holds the pivot it is held by, scale, flip, rotation, tint and crop. |
+| [`draw_picture`, `quad_params`, `fit`](pathname:///api/) | `<neutrino/video/painter/draw_picture.hh>` | An atlas picture | Draws one picture of an uploaded atlas, by its `atlas_address`, at a point or fitted into a rectangle; `quad_params` holds the pivot it is held by, scale, flip, rotation, tint and crop. |
 | [`line_params`, `draw_polyline`, `fill_polygon`, `draw_geometry`](pathname:///api/) | `<neutrino/video/painter/draw_lines.hh>`, `draw_geometry.hh` | Lines, fills and triangles | Wide lines with gradients, ends and corners; simple polygons filled; triangles with a colour at each corner, textured or not. Each call is one draw. |
 | [`draw_mesh`, `mesh_params`, `mesh_grid`, `per_corner`](pathname:///api/) | `<neutrino/video/painter/draw_mesh.hh>`, `mesh_effects.hh` | Meshes and effects | A picture or a texture drawn through a grid whose corners effects move, recolour or point elsewhere; the built-in effects are values the scene owns. Each call is one draw. |
 | [`cubic_bezier`, `catmull_rom`, `arc`, `ellipse`](pathname:///api/) | `<neutrino/video/painter/draw_curves.hh>` | Curves | Functions returning points, within a tolerance, to draw with `draw_polyline` or fill with `fill_polygon`. |
@@ -264,53 +264,58 @@ Here, the caller derives `rect` from two projected world corners, guaranteeing t
 
 ### Atlas pictures
 
-A **picture** is one entry of a registered atlas, named by its `atlas_address`. `draw_picture()` puts it on screen without a sprite sheet, either at a point or fitted into a rectangle.
+A **picture** is one entry of an uploaded atlas, named by its `atlas_address`. `draw_picture()` puts it on screen without a sprite sheet, either at a point or fitted into a rectangle.
 
-One image becomes a picture in one call. `load_picture()` (`<neutrino/video/atlas/picture_loader.hh>`) decodes it, packs it into an atlas of its own and uploads it:
+An uploaded atlas is a `neutrino::atlas` (`<neutrino/video/atlas/atlas.hh>`). It is an owner, as a `font` is: move-only, and released when it goes. `address(i)` names its pictures. Keep it as a member of the scene that draws it.
+
+One image becomes an atlas of one picture in one call. `load_picture()` (`<neutrino/video/atlas/picture_loader.hh>`) decodes it, packs it into an atlas of its own and uploads it:
 
 ```cpp
-const neutrino::atlas_address logo = neutrino::load_picture(bytes);   // or a file path
+neutrino::atlas m_logo = neutrino::load_picture(bytes);   // or a file path; its picture is address(0)
 ```
 
 - The picture is filtered linearly when drawn at another size, like every atlas. Pass `texture_filter::nearest` for pixel art: `load_picture(bytes, atlas_texture_format::automatic, texture_filter::nearest)`.
 - Each call uploads a new atlas; nothing is cached by path.
-- The atlas stays until `unregister_atlas(logo.atlas)`.
 - An image that cannot be read or decoded throws.
+- A temporary atlas gives no address: `load_picture(bytes).address(0)` does not compile, as the atlas would be gone at the end of the line.
 
-`load_picture()` is shorthand for these three steps, which you write yourself to put several pictures in one atlas (`build_atlas` also takes an `image_bank`):
+Several pictures share one atlas when you build it yourself: an `image_bank` of pictures, `build_atlas` packs them into pages on the CPU, and `atlas::create` uploads them. Each picture carries a **pivot**, the point it is held by when drawn; it is the top-left unless given. `slice_grid` and `slice_image` (`<neutrino/video/image/image_slicer.hh>`) cut a sheet image into a bank:
 
 ```cpp
-neutrino::image_atlas atlas = neutrino::build_atlas(neutrino::load_image(bytes));
-const neutrino::atlas_address logo = atlas.address(0);   // valid before the upload
-neutrino::register_atlas(std::move(atlas));               // uploads it; the address now draws
+const neutrino::image sheet = neutrino::load_image(bytes);
+neutrino::atlas m_hero = neutrino::atlas::create(
+    neutrino::build_atlas(neutrino::slice_grid(sheet, {.cell = {16, 24}}, neutrino::anchor::bottom_centre)));
+// m_hero.address(i) is cell i, row by row; each is held by the middle of its bottom edge.
 ```
+
+`slice_grid` also takes a `margin` round the sheet, a `spacing` between cells and a `count`, as Tiled describes a tileset. A parser of a multi-picture file fills a bank with `image_bank_builder`, giving each picture its id and pivot in `add(picture, id, pivot)`. `get_picture_properties(address)` gives a picture's `rect` (`{0, 0, w, h}`) and its `pivot` in its own pixels.
 
 Drawing it:
 
 ```cpp
-// At a point: the picture's top-left at (x, y).
-neutrino::draw_picture(neutrino::point{x, y}, logo);
+// At a point: the picture's pivot at (x, y); for load_picture's, its top-left.
+neutrino::draw_picture(neutrino::point{x, y}, m_logo.address(0));
 
 // Held by its centre instead: centred on (x, y), and it zooms and turns about its centre.
-neutrino::draw_picture(neutrino::point{x, y}, logo,
+neutrino::draw_picture(neutrino::point{x, y}, m_logo.address(0),
                        {.pivot = neutrino::anchor::centre, .scale = 2.0f, .rotation_degrees = 30.0f,
                         .tint = neutrino::colors::red});
 
 // Fitted into a rectangle: stretch (the default), aspect (proportions kept, centred) or
 // centre (its own size, centred; it may overflow a smaller rectangle).
-neutrino::draw_picture(neutrino::rect{0, 0, 320, 200}, logo, neutrino::fit_mode::aspect);
+neutrino::draw_picture(neutrino::rect{0, 0, 320, 200}, m_logo.address(0), neutrino::fit_mode::aspect);
 ```
 
 `quad_params` holds `pivot`, `scale`, `flip`, `rotation_degrees`, `tint` and `crop`:
 
-- **pivot** is the point of the picture it is held by. At a point it lands on the point; in a rectangle it is wherever the fit puts it. Scale and rotation work about it. Give it as a fraction of the picture (`anchor::centre`, `anchor::bottom_centre`, `anchor::fraction(0.5f, 0.25f)`) or in the picture's own pixels (`anchor::pixel(12, 31)`, say a character's feet). It may lie outside the picture, which then orbits it. Unset, it is the top-left.
+- **pivot** is the point of the picture it is held by. At a point it lands on the point; in a rectangle it is wherever the fit puts it. Scale and rotation work about it. Give it as a fraction of the picture (`anchor::centre`, `anchor::bottom_centre`, `anchor::fraction(0.5f, 0.25f)`) or in the picture's own pixels (`anchor::pixel(12, 31)`, say a character's feet). It may lie outside the picture, which then orbits it. Unset, it is the picture's own pivot.
 - **scale** grows or shrinks the picture about the pivot; in a rectangle it multiplies the fitted size.
 - **rotation_degrees** turns clockwise about the pivot. 0 draws exactly as no rotation.
 - **flip** mirrors the picture, and the pivot moves with it as a point of the picture. At a point, a picture held by its top-left and flipped horizontally lies to the *left* of the point; in a rectangle it stays in its box. `flip_mode::diagonal` swaps the axes, as Tiled does.
 - **tint** multiplies colour and alpha for this call only.
 - **crop** is an `insets` — pixels taken off the picture's own edges: `{.left = 4}` cuts its four leftmost columns. What remains stays where it would have been drawn, so a picture sliding into view is a crop plus the inset added to the point.
 
-An invalid address (`atlas_address{atlas_id{}, 0}`) means "no picture" and draws nothing. An atlas that is not registered, or a picture index out of range, throws at the call.
+An invalid address (`atlas_address{atlas_id{}, 0}`) means "no picture" and draws nothing. An address into an atlas that went, or a picture index out of range, throws at the call.
 
 ### Wide lines (`<neutrino/video/painter/draw_lines.hh>`)
 

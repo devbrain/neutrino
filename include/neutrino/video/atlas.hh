@@ -6,10 +6,11 @@
 
 /**
  * @file atlas.hh
- * @brief Atlases: pictures packed into pages, their addresses, and their upload to the GPU.
+ * @brief Atlases: pictures packed into pages, their addresses, and their upload to the GPU as
+ *        an @ref atlas.
  */
 
 #include <neutrino/video/atlas/atlas_id.hh>
 #include <neutrino/video/atlas/image_atlas.hh>
 #include <neutrino/video/atlas/picture_loader.hh>
-#include <neutrino/video/atlas/texture_atlas.hh>
+#include <neutrino/video/atlas/atlas.hh>

@@ -18,7 +18,7 @@
 
 #include <neutrino/video/sprite.hh>
 #include <neutrino/video/atlas/image_atlas.hh>
-#include <neutrino/video/atlas/texture_atlas.hh>
+#include "video/atlas/atlas_registration.hh"
 
 #include <sdlpp/video/surface.hh>
 

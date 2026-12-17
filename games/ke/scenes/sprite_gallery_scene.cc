@@ -18,8 +18,8 @@
 #include <neutrino/video/sprite/draw_sprite.hh>
 #include <neutrino/video/device.hh>
 #include <neutrino/video/sprite.hh>
+#include <neutrino/video/atlas/atlas.hh>
 #include <neutrino/video/atlas/image_atlas.hh>
-#include <neutrino/video/atlas/texture_atlas.hh>
 
 #include <ke/assets/sprites.hh>
 
@@ -34,27 +34,27 @@ namespace {
     constexpr int name_dy = 42; // name baseline offset within a cell
     constexpr int margin = 6;
 
-    // Upload @p pixels whole, as one atlas picture, and register a sprite_sheet with one visual
-    // per rect of @p frames inside it, recording the atlas + sheet in @p bundle for teardown.
-    neutrino::sprite_sheet_id register_whole(neutrino::render_bundle& bundle, neutrino::image pixels,
+    // Upload @p pixels whole, as one atlas picture kept in @p atlases, and register a
+    // sprite_sheet with one visual per rect of @p frames inside it, recording the sheet in
+    // @p bundle for teardown.
+    neutrino::sprite_sheet_id register_whole(std::vector <neutrino::atlas>& atlases, neutrino::render_bundle& bundle,
+                                             const neutrino::image& pixels,
                                              const std::vector <neutrino::rect>& frames) {
-        neutrino::image_atlas atlas = neutrino::build_atlas(pixels);
-        neutrino::sprite_sheet sheet(atlas.id());
+        const neutrino::atlas& whole = atlases.emplace_back(neutrino::atlas::create(neutrino::build_atlas(pixels)));
+        neutrino::sprite_sheet sheet(whole);
         for (const auto& r : frames) {
             sheet.add_visual(neutrino::sprite_visual{.texture_rect = r});
         }
-        bundle.atlases.push_back(neutrino::register_atlas(std::move(atlas)));
         const neutrino::sprite_sheet_id id = neutrino::register_sprite_sheet(std::move(sheet));
         bundle.sheets.push_back(id);
         return id;
     }
 
     // Register a decoded BOB sheet (surface + frame rects) as a sprite_sheet with one visual
-    // per frame, recording the atlas + sheet in @p bundle for teardown.
-    neutrino::sprite_sheet_id register_sheet(neutrino::render_bundle& bundle, const rs::tile_sheet_def& tsd) {
-        auto dup = tsd.image.duplicate();
-        ENFORCE(dup.has_value(), "failed to duplicate sheet surface");
-        return register_whole(bundle, std::move(*dup), tsd.source_rects);
+    // per frame, keeping the atlas in @p atlases and recording the sheet in @p bundle.
+    neutrino::sprite_sheet_id register_sheet(std::vector <neutrino::atlas>& atlases, neutrino::render_bundle& bundle,
+                                             const rs::tile_sheet_def& tsd) {
+        return register_whole(atlases, bundle, tsd.image, tsd.source_rects);
     }
 
     // Build a looping runtime state playing @p anim's block sequence from @p sheet.
@@ -81,13 +81,13 @@ void sprite_gallery_scene::on_enter() {
     m_font = neutrino::font::create(neutrino::bios_font::cga_8x8);
 
     if (const auto it = m_res.tile_sheets.find("ke_spell"); it != m_res.tile_sheets.end()) {
-        const neutrino::sprite_sheet_id spell = register_sheet(m_bundle, it->second);
+        const neutrino::sprite_sheet_id spell = register_sheet(m_atlases, m_bundle, it->second);
         for (int i = 0; i < 28; ++i) {
             m_bonus.push_back(build_state(m_bundle, spell, rs::bonus_capsule(static_cast <rs::bonus>(i))));
         }
     }
     if (const auto it = m_res.tile_sheets.find("ke_nmy"); it != m_res.tile_sheets.end()) {
-        const neutrino::sprite_sheet_id nmy = register_sheet(m_bundle, it->second);
+        const neutrino::sprite_sheet_id nmy = register_sheet(m_atlases, m_bundle, it->second);
         for (int i = 0; i < 8; ++i) {
             m_enemy.push_back(build_state(m_bundle, nmy, rs::enemy_anim(static_cast <rs::enemy>(i))));
         }

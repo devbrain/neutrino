@@ -25,8 +25,8 @@
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/scene/scene_stack.hh>
 #include <neutrino/ui/ui.hh>
+#include <neutrino/video/atlas/atlas.hh>
 #include <neutrino/video/atlas/image_atlas.hh>
-#include <neutrino/video/atlas/texture_atlas.hh>
 #include <neutrino/video/color.hh>
 #include <neutrino/video/image/image_bank.hh>
 #include <neutrino/video/image/image_builder.hh>
@@ -255,46 +255,22 @@ namespace {
         return neutrino::build_atlas(bank);
     }
 
-    /// The atlas of build_art(), registered while this lives; it makes itself again after a
+    /// The pictures of build_art(), uploaded while this lives; it makes them again after a
     /// device reset.
     class art {
         public:
-            art()
-                : art(build_art()) {
-            }
-
-            ~art() {
-                neutrino::unregister_atlas(m_atlas);
-            }
-
-            art(const art&) = delete;
-            art& operator =(const art&) = delete;
-
             [[nodiscard]] neutrino::atlas_address of(terrain t) const {
-                return m_pictures[static_cast <std::size_t>(t)];
+                return m_atlas.address(static_cast <std::size_t>(t));
             }
 
             [[nodiscard]] neutrino::atlas_address flag() const {
-                return m_pictures[terrain_count];
+                return m_atlas.address(terrain_count);
             }
 
         private:
-            explicit art(neutrino::image_atlas atlas)
-                : m_pictures(addresses(atlas)),
-                  m_atlas(neutrino::register_atlas(std::move(atlas), neutrino::atlas_texture_format::rgba,
-                                                   neutrino::texture_filter::nearest, [] { return build_art(); })) {
-            }
-
-            static std::vector <neutrino::atlas_address> addresses(const neutrino::image_atlas& atlas) {
-                std::vector <neutrino::atlas_address> out;
-                for (std::size_t i = 0; i <= terrain_count; ++i) {
-                    out.push_back(atlas.address(i));
-                }
-                return out;
-            }
-
-            std::vector <neutrino::atlas_address> m_pictures;
-            neutrino::atlas_id m_atlas;
+            neutrino::atlas m_atlas = neutrino::atlas::create(build_art(), neutrino::atlas_texture_format::rgba,
+                                                              neutrino::texture_filter::nearest,
+                                                              [] { return build_art(); });
     };
 
     // ---- the Windows 3.1 look ------------------------------------------------------------

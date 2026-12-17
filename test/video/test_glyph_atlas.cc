@@ -380,7 +380,7 @@ TEST_SUITE("neutrino::video font from a glyph atlas") {
 
         const auto& loaded = require_fonts_manager().get(id);
         CHECK(require_texture_registry().picture_count(loaded.atlas) == 2);
-        CHECK(require_texture_registry().picture_size(loaded.atlas, 1) == dim{0, 0});
+        CHECK(require_texture_registry().place(loaded.atlas, 1).place.dimensions() == dim{0, 0});
         CHECK(loaded.font_props.line_height == 8);
         CHECK(loaded.font_props.baseline == 7);
         REQUIRE(loaded.glyph_props.size() == 2);

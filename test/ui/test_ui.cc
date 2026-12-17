@@ -25,7 +25,7 @@
 
 #include <neutrino/input/action.hh>
 #include <neutrino/video/atlas/image_atlas.hh>
-#include <neutrino/video/atlas/texture_atlas.hh>
+#include <neutrino/video/atlas/atlas.hh>
 #include <neutrino/video/image/image_builder.hh>
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/scene/scene_stack.hh>
@@ -268,13 +268,10 @@ namespace {
         return build_atlas(std::move(b).build());
     }
 
-    /// solid_atlas(), registered with itself as its producer; its picture's address.
-    [[nodiscard]] atlas_address solid_picture(dim size, color c) {
-        image_atlas atlas = solid_atlas(size, c);
-        const atlas_address address = atlas.address(0);
-        register_atlas(std::move(atlas), atlas_texture_format::rgba, texture_filter::nearest,
-                       [size, c] { return solid_atlas(size, c); });
-        return address;
+    /// solid_atlas(), uploaded with itself as its producer; its one picture is address(0).
+    [[nodiscard]] atlas solid_picture(dim size, color c) {
+        return atlas::create(solid_atlas(size, c), atlas_texture_format::rgba, texture_filter::nearest,
+                             [size, c] { return solid_atlas(size, c); });
     }
 
     /// The fixture's 64×48 frames @p a and @p b hold the same pixels.
@@ -609,7 +606,8 @@ TEST_SUITE("neutrino::ui") {
 
     TEST_CASE("a nine-slice with an empty middle draws its borders only") {
         fixture f;
-        const atlas_address frame = solid_picture(dim{4, 4}, colors::white);
+        const atlas frame_atlas = solid_picture(dim{4, 4}, colors::white);
+        const atlas_address frame = frame_atlas.address(0);
         const nk_nine_slice slice = nine_slice(frame, insets{2, 2, 2, 2});
         f.scene->view.extra = [slice](ui_frame& ui) {
             nkx::canvas(nkx::context_ref(ui)).nine_slice(nkx::rect{12, 4, 8, 8}, slice, nk_rgb(0, 255, 0));
@@ -690,7 +688,8 @@ TEST_SUITE("neutrino::ui") {
 
     TEST_CASE("an atlas picture is an image, tinted; it and the fonts survive a device reset") {
         fixture f;
-        const atlas_address coin = solid_picture(dim{2, 2}, colors::white);
+        const atlas coin_atlas = solid_picture(dim{2, 2}, colors::white);
+        const atlas_address coin = coin_atlas.address(0);
         f.scene->view.extra = [coin](ui_frame& ui) {
             const nkx::canvas c{nkx::context_ref(ui)};
             c.image(nkx::rect{14, 6, 4, 4}, coin, nk_rgb(0, 255, 0));

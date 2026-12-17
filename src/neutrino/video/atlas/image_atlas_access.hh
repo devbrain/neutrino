@@ -46,7 +46,7 @@ namespace neutrino::detail {
             rects.reserve(places.size());
             for (const auto& p : places) {
                 ENFORCE(p.page < pages.size(), "Page", p.page, "is out of range");
-                rects.emplace_back(p.page, p.dest);
+                rects.emplace_back(p.page, p.dest, anchor::top_left);
             }
             const std::vector <std::uint32_t> ids(rects.size(), 0);
             return {id, std::move(rects), std::move(pages), ids};

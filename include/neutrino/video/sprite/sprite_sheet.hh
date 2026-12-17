@@ -18,7 +18,7 @@
 #include <neutrino/neutrino_export.h>
 #include <neutrino/detail/hash.hh>
 #include <neutrino/geometry_types.hh>
-#include <neutrino/video/atlas/texture_atlas.hh>
+#include <neutrino/video/atlas/atlas.hh>
 #include <neutrino/detail/generic_handle.hh>
 #include <neutrino/detail/id_strong_type.hh>
 
@@ -222,7 +222,7 @@ namespace neutrino {
              *
              * Visual i shows the whole of picture i; the origin is left at @c {0,0}.
              * The sheet is bound to @c source.id(), so it can be built before the atlas
-             * is consumed by @ref register_atlas.
+             * is consumed by atlas::create().
              */
             explicit sprite_sheet(const image_atlas& source);
 
@@ -311,8 +311,8 @@ namespace neutrino {
     /**
      * @brief Upload a CPU atlas and register a default sprite sheet over its pictures.
      *
-     * This is the sprite-level convenience wrapper around @ref register_atlas. It
-     * creates one unnamed visual per picture, then consumes and uploads the atlas.
+     * It creates one unnamed visual per picture, then consumes and uploads the atlas, which
+     * stays uploaded until the application ends.
      */
     NEUTRINO_EXPORT sprite_sheet_id register_sprite_sheet(
         image_atlas&& atlas,

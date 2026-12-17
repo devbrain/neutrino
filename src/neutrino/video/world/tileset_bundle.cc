@@ -20,6 +20,7 @@
 #include <neutrino/video/color.hh>
 
 #include "video/image/image_decode.hh"
+#include "video/atlas/atlas_registration.hh"
 
 namespace neutrino {
     namespace {
