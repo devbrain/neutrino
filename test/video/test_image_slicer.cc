@@ -141,26 +141,52 @@ TEST_SUITE("neutrino::video slice_image") {
         CHECK(keyed); // the area holds keyed pixels, and they were copied as the key
     }
 
+    TEST_CASE("an indexed sheet whose colours are all white keeps its indices") {
+        // SDL's surface conversion refuses such a palette ("Empty destination palette").
+        const palette white = load_palette(std::vector <std::uint8_t>(32 * 3, 255), palette_encoding::rgb8);
+        const image sheet = indexed_sheet(white, {10, 6});
+        const rect area{1, 1, 6, 4};
+        const image_bank bank = slice_image(sheet, std::vector <rect>{area});
+        REQUIRE(bank.entries.size() == 1);
+        for (int y = 0; y < area.h; ++y) {
+            for (int x = 0; x < area.w; ++x) {
+                CAPTURE(x);
+                CAPTURE(y);
+                CHECK(index_at(bank.entries[0].pixels, x, y) == index_of(area.x + x, area.y + y));
+            }
+        }
+    }
+
+    TEST_CASE("a padded format is copied whole: every byte of every pixel") {
+        // RGB888 (XRGB8888) holds 24 bits of colour in 4 bytes a pixel.
+        auto converted = rgba_sheet({8, 2}).convert(pixel_format::RGB888);
+        REQUIRE(converted.has_value());
+        const image_bank bank = slice_grid(*converted, {.cell = {2, 2}});
+        REQUIRE(bank.entries.size() == 4);
+        for (std::size_t i = 0; i < 4; ++i) {
+            for (int y = 0; y < 2; ++y) {
+                for (int x = 0; x < 2; ++x) {
+                    CAPTURE(i);
+                    CAPTURE(x);
+                    CAPTURE(y);
+                    const color got = pixel(bank.entries[i].pixels, x, y);
+                    const color want = rgba_at(static_cast <int>(2 * i) + x, y);
+                    CHECK((got.r == want.r && got.g == want.g && got.b == want.b));
+                }
+            }
+        }
+    }
+
     TEST_CASE("a colour sheet keeps its colour key and the keyed pixels' colour") {
         const rect area{2, 1, 3, 3};
-        SUBCASE("with an alpha channel, the keyed pixels come out transparent, as they draw") {
+        SUBCASE("with an alpha channel, every pixel as it was, the keyed one's alpha too") {
             image sheet = rgba_sheet({6, 4});
             REQUIRE(sheet.set_color_key(rgba_at(3, 2)).has_value());
             const image_bank bank = slice_image(sheet, std::vector <rect>{area});
             REQUIRE(bank.entries.size() == 1);
             const image& piece = bank.entries[0].pixels;
             CHECK(piece.color_key() == sheet.color_key());
-            for (int y = 0; y < area.h; ++y) {
-                for (int x = 0; x < area.w; ++x) {
-                    CAPTURE(x);
-                    CAPTURE(y);
-                    color want = rgba_at(area.x + x, area.y + y);
-                    if (area.x + x == 3 && area.y + y == 2) {
-                        want.a = 0; // the keyed pixel, its colour kept
-                    }
-                    CHECK(same(pixel(piece, x, y), want));
-                }
-            }
+            check_rgba_piece(piece, area); // the keyed (3, 2) included
         }
         SUBCASE("without one, every pixel as it was") {
             auto converted = rgba_sheet({6, 4}).convert(pixel_format::RGB24);

@@ -9,26 +9,24 @@
 #include <vector>
 
 #include <failsafe/enforce.hh>
+#include <failsafe/exception.hh>
 #include <sdlpp/video/pixels.hh>
 
-#include <neutrino/video/color.hh>
+#include "video/image/exact_copy.hh"
 
 namespace neutrino {
     namespace {
-        // A copy of @p sheet that blits exactly: no colour key, no blending and no colour or
-        // alpha modulation, so every pixel is copied as it is, an index or a colour with its
-        // alpha. The sheet itself is not changed. Copying turns the keyed pixels of a sheet with
-        // an alpha channel to alpha 0 (SDL's surface conversion), which is how they draw.
+        // A copy of @p sheet that blits exactly (detail::exact_copy), without its colour key
+        // either, so every pixel is copied as it is, an index or a colour with its alpha, a keyed
+        // one too. The sheet itself is not changed.
         [[nodiscard]] image exact_source(const image& sheet) {
-            // NB: ENFORCE the has_value(), not the expected itself -- ENFORCE moves the value out.
-            auto copy = sheet.duplicate();
-            ENFORCE(copy.has_value(), "Can not copy the sheet to slice it");
+            auto copy = detail::exact_copy(sheet);
+            if (!copy) {
+                THROW_RUNTIME("Can not copy the sheet to slice it:", copy.error());
+            }
             if (copy->color_key()) {
                 ENFORCE(copy->clear_color_key().has_value());
             }
-            ENFORCE(copy->set_blend_mode(sdlpp::blend_mode::none).has_value());
-            ENFORCE(copy->set_color_mod(color{255, 255, 255, 255}).has_value());
-            ENFORCE(copy->set_alpha_mod(255).has_value());
             return std::move(*copy);
         }
 

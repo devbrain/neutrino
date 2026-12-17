@@ -23,6 +23,7 @@
 #include "video/text/onyx_bitmap_font.hh"
 #include "video/text/onyx_scalable_font.hh"
 #include "video/atlas/atlas_registration.hh"
+#include "video/image/exact_copy.hh"
 
 namespace neutrino {
     namespace {
@@ -83,7 +84,8 @@ namespace neutrino {
                 const image& page = access::page(atlas, p);
                 source->formats.push_back(page.format());
                 if (is_indexed(page.format())) {
-                    auto copy = page.duplicate();
+                    // Exact: image::duplicate() is a conversion, which refuses a palette of only white.
+                    auto copy = detail::exact_copy(page);
                     if (!copy) {
                         THROW_RUNTIME(copy.error());
                     }
@@ -98,7 +100,8 @@ namespace neutrino {
                 pages.reserve(source->formats.size());
                 for (std::size_t p = 0; p < source->formats.size(); p++) {
                     const image& from = source->kept[p] ? *source->kept[p] : source->pixels->pages[p];
-                    auto page = from.format() == source->formats[p] ? from.duplicate() : from.convert(source->formats[p]);
+                    auto page = from.format() == source->formats[p] ? detail::exact_copy(from)
+                                                                    : from.convert(source->formats[p]);
                     if (!page) {
                         THROW_RUNTIME(page.error());
                     }

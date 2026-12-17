@@ -230,6 +230,21 @@ TEST_SUITE("neutrino::video atlas indexed banks") {
         }
     }
 
+    TEST_CASE("an indexed bank of a palette of only white uploads, in any upload format") {
+        // SDL's surface conversion refuses such a palette ("Empty destination palette").
+        neutrino::test::test_application app("indexed atlas white palette");
+        const palette white = load_palette(std::vector <std::uint8_t>(4 * 3, 255), palette_encoding::rgb8);
+        for (const atlas_texture_format format : {atlas_texture_format::automatic, atlas_texture_format::indexed8,
+                                                  atlas_texture_format::rgba}) {
+            CAPTURE(static_cast <int>(format));
+            auto b = indexed_image_builder({2, 2}, white, std::nullopt);
+            b.set(1, 1, std::uint8_t{2});
+            image_bank bank;
+            bank.entries.push_back({std::move(b).build(), 0});
+            CHECK_NOTHROW(static_cast <void>(atlas::create(build_atlas(bank), format, texture_filter::nearest)));
+        }
+    }
+
     TEST_CASE("a tint multiplies the authored colours and leaves the key transparent") {
         neutrino::test::test_application app("indexed atlas tint");
         const atlas uploaded = atlas::create(keyed_glyph_atlas(), atlas_texture_format::rgba,

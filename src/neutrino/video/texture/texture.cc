@@ -5,6 +5,7 @@
 #include <neutrino/video/texture/texture.hh>
 #include <neutrino/video/device.hh>
 
+#include "video/image/exact_copy.hh"
 #include "video/texture/texture_record.hh"
 
 #include <failsafe/enforce.hh>
@@ -370,7 +371,8 @@ namespace neutrino {
                                                 std::source_location where) {
         std::optional <image> cpu_copy;
         if (!producer && detail::get_texture_loss_policy() == texture_loss_policy::cpu_images) {
-            auto copy = img.duplicate();
+            // Exact: image::duplicate() is a conversion, which refuses a palette of only white.
+            auto copy = detail::exact_copy(img);
             if (!copy) {
                 LOG_ERROR("texture::from_image: no CPU copy for texture_loss_policy::cpu_images:", copy.error());
                 return std::nullopt;

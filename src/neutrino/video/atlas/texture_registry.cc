@@ -39,13 +39,15 @@ namespace neutrino {
                 tex = detail::texture_internal::upload(renderer, page);
             } else {
                 const auto requested_format = to_sdl_format(format, page);
-                auto converted = page.format() == requested_format
-                                     ? page.duplicate()
-                                     : page.convert(requested_format);
-                if (!converted) {
-                    THROW_RUNTIME(converted.error());
+                if (page.format() == requested_format) {
+                    tex = detail::texture_internal::upload(renderer, page); // already as asked: no copy
+                } else {
+                    auto converted = page.convert(requested_format);
+                    if (!converted) {
+                        THROW_RUNTIME(converted.error());
+                    }
+                    tex = detail::texture_internal::upload(renderer, *converted);
                 }
-                tex = detail::texture_internal::upload(renderer, *converted);
             }
             if (!tex) {
                 THROW_RUNTIME(tex.error());

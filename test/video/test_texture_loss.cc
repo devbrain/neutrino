@@ -305,6 +305,49 @@ TEST_SUITE("neutrino::video texture loss") {
         CHECK(same_rgb(at(frame, 3, 1), colors::blue));
     }
 
+    TEST_CASE("under cpu_images an image of any palette, or of under 8 bits per pixel, comes back") {
+        test::test_application app(config_with(texture_loss_policy::cpu_images));
+        // A palette of only white: SDL's surface conversion refuses it.
+        const palette white = load_palette(std::vector <std::uint8_t>(4 * 3, 255), palette_encoding::rgb8);
+        auto b = indexed_image_builder({2, 2}, white, std::nullopt);
+        auto all_white = texture::from_image(std::move(b).build());
+        REQUIRE(all_white.has_value());
+        // INDEX4: two pixels a byte, a row of 3 in 2 bytes. Indices 1 (red) and 2 (blue).
+        auto four = image::create_rgb(3, 2, pixel_format::INDEX4MSB);
+        REQUIRE(four.has_value());
+        const palette rb = load_palette(std::vector <std::uint8_t>{0, 0, 0, 255, 0, 0, 0, 0, 255}, palette_encoding::rgb8);
+        REQUIRE(four->set_palette(rb).has_value());
+        const auto bytes = four->pixels();
+        for (int y = 0; y < 2; ++y) {
+            bytes[static_cast <std::size_t>(y) * four->pitch()] = 0x12;     // red, blue
+            bytes[static_cast <std::size_t>(y) * four->pitch() + 1] = 0x20; // blue
+        }
+        auto small = texture::from_image(*four);
+        REQUIRE(small.has_value());
+        // RGB888 (XRGB8888): 24 bits of colour in 4 bytes a pixel; the last of a row comes back too.
+        auto b4 = rgba_image_builder({4, 1});
+        b4.set(0, 0, colors::black);
+        b4.set(1, 0, colors::black);
+        b4.set(2, 0, colors::black);
+        b4.set(3, 0, color{0, 255, 0, 255});
+        auto padded = std::move(b4).build().convert(pixel_format::RGB888);
+        REQUIRE(padded.has_value());
+        auto wide = texture::from_image(*padded);
+        REQUIRE(wide.has_value());
+
+        CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
+        const image frame = drawn([&] {
+            draw_texture(*all_white, rect{0, 0, 2, 2});
+            draw_texture(*small, rect{4, 0, 3, 2});
+            draw_texture(*wide, rect{8, 0, 4, 1});
+        });
+        CHECK(same_rgb(at(frame, 11, 0), color{0, 255, 0, 255}));
+        CHECK(same_rgb(at(frame, 1, 1), colors::white));
+        CHECK(same_rgb(at(frame, 4, 1), color{255, 0, 0, 255}));
+        CHECK(same_rgb(at(frame, 5, 1), color{0, 0, 255, 255}));
+        CHECK(same_rgb(at(frame, 6, 1), color{0, 0, 255, 255}));
+    }
+
     TEST_CASE("an adopted fixed texture is lost at a device reset, under cpu_images too, naming adopt") {
         test::test_application app(config_with(texture_loss_policy::cpu_images));
         auto made = sdlpp::texture::create(get_renderer(), solid(dim{2, 2}, colors::red));
@@ -763,6 +806,36 @@ TEST_SUITE("neutrino::video texture loss") {
                                     texture_filter::nearest);
         const auto write = [&] { draw_text(point{2, 2}, "AA", f); };
         const image before = drawn(write);
+        CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
+        CHECK(same_pixels(drawn(write), before));
+    }
+
+    TEST_CASE("an indexed glyph bank font of a palette of only white is made, and comes back") {
+        // White glyphs to tint: SDL's surface conversion refuses a palette of only white.
+        test::test_application app("white indexed font after reset");
+        const palette white = load_palette(std::vector <std::uint8_t>(16 * 3, 255), palette_encoding::rgb8);
+        glyph_atlas_builder <glyph_atlas_format::indexed> b({.line_height = 4, .baseline = 3, .space_advance = 2},
+                                                            white, std::uint8_t{0});
+        b.start_glyph('A', {.advance = 4.0f});
+        for (int y = 0; y < 3; y++) {
+            for (int x = 0; x < 3; x++) {
+                b.put(x, y - 3, std::uint8_t{1});
+            }
+        }
+        b.end_glyph();
+        glyph_mapping mapping;
+        mapping.bind('A', 'A');
+        const font f = font::create(std::move(b).build(), mapping, atlas_texture_format::automatic,
+                                    texture_filter::nearest);
+        const auto write = [&] { draw_text(point{2, 2}, "AA", f); };
+        const image before = drawn(write);
+        int white_pixels = 0;
+        for (int y = 0; y < 16; ++y) {
+            for (int x = 0; x < 16; ++x) {
+                white_pixels += same_rgb(at(before, x, y), colors::white) ? 1 : 0;
+            }
+        }
+        CHECK(white_pixels == 18); // two 3 x 3 glyphs, drawn white
         CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
         CHECK(same_pixels(drawn(write), before));
     }
