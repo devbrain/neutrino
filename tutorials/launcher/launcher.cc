@@ -71,29 +71,6 @@ namespace {
         &tutorials::drawing_16_layer_effects_and_transitions,
     };
 
-    /// A BIOS font, registered while this lives.
-    class bios_text {
-        public:
-            explicit bios_text(neutrino::bios_font which)
-                : m_font(neutrino::register_font(which, neutrino::atlas_texture_format::automatic,
-                                                 neutrino::texture_filter::nearest)) {
-            }
-
-            ~bios_text() {
-                neutrino::unregister_font(m_font);
-            }
-
-            bios_text(const bios_text&) = delete;
-            bios_text& operator =(const bios_text&) = delete;
-
-            [[nodiscard]] neutrino::font_id id() const noexcept {
-                return m_font;
-            }
-
-        private:
-            neutrino::font_id m_font;
-    };
-
     /// The colours Nuklear's style is built from: Nuklear's dark ones, on the launcher's
     /// background.
     [[nodiscard]] nkx::color_table launcher_colors() {
@@ -296,8 +273,8 @@ namespace {
         public:
             /// @p open: the tutorial to open at once, over the cards; none: the cards.
             explicit cards_scene(const tutorials::tutorial* open)
-                : m_ui(declare_ui({.font = neutrino::ui_font{m_text.id()}, .colors = launcher_colors()})),
-                  m_view(m_heading.id(), m_text.id()),
+                : m_ui(declare_ui({.font = neutrino::ui_font{m_text}, .colors = launcher_colors()})),
+                  m_view(m_heading, m_text),
                   m_open(open) {
                 ui(m_ui).show(m_view);
             }
@@ -323,8 +300,8 @@ namespace {
             }
 
         private:
-            bios_text m_heading{neutrino::bios_font::vga_8x16};
-            bios_text m_text{neutrino::bios_font::cga_8x8};
+            neutrino::font m_heading = neutrino::font::create(neutrino::bios_font::vga_8x16);
+            neutrino::font m_text = neutrino::font::create(neutrino::bios_font::cga_8x8);
             neutrino::ui_id m_ui;
             cards_view m_view;
             const tutorials::tutorial* m_open;

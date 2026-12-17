@@ -61,7 +61,7 @@ namespace neutrino {
      *        @p target's pixels (font_plan.md FM3 item 3).
      *
      * Each glyph's picture is copied from the font's pages in system memory (kept since
-     * register_font), scaled by nearest neighbour, tinted by @c text_params::color and
+     * font::create() or font::at_size() made it), scaled by nearest neighbour, tinted by @c text_params::color and
      * alpha-blended over @p target -- the formula draw_text's quads are blended with, so on a
      * target cleared alike both give the same pixels. Pixels outside @p target are skipped.
      *

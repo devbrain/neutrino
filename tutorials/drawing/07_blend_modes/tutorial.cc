@@ -230,7 +230,7 @@ namespace {
             neutrino::layer_id m_sunset;
             neutrino::layer_id m_vignette;
             neutrino::layer_id m_keys;
-            bios_text m_font;
+            neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8);
 
             fireflies m_flies{make_fireflies()};
             float m_time{0.0f};

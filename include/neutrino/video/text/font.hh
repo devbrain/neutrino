@@ -26,38 +26,10 @@ namespace neutrino {
     }
 
     /**
-     * @brief Opaque handle to a registered font and its glyph atlas.
+     * @brief The id of a registered @ref font: what the drawing, layout and UI calls take. A
+     *        font converts to it, and it is good while that font is.
      */
     using font_id = detail::generic_handle <detail::font_id_tag>;
-
-    /**
-     * @brief Register a font built with a glyph_atlas_builder.
-     *
-     * Uploads the glyph pictures as a texture atlas and keeps the font and glyph properties.
-     * Each glyph's id is taken as its Unicode code point; code points without a glyph draw
-     * the glyph whose id is @c font_properties::default_glyph, when the font has it.
-     *
-     * @throws std::runtime_error when the application is not ready.
-     */
-    [[nodiscard]] NEUTRINO_EXPORT font_id register_font(glyph_atlas&& glyphs,
-        atlas_texture_format format = atlas_texture_format::automatic,
-        texture_filter filter = texture_filter::linear);
-
-    /**
-     * @brief Register a font whose glyph ids are not code points (font_plan.md F3, FM2).
-     *
-     * @p mapping takes code points to the atlas's glyph ids; many code points may share a
-     * glyph. Unmapped code points draw the glyph whose id is @c font_properties::default_glyph,
-     * when the font has it. Glyphs the mapping does not reach are kept (the default glyph may
-     * be one of them).
-     *
-     * @throws std::runtime_error when @p mapping names a glyph id the atlas does not have, or
-     *         the application is not ready.
-     */
-    [[nodiscard]] NEUTRINO_EXPORT font_id register_font(glyph_atlas&& glyphs,
-        const glyph_mapping& mapping,
-        atlas_texture_format format = atlas_texture_format::automatic,
-        texture_filter filter = texture_filter::linear);
 
     // ------------------------------------------------------------------------------------
     // Font files: decoders (the same arrangement as image decoders)
@@ -104,11 +76,11 @@ namespace neutrino {
     };
 
     /**
-     * @brief How a font file is registered.
+     * @brief How a font is made from a font file (font::create()).
      *
      * Bitmap fonts are drawn at their own size (scale them with @c text_params::scale);
      * scalable ones (TrueType / OpenType, BGI and other vector fonts) at @ref pixel_size,
-     * and at other sizes through font_at_size().
+     * and at other sizes through font::at_size().
      */
     struct font_options {
         /// TrueType / OpenType: pixels per em; vector fonts: pixels from the lowest descender
@@ -130,45 +102,6 @@ namespace neutrino {
         atlas_texture_format format = atlas_texture_format::automatic;
     };
 
-    /**
-     * @brief Register face @p face of a font file, decoded by the first registered decoder that
-     *        recognises @p data: bitmap decoders first, then vector, then outline ones.
-     *
-     * Glyphs are white with coverage as alpha. Bitmap and vector fonts reach their glyphs
-     * through the font's character set (CP437, Windows-1252, Latin-1); TrueType / OpenType
-     * fonts through Unicode. Code points without a glyph draw the font's default glyph (for
-     * TrueType / OpenType, '?').
-     *
-     * A scalable font keeps its face: font_at_size() draws it at other sizes, and the face is
-     * freed with the last of them.
-     *
-     * @throws std::runtime_error when no decoder recognises the data (TrueType data with
-     *         onyx_font built without TrueType support says so), the decoder fails, a scalable
-     *         font has no positive @c pixel_size, a bitmap font is given another size than its
-     *         own, or the application is not ready.
-     */
-    [[nodiscard]] NEUTRINO_EXPORT font_id register_font(std::span <const std::uint8_t> data,
-        std::size_t face = 0,
-        const font_options& options = {});
-
-    /// @brief Register face @p face of a bitmap font file, decoded by @p dec.
-    /// @throws std::runtime_error when the decoder fails, @c options.pixel_size is neither 0
-    ///         nor the font's own, or the application is not ready.
-    [[nodiscard]] NEUTRINO_EXPORT font_id register_font(std::span <const std::uint8_t> data,
-        const bitmap_font_decoder& dec,
-        std::size_t face = 0,
-        const font_options& options = {});
-
-    /**
-     * @brief The face of @p font at another size: a new font with the same options, sharing
-     *        the face. Unregister it like any font.
-     *
-     * @throws std::runtime_error when @p font is unknown or was not registered from a scalable
-     *         font file (bitmap fonts scale with @c text_params::scale), @p pixel_size is not
-     *         positive, or the application is not ready.
-     */
-    [[nodiscard]] NEUTRINO_EXPORT font_id font_at_size(font_id font, float pixel_size);
-
     /// The IBM PC BIOS fonts (Code Page 437, 256 glyphs, 8 pixels wide).
     enum class bios_font {
         cga_8x8,
@@ -176,18 +109,118 @@ namespace neutrino {
         vga_8x16
     };
 
-    /// @brief Register a built-in BIOS font.
-    /// @throws std::runtime_error when the application is not ready.
-    [[nodiscard]] NEUTRINO_EXPORT font_id register_font(bios_font which,
-        atlas_texture_format format = atlas_texture_format::automatic,
-        texture_filter filter = texture_filter::linear);
+    /**
+     * @brief A registered font: its glyph pictures, uploaded as a texture atlas, and its font and
+     *        glyph properties. Move-only, as a @ref texture is: the font is unregistered when it
+     *        goes, and one that goes after the application is torn down has nothing left to
+     *        unregister.
+     *
+     * The drawing, layout and UI calls take the @ref font_id it converts to: a font is passed as
+     * it is, `draw_text(p, "SCORE", m_font)`, and the id is good while the font is. A font
+     * about to go converts to nothing: `font_id id = font::create(bios_font::cga_8x8)` does not
+     * compile, as the font would be gone at the end of the line. The queries
+     * (get_font_properties(), get_glyph_properties(), has_glyph()) take it the same way.
+     *
+     * There is no empty font: one moved from holds none, and anything else is made by create()
+     * or at_size().
+     * Code that has its font later holds a `std::optional <font>`.
+     */
+    class NEUTRINO_EXPORT font {
+        public:
+            /**
+             * @brief A font built with a glyph_atlas_builder.
+             *
+             * Uploads the glyph pictures as a texture atlas and keeps the font and glyph
+             * properties. Each glyph's id is taken as its Unicode code point; code points without
+             * a glyph draw the glyph whose id is @c font_properties::default_glyph, when the font
+             * has it.
+             *
+             * @throws std::runtime_error when the application is not ready.
+             */
+            [[nodiscard]] static font create(glyph_atlas&& glyphs,
+                                             atlas_texture_format format = atlas_texture_format::automatic,
+                                             texture_filter filter = texture_filter::linear);
+
+            /**
+             * @brief A font whose glyph ids are not code points (font_plan.md F3, FM2).
+             *
+             * @p mapping takes code points to the atlas's glyph ids; many code points may share a
+             * glyph. Unmapped code points draw the glyph whose id is
+             * @c font_properties::default_glyph, when the font has it. Glyphs the mapping does
+             * not reach are kept (the default glyph may be one of them).
+             *
+             * @throws std::runtime_error when @p mapping names a glyph id the atlas does not
+             *         have, or the application is not ready.
+             */
+            [[nodiscard]] static font create(glyph_atlas&& glyphs, const glyph_mapping& mapping,
+                                             atlas_texture_format format = atlas_texture_format::automatic,
+                                             texture_filter filter = texture_filter::linear);
+
+            /**
+             * @brief Face @p face of a font file, decoded by the first registered decoder that
+             *        recognises @p data: bitmap decoders first, then vector, then outline ones.
+             *
+             * Glyphs are white with coverage as alpha. Bitmap and vector fonts reach their glyphs
+             * through the font's character set (CP437, Windows-1252, Latin-1); TrueType /
+             * OpenType fonts through Unicode. Code points without a glyph draw the font's default
+             * glyph (for TrueType / OpenType, '?').
+             *
+             * A scalable font keeps its face: at_size() draws it at other sizes, and the face is
+             * freed with the last of them.
+             *
+             * @throws std::runtime_error when no decoder recognises the data (TrueType data with
+             *         onyx_font built without TrueType support says so), the decoder fails, a
+             *         scalable font has no positive @c pixel_size, a bitmap font is given another
+             *         size than its own, or the application is not ready.
+             */
+            [[nodiscard]] static font create(std::span <const std::uint8_t> data, std::size_t face = 0,
+                                             const font_options& options = {});
+
+            /// @brief Face @p face of a bitmap font file, decoded by @p dec.
+            /// @throws std::runtime_error when the decoder fails, @c options.pixel_size is
+            ///         neither 0 nor the font's own, or the application is not ready.
+            [[nodiscard]] static font create(std::span <const std::uint8_t> data, const bitmap_font_decoder& dec,
+                                             std::size_t face = 0, const font_options& options = {});
+
+            /// @brief A built-in BIOS font. Nearest-filtered unless told otherwise, as a bitmap
+            ///        font file is: its glyphs are 1-bit, so text drawn at a scale stays crisp.
+            /// @throws std::runtime_error when the application is not ready.
+            [[nodiscard]] static font create(bios_font which,
+                                             atlas_texture_format format = atlas_texture_format::automatic,
+                                             texture_filter filter = texture_filter::nearest);
+
+            /**
+             * @brief This font's face at another size: a new font with the same options, sharing
+             *        the face, which stays while either does.
+             *
+             * @throws std::runtime_error when this font was not made from a scalable font file
+             *         (bitmap fonts scale with @c text_params::scale) or was moved from,
+             *         @p pixel_size is not positive, or the application is not ready.
+             */
+            [[nodiscard]] font at_size(float pixel_size) const;
+
+            font(font&& other) noexcept;
+            font& operator=(font&& other) noexcept;
+            font(const font&) = delete;
+            font& operator=(const font&) = delete;
+            ~font();
+
+            /// @brief The id the drawing calls take; good while this font is.
+            operator font_id() const & noexcept;
+            /// A font about to go gives no id: it would name a font already unregistered.
+            operator font_id() const && = delete;
+        private:
+            explicit font(font_id id) noexcept;
+
+            font_id m_id;
+    };
 
     // ------------------------------------------------------------------------------------
     // Queries
     // ------------------------------------------------------------------------------------
 
     /// @brief The font's properties (line height, baseline, space advance, ...).
-    /// @throws std::runtime_error for an unknown font.
+    /// @throws std::runtime_error for an unknown font: one that went, or an id no font gave.
     [[nodiscard]] NEUTRINO_EXPORT font_properties get_font_properties(font_id font);
 
     /**
@@ -205,12 +238,4 @@ namespace neutrino {
      * @throws std::runtime_error for an unknown font.
      */
     [[nodiscard]] NEUTRINO_EXPORT bool has_glyph(font_id font, char32_t code_point);
-
-    /**
-     * @brief Unregister a font and its texture atlas.
-     *
-     * Does nothing for an invalid id, an id already unregistered, or after the application
-     * is torn down.
-     */
-    NEUTRINO_EXPORT void unregister_font(font_id font);
 }

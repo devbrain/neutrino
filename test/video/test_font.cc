@@ -2,7 +2,8 @@
 // Tests for fonts: the code point mapping kept as glyph indices (own glyph, default glyph, none); onyx bitmap fonts
 // drawn into glyph atlases (metrics, ABC spacing, charset mapping incl. CP437's control-byte
 // pictures); bitmap font decoders (built-in detection of FON files, custom decoders, failures);
-// BIOS fonts.
+// BIOS fonts; a font as a type: move-only, unregistered when it goes, an id only from one that
+// stays.
 //
 #include <doctest/doctest.h>
 
@@ -26,8 +27,10 @@
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -310,28 +313,96 @@ TEST_SUITE("neutrino::font onyx bitmap pixels") {
     }
 }
 
+// A font is move-only, as a texture is, and there is no empty one; it gives its id only while
+// it stays, so an id taken from one about to go does not compile.
+static_assert(!std::is_default_constructible_v <font>);
+static_assert(!std::is_copy_constructible_v <font>);
+static_assert(!std::is_copy_assignable_v <font>);
+static_assert(std::is_nothrow_move_constructible_v <font>);
+static_assert(std::is_nothrow_move_assignable_v <font>);
+static_assert(std::is_convertible_v <const font&, font_id>);
+static_assert(std::is_convertible_v <font&, font_id>);
+static_assert(!std::is_convertible_v <font, font_id>);
+static_assert(!std::is_convertible_v <font&&, font_id>);
+static_assert(!std::is_convertible_v <const font&&, font_id>);
+
+TEST_SUITE("neutrino::font as a type") {
+    TEST_CASE("a font is unregistered when it goes") {
+        neutrino::test::test_application app("font goes");
+        font_id gone;
+        {
+            const font cga = font::create(bios_font::cga_8x8);
+            gone = cga;
+            CHECK(get_font_properties(gone).line_height == 8);
+        }
+        CHECK_THROWS_AS((void)get_font_properties(gone), std::runtime_error);
+    }
+
+    TEST_CASE("a font moved keeps its font; the one moved from holds none and unregisters nothing") {
+        neutrino::test::test_application app("font moved");
+        std::optional <font> from = font::create(bios_font::cga_8x8);
+        const font_id id = *from;
+        const font to = std::move(*from);
+        CHECK(static_cast <font_id>(to) == id);
+        CHECK_FALSE(static_cast <font_id>(*from).valid());
+        from.reset();
+        CHECK(get_font_properties(to).line_height == 8);
+    }
+
+    TEST_CASE("a font moved onto another: the other's font is unregistered, the moved one kept") {
+        neutrino::test::test_application app("font moved onto");
+        font onto = font::create(bios_font::cga_8x8);
+        std::optional <font> from = font::create(bios_font::vga_8x16);
+        const font_id was = onto;
+        const font_id kept = *from;
+        onto = std::move(*from);
+        CHECK_THROWS_AS((void)get_font_properties(was), std::runtime_error);
+        CHECK(static_cast <font_id>(onto) == kept);
+        from.reset();
+        CHECK(get_font_properties(onto).line_height == 16);
+    }
+
+    TEST_CASE("a font moved onto itself keeps its font") {
+        neutrino::test::test_application app("font moved onto itself");
+        font cga = font::create(bios_font::cga_8x8);
+        const font_id id = cga;
+        font& same = cga;
+        cga = std::move(same);
+        CHECK(static_cast <font_id>(cga) == id);
+        CHECK(get_font_properties(cga).line_height == 8);
+    }
+
+    TEST_CASE("a font that goes after the application is torn down has nothing to unregister") {
+        std::optional <font> outlives;
+        {
+            neutrino::test::test_application app("font outlives");
+            outlives = font::create(bios_font::cga_8x8);
+        }
+        CHECK_NOTHROW(outlives.reset());
+    }
+}
+
 TEST_SUITE("neutrino::font queries") {
     TEST_CASE("properties and glyphs of a registered font") {
         neutrino::test::test_application app("font queries");
-        const font_id id = register_font(bios_font::vga_8x16);
-        const auto props = get_font_properties(id);
+        const font vga = font::create(bios_font::vga_8x16);
+        const auto props = get_font_properties(vga);
         CHECK(props.line_height == 16);
         CHECK(props.space_advance == 8);
 
-        const auto a = get_glyph_properties(id, U'A');
+        const auto a = get_glyph_properties(vga, U'A');
         REQUIRE(a.has_value());
         CHECK(a->glyph == 0x41);
         CHECK(a->advance == 8);
 
-        CHECK(get_glyph_properties(id, U'☺')->glyph == 0x01);
-        const auto euro = get_glyph_properties(id, U'€'); // drawn as the default glyph
+        CHECK(get_glyph_properties(vga, U'☺')->glyph == 0x01);
+        const auto euro = get_glyph_properties(vga, U'€'); // drawn as the default glyph
         REQUIRE(euro.has_value());
         CHECK(euro->glyph == props.default_glyph);
 
-        CHECK(has_glyph(id, U'A'));
-        CHECK(has_glyph(id, U'☺'));
-        CHECK_FALSE(has_glyph(id, U'€'));
-        unregister_font(id);
+        CHECK(has_glyph(vga, U'A'));
+        CHECK(has_glyph(vga, U'☺'));
+        CHECK_FALSE(has_glyph(vga, U'€'));
     }
 
     TEST_CASE("without a default glyph an unmapped code point has no glyph") {
@@ -340,45 +411,46 @@ TEST_SUITE("neutrino::font queries") {
         b.start_glyph('x', {.advance = 3});
         b.put(0, 0, 255);
         b.end_glyph();
-        const font_id id = register_font(std::move(b).build());
-        CHECK(get_glyph_properties(id, U'x')->advance == 3);
-        CHECK_FALSE(get_glyph_properties(id, U'y').has_value());
-        CHECK_FALSE(has_glyph(id, U'y'));
-        unregister_font(id);
+        const font built = font::create(std::move(b).build());
+        CHECK(get_glyph_properties(built, U'x')->advance == 3);
+        CHECK_FALSE(get_glyph_properties(built, U'y').has_value());
+        CHECK_FALSE(has_glyph(built, U'y'));
     }
 
-    TEST_CASE("queries on an unknown font throw") {
+    TEST_CASE("queries on an unknown font throw: one that went, or an id no font gave") {
         neutrino::test::test_application app("font queries unknown");
-        const font_id id = register_font(bios_font::cga_8x8);
-        unregister_font(id);
-        CHECK_THROWS_AS((void)get_font_properties(id), std::runtime_error);
-        CHECK_THROWS_AS((void)get_glyph_properties(id, U'A'), std::runtime_error);
-        CHECK_THROWS_AS((void)has_glyph(id, U'A'), std::runtime_error);
+        const font_id gone = [] {
+            const font cga = font::create(bios_font::cga_8x8);
+            return static_cast <font_id>(cga);
+        }();
+        for (const font_id unknown : {gone, font_id{}}) {
+            CHECK_THROWS_AS((void)get_font_properties(unknown), std::runtime_error);
+            CHECK_THROWS_AS((void)get_glyph_properties(unknown, U'A'), std::runtime_error);
+            CHECK_THROWS_AS((void)has_glyph(unknown, U'A'), std::runtime_error);
+        }
     }
 }
 
-TEST_SUITE("neutrino::font registration") {
-    TEST_CASE("register_bios_font registers 256 glyphs") {
+TEST_SUITE("neutrino::font::create") {
+    TEST_CASE("a BIOS font has 256 glyphs") {
         neutrino::test::test_application app("bios font");
-        const font_id id = register_font(bios_font::vga_8x16);
-        const auto& f = require_fonts_manager().get(id);
+        const font vga = font::create(bios_font::vga_8x16);
+        const auto& f = require_fonts_manager().get(vga);
         CHECK(f.glyph_props.size() == 256);
         CHECK(require_texture_registry().picture_count(f.atlas) == 256);
         CHECK(glyph_of(f, U'░').glyph == 0xB0);
-        unregister_font(id);
     }
 
-    TEST_CASE("every BIOS font registers with its height") {
+    TEST_CASE("every BIOS font has its height") {
         neutrino::test::test_application app("bios fonts");
         for (const auto [which, height] : {std::pair{bios_font::cga_8x8, 8}, std::pair{bios_font::ega_8x14, 14},
                                            std::pair{bios_font::vga_8x16, 16}}) {
-            const font_id id = register_font(which);
-            CHECK(require_fonts_manager().get(id).font_props.line_height == height);
-            unregister_font(id);
+            const font bios = font::create(which);
+            CHECK(require_fonts_manager().get(bios).font_props.line_height == height);
         }
     }
 
-    TEST_CASE("register_font(glyph_atlas) takes glyph ids as code points") {
+    TEST_CASE("a font from a glyph atlas takes glyph ids as code points") {
         neutrino::test::test_application app("font code points");
         glyph_atlas_builder <glyph_atlas_format::alpha> b({.default_glyph = '?'});
         b.start_glyph('x');
@@ -387,60 +459,55 @@ TEST_SUITE("neutrino::font registration") {
         b.start_glyph('?');
         b.put(0, 0, 255);
         b.end_glyph();
-        const font_id id = register_font(std::move(b).build());
-        const auto& f = require_fonts_manager().get(id);
+        const font built = font::create(std::move(b).build());
+        const auto& f = require_fonts_manager().get(built);
         CHECK(f.find_glyph(U'x') == 0);
         CHECK(f.find_glyph(U'y') == 1);
-        unregister_font(id);
     }
 
     TEST_CASE("a CP437 FON file is detected and loaded") {
         neutrino::test::test_application app("fon cp437");
         const auto data = read_font_file("VGAOEM.FON");
-        const font_id id = register_font(data);
-        const auto& f = require_fonts_manager().get(id);
+        const font fon = font::create(data);
+        const auto& f = require_fonts_manager().get(fon);
         CHECK(f.font_props.line_height > 0);
         CHECK(glyph_of(f, U'A').glyph == 'A');
         CHECK(glyph_of(f, U'░').glyph == 0xB0);
-        unregister_font(id);
     }
 
     TEST_CASE("a proportional FON file keeps per-glyph advances") {
         neutrino::test::test_application app("fon proportional");
         const auto data = read_font_file("HELVA.FON");
-        const font_id id = register_font(data);
-        const auto& f = require_fonts_manager().get(id);
+        const font fon = font::create(data);
+        const auto& f = require_fonts_manager().get(fon);
         CHECK(glyph_of(f, U'i').advance < glyph_of(f, U'W').advance);
-        unregister_font(id);
     }
 
     TEST_CASE("a registered custom decoder is found by its data") {
         neutrino::test::test_application app("custom font decoder");
         register_font_decoder(std::make_unique <synthetic_decoder>());
         const std::vector <std::uint8_t> data{'N', 'T', 'F', '0', 0, 0};
-        const font_id id = register_font(data);
-        const auto& f = require_fonts_manager().get(id);
+        const font custom = font::create(data);
+        const auto& f = require_fonts_manager().get(custom);
         CHECK(f.glyph_props.size() == 3);
         CHECK(glyph_of(f, U'A').advance == 4);
         CHECK(glyph_of(f, U'Z').glyph == 'B'); // unmapped -> default char
-        unregister_font(id);
     }
 
     TEST_CASE("a decoder named explicitly is used without detection") {
         neutrino::test::test_application app("explicit font decoder");
         const synthetic_decoder dec;
         const std::vector <std::uint8_t> data{0, 1, 2, 3};
-        const font_id id = register_font(data, dec);
-        CHECK(require_fonts_manager().get(id).glyph_props.size() == 3);
-        unregister_font(id);
+        const font custom = font::create(data, dec);
+        CHECK(require_fonts_manager().get(custom).glyph_props.size() == 3);
     }
 
     TEST_CASE("failures throw") {
         neutrino::test::test_application app("font failures");
         const std::vector <std::uint8_t> junk{1, 2, 3, 4, 5, 6, 7, 8};
-        CHECK_THROWS_AS((void)register_font(junk), std::runtime_error);         // nobody recognises it
+        CHECK_THROWS_AS((void)font::create(junk), std::runtime_error);         // nobody recognises it
         const synthetic_decoder dec;
-        CHECK_THROWS_AS((void)register_font(junk, dec, 1), std::runtime_error); // decoder failure, wrapped
+        CHECK_THROWS_AS((void)font::create(junk, dec, 1), std::runtime_error); // decoder failure, wrapped
         CHECK_THROWS_AS(register_font_decoder(std::unique_ptr <bitmap_font_decoder>{}), std::runtime_error);
     }
 }

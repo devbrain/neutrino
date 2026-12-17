@@ -77,13 +77,8 @@ namespace {
     constexpr neutrino::color label_color{225, 225, 235, 255};
 }
 
-sprite_gallery_scene::~sprite_gallery_scene() {
-    neutrino::unregister_font(m_font);
-}
-
 void sprite_gallery_scene::on_enter() {
-    m_font = neutrino::register_font(neutrino::bios_font::cga_8x8, neutrino::atlas_texture_format::automatic,
-                                     neutrino::texture_filter::nearest);
+    m_font = neutrino::font::create(neutrino::bios_font::cga_8x8);
 
     if (const auto it = m_res.tile_sheets.find("ke_spell"); it != m_res.tile_sheets.end()) {
         const neutrino::sprite_sheet_id spell = register_sheet(m_bundle, it->second);
@@ -111,24 +106,24 @@ void sprite_gallery_scene::render() {
     const auto v = neutrino::render_size();
     const int cols = std::max(1, (v.width - margin) / cell_w);
 
-    neutrino::draw_text(point{margin, 2}, "BONUSES", m_font, {.color = label_color});
+    neutrino::draw_text(point{margin, 2}, "BONUSES", *m_font, {.color = label_color});
     const int b_top = 12;
     for (std::size_t i = 0; i < m_bonus.size(); ++i) {
         const int cx = margin + static_cast <int>(i) % cols * cell_w;
         const int cy = b_top + static_cast <int>(i) / cols * cell_h;
         neutrino::draw_sprite(point{cx + spr_x, cy + spr_y}, m_bonus[i]);
-        neutrino::draw_text(point{cx, cy + name_dy}, rs::bonus_name(static_cast <rs::bonus>(i)), m_font,
+        neutrino::draw_text(point{cx, cy + name_dy}, rs::bonus_name(static_cast <rs::bonus>(i)), *m_font,
                            {.color = label_color});
     }
 
     const int b_rows = (static_cast <int>(m_bonus.size()) + cols - 1) / cols;
     const int e_top = b_top + b_rows * cell_h + 12;
-    neutrino::draw_text(point{margin, e_top - 10}, "ENEMIES", m_font, {.color = label_color});
+    neutrino::draw_text(point{margin, e_top - 10}, "ENEMIES", *m_font, {.color = label_color});
     for (std::size_t i = 0; i < m_enemy.size(); ++i) {
         const int cx = margin + static_cast <int>(i) % cols * cell_w;
         const int cy = e_top + static_cast <int>(i) / cols * cell_h;
         neutrino::draw_sprite(point{cx + spr_x, cy + spr_y}, m_enemy[i]);
-        neutrino::draw_text(point{cx, cy + name_dy}, rs::enemy_name(static_cast <rs::enemy>(i)), m_font,
+        neutrino::draw_text(point{cx, cy + name_dy}, rs::enemy_name(static_cast <rs::enemy>(i)), *m_font,
                            {.color = label_color});
     }
 }

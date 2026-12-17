@@ -110,15 +110,15 @@ map_scene()
 }
 ```
 
-- **`.font`** is the UI's default font, a neutrino `font_id`: here the 8 × 8 CGA BIOS font.
+- **`.font`** is the UI's default font, a neutrino font with its text parameters: here the 8 × 8 CGA BIOS font.
 - **`.colors`** is Nuklear's colour table: grey faces, black text and borders, white fields, a navy title bar.
 - **`.theme`** colours the toolkit's window frames: a navy caption with white text.
 
 The members the constructor uses come first in the class, because members are made in the order they are declared. The fonts and the atlas of pictures must exist before the UI and the panel that use them:
 
 ```cpp
-bios_text m_small{neutrino::bios_font::cga_8x8};
-bios_text m_title{neutrino::bios_font::vga_8x16};
+neutrino::font m_small = neutrino::font::create(neutrino::bios_font::cga_8x8);
+neutrino::font m_title = neutrino::font::create(neutrino::bios_font::vga_8x16);
 art m_art;
 explorer m_state;
 neutrino::layer_id m_world;
@@ -167,7 +167,7 @@ nkx_row(ctx, 16, 1) {
 }
 ```
 
-A `font_id` is a font wherever lib_nuklearpp takes one. The engine keeps one Nuklear font per font and text parameters, which measures text with neutrino's `measure`.
+A `neutrino::font`, or the `font_id` it converts to, is a font wherever lib_nuklearpp takes one. The engine keeps one Nuklear font per font and text parameters, which measures text with neutrino's `measure`.
 
 ### Step 3: A bevelled button, a widget of your own
 
@@ -353,7 +353,7 @@ The drawing tutorials run in one program, the launcher ([Running the parts](./in
 - `ui_config::scale` makes UI units of several render pixels; whole scales keep bitmap fonts and lines crisp.
 - A `ui_view`'s `build` describes its windows from the game's state, once per frame, before `render()`; `WITH_UI` adds windows inline in `render()`.
 - A new widget is an `nkx::custom_widget` drawn on its canvas; `draw_in` lets the painter draw inside one.
-- Atlas pictures, layers and `font_id`s pass straight to lib_nuklearpp's calls.
+- Atlas pictures, layers and fonts pass straight to lib_nuklearpp's calls.
 - What a UI takes never reaches the scene: not its events, not its snapshot. A text field's keys never fire global actions.
 
 Back to the **[Drawing Tutorial overview](./index.md)**.

@@ -69,7 +69,7 @@ namespace neutrino::detail {
 
             std::map <key, std::unique_ptr <entry>> m_fonts;
             std::unordered_map <const nk_user_font*, const entry*> m_by_native;
-            std::optional <font_id> m_default;
+            std::optional <font> m_default; ///< made the first time it is asked for
             std::exception_ptr m_failure;
     };
 

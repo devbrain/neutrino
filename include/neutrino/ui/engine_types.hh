@@ -13,9 +13,9 @@
  * lib_nuklearpp's field concepts already take `point`, `dim`, `rect`, `render_pos`,
  * `render_rect` and `color`. What their fields cannot say is said here, by conversions found by
  * argument-dependent lookup:
- * - a `font_id`, or a `ui_font` (a font with its layout params), is a font wherever
+ * - a `font`, a `font_id`, or a `ui_font` (a font with its layout params), is a font wherever
  *   lib_nuklearpp takes one (`nkx::font_like`): `nkx_font_scope(ui, m_title_font)`, a canvas
- *   text's `.font`, a menu's `.font`;
+ *   text's `.font`, a menu's `.font`; a temporary `font` is not, being gone before it is drawn;
  * - an `atlas_address` is an image (`nkx::image_like`): `nkx::image(ui, coin)`, a button's icon,
  *   a style's background; so is a layer of the scene (`layer_id`), drawn as it is when the frame
  *   is drawn; picture_part() and nine_slice() make a part of a picture and a nine-slice;
@@ -66,8 +66,9 @@ namespace neutrino {
      * @brief A font with the params that change how wide its text is: what the UI measures
      *        and draws its text with (R59).
      *
-     * `ui_font{m_title_font, {.scale = 2}}`; a `font_id` converts to one with the default
-     * params, so either goes wherever lib_nuklearpp takes a font. Of the params, @c scale,
+     * `ui_font{m_title_font, {.scale = 2}}`; a @ref font or a `font_id` converts to one with the
+     * default params, so each goes wherever lib_nuklearpp takes a font. A temporary font does
+     * not: it would be unregistered before its text is drawn. Of the params, @c scale,
      * @c letter_spacing and @c tab_width count; the colour and the alignment do not: Nuklear's
      * styles colour the text, and its widgets place it. The UI scale is applied when the frame
      * is drawn, on top of @c scale.
@@ -77,6 +78,14 @@ namespace neutrino {
         ui_font(font_id f, const text_params& p = {}) // NOLINT(google-explicit-constructor)
             : font(f), params(p) {
         }
+
+        /// @brief @p f with @p p; @p f must stay while the UI uses it, as its id must.
+        ui_font(const neutrino::font& f, const text_params& p = {}) // NOLINT(google-explicit-constructor)
+            : font(f), params(p) {
+        }
+
+        /// Deleted: a temporary font is unregistered before its text is drawn; pass one that stays.
+        ui_font(const neutrino::font&& f, const text_params& p = {}) = delete;
 
         font_id font;
         text_params params;
@@ -92,6 +101,13 @@ namespace neutrino {
      * not finite and positive.
      */
     [[nodiscard]] NEUTRINO_EXPORT nkx::font_ref to_nk_font(const ui_font& f);
+
+    /// @brief to_nk_font(ui_font{f}): a font is a font wherever lib_nuklearpp takes one.
+    [[nodiscard]] NEUTRINO_EXPORT nkx::font_ref to_nk_font(const font& f);
+
+    /// Deleted: a temporary font is unregistered before its text is drawn, so lib_nuklearpp
+    /// refuses one (nkx::font_ref), as it refuses any temporary font of its own.
+    nkx::font_ref to_nk_font(const font&& f) = delete;
 
     /**
      * @brief Picture @p picture as an image wherever lib_nuklearpp takes one: its conversion,

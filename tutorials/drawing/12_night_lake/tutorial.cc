@@ -442,7 +442,7 @@ namespace {
 
         private:
             layer_id m_veil;
-            bios_text m_font;
+            neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8);
             float m_time{0.0f};
     };
 
@@ -675,7 +675,7 @@ namespace {
             layer_id m_sunset;       // mod
             layer_id m_vignette;     // mul
             layer_id m_hud;
-            bios_text m_font;        // the HUD's text
+            neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8); // the HUD's text
 
             fireflies m_flies{make_fireflies()};
             float m_time{0.0f};

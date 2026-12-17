@@ -1,10 +1,10 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../bios_text.hh"
 #include "../vga_canvas.hh"
 
 #include <neutrino/video/image/bitmask.hh>
+#include <neutrino/video/text/font.hh>
 
 #include <array>
 #include <vector>
@@ -72,7 +72,7 @@ private:
     std::array<uint8_t, vga_canvas::pixel_count> m_source_buffer{};
 
     // Scene 0's title lines, the BIOS font at 3x, as pixel masks
-    bios_text m_font;
+    neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8);
     neutrino::bitmask m_title;
     neutrino::bitmask m_subtitle;
 

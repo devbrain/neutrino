@@ -4,7 +4,7 @@
 
 #pragma once
 
-// Private access to a glyph_atlas's parts: register_font takes them over, tests inspect them.
+// Private access to a glyph_atlas's parts: font::create takes them over, tests inspect them.
 // Header-only, so the library and the tests see the same definition.
 
 #include <utility>

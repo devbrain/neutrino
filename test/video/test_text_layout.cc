@@ -259,15 +259,18 @@ TEST_SUITE("neutrino::text_layout fit") {
 TEST_SUITE("neutrino::text_layout public API") {
     TEST_CASE("queries take a registered font") {
         neutrino::test::test_application app("text layout");
-        const font_id id = register_font(bios_font::vga_8x16);
-        CHECK(measure("Hello\nWorld!", id) == dim{48, 32});
-        CHECK(wrap("Hello World", id, 50) == std::vector <line_range>{{0, 5, 40}, {6, 11, 40}});
-        CHECK(fit("Hello", id, 20) == fit_result{2, 16});
-        CHECK(offset_of("Hello", id, 2) == point{16, 0});
-        CHECK(index_at("Hello", id, {17, 3}) == 2);
-        CHECK(measure("░☺", id) == dim{16, 16}); // CP437 pictures resolve
-        unregister_font(id);
-        CHECK_THROWS_AS((void)measure("x", id), std::runtime_error);
+        const font vga = font::create(bios_font::vga_8x16);
+        CHECK(measure("Hello\nWorld!", vga) == dim{48, 32});
+        CHECK(wrap("Hello World", vga, 50) == std::vector <line_range>{{0, 5, 40}, {6, 11, 40}});
+        CHECK(fit("Hello", vga, 20) == fit_result{2, 16});
+        CHECK(offset_of("Hello", vga, 2) == point{16, 0});
+        CHECK(index_at("Hello", vga, {17, 3}) == 2);
+        CHECK(measure("░☺", vga) == dim{16, 16}); // CP437 pictures resolve
+        const font_id gone = [] {
+            const font cga = font::create(bios_font::cga_8x8);
+            return static_cast <font_id>(cga);
+        }();
+        CHECK_THROWS_AS((void)measure("x", gone), std::runtime_error);
     }
 
     // FM1's exit: an onyx face that is not a BIOS font measures and wraps correctly. The
@@ -280,11 +283,11 @@ TEST_SUITE("neutrino::text_layout public API") {
         std::ifstream in(path, std::ios::binary);
         REQUIRE(in.good());
         const std::vector <std::uint8_t> data{std::istreambuf_iterator <char>(in), std::istreambuf_iterator <char>()};
-        const font_id id = register_font(data);
+        const font fon = font::create(data);
 
         const auto* dec = onyx_font::font_registry::instance().find_bitmap_decoder(data);
         REQUIRE(dec != nullptr);
-        const onyx_font::bitmap_font face = dec->load(data, 0); // the face register_font took
+        const onyx_font::bitmap_font face = dec->load(data, 0); // the face font::create took
         const onyx_font::text_rasterizer onyx(onyx_font::font_source::from_bitmap(face)); // borrows it
         const auto width_of = [&](std::string_view s) { return static_cast <int>(onyx.measure_text(s).width); };
         const int line = static_cast <int>(onyx.line_height());
@@ -292,14 +295,14 @@ TEST_SUITE("neutrino::text_layout public API") {
 
         for (const std::string_view text : {"Hello, World!", "iiiii WWWWW", "The quick brown fox, 1234567890."}) {
             INFO(text);
-            CHECK(measure(text, id) == dim{width_of(text), line});
+            CHECK(measure(text, fon) == dim{width_of(text), line});
         }
-        CHECK(measure("iii\nWWW\nmm", id) == dim{width_of("WWW"), 3 * line});
+        CHECK(measure("iii\nWWW\nmm", fon) == dim{width_of("WWW"), 3 * line});
 
         const std::string_view text = "The quick brown fox jumps over the lazy dog; Wikipedia";
         for (const int w : {width_of("The quick"), width_of("The quick") - 1, 2 * width_of("W") + 1, width_of("W")}) {
             INFO("width ", w);
-            const auto lines = wrap(text, id, w);
+            const auto lines = wrap(text, fon, w);
             const auto expected = onyx.wrap_lines(text, static_cast <float>(w));
             REQUIRE(lines.size() == expected.size());
             int widest = 0;
@@ -309,15 +312,14 @@ TEST_SUITE("neutrino::text_layout public API") {
                 CHECK(lines[i].width == width_of(expected[i]));
                 widest = std::max(widest, lines[i].width);
             }
-            CHECK(measure(text, id, {}, w) == dim{widest, static_cast <int>(lines.size()) * line});
+            CHECK(measure(text, fon, {}, w) == dim{widest, static_cast <int>(lines.size()) * line});
 
             for (std::size_t i = 0; i <= text.size(); i++) {
                 INFO("index ", i);
-                CHECK(index_at(text, id, offset_of(text, id, i, {}, w), {}, w) == i);
+                CHECK(index_at(text, fon, offset_of(text, fon, i, {}, w), {}, w) == i);
             }
         }
-        CHECK(offset_of(text, id, 7) == point{width_of("The qui"), 0});
-        CHECK(offset_of(text, id, 12, {}, width_of("The quick")) == point{width_of("br"), line}); // b[r]own
-        unregister_font(id);
+        CHECK(offset_of(text, fon, 7) == point{width_of("The qui"), 0});
+        CHECK(offset_of(text, fon, 12, {}, width_of("The quick")) == point{width_of("br"), line}); // b[r]own
     }
 }

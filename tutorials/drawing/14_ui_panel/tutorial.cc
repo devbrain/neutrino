@@ -85,32 +85,6 @@ namespace {
     constexpr color win_navy{0, 0, 128, 255};
     constexpr color needle_red{200, 30, 30, 255};
 
-    // ---- fonts ---------------------------------------------------------------------------
-
-    /// A BIOS font, registered while this lives; it converts to the font_id that draw_text()
-    /// and the UI take.
-    class bios_text {
-        public:
-            explicit bios_text(neutrino::bios_font which)
-                : m_font(neutrino::register_font(which, neutrino::atlas_texture_format::automatic,
-                                                 neutrino::texture_filter::nearest)) {
-            }
-
-            ~bios_text() {
-                neutrino::unregister_font(m_font);
-            }
-
-            bios_text(const bios_text&) = delete;
-            bios_text& operator =(const bios_text&) = delete;
-
-            operator neutrino::font_id() const noexcept {
-                return m_font;
-            }
-
-        private:
-            neutrino::font_id m_font;
-    };
-
     // ---- the world -----------------------------------------------------------------------
 
     enum class terrain : std::uint8_t { sea, grass, forest, hills, town };
@@ -700,8 +674,8 @@ namespace {
                 }
             }
 
-            bios_text m_small{neutrino::bios_font::cga_8x8};
-            bios_text m_title{neutrino::bios_font::vga_8x16};
+            neutrino::font m_small = neutrino::font::create(neutrino::bios_font::cga_8x8);
+            neutrino::font m_title = neutrino::font::create(neutrino::bios_font::vga_8x16);
             art m_art;
             explorer m_state;
             neutrino::layer_id m_world;

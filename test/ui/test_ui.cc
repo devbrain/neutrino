@@ -14,12 +14,14 @@
 #include <numbers>
 #include <optional>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 #include <SDL3/SDL.h>
 #include <nuklearpp/ui/keyboard.hh>
 #include <sdlpp/events/events.hh>
+#include <sdlpp/video/texture.hh>
 
 #include <neutrino/input/action.hh>
 #include <neutrino/video/atlas/image_atlas.hh>
@@ -32,14 +34,19 @@
 #include <neutrino/video/painter/layer_ops.hh>
 #include <neutrino/video/painter/painter_state.hh>
 #include <neutrino/video/painter/primitives.hh>
+#include <neutrino/video/text/font.hh>
 #include <neutrino/video/texture/screenshot.hh>
 #include <neutrino/video/texture/texture.hh>
 
 #include "scene/scenes_manager.hh"
 #include "services/application_scoped.hh"
+#include "services/service_access.hh"
 #include "services/service_locator.hh"
 #include "test_application.hh"
+#include "ui/ui_fonts.hh"
 #include "ui/ui_images.hh"
+#include "video/atlas/texture_registry.hh"
+#include "video/text/fonts_manager.hh"
 
 using namespace neutrino;
 
@@ -634,6 +641,51 @@ TEST_SUITE("neutrino::ui") {
         CHECK(f.at(28, 12) == GREEN);
         CHECK(f.at(35, 19) == GREEN);
         CHECK(f.at(36, 12) == WINDOW);
+    }
+
+    // A font is a UI font while it stays, as its font_id is; one about to go is refused.
+    static_assert(nkx::font_like <font>);
+    static_assert(!std::is_convertible_v <font, nkx::font_ref>);
+    static_assert(!std::is_constructible_v <nkx::font_ref, const font&&>);
+    static_assert(std::is_convertible_v <const font&, ui_font>);
+    static_assert(!std::is_constructible_v <ui_font, font>);
+    static_assert(!std::is_constructible_v <ui_font, const font&&>);
+    static_assert(std::is_convertible_v <const font&, std::optional <ui_font>>);
+
+    TEST_CASE("a font is a UI font where a font_id is: the UI's default, a ui_font's, lib_nuklearpp's") {
+        fixture f;
+        const font cga = font::create(bios_font::cga_8x8);
+        const font vga = font::create(bios_font::vga_8x16);
+
+        const nkx::font_ref small = cga;
+        CHECK(small->height == doctest::Approx(8.0f));
+        CHECK(nkx::font_ref(static_cast <font_id>(cga)) == small);  // the same font: the same Nuklear font
+        const nkx::font_ref tall = vga;
+        CHECK(tall->height == doctest::Approx(16.0f));
+        const nkx::font_ref twice = ui_font{cga, {.scale = 2.0f}};
+        CHECK(twice->height == doctest::Approx(16.0f));
+
+        auto owned = std::make_unique <ui_scene>(ui_config{.scale = 2.0f, .font = cga});
+        ui_scene& top = *owned;
+        f.mgr.push_scene_sync(std::move(owned));
+        std::optional <float> height;
+        top.inline_ui = [&](ui_frame& ui) {
+            height = nkx::font_height(nkx::context_ref(ui));
+        };
+        f.frame();
+        REQUIRE(height.has_value());
+        CHECK(*height == doctest::Approx(8.0f));
+        f.mgr.finish();                        // the UIs go before their fonts
+    }
+
+    TEST_CASE("the UI's default font is the VGA BIOS font, nearest-filtered") {
+        test::test_application app("ui default font");
+        const font_id vga = neutrino::detail::require_ui_fonts().default_font();
+        CHECK(get_font_properties(vga).line_height == 16);
+        const auto& page = require_texture_registry().get(require_fonts_manager().get(vga).atlas, 0).first;
+        const auto mode = page.native().get_scale_mode();
+        REQUIRE(mode.has_value());
+        CHECK(*mode == sdlpp::scale_mode::nearest);
     }
 
     TEST_CASE("an atlas picture is an image, tinted; it and the fonts survive a device reset") {

@@ -208,7 +208,7 @@ namespace {
             neutrino::layer_id m_hills;
             neutrino::layer_id m_world;
             neutrino::layer_id m_keys;
-            bios_text m_font;
+            neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8);
 
             float m_time{0.0f};
             float m_sailed{0.0f};                       // render units

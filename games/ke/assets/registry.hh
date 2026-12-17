@@ -5,7 +5,10 @@
 
 #pragma once
 
+#include <optional>
+
 #include <neutrino/neutrino.hh>
+#include <neutrino/video/text/font.hh>
 #include <ke/resources/resources.hh>
 #include <ke/resources/cell.hh>
 
@@ -29,7 +32,7 @@ namespace rs {
         neutrino::sprite_set_handle digits;  ///< KE_DIGIT score/lives
         neutrino::sprite_set_handle board;   ///< KE_BORD wall pillars (backdrop, top-left pivot)
         neutrino::sprite_set_handle fill;    ///< KE_FILL score/fill tiles (backdrop, top-left pivot)
-        neutrino::font_id           font;    ///< the BIOS 8x8 font (the game-over text)
+        std::optional<neutrino::font> font;  ///< the BIOS 8x8 font (the game-over text), made with the assets
 
         std::vector<ke_level>       levels;
 

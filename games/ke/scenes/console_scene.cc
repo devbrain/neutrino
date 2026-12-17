@@ -47,7 +47,7 @@ void console_scene::fixed_update(neutrino::sim_duration dt, const neutrino::inpu
 
 void console_scene::render() {
     style_of(m_panel).offset = neutrino::point{0, static_cast <int>((m_slide - 1.0f) * panel_height)};
-    const neutrino::font_id font = rs::require_ke_assets().font;
+    const neutrino::font_id font = rs::require_ke_assets().font.value();
     const model& m = model::instance();
     char status[48];
     std::snprintf(status, sizeof status, "LEVEL %d  SCORE %06ld  LIVES %d", m.get_level() + 1, m.get_score(),

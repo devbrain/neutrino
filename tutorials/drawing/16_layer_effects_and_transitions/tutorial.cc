@@ -207,7 +207,7 @@ namespace {
             }
 
         private:
-            bios_text m_font;
+            neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8);
             neutrino::transition_direction m_direction{};
             std::uint64_t m_seed{0};
     };

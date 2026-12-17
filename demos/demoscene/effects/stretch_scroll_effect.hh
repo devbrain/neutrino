@@ -1,10 +1,10 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../bios_text.hh"
 #include "../vga_canvas.hh"
 
 #include <neutrino/video/image/bitmask.hh>
+#include <neutrino/video/text/font.hh>
 
 #include <array>
 #include <string_view>
@@ -71,7 +71,7 @@ private:
     void render_accordion_stretcher();
 
     vga_canvas m_canvas;
-    bios_text m_font; // the logo, the scroll text and the HUD
+    neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8); // the logo, the scroll text and the HUD
 
     // Authentic tables from STRSCR.PAS
     static constexpr std::array<uint8_t, 64> s_diffsin = {

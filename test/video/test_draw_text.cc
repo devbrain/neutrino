@@ -154,15 +154,15 @@ namespace {
         CHECK(wrong == 0);
     }
 
-    font_id bios() {
-        return register_font(bios_font::cga_8x8, atlas_texture_format::automatic, texture_filter::nearest);
+    font bios() {
+        return font::create(bios_font::cga_8x8);
     }
 
     // RGBA glyphs: 'A' is a 3x3 block of sand with a translucent corner, 4 px apart.
     constexpr color sand{200, 200, 100, 255};
     constexpr color sand_shade{100, 160, 40, 128};
 
-    font_id coloured() {
+    font coloured() {
         glyph_atlas_builder <glyph_atlas_format::rgba> b({.line_height = 4, .baseline = 3, .space_advance = 4});
         b.start_glyph(U'A', {.advance = 4});
         for (int y = -3; y < 0; ++y) {
@@ -171,11 +171,11 @@ namespace {
             }
         }
         b.end_glyph();
-        return register_font(std::move(b).build(), atlas_texture_format::automatic, texture_filter::nearest);
+        return font::create(std::move(b).build(), atlas_texture_format::automatic, texture_filter::nearest);
     }
 
     // Indexed glyphs with index 0 transparent: 'O' is a 4x4 ring of colour 1, hollow.
-    font_id indexed() {
+    font indexed() {
         const std::vector <std::uint8_t> rgb{0, 0, 0, 250, 120, 20};
         const palette pal = load_palette(rgb, palette_encoding::rgb8);
         glyph_atlas_builder <glyph_atlas_format::indexed> b({.line_height = 4, .baseline = 4, .space_advance = 5},
@@ -188,22 +188,21 @@ namespace {
             }
         }
         b.end_glyph();
-        return register_font(std::move(b).build(), atlas_texture_format::automatic, texture_filter::nearest);
+        return font::create(std::move(b).build(), atlas_texture_format::automatic, texture_filter::nearest);
     }
 }
 
 TEST_SUITE("neutrino::video::draw_text") {
     TEST_CASE("at a point, the glyphs land where KE's per-pixel BIOS loop put them") {
         neutrino::test::test_application app("draw_text bios");
-        const font_id f = bios();
+        const font f = bios();
         const image frame = drawn([&] { draw_text(point{3, 5}, "Ag!{x", f); });
         check_lit_as(frame, bios_reference("Ag!{x", 3, 5), colors::white);
-        unregister_font(f);
     }
 
     TEST_CASE("the point holds the text by its left edge, centre or right edge") {
         neutrino::test::test_application app("draw_text align");
-        const font_id f = bios();
+        const font f = bios();
         const image left = drawn([&] { CHECK(draw_text(point{28, 2}, "ABC", f) == rect{28, 2, 24, 8}); });
         const image centre = drawn([&] {
             CHECK(draw_text(point{40, 2}, "ABC", f, {.align = text_align::center}) == rect{28, 2, 24, 8});
@@ -224,12 +223,11 @@ TEST_SUITE("neutrino::video::draw_text") {
             });
             check_same_frames(block, lines);
         }
-        unregister_font(f);
     }
 
     TEST_CASE("in a box, the text is wrapped to its width and each line aligned within it") {
         neutrino::test::test_application app("draw_text box");
-        const font_id f = bios();
+        const font f = bios();
         const rect box{4, 0, 40, 8};
         // "AB CD" is exactly 40 wide; "EF" goes on the next line, below the box: drawn anyway.
         const image wrapped = drawn([&] { CHECK(draw_text(box, "AB CD EF", f) == rect{4, 0, 40, 16}); });
@@ -259,44 +257,39 @@ TEST_SUITE("neutrino::video::draw_text") {
             });
             check_same_frames(centre, centre_lines);
         }
-        unregister_font(f);
     }
 
     TEST_CASE("the layout box: one empty line for empty text; spaces at a line's end left out") {
         neutrino::test::test_application app("draw_text bounds");
-        const font_id f = bios();
+        const font f = bios();
         (void) drawn([&] {
             CHECK(draw_text(point{5, 6}, "", f) == rect{5, 6, 0, 8});
             CHECK(draw_text(point{5, 6}, "AB  ", f) == rect{5, 6, 16, 8});
             CHECK(draw_text(point{5, 6}, "AB", f, {.scale = 2.0f}) == rect{5, 6, 32, 16});
             CHECK(draw_text(point{5, 6}, "A\n", f) == rect{5, 6, 8, 16});
         });
-        unregister_font(f);
     }
 
     TEST_CASE("scale: each glyph pixel becomes a block, and the glyphs move apart with it") {
         neutrino::test::test_application app("draw_text scale");
-        const font_id f = bios();
+        const font f = bios();
         const image frame = drawn([&] { draw_text(point{1, 2}, "Ab", f, {.scale = 3.0f}); });
         check_lit_as(frame, bios_reference("Ab", 1, 2, 3), colors::white);
-        unregister_font(f);
     }
 
     TEST_CASE("the colour tints: white glyphs take it, coloured glyphs are multiplied by it") {
         neutrino::test::test_application app("draw_text color");
-        const font_id f = bios();
+        const font f = bios();
         const color amber{255, 235, 120, 255};
         const image frame = drawn([&] { draw_text(point{0, 0}, "KE", f, {.color = amber}); });
         check_lit_as(frame, bios_reference("KE", 0, 0), amber);
 
-        const font_id c = coloured();
+        const font c = coloured();
         const image plain = drawn([&] { draw_text(point{0, 0}, "A", c); });
         CHECK(same(at(plain, 0, 0), sand));
         const image tinted = drawn([&] { draw_text(point{0, 0}, "A", c, {.color = {128, 255, 0, 255}}); });
         CHECK(same(at(tinted, 0, 0), color{100, 200, 0, 255}, 1));
         CHECK_FALSE(lit(tinted, 3, 0)); // the glyph is 3 wide
-        unregister_font(c);
-        unregister_font(f);
     }
 
     // FM1 item 2: a coverage picture is white on every pixel, transparent ones included, so
@@ -305,7 +298,7 @@ TEST_SUITE("neutrino::video::draw_text") {
     // picture with black transparent pixels would mix black in (tint x coverage squared).
     TEST_CASE("at x3 with linear filtering, glyph edges fade in the tint, not towards black") {
         neutrino::test::test_application app("draw_text linear");
-        const font_id f = register_font(bios_font::cga_8x8, atlas_texture_format::automatic, texture_filter::linear);
+        const font f = font::create(bios_font::cga_8x8, atlas_texture_format::automatic, texture_filter::linear);
         constexpr color tint{200, 40, 40, 255};
         const image frame = drawn([&] { draw_text(point{1, 1}, "AO", f, {.color = tint, .scale = 3.0f}); },
                                   color{0, 0, 0, 0});
@@ -332,38 +325,35 @@ TEST_SUITE("neutrino::video::draw_text") {
         CHECK(full > 0); // full coverage reads the tint
         CHECK(edge > 0); // the filter blended
         CHECK(wrong == 0);
-        unregister_font(f);
     }
 
     TEST_CASE("an indexed glyph's transparent index leaves the target alone") {
         neutrino::test::test_application app("draw_text indexed");
-        const font_id f = indexed();
+        const font f = indexed();
         const image frame = drawn([&] { draw_text(point{2, 2}, "O", f); });
         CHECK(same(at(frame, 2, 2), color{250, 120, 20, 255}));
         CHECK(same(at(frame, 5, 5), color{250, 120, 20, 255}));
         CHECK_FALSE(lit(frame, 3, 3)); // the hollow middle
         CHECK_FALSE(lit(frame, 4, 4));
-        unregister_font(f);
     }
 
     TEST_CASE("what draw_text refuses") {
         neutrino::test::test_application app("draw_text refuses");
-        const font_id f = bios();
+        const font f = bios();
         CHECK_THROWS_AS(draw_text(point{0, 0}, "A", font_id{}), std::runtime_error);
         CHECK_THROWS_AS(draw_text(point{0, 0}, "A", f, {.scale = 0.0f}), std::runtime_error);
         app.leave_scene();
         CHECK_THROWS_AS(draw_text(point{0, 0}, "", f), std::runtime_error); // a painter call
         CHECK_THROWS_AS(draw_text(rect{0, 0, 8, 8}, "", f), std::runtime_error);
-        unregister_font(f);
     }
 }
 
 TEST_SUITE("neutrino::video::render_text") {
     TEST_CASE("render_text gives the pixels draw_text gives, on a target cleared alike") {
         neutrino::test::test_application app("render_text parity");
-        const font_id f = bios();
-        const font_id c = coloured();
-        const font_id i = indexed();
+        const font f = bios();
+        const font c = coloured();
+        const font i = indexed();
 
         struct sample {
             const char* name;
@@ -389,21 +379,17 @@ TEST_SUITE("neutrino::video::render_text") {
             const image on_cpu = rendered([&](image& img) { render_text(img, s.at, s.text, s.font, s.params); });
             check_same_frames(on_gpu, on_cpu);
         }
-        unregister_font(i);
-        unregister_font(c);
-        unregister_font(f);
     }
 
     TEST_CASE("what render_text refuses") {
         neutrino::test::test_application app("render_text refuses");
-        const font_id f = bios();
+        const font f = bios();
         auto img = image::create_rgb(8, 8, pixel_format::RGBA8888);
         REQUIRE(img.has_value());
         CHECK_THROWS_AS(render_text(*img, point{0, 0}, "A", font_id{}), std::runtime_error);
         CHECK_THROWS_AS(render_text(*img, point{0, 0}, "A", f, {.scale = -1.0f}), std::runtime_error);
         image empty;
         CHECK_THROWS_AS(render_text(empty, point{0, 0}, "A", f), std::runtime_error);
-        unregister_font(f);
     }
 }
 
@@ -432,7 +418,7 @@ TEST_SUITE("neutrino::video::text_mask") {
 
     TEST_CASE("a BIOS text's mask has the bits KE's per-pixel loop lit") {
         neutrino::test::test_application app("text_mask bios");
-        const font_id f = bios();
+        const font f = bios();
         const bitmask mask = text_mask("Ag!{x", f);
         CHECK(mask.width() == 40);
         CHECK(mask.height() == 8);
@@ -442,12 +428,11 @@ TEST_SUITE("neutrino::video::text_mask") {
         CHECK(scaled.width() == 32);
         CHECK(scaled.height() == 16);
         check_mask_as(scaled, bios_reference("Ab", 0, 0, 2));
-        unregister_font(f);
     }
 
     TEST_CASE("the mask is the layout box, its lines aligned within the widest") {
         neutrino::test::test_application app("text_mask layout");
-        const font_id f = bios();
+        const font f = bios();
         const bitmask centre = text_mask("A\nBBB", f, {.align = text_align::center});
         CHECK(centre.width() == 24);
         CHECK(centre.height() == 16);
@@ -463,7 +448,6 @@ TEST_SUITE("neutrino::video::text_mask") {
         const bitmask leading = text_mask("  A", f); // spaces at its start are
         CHECK(leading.width() == 24);
         check_mask_as(leading, bios_reference("  A", 0, 0));
-        unregister_font(f);
     }
 
     TEST_CASE("a bit is set where the pixel is at least half covered; the colour is not used") {
@@ -474,8 +458,8 @@ TEST_SUITE("neutrino::video::text_mask") {
         b.put(1, -1, color{40, 80, 120, 128});
         b.put(2, -1, color{255, 0, 0, 255});
         b.end_glyph();
-        const font_id f = register_font(std::move(b).build(), atlas_texture_format::automatic,
-                                        texture_filter::nearest);
+        const font f = font::create(std::move(b).build(), atlas_texture_format::automatic,
+                                    texture_filter::nearest);
         for (const color c : {colors::white, color{0, 0, 0, 0}}) {
             const bitmask mask = text_mask("A", f, {.color = c});
             REQUIRE(mask.width() == 3);
@@ -483,24 +467,21 @@ TEST_SUITE("neutrino::video::text_mask") {
             CHECK(mask.get(1, 0));
             CHECK(mask.get(2, 0));
         }
-        unregister_font(f);
 
-        const font_id i = indexed();
+        const font i = indexed();
         const bitmask ring = text_mask("O", i);
         CHECK(ring.get(0, 0));
         CHECK(ring.get(3, 3));
         CHECK_FALSE(ring.get(1, 1)); // the transparent index
         CHECK_FALSE(ring.get(2, 2));
-        unregister_font(i);
     }
 
     TEST_CASE("text_mask needs no scene; it refuses an unknown font and a scale that is not positive") {
         neutrino::test::test_application app("text_mask refuses");
-        const font_id f = bios();
+        const font f = bios();
         app.leave_scene();
         CHECK(text_mask("A", f).width() == 8);
         CHECK_THROWS_AS((void) text_mask("A", font_id{}), std::runtime_error);
         CHECK_THROWS_AS((void) text_mask("A", f, {.scale = 0.0f}), std::runtime_error);
-        unregister_font(f);
     }
 }

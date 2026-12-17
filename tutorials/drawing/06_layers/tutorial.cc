@@ -50,9 +50,10 @@
 //   pixels: steps of two render units.
 //
 // m_hud, on demand. The speed, as text: neutrino::draw_text() draws each letter as a quad
-//   from the font's texture, here the 8x8 BIOS font that night_lake::bios_text registers
-//   while the scene lives. The layer is redrawn only when the speed shown changes: every
-//   frame while Left or Right is held, otherwise never. HUD DRAWN counts the redraws.
+//   from the font's texture, here the 8x8 BIOS font, a neutrino::font the scene holds: it
+//   is registered while the scene lives. The layer is redrawn only when the speed shown
+//   changes: every frame while Left or Right is held, otherwise never. HUD DRAWN counts the
+//   redraws.
 //
 // ==========================================================================================
 // IN NEUTRINO
@@ -207,7 +208,7 @@ namespace {
             neutrino::layer_id m_scenery;
             neutrino::layer_id m_world;
             neutrino::layer_id m_hud;
-            bios_text m_font;
+            neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8);
 
             float m_time{0.0f};
             float m_boat_x{world_w / 2.0f};             // in world pixels

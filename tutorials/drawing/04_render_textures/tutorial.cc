@@ -76,33 +76,6 @@ namespace {
     const color ground{30, 40, 60, 255};
     const color banner{0, 0, 0, 180};
 
-    // ---- text ----------------------------------------------------------------------------
-
-    /// The 8x8 BIOS font, registered while this lives; it converts to the font_id that
-    /// draw_text() takes.
-    class bios_text {
-        public:
-            bios_text()
-                : m_font(neutrino::register_font(neutrino::bios_font::cga_8x8,
-                                                 neutrino::atlas_texture_format::automatic,
-                                                 neutrino::texture_filter::nearest)) {
-            }
-
-            ~bios_text() {
-                neutrino::unregister_font(m_font);
-            }
-
-            bios_text(const bios_text&) = delete;
-            bios_text& operator =(const bios_text&) = delete;
-
-            operator neutrino::font_id() const noexcept {
-                return m_font;
-            }
-
-        private:
-            neutrino::font_id m_font;
-    };
-
     // ---- the land ------------------------------------------------------------------------
 
     struct hill {
@@ -313,7 +286,7 @@ namespace {
                 neutrino::draw_text(point{22, 21}, help, m_font);
             }
 
-            bios_text m_font;
+            neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8);
             std::optional <neutrino::texture> m_drone;
             std::optional <neutrino::texture> m_minimap;
 

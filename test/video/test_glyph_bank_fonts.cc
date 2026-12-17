@@ -1,8 +1,8 @@
 //
 // FM2 (font_plan.md): game fonts through the general path. Each synthetic format below is a
 // small decoder that writes its glyphs into a glyph_atlas_builder in its native pixel kind
-// and states a glyph_mapping; the font is registered with register_font(atlas, mapping),
-// then laid out and its pictures checked.
+// and states a glyph_mapping; the font is made with font::create(atlas, mapping), then laid
+// out and its pictures checked.
 //
 //   - Westwood-v3-style: 4-bit indexed, per-glyph Y offset and height, glyph data shared
 //     between codes;
@@ -253,22 +253,21 @@ TEST_SUITE("neutrino::font glyph-bank fonts (FM2)") {
         CHECK(props_of(glyphs, '.').y_offset == 5);
 
         neutrino::test::test_application app("westwood font");
-        const font_id id = register_font(std::move(glyphs), mapping, atlas_texture_format::automatic,
-                                         texture_filter::nearest);
-        CHECK(require_texture_registry().picture_count(loaded(id).atlas) == 3);
-        CHECK(measure("Aa.", id) == dim{11, 8});
-        CHECK(measure("A Z", id) == dim{4 + 3 + 3, 8}); // no space glyph; 'Z' draws '.'
-        CHECK(get_glyph_properties(id, U'Z')->glyph == '.');
-        CHECK_FALSE(has_glyph(id, U'Z'));
+        const font bank = font::create(std::move(glyphs), mapping, atlas_texture_format::automatic,
+                                       texture_filter::nearest);
+        CHECK(require_texture_registry().picture_count(loaded(bank).atlas) == 3);
+        CHECK(measure("Aa.", bank) == dim{11, 8});
+        CHECK(measure("A Z", bank) == dim{4 + 3 + 3, 8}); // no space glyph; 'Z' draws '.'
+        CHECK(get_glyph_properties(bank, U'Z')->glyph == '.');
+        CHECK_FALSE(has_glyph(bank, U'Z'));
 
         // Laid out, pictures sit at caret + bearing, line top + Y offset.
-        const auto l = detail::layout_text("Aa.\nA", loaded(id), {}, {});
+        const auto l = detail::layout_text("Aa.\nA", loaded(bank), {}, {});
         REQUIRE(l.lines.size() == 2);
         CHECK(l.lines[0].chars[0].picture == point{0, 2});
         CHECK(l.lines[0].chars[1].picture == point{4, 4});
         CHECK(l.lines[0].chars[2].picture == point{8, 5});
         CHECK(l.lines[1].chars[0].picture == point{0, 10});
-        unregister_font(id);
     }
 
     TEST_CASE("Jazz-style: 0-25 = A-Z, unsupported -> 126, no space glyph") {
@@ -280,39 +279,37 @@ TEST_SUITE("neutrino::font glyph-bank fonts (FM2)") {
         CHECK(picture_pixel(glyphs, 126, 1, 0) == color{255, 255, 255, 0});
 
         neutrino::test::test_application app("jazz font");
-        const font_id id = register_font(std::move(glyphs), mapping);
-        CHECK(get_glyph_properties(id, U'A')->glyph == 0);
-        CHECK(get_glyph_properties(id, U'Z')->glyph == 25);
-        CHECK(get_glyph_properties(id, U'a')->glyph == 126);
-        CHECK(get_glyph_properties(id, U'!')->glyph == 126);
-        CHECK(has_glyph(id, U'Q'));
-        CHECK_FALSE(has_glyph(id, U'!'));
-        CHECK_FALSE(has_glyph(id, U' '));
+        const font bank = font::create(std::move(glyphs), mapping);
+        CHECK(get_glyph_properties(bank, U'A')->glyph == 0);
+        CHECK(get_glyph_properties(bank, U'Z')->glyph == 25);
+        CHECK(get_glyph_properties(bank, U'a')->glyph == 126);
+        CHECK(get_glyph_properties(bank, U'!')->glyph == 126);
+        CHECK(has_glyph(bank, U'Q'));
+        CHECK_FALSE(has_glyph(bank, U'!'));
+        CHECK_FALSE(has_glyph(bank, U' '));
         // A B space(6) C ! -> 8 + 8 + 6 + 8 + 7
-        CHECK(measure("AB C!", id) == dim{37, 12});
-        CHECK(wrap("AB CD", id, 20) == std::vector <line_range>{{0, 2, 16}, {3, 5, 16}});
-        unregister_font(id);
+        CHECK(measure("AB C!", bank) == dim{37, 12});
+        CHECK(wrap("AB CD", bank, 20) == std::vector <line_range>{{0, 2, 16}, {3, 5, 16}});
     }
 
     TEST_CASE("RA2-style: many code points -> one glyph, implicit +1 px spacing") {
         auto [glyphs, mapping] = decode_ra2();
         neutrino::test::test_application app("ra2 font");
-        const font_id id = register_font(std::move(glyphs), mapping);
+        const font bank = font::create(std::move(glyphs), mapping);
         for (const char32_t a : {U'A', U'Α', U'А'}) {
-            CHECK(get_glyph_properties(id, a)->glyph == 1);
+            CHECK(get_glyph_properties(bank, a)->glyph == 1);
         }
         for (const char32_t bee : {U'B', U'Β', U'В'}) {
-            CHECK(get_glyph_properties(id, bee)->glyph == 2);
+            CHECK(get_glyph_properties(bank, bee)->glyph == 2);
         }
-        CHECK(has_glyph(id, U'А'));
-        CHECK_FALSE(has_glyph(id, U'Б')); // Cyrillic Be: not in the font
-        CHECK(get_glyph_properties(id, U'Б')->glyph == 0);
+        CHECK(has_glyph(bank, U'А'));
+        CHECK_FALSE(has_glyph(bank, U'Б')); // Cyrillic Be: not in the font
+        CHECK(get_glyph_properties(bank, U'Б')->glyph == 0);
         // 3 glyphs of 6 px with a 1 px gap between: "AΑА" (UTF-8)
-        CHECK(measure("A\xCE\x91\xD0\x90", id) == dim{20, 10});
-        CHECK(offset_of("AB", id, 1) == point{7, 0});
+        CHECK(measure("A\xCE\x91\xD0\x90", bank) == dim{20, 10});
+        CHECK(offset_of("AB", bank, 1) == point{7, 0});
         // Lookup ranges: A-B and Greek Alpha-Beta are single ranges; '?' and the Cyrillic two stand alone.
-        CHECK(detail::glyph_mapping_access::range_count(loaded(id).lookup) == 5);
-        unregister_font(id);
+        CHECK(detail::glyph_mapping_access::range_count(loaded(bank).lookup) == 5);
     }
 
     TEST_CASE("brix-style: RGBA, ' ' offset, case folding, own space glyph") {
@@ -325,17 +322,16 @@ TEST_SUITE("neutrino::font glyph-bank fonts (FM2)") {
         CHECK(props_of(glyphs, 'A' - ' ').y_offset == 6);
 
         neutrino::test::test_application app("brix font");
-        const font_id id = register_font(std::move(glyphs), mapping, atlas_texture_format::rgba,
-                                         texture_filter::nearest);
-        CHECK(get_glyph_properties(id, U'a')->glyph == 'A' - ' ');
-        CHECK(get_glyph_properties(id, U'z')->glyph == 'Z' - ' ');
-        CHECK(get_glyph_properties(id, U'_')->glyph == '_' - ' ');
-        CHECK(has_glyph(id, U'q'));
-        CHECK_FALSE(has_glyph(id, U'{'));
-        CHECK_FALSE(has_glyph(id, U'`'));
+        const font bank = font::create(std::move(glyphs), mapping, atlas_texture_format::rgba,
+                                       texture_filter::nearest);
+        CHECK(get_glyph_properties(bank, U'a')->glyph == 'A' - ' ');
+        CHECK(get_glyph_properties(bank, U'z')->glyph == 'Z' - ' ');
+        CHECK(get_glyph_properties(bank, U'_')->glyph == '_' - ' ');
+        CHECK(has_glyph(bank, U'q'));
+        CHECK_FALSE(has_glyph(bank, U'{'));
+        CHECK_FALSE(has_glyph(bank, U'`'));
         // The space glyph's own advance (5), not space_advance (99).
-        CHECK(measure("ab A", id) == dim{7 + 7 + 5 + 7, 9});
-        unregister_font(id);
+        CHECK(measure("ab A", bank) == dim{7 + 7 + 5 + 7, 9});
     }
 
     TEST_CASE("a mapping that names a missing glyph throws") {
@@ -343,6 +339,6 @@ TEST_SUITE("neutrino::font glyph-bank fonts (FM2)") {
         neutrino::test::test_application app("bad mapping");
         glyph_mapping too_far;
         too_far.bind(U'A', U'Z' + 2, 0); // '[' -> glyph 26
-        CHECK_THROWS_AS((void)register_font(std::move(glyphs), too_far), std::runtime_error);
+        CHECK_THROWS_AS((void)font::create(std::move(glyphs), too_far), std::runtime_error);
     }
 }

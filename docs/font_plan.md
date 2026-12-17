@@ -57,7 +57,7 @@ right-to-left and complex scripts, and `printf`-style formatting (callers use
 
 | Piece | State |
 |---|---|
-| neutrino | links `neutrino::onyx_font`; `glyph_atlas` and `glyph_atlas_builder`, `font_id` with `register_font` / `unregister_font`, onyx bitmap fonts through decoders and `register_font(bios_font)`, layout queries in `text_layout.hh` (FM1, built 2026-11-08/09, done 2026-12-07); `glyph_mapping` and `register_font(glyph_atlas&&, glyph_mapping)` (FM2, 2026-11-09); `draw_text`, `render_text` and `text_mask` (FM3, 2026-12-06); TrueType / OpenType and vector fonts at any size, `font_at_size` (FM4 step 1, 2026-12-06). Not yet: atlas growth (FM4 step 2), rebuild after a device reset (FM6) |
+| neutrino | links `neutrino::onyx_font`; `glyph_atlas` and `glyph_atlas_builder`; a `font`, made by `font::create` and converting to the `font_id` that drawing, layout and the UI take (P12, 2026-12-16; until then `register_font` / `unregister_font` gave the `font_id`); onyx bitmap fonts through decoders and `font::create(bios_font)`, layout queries in `text_layout.hh` (FM1, built 2026-11-08/09, done 2026-12-07); `glyph_mapping` and `font::create(glyph_atlas&&, glyph_mapping)` (FM2, 2026-11-09); `draw_text`, `render_text` and `text_mask` (FM3, 2026-12-06); TrueType / OpenType and vector fonts at any size, `f.at_size(px)` (FM4 step 1, 2026-12-06, as `font_at_size`). Not yet: atlas growth (FM4 step 2), rebuild after a device reset (FM6) |
 | onyx_font | `bitmap_font` (glyphs of 1, 2, 4 or 8 bits with one transparent value; `char32_t` glyph codes in a `charset` — CP437 for BIOS — over a range or a code map, `get_codes()`; ABC spacing; since 2026-12-06), `vector_font` (BGI, Microsoft vector), `ttf_font` (behind `NEUTRINO_ONYX_FONT_LOADER_TTF`, needs FreeType), `font_factory` (`analyze`, `load_bitmap` / `load_vector` / `load_ttf`, `load_all_*`), `font_registry` (decoder plugins: Windows FNT / FON, GEM, BGI and, since 2026-12-06/07, 27 game font formats, onyx's `docs/game_fonts.md`), `font_source` (one source over every kind), `glyph_cache<Surface>` (rasterises and packs glyphs on demand), `text_renderer` (draw / aligned / wrapped / measure; word wrap since 2026-12-06), `bios_font_8x8/14/16` |
 | atlases | `image_atlas`, `build_atlas`, `register_atlas`, `atlas_address` (P3.6, P3.7 M0) — static only: no pictures can be added after registration |
 | drawing | immediate quads from atlas pictures (`painter/draw_picture.cc`); the painter ([P3.8], `render_model.md`) is designed, not built |
@@ -106,7 +106,7 @@ confirmed before the milestone that depends on it.
 
 | # | Decision | Status |
 |---|---|---|
-| F1 | **Face × size.** A `font` is one face at one pixel size. Bitmap faces have their native size and scale only by integers. `font::at_size(px)` makes another `font` sharing the face data; each size has its own glyph atlas. Since 2026-11-08 a font is a `font_id`; `font_at_size(id, px)` gives the other size, over a hidden shared face (P7). | agreed |
+| F1 | **Face × size.** A `font` is one face at one pixel size. Bitmap faces have their native size and scale only by integers. `font::at_size(px)` makes another `font` sharing the face data; each size has its own glyph atlas. Since 2026-11-08 a font is a `font_id`; `font_at_size(id, px)` gives the other size, over a hidden shared face (P7). Since 2026-12-16 a `font` again, owning, that converts to its `font_id`; `f.at_size(px)` (P12). | agreed |
 | F2 | **Character sets.** Text is UTF-8. onyx bitmap faces are 8-bit (codes in a `charset`, CP437 for BIOS): the font maps UTF-8 → that charset and falls back to the face's default character. Glyph-bank fonts are not limited to 8 bits: their mapping takes any code point to a glyph id, many-to-one. | agreed |
 | F3 | **Game formats: the glyph bank is the general path.** A glyph-bank decoder is an `image_bank_decoder` (glyph numbers as ids; native pixel format; INDEX8 with a colour key for transparency) that also returns glyph metrics and a mapping. An onyx `bitmap_font`, re-exported as a plugin type, is the shortcut for formats onyx already models (1-bit, ≤ 256 glyphs, ABC spacing, no per-glyph Y offset). | agreed |
 | F4 | **Coloured glyph fonts.** A glyph bank with colour pixels makes a coloured font; `tint` multiplies. Colour variants (palette remaps) are separate fonts made with `with_palette`; fonts are small, so a dozen variants is cheap. | agreed |
@@ -129,11 +129,12 @@ confirmed before the milestone that depends on it.
 | P5 | **Glyph pictures are made by a public `glyph_atlas_builder`.** One builder for every source: onyx bitmap faces, onyx's TTF / vector rasteriser, and game decoders (brix, Westwood, …). A glyph is written pixel by pixel relative to the pen on the baseline, between `start_glyph(id, props)` and `end_glyph()`; the builder finds the glyph's bounds from the pixels written, crops to them, and derives `bearing_x` / `y_offset` itself, so nobody sizes a glyph in advance and decoders only state the advance. The pixel kind is a template parameter, `glyph_atlas_builder<glyph_atlas_format>`: `alpha` (white + coverage), `indexed` (palette + transparent index, given to the constructor) or `rgba`; a pixel of the wrong kind does not compile. Font-wide `font_properties` are given to the constructor as they are. `build()` packs the pictures and returns a `glyph_atlas` — what `font::from_glyphs` takes. Refines F3: a glyph-bank decoder fills a builder rather than returning a bank and side tables. | agreed 2026-11-05, shape built 2026-11-08 |
 | P6 | **An empty glyph is a glyph without pixels.** `end_glyph()` with nothing written (or `empty_glyph(id, props)`) adds an empty picture: glyph *i* stays picture *i*, its region is 0×0 and nothing is packed; it only advances the pen. There is no separate "ink" rule: every pixel written counts, and a later write to the same pixel replaces it (all kinds). | agreed 2026-11-08 |
 | P4 | **TTF is built in by default.** onyx_font's `NEUTRINO_ONYX_FONT_LOADER_TTF` defaults to ON and fetches FreeType 2.13.3 from source with every optional dependency off (zlib, bzip2, png, HarfBuzz, brotli), so it builds wherever CMake builds C, web and Android included; the cost is binary size, not availability. neutrino gates nothing: `register_font(bytes)` finds TTF/OTF/TTC through onyx's outline decoders like any format. The opt-out stays onyx's (warlords-style size savings); then TTF data finds no decoder and the error says TTF support is not built in. TTF tests sit behind `ONYX_FONT_HAS_LOADER_TTF`. | agreed 2026-11-08 (revised; was "optional at build time") |
-| P7 | **Scalable fonts: faces are hidden.** Users only see `font_id`. `register_font(bytes, face, font_options)` with a `pixel_size` makes one size; `font_at_size(id, px)` makes another. Internally `fonts_manager` keeps one shared face per source (the onyx `font_source`, which owns the TTF bytes or BGI strokes); each size's `font_id` references it and the last `unregister_font` frees it. The face is also what a device-reset rebuild (FM6) and later kerning (T4) use. (centurion's `font_bundle` shape, without public face ids.) | agreed 2026-11-08 |
+| P7 | **Scalable fonts: faces are hidden.** Users only see `font_id`. `register_font(bytes, face, font_options)` with a `pixel_size` makes one size; `font_at_size(id, px)` makes another. Internally `fonts_manager` keeps one shared face per source (the onyx `font_source`, which owns the TTF bytes or BGI strokes); each size's `font_id` references it and the last `unregister_font` frees it. The face is also what a device-reset rebuild (FM6) and later kerning (T4) use. (centurion's `font_bundle` shape, without public face ids.) *Superseded in part by P12 (2026-12-16):* users hold a `font`, which converts to its `font_id`; `font::create` and `f.at_size(px)` replace `register_font` and `font_at_size`, and the last font of a face to go frees the face. | agreed 2026-11-08 |
 | P8 | **Scalable fonts: static atlases first.** BGI / Microsoft vector fonts are 8-bit (≤ 256 glyphs, a `charset`): every glyph is rasterised at registration into a static atlas, the FON path. TTF rasterises a glyph set at registration — default `glyph_set::latin1` (U+0020–U+007E, U+00A0–U+00FF, 190 glyphs), or `basic_latin`, plus `extra_glyphs` (€, Cyrillic, curly quotes, …); other code points draw the default glyph. The growing atlas (glyphs added on first use, sub-rect uploads) comes later, when a game needs CJK or typed text; it is internal to the font — `font_id`, layout and drawing do not change. | agreed 2026-11-08 |
 | P9 | **Advances in 26.6 fixed point.** `glyph_properties::advance` is in 1/64 px (FreeType's unit), so fractional TTF advances do not drift (ten glyphs of 6.4 px are 64 px, not 60). Layout carries the fractional pen and rounds each glyph's position to a whole pixel (T3's snapping). Bearings, offsets and font properties stay whole pixels. **As built (2026-11-09):** the public `glyph_properties::advance` is a `float` in pixels, rounded to 1/64 by `start_glyph` (NaN / infinity throw), so decoders write `8` or `6.4f`; the 26.6 type (`detail::fixed26_6`, `src/neutrino/video/text/fixed26_6.hh`) is internal — a registered font keeps its advances in it and layout sums them. | agreed 2026-11-08, built 2026-11-09 |
 | P10 | **No foreign glyph cache.** Checked 2026-11-09: onyx_font's `glyph_cache<Surface>` (its own pages, onyx fonts only — T1), sdlpp's `font_cache` (one texture per glyph, colour mod, string textures — the centurion design) and warlords' `onyx_font_binding` (one hand-made strip atlas per onyx `bitmap_font`, ≤ 256 glyphs, for Nuklear). None can hold glyph-bank fonts or feed neutrino atlases (texture registry, filter, device reset, painter batching), so neutrino keeps one store, `fonts_manager`. Reused from them: onyx's rasterisers, metrics, `charset` / `encode_char`, UTF-8 and later kerning; the named ranges (`store_basic_latin` / `store_latin1` = P8's glyph sets). warlords' binding uses the same recipe as neutrino's FON path (white + alpha, gutter, nearest, colour at draw time) and shrinks to `register_font` + a Nuklear adaptor over layout once `draw_text` exists (FM7). | proposed 2026-11-09 |
-| P11 | **Scalable font options (2026-12-06).** `font_options { pixel_size, glyphs (glyph_set: basic_latin / latin1), extra_glyphs, monochrome, style (font_style: bold, italic flags; onyx's strength and shear), filter (nullopt = nearest for 1-bit glyphs, linear for antialiased ones), format }` replaces the trailing (format, filter) of both byte overloads of `register_font`; the BIOS overload is unchanged. `font_at_size` on a font without a scalable face (bitmap, glyph atlas) throws: bitmap fonts scale with `text_params::scale`. Tests use Noto Sans (SIL OFL) cut down to Latin-1 and a few more characters. | agreed |
+| P11 | **Scalable font options (2026-12-06).** `font_options { pixel_size, glyphs (glyph_set: basic_latin / latin1), extra_glyphs, monochrome, style (font_style: bold, italic flags; onyx's strength and shear), filter (nullopt = nearest for 1-bit glyphs, linear for antialiased ones), format }` replaces the trailing (format, filter) of both byte overloads of `register_font`; the BIOS overload is unchanged. `font_at_size` on a font without a scalable face (bitmap, glyph atlas) throws: bitmap fonts scale with `text_params::scale`. (Since P12: `font::create` and `f.at_size(px)`.) Tests use Noto Sans (SIL OFL) cut down to Latin-1 and a few more characters. | agreed |
+| P12 | **A font is an object, as a texture is (2026-12-16).** `font::create(…)`, one overload for each former `register_font` (glyph atlas, glyph atlas and mapping, font file, font file and decoder, BIOS font), returns a `font`: move-only, no empty one but a moved-from one, unregistered when it goes (nothing once the application is torn down). It converts to the `font_id` the drawing, layout and UI calls take, but only while it stays: the conversion from a font about to go is deleted, so `font_id id = font::create(…)` does not compile. `f.at_size(px)` replaces `font_at_size`; the queries (`get_font_properties`, `get_glyph_properties`, `has_glyph`) stay free functions on `font_id`; failures throw with their reason, as `register_font` did, not an empty optional as `texture::create`. `register_font`, `unregister_font` and `font_at_size` leave the public API; `font_id` stays, the reference. The BIOS fonts are nearest-filtered unless told otherwise, as a bitmap font file is (P11's rule for 1-bit glyphs). It replaces the hand-written owners (`bios_text`, seven copies in the tutorials and demos, and Krypton Egg's register / unregister pairs) and brings back F1's `font` value, owning now rather than shared. Supersedes P7's "users only see `font_id`". Where the UI takes a font, a temporary `font` is refused too (2026-12-17): neutrino deletes `to_nk_font(const font&&)` and `ui_font`'s constructor from one, and lib_nuklearpp refuses a temporary handle whose library deletes its `to_nk_font` for a temporary. | decided with the user 2026-12-16 |
 
 ## 4. Target API (sketch)
 
@@ -154,6 +155,8 @@ namespace neutrino {
     // Standard containers through onyx_font: FNT, FON, GEM, BGI, MS vector; TTF/OTF/TTC (P4).
     // Revised 2026-11-08 (P7, P8): these become register_font(bytes, face, font_options) -> font_id
     // and font_at_size(font_id, px); the font value handle below is superseded by font_id.
+    // Revised 2026-12-16 (P12): font::create(bytes, face, font_options) -> font, an owning object
+    // that converts to font_id; f.at_size(px).
     enum class glyph_set { basic_latin, latin1 };   // P8; latin1 is the default
     struct font_options {
         float        pixel_size{0};                 // required for scalable faces; 0 = native (bitmap)
@@ -187,8 +190,7 @@ namespace neutrino {
             const glyph_properties& get_glyph_properties(std::size_t idx) const; // glyph i = picture i
             font_properties get_font_properties() const noexcept;
     };
-    font_id register_font(glyph_atlas&&, atlas_texture_format, texture_filter);
-    void unregister_font(font_id);
+    // font::create(glyph_atlas&&, atlas_texture_format, texture_filter) makes a font of it (P12, below)
 
     enum class glyph_atlas_format { alpha, indexed, rgba };
 
@@ -222,15 +224,7 @@ namespace neutrino {
         private:
             std::vector<range> m_ranges;   // sorted, neighbours merged; read by the registry via details access
     };
-    font_id register_font(glyph_atlas&&, const glyph_mapping&, atlas_texture_format, texture_filter);
-
-    class font {
-        public:
-            static font from_glyphs(glyph_atlas glyphs, glyph_mapping);  // built as register_font(glyph_atlas&&, mapping)
-            static font from_bitmap(const onyx_font::bitmap_font&);   // built as register_font(bytes) / register_font(bios_font)
-            font at_size(float pixel_size) const;   // same face, another size (F1)
-            const font_properties& metrics() const;
-    };
+    // font::create(glyph_atlas&&, const glyph_mapping&, atlas_texture_format, texture_filter) (P12, below)
 
     // Built (FM1, FM4 step 1): font files, the same arrangement as image decoders
     using bitmap_font_decoder = onyx_font::bitmap_font_decoder;
@@ -250,13 +244,25 @@ namespace neutrino {
         std::optional<texture_filter> filter{};            // nullopt: nearest for 1-bit glyphs
         atlas_texture_format format = atlas_texture_format::automatic;
     };
-    // bitmap, then vector, then outline decoders: the first that sniffs it
-    font_id register_font(std::span<const std::uint8_t>, std::size_t face = 0, const font_options& = {});
-    font_id register_font(std::span<const std::uint8_t>, const bitmap_font_decoder&, std::size_t face = 0,
-                          const font_options& = {});
-    font_id font_at_size(font_id, float pixel_size);       // scalable fonts; shares the face
     enum class bios_font { cga_8x8, ega_8x14, vga_8x16 };
-    font_id register_font(bios_font, …);
+
+    // Built (P12, 2026-12-16): a font is an object, as a texture is; until then register_font gave a
+    // font_id, unregister_font removed it and font_at_size made another size.
+    class font {                                           // move-only; unregistered when it goes
+        public:
+            static font create(glyph_atlas&&, atlas_texture_format = automatic, texture_filter = linear);
+            static font create(glyph_atlas&&, const glyph_mapping&, atlas_texture_format = automatic,
+                               texture_filter = linear);
+            // bitmap, then vector, then outline decoders: the first that sniffs it
+            static font create(std::span<const std::uint8_t>, std::size_t face = 0, const font_options& = {});
+            static font create(std::span<const std::uint8_t>, const bitmap_font_decoder&, std::size_t face = 0,
+                               const font_options& = {});
+            static font create(bios_font, atlas_texture_format = automatic, texture_filter = nearest);
+            font at_size(float pixel_size) const;          // scalable fonts; shares the face (F1)
+            operator font_id() const &;                    // what drawing, layout and the UI take
+            operator font_id() const && = delete;          // not from a font about to go
+    };
+    // metrics stay free functions on font_id: get_font_properties, get_glyph_properties, has_glyph
 }
 ```
 
@@ -350,8 +356,8 @@ font f = font::from_glyphs(decode_brix_font(bytes, pal),
 A TTF label at two sizes (Latin-1 rasterised at registration, P8):
 
 ```cpp
-font_id ui = register_font(read_file("ui.ttf"), 0, {.pixel_size = 16, .extra_glyphs = U"€"});
-font_id title = font_at_size(ui, 32);
+const font ui = font::create(read_file("ui.ttf"), 0, {.pixel_size = 16, .extra_glyphs = U"€"});
+const font title = ui.at_size(32);
 rect r = draw_text(box, "Options", title, {.align = text_align::center});
 ```
 

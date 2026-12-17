@@ -2,8 +2,8 @@
 // Tests for glyph_atlas_builder: pixels relative to the pen are cropped to their bounds and give
 // bearing_x / y_offset; the picture per kind (alpha: white + coverage, rgba, indexed with palette
 // and key); empty glyphs keep their position with an empty picture; entry ids are glyph ids;
-// out-of-order calls and out-of-range glyphs throw; a font of only empty glyphs builds;
-// register_font / unregister_font.
+// out-of-order calls and out-of-range glyphs throw; a font of only empty glyphs builds; a font
+// made from one (font::create), whose atlas goes with it.
 //
 #include <doctest/doctest.h>
 
@@ -20,6 +20,7 @@
 #include <chrono>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <type_traits>
@@ -36,7 +37,7 @@ static_assert(!std::is_constructible_v <glyph_atlas_builder <glyph_atlas_format:
                                         palette&&, std::optional <std::uint8_t>>);
 
 namespace {
-    const font_properties font{.line_height = 8, .baseline = 7};
+    const font_properties metrics{.line_height = 8, .baseline = 7};
 
     using alpha_builder = glyph_atlas_builder <glyph_atlas_format::alpha>;
     using rgba_builder = glyph_atlas_builder <glyph_atlas_format::rgba>;
@@ -72,7 +73,7 @@ namespace {
 
 TEST_SUITE("neutrino::glyph_atlas_builder") {
     TEST_CASE("pixels are cropped to their bounds; bearing and y offset are measured from the pen") {
-        alpha_builder b(font);
+        alpha_builder b(metrics);
         b.start_glyph(65, glyph_properties{.advance = 5});
         b.put(1, -7, 255); // top of the cell (the baseline is 7 below it)
         b.put(3, -1, 255);
@@ -90,7 +91,7 @@ TEST_SUITE("neutrino::glyph_atlas_builder") {
     }
 
     TEST_CASE("ink left of the pen and below the baseline") {
-        alpha_builder b(font);
+        alpha_builder b(metrics);
         b.start_glyph(103, glyph_properties{.advance = 4});
         b.put(-2, 1, 255);
         b.put(0, 2, 255);
@@ -104,7 +105,7 @@ TEST_SUITE("neutrino::glyph_atlas_builder") {
     }
 
     TEST_CASE("alpha glyphs are white with the coverage as alpha; unwritten pixels are transparent white") {
-        alpha_builder b(font);
+        alpha_builder b(metrics);
         b.start_glyph(1);
         b.put(0, 0, 255);
         b.put(2, 0, 128);
@@ -117,7 +118,7 @@ TEST_SUITE("neutrino::glyph_atlas_builder") {
     }
 
     TEST_CASE("put_span writes a run; every pixel counts, coverage 0 too") {
-        alpha_builder b(font);
+        alpha_builder b(metrics);
         b.start_glyph(1);
         const std::uint8_t run[] = {0, 255, 128, 0};
         b.put_span(-1, -3, run);
@@ -136,7 +137,7 @@ TEST_SUITE("neutrino::glyph_atlas_builder") {
     }
 
     TEST_CASE("put_span and put mix in order: the last write wins") {
-        rgba_builder b(font);
+        rgba_builder b(metrics);
         b.start_glyph(1);
         const color run[] = {colors::red, colors::green, colors::blue};
         b.put(1, 0, colors::white);
@@ -159,13 +160,13 @@ TEST_SUITE("neutrino::glyph_atlas_builder") {
         }
         mask.set(0, 1, true);
 
-        alpha_builder masked(font);
+        alpha_builder masked(metrics);
         masked.start_glyph(1);
         masked.put(4, -2, 77);           // under a clear mask pixel: kept
         masked.put(5, -3, 99);           // under a solid one: replaced
         masked.put_mask(3, -3, mask, 200);
         masked.end_glyph();
-        alpha_builder pixels(font);
+        alpha_builder pixels(metrics);
         pixels.start_glyph(1);
         pixels.put(4, -2, 77);
         for (const int x : {4, 5, 10}) {
@@ -192,7 +193,7 @@ TEST_SUITE("neutrino::glyph_atlas_builder") {
     }
 
     TEST_CASE("put_mask of a clear mask leaves the glyph empty") {
-        alpha_builder b(font);
+        alpha_builder b(metrics);
         b.start_glyph(' ', {.advance = 4});
         b.put_mask(0, 0, bitmask(8, 8), 255);
         b.put_mask(0, 0, bitmask(), 255);
@@ -203,7 +204,7 @@ TEST_SUITE("neutrino::glyph_atlas_builder") {
 
     TEST_CASE("indexed spans and fills replay into the picture") {
         const palette pal = four_colours();
-        indexed_builder b(font, pal, std::uint8_t{0});
+        indexed_builder b(metrics, pal, std::uint8_t{0});
         b.start_glyph(1);
         const std::uint8_t run[] = {1, 2, 3};
         b.put_span(0, 0, run);
@@ -218,7 +219,7 @@ TEST_SUITE("neutrino::glyph_atlas_builder") {
     }
 
     TEST_CASE("rgba glyphs keep their colours; unwritten pixels are transparent black") {
-        rgba_builder b(font);
+        rgba_builder b(metrics);
         b.start_glyph(1);
         b.put(0, 0, color{10, 20, 30, 255});
         b.put(2, 0, color{40, 50, 60, 70});
@@ -232,7 +233,7 @@ TEST_SUITE("neutrino::glyph_atlas_builder") {
 
     TEST_CASE("indexed glyphs pack as INDEX8; unwritten pixels are the transparent index") {
         const palette pal = four_colours();
-        indexed_builder b(font, pal, std::uint8_t{3});
+        indexed_builder b(metrics, pal, std::uint8_t{3});
         b.start_glyph(1);
         b.put(0, 0, 1);
         b.put(2, 1, 2);
@@ -247,7 +248,7 @@ TEST_SUITE("neutrino::glyph_atlas_builder") {
     }
 
     TEST_CASE("an empty glyph keeps its position with an empty picture") {
-        alpha_builder b(font);
+        alpha_builder b(metrics);
         b.start_glyph('A', glyph_properties{.advance = 5});
         b.put(0, -1, 255);
         b.end_glyph();
@@ -275,7 +276,7 @@ TEST_SUITE("neutrino::glyph_atlas_builder") {
     }
 
     TEST_CASE("bank entry ids are the glyph ids") {
-        alpha_builder b(font);
+        alpha_builder b(metrics);
         b.start_glyph(200);
         b.put(0, 0, 255);
         b.end_glyph();
@@ -308,21 +309,21 @@ TEST_SUITE("neutrino::glyph_atlas_builder") {
 
     TEST_CASE("glyph calls out of order throw") {
         SUBCASE("end_glyph without start_glyph") {
-            alpha_builder b(font);
+            alpha_builder b(metrics);
             CHECK_THROWS_AS(b.end_glyph(), std::runtime_error);
         }
         SUBCASE("start_glyph twice") {
-            alpha_builder b(font);
+            alpha_builder b(metrics);
             b.start_glyph(1);
             CHECK_THROWS_AS(b.start_glyph(2), std::runtime_error);
         }
         SUBCASE("build with a glyph not ended") {
-            alpha_builder b(font);
+            alpha_builder b(metrics);
             b.start_glyph(1);
             CHECK_THROWS_AS((void)std::move(b).build(), std::runtime_error);
         }
         SUBCASE("properties out of range") {
-            alpha_builder b(font);
+            alpha_builder b(metrics);
             b.empty_glyph(1);
             const glyph_atlas g = std::move(b).build();
             CHECK_THROWS_AS((void)g.get_glyph_properties(1), std::runtime_error);
@@ -330,14 +331,14 @@ TEST_SUITE("neutrino::glyph_atlas_builder") {
     }
 
     TEST_CASE("a glyph further than an int16 from the pen throws") {
-        alpha_builder b(font);
+        alpha_builder b(metrics);
         b.start_glyph(1);
         b.put(40000, 0, 255);
         CHECK_THROWS_AS(b.end_glyph(), std::runtime_error);
     }
 
     TEST_CASE("advances are kept to the nearest 1/64 pixel; a non-finite advance throws") {
-        alpha_builder b(font);
+        alpha_builder b(metrics);
         b.empty_glyph('a', {.advance = 6.4f});
         CHECK_THROWS_AS(b.start_glyph('b', {.advance = std::numeric_limits <float>::quiet_NaN()}),
                         std::runtime_error);
@@ -346,7 +347,7 @@ TEST_SUITE("neutrino::glyph_atlas_builder") {
     }
 
     TEST_CASE("a glyph id used twice throws at build") {
-        alpha_builder b(font);
+        alpha_builder b(metrics);
         b.empty_glyph('a');
         b.empty_glyph('a');
         CHECK_THROWS_AS((void)std::move(b).build(), std::runtime_error);
@@ -354,7 +355,7 @@ TEST_SUITE("neutrino::glyph_atlas_builder") {
 
     TEST_CASE("a font of only empty glyphs builds, also as INDEX8") {
         const palette pal = four_colours();
-        indexed_builder b(font, pal, std::uint8_t{3});
+        indexed_builder b(metrics, pal, std::uint8_t{3});
         b.empty_glyph(32);
         b.empty_glyph(160);
         const glyph_atlas g = std::move(b).build(pixel_format::INDEX8);
@@ -365,18 +366,19 @@ TEST_SUITE("neutrino::glyph_atlas_builder") {
     }
 }
 
-TEST_SUITE("neutrino::video register_font") {
-    TEST_CASE("a font registers its atlas with one picture per glyph") {
+TEST_SUITE("neutrino::video font from a glyph atlas") {
+    TEST_CASE("a font registers its atlas with one picture per glyph; both go with the font") {
         neutrino::test::test_application app("glyph atlas register");
-        alpha_builder b(font);
+        alpha_builder b(metrics);
         b.start_glyph('A');
         b.put(0, 0, 255);
         b.end_glyph();
         b.empty_glyph(' ', {.advance = 3});
-        const font_id f = register_font(std::move(b).build());
-        REQUIRE(f.valid());
+        std::optional <font> f = font::create(std::move(b).build());
+        const font_id id = *f;
+        REQUIRE(id.valid());
 
-        const auto& loaded = require_fonts_manager().get(f);
+        const auto& loaded = require_fonts_manager().get(id);
         CHECK(require_texture_registry().picture_count(loaded.atlas) == 2);
         CHECK(require_texture_registry().picture_size(loaded.atlas, 1) == dim{0, 0});
         CHECK(loaded.font_props.line_height == 8);
@@ -387,28 +389,17 @@ TEST_SUITE("neutrino::video register_font") {
         CHECK(loaded.glyph_props[1].advance == 3);
 
         const atlas_id atlas = loaded.atlas;
-        unregister_font(f);
-        CHECK_THROWS_AS((void)require_fonts_manager().get(f), std::runtime_error);
+        f.reset();
+        CHECK_THROWS_AS((void)require_fonts_manager().get(id), std::runtime_error);
         CHECK_THROWS_AS((void)require_texture_registry().picture_count(atlas), std::runtime_error);
     }
 
     TEST_CASE("a font of only empty glyphs registers") {
         neutrino::test::test_application app("glyph atlas register empty");
-        alpha_builder b(font);
+        alpha_builder b(metrics);
         b.empty_glyph(' ');
-        const font_id f = register_font(std::move(b).build());
+        const font f = font::create(std::move(b).build());
         CHECK(require_texture_registry().picture_count(require_fonts_manager().get(f).atlas) == 1);
-        unregister_font(f);
-    }
-
-    TEST_CASE("unregister_font ignores invalid and already unregistered ids") {
-        neutrino::test::test_application app("glyph atlas unregister twice");
-        alpha_builder b(font);
-        b.empty_glyph(' ');
-        const font_id f = register_font(std::move(b).build());
-        unregister_font(f);
-        CHECK_NOTHROW(unregister_font(f));
-        CHECK_NOTHROW(unregister_font(font_id{}));
     }
 }
 
@@ -417,7 +408,7 @@ TEST_SUITE("neutrino::glyph_atlas_builder cost") {
     TEST_CASE("synthetic 20 000-glyph font, 16x16, one put per pixel") {
         constexpr int glyphs = 20000;
         const auto t0 = std::chrono::steady_clock::now();
-        alpha_builder b(font);
+        alpha_builder b(metrics);
         for (int g = 0; g < glyphs; g++) {
             b.start_glyph(static_cast <std::uint32_t>(g), {.advance = 16});
             for (int y = 0; y < 16; y++) {
@@ -450,7 +441,7 @@ TEST_SUITE("neutrino::glyph_atlas_builder cost") {
             }
         }
         const auto t0 = std::chrono::steady_clock::now();
-        alpha_builder b(font);
+        alpha_builder b(metrics);
         for (int g = 0; g < glyphs; g++) {
             b.start_glyph(static_cast <std::uint32_t>(g), {.advance = 16});
             b.put_mask(0, -12, masks[static_cast <std::size_t>(g & 3)], 0xFF);
@@ -475,7 +466,7 @@ TEST_SUITE("neutrino::glyph_atlas_builder cost") {
             }
         }
         const auto t0 = std::chrono::steady_clock::now();
-        alpha_builder b(font);
+        alpha_builder b(metrics);
         for (int g = 0; g < glyphs; g++) {
             b.start_glyph(static_cast <std::uint32_t>(g), {.advance = 16});
             for (int y = 0; y < 16; y++) {

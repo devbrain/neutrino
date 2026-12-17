@@ -212,33 +212,6 @@ namespace {
     constexpr color grid_line{255, 255, 255, 110};
     constexpr color clear{0, 0, 0, 0};
 
-    // ---- text ----------------------------------------------------------------------------
-
-    /// The 8x8 BIOS font, registered while this lives; it converts to the font_id that
-    /// draw_text() takes.
-    class bios_text {
-        public:
-            bios_text()
-                : m_font(neutrino::register_font(neutrino::bios_font::cga_8x8,
-                                                 neutrino::atlas_texture_format::automatic,
-                                                 neutrino::texture_filter::nearest)) {
-            }
-
-            ~bios_text() {
-                neutrino::unregister_font(m_font);
-            }
-
-            bios_text(const bios_text&) = delete;
-            bios_text& operator =(const bios_text&) = delete;
-
-            operator neutrino::font_id() const noexcept {
-                return m_font;
-            }
-
-        private:
-            neutrino::font_id m_font;
-    };
-
     // ---- pictures ------------------------------------------------------------------------
 
     /// A number from 0 to 1 that looks random, the same for the same (x, y).
@@ -725,7 +698,7 @@ namespace {
             neutrino::layer_id m_back;
             neutrino::layer_id m_desert;
             neutrino::layer_id m_front;
-            bios_text m_font;
+            neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8);
             art m_art;
             std::optional <neutrino::texture> m_board;
 

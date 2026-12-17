@@ -1,6 +1,5 @@
 add_executable(neutrino_demo_demoscene
     main.cc
-    bios_text.hh
     vga_canvas.hh
     vga_canvas.cc
     gallery_scene.hh

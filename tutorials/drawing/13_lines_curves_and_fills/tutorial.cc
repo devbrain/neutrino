@@ -77,33 +77,6 @@ namespace {
     // The tolerance T switches to: coarse enough to see each curve's straight pieces.
     constexpr float coarse_tolerance = 6.0f;
 
-    // ---- text ----------------------------------------------------------------------------
-
-    /// The 8x8 BIOS font, registered while this lives; it converts to the font_id that
-    /// draw_text() takes.
-    class bios_text {
-        public:
-            bios_text()
-                : m_font(neutrino::register_font(neutrino::bios_font::cga_8x8,
-                                                 neutrino::atlas_texture_format::automatic,
-                                                 neutrino::texture_filter::nearest)) {
-            }
-
-            ~bios_text() {
-                neutrino::unregister_font(m_font);
-            }
-
-            bios_text(const bios_text&) = delete;
-            bios_text& operator =(const bios_text&) = delete;
-
-            operator neutrino::font_id() const noexcept {
-                return m_font;
-            }
-
-        private:
-            neutrino::font_id m_font;
-    };
-
     // ---- pulses --------------------------------------------------------------------------
 
     /// brix's beam_func: over one pulse, as @p t goes from 0 to 1, rises from 0 to @p peak and
@@ -488,7 +461,7 @@ namespace {
                                     m_font, {.color = text_dim});
             }
 
-            bios_text m_font;
+            neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8);
             point m_cursor{3, 4};
             bool m_selected{false};
             bool m_brix_way{false};

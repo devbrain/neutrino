@@ -4,7 +4,7 @@
 #pragma once
 
 // Read access to an image_atlas's pages and placements (they are private: an atlas is
-// addressed by picture, and pages are storage). register_font copies a font's pages for
+// addressed by picture, and pages are storage). font::create copies a font's pages for
 // render_text and makes its atlas again from them after a device reset; tests inspect them.
 // Header-only, so the library and the tests see the same definition.
 

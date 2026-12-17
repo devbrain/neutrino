@@ -2,7 +2,7 @@
 // Tests for scalable fonts (font_plan.md FM4 step 1): BGI and TrueType files registered at a size;
 // what is rasterised (every vector glyph; the TrueType glyph set, extra glyphs and default glyph);
 // font properties and advances from onyx; glyph pictures holding every pixel onyx draws, styled or
-// not, so a label drawn by render_text is the label onyx draws; font_at_size sharing the face;
+// not, so a label drawn by render_text is the label onyx draws; at_size sharing the face;
 // texture filters; vector and outline decoders; failures.
 //
 // The BGI font is made here; the TrueType font is Noto Sans (SIL OFL), cut down to Latin-1 and a few
@@ -310,8 +310,8 @@ TEST_SUITE("neutrino::video::scalable_font") {
         const onyx_bgi reference(data);
         for (const float size : {13.0f, 19.5f}) {
             CAPTURE(size);
-            const font_id id = register_font(data, 0, {.pixel_size = size});
-            const auto& f = loaded(id);
+            const font bgi = font::create(data, 0, {.pixel_size = size});
+            const auto& f = loaded(bgi);
             const auto m = reference.source.get_scaled_metrics(size);
             CHECK(f.font_props.baseline == std::lround(m.ascent));
             CHECK(f.font_props.line_height == std::lround(m.line_height));
@@ -320,16 +320,15 @@ TEST_SUITE("neutrino::video::scalable_font") {
             CHECK(f.glyph_props.size() == 0x7F - 0x20);
             for (char32_t cp = 0x20; cp < 0x7F; cp++) {
                 CAPTURE(static_cast <std::uint32_t>(cp));
-                CHECK(has_glyph(id, cp));
-                const auto g = get_glyph_properties(id, cp);
+                CHECK(has_glyph(bgi, cp));
+                const auto g = get_glyph_properties(bgi, cp);
                 REQUIRE(g.has_value());
                 CHECK(g->glyph == cp); // Latin-1: byte code = code point
                 CHECK(g->advance == std::round(reference.source.get_glyph_metrics(cp, size).advance_x * 64.0f) / 64.0f);
             }
-            CHECK_FALSE(has_glyph(id, U'é'));
-            CHECK(get_glyph_properties(id, U'é')->glyph == ' '); // the default glyph
+            CHECK_FALSE(has_glyph(bgi, U'é'));
+            CHECK(get_glyph_properties(bgi, U'é')->glyph == ' '); // the default glyph
             CHECK(f.face != nullptr);
-            unregister_font(id);
         }
     }
 
@@ -339,9 +338,8 @@ TEST_SUITE("neutrino::video::scalable_font") {
         const onyx_bgi reference(data);
         for (const float size : {13.0f, 26.0f}) {
             CAPTURE(size);
-            const font_id id = register_font(data, 0, {.pixel_size = size});
-            check_same_alpha(rendered_alpha("HAVIgX", id), onyx_alpha("HAVIgX", id, reference.source, size, {}));
-            unregister_font(id);
+            const font bgi = font::create(data, 0, {.pixel_size = size});
+            check_same_alpha(rendered_alpha("HAVIgX", bgi), onyx_alpha("HAVIgX", bgi, reference.source, size, {}));
         }
     }
 
@@ -353,81 +351,79 @@ TEST_SUITE("neutrino::video::scalable_font") {
                                        font_style{.bold = true, .italic = true}}) {
             CAPTURE(style.bold);
             CAPTURE(style.italic);
-            const font_id id = register_font(data, 0, {.pixel_size = 26.0f, .style = style});
+            const font bgi = font::create(data, 0, {.pixel_size = 26.0f, .style = style});
             for (const std::string_view glyph : {"A", "H", "V", "X", "g"}) {
                 CAPTURE(glyph);
-                check_same_alpha(rendered_alpha(glyph, id), onyx_alpha(glyph, id, reference.source, 26.0f, style));
+                check_same_alpha(rendered_alpha(glyph, bgi), onyx_alpha(glyph, bgi, reference.source, 26.0f, style));
             }
             // Advances are the unstyled ones, as onyx lays text out
-            CHECK(get_glyph_properties(id, U'H')->advance
+            CHECK(get_glyph_properties(bgi, U'H')->advance
                   == std::round(reference.source.get_glyph_metrics(U'H', 26.0f).advance_x * 64.0f) / 64.0f);
-            unregister_font(id);
         }
     }
 
-    TEST_CASE("font_at_size shares the face; the last size frees it") {
-        neutrino::test::test_application app("font_at_size");
-        const font_id small = register_font(make_bgi_font(), 0, {.pixel_size = 13.0f, .style = {.bold = true}});
-        const font_id big = font_at_size(small, 26.0f);
-        const auto& s = loaded(small);
-        const auto& b = loaded(big);
+    TEST_CASE("at_size shares the face; the last size frees it") {
+        neutrino::test::test_application app("font at_size");
+        std::optional <font> small = font::create(make_bgi_font(), 0, {.pixel_size = 13.0f, .style = {.bold = true}});
+        std::optional <font> big = small->at_size(26.0f);
+        const auto& s = loaded(*small);
+        const auto& b = loaded(*big);
         CHECK(s.face == b.face);
         CHECK(s.atlas != b.atlas);
         CHECK(b.font_props.line_height == 26);
         CHECK(b.face->options().style.bold); // the options go with the face
         const std::weak_ptr <const scalable_face> face = s.face;
 
-        unregister_font(small);
+        small.reset();
         CHECK_FALSE(face.expired());
         // A size made from a size
-        const font_id bigger = font_at_size(big, 39.0f);
-        CHECK(loaded(bigger).font_props.line_height == 39);
-        unregister_font(big);
+        std::optional <font> bigger = big->at_size(39.0f);
+        CHECK(loaded(*bigger).font_props.line_height == 39);
+        big.reset();
         CHECK_FALSE(face.expired());
-        unregister_font(bigger);
+        bigger.reset();
         CHECK(face.expired());
     }
 
     TEST_CASE("texture filters: nearest for 1-bit glyphs, linear for antialiased ones, or as asked") {
         neutrino::test::test_application app("font filters");
-        const font_id bgi = register_font(make_bgi_font(), 0, {.pixel_size = 13.0f});
+        const font bgi = font::create(make_bgi_font(), 0, {.pixel_size = 13.0f});
         CHECK(filter_of(bgi) == sdlpp::scale_mode::linear);
-        const font_id bgi_nearest = register_font(make_bgi_font(), 0,
-                                                  {.pixel_size = 13.0f, .filter = texture_filter::nearest});
+        const font bgi_nearest = font::create(make_bgi_font(), 0,
+                                              {.pixel_size = 13.0f, .filter = texture_filter::nearest});
         CHECK(filter_of(bgi_nearest) == sdlpp::scale_mode::nearest);
-        const font_id bigger = font_at_size(bgi_nearest, 26.0f);
+        const font bigger = bgi_nearest.at_size(26.0f);
         CHECK(filter_of(bigger) == sdlpp::scale_mode::nearest);
 
-        const font_id fon = register_font(read_font_file("HELVA.FON"));
+        const font fon = font::create(read_font_file("HELVA.FON"));
         CHECK(filter_of(fon) == sdlpp::scale_mode::nearest);
-        const font_id fon_linear = register_font(read_font_file("HELVA.FON"), 0, {.filter = texture_filter::linear});
+        const font fon_linear = font::create(read_font_file("HELVA.FON"), 0, {.filter = texture_filter::linear});
         CHECK(filter_of(fon_linear) == sdlpp::scale_mode::linear);
+        // A BIOS font is a bitmap font too
+        const font bios = font::create(bios_font::cga_8x8);
+        CHECK(filter_of(bios) == sdlpp::scale_mode::nearest);
+        const font bios_linear = font::create(bios_font::cga_8x8, atlas_texture_format::automatic,
+                                              texture_filter::linear);
+        CHECK(filter_of(bios_linear) == sdlpp::scale_mode::linear);
 #if defined(ONYX_FONT_HAS_LOADER_TTF)
-        const font_id ttf = register_font(read_font_file(noto), 0, {.pixel_size = 16.0f});
+        const font ttf = font::create(read_font_file(noto), 0, {.pixel_size = 16.0f});
         CHECK(filter_of(ttf) == sdlpp::scale_mode::linear);
-        const font_id mono = register_font(read_font_file(noto), 0, {.pixel_size = 16.0f, .monochrome = true});
+        const font mono = font::create(read_font_file(noto), 0, {.pixel_size = 16.0f, .monochrome = true});
         CHECK(filter_of(mono) == sdlpp::scale_mode::nearest);
-        unregister_font(ttf);
-        unregister_font(mono);
 #endif
-        for (const font_id id : {bgi, bgi_nearest, bigger, fon, fon_linear}) {
-            unregister_font(id);
-        }
     }
 
     TEST_CASE("a bitmap font keeps its own size") {
         neutrino::test::test_application app("bitmap font size");
         const auto data = read_font_file("HELVA.FON");
-        const font_id id = register_font(data);
+        const font fon = font::create(data);
         const auto own = static_cast <float>(onyx_font::font_registry::instance().find_bitmap_decoder(data)
                                              ->load(data, 0).get_metrics().pixel_height);
-        CHECK(loaded(id).face == nullptr);
-        CHECK_THROWS_AS((void)font_at_size(id, 2 * own), std::runtime_error);
-        const font_id same = register_font(data, 0, {.pixel_size = own});
-        CHECK(loaded(same).font_props.line_height == loaded(id).font_props.line_height);
-        CHECK_THROWS_AS((void)register_font(data, 0, {.pixel_size = own + 1}), std::runtime_error);
-        unregister_font(id);
-        unregister_font(same);
+        CHECK(loaded(fon).face == nullptr);
+        CHECK_THROWS_AS((void)fon.at_size(2 * own), std::runtime_error);
+        const font same = font::create(data, 0, {.pixel_size = own});
+        CHECK(loaded(same).font_props.line_height == loaded(fon).font_props.line_height);
+        CHECK_THROWS_AS((void)font::create(data, 0, {.pixel_size = own + 1}), std::runtime_error);
     }
 
     TEST_CASE("a registered vector decoder is found by its data") {
@@ -435,10 +431,9 @@ TEST_SUITE("neutrino::video::scalable_font") {
         register_font_decoder(std::make_unique <prefixed_bgi_decoder>());
         auto data = make_bgi_font();
         data.insert(data.begin(), {'X', 'B', 'G', 'I'});
-        const font_id id = register_font(data, 0, {.pixel_size = 13.0f});
-        CHECK(has_glyph(id, U'H'));
-        CHECK(loaded(id).font_props.line_height == 13);
-        unregister_font(id);
+        const font bgi = font::create(data, 0, {.pixel_size = 13.0f});
+        CHECK(has_glyph(bgi, U'H'));
+        CHECK(loaded(bgi).font_props.line_height == 13);
         CHECK_THROWS_AS(register_font_decoder(std::unique_ptr <vector_font_decoder>{}), std::runtime_error);
         CHECK_THROWS_AS(register_font_decoder(std::unique_ptr <outline_font_decoder>{}), std::runtime_error);
     }
@@ -446,24 +441,24 @@ TEST_SUITE("neutrino::video::scalable_font") {
     TEST_CASE("scalable font failures") {
         neutrino::test::test_application app("scalable font failures");
         const auto data = make_bgi_font();
-        CHECK_THROWS_AS((void)register_font(data), std::runtime_error); // no size
-        CHECK_THROWS_AS((void)register_font(data, 0, {.pixel_size = -4.0f}), std::runtime_error);
-        CHECK_THROWS_AS((void)register_font(data, 0, {.pixel_size = std::nanf("")}), std::runtime_error);
+        CHECK_THROWS_AS((void)font::create(data), std::runtime_error); // no size
+        CHECK_THROWS_AS((void)font::create(data, 0, {.pixel_size = -4.0f}), std::runtime_error);
+        CHECK_THROWS_AS((void)font::create(data, 0, {.pixel_size = std::nanf("")}), std::runtime_error);
         auto broken = data;
         broken.resize(0x90); // the strokes are gone
-        CHECK_THROWS_AS((void)register_font(broken, 0, {.pixel_size = 13.0f}), std::runtime_error);
+        CHECK_THROWS_AS((void)font::create(broken, 0, {.pixel_size = 13.0f}), std::runtime_error);
 
-        const font_id id = register_font(data, 0, {.pixel_size = 13.0f});
-        CHECK_THROWS_AS((void)font_at_size(id, 0.0f), std::runtime_error);
-        CHECK_THROWS_AS((void)font_at_size(font_id{}, 13.0f), std::runtime_error);
-        unregister_font(id);
+        font bgi = font::create(data, 0, {.pixel_size = 13.0f});
+        CHECK_THROWS_AS((void)bgi.at_size(0.0f), std::runtime_error);
+        const font taker = std::move(bgi);
+        CHECK_THROWS_AS((void)bgi.at_size(13.0f), std::runtime_error); // moved from: it holds no font
     }
 
 #if defined(ONYX_FONT_HAS_LOADER_TTF)
     TEST_CASE("a TrueType font: Latin-1, extra glyphs, the default glyph") {
         neutrino::test::test_application app("ttf glyph set");
         const auto data = read_font_file(noto);
-        const font_id latin1 = register_font(data, 0, {.pixel_size = 16.0f});
+        const font latin1 = font::create(data, 0, {.pixel_size = 16.0f});
         CHECK(has_glyph(latin1, U'A'));
         CHECK(has_glyph(latin1, U'é'));
         CHECK(has_glyph(latin1, U'ÿ'));
@@ -472,24 +467,20 @@ TEST_SUITE("neutrino::video::scalable_font") {
         CHECK(get_glyph_properties(latin1, U'€')->glyph == '?');
         CHECK(loaded(latin1).glyph_props.size() == 95 + 96); // U+0020-007E, U+00A0-00FF
 
-        const font_id basic = register_font(data, 0, {.pixel_size = 16.0f, .glyphs = glyph_set::basic_latin});
+        const font basic = font::create(data, 0, {.pixel_size = 16.0f, .glyphs = glyph_set::basic_latin});
         CHECK(has_glyph(basic, U'~'));
         CHECK_FALSE(has_glyph(basic, U'é'));
         CHECK(loaded(basic).glyph_props.size() == 95);
 
         // U+4E00 is not in the face: left out, it draws the default glyph
-        const font_id extra = register_font(data, 0, {.pixel_size = 16.0f, .extra_glyphs = U"€…一"});
+        const font extra = font::create(data, 0, {.pixel_size = 16.0f, .extra_glyphs = U"€…一"});
         CHECK(has_glyph(extra, U'€'));
         CHECK(has_glyph(extra, U'…'));
         CHECK_FALSE(has_glyph(extra, U'一'));
         CHECK(get_glyph_properties(extra, U'一')->glyph == '?');
         // The extra glyphs are kept for other sizes
-        const font_id extra_big = font_at_size(extra, 24.0f);
+        const font extra_big = extra.at_size(24.0f);
         CHECK(has_glyph(extra_big, U'€'));
-
-        for (const font_id id : {latin1, basic, extra, extra_big}) {
-            unregister_font(id);
-        }
     }
 
     TEST_CASE("TrueType properties and advances come from onyx, at fractional sizes too") {
@@ -499,19 +490,18 @@ TEST_SUITE("neutrino::video::scalable_font") {
         REQUIRE(reference.is_valid());
         for (const float size : {12.0f, 13.3f, 24.0f}) {
             CAPTURE(size);
-            const font_id id = register_font(data, 0, {.pixel_size = size});
+            const font ttf = font::create(data, 0, {.pixel_size = size});
             const auto m = reference.get_scaled_metrics(size);
-            const auto props = get_font_properties(id);
+            const auto props = get_font_properties(ttf);
             CHECK(props.baseline == std::lround(m.ascent));
             CHECK(props.line_height == std::lround(m.line_height));
             CHECK(props.space_advance == std::lround(reference.get_glyph_metrics(U' ', size).advance_x));
             for (const char32_t cp : {U'i', U'W', U'é', U'?'}) {
-                CHECK(get_glyph_properties(id, cp)->advance
+                CHECK(get_glyph_properties(ttf, cp)->advance
                       == std::round(reference.get_glyph_metrics(cp, size).advance_x * 64.0f) / 64.0f);
             }
             // Fractional advances add up in 26.6, rounded once
-            CHECK(measure("iiiiiiiiiiiiiiiiiiii", id).width == run_width(id, U'i', 20));
-            unregister_font(id);
+            CHECK(measure("iiiiiiiiiiiiiiiiiiii", ttf).width == run_width(ttf, U'i', 20));
         }
     }
 
@@ -525,10 +515,9 @@ TEST_SUITE("neutrino::video::scalable_font") {
             reference.set_monochrome(monochrome);
             for (const float size : {14.0f, 27.5f}) {
                 CAPTURE(size);
-                const font_id id = register_font(data, 0, {.pixel_size = size, .monochrome = monochrome});
-                check_same_alpha(rendered_alpha("Hejlo, Wörld!", id),
-                                 onyx_alpha("Hejlo, Wörld!", id, reference, size, {}));
-                unregister_font(id);
+                const font ttf = font::create(data, 0, {.pixel_size = size, .monochrome = monochrome});
+                check_same_alpha(rendered_alpha("Hejlo, Wörld!", ttf),
+                                 onyx_alpha("Hejlo, Wörld!", ttf, reference, size, {}));
             }
         }
     }
@@ -542,12 +531,11 @@ TEST_SUITE("neutrino::video::scalable_font") {
                                        font_style{.bold = true, .italic = true}}) {
             CAPTURE(style.bold);
             CAPTURE(style.italic);
-            const font_id id = register_font(data, 0, {.pixel_size = 30.0f, .style = style});
+            const font ttf = font::create(data, 0, {.pixel_size = 30.0f, .style = style});
             for (const std::string_view glyph : {"f", "j", "W", "g", "Q"}) {
                 CAPTURE(glyph);
-                check_same_alpha(rendered_alpha(glyph, id), onyx_alpha(glyph, id, reference, 30.0f, style));
+                check_same_alpha(rendered_alpha(glyph, ttf), onyx_alpha(glyph, ttf, reference, 30.0f, style));
             }
-            unregister_font(id);
         }
     }
 
@@ -556,21 +544,19 @@ TEST_SUITE("neutrino::video::scalable_font") {
         register_font_decoder(std::make_unique <prefixed_ttf_decoder>());
         auto data = read_font_file(noto);
         data.insert(data.begin(), {'X', 'T', 'T', 'F'});
-        const font_id id = register_font(data, 0, {.pixel_size = 16.0f});
+        const font ttf = font::create(data, 0, {.pixel_size = 16.0f});
         data.clear(); // the face keeps its own copy of the bytes
         data.shrink_to_fit();
-        const font_id bigger = font_at_size(id, 32.0f);
+        const font bigger = ttf.at_size(32.0f);
         CHECK(has_glyph(bigger, U'é'));
-        CHECK(get_font_properties(bigger).line_height > get_font_properties(id).line_height);
-        unregister_font(id);
-        unregister_font(bigger);
+        CHECK(get_font_properties(bigger).line_height > get_font_properties(ttf).line_height);
     }
 
     TEST_CASE("a TrueType font needs a size") {
         neutrino::test::test_application app("ttf failures");
         const auto data = read_font_file(noto);
-        CHECK_THROWS_AS((void)register_font(data), std::runtime_error);
-        CHECK_THROWS_AS((void)register_font(data, 3, {.pixel_size = 16.0f}), std::runtime_error); // no such face
+        CHECK_THROWS_AS((void)font::create(data), std::runtime_error);
+        CHECK_THROWS_AS((void)font::create(data, 3, {.pixel_size = 16.0f}), std::runtime_error); // no such face
     }
 #endif
 }

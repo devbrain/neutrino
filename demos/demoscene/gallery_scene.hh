@@ -5,7 +5,7 @@
 
 #include <neutrino/neutrino.hh>
 #include <neutrino/video/color.hh>
-#include "bios_text.hh"
+#include <neutrino/video/text/font.hh>
 #include "effects/effect_base.hh"
 
 namespace demoscene {
@@ -36,7 +36,7 @@ public:
 private:
     void render_hud(const neutrino::rect& viewport);
 
-    bios_text m_font; // the HUD's
+    neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8); // the HUD's
     std::vector<std::unique_ptr<effect_base>> m_effects;
     size_t m_active_index = 0;
     bool m_show_hud = true;

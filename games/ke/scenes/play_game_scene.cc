@@ -100,7 +100,7 @@ namespace {
 
     void draw_game_over() {
         neutrino::draw_rect_fill(neutrino::rect{52, 80, 216, 40}, neutrino::color{0, 0, 0, 255});
-        const neutrino::font_id font = rs::require_ke_assets().font;
+        const neutrino::font_id font = rs::require_ke_assets().font.value();
         const neutrino::text_params params{.color = {255, 235, 120, 255}, .align = neutrino::text_align::center};
         neutrino::draw_text(neutrino::point{160, 86}, "GAME OVER", font, params); // centred on the 320 screen
         neutrino::draw_text(neutrino::point{160, 104}, "CLICK TO RESTART", font, params);

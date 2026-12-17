@@ -69,7 +69,7 @@ namespace neutrino {
         std::optional <std::size_t> default_index;
         /// The glyph pictures in system memory (render_text).
         std::shared_ptr <glyph_pixels> pixels;
-        /// The scalable face, shared by every size drawn from it (font_at_size, font_plan.md P7);
+        /// The scalable face, shared by every size drawn from it (font::at_size, font_plan.md P7);
         /// null for bitmap fonts and fonts built from a glyph atlas.
         std::shared_ptr <const scalable_face> face;
     };

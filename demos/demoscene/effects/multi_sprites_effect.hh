@@ -1,8 +1,9 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../bios_text.hh"
 #include "../vga_canvas.hh"
+
+#include <neutrino/video/text/font.hh>
 
 #include <array>
 #include <vector>
@@ -57,7 +58,7 @@ private:
     void init_tables();
 
     vga_canvas m_canvas;
-    bios_text m_font; // the split screen's text
+    neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8); // the split screen's text
 
     using bob_template = std::array<uint8_t, 64>;
     std::array<bob_template, 3> m_bobs{};

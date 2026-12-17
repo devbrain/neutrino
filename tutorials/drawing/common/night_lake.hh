@@ -5,8 +5,7 @@
 /**
  * @file night_lake.hh
  * @brief The pictures the layer tutorials (06 to 12, and 16) draw into their layers: a night
- *        sky over a lake, mountains, hills with pines, a boat, buoys, fireflies, and a key bar;
- *        and the font their text is drawn in.
+ *        sky over a lake, mountains, hills with pines, a boat, buoys, fireflies, and a key bar.
  *
  * Plain drawing with the painter's primitives, nothing about layers: it lives here so that
  * each tutorial shows only what it teaches. Every picture is drawn in render units of a
@@ -70,32 +69,6 @@ namespace night_lake {
     }
 
     // ---- text ----------------------------------------------------------------------------
-
-    /// The 8×8 BIOS font, registered while this lives: a scene holds one and draws its text
-    /// in it. Nearest-filtered, so text drawn at a scale (text_params::scale) stays crisp. It
-    /// converts to the font_id that draw_text() takes.
-    class bios_text {
-        public:
-            bios_text()
-                : m_font(neutrino::register_font(neutrino::bios_font::cga_8x8,
-                                                 neutrino::atlas_texture_format::automatic,
-                                                 neutrino::texture_filter::nearest)) {
-            }
-
-            ~bios_text() {
-                neutrino::unregister_font(m_font);
-            }
-
-            bios_text(const bios_text&) = delete;
-            bios_text& operator =(const bios_text&) = delete;
-
-            operator neutrino::font_id() const noexcept {
-                return m_font;
-            }
-
-        private:
-            neutrino::font_id m_font;
-    };
 
     /// A dark bar along the bottom of the screen with @p text centred on it: a tutorial's keys.
     inline void draw_key_bar(neutrino::font_id font, std::string_view text) {

@@ -17,11 +17,7 @@
 namespace neutrino::detail {
     ui_fonts::ui_fonts() = default;
 
-    ui_fonts::~ui_fonts() {
-        if (m_default) {
-            unregister_font(*m_default); // (shutdown-safe: nothing once the fonts are gone)
-        }
-    }
+    ui_fonts::~ui_fonts() = default;
 
     const nk_user_font& ui_fonts::get(const ui_font& f) {
         ENFORCE(std::isfinite(f.params.scale) && f.params.scale > 0.0f,
@@ -50,7 +46,7 @@ namespace neutrino::detail {
 
     font_id ui_fonts::default_font() {
         if (!m_default) {
-            m_default = register_font(bios_font::vga_8x16);
+            m_default = font::create(bios_font::vga_8x16);
         }
         return *m_default;
     }
@@ -88,6 +84,10 @@ namespace neutrino::detail {
 namespace neutrino {
     nkx::font_ref to_nk_font(const ui_font& f) {
         return nkx::font_ref(detail::require_ui_fonts().get(f));
+    }
+
+    nkx::font_ref to_nk_font(const font& f) {
+        return to_nk_font(ui_font{f});
     }
 
     namespace detail {

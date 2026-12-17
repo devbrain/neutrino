@@ -717,7 +717,7 @@ TEST_SUITE("neutrino::video texture loss") {
 
     TEST_CASE("text draws the same after a device reset: a font's atlas comes back from its pages") {
         test::test_application app("font after reset");
-        const font_id f = register_font(bios_font::cga_8x8, atlas_texture_format::automatic, texture_filter::nearest);
+        const font f = font::create(bios_font::cga_8x8);
         // Untinted: a tint would set the textures' modulation for the draw and hide their own.
         const auto write = [&] { draw_text(point{1, 1}, "Ag", f); };
         const image before = drawn(write);
@@ -729,7 +729,6 @@ TEST_SUITE("neutrino::video texture loss") {
 
         CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
         CHECK(same_pixels(drawn(write), before));
-        unregister_font(f);
     }
 
     TEST_CASE("an indexed glyph bank font comes back from its own pages, not the RGBA copies") {
@@ -750,13 +749,12 @@ TEST_SUITE("neutrino::video texture loss") {
         b.end_glyph();
         glyph_mapping mapping;
         mapping.bind('A', 'A');
-        const font_id f = register_font(std::move(b).build(), mapping, atlas_texture_format::automatic,
-                                        texture_filter::nearest);
+        const font f = font::create(std::move(b).build(), mapping, atlas_texture_format::automatic,
+                                    texture_filter::nearest);
         const auto write = [&] { draw_text(point{2, 2}, "AA", f); };
         const image before = drawn(write);
         CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
         CHECK(same_pixels(drawn(write), before));
-        unregister_font(f);
     }
 
     TEST_CASE("load_picture(bytes) is decoded again from its own copy of the bytes") {
