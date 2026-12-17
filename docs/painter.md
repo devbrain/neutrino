@@ -31,6 +31,7 @@ is in [`render_model.md`](render_model.md). Where the files live: [`video_module
    - [2.17 Geometry, lines and curves](#217-geometry-lines-and-curves)
    - [2.18 Meshes](#218-meshes)
    - [2.19 Layer effects and transitions](#219-layer-effects-and-transitions)
+   - [2.20 Sprites and the camera](#220-sprites-and-the-camera)
 3. [Internals](#3-internals)
    - [3.1 Data](#31-data)
    - [3.2 A frame](#32-a-frame)
@@ -201,7 +202,7 @@ struct painter_state {                       // everything a draw call reads
     blend_mode          blend{blend_mode::blend}; // set_draw_blend_mode; every draw, textures too (R49)
     line_style          line;                // set_line_style
     std::optional<rect> clip;                // nothing outside it is drawn
-    view                view;                // camera transform; identity until RM2
+    std::optional<camera> camera;            // set_camera; what world_pos draws go through (§2.20, RM2)
 };
 
 [[nodiscard]] painter_state get_painter_state();          // a copy: inspect it, or change it and push it
@@ -1571,6 +1572,84 @@ transition inner = crossfade{};        // a game's own transition can draw throu
   whose centres are in the render area, the ones the old picture covers, with the painter
   state's blend and clip.
 
+### 2.20 Sprites and the camera
+
+RM2, designed with the user 2026-12-17 (render_model.md R62). The sprite design, with its
+reasons, is [`sprite_layer_plan.md`](sprite_layer_plan.md) (S1–S19). This section is the
+contract.
+
+**Atlases** (`video/atlas/`):
+
+```cpp
+atlas sheet = atlas::create(std::move(cpu_atlas), format, filter, producer);  // released when it goes
+atlas m_img = load_picture(assets::rotozoom_bmp);              // a one-picture atlas: address(0)
+picture_properties p = get_picture_properties(sheet.address(3));   // rect {0, 0, w, h}, pivot
+```
+
+- **An atlas is an owner, as a font is** (S1): move-only, converting to `atlas_id` from an
+  lvalue only, and `address(i)` refused on a temporary. `register_atlas` and
+  `unregister_atlas` are internal. A device reset restores an atlas as before (§3.9).
+- **An image carries a pivot** (S3), given to `image_bank_builder::add` with the image,
+  top-left by default. `draw_picture` and `draw_sprite` hold an image by it when
+  `quad_params::pivot` is unset (§2.13).
+
+**Sprites** (`video/sprite/`):
+
+```cpp
+sprite walk = sprite::create(frames, sprite_loop::loop);    // owner; converts to sprite_id
+sprite_instance hero{walk};                                  // a copyable value
+const sprite_event e = hero.advance(dt);                     // the game advances it, in fixed_update
+draw_sprite(pos, hero);                                      // its current frame
+draw_sprite(pos, paddle, 7);                                 // a sprite at a frame index
+```
+
+- **A sprite is images and timing** (S7): frames `{image address, duration}` and `loop` or
+  `once`. The images may lie in any atlas, looked up at each draw: one whose atlas is gone
+  fails loudly.
+- **`draw_sprite` draws the frame's image as `draw_picture` draws it** (S15), with the same
+  `quad_params`, at a `point`, a `render_pos` or a `world_pos`.
+- **Order is the scene's** (S16): declared layers for planes, call order for the rest, the
+  game's own sort for depth. There is no sprite batch.
+
+**The camera** (`video/painter/camera.hh`), the smallest cut that closes O4 (S18):
+
+```cpp
+struct camera {
+    world_pos target;                        // shown at the centre of the layer drawn
+    float     zoom{1.0f};                    // > 1 zooms in; finite and positive
+    world_pos parallax_rest;                 // where every parallax plane lines up
+    [[nodiscard]] camera with_parallax(float x, float y) const;  // a plane that moves x, y as fast
+};
+
+void set_camera(const camera& c);            // painter state: saved by push_state, one per scene
+[[nodiscard]] world_rect visible_world_rect(const camera& c);   // what the layer drawn shows
+
+set_camera(m_cam);
+draw_sprite(world_pos{x, y}, hero);          // through the camera, scaled by its zoom
+draw_sprite(point{8, 8}, icon);              // screen space, as before
+WITH_STATE() { set_camera(m_cam.with_parallax(0.25f, 0.05f)); draw_mountains(); }
+```
+
+- **The position's type decides** (decided with the user, R62): a `world_pos` goes through
+  the camera, a `point` or `render_pos` does not. World and HUD can share a layer.
+  *Why:* `coordinates.hh` already keeps world and render positions apart, so the type at
+  the call says which space is meant. Applied to every call while a camera is set, a HUD
+  helper drawn under one would move with the world.
+- **A parallax plane is another camera:** `with_parallax(x, y)` moves the target toward
+  `parallax_rest`, so a plane at 0.25 scrolls a quarter as fast. The camera knows no map
+  types; a map layer's factors are passed in as numbers.
+- **The camera's screen is the layer being drawn,** its render size read at the draw.
+  A world position becomes a `render_pos`: `(p − target) × zoom + size / 2`. The scale is
+  multiplied by the zoom, rotation and flip are untouched, and the painter's snapping then
+  applies as to any `render_pos`.
+- **`visible_world_rect`** is the world rectangle the camera shows on the layer being
+  drawn: what a map turns into cells, and what a game culls with. Turning it into cells is
+  the maps milestone's (RM11).
+- **`world_pos` forms in RM2:** `draw_sprite` (both forms) and `draw_picture` at a point.
+  The others (text, lines, curves, geometry, meshes) come when a game asks. Text needs a
+  decision first: scaled by the zoom, or kept at its pixel size.
+- **Not decided yet:** a `world_pos` draw with no camera set (render_model.md O16).
+
 ---
 
 ## 3. Internals
@@ -2415,7 +2494,8 @@ to rebuild it, when it is made:
 | `blend_mode`: neutrino's own enum, mapped to SDL's internally (R34); the presets; each texture its own blend | the painter's blend for every draw, five operations, SDL's form from the source's alpha mode (R49); `custom_blend` deferred (R48) |
 | `get_renderer()` public (`application.hh`, `painter.hh`, `device.hh`) | hidden |
 | `sprite_draw_params`: no tint, crop or fit | `quad_params` and `draw_picture` (done, RM1 step 6); `sprite_draw_params` stays with the old sprite layer |
-| `world_compositor`, `render_layer`, `layer_view`, `world_renderer`, `sprite_batch` camera mode | redesigned on the painter in RM2 |
+| `world_compositor`, `render_layer`, `layer_view`, `texture_layer`, `sprite_batch` | deleted in RM2 (§2.20): order is the scene's, the camera is painter state |
+| `world_renderer` | draws from atlases and sprites in RM2 (types only); drawn a map layer at a time in RM11 |
 | `register_atlas` / `unregister_atlas` public; CPU pages dropped after upload | public for now (RM6 kept them so); atlases rebuilt by their producers, or from CPU pages under `cpu_images` (RM6) |
 | the allocator handles the two reset events; nothing else does | §3.9 (RM6) |
 | lib_sdlpp `simplex::sprite_mesh` and `mesh_effect`s | `mesh` and effects in neutrino (RM4) |
@@ -2490,7 +2570,7 @@ Each milestone lands green; each numbered step inside RM1 is committed on its ow
 numbers match `render_model.md`, `font_plan.md` and `sprite_layer_plan.md`.
 
 ```
-RM1 ──► RM2
+RM1 ──► RM2 ──► RM11
  │
  ├────► RM3 ──► RM4 ──► RM5
  │       │
@@ -2702,22 +2782,102 @@ rendering, updating and the input chain need no change; `active_count()` and
 `global_action`, that slides down, takes the keyboard and freezes the game. Text input, a log backend and a command registry are
 follow-ups outside RM10. *Met 2026-12-08: RM10 is done.*
 
-### RM2 — World and sprites on the painter
+### RM2 — Sprites and the camera
 
-Designed when RM1 exists. To settle first:
+Sprites redone on atlases and the painter, the camera as painter state, and the old sprite
+layer deleted. *Designed 2026-12-17* with the user (§2.20, render_model.md R62,
+[`sprite_layer_plan.md`](sprite_layer_plan.md) S1–S19). It was "World and sprites on the
+painter"; the user split the maps off into RM11, to be taken up in their turn. Of the
+questions RM2 held:
+- where the camera is applied (O4) is answered: painter state, the position's type deciding;
+- float world positions are `world_pos`;
+- y-sorting map objects with actors is the game's own sort (S16);
+- text on a zoomed camera waits for text's `world_pos` form;
+- map layer opacity and tint, and the world's layer classes, went to RM11.
 
-- where the camera transform is applied — the painter applying a view, or producers calling
-  `to_screen` as today;
-- float positions for world coordinates in draw calls;
-- text on a zoomed camera layer: scaled, or kept at its pixel size;
-- map layer opacity and tint — documented on `world_layer_header` but never applied by
-  `world_renderer` today;
-- what becomes of `world_compositor`, `render_layer`, `layer_view` and `texture_layer`;
-- y-sorting map objects together with actors.
+No backward compatibility (S19): each step ports its users and deletes, in the same commit,
+what it leaves without users (sprite_layer_plan.md §3). Steps, each green and committed on
+its own, each with an independent review:
 
-Then: producers draw on the current layer; KE and Luxor on the painter; `get_renderer()`
-hidden, tests on an internal header. *Exit:* KE and Luxor frames identical except ±1 on
-blended pixels; nothing outside `src/` calls SDL_Renderer.
+1. *The atlas owner* (S1–S5):
+   - `atlas::create`, `load_picture` returning an `atlas`, and pivots on images through
+     `image_bank_builder::add` into the atlas;
+   - `draw_picture` holding an image by its pivot when `quad_params::pivot` is unset;
+   - `get_picture_properties`, `slice_image` and `slice_grid`.
+
+   It deletes the public `register_atlas`, `unregister_atlas` and `picture_size`, and ports
+   drawing tutorials 14 and 15, KE's sprite gallery and `examples/render`. Tests:
+   - the owner's lifetime and moves;
+   - an address into a released atlas fails;
+   - the refused temporaries;
+   - pivots carried and drawn, and the override;
+   - the properties;
+   - slicing;
+   - a device reset.
+2. *Sprites* (S6–S9):
+   - `sprite`, `sprite_id`, `sprite_frame`, `sprite_loop`;
+   - the `create` overloads and `sprite_builder`;
+   - the three queries;
+   - `draw_sprite` at a frame index.
+
+   Tests:
+   - the owner and its id;
+   - each way to make one, and their checks;
+   - the queries, and `sprite_frame_at` at every boundary;
+   - images from two atlases;
+   - a sprite whose atlas is gone fails at the draw;
+   - drawn equal to `draw_picture` of the frame's image.
+3. *Instances* (S10–S14):
+   - `sprite_instance`, `advance` and `sprite_event`;
+   - `draw_sprite` of an instance.
+
+   The old `sprite_instance` holds the name, so this step ports its users (`sprite_demo`,
+   platformer tutorials 02 and 03) and the demoscene's `sprite_state` user, and deletes the
+   old `sprite_instance` and `sprite_cache::spawn`. Tests:
+   - leftover time carried over many ticks;
+   - several frames in one advance;
+   - `loop` against `once`, where a loop never finishes;
+   - the flags;
+   - a start past the length;
+   - switching by assignment;
+   - copies;
+   - a dead sprite id fails.
+4. *KE and Luxor:*
+   - KE's sets become atlases, with its sprite offsets as pivots;
+   - its effects and capsules become instances, and its frames picked from state are drawn
+     at a frame index;
+   - its play scene keeps its playfield and HUD as layers, the other bands as call order, and
+     its one y-interleaving as a local sort;
+   - Luxor's loader builds sprites.
+
+   It deletes `sprite_cache`, `sprite_set_handle`, and what else only they used. KE's frames
+   stay identical (the risk in sprite_layer_plan.md §4).
+5. *The camera* (S18):
+   - `video/painter/camera.hh`;
+   - the camera in painter state;
+   - the `world_pos` forms of `draw_sprite` and `draw_picture`;
+   - `with_parallax` and `visible_world_rect`.
+
+   It ports drawing tutorials 02 (a lesson on ordering by layers, call order and sorting)
+   and 03, and the map viewer's types. It deletes `video/world/camera.hh`, `sprite_batch`,
+   `draw_layer`, `sprite_draw`, `world_compositor`, `render_layer`, `layer_view` and
+   `texture_layer`, with their tests and the website's row. Tests:
+   - a `world_pos` draw equals a `render_pos` draw at the projected point;
+   - the zoom scales;
+   - parallax;
+   - the screen is the layer drawn;
+   - `pop_state` restores the camera, and each scene keeps its own;
+   - `visible_world_rect`.
+6. *The world renderer's types* (S17): a tileset's tiles become an atlas and its animated
+   tiles sprites, and the game passes the elapsed time to `draw`. The same frames are drawn.
+   It deletes `tileset_bundle`, `render_bundle`, `bundle_handle` and the rest of the old
+   sprite layer (sprite_layer_plan.md §3), with `sprites_manager` and its tick.
+7. *`get_renderer()` internal:* tests on an internal header.
+
+Each step brings its website pages along. *Exit:*
+- KE's frames identical except ±1 on blended pixels;
+- nothing outside `src/` calls SDL_Renderer;
+- `video/sprite/` holds only the new layer, and no doc describes the old one.
 
 ### RM3 — Geometry and primitives
 
@@ -3121,14 +3281,25 @@ input, a text field's keys, images drawn with `draw_geometry` rather than `draw_
 `draw_in`'s state, strokes, the input-method area, the open same-frame click) is in
 render_model.md R59, *Built 2026-12-10*.
 
+### RM11 — Maps on the painter
+
+Split off RM2 by the user on 2026-12-17, to be designed in its turn. It holds:
+- `world_renderer` drawing one map layer at a time and single objects, so a game draws
+  between map layers and sorts map objects with its actors;
+- turning the camera's `visible_world_rect` into cells (`visible_cell_bounds` today);
+- map layer offsets;
+- map layer opacity and tint, documented on `world_layer_header` but never applied;
+- the shape of `world_tileset`;
+- `resource_cache`;
+- what is left of `world_sprite_integration.md`.
 ---
 
 ## 6. References
 
 - [`render_model.md`](render_model.md) — the design record behind this guide.
 - [`font_plan.md`](font_plan.md) — text (RM7);
-  [`sprite_layer_plan.md`](sprite_layer_plan.md) — sprites, a producer; its M3 needs RM1
-  (tint, crop); [`images_atlases_sprites.md`](images_atlases_sprites.md) — atlas
+  [`sprite_layer_plan.md`](sprite_layer_plan.md) — sprites (RM2);
+  [`images_atlases_sprites.md`](images_atlases_sprites.md) — atlas
   vocabulary.
 - SDL 3.4 source (`cmake-build-*/_deps/sdl3-src/src/`):
   - `render/SDL_render.c` — `FlushRenderCommandsIfTextureNeeded` (340); `IsSupportedBlendMode`

@@ -10,9 +10,9 @@ It describes the **target** vocabulary agreed during P3.6 (see
 [rename table](#7-renames-current--target) lists it; until those land, read the old name
 through that table.
 
-The **sprite layer** (everything after GPU upload) is being redesigned; the decisions so
-far and the open points are in [§9](#9-sprite-layer-redesign). Sections 3.5–3.9 describe
-the *current* sprite types, which §9 replaces.
+The **sprite layer** (everything after GPU upload) is redone in RM2: the design is
+[`sprite_layer_plan.md`](sprite_layer_plan.md). Sections 3.5–3.9 describe the *current*
+sprite types, which RM2 deletes, and go with them.
 
 ---
 
@@ -53,7 +53,7 @@ pictures are stored, not how they are named. Loading never touches the GPU: an a
 page textures and placements under that same id, so every address taken during loading
 becomes drawable.
 
-The sprite half of the diagram is the **target** of [§9](#9-sprite-layer-redesign). Today
+The sprite half of the diagram is redone in RM2 ([`sprite_layer_plan.md`](sprite_layer_plan.md)). Today
 the path from upload to screen still goes through `sprite_sheet` / `sprite_visual` /
 `sprite_animation` / `sprite_state`, with two front doors that build it for you:
 
@@ -69,7 +69,7 @@ Both are facades over one `render_bundle` that owns the registered ids.
 
 Each word below means exactly one thing. A new type that does not match the meaning must
 pick another word. *Sheet, visual, appearance, clip/animation, state, instance, def* and
-*set* name the current sprite types; [§9](#9-sprite-layer-redesign) retires most of them.
+*set* name the current sprite types; RM2 ([`sprite_layer_plan.md`](sprite_layer_plan.md)) retires them.
 
 | Word | Means | Never means |
 |---|---|---|
@@ -272,7 +272,7 @@ Rules:
   out of range, fails ENFORCE at the call; an invalid address (an `atlas_id` never minted)
   is "no picture" and draws nothing.
 
-### 3.5 Sprite sheet and visuals — `video/sprite/sprite_sheet.hh` (current; replaced by §9)
+### 3.5 Sprite sheet and visuals — `video/sprite/sprite_sheet.hh` (current; deleted in RM2)
 
 | Name | What |
 |---|---|
@@ -287,7 +287,7 @@ Rules:
 id (`sprite_def_builder::add_visual(name, rect, origin)` or a side table keyed by the
 game's id).
 
-### 3.6 Appearance, animation, state — `sprite_appearance.hh`, `sprite_animation.hh`, `sprite_state.hh` (current; replaced by §9)
+### 3.6 Appearance, animation, state — `sprite_appearance.hh`, `sprite_animation.hh`, `sprite_state.hh` (current; deleted in RM2)
 
 | Name | What | Owns time? |
 |---|---|---|
@@ -300,7 +300,7 @@ game's id).
 `create_sprite_state`, `switch_sprite_animation` (keeps elapsed time if already playing),
 `restart_sprite_animation` (always from zero), `sprite_state_finished`.
 
-### 3.7 The sprite asset path — `sprite_def.hh`, `sprite_def_builder.hh`, `sprite_set.hh`, `sprite_cache.hh` (current; replaced by §9)
+### 3.7 The sprite asset path — `sprite_def.hh`, `sprite_def_builder.hh`, `sprite_set.hh`, `sprite_cache.hh` (current; deleted in RM2)
 
 | Name | What |
 |---|---|
@@ -428,167 +428,3 @@ Status: **done** = in the working tree, **planned** = agreed, not yet applied,
    - `image_bank_decoder` returns an `image_bank`, which is in `image/`, so it can stay in
      `image_loader.hh`.
 
----
-
-## 9. Sprite layer redesign
-
-Status: **under discussion**. Decisions below are agreed; open points are listed at the end.
-
-### 9.1 What is wrong today
-
-A review of `video/sprite/` against its real users (KE, Luxor, `sprite_demo`):
-
-- **~30 public nouns** for one job, with synonyms: *frame* means an atlas rect
-  (`frame_rect`), an animation step and a grid cell; *visual / appearance / metrics* are
-  one picture; *clip / animation* are one sequence; *origin / pivot / logical_pivot* one
-  anchor; *sheet / set / bundle / def* one group of pictures.
-- **Two parallel worlds**: registered ids (`sprite_sheet_id`, `sprite_visual_id` with a
-  hidden owner, `sprite_visual_ref`, `sprite_animation_id`, `sprite_state_id`) and
-  string-keyed defs (`sprite_def`, `sprite_visual_def`, `sprite_clip_def`,
-  `sprite_frame_def`, `sprite_grid`), plus a third layer of handles (`sprite_cache`,
-  `sprite_set_handle`, `sprite_instance`).
-- **Animations reference uploaded visuals**, so they cannot be defined before upload.
-- **One pre-packed image per def** (`sprite_def::image`); a bank of decoded pictures does not
-  fit. KE packs itself, wraps the result as `image_from_surface` and names visuals
-  `to_string(i)` to look them up by index.
-- **Playheads are not RAII** on the common path: KE creates and unregisters raw
-  `sprite_state_id`s by hand.
-- **Unused in games**: Aseprite loading, trim, `bounding_size`, `sprite_instance` (demo only),
-  content-key dedup; `sprite_set` has 17 lookups, all repeated on `sprite_set_handle`.
-
-brix (`~/proj/ares/brix`) is the model to follow: a tileset (texture + rects, index =
-position), an `object_templates` table of tile ranges (pure data), a value `animation`
-playhead owned by the actor and advanced with `update(dt)`, and `draw_tile(pos, index)`.
-
-### 9.2 Decisions
-
-1. **The pipeline is load → define sprites → upload → draw.** Loading and defining are
-   CPU-only and need no renderer; upload happens afterwards; drawing uses what was
-   defined during loading.
-2. **Sprite and animation are one concept.** A `sprite` is a sequence of frames
-   `{region, duration, flip}` plus a loop flag; a still picture is a sprite with one frame.
-   `sprite_animation`, `sprite_appearance`, `sprite_visual`, `sprite_clip_def` and
-   `sprite_frame_def` go. *Frame* means an animation step only.
-3. ~~**The per-actor playhead is a value** (`sprite_player`), owned by the actor like brix's
-   `animation` -- no registry, no unregister.~~ Superseded by 11 and 13: the instance is a
-   `sprite` handle whose state the engine owns and advances. Which sprite an actor plays (brix's
-   `sprite`: a list of animations + the active one) is the game's state machine.
-4. **The game's id is opaque.** `image_bank::entry::id` is whatever the game uses (block
-   number, character code, cell index); it may be sparse and may repeat. The engine never
-   requires uniqueness; `find_by_id` returns the first match. `image_bank_builder::add`
-   takes the id with no default, and there are no placeholder entries (`add_empty` removed).
-5. **An atlas has an identity from build time.** `build_atlas` mints an `atlas_id` from an
-   engine-wide counter; no GPU is involved.
-6. **An atlas is a list of pictures; the address is `{atlas, picture_idx}`** (decided
-   2026-11-03, replacing "a region carries `{atlas, page, dest, id}`"). Pages are storage;
-   each picture has a placement `{page, rect}` in one flat, private table. `find_by_id`
-   returns `optional<atlas_address>`; `address(i)` returns the address by position.
-   Sprites, side tables and draw calls hold addresses.
-7. **Upload consumes the atlas.** `register_atlas(image_atlas&&)` keeps the page textures
-   and moves the placement table into the registry under the atlas's `atlas_id`; one
-   handle per atlas, pages internal. The CPU atlas is short-lived (load → define → upload),
-   so rects are not kept twice. The per-page `atlas_texture_id` (earlier "option 1") and
-   `gpu_texture_atlas_id` are dropped.
-8. **Drawing resolves the address**: `registry.get(atlas, picture_idx)` → `{page texture,
-   rect}`, one query. An address of an unregistered atlas, or out of range, fails through
-   `DRAW_CHECK`.
-9. **Strong types reuse `detail::id_strong_type`** + `detail::id_access` (the existing
-   pattern of `gpu_texture_atlas_id`, `sprite_sheet_id`, …). The header moves from
-   `video/sprite/detail/` to `neutrino/detail/`, next to `hash.hh`, because `atlas/` sits
-   below `sprite/`. A hidden-friend `operator<<` on the base prints every id (for
-   `ENFORCE` messages) without exposing the raw value.
-   *Update 2026-11-24:* a handle that holds nothing but its value is an alias of
-   `detail::generic_handle <tag>` (`atlas_id`, `font_id`, `sprite_sheet_id`,
-   `sprite_animation_id`, `sprite_state_id`). One `std::hash` covers them all, and
-   `detail::make_handle <Handle>()` mints every one, the sprite registries' too, from a
-   counter of the handle's own: an id kept from an earlier application names nothing. Only a
-   handle that carries more (`sprite_visual_id`, with its owner) derives from
-   `id_strong_type` and has a hash of its own.
-10. **Picture sizes come from either side.** `image_atlas::picture_size(i)` before upload
-    (no renderer needed, so headless code keeps the atlas alive), `picture_size(atlas, i)`
-    from the registry after. One name, `picture_size` / `picture_count`, at every level.
-
-### 9.2a Decisions of 2026-11-03 (semantics, scenes, timing)
-
-The implementation plan, with milestones, is [`sprite_layer_plan.md`](sprite_layer_plan.md);
-its §2 is the full decision table. In short:
-
-11. **`sprite_def` is the class, `sprite` is the instance.** A `sprite_def` holds **one**
-    animation sequence (frames + loop mode); it is immutable and shared (revised
-    2026-11-04, see 18).
-    This supersedes decision 3's value `sprite_player`: the instance is an RAII handle
-    whose state the engine owns.
-12. **A `sprite` only animates;** the game positions and draws it.
-13. **The engine advances sprites.** Each sprite belongs to the scene that spawned it and
-    advances with that scene's `fixed_update`, with the same `dt`.
-14. **`scene_flags { hides_below, pauses_below }` replaces `is_opaque()`.** A pause menu
-    sets `pauses_below`, so the scenes below, and their sprites, freeze.
-15. **An application always has at least one scene;** `simplex` gets a single built-in scene.
-16. **Events: polling (`finished`, `looped`, `frame_changed`) plus optional callbacks;** a
-    looping animation never finishes. The playhead carries the leftover time.
-17. *Proposed:* per-picture pivot (from the bank entry) with a per-frame override; animated
-    tiles evaluated with the pure `frame_at` against the scene clock + a per-cell phase;
-    tint, source inset and fit modes in the draw API; refcounted `atlas_handle`; an
-    `atlas_cache` + PNG loader as the asset layer.
-18. *(2026-11-04)* **One sequence per `sprite_def`; switching is `sprite::play(other_def)`.**
-    A survey of KE, Luxor, the world renderer, warlords and brix found no user that needs
-    named multi-clip defs (brix's definition is one frame range; its instance switches
-    between definitions). Grouping is a plain game struct of `sprite_def` members; names
-    exist only in loaders. This removes animation names, ids and enum keys from the engine.
-
-### 9.3 How brix looks with it
-
-```cpp
-// LOAD (no GPU): blocks are headerless 16x16 INDEX8 tiles; tile N is picture N
-image_bank load_blocks(std::span<const uint8_t> bytes, const palette& pal) {
-    indexed_image_bank_builder bank(pal, /*transparent=*/0);
-    for (std::size_t off = 0, n = 0; off + 256 <= bytes.size(); off += 256, ++n) {
-        auto tile = bank.next({16, 16});
-        for (int y = 0; y < 16; ++y)
-            std::memcpy(tile.row(y).data(), bytes.data() + off + y * 16, 16);
-        bank.add(std::move(tile), static_cast<uint32_t>(n));
-    }
-    return std::move(bank).build();
-}
-image_atlas blocks = build_atlas(load_blocks(dm.load(BLOCKS), pal));
-
-// DEFINE SPRITES (no GPU): object_templates becomes a table of sprites over addresses
-const sprite GEM1          = still(blocks.address(1));
-const sprite GEM_EXPLOSION = sequence(blocks, 14, 19, configured::gem_explosion_duration(),
-                                      /*loop=*/false);
-
-// UPLOAD
-register_atlas(std::move(blocks));
-
-// USE: the actor owns its playhead
-m_player.play(GEM_EXPLOSION);
-if (m_player.update(dt_ms)) { /* one-shot ended */ }
-draw_sprite(m_position, m_player);
-```
-
-Gone from brix: the hand-built `SDL_Surface`, `video_assets::texture_atlas`, the
-`std::vector<SDL_Rect>` lookups, the `object_templates` singleton and its `animation` class.
-
-### 9.4 Open points
-
-1. **Pivot.** Move the hotspot into the bank entry and the placement (`point pivot`), so
-   the registry returns everything `draw_sprite` needs -- or keep it in the game's side
-   table, or in the sprite's frames?
-2. **Playhead advance.** `update(dt)` returning "finished" (brix), or a clock-based player
-   (start time + the app clock) with `finished()`?
-3. **Fate of the asset path.** `sprite_def` / `sprite_def_builder` / `build_sprite_set` /
-   `sprite_cache` / `sprite_set_handle` / `sprite_instance` / `render_bundle`: rebuild on
-   atlas + sprites, move to an optional asset layer, or drop until a game needs them.
-   Aseprite and grid slicing become producers of a bank / atlas + sprites.
-4. **Draw effects for brix.** `draw_tile_shrinked`, `draw_tile_sunken`, `draw_tile_offset_*`
-   need a destination size and a source sub-rect in `sprite_draw_params`.
-5. **Recolouring.** brix's 6 font colourways and KE's per-level palettes: `with_palette`
-   per colourway gives a new atlas (new `atlas_id`, new addresses) -- or a palette swap on
-   a registered atlas that keeps the addresses valid?
-6. ~~**Does `atlas_region` keep the game's id?**~~ Decided 2026-12-04: no, `atlas_region`
-   is dropped. The id is only a lookup key; once found, the game keeps the address.
-   `find_by_id` returns a bare `atlas_address` and `region(i)` became `address(i)`; the id
-   stays in the bank and the atlas's sorted index. Nothing read it from a region. If a game
-   needs picture → id, the atlas can answer it (`id_of(i)`) without widening the address.
-7. **The world path.** `tileset_bundle`, `render_bundle` and `world_image` share these
-   types; review the world subsystem before porting it.

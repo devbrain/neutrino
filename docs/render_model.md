@@ -11,8 +11,8 @@ separates what is agreed from what is only proposed and what is still open; the 
 is not finished. Nothing here is implemented beyond what §10 lists as existing. The
 agreed design, without the reasoning trail, is the implementation guide
 [`painter.md`](painter.md). Companion documents: [`images_atlases_sprites.md`](images_atlases_sprites.md)
-(atlas vocabulary), [`sprite_layer_plan.md`](sprite_layer_plan.md) (P3.7 — sprites, a
-*producer* that draws through the painter) and [`font_plan.md`](font_plan.md) (text).
+(atlas vocabulary), [`sprite_layer_plan.md`](sprite_layer_plan.md) (P3.7 — sprites, RM2:
+atlases, sprite objects and instances drawn through the painter) and [`font_plan.md`](font_plan.md) (text).
 
 ---
 
@@ -187,7 +187,7 @@ painter's result — not only an atlas picture (the Doom melt, §6.1); `draw_tex
 ### 3.3 Painter state
 
 - The painter keeps a drawing state, `painter_state`: draw colour, blend mode, line style,
-  clip rect and, from RM2, the view (§3.7). Today's `set_draw_color` /
+  clip rect and, from RM2, the camera (R62). Today's `set_draw_color` /
   `set_draw_blend_mode` / `set_line_style` set renderer state (the line style lives in
   sdlpp's renderer wrapper, R36); they become painter state (R4). Each scene owns its
   state and its save stack, current during every call the scene manager makes into it,
@@ -213,10 +213,9 @@ painter's result — not only an atlas picture (the Doom melt, §6.1); `draw_tex
 - **Within a layer: call order** — the painter's algorithm, as `painter.hh` today. In 2D,
   order is correctness: nearly everything is alpha-blended, so back-to-front is mandatory
   (Gregory §11.2.7.3).
-- **Depth sorting is a producer's job.** The only user today is y-sorting sprites, which
-  `sprite_batch` already does (`(draw_layer, depth, insertion order)`, stable). It stays as
-  the one small recorder, local to sprites (R12). Anything that must sort against sprites by
-  depth goes through the batch or onto its own layer.
+- **Depth sorting is the game's.** Categories that are also planes go on declared layers,
+  the other categories are call order, and depth within a layer is the game's own sort
+  (R62). R12 kept `sprite_batch` as a small recorder for y-sorting; R62 deletes it.
 
 ### 3.5 Errors at the call site
 
@@ -288,7 +287,7 @@ struct painter_state {                       // everything a draw call reads
     blend_mode          blend;               // set_draw_blend_mode: a preset or a custom blend
     line_style          line;                // set_line_style
     std::optional<rect> clip;                // UI panels; Nuklear's scissor rects (R25)
-    view                view;                // RM2: identity by default
+    std::optional<camera> camera;            // set_camera: what world_pos draws go through (R62)
 };
 
 enum class redraw_mode : std::uint8_t { every_frame, on_demand };   // §5.1 (R33)
@@ -424,7 +423,7 @@ Each scene knows which layers it uses (R18, §5.6): `declare_layer(settings)`, a
 
 | Setting | Meaning |
 |---|---|
-| `space` | screen (identity) or camera (camera × parallax × zoom) — today's `layer_view` / `world_layer_header`; where the transform is applied is O4 |
+| `space` | not a layer setting: the camera is painter state, and a draw call's position type (`world_pos` or a screen position) decides (R62, closing O4) |
 | `resolution` | logical size (default) or output size (O7) |
 | `redraw` | `every_frame` (default), or `on_demand`: contents persist between frames (below) |
 | `style` | the initial `layer_style` — how the layer is combined over the layers below it: blend, opacity, tint, transform, effects (§5.4.2); unlike the settings above, it can change every frame through `style_of(id)` (R45) |
@@ -672,9 +671,9 @@ set_compositor([scene](composition& c) {
 Transitions were first meant to be drawn this way. Since R61 the engine draws a transition
 over the new scene itself, and a scene's compositor stays the game's.
 
-The compositor belongs to the scene, with its layers (R18; was O10). Today's
-`world_compositor` (the world's layer order) becomes declared layers in RM2 (§10), so the
-name stops meaning two things.
+The compositor belongs to the scene, with its layers (R18; was O10). `world_compositor`
+(the world's layer order, with no users outside the engine) is deleted in RM2 (R62), so the
+name stops meaning two things; drawing a map a layer at a time is RM11's.
 
 ### 5.5 One painter
 
@@ -1114,15 +1113,15 @@ resolution.
 
 ### 7.2 KE and Luxor
 
-- **Tiles** — `world_renderer` draws each tile with `draw_sprite`, one call per tile; they
-  draw on the world layers, and SDL merges the same-page runs.
-- **Sprites in world layers** — `sprite_batch` keeps sorting by `(band, depth, order)` and
-  draws its sorted entries on the current layer when flushed (§3.4).
+- **Tiles** — `world_renderer` draws each tile with `draw_picture`, or `draw_sprite` for an
+  animated one, from a tileset's atlas (R62); SDL merges the same-page runs.
+- **Sprites** — drawn in the game's order: KE's playfield and HUD on layers, its other
+  bands as call order, its one y-interleaving by a local sort (R62; `sprite_batch` goes).
 - **Screen-space UI** (KE) — a screen-space layer declared last.
-- **Backdrops** — `texture_layer` draws on the bottom layer; KE's baked backdrop is
+- **Backdrops** — a `draw_texture` on the bottom layer; KE's baked backdrop is
   `compose()`d, as today.
-- `world_compositor`'s slots become declared layers; where the camera transform is applied
-  is O4.
+- `world_compositor` and `texture_layer` are deleted (R62); the camera is painter state
+  (R62, closing O4).
 
 ### 7.3 Call sites that depend on immediacy
 
@@ -1490,8 +1489,8 @@ rect draw_text(const rect& box, std::string_view, const font&, const text_params
 | atlas + `atlas_address` | `image_atlas`, `texture_registry` (M0, `00c2639`) | — |
 | immediate drawing | `painter.hh` / `painter/*.cc`: quads (snapping, pivot, flip, diagonal, rotation), primitives, `render_geometry` internally; `texture_draw_params` has a tint for whole-texture draws | colour and blend are global SDL_Renderer state; sprite draws have no tint, crop or fit (`sprite_draw_params`) |
 | painter, layers, compositor | — | §3–§5 (RM1) |
-| sorted sprites | `sprite_batch` (`draw_layer` band, `depth`, stable; screen-space and camera constructors) | stays; draws on the current layer when flushed (§3.4) |
-| world layer order | `world_compositor`, `render_layer`, `layer_view` | becomes declared layers (RM2) |
+| sorted sprites | `sprite_batch` (`draw_layer` band, `depth`, stable; screen-space and camera constructors) | deleted: layers, call order and the game's sort (R62, RM2) |
+| world layer order | `world_compositor`, `render_layer`, `layer_view` | deleted in RM2 (R62); a map drawn a layer at a time is RM11's |
 | render targets | `texture` (`target` access), `bind()` / `compose()`, `renderer_target_scope` | not tied to layers; how the game renders into a texture (R37) |
 | frame boundary | `application::on_render`: clear → `render_scene()` → present | each scene's context in use during its `render()`, its compositor after it, canvases into the window (RM1) |
 | scene stack | `scenes_manager`: one stack; `hides_below`, `pauses_below`, `passes_input`, fixed while on the stack (R55); the pinned scene (`pin_scene` / `unpin_scene`); pausing by change of state (§5.7, RM10) | a context per scene (RM1) |
@@ -2710,6 +2709,62 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   - the new scene running under the transition, or a flag on the transition choosing;
   - a change during a transition queued, or refused;
   - easing: linear only for now; a field can be added later without breaking code.
+- **R62 — Sprites and the camera** (2026-12-17; RM2, painter.md §2.20,
+  [`sprite_layer_plan.md`](sprite_layer_plan.md) S1–S19). The user reopened the sprite plan
+  of 2026-11-03/04 (D1–D18), which predated the painter, and set the model:
+  1. build atlases on the CPU;
+  2. upload them;
+  3. create sprite objects that describe sprites;
+  4. instantiate them;
+  5. draw with the standard pattern.
+  - **An atlas is an owner, as a font is:** `atlas::create`, move-only, released when it
+    goes, converting to `atlas_id` from an lvalue only. `load_picture` returns one, holding
+    one picture. `register_atlas` and `unregister_atlas` become internal.
+  - **An image carries a pivot,** given to `image_bank_builder::add` and used by
+    `draw_picture` when `quad_params::pivot` is unset (R51's promise).
+    `get_picture_properties(address)` gives its rect and pivot; `picture_size` goes.
+  - **A sprite object is an owner, as a font is:** `sprite::create`, or `sprite_builder`'s
+    `build() &&`; it converts to `sprite_id`. It holds frames (an image's address and a
+    `std::chrono` duration, stored as `sim_duration`) and `loop` or `once`. Its images may
+    lie in any atlas and are looked up at each draw. Queries are free functions on
+    `sprite_id`.
+  - **An instance is a copyable value,** `sprite_instance{sprite_id, start}`, advanced by
+    the game in `fixed_update` (`advance(dt)` returns `sprite_event` flags). Switching is
+    assignment.
+  - **`draw_sprite(position, instance | sprite + frame, quad_params)`**, the position first,
+    as `draw_picture` and `draw_text` take it.
+  - **No `sprite_batch`:** declared layers for categories that are planes, call order for
+    the rest, the game's sort for depth.
+  - **No tileset render type:** a tileset's tiles become an atlas, its animated tiles
+    sprites. `world_tileset` stays as map data.
+  - **The camera is painter state** (`video/painter/camera.hh`, `set_camera`), and the
+    position's type decides: a `world_pos` goes through it, a `point` or `render_pos` does
+    not. A parallax plane is another camera (`with_parallax`). Its screen is the layer
+    being drawn. A world position becomes a `render_pos` and is snapped as any.
+    `world_pos` forms of `draw_sprite` and `draw_picture` now, the rest when a game asks.
+    `visible_world_rect` answers what the layer shows. This closes O4.
+  - **The maps are RM11,** split off by the user, to be taken up in their turn.
+  - **No backward compatibility:** each step ports its users and deletes what it leaves
+    unused, and obsolete docs are deleted.
+
+  Considered, and not taken:
+  - the old names, `animation` for the class and `sprite` for the instance (D17);
+  - several named sequences in one sprite object;
+  - instances advanced by the engine from a per-scene pool, as handles (D3, D4, D18);
+  - an animation as a shared, refcounted handle (D16);
+  - callbacks on finishing and looping (D7);
+  - `play(other, keep_phase)`, `restart` and a speed;
+  - a frame's pivot overriding its image's (D9);
+  - sprites holding resolved texture rectangles instead of addresses;
+  - atlases as bare ids living until exit (D12);
+  - a data loader in RM2 (D13);
+  - `sprite_batch` kept as a sorter;
+  - layers as sort keys for every category: each is a texture, cleared and combined every
+    frame;
+  - the camera as a declared layer's setting (R9's `space`): a texture per parallax plane;
+  - the camera applied to every call while set: a HUD helper would move with the world;
+  - producers calling `to_screen`, as before;
+  - the world renderer left on the old sprite layer until RM11.
 
 **Proposed, not yet agreed:**
 
@@ -2725,7 +2780,7 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
 - **R11** — keep the `draw_*` names. The `paint_*` prefix of the old draft signalled
   deferral, which is gone (§4.1).
 - **R12** — order within a layer is call order; `sprite_batch` keeps y-sorting sprites
-  (§3.4).
+  (§3.4). *Amended 2026-12-17 by R62:* `sprite_batch` is deleted; depth is the game's sort.
 - **R13** — after a device reset, on-demand layers and canvases need a redraw and their
   owners draw them again (§8.3). Elaborated 2026-11-15 with R20: a texture that
   needs a redraw holds only its clear colour and is not combined until pushed;
@@ -2756,7 +2811,8 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   effect.
 - **O4 — Where a layer's transform is applied:** the painter applies camera × parallax ×
   zoom to every call on a camera layer, or producers keep applying it (`world_renderer`,
-  `sprite_batch`, as today).
+  `sprite_batch`, as today). *Closed 2026-12-17 by R62:* the camera is painter state, and
+  the position's type decides: a `world_pos` goes through it, a screen position does not.
 - **O5 — Explicit painters.** Closed 2026-11-17 by R37: there are none; rendering into a
   texture is `compose()`.
 - **O6 — Transitions.** Resolved 2026-11-10: the old scene's canvas is its last frame
@@ -2796,6 +2852,8 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   level), the simplest rule is to destroy a pooled texture unused for N frames: the
   allocator counts frames in `begin_frame()` and records the frame each texture was given
   back. Decide when measured.
+- **O16 — A `world_pos` draw with no camera set:** fail ENFORCE, or draw as if world
+  pixels were render pixels. Raised by R62, to decide before RM2 step 5.
 
 Text decisions T1–T4 are in §9.7; facade decisions F1–F8 in §9.3.
 
@@ -2862,11 +2920,16 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   window against the tree before RM1 (painter.md §5, RM1): unchanged but for what moves and
   for R49's translucent primitives, which blend now; the layered scene is drawing tutorial 12
   (`tutorials/drawing/12_night_lake.cc`).
-- **RM2 — Producers on layers.** `world_compositor`'s slots become declared layers;
-  `world_renderer`, `sprite_batch` and `texture_layer` draw on the current layer; KE and
-  Luxor declare their layers; `get_renderer()` becomes hidden (tests move to an internal
-  header). Exit: KE and Luxor frames identical except ±1 on blended pixels; nothing
-  outside `src/` calls SDL_Renderer.
+- **RM2 — Sprites and the camera.** Was "Producers on layers". *Designed 2026-12-17*
+  (R62; painter.md §2.20 and RM2; `sprite_layer_plan.md`):
+  - atlases as owners, with pivots on images;
+  - sprite objects and instances, drawn by `draw_sprite`;
+  - the camera as painter state;
+  - the old sprite layer, `sprite_batch` and the world's layer classes deleted;
+  - `get_renderer()` hidden, with tests on an internal header.
+
+  Exit: KE's frames identical except ±1 on blended pixels; nothing outside `src/` calls
+  SDL_Renderer; no old sprite code or doc left.
 - **RM3 — Geometry and primitives.** Public `draw_geometry` (textured triangles,
   per-vertex colour); thick and gradient lines, curves. Exit: a brix-style beam and cursor
   demo. *Designed 2026-12-08* (R58; painter.md §2.17 and RM3): wide lines (`line_params`) with
@@ -2946,12 +3009,18 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   that slides down, takes the keyboard and freezes the game. Follow-ups, outside RM10: text input, a log backend, a command
   registry (§5.7).
 
-Dependencies: RM1 → RM2; RM1 → RM3 → RM4 → RM5; RM1 → RM6 → RM7 (text uses RM6's
+- **RM11 — Maps on the painter.** Split off RM2 by the user on 2026-12-17, to be designed
+  in its turn (painter.md RM11):
+  - `world_renderer` drawing a map layer at a time, and single objects;
+  - `visible_world_rect` turned into cells;
+  - map layer offsets, opacity and tint;
+  - the shape of `world_tileset`, and `resource_cache`.
+
+Dependencies: RM1 → RM2 → RM11; RM1 → RM3 → RM4 → RM5; RM1 → RM6 → RM7 (text uses RM6's
 device-reset handling and replacement; `font_plan.md` §5 has the detail — its Phases A–B
 run before the painter); RM3 + RM7 → RM8. RM9 needs only the atlases (M0) and
 can run before the painter; device reset (RM6) must keep page palettes. RM10 changes only
-the scene manager and can run before or after RM1. Sprite plan P3.7: its M3 (drawing
-sprites) needs RM1 (tint, crop); its M1 / M2 do not depend on the painter.
+the scene manager and can run before or after RM1. The sprite plan (P3.7) is RM2.
 
 ## References
 
