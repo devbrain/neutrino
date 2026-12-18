@@ -1115,8 +1115,9 @@ resolution.
 
 - **Tiles** — `world_renderer` draws each tile with `draw_picture`, or `draw_sprite` for an
   animated one, from a tileset's atlas (R62); SDL merges the same-page runs.
-- **Sprites** — drawn in the game's order: KE's playfield and HUD on layers, its other
-  bands as call order, its one y-interleaving by a local sort (R62; `sprite_batch` goes).
+- **Sprites** — drawn in the game's order: KE's backdrop on its own layer, then its sprite
+  bands in call order, each band sorted by y as `sprite_batch` did (R62; `sprite_batch`
+  goes; RM2 step 4).
 - **Screen-space UI** (KE) — a screen-space layer declared last.
 - **Backdrops** — a `draw_texture` on the bottom layer; KE's baked backdrop is
   `compose()`d, as today.
@@ -2793,6 +2794,19 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   growing without bound;
   a `once` instance started at its end that never reports `finished`, or reports it before
   any advance; an empty default instance that draws nothing.
+
+  *Amended 2026-12-18 with the user, in RM2 step 4:*
+  - a picture a game picks from its own state, not from time, is a sprite drawn at a frame
+    index; KE makes one sprite of each of its sheets;
+  - a game that sorted sprites in `sprite_batch` sorts them itself: KE draws its bands in
+    order and sorts every band by y, stably, as the batch did;
+  - Luxor's loader cuts its sheets into pictures on the CPU; it makes sprites when Luxor
+    draws, with durations of its own, as a `.spr` file holds none;
+  - KE's sprite gallery moves with the game.
+
+  Considered, and not taken: KE drawing those pictures with `draw_picture` at an atlas
+  address, with no sprite; sorting only the bricks and the paddle by y; Luxor uploading an
+  atlas and sprites at load; leaving the gallery to step 6.
 
 **Proposed, not yet agreed:**
 

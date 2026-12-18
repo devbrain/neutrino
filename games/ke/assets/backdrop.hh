@@ -1,8 +1,8 @@
 //
-// The playfield backdrop: the KE_BORD wall + KE_FILL score/fill sprite sets drawn as the
-// static per-level picture (draw_backdrop, presentation) and the playfield geometry the
-// domain reads (compute_playfield_geometry). Both work off the built sprite sets -- no raw
-// sheets, no manual surface blits.
+// The playfield backdrop: the KE_BORD wall + KE_FILL score/fill sheets drawn as the static
+// per-level picture (draw_backdrop, presentation) and the playfield geometry the domain reads
+// (compute_playfield_geometry). Both work off the uploaded sheets -- no raw surfaces, no
+// manual blits.
 //
 
 #pragma once
@@ -10,6 +10,7 @@
 #include <cstddef>
 
 #include <neutrino/neutrino.hh>
+#include <ke/assets/sprites.hh>
 
 namespace rs {
     // KE screen + playfield geometry (tab.md §3/§6, mirrored from ke_dump render_level).
@@ -40,7 +41,7 @@ namespace rs {
     inline constexpr std::size_t ke_fill_block_count = 41; // blocks 6..46
 
     // The KE_FILL block for a level, cycling through 6..46 (level 0 -> ke_default_fill_block).
-    // draw_backdrop requires the block (require_frame_rect): a KE_FILL sheet without it aborts,
+    // draw_backdrop requires the block (frame_rect): a KE_FILL sheet without it aborts,
     // naming the block.
     [[nodiscard]] inline std::size_t ke_fill_block_for_level(int level) {
         const auto l = static_cast <std::size_t>(level < 0 ? 0 : level);
@@ -59,19 +60,17 @@ namespace rs {
 
     // The playfield geometry for the current level: margins from the KE_BORD pillars / KE_FILL
     // bar (read as frame rects off @p board / @p fill), and the paddle start centred to the
-    // widest paddle form (@p paddle). Level-invariant (the per-level fill tile does not move
+    // active paddle form (@p paddle). Level-invariant (the per-level fill tile does not move
     // the walls).
-    [[nodiscard]] playfield_geometry compute_playfield_geometry(
-        const neutrino::sprite_set_handle& board,
-        const neutrino::sprite_set_handle& fill,
-        const neutrino::sprite_set_handle& paddle);
+    [[nodiscard]] playfield_geometry compute_playfield_geometry(const ke_sheet& board,
+                                                                const ke_sheet& fill,
+                                                                const ke_sheet& paddle);
 
     // Draw the per-level backdrop as ke_dump does (render_level) onto the current target, a
     // ke_screen_w x ke_screen_h one in its own pixels (the scene's backdrop layer): a teal base,
-    // a tiled KE_FILL block from y=16, the two KE_BORD wall pillars, and the score bar/dummies,
-    // through a sprite_batch. It covers the whole target. @p fill_block selects the KE_FILL tile
+    // the score dummies, a tiled KE_FILL block from y=16, the two KE_BORD wall pillars, and the
+    // bar under the score, drawn in that order. It covers the whole target. @p fill_block selects the KE_FILL tile
     // (block 6 default).
-    void draw_backdrop(const neutrino::sprite_set_handle& board,
-                       const neutrino::sprite_set_handle& fill,
+    void draw_backdrop(const ke_sheet& board, const ke_sheet& fill,
                        std::size_t fill_block = ke_default_fill_block);
 }

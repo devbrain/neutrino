@@ -135,7 +135,7 @@ namespace luxor::rc {
         return m_vfs.open(path);
     }
 
-    expected<neutrino::sprite_def, std::string> assets::get_sprite(std::string_view path) {
+    expected<std::shared_ptr<const neutrino::image_bank>, std::string> assets::get_sprite(std::string_view path) {
         std::string key = normalize_key(path);
         auto it = m_sprites.find(key);
         if (it != m_sprites.end()) {
@@ -147,41 +147,19 @@ namespace luxor::rc {
             return unexpected(loaded.error());
         }
 
-        auto [inserted, _] = m_sprites.emplace(std::move(key), std::move(*loaded));
+        auto [inserted, _] = m_sprites.emplace(std::move(key),
+                                               std::make_shared<neutrino::image_bank>(std::move(*loaded)));
         return inserted->second;
     }
 
-    const neutrino::sprite_def* assets::find_sprite(std::string_view path) {
-        std::string key = normalize_key(path);
-        auto it = m_sprites.find(key);
-        if (it != m_sprites.end()) {
-            return &it->second;
-        }
-
-        auto loaded = load_sprite(m_vfs, std::string(path));
-        if (!loaded) {
-            return nullptr;
-        }
-
-        auto [inserted, _] = m_sprites.emplace(std::move(key), std::move(*loaded));
-        return &inserted->second;
+    const neutrino::image_bank* assets::find_sprite(std::string_view path) {
+        auto spr = get_sprite(path);
+        return spr ? spr->get() : nullptr;
     }
 
     bool assets::has_sprite(std::string_view path) const {
         std::string key = normalize_key(path);
         return m_sprites.find(key) != m_sprites.end();
-    }
-
-    expected<neutrino::sprite_set_handle, std::string> assets::acquire_sprite(std::string_view path) {
-        auto spr = get_sprite(path);
-        if (!spr) {
-            return unexpected(spr.error());
-        }
-        try {
-            return neutrino::acquire_sprite(*spr);
-        } catch (const std::exception& e) {
-            return unexpected(std::string("Failed to acquire sprite: ") + e.what());
-        }
     }
 
     std::shared_ptr<const neutrino::image> assets::get_image(std::string_view path) {

@@ -40,11 +40,6 @@ Done items keep the file names they had; `draw.cc` was split on 2026-12-04, its 
   keeps its extra `uses()` guard, so it stays explicit.) Suite green.
 
 ### Deferred with rationale
-- [ ] **D. Handle/lease convergence — deferred (header architecture).** `sprite_set_handle` is in a
-  **public** header (`sprite_cache.hh`) but `resource_lease`/`resource_cache_core` are an **internal**
-  `src` template that includes the private `utils/lru.hh`. Holding a `resource_lease` member would
-  force the cache engine (and lru) public — a big API-surface cost to dedup a correct, tested ~50-line
-  bespoke lease. Reconsider only if the cache core is intentionally made public.
 - [ ] **E. `registration_guard` — deferred (doesn't fit address-keyed registration).** The audio
   managers key on the owner's `this` pointer, which changes on move. A guard **member** can't learn
   the containing object's new address on its own move, so the owner would still need custom move ops

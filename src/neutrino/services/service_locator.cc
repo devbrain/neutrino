@@ -47,10 +47,6 @@ namespace neutrino {
         m_resource_cache = &c;
     }
 
-    void service_locator::set_sprite_cache(sprite_cache& c) {
-        m_sprite_cache = &c;
-    }
-
     void service_locator::set_fonts_manager(fonts_manager& f) {
         m_fonts_manager = &f;
     }
@@ -74,7 +70,6 @@ namespace neutrino {
         m_texture_registry = nullptr;
         m_sprites_manager = nullptr;
         m_resource_cache = nullptr;
-        m_sprite_cache = nullptr;
         m_fonts_manager = nullptr;
         m_sprite_registry = nullptr;
 

@@ -321,7 +321,6 @@ neutrino_subsystem(video_sprite DIR video/sprite
         render_bundle.hh
         sprite_animation.hh
         sprite_appearance.hh
-        sprite_cache.hh
         sprite_def.hh
         sprite.hh
         sprite_instance.hh
@@ -337,7 +336,6 @@ neutrino_subsystem(video_sprite DIR video/sprite
         resource_cache_core.hh
         resource_registry.hh
         sprite_animation.cc
-        sprite_cache.cc
         sprite_def.cc
         sprite_def_builder.cc
         sprite.cc

@@ -59,7 +59,7 @@ namespace {
     }
 
     neutrino::physics::aabb enemy_box(const enemy_state& enemy, int inset = 0) {
-        const auto r = rs::require_ke_assets().enemies.require_metrics(enemy.frame()).local_bounds();
+        const auto r = rs::frame_bounds(*rs::require_ke_assets().enemies, enemy.frame());
         // Original 0x21308 uses width/height minus 2; 0x21354 additionally
         // insets by 3 on every side when a ball hits an enemy.
         return box(enemy.pos.x + r.x + inset, enemy.pos.y + r.y + inset,
@@ -132,8 +132,8 @@ void game_mechanics::spawn_ball(model& m, neutrino::world_pos pos, neutrino::wor
     ball_state ball;
     ball.kind = rs::ke_ball_kind::ordinary;
     ball.size = 0; // 0x2C560 creates the smallest ordinary ball
-    const auto frame = rs::require_ke_assets().balls.require_frame_rect(
-        rs::ke_ball_frame(ball.kind, ball.size));
+    const auto frame = rs::frame_rect(*rs::require_ke_assets().balls,
+                                      rs::ke_ball_frame(ball.kind, ball.size));
     ball.half = std::max(frame.w, frame.h) / 2;
     ball.pos = pos;
     ball.vel = vel;
@@ -199,10 +199,8 @@ void game_mechanics::build_bricks(const model& m) {
             continue; // rebuilding after a lost life must not resurrect destroyed bricks
         }
         neutrino::rect tr{};
-        if (b.frame >= 0) {
-            if (const auto r = assets.bricks.frame_rect(static_cast <std::size_t>(b.frame))) {
-                tr = *r;
-            }
+        if (b.frame >= 0 && static_cast <std::size_t>(b.frame) < rs::frame_count(*assets.bricks)) {
+            tr = rs::frame_rect(*assets.bricks, static_cast <std::size_t>(b.frame));
         }
         neutrino::physics::static_body body;
         body.shape = box(b.pos.x, b.pos.y, b.pos.x + static_cast <float>(tr.w),
@@ -245,9 +243,9 @@ void game_mechanics::handle_balls(model& m, const neutrino::physics::world_event
         return;
     }
     ball_state& ball = li.balls[bi];
-    auto spawn_hit = [&](neutrino::sprite_animation_id anim, const rs::ke_anim& src) {
+    auto spawn_hit = [&](const neutrino::sprite& anim, const rs::ke_anim& src) {
         const auto r = static_cast <float>(ball.half);
-        const neutrino::rect fr = assets.balls.require_frame_rect(src.frames[0]);
+        const neutrino::rect fr = rs::frame_rect(*assets.balls, src.frames[0]);
         // From the ball's centre: back along the contact normal to the ball's surface, then up
         // and left by half the frame, because KE_SPELL pivots top-left. Both are OFFSETS, so
         // they add to a position and could not be mistaken for one.
@@ -257,30 +255,28 @@ void game_mechanics::handle_balls(model& m, const neutrino::physics::world_event
         };
         li.effects.push_back({
             m_world.position_of(m_balls[bi]) + to_surface + to_top_left,
-            neutrino::create_sprite_state(anim)
+            neutrino::sprite_instance{anim}
         });
     };
 
     auto spawn_capsule = [&](const brick& b) {
         const rs::ke_anim& anim = rs::bonus_capsule(b.bonus); // frames live in KE_SPELL (assets.balls)
-        const neutrino::rect fr = assets.balls.require_frame_rect(anim.frames[0]);
+        const neutrino::rect fr = rs::frame_rect(*assets.balls, anim.frames[0]);
 
-        capsule cap;
-        cap.bonus = b.bonus;
-        cap.mag = b.bonus_mag;
         // Centre the capsule sprite on the brick's cell footprint (KE_SPELL pivots top-left, like the
-        // hit effects, so pos is the top-left the batch draws at). Same ke_cell_w/h as model.cc.
-        cap.pos = {
-            b.pos.x + (static_cast <float>(rs::ke_cell_w) - static_cast <float>(fr.w)) * 0.5f,
-            b.pos.y + (static_cast <float>(rs::ke_cell_h) - static_cast <float>(fr.h)) * 0.5f,
-        };
-        cap.w = fr.w;
-        cap.h = fr.h;
-        cap.active = true;
-        cap.state = neutrino::create_sprite_state(
-            assets.capsule_anim_id[static_cast <std::size_t>(b.bonus)]); // looping falling anim
-
-        li.capsules.push_back(cap);
+        // hit effects, so pos is the top-left it is drawn at). Same ke_cell_w/h as model.cc.
+        li.capsules.push_back(capsule{
+            .bonus = b.bonus,
+            .mag = b.bonus_mag,
+            .pos = {
+                b.pos.x + (static_cast <float>(rs::ke_cell_w) - static_cast <float>(fr.w)) * 0.5f,
+                b.pos.y + (static_cast <float>(rs::ke_cell_h) - static_cast <float>(fr.h)) * 0.5f,
+            },
+            .anim = neutrino::sprite_instance{assets.capsules[static_cast <std::size_t>(b.bonus)]}, // looping falling anim
+            .w = fr.w,
+            .h = fr.h,
+            .active = true,
+        });
     };
 
     // The target may already be GONE: with multiball, two balls can hit the same brick during one
@@ -303,7 +299,7 @@ void game_mechanics::handle_balls(model& m, const neutrino::physics::world_event
     } else {
         ball.vel = reflect(ball.vel, e.normal); // wall or brick
         if (tgt.kind == ke_kind::brick && tgt.index < li.bricks.size()) {
-            spawn_hit(assets.hit_brick_anim_id, rs::hit_brick_anim);
+            spawn_hit(*assets.hit_brick, rs::hit_brick_anim);
             brick& b = li.bricks[tgt.index];
             if (b.hits == -1) {
                 ke::audio::instance().play(rs::ke_sfx::brick_metal); // indestructible
@@ -330,7 +326,7 @@ void game_mechanics::handle_balls(model& m, const neutrino::physics::world_event
                 ke::audio::instance().play(rs::ke_sfx::brick_slide);
             }
         } else {
-            spawn_hit(assets.hit_wall_anim_id, rs::hit_wall_anim);
+            spawn_hit(*assets.hit_wall, rs::hit_wall_anim);
             ke::audio::instance().play(rs::ke_sfx::bounce_wall); // ke_kind::wall
         }
     }
@@ -373,7 +369,7 @@ void game_mechanics::apply_bonus(model& m, rs::bonus b, int mag) {
             ball_state& ball = li.balls[i];
             if (ball.active) {
                 ball.size = std::clamp(ball.size + delta, 0, rs::ke_ball_size_count - 1);
-                const auto frame = assets.balls.require_frame_rect(rs::ke_ball_frame(ball.kind, ball.size));
+                const auto frame = rs::frame_rect(*assets.balls, rs::ke_ball_frame(ball.kind, ball.size));
                 ball.half = std::max(frame.w, frame.h) / 2;
                 const auto r = static_cast <float>(ball.half);
                 m_world.set_shape(m_balls[i], circle(ball.pos.x - r, ball.pos.y - r,
@@ -618,6 +614,16 @@ void game_mechanics::tick(model& m, neutrino::sim_duration dt) {
     level_info& li = m.get_level_info();
     paddle_info& p = m.get_paddle();
 
+    // The sparks and capsules play on, the paddle's death included. A spark goes on the
+    // advance that ends it, here, before any of the returns below.
+    for (hit_effect& fx : li.effects) {
+        fx.anim.advance(dt);
+    }
+    std::erase_if(li.effects, [](const hit_effect& fx) { return fx.anim.finished(); });
+    for (capsule& cap : li.capsules) {
+        cap.anim.advance(dt);
+    }
+
     if (li.paddle_death_ticks >= 0) {
         m_enemy_clock += dt.count();
         const int ticks = static_cast <int>(m_enemy_clock * 70.0 + 1e-6);
@@ -708,20 +714,7 @@ void game_mechanics::tick(model& m, neutrino::sim_duration dt) {
         }
     }
 
-    std::erase_if(li.effects, [](const hit_effect& fx) {
-        if (neutrino::sprite_state_finished(fx.state)) {
-            neutrino::unregister_sprite_state(fx.state); // <-- don't leak the playhead
-            return true;
-        }
-        return false;
-    });
-    std::erase_if(li.capsules, [](const capsule& c) {
-        if (!c.active) {
-            neutrino::unregister_sprite_state(c.state);
-            return true;
-        }
-        return false;
-    });
+    std::erase_if(li.capsules, [](const capsule& c) { return !c.active; });
     if (li.capsules.empty() && std::none_of(li.balls.begin(), li.balls.end(),
                                           [](const ball_state& ball) { return ball.active; })) {
         lose_life(m);

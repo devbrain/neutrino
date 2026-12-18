@@ -578,7 +578,7 @@ tests of item 2 waited for drawing (FM3) and came last, with the exit's FON face
 - **Item 1, started:** `include/neutrino/video/text/font.hh` has `font_id` (a strong id like
   `atlas_id`), `register_font(glyph_atlas&&, format, filter)` and `unregister_font(font_id)`.
   Registering uploads the atlas to the texture registry and keeps the font and glyph
-  properties in an internal `fonts_manager` (an application service, next to `sprite_cache`),
+  properties in an internal `fonts_manager` (an application service),
   keyed by `font_id`; a failure after the upload unregisters the atlas again.
   `unregister_font` ignores invalid ids, ids already removed, and calls after teardown.
   `glyph_atlas` exposes `get_glyph_properties(i)` and `get_font_properties()`.

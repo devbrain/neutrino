@@ -4,13 +4,8 @@
 
 #include <neutrino/video/sprite/sprite_def.hh>
 
-#include <bit>
 #include <cstddef>
-#include <span>
 #include <string>
-#include <string_view>
-
-#include <neutrino/detail/hash.hh>
 
 namespace neutrino {
     point origin_for(sprite_origin_rule rule, dim size) noexcept {
@@ -78,69 +73,5 @@ namespace neutrino {
     point baked_visual_origin(const sprite_visual_def& v) noexcept {
         const point t = v.trim_offset.value_or(point{0, 0});
         return point{v.origin.x - t.x, v.origin.y - t.y};
-    }
-
-    content_key key_for(const sprite_def& def, image_identifier& ident) {
-        std::uint64_t digest = 0;
-        std::uint64_t length = 0;
-
-        const auto fold_u = [&] (std::uint64_t v) { detail::hash_combine64(digest, v); };
-        const auto fold_f = [&] (float v) {
-            detail::hash_combine64(digest, std::bit_cast <std::uint32_t>(v));
-        };
-        const auto fold_s = [&] (std::string_view s) {
-            const content_key h = content_hash(std::as_bytes(std::span <const char>(s.data(), s.size())));
-            detail::hash_combine64(digest, h.hash);
-            detail::hash_combine64(digest, h.length);
-        };
-
-        fold_image_identity(digest, length, ident, def.image);
-
-        fold_u(def.grid.has_value() ? 1u : 0u);
-        if (def.grid) {
-            const sprite_grid& g = *def.grid;
-            fold_u(g.cell_w);
-            fold_u(g.cell_h);
-            fold_u(g.columns);
-            fold_u(g.count);
-            fold_u(g.margin);
-            fold_u(g.spacing);
-            fold_u(static_cast <std::uint64_t>(g.origin));
-        }
-
-        // Visuals and clips fold in DECLARED order (sequences, not the resolved name map),
-        // so the key never depends on map iteration order.
-        for (const sprite_visual_def& v : def.visuals) {
-            fold_s(v.name);
-            fold_u(static_cast <std::uint32_t>(v.src.x));
-            fold_u(static_cast <std::uint32_t>(v.src.y));
-            fold_u(static_cast <std::uint32_t>(v.src.w));
-            fold_u(static_cast <std::uint32_t>(v.src.h));
-            fold_u(static_cast <std::uint32_t>(v.origin.x));
-            fold_u(static_cast <std::uint32_t>(v.origin.y));
-            fold_u(v.source_size.has_value() ? 1u : 0u);
-            if (v.source_size) {
-                fold_u(static_cast <std::uint32_t>(v.source_size->width));
-                fold_u(static_cast <std::uint32_t>(v.source_size->height));
-            }
-            fold_u(v.trim_offset.has_value() ? 1u : 0u);
-            if (v.trim_offset) {
-                fold_u(static_cast <std::uint32_t>(v.trim_offset->x));
-                fold_u(static_cast <std::uint32_t>(v.trim_offset->y));
-            }
-        }
-
-        for (const sprite_clip_def& c : def.clips) {
-            fold_s(c.name);
-            fold_u(c.loop ? 1u : 0u);
-            fold_u(c.frames.size());
-            for (const sprite_frame_def& f : c.frames) {
-                fold_s(f.visual);
-                fold_f(f.duration.count());
-                fold_u(static_cast <std::uint64_t>(f.flip));
-            }
-        }
-
-        return content_key{digest, length};
     }
 }

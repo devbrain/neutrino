@@ -1,33 +1,12 @@
 #include <doctest/doctest.h>
 
-#include "video/test_images.hh"
-
 #include <neutrino/video/sprite/sprite_def.hh>
-#include <neutrino/video/sprite/image_identity.hh>
 
 #include <optional>
 #include <utility>
 #include <vector>
 
 using namespace neutrino;
-using namespace neutrino::test;
-
-namespace {
-    // A small def: a 2x2 grid over a 32x32 image plus one clip.
-    sprite_def basic_def() {
-        sprite_def d;
-        d.image = mem_image(32, 32, {1, 2, 3, 4});
-        d.grid = sprite_grid{16, 16, /*columns=*/2, /*count=*/4, /*margin=*/0, /*spacing=*/0,
-                             sprite_origin_rule::top_left};
-        d.clips = {
-            sprite_clip_def{"idle",
-                            {sprite_frame_def{"0", sprite_animation_duration{100.0f}, flip_mode::none},
-                             sprite_frame_def{"1", sprite_animation_duration{100.0f}, flip_mode::none}},
-                            true}
-        };
-        return d;
-    }
-}
 
 TEST_SUITE("neutrino::video sprite_def") {
     TEST_CASE("origin_for picks the pivot for each rule") {
@@ -71,49 +50,5 @@ TEST_SUITE("neutrino::video sprite_def") {
         SUBCASE("a zero cell size yields nothing") {
             CHECK(expand_grid(sprite_grid{0, 16, 1, 1}, dim{64, 64}).empty());
         }
-    }
-
-    TEST_CASE("key_for is stable for identical defs and sensitive to every field") {
-        image_identifier ident;
-        const sprite_def d = basic_def();
-        const content_key base = key_for(d, ident);
-        CHECK(key_for(d, ident) == base); // identical -> equal
-
-        SUBCASE("a changed clip frame duration") {
-            sprite_def d2 = d;
-            d2.clips[0].frames[0].duration = sprite_animation_duration{120.0f};
-            CHECK(key_for(d2, ident) != base);
-        }
-        SUBCASE("a changed clip loop flag") {
-            sprite_def d2 = d;
-            d2.clips[0].loop = false;
-            CHECK(key_for(d2, ident) != base);
-        }
-        SUBCASE("an added explicit visual") {
-            sprite_def d2 = d;
-            d2.visuals.push_back(sprite_visual_def{"hat", rect{0, 0, 8, 8}, point{4, 4}, std::nullopt, std::nullopt});
-            CHECK(key_for(d2, ident) != base);
-        }
-        SUBCASE("a changed grid origin rule") {
-            sprite_def d2 = d;
-            d2.grid->origin = sprite_origin_rule::bottom_center;
-            CHECK(key_for(d2, ident) != base);
-        }
-        SUBCASE("a different image") {
-            sprite_def d2 = d;
-            d2.image = mem_image(32, 32, {9, 9, 9, 9});
-            CHECK(key_for(d2, ident) != base);
-        }
-    }
-
-    TEST_CASE("trim metadata changes the key (so trimmed frames key distinctly)") {
-        image_identifier ident;
-        sprite_def d = basic_def();
-        d.visuals.push_back(sprite_visual_def{"body", rect{0, 0, 8, 8}, point{4, 8}, std::nullopt, std::nullopt});
-        const content_key untrimmed = key_for(d, ident);
-
-        d.visuals.back().source_size = dim{12, 12};
-        d.visuals.back().trim_offset = point{2, 4};
-        CHECK(key_for(d, ident) != untrimmed);
     }
 }

@@ -7,7 +7,7 @@
 #include <vector>
 
 #include <neutrino/video/sprite/atlas_loader.hh>
-#include <neutrino/video/sprite/sprite_cache.hh>
+#include <neutrino/video/sprite/sprite_set.hh>
 #include <neutrino/video/sprite/sprite_def.hh>
 #include <neutrino/video/sprite/sprite_def_builder.hh>
 
@@ -331,9 +331,8 @@ TEST_SUITE("neutrino::video sprite_def_builder") {
         }
     }
 
-    TEST_CASE("end-to-end integration: sprite_def_builder through sprite_cache") {
-        neutrino::test::test_application app("builder cache test");
-        sprite_cache cache;
+    TEST_CASE("end-to-end integration: sprite_def_builder through build_sprite_set") {
+        neutrino::test::test_application app("builder build test");
 
         const world_image img = bmp_image(32, 32);
         REQUIRE(std::holds_alternative <image_from_memory>(img.source));
@@ -345,8 +344,7 @@ TEST_SUITE("neutrino::video sprite_def_builder") {
             .add_clip_range("spin", 0, 4, 100ms, /*loop=*/true)
             .build();
 
-        const sprite_set_handle set = cache.acquire(def);
-        REQUIRE(set.valid());
+        const sprite_set set = build_sprite_set(def);
         CHECK(set.visual_count() == 4);
         CHECK(set.visual("0").has_value());
         CHECK(set.clip("spin").has_value());

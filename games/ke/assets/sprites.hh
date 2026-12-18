@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <iosfwd>
 #include <string_view>
+#include <vector>
 
 #include <neutrino/neutrino.hh>
 #include <ke/format/archive.hh>
@@ -197,31 +198,37 @@ namespace rs {
         return names[static_cast <std::size_t>(e) & 7u];
     }
 
-    // Convert a decoded BOB sheet into a sprite_def: an image plus one visual per frame,
-    // named "0".."N-1". Each visual's pivot is its BOB per-frame offset (so variable-size
-    // animation frames stay aligned) unless @p top_left_origin, which pins the pivot to
-    // (0,0) for tiles placed by their top-left corner (the backdrop). Clips are layered on
-    // by define_*.
-    [[nodiscard]] neutrino::sprite_def to_sprite_def(const tile_sheet_def& sheet,
-                                                     bool top_left_origin = false);
+    // A BOB sheet uploaded: its pictures, one per frame rect in order, and a sprite of them all,
+    // one KE tick each. KE picks a sheet's frame from game state, not from time, so the sprite
+    // is drawn at a frame index (draw_sprite(pos, sheet.frames, i)); its timing is never used.
+    struct ke_sheet {
+        neutrino::atlas pictures;
+        neutrino::sprite frames;
+    };
 
-    // Build the KE actor sprite sets (paddle / bricks / balls) from @p gr into the published
-    // ke_assets. The backdrop sheets stay in @p gr for the backdrop module to read.
+    // Upload a decoded BOB sheet as a ke_sheet. Each picture is held by its top-left, so a
+    // sprite lines up with the coordinate the game draws it at; @p bob_offsets holds it instead
+    // by its BOB per-frame offset (the enemies: the offset is added to an actor's anchor, so the
+    // pivot is its negation, and variable-size frames stay aligned).
+    [[nodiscard]] ke_sheet make_ke_sheet(const tile_sheet_def& sheet, bool bob_offsets = false);
+
+    // How many frames @p sheet has.
+    [[nodiscard]] std::size_t frame_count(const ke_sheet& sheet);
+
+    // Frame @p i's size, as {0, 0, w, h}. Throws for a frame the sheet lacks: the frame indices
+    // are KE's own, so a missing one means the archive does not match the game.
+    [[nodiscard]] neutrino::rect frame_rect(const ke_sheet& sheet, std::size_t i);
+
+    // Frame @p i's box around the point it is drawn at: {-pivot.x, -pivot.y, w, h}. Throws as
+    // frame_rect() does.
+    [[nodiscard]] neutrino::rect frame_bounds(const ke_sheet& sheet, std::size_t i);
+
+    // A KE animation as a sprite over @p sheet's pictures: its blocks, each anim.ticks KE ticks.
+    [[nodiscard]] neutrino::sprite make_ke_sprite(const ke_sheet& sheet, const ke_anim& anim, neutrino::sprite_loop loop);
+
+    // Build the KE sheets (paddle / bricks / balls / enemies / digits / walls / fill) and the
+    // sprites of the hit sparks and the 28 capsules from @p gr into the published ke_assets.
+    // They are owners: they go with the ke_assets.
     // @pre set_ke_assets() has been called and the application is ready.
     void define_sprites(const game_resources& gr);
-
-    // The counterpart to define_sprites: unregister the 30 animations it registered (the two hit
-    // effects + the 28 capsule loops).
-    //
-    // This is not optional bookkeeping. A registered animation counts as a USER of the sprite
-    // sheet its frames come from, so releasing the sprite sets while the animations are still
-    // registered trips "Cannot unregister sprite sheet while it is still used" -- and that abort
-    // comes out of a destructor, which is noexcept, so it terminates rather than throwing.
-    //
-    // Call from application::teardown(), before the ke_assets storage goes away and while the
-    // sprite services are still published. (The longer-term fix is to move these animations into
-    // sprite_def::clips, which the engine already supports, so the sets own them and there is
-    // nothing to hand-unregister.)
-    // @pre set_ke_assets() has been called.
-    void release_sprites();
 }

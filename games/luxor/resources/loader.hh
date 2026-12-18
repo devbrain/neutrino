@@ -8,7 +8,7 @@
 
 #include <luxor/util/expected.hh>
 #include <luxor/resources/storage/vfs.hh>
-#include <neutrino/video/sprite.hh>
+#include <neutrino/video/image/image_bank.hh>
 #include <luxor/resources/parser/font_parser.hh>
 #include <luxor/resources/parser/depth_parser.hh>
 #include <luxor/resources/parser/cfg_parser.hh>
@@ -17,7 +17,9 @@
 
 namespace luxor::rc {
     neutrino::image load_image(const vfs& fs, const std::string& path);
-    expected<neutrino::sprite_def, std::string> load_sprite(const vfs& fs, const std::string& path);
+    // A classic .spr file's pictures: its sheet (with its alpha applied) cut by its grid, each
+    // held by its top-left. Refuses the formats that have no grid.
+    expected<neutrino::image_bank, std::string> load_sprite(const vfs& fs, const std::string& path);
     expected<font_file, std::string> load_font(const vfs& fs, const std::string& path);
     expected<depth_table, std::string> load_depths(const vfs& fs, const std::string& path);
     expected<string_list, std::string> load_string_list(const vfs& fs, const std::string& path);

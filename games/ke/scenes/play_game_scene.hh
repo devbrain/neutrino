@@ -13,7 +13,7 @@
 #include <ke/assets/registry.hh>
 
 // The KE gameplay scene: the level's backdrop on a layer drawn on demand, then the game's
-// sprites (bricks, paddle, balls) through a screen-space sprite_batch on a layer drawn every
+// sprites (bricks, paddle, balls, enemies, capsules, sparks, the score) on a layer drawn every
 // frame. Physics runs in game_mechanics.
 //
 // The assets are INJECTED, not looked up: they belong to the application, which owns them for

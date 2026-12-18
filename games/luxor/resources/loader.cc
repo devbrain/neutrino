@@ -2,6 +2,7 @@
 // Created by igor on 14/10/2026.
 //
 #include <neutrino/video/image/image_loader.hh>
+#include <neutrino/video/image/image_slicer.hh>
 
 #include "loader.hh"
 #include <luxor/resources/parser/spr_parser.hh>
@@ -103,11 +104,16 @@ namespace luxor::rc {
         }
     }
 
-    expected <neutrino::sprite_def, std::string> load_sprite(const vfs& fs, const std::string& path) {
+    expected <neutrino::image_bank, std::string> load_sprite(const vfs& fs, const std::string& path) {
         auto txt = fs.read(path);
 
         if (const auto sprite_file = parse_spr(txt.data(), txt.size())) {
             const auto& sprite = *sprite_file;
+            // Only a classic .spr is a grid; the others name their frames as rects.
+            if (sprite.format != sprite_format::classic) {
+                return unexpected(path + ": a " + std::string(to_string(sprite.format)) +
+                                  " sprite has no grid to cut");
+            }
             auto img = load_image(fs, sprite.diffuse_texture);
             if (!img) {
                 return unexpected ("Failed to load diffused texture " + sprite.diffuse_texture);
@@ -121,8 +127,15 @@ namespace luxor::rc {
                     return unexpected ("Failed to apply alpha " + sprite.alpha_texture + " " + err.error());
                 }
             }
-            neutrino::sprite_def_builder b;
-            return b.from_surface(std::move(img)).with_grid(sprite.grid).build();
+            // A classic .spr grid is a cell size (parse_spr sets nothing else): every whole
+            // cell, row by row from the top-left.
+            const neutrino::grid_params grid{.cell = {static_cast <int>(sprite.grid.cell_w),
+                                                      static_cast <int>(sprite.grid.cell_h)}};
+            try {
+                return neutrino::slice_grid(img, grid);
+            } catch (const std::exception& e) {
+                return unexpected ("Failed to cut " + path + ": " + e.what());
+            }
         }
         return unexpected ("failed to parse file " + path);
     }

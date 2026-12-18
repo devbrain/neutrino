@@ -1,7 +1,7 @@
 # Sprites — the RM2 plan
 
-Status: **designed with the user 2026-12-17; steps 1 (the atlas owner), 2 (sprites) and 3
-(instances) done.** Decision record:
+Status: **designed with the user 2026-12-17; steps 1 (the atlas owner), 2 (sprites), 3
+(instances) and 4 (KE and Luxor) done.** Decision record:
 [`render_model.md`](render_model.md) R62. Public contract and steps:
 [`painter.md`](painter.md) §2.20 and RM2. Trello: **[P3.7]**.
 

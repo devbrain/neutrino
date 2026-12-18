@@ -6,10 +6,9 @@
 
 /**
  * @file image_identity.hh
- * @brief Content identity of a @ref world_image, shared by every render cache.
+ * @brief Content identity of a @ref world_image, for the tile @ref resource_cache.
  *
- * Lifted out of the tile @ref resource_cache so the sprite cache keys images the
- * same way. Memory bytes hash directly; a decoded surface uses the producer id (or a
+ * Memory bytes hash directly; a decoded surface uses the producer id (or a
  * canonical-RGBA pixel hash when it has none); a file is identified by a
  * (path, mtime, size) stat key mapping to a content hash recomputed only when the
  * file changes. Holds that stat cache, so it is stateful and not thread-safe.
@@ -26,7 +25,7 @@
 
 namespace neutrino {
     /**
-     * @brief Resolves a @ref world_image to a stable content key, shared by every render cache.
+     * @brief Resolves a @ref world_image to a stable content key, for the tile cache.
      *
      * Hashes memory bytes directly, identifies a decoded surface by its producer id (or a
      * canonical-RGBA pixel hash when it has none), and keys a file by a (path, mtime, size)
@@ -58,8 +57,7 @@ namespace neutrino {
      *
      * Folds the source arm (disk/memory/surface, so byte-identical images of different
      * kinds cannot collide), the identity hash + length, and the declared dimensions
-     * (which drive src-rect/column math and can diverge from the decoded bytes). Shared
-     * by every cache `key_for` so they hash images the same way.
+     * (which drive src-rect/column math and can diverge from the decoded bytes).
      */
     NEUTRINO_EXPORT void fold_image_identity(std::uint64_t& digest, std::uint64_t& length,
                                              image_identifier& ident, const world_image& img);

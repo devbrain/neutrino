@@ -9,8 +9,8 @@
  * @brief Pure, loadable description of a sprite asset.
  *
  * A @ref sprite_def is a value with no GPU state: it names an atlas image and the frames
- * and animations to build from it, so it can be authored, serialized, and content-hashed,
- * while a builder/cache turns it into a registered @ref sprite_set. It reuses the
+ * and animations to build from it, so it can be authored and serialized, while
+ * build_sprite_set() turns it into a registered @ref sprite_set. It reuses the
  * @ref world_image source variant (disk/memory/surface) as its atlas source, so sprites
  * load from a file, embedded bytes, or a procedural surface.
  *
@@ -27,10 +27,8 @@
 
 #include <neutrino/neutrino_export.h>
 #include <neutrino/geometry_types.hh>
-#include <neutrino/video/sprite/image_identity.hh>
 #include <neutrino/video/sprite/sprite_animation.hh>
 #include <neutrino/video/sprite/sprite_appearance.hh>
-#include <neutrino/world/content_key.hh>
 #include <neutrino/world/world_common.hh>
 
 namespace neutrino {
@@ -119,13 +117,4 @@ namespace neutrino {
      * space, where @c draw_sprite places it. Untrimmed frames reduce to `origin`.
      */
     [[nodiscard]] NEUTRINO_EXPORT point baked_visual_origin(const sprite_visual_def& v) noexcept;
-
-    /**
-     * @brief Content key of a @ref sprite_def, for the sprite cache.
-     *
-     * Folds the image identity (via @p ident), the grid params, and every visual and clip
-     * in **declared order** (sequences, never map order), so two defs with the same content
-     * share a bundle and any change yields a new key.
-     */
-    [[nodiscard]] NEUTRINO_EXPORT content_key key_for(const sprite_def& def, image_identifier& ident);
 }

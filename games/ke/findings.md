@@ -175,8 +175,7 @@ Add required counterparts such as:
 - require_clip
 - Whole-definition validation before GPU registration
 
-However, part of the current complexity is not an engine gap: KE manually registers animations and stores raw sprite_state_id values in its domain model
-(games/ke/assets/sprites.cc:65, games/ke/game/model.hh:58). RM2 step 4 (docs/sprite_layer_plan.md) moves them to sprite objects and sprite_instance values, which need no unregistering.
+However, part of the complexity was not an engine gap: KE manually registered animations and stored raw sprite_state_id values in its domain model. RM2 step 4 (docs/sprite_layer_plan.md) moved them to sprite objects and sprite_instance values, which need no unregistering.
 
 11. Scoped codec registration and an audio-bank API
 

@@ -1,7 +1,6 @@
 #include <doctest/doctest.h>
 
 #include <neutrino/video/sprite/sprite_set.hh>
-#include <neutrino/video/sprite/sprite_cache.hh>
 #include <neutrino/video/sprite/sprite_def.hh>
 
 #include "test_application.hh"
@@ -232,20 +231,6 @@ TEST_SUITE("neutrino::video sprite_set") {
             CHECK_THROWS((void) set.require_frame_rect("0"));
             CHECK_THROWS((void) set.require_metrics("0"));
         }
-    }
-
-    // An empty lease answers every optional lookup with nullopt; require_* must distinguish
-    // "no such frame" from "no set acquired" rather than blaming the key.
-    TEST_CASE("require_* on an empty sprite_set_handle lease throws") {
-        sprite_set_handle empty;
-        REQUIRE_FALSE(empty.valid());
-        CHECK_THROWS((void) empty.require_visual("0"));
-        CHECK_THROWS((void) empty.require_frame_rect("0"));
-        CHECK_THROWS((void) empty.require_frame_rect(std::size_t{0}));
-        CHECK_THROWS((void) empty.require_origin("0"));
-        CHECK_THROWS((void) empty.require_metrics("0"));
-        CHECK_THROWS((void) empty.require_clip("idle"));
-        CHECK_FALSE(empty.metrics("0").has_value());
     }
 
     TEST_CASE("an explicit visual overrides a grid frame of the same name") {

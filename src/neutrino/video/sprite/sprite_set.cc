@@ -43,7 +43,7 @@ namespace neutrino {
 
         // Grid frames first (named "0".."N-1"), then explicit visuals in declared order.
         // An explicit visual may override a grid name once; a duplicate explicit visual
-        // name is a build error. Order-defined, so it matches key_for's declared-order fold.
+        // name is a build error.
         std::vector <sprite_visual_def> resolve_visuals(const sprite_def& def, dim image_size) {
             std::vector <sprite_visual_def> resolved;
             std::unordered_map <std::string, std::size_t> index_of;

@@ -58,6 +58,31 @@ TEST_CASE("assets singleton and cache functionality") {
             << "0 0\n";
     }
 
+    // 2b. A sprite file whose cells are wider than tall
+    {
+        std::ofstream ofs(temp_dir / "data" / "sprites" / "wide.spr");
+        ofs << "data/bitmaps/test_tex.tga\n"
+            << "none\n"
+            << "16 8\n"
+            << "1\n"
+            << "8\n"
+            << "0 0\n";
+    }
+
+    // 2c. A GVF (Luxor 2) sprite file: one animation of one frame, given as a rect, not a grid
+    {
+        const std::vector<uint8_t> gvf{
+            1,'G','V','F','0','0','2',1, 3,0,0,0,
+            4,0,0,0,'w','a','l','k', 4,0,0,0,'A','n','i','m',
+            4,0,0,0,'R','e','c','t', 0,0,0,0,0,0,0,0,
+            0x11,0,0,0,0,1,0,0,0,
+            0x13,2,0,0,0,
+            3,4, 0,0,0,0, 0,0,0,0x3f, 0,0,0x80,0x3f, 0,0,0x80,0x3e
+        };
+        std::ofstream ofs(temp_dir / "data" / "sprites" / "gvf.spr", std::ios::binary);
+        ofs.write(reinterpret_cast<const char*>(gvf.data()), static_cast<std::streamsize>(gvf.size()));
+    }
+
     // 3. Create a dummy font file
     {
         std::ofstream ofs(temp_dir / "data" / "fonts" / "test.font");
@@ -112,17 +137,36 @@ TEST_CASE("assets singleton and cache functionality") {
 
         auto spr = assets.get_sprite("data/sprites/ball.spr");
         REQUIRE(spr.has_value());
-        CHECK(spr->grid.has_value());
-        CHECK(spr->grid->cell_w == 16);
-        CHECK(spr->grid->cell_h == 16);
+        const neutrino::image_bank& bank = **spr;
+        REQUIRE(bank.entries.size() == 4); // the 32x32 sheet in 16x16 cells
+        for (const auto& e : bank.entries) {
+            CHECK(e.pixels.width() == 16);
+            CHECK(e.pixels.height() == 16);
+        }
         CHECK(assets.has_sprite("data/sprites/ball.spr"));
         CHECK(assets.sprite_cache_size() == 1);
 
         // Case-insensitivity & slash normalization check
         const auto* found = assets.find_sprite("DATA\\SPRITES\\BALL.SPR");
         REQUIRE(found != nullptr);
-        CHECK(found->grid.has_value());
+        CHECK(found == &bank);
         CHECK(assets.sprite_cache_size() == 1); // No duplicate insertion
+
+        // A .spr cell is width then height: 16x8 cells, two across and four down
+        auto wide = assets.get_sprite("data/sprites/wide.spr");
+        REQUIRE(wide.has_value());
+        REQUIRE((*wide)->entries.size() == 8);
+        for (const auto& e : (*wide)->entries) {
+            CHECK(e.pixels.width() == 16);
+            CHECK(e.pixels.height() == 8);
+        }
+
+        // Only a classic .spr is a grid: a GVF one is refused, by its format
+        auto gvf = assets.get_sprite("data/sprites/gvf.spr");
+        REQUIRE_FALSE(gvf.has_value());
+        CHECK(gvf.error().find("gvf_binary") != std::string::npos);
+        CHECK(assets.find_sprite("data/sprites/gvf.spr") == nullptr);
+        CHECK_FALSE(assets.has_sprite("data/sprites/gvf.spr"));
     }
 
     SUBCASE("Image loading and caching") {
@@ -232,9 +276,9 @@ TEST_CASE("assets singleton and cache functionality") {
             // Test sprite loading
             auto spr = assets.get_sprite("data/sprites/game/ball_1.spr");
             REQUIRE(spr.has_value());
-            CHECK(spr->grid.has_value());
-            CHECK(spr->grid->cell_w == 32);
-            CHECK(spr->grid->cell_h == 32);
+            REQUIRE_FALSE((*spr)->entries.empty());
+            CHECK((*spr)->entries[0].pixels.width() == 32);
+            CHECK((*spr)->entries[0].pixels.height() == 32);
 
             // Test font loading
             auto font = assets.get_font("data/fonts/score0.font");

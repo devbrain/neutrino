@@ -62,16 +62,6 @@ namespace neutrino {
         return service_locator::instance().get_gamepads();
     }
 
-    [[nodiscard]] inline sprite_cache& require_sprite_cache() {
-        auto* c = service_locator::instance().get_sprite_cache();
-        ENFORCE(c != nullptr, "sprite_cache is not available; is the application ready?");
-        return *c;
-    }
-
-    [[nodiscard]] inline sprite_cache* maybe_sprite_cache() noexcept {
-        return service_locator::instance().get_sprite_cache();
-    }
-
     [[nodiscard]] inline fonts_manager& require_fonts_manager() {
         auto* c = service_locator::instance().get_fonts_manager();
         ENFORCE(c != nullptr, "fonts_manager is not available; is the application ready?");

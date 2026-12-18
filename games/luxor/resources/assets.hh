@@ -19,7 +19,7 @@
 #include <luxor/resources/parser/cfg_parser.hh>
 #include <luxor/resources/parser/sl3_parser.hh>
 #include <luxor/resources/loader.hh>
-#include <neutrino/video/sprite.hh>
+#include <neutrino/video/image/image_bank.hh>
 #include <neutrino/audio/sound_effect.hh>
 #include <tiny_obj_loader.h>
 
@@ -55,13 +55,10 @@ namespace luxor::rc {
         [[nodiscard]] std::vector<uint8_t> read(std::string_view path) const;
         [[nodiscard]] std::unique_ptr<std::istream> open(std::string_view path) const;
 
-        // Sprites (cached neutrino::sprite_def)
-        [[nodiscard]] expected<neutrino::sprite_def, std::string> get_sprite(std::string_view path);
-        [[nodiscard]] const neutrino::sprite_def* find_sprite(std::string_view path);
+        // Sprites: a .spr file's pictures, cut from its sheet by its grid (cached, CPU only)
+        [[nodiscard]] expected<std::shared_ptr<const neutrino::image_bank>, std::string> get_sprite(std::string_view path);
+        [[nodiscard]] const neutrino::image_bank* find_sprite(std::string_view path);
         [[nodiscard]] bool has_sprite(std::string_view path) const;
-
-        // Sprite Set Handle (via active neutrino::get_sprite_cache())
-        [[nodiscard]] expected<neutrino::sprite_set_handle, std::string> acquire_sprite(std::string_view path);
 
         // Images / Surfaces
         [[nodiscard]] std::shared_ptr<const neutrino::image> get_image(std::string_view path);
@@ -130,7 +127,7 @@ namespace luxor::rc {
         static std::string normalize_key(std::string_view path);
 
         vfs m_vfs;
-        std::unordered_map<std::string, neutrino::sprite_def> m_sprites;
+        std::unordered_map<std::string, std::shared_ptr<neutrino::image_bank>> m_sprites;
         std::unordered_map<std::string, std::shared_ptr<neutrino::image>> m_images;
         std::unordered_map<std::string, font_file> m_fonts;
         std::unordered_map<std::string, depth_table> m_depths;

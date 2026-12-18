@@ -16,14 +16,6 @@ void level_info::clear() {
     animation_ticks = 0;
     hatch_ticks = -1;
     paddle_death_ticks = -1;
-    for (const auto& fx : effects) {
-        neutrino::unregister_sprite_state(fx.state);
-    }
-
-    for (const auto& cp : capsules) {
-        neutrino::unregister_sprite_state(cp.state);
-    }
-
     capsules.clear();
     effects.clear();
 }
@@ -43,10 +35,10 @@ void model::load_level() {
 
     auto& assets = rs::require_ke_assets();
 
-    // Playfield geometry (walls + paddle start) from the backdrop sprite sets. The backdrop
+    // Playfield geometry (walls + paddle start) from the backdrop sheets. The backdrop
     // pixels are the scene's concern; the domain keeps only the bounds and the paddle start.
     const rs::playfield_geometry geometry =
-        rs::compute_playfield_geometry(assets.board, assets.fill, assets.paddle);
+        rs::compute_playfield_geometry(*assets.board, *assets.fill, *assets.paddle);
     m_bounds = {geometry.left_margin, geometry.right_margin, geometry.top_margin, geometry.bottom_margin};
 
     reset_paddle();
@@ -79,7 +71,7 @@ void model::load_level() {
 
 void model::reset_paddle() {
     const auto& assets = rs::require_ke_assets();
-    const auto geometry = rs::compute_playfield_geometry(assets.board, assets.fill, assets.paddle);
+    const auto geometry = rs::compute_playfield_geometry(*assets.board, *assets.fill, *assets.paddle);
     m_paddle.size = rs::ke_paddle_default_size;
     m_score_shift = 0;
     m_paddle.shield = 0;
@@ -166,7 +158,7 @@ void model::set_paddle_dims_from_frame(std::size_t frame) {
     // The paddle's collider is sized from this frame, so a missing one used to fall back to a
     // 1x1 paddle: physically present, visually absent, and unplayable. A KE_RACK form the game
     // asks for must exist -- fail at the lookup instead.
-    const neutrino::rect r = assets.paddle.require_frame_rect(frame);
+    const neutrino::rect r = rs::frame_rect(*assets.paddle, frame);
     m_paddle.h = r.h;
     m_paddle.w = r.w;
 }

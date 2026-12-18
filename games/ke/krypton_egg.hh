@@ -31,7 +31,7 @@ class krypton_egg : public neutrino::application {
         void ready() override;
 
         // The counterpart to ready(): release the assets HERE, not by letting the member die in
-        // ~krypton_egg(). ke_assets owns a sprite_cache holding GPU textures, and ~krypton_egg() runs after the
+        // ~krypton_egg(). ke_assets owns atlases holding GPU textures, and ~krypton_egg() runs after the
         // base class has already taken the renderer down -- releasing them there frees texture
         // handles against a dead device. This hook runs while the renderer is still alive.
         void teardown() override;
@@ -42,7 +42,7 @@ class krypton_egg : public neutrino::application {
         rs::game_resources m_res;
         // Owned here for the whole run, published via set_ke_assets and injected into the
         // gameplay scene. Indirect so teardown() can release it at the right moment -- ke_assets
-        // is non-copyable/non-movable (it holds a live sprite_cache), so a by-value member could
+        // is non-copyable/non-movable (it is published by address), so a by-value member could
         // only be destroyed with the application itself, which is too late.
         std::unique_ptr <rs::ke_assets> m_assets;
         // The console (` toggles it, RM10's exit demo): made once the assets are published, which

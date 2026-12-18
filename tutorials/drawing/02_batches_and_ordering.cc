@@ -82,7 +82,7 @@ namespace {
     class batch_demo_scene final : public neutrino::base_scene {
     public:
         void on_enter() override {
-            m_set = neutrino::acquire_sprite(make_assets_def());
+            m_set = neutrino::build_sprite_set(make_assets_def());
 
             // Initialize 3 static obstacles (trees)
             m_trees = {
@@ -240,7 +240,7 @@ namespace {
             neutrino::draw_rect(neutrino::rect{16, 320, 420, 24}, neutrino::colors::light_gray);
         }
 
-        neutrino::sprite_set_handle m_set;
+        neutrino::sprite_set m_set;
         std::vector<neutrino::world_point> m_trees;
         std::vector<actor_entity> m_actors;
         neutrino::world_point m_spark_pos{340.0f, 180.0f};

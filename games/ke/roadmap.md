@@ -412,14 +412,13 @@ the unused part of the step. Visually tolerable today, so below Tiers 0–1.
 - Every `vec{v.x, v.y}` / `world_point{...}` repack in `mechanics.cc` except **one**:
   `bullet::velocity` is a plain struct field, so construction still crosses explicitly.
 
-`world_point` now appears in KE only at the drawing edge.
+`world_point` then appeared in KE only at the drawing edge; since RM2 step 4 it appears
+nowhere, as the play scene rounds a `world_pos` to a pixel itself.
 
 ### Still open
 
 - **Retiring the untyped forms.** The `vec` overloads stay public while the engine's own tests
   and any non-KE consumer use them. Nothing forces the order; convert, then delete.
-- **`sprite_batch`** still draws in `world_point`. That is the deliberate boundary today
-  (`to_world_point` at the call), not an oversight — typing the renderer is its own change.
 
 ### Original design guidance
 
@@ -582,10 +581,10 @@ and only coincided with one because KE has no camera.
 `findings.md` is honest that some friction is KE not using facilities Neutrino
 already ships. Worth a KE-side cleanup independent of the roadmap above:
 
-- **Sprites and instances replace the hand registration.** KE hand-registers
-  animations and stores raw `sprite_state_id` in its model (`sprites.cc:65`,
-  `model.hh:58`). RM2 step 4 (`docs/sprite_layer_plan.md`) moves them to `sprite`
-  objects and `sprite_instance` values, which need no unregistering.
+- **Sprites and instances replaced the hand registration.** KE hand-registered
+  animations and stored raw `sprite_state_id` in its model. RM2 step 4
+  (`docs/sprite_layer_plan.md`) moved them to `sprite` objects and `sprite_instance`
+  values, which need no unregistering.
 - **Constructor injection** already resolves the asset publish/clear fragility (#12)
   without any engine change.
 

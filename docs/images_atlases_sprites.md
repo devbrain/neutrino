@@ -58,7 +58,7 @@ The sprite half of the diagram is redone in RM2 ([`sprite_layer_plan.md`](sprite
 the path from upload to screen still goes through `sprite_sheet` / `sprite_visual` /
 `sprite_animation` / `sprite_state`, with two front doors that build it for you:
 
-- **Sprites**: `sprite_def` → `build_sprite_set` → `sprite_set`, cached by `sprite_cache`.
+- **Sprites**: `sprite_def` → `build_sprite_set` → `sprite_set`.
 - **Tiles**: `world_tileset` → `build_bundle` → `tileset_bundle`, cached by
   `resource_cache`.
 
@@ -307,17 +307,16 @@ game's id).
 `create_sprite_state`, `switch_sprite_animation` (keeps elapsed time if already playing),
 `restart_sprite_animation` (always from zero), `sprite_state_finished`.
 
-### 3.7 The sprite asset path — `sprite_def.hh`, `sprite_def_builder.hh`, `sprite_set.hh`, `sprite_cache.hh` (current; deleted in RM2)
+### 3.7 The sprite asset path — `sprite_def.hh`, `sprite_def_builder.hh`, `sprite_set.hh` (current; deleted in RM2)
 
 | Name | What |
 |---|---|
-| `sprite_def` | Pure description: a `world_image` source + optional `sprite_grid` + named `sprite_visual_def`s + `sprite_clip_def`s. Hashable (`key_for`). |
+| `sprite_def` | Pure description: a `world_image` source + optional `sprite_grid` + named `sprite_visual_def`s + `sprite_clip_def`s. |
 | `sprite_grid` | Uniform slicing into visuals named `"0".."N-1"`, with an origin rule. |
 | `sprite_visual_def` | Name + source rect + pivot (+ trim). |
 | `sprite_clip_def` / `sprite_frame_def` | Named animation / one timed step referencing a visual by name. |
 | `sprite_def_builder` | Fluent authoring; also `from_aseprite_json`. |
 | `build_sprite_set(def)` → `sprite_set` | Uploads the image, makes one sheet, registers one animation per clip. Lookups by name or index. |
-| `sprite_cache` / `sprite_set_handle` | Content-keyed, refcounted cache; RAII lease. |
 
 ### 3.8 The tile path — `video/world/tileset_bundle.hh`, `resource_cache.hh`
 
@@ -338,8 +337,8 @@ releases them in dependency order: **states → animations → sheets → textur
 
 | I have… | Use |
 |---|---|
-| One PNG with a uniform grid of sprites | `sprite_def_builder().from_file(…).with_grid(…)` → `acquire_sprite` |
-| A PNG + Aseprite JSON | `sprite_def_builder::from_aseprite_json(…)` → `acquire_sprite` |
+| One PNG with a uniform grid of sprites | `sprite_def_builder().from_file(…).with_grid(…)` → `build_sprite_set` |
+| A PNG + Aseprite JSON | `sprite_def_builder::from_aseprite_json(…)` → `build_sprite_set` |
 | One image to draw as it is (a title picture, a backdrop) | `load_picture` → `draw_picture` |
 | A custom file with one picture | a parser using `image_builder` → `image` → `from_surface` in a `sprite_def` |
 | A custom file with many pictures | an `image_bank_decoder` → `load_atlas` → `register_sprite_sheet` per page; pivots from the decoder's side table |
@@ -402,6 +401,7 @@ Status: **done** = in the working tree, **planned** = agreed, not yet applied,
 | `register_atlas(const image_atlas_old&, format)` → id | `register_atlas(image_atlas&&, format)`: consumes the atlas, keeps textures + placements under its id | done (uncommitted) |
 | public `register_atlas` / `unregister_atlas`, `picture_size`, `load_picture` → `atlas_address` | `atlas::create` → `atlas` (an owner), the two calls internal; `get_picture_properties`; `load_picture` → `atlas` | done (RM2 step 1) |
 | `sprite_instance` (a state and a lease on its set, from `sprite_set_handle::spawn`) | `sprite_instance{sprite_id, start}`: a copyable value the game advances | done (RM2 step 3) |
+| `sprite_cache`, `sprite_set_handle`, `acquire_sprite`, `key_for(sprite_def)` | deleted: an atlas and the sprites over it are owners, held by the game | done (RM2 step 4) |
 | `gpu_texture_atlas {texture, format, width, height}` | `gpu_texture_atlas {page textures, placements}`; `texture_registry::get(atlas, picture_idx)` → `{texture, rect}` | done (uncommitted) |
 | `image_atlas::find_by_id` → `optional<size_t>` | → `optional<atlas_address>` | done |
 | `video/sprite/detail/id_strong_type.hh` | `neutrino/detail/id_strong_type.hh` (atlas sits below sprite); `operator<<` for every id | done (uncommitted) |
@@ -409,7 +409,7 @@ Status: **done** = in the working tree, **planned** = agreed, not yet applied,
 | `atlas_sink`, `frame_info`, `frame_format`, `atlas_layout`, `decode_image_atlas` (draft in `image_loader.hh`) | removed | planned |
 | sdlpp `surface`: no colour key | `set_color_key` / `color_key` | planned |
 | `load_aseprite_atlas`, `sprite/atlas_loader.hh` | `load_aseprite_sprite_def`, `sprite/aseprite_loader.hh` | proposed |
-| `sprite_set::frame_rect`, `require_frame_rect` (and on `sprite_set_handle`) | `visual_rect`, `require_visual_rect` — it is a visual's rect, not an animation frame | proposed |
+| `sprite_set::frame_rect`, `require_frame_rect` | `visual_rect`, `require_visual_rect` — it is a visual's rect, not an animation frame | proposed |
 | `sprite.hh` "Vocabulary" section | rewritten to match this document | planned |
 
 ---
@@ -422,10 +422,7 @@ Status: **done** = in the working tree, **planned** = agreed, not yet applied,
 2. **`world_image`** is a *source descriptor* (disk / memory / surface + declared size +
    colour key), not pixels. It lives in `world/` and is shared by sprites. Rename to
    `image_source`, or leave it as world vocabulary?
-3. **Tile vs sprite cache naming.** `resource_cache` / `bundle_handle` / `tileset_bundle`
-   vs `sprite_cache` / `sprite_set_handle` / `sprite_set`. `tile_cache` /
-   `tileset_handle` would make the parallel obvious; low priority.
-4. **Do the onyx decoder types stay in `image_loader.hh`?** Moving `image_decoder`,
+3. **Do the onyx decoder types stay in `image_loader.hh`?** Moving `image_decoder`,
    `image_sink`, `image_decode_result` and `register_image_decoder` to a separate
    `video/codec.hh` would leave `image_loader.hh` as `load_image`, `image_bank_decoder`,
    `load_atlas`.

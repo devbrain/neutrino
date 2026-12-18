@@ -63,7 +63,7 @@ namespace {
     class camera_parallax_scene final : public neutrino::base_scene {
     public:
         void on_enter() override {
-            m_set = neutrino::acquire_sprite(make_assets_def());
+            m_set = neutrino::build_sprite_set(make_assets_def());
 
             m_cam.target = {320.0f, 180.0f};
             m_cam.zoom = 1.0f;
@@ -196,7 +196,7 @@ namespace {
             neutrino::draw_rect(neutrino::rect{20, 18, 60, 12}, neutrino::colors::light_gray);
         }
 
-        neutrino::sprite_set_handle m_set;
+        neutrino::sprite_set m_set;
         neutrino::camera m_cam;
         neutrino::world_point m_player_pos{320.0f, 260.0f};
 

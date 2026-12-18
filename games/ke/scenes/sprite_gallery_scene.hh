@@ -10,6 +10,7 @@
 
 #include <neutrino/neutrino.hh>
 #include <neutrino/video/text/font.hh>
+#include <ke/assets/sprites.hh>
 #include <ke/resources/resources.hh>
 #include <ke/format/archive.hh>
 
@@ -23,14 +24,13 @@ class sprite_gallery_scene : public neutrino::base_scene {
 
     private:
         const rs::game_resources& m_res;
-        // The uploaded sheets. Declared before m_bundle, so they go after the sprite sheets
-        // over them.
-        std::vector <neutrino::atlas> m_atlases;
-        // Owns the sprite resources this scene registers (sheets, animations, states) and
-        // tears them down in dependency order when the scene is destroyed.
-        neutrino::render_bundle m_bundle;
-        std::optional <neutrino::font> m_font; // made in on_enter()
-        std::vector <neutrino::sprite_state_id> m_bonus; // one per bonus (0..27)
-        std::vector <neutrino::sprite_state_id> m_enemy; // one per enemy (0..7)
+        // The uploaded sheets, declared before the sprites over their pictures, so they go
+        // after them.
+        std::optional <rs::ke_sheet> m_spell;
+        std::optional <rs::ke_sheet> m_nmy;
+        std::vector <neutrino::sprite> m_sprites;           // the bonuses', then the enemies'
+        std::optional <neutrino::font> m_font;              // made in on_enter()
+        std::vector <neutrino::sprite_instance> m_bonus;    // one per bonus (0..27)
+        std::vector <neutrino::sprite_instance> m_enemy;    // one per enemy (0..7)
         bool m_ready = false;
 };

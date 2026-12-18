@@ -406,7 +406,6 @@ existing assets, identifiers, registries, animation clocks, and resource owners.
 | Editable CPU image | `sdlpp::surface`, loaded through [`load_image()`](../include/neutrino/video/image/image_loader.hh) or generated in memory; [`image_atlas`](../include/neutrino/video/atlas/image_atlas.hh) adds frame metadata when needed. |
 | Define a single image, sheet, or animation | [`sprite_def_builder`](../include/neutrino/video/sprite/sprite_def_builder.hh), including `from_surface()` for generated images. |
 | Upload and resolve named frames/clips | [`sprite_set`](../include/neutrino/video/sprite/sprite_set.hh), `build_sprite_set()`, and the existing atlas/sheet registries. |
-| Share uploaded assets | [`acquire_sprite()` and `sprite_set_handle`](../include/neutrino/video/sprite/sprite_cache.hh). |
 | Refer to what should be drawn | `sprite_visual_ref` for a static frame; `sprite_state_id` for a fixed or animated runtime state. |
 | Apply scale, flips, and rotation | [`sprite_draw_params` and `draw_sprite()`](../include/neutrino/video/sprite/draw_sprite.hh). |
 | Queue overlays | A screen-space [`sprite_batch`](../include/neutrino/video/world/sprite_batch.hh), with equal layer/depth values for insertion order. |
@@ -420,14 +419,12 @@ an already-uploaded sprite. Source pixels need only remain available for the
 build/upload operation, unless the caller also wants to edit or sample them later.
 
 The current `sprite_batch` stores borrowed identifiers. Keep the owning
-`sprite_set` or `sprite_set_handle` alive until the batch is
-flushed or discarded. A copied set lease keeps its assets resident, but does not
-keep an independently destroyed runtime state alive. Helpers that promise to
-retain queued assets must retain existing leases explicitly. Raw-ID overloads
+`sprite_set` alive until the batch is flushed or discarded. Helpers that promise
+to retain queued assets must hold their owners explicitly. Raw-ID overloads
 retain the caller's ownership obligation.
 
 Discard the batch before releasing its owners during shutdown. The adapter
-releases its font assets, retained leases, and other device resources from
+releases its font assets, sprite sets, and other device resources from
 [`application::teardown()`](../include/neutrino/application.hh), while the shared
 services are still available. User-owned resources follow the existing Neutrino
 ownership rules; the facade must not imply that batching an ID transfers ownership.
@@ -435,10 +432,10 @@ ownership rules; the facade must not imply that batching an ID transfers ownersh
 Extend shared components only where the examples need missing behavior:
 
 - The public atlas API currently has registration/removal but no pixel-update
-  operation. Add an explicit update there if needed, with format, dimensions,
-  and cache-sharing rules. Keep cached assets immutable; rebuild/reacquire a changed
-  definition, or use a separately owned mutable resource. Never silently edit an
-  atlas shared by unrelated cache users.
+  operation. Add an explicit update there if needed, with format and dimensions
+  rules. Keep uploaded assets immutable; rebuild a changed definition, or use a
+  separately owned mutable resource. Never silently edit an atlas whose pictures
+  other owners draw.
 - `sprite_draw_params` currently supports uniform scale, flips, and rotation.
   Add tint or further transforms to the shared renderer when required. The initial
   overlay API inherits existing transform and pixel-rounding behavior.
@@ -611,7 +608,7 @@ examples/playground/
 3. Add the persistent canvas, primitives, CPU font, and starfield.
 4. Add CPU image blits and Game of Life; verify pixel persistence and clipping.
 5. Add the raycaster and measure the per-pixel path before optimizing it.
-6. Integrate existing sprite sets, cache leases, sprites and instances, and
+6. Integrate existing sprite sets, sprites and instances, and
    screen-space batching; add overlay text and the sprite/HUD program. Put any
    needed pixel-update or tint support in the shared sprite subsystem.
 
@@ -808,17 +805,17 @@ on the tested machine without imposing an unsupported universal FPS target.
 ### 6.4 Sprite and HUD: CPU/GPU ordering and resource lifetime
 
 **Rationale.** This validates the composition of persistent pixels with Neutrino's
-existing sprite rendering. It exercises generated assets, sprite-cache leases,
+existing sprite rendering. It exercises generated assets, sprite-set lifetime,
 alpha blending, batching, and text without introducing another resource system.
 
 **Implementation direction:**
 
 1. Use a 320x240 canvas at 3x scale. Generate a small RGBA image with transparent
    corners and a partially transparent border. In `on_create()`, build a one-frame
-   definition with `sprite_def_builder::from_surface()` and acquire it through
-   `acquire_sprite()`. Keep the CPU image for editing and its `sprite_set_handle`
-   lease for drawing; use an independent surface snapshot when authoring the
-   definition so later pixel edits cannot mutate cached source data.
+   definition with `sprite_def_builder::from_surface()` and build it with
+   `build_sprite_set()`. Keep the CPU image for editing and the `sprite_set` for
+   drawing; use an independent surface snapshot when authoring the definition so
+   later pixel edits cannot mutate the set's source data.
 2. Draw a CPU background and one image copy with `draw_image()`. Queue two
    overlapping `sprite_visual_ref` values into the screen-space batch using
    adjustable positions and uniform scale. Give them equal layer/depth values to
@@ -827,17 +824,17 @@ alpha blending, batching, and text without introducing another resource system.
    belongs to the canvas stage. Queue `draw_overlay_string()` last for the HUD.
    Pass a locally formatted string to verify that glyph submission never borrows
    expired text storage.
-4. E edits the CPU image and redraws its canvas copy; U rebuilds/reacquires a
+4. E edits the CPU image and redraws its canvas copy; U rebuilds a
    definition from the edited pixels and refreshes the stored visual references.
-   Before U, the uploaded sprite must remain unchanged. Keep the old lease alive
+   Before U, the uploaded sprite must remain unchanged. Keep the old set alive
    through any pending draws that reference it. A later variant may exercise the
    shared mutable-atlas update API after it exists. Arrow keys move the sprite;
    plus/minus changes its scale within positive limits. Show a cursor marker only
    while the snapshot reports the pointer over the window and inside the canvas.
 5. Let a toggle omit one sprite's batch entry: it must vanish immediately while
    the CPU background remains. Keep owners alive through submission and flush;
-   discard pending entries before releasing resources on shutdown. Use the existing
-   cache lease lifetime rules described in section 3.2.
+   discard pending entries before releasing resources on shutdown. Use the
+   lifetime rules described in section 3.2.
 6. Keep generated assets as the default. Optionally accept an image path through
    the existing image/definition loaders. An invalid path should produce a readable
    error and clean shutdown, without making assets necessary to run.
@@ -867,9 +864,9 @@ optional and does not add an external-asset requirement.
 edges blend correctly; editing CPU pixels changes the uploaded image only after
 an explicit rebuild/upload. Window resizing and letterbox input remain correct.
 Lifetime checks should release source pixels after building a set, replace a set
-while retaining its old lease through pending draws, discard a frame before
+while keeping the old one alive through pending draws, discard a frame before
 releasing its owners, and fail `on_create()` after acquiring sprite resources.
-Exercise any helper's explicit lease retention separately; a bare batch ID does
+Exercise any helper's explicit owner retention separately; a bare batch ID does
 not extend resource lifetime. No path may leave a dangling resource or touch the
 renderer after teardown.
 
@@ -887,10 +884,10 @@ not a one-to-one translation of the frame callback into a scene callback.
 - Preserve a pixel-based effect by keeping its CPU canvas and upload path, or
   deliberately replace it with the engine's GPU drawing/sprite APIs. CPU canvas
   calls are not direct wrappers over [`neutrino::draw_*`](../include/neutrino/video/painter.hh).
-- Keep the same Neutrino sprite definitions, cache leases, sprites and instances.
+- Keep the same Neutrino sprite definitions, sprite sets, sprites and instances.
   Within one running application they use the same services. When moving to a new
-  application lifetime, reacquire uploaded resources from its cache; identifiers
-  and leases from the previous run must not be reused. Keep algorithm and source
+  application lifetime, upload the resources again; identifiers and owners from
+  the previous run must not be reused. Keep algorithm and source
   image data independent of the runtime resources.
 - Keep the migrated Neutrino mesh/effect and motion-sequence components when moving
   to scenes. Their implementations and data contracts are shared; change only the

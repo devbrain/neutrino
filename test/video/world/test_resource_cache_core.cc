@@ -53,42 +53,19 @@ TEST_SUITE("neutrino::video resource_cache_core") {
         CHECK(destroyed == 0);                       // cold != torn down
     }
 
-    TEST_CASE("a lease copy retains the entry; the last drop releases it") {
-        resource_cache_core <fake_bundle> core(4);
-        int destroyed = 0;
-        auto build = [&] { return fake_bundle{&destroyed}; };
-
-        // The (core, handle) ctor adopts acquire's refcount; copying retains a second.
-        resource_lease <fake_bundle> outer(core, core.acquire(key(1), build));
-        CHECK(core.resident_count() == 1);
-        {
-            resource_lease <fake_bundle> inner = outer; // copy -> retain (refcount 2)
-            CHECK(inner.valid());
-        }                                                // inner drops -> release (refcount 1)
-        CHECK(core.cold_count() == 0);                   // outer still holds it: not cold
-
-        // A move transfers the lease without touching the refcount.
-        resource_lease <fake_bundle> moved = std::move(outer);
-        CHECK(core.cold_count() == 0);
-        CHECK(moved.valid());
-    }
-
-    TEST_CASE("dropping the last lease cools the entry; overflowing the cold pool evicts LRU") {
+    TEST_CASE("releasing the last handle cools the entry; overflowing the cold pool evicts LRU") {
         resource_cache_core <fake_bundle> core(1); // cold budget of one
         int destroyed = 0;
         auto build = [&] { return fake_bundle{&destroyed}; };
 
-        {
-            resource_lease <fake_bundle> a(core, core.acquire(key(1), build));
-        } // a drops -> refcount 0 -> cold (budget 1, fits)
+        core.release(core.acquire(key(1), build)); // refcount 0 -> cold (budget 1, fits)
         CHECK(core.cold_count() == 1);
         CHECK(destroyed == 0);
 
         // A second distinct entry going cold overflows the budget-1 pool and evicts the LRU.
-        {
-            resource_lease <fake_bundle> b(core, core.acquire(key(2), build));
-            CHECK(core.resident_count() == 2);
-        }
+        const auto b = core.acquire(key(2), build);
+        CHECK(core.resident_count() == 2);
+        core.release(b);
         CHECK(core.cold_count() == 1);      // only the newest cold entry remains
         CHECK(core.resident_count() == 1);  // the LRU entry was torn down
         CHECK(destroyed == 1);              // ...and its bundle destructed exactly once

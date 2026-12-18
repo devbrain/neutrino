@@ -15,8 +15,8 @@
 // Positions and velocities are the STRONG gameplay types (neutrino::world_pos /
 // neutrino::world_velocity), not bare float pairs. That is what stops a position being handed
 // where a rate belongs -- the mismatch behind the paddle freeze -- and it makes the integration
-// steps read as physics: `pos += vel * dt`. The untyped neutrino::world_point survives only at
-// the drawing edge (to_world_point, in the scene).
+// steps read as physics: `pos += vel * dt`. The scene rounds a position to a pixel only where
+// it draws (to_pixel, in play_game_scene.cc).
 
 struct paddle_info {
     int x; // resolved left-edge position, written back from the physics each tick
@@ -62,14 +62,14 @@ struct ball_state {
 
 struct hit_effect {
     neutrino::world_pos pos; // impact point
-    neutrino::sprite_state_id state;
+    neutrino::sprite_instance anim; // the sparks, played once
 };
 
 struct capsule {
     rs::bonus bonus;
     int mag{};
     neutrino::world_pos pos;
-    neutrino::sprite_state_id state;
+    neutrino::sprite_instance anim; // the falling capsule, looped
     int w{};
     int h{};
     bool active{false};

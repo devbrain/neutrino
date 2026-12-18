@@ -2860,16 +2860,27 @@ its own, each with an independent review:
    - switching by assignment;
    - copies;
    - a dead sprite id fails.
-4. *KE and Luxor:*
-   - KE's sets become atlases, with its sprite offsets as pivots;
-   - its effects and capsules become instances, and its frames picked from state are drawn
-     at a frame index;
-   - its play scene keeps its playfield and HUD as layers, the other bands as call order, and
-     its one y-interleaving as a local sort;
-   - Luxor's loader builds sprites.
+4. *KE and Luxor.* *Done 2026-12-18*, with four choices the user made that day (R62):
+   - each KE sheet is an atlas and a sprite of all its pictures, the enemies' held by their
+     BOB offsets; a frame KE picks from state is that sprite drawn at a frame index; the
+     sparks and the capsules are sprites the game plays as instances, in its tick
+     (`games/ke/assets/sprites.hh`);
+   - the play scene keeps its backdrop and sprite layers, draws its bands in order, and sorts
+     every band by y, stably, as `sprite_batch` did, so overlapping sprites stack as before;
+   - Luxor's loader cuts a classic `.spr` sheet into pictures on the CPU (an `image_bank`),
+     since a `.spr` file holds no timing and Luxor draws no sprites yet;
+   - KE's sprite gallery moves too, so KE uses nothing of the old layer.
 
-   It deletes `sprite_cache`, `sprite_set_handle`, and what else only they used. KE's frames
-   stay identical (the risk in sprite_layer_plan.md §4).
+   It deletes `sprite_cache`, `sprite_set_handle`, `acquire_sprite`, the cache's
+   `service_locator` slot and `key_for(const sprite_def&)`, with their tests. The cache's
+   other users move with it: three tests build a `sprite_set` instead, and drawing tutorials
+   02 and 03 hold one until step 5 ports them. At the user's word it also deletes
+   `resource_lease` and `resource_cache_core::retain`, which nothing used once the cache
+   went; the tile cache keeps its plain handles. Every frame of every KE sheet, drawn both
+   ways, is the same, and so is the game played at a fixed tick, where no spark or capsule
+   is mid-animation. Tests (`games/ke/tests/test_sheets.cc`): KE's sheets against the BOB
+   data; the sparks' and capsules' pictures and timing; a spark going on the tick it has
+   played. Luxor's: cells wider than tall, and a GVF file refused.
 5. *The camera* (S18):
    - `video/painter/camera.hh`;
    - the camera in painter state;
@@ -3240,8 +3251,7 @@ pixel-identically.
   `cpu_images` copy cannot be made. Tests: 26 cases now.
 
 *Not covered:* tutorial 04's two baked target textures have no restorers, the render example's
-atlas and luxor's sprite atlases no producers; a reset ends them (none comes on Linux with
-OpenGL).
+atlas no producer; a reset ends them (none comes on Linux with OpenGL).
 
 ### RM7 — Text
 

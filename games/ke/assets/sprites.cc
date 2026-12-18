@@ -4,9 +4,8 @@
 
 #include <ke/assets/sprites.hh>
 
-#include <memory>
+#include <cmath>
 #include <ostream>
-#include <string>
 #include <utility>
 
 #include <failsafe/enforce.hh>
@@ -19,115 +18,84 @@ namespace rs {
         return os << bonus_name(b);
     }
 
-    neutrino::sprite_def to_sprite_def(const tile_sheet_def& sheet, bool top_left_origin) {
-        auto dup = sheet.image.duplicate();
-        ENFORCE(dup.has_value(), "failed to duplicate sheet surface");
-        auto shared = std::make_shared <const neutrino::image>(std::move(*dup));
-
-        neutrino::sprite_def def;
-        neutrino::world_image img;
-        img.source = neutrino::image_from_surface{shared, std::nullopt};
-        img.width = static_cast <unsigned>(shared->width());
-        img.height = static_cast <unsigned>(shared->height());
-        def.image = std::move(img);
-
-        def.visuals.reserve(sheet.source_rects.size());
-        for (std::size_t i = 0; i < sheet.source_rects.size(); ++i) {
-            neutrino::sprite_visual_def v;
-            v.name = std::to_string(i);
-            v.src = sheet.source_rects[i];
-            // top_left_origin pins the pivot to (0,0) so a sprite lines up with the physics
-            // coordinate it is drawn at. Otherwise retain the raw BOB offset here;
-            // actor sets such as enemies convert it to Neutrino's pivot below.
-            v.origin = top_left_origin || i >= sheet.origins.size()
-                           ? neutrino::point{0, 0}
-                           : sheet.origins[i];
-            def.visuals.push_back(std::move(v));
+    ke_sheet make_ke_sheet(const tile_sheet_def& sheet, bool bob_offsets) {
+        // One picture per frame rect, in order, so picture i is BOB block i.
+        neutrino::image_bank bank = neutrino::slice_image(sheet.image, sheet.source_rects);
+        if (bob_offsets) {
+            // BOB stores an offset ADDED to an actor's anchor; a pivot is SUBTRACTED from the
+            // position drawn at, so the pivot is the offset's negation. A frame with no offset
+            // keeps the top-left.
+            for (std::size_t i = 0; i < bank.entries.size() && i < sheet.origins.size(); ++i) {
+                const neutrino::point o = sheet.origins[i];
+                bank.entries[i].pivot = neutrino::anchor::pixel(static_cast <float>(-o.x), static_cast <float>(-o.y));
+            }
         }
-        return def;
+        const std::size_t count = bank.entries.size();
+        ENFORCE(count > 0, "ke: a BOB sheet with no frames");
+        neutrino::atlas pictures = neutrino::atlas::create(neutrino::build_atlas(std::move(bank)),
+                                                           neutrino::atlas_texture_format::rgba);
+        neutrino::sprite frames = neutrino::sprite::create(pictures.address(0), count, ke_tick{1},
+                                                           neutrino::sprite_loop::loop);
+        return ke_sheet{std::move(pictures), std::move(frames)};
+    }
+
+    std::size_t frame_count(const ke_sheet& sheet) {
+        return neutrino::get_sprite_properties(sheet.frames).frame_count;
+    }
+
+    neutrino::rect frame_rect(const ke_sheet& sheet, std::size_t i) {
+        return neutrino::get_sprite_frame_properties(sheet.frames, i).rect;
+    }
+
+    neutrino::rect frame_bounds(const ke_sheet& sheet, std::size_t i) {
+        const neutrino::sprite_frame_properties f = neutrino::get_sprite_frame_properties(sheet.frames, i);
+        return {static_cast <int>(std::lround(-f.pivot.x)), static_cast <int>(std::lround(-f.pivot.y)),
+                f.rect.w, f.rect.h};
+    }
+
+    neutrino::sprite make_ke_sprite(const ke_sheet& sheet, const ke_anim& anim, neutrino::sprite_loop loop) {
+        // The blocks are KE's own, from ke.exe: one the sheet lacks means the archive does not
+        // match the game, and address() refuses it, naming the picture.
+        neutrino::sprite_builder b;
+        for (const std::uint8_t block : anim) {
+            b.frame(sheet.pictures.address(block), anim.frame_duration());
+        }
+        b.loop(loop);
+        return std::move(b).build();
     }
 
     namespace {
-        // Build a leased set from a named BOB sheet. The set's visuals are named "0".."N-1"
-        // (frame index); callers resolve them via ke_paddle_frame / ke_ball_frame. The
-        // source def is transient -- the built set answers its own frame geometry, so
-        // nothing keeps the def alive past the acquire.
-        void define_set(const game_resources& gr, const char* sheet_name,
-                        neutrino::sprite_set_handle& set, bool top_left_origin = false) {
+        // Upload the named BOB sheet.
+        [[nodiscard]] ke_sheet define_sheet(const game_resources& gr, const char* sheet_name, bool bob_offsets = false) {
             const auto it = gr.tile_sheets.find(sheet_name);
-            ENFORCE(it != gr.tile_sheets.end(), "ke: no", sheet_name, "sheet -- set undefined");
-
-            ke_assets& a = require_ke_assets();
-            const neutrino::sprite_def def = to_sprite_def(it->second, top_left_origin);
-            set = a.cache.acquire(def);
-        }
-
-        neutrino::sprite_animation_id register_ke_anim(const ke_anim& a, const neutrino::sprite_set_handle& set,
-                                                       bool loop) {
-            std::vector <neutrino::sprite_animation_frame> frames;
-            frames.reserve(a.count);
-            const neutrino::sprite_animation_duration per{static_cast<float>(a.ticks) * 1000.0f / 70.0f}; // 70 Hz -> ms
-            for (std::size_t i = 0; i < a.count; ++i) {
-                neutrino::sprite_appearance app{};
-                // The frame indices are hard-coded from ke.exe, so a sheet that lacks one means the
-                // archive does not match the game -- a configuration invariant. require_visual
-                // reports which block is missing; the old `*set.visual(...)` dereferenced an empty
-                // optional (undefined behaviour) on any alternate or truncated RSC.
-                app.visual = set.require_visual(a.frames[i]);
-                frames.push_back({app, per});
-            }
-            return neutrino::register_sprite_animation(neutrino::sprite_animation{std::move(frames), loop});
+            ENFORCE(it != gr.tile_sheets.end(), "ke: no", sheet_name, "sheet in the archive");
+            return make_ke_sheet(it->second, bob_offsets);
         }
     } // namespace
 
     void define_sprites(const game_resources& gr) {
         ke_assets& a = require_ke_assets();
 
-        // These sets place by top-left (pivot (0,0)) so a sprite lines up with the physics
-        // coordinate the game draws it at: the paddle/brick collider top-left, or -- via the
-        // centred draw in play_game_scene -- the ball collider centre. Keeping the BOB
-        // per-frame offset as the pivot would shift each sprite off its body and the walls.
-        define_set(gr, "ke_rack", a.paddle, /*top_left=*/true);
-        define_set(gr, "ke_brick", a.bricks, /*top_left=*/true);
-        define_set(gr, "ke_spell", a.balls, /*top_left=*/true);
-        define_set(gr, "ke_bord", a.board, /*top_left=*/true);
-        define_set(gr, "ke_fill", a.fill, /*top_left=*/true);
-        define_set(gr, "ke_digit", a.digits, /*top_left=*/true);
+        // These sheets place by top-left so a sprite lines up with the physics coordinate the
+        // game draws it at: the paddle/brick collider top-left, or -- via the centred draw in
+        // play_game_scene -- the ball collider centre. Keeping the BOB per-frame offset as the
+        // pivot would shift each sprite off its body and the walls.
+        a.paddle.emplace(define_sheet(gr, "ke_rack"));
+        a.bricks.emplace(define_sheet(gr, "ke_brick"));
+        a.balls.emplace(define_sheet(gr, "ke_spell"));
+        a.board.emplace(define_sheet(gr, "ke_bord"));
+        a.fill.emplace(define_sheet(gr, "ke_fill"));
+        a.digits.emplace(define_sheet(gr, "ke_digit"));
+        // The enemies keep their BOB anchors as the demon changes shape.
+        a.enemies.emplace(define_sheet(gr, "ke_nmy", /*bob_offsets=*/true));
 
-        // BOB stores an offset ADDED to an actor's anchor. Neutrino stores a pivot
-        // SUBTRACTED from it. Preserve that anchor as the demon changes shape.
-        auto enemy_def = to_sprite_def(gr.tile_sheets.at("ke_nmy"));
-        for (auto& visual : enemy_def.visuals) {
-            visual.origin = {-visual.origin.x, -visual.origin.y};
+        a.hit_wall.emplace(make_ke_sprite(*a.balls, rs::hit_wall_anim, neutrino::sprite_loop::once));
+        a.hit_brick.emplace(make_ke_sprite(*a.balls, rs::hit_brick_anim, neutrino::sprite_loop::once));
+
+        a.capsules.clear();
+        a.capsules.reserve(rs::ke_spell_capsule_anim.size());
+        for (const ke_anim& anim : rs::ke_spell_capsule_anim) {
+            a.capsules.push_back(make_ke_sprite(*a.balls, anim, neutrino::sprite_loop::loop));
         }
-        a.enemies = a.cache.acquire(enemy_def);
-
-        a.hit_wall_anim_id = register_ke_anim(rs::hit_wall_anim, a.balls, /*loop=*/ false);
-        a.hit_brick_anim_id = register_ke_anim(rs::hit_brick_anim, a.balls, /*loop=*/ false);
-
-        for (int i = 0; i < 28; i++) {
-            a.capsule_anim_id[i] = register_ke_anim(rs::ke_spell_capsule_anim[i], a.balls, /*loop=*/true);
-        }
-    }
-
-    void release_sprites() {
-        ke_assets& a = require_ke_assets();
-
-        // Invalidate as we go: teardown paths run once, but a double release would otherwise
-        // unregister an id the manager has already recycled.
-        const auto drop = [](neutrino::sprite_animation_id& id) {
-            if (id.valid()) {
-                neutrino::unregister_sprite_animation(id);
-                id = {};
-            }
-        };
-
-        drop(a.hit_wall_anim_id);
-        drop(a.hit_brick_anim_id);
-        for (neutrino::sprite_animation_id& id : a.capsule_anim_id) {
-            drop(id);
-        }
-        // The sets themselves are released with the ke_assets storage -- now unreferenced, so
-        // the sheets can actually be unregistered.
     }
 }

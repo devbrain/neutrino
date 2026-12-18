@@ -13,7 +13,7 @@ keep them there (2026-12-04).
 | `atlas/` | Pictures packed into pages, their addresses, their upload | `atlas_id`, `image_atlas`, `atlas` (`atlas::create`, `get_picture_properties`), `picture_loader` (`load_picture`: one image to an `atlas`) |
 | `painter/` | The painter: its state, the draw calls, a scene's layers and compositor | `painter_state`, `primitives`, `draw_texture`, `draw_picture`, `layer_id`, `layer_ops`, `layer_settings`, `layer_style`, `composition` |
 | `text/` | Fonts, glyph atlases, text layout | `font`, `glyph_atlas`, `glyph_mapping`, `text_layout` |
-| `sprite/` | The sprite layer (to be redesigned, P3.7), and `draw_sprite` | `sprite_*`, `draw_sprite`, `atlas_loader`; for now also the asset-cache pieces sprite and world share: `image_identity`, `render_bundle` |
+| `sprite/` | The sprite layer (to be redesigned, P3.7), and `draw_sprite` | `sprite_*`, `draw_sprite`, `atlas_loader`; for now also `image_identity` (the tile cache's) and `render_bundle` |
 | `world/` | Tile-world rendering | `camera`, `sprite_batch`, `world_renderer`, `world_compositor`, `render_layer`, `texture_layer`, `tileset_bundle`, `resource_cache` |
 
 `geometry_types.hh` (`point`, `rect`, `dim`, `insets`, the world types) sits beside

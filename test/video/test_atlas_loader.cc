@@ -1,7 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <neutrino/video/sprite/atlas_loader.hh>
-#include <neutrino/video/sprite/sprite_cache.hh>
+#include <neutrino/video/sprite/sprite_set.hh>
 #include <neutrino/video/sprite/sprite_def.hh>
 
 #include "test_application.hh"
@@ -75,16 +75,14 @@ TEST_SUITE("neutrino::video atlas_loader") {
         CHECK(def.clips[1].frames[0].visual == "3");
     }
 
-    TEST_CASE("a loaded atlas builds through the cache with no hand code") {
+    TEST_CASE("a loaded atlas builds with no hand code") {
         neutrino::test::test_application app("atlas_loader build");
-        sprite_cache cache;
 
         // Export -> def -> (swap the disk image for a self-contained generated one) -> build.
         sprite_def def = load_aseprite_atlas(aseprite_json);
         def.image = bmp_image(32, 32);
 
-        const sprite_set_handle set = cache.acquire(def);
-        REQUIRE(set.valid());
+        const sprite_set set = build_sprite_set(def);
         CHECK(set.visual("0").has_value());
         CHECK(set.visual("3").has_value());
         CHECK(set.clip("walk").has_value());

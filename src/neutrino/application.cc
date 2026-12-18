@@ -34,7 +34,6 @@
 #include "services/service_access.hh"
 
 #include <neutrino/video/device.hh>
-#include <neutrino/video/sprite/sprite_cache.hh>
 #include <neutrino/video/world/resource_cache.hh>
 
 #include "events/detail/events.hh"
@@ -152,7 +151,6 @@ namespace neutrino {
         // torn down explicitly in ~application while m_textures/m_sprites are still
         // published, since destroy_bundle unregisters through the service_locator.
         std::unique_ptr <resource_cache> m_resource_cache;
-        std::unique_ptr <sprite_cache> m_sprite_cache;
         std::unique_ptr <fonts_manager> m_fonts_manager;
         sprite_registry m_sprite_registry;
         // This application opened the application scope (on_ready) and has not closed it.
@@ -223,7 +221,6 @@ namespace neutrino {
             detail::close_application_scope();
         }
         m_pimpl->m_resource_cache.reset();
-        m_pimpl->m_sprite_cache.reset();
         service_locator::instance().clear_application(*this);
     }
 
@@ -318,8 +315,6 @@ namespace neutrino {
         service_locator::instance().set_sprites_manager(m_pimpl->m_sprites);
         m_pimpl->m_resource_cache = std::make_unique <resource_cache>();
         service_locator::instance().set_resource_cache(*m_pimpl->m_resource_cache);
-        m_pimpl->m_sprite_cache = std::make_unique <sprite_cache>();
-        service_locator::instance().set_sprite_cache(*m_pimpl->m_sprite_cache);
         m_pimpl->m_fonts_manager = std::make_unique <fonts_manager>();
         service_locator::instance().set_fonts_manager(*m_pimpl->m_fonts_manager);
         service_locator::instance().set_sprite_registry(m_pimpl->m_sprite_registry);
@@ -633,7 +628,6 @@ namespace neutrino {
         // manager are still alive — destroy_bundle destroys GPU textures and
         // unregisters through the still-published services.
         m_pimpl->m_resource_cache.reset();
-        m_pimpl->m_sprite_cache.reset();
         // Toggles not applied yet are dropped; a toggle from now on is an ENFORCE.
         detail::fullscreen().end();
         detail::fullscreen_event::drain();

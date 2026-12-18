@@ -9,7 +9,7 @@
  * @brief Populate a @ref sprite_def from an exported atlas.
  *
  * The loadable-asset payoff: an exported sprite atlas becomes a `sprite_def` with no
- * hand code, which the sprite cache then builds. v1 ships one format -- Aseprite's JSON
+ * hand code, which build_sprite_set() then builds. v1 ships one format -- Aseprite's JSON
  * export (`--format json-array`) -- with frame rects, trim metadata, per-frame durations,
  * and frame tags → named clips. Broader format support (TexturePacker, hash form) is a
  * later addition on the same `sprite_def` target.
