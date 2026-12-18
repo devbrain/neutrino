@@ -5,6 +5,7 @@
 #include <doctest/doctest.h>
 
 #include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -293,6 +294,8 @@ TEST_SUITE("neutrino::global_action") {
 
         key_down(app, SDL_SCANCODE_F11);
         key_down(app, SDL_SCANCODE_B);
+        // The frame lasts a step at least: its clock started when startup ended.
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
         app.iterate();
         CHECK(fired == 1);
         REQUIRE(probe->updates > 0);

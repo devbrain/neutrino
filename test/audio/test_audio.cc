@@ -178,4 +178,35 @@ TEST_SUITE("neutrino::audio") {
             CHECK(finished >= 1);
         }
     }
+
+    // NEUTRINO_MAIN's application is one object, run again on every SDL_AppInit (KE's tests run
+    // it several times). SDL_Quit closes the audio device at each end, so each run opens its own.
+    TEST_CASE("an application run a second time plays its sounds") {
+        neutrino::test::test_application test_app("Audio rerun test");
+        const auto wav = make_test_wav();
+
+        SUBCASE("after a first run that played nothing") {
+        }
+        SUBCASE("after a first run that played a sound") {
+            REQUIRE(neutrino::audio_active());
+            std::istringstream in(wav);
+            auto sfx = neutrino::load_sfx(in);
+            sfx.play();
+            sfx.stop();
+        }
+
+        test_app.restart();
+        REQUIRE(neutrino::audio_active());
+
+        int finished = 0;
+        std::istringstream in(wav);
+        auto sfx = neutrino::load_sfx(in);
+        sfx.on_finished([&] { ++finished; });
+        sfx.play();
+        for (int i = 0; i < 400 && finished == 0; ++i) {
+            test_app.iterate();
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        CHECK(finished >= 1);
+    }
 }

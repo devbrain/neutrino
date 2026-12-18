@@ -1,10 +1,10 @@
 /// @file sound_system.hh
 /// @brief Internal audio service: owns the backend, codec registry and device.
 ///
-/// One instance is owned by application and published through
-/// service_locator (as a pointer — it is absent before the application
-/// exists and after it is destroyed). Games never see this class; they use
-/// the free functions in <neutrino/audio/audio.hh>.
+/// The application makes one for each SDL session, in on_ready(), and destroys it at the
+/// end of on_quit(), before SDL quits; it is published through service_locator as a
+/// pointer, absent outside that span. Games never see this class; they use the free
+/// functions in <neutrino/audio/audio.hh>.
 
 #pragma once
 

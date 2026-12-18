@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -142,7 +143,12 @@ namespace neutrino {
     struct application::impl {
         application_config m_cfg;
 
-        sound_system m_sound_system;
+        // The audio device belongs to an SDL session, as the window and renderer do: opened in
+        // on_ready(), closed at the end of on_quit(), before SDL quits. Made with the
+        // application instead, it outlived the SDL_Quit that closed its device, and an
+        // application run again in the same process (NEUTRINO_MAIN's, once per SDL_AppInit)
+        // had no sound: its first sound failed, or played into a stream SDL had closed.
+        std::optional <sound_system> m_sound_system;
         gamepads m_gamepads;
         scenes_manager m_scenes_manager;
         texture_registry m_textures;
@@ -309,7 +315,7 @@ namespace neutrino {
         m_pimpl->m_last_render_size = render_size();
         service_locator::instance().set_window(get_window());
         service_locator::instance().set_gamepads(m_pimpl->m_gamepads);
-        service_locator::instance().set_sound_system(m_pimpl->m_sound_system);
+        service_locator::instance().set_sound_system(m_pimpl->m_sound_system.emplace());
         service_locator::instance().set_scenes_manager(m_pimpl->m_scenes_manager);
         service_locator::instance().set_texture_registry(m_pimpl->m_textures);
         service_locator::instance().set_sprites_manager(m_pimpl->m_sprites);
@@ -344,7 +350,7 @@ namespace neutrino {
     void application::on_update(float dt) {
         // Fire any audio finish/loop callbacks (relayed from the audio thread) on the main
         // thread, before this frame's simulation so a callback can affect it same-frame.
-        m_pimpl->m_sound_system.dispatch_callbacks();
+        m_pimpl->m_sound_system->dispatch_callbacks();
 
         m_pimpl->m_sprites.update(sprite_animation_duration{dt * 1000.0f});
 
@@ -634,5 +640,7 @@ namespace neutrino {
         game_application::on_quit();
         detail::set_texture_loss_policy(texture_loss_policy::producers);
         service_locator::instance().clear_application(*this);
+        // Last, after everything above that may play through it, and before SDL quits.
+        m_pimpl->m_sound_system.reset();
     }
 }

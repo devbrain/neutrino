@@ -43,16 +43,14 @@ namespace neutrino::test {
 
             explicit basic_test_application(const application_config& cfg)
                 : m_app(cfg) {
-                SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, "dummy", SDL_HINT_OVERRIDE);
-                SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "dummy", SDL_HINT_OVERRIDE);
+                start();
+            }
 
-                auto* app = neutrino::detail::application_access::base(m_app);
-                app->init_sdl_();
-                app->on_init(0, nullptr);
-                m_started = true;
-                // Painter calls need a scene current (R48); a test runs as this one.
-                m_scene = std::make_unique <idle_scene>();
-                m_as_scene.emplace(*neutrino::detail::scene_context_access::painter_state_stack_of(m_scene.get()));
+            /// Shuts the application down and starts it again: the same object in a second SDL
+            /// session, as NEUTRINO_MAIN's application is on a second SDL_AppInit.
+            void restart() {
+                shutdown();
+                start();
             }
 
             ~basic_test_application() {
@@ -103,6 +101,19 @@ namespace neutrino::test {
             }
 
         private:
+            void start() {
+                // Every start: SDL_Quit, at the end of the last one, forgot the hints.
+                SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, "dummy", SDL_HINT_OVERRIDE);
+                SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "dummy", SDL_HINT_OVERRIDE);
+                auto* app = neutrino::detail::application_access::base(m_app);
+                app->init_sdl_();
+                app->on_init(0, nullptr);
+                m_started = true;
+                // Painter calls need a scene current (R48); a test runs as this one.
+                m_scene = std::make_unique <idle_scene>();
+                m_as_scene.emplace(*neutrino::detail::scene_context_access::painter_state_stack_of(m_scene.get()));
+            }
+
             [[nodiscard]] static application_config make_config(std::string title) {
                 application_config cfg;
                 cfg.title = std::move(title);
