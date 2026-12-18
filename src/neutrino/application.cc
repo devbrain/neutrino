@@ -24,6 +24,7 @@
 #include "video/sprite/sprites_manager.hh"
 #include "video/atlas/texture_registry.hh"
 #include "video/text/fonts_manager.hh"
+#include "video/sprite/sprite_registry.hh"
 #include "video/fullscreen.hh"
 #include "video/painter/painter_state_stack.hh"
 #include "video/texture/target_geometry.hh"
@@ -153,6 +154,7 @@ namespace neutrino {
         std::unique_ptr <resource_cache> m_resource_cache;
         std::unique_ptr <sprite_cache> m_sprite_cache;
         std::unique_ptr <fonts_manager> m_fonts_manager;
+        sprite_registry m_sprite_registry;
         // This application opened the application scope (on_ready) and has not closed it.
         bool m_scope_open = false;
         // Last render_size() delivered via on_resize, so a window_pixel_size_changed
@@ -320,6 +322,7 @@ namespace neutrino {
         service_locator::instance().set_sprite_cache(*m_pimpl->m_sprite_cache);
         m_pimpl->m_fonts_manager = std::make_unique <fonts_manager>();
         service_locator::instance().set_fonts_manager(*m_pimpl->m_fonts_manager);
+        service_locator::instance().set_sprite_registry(m_pimpl->m_sprite_registry);
         // The texture allocator is application_scoped (R38). Made here, early, so it is
         // destroyed after anything made later that may hold its handles.
         (void) require_texture_allocator();

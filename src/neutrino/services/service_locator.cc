@@ -55,6 +55,10 @@ namespace neutrino {
         m_fonts_manager = &f;
     }
 
+    void service_locator::set_sprite_registry(sprite_registry& s) {
+        m_sprite_registry = &s;
+    }
+
 
     void service_locator::clear_application(application& a) noexcept {
         if (m_application != &a) {
@@ -72,6 +76,7 @@ namespace neutrino {
         m_resource_cache = nullptr;
         m_sprite_cache = nullptr;
         m_fonts_manager = nullptr;
+        m_sprite_registry = nullptr;
 
         m_max_texture_size = 0;
     }

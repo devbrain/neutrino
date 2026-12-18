@@ -6,12 +6,12 @@
 #include <memory>
 #include <optional>
 #include <cstdint>
-#include <chrono>
 
 #include <sdlpp/events/event_category.hh>
 #include <neutrino/neutrino_export.h>
 #include <neutrino/neutrino_config.h>
 #include <neutrino/input/input_snapshot.hh>
+#include <neutrino/durations.hh>
 #include <neutrino/geometry_types.hh>
 #include <neutrino/video/painter/composition.hh>
 #include <neutrino/video/painter/layer_id.hh>
@@ -22,14 +22,6 @@
 #endif
 
 namespace neutrino {
-    /// @brief Floating-point milliseconds. Wall-clock frame delta for render-rate cosmetics; the
-    /// simulation itself runs on @ref sim_duration, not this.
-    using frame_duration = std::chrono::duration <float, std::milli>;
-
-    /// @brief The one simulation-time duration, seconds-based. Physics speaks this end to end; it is
-    /// the fixed tick handed to @ref base_scene::fixed_update.
-    using sim_duration = std::chrono::duration <float>;
-
     /// @brief A raw SDL event (keyboard, mouse, window, text input, ...), as delivered to
     ///        @ref base_scene::handle_event and application::event.
     using event = sdlpp::event; // sdlpp-ok

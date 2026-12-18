@@ -2766,6 +2766,18 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   - producers calling `to_screen`, as before;
   - the world renderer left on the old sprite layer until RM11.
 
+  *Amended 2026-12-18 with the user, in RM2 step 2:*
+  - a still, `sprite::create(image)`, is one frame that lasts forever (`loop`, an infinite
+    duration): an instance of it never changes frame, never loops and never finishes;
+  - a time that is negative or not finite is refused by `sprite_frame_at`, and will be as an
+    instance's start;
+  - `sim_duration` moved from `scene/base_scene.hh` to `<neutrino/durations.hh>`, with
+    `frame_duration`, so the sprite header needs no scene header.
+
+  Considered, and not taken: a still finished at once (`once`, no duration); a still with a
+  duration of the game's; a negative time counted back from the end; the sprite header
+  including `base_scene.hh`.
+
 **Proposed, not yet agreed:**
 
 - **R7** — superseded by R37: the free functions draw with the one painter; there is no

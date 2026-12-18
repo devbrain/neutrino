@@ -1611,7 +1611,10 @@ draw_sprite(pos, paddle, 7);                                 // a sprite at a fr
 
 - **A sprite is images and timing** (S7): frames `{image address, duration}` and `loop` or
   `once`. The images may lie in any atlas, looked up at each draw: one whose atlas is gone
-  fails loudly.
+  fails loudly. A still, `sprite::create(image)`, lasts forever.
+- **`sprite_frame_at(sprite, elapsed)`** is the frame shown at a time: from a frame's start up
+  to its end, starting again past the duration for `loop` and staying on the last frame for
+  `once`. A negative or non-finite time is refused.
 - **`draw_sprite` draws the frame's image as `draw_picture` draws it** (S15), with the same
   `quad_params`, at a `point`, a `render_pos` or a `world_pos`.
 - **Order is the scene's** (S16): declared layers for planes, call order for the rest, the
@@ -2820,7 +2823,10 @@ its own, each with an independent review:
    - the properties;
    - slicing;
    - a device reset.
-2. *Sprites* (S6–S9):
+2. *Sprites* (S6–S9). *Done 2026-12-18:* `video/sprite/sprite.hh` (the internal
+   `sprite_registry` held by the application, as the fonts are), the new `draw_sprite` forms
+   in `video/sprite/draw_sprite.hh` beside the old ones until step 6, `sim_duration` moved to
+   `<neutrino/durations.hh>`; tests in `test/video/test_sprite.cc`.
    - `sprite`, `sprite_id`, `sprite_frame`, `sprite_loop`;
    - the `create` overloads and `sprite_builder`;
    - the three queries;

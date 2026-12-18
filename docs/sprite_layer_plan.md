@@ -1,6 +1,6 @@
 # Sprites — the RM2 plan
 
-Status: **designed with the user 2026-12-17; step 1 (the atlas owner) done.** Decision record:
+Status: **designed with the user 2026-12-17; steps 1 (the atlas owner) and 2 (sprites) done.** Decision record:
 [`render_model.md`](render_model.md) R62. Public contract and steps:
 [`painter.md`](painter.md) §2.20 and RM2. Trello: **[P3.7]**.
 
@@ -113,21 +113,33 @@ All of these were decided with the user on 2026-12-17.
   - It holds addresses, looked up at each draw, so it owns no GPU resource. A sprite whose
     atlas is gone fails loudly at the draw.
   - Durations are `std::chrono` durations: `create` and the builder take any (`80ms`, or
-    `4 * 1s / 70` for four ticks at 70 Hz), and the sprite stores `sim_duration`, the type
-    of `dt`.
+    `4s / 70.0f` for four ticks at 70 Hz), and the sprite stores `sim_duration`, the type
+    of `dt` (in `<neutrino/durations.hh>` since 2026-12-18, so the sprite header needs no
+    scene header).
 - **S8. Two ways to make one, as the user chose.**
   - `create` overloads: a span of `sprite_frame`s and a loop mode; a run of consecutive
     images with one duration each, `create(first, count, each, loop)`; a still,
     `create(address)`.
   - `sprite_builder`: `frame(image, duration)`, `frames(first, count, each)`,
-    `loop(sprite_loop)`, and `build() &&`, which returns the sprite itself.
+    `loop(sprite_loop)`, and `build() &&`, which returns the sprite itself. A built sprite
+    loops unless `loop()` says otherwise.
+  - A still is one frame that lasts forever (decided 2026-12-18): `loop`, with an infinite
+    duration. An instance of it never changes frame, never loops and never finishes.
+  - Each frame's duration is finite and positive, and each image a picture of an uploaded
+    atlas, when the sprite is made: by `create`, and by the builder when a frame is added.
+    Each frame also ends after the one before it, at a finite time (checked when the sprite is
+    made, by the builder at `build()`): a duration lost in the sum of the ones before it would
+    count for nothing, and a sum past what a float holds would read as a still's infinite
+    duration.
 - **S9. Queries are free functions on `sprite_id`,** as the font queries are on `font_id`:
   - `get_sprite_properties(id)` returns `sprite_properties`: the frame count, the loop mode
     and the total duration;
   - `get_sprite_frame_properties(id, i)` returns `sprite_frame_properties`: the frame's
     image and duration, and its image's `rect` and `pivot` (S4);
   - `sprite_frame_at(id, elapsed)` returns the frame index at a time. It is pure: animated
-    tiles use it with a clock instead of an instance.
+    tiles use it with a clock instead of an instance. A frame shows from its start up to,
+    not including, its end. A time that is negative or not finite is refused (decided
+    2026-12-18), as an instance's start will be.
 
 ### Instances
 

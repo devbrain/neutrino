@@ -18,6 +18,7 @@ namespace neutrino {
     class resource_cache;
     class sprite_cache;
     class fonts_manager;
+    class sprite_registry;
 
     class service_locator {
         friend class application;
@@ -91,6 +92,10 @@ namespace neutrino {
                 return m_fonts_manager;
             }
 
+            [[nodiscard]] sprite_registry* get_sprite_registry() const {
+                return m_sprite_registry;
+            }
+
         private:
             void set_window(sdlpp::window& w);
             void set_renderer(sdlpp::renderer& r);
@@ -103,6 +108,7 @@ namespace neutrino {
             void set_resource_cache(resource_cache& c);
             void set_sprite_cache(sprite_cache& c);
             void set_fonts_manager(fonts_manager& f);
+            void set_sprite_registry(sprite_registry& s);
             void clear_application(application& a) noexcept;
         private:
             sdlpp::renderer* m_renderer = nullptr;
@@ -116,6 +122,7 @@ namespace neutrino {
             resource_cache* m_resource_cache = nullptr;
             sprite_cache* m_sprite_cache = nullptr;
             fonts_manager* m_fonts_manager = nullptr;
+            sprite_registry* m_sprite_registry = nullptr;
             int m_max_texture_size = 0;
     };
 

@@ -42,6 +42,7 @@ neutrino_subsystem(core DIR .
     PUBLIC
         application.hh
         coordinates.hh
+        durations.hh
         entry_point.hh
         geometry_types.hh
         neutrino.hh
@@ -322,6 +323,7 @@ neutrino_subsystem(video_sprite DIR video/sprite
         sprite_appearance.hh
         sprite_cache.hh
         sprite_def.hh
+        sprite.hh
         sprite_def_builder.hh
         sprite_set.hh
         sprite_sheet.hh
@@ -337,6 +339,9 @@ neutrino_subsystem(video_sprite DIR video/sprite
         sprite_cache.cc
         sprite_def.cc
         sprite_def_builder.cc
+        sprite.cc
+        sprite_registry.cc
+        sprite_registry.hh
         sprite_set.cc
         sprite_sheet.cc
         sprite_state.cc

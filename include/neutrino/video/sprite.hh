@@ -39,6 +39,9 @@
  * - **sprite_cache** / **sprite_set_handle** / **sprite_instance** -- a content-keyed,
  *   refcounted cache of sprite sets, an RAII lease that keeps one resident, and a
  *   per-entity playhead (a lease + its own state).
+ * - **sprite** (@ref sprite_id) -- pictures of uploaded atlases and how long each is shown,
+ *   owned as an atlas is; `<neutrino/video/sprite/sprite.hh>`, drawn at a frame index by
+ *   @c draw_sprite (sprite_layer_plan.md S6–S9).
  *
  * # Theory of operation
  *
@@ -179,6 +182,7 @@
 #include <neutrino/video/sprite/sprite_sheet.hh>
 #include <neutrino/video/sprite/sprite_state.hh>
 #include <neutrino/video/sprite/draw_sprite.hh>
+#include <neutrino/video/sprite/sprite.hh>
 #include <neutrino/video/atlas/atlas.hh>
 
 namespace neutrino {

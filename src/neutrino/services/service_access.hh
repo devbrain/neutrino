@@ -82,6 +82,16 @@ namespace neutrino {
         return service_locator::instance().get_fonts_manager();
     }
 
+    [[nodiscard]] inline sprite_registry& require_sprite_registry() {
+        auto* c = service_locator::instance().get_sprite_registry();
+        ENFORCE(c != nullptr, "sprite_registry is not available; is the application ready?");
+        return *c;
+    }
+
+    [[nodiscard]] inline sprite_registry* maybe_sprite_registry() noexcept {
+        return service_locator::instance().get_sprite_registry();
+    }
+
     // The texture allocator is application_scoped (R38): made in on_ready(), destroyed when
     // on_quit() closes the application scope. Defined in video/texture_allocator.cc, where
     // the type is complete.

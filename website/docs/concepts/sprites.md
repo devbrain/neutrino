@@ -44,6 +44,60 @@ flowchart LR
 | [`sprite_instance`](pathname:///api/) | Entity | Per-entity playback cursor (which clip is playing, elapsed time, current visual). | Move-only. Bundles an RAII lease and a registered runtime state. |
 | [`sprite_state_id`](pathname:///api/) | Engine | Opaque identifier for a registered playback state advanced by the engine loop. | Managed internally by the application update loop. |
 | [`sprite_metrics`](pathname:///api/) | CPU | Complete resolved geometry: both packed visible pixels and untrimmed authored frame. | Value object queried from a `sprite_set`. |
+| [`sprite`](pathname:///api/) | Engine | Pictures of uploaded atlases and how long each is shown (see [Sprite objects](#sprite-objects)). | Move-only owner, as an `atlas` is; drawing and the queries take its `sprite_id`. |
+
+---
+
+## Sprite objects
+
+A `neutrino::sprite` (`<neutrino/video/sprite/sprite.hh>`) is pictures of uploaded atlases and how long each is shown. It is an owner, as an `atlas` and a `font` are: move-only, and unregistered when it goes. Keep it as a member of the scene that draws it. Drawing and the queries take the `sprite_id` it converts to.
+
+```cpp
+using namespace std::chrono_literals;
+
+neutrino::atlas m_sheet = neutrino::atlas::create(
+    neutrino::build_atlas(neutrino::slice_grid(sheet, {.cell = {16, 16}}, neutrino::anchor::bottom_centre)));
+
+// pictures 4 to 9, 80 ms each, over and over
+neutrino::sprite m_coin = neutrino::sprite::create(m_sheet.address(4), 6, 80ms, neutrino::sprite_loop::loop);
+
+// one picture that lasts forever
+neutrino::sprite m_flag = neutrino::sprite::create(m_sheet.address(9));
+
+// frames one at a time, each with a duration of its own
+neutrino::sprite_builder b;
+b.frame(m_sheet.address(12), 120ms).frame(m_sheet.address(13), 200ms).loop(neutrino::sprite_loop::once);
+neutrino::sprite m_jump = std::move(b).build();
+```
+
+- A frame is an image and a duration. The duration is any `std::chrono` duration, finite and positive: four ticks at 70 Hz is `4s / 70.0f`. `sprite::create(frames, loop)` takes a span of `sprite_frame{image, duration}`.
+- After its last frame, a `sprite_loop::loop` sprite starts again and a `sprite_loop::once` sprite stays on that frame. A sprite from the builder loops unless `loop()` says otherwise.
+- The images may lie in different atlases. A sprite holds their addresses and looks them up at each draw, so drawing a frame whose atlas went throws.
+- A sprite is checked when it is made: a missing frame, a duration that is not finite and positive, or an address that is not a picture of an uploaded atlas throws.
+
+`draw_sprite(position, sprite, frame)` (`<neutrino/video/sprite/draw_sprite.hh>`) draws a frame's image as `draw_picture` draws it. The image is held by its pivot, and the same `quad_params` apply:
+
+```cpp
+neutrino::draw_sprite(neutrino::point{x, y}, m_coin, 2);
+neutrino::draw_sprite(neutrino::point{x, y}, m_coin, 2, {.scale = 2.0f, .flip = neutrino::flip_mode::horizontal});
+```
+
+The queries:
+- `get_sprite_properties(sprite)` gives the frame count, the loop mode and the whole duration. A still's duration is infinite.
+- `get_sprite_frame_properties(sprite, i)` gives frame `i`'s image and duration, and the image's rectangle and pivot.
+- `sprite_frame_at(sprite, elapsed)` gives the frame shown `elapsed` after the start. A frame shows from its start up to its end. Past the duration a looping sprite starts again, and a sprite played once stays on its last frame. A time that is negative or not finite throws.
+
+With a clock of its own, a game plays a sprite through `sprite_frame_at`:
+
+```cpp
+void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) override {
+    m_clock += dt;
+}
+
+void render() override {
+    neutrino::draw_sprite(neutrino::point{x, y}, m_coin, neutrino::sprite_frame_at(m_coin, m_clock));
+}
+```
 
 ---
 

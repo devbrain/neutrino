@@ -6,7 +6,8 @@
 
 /**
  * @file draw_sprite.hh
- * @brief Drawing a sprite visual, appearance or runtime state at a caller-supplied position.
+ * @brief Drawing a frame of a @ref sprite (sprite.hh), and the old layer's sprite visual,
+ *        appearance or runtime state, at a caller-supplied position.
  *
  * The contract of painter/primitives.hh applies: render-space coordinates, the pixel_snap
  * policy, draw-failure counting, and the current scene's painter state.
@@ -15,9 +16,12 @@
 #include <neutrino/geometry_types.hh>
 #include <neutrino/video/flip_mode.hh>
 #include <neutrino/video/sprite/sprite_state.hh>
+#include <neutrino/video/sprite/sprite.hh>
+#include <neutrino/video/painter/draw_picture.hh>
 #include <neutrino/neutrino_export.h>
 
 #include <concepts>
+#include <cstddef>
 
 namespace neutrino {
     /**
@@ -136,5 +140,30 @@ namespace neutrino {
     template<std::same_as <render_pos> P>
     void draw_sprite(P position, sprite_state_id state, const sprite_draw_params& params = {}) {
         detail::draw_sprite(position, state, params);
+    }
+
+    // ---- sprites (sprite.hh) ----------------------------------------------------------------------
+
+    /**
+     * @brief Draw frame @p frame of @p sprite: its image, as draw_picture() draws it at
+     *        @p position, with the same @p params (pivot override, scale, flip, rotation, tint,
+     *        crop). The image is held by its own pivot unless @c params.pivot is set.
+     *
+     * @throws std::runtime_error for an unknown sprite, a frame out of range, or an image whose
+     *         atlas went.
+     */
+    NEUTRINO_EXPORT void draw_sprite(const point& position, sprite_id sprite, std::size_t frame,
+                                     const quad_params& params = {});
+
+    namespace detail {
+        NEUTRINO_EXPORT void draw_sprite(render_pos position, sprite_id sprite, std::size_t frame,
+                                         const quad_params& params);
+    }
+
+    /// @brief Draw frame @p frame of @p sprite at render position @p position, as
+    ///        draw_picture() draws its image there.
+    template<std::same_as <render_pos> P>
+    void draw_sprite(P position, sprite_id sprite, std::size_t frame, const quad_params& params = {}) {
+        detail::draw_sprite(position, sprite, frame, params);
     }
 }

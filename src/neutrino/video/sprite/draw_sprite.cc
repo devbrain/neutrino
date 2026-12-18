@@ -14,6 +14,7 @@
 #include "video/painter/draw_common.hh"
 #include "video/sdl/flip_mode_sdl.hh"
 #include "video/sprite/sprites_manager.hh"
+#include "video/sprite/sprite_registry.hh"
 
 namespace neutrino {
     using namespace detail::drawing;
@@ -198,5 +199,21 @@ namespace neutrino {
         sprite_state_id state,
         const sprite_draw_params& params) {
         detail::draw_sprite(as_render(position), state, params);
+    }
+
+    // ---- sprites (sprite.hh): a frame's image, drawn as draw_picture draws it ------------------
+
+    namespace {
+        [[nodiscard]] atlas_address frame_image(sprite_id sprite, std::size_t frame) {
+            return require_sprite_registry().get(sprite).frame(frame).image;
+        }
+    }
+
+    void draw_sprite(const point& position, sprite_id sprite, std::size_t frame, const quad_params& params) {
+        draw_picture(position, frame_image(sprite, frame), params);
+    }
+
+    void detail::draw_sprite(render_pos position, sprite_id sprite, std::size_t frame, const quad_params& params) {
+        detail::draw_picture(position, frame_image(sprite, frame), params);
     }
 }
