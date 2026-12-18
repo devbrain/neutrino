@@ -10,9 +10,8 @@
  *
  * `acquire(sprite_def)` builds on a miss and shares on a hit, keyed by @ref key_for
  * content, with a bounded LRU cold pool. The handle it returns -- @ref sprite_set_handle --
- * is a **RAII refcounting lease** (copy retains, destruction releases), so a per-instance
- * playhead can hold one and keep its set resident: the animations a `sprite_state` plays
- * can never be unregistered under a live instance.
+ * is a **RAII refcounting lease** (copy retains, destruction releases): whoever holds one
+ * keeps its set resident.
  *
  * The cache must outlive every handle it issues.
  */
@@ -28,11 +27,9 @@
 #include <neutrino/world/content_key.hh>
 #include <neutrino/video/sprite/sprite_def.hh>
 #include <neutrino/video/sprite/sprite_set.hh>
-#include <neutrino/video/sprite/sprite_state.hh>
 
 namespace neutrino {
     class sprite_cache;
-    class sprite_instance;
     struct sprite_cache_impl;
 
     /**
@@ -148,15 +145,6 @@ namespace neutrino {
                 return m_set ? m_set->clip(name) : std::nullopt;
             }
 
-            /**
-             * @brief Spawn a per-instance playhead for clip @p name.
-             *
-             * Returns a @ref sprite_instance that holds a *copy* of this lease (so the set
-             * -- and the animations it owns -- stays resident while the instance lives) plus
-             * its own `sprite_state`. An unknown clip yields an invalid instance.
-             */
-            [[nodiscard]] sprite_instance spawn(std::string_view name) const;
-
         private:
             friend class sprite_cache;
             sprite_set_handle(std::weak_ptr <sprite_cache_impl> cache, content_key key, std::uint64_t token,
@@ -212,46 +200,6 @@ namespace neutrino {
 
             using impl = sprite_cache_impl;
             std::shared_ptr <impl> m_impl;
-    };
-
-    /**
-     * @brief A per-entity sprite playhead: a `sprite_state` plus a lease on its set.
-     *
-     * Created by @ref sprite_set_handle::spawn. Owns its `sprite_state` and a
-     * @ref sprite_set_handle lease; the destructor unregisters the state **first** (while
-     * the animations it references are still resident via the lease), then drops the lease.
-     * Move-only. This is what a `render_layer` actor holds and draws (`draw_sprite(pos,
-     * inst.state())`).
-     */
-    class NEUTRINO_EXPORT sprite_instance {
-        public:
-            sprite_instance() = default;
-            ~sprite_instance();
-
-            sprite_instance(const sprite_instance&)            = delete;
-            sprite_instance& operator=(const sprite_instance&) = delete;
-            sprite_instance(sprite_instance&&) noexcept;
-            sprite_instance& operator=(sprite_instance&&) noexcept;
-
-            [[nodiscard]] bool valid() const noexcept { return m_state.valid(); }
-
-            /// @brief The runtime state to draw (`draw_sprite(pos, inst.state())`).
-            [[nodiscard]] sprite_state_id state() const noexcept { return m_state; }
-
-            /// @brief Switch playback to clip @p name, continuing elapsed time. False if unknown.
-            bool switch_to(std::string_view name);
-
-            /// @brief Restart clip @p name from its first frame. False if unknown.
-            bool restart(std::string_view name);
-
-        private:
-            friend class sprite_set_handle;
-            sprite_instance(sprite_set_handle lease, sprite_state_id state) noexcept
-                : m_lease(std::move(lease)), m_state(state) {
-            }
-
-            sprite_set_handle m_lease;
-            sprite_state_id   m_state;
     };
 
     /**

@@ -36,12 +36,14 @@
  *   with no GPU state; the authoring/loadable form.
  * - **sprite_set** -- the built resources for one @ref sprite_def (a @c render_bundle plus
  *   name->visual and name->clip lookups).
- * - **sprite_cache** / **sprite_set_handle** / **sprite_instance** -- a content-keyed,
- *   refcounted cache of sprite sets, an RAII lease that keeps one resident, and a
- *   per-entity playhead (a lease + its own state).
+ * - **sprite_cache** / **sprite_set_handle** -- a content-keyed, refcounted cache of sprite
+ *   sets, and an RAII lease that keeps one resident.
  * - **sprite** (@ref sprite_id) -- pictures of uploaded atlases and how long each is shown,
  *   owned as an atlas is; `<neutrino/video/sprite/sprite.hh>`, drawn at a frame index by
  *   @c draw_sprite (sprite_layer_plan.md S6–S9).
+ * - **sprite_instance** -- a sprite playing: its id and a playhead, a copyable value the game
+ *   advances; `<neutrino/video/sprite/sprite_instance.hh>`, drawn at its current frame by
+ *   @c draw_sprite (sprite_layer_plan.md S10–S14).
  *
  * # Theory of operation
  *
@@ -53,23 +55,24 @@
  *
  * **The animation clock is automatic.** The application update loop advances every
  * `sprite_state` each frame, so drawing a state resolves the current frame for you -- you
- * never tick states by hand. `switch_sprite_animation` changes clips only when different
- * (preserving elapsed time); `restart_sprite_animation` always restarts (for one-shots).
+ * never tick states by hand. `switch_sprite_animation` changes clips only when different,
+ * starting the new one from its beginning; `restart_sprite_animation` always restarts (for
+ * one-shots).
  *
  * **Ownership.** Manual ids are yours to `unregister_*`. A @c render_bundle owns a built
  * set of ids and releases them in dependency order (states -> animations -> sheets ->
  * atlases) on destruction; @ref sprite_set is such a bundle with a name facade. The cache
  * hands you RAII handles instead: a @ref sprite_set_handle keeps its set resident while any
- * copy lives, and a @ref sprite_instance unregisters its state first, then drops its lease.
+ * copy lives.
  *
  * # Two paths
  *
  * - **Manual** -- `atlas::create` / `register_sprite_sheet` / `register_sprite_animation` /
  *   `create_sprite_state`, drawing by id. Full control; you own teardown. Good for
  *   procedural or one-off sheets, and for tiles.
- * - **Asset pipeline** -- author or load a @ref sprite_def, `acquire` it from a
- *   @ref sprite_cache, and `spawn` per-entity instances. Content-keyed (identical defs share
- *   one GPU build), RAII lifetime, named clips. The recommended path for actors.
+ * - **Asset pipeline** -- author or load a @ref sprite_def and `acquire` it from a
+ *   @ref sprite_cache; its named clips are animations for `create_sprite_state`.
+ *   Content-keyed (identical defs share one GPU build), RAII lifetime for the set.
  *
  * # Recipes
  *
@@ -92,18 +95,18 @@
  * unregister_sprite_state(st);
  * @endcode
  *
- * The asset pipeline (recommended for actors):
+ * The asset pipeline:
  * @code{.cpp}
  * sprite_def def = load_aseprite_atlas(json);   // or build a sprite_def by hand
  * sprite_cache cache;                           // one long-lived cache per game/world
  * sprite_set_handle hero = cache.acquire(def);  // builds on miss, shares on hit
- * sprite_instance inst = hero.spawn("idle");    // per entity; keeps the set resident
+ * sprite_state_id st = create_sprite_state(hero.require_clip("idle"));
  * // per frame:
- * draw_sprite(pos, inst.state());
+ * draw_sprite(pos, st);
  * // on input:
- * inst.switch_to("walk");                       // no-op if already walking
- * inst.restart("attack");                       // always restarts
- * // inst and hero are RAII: dropping them releases the state, then the lease.
+ * switch_sprite_animation(st, hero.require_clip("walk"));  // no-op if already walking
+ * // on teardown, while hero still holds the set:
+ * unregister_sprite_state(st);
  * @endcode
  *
  * Actors in a tile world draw through a @c render_layer that fills a @c sprite_batch
@@ -138,7 +141,8 @@
  *
  * **Clips.** Each @ref sprite_clip_def is a named animation whose @ref sprite_frame_def steps
  * reference visuals *by name* (a grid `"3"` or an explicit `"idle"`), each with a duration
- * and optional flip; `loop` controls repeat. `spawn(clip)` / `switch_to` / `restart` play them.
+ * and optional flip; `loop` controls repeat. `require_clip` gives one to `create_sprite_state`,
+ * `switch_sprite_animation` and `restart_sprite_animation`.
  *
  * Authoring by hand (a grid sheet with one clip):
  * @code{.cpp}
@@ -155,7 +159,7 @@
  *                {.visual = "2", .duration = sprite_animation_duration{100.0f}},
  *                {.visual = "3", .duration = sprite_animation_duration{100.0f}}},
  *     .loop = true});
- * // sprite_cache cache; auto h = cache.acquire(def); auto inst = h.spawn("walk");
+ * // sprite_cache cache; auto h = cache.acquire(def); auto st = create_sprite_state(h.require_clip("walk"));
  * @endcode
  *
  * # What this header pulls in
@@ -183,6 +187,7 @@
 #include <neutrino/video/sprite/sprite_state.hh>
 #include <neutrino/video/sprite/draw_sprite.hh>
 #include <neutrino/video/sprite/sprite.hh>
+#include <neutrino/video/sprite/sprite_instance.hh>
 #include <neutrino/video/atlas/atlas.hh>
 
 namespace neutrino {

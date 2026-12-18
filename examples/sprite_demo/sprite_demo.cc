@@ -9,12 +9,14 @@
 #include <neutrino/video/image/image_loader.hh>
 
 #include <algorithm>
+#include <chrono>
+#include <cstddef>
 #include <filesystem>
+#include <initializer_list>
 #include <memory>
-#include <string>
-#include <string_view>
 #include <utility>
-#include <vector>
+
+using namespace std::chrono_literals;
 
 namespace {
     constexpr int window_width = 640;
@@ -24,23 +26,24 @@ namespace {
     constexpr float prop_scale = 3.0f;
     constexpr float player_half_width = 16.0f * player_scale;
 
-    struct named_frame {
-        std::string_view name;
-        neutrino::rect rect;
-        neutrino::point origin;
+    // The pictures cut from the sheet, by number: each is held by its bottom centre, so it
+    // stands on the point it is drawn at.
+    enum picture : std::size_t {
+        player_idle, player_walk_0, player_walk_1, player_walk_2, player_jump,
+        spark_0, spark_1, spark_2, coin_0, coin_1
     };
 
-    const std::vector <named_frame> demo_frames{
-        {"player.idle", {0, 0, 32, 32}, {16, 32}},
-        {"player.walk.0", {0, 0, 32, 32}, {16, 32}},
-        {"player.walk.1", {32, 0, 32, 32}, {16, 32}},
-        {"player.walk.2", {64, 0, 32, 32}, {16, 32}},
-        {"player.jump", {0, 32, 32, 32}, {16, 32}},
-        {"spark.0", {192, 0, 16, 16}, {8, 16}},
-        {"spark.1", {192, 16, 16, 16}, {8, 16}},
-        {"spark.2", {192, 32, 16, 16}, {8, 16}},
-        {"coin.0", {80, 112, 16, 16}, {8, 16}},
-        {"coin.1", {96, 112, 16, 16}, {8, 16}}
+    constexpr neutrino::rect demo_cells[] = {
+        {0, 0, 32, 32},     // player_idle
+        {0, 0, 32, 32},     // player_walk_0
+        {32, 0, 32, 32},    // player_walk_1
+        {64, 0, 32, 32},    // player_walk_2
+        {0, 32, 32, 32},    // player_jump
+        {192, 0, 16, 16},   // spark_0
+        {192, 16, 16, 16},  // spark_1
+        {192, 32, 16, 16},  // spark_2
+        {80, 112, 16, 16},  // coin_0
+        {96, 112, 16, 16}   // coin_1
     };
 
     [[nodiscard]] std::filesystem::path demo_asset_path() {
@@ -72,47 +75,22 @@ namespace {
         return std::move(*converted);
     }
 
-    // Frame duration helper for readability.
-    [[nodiscard]] neutrino::sprite_animation_duration ms(float v) {
-        return neutrino::sprite_animation_duration{v};
+    // The matted sheet cut into its pictures, packed and uploaded.
+    [[nodiscard]] neutrino::atlas make_demo_atlas() {
+        return neutrino::atlas::create(
+            neutrino::build_atlas(neutrino::slice_image(load_demo_sheet(), demo_cells, neutrino::anchor::bottom_centre)),
+            neutrino::atlas_texture_format::rgba);
     }
 
-    [[nodiscard]] neutrino::sprite_frame_def frame(std::string_view visual, float duration) {
-        return neutrino::sprite_frame_def{std::string(visual), ms(duration), neutrino::flip_mode::none};
-    }
-
-    // The whole sprite asset as pure data: the matted sheet as the atlas image, the named
-    // frames as explicit visuals, and the animations as named clips. build_sprite_set (via
-    // the cache) turns this into registered resources -- no manual register/unregister.
-    [[nodiscard]] neutrino::sprite_def make_demo_def() {
-        auto sheet = load_demo_sheet();
-
-        neutrino::sprite_def def;
-        def.image.width = static_cast <unsigned>(sheet.get()->w);
-        def.image.height = static_cast <unsigned>(sheet.get()->h);
-        def.image.source = neutrino::image_from_surface{
-            std::make_shared <const neutrino::image>(std::move(sheet)), std::nullopt};
-
-        def.visuals.reserve(demo_frames.size());
-        for (const auto& f : demo_frames) {
-            def.visuals.push_back(neutrino::sprite_visual_def{
-                std::string(f.name), f.rect, f.origin, std::nullopt, std::nullopt});
+    // A sprite of @p pictures, @p each shown for @p each.
+    [[nodiscard]] neutrino::sprite make_sprite(const neutrino::atlas& sheet, std::initializer_list <picture> pictures,
+                                               std::chrono::milliseconds each, neutrino::sprite_loop loop) {
+        neutrino::sprite_builder b;
+        for (const picture p : pictures) {
+            b.frame(sheet.address(p), each);
         }
-
-        def.clips = {
-            neutrino::sprite_clip_def{"idle", {frame("player.idle", 1000.0f)}, true},
-            neutrino::sprite_clip_def{"walk",
-                {frame("player.walk.0", 90.0f), frame("player.walk.1", 90.0f),
-                 frame("player.walk.2", 90.0f), frame("player.walk.1", 90.0f)}, true},
-            neutrino::sprite_clip_def{"jump",
-                {frame("player.jump", 140.0f), frame("player.idle", 140.0f)}, /*loop=*/false},
-            neutrino::sprite_clip_def{"torch",
-                {frame("spark.0", 120.0f), frame("spark.1", 120.0f),
-                 frame("spark.2", 120.0f), frame("spark.1", 120.0f)}, true},
-            neutrino::sprite_clip_def{"coin",
-                {frame("coin.0", 160.0f), frame("coin.1", 160.0f)}, true},
-        };
-        return def;
+        b.loop(loop);
+        return std::move(b).build();
     }
 
     enum class player_mode {
@@ -123,16 +101,11 @@ namespace {
 
     class sprite_demo_scene final : public neutrino::base_scene {
         public:
-            void on_enter() override {
-                // Data -> one acquire -> spawn per actor. No manual register/unregister:
-                // the instances (states + leases) and the handle release by RAII on exit.
-                m_set = m_cache.acquire(make_demo_def());
-                m_player = m_set.spawn("idle");
-                m_torch = m_set.spawn("torch");
-                m_coin = m_set.spawn("coin");
-            }
-
             void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+                m_player.advance(dt);
+                m_torch.advance(dt);
+                m_coin.advance(dt);
+
                 if (in.pressed(neutrino::key::escape)) {
                     neutrino::pop_scene();
                     return;
@@ -156,7 +129,7 @@ namespace {
                     m_on_ground = false;
                     m_player_vy = -210.0f;
                     m_mode = player_mode::jump;
-                    m_player.restart("jump");
+                    m_player = neutrino::sprite_instance{m_jump};
                 }
 
                 if (!m_on_ground) {
@@ -170,12 +143,16 @@ namespace {
                 }
 
                 if (m_on_ground) {
+                    // A new instance starts its sprite from the first frame: assigned only when
+                    // the mode changes.
                     if (left != right) {
-                        m_mode = player_mode::walk;
-                        m_player.switch_to("walk");
+                        if (m_mode != player_mode::walk) {
+                            m_mode = player_mode::walk;
+                            m_player = neutrino::sprite_instance{m_walk};
+                        }
                     } else if (m_mode != player_mode::idle) {
                         m_mode = player_mode::idle;
-                        m_player.switch_to("idle");
+                        m_player = neutrino::sprite_instance{m_idle};
                     }
                 }
             }
@@ -183,13 +160,13 @@ namespace {
             void render() override {
                 draw_background();
 
-                neutrino::draw_sprite(neutrino::point{430, ground_y - 4}, m_torch.state(), {.scale = prop_scale});
-                neutrino::draw_sprite(neutrino::point{470, ground_y - 4}, m_coin.state(), {.scale = prop_scale});
+                neutrino::draw_sprite(neutrino::point{430, ground_y - 4}, m_torch, {.scale = prop_scale});
+                neutrino::draw_sprite(neutrino::point{470, ground_y - 4}, m_coin, {.scale = prop_scale});
 
                 const auto player_flip = m_facing_left ? neutrino::flip_mode::horizontal : neutrino::flip_mode::none;
                 neutrino::draw_sprite(
                     neutrino::render_pos{m_player_x, m_player_y},
-                    m_player.state(),
+                    m_player,
                     {.scale = player_scale, .flip = player_flip});
             }
 
@@ -202,13 +179,19 @@ namespace {
                 neutrino::draw_rect_fill(neutrino::rect{418, ground_y - 48, 16, 32}, neutrino::color{86, 55, 32, 255});
             }
 
-            // Declared cache -> handle -> instances, so destruction runs in reverse:
-            // instances (unregister states, drop leases), then the handle, then the cache.
-            neutrino::sprite_cache m_cache;
-            neutrino::sprite_set_handle m_set;
-            neutrino::sprite_instance m_player;
-            neutrino::sprite_instance m_torch;
-            neutrino::sprite_instance m_coin;
+            // Declared atlas -> sprites -> instances: made in that order, gone in the reverse.
+            // The instances own nothing; the sprites must outlive them, the atlas the sprites.
+            neutrino::atlas m_sheet = make_demo_atlas();
+            neutrino::sprite m_idle = neutrino::sprite::create(m_sheet.address(player_idle));
+            neutrino::sprite m_walk = make_sprite(m_sheet, {player_walk_0, player_walk_1, player_walk_2, player_walk_1},
+                                                  90ms, neutrino::sprite_loop::loop);
+            neutrino::sprite m_jump = make_sprite(m_sheet, {player_jump, player_idle}, 140ms, neutrino::sprite_loop::once);
+            neutrino::sprite m_torch_sprite = make_sprite(m_sheet, {spark_0, spark_1, spark_2, spark_1}, 120ms,
+                                                          neutrino::sprite_loop::loop);
+            neutrino::sprite m_coin_sprite = make_sprite(m_sheet, {coin_0, coin_1}, 160ms, neutrino::sprite_loop::loop);
+            neutrino::sprite_instance m_player{m_idle};
+            neutrino::sprite_instance m_torch{m_torch_sprite};
+            neutrino::sprite_instance m_coin{m_coin_sprite};
             float m_player_x{120.0f};
             float m_player_y{static_cast <float>(ground_y)};
             float m_player_vy{0.0f};

@@ -475,7 +475,7 @@ flowchart TD
   * **One compositing path.** `build_atlas` is the only place that places pictures, writes page pixels and extrudes gutters. `tileset_bundle` crops its tiles into an `image_bank` and builds; its tests must pass unchanged. Care point carried over from `pack_regions`: the colour-key / INDEX8 semantics.
   * **No collision masks in the atlas.** Today `pack_regions` evaluates a `bitmask` for every region (every tile of every tileset), and nothing reads it: `texture_registry` uploads only the pixels, `sprite_sheet` copies only the rect, and the CPU atlas -- masks included -- is dropped after upload; nothing calls `bitmask::overlaps`, and only the atlas's own tests check masks (the `tileset_bundle` tests do not). A mask is gameplay data, like a pivot or a hit box, so it follows the side-table rule: a game that wants pixel-perfect collision calls `make_bitmask(image, rect)` on its bank images and keeps the masks in its own tables (by id or region). This drops the per-picture cost from every load, `atlas_mask_options`, `atlas_frame::evaluate_bitmask`, and the "masks from source pixels before conversion" ordering in the builder. `bitmask` itself (with `overlaps`) stays in `video/atlas/`.
   * **A region is the address; the id is the game's.** Region `i` is bank entry `i`, whichever page it landed on, and it names its atlas, so a game keeps regions from load time on and draws them after upload without resolving anything later. `id` is the game's opaque key (block number, character code, cell index): `image_bank_builder::add(img, id)` requires it, ids may be sparse and may repeat (the engine never enforces uniqueness), and `find_by_id(id)` returns the first region carrying it. There are no placeholder entries (`add_empty` was removed): a file with blocks 1, 2, 5 gives three entries. No region kind: the caller knows what it loaded.
-  * **Per-picture data only the game reads stays with the game.** A bank entry is pixels + `id`, and `id` stays only because the atlas acts on it (`find_by_id`). A decoder is a game-owned callable, so it returns its own typed side table next to the bank (keyed by id or position), e.g. BOB's hotspot and second offset pair, CC tile flags. The pivot is owned by the sprite layer (`sprite_visual_def::origin`, `sprite_def_builder::add_visual(name, rect, origin)`); nothing in `video/atlas/` reads it, and a copy in the atlas could disagree with `sprite_def`. Durations of animated formats (GIF, ANI) follow the same path into sprite clips. A typed `load_atlas<Extra>` waits for a second game using the pattern.
+  * **Per-picture data only the game reads stays with the game.** A bank entry is pixels + `id`, and `id` stays only because the atlas acts on it (`find_by_id`). A decoder is a game-owned callable, so it returns its own typed side table next to the bank (keyed by id or position), e.g. BOB's hotspot and second offset pair, CC tile flags. The pivot is the exception since RM2 (`sprite_layer_plan.md` S3): it is given to `image_bank_builder::add` with the image and kept in the atlas's placement, where `draw_picture` reads it. Durations of animated formats (GIF, ANI) follow the same path into sprite clips. A typed `load_atlas<Extra>` waits for a second game using the pattern.
   * **Placement is shelf, private to `build_atlas`.** What an atlas must deliver is few textures, pages under the max texture size, and gutters; tight packing only saves memory, and only for mixed sizes. Real content is mostly uniform (glyphs, tiles, animation frames), where shelf is optimal, and the mixed cases (KE BOBs, Tiled image-collection tilesets) are small and packed once at load, so shelf's loss there (~10-20% area) never costs a page. Today's skyline also gives uniform pictures the wrong shape: it fills the full renderer cap and trims, so 300 16x16 tiles become a ~5400x18 strip. So:
     * **Order**: stable sort by height, descending, then rows left to right (next-fit decreasing height). Uniform pictures keep input order.
     * **Width**: about sqrt(total area including gutters), clamped to [widest picture, max texture size].
@@ -491,14 +491,15 @@ flowchart TD
 
 ---
 
-#### 3.7 Sprite Layer Redesign (`sprite_def` / `sprite`, scene-owned animation)
-* Replace the sheet / visual / appearance / animation / state stack with a `sprite_def`
-  (class: named animations over atlas addresses) and a `sprite` (instance, advanced by the
-  engine with its scene's `fixed_update`).
+#### 3.7 Sprite Layer Redesign (`atlas`, `sprite`, `sprite_instance`)
+* Replace the sheet / visual / appearance / animation / state stack with atlases as owners,
+  `sprite` objects (pictures of atlases and their timing, owned as a font is) and
+  `sprite_instance` values (a sprite playing, advanced by the game in its scene's
+  `fixed_update`).
 * Scene groundwork: `scene_flags { hides_below, pauses_below }` replaces `is_opaque()`;
   every application has at least one scene (simplex gets a built-in one).
-* Builds on 3.6 (`atlas_address`, texture registry). Plan with milestones M0–M7:
-  [`sprite_layer_plan.md`](sprite_layer_plan.md).
+* Builds on 3.6 (`atlas_address`, texture registry). Plan, in the seven steps of painter
+  milestone RM2: [`sprite_layer_plan.md`](sprite_layer_plan.md).
 
 ### Phase 4: Scene Ergonomics & Migration
 

@@ -1,6 +1,7 @@
 # Sprites — the RM2 plan
 
-Status: **designed with the user 2026-12-17; steps 1 (the atlas owner) and 2 (sprites) done.** Decision record:
+Status: **designed with the user 2026-12-17; steps 1 (the atlas owner), 2 (sprites) and 3
+(instances) done.** Decision record:
 [`render_model.md`](render_model.md) R62. Public contract and steps:
 [`painter.md`](painter.md) §2.20 and RM2. Trello: **[P3.7]**.
 
@@ -145,24 +146,32 @@ All of these were decided with the user on 2026-12-17.
 
 - **S10. `sprite_instance` is a copyable value:** a `sprite_id` and a playhead. It owns
   nothing, so two enemies can share a starting phase by copying one instance.
-  `sprite_instance(sprite_id, sim_duration start = {})`. A start past the sprite's length
-  wraps for `loop` and finishes for `once`.
+  `sprite_instance(sprite_id, sim_duration start = {})`, the start finite and not negative.
+  A start past the sprite's length wraps for `loop`; for `once` it is the end, its last
+  frame, and the first advance reports `finished` (decided 2026-12-18). There is no default
+  constructor (decided 2026-12-18): an instance always plays a sprite, and code that has its
+  instance later holds a `std::optional`.
 - **S11. The game advances it:** `advance(dt)`, in the scene's `fixed_update`.
   - The leftover time carries over, and one advance may pass several frames.
-  - A looping sprite never finishes.
+  - A looping sprite never finishes; a still never changes frame, loops or finishes.
+  - A `dt` that is negative or not finite is refused. A `dt` of 0 moves no time; the first
+    advance of a `once` instance started at its end reports `finished` whatever its `dt`.
   - *Why:* the instance stays a plain value, with no per-scene pool and no handles that can
     dangle. A paused scene gets no `fixed_update`, so its instances stand still for free.
     The cost is that a game must make the call; a forgotten call shows as a frozen sprite.
 - **S12. `advance` returns `sprite_event`, a flags enum** on neutrino's enum helper (as
   `scene_flags`): `none`, `frame_changed`, `looped`, `finished`. Several can happen in one
   advance. `finished()`, `looped()` and `frame_changed()` answer the same for the last
-  advance. There are no callbacks: the game is already there to check.
+  advance. A `once` sprite reports `finished` on the advance that reaches its end, and
+  nothing after. There are no callbacks: the game is already there to check.
 - **S13. Switching is assignment:** `hero = sprite_instance{walk}` starts the other sprite,
   `hero = sprite_instance{walk, hero.elapsed()}` keeps the time, and
   `hero = sprite_instance{hero.sprite()}` restarts. There is no `play`, no `restart` and no
   speed: a game scales the `dt` it passes.
 - **S14. The rest of the instance:** `frame()` (the current frame's index), `elapsed()`
-  (the time since its start) and `sprite()` (its sprite's id).
+  and `sprite()` (its sprite's id). `elapsed()` is the time in the current cycle: below the
+  duration for `loop`, up to it for `once`, so it never grows past a cycle and keeps its
+  precision in a long run (decided 2026-12-18). A still's counts from its start.
 
 ### Drawing and ordering
 
@@ -209,7 +218,7 @@ All of these were decided with the user on 2026-12-17.
 | Step (painter.md RM2) | Deleted |
 |---|---|
 | 1. atlas owner | public `register_atlas` / `unregister_atlas`, `picture_size` |
-| 3. instances | the old `sprite_instance`, `sprite_cache::spawn` |
+| 3. instances | the old `sprite_instance`, `sprite_set_handle::spawn` |
 | 4. KE and Luxor | `sprite_cache`, `sprite_set_handle`, and whatever else only they used |
 | 5. camera | `video/world/camera.hh` (moved), `sprite_batch`, `draw_layer`, `sprite_draw`; `world_compositor`, `render_layer`, `layer_view` and `texture_layer` (their `draw` takes a `sprite_batch&`, and nothing outside the engine uses them), with `test_world_compositor.cc`, `test_world_draw.cc` and the website's row for them |
 | 6. world renderer | `tileset_bundle`, `render_bundle`, `bundle_handle`, then the rest of the old layer: `sprite_def`, `sprite_def_builder`, `sprite_set`, `sprite_sheet`, `sprite_visual`, `sprite_appearance`, `sprite_animation`, `sprite_state`, `sprites_manager` with its `service_locator` slot and the tick in `application::on_update`, `resource_registry`, `atlas_loader` (Aseprite), `image_identity`, the old `draw_sprite` and `sprite_draw_params`, and their tests; `images_atlases_sprites.md` §3.5–3.9 and §4–§5, and `world_sprite_integration.md` §9 |

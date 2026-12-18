@@ -1615,6 +1615,10 @@ draw_sprite(pos, paddle, 7);                                 // a sprite at a fr
 - **`sprite_frame_at(sprite, elapsed)`** is the frame shown at a time: from a frame's start up
   to its end, starting again past the duration for `loop` and staying on the last frame for
   `once`. A negative or non-finite time is refused.
+- **An instance is a sprite playing** (S10–S14): a copyable value with no default.
+  `advance(dt)` carries the leftover time over, may pass several frames, and returns
+  `sprite_event` flags. `elapsed()` is the time in the current cycle. A `once` instance
+  started at its end reports `finished` on its first advance.
 - **`draw_sprite` draws the frame's image as `draw_picture` draws it** (S15), with the same
   `quad_params`, at a `point`, a `render_pos` or a `world_pos`.
 - **Order is the scene's** (S16): declared layers for planes, call order for the rest, the
@@ -2839,13 +2843,15 @@ its own, each with an independent review:
    - images from two atlases;
    - a sprite whose atlas is gone fails at the draw;
    - drawn equal to `draw_picture` of the frame's image.
-3. *Instances* (S10–S14):
+3. *Instances* (S10–S14). *Done 2026-12-18:* `video/sprite/sprite_instance.hh`; tests in
+   `test/video/test_sprite_instance.cc`.
    - `sprite_instance`, `advance` and `sprite_event`;
    - `draw_sprite` of an instance.
 
-   The old `sprite_instance` holds the name, so this step ports its users (`sprite_demo`,
-   platformer tutorials 02 and 03) and the demoscene's `sprite_state` user, and deletes the
-   old `sprite_instance` and `sprite_cache::spawn`. Tests:
+   The old `sprite_instance` held the name, so this step ports its users (`sprite_demo`,
+   platformer tutorials 02 and 03) and deletes the old `sprite_instance` and
+   `sprite_set_handle::spawn`. (The demoscene's `sprite_state` is a struct of its own, not
+   the old layer's.) Tests:
    - leftover time carried over many ticks;
    - several frames in one advance;
    - `loop` against `once`, where a loop never finishes;

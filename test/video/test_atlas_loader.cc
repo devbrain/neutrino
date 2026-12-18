@@ -89,9 +89,5 @@ TEST_SUITE("neutrino::video atlas_loader") {
         CHECK(set.visual("3").has_value());
         CHECK(set.clip("walk").has_value());
         CHECK(set.clip("idle").has_value());
-
-        sprite_instance hero = set.spawn("walk");
-        CHECK(hero.valid());
-        CHECK(hero.switch_to("idle"));
     }
 }

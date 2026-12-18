@@ -40,9 +40,9 @@ sprite types, which RM2 deletes, and go with them.
                                                 ▼
  ───── atlas (owner) → registry: atlas_id → {page textures, placements, pivots} ─────  GPU
                                                 │
-                     sprite = frames {address, duration, flip} (+ loop); a still = 1 frame
+                     sprite = frames {address, duration} (+ loop or once); a still = 1 frame
                                                 │
-                     sprite_player (per actor playhead) ──► draw_sprite(position, …)
+                     sprite_instance (per actor playhead) ──► draw_sprite(position, …)
                                        address → registry.get(atlas, picture_idx) → {texture, rect}
 ```
 
@@ -69,8 +69,8 @@ Both are facades over one `render_bundle` that owns the registered ids.
 ## 2. Reserved words
 
 Each word below means exactly one thing. A new type that does not match the meaning must
-pick another word. *Sheet, visual, appearance, clip/animation, state, instance, def* and
-*set* name the current sprite types; RM2 ([`sprite_layer_plan.md`](sprite_layer_plan.md)) retires them.
+pick another word. *Sheet, visual, appearance, clip/animation, state, def* and *set* name
+the current sprite types; RM2 ([`sprite_layer_plan.md`](sprite_layer_plan.md)) retires them.
 
 | Word | Means | Never means |
 |---|---|---|
@@ -89,11 +89,10 @@ pick another word. *Sheet, visual, appearance, clip/animation, state, instance, 
 | **visual** | One drawable picture: texture rect + pivot + trim (`sprite_visual`). | — |
 | **appearance** | A visual + flip + visibility: *what* to draw, statically. | — |
 | **sprite** *(target)* | A sequence of frames plus a loop flag. A still picture is a sprite with one frame; there is no separate animation type. | a playhead; a texture |
-| **player** *(target)* | A per-actor playhead over a sprite (`sprite_player`). | the sprite itself |
-| **frame** | **One timed step of a sprite** (`sprite_animation_frame`, `sprite_frame_def`, `world_image_frame`; target: `{region, duration, flip}`). | a region, a bank entry, a visual |
+| **frame** | **One timed step of a sprite** (`sprite_animation_frame`, `sprite_frame_def`, `world_image_frame`; RM2: `sprite_frame`, an image's address and a duration). | a region, a bank entry, a visual |
 | **clip** / **animation** | A sequence of frames. *Clip* is the authored, named form (`sprite_clip_def`); *animation* the registered one (`sprite_animation_id`). | — |
 | **state** | A runtime playhead (`sprite_state_id`): a fixed appearance or a cursor in an animation. | — |
-| **instance** | A per-entity state plus a lease on its set (`sprite_instance`). | — |
+| **instance** | A sprite playing: its id and a playhead, a copyable value the game advances (`sprite_instance`; sprite_layer_plan.md S10–S14). | the sprite itself |
 | **def** | A pure, hashable, GPU-free description (`sprite_def`). | — |
 | **set** / **bundle** | Built, registered resources owned as a unit (`sprite_set`, `tileset_bundle`, base `render_bundle`). | a bank of CPU images |
 | **id** | The game's key for a picture (`image_bank::entry::id`; `find_by_id` turns it into an address): opaque to the engine, may repeat. Engine handles are strong types named `*_id` (`atlas_id`, …) and never mix with it. | — |
@@ -319,7 +318,6 @@ game's id).
 | `sprite_def_builder` | Fluent authoring; also `from_aseprite_json`. |
 | `build_sprite_set(def)` → `sprite_set` | Uploads the image, makes one sheet, registers one animation per clip. Lookups by name or index. |
 | `sprite_cache` / `sprite_set_handle` | Content-keyed, refcounted cache; RAII lease. |
-| `sprite_instance` | Per-entity state + lease (`handle.spawn("walk")`). |
 
 ### 3.8 The tile path — `video/world/tileset_bundle.hh`, `resource_cache.hh`
 
@@ -403,6 +401,7 @@ Status: **done** = in the working tree, **planned** = agreed, not yet applied,
 | `gpu_texture_atlas_id` (one page) | `atlas_id`: one per atlas, minted by `build_atlas`; the per-page `atlas_texture_id` is dropped | done in the registry (uncommitted); sprite layer still to port |
 | `register_atlas(const image_atlas_old&, format)` → id | `register_atlas(image_atlas&&, format)`: consumes the atlas, keeps textures + placements under its id | done (uncommitted) |
 | public `register_atlas` / `unregister_atlas`, `picture_size`, `load_picture` → `atlas_address` | `atlas::create` → `atlas` (an owner), the two calls internal; `get_picture_properties`; `load_picture` → `atlas` | done (RM2 step 1) |
+| `sprite_instance` (a state and a lease on its set, from `sprite_set_handle::spawn`) | `sprite_instance{sprite_id, start}`: a copyable value the game advances | done (RM2 step 3) |
 | `gpu_texture_atlas {texture, format, width, height}` | `gpu_texture_atlas {page textures, placements}`; `texture_registry::get(atlas, picture_idx)` → `{texture, rect}` | done (uncommitted) |
 | `image_atlas::find_by_id` → `optional<size_t>` | → `optional<atlas_address>` | done |
 | `video/sprite/detail/id_strong_type.hh` | `neutrino/detail/id_strong_type.hh` (atlas sits below sprite); `operator<<` for every id | done (uncommitted) |

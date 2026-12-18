@@ -2573,8 +2573,8 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     arguments have no names, and there is nothing to keep and change;
   - a scene clock read by the effects: new API on every scene, and no time defined in
     `compose()` from `ready()` or in a restorer;
-  - effects advanced by the engine, as sprites will be: a copied function object cannot be
-    stepped;
+  - effects advanced by the engine, as sprites were then to be (R62 has the game advance
+    them): a copied function object cannot be stepped;
   - a grid chosen from the rectangle's size: sized by area, not by need; the effects are
     opaque, so it cannot be chosen from them;
   - an effect called per cell or per corner: perspective, pivots and neighbours need the
@@ -2777,6 +2777,22 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   Considered, and not taken: a still finished at once (`once`, no duration); a still with a
   duration of the game's; a negative time counted back from the end; the sprite header
   including `base_scene.hh`.
+
+  *Amended 2026-12-18 with the user, in RM2 step 3:*
+  - an instance's `elapsed()` is the time in the current cycle: below the duration for
+    `loop`, up to it for `once`. A start past the end is kept the same way. The time of a
+    sprite that ends never grows past a cycle, so a float keeps its precision in a long run.
+    A still's one cycle never ends, so its time counts from its start;
+  - a `once` instance started at or past its end shows its last frame, and its first advance
+    reports `finished`: a game that checks its advances sees the end once, as it does for an
+    instance that plays there;
+  - there is no default constructor: an instance always plays a sprite. Code that has its
+    instance later holds a `std::optional <sprite_instance>`.
+
+  Considered, and not taken: `elapsed()` as the time since the start for every sprite,
+  growing without bound;
+  a `once` instance started at its end that never reports `finished`, or reports it before
+  any advance; an empty default instance that draws nothing.
 
 **Proposed, not yet agreed:**
 

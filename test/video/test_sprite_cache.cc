@@ -102,60 +102,6 @@ TEST_SUITE("neutrino::video sprite_cache") {
         CHECK(cache.cold_count() == 1);
         CHECK(cache.resident_count() == 1);
     }
-}
-
-TEST_SUITE("neutrino::video sprite_instance") {
-    TEST_CASE("spawn produces a playable instance; switch/restart route through the lease") {
-        neutrino::test::test_application app("sprite_instance spawn");
-        sprite_cache cache;
-        const sprite_set_handle h = cache.acquire(grid_def(64));
-
-        sprite_instance inst = h.spawn("idle");
-        REQUIRE(inst.valid());
-        CHECK(inst.state().valid());
-
-        CHECK(inst.switch_to("walk"));        // known clip resolves via the lease
-        CHECK_FALSE(inst.switch_to("nope"));  // unknown clip -> false, no change
-        CHECK(inst.restart("idle"));
-
-        CHECK_FALSE(h.spawn("nope").valid()); // unknown clip -> invalid instance
-    }
-
-    TEST_CASE("instances are independent playheads and move cleanly") {
-        neutrino::test::test_application app("sprite_instance independent");
-        sprite_cache cache;
-        const sprite_set_handle h = cache.acquire(grid_def(64));
-
-        sprite_instance a = h.spawn("idle");
-        sprite_instance b = h.spawn("walk");
-        REQUIRE(a.valid());
-        REQUIRE(b.valid());
-
-        sprite_instance moved = std::move(a);
-        CHECK_FALSE(a.valid());               // moved-from -> empty (no double unregister)
-        CHECK(moved.valid());
-        CHECK(b.valid());                     // untouched
-    }
-
-    TEST_CASE("an instance's lease keeps its set resident after the owner handle drops") {
-        neutrino::test::test_application app("sprite_instance lease");
-        sprite_cache cache;
-
-        {
-            sprite_instance inst;
-            {
-                const sprite_set_handle h = cache.acquire(grid_def(64));
-                inst = h.spawn("idle");
-                CHECK(cache.resident_count() == 1);
-            } // owner handle dropped -- but inst still leases the set
-
-            CHECK(cache.cold_count() == 0);   // not cold: the instance's lease holds it
-            CHECK(inst.valid());
-            CHECK(inst.switch_to("walk"));    // its animation is still resident
-        } // instance dropped: state unregistered first, then the lease releases
-
-        CHECK(cache.cold_count() == 1);       // now the set is cold
-    }
 
     TEST_CASE("application-level get_sprite_cache and acquire_sprite helper") {
         neutrino::test::test_application app("global sprite cache");
@@ -170,10 +116,6 @@ TEST_SUITE("neutrino::video sprite_instance") {
         sprite_set_handle b = neutrino::acquire_sprite(grid_def(64));
         REQUIRE(b.valid());
         CHECK(cache.resident_count() == 1); // Content shared in engine cache
-
-        sprite_instance inst = a.spawn("idle");
-        REQUIRE(inst.valid());
-        CHECK(inst.switch_to("walk"));
     }
 
     TEST_CASE("sprite_set_handle safely outlives sprite_cache") {
@@ -192,50 +134,7 @@ TEST_SUITE("neutrino::video sprite_instance") {
         CHECK_FALSE(leaked_handle.valid());
         CHECK_FALSE(leaked_handle.clip("idle").has_value());
         CHECK_FALSE(leaked_handle.visual("0").has_value());
-        CHECK_FALSE(leaked_handle.spawn("idle").valid());
 
         // Destruction of leaked_handle at function exit must not crash or UAF
     }
-
-    TEST_CASE("scene member destruction order independence: instance destroyed after handle") {
-        neutrino::test::test_application app("order independence: inst after handle");
-
-        struct scene_mock {
-            // Declared in order where set is destroyed BEFORE player:
-            sprite_instance   player;
-            sprite_set_handle set;
-        };
-
-        {
-            scene_mock scene;
-            scene.set = neutrino::acquire_sprite(grid_def(64));
-            scene.player = scene.set.spawn("idle");
-            REQUIRE(scene.player.valid());
-            REQUIRE(scene.set.valid());
-        } // scene destroyed: set destroyed first, then player. No crash, clean teardown!
-
-        CHECK(neutrino::get_sprite_cache().cold_count() == 1);
-    }
-
-    TEST_CASE("scene member destruction order independence: handle destroyed after instance") {
-        neutrino::test::test_application app("order independence: handle after inst");
-
-        struct scene_mock {
-            // Declared in order where player is destroyed BEFORE set:
-            sprite_set_handle set;
-            sprite_instance   player;
-        };
-
-        {
-            scene_mock scene;
-            scene.set = neutrino::acquire_sprite(grid_def(64));
-            scene.player = scene.set.spawn("idle");
-            REQUIRE(scene.player.valid());
-            REQUIRE(scene.set.valid());
-        } // scene destroyed: player destroyed first, then set. No crash, clean teardown!
-
-        CHECK(neutrino::get_sprite_cache().cold_count() == 1);
-    }
 }
-
-

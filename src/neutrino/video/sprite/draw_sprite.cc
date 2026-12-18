@@ -216,4 +216,12 @@ namespace neutrino {
     void detail::draw_sprite(render_pos position, sprite_id sprite, std::size_t frame, const quad_params& params) {
         detail::draw_picture(position, frame_image(sprite, frame), params);
     }
+
+    void draw_sprite(const point& position, const sprite_instance& instance, const quad_params& params) {
+        draw_picture(position, frame_image(instance.sprite(), instance.frame()), params);
+    }
+
+    void detail::draw_sprite(render_pos position, const sprite_instance& instance, const quad_params& params) {
+        detail::draw_picture(position, frame_image(instance.sprite(), instance.frame()), params);
+    }
 }

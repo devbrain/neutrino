@@ -582,9 +582,10 @@ and only coincided with one because KE has no camera.
 `findings.md` is honest that some friction is KE not using facilities Neutrino
 already ships. Worth a KE-side cleanup independent of the roadmap above:
 
-- **Clips + RAII `sprite_instance` already exist.** KE hand-registers animations and
-  stores raw `sprite_state_id` in its model (`sprites.cc:65`, `model.hh:58`). Moving
-  KE animations into `sprite_def.clips` would delete most manual unregistering.
+- **Sprites and instances replace the hand registration.** KE hand-registers
+  animations and stores raw `sprite_state_id` in its model (`sprites.cc:65`,
+  `model.hh:58`). RM2 step 4 (`docs/sprite_layer_plan.md`) moves them to `sprite`
+  objects and `sprite_instance` values, which need no unregistering.
 - **Constructor injection** already resolves the asset publish/clear fragility (#12)
   without any engine change.
 

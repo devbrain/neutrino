@@ -12,8 +12,8 @@
  * tears them down in order). @ref build_sprite_set uploads the def's image as one atlas,
  * creates a sheet with each named visual (grid-expanded + explicit, trim/origin baked), and
  * registers one animation per clip. It bakes **no** shared states -- sprites use per-instance
- * playheads (a `sprite_state` an actor spawns from a clip), so @ref render_bundle::states
- * stays empty.
+ * playheads (a `sprite_state` an actor creates with `create_sprite_state` from a clip), so
+ * @ref render_bundle::states stays empty.
  *
  * The set is also **queryable**: besides resolving a visual by name or zero-based frame
  * index, it answers each frame's geometry (@ref sprite_set::frame_rect /

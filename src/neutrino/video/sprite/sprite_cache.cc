@@ -142,61 +142,6 @@ namespace neutrino {
         }
     }
 
-    sprite_instance sprite_set_handle::spawn(std::string_view name) const {
-        const auto anim = clip(name);
-        if (!anim) {
-            return sprite_instance{};
-        }
-        // The instance takes a *copy* of this lease (retain) so its set stays resident.
-        return sprite_instance{*this, create_sprite_state(*anim)};
-    }
-
-    // --- sprite_instance: owns a state + a lease on its set ---
-
-    sprite_instance::~sprite_instance() {
-        // Unregister the state first, while its animation is still resident via the lease;
-        // then the m_lease member destructs and releases (which may cool/evict the set).
-        if (m_state.valid()) {
-            unregister_sprite_state(m_state);
-        }
-    }
-
-    sprite_instance::sprite_instance(sprite_instance&& other) noexcept
-        : m_lease(std::move(other.m_lease)), m_state(other.m_state) {
-        other.m_state = sprite_state_id{};
-    }
-
-    sprite_instance& sprite_instance::operator=(sprite_instance&& other) noexcept {
-        if (this != &other) {
-            // Release our own state (its animation still resident via our old lease) before
-            // the lease move-assign drops that lease.
-            if (m_state.valid()) {
-                unregister_sprite_state(m_state);
-            }
-            m_lease = std::move(other.m_lease);
-            m_state = other.m_state;
-            other.m_state = sprite_state_id{};
-        }
-        return *this;
-    }
-
-    bool sprite_instance::switch_to(std::string_view name) {
-        const auto anim = m_lease.clip(name);
-        if (!anim || !m_state.valid()) {
-            return false;
-        }
-        return switch_sprite_animation(m_state, *anim);
-    }
-
-    bool sprite_instance::restart(std::string_view name) {
-        const auto anim = m_lease.clip(name);
-        if (!anim || !m_state.valid()) {
-            return false;
-        }
-        restart_sprite_animation(m_state, *anim);
-        return true;
-    }
-
     // --- sprite_cache ---
 
     sprite_cache::sprite_cache(std::size_t cold_budget)

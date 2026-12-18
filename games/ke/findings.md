@@ -175,8 +175,8 @@ Add required counterparts such as:
 - require_clip
 - Whole-definition validation before GPU registration
 
-However, part of the current complexity is not an engine gap: Neutrino already supports clips inside sprite_def and RAII sprite_instance. KE manually registers animations and stores raw sprite_state_id values in its domain model
-instead (games/ke/assets/sprites.cc:65, games/ke/game/model.hh:58). Moving the KE animations into sprite_def.clips would use existing Neutrino facilities and eliminate much manual unregistering.
+However, part of the current complexity is not an engine gap: KE manually registers animations and stores raw sprite_state_id values in its domain model
+(games/ke/assets/sprites.cc:65, games/ke/game/model.hh:58). RM2 step 4 (docs/sprite_layer_plan.md) moves them to sprite objects and sprite_instance values, which need no unregistering.
 
 11. Scoped codec registration and an audio-bank API
 

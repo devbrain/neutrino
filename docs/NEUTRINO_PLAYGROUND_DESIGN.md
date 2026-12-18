@@ -406,21 +406,21 @@ existing assets, identifiers, registries, animation clocks, and resource owners.
 | Editable CPU image | `sdlpp::surface`, loaded through [`load_image()`](../include/neutrino/video/image/image_loader.hh) or generated in memory; [`image_atlas`](../include/neutrino/video/atlas/image_atlas.hh) adds frame metadata when needed. |
 | Define a single image, sheet, or animation | [`sprite_def_builder`](../include/neutrino/video/sprite/sprite_def_builder.hh), including `from_surface()` for generated images. |
 | Upload and resolve named frames/clips | [`sprite_set`](../include/neutrino/video/sprite/sprite_set.hh), `build_sprite_set()`, and the existing atlas/sheet registries. |
-| Share uploaded assets and own animation instances | [`acquire_sprite()`, `sprite_set_handle`, and `sprite_instance`](../include/neutrino/video/sprite/sprite_cache.hh). |
+| Share uploaded assets | [`acquire_sprite()` and `sprite_set_handle`](../include/neutrino/video/sprite/sprite_cache.hh). |
 | Refer to what should be drawn | `sprite_visual_ref` for a static frame; `sprite_state_id` for a fixed or animated runtime state. |
 | Apply scale, flips, and rotation | [`sprite_draw_params` and `draw_sprite()`](../include/neutrino/video/sprite/draw_sprite.hh). |
 | Queue overlays | A screen-space [`sprite_batch`](../include/neutrino/video/world/sprite_batch.hh), with equal layer/depth values for insertion order. |
 | Own uncached registered resources | [`render_bundle`](../include/neutrino/video/sprite/render_bundle.hh), which releases states, animations, sheets, and atlases in dependency order. |
 
 A generated image can be a sprite definition with one visual covering its full
-surface. Existing sets and animation instances work through the same path.
+surface. Existing sets work through the same path.
 Facade helpers should hide repetitive setup while returning existing Neutrino
 types. CPU surfaces remain independently editable; changing one does not change
 an already-uploaded sprite. Source pixels need only remain available for the
 build/upload operation, unless the caller also wants to edit or sample them later.
 
 The current `sprite_batch` stores borrowed identifiers. Keep the owning
-`sprite_set`, `sprite_set_handle`, or `sprite_instance` alive until the batch is
+`sprite_set` or `sprite_set_handle` alive until the batch is
 flushed or discarded. A copied set lease keeps its assets resident, but does not
 keep an independently destroyed runtime state alive. Helpers that promise to
 retain queued assets must retain existing leases explicitly. Raw-ID overloads
@@ -611,7 +611,7 @@ examples/playground/
 3. Add the persistent canvas, primitives, CPU font, and starfield.
 4. Add CPU image blits and Game of Life; verify pixel persistence and clipping.
 5. Add the raycaster and measure the per-pixel path before optimizing it.
-6. Integrate existing sprite sets, cache leases, animation instances, and
+6. Integrate existing sprite sets, cache leases, sprites and instances, and
    screen-space batching; add overlay text and the sprite/HUD program. Put any
    needed pixel-update or tint support in the shared sprite subsystem.
 
@@ -837,14 +837,15 @@ alpha blending, batching, and text without introducing another resource system.
 5. Let a toggle omit one sprite's batch entry: it must vanish immediately while
    the CPU background remains. Keep owners alive through submission and flush;
    discard pending entries before releasing resources on shutdown. Use the existing
-   cache/instance lifetime rules described in section 3.2.
+   cache lease lifetime rules described in section 3.2.
 6. Keep generated assets as the default. Optionally accept an image path through
    the existing image/definition loaders. An invalid path should produce a readable
    error and clean shutdown, without making assets necessary to run.
 
 Use SDL++ Simplex's `example_animation.cc` and its atlas/mesh tests as migration
-inputs. Animation variants use ordinary Neutrino clips and `sprite_instance`
-playheads; the application already advances them. Mesh deformation uses the
+inputs. Animation variants use Neutrino sprites and
+[`sprite_instance`](../include/neutrino/video/sprite/sprite_instance.hh) playheads,
+which the program advances in its update. Mesh deformation uses the
 shared components from sections 1.1 and 1.2. Preserve generated default assets
 when porting demos with machine-specific WGT paths. Complete ordinary sprite
 composition first, then migrate mesh effects before retiring SDL++ Simplex.
@@ -886,7 +887,7 @@ not a one-to-one translation of the frame callback into a scene callback.
 - Preserve a pixel-based effect by keeping its CPU canvas and upload path, or
   deliberately replace it with the engine's GPU drawing/sprite APIs. CPU canvas
   calls are not direct wrappers over [`neutrino::draw_*`](../include/neutrino/video/painter.hh).
-- Keep the same Neutrino sprite definitions, cache leases, and instance APIs.
+- Keep the same Neutrino sprite definitions, cache leases, sprites and instances.
   Within one running application they use the same services. When moving to a new
   application lifetime, reacquire uploaded resources from its cache; identifiers
   and leases from the previous run must not be reused. Keep algorithm and source

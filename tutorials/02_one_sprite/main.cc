@@ -2,22 +2,27 @@
 // Neutrino Tutorial 02: One Sprite on Screen
 //
 // In this second step of the platformer tutorial, we introduce:
-// 1. Loading sprite assets from disk using `image_from_disk`.
-// 2. Defining frame visuals and animation clips using `sprite_def`.
-// 3. Anchoring pivots with bottom-center alignment for natural platform ground contacts.
-// 4. Acquiring a resident GPU `sprite_set` using `sprite_cache` and RAII leases.
-// 5. Spawning a per-entity `sprite_instance` playhead.
-// 6. Drawing the animated sprite to the screen with `neutrino::draw_sprite`.
-// 7. Enforcing safe destruction order in C++ scene classes.
+// 1. Loading a sprite sheet from disk with `load_image`.
+// 2. Cutting it into pictures with `slice_grid`, each held by its bottom centre, so a
+//    character drawn at (x, ground_y) stands on the ground.
+// 3. Uploading the pictures as an `atlas`.
+// 4. Describing sprites: which pictures, and for how long each (`sprite`).
+// 5. Playing one with a `sprite_instance`, advanced in `fixed_update`.
+// 6. Drawing it with `neutrino::draw_sprite`.
+// 7. Declaring the atlas, the sprites and the instance in that order.
 //
 
 #include <neutrino/application.hh>
 #include <neutrino/input/keys.hh>
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/scene/scene_stack.hh>
+#include <neutrino/video/atlas/atlas.hh>
+#include <neutrino/video/image/image_loader.hh>
+#include <neutrino/video/image/image_slicer.hh>
 #include <neutrino/video/painter/primitives.hh>
 #include <neutrino/video/sprite/draw_sprite.hh>
-#include <neutrino/video/sprite.hh>
+#include <neutrino/video/sprite/sprite.hh>
+#include <neutrino/video/sprite/sprite_instance.hh>
 
 #include <neutrino/entry_point.hh>
 #include <neutrino/video/color.hh>
@@ -62,31 +67,28 @@ namespace {
     }
 
     // =========================================================================
-    // Pure Asset Definition (CPU Data): make_player_def
+    // The Pictures: load_player_sheet
     // =========================================================================
-    // A `sprite_def` is pure data with zero GPU dependency.
-    // We construct it fluently using `neutrino::sprite_def_builder`.
-    [[nodiscard]] neutrino::sprite_def make_player_def() {
-        return neutrino::sprite_def_builder{}
-            // 1. The Atlas Image
-            // Point to the spritesheet on disk with declared atlas dimensions.
-            .from_file(asset_path("arcade_platformer.png"), 352, 320)
+    // The sheet is a grid of 32x32 cells. The player's first three cells, in its top row, are
+    // all we need. Each picture is held by its bottom centre (pixel {16, 32}): drawing it at
+    // (x, ground_y) rests the character's feet on the ground.
+    [[nodiscard]] neutrino::atlas load_player_sheet() {
+        const neutrino::image sheet = neutrino::load_image(asset_path("arcade_platformer.png"));
+        const neutrino::image_bank pictures =
+            neutrino::slice_grid(sheet, {.cell = {32, 32}, .count = 3}, neutrino::anchor::bottom_centre);
+        // build_atlas packs the pictures onto a page on the CPU; atlas::create uploads it.
+        return neutrino::atlas::create(neutrino::build_atlas(pictures), neutrino::atlas_texture_format::rgba);
+    }
 
-            // 2. Named Visuals (Frame Rectangles and Pivots)
-            // Each frame occupies a 32x32 cell in the atlas.
-            // We set origin = {16, 32} (bottom-center pivot).
-            // By placing the pivot at the bottom center of the sprite, placing the sprite
-            // at (x, ground_y) rests the character's feet directly on the ground.
-            .add_visual("player.idle",   neutrino::rect{0, 0, 32, 32},  neutrino::point{16, 32})
-            .add_visual("player.walk.0", neutrino::rect{0, 0, 32, 32},  neutrino::point{16, 32})
-            .add_visual("player.walk.1", neutrino::rect{32, 0, 32, 32}, neutrino::point{16, 32})
-            .add_visual("player.walk.2", neutrino::rect{64, 0, 32, 32}, neutrino::point{16, 32})
-
-            // 3. Named Animation Clips
-            // Clips bind visual frames into timed sequences.
-            .add_clip("idle", {"player.idle"}, 1000ms, true)
-            .add_clip("walk", {"player.walk.0", "player.walk.1", "player.walk.2", "player.walk.1"}, 100ms, true)
-            .build();
+    // The walk: pictures 0, 1, 2 and 1 again, 100 ms each, over and over.
+    [[nodiscard]] neutrino::sprite make_walk(const neutrino::atlas& sheet) {
+        neutrino::sprite_builder b;
+        b.frame(sheet.address(0), 100ms)
+         .frame(sheet.address(1), 100ms)
+         .frame(sheet.address(2), 100ms)
+         .frame(sheet.address(1), 100ms)
+         .loop(neutrino::sprite_loop::loop);
+        return std::move(b).build();
     }
 
     // =========================================================================
@@ -96,24 +98,11 @@ namespace {
     public:
         main_scene() = default;
 
-        void on_enter() override {
-            std::cout << "[Tutorial 02] Acquiring player sprite set from cache...\n";
-
-            // 1. Acquire the GPU resources from the engine sprite cache.
-            // If the set is already resident in GPU memory, acquire_sprite() shares it instantly;
-            // if not, it decodes the image and uploads the atlas to the GPU.
-            m_set = neutrino::acquire_sprite(make_player_def());
-
-            // 2. Spawn a runtime playhead for our player actor.
-            // Spawning an instance creates an independent animation clock and retains
-            // an internal lease on the underlying GPU sprite set.
-            m_player = m_set.spawn("idle");
-        }
-
-        void fixed_update(neutrino::sim_duration, const neutrino::input_snapshot& in) override {
-            // Note: We do NOT need to call an update method on m_player!
-            // The Neutrino application loop automatically advances registered sprite
-            // animation states during its update cycle.
+        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            // The game plays its sprites: each instance moves on by the tick. A sprite never
+            // advanced stays on its frame, and a paused scene gets no fixed_update, so its
+            // sprites stand still.
+            m_player.advance(dt);
 
             // Press Escape to pop the scene and cleanly exit.
             if (in.pressed(neutrino::key::escape)) {
@@ -145,30 +134,25 @@ namespace {
             );
 
             // 3. Draw the player sprite standing on the ground!
-            // Because our visual pivot is at the bottom-center {16, 32}, passing
-            // y = ground_y anchors the character's feet directly on top of the grass.
-            if (m_player.valid()) {
-                neutrino::draw_sprite(
-                    neutrino::render_pos{m_player_x, ground_y},
-                    m_player.state(),
-                    neutrino::sprite_draw_params{
-                        .scale = sprite_scale,
-                        .flip = neutrino::flip_mode::none,
-                        .rotation_degrees = 0.0f,
-                    }
-                );
-            }
+            // Because its pictures are held by their bottom centre, passing y = ground_y puts the
+            // character's feet directly on top of the grass. The scale works about that point.
+            neutrino::draw_sprite(
+                neutrino::render_pos{m_player_x, ground_y},
+                m_player,
+                {.scale = sprite_scale}
+            );
         }
 
     private:
-        // The sprite cache is managed globally at the application level by neutrino::application.
-        // Scenes only hold lightweight RAII handles and instances:
-        // 1. m_set holds an RAII lease on the uploaded GPU sprite atlas.
-        // 2. m_player is an active playhead bound to an animation clip.
-        // Because the cache lives at the engine service level, scenes are free of fragile
-        // member destruction ordering dependencies.
-        neutrino::sprite_set_handle m_set;
-        neutrino::sprite_instance   m_player;
+        // Members are made in the order they are declared, and go in the reverse order:
+        // 1. m_sheet owns the uploaded pictures;
+        // 2. m_idle and m_walk describe sprites over them (a still, and the walk);
+        // 3. m_player plays one of them. It owns nothing: a copyable value.
+        // The scene is made once the application is ready, so the atlas can be uploaded here.
+        neutrino::atlas m_sheet = load_player_sheet();
+        neutrino::sprite m_idle = neutrino::sprite::create(m_sheet.address(0));
+        neutrino::sprite m_walk = make_walk(m_sheet);
+        neutrino::sprite_instance m_player{m_idle};
 
         // Player position in logical render coordinates.
         float m_player_x{120.0f};

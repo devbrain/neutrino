@@ -16,9 +16,9 @@
 // unregisters its resources). Tokens distinguish an entry from a later rebuild under a
 // recycled key, so a stale handle can't decrement the wrong entry.
 //
-// resource_lease<Bundle> is the RAII refcounting handle a sprite instance holds: copy
-// retains, destruction releases. The tile front-end keeps its own value handle +
-// manual acquire/release on top of the same primitives.
+// resource_lease<Bundle> is an RAII refcounting handle: copy retains, destruction releases.
+// The sprite cache's sprite_set_handle keeps its own value handle with manual retain/release;
+// the tile front-end hands out a plain value handle with manual acquire/release.
 //
 
 #include <cstddef>
@@ -120,8 +120,8 @@ namespace neutrino {
      * @brief RAII refcounting lease on a @ref resource_cache_core entry.
      *
      * Copy retains (refcount up), destruction releases. Holding one keeps its cache
-     * entry resident, so a sprite instance's playhead can never outlive the animations
-     * its set owns. Empty (default-constructed / moved-from) leases release nothing.
+     * entry resident, and with it the resources its bundle registered. Empty
+     * (default-constructed / moved-from) leases release nothing.
      */
     template <class Bundle>
     class resource_lease {

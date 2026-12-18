@@ -7,15 +7,19 @@
 // 3. Discrete edge transitions (`in.pressed(...)`) for jump impulses.
 // 4. Substep safety: why edges fire once per frame while held state persists.
 // 5. Directing sprite visual facing with `neutrino::flip_mode::horizontal`.
-// 6. Switching and restarting animation clips with `sprite_instance`.
+// 6. Switching sprites and restarting one by assigning a new `sprite_instance`.
 //
 
 #include <neutrino/application.hh>
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/scene/scene_stack.hh>
+#include <neutrino/video/atlas/atlas.hh>
+#include <neutrino/video/image/image_loader.hh>
+#include <neutrino/video/image/image_slicer.hh>
 #include <neutrino/video/painter/primitives.hh>
 #include <neutrino/video/sprite/draw_sprite.hh>
-#include <neutrino/video/sprite.hh>
+#include <neutrino/video/sprite/sprite.hh>
+#include <neutrino/video/sprite/sprite_instance.hh>
 
 #include <neutrino/entry_point.hh>
 #include <neutrino/video/color.hh>
@@ -72,23 +76,34 @@ namespace {
     }
 
     // =========================================================================
-    // Pure Asset Definition (CPU Data): make_player_def
+    // The Pictures: load_player_sheet
     // =========================================================================
-    [[nodiscard]] neutrino::sprite_def make_player_def() {
-        return neutrino::sprite_def_builder{}
-            .from_file(asset_path("arcade_platformer.png"), 352, 320)
-            // Visual frames with bottom-center pivot origin {16, 32}
-            .add_visual("player.idle",   neutrino::rect{0, 0, 32, 32},  neutrino::point{16, 32})
-            .add_visual("player.walk.0", neutrino::rect{0, 0, 32, 32},  neutrino::point{16, 32})
-            .add_visual("player.walk.1", neutrino::rect{32, 0, 32, 32}, neutrino::point{16, 32})
-            .add_visual("player.walk.2", neutrino::rect{64, 0, 32, 32}, neutrino::point{16, 32})
-            .add_visual("player.jump",   neutrino::rect{0, 32, 32, 32}, neutrino::point{16, 32})
+    // Four 32x32 cells of the sheet: the three of the walk, in its top row, and the jump, the
+    // first of the second row. Each is held by its bottom centre, so the feet rest on y.
+    constexpr std::size_t walk_0 = 0;
+    constexpr std::size_t walk_1 = 1;
+    constexpr std::size_t walk_2 = 2;
+    constexpr std::size_t jumping = 3;
 
-            // Animation clips
-            .add_clip("idle", {"player.idle"}, 1000ms, true)
-            .add_clip("walk", {"player.walk.0", "player.walk.1", "player.walk.2", "player.walk.1"}, 100ms, true)
-            .add_clip("jump", {"player.jump"}, 1000ms, false)
-            .build();
+    [[nodiscard]] neutrino::atlas load_player_sheet() {
+        const neutrino::image sheet = neutrino::load_image(asset_path("arcade_platformer.png"));
+        const neutrino::rect cells[] = {
+            {0, 0, 32, 32}, {32, 0, 32, 32}, {64, 0, 32, 32}, // walk_0 .. walk_2
+            {0, 32, 32, 32}                                   // jumping
+        };
+        return neutrino::atlas::create(
+            neutrino::build_atlas(neutrino::slice_image(sheet, cells, neutrino::anchor::bottom_centre)),
+            neutrino::atlas_texture_format::rgba);
+    }
+
+    // The walk: 0, 1, 2 and 1 again, 100 ms each, over and over.
+    [[nodiscard]] neutrino::sprite make_walk(const neutrino::atlas& sheet) {
+        neutrino::sprite_builder b;
+        b.frame(sheet.address(walk_0), 100ms)
+         .frame(sheet.address(walk_1), 100ms)
+         .frame(sheet.address(walk_2), 100ms)
+         .frame(sheet.address(walk_1), 100ms);
+        return std::move(b).build();
     }
 
     // =========================================================================
@@ -98,13 +113,10 @@ namespace {
     public:
         main_scene() = default;
 
-        void on_enter() override {
-            std::cout << "[Tutorial 03] Acquiring player sprite set from cache...\n";
-            m_set = neutrino::acquire_sprite(make_player_def());
-            m_player = m_set.spawn("idle");
-        }
-
         void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            // The sprite shown moves on by the tick.
+            m_player.advance(dt);
+
             // 1. Exit cleanly on Escape press
             if (in.pressed(neutrino::key::escape)) {
                 std::cout << "[Tutorial 03] Escape pressed - exiting\n";
@@ -142,8 +154,8 @@ namespace {
             if (jump_pressed && m_on_ground) {
                 m_player_vy = jump_velocity;
                 m_on_ground = false;
-                m_player.restart("jump");
-                m_current_clip = "jump";
+                // Assigning a new instance starts a sprite from its beginning.
+                m_player = neutrino::sprite_instance{m_jump};
             }
 
             // 4. Apply vertical integration and gravity when airborne
@@ -159,18 +171,12 @@ namespace {
                 }
             }
 
-            // 5. Manage animation clips based on state
+            // 5. Choose the sprite from the state. A new instance starts its sprite from the
+            // first frame, so it is assigned only when the sprite changes.
             if (m_on_ground) {
-                if (move_left != move_right) {
-                    if (m_current_clip != "walk") {
-                        m_current_clip = "walk";
-                        m_player.switch_to("walk");
-                    }
-                } else {
-                    if (m_current_clip != "idle") {
-                        m_current_clip = "idle";
-                        m_player.switch_to("idle");
-                    }
+                const neutrino::sprite_id wanted = move_left != move_right ? m_walk : m_idle;
+                if (m_player.sprite() != wanted) {
+                    m_player = neutrino::sprite_instance{wanted};
                 }
             }
         }
@@ -197,21 +203,15 @@ namespace {
             draw_instructions();
 
             // 4. Draw player sprite with horizontal flipping
-            if (m_player.valid()) {
-                const auto flip = m_facing_left 
-                    ? neutrino::flip_mode::horizontal 
-                    : neutrino::flip_mode::none;
+            const auto flip = m_facing_left
+                ? neutrino::flip_mode::horizontal
+                : neutrino::flip_mode::none;
 
-                neutrino::draw_sprite(
-                    neutrino::render_pos{m_player_x, m_player_y},
-                    m_player.state(),
-                    neutrino::sprite_draw_params{
-                        .scale = sprite_scale,
-                        .flip = flip,
-                        .rotation_degrees = 0.0f,
-                    }
-                );
-            }
+            neutrino::draw_sprite(
+                neutrino::render_pos{m_player_x, m_player_y},
+                m_player,
+                {.scale = sprite_scale, .flip = flip}
+            );
         }
 
     private:
@@ -235,8 +235,14 @@ namespace {
             );
         }
 
-        neutrino::sprite_set_handle m_set;
-        neutrino::sprite_instance   m_player;
+        // The pictures, the sprites over them, and the one playing: declared in that order, so
+        // they are made in it and go in the reverse.
+        neutrino::atlas m_sheet = load_player_sheet();
+        neutrino::sprite m_idle = neutrino::sprite::create(m_sheet.address(walk_0));
+        neutrino::sprite m_walk = make_walk(m_sheet);
+        neutrino::sprite m_jump = neutrino::sprite::create(m_sheet.address(jumping), 1, 1000ms,
+                                                           neutrino::sprite_loop::once);
+        neutrino::sprite_instance m_player{m_idle};
 
         float m_player_x{120.0f};
         float m_player_y{ground_y};
@@ -244,7 +250,6 @@ namespace {
 
         bool m_facing_left{false};
         bool m_on_ground{true};
-        std::string m_current_clip{"idle"};
     };
 
     // =========================================================================

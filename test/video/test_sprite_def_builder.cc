@@ -350,9 +350,5 @@ TEST_SUITE("neutrino::video sprite_def_builder") {
         CHECK(set.visual_count() == 4);
         CHECK(set.visual("0").has_value());
         CHECK(set.clip("spin").has_value());
-
-        sprite_instance inst = set.spawn("spin");
-        REQUIRE(inst.valid());
-        CHECK(inst.state().valid());
     }
 }

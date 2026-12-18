@@ -33,7 +33,7 @@ namespace neutrino {
         std::vector <atlas_id>             atlases;    ///< Uploaded atlases.
         std::vector <sprite_sheet_id>      sheets;     ///< Sheets over those atlases (a sheet is single-atlas).
         std::vector <sprite_animation_id>  animations; ///< Registered animations, for teardown.
-        std::vector <sprite_state_id>      states;     ///< Shared states (empty when instances own their own).
+        std::vector <sprite_state_id>      states;     ///< Shared states (empty when actors create their own).
 
         render_bundle()                                = default;
         ~render_bundle();
