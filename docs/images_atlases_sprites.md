@@ -11,8 +11,8 @@ It describes the **target** vocabulary agreed during P3.6 (see
 through that table.
 
 The **sprite layer** (everything after GPU upload) is redone in RM2: the design is
-[`sprite_layer_plan.md`](sprite_layer_plan.md). Sections 3.5–3.9 describe the *current*
-sprite types, which RM2 deletes, and go with them.
+[`sprite_layer_plan.md`](sprite_layer_plan.md). Sections 3.5–3.8 describe the old sprite
+types the world's tile renderer still draws with; they go with the world's refactor (RM11).
 
 ---
 
@@ -54,28 +54,24 @@ page textures, placements and pivots under that same id, so every address taken 
 loading becomes drawable. The `atlas` it returns is an owner, as a `font` is: the pictures
 are released when it goes.
 
-The sprite half of the diagram is redone in RM2 ([`sprite_layer_plan.md`](sprite_layer_plan.md)). Today
-the path from upload to screen still goes through `sprite_sheet` / `sprite_visual` /
-`sprite_animation` / `sprite_state`, with two front doors that build it for you:
-
-- **Sprites**: `sprite_def` → `build_sprite_set` → `sprite_set`.
-- **Tiles**: `world_tileset` → `build_bundle` → `tileset_bundle`, cached by
-  `resource_cache`.
-
-Both are facades over one `render_bundle` that owns the registered ids.
+The sprite half of the diagram is redone in RM2 ([`sprite_layer_plan.md`](sprite_layer_plan.md)). The
+world's tile renderer still draws through the old layer, `sprite_sheet` / `sprite_visual` /
+`sprite_animation` / `sprite_state`: `world_tileset` → `build_bundle` → `tileset_bundle`,
+cached by `resource_cache`. The bundle is a facade over one `render_bundle` that owns the
+registered ids.
 
 ---
 
 ## 2. Reserved words
 
 Each word below means exactly one thing. A new type that does not match the meaning must
-pick another word. *Sheet, visual, appearance, clip/animation, state, def* and *set* name
-the current sprite types; RM2 ([`sprite_layer_plan.md`](sprite_layer_plan.md)) retires them.
+pick another word. *Sheet, visual, appearance, animation, state* and *bundle* name the old
+sprite types the tile renderer still draws with; they go with it in RM11.
 
 | Word | Means | Never means |
 |---|---|---|
 | **image** | CPU pixels of any format (`neutrino::image` = `sdlpp::surface`), however they were loaded. INDEX8 images carry a palette and a colour key. | a file, a source descriptor |
-| **builder** | A convenience for writing pixels (`image_builder`) or authoring a def (`sprite_def_builder`). Not a type of pixels. | — |
+| **builder** | A convenience for writing pixels (`image_builder`) or describing a sprite (`sprite_builder`). Not a type of pixels. | — |
 | **bank** | Many images, each with the game's id (`image_bank`). | registered resources |
 | **palette** | Up to 256 colours for indexed images; refcounted by SDL, so many images share one. Recolouring = swapping the palette. | — |
 | **decoder** | A function from bytes to pixels: `image_decoder` (onyx) → `image`, `image_bank_decoder` → `image_bank`. | — |
@@ -89,12 +85,11 @@ the current sprite types; RM2 ([`sprite_layer_plan.md`](sprite_layer_plan.md)) r
 | **visual** | One drawable picture: texture rect + pivot + trim (`sprite_visual`). | — |
 | **appearance** | A visual + flip + visibility: *what* to draw, statically. | — |
 | **sprite** *(target)* | A sequence of frames plus a loop flag. A still picture is a sprite with one frame; there is no separate animation type. | a playhead; a texture |
-| **frame** | **One timed step of a sprite** (`sprite_animation_frame`, `sprite_frame_def`, `world_image_frame`; RM2: `sprite_frame`, an image's address and a duration). | a region, a bank entry, a visual |
-| **clip** / **animation** | A sequence of frames. *Clip* is the authored, named form (`sprite_clip_def`); *animation* the registered one (`sprite_animation_id`). | — |
+| **frame** | **One timed step of a sprite** (`sprite_animation_frame`, `world_image_frame`; RM2: `sprite_frame`, an image's address and a duration). | a region, a bank entry, a visual |
+| **animation** | A registered sequence of frames (`sprite_animation_id`). | — |
 | **state** | A runtime playhead (`sprite_state_id`): a fixed appearance or a cursor in an animation. | — |
 | **instance** | A sprite playing: its id and a playhead, a copyable value the game advances (`sprite_instance`; sprite_layer_plan.md S10–S14). | the sprite itself |
-| **def** | A pure, hashable, GPU-free description (`sprite_def`). | — |
-| **set** / **bundle** | Built, registered resources owned as a unit (`sprite_set`, `tileset_bundle`, base `render_bundle`). | a bank of CPU images |
+| **bundle** | Built, registered resources owned as a unit (`tileset_bundle`, base `render_bundle`). | a bank of CPU images |
 | **id** | The game's key for a picture (`image_bank::entry::id`; `find_by_id` turns it into an address): opaque to the engine, may repeat. Engine handles are strong types named `*_id` (`atlas_id`, …) and never mix with it. | — |
 
 ---
@@ -279,22 +274,17 @@ Rules:
   out of range, fails ENFORCE at the call; an invalid address (an `atlas_id` never minted)
   is "no picture" and draws nothing.
 
-### 3.5 Sprite sheet and visuals — `video/sprite/sprite_sheet.hh` (current; deleted in RM2)
+### 3.5 Sprite sheet and visuals — `video/sprite/sprite_sheet.hh` (old layer, until RM11)
 
 | Name | What |
 |---|---|
-| `sprite_visual` | `texture_rect` + `origin` (pivot, packed space) + `source_size` / `trim_offset` (untrimmed geometry). `metrics()` resolves them into `sprite_metrics`. |
+| `sprite_visual` | `texture_rect` + `origin` (pivot) + the index of its atlas picture. |
 | `sprite_sheet` | Named/indexed visuals over **one** `atlas_texture_id`. Built by hand or from one atlas page. |
 | `sprite_sheet_id` | Registered sheet (`register_sprite_sheet`). |
 | `sprite_visual_id` | A visual inside one sheet. |
 | `sprite_visual_ref` | `{sheet, visual}`: a visual addressable anywhere. What everything above this layer stores. |
-| `find_visual(ref)` | The geometry of a registered visual. |
 
-**Pivots live here.** A decoder never supplies an origin; the sprite layer does, by
-id (`sprite_def_builder::add_visual(name, rect, origin)` or a side table keyed by the
-game's id).
-
-### 3.6 Appearance, animation, state — `sprite_appearance.hh`, `sprite_animation.hh`, `sprite_state.hh` (current; deleted in RM2)
+### 3.6 Appearance, animation, state — `sprite_appearance.hh`, `sprite_animation.hh`, `sprite_state.hh` (old layer, until RM11)
 
 | Name | What | Owns time? |
 |---|---|---|
@@ -307,29 +297,18 @@ game's id).
 `create_sprite_state`, `switch_sprite_animation` (keeps elapsed time if already playing),
 `restart_sprite_animation` (always from zero), `sprite_state_finished`.
 
-### 3.7 The sprite asset path — `sprite_def.hh`, `sprite_def_builder.hh`, `sprite_set.hh` (current; deleted in RM2)
-
-| Name | What |
-|---|---|
-| `sprite_def` | Pure description: a `world_image` source + optional `sprite_grid` + named `sprite_visual_def`s + `sprite_clip_def`s. |
-| `sprite_grid` | Uniform slicing into visuals named `"0".."N-1"`, with an origin rule. |
-| `sprite_visual_def` | Name + source rect + pivot (+ trim). |
-| `sprite_clip_def` / `sprite_frame_def` | Named animation / one timed step referencing a visual by name. |
-| `sprite_def_builder` | Fluent authoring; also `from_aseprite_json`. |
-| `build_sprite_set(def)` → `sprite_set` | Uploads the image, makes one sheet, registers one animation per clip. Lookups by name or index. |
-
-### 3.8 The tile path — `video/world/tileset_bundle.hh`, `resource_cache.hh`
+### 3.7 The tile path — `video/world/tileset_bundle.hh`, `resource_cache.hh`
 
 `build_bundle(world_tileset)` crops each tile out of the tileset image(s) into an
 `image_bank`, calls `build_atlas`, registers every page, makes one sheet per page, and
 maps each `world_local_tile_id` to a `sprite_visual_ref` (plus a shared state for animated
 tiles). `resource_cache` / `bundle_handle` cache it by content.
 
-### 3.9 Ownership — `render_bundle`
+### 3.8 Ownership — `render_bundle`
 
 `render_bundle { atlases[], sheets[], animations[], states[] }` owns registered ids and
 releases them in dependency order: **states → animations → sheets → textures**.
-`sprite_set` (by name) and `tileset_bundle` (by tile id) are lookup facades over it.
+`tileset_bundle` is a lookup facade over it, by tile id.
 
 ---
 
@@ -337,14 +316,13 @@ releases them in dependency order: **states → animations → sheets → textur
 
 | I have… | Use |
 |---|---|
-| One PNG with a uniform grid of sprites | `sprite_def_builder().from_file(…).with_grid(…)` → `build_sprite_set` |
-| A PNG + Aseprite JSON | `sprite_def_builder::from_aseprite_json(…)` → `build_sprite_set` |
+| One PNG with a uniform grid of sprites | `load_image` → `slice_grid` → `build_atlas` → `atlas::create`; sprites over its addresses (`sprite::create`, `sprite_builder`) |
 | One image to draw as it is (a title picture, a backdrop) | `load_picture` → `draw_picture` |
-| A custom file with one picture | a parser using `image_builder` → `image` → `from_surface` in a `sprite_def` |
+| A custom file with one picture | a parser using `image_builder` → `image` → `build_atlas` → `atlas::create` |
 | A custom file with many pictures | an `image_bank_decoder` → `load_atlas` → `register_sprite_sheet` per page; pivots from the decoder's side table |
 | An indexed sheet in several colourways | `build_atlas(bank, indexed8)` once, `with_palette` per colourway |
 | A Tiled map | the world path; `world_renderer` builds bundles for you |
-| A procedural picture | `image_builder` (or any `image`) → `image_from_surface` in a `sprite_def` |
+| A procedural picture | `image_builder` (or any `image`) → `build_atlas` → `atlas::create` |
 | Something drawn every frame | a `texture` render target, not an atlas |
 
 ---
@@ -356,7 +334,7 @@ releases them in dependency order: **states → animations → sheets → textur
 | **`id`** | one bank / one atlas | the game (usually the file's number); opaque, may repeat | brix sprite number 0x42 |
 | **`atlas_address`** | the whole program | `build_atlas` (atlas id + picture position) | what sprites, side tables and the draw call hold |
 | **position** `i` | one bank / one atlas | order of bank entries; it is the address's `picture_idx` | `address(i)` for formats numbered by position |
-| **name** | one `sprite_def` / `sprite_set` (current) | the author | `"walk_3"` |
+| **name** | one `sprite_sheet` (old layer) | the author | `"walk_3"` |
 
 The game connects its ids to addresses at load time (`find_by_id`, or `address(i)`); the
 engine connects addresses to GPU textures and rects at upload (`atlas_id` → pages +
@@ -408,8 +386,6 @@ Status: **done** = in the working tree, **planned** = agreed, not yet applied,
 | `image_bank_builder::add_empty`, default `id = 0` on `add` | removed; `add(img, id)` requires the id | done (uncommitted) |
 | `atlas_sink`, `frame_info`, `frame_format`, `atlas_layout`, `decode_image_atlas` (draft in `image_loader.hh`) | removed | planned |
 | sdlpp `surface`: no colour key | `set_color_key` / `color_key` | planned |
-| `load_aseprite_atlas`, `sprite/atlas_loader.hh` | `load_aseprite_sprite_def`, `sprite/aseprite_loader.hh` | proposed |
-| `sprite_set::frame_rect`, `require_frame_rect` | `visual_rect`, `require_visual_rect` — it is a visual's rect, not an animation frame | proposed |
 | `sprite.hh` "Vocabulary" section | rewritten to match this document | planned |
 
 ---
@@ -420,7 +396,7 @@ Status: **done** = in the working tree, **planned** = agreed, not yet applied,
    game's opaque key; engine handles are `*_id` strong types (`atlas_id`), and the address
    field holding one is named after it (`atlas`), so they never read alike.
 2. **`world_image`** is a *source descriptor* (disk / memory / surface + declared size +
-   colour key), not pixels. It lives in `world/` and is shared by sprites. Rename to
+   colour key), not pixels. It lives in `world/`. Rename to
    `image_source`, or leave it as world vocabulary?
 3. **Do the onyx decoder types stay in `image_loader.hh`?** Moving `image_decoder`,
    `image_sink`, `image_decode_result` and `register_image_decoder` to a separate

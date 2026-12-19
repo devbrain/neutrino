@@ -24,17 +24,17 @@ Done items keep the file names they had; `draw.cc` was split on 2026-12-04, its 
   the same-name/different-impl landmine, bumping call sites to the uniform arity). New
   `test/video/world/test_cameras.hh` (`cam_at`, `plane_at`). Asserted values kept at call sites.
   Suite green.
-  *Remaining (smaller):* the tileset/world/sprite_def **builders** (`uniform_ts`/`square_ts`/
-  `uniform_tileset`, the three `make_world` signatures, `grid_def`/`basic_def`) — deferred because
-  they're entangled with per-test gids/clip-sets; consolidate carefully so no assertions move
-  out of view (`test_world_assets.hh`, `test_sprite_defs.hh`).
+  *Remaining (smaller):* the tileset/world **builders** (`uniform_ts`/`square_ts`/
+  `uniform_tileset`, the three `make_world` signatures) — deferred because they're entangled
+  with per-test gids; consolidate carefully so no assertions move out of view
+  (`test_world_assets.hh`).
 
 ## Tier 2 — clear dedup, moderate effort
 
 - [x] **F. Image-source decode dedup.** ✅ New internal `src/…/video/sprite/image_decode.hh` (now `video/image/image_decode.hh`)
   with `detail::load_encoded_image(source)` for the identical disk/memory arms; `tileset_bundle.cc`
-  (surface_for) and `sprite_set.cc` (`decode`) both use it, keeping their differing surface-arm
-  policies local (tile borrows, sprite clones). Suite green.
+  (surface_for) and `sprite_set.cc` (`decode`) both used it, keeping their differing surface-arm
+  policies local (tile borrowed, sprite cloned). Suite green.
 - [x] **G. `erase_if_live`.** ✅ Added `erase_if_live(id, manager)` to `service_access.hh`; the
   three `unregister_sprite_{state,sheet,animation}` collapse to one line each. (`unregister_atlas`
   keeps its extra `uses()` guard, so it stays explicit.) Suite green.

@@ -42,7 +42,7 @@ However, client code currently feels glued together because the seams of underly
    * Drawing calls return `sdlpp::expected<void, std::string>`, a result no caller checks (0 of 147 call sites in games, demos, examples and tutorials) and that also leaks the `sdlpp::` spelling.
 
 3. **Subsystem Islands**:
-   * Physics and visual sprites are disconnected. Visual frames authored in `sprite_def_builder` cannot declare hitboxes, and physics colliders have no built-in visual debug rendering.
+   * Physics and visual sprites are disconnected. Sprite frames built with `sprite_builder` cannot declare hitboxes, and physics colliders have no built-in visual debug rendering.
    * Screen clearing has no native function (`neutrino::clear(...)` is missing, forcing users to call `get_renderer().clear()`).
 
 4. **Header Sprawl**:
@@ -56,7 +56,7 @@ However, client code currently feels glued together because the seams of underly
 2. **One Front Door**: `#include <neutrino/neutrino.hh>` gives you everything needed to build a 2D game.
 3. **Float-First Gameplay & Graphics**: Gameplay math lives in floating-point world units. Drawing functions accept float render-space positions natively, rounding to pixels only at the final submission boundary; world positions are drawn through a camera.
 4. **Explicit Space Crossings, Native Floats**: Same-space calls accept floats directly; crossings between world, render and physics spaces stay explicit (camera or named helper), never implicit conversions.
-5. **Integrated Subsystems**: Physics, sprites, and rendering must cross-connect: built-in debug drawing for colliders, hitbox definitions in sprite defs, and scene-level audio/transition helpers.
+5. **Integrated Subsystems**: Physics, sprites, and rendering must cross-connect: built-in debug drawing for colliders, hitbox definitions on sprites, and scene-level audio/transition helpers.
 
 ---
 
@@ -288,15 +288,8 @@ flowchart TD
 * **Impact**: Eliminates hundreds of lines of bespoke collider-visualization code across user games and tests.
 
 #### 3.3 Authoring Colliders on Visual Sprites
-* Allow defining frame hitboxes directly inside `sprite_def_builder`:
-  ```cpp
-  auto def = sprite_def_builder{}
-      .from_file("player.png", 320, 240)
-      .add_visual("player.idle", rect{0, 0, 32, 32}, point{16, 32})
-      .add_collider("player.idle", aabb{ {-10.0f, -32.0f}, {10.0f, 0.0f} }) // relative to pivot!
-      .build();
-  ```
-* Expose `sprite_metrics::collider()` so games can automatically configure physics bodies from sprite metadata.
+* Let a sprite's frames declare hitboxes, relative to the picture's pivot.
+* Expose them so games can configure physics bodies from sprite data.
 
 #### 3.4 First-Class Textures (`neutrino::texture`)
 * **Problem**: neutrino has no first-class texture. Textures exist only as hidden sprite-atlas storage (`texture_registry`) or as `render_texture` (target-only, `compose()` + `blit()` only). Everything else falls to raw SDL and loses what `draw.hh` adds (`pixel_snap`, `DRAW_CHECK` / `draw_failure_count()`, render-space types). brix (planned port) uses five texture patterns, none expressible today: static image textures drawn by sub-rect with flip (backdrops, wallpapers, tileset and font atlases), a render target bound across begin/end and then used as a source, screen read-back into a texture, palette framebuffers streamed every frame, and textured quads (`SDL_RenderGeometry`) for rotation effects.
@@ -474,7 +467,7 @@ flowchart TD
     * `stb_rect_pack` is dropped.
   * **No public packer.** `atlas_packer.hh` (`pack_atlas`, `pack_result`, `placement`, `pack_region`, `pack_regions` / `pack_surfaces` / `pack_atlases`) duplicated the builder's job in public. Placement becomes ~40 lines inside the builder's `.cc`; `test_atlas_packer.cc` is rewritten as builder tests keeping the useful assertions (no overlap, gutters extruded, page split at the cap, collision masks, position round-trip) and dropping skyline geometry.
   * **No layout parameter**, only `max_page`. A grid is shelf for uniform sizes; nothing computes UVs from a tile id.
-  * **Single image + external layout is slicing, not decoding** (`sprite_grid`, explicit rects; Aseprite JSON and TMX already have loaders).
+  * **Single image + external layout is slicing, not decoding** (`slice_grid`, or `slice_image` with explicit rects, in `image/image_slicer.hh`; TMX has its own loader).
 * **Order**: (1) move `atlas_packer`, `image_atlas`, `bitmask` to `video/atlas/` (done, uncommitted); (2) sdlpp `set_color_key` / `color_key`; (3) `image_builder`; `image_bank`; `image_atlas` reshaped to pages + regions (`atlas_frame` -> `atlas_region` without a mask, `packed_atlas` and `frame_ref` merged in; `atlas_mask_options` / `evaluate_bitmask` replaced by `make_bitmask`, their test cases moving to `test_bitmask.cc`); `build_atlas` with private shelf placement and `with_palette`; `image_bank_decoder` and `load_atlas` in `image_loader.hh`; `atlas_id` on the atlas and its regions, `find_by_id` -> `optional<atlas_region>`; `register_atlas(image_atlas&&)` attaching the page textures to the atlas's id; builder tests replacing `test_atlas_packer.cc`; (4) `tileset_bundle` on `build_atlas`, its tests unchanged; (5) delete `atlas_packer.hh` / `.cc` and `stb_rect_pack`; (6) port KE `.bob` to a `bob_decoder`: its RLE mask folded into a reserved transparent index if KE's palettes leave one free, else RGBA images; hotspots in its side table (removes its packer, `sdl_surface_adapter`, the palette helpers); (7) brix decoders (backdrop, blocks, `.pal`, font) arrive with the port. Later: a generic 1-bit glyph decoder (brix font, onyx BIOS font).
 * **Sprite layer**: redesigned with the user on 2026-12-17 as painter milestone RM2 (`docs/sprite_layer_plan.md`, `docs/painter.md` §2.20, `render_model.md` R62): atlases as owners with pivots on images, sprite objects and instances, the camera as painter state; the old sprite layer is deleted step by step.
 * **Builds on** P1.7 (`image`, `pixel_format`), P1.1 (`color`); shares `palette` with P3.5.
@@ -548,7 +541,7 @@ flowchart TD
 | **P2.3** | Physics boundary helpers (`to_vec`, `to_aabb`) | **S** (2 hrs) | `include/neutrino/physics/geometry/types.hh` | No (additive) |
 | **P3.1** | Screen clear functions (`neutrino::clear`) | **S** (2 hrs) | `include/neutrino/video/draw.hh`, `globals.hh` | No (additive) |
 | **P3.2** | Physics debug renderer | **M** (2 days) | `include/neutrino/physics/debug_draw.hh`, `src/...` | No (additive) |
-| **P3.3** | Sprite def hitbox integration | **M** (2 days) | `sprite_def_builder.hh`, `sprite_sheet.hh` | No (additive) |
+| **P3.3** | Sprite hitbox integration | **M** (2 days) | `video/sprite/` | No (additive) |
 | **P3.4** | First-class `texture` (one type, `fixed`/`streaming`/`target` access) + `draw_texture` / `draw_texture_quad` / `capture_frame`; migrate `render_texture`, sprite atlases, simplex canvas, KE, tests | **L** (3-4 days) | `video/texture.hh` (new), `draw.hh`, `render_texture.*` (removed), `sprite/texture_registry.*`, simplex adapter, KE, tests, docs | Yes: `render_texture` is replaced by `texture`; the P1.7 `texture` alias becomes the engine class |
 | **P3.5** | `palette_canvas` (8-bit indexed + palette, fades/cycling) on a streaming `texture`; migrate demoscene `vga_canvas` | **M** (1-2 days) | `video/palette_canvas.hh` (new), `demos/demoscene` | No (additive) |
 | **P3.6** | Custom image formats and atlases: `video/atlas/` (`bitmask` moved; `image_bank`; `image_bank_builder`; `image_atlas` = `atlas_id` + pages + `atlas_region {atlas, page, dest, id}`, `find_by_id` -> region; masks on demand via `make_bitmask`; `build_atlas` with private shelf placement, `with_palette`; `atlas_packer` removed), `image_builder`, loading (`image_bank_decoder`, `load_atlas`, `register_image_decoder`, `decode_image`), `register_atlas(image_atlas&&)` attaching textures to the atlas's id, sprite layer redesign (now `sprite_layer_plan.md`, RM2), `palette` + `load_palette`, sdlpp colour key; `tileset_bundle` on `build_atlas`; port KE `.bob` | **L** (3-5 days) | `video/atlas/*` (new), `image_builder.hh`, `image_loader.hh`, `palette.hh`, `texture_atlas.hh`, `video/sprite/*`, `tileset_bundle.cc`, sdlpp `surface.hh`, KE `format/bob.*`, `resources.cc`, `ke_collage.cc` | Include paths of the moved headers; KE's `bob_image` API |

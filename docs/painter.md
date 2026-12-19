@@ -2920,16 +2920,23 @@ its own, each with an independent review:
    - no camera, and a camera refused.
 
    The map math's tests moved with it (`test/video/world/test_map_cells.cc`).
-6. *The world renderer's types* (S17): a tileset's tiles become an atlas and its animated
-   tiles sprites, and the game passes the elapsed time to `draw`. The same frames are drawn.
-   It deletes `tileset_bundle`, `render_bundle`, `bundle_handle` and the rest of the old
-   sprite layer (sprite_layer_plan.md §3), with `sprites_manager` and its tick.
+6. *What the world does not use of the old sprite layer.* Decided with the user 2026-12-19:
+   everything about the world goes to RM11, which will refactor it, and until then the world
+   code only has to compile. So the world renderer's port (S17) moves to RM11, with the
+   rest of the old layer it draws with. *Done 2026-12-19:* it deletes `sprite_def`,
+   `sprite_def_builder`, `sprite_set` and the Aseprite loader (`atlas_loader`), which nothing
+   uses, with their tests. Luxor's `.spr` parser keeps its cells in a `sprite_grid` of its
+   own (`cell_w`, `cell_h`), the user's choice over holding the slicer's `grid_params` or
+   keeping `sprite_def`. Considered, and not taken: porting the world renderer now, with its
+   tile cache deleted or ported to atlases, and the tiles' time passed to `draw` or advanced
+   by the game.
 7. *`get_renderer()` internal:* tests on an internal header.
 
 Each step brings its website pages along. *Exit:*
 - KE's frames identical except ±1 on blended pixels;
 - nothing outside `src/` calls SDL_Renderer;
-- `video/sprite/` holds only the new layer, and no doc describes the old one.
+- no doc describes the deleted parts of the old layer. `video/sprite/` holding only the new
+  layer moved to RM11 with the world (2026-12-19).
 
 ### RM3 — Geometry and primitives
 
@@ -3334,7 +3341,13 @@ render_model.md R59, *Built 2026-12-10*.
 
 ### RM11 — Maps on the painter
 
-Split off RM2 by the user on 2026-12-17, to be designed in its turn. It holds:
+Split off RM2 by the user on 2026-12-17, to be designed in its turn; on 2026-12-19 the user
+moved everything about the world here, as the world will be refactored. It holds:
+- the world renderer's types (S17, moved from RM2 step 6): a tileset's tiles as an atlas,
+  its animated tiles as sprites, and their time from the game, passed to `draw` or advanced
+  (`advance(dt)` keeps the time inside each cycle; a total passed to `draw` loses float
+  precision over long play); then the rest of the old sprite layer goes
+  (sprite_layer_plan.md §3), and `video/sprite/` holds only the new layer;
 - `world_renderer` drawing one map layer at a time and single objects, so a game draws
   between map layers and sorts map objects with its actors;
 - turning the camera's `visible_world_bounds` into cells (the internal `visible_cell_bounds`
@@ -3345,7 +3358,8 @@ Split off RM2 by the user on 2026-12-17, to be designed in its turn. It holds:
 - map layer offsets;
 - map layer opacity and tint, documented on `world_layer_header` but never applied;
 - the shape of `world_tileset`;
-- `resource_cache`;
+- `resource_cache`, the tile cache: whether a level switch needs it at all, once an atlas is
+  owned as a texture is;
 - what is left of `world_sprite_integration.md`.
 ---
 

@@ -125,7 +125,7 @@ namespace neutrino {
         sprite_sheet sheet(cpu.id());
         for (std::size_t i = 0; i < metas.size(); ++i) {
             const dim size = cpu.picture_size(i);
-            sheet.add_visual(sprite_visual{rect{0, 0, size.width, size.height}, metas[i].origin, {}, {}, i});
+            sheet.add_visual(sprite_visual{rect{0, 0, size.width, size.height}, metas[i].origin, i});
         }
 
         // --- Registration phase. Each registered handle is recorded in the bundle the

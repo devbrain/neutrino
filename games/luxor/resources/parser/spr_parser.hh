@@ -11,7 +11,6 @@
 #include <cstdint>
 
 #include <nlohmann/json.hpp>
-#include <neutrino/video/sprite/sprite_def.hh>
 #include "luxor/util/expected.hh"
 
 namespace luxor::rc {
@@ -46,12 +45,20 @@ namespace luxor::rc {
     [[nodiscard]] std::string_view to_string(sprite_format fmt);
     void to_json(nlohmann::json& j, sprite_format fmt);
 
+    // A classic sheet's cells: frames of one size, laid out row by row.
+    struct sprite_grid {
+        unsigned cell_w{0};
+        unsigned cell_h{0};
+    };
+
+    void to_json(nlohmann::json& j, const sprite_grid& grid);
+
     struct sprite_file {
         sprite_format format{sprite_format::classic};
         std::string diffuse_texture;
         std::string alpha_texture;
         bool has_alpha{false};
-        neutrino::sprite_grid grid{};
+        sprite_grid grid{};
         std::vector<sprite_anim> anims;
 
         // Additional materials/textures (primarily for GVF/declarative format):
@@ -72,18 +79,5 @@ namespace luxor::rc {
     [[nodiscard]] expected<sprite_file, std::string> parse_spr_file(const std::filesystem::path& path);
 
 } // namespace luxor::rc
-
-namespace neutrino {
-    void to_json(nlohmann::json& j, const sprite_grid& grid);
-}
-
-namespace nlohmann {
-    template <>
-    struct adl_serializer<neutrino::sprite_grid> {
-        static void to_json(json& j, const neutrino::sprite_grid& g) {
-            neutrino::to_json(j, g);
-        }
-    };
-}
 
 

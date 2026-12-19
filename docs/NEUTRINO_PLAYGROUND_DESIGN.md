@@ -60,7 +60,7 @@ implementation into Neutrino. Simplex source paths in this table are relative to
 | CPU fire buffer and upload (`examples/simplex/example_fire.cc`) | Generalize | Playground's persistent CPU canvas, dirty upload, logical presentation, and managed shutdown. |
 | WGT loader (`src/simplex/sprite_atlas.cc`) | Migrate separately | An optional Neutrino asset loader using `lib_bstream`, producing CPU image/atlas data before GPU upload. |
 | Atlas ownership, frame rectangles, and collision masks (`include/simplex/sprite_atlas.hh`) | Replace with existing components | [CPU atlases](../include/neutrino/video/atlas/image_atlas.hh), [GPU atlases](../include/neutrino/video/atlas/atlas.hh), and [bitmasks](../include/neutrino/video/image/bitmask.hh); add only missing conveniences. |
-| Frame animation (`include/simplex/sprite.hh`) | Replace with existing components | [Animation definitions](../include/neutrino/video/sprite/sprite_animation.hh), [playback state](../include/neutrino/video/sprite/sprite_state.hh), and [sprite builders](../include/neutrino/video/sprite/sprite_def_builder.hh). |
+| Frame animation (`include/simplex/sprite.hh`) | Replace with existing components | [Sprites](../include/neutrino/video/sprite/sprite.hh) (`sprite`, `sprite_builder`) and their [`sprite_instance`](../include/neutrino/video/sprite/sprite_instance.hh) playheads. |
 | Collision math and display bridge (`include/simplex/collide/shapes.hh`, `include/simplex/collide/bridge.hh`) | Consolidate | Existing [Neutrino physics geometry](../include/neutrino/physics/geometry/shapes.hh); preserve useful test cases and explicit coordinate conversion, without another collision implementation. |
 | Application and primitive wrappers (`include/simplex/simplex.hh`, `src/simplex/simplex.cc`) | Retire after consumer migration | Neutrino's application adapter and existing SDL++/Neutrino rendering operations, with the CPU/GPU distinction defined below. |
 | `dp` and duplicate geometry (`include/simplex/dp.hh`, `include/simplex/geometry.hh`) | Retire after consumer migration | Existing Neutrino geometry and logical canvas coordinates; remove process-wide scale from the migrated API. |
@@ -402,26 +402,25 @@ existing assets, identifiers, registries, animation clocks, and resource owners.
 | Responsibility | Existing component |
 | --- | --- |
 | Editable CPU image | `sdlpp::surface`, loaded through [`load_image()`](../include/neutrino/video/image/image_loader.hh) or generated in memory; [`image_atlas`](../include/neutrino/video/atlas/image_atlas.hh) adds frame metadata when needed. |
-| Define a single image, sheet, or animation | [`sprite_def_builder`](../include/neutrino/video/sprite/sprite_def_builder.hh), including `from_surface()` for generated images. |
-| Upload and resolve named frames/clips | [`sprite_set`](../include/neutrino/video/sprite/sprite_set.hh), `build_sprite_set()`, and the existing atlas/sheet registries. |
+| Define a single image, sheet, or animation | [`build_atlas`](../include/neutrino/video/atlas/image_atlas.hh) from one `image`, generated ones included, or from an `image_bank` (a sheet cut by `slice_grid` / `slice_image`); [`sprite_builder`](../include/neutrino/video/sprite/sprite.hh) for an animation. |
+| Upload and resolve pictures | [`atlas::create`](../include/neutrino/video/atlas/atlas.hh), which keeps the pictures under the atlas's id; `address(i)` or `find_by_id` names one. |
 | Refer to what should be drawn | `sprite_visual_ref` for a static frame; `sprite_state_id` for a fixed or animated runtime state. |
 | Apply scale, flips, and rotation | [`sprite_draw_params` and `draw_sprite()`](../include/neutrino/video/sprite/draw_sprite.hh). |
 | Own uncached registered resources | [`render_bundle`](../include/neutrino/video/sprite/render_bundle.hh), which releases states, animations, sheets, and atlases in dependency order. |
 
-A generated image can be a sprite definition with one visual covering its full
-surface. Existing sets work through the same path.
+A generated image is an atlas of one picture, and a still is a sprite of one frame.
 Facade helpers should hide repetitive setup while returning existing Neutrino
 types. CPU surfaces remain independently editable; changing one does not change
 an already-uploaded sprite. Source pixels need only remain available for the
 build/upload operation, unless the caller also wants to edit or sample them later.
 
-The frame batch stores borrowed identifiers. Keep the owning `sprite_set` alive
-until the batch is flushed or discarded. Helpers that promise
+The frame batch stores borrowed identifiers. Keep the owning `atlas` and `sprite`
+objects alive until the batch is flushed or discarded. Helpers that promise
 to retain queued assets must hold their owners explicitly. Raw-ID overloads
 retain the caller's ownership obligation.
 
 Discard the batch before releasing its owners during shutdown. The adapter
-releases its font assets, sprite sets, and other device resources from
+releases its font assets, atlases, sprites, and other device resources from
 [`application::teardown()`](../include/neutrino/application.hh), while the shared
 services are still available. User-owned resources follow the existing Neutrino
 ownership rules; the facade must not imply that batching an ID transfers ownership.
@@ -430,7 +429,7 @@ Extend shared components only where the examples need missing behavior:
 
 - The public atlas API currently has registration/removal but no pixel-update
   operation. Add an explicit update there if needed, with format and dimensions
-  rules. Keep uploaded assets immutable; rebuild a changed definition, or use a
+  rules. Keep uploaded assets immutable; rebuild a changed atlas, or use a
   separately owned mutable resource. Never silently edit an atlas whose pictures
   other owners draw.
 - `sprite_draw_params` currently supports uniform scale, flips, and rotation.
@@ -500,9 +499,9 @@ Use the free functions within a render pass. CPU `draw_image()` blits pixels int
 the persistent canvas and does not register a sprite.
 
 Use existing sprite-transform validation and require positive text scales.
-Subrectangles and animation come from sprite definitions and states. Mesh effects
-and additional transforms extend the shared video layer as described in section
-1.2. The proposed overlay text color parameter requires adding tint support to
+Pictures come from atlases, and animation from sprites and their instances.
+Mesh effects and additional transforms extend the shared video layer as
+described in section 1.2. The proposed overlay text color parameter requires adding tint support to
 `sprite_draw_params` and its shared rendering path when implementing that helper.
 
 Both text paths use `onyx_font::bios_font_8x8()`. The CPU path blits glyph masks;
@@ -603,7 +602,7 @@ examples/playground/
 3. Add the persistent canvas, primitives, CPU font, and starfield.
 4. Add CPU image blits and Game of Life; verify pixel persistence and clipping.
 5. Add the raycaster and measure the per-pixel path before optimizing it.
-6. Integrate existing sprite sets, sprites and instances, and
+6. Integrate existing atlases, sprites and instances, and
    screen-space batching; add overlay text and the sprite/HUD program. Put any
    needed pixel-update or tint support in the shared sprite subsystem.
 
@@ -800,28 +799,27 @@ on the tested machine without imposing an unsupported universal FPS target.
 ### 6.4 Sprite and HUD: CPU/GPU ordering and resource lifetime
 
 **Rationale.** This validates the composition of persistent pixels with Neutrino's
-existing sprite rendering. It exercises generated assets, sprite-set lifetime,
+existing sprite rendering. It exercises generated assets, atlas and sprite lifetime,
 alpha blending, batching, and text without introducing another resource system.
 
 **Implementation direction:**
 
 1. Use a 320x240 canvas at 3x scale. Generate a small RGBA image with transparent
-   corners and a partially transparent border. In `on_create()`, build a one-frame
-   definition with `sprite_def_builder::from_surface()` and build it with
-   `build_sprite_set()`. Keep the CPU image for editing and the `sprite_set` for
-   drawing; use an independent surface snapshot when authoring the definition so
-   later pixel edits cannot mutate the set's source data.
-2. Draw a CPU background and one image copy with `draw_image()`. Queue two
-   overlapping `sprite_visual_ref` values into the frame batch using
+   corners and a partially transparent border. In `on_create()`, build an atlas of
+   it with `build_atlas()` and upload it with `atlas::create`. Keep the CPU image
+   for editing and the `atlas` for drawing; the atlas copies the pixels onto its own
+   page, so later pixel edits cannot change it.
+2. Draw a CPU background and one image copy with `draw_image()`. Queue the
+   picture twice into the frame batch, overlapping, using
    adjustable positions and uniform scale; the overlap makes call order
    visible. Rotation and flips can use `sprite_draw_params`.
 3. Draw one CPU label even after queuing a sprite to demonstrate that it still
    belongs to the canvas stage. Queue `draw_overlay_string()` last for the HUD.
    Pass a locally formatted string to verify that glyph submission never borrows
    expired text storage.
-4. E edits the CPU image and redraws its canvas copy; U rebuilds a
-   definition from the edited pixels and refreshes the stored visual references.
-   Before U, the uploaded sprite must remain unchanged. Keep the old set alive
+4. E edits the CPU image and redraws its canvas copy; U builds a new atlas
+   from the edited pixels and refreshes the stored addresses.
+   Before U, the uploaded picture must remain unchanged. Keep the old atlas alive
    through any pending draws that reference it. A later variant may exercise the
    shared mutable-atlas update API after it exists. Arrow keys move the sprite;
    plus/minus changes its scale within positive limits. Show a cursor marker only
@@ -831,7 +829,7 @@ alpha blending, batching, and text without introducing another resource system.
    discard pending entries before releasing resources on shutdown. Use the
    lifetime rules described in section 3.2.
 6. Keep generated assets as the default. Optionally accept an image path through
-   the existing image/definition loaders. An invalid path should produce a readable
+   the existing image loaders. An invalid path should produce a readable
    error and clean shutdown, without making assets necessary to run.
 
 Use SDL++ Simplex's `example_animation.cc` and its atlas/mesh tests as migration
@@ -873,13 +871,13 @@ not a one-to-one translation of the frame callback into a scene callback.
 - Extract simulation state and algorithms from `on_update()` into ordinary types.
   Move discrete simulation to `base_scene::fixed_update(sim_duration, input_snapshot)`
   and drawing to `render()`. Revisit timing, input edges, and interpolation as needed.
-- Reuse CPU surfaces, sprite definitions, existing sprite APIs, colors, and
+- Reuse CPU surfaces, atlases, existing sprite APIs, colors, and
   geometric types. Use explicit conversions where gameplay adopts strong
   world-space types.
 - Preserve a pixel-based effect by keeping its CPU canvas and upload path, or
   deliberately replace it with the engine's GPU drawing/sprite APIs. CPU canvas
   calls are not direct wrappers over [`neutrino::draw_*`](../include/neutrino/video/painter.hh).
-- Keep the same Neutrino sprite definitions, sprite sets, sprites and instances.
+- Keep the same Neutrino atlases, sprites and instances.
   Within one running application they use the same services. When moving to a new
   application lifetime, upload the resources again; identifiers and owners from
   the previous run must not be reused. Keep algorithm and source

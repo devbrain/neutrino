@@ -201,7 +201,8 @@ All of these were decided with the user on 2026-12-17.
   `sprite_frame_at(sprite, elapsed)`, with the elapsed time passed in by the game. Only the
   types change: the frames drawn are the same. `world_tileset` stays: it is the map's data
   from Tiled (`first_gid`, collision objects, animations as tile ids), and its shape is the
-  maps milestone's.
+  maps milestone's. *Moved to RM11 by the user 2026-12-19,* with everything about the world:
+  the world will be refactored, and until then its code only has to compile.
 - **S18. The camera is painter state, in its smallest cut** (painter.md §2.20):
   `video/painter/camera.hh`, `set_camera`, `with_parallax`, `world_pos` forms of
   `draw_sprite` and `draw_picture`, and `visible_world_bounds` (a `world_bounds`, named in
@@ -222,9 +223,10 @@ All of these were decided with the user on 2026-12-17.
 | 3. instances | the old `sprite_instance`, `sprite_set_handle::spawn` |
 | 4. KE and Luxor | `sprite_cache`, `sprite_set_handle`, and whatever else only they used |
 | 5. camera | `video/world/camera.hh` (the camera moved to the painter, the map math internal), `sprite_batch`, `draw_layer`, `sprite_draw`; `world_compositor`, `render_layer`, `layer_view` and `texture_layer` (their `draw` takes a `sprite_batch&`, and nothing outside the engine uses them), `world_rect`, `world_renderer::parallax_rest()` and its `draw` with an after-layer callback, with `test_sprite_batch.cc`, `test_world_compositor.cc`, `test_world_draw.cc`'s cases for them and `world_sprite_integration.md` §9; the website's row waits for its rewrite |
-| 6. world renderer | `tileset_bundle`, `render_bundle`, `bundle_handle`, then the rest of the old layer: `sprite_def`, `sprite_def_builder`, `sprite_set`, `sprite_sheet`, `sprite_visual`, `sprite_appearance`, `sprite_animation`, `sprite_state`, `sprites_manager` with its `service_locator` slot and the tick in `application::on_update`, `resource_registry`, `atlas_loader` (Aseprite), `image_identity`, the old `draw_sprite` and `sprite_draw_params`, and their tests; `images_atlases_sprites.md` §3.5–3.9 and §4–§5 |
+| 6. what the world does not use | `sprite_def`, `sprite_def_builder`, `sprite_set`, `atlas_loader` (Aseprite), and their tests; Luxor's `.spr` parser gets a `sprite_grid` of its own; `images_atlases_sprites.md`'s sections on them |
+| RM11, the world renderer | `tileset_bundle`, `render_bundle`, `bundle_handle`, then the rest of the old layer: `sprite_sheet`, `sprite_visual`, `sprite_appearance`, `sprite_animation`, `sprite_state`, `sprites_manager` with its `service_locator` slot and the tick in `application::on_update`, `resource_registry`, `image_identity`, the old `draw_sprite` and `sprite_draw_params`, and their tests; what is left of `images_atlases_sprites.md` §3.5–3.8 and §4–§5 |
 
-After step 6, `video/sprite/` holds only the new layer.
+After RM11 ports the world renderer, `video/sprite/` holds only the new layer.
 
 ## 4. Risks
 

@@ -290,15 +290,16 @@ then **0A** and **0C** in parallel on top of it.
 >
 > **1b** — `sprite_metrics {texture_rect, source_size, trim_offset, pivot, logical_pivot}`
 > with `trimmed()` / `local_bounds()` / `visible_bounds_at()` / `logical_bounds_at()`.
-> `sprite_visual` now carries `source_size` + `trim_offset` (untrimmed-by-default sentinel,
-> resolved inside `metrics()` so no consumer sees it), and `build_sprite_set` forwards the
+> `sprite_visual` carried `source_size` + `trim_offset` (untrimmed-by-default sentinel,
+> resolved inside `metrics()` so no consumer saw it), and `build_sprite_set` forwarded the
 > def's trim metadata instead of discarding it.
 >
-> **Honest scope note on 1b:** this closes the *engine* information gap — the authored frame
-> is no longer unrecoverable at runtime. It does **not** by itself delete KE's manual
-> half-frame centring math. KE's BOB frames are untrimmed and every KE pivot is forced to
-> `{0,0}` (`sprites.cc`), so `metrics()` is accurate for KE but returns
-> `source_size == texture_rect` today. Deleting the manual `- fr.w*0.5f` offsets needs KE to
+> **Honest scope note on 1b:** this closed the *engine* information gap — the authored frame
+> was no longer unrecoverable at runtime. It did **not** by itself delete KE's manual
+> half-frame centring math. KE's BOB frames are untrimmed and every KE pivot was forced to
+> `{0,0}` (`sprites.cc`), so `metrics()` was accurate for KE but returned
+> `source_size == texture_rect`. `sprite_metrics` went with the old sprite pipeline in RM2
+> step 6; KE's sprites now carry their pivots on their pictures. Deleting the manual `- fr.w*0.5f` offsets needs KE to
 > author **centre pivots** for the ball/effect/capsule sets — a KE-side change with visual
 > risk, best done with the game on screen. Tracked as follow-up, not silently claimed here.
 
@@ -310,11 +311,11 @@ validation before GPU registration. Turns a silent runtime footgun into a loud
 startup failure.
 
 ### 1b. Preserve complete sprite metrics (findings #4) · S–M
-`sprite_visual_def` carries logical source size, trim offset, logical origin
-(`sprite_def.hh:65`), but construction keeps only the packed atlas rect + baked
-origin; runtime `sprite_visual` can't recover logical bounds (`sprite_sheet.hh:132`).
-KE compensates by overriding all origins to `{0,0}` (`sprites.cc:34`) and manually
-subtracting half a ball frame when drawing (`play_game_scene.cc:45`).
+`sprite_visual_def` carried logical source size, trim offset, logical origin, but
+construction kept only the packed atlas rect + baked origin; runtime `sprite_visual`
+couldn't recover logical bounds (`sprite_sheet.hh:132`). KE compensated by overriding
+all origins to `{0,0}` (`sprites.cc:34`) and manually subtracting half a ball frame
+when drawing (`play_game_scene.cc:45`).
 
 Retain a `sprite_metrics` (packed rect, logical size, trim, pivot, local visible
 bounds) with `local_bounds()` / `visible_bounds_at(anchor)` helpers. Annoying-not-
@@ -481,10 +482,6 @@ Titled "real warts, no current bug" when written. **Item 12 turned out to have t
 
 Verified: both shutdown paths exit 0, and **valgrind reports 0 errors / 0 bytes definitely lost**
 on the normal path — which is the evidence that the release now genuinely runs.
-
-> Follow-up (KE-side, not an engine gap): moving those animations into `sprite_def::clips` —
-> which the engine already supports — would make the sets own them and delete
-> `release_sprites()` entirely. See "Not an engine gap" below.
 
 ### 9 — Ordering bands instead of magic depth offsets ✅
 

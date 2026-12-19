@@ -153,6 +153,12 @@ TEST_CASE("sprite_file to_json serialization") {
         CHECK(j_adl == j);
     }
 
+    SUBCASE("sprite_grid to_json: the cell width and height") {
+        const luxor::rc::sprite_grid g{.cell_w = 233, .cell_h = 51};
+        const nlohmann::json j = g;
+        CHECK(j == nlohmann::json{{"cell_w", 233}, {"cell_h", 51}});
+    }
+
     SUBCASE("full sprite_file to_json") {
         const std::string_view sample =
             "data/tex.jpg\n"

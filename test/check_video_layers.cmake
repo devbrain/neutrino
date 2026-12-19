@@ -39,7 +39,7 @@ set(dirs image texture atlas painter text sprite world)
 # Known exceptions, "<file relative to ROOT> -> <included path>", each with its reason.
 set(allowed
     # The internal unregister_atlas() refuses to drop an atlas an old sprite sheet still uses;
-    # it goes with the old sprite layer in RM2 step 6 (sprite_layer_plan.md §3).
+    # it goes with the old sprite layer in RM11 (sprite_layer_plan.md §3).
     "src/neutrino/video/atlas/atlas.cc -> video/sprite/sprites_manager.hh"
 )
 

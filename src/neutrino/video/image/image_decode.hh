@@ -6,9 +6,8 @@
 
 //
 // Internal: decode the *encoded* arms (disk / memory) of a world_image source to an
-// owned surface. The already-decoded image_from_surface arm is handled per call site,
-// because the policies differ -- the tile bundle borrows the surface (no copy) while a
-// sprite set clones it to RGBA for upload -- so it stays out of here.
+// owned surface. The already-decoded image_from_surface arm is handled by the caller, the
+// tile bundle, which borrows the surface (no copy).
 //
 
 #include <cstdint>

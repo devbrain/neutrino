@@ -11,8 +11,8 @@
  * A @ref render_bundle owns the GPU/sprite resources produced by a build --
  * @ref atlases, @ref sheets, @ref animations, and (for shared-state content like
  * animated tiles) @ref states -- and unregisters them in dependency order on
- * destruction. It is the shared owning core beneath the facades that add a lookup
- * table over it (@ref tileset_bundle by local tile id; a sprite set by name).
+ * destruction. It is the owning core beneath @ref tileset_bundle, which adds a lookup
+ * by local tile id.
  *
  * Move-only: a copy would alias the ids and double-unregister. Both move operations
  * transfer ownership by *swapping* into an (empty) target, so the moved-from bundle

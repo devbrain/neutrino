@@ -78,38 +78,12 @@ namespace luxor::rc {
         j = anim.to_json();
     }
 
-    std::string_view to_string(neutrino::sprite_origin_rule rule) {
-        switch (rule) {
-            case neutrino::sprite_origin_rule::top_left: return "top_left";
-            case neutrino::sprite_origin_rule::top_center: return "top_center";
-            case neutrino::sprite_origin_rule::top_right: return "top_right";
-            case neutrino::sprite_origin_rule::center_left: return "center_left";
-            case neutrino::sprite_origin_rule::center: return "center";
-            case neutrino::sprite_origin_rule::center_right: return "center_right";
-            case neutrino::sprite_origin_rule::bottom_left: return "bottom_left";
-            case neutrino::sprite_origin_rule::bottom_center: return "bottom_center";
-            case neutrino::sprite_origin_rule::bottom_right: return "bottom_right";
-        }
-        return "unknown";
-    }
-
-} // namespace luxor::rc
-
-namespace neutrino {
     void to_json(nlohmann::json& j, const sprite_grid& g) {
         j = {
             {"cell_w", g.cell_w},
-            {"cell_h", g.cell_h},
-            {"columns", g.columns},
-            {"count", g.count},
-            {"margin", g.margin},
-            {"spacing", g.spacing},
-            {"origin", std::string(luxor::rc::to_string(g.origin))}
+            {"cell_h", g.cell_h}
         };
     }
-}
-
-namespace luxor::rc {
 
     nlohmann::json sprite_file::to_json() const {
         auto anims_arr = nlohmann::json::array();

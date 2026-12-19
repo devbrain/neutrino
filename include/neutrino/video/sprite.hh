@@ -11,19 +11,25 @@
  *
  * # The sprite system
  *
- * Sprites are drawn from **texture atlases** (packed images) as **visuals** (a sub-rect
- * with a pivot), optionally sequenced into **animations** played back by **states**. The
- * system separates *pure data* you can build and serialize from *registered GPU
- * resources* addressed by opaque ids, and offers two ways to drive it: a low-level manual
- * path (register ids yourself) and a higher-level asset pipeline (a @ref sprite_def built
- * into a @ref sprite_set that owns what it registered). Drawing itself lives in
- * `<neutrino/video/sprite/draw_sprite.hh>` (@c draw_sprite) -- the sprite system stores no world
- * position; you supply it at draw time.
+ * A **sprite** (@ref sprite_id) is pictures of uploaded atlases and how long each is shown,
+ * owned as an atlas is (`<neutrino/video/sprite/sprite.hh>`); a **sprite_instance** is a
+ * sprite playing, a copyable value the game advances
+ * (`<neutrino/video/sprite/sprite_instance.hh>`). Both are drawn by @c draw_sprite
+ * (`<neutrino/video/sprite/draw_sprite.hh>`), which takes the position: the sprite system
+ * stores none.
+ *
+ * The tile renderer still draws with the older layer below: sheets of **visuals**, timed
+ * **animations** and **states** advanced off a shared clock. The maps milestone (RM11)
+ * replaces it.
  *
  * # Vocabulary
  *
  * - **image_atlas** -- an indexed list of pictures packed into CPU pages (`build_atlas`).
  * - **atlas_id** -- names an atlas; `atlas::create` consumes and uploads it under that id.
+ * - **sprite** (@ref sprite_id) -- pictures and their durations, drawn at a frame index
+ *   (sprite_layer_plan.md S6–S9).
+ * - **sprite_instance** -- a sprite playing: its id and a playhead, drawn at its current
+ *   frame (sprite_layer_plan.md S10–S14).
  * - **sprite_visual** -- one static frame: (a sub-rect of) an atlas picture plus a pivot/origin.
  *   Addressed within a sheet by @ref sprite_visual_id, or globally by @ref sprite_visual_ref
  *   (sheet + visual).
@@ -32,24 +38,14 @@
  * - **sprite_animation** (@ref sprite_animation_id) -- a sequence of timed appearances.
  * - **sprite_state** (@ref sprite_state_id) -- a runtime playhead: a fixed appearance, or a
  *   cursor advancing through an animation off the shared clock.
- * - **sprite_def** -- a pure, serializable asset description (image + grid/visuals + clips)
- *   with no GPU state; the authoring/loadable form.
- * - **sprite_set** -- the built resources for one @ref sprite_def (a @c render_bundle plus
- *   name->visual and name->clip lookups).
- * - **sprite** (@ref sprite_id) -- pictures of uploaded atlases and how long each is shown,
- *   owned as an atlas is; `<neutrino/video/sprite/sprite.hh>`, drawn at a frame index by
- *   @c draw_sprite (sprite_layer_plan.md S6–S9).
- * - **sprite_instance** -- a sprite playing: its id and a playhead, a copyable value the game
- *   advances; `<neutrino/video/sprite/sprite_instance.hh>`, drawn at its current frame by
- *   @c draw_sprite (sprite_layer_plan.md S10–S14).
  *
- * # Theory of operation
+ * # Theory of operation of the older layer
  *
  * **Two representations.** Plain values (`image_atlas`, `sprite_animation`,
- * `sprite_appearance`, `sprite_def`) are what you build and serialize. `register_*`
- * turns each into an opaque **id** owned by an internal, application-scoped *sprite
- * manager*; an id is invalid before the app is initialized and after you `unregister_*`
- * it. Ids never expose backend details -- treat them as value handles.
+ * `sprite_appearance`) are what you build. `register_*` turns each into an opaque **id**
+ * owned by an internal, application-scoped *sprite manager*; an id is invalid before the app
+ * is initialized and after you `unregister_*` it. Ids never expose backend details -- treat
+ * them as value handles.
  *
  * **The animation clock is automatic.** The application update loop advances every
  * `sprite_state` each frame, so drawing a state resolves the current frame for you -- you
@@ -57,18 +53,9 @@
  * starting the new one from its beginning; `restart_sprite_animation` always restarts (for
  * one-shots).
  *
- * **Ownership.** Manual ids are yours to `unregister_*`. A @c render_bundle owns a built
- * set of ids and releases them in dependency order (states -> animations -> sheets ->
- * atlases) on destruction; @ref sprite_set is such a bundle with a name facade.
- *
- * # Two paths
- *
- * - **Manual** -- `atlas::create` / `register_sprite_sheet` / `register_sprite_animation` /
- *   `create_sprite_state`, drawing by id. Full control; you own teardown. Good for
- *   procedural or one-off sheets, and for tiles.
- * - **Asset pipeline** -- author or load a @ref sprite_def and build it with
- *   @ref build_sprite_set; its named clips are animations for `create_sprite_state`. The set
- *   owns what it registered.
+ * **Ownership.** Ids are yours to `unregister_*`. A @c render_bundle owns a built set of ids
+ * and releases them in dependency order (states -> animations -> sheets -> atlases) on
+ * destruction.
  *
  * # Recipes
  *
@@ -91,77 +78,16 @@
  * unregister_sprite_state(st);
  * @endcode
  *
- * The asset pipeline:
- * @code{.cpp}
- * sprite_def def = load_aseprite_atlas(json);   // or build a sprite_def by hand
- * sprite_set hero = build_sprite_set(def);      // uploads it; the set owns what it registered
- * sprite_state_id st = create_sprite_state(hero.require_clip("idle"));
- * // per frame:
- * draw_sprite(pos, st);
- * // on input:
- * switch_sprite_animation(st, hero.require_clip("walk"));  // no-op if already walking
- * // on teardown, before hero goes:
- * unregister_sprite_state(st);
- * @endcode
- *
  * Actors in a tile world are drawn by the game at a @c world_pos, through the scene's camera
  * (`<neutrino/video/painter/camera.hh>`), after the map; their order is the game's: declared
  * layers, call order and its own sort (painter.md §2.20).
  *
- * # Authoring a sprite_def
- *
- * A @ref sprite_def names an atlas image and how to frame and animate it, with no GPU
- * state -- so it can be written in code, serialized, or produced by @ref load_aseprite_atlas.
- *
- * **Image.** @ref sprite_def::image is a @ref world_image: pixels from a file
- * (`image_from_disk`), embedded bytes (`image_from_memory`), or an already-decoded surface
- * (`image_from_surface`, e.g. procedural art). @ref world_image::width / height are the
- * declared image size, from which a grid derives its frame count.
- *
- * **Frames come two ways, and may be combined:**
- * - A uniform @ref sprite_grid auto-slices the image into frames named `"0".."N-1"` (row
- *   major). `columns`/`count` of 0 derive from the image width; `margin`/`spacing` skip
- *   borders/gaps; the grid `origin` rule (@ref sprite_origin_rule, e.g. `bottom_center` for
- *   a feet pivot) picks each frame's pivot. Preview the expansion with @ref expand_grid.
- * - Explicit @ref sprite_visual_def entries name arbitrary sub-rects of a packed atlas, each
- *   with its own pivot and optional trim. An explicit visual may reuse a grid name to
- *   override that frame; duplicate explicit names are a build error.
- *
- * **Trim.** A packer often stores only a frame's non-empty rect. @ref sprite_visual_def::src
- * is that packed rect; @ref sprite_visual_def::origin is the pivot in the *untrimmed* frame;
- * @ref sprite_visual_def::source_size / @ref sprite_visual_def::trim_offset describe the
- * original frame. The build bakes the draw-space pivot as `origin - trim_offset` (see
- * @ref baked_visual_origin); untrimmed frames leave both unset.
- *
- * **Clips.** Each @ref sprite_clip_def is a named animation whose @ref sprite_frame_def steps
- * reference visuals *by name* (a grid `"3"` or an explicit `"idle"`), each with a duration
- * and optional flip; `loop` controls repeat. `require_clip` gives one to `create_sprite_state`,
- * `switch_sprite_animation` and `restart_sprite_animation`.
- *
- * Authoring by hand (a grid sheet with one clip):
- * @code{.cpp}
- * sprite_def def;
- * def.image.source = image_from_disk{"hero.png"};
- * def.image.width  = 256;   // 8 columns of 32x32
- * def.image.height = 32;
- * def.grid = sprite_grid{.cell_w = 32, .cell_h = 32,
- *                        .origin = sprite_origin_rule::bottom_center};
- * def.clips.push_back(sprite_clip_def{
- *     .name = "walk",
- *     .frames = {{.visual = "0", .duration = sprite_animation_duration{100.0f}},
- *                {.visual = "1", .duration = sprite_animation_duration{100.0f}},
- *                {.visual = "2", .duration = sprite_animation_duration{100.0f}},
- *                {.visual = "3", .duration = sprite_animation_duration{100.0f}}},
- *     .loop = true});
- * // sprite_set set = build_sprite_set(def); auto st = create_sprite_state(set.require_clip("walk"));
- * @endcode
- *
  * # What this header pulls in
  *
- * The game-facing sprite headers (authoring, building, sheets, runtime state,
- * atlas loading) plus the builder functions below. Low-level plumbing -- @c render_bundle,
- * @c bitmask, @c image_identity -- is intentionally left out; engine
- * internals include those directly to keep incremental builds tight.
+ * The game-facing sprite headers (sprites and instances, sheets, runtime state) plus the
+ * builder functions below. Low-level plumbing -- @c render_bundle, @c image_identity -- is
+ * intentionally left out; engine internals include those directly to keep incremental builds
+ * tight.
  */
 
 #include <cstddef>
@@ -169,13 +95,9 @@
 #include <string_view>
 
 #include <neutrino/neutrino_export.h>
-#include <neutrino/video/sprite/atlas_loader.hh>
 #include <neutrino/video/atlas/image_atlas.hh>
 #include <neutrino/video/sprite/sprite_animation.hh>
 #include <neutrino/video/sprite/sprite_appearance.hh>
-#include <neutrino/video/sprite/sprite_def.hh>
-#include <neutrino/video/sprite/sprite_def_builder.hh>
-#include <neutrino/video/sprite/sprite_set.hh>
 #include <neutrino/video/sprite/sprite_sheet.hh>
 #include <neutrino/video/sprite/sprite_state.hh>
 #include <neutrino/video/sprite/draw_sprite.hh>

@@ -318,34 +318,26 @@ neutrino_subsystem(video_atlas DIR video/atlas
 
 neutrino_subsystem(video_sprite DIR video/sprite
     PUBLIC
-        atlas_loader.hh
         draw_sprite.hh
         image_identity.hh
         render_bundle.hh
         sprite_animation.hh
         sprite_appearance.hh
-        sprite_def.hh
         sprite.hh
         sprite_instance.hh
-        sprite_def_builder.hh
-        sprite_set.hh
         sprite_sheet.hh
         sprite_state.hh
     PRIVATE
-        atlas_loader.cc
         draw_sprite.cc
         image_identity.cc
         render_bundle.cc
         resource_cache_core.hh
         resource_registry.hh
         sprite_animation.cc
-        sprite_def.cc
-        sprite_def_builder.cc
         sprite.cc
         sprite_instance.cc
         sprite_registry.cc
         sprite_registry.hh
-        sprite_set.cc
         sprite_sheet.cc
         sprite_state.cc
         sprites_manager.cc

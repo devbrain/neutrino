@@ -2823,6 +2823,18 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   `world_rect`, or a new `world_rect` beside `render_rect`; world forms of `draw_circle_fill`
   and `draw_line_thick` for tutorial 03's old circles; keeping tutorial 02's name.
 
+  *Amended 2026-12-19 with the user, in RM2 step 6:*
+  - everything about the world moves to RM11, which will refactor it; until then the world
+    code only has to compile. The world renderer's port (S17) and the old sprite layer it
+    draws with go there;
+  - RM2 step 6 deletes what of the old layer the world does not use: `sprite_def`,
+    `sprite_def_builder`, `sprite_set` and the Aseprite loader;
+  - Luxor's `.spr` parser keeps its cells in a `sprite_grid` of its own.
+
+  Considered, and not taken: porting the world renderer in RM2, with its tile cache deleted
+  or ported, and the tiles' time passed to `draw` or advanced by the game; Luxor holding the
+  slicer's `grid_params`; keeping `sprite_def` until RM11.
+
 **Proposed, not yet agreed:**
 
 - **R7** — superseded by R37: the free functions draw with the one painter; there is no
@@ -2987,7 +2999,8 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   - `get_renderer()` hidden, with tests on an internal header.
 
   Exit: KE's frames identical except ±1 on blended pixels; nothing outside `src/` calls
-  SDL_Renderer; no old sprite code or doc left.
+  SDL_Renderer; no old sprite code or doc left. *Amended 2026-12-19 (R62):* the part of the
+  old layer the world renderer draws with, and its port, moved to RM11.
 - **RM3 — Geometry and primitives.** Public `draw_geometry` (textured triangles,
   per-vertex colour); thick and gradient lines, curves. Exit: a brix-style beam and cursor
   demo. *Designed 2026-12-08* (R58; painter.md §2.17 and RM3): wide lines (`line_params`) with
@@ -3068,11 +3081,12 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   registry (§5.7).
 
 - **RM11 — Maps on the painter.** Split off RM2 by the user on 2026-12-17, to be designed
-  in its turn (painter.md RM11):
+  in its turn (painter.md RM11); everything about the world moved here on 2026-12-19:
+  - the world renderer's types (S17), and the rest of the old sprite layer deleted;
   - `world_renderer` drawing a map layer at a time, and single objects;
   - `visible_world_bounds` turned into cells;
   - map layer offsets, opacity and tint;
-  - the shape of `world_tileset`, and `resource_cache`.
+  - the shape of `world_tileset`, and `resource_cache` (whether it is needed at all).
 
 Dependencies: RM1 → RM2 → RM11; RM1 → RM3 → RM4 → RM5; RM1 → RM6 → RM7 (text uses RM6's
 device-reset handling and replacement; `font_plan.md` §5 has the detail — its Phases A–B
