@@ -12,7 +12,7 @@
 
 #include <neutrino/neutrino_export.h>
 #include <neutrino/detail/generic_handle.hh>
-#include <neutrino/video/sprite/sprite_appearance.hh>
+#include <neutrino/video/world/sprite_appearance.hh>
 
 namespace neutrino {
     namespace detail {

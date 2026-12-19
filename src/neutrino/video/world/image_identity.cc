@@ -4,7 +4,7 @@
 
 #include <bstream/stream_copier.hh>
 
-#include <neutrino/video/sprite/image_identity.hh>
+#include "video/world/image_identity.hh"
 
 #include <cstddef>
 #include <fstream>

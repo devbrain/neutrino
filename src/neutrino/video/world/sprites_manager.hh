@@ -6,20 +6,18 @@
 
 #include <cstdint>
 
-#include <neutrino/video/sprite/sprite_animation.hh>
-#include <neutrino/video/sprite/sprite_sheet.hh>
-#include <neutrino/video/sprite/sprite_state.hh>
+#include <neutrino/video/world/sprite_animation.hh>
+#include <neutrino/video/world/sprite_sheet.hh>
+#include <neutrino/video/world/sprite_state.hh>
 
 #include "resource_registry.hh"
 
 namespace neutrino {
     namespace detail {
         /**
-         * @brief Runtime render state: animation playback when @ref animation is
-         *        valid, otherwise the fixed @ref appearance.
+         * @brief Runtime render state: a playback cursor over @ref animation.
          */
         struct sprite_state_record {
-            sprite_appearance appearance;
             sprite_animation_id animation;
             sprite_animation_duration elapsed{0.0f};
         };
@@ -39,13 +37,6 @@ namespace neutrino {
             sprite_sheet_id create(sprite_sheet sheet);
 
             /**
-             * @brief Resolve a mutable registered sheet.
-             *
-             * @pre @p id must identify a sheet stored in this manager.
-             */
-            sprite_sheet& get(sprite_sheet_id id);
-
-            /**
              * @brief Resolve a const registered sheet.
              *
              * @pre @p id must identify a sheet stored in this manager.
@@ -53,17 +44,9 @@ namespace neutrino {
             const sprite_sheet& get(sprite_sheet_id id) const;
 
             /**
-             * @brief Is @p id a sheet currently stored in this manager?
-             *
-             * The non-throwing existence check @ref get lacks: lets a resolver return an
-             * empty result for a stale/foreign handle instead of tripping get's precondition.
-             */
-            [[nodiscard]] bool contains(sprite_sheet_id id) const;
-
-            /**
              * @brief Remove a registered sheet if present.
              *
-             * @pre No registered animation frame or fixed runtime state may reference it.
+             * @pre No registered animation frame may reference it.
              */
             void erase(sprite_sheet_id id);
 
@@ -97,41 +80,11 @@ namespace neutrino {
             [[nodiscard]] bool uses(sprite_animation_id id) const;
 
             /**
-             * @brief Create a state that resolves to a fixed appearance.
-             */
-            sprite_state_id create(sprite_appearance appearance);
-
-            /**
              * @brief Create a state that plays a registered animation from zero.
              *
              * @pre @p animation must identify an animation stored in this manager.
              */
             sprite_state_id create(sprite_animation_id animation);
-
-            /**
-             * @brief Replace a state with a fixed appearance.
-             *
-             * @pre @p id must identify a state stored in this manager.
-             */
-            void set_appearance(sprite_state_id id, sprite_appearance appearance);
-
-            /**
-             * @brief Replace a state with animation playback from zero.
-             *
-             * @pre @p id must identify a state stored in this manager.
-             * @pre @p animation must identify an animation stored in this manager.
-             */
-            void set_animation(sprite_state_id id, sprite_animation_id animation);
-
-            /**
-             * @brief Switch to an animation only if it is not already active.
-             *
-             * @return true when the state changed and elapsed time was reset.
-             *
-             * @pre @p id must identify a state stored in this manager.
-             * @pre @p animation must identify an animation stored in this manager.
-             */
-            bool switch_animation(sprite_state_id id, sprite_animation_id animation);
 
             /**
              * @brief Resolve the appearance currently represented by a state.
@@ -141,16 +94,7 @@ namespace neutrino {
             [[nodiscard]] sprite_appearance appearance(sprite_state_id id) const;
 
             /**
-             * @brief Has the state's current non-looping animation reached its end?
-             *
-             * Fixed appearances and looping animations return false.
-             *
-             * @pre @p id must identify a state stored in this manager.
-             */
-            [[nodiscard]] bool finished(sprite_state_id id) const;
-
-            /**
-             * @brief Advance every animated sprite state.
+             * @brief Advance every sprite state.
              */
             void update(sprite_animation_duration dt);
 
@@ -160,7 +104,7 @@ namespace neutrino {
             void erase(sprite_state_id id);
 
             /**
-             * @brief Does any registered animation or runtime state use this sheet?
+             * @brief Does any registered animation use this sheet?
              */
             [[nodiscard]] bool uses(sprite_sheet_id id) const;
 

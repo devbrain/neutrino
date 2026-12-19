@@ -8,8 +8,8 @@
 #include "detail/generic_handle_factory.hh"
 
 #include <neutrino/video/atlas/atlas_id.hh>
-#include <neutrino/video/sprite/sprite_sheet.hh>
-#include <neutrino/video/sprite/sprite_state.hh>
+#include <neutrino/video/world/sprite_sheet.hh>
+#include <neutrino/video/world/sprite_state.hh>
 #include <neutrino/video/text/font.hh>
 
 #include <concepts>

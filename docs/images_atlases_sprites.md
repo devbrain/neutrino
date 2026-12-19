@@ -57,8 +57,8 @@ are released when it goes.
 The sprite half of the diagram is redone in RM2 ([`sprite_layer_plan.md`](sprite_layer_plan.md)). The
 world's tile renderer still draws through the old layer, `sprite_sheet` / `sprite_visual` /
 `sprite_animation` / `sprite_state`: `world_tileset` → `build_bundle` → `tileset_bundle`,
-cached by `resource_cache`. The bundle is a facade over one `render_bundle` that owns the
-registered ids.
+cached by `resource_cache`. The bundle owns the registered ids. The old layer lives in
+`video/world/` with the world until RM11 replaces both.
 
 ---
 
@@ -81,15 +81,15 @@ sprite types the tile renderer still draws with; they go with it in RM11.
 | **atlas** | An indexed list of pictures (`image_atlas`), identified by an `atlas_id` assigned when it is built. Short-lived on the CPU: load, define sprites, upload. | one page; a GPU object; a JSON descriptor |
 | **page** | One image of an atlas = one GPU texture. Storage, not addressing: an index inside a placement. | — |
 | **texture** | GPU pixels: `texture` (render targets, streaming) or a registry-owned atlas page (reached through an address). | CPU pixels |
-| **sheet** | `sprite_sheet`: named/indexed visuals over one uploaded texture. | a CPU image |
-| **visual** | One drawable picture: texture rect + pivot + trim (`sprite_visual`). | — |
+| **sheet** | `sprite_sheet`: indexed visuals over one uploaded atlas. | a CPU image |
+| **visual** | One drawable picture: texture rect + pivot + its atlas picture (`sprite_visual`). | — |
 | **appearance** | A visual + flip + visibility: *what* to draw, statically. | — |
 | **sprite** *(target)* | A sequence of frames plus a loop flag. A still picture is a sprite with one frame; there is no separate animation type. | a playhead; a texture |
 | **frame** | **One timed step of a sprite** (`sprite_animation_frame`, `world_image_frame`; RM2: `sprite_frame`, an image's address and a duration). | a region, a bank entry, a visual |
 | **animation** | A registered sequence of frames (`sprite_animation_id`). | — |
-| **state** | A runtime playhead (`sprite_state_id`): a fixed appearance or a cursor in an animation. | — |
+| **state** | A runtime playhead (`sprite_state_id`): a cursor in an animation. | — |
 | **instance** | A sprite playing: its id and a playhead, a copyable value the game advances (`sprite_instance`; sprite_layer_plan.md S10–S14). | the sprite itself |
-| **bundle** | Built, registered resources owned as a unit (`tileset_bundle`, base `render_bundle`). | a bank of CPU images |
+| **bundle** | Built, registered resources owned as a unit (`tileset_bundle`). | a bank of CPU images |
 | **id** | The game's key for a picture (`image_bank::entry::id`; `find_by_id` turns it into an address): opaque to the engine, may repeat. Engine handles are strong types named `*_id` (`atlas_id`, …) and never mix with it. | — |
 
 ---
@@ -274,17 +274,17 @@ Rules:
   out of range, fails ENFORCE at the call; an invalid address (an `atlas_id` never minted)
   is "no picture" and draws nothing.
 
-### 3.5 Sprite sheet and visuals — `video/sprite/sprite_sheet.hh` (old layer, until RM11)
+### 3.5 Sprite sheet and visuals — `video/world/sprite_sheet.hh` (old layer, until RM11)
 
 | Name | What |
 |---|---|
 | `sprite_visual` | `texture_rect` + `origin` (pivot) + the index of its atlas picture. |
-| `sprite_sheet` | Named/indexed visuals over **one** `atlas_texture_id`. Built by hand or from one atlas page. |
+| `sprite_sheet` | Indexed visuals over **one** atlas (`atlas_id`), added by hand. |
 | `sprite_sheet_id` | Registered sheet (`register_sprite_sheet`). |
 | `sprite_visual_id` | A visual inside one sheet. |
 | `sprite_visual_ref` | `{sheet, visual}`: a visual addressable anywhere. What everything above this layer stores. |
 
-### 3.6 Appearance, animation, state — `sprite_appearance.hh`, `sprite_animation.hh`, `sprite_state.hh` (old layer, until RM11)
+### 3.6 Appearance, animation, state — `video/world/sprite_appearance.hh`, `sprite_animation.hh`, `sprite_state.hh` (old layer, until RM11)
 
 | Name | What | Owns time? |
 |---|---|---|
@@ -292,23 +292,24 @@ Rules:
 | `sprite_appearance` | Visual + flip + visible. | no |
 | `sprite_animation_frame` | Appearance + duration. **The** frame. | no |
 | `sprite_animation` / `sprite_animation_id` | Ordered frames + loop flag; registered, immutable. | no |
-| `sprite_state_id` | Playhead: a fixed appearance or a cursor in an animation. The application advances it each update. | **yes** |
+| `sprite_state_id` | Playhead: a cursor in an animation. The application advances it each update. | **yes** |
 
-`create_sprite_state`, `switch_sprite_animation` (keeps elapsed time if already playing),
-`restart_sprite_animation` (always from zero), `sprite_state_finished`.
+`create_sprite_state` (plays an animation from zero), `sprite_state_appearance` (its current
+frame), `unregister_sprite_state`.
 
 ### 3.7 The tile path — `video/world/tileset_bundle.hh`, `resource_cache.hh`
 
 `build_bundle(world_tileset)` crops each tile out of the tileset image(s) into an
-`image_bank`, calls `build_atlas`, registers every page, makes one sheet per page, and
+`image_bank`, calls `build_atlas`, registers the atlas, makes one sheet over it, and
 maps each `world_local_tile_id` to a `sprite_visual_ref` (plus a shared state for animated
 tiles). `resource_cache` / `bundle_handle` cache it by content.
 
-### 3.8 Ownership — `render_bundle`
+### 3.8 Ownership — `tileset_bundle`
 
-`render_bundle { atlases[], sheets[], animations[], states[] }` owns registered ids and
-releases them in dependency order: **states → animations → sheets → textures**.
-`tileset_bundle` is a lookup facade over it, by tile id.
+`tileset_bundle { atlases[], sheets[], animations[], states[], visuals[] }` owns its
+registered ids and releases them in dependency order: **states → animations → sheets →
+atlases**; `visuals` and `states` are looked up by tile id. It took in `render_bundle`, its
+only user, on 2026-12-19.
 
 ---
 
@@ -319,7 +320,7 @@ releases them in dependency order: **states → animations → sheets → textur
 | One PNG with a uniform grid of sprites | `load_image` → `slice_grid` → `build_atlas` → `atlas::create`; sprites over its addresses (`sprite::create`, `sprite_builder`) |
 | One image to draw as it is (a title picture, a backdrop) | `load_picture` → `draw_picture` |
 | A custom file with one picture | a parser using `image_builder` → `image` → `build_atlas` → `atlas::create` |
-| A custom file with many pictures | an `image_bank_decoder` → `load_atlas` → `register_sprite_sheet` per page; pivots from the decoder's side table |
+| A custom file with many pictures | an `image_bank_decoder` → `load_atlas` → `atlas::create`; pivots from the decoder's side table |
 | An indexed sheet in several colourways | `build_atlas(bank, indexed8)` once, `with_palette` per colourway |
 | A Tiled map | the world path; `world_renderer` builds bundles for you |
 | A procedural picture | `image_builder` (or any `image`) → `build_atlas` → `atlas::create` |
@@ -334,7 +335,6 @@ releases them in dependency order: **states → animations → sheets → textur
 | **`id`** | one bank / one atlas | the game (usually the file's number); opaque, may repeat | brix sprite number 0x42 |
 | **`atlas_address`** | the whole program | `build_atlas` (atlas id + picture position) | what sprites, side tables and the draw call hold |
 | **position** `i` | one bank / one atlas | order of bank entries; it is the address's `picture_idx` | `address(i)` for formats numbered by position |
-| **name** | one `sprite_sheet` (old layer) | the author | `"walk_3"` |
 
 The game connects its ids to addresses at load time (`find_by_id`, or `address(i)`); the
 engine connects addresses to GPU textures and rects at upload (`atlas_id` → pages +

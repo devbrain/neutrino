@@ -2,7 +2,7 @@
 // Created by igor on 05/07/2026.
 //
 
-#include <neutrino/video/sprite/sprite_animation.hh>
+#include <neutrino/video/world/sprite_animation.hh>
 
 #include <algorithm>
 #include <cmath>
@@ -11,7 +11,7 @@
 #include <failsafe/enforce.hh>
 
 #include "services/service_access.hh"
-#include "video/sprite/sprites_manager.hh"
+#include "video/world/sprites_manager.hh"
 
 namespace neutrino {
     namespace {

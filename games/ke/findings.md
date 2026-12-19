@@ -81,7 +81,7 @@ KE currently receives milliseconds, divides by 1000, and passes a raw float to p
 This is the clearest flaw exposed by the earlier paddle/ball visual mismatches.
 
 sprite_visual_def, the authored visual, held the logical source size, trim offset and logical origin. During construction, Neutrino kept only the packed atlas rectangle and baked origin, so the runtime
-sprite_visual could not recover the logical, untrimmed bounds (include/neutrino/video/sprite/sprite_sheet.hh:132).
+sprite_visual could not recover the logical, untrimmed bounds (`sprite_visual`, now in include/neutrino/video/world/sprite_sheet.hh).
 
 KE consequently:
 

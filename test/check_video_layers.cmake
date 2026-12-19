@@ -11,11 +11,11 @@
 #   atlas     pictures packed into pages, and their upload
 #   painter   the painter state, the draw calls, layers and the compositor
 #   text, sprite   side by side: neither includes the other
-#   world     tile-world rendering
+#   world     tile-world rendering, and the old sprite layer it draws with (until RM11)
 #
 # A file may include its own directory and the ones below it. The umbrella headers at the root
-# (video/<dir>.hh) and src/neutrino/video/sprite.cc (sprite.hh's definitions) belong to the
-# directory they are named after. Same-directory includes without a path are not checked.
+# (video/<dir>.hh) and their definitions (video/<dir>.cc) belong to the directory they are
+# named after. Same-directory includes without a path are not checked.
 #
 # MODE=warn (default) reports and passes; MODE=fail fails when anything is flagged.
 
@@ -39,8 +39,8 @@ set(dirs image texture atlas painter text sprite world)
 # Known exceptions, "<file relative to ROOT> -> <included path>", each with its reason.
 set(allowed
     # The internal unregister_atlas() refuses to drop an atlas an old sprite sheet still uses;
-    # it goes with the old sprite layer in RM11 (sprite_layer_plan.md §3).
-    "src/neutrino/video/atlas/atlas.cc -> video/sprite/sprites_manager.hh"
+    # the old sprite layer lives in world/ and goes in RM11 (sprite_layer_plan.md §3).
+    "src/neutrino/video/atlas/atlas.cc -> video/world/sprites_manager.hh"
 )
 
 # group_of(<path below video/> <out>): the directory a path belongs to.

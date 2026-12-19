@@ -2,7 +2,7 @@
 
 #include <neutrino/world/content_key.hh>
 
-#include "video/sprite/resource_cache_core.hh"
+#include "video/world/resource_cache_core.hh"
 
 #include <utility>
 

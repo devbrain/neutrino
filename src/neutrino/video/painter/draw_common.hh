@@ -4,8 +4,8 @@
 
 #pragma once
 
-// What the painter's draw calls share (primitives, textures, pictures, and the sprite layer's
-// draw_sprite): the DRAW_CHECK contract, the painter state a call reads, pixel snapping, tint,
+// What the painter's draw calls share (primitives, textures, pictures, and the old sprite layer's
+// draw_sprite in world/draw_sheet_sprite.cc): the DRAW_CHECK contract, the painter state a call reads, pixel snapping, tint,
 // and the flipped geometry of a picture drawn through textured triangles. Internal.
 
 #include <neutrino/geometry_types.hh>

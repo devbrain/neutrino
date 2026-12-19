@@ -22,7 +22,7 @@
 #include "input/gamepads.hh"
 #include "scene/scenes_manager.hh"
 #include "services/service_locator.hh"
-#include "video/sprite/sprites_manager.hh"
+#include "video/world/sprites_manager.hh"
 #include "video/atlas/texture_registry.hh"
 #include "video/text/fonts_manager.hh"
 #include "video/sprite/sprite_registry.hh"

@@ -14,13 +14,13 @@
 
 #include <failsafe/enforce.hh>
 
-#include <neutrino/video/sprite.hh>
 #include <neutrino/video/atlas/image_atlas.hh>
 #include <neutrino/video/image/image_bank.hh>
 #include <neutrino/video/color.hh>
 
 #include "video/image/image_decode.hh"
 #include "video/atlas/atlas_registration.hh"
+#include "video/world/sprite_builders.hh"
 
 namespace neutrino {
     namespace {
@@ -180,26 +180,56 @@ namespace neutrino {
     }
 
     void destroy_bundle(tileset_bundle& bundle) noexcept {
-        // The render_bundle base owns and unregisters atlas/sheet/animation/state in
-        // dependency order; visuals are lightweight refs (nothing to unregister).
-        bundle.release();
+        // Reverse of the registration dependencies: a state references an animation, an
+        // animation references sheet visuals, a sheet uses an atlas.
+        // Invalid handles are ignored, so a repeat call is a no-op.
+        for (const sprite_state_id state : bundle.states) {
+            unregister_sprite_state(state);
+        }
+        for (const sprite_animation_id animation : bundle.animations) {
+            unregister_sprite_animation(animation);
+        }
+        for (const sprite_sheet_id sheet : bundle.sheets) {
+            unregister_sprite_sheet(sheet);
+        }
+        for (const atlas_id atlas : bundle.atlases) {
+            unregister_atlas(atlas);
+        }
+        // Clear now that every id is unregistered, so a repeat call (or the destructor)
+        // iterates empty vectors and does nothing. Visuals are plain refs: nothing to
+        // unregister.
+        bundle.states.clear();
+        bundle.animations.clear();
+        bundle.sheets.clear();
+        bundle.atlases.clear();
         bundle.visuals.clear();
     }
 
-    // Delegate the owned ids to the base's swap-move, then swap visuals so the moved-from
-    // bundle is provably empty (not std::vector's valid-but-unspecified state). The
-    // destructor stays implicit: the base releases.
-    tileset_bundle::tileset_bundle(tileset_bundle&& other) noexcept
-        : render_bundle(std::move(other)) {
+    tileset_bundle::~tileset_bundle() {
+        destroy_bundle(*this);
+    }
+
+    // Swap our (empty, freshly default-constructed) vectors with the source's, so the
+    // source is left provably empty by exchange -- not by the vector's unspecified
+    // moved-from state -- and its destructor does nothing.
+    tileset_bundle::tileset_bundle(tileset_bundle&& other) noexcept {
+        atlases.swap(other.atlases);
+        sheets.swap(other.sheets);
+        animations.swap(other.animations);
+        states.swap(other.states);
         visuals.swap(other.visuals);
     }
 
+    // Release our own resources first (destroy_bundle leaves every vector empty), then
+    // swap the source in, so overwriting a live bundle never leaks and the source is left
+    // empty.
     tileset_bundle& tileset_bundle::operator=(tileset_bundle&& other) noexcept {
         if (this != &other) {
-            render_bundle::operator=(std::move(other)); // release ours, swap the base in
-            // The base clears its own vectors, but not our facade refs; drop them before
-            // the swap so the source is left with an empty (not our stale) visuals.
-            visuals.clear();
+            destroy_bundle(*this);
+            atlases.swap(other.atlases);
+            sheets.swap(other.sheets);
+            animations.swap(other.animations);
+            states.swap(other.states);
             visuals.swap(other.visuals);
         }
         return *this;

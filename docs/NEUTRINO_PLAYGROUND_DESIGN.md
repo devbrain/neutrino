@@ -404,9 +404,9 @@ existing assets, identifiers, registries, animation clocks, and resource owners.
 | Editable CPU image | `sdlpp::surface`, loaded through [`load_image()`](../include/neutrino/video/image/image_loader.hh) or generated in memory; [`image_atlas`](../include/neutrino/video/atlas/image_atlas.hh) adds frame metadata when needed. |
 | Define a single image, sheet, or animation | [`build_atlas`](../include/neutrino/video/atlas/image_atlas.hh) from one `image`, generated ones included, or from an `image_bank` (a sheet cut by `slice_grid` / `slice_image`); [`sprite_builder`](../include/neutrino/video/sprite/sprite.hh) for an animation. |
 | Upload and resolve pictures | [`atlas::create`](../include/neutrino/video/atlas/atlas.hh), which keeps the pictures under the atlas's id; `address(i)` or `find_by_id` names one. |
-| Refer to what should be drawn | `sprite_visual_ref` for a static frame; `sprite_state_id` for a fixed or animated runtime state. |
-| Apply scale, flips, and rotation | [`sprite_draw_params` and `draw_sprite()`](../include/neutrino/video/sprite/draw_sprite.hh). |
-| Own uncached registered resources | [`render_bundle`](../include/neutrino/video/sprite/render_bundle.hh), which releases states, animations, sheets, and atlases in dependency order. |
+| Refer to what should be drawn | an `atlas_address` for a picture; a `sprite_id` at a frame index, or a `sprite_instance` playing it. |
+| Apply scale, flips, rotation, tint, and crop | [`quad_params`](../include/neutrino/video/painter/draw_picture.hh), taken by `draw_picture()` and [`draw_sprite()`](../include/neutrino/video/sprite/draw_sprite.hh). |
+| Own uploaded resources | `atlas` and `sprite` objects, which free their pictures when they go. |
 
 A generated image is an atlas of one picture, and a still is a sprite of one frame.
 Facade helpers should hide repetitive setup while returning existing Neutrino
@@ -432,9 +432,9 @@ Extend shared components only where the examples need missing behavior:
   rules. Keep uploaded assets immutable; rebuild a changed atlas, or use a
   separately owned mutable resource. Never silently edit an atlas whose pictures
   other owners draw.
-- `sprite_draw_params` currently supports uniform scale, flips, and rotation.
-  Add tint or further transforms to the shared renderer when required. The initial
-  overlay API inherits existing transform and pixel-rounding behavior.
+- `quad_params` carries uniform scale, flips, rotation, tint, and crop. Add further
+  transforms to the shared renderer when required. The initial overlay API inherits
+  existing transform and pixel-rounding behavior.
 - Any stronger retention or stale-handle guarantees belong in the shared resource
   facilities, with tests. Existing raw identifiers alone do not establish those
   guarantees.
@@ -485,10 +485,10 @@ void draw_string(pg::point pos, std::string_view text,
                  pg::color color = pg::colors::white, int scale = 1);
 
 // Queue existing Neutrino sprites for this frame; owners must survive the flush.
-void draw_sprite(pg::pointf pos, neutrino::sprite_visual_ref visual,
-                 const neutrino::sprite_draw_params& params = {});
-void draw_sprite(pg::pointf pos, neutrino::sprite_state_id state,
-                 const neutrino::sprite_draw_params& params = {});
+void draw_sprite(pg::pointf pos, neutrino::sprite_id sprite, std::size_t frame,
+                 const neutrino::quad_params& params = {});
+void draw_sprite(pg::pointf pos, const neutrino::sprite_instance& instance,
+                 const neutrino::quad_params& params = {});
 void draw_overlay_string(pg::point pos, std::string_view text,
                          pg::color color = pg::colors::white, int scale = 1);
 ```
@@ -501,8 +501,8 @@ the persistent canvas and does not register a sprite.
 Use existing sprite-transform validation and require positive text scales.
 Pictures come from atlases, and animation from sprites and their instances.
 Mesh effects and additional transforms extend the shared video layer as
-described in section 1.2. The proposed overlay text color parameter requires adding tint support to
-`sprite_draw_params` and its shared rendering path when implementing that helper.
+described in section 1.2. The proposed overlay text color parameter is `quad_params`'
+tint.
 
 Both text paths use `onyx_font::bios_font_8x8()`. The CPU path blits glyph masks;
 the overlay path builds a normal sprite sheet for the glyph atlas once and queues
@@ -812,7 +812,7 @@ alpha blending, batching, and text without introducing another resource system.
 2. Draw a CPU background and one image copy with `draw_image()`. Queue the
    picture twice into the frame batch, overlapping, using
    adjustable positions and uniform scale; the overlap makes call order
-   visible. Rotation and flips can use `sprite_draw_params`.
+   visible. Rotation and flips can use `quad_params`.
 3. Draw one CPU label even after queuing a sprite to demonstrate that it still
    belongs to the canvas stage. Queue `draw_overlay_string()` last for the HUD.
    Pass a locally formatted string to verify that glyph submission never borrows

@@ -106,7 +106,7 @@ texture_registry / sprites_manager    ── Tier 1: dumb id stores (exist, hard
 | Atlas value type (surface+frames) | `image_atlas` | `include/neutrino/video/sprite/` |
 | GPU atlas / sheet registration | `register_atlas`, `register_sprite_sheet` | sprite subsystem |
 | Errors | `THROW_*` / `ENFORCE` | `failsafe` |
-| hash_combine, transparent string hash | `neutrino::detail::` | `include/neutrino/detail/hash.hh` |
+| hash_combine (the transparent string hash was deleted 2026-12-19) | `neutrino::detail::` | `include/neutrino/detail/hash.hh` |
 
 Not available / do **not** use: xxHash via zstd (optional dep + private header).
 
@@ -371,7 +371,7 @@ yet.
   is consulted per tile, so mixed tilesets (some tiles with own images) work.
 - **`origin`** is derived from `drawable(id)` into each `sprite_visual::origin` —
   which is why the sheet is built manually with `add_visual`, not via the
-  origin-less `register_sprite_sheet(cpu_atlas)` convenience. Per Phase 10's D1 the
+  origin-less `register_sprite_sheet(cpu_atlas)` convenience (deleted 2026-12-19). Per Phase 10's D1 the
   stored value is the **bottom-left draw anchor** `(−off_x, src.h − off_y)`, not the
   raw tileset offset, so the renderer can anchor each cell at its bottom-left and get
   Tiled placement (oversized tiles extend up; offset carries the correct sign).
@@ -702,7 +702,7 @@ under camera offset/zoom/parallax, honoring per-cell flip + hex-rotation.
 ### Placement model (the part worth pinning down)
 
 Draw is anchor-based: `draw_sprite(position, visual, params)` computes
-`dst_topleft = position - visual.origin·scale` (see `sprite/draw_sprite.cc`). So *where a tile
+`dst_topleft = position - visual.origin·scale` (see `world/draw_sheet_sprite.cc`). So *where a tile
 lands is split* between the per-cell `position` the renderer computes and the
 `origin` baked into the visual. Getting that split right is the whole phase.
 
@@ -856,8 +856,13 @@ this phase needs already existed:
   so a switched-away-but-resident tileset stays in phase.
 - **Transform composition is free** — `draw_sprite(pos, state, params)` resolves the
   current frame from the manager and composes `appearance.flip ^ params.flip` and
-  `params.rotation_degrees` (`sprite/draw_sprite.cc`), so the cell flip and hex-120 apply on top of
+  `params.rotation_degrees` (`sprite/draw_sprite.cc` then), so the cell flip and hex-120 apply on top of
   the current frame with no extra code.
+
+*Later:* the renderer reads the state's current visual with `sprite_state_appearance` and
+draws that visual with the cell's flip and rotation; the frame's own flip is not composed.
+The `draw_sprite` forms that took a state or an appearance were deleted on 2026-12-19, when
+the old layer moved into `video/world/`.
 
 ### Design decision (diverges from the original plan above)
 

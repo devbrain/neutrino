@@ -10,9 +10,9 @@
 #include <utility>
 
 #include <neutrino/detail/hash.hh>
-#include <neutrino/video/sprite/image_identity.hh>
+#include "video/world/image_identity.hh"
 
-#include "video/sprite/resource_cache_core.hh"
+#include "video/world/resource_cache_core.hh"
 
 namespace neutrino {
     struct resource_cache::impl {

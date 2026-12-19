@@ -89,9 +89,9 @@ namespace neutrino {
                     transform_local_tiled({x1, y1}, w, h, flip), transform_local_tiled({x0, y1}, w, h, flip)};
         }
 
-        // A picture at a point: the placement rules of the sprite path (draw_visual_impl), its
-        // pivot in place of the visual's origin. @p part is what the crop left, on the page; it is
-        // drawn where it lies in the whole picture.
+        // A picture at a point: the placement rules of the old sprite path (draw_visual_impl in
+        // world/draw_sheet_sprite.cc), its pivot in place of the visual's origin. @p part is what
+        // the crop left, on the page; it is drawn where it lies in the whole picture.
         sdlpp::expected <void, std::string> draw_picture_at(const resolved_picture& picture, const rect& part,
                                                             render_pos position, const quad_params& p) {
             const resolved_visual& whole = picture.whole;

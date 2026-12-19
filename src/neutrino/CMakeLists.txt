@@ -201,7 +201,6 @@ neutrino_subsystem(video
         draw_failures.hh
         fullscreen.cc
         fullscreen.hh
-        sprite.cc
         sdl/blend_mode_sdl.hh
         sdl/flip_mode_sdl.hh
         sdl/line_style_sdl.hh
@@ -319,40 +318,43 @@ neutrino_subsystem(video_atlas DIR video/atlas
 neutrino_subsystem(video_sprite DIR video/sprite
     PUBLIC
         draw_sprite.hh
-        image_identity.hh
-        render_bundle.hh
-        sprite_animation.hh
-        sprite_appearance.hh
         sprite.hh
         sprite_instance.hh
-        sprite_sheet.hh
-        sprite_state.hh
     PRIVATE
         draw_sprite.cc
-        image_identity.cc
-        render_bundle.cc
-        resource_cache_core.hh
-        resource_registry.hh
-        sprite_animation.cc
         sprite.cc
         sprite_instance.cc
         sprite_registry.cc
         sprite_registry.hh
+)
+
+# The tile world, and the old sprite layer it draws with until RM11 replaces both.
+neutrino_subsystem(video_world DIR video/world
+    PUBLIC
+        resource_cache.hh
+        sprite_animation.hh
+        sprite_appearance.hh
+        sprite_sheet.hh
+        sprite_state.hh
+        tileset_bundle.hh
+        world_renderer.hh
+    PRIVATE
+        draw_sheet_sprite.cc
+        draw_sheet_sprite.hh
+        image_identity.cc
+        image_identity.hh
+        map_cells.cc
+        map_cells.hh
+        resource_cache.cc
+        resource_cache_core.hh
+        resource_registry.hh
+        sprite_animation.cc
+        sprite_builders.cc
+        sprite_builders.hh
         sprite_sheet.cc
         sprite_state.cc
         sprites_manager.cc
         sprites_manager.hh
-)
-
-neutrino_subsystem(video_world DIR video/world
-    PUBLIC
-        resource_cache.hh
-        tileset_bundle.hh
-        world_renderer.hh
-    PRIVATE
-        map_cells.cc
-        map_cells.hh
-        resource_cache.cc
         tileset_bundle.cc
         world_renderer.cc
 )

@@ -6,7 +6,7 @@
 #include "test_application.hh"
 #include "video/test_images.hh"
 #include "services/service_locator.hh"
-#include "video/sprite/sprites_manager.hh"
+#include "video/world/sprites_manager.hh"
 
 #include <sdlpp/video/surface.hh>
 

@@ -9,16 +9,12 @@
 #include <cstdint>
 #include <functional>
 #include <limits>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <unordered_map>
 #include <vector>
 
 #include <neutrino/neutrino_export.h>
 #include <neutrino/detail/hash.hh>
 #include <neutrino/geometry_types.hh>
-#include <neutrino/video/atlas/atlas.hh>
+#include <neutrino/video/atlas/atlas_id.hh>
 #include <neutrino/detail/generic_handle.hh>
 #include <neutrino/detail/id_strong_type.hh>
 
@@ -145,9 +141,8 @@ namespace neutrino {
     /**
      * @brief Logical sprite sheet over one uploaded texture atlas.
      *
-     * The sheet gives atlas frame rectangles sprite-level meaning: texture rect,
-     * origin, and optional names for asset/tool lookup. Names are stored at the sheet
-     * level so the runtime visual entries remain compact.
+     * The sheet gives atlas frame rectangles sprite-level meaning: texture rect
+     * and origin.
      */
     class NEUTRINO_EXPORT sprite_sheet {
         public:
@@ -155,15 +150,6 @@ namespace neutrino {
              * @brief Construct an empty sheet over a texture atlas.
              */
             explicit sprite_sheet(atlas_id atlas);
-
-            /**
-             * @brief Construct a sheet with one visual per picture of @p source.
-             *
-             * Visual i shows the whole of picture i; the origin is left at @c {0,0}.
-             * The sheet is bound to @c source.id(), so it can be built before the atlas
-             * is consumed by atlas::create().
-             */
-            explicit sprite_sheet(const image_atlas& source);
 
             /**
              * @brief Texture atlas backing every visual in this sheet.
@@ -183,27 +169,18 @@ namespace neutrino {
             /**
              * @brief Return the visual handle at a zero-based sheet index.
              *
-             * This is useful for sheets built directly from CPU atlas frames, where the
-             * default visual order matches the CPU frame order.
+             * Visuals are indexed in the order @ref add_visual added them.
              *
              * @pre @p index must be less than @ref visual_count.
              */
             [[nodiscard]] sprite_visual_id visual_id(std::size_t index) const;
 
             /**
-             * @brief Add an unnamed visual definition.
+             * @brief Add a visual definition.
              *
              * @return Stable handle to the inserted visual.
              */
             sprite_visual_id add_visual(sprite_visual visual);
-
-            /**
-             * @brief Add a visual definition and bind a lookup name to it.
-             *
-             * Names are a convenience for asset loaders, scripts, and tools. Rebinding
-             * an existing name replaces the previous association.
-             */
-            sprite_visual_id add_visual(std::string name, sprite_visual visual);
 
             /**
              * @brief Get a visual definition by handle.
@@ -212,31 +189,12 @@ namespace neutrino {
              */
             [[nodiscard]] const sprite_visual& visual(sprite_visual_id id) const;
 
-            /**
-             * @brief Bind or rebind a sheet-local name to an existing visual.
-             *
-             * @pre @p id must satisfy @ref contains.
-             */
-            void bind(std::string name, sprite_visual_id id);
-
-            /**
-             * @brief Find a visual handle by sheet-local name.
-             *
-             * @return The matching handle, or std::nullopt if no such name is bound.
-             */
-            [[nodiscard]] std::optional <sprite_visual_id> find(std::string_view name) const;
-
         private:
             static std::uint64_t next_visual_owner() noexcept;
 
             atlas_id m_atlas;
             std::uint64_t m_visual_owner{next_visual_owner()};
             std::vector <sprite_visual> m_visuals;
-            std::unordered_map <
-                std::string,
-                sprite_visual_id,
-                detail::transparent_string_hash,
-                std::equal_to <>> m_names;
     };
 
     /**
@@ -248,21 +206,11 @@ namespace neutrino {
     NEUTRINO_EXPORT sprite_sheet_id register_sprite_sheet(sprite_sheet sheet);
 
     /**
-     * @brief Upload a CPU atlas and register a default sprite sheet over its pictures.
-     *
-     * It creates one unnamed visual per picture, then consumes and uploads the atlas, which
-     * stays uploaded until the application ends.
-     */
-    NEUTRINO_EXPORT sprite_sheet_id register_sprite_sheet(
-        image_atlas&& atlas,
-        atlas_texture_format format = atlas_texture_format::automatic);
-
-    /**
      * @brief Unregister a sprite sheet.
      *
      * Invalid or already-erased handles are ignored. A registered sheet cannot be
-     * unregistered while any registered animation frame or fixed runtime state
-     * still references one of its visuals.
+     * unregistered while any registered animation frame still references one of
+     * its visuals.
      *
      * @pre An application must be initialized.
      */
@@ -271,24 +219,11 @@ namespace neutrino {
     /**
      * @brief Build a registered visual reference from a sheet handle and visual index.
      *
-     * This is the usual lookup path for sheets created directly from CPU atlas
-     * frames, where visual order matches frame order.
+     * @p index is the visual's position in the sheet (see @ref sprite_sheet::visual_id).
      *
      * @pre @p sheet must identify a registered sheet and @p index must be in range.
      */
     NEUTRINO_EXPORT sprite_visual_ref visual_ref(sprite_sheet_id sheet, std::size_t index);
-
-    /**
-     * @brief Find a registered visual reference by sheet-local name.
-     *
-     * @return The matching registered visual reference, or std::nullopt when no name
-     *         is bound in that sheet.
-     *
-     * @pre @p sheet must identify a registered sheet.
-     */
-    NEUTRINO_EXPORT std::optional <sprite_visual_ref> find_visual_ref(
-        sprite_sheet_id sheet,
-        std::string_view name);
 }
 
 /**

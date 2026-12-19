@@ -9,7 +9,7 @@
 #include <failsafe/enforce.hh>
 
 #include "services/service_access.hh"
-#include "video/sprite/sprites_manager.hh"
+#include "video/world/sprites_manager.hh"
 #include "video/atlas/atlas_registration.hh"
 #include "video/atlas/texture_registry.hh"
 

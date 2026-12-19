@@ -884,7 +884,7 @@ void draw_picture(const rect& dst, atlas_address picture, fit_mode = fit_mode::s
 // + render_pos / render_rect forms
 ```
 
-Placement rules — the sprite path's in `sprite/draw_sprite.cc`, kept, and shared with it through `painter/draw_common.cc`:
+Placement rules — the old sprite path's in `world/draw_sheet_sprite.cc`, kept, and shared with it through `painter/draw_common.cc`:
 
 - The picture is held by its **pivot**: a point of the whole picture, before crop, flip,
   scale and rotation, as a fraction of its size or in its own pixels, possibly outside it.
@@ -2396,7 +2396,7 @@ them (`layer_stack::draw_all()`, `draw_declared()`).
 - **Outside scenes there is no painter state:** painter calls fail (R48). The scene
   manager's own drawing — the canvases into the window, the frame's clear, the copies
   that combine layers — is below the painter and sets SDL directly.
-- **The core is today's `painter/draw_common.cc` and `sprite/draw_sprite.cc`:** `resolve_visual` (address → page and rectangle), quad
+- **The core is today's `painter/draw_common.cc` and `world/draw_sheet_sprite.cc`:** `resolve_visual` (address → page and rectangle), quad
   placement including the diagonal path, line and rectangle tessellation, pixel snapping.
 
 ### 3.7 Backend
@@ -2936,9 +2936,9 @@ its own, each with an independent review:
 
 Each step brings its website pages along. *Exit:*
 - KE's frames identical except ±1 on blended pixels;
-- no doc describes the deleted parts of the old layer. `video/sprite/` holding only the new
-  layer moved to RM11 with the world (2026-12-19), and nothing outside `src/` calling
-  SDL_Renderer to RM12.
+- no doc describes the deleted parts of the old layer. What is left of it moved into
+  `video/world/` (2026-12-19), so `video/sprite/` holds only the new layer; its deletion
+  moved to RM11 with the world, and nothing outside `src/` calling SDL_Renderer to RM12.
 
 *Done 2026-12-19*, with step 6.
 
@@ -3351,7 +3351,9 @@ moved everything about the world here, as the world will be refactored. It holds
   its animated tiles as sprites, and their time from the game, passed to `draw` or advanced
   (`advance(dt)` keeps the time inside each cycle; a total passed to `draw` loses float
   precision over long play); then the rest of the old sprite layer goes
-  (sprite_layer_plan.md §3), and `video/sprite/` holds only the new layer;
+  (sprite_layer_plan.md §3). It already lives in `video/world/`: on 2026-12-19 the user
+  had it moved there, its draw calls, builders and manager internal, and `render_bundle`
+  merged into `tileset_bundle`, so `video/sprite/` holds only the new layer;
 - `world_renderer` drawing one map layer at a time and single objects, so a game draws
   between map layers and sorts map objects with its actors;
 - turning the camera's `visible_world_bounds` into cells (the internal `visible_cell_bounds`

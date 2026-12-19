@@ -13,7 +13,7 @@
 #include <neutrino/neutrino_export.h>
 #include <neutrino/world/world_common.hh>
 #include <neutrino/geometry_types.hh>
-#include <neutrino/video/sprite/sprite_appearance.hh>
+#include <neutrino/video/flip_mode.hh>
 
 #include <neutrino/video/color.hh>
 

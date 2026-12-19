@@ -1,5 +1,5 @@
 #include <doctest/doctest.h>
-#include <neutrino/video/sprite/sprite_animation.hh>
+#include <neutrino/video/world/sprite_animation.hh>
 
 #include <chrono>
 #include <vector>

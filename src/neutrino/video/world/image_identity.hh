@@ -19,7 +19,6 @@
 #include <string>
 #include <unordered_map>
 
-#include <neutrino/neutrino_export.h>
 #include <neutrino/world/content_key.hh>
 #include <neutrino/world/world_common.hh>
 
@@ -32,7 +31,7 @@ namespace neutrino {
      * stat entry that maps to a content hash recomputed only when the file changes. Holds
      * that stat cache, so it is stateful and not thread-safe.
      */
-    class NEUTRINO_EXPORT image_identifier {
+    class image_identifier {
         public:
             /**
              * @brief Content key of @p img by its source arm (disk / memory / surface).
@@ -59,6 +58,6 @@ namespace neutrino {
      * kinds cannot collide), the identity hash + length, and the declared dimensions
      * (which drive src-rect/column math and can diverge from the decoded bytes).
      */
-    NEUTRINO_EXPORT void fold_image_identity(std::uint64_t& digest, std::uint64_t& length,
-                                             image_identifier& ident, const world_image& img);
+    void fold_image_identity(std::uint64_t& digest, std::uint64_t& length, image_identifier& ident,
+                             const world_image& img);
 }

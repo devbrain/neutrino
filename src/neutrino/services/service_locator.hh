@@ -9,7 +9,7 @@
 
 #include "input/gamepads.hh"
 #include "video/atlas/texture_registry.hh"
-#include "video/sprite/sprites_manager.hh"
+#include "video/world/sprites_manager.hh"
 
 namespace neutrino {
     class application;

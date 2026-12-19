@@ -61,16 +61,8 @@ namespace neutrino {
         return m_sheets.store(std::move(sheet));
     }
 
-    sprite_sheet& sprites_manager::get(sprite_sheet_id id) {
-        return m_sheets.get(id);
-    }
-
     const sprite_sheet& sprites_manager::get(sprite_sheet_id id) const {
         return m_sheets.get(id);
-    }
-
-    bool sprites_manager::contains(sprite_sheet_id id) const {
-        return id.valid() && m_sheets.contains(id);
     }
 
     void sprites_manager::erase(sprite_sheet_id id) {
@@ -112,14 +104,6 @@ namespace neutrino {
         });
     }
 
-    sprite_state_id sprites_manager::create(sprite_appearance appearance) {
-        validate_appearance(appearance);
-
-        detail::sprite_state_record state;
-        state.appearance = appearance;
-        return m_states.store(state);
-    }
-
     sprite_state_id sprites_manager::create(sprite_animation_id animation) {
         ENFORCE(!get(animation).empty());
 
@@ -128,52 +112,9 @@ namespace neutrino {
         return m_states.store(state);
     }
 
-    void sprites_manager::set_appearance(sprite_state_id id, sprite_appearance appearance) {
-        validate_appearance(appearance);
-
-        auto& state = m_states.get(id);
-        state.appearance = appearance;
-        state.animation = sprite_animation_id{};
-        state.elapsed = sprite_animation_duration::zero();
-    }
-
-    void sprites_manager::set_animation(sprite_state_id id, sprite_animation_id animation) {
-        ENFORCE(!get(animation).empty());
-
-        auto& state = m_states.get(id);
-        state.appearance = sprite_appearance{};
-        state.animation = animation;
-        state.elapsed = sprite_animation_duration::zero();
-    }
-
-    bool sprites_manager::switch_animation(sprite_state_id id, sprite_animation_id animation) {
-        ENFORCE(!get(animation).empty());
-
-        if (m_states.get(id).animation == animation) {
-            return false;
-        }
-
-        set_animation(id, animation);
-        return true;
-    }
-
     sprite_appearance sprites_manager::appearance(sprite_state_id id) const {
         const auto& state = m_states.get(id);
-        if (!state.animation.valid()) {
-            return state.appearance;
-        }
-
         return get(state.animation).appearance_at(state.elapsed);
-    }
-
-    bool sprites_manager::finished(sprite_state_id id) const {
-        const auto& state = m_states.get(id);
-        if (!state.animation.valid()) {
-            return false;
-        }
-
-        const auto& animation = get(state.animation);
-        return !animation.loop() && state.elapsed >= animation.total_duration();
     }
 
     void sprites_manager::update(sprite_animation_duration dt) {
@@ -182,10 +123,6 @@ namespace neutrino {
         }
 
         m_states.for_each_resource([this, dt](detail::sprite_state_record& state) {
-            if (!state.animation.valid()) {
-                return;
-            }
-
             state.elapsed += dt;
             const auto& animation = get(state.animation);
             const auto total = animation.total_duration();
@@ -209,10 +146,7 @@ namespace neutrino {
         }
 
         return m_animations.any_of([id](const sprite_animation& animation) {
-                return uses_sheet(animation, id);
-            })
-            || m_states.any_of([id](const detail::sprite_state_record& state) {
-                return !state.animation.valid() && uses_sheet(state.appearance, id);
-            });
+            return uses_sheet(animation, id);
+        });
     }
 }

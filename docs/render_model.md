@@ -152,7 +152,7 @@ void draw_picture(const rect& dst, atlas_address picture, fit_mode = fit_mode::s
 
 The blend mode comes from the painter state (§3.3; a per-call parameter is O8).
 
-Placement rules (the sprite path's in `sprite/draw_sprite.cc`, kept; the two share `painter/draw_common.cc`):
+Placement rules (the old sprite path's in `world/draw_sheet_sprite.cc`, kept; the two share `painter/draw_common.cc`):
 
 - One rule for both forms (R51): the picture is held by its **pivot**, a point of the
   whole picture (before crop, flip, scale and rotation), given as a fraction of its size or
@@ -392,7 +392,7 @@ struct painter_context {             // one: application_scoped<painter_context>
 };
 ```
 
-The helpers in `src/neutrino/video/painter/draw_common.cc` and `sprite/draw_sprite.cc` are its core: `resolve_visual` (address →
+The helpers in `src/neutrino/video/painter/draw_common.cc` and `world/draw_sheet_sprite.cc` are its core: `resolve_visual` (address →
 page + rect), quad placement including the diagonal path, line / rect tessellation, pixel
 snapping.
 
@@ -3083,7 +3083,10 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
 
 - **RM11 — Maps on the painter.** Split off RM2 by the user on 2026-12-17, to be designed
   in its turn (painter.md RM11); everything about the world moved here on 2026-12-19:
-  - the world renderer's types (S17), and the rest of the old sprite layer deleted;
+  - the world renderer's types (S17), and the rest of the old sprite layer deleted. The
+    old layer moved into `video/world/` on 2026-12-19, its draw calls, builders and
+    manager internal and `render_bundle` merged into `tileset_bundle`, so `video/sprite/`
+    holds only the new layer;
   - `world_renderer` drawing a map layer at a time, and single objects;
   - `visible_world_bounds` turned into cells;
   - map layer offsets, opacity and tint;

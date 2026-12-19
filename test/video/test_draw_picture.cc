@@ -15,10 +15,10 @@
 #include <neutrino/video/atlas/image_atlas.hh>
 #include <neutrino/video/painter/draw_texture.hh>
 #include <neutrino/video/painter/draw_picture.hh>
-#include <neutrino/video/sprite/draw_sprite.hh>
+#include "video/world/draw_sheet_sprite.hh"
 #include <neutrino/video/image/image_bank.hh>
 #include <neutrino/video/image/image_builder.hh>
-#include <neutrino/video/sprite/sprite_sheet.hh>
+#include <neutrino/video/world/sprite_sheet.hh>
 #include <neutrino/video/atlas/atlas.hh>
 #include <neutrino/video/texture/texture.hh>
 
@@ -370,7 +370,8 @@ TEST_SUITE("neutrino::video::draw_picture") {
     TEST_CASE("at a point, a picture lands where the sprite path puts a whole-picture visual") {
         test::test_application app("draw_picture and draw_sprite agree");
         image_atlas cpu = build_atlas(picture_image({4, 3}));
-        sprite_sheet sheet(cpu);
+        sprite_sheet sheet(cpu.id());
+        sheet.add_visual(sprite_visual{.texture_rect = {0, 0, 4, 3}}); // the whole picture
         const atlas uploaded = atlas::create(std::move(cpu), atlas_texture_format::rgba, texture_filter::nearest);
         const atlas_address picture = uploaded.address(0);
         const sprite_visual_ref visual = visual_ref(register_sprite_sheet(std::move(sheet)), 0);

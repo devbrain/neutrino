@@ -7,7 +7,7 @@
 #include <cstdint>
 
 #include <neutrino/video/flip_mode.hh>
-#include <neutrino/video/sprite/sprite_sheet.hh>
+#include <neutrino/video/world/sprite_sheet.hh>
 
 namespace neutrino {
     /**
@@ -29,7 +29,7 @@ namespace neutrino {
         flip_mode flip{flip_mode::none};
 
         /**
-         * @brief False means the appearance is skipped by draw helpers.
+         * @brief False marks the appearance as not shown.
          */
         bool visible{true};
     };

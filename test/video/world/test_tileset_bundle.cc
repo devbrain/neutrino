@@ -5,6 +5,7 @@
 #include "test_application.hh"
 #include "video/test_images.hh"
 #include "services/service_access.hh"
+#include "video/atlas/texture_registry.hh"
 
 #include <sdlpp/video/surface.hh>
 
@@ -297,15 +298,25 @@ TEST_SUITE("neutrino::video tileset bundle") {
         neutrino::test::test_application app("tileset bundle raii");
 
         const world_tileset ts = uniform_tileset(32, 16, 2, 4);
+        neutrino::sprite_sheet_id sheet{};
+        neutrino::atlas_id atlas{};
         {
             tileset_bundle scoped = build_bundle(ts);
-            REQUIRE_FALSE(scoped.sheets.empty());
+            REQUIRE(scoped.sheets.size() == 1);
+            REQUIRE(scoped.atlases.size() == 1);
+            sheet = scoped.sheets[0];
+            atlas = scoped.atlases[0];
+            REQUIRE_NOTHROW(static_cast <void>(neutrino::visual_ref(sheet, 0)));
+            REQUIRE(neutrino::require_texture_registry().contains(atlas));
             // No destroy_bundle call: the destructor must unregister everything.
         }
 
-        // If the destructor did not release the sheets/atlases, rebuilding the same
-        // tileset would eventually trip the sprite manager's uses() guard or leak; a
-        // clean rebuild confirms the destructor tore the previous bundle down.
+        // The destructor unregistered the sheet (a visual of it no longer resolves) and
+        // the atlas it uploaded.
+        CHECK_THROWS(static_cast <void>(neutrino::visual_ref(sheet, 0)));
+        CHECK_FALSE(neutrino::require_texture_registry().contains(atlas));
+
+        // And the same tileset builds again from scratch.
         tileset_bundle again = build_bundle(ts);
         CHECK(again.visuals.size() == 4);
         for (world_local_tile_id id = 0; id < 4; ++id) {

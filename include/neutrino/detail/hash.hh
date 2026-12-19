@@ -7,10 +7,7 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <span>
-#include <string>
-#include <string_view>
 #include <type_traits>
 
 #include <neutrino/neutrino_export.h>
@@ -96,18 +93,4 @@ namespace neutrino::detail {
             seed ^= value + static_cast <std::size_t>(0x9e3779b9UL) + (seed << 6u) + (seed >> 2u);
         }
     }
-
-    /**
-     * @brief Transparent string hasher enabling string_view lookups in
-     *        unordered containers keyed by std::string.
-     */
-    struct transparent_string_hash {
-        using is_transparent = void;
-
-        [[nodiscard]] std::size_t operator()(std::string_view value) const noexcept {
-            return std::hash <std::string_view>{}(value);
-        }
-    };
-
-
 }

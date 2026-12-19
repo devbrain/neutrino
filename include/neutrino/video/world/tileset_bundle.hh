@@ -6,9 +6,9 @@
 
 /**
  * @file tileset_bundle.hh
- * @brief Render resources for one tileset: a local-tile-id facade over a
- *        @ref render_bundle, plus the @ref build_bundle / @ref destroy_bundle
- *        routines that pack, register, and tear those resources down.
+ * @brief Render resources for one tileset, looked up by local tile id, plus the
+ *        @ref build_bundle / @ref destroy_bundle routines that pack, register, and tear
+ *        those resources down.
  *
  * A @ref tileset_bundle maps each @ref world_local_tile_id to a registered
  * @ref sprite_visual_ref (and, for animated tiles, a shared @ref sprite_state_id),
@@ -22,20 +22,20 @@
 
 #include <neutrino/neutrino_export.h>
 #include <neutrino/world/world.hh>
-#include <neutrino/video/sprite/render_bundle.hh>
-#include <neutrino/video/sprite/sprite_sheet.hh>
-#include <neutrino/video/sprite/sprite_state.hh>
+#include <neutrino/video/atlas/atlas_id.hh>
+#include <neutrino/video/world/sprite_animation.hh>
+#include <neutrino/video/world/sprite_sheet.hh>
+#include <neutrino/video/world/sprite_state.hh>
 
 namespace neutrino {
     /**
      * @brief Registered render resources for one @ref world_tileset.
      *
-     * A local-tile-id facade over a @ref render_bundle (which owns the atlases,
-     * sheets, animations, and shared states and tears them down in order). @ref
-     * build_bundle packs a tileset's tiles into one atlas (one picture per tile), uploads it, and
-     * exposes each local tile as a registered @ref sprite_visual_ref; animated tiles
-     * additionally get one shared @ref sprite_state_id (in @ref render_bundle::states,
-     * indexed by local id) playing their frames.
+     * Owns the atlases, sheets, animations, and shared states it registered, and tears
+     * them down in order. @ref build_bundle packs a tileset's tiles into one atlas (one
+     * picture per tile), uploads it, and exposes each local tile as a registered
+     * @ref sprite_visual_ref; animated tiles additionally get one shared
+     * @ref sprite_state_id (in @ref states, indexed by local id) playing their frames.
      *
      * Lookup is by @ref world_local_tile_id, and those ids are small and dense
      * (@c 0..tile_count-1), so the maps are flat vectors indexed directly by id -- a
@@ -47,16 +47,24 @@ namespace neutrino {
      * pages are the atlas's storage: there is still one atlas and one sheet, and
      * callers never see the page split.
      *
-     * Move-only and RAII via the @ref render_bundle base (which owns/tears down the
-     * registered ids). The move operations are explicit so they *swap* @ref visuals too,
-     * leaving a moved-from bundle provably empty rather than in @c std::vector's
-     * valid-but-unspecified moved-from state -- keeping the whole bundle's "empty after
-     * move" contract uniform. The destructor is implicit (the base releases).
+     * Move-only and RAII: a copy would alias the ids and unregister them twice; the
+     * destructor does what @ref destroy_bundle does. Both move operations *swap* into an
+     * empty target, leaving a moved-from bundle provably empty rather than in
+     * @c std::vector's valid-but-unspecified moved-from state, so its destructor does
+     * nothing; move-assignment releases the target's own resources first, so overwriting a
+     * live bundle never leaks.
      */
-    struct tileset_bundle : render_bundle {
-        std::vector <sprite_visual_ref> visuals; ///< Indexed by local tile id; invalid = absent.
+    struct NEUTRINO_EXPORT tileset_bundle {
+        std::vector <atlas_id>            atlases;    ///< Uploaded atlases (one per tileset).
+        std::vector <sprite_sheet_id>     sheets;     ///< Sheets over those atlases (a sheet is single-atlas).
+        std::vector <sprite_animation_id> animations; ///< Registered animations, for teardown.
+        std::vector <sprite_state_id>     states;     ///< Indexed by local tile id; invalid = not animated.
+        std::vector <sprite_visual_ref>   visuals;    ///< Indexed by local tile id; invalid = absent.
 
         tileset_bundle()                                 = default;
+        ~tileset_bundle();
+        tileset_bundle(const tileset_bundle&)            = delete;
+        tileset_bundle& operator=(const tileset_bundle&) = delete;
         tileset_bundle(tileset_bundle&&) noexcept;
         tileset_bundle& operator=(tileset_bundle&&) noexcept;
 
@@ -119,9 +127,9 @@ namespace neutrino {
      * destructor (and any repeat call) is a harmless no-op.
      *
      * Order is states -> animations -> sheets -> atlases, the reverse of the
-     * registration dependencies (a state references an animation, an animation and a
-     * fixed state reference sheet visuals, a sheet uses an atlas). Invalid handles
-     * are ignored, so double teardown is a no-op.
+     * registration dependencies (a state references an animation, an animation
+     * references sheet visuals, a sheet uses an atlas). Invalid handles are ignored,
+     * so double teardown is a no-op.
      */
     NEUTRINO_EXPORT void destroy_bundle(tileset_bundle& bundle) noexcept;
 }

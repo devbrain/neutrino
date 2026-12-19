@@ -47,9 +47,6 @@ add_executable(neutrino_tests
         events/test_events.cc
 
         video/test_bitmask.cc
-        video/test_sprites.cc
-        video/test_sprite_animation.cc
-        video/test_sprite_state.cc
         video/test_draw.cc
         video/test_draw_geometry.cc
         video/test_draw_mesh.cc
@@ -83,11 +80,14 @@ add_executable(neutrino_tests
         video/test_canvas.cc
         video/test_window_presentation.cc
         video/test_fullscreen.cc
-        video/test_sprite_sheet.cc
         video/test_glyph_mapping.cc
         video/test_glyph_bank_fonts.cc
         video/test_scalable_font.cc
         video/world/test_tileset_bundle.cc
+        video/world/test_sprite_sheet.cc
+        video/world/test_sprite_animation.cc
+        video/world/test_sprite_state.cc
+        video/world/test_sprite_builders.cc
         video/world/test_resource_cache.cc
         video/world/test_resource_cache_core.cc
         video/world/test_world_renderer.cc
