@@ -185,7 +185,7 @@ flowchart TD
   * Drop the nine `using sdlpp::game_application::...` re-exports. The raw mouse/key getters are superseded by `input_snapshot`; fullscreen gets neutrino methods.
   * `render_scene(sdlpp::renderer&)` becomes `render_scene()` (there is one renderer).
   * Private inheritance makes the derived-to-base conversion inaccessible outside the class, which `SDLPP_MAIN` and the test harnesses rely on (`static_cast<sdlpp::abstract_application*>(&app)`). So `NEUTRINO_MAIN` gets its own expansion that reaches the base through a friend accessor (`neutrino::detail::application_access`), the pattern `simplex/entry_point.hh` already uses; the harnesses switch to it.
-* **3. Raw SDL access stays where it is.** `get_renderer()` / `get_window()` remain in `device.hh` (then `globals.hh`): calling them does not make a client spell `sdlpp`, so a separate interop header would buy nothing under option A. They are documented as the escape hatch (they bypass `pixel_snap`, `DRAW_CHECK` and `draw_failure_count()`) and carry a marker the guard accepts.
+* **3. Raw SDL access stays where it is.** `get_renderer()` / `get_window()` remain in `device.hh` (then `globals.hh`): calling them does not make a client spell `sdlpp`, so a separate interop header would buy nothing under option A. They are documented as the escape hatch (they bypass `pixel_snap`, `DRAW_CHECK` and `draw_failure_count()`) and carry a marker the guard accepts. (Superseded: both leave the public API in painter milestone RM12, `render_model.md` R1.)
 * **4. Guard** (CTest, CMake script, no extra dependencies): flags `sdlpp::` / `<sdlpp/` in public headers (except marked lines and `detail/`), tutorials, examples and website snippets. `demos/` and `games/` are allowlisted (the VGA canvas and KE asset loading are genuine low-level code). Starts **warning-only**, reporting the remaining count, and flips to failing once the migration lands.
 * **5. Migration**: move clients and docs off `sdlpp::` (mostly mechanical: keys and colours), then flip the guard to fail.
 * **As implemented** (refinements found while doing it):
@@ -330,7 +330,7 @@ flowchart TD
                            std::optional<rect> src = {});                  // rotor-style mapping
     [[nodiscard]] image capture_frame();   // read the current target; valid before present only
     ```
-  * `get_renderer()` / `get_window()` stay public as the escape hatch; with this in place a game should rarely need them.
+  * `get_renderer()` / `get_window()` stay public as the escape hatch; with this in place a game should rarely need them. (Superseded: both leave the public API in painter milestone RM12.)
 * **Migration -- every site found in the review** (2026-10-26):
   * Engine:
     * `render_texture` (`include/neutrino/video/render_texture.hh`, `src/.../render_texture.cc`) becomes `texture` with `texture_access::target`; `compose()` moves out of line (it calls `get_renderer()` in the header today). `render_texture` is removed.

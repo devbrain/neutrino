@@ -126,9 +126,9 @@ is in [`render_model.md`](render_model.md). Where the files live: [`video_module
 - **The painter knows nothing about animation.** An animation is a producer choosing which
   picture to draw this frame; a tile, a character frame and a glyph are the same thing to
   the painter.
-- **`get_renderer()` is hidden**, with no escape hatch. Everything SDL_Renderer can do is
-  reachable through the painter. Today only four test files call it outside `src/`; tests
-  link `neutrino_objects` and include an internal header instead.
+- **`get_renderer()` is hidden**, with no escape hatch, and `get_window()` with it (RM12).
+  Everything SDL_Renderer can do is reachable through the painter. Outside `src/` only tests
+  call them today; tests link `neutrino_objects` and include an internal header instead.
 
 ---
 
@@ -2515,10 +2515,10 @@ to rebuild it, when it is made:
 | `texture` (`target` access), `bind()` / `compose()`, `renderer_target_scope` | unchanged; `bind()` cooperates with the layer stack |
 | render targets created wherever they are needed; nothing reuses them | layer targets and canvases from the internal `texture_allocator` (§3.3) |
 | `blend_mode`: neutrino's own enum, mapped to SDL's internally (R34); the presets; each texture its own blend | the painter's blend for every draw, five operations, SDL's form from the source's alpha mode (R49); `custom_blend` deferred (R48) |
-| `get_renderer()` public (`application.hh`, `painter.hh`, `device.hh`) | hidden |
+| `get_renderer()` and `get_window()` public (`application.hh`, `device.hh`) | hidden (RM12) |
 | `sprite_draw_params`: no tint, crop or fit | `quad_params` and `draw_picture` (done, RM1 step 6); `sprite_draw_params` stays with the old sprite layer |
 | `world_compositor`, `render_layer`, `layer_view`, `texture_layer`, `sprite_batch` | deleted in RM2 (§2.20): order is the scene's, the camera is painter state |
-| `world_renderer` | draws from atlases and sprites in RM2 (types only); drawn a map layer at a time in RM11 |
+| `world_renderer` | draws from atlases and sprites, a map layer at a time, in RM11 |
 | `register_atlas` / `unregister_atlas` public; CPU pages dropped after upload | `atlas`, an owner (RM2 step 1), the two calls internal; atlases rebuilt by their producers, or from CPU pages under `cpu_images` (RM6) |
 | the allocator handles the two reset events; nothing else does | §3.9 (RM6) |
 | lib_sdlpp `simplex::sprite_mesh` and `mesh_effect`s | `mesh` and effects in neutrino (RM4) |
@@ -2600,6 +2600,7 @@ RM1 ──► RM2 ──► RM11
  └────► RM6 ──► RM7 ──► RM8 (also needs RM3)
 
 RM10: independent (scene manager only)
+RM12: independent (the raw SDL objects leave the public API)
 ```
 
 ### RM1 — The painter
@@ -2930,13 +2931,16 @@ its own, each with an independent review:
    keeping `sprite_def`. Considered, and not taken: porting the world renderer now, with its
    tile cache deleted or ported to atlases, and the tiles' time passed to `draw` or advanced
    by the game.
-7. *`get_renderer()` internal:* tests on an internal header.
+7. *`get_renderer()` internal.* Moved to RM12 by the user on 2026-12-19, with
+   `get_window()`, which goes too.
 
 Each step brings its website pages along. *Exit:*
 - KE's frames identical except ±1 on blended pixels;
-- nothing outside `src/` calls SDL_Renderer;
 - no doc describes the deleted parts of the old layer. `video/sprite/` holding only the new
-  layer moved to RM11 with the world (2026-12-19).
+  layer moved to RM11 with the world (2026-12-19), and nothing outside `src/` calling
+  SDL_Renderer to RM12.
+
+*Done 2026-12-19*, with step 6.
 
 ### RM3 — Geometry and primitives
 
@@ -3361,6 +3365,23 @@ moved everything about the world here, as the world will be refactored. It holds
 - `resource_cache`, the tile cache: whether a level switch needs it at all, once an atlas is
   owned as a texture is;
 - what is left of `world_sprite_integration.md`.
+
+### RM12 — No raw SDL objects
+
+Split off RM2 (its step 7) by the user on 2026-12-19, to be designed in its turn.
+`get_renderer()` and `get_window()` leave the public API (R1), and with them the `renderer`
+and `window` aliases and `application`'s protected re-exports of both. Tests link
+`neutrino_objects` and reach them through an internal header. Today 28 test files call them,
+and no game, tutorial, example or demo does. Open:
+- what a game uses instead of `get_window()` to change the window's title, icon or size
+  while it runs;
+- `texture::adopt()` and `texture::native()`, which take and hand out SDL textures: once
+  the renderer is hidden, `adopt` can be fed only through raw SDL, and a change made through
+  `native()` is lost when the texture is made again after a device reset;
+- the internal header, and whether the accessors keep their names or move to `detail::`.
+
+*Exit:* nothing outside `src/` reaches SDL_Renderer or the SDL window, the tests apart.
+
 ---
 
 ## 6. References

@@ -64,10 +64,10 @@ Rules:
   thing to the painter: a quad cut from an atlas picture.
 - **The painter is the only interface for drawing** (R1). The world, simplex, the demos,
   the tutorials and the games all draw through it. `get_renderer()`, public today
-  (`application.hh`, `painter.hh`, `device.hh`), becomes hidden (RM2), so nothing outside
-  neutrino calls SDL_Renderer. There is no escape hatch: what SDL_Renderer can do is
-  reachable through the painter (§3.7). Outside `src/` only four test files call
-  `get_renderer()`; tests link `neutrino_objects` and include an internal header instead.
+  (`application.hh`, `device.hh`), becomes hidden (RM12), and `get_window()` with it, so
+  nothing outside neutrino calls SDL_Renderer. There is no escape hatch: what SDL_Renderer
+  can do is reachable through the painter (§3.7). Outside `src/` only tests call
+  `get_renderer()`; they link `neutrino_objects` and include an internal header instead.
 
 ## 3. The painter — public contract
 
@@ -1498,7 +1498,7 @@ rect draw_text(const rect& box, std::string_view, const font&, const text_params
 | mouse cursor | — (sdlpp wraps `SDL_CreateColorCursor`) | a cursor API over SDL's hardware cursor, scaled to the window (§5.7) |
 | blend modes | `blend_mode`: neutrino's own enum (none, blend, add, mul, mod, `blend_premultiplied`, `add_premultiplied`), mapped to SDL's in `video/sdl/blend_mode_sdl.hh` (R34) | painter state; layer blend when combined |
 | meshes + effects | lib_sdlpp `simplex::sprite_mesh`, `mesh_effect`s | not in neutrino; renders directly; uv vs whole texture; white vertices |
-| raw renderer access | `get_renderer()` public (`application.hh`, `painter.hh`, `device.hh`); used outside `src/` only by four test files | hidden, no escape hatch (R1, RM2) |
+| raw renderer access | `get_renderer()` and `get_window()` public (`application.hh`, `device.hh`); used outside `src/` only by tests | hidden, no escape hatch (R1, RM12) |
 | painter state | colour and blend are global SDL_Renderer state, the line style global state of sdlpp's renderer wrapper; no clip rect in `painter.hh`; `blend_mode` has only the presets | `painter_state` per painter with clip (R25); `push_state` (R24); `custom_blend` (R26) |
 | atlas lifetime | `register_atlas` / `unregister_atlas` public; CPU pages dropped after upload | internal registration; keep CPU pages (§8) |
 | device reset | — (no handler for the three render events) | re-upload, redraw flags, notify owners (§8.3) |
@@ -1515,7 +1515,8 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
 
 - **R1 — One interface.** The painter is the only way to draw in neutrino. The world,
   simplex, the demos, the tutorials and the games draw through it; `get_renderer()` becomes
-  hidden, with no escape hatch (amended 2026-11-10) (§2).
+  hidden, with no escape hatch (amended 2026-11-10) (§2). *Amended 2026-12-19 with the
+  user:* `get_window()` goes too, and both move from RM2 to an epic of their own, RM12.
 - **R2 — Immediate drawing, no recording.** A draw call renders into the current layer's
   texture when it is called (§3.1).
 - **R3 — Declared layers, each a texture.** Each scene declares its layers ahead of time
@@ -2995,12 +2996,12 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   - atlases as owners, with pivots on images;
   - sprite objects and instances, drawn by `draw_sprite`;
   - the camera as painter state;
-  - the old sprite layer, `sprite_batch` and the world's layer classes deleted;
-  - `get_renderer()` hidden, with tests on an internal header.
+  - the old sprite layer, `sprite_batch` and the world's layer classes deleted.
 
-  Exit: KE's frames identical except ±1 on blended pixels; nothing outside `src/` calls
-  SDL_Renderer; no old sprite code or doc left. *Amended 2026-12-19 (R62):* the part of the
-  old layer the world renderer draws with, and its port, moved to RM11.
+  Exit: KE's frames identical except ±1 on blended pixels; no old sprite code or doc left.
+  *Amended 2026-12-19 (R62):* the part of the old layer the world renderer draws with, and
+  its port, moved to RM11; `get_renderer()` hidden, and with it nothing outside `src/`
+  calling SDL_Renderer, moved to RM12 (R1). *Done 2026-12-19.*
 - **RM3 — Geometry and primitives.** Public `draw_geometry` (textured triangles,
   per-vertex colour); thick and gradient lines, curves. Exit: a brix-style beam and cursor
   demo. *Designed 2026-12-08* (R58; painter.md §2.17 and RM3): wide lines (`line_params`) with
@@ -3087,12 +3088,16 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   - `visible_world_bounds` turned into cells;
   - map layer offsets, opacity and tint;
   - the shape of `world_tileset`, and `resource_cache` (whether it is needed at all).
+- **RM12 — No raw SDL objects.** Split off RM2 by the user on 2026-12-19, to be designed in
+  its turn (painter.md RM12): `get_renderer()` and `get_window()` leave the public API, with
+  the tests on an internal header (R1); open are what replaces `get_window()` for a game,
+  and `texture::adopt()` / `texture::native()`.
 
 Dependencies: RM1 → RM2 → RM11; RM1 → RM3 → RM4 → RM5; RM1 → RM6 → RM7 (text uses RM6's
 device-reset handling and replacement; `font_plan.md` §5 has the detail — its Phases A–B
 run before the painter); RM3 + RM7 → RM8. RM9 needs only the atlases (M0) and
 can run before the painter; device reset (RM6) must keep page palettes. RM10 changes only
-the scene manager and can run before or after RM1. The sprite plan (P3.7) is RM2.
+the scene manager and can run before or after RM1. RM12 is independent. The sprite plan (P3.7) is RM2.
 
 ## References
 
