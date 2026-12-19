@@ -160,11 +160,20 @@ namespace neutrino {
     namespace detail {
         NEUTRINO_EXPORT void draw_sprite(render_pos position, sprite_id sprite, std::size_t frame,
                                          const quad_params& params);
+        NEUTRINO_EXPORT void draw_sprite(world_pos position, sprite_id sprite, std::size_t frame,
+                                         const quad_params& params);
     }
 
     /// @brief Draw frame @p frame of @p sprite at render position @p position, as
     ///        draw_picture() draws its image there.
     template<std::same_as <render_pos> P>
+    void draw_sprite(P position, sprite_id sprite, std::size_t frame, const quad_params& params = {}) {
+        detail::draw_sprite(position, sprite, frame, params);
+    }
+
+    /// @brief Draw frame @p frame of @p sprite at world position @p position, through the
+    ///        current scene's camera, as draw_picture() draws its image there.
+    template<std::same_as <world_pos> P>
     void draw_sprite(P position, sprite_id sprite, std::size_t frame, const quad_params& params = {}) {
         detail::draw_sprite(position, sprite, frame, params);
     }
@@ -181,10 +190,19 @@ namespace neutrino {
     namespace detail {
         NEUTRINO_EXPORT void draw_sprite(render_pos position, const sprite_instance& instance,
                                          const quad_params& params);
+        NEUTRINO_EXPORT void draw_sprite(world_pos position, const sprite_instance& instance,
+                                         const quad_params& params);
     }
 
     /// @brief Draw @p instance's current frame at render position @p position.
     template<std::same_as <render_pos> P>
+    void draw_sprite(P position, const sprite_instance& instance, const quad_params& params = {}) {
+        detail::draw_sprite(position, instance, params);
+    }
+
+    /// @brief Draw @p instance's current frame at world position @p position, through the
+    ///        current scene's camera.
+    template<std::same_as <world_pos> P>
     void draw_sprite(P position, const sprite_instance& instance, const quad_params& params = {}) {
         detail::draw_sprite(position, instance, params);
     }

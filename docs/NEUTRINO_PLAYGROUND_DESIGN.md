@@ -296,17 +296,15 @@ as frames, or draws once per call expecting one call per frame, must not.
 The frame sequence is:
 
 1. The engine captures one immutable input snapshot, then runs the scene stack's
-   fixed ticks. The planned overlay path starts an empty screen-space
-   `sprite_batch` here.
+   fixed ticks. The planned overlay path starts an empty frame batch here.
 2. Each tick runs `on_update(dt, input)` in the simplex scene: CPU drawing changes
    persistent pixels; sprite and overlay text calls add entries to the batch.
 3. Let [`application::on_render()`](../src/neutrino/application.cc) clear the backbuffer.
 4. In the simplex scene's `render()`, update the canvas presentation texture and
    draw it. The default path uploads the dirty CPU canvas once; optional Scaler
    filtering uses the cached presentation stage in section 3.1.1.
-5. Flush the sprite batch within the same hook. Use equal layer and depth values
-   for the default insertion order. The engine then presents the frame and clears
-   transient input state.
+5. Flush the frame batch within the same hook; its entries draw in call order.
+   The engine then presents the frame and clears transient input state.
 
 In the planned CPU path, do not submit immediate hardware drawing from `on_update()`: the engine clears it
 before the render hook. Draw into the persistent canvas or queue existing sprite
@@ -335,7 +333,7 @@ Composition has two explicit stages:
 | Operation | Storage and lifetime | Ordering |
 | --- | --- | --- |
 | `clear`, `draw`, primitives, `draw_image`, `draw_string` | Persistent CPU canvas | Applied immediately, in call order. |
-| Facade `draw_sprite`, `draw_overlay_string` | Existing `sprite_batch` for this frame | Drawn after the complete canvas; equal layer/depth preserves insertion order. |
+| Facade `draw_sprite`, `draw_overlay_string` | The facade's frame batch | Drawn after the complete canvas, in call order. |
 
 A CPU `draw_string()` called after queuing a sprite still appears underneath that
 sprite. Queue `draw_overlay_string()` last for a HUD that must appear on top.
@@ -408,7 +406,6 @@ existing assets, identifiers, registries, animation clocks, and resource owners.
 | Upload and resolve named frames/clips | [`sprite_set`](../include/neutrino/video/sprite/sprite_set.hh), `build_sprite_set()`, and the existing atlas/sheet registries. |
 | Refer to what should be drawn | `sprite_visual_ref` for a static frame; `sprite_state_id` for a fixed or animated runtime state. |
 | Apply scale, flips, and rotation | [`sprite_draw_params` and `draw_sprite()`](../include/neutrino/video/sprite/draw_sprite.hh). |
-| Queue overlays | A screen-space [`sprite_batch`](../include/neutrino/video/world/sprite_batch.hh), with equal layer/depth values for insertion order. |
 | Own uncached registered resources | [`render_bundle`](../include/neutrino/video/sprite/render_bundle.hh), which releases states, animations, sheets, and atlases in dependency order. |
 
 A generated image can be a sprite definition with one visual covering its full
@@ -418,8 +415,8 @@ types. CPU surfaces remain independently editable; changing one does not change
 an already-uploaded sprite. Source pixels need only remain available for the
 build/upload operation, unless the caller also wants to edit or sample them later.
 
-The current `sprite_batch` stores borrowed identifiers. Keep the owning
-`sprite_set` alive until the batch is flushed or discarded. Helpers that promise
+The frame batch stores borrowed identifiers. Keep the owning `sprite_set` alive
+until the batch is flushed or discarded. Helpers that promise
 to retain queued assets must hold their owners explicitly. Raw-ID overloads
 retain the caller's ownership obligation.
 
@@ -440,13 +437,11 @@ Extend shared components only where the examples need missing behavior:
   Add tint or further transforms to the shared renderer when required. The initial
   overlay API inherits existing transform and pixel-rounding behavior.
 - Any stronger retention or stale-handle guarantees belong in the shared resource
-  and batching facilities, with tests. Existing raw identifiers alone do not
-  establish those guarantees.
+  facilities, with tests. Existing raw identifiers alone do not establish those
+  guarantees.
 
 Explicit resource creation and image decoding failures use the existing engine
-error conventions. Adapter failures propagate to the entry point. Preserve the
-batch's current draw-error policy unless it is deliberately extended in the shared
-API; `sprite_batch::flush()` currently discards returned draw errors. Expected
+error conventions. Adapter failures propagate to the entry point. Expected
 clipping remains a normal drawing operation.
 
 ### 3.3 Reuse existing types
@@ -591,7 +586,7 @@ include/neutrino/playground/
 src/neutrino/playground/
     playground.cc                          # lifecycle and application adapter
     canvas.cc                              # CPU drawing and dirty upload
-    sprite_draw.cc                         # existing sprite_batch integration
+    sprite_draw.cc                         # the frame batch of sprites and overlay text
     font_render.cc                         # CPU glyphs and shared sprite-sheet atlas
 examples/playground/
     CMakeLists.txt
@@ -817,9 +812,9 @@ alpha blending, batching, and text without introducing another resource system.
    drawing; use an independent surface snapshot when authoring the definition so
    later pixel edits cannot mutate the set's source data.
 2. Draw a CPU background and one image copy with `draw_image()`. Queue two
-   overlapping `sprite_visual_ref` values into the screen-space batch using
-   adjustable positions and uniform scale. Give them equal layer/depth values to
-   make insertion order visible. Rotation and flips can use `sprite_draw_params`.
+   overlapping `sprite_visual_ref` values into the frame batch using
+   adjustable positions and uniform scale; the overlap makes call order
+   visible. Rotation and flips can use `sprite_draw_params`.
 3. Draw one CPU label even after queuing a sprite to demonstrate that it still
    belongs to the canvas stage. Queue `draw_overlay_string()` last for the HUD.
    Pass a locally formatted string to verify that glyph submission never borrows

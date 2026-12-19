@@ -11,6 +11,7 @@
 #include <utility>
 #include <failsafe/enforce.hh>
 #include "services/service_locator.hh"
+#include "video/world/map_cells.hh"
 
 namespace neutrino {
     namespace {
@@ -209,36 +210,22 @@ namespace neutrino {
         return it == m_image_handles.end() ? nullptr : &it->second;
     }
 
-    world_point world_renderer::parallax_rest() const noexcept {
-        return m_world ? m_world->parallax_origin() : world_point{0.0f, 0.0f};
-    }
-
     unsigned world_renderer::image_layer_current_height(const world_image_layer& layer) const {
         const bundle_handle* handle = image_layer_handle(layer);
         return handle == nullptr ? 0u : current_image_visual(layer, *handle).second;
     }
 
     draw_stats world_renderer::draw(const camera& cam, const rect& viewport) {
-        return draw(cam, viewport, {});
-    }
-
-    draw_stats world_renderer::draw(const camera& cam, const rect& viewport,
-                                    const std::function <void(world_layer_id)>& after_layer) {
         ENFORCE(m_world);
         // Inject the map's parallax rest point so parallax layers align as authored;
         // the caller's camera doesn't need to carry it.
         camera view = cam;
-        view.parallax_rest = m_world->parallax_origin();
+        view.parallax_rest = to_world_pos(m_world->parallax_origin());
         draw_stats stats;
         for (const auto& layer : m_world->layers()) {
             std::visit([&](const auto& concrete_layer) {
                 draw_layer(concrete_layer, view, viewport, stats);
             }, layer);
-            if (after_layer) {
-                const world_layer_id id = std::visit(
-                    [](const world_layer_header& header) { return header.id; }, layer);
-                after_layer(id);
-            }
         }
         return stats;
     }

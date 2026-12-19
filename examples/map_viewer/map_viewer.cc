@@ -206,8 +206,8 @@ namespace {
 
             void reset_camera() {
                 m_camera.zoom = 1.0f;
-                m_camera.target = world_point{static_cast <float>(m_world.width() * m_world.tile_width()) * 0.5f,
-                                              static_cast <float>(m_world.height() * m_world.tile_height()) * 0.5f};
+                m_camera.target = world_pos{static_cast <float>(m_world.width() * m_world.tile_width()) * 0.5f,
+                                            static_cast <float>(m_world.height() * m_world.tile_height()) * 0.5f};
                 clamp_camera();
             }
 

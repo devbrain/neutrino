@@ -14,15 +14,15 @@ KE currently mixes:
 - Integer sprite rectangles.
 - Raw float seconds and millisecond durations.
 
-This creates conversion code throughout games/ke/game/model.hh:17 and games/ke/game/mechanics.cc:33. Even the default, screen-space sprite_batch accepts a world_point, so its coordinate space is determined by constructor state rather
-than its argument type (include/neutrino/video/world/sprite_batch.hh:58).
+This creates conversion code throughout games/ke/game/model.hh:17 and games/ke/game/mechanics.cc:33. Even the default, screen-space sprite batch accepted a world_point, so its coordinate space was set by constructor state rather
+than its argument type. Now the position's type decides: a draw at a world_pos goes through the scene's camera, one at a point or render_pos does not (docs/painter.md §2.20).
 
 I would not introduce a separate physics_pos if physics is operating directly in game-world coordinates. Instead:
 
 - world_pos
 - world_delta
 - world_velocity
-- world_rect or world_bounds
+- world_bounds
 - render_pos
 - window_pos
 - screen_pixel
@@ -64,7 +64,7 @@ game/mechanics.cc:192).
 
 base_scene::update_physics is documented as fixed-timestep, but the application passes the variable frame delta directly once per frame (include/neutrino/scene/base_scene.hh:47, src/neutrino/application.cc:159).
 
-This affects KE collision behavior and mouse response during stalls. It also conflicts with the renderer API, which already exposes a “fixed-step interpolation factor” without Neutrino producing that factor.
+This affects KE collision behavior and mouse response during stalls.
 
 Neutrino should own:
 
@@ -158,10 +158,9 @@ This would make polling the current render-space mouse position during fixed upd
 
 9. A general compositor independent of tile worlds
 
-Neutrino’s render_layer and world_compositor are attached to world_renderer. A non-tile game such as KE therefore manually loops over every entity category and uses magic depth offsets such as +1000, +1500 and +2000 (games/ke/scenes/
-play_game_scene.cc:22).
+Neutrino’s game-drawn layers and their compositor were attached to world_renderer. A non-tile game such as KE therefore looped over every entity category by hand and used magic depth offsets such as +1000, +1500 and +2000.
 
-A general scene compositor could offer named or typed render layers with keys like (layer, y, insertion_order). The tile-world compositor could then be built on that same primitive.
+Now each scene declares its own layers, with no tile world involved, and order is the scene's: declared layers for planes, call order for the rest, the game's own sort for depth (docs/painter.md §2.20). KE draws its categories as bands, one after another, each stably sorted by y (games/ke/scenes/play_game_scene.cc:21).
 
 10. Improve required asset lookup and ownership
 

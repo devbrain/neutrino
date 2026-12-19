@@ -33,8 +33,8 @@ differ.
   that mean something. It ended the position-versus-velocity bug class in KE.
 - **Render and window space are half typed:** `render_pos`, `render_rect` and
   `window_pos` exist, with no delta, no size and no algebra.
-- **Everything else is untyped:** `point`, `rect`, `dim`, `fpoint`, `world_point` and
-  `world_rect` are bare sdlpp aliases. `point` alone appears in 41 public headers.
+- **Everything else is untyped:** `point`, `rect`, `dim`, `fpoint` and `world_point` are
+  bare sdlpp aliases. `point` alone appears in 41 public headers.
 - **sdlpp delivers bare floats.** Its events carry `float x, y, xrel, yrel`, and its draw
   calls take anything with an `x` and a `y` (`point_like`). Neutrino attaches the space
   late, in `input_snapshot`, and nothing checks it at the draw calls. Window coordinates
@@ -230,7 +230,7 @@ place in untyped geometry.
 ## 7. neutrino
 
 **Phase 4.** First an inventory: every public use of `point`, `rect`, `dim`, `line`,
-`circle`, `fpoint`, `world_point` and `world_rect`, each classified by space and kind
+`circle`, `fpoint` and `world_point`, each classified by space and kind
 (§4), recorded here before code changes. Then:
 
 - **`coordinates.hh`:** `world_space`, with `world_pos` and `world_delta` on the sdlpp
@@ -239,14 +239,14 @@ place in untyped geometry.
   public-header seal.
 - **`geometry_types.hh`:** `point`, `rect` and `dim` become render-space int types where
   they mean render pixels — `painter.hh`'s integer overloads; every other use is retyped;
-  `fpoint`, `world_point` and `world_rect` go.
+  `fpoint` and `world_point` go.
 - **`device.hh`:** the `fpoint` forms of `to_render_coords` / `to_window_coords` go, the
   typed ones forward to sdlpp's conversions; `render_size()` returns a render `extent`.
 - **Input:** `input_snapshot` and `mouse_click` take the typed positions from the events.
 - **Drawing:** `painter.hh`'s float overloads take render types (as today), the integer ones
   render int types; `texture_draw_params` as in §4.
-- **World drawing:** the camera, `world_renderer`, `sprite_batch` and text layout map
-  world to render through the camera (§5).
+- **World drawing:** the camera, `world_renderer` and text layout map world to render
+  through the camera (§5).
 - **Layers:** `layer_settings` and `layer_style` as in §4.
 - **Docs:** painter.md's signatures, window_presentation.md's boundary functions, and the
   examples.

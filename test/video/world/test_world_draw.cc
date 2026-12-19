@@ -2,7 +2,6 @@
 
 #include <neutrino/video/world/world_renderer.hh>
 #include <neutrino/video/world/resource_cache.hh>
-#include <neutrino/video/world/render_layer.hh>
 
 #include "test_application.hh"
 #include "video/test_images.hh"
@@ -92,8 +91,8 @@ namespace {
     // these fixtures (target = the viewport centre in world pixels).
     camera origin_camera(rect viewport) {
         camera cam;
-        cam.target = world_point{static_cast <float>(viewport.w) * 0.5f,
-                                 static_cast <float>(viewport.h) * 0.5f};
+        cam.target = world_pos{static_cast <float>(viewport.w) * 0.5f,
+                               static_cast <float>(viewport.h) * 0.5f};
         return cam;
     }
 
@@ -256,6 +255,27 @@ TEST_SUITE("neutrino::video world draw") {
 
         CHECK(inset.drawn == at_origin.drawn);
         CHECK(inset.failed == 0);
+    }
+
+    TEST_CASE("a parallax layer lines up at the map's parallax origin, not the camera's rest") {
+        neutrino::test::test_application app("world draw parallax origin");
+        resource_cache cache;
+
+        world_tile_layer still = filled_layer(4, 4, 1);  // 64 x 64 world pixels
+        still.parallax_x = 0.0f;                          // across, it stays where the rest shows it
+        world w = make_world(square_ts(), std::move(still));
+        world_renderer r(w, cache);
+
+        camera cam = origin_camera(rect{0, 0, 64, 64});  // shows [0, 64) at a target of (32, 32)
+        cam.target.x = 1000.0f;                           // a layer moving with the world is far off
+        cam.parallax_rest = {1000.0f, 0.0f};              // the caller's rest, replaced by the map's
+
+        w.set_parallax_origin({32.0f, 0.0f});             // the layer at rest shows [0, 64): all of it
+        CHECK(r.draw(cam, rect{0, 0, 64, 64}).drawn == 16);
+        w.set_parallax_origin({0.0f, 0.0f});              // shows [-32, 32): its left half
+        const draw_stats half = r.draw(cam, rect{0, 0, 64, 64});
+        CHECK(half.drawn > 0);
+        CHECK(half.drawn < 16);
     }
 
     TEST_CASE("every render order visits the full visible range") {
@@ -505,57 +525,6 @@ TEST_SUITE("neutrino::video world draw") {
         const draw_stats stats = r.draw(origin_camera(rect{0, 0, 64, 64}), rect{0, 0, 64, 64});
         CHECK(stats.drawn == 1);
         CHECK(stats.failed == 0);
-    }
-
-    TEST_CASE("draw fires the after-layer callback once per layer in map order") {
-        neutrino::test::test_application app("world draw layer callback");
-        resource_cache cache;
-
-        // Three layers with distinct ids: two tile layers around an image layer.
-        world w;
-        w.set_tile_size(16, 16);
-        w.set_size(1, 1);
-        w.add_tileset(square_ts());
-        world_tile_layer a = filled_layer(1, 1, 1);
-        a.id = 10;
-        world_image_layer b;
-        b.visible = true;
-        b.image = bmp_image(16, 16);
-        b.id = 20;
-        world_tile_layer c = filled_layer(1, 1, 1);
-        c.id = 30;
-        w.add_layer(std::move(a));
-        w.add_layer(std::move(b));
-        w.add_layer(std::move(c));
-
-        world_renderer r(w, cache);
-        std::vector <world_layer_id> seen;
-        r.draw(origin_camera(rect{0, 0, 64, 64}), rect{0, 0, 64, 64},
-               [&](world_layer_id id) { seen.push_back(id); });
-
-        REQUIRE(seen.size() == 3);          // once per layer
-        CHECK(seen[0] == 10);               // in map order
-        CHECK(seen[1] == 20);
-        CHECK(seen[2] == 30);
-    }
-
-    TEST_CASE("a render_layer fills a batch through its draw interface") {
-        struct spawner final : render_layer {
-            int count{0};
-            void draw(const layer_view&, sprite_batch& batch) override {
-                for (int i = 0; i < count; ++i) {
-                    batch.add(world_point{static_cast <float>(i), 0.0f}, 0.0f, sprite_visual_ref{});
-                }
-            }
-        };
-
-        spawner layer;
-        layer.count = 3;
-        const camera cam = origin_camera(rect{0, 0, 64, 64});
-        sprite_batch batch(cam, rect{0, 0, 64, 64}, layer.plane);
-        layer.draw(layer_view{world_rect{0.0f, 0.0f, 64.0f, 64.0f}, 1.0f}, batch);
-
-        CHECK(batch.size() == 3);
     }
 
     TEST_CASE("an infinite map draws only the chunks the camera intersects") {

@@ -47,6 +47,7 @@ namespace neutrino::detail {
             void set_draw_color(const color& c) noexcept;
             void set_blend(blend_mode mode) noexcept;
             void set_line(const line_style& style) noexcept;
+            void set_camera(const camera& c) noexcept;
 
             /// The painter's clip, if it has one. Putting it on a target is the painter
             /// context's (apply_clip()).

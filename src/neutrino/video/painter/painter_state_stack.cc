@@ -59,6 +59,10 @@ namespace neutrino::detail {
         m_state.line = style;
     }
 
+    void painter_state_stack::set_camera(const camera& c) noexcept {
+        m_state.camera = c;
+    }
+
     const std::optional <rect>& painter_state_stack::clip() const noexcept {
         return m_state.clip;
     }

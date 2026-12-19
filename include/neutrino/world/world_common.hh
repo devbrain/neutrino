@@ -98,8 +98,8 @@ namespace neutrino {
     using world_local_tile_id = std::uint32_t;
     using world_layer_id = std::uint32_t;
     using world_object_id = std::int64_t;
-    // world_point / world_rect now live in <neutrino/video/geometry_types.hh> (included above):
-    // they are needed almost everywhere, and this header is the heavy tile-world vocabulary.
+    // world_point now lives in <neutrino/geometry_types.hh> (included above):
+    // it is needed almost everywhere, and this header is the heavy tile-world vocabulary.
     // Consumers that want only a float point should include that light header directly.
 
     /**

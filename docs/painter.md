@@ -155,7 +155,6 @@ nuts and bolts — full state, inspection, rendering into a texture (§2.4, §2.
 | `capture_frame()` | replaced by `screenshot()`: every visible scene, drawn again into a texture of the window's size, read back opaque (R46) |
 | `render_size()`, `pixel_snap`, `draw_failure_count()` | unchanged |
 | `base_scene::render()` | draws onto the scene's canvas, which is drawn into the window |
-| `sprite_batch` | unchanged; flushes onto the current layer, or the canvas |
 | simplex | unchanged: its picture stays its own texture, which the simplex scene copies onto its canvas; simplex programs have no layers (R47) |
 
 ### 2.3 Defaults
@@ -354,7 +353,7 @@ the declared one: it is always the bottom of the default z-order.
 |---|---|
 | layers | the compositor's; by default declaration order |
 | draws within a layer | call order — the painter's algorithm; in 2D nearly everything is blended, so back to front is required |
-| sprites by depth | `sprite_batch`: `(draw_layer, depth, insertion order)`, stable; anything that must sort with sprites goes through the batch |
+| draws by depth | the game's own sort, before it draws (§2.20); there is no sprite batch |
 
 **`redraw`** decides what a layer holds in a frame that does not draw it:
 
@@ -1624,7 +1623,8 @@ draw_sprite(pos, paddle, 7);                                 // a sprite at a fr
 - **Order is the scene's** (S16): declared layers for planes, call order for the rest, the
   game's own sort for depth. There is no sprite batch.
 
-**The camera** (`video/painter/camera.hh`), the smallest cut that closes O4 (S18):
+**The camera** (`video/painter/camera.hh`), the smallest cut that closes O4 (S18). *Done
+2026-12-19* (RM2 step 5):
 
 ```cpp
 struct camera {
@@ -1634,8 +1634,8 @@ struct camera {
     [[nodiscard]] camera with_parallax(float x, float y) const;  // a plane that moves x, y as fast
 };
 
-void set_camera(const camera& c);            // painter state: saved by push_state, one per scene
-[[nodiscard]] world_rect visible_world_rect(const camera& c);   // what the layer drawn shows
+void set_camera(const camera& c);            // painter_state.hh: saved by push_state, one per scene
+[[nodiscard]] world_bounds visible_world_bounds(const camera& c);   // what the layer drawn shows
 
 set_camera(m_cam);
 draw_sprite(world_pos{x, y}, hero);          // through the camera, scaled by its zoom
@@ -1655,13 +1655,23 @@ WITH_STATE() { set_camera(m_cam.with_parallax(0.25f, 0.05f)); draw_mountains(); 
   A world position becomes a `render_pos`: `(p − target) × zoom + size / 2`. The scale is
   multiplied by the zoom, rotation and flip are untouched, and the painter's snapping then
   applies as to any `render_pos`.
-- **`visible_world_rect`** is the world rectangle the camera shows on the layer being
-  drawn: what a map turns into cells, and what a game culls with. Turning it into cells is
-  the maps milestone's (RM11).
+- **`visible_world_bounds`** is the world area the camera shows on the layer being drawn, a
+  `world_bounds` (decided with the user 2026-12-19): what a map turns into cells, and what
+  a game culls with (`contains`, `intersects`). Turning it into cells is the maps
+  milestone's (RM11); the world renderer's cell math is internal until then
+  (`src/neutrino/video/world/map_cells.hh`).
 - **`world_pos` forms in RM2:** `draw_sprite` (both forms) and `draw_picture` at a point.
   The others (text, lines, curves, geometry, meshes) come when a game asks. Text needs a
   decision first: scaled by the zoom, or kept at its pixel size.
-- **Not decided yet:** a `world_pos` draw with no camera set (render_model.md O16).
+- **A `world_pos` draw with no camera set fails** (ENFORCE, decided with the user
+  2026-12-19, closing render_model.md O16), as a painter call with no scene does. A scene
+  starts with none, and pushing a state without one unsets it. *Why:* a forgotten
+  `set_camera` cannot pass for a working one.
+- **A camera is checked where it enters the state:** `set_camera`, `push_state(s)` and
+  `visible_world_bounds` refuse a zoom that is not finite and positive, a target or a rest
+  that is not finite; `with_parallax` refuses a factor that is not finite. A draw refuses a
+  scale that times the zoom is not finite and positive, and `visible_world_bounds` an area
+  too large to be finite.
 
 ---
 
@@ -2881,22 +2891,35 @@ its own, each with an independent review:
    is mid-animation. Tests (`games/ke/tests/test_sheets.cc`): KE's sheets against the BOB
    data; the sparks' and capsules' pictures and timing; a spark going on the tick it has
    played. Luxor's: cells wider than tall, and a GVF file refused.
-5. *The camera* (S18):
-   - `video/painter/camera.hh`;
-   - the camera in painter state;
-   - the `world_pos` forms of `draw_sprite` and `draw_picture`;
-   - `with_parallax` and `visible_world_rect`.
+5. *The camera* (S18). *Done 2026-12-19*, with five choices the user made that day (R62):
+   - a draw at a `world_pos` with no camera set fails (O16);
+   - the old camera header's map math (`to_screen`, `visible_cell_bounds`,
+     `visible_cell_range`, `cell_to_world`) becomes internal to the world renderer, until
+     RM11 turns `visible_world_bounds` into cells;
+   - `visible_world_bounds`, returning a `world_bounds`, instead of the sketched
+     `visible_world_rect`; `world_rect`, left unused, goes;
+   - drawing tutorial 02 becomes `02_drawing_order` ("Drawing Order");
+   - tutorial 03 draws its parallax planes with the sheet's backdrop pictures.
 
-   It ports drawing tutorials 02 (a lesson on ordering by layers, call order and sorting)
-   and 03, and the map viewer's types. It deletes `video/world/camera.hh`, `sprite_batch`,
-   `draw_layer`, `sprite_draw`, `world_compositor`, `render_layer`, `layer_view` and
-   `texture_layer`, with their tests and the website's row. Tests:
-   - a `world_pos` draw equals a `render_pos` draw at the projected point;
-   - the zoom scales;
-   - parallax;
-   - the screen is the layer drawn;
+   Done: `video/painter/camera.hh` (`camera`, `with_parallax`, `visible_world_bounds`),
+   `set_camera` and the camera in `painter_state`, and the `world_pos` forms of
+   `draw_picture` and `draw_sprite`. Tutorial 02 orders by declared layers, call order and
+   a `std::stable_sort` by y; tutorial 03 draws its planes through `with_parallax` cameras
+   and only the tiles `visible_world_bounds` shows; the map viewer's camera target is a
+   `world_pos`. It deletes `video/world/camera.hh`, `sprite_batch` (with its `draw_layer`
+   band and `sprite_draw`), `world_compositor`, `render_layer`, `layer_view`,
+   `texture_layer` and `world_rect`, with their tests, and what they left without users:
+   `world_renderer::parallax_rest()` and its `draw` with an after-layer callback. The
+   website waits for its own rewrite. Tests (`test/video/test_camera.cc`):
+   - a `world_pos` draw equals a `render_pos` draw at the projected point, unrounded;
+   - the zoom scales the distance and the picture, times the draw's own scale;
+   - parallax, in numbers and drawn;
+   - the screen is the target drawn, under a logical presentation too;
    - `pop_state` restores the camera, and each scene keeps its own;
-   - `visible_world_rect`.
+   - `visible_world_bounds`;
+   - no camera, and a camera refused.
+
+   The map math's tests moved with it (`test/video/world/test_map_cells.cc`).
 6. *The world renderer's types* (S17): a tileset's tiles become an atlas and its animated
    tiles sprites, and the game passes the elapsed time to `draw`. The same frames are drawn.
    It deletes `tileset_bundle`, `render_bundle`, `bundle_handle` and the rest of the old
@@ -3314,7 +3337,11 @@ render_model.md R59, *Built 2026-12-10*.
 Split off RM2 by the user on 2026-12-17, to be designed in its turn. It holds:
 - `world_renderer` drawing one map layer at a time and single objects, so a game draws
   between map layers and sorts map objects with its actors;
-- turning the camera's `visible_world_rect` into cells (`visible_cell_bounds` today);
+- turning the camera's `visible_world_bounds` into cells (the internal `visible_cell_bounds`
+  today);
+- the map through the painter's camera: `world_renderer::draw` projects with a viewport of
+  its own and rounds tile corners, so a `world_pos` draw lines up with its tiles only with a
+  viewport the size of the target, and to the rounding;
 - map layer offsets;
 - map layer opacity and tint, documented on `world_layer_header` but never applied;
 - the shape of `world_tileset`;

@@ -34,7 +34,7 @@ using namespace neutrino;
 namespace {
     [[nodiscard]] bool same(const painter_state& a, const painter_state& b) {
         return a.draw_color == b.draw_color && a.blend == b.blend && a.line == b.line
-               && a.clip == b.clip;
+               && a.clip == b.clip && a.camera == b.camera;
     }
 
     // A state that differs from the defaults in every field.
@@ -44,6 +44,7 @@ namespace {
         s.blend = blend_mode::add;
         s.line = line_style::dashed(2.0f, 3.0f);
         s.clip = rect{1, 1, 2, 2};
+        s.camera = camera{.target = {5.0f, 6.0f}, .zoom = 2.0f, .parallax_rest = {1.0f, 2.0f}};
         return s;
     }
 
@@ -108,12 +109,15 @@ TEST_SUITE("neutrino::painter_state") {
         set_draw_color(colors::red);
         set_draw_blend_mode(blend_mode::blend);
         set_line_style(line_style::dotted(5.0f));
+        CHECK_FALSE(get_painter_state().camera.has_value());   // none until one is set
+        set_camera(camera{.target = {3.0f, 4.0f}, .zoom = 0.5f});
 
         const painter_state s = get_painter_state();
         CHECK(s.draw_color == colors::red);
         CHECK(s.blend == blend_mode::blend);
         CHECK(s.line == line_style::dotted(5.0f));
         CHECK_FALSE(s.clip.has_value());
+        CHECK(s.camera == camera{.target = {3.0f, 4.0f}, .zoom = 0.5f});
     }
 
     TEST_CASE("push_state saves without changing; pop_state undoes what came after") {
@@ -126,6 +130,7 @@ TEST_SUITE("neutrino::painter_state") {
         set_draw_color(colors::blue);
         set_draw_blend_mode(blend_mode::add);
         set_line_style(line_style::dashed());
+        set_camera(camera{.zoom = 3.0f});
         CHECK(get_painter_state().draw_color == colors::blue);
         pop_state();
 
@@ -461,6 +466,7 @@ TEST_SUITE("neutrino::painter_state per scene") {
         CHECK_THROWS((void) get_draw_color());
         CHECK_THROWS(set_draw_blend_mode(blend_mode::blend));
         CHECK_THROWS(set_line_style(line_style::dashed()));
+        CHECK_THROWS(set_camera(camera{}));
         CHECK_THROWS((void) get_painter_state());
         CHECK_THROWS(push_state());
         CHECK_THROWS(pop_state());

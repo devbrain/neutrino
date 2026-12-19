@@ -39,9 +39,9 @@ internals see.
 
 ## 1. Why
 
-Drawing today has three ordering models: `painter.hh` draws immediately in call order with
-global colour and blend state, `sprite_batch` sorts by `(draw_layer, depth, insertion
-order)`, and `world_compositor` orders its slots, with `texture_layer` drawing around the
+Drawing had three ordering models: `painter.hh` drew immediately in call order with
+global colour and blend state, `sprite_batch` sorted by `(draw_layer, depth, insertion
+order)`, and `world_compositor` ordered its slots, with `texture_layer` drawing around the
 batch. Effects that act on a whole layer or on the finished picture — brix's board
 rotation, a Doom-style screen melt — have no place to live: once something is in the
 backbuffer it cannot be rotated on its own. This document pins down one painter that every
@@ -2808,6 +2808,21 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   address, with no sprite; sorting only the bricks and the paddle by y; Luxor uploading an
   atlas and sprites at load; leaving the gallery to step 6.
 
+  *Amended 2026-12-19 with the user, in RM2 step 5:*
+  - a draw at a `world_pos` with no camera set fails, ENFORCE (closing O16): a scene starts
+    with none, and a state pushed without one has none;
+  - the old camera header's map math (`to_screen`, `visible_cell_bounds`,
+    `visible_cell_range`, `cell_to_world`) is internal to the world renderer until RM11;
+  - the area a camera shows is `world_bounds visible_world_bounds(const camera&)`, in the
+    family of the camera's `world_pos`; `world_rect`, left unused, is deleted;
+  - drawing tutorial 02 is renamed `02_drawing_order`; tutorial 03 draws its parallax planes
+    with the sheet's backdrop pictures.
+
+  Considered, and not taken: a `world_pos` draw with no camera drawn as if world pixels were
+  render pixels; the map math public in a header of its own; `visible_world_rect` returning
+  `world_rect`, or a new `world_rect` beside `render_rect`; world forms of `draw_circle_fill`
+  and `draw_line_thick` for tutorial 03's old circles; keeping tutorial 02's name.
+
 **Proposed, not yet agreed:**
 
 - **R7** — superseded by R37: the free functions draw with the one painter; there is no
@@ -2895,7 +2910,8 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   allocator counts frames in `begin_frame()` and records the frame each texture was given
   back. Decide when measured.
 - **O16 — A `world_pos` draw with no camera set:** fail ENFORCE, or draw as if world
-  pixels were render pixels. Raised by R62, to decide before RM2 step 5.
+  pixels were render pixels. Raised by R62. *Closed 2026-12-19 by R62's step 5 amendment:*
+  it fails.
 
 Text decisions T1–T4 are in §9.7; facade decisions F1–F8 in §9.3.
 
@@ -3054,7 +3070,7 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
 - **RM11 — Maps on the painter.** Split off RM2 by the user on 2026-12-17, to be designed
   in its turn (painter.md RM11):
   - `world_renderer` drawing a map layer at a time, and single objects;
-  - `visible_world_rect` turned into cells;
+  - `visible_world_bounds` turned into cells;
   - map layer offsets, opacity and tint;
   - the shape of `world_tileset`, and `resource_cache`.
 

@@ -104,9 +104,9 @@
  * unregister_sprite_state(st);
  * @endcode
  *
- * Actors in a tile world draw through a @c render_layer that fills a @c sprite_batch
- * (`<neutrino/video/world/sprite_batch.hh>`), slotted among the map layers by
- * @c world_compositor -- depth-sorted, above the tiles.
+ * Actors in a tile world are drawn by the game at a @c world_pos, through the scene's camera
+ * (`<neutrino/video/painter/camera.hh>`), after the map; their order is the game's: declared
+ * layers, call order and its own sort (painter.md §2.20).
  *
  * # Authoring a sprite_def
  *

@@ -10,7 +10,8 @@
  *        (render_model.md R50), placed and turned about its pivot (R51).
  *
  * The contract of primitives.hh applies: render-space coordinates, the pixel_snap policy,
- * draw-failure counting, and the current scene's painter state.
+ * draw-failure counting, and the current scene's painter state. A picture at a world_pos goes
+ * through the scene's camera (camera.hh, painter.md §2.20).
  */
 
 #include <neutrino/geometry_types.hh>
@@ -64,6 +65,7 @@ namespace neutrino {
 
     namespace detail {
         NEUTRINO_EXPORT void draw_picture(render_pos position, atlas_address picture, const quad_params& params);
+        NEUTRINO_EXPORT void draw_picture(world_pos position, atlas_address picture, const quad_params& params);
         NEUTRINO_EXPORT void draw_picture(const render_rect& dst, atlas_address picture, fit_mode how,
                                           const quad_params& params);
     }
@@ -74,6 +76,15 @@ namespace neutrino {
                                       const quad_params& params = {});
     /// @brief Draw @p picture at render position @p position. @see draw_picture(const point&, atlas_address, const quad_params&)
     template<std::same_as <render_pos> P>
+    void draw_picture(P position, atlas_address picture, const quad_params& params = {}) {
+        detail::draw_picture(position, picture, params);
+    }
+    /// @brief Draw @p picture at world position @p position, through the current scene's
+    ///        camera: at the render position the camera puts it, its scale multiplied by the
+    ///        camera's zoom. @throws as draw_picture(const point&, atlas_address, const quad_params&),
+    ///        when the scene has set no camera (set_camera()), and when the scale times the zoom
+    ///        is not finite and greater than zero.
+    template<std::same_as <world_pos> P>
     void draw_picture(P position, atlas_address picture, const quad_params& params = {}) {
         detail::draw_picture(position, picture, params);
     }

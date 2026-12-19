@@ -11,7 +11,7 @@
  * Short aliases for the sdlpp geometry primitives, so code shares one coordinate type set rather
  * than spelling out the sdlpp point/rect templates everywhere. Two spaces live here:
  *   - **integer screen/pixel space** (@ref point, @ref rect, ...) -- what the renderer draws in;
- *   - **float world space** (@ref world_point, @ref world_rect) -- what gameplay and physics use.
+ *   - **float world space** (@ref world_point) -- what gameplay and physics use.
  *
  * This header is deliberately LIGHT (two sdlpp geometry headers plus the header-only
  * @c coordinates.hh, nothing else), because the world aliases are needed almost everywhere. They
@@ -50,8 +50,6 @@ namespace neutrino {
 
     /// @brief A 2D position in world pixels; the floating-point counterpart of @ref point.
     using world_point = sdlpp::point<float>; // sdlpp-ok
-    /// @brief An axis-aligned rectangle in world pixels; the floating-point counterpart of @ref rect.
-    using world_rect = sdlpp::rect<float>; // sdlpp-ok
 
     // ---- crossing between the untyped point and the strong gameplay vocabulary ------------------
     // @ref world_point is a bare float pair: it fits a position, an offset or a velocity equally

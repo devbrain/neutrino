@@ -13,6 +13,7 @@
 #include <optional>
 
 #include "services/service_access.hh"
+#include "video/painter/camera_projection.hh"
 #include "video/atlas/texture_registry.hh"
 #include "video/painter/draw_common.hh"
 #include "video/sdl/flip_mode_sdl.hh"
@@ -272,6 +273,19 @@ namespace neutrino {
             }
             blend_source(resolved->whole.page);
             DRAW_CHECK(draw_picture_at(*resolved, *part, position, params));
+        }
+
+        void draw_picture(world_pos position, atlas_address picture, const quad_params& params) {
+            // The arguments as given, before the zoom scales them: a wrong one is named as passed.
+            require_scene();
+            check_picture_args(params);
+            const camera_projection at = through_camera(position);
+            quad_params zoomed = params;
+            zoomed.scale *= at.zoom;
+            ENFORCE(std::isfinite(zoomed.scale) && zoomed.scale > 0.0f,
+                    "picture scale times the camera's zoom must be finite and greater than zero:", params.scale,
+                    at.zoom);
+            draw_picture(at.position, picture, zoomed);
         }
 
         void draw_picture(const render_rect& dst, atlas_address picture, fit_mode how, const quad_params& params) {

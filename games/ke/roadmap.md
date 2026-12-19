@@ -370,7 +370,7 @@ the unused part of the step. Visually tolerable today, so below Tiers 0–1.
 
 ## Tier 3 — Typed world space, on a simplified surface (findings #1) · effort L · ✅ DONE
 
-> **Header hygiene: DONE.** `world_point` / `world_rect` moved out of the heavy tile-world
+> **Header hygiene: DONE.** `world_point` moved out of the heavy tile-world
 > header into `video/geometry_types.hh` (since 2026-12-04 `include/neutrino/geometry_types.hh`; which `world_common.hh` already included, so every
 > existing consumer keeps compiling unchanged — the move is source-compatible). KE's three
 > files that pulled in `world/world_common.hh` *purely* for one float point — `backdrop.cc`,
@@ -488,24 +488,17 @@ on the normal path — which is the evidence that the release now genuinely runs
 
 ### 9 — Ordering bands instead of magic depth offsets ✅
 
-`sprite_batch` had one float sort key, so a caller wanting *category* order on top of *positional*
-order had to fake it by adding a constant larger than any coordinate: KE drew balls at `y + 1000`,
-capsules at `y + 1500`, sparks at `y + 2000`. Those constants silently encode "y never exceeds
-500", an assumption nothing checked and nothing wrote down — and one taller playfield away from
-sprites crossing bands.
+The sprite batch had one float sort key, so a caller wanting *category* order on top of
+*positional* order had to fake it by adding a constant larger than any coordinate: KE drew balls
+at `y + 1000`, capsules at `y + 1500`, sparks at `y + 2000`. Those constants silently encode "y
+never exceeds 500", an assumption nothing checked and nothing wrote down — and one taller
+playfield away from sprites crossing bands.
 
-**`neutrino::draw_layer`** — a coarse band sorted *before* depth. The batch's full key is now
-`(layer, depth, insertion order)`, with `add(pos, layer, depth, ...)` overloads alongside the
-existing depth-only ones (which are the new form at the default band `{0}`, so the two mix
-cleanly and nothing existing changed behaviour).
-
-KE now names its four bands — `layer_playfield` / `layer_balls` / `layer_capsules` /
-`layer_effects` — and passes plain `pos.y` as the depth. No magic constants remain in the draw
-path. Pinned by a test where a depth of `9999` in a low band still draws under `-999` in a high
-one, which is exactly what the old scheme could not guarantee.
-
-> The tile-world compositor is untouched. Building it on this same primitive is the rest of
-> finding #9; the ordering key it would need now exists.
+KE now draws its categories as bands, one after another — `playfield`, `enemies`, `balls`,
+`capsules`, `effects`, `hud` (`play_game_scene.cc`) — each stably sorted by `y`, so sprites at
+the same `y` keep the order they were added in. No magic constants remain in the draw path.
+Neutrino has no sprite batch: order is the scene's — declared layers for planes, call order for
+the rest, the game's own sort for depth (`docs/painter.md` §2.20).
 
 ### 11 — Idempotent codec registration 🟡
 

@@ -227,6 +227,7 @@ neutrino_subsystem(video_texture DIR video/texture
 
 neutrino_subsystem(video_painter DIR video/painter
     PUBLIC
+        camera.hh
         composition.hh
         draw_curves.hh
         draw_geometry.hh
@@ -242,6 +243,8 @@ neutrino_subsystem(video_painter DIR video/painter
         painter_state.hh
         primitives.hh
     PRIVATE
+        camera.cc
+        camera_projection.hh
         canvas.cc
         canvas.hh
         composite_draw.cc
@@ -351,20 +354,14 @@ neutrino_subsystem(video_sprite DIR video/sprite
 
 neutrino_subsystem(video_world DIR video/world
     PUBLIC
-        camera.hh
-        render_layer.hh
         resource_cache.hh
-        sprite_batch.hh
-        texture_layer.hh
         tileset_bundle.hh
-        world_compositor.hh
         world_renderer.hh
     PRIVATE
-        camera.cc
+        map_cells.cc
+        map_cells.hh
         resource_cache.cc
-        sprite_batch.cc
         tileset_bundle.cc
-        world_compositor.cc
         world_renderer.cc
 )
 

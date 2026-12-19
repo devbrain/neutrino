@@ -1,10 +1,9 @@
 # The drawing series: a file per part.
 #
-# Parts 2 and 3 draw sprites with the sprite API that is being redone (sprite_layer_plan.md):
-# programs of their own until then.
-add_executable(neutrino_tutorial_drawing_02_batches 02_batches_and_ordering.cc)
+# Parts 2 and 3 are programs of their own, outside the launcher below.
+add_executable(neutrino_tutorial_drawing_02_order 02_drawing_order.cc)
 add_executable(neutrino_tutorial_drawing_03_camera 03_camera_and_parallax.cc)
-foreach(target IN ITEMS neutrino_tutorial_drawing_02_batches neutrino_tutorial_drawing_03_camera)
+foreach(target IN ITEMS neutrino_tutorial_drawing_02_order neutrino_tutorial_drawing_03_camera)
     target_link_libraries(${target} PRIVATE neutrino::neutrino)
     target_compile_features(${target} PRIVATE cxx_std_20)
     target_compile_definitions(${target} PRIVATE NEUTRINO_TUTORIAL_ASSET_DIR="${NEUTRINO_TUTORIALS_ASSET_DIR}")

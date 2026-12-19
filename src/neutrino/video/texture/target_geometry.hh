@@ -35,6 +35,13 @@ namespace neutrino::detail {
             : size(pixels) {
         }
 
+        /// @brief The size of its render space: the logical size under a presentation, else
+        ///        its pixels.
+        [[nodiscard]] dim units() const noexcept {
+            const bool presented = mode != sdlpp::logical_presentation::disabled && !logical.empty(); // sdlpp-ok: internal
+            return presented ? logical : size;
+        }
+
         friend bool operator==(const target_geometry&, const target_geometry&) = default;
     };
 

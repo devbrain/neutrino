@@ -269,9 +269,7 @@ namespace neutrino::detail {
         }
         // The target's render space (R42): during the frame the one the layers mirror; between
         // frames the target bound now, which the next frame mirrors.
-        const target_geometry g = m_stack.empty() ? bound_target_geometry() : m_geometry;
-        const bool presented = g.mode != sdlpp::logical_presentation::disabled && !g.logical.empty(); // sdlpp-ok: internal
-        return presented ? g.logical : g.size;
+        return (m_stack.empty() ? bound_target_geometry() : m_geometry).units();
     }
 
     sdlpp::rect <float> layer_stack::texture_part(layer_id lid, const sdlpp::rect <float>& part) const { // sdlpp-ok: internal

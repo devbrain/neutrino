@@ -571,12 +571,14 @@ to_screen = round( (world_pt - layer_origin) · zoom )
 `visible_cell_range` is exactly the inverse of that same expression, so culling and
 drawing can never drift apart.
 
-### Deliverables (`include/neutrino/video/world/camera.hh` [+ `camera.cc`])
+### Deliverables (`include/neutrino/video/painter/camera.hh`; internal: `src/neutrino/video/world/map_cells.hh` [+ `map_cells.cc`])
+
+The `camera` struct is public, in the painter, with a `world_pos` target (see the parallax
+update below). The cell math is internal to the world renderer.
 
 ```cpp
 struct camera { world_point offset{0,0}; float zoom{1.0f}; };
 
-point to_screen(const camera&, world_point p) noexcept;                        // parallax 1, no layer offset (HUD/objects)
 point to_screen(const camera&, const world_layer_header& layer, world_point);  // folds parallax + layer offset
 
 struct cell_range {                        // half-open [x0,x1) x [y0,y1), already clamped to the layer
@@ -640,7 +642,7 @@ y0 = clamp(floor(wt/th), 0, layer.height);  y1 = clamp(ceil(wb/th), 0, layer.hei
   zoom; Phase 10 handles it by rounding shared edges consistently (round position and
   position+size, not position + scaled size).
 
-**Tests** (`test/video/world/test_world_camera.cc`, no render context):
+**Tests** (`test/video/world/test_map_cells.cc`, no render context):
 - A camera over a large layer yields a cell range matching the viewport rect.
 - Offset/zoom shift and shrink/grow the range as predicted.
 - Ranges clamp at all four layer edges (no negative / out-of-bounds indices).
@@ -653,7 +655,7 @@ y0 = clamp(floor(wt/th), 0, layer.height);  y1 = clamp(ceil(wb/th), 0, layer.hei
 **Done when.** Culling returns exactly the on-screen cell rectangle for varied
 camera states (offset, zoom, parallax, edge clamping), and `to_screen` agrees with
 the same transform `visible_cell_range` inverts. — **Met:** 10 cases in
-`test/video/world/test_world_camera.cc`, full suite **535/535**.
+`test/video/world/test_map_cells.cc`, full suite **535/535**.
 
 **Update (parallax — shipped, look-at camera).** Parallax layers (factor ≠ 1) drew in
 the wrong place through several iterations against the TMX model (top-left offset +
@@ -672,10 +674,11 @@ view-centre formula, just without the foot-guns. (Verified against Tiled's
 `MapScene::parallaxOffset` and the `forest` screenshots.)
 
 **What shipped / divergences from the plan above.**
-- `camera`, both `to_screen` overloads, and `eval_layer_origin` are header-inline in
-  `include/neutrino/video/world/camera.hh`; `visible_cell_range` is out-of-line in
-  `src/neutrino/video/world/camera.cc` (once per layer per frame; carries the
-  `ENFORCE(zoom > 0 && finite)` guard). `NEUTRINO_EXPORT` on the out-of-line symbol.
+- `camera` is public in `include/neutrino/video/painter/camera.hh`; its `target` and
+  `parallax_rest` are `world_pos`. `to_screen` and `eval_layer_origin` are header-inline in
+  the internal `src/neutrino/video/world/map_cells.hh`; `visible_cell_range` is out-of-line
+  in `src/neutrino/video/world/map_cells.cc` (once per layer per frame; carries the
+  `ENFORCE(zoom > 0 && finite)` guard).
 - **`to_screen` snaps with `round`** (nearest pixel), as the coordinate model here
   specifies. Cull edges use `floor` (near) / `ceil` (far) so the range includes every
   cell the viewport touches; the two conventions are mutually consistent.
@@ -1041,174 +1044,7 @@ positions. The layout seam stayed exactly two functions.
 
 ---
 
-## 9. Dynamic actors — `sprite_batch` + `actor_layer` (design)
-
-Everything so far renders a **static** map: `world_renderer::draw` (world_renderer.cc:154)
-is a closed loop over `world.layers()`, drawn back-to-front. Games also need a **dynamic**
-layer — player, enemies, projectiles, falling pickups — whose positions come from the
-physics/AI systems each frame, at continuous world coordinates, and which must interleave
-at a chosen z-order among the static layers (walk *behind* a treetop layer but *in front*
-of the floor). This section designs that.
-
-### What is *not* the problem
-
-Continuous positions are already handled. `to_screen(cam, plane, viewport, world_point)`
-(camera.hh:87) maps any float world point to a screen pixel; the grid rounding is only the
-static-tile seam-free path (`draw_gid_at`). An actor is just a sprite at a continuous world
-point on some parallax plane — the engine can already draw it. The real work is **z-order
-composition** and **ownership**, not coordinates.
-
-### Ownership (locked)
-
-`world` stays const, static, and shareable (the whole cache model rests on it). Actors are
-**runtime state owned by the game** (physics bodies / ECS), rewritten every frame. So:
-
-- An actor layer is **not** baked into `world` and is **not** a `world_layer` variant member.
-- The map may *seed* actors — an object layer of spawn points (`type = "enemy"`, KE's
-  `spawn_seq`) — but live instances live in the game.
-- The actor layer depends only on `camera` + `draw_sprite` + `sprite_visual_ref` /
-  `sprite_state_id`. It never touches `world`, the tileset, gids, or the resource cache.
-  (That decoupling is a feature — map and actors meet only through spawn seeds.)
-
-### `sprite_batch` — accumulate-then-flush, depth-sorted
-
-A **pure draw sink**: a camera-aware sprite drawer you fill during a draw pass; `flush()`
-**stable**-sorts by depth and draws back-to-front. It carries only what it needs to place a
-queued sprite — `cam + viewport + plane` — and nothing about *which* sprites to draw
-(culling) or *where between physics steps* we are (interpolation); those are the layer's
-inputs, delivered via `layer_view` below. Reusable beyond actor layers (HUD, particles,
-floating damage text). One `add`, no second method: a *stable* sort means equal depths keep
-call order, so `depth`-agnostic drawing is just "give everything the same depth."
-
-```cpp
-class sprite_batch {
-public:
-    // cam + viewport + plane are all it needs to transform queued positions at flush.
-    sprite_batch(const camera& cam, rect viewport, const world_layer_header& plane);
-
-    // Queue a static visual at world `pos`, sorted by `depth` (usually pos.y for top-down).
-    // Equal depths keep call order (stable sort) => "unsorted" == all the same depth.
-    void add(world_point pos, float depth, sprite_visual_ref visual, sprite_draw_params params = {});
-    // Same, for an animated runtime state (its current frame is resolved at flush time).
-    void add(world_point pos, float depth, sprite_state_id state, sprite_draw_params params = {});
-
-    // Stable-sort the queued sprites by depth ascending, draw back-to-front, then clear.
-    // The compositor calls this at the layer boundary, so sorting is scoped to this slot.
-    void flush();
-};
-```
-
-At flush, each entry becomes a `draw_sprite(pos, visual, params)`: position via
-`to_screen(cam, plane, viewport, pos)` plus the viewport top-left; `params.scale` is
-multiplied by `cam.zoom` (the caller's scale is *on top of* zoom), exactly as the tile
-anchor path does (world_renderer.cc:199-201). A content problem on one sprite is a no-op,
-never a throw — same policy as `draw_stats`.
-
-### `actor_layer` — the game-owned slot
-
-`draw` takes the batch **and** a `layer_view`: the read-only per-frame inputs the layer needs
-to decide *what* to draw. `visible` is the camera's visible world rectangle **on this layer's
-plane** (parallax + zoom already applied), so the layer can skip off-screen actors; `alpha`
-is the fixed-step interpolation factor. Both are computed by the compositor per slot — the
-world rect is per-plane, so a parallaxed actor layer culls against *its* view, not the
-camera's raw one. (`world_rect` = `sdlpp::rect<float>`, the world-space twin of `world_point`;
-worth adding as an alias next to it in `world.hh`.)
-
-```cpp
-struct layer_view {
-    world_rect visible;      // camera's visible region in world pixels, on this slot's plane
-    float      alpha{1.0f};  // fixed-step interpolation factor, for lerp(prev, curr, alpha)
-};
-
-class actor_layer {             // a role of the shared render_layer base (see §10)
-public:
-    virtual ~actor_layer() = default;
-    world_layer_header plane;   // parallax/offset/opacity/tint — like a tile layer
-    virtual void draw(const layer_view& view, sprite_batch& batch) = 0;
-};
-```
-
-> The base is generalized in §10 to `render_layer`, shared with live backgrounds: the
-> interface is identical, and "actor" vs "background" is just what the subclass draws and
-> where the compositor slots it. Treat `actor_layer` here as the sorted-sprite role of that
-> one base.
-
-Render-only: there is **no** `update()`. Physics/AI advance entities elsewhere at a fixed
-step; `draw` reads *interpolated* positions (`lerp(prev, curr, view.alpha)`) so motion stays
-smooth when the physics rate and the frame rate differ. A subclass reads like intent — cull
-against `view.visible`, interpolate with `view.alpha`, queue into `batch`:
-
-```cpp
-void draw(const layer_view& view, sprite_batch& batch) override {
-    for (const auto& e : m_entities) {
-        const world_point p = e.render_pos(view.alpha);   // lerp(prev, curr, alpha)
-        if (view.visible.intersects(e.aabb_at(p)))        // skip off-screen actors
-            batch.add(p, p.y, e.visual, {.flip = e.flip});
-    }
-}
-```
-
-### The compositor seam
-
-`world_renderer::draw` gains a boundary-callback overload — it fires after each map layer,
-in order, and **knows nothing about actors**:
-
-```cpp
-draw_stats draw(const camera& cam, const rect& viewport,
-                const std::function<void(world_layer_id done)>& after_layer);
-```
-
-A thin `world_compositor` owns the interleave: it holds the `world_renderer` plus
-`{after: world_layer_id, actor_layer*}` insertions, wires the callback, and at each slot
-builds a `sprite_batch` on that layer's plane, computes the slot's `layer_view` (the visible
-world rect on that plane, from the camera + plane + viewport; plus the frame's `alpha`), calls
-`actor_layer::draw(view, batch)`, and flushes. Computing `visible` reuses the same plane
-transform culling already relies on (`eval_layer_origin`, camera.hh:60), so actor culling and
-tile culling never drift.
-
-```cpp
-world_compositor comp{renderer};
-comp.insert_after(ground_layer_id, enemies);
-comp.insert_after(ground_layer_id, player);   // player drawn above enemies, below treetops
-comp.draw(cam, viewport, alpha);              // static layers + actor slots, in map order
-```
-
-### Design decisions (agreed)
-
-- **One `add`, stable sort, flush at the layer boundary.** No `submit`/`sprite_sorted`
-  split: the depth argument *is* the sort/no-sort choice (ties keep call order). Flushing
-  per slot scopes sorting to that slot.
-- **`sprite_batch` is a pure draw sink; culling + interpolation are the layer's inputs.**
-  The batch holds only `cam + viewport + plane` (what it takes to place a queued sprite). The
-  visible world rect and `alpha` travel in `layer_view` to `draw`, because the layer — not the
-  batch — decides *which* actors to draw and *where between physics steps* they are.
-- **The cull rect is per-plane.** `layer_view::visible` is the camera's visible region mapped
-  onto *this slot's* plane, so a parallaxed actor layer culls against its own view. The
-  compositor computes it with the same `eval_layer_origin` transform the tile culling uses.
-- **`sprite_batch` is reusable, not actor-specific.** HUD, particles, damage numbers fill
-  the same batch. The actor layer is just one client.
-- **Actor layer is decoupled from `world`/cache** — it draws `sprite_visual_ref` /
-  `sprite_state_id` the game already resolved; no gid or tileset leaks into the API.
-- **Interpolated positions; physics stays fixed-step and out of the layer.** `alpha` is
-  optional: a game that just moves by `dt` per frame passes `alpha = 1` and ignores it.
-- **The renderer stays actor-agnostic** — it only fires a layer-done callback; the
-  `world_compositor` (not `world_renderer`) knows about `actor_layer`.
-
-### Deferred (with rationale)
-
-- **Cross-layer (tiles + actors) unified depth sort.** Current model sorts *within* a slot
-  (actor strictly above "ground", strictly below "treetops" — Tiled's standard below/above
-  split, and enough for KE and most top-down games). A true 2.5D merge — one actor behind
-  one tile and in front of its neighbour — turns the whole compose step into a single
-  y-sorted list of tiles *and* actors and is a much larger change. Do it only when a game
-  needs it.
-- **Dynamic / surface-backed backgrounds** are the read-only counterpart of this layer —
-  designed in §10. The actor layer itself needs none of that: it draws already-registered
-  visuals.
-
----
-
-## 10. Dynamic backgrounds — image-source variant, animation, and live layers (design)
+## 10. Dynamic backgrounds — image-source variant and animation (design)
 
 Backgrounds today are static file-loaded `world_image` layers. "Dynamic background" is
 three separate needs, and they split on one line — **is the pixel content immutable after
@@ -1321,42 +1157,6 @@ sprite_visual_ref v = h.state(0).valid() ? sprite_state_appearance(h.state(0)).v
 Orthogonal to the source variant: an animated background of in-memory frames is just N
 `image_from_surface`s.
 
-### Live / procedural-per-frame — a game-drawn layer, same as actors
-
-A minimap, plasma/fog recomputed each frame, a live starfield: content changes every frame,
-so the content cache *cannot* apply. It is not a `world_image` source — it is a **game-drawn
-layer with a virtual `draw`, the exact interface the actor layer already has** (§9). There
-is no separate `background_layer` type: a live background is just a `render_layer` slotted
-*below* the tile layers instead of between them. `render_layer` is the shared base (§9's
-`actor_layer` generalized); "actor" and "background" are roles, not classes.
-
-```cpp
-class render_layer {            // the game-drawn slot base — actors AND live backgrounds
-public:
-    virtual ~render_layer() = default;
-    world_layer_header plane;                                    // parallax/offset/opacity/tint
-    virtual void draw(const layer_view& view, sprite_batch& batch) = 0;
-};
-```
-
-The only difference is *what the subclass draws*, not the interface:
-
-- **Actor role** — fills `batch` with depth-sorted sprites (`batch.add(...)`).
-- **Background role** — ignores `batch` and blits its own `texture_access::streaming` texture
-  (renderer.hh:86), which the game owns and updates each frame: fill the viewport, sample the
-  region `layer_view::visible` gives for scroll/parallax (`texture_address_mode::wrap`,
-  renderer.hh:97, for a tiled fill).
-
-Both are `render_layer`s at compositor slots; the compositor builds the batch and flushes it
-after each `draw`, so a background that never calls `add` simply flushes nothing. A live
-surface must **not** be smuggled in as `image_from_surface`: the cache would key it once and
-never see the updates — that immutable/mutable line is what separates a *cached source* from
-a *game-drawn layer*.
-
-*(Deferred: letting `sprite_batch` also carry a raw-texture entry, so a live texture can be
-depth-interleaved with actor sprites in one sorted flush. Usually a background is its own slot
-and needs no sorting; add it only when a game wants a live texture mid-stack.)*
-
 ### Shape / build order
 
 | Need | Content | Mechanism | Builds on |
@@ -1364,14 +1164,13 @@ and needs no sorting; add it only when a game wants a live texture mid-stack.)*
 | source cleanup | — | `world_image` → `variant<disk, memory, surface>` | Phase 6/7 |
 | from-surface (KE, procedural-once) | immutable | `image_from_surface` | source cleanup |
 | animated backdrop | immutable | animated image layer | Phase 11 + a source |
-| live / procedural | **mutable** | game-drawn `render_layer` (streaming texture) + compositor slot | §9 slot seam |
 
 **Source cleanup first** — it is a refactor that also fixes the existing field-sniffing, and
-`from_surface` (the KE unblock) falls out of it. Then animation and live are independent of
-each other on top. Blast radius of the refactor is mechanical but wide: the TMX loader
-(`image.cc` builds `image_from_disk`/`from_memory`), the cache (`image_identity` visits),
-the bundle (`decode_world_image` visits), image layers, and `map_viewer`'s
-`absolutize_image_paths` (touches `image_from_disk::source`).
+`from_surface` (the KE unblock) falls out of it. Then animation on top. Blast radius of the
+refactor is mechanical but wide: the TMX loader (`image.cc` builds
+`image_from_disk`/`from_memory`), the cache (`image_identity` visits), the bundle
+(`decode_world_image` visits), image layers, and `map_viewer`'s `absolutize_image_paths`
+(touches `image_from_disk::source`).
 
 ### Design decisions (agreed)
 
@@ -1387,22 +1186,16 @@ the bundle (`decode_world_image` visits), image layers, and `map_viewer`'s
   `from_surface`).
 - **`from_surface` carries a producer-supplied identity** (optional), falling back to a
   pixel hash — the one non-obvious cost of raw-pixel content.
-- **Immutable → `world_image` + cache; mutable → a game-drawn `render_layer`.** Live content
-  is never a source arm; it is the *same* virtual-`draw` layer as actors (§9), slotted below
-  the tiles. One interface (`render_layer`), two roles (actor / background) — no separate
-  `background_layer` type. The split is enforced, not incidental.
 
 ---
 
-## 11. Implementation plan — dynamic actors & backgrounds (§9 + §10)
+## 11. Implementation plan — dynamic backgrounds (§10)
 
-Seven phases continuing the Phase-1–13 numbering. **Phase 14 is a header-split refactor** the
-rest builds on; then two independent tracks that meet at the end: **Track B (backgrounds)** =
-Phases 15–16; **Track A (actor/compositor infra)** = Phases 17–19; **Phase 20** (live
-background) needs both. Phases 15 and 17 can start in parallel once 14 lands. Each phase ships
-with its tests green and the full suite passing before the next.
+Three phases continuing the Phase-1–13 numbering. **Phase 14 is a header-split refactor** the
+rest builds on; Phases 15–16 are the backgrounds. Each phase ships with its tests green and the
+full suite passing before the next.
 
-Design lives in §9/§10; this section is only the build sequence, deliverables, and test
+Design lives in §10; this section is only the build sequence, deliverables, and test
 obligations.
 
 ### Phase 14 — split `world.hh` into cohesive headers — prerequisite ✅ DONE
@@ -1440,7 +1233,7 @@ methods in `world.cc`) `NEUTRINO_EXPORT`, so a future global hidden-visibility b
 - **Done when:** `world.hh` is just the `world` class + three includes, and each split header
   compiles standalone.
 
-### Phase 15 — `world_image` source variant (model refactor + Flavor 1) — Track B ✅ DONE
+### Phase 15 — `world_image` source variant (model refactor + Flavor 1) ✅ DONE
 
 Replace the `format`/`source`/`data` field-sniffing with `variant<image_from_disk,
 image_from_memory, image_from_surface>` (§10). Behavior-preserving for disk/memory; adds the
@@ -1450,19 +1243,17 @@ decoded `surface` arm (Flavor 1) end to end.
 and `image_identity` visit the variant; the `surface` arm is *borrowed* in `surface_for` (no
 copy); the cache key folds `source.index()` (arm discriminator). Loader builds
 `image_from_disk`/`image_from_memory` (dropped the dead `format`); `map_viewer` rewrites only the
-disk arm; all tests migrated. `world_rect` deferred to Phase 17 (unused until then). A
-no-identity `image_from_surface` is keyed by a content hash of the **canonical RGBA8888** the
-packer uploads (`hash_surface_identity` converts then hashes, locking directly per the risks
-note), *not* the surface address or raw source bytes — an address could be reused after the
-surface is freed while a bundle lingers cold (stale pixels), and raw bytes under a different
-format/palette render differently yet would collide. Suite 570/570 (+2), later +2 (no-identity
-surfaces dedup by content; identical bytes in different formats key distinctly). map_viewer
-verified (island, 2528 tiles).
+disk arm; all tests migrated. A no-identity `image_from_surface` is keyed by a content hash
+of the **canonical RGBA8888** the packer uploads (`hash_surface_identity` converts then
+hashes, locking directly per the risks note), *not* the surface address or raw source bytes —
+an address could be reused after the surface is freed while a bundle lingers cold (stale
+pixels), and raw bytes under a different format/palette render differently yet would collide.
+Suite 570/570 (+2), later +2 (no-identity surfaces dedup by content; identical bytes in
+different formats key distinctly). map_viewer verified (island, 2528 tiles).
 
 - **Depends on:** 14 (edits `world_common.hh`).
 - **Deliverables:**
-  - `world_common.hh` — `world_image` holds `world_image_source`; add `using world_rect =
-    sdlpp::rect<float>;` next to `world_point` while here (Track A needs it too).
+  - `world_common.hh` — `world_image` holds `world_image_source`.
   - `tileset_bundle.cc` — `decode_world_image` becomes a `std::visit`; `surface` arm wraps via
     `create_from_pixels` then **copies** (non-owning lifetime, surface.hh:720).
   - `resource_cache.cc` — `image_identity` becomes a `std::visit` (disk = stat-cache,
@@ -1477,7 +1268,7 @@ verified (island, 2528 tiles).
   with byte-identical buffers get **distinct** cache keys (arm discriminator).
 - **Done when:** no code constructs a `world_image` by setting fields; every consumer visits.
 
-### Phase 16 — Animated image layers (Flavor 2) — Track B ✅ DONE
+### Phase 16 — Animated image layers (Flavor 2) ✅ DONE
 
 Let an image layer resolve an animation, reusing the Phase-11 shared-clock machinery.
 
@@ -1497,100 +1288,9 @@ shared state 0→1, its anchor height tracks the frame 32→24, and it still dra
 - **Tests:** an animated image layer advances frames off the shared clock; a static image
   layer is unaffected.
 
-### Phase 17 — `sprite_batch` + `world_rect` — Track A ✅ DONE
-
-The pure draw sink (§9).
-
-**Done:** `world_rect = sdlpp::rect<float>` in `world_common.hh`. New
-`video/world/sprite_batch.{hh,cc}`: `sprite_batch{cam, viewport, plane}` with two `add`
-overloads (`sprite_visual_ref` / `sprite_state_id`), `plan()` (stable-sort by depth → screen-space
-`sprite_draw` list, position `to_screen` + viewport top-left, `scale × zoom`) and `flush()`
-(plan → draw valid → clear). `flush` **skips invalid content** — an invalid `sprite_state_id`
-trips `draw_sprite`'s registry enforcement, so validity is checked in the batch, not delegated.
-Suite 574/574 (+3: stable depth sort with ties, transform, flush no-throw).
-
-- **Depends on:** 14; `world_rect` (landed in 15; if Track A starts first, add the alias here).
-- **Deliverables:** `sprite_batch{cam, viewport, plane}` with `add(pos, depth, visual|state,
-  params)` and `flush()` — **stable** sort by depth ascending, draw back-to-front, position via
-  `to_screen(cam, plane, viewport, pos)` + viewport top-left, `params.scale * cam.zoom`; a
-  per-sprite content error is a no-op (draw_stats policy).
-- **Tests:** depth ordering (back-to-front); **stable** ties keep call order (the property that
-  lets one `add` cover unsorted); transform matches the tile anchor path; a bad visual doesn't
-  throw.
-
-### Phase 18 — `render_layer` + `layer_view` + renderer boundary seam — Track A ✅ DONE
-
-The game-drawn layer interface and the hook the compositor drives.
-
-**Done:** new `video/world/render_layer.hh` — `render_layer` base (`plane` + `virtual draw(const
-layer_view&, sprite_batch&)`) and `layer_view{visible, alpha, viewport}`. `world_renderer::draw`
-gains a `const std::function<void(world_layer_id)>& after_layer` overload (the no-arg form
-delegates to it with an empty callback); it fires after each layer in map order via a
-`world_layer_header`-visiting lambda. Suite 576/576 (+2: callback fires once per layer in order
-with the right ids; a `render_layer` fills a batch through its interface).
-
-- **Depends on:** 17.
-- **Deliverables:** `render_layer` base (`plane` + `virtual void draw(const layer_view&,
-  sprite_batch&)`); `layer_view{world_rect visible; float alpha;}`; a `world_renderer::draw`
-  overload taking `const std::function<void(world_layer_id done)>& after_layer` fired after
-  each map layer in order — the renderer stays actor-agnostic.
-- **Tests:** the callback fires once per layer, in map order, with the right ids; a
-  `render_layer` fed a batch draws its sprites.
-
-### Phase 19 — `world_compositor` — Track A ✅ DONE
-
-Interleave static layers and `render_layer`s by z-slot (§9).
-
-**Done:** new `video/world/world_compositor.{hh,cc}` — `insert_after(world_layer_id, render_layer&)`
-and `insert_bottom(render_layer&)` (backgrounds, before all layers). `draw(cam, viewport, alpha)`
-wires the `after_layer` callback and, per slot, builds a `sprite_batch` on the plane, computes
-`layer_view` (`visible` via the same `eval_layer_origin` as tile culling, plus viewport) and
-flushes. Exposed `world_renderer::parallax_rest()` so the batches sit on the map's parallax
-planes. Suite 579/579 (+3: slot placement/alpha, per-plane visible rect vs `eval_layer_origin`,
-parallax planes cull differently / no-match never draws).
-
-- **Depends on:** 18.
-- **Deliverables:** `world_compositor{renderer}`; `insert_after(world_layer_id, render_layer&)`;
-  `draw(cam, viewport, alpha)` wires the callback, and at each slot builds a `sprite_batch` on
-  the slot's plane, computes `layer_view::visible` via the **same** `eval_layer_origin`
-  transform tile culling uses (camera.hh:60 — no drift), calls `draw`, and flushes.
-- **Tests:** an actor layer slotted between two tile layers draws above one and below the
-  other; two layers at the same slot preserve insertion order; the per-plane `visible` rect
-  matches the tile cull for parallax 1 and shifts correctly for a parallaxed plane.
-
-### Phase 20 — Live / procedural background (Flavor 3) — needs A + B ✅ DONE
-
-A `render_layer` that blits a game-owned streaming texture (§10).
-
-**Done:** `layer_view` gained `viewport`; `world_compositor::insert_bottom` draws beneath the map.
-New `video/world/texture_layer.hh` — `texture_layer : render_layer` blits a game-owned
-`const sdlpp::texture*` (streaming; the game updates it) to fill the viewport via
-`get_renderer().copy` (optional `source` sub-rect), ignoring the batch; a null texture is a
-no-op. No separate `draw_texture` primitive was needed — `get_renderer().copy` is the blit.
-*Superseded by roadmap P3.4:* `texture_layer` now holds a `const neutrino::texture*` and draws it
-with `draw_texture` (pixel_snap, draw-failure counting); `get_renderer().copy` is no longer used.
-Suite 581/581 (+2: a bottom slot draws before the after-slots and `layer_view` carries the
-viewport; a `texture_layer` blits a real streaming texture with `failed==0`, null is a no-op).
-
-- **Depends on:** 19 (slot/compositor) and a texture-blit primitive.
-- **Deliverables:** if absent, a `draw_texture(dst, texture, src, ...)` primitive analogous to
-  `draw_sprite` (the sprite path already blits through the renderer; expose the raw-texture
-  case); an example `render_layer` driving a `texture_access::streaming` texture, filling the
-  viewport and sampling the region from `layer_view::visible` (`texture_address_mode::wrap` for
-  a tiled fill), slotted *below* the tile layers.
-- **Tests:** a live background draws beneath the tiles; the sampled region tracks the camera
-  under pan/zoom; updating the texture between frames changes the output (proving it bypasses
-  the content cache).
-
 ### Build order
 
-          ┌ 15 → 16                       (Track B)
-    14 ───┤
-          └ 17 → 18 → 19 ┐                (Track A)
-                         └ 20
-
-14 first (header split). Then 15 (Track B) ∥ 17 (Track A) → 16 on B, 18→19 on A → 20 once 19
-and the blit primitive land.
+14 first (header split), then 15, then 16.
 
 ### Plan-specific watch-items
 
@@ -1601,10 +1301,6 @@ and the blit primitive land.
 - **`create_from_pixels` is non-owning** — the `surface` decode must copy (or guarantee the
   buffer outlives the pack); `build_bundle`'s decode→pack is synchronous, so a copy is the safe
   default.
-- **`sprite_batch` sort must be stable** — the whole one-`add` design rests on ties keeping
-  call order.
-- **Compositor `visible` must reuse `eval_layer_origin`** — never recompute the plane
-  transform, or actor and tile culling drift.
 - **Live textures never enter `world_image`** — a mutable surface smuggled in as
   `image_from_surface` is keyed once and never updates. Enforce the immutable/mutable line.
 

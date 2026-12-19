@@ -13,11 +13,12 @@
 #include <neutrino/video/color.hh>
 #include <neutrino/geometry_types.hh>
 #include <neutrino/video/line_style.hh>
+#include <neutrino/video/painter/camera.hh>
 
 namespace neutrino {
     /**
-     * @brief What every draw call reads: the draw colour, the blend mode, the line style and
-     *        the clip (painter.md §2.4).
+     * @brief What every draw call reads: the draw colour, the blend mode, the line style, the
+     *        clip and the camera (painter.md §2.4).
      *
      * Each scene owns one, with its own saves (R48): the painter calls act on the scene the
      * scene manager is calling into — its on_enter / on_exit, updates, events, render(), its
@@ -42,7 +43,9 @@ namespace neutrino {
         line_style line;
         /// @brief Nothing outside it is drawn. Unset: no clip.
         std::optional <rect> clip;
-        //view                view;                // camera transform; identity until RM2
+        /// @brief What draws at a world_pos go through (set_camera(), painter.md §2.20). Unset:
+        ///        none, and a draw at a world_pos fails.
+        std::optional <neutrino::camera> camera;
     };
 
     // The painter state functions (painter.md §2.4). They act on the current scene's state;
@@ -77,6 +80,13 @@ namespace neutrino {
     /// @brief Read the current scene's line style.
     NEUTRINO_EXPORT [[nodiscard]] line_style get_line_style();
 
+    /// @brief Set the camera the current scene's subsequent draws at a world_pos go through
+    ///        (painter.md §2.20). Read it back with get_painter_state(); push_state() saves it,
+    ///        and pushing a state without one unsets it.
+    /// @throws when @p c's zoom is not finite and positive, or its target or rest is not
+    ///         finite.
+    NEUTRINO_EXPORT void set_camera(const camera& c);
+
     class NEUTRINO_EXPORT painter_state_scope;
 
     /// @brief push_state() now; pop_state() when the returned scope ends.
@@ -92,7 +102,8 @@ namespace neutrino {
     NEUTRINO_EXPORT void push_state();
     /// @brief Save the current state, then make @p s the state: a helper that wants a known
     ///        state whatever its caller set (`push_state(painter_state{})`: the defaults).
-    /// @throws when @p s's line style would fail set_line_style(); nothing is pushed then.
+    /// @throws when @p s's line style would fail set_line_style(), or its camera set_camera();
+    ///         nothing is pushed then.
     NEUTRINO_EXPORT void push_state(const painter_state& s);
     /// @brief Restore the state the most recent push_state() saved. ENFORCE: something is
     ///        pushed.

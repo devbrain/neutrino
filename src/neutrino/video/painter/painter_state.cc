@@ -8,6 +8,7 @@
 #include <utility>
 
 #include <neutrino/video/painter/painter_state.hh>
+#include "video/painter/camera_projection.hh"
 #include "video/painter/painter_state_stack.hh"
 #include "video/draw_failures.hh"
 #include "video/sdl/blend_mode_sdl.hh"
@@ -36,6 +37,9 @@ namespace neutrino {
         std::uint64_t push_checked(const painter_state& s) {
             auto& stack = detail::painter_state_stack::instance();
             check_line_style(s.line);
+            if (s.camera) {
+                detail::check_camera(*s.camera);
+            }
             return stack.push(s);
         }
     }
@@ -131,5 +135,11 @@ namespace neutrino {
 
     line_style get_line_style() {
         return detail::painter_state_stack::instance().state().line;
+    }
+
+    void set_camera(const camera& c) {
+        auto& stack = detail::painter_state_stack::instance();
+        detail::check_camera(c);
+        stack.set_camera(c);
     }
 }

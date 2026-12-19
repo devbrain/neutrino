@@ -1,6 +1,6 @@
 #include <doctest/doctest.h>
 
-#include <neutrino/video/world/camera.hh>
+#include "video/world/map_cells.hh"   // internal: the world renderer's map math
 
 #include <limits>
 
@@ -22,13 +22,13 @@ namespace {
 
     // The look-at target that puts `world_topleft` at the viewport's top-left corner
     // (target = top-left + half the view), so range tests read in top-left terms.
-    world_point target_at(world_point world_topleft, dim vp, float zoom = 1.0f) {
-        return world_point{world_topleft.x + static_cast <float>(vp.width) / (2.0f * zoom),
-                           world_topleft.y + static_cast <float>(vp.height) / (2.0f * zoom)};
+    world_pos target_at(world_point world_topleft, dim vp, float zoom = 1.0f) {
+        return world_pos{world_topleft.x + static_cast <float>(vp.width) / (2.0f * zoom),
+                         world_topleft.y + static_cast <float>(vp.height) / (2.0f * zoom)};
     }
 }
 
-TEST_SUITE("neutrino::camera") {
+TEST_SUITE("neutrino::video map cells") {
     TEST_CASE("visible_cell_range matches the viewport rect at the origin") {
         const auto w = make_world(16, 16);
         const auto layer = make_layer(100, 100);
@@ -205,14 +205,11 @@ TEST_SUITE("neutrino::camera") {
         cam.zoom = 2.0f;
         auto layer = make_layer(100, 100);
 
-        SUBCASE("layer at parallax 1 matches the HUD overload") {
+        SUBCASE("a layer at parallax 1 is offset by the target and scaled by the zoom") {
             // dim{0,0} puts the view centre at the target, so the origin is the target.
-            const auto with_layer = to_screen(cam, layer, dim{0, 0}, world_point{50.0f, 60.0f});
-            const auto hud = to_screen(cam, dim{0, 0}, world_point{50.0f, 60.0f});
-            CHECK(with_layer.x == 80); // (50-10)*2
-            CHECK(with_layer.y == 80); // (60-20)*2
-            CHECK(hud.x == with_layer.x);
-            CHECK(hud.y == with_layer.y);
+            const auto p = to_screen(cam, layer, dim{0, 0}, world_point{50.0f, 60.0f});
+            CHECK(p.x == 80); // (50-10)*2
+            CHECK(p.y == 80); // (60-20)*2
         }
         SUBCASE("parallax scales the effective target") {
             layer.parallax_x = 0.5f;
@@ -225,8 +222,8 @@ TEST_SUITE("neutrino::camera") {
     }
 
     TEST_CASE("to_screen rounds to the nearest pixel") {
-        camera cam; // target 0, zoom 1
-        const auto p = to_screen(cam, dim{0, 0}, world_point{10.4f, 10.6f});
+        const camera cam; // target 0, zoom 1
+        const auto p = to_screen(cam, make_layer(1, 1), dim{0, 0}, world_point{10.4f, 10.6f});
         CHECK(p.x == 10); // rounds down
         CHECK(p.y == 11); // rounds up (floor would give 10)
     }

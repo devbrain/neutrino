@@ -29,7 +29,7 @@ However, client code currently feels glued together because the seams of underly
 
 1. **The Math & Geometry Fragmentation**:
    * **Screen space**: `neutrino::point`, `rect`, `circle` (aliases of `sdlpp::point<int>`, member access `.x`, `.y`).
-   * **World space**: `neutrino::world_point`, `world_rect` (aliases of `sdlpp::point<float>`).
+   * **World space**: `neutrino::world_point` (alias of `sdlpp::point<float>`).
    * **Physics geometry**: `neutrino::physics::vec` (`euler::vec2<float>`, method access `.x()`, `.y()`), `physics::aabb` (min/max vec), `physics::circle`.
    * **Strong coordinate types**: `world_pos`, `world_delta`, `world_velocity` in `coordinates.hh`.
    * *Impact*: Passing an actor's position to drawing requires `static_cast<int>` or explicit `to_world_point()`. Physics shapes cannot be debug-rendered without manually destructuring each shape into primitive draw calls.
@@ -203,7 +203,7 @@ flowchart TD
 
 **Goal**: Remove the casting noise at the draw and physics boundaries *without* collapsing the strong coordinate vocabulary. `coordinates.hh` deliberately separates `world_pos` / `world_delta` / `world_velocity`, and `render_pos` / `window_pos` exist so that mixing spaces is a compile error. Phase 2 keeps that: every crossing between spaces stays explicit, but becomes short, and every same-space call accepts floats natively.
 
-> **Rejected: a universal `vec2<T>` adapter (former Option A).** A struct cannot declare both a data member `x` and a member function `x()`, so the "dual accessor" design does not compile. Bidirectional implicit conversions between `vec2`, `euler::vector`, `euler::point2` and `sdlpp::point` cause overload ambiguity in the existing `draw_*` sets, and re-aliasing `point` / `rect` breaks every sdlpp API taking `sdlpp::point<int>`. Most importantly, an implicit `world_pos → vec2f` conversion plus a `draw_sprite(world_pos)` overload would silently treat world coordinates as render coordinates (no camera applied) -- exactly the bug class the strong types were introduced to prevent. The measured friction is small (KE has 7 `to_world_point` calls, all feeding `sprite_batch::add`), so it is fixed at those boundaries instead.
+> **Rejected: a universal `vec2<T>` adapter (former Option A).** A struct cannot declare both a data member `x` and a member function `x()`, so the "dual accessor" design does not compile. Bidirectional implicit conversions between `vec2`, `euler::vector`, `euler::point2` and `sdlpp::point` cause overload ambiguity in the existing `draw_*` sets, and re-aliasing `point` / `rect` breaks every sdlpp API taking `sdlpp::point<int>`. Most importantly, an implicit `world_pos → vec2f` conversion plus a `draw_sprite(world_pos)` overload would silently treat world coordinates as render coordinates (no camera applied) -- exactly the bug class the strong types were introduced to prevent. The measured friction is small (KE had 7 `to_world_point` calls, all at its sprite draws), so it is fixed at those boundaries instead.
 
 #### 2.1 Float Render-Space Drawing
 * **Location**: `<neutrino/video/draw.hh>`, `src/neutrino/video/draw.cc`, presentation config.
@@ -236,17 +236,8 @@ flowchart TD
 * **Tests**: existing pixel-readback tests draw at integer coordinates, which are exact in float, so they are unaffected. Add coverage for a fractional position with `pixel_snap::off` vs `pixel_snap::logical`.
 
 #### 2.2 Camera-Aware World Drawing
-* World positions reach the screen only through a camera. Provide that path explicitly instead of an implicit conversion:
-  ```cpp
-  // <neutrino/video/world/camera.hh>
-  [[nodiscard]] render_pos to_render(const camera& cam, dim viewport, world_pos p) noexcept;
-
-  // <neutrino/video/world/sprite_batch.hh> -- the call site behind every KE to_world_point()
-  // world_pos mirror of each existing add(world_point, ...) overload, e.g.:
-  void add(world_pos pos, draw_layer layer, float depth, sprite_state_id state, sprite_draw_params params = {});
-  ```
-* `sprite_batch::add(world_pos, ...)` removes all current `to_world_point()` calls in `games/ke/scenes/play_game_scene.cc`.
-* The existing `to_world_point()` / `to_world_pos()` helpers stay as the explicit escape hatch; there is **no** implicit `world_pos ↔ world_point` conversion and **no** `draw_*(world_pos)` overload without a camera.
+* World positions reach the screen only through a camera, never through an implicit conversion. `set_camera(const camera&)` (`painter_state.hh`; the `camera` is in `<neutrino/video/painter/camera.hh>`) makes the camera painter state. `draw_sprite` and `draw_picture` at a `world_pos` go through it; a draw at a `point` or `render_pos` does not (painter.md §2.20).
+* The existing `to_world_point()` / `to_world_pos()` helpers stay as the explicit escape hatch; there is **no** implicit `world_pos ↔ world_point` conversion, and a `world_pos` draw with no camera set fails.
 
 #### 2.3 Physics Boundary Conversions
 * `physics::vec` stays `euler::vec2f` internally; the physics `world` API already speaks `world_pos` (`move_to`, `position_of`).
@@ -308,7 +299,7 @@ flowchart TD
 * Expose `sprite_metrics::collider()` so games can automatically configure physics bodies from sprite metadata.
 
 #### 3.4 First-Class Textures (`neutrino::texture`)
-* **Problem**: neutrino has no first-class texture. Textures exist only as hidden sprite-atlas storage (`texture_registry`) or as `render_texture` (target-only, `compose()` + `blit()` only). Everything else falls to raw SDL and loses what `draw.hh` adds (`pixel_snap`, `DRAW_CHECK` / `draw_failure_count()`, render-space types). `texture_layer.hh` even documents that the game "owns and updates" a streaming texture -- i.e. creates it through raw SDL. brix (planned port) uses five texture patterns, none expressible today: static image textures drawn by sub-rect with flip (backdrops, wallpapers, tileset and font atlases), a render target bound across begin/end and then used as a source, screen read-back into a texture, palette framebuffers streamed every frame, and textured quads (`SDL_RenderGeometry`) for rotation effects.
+* **Problem**: neutrino has no first-class texture. Textures exist only as hidden sprite-atlas storage (`texture_registry`) or as `render_texture` (target-only, `compose()` + `blit()` only). Everything else falls to raw SDL and loses what `draw.hh` adds (`pixel_snap`, `DRAW_CHECK` / `draw_failure_count()`, render-space types). brix (planned port) uses five texture patterns, none expressible today: static image textures drawn by sub-rect with flip (backdrops, wallpapers, tileset and font atlases), a render target bound across begin/end and then used as a source, screen read-back into a texture, palette framebuffers streamed every frame, and textured quads (`SDL_RenderGeometry`) for rotation effects.
 * **Decisions** (2026-10-26):
   * **One type with an access mode**, not three types:
     ```cpp
@@ -351,14 +342,13 @@ flowchart TD
   * Engine:
     * `render_texture` (`include/neutrino/video/render_texture.hh`, `src/.../render_texture.cc`) becomes `texture` with `texture_access::target`; `compose()` moves out of line (it calls `get_renderer()` in the header today). `render_texture` is removed.
     * `texture_registry` / `gpu_texture_atlas` (`src/neutrino/video/sprite/texture_registry.*`): sprite atlases are backed by `neutrino::texture` (fixed); the sprite draw paths in `draw.cc` (`copy_ex`, `render_geometry`) read it through `native()`. Its `create(format, access, w, h)` overload is the seed of `texture::create`.
-    * `texture_layer` (`include/neutrino/video/world/texture_layer.hh`): holds a `const neutrino::texture*` and draws it with `draw_texture`; drop the "game creates a streaming texture" note.
     * simplex adapter (`src/neutrino/simplex/detail/application_adapter.cc`): its hand-made target canvas + `target_guard` scope + `copy` become a `texture` (target, nearest, no-clear) + `bind()` + `draw_texture`.
   * Clients:
     * KE `games/ke/assets/backdrop.cc` + `scenes/play_game_scene.cc:221` (`render_texture::create`, `blit`) -> `texture::create(..., target)`, `draw_texture`.
     * KE `games/ke/tests/enemies.cc:172` (`SDL_RenderReadPixels` screenshot) -> `capture_frame()` (+ `image` save).
     * demoscene `demos/demoscene/vga_canvas.cc` (streaming texture + raw `copy`) -> streaming `texture` + `lock()` + `draw_texture` now; replaced by `palette_canvas` in P3.5.
     * `tutorials/drawing/04_render_textures.cc` + `website/docs/tutorial/drawing/04-render-textures.md` + `concepts/drawing.md` §4 -> the texture API.
-  * Tests (raw `SDL_CreateTexture` targets + `SDL_RenderReadPixels`): `test/video/test_draw.cc`, `test_window_presentation.cc`, `world/test_world_compositor.cc`, `test/simplex/test_entry_point.cc` -> `texture` targets + `to_image()` / `capture_frame()`.
+  * Tests (raw `SDL_CreateTexture` targets + `SDL_RenderReadPixels`): `test/video/test_draw.cc`, `test_window_presentation.cc`, `test/simplex/test_entry_point.cc` -> `texture` targets + `to_image()` / `capture_frame()`.
   * brix (future port), for the design check: `video/video_assets.cc` + `video/video_system.cc` (static textures, ~12 sub-rect draws, flip) -> `texture::from_image` + `draw_texture`; `game/view/game_board_painter.cc` (target begin/end, `get_texture()`) -> `bind()`; `game/view/view.cc:177` (read screen back to rotate it) -> rotate the board target directly with `draw_texture_quad`; `game/view/rotor.cc` (textured `SDL_RenderGeometry`) -> `draw_texture_quad`; `libs/gfx/*framebuffer*` -> `palette_canvas`.
 
 * **As implemented** (2026-10-26):
@@ -366,7 +356,7 @@ flowchart TD
   * `texture::adopt(sdlpp::texture, access)` wraps an existing SDL texture without applying defaults -- interop, and how sprite atlases are now backed by `texture` while keeping SDL's default (linear) filtering. Whether sprites should switch to nearest is an open decision, deliberately not changed here.
   * `draw.hh`: `texture_draw_params` (`src`, `flip`, `rotation_degrees`, `pivot`, `tint`), `draw_texture(tex, render_rect | rect, params)`, `draw_texture(tex)`, `draw_texture_quad(tex, corners, src, tint)`. Tint is applied around one draw and the texture restored to white; a diagonal flip is rejected (use the quad).
   * `image_loader.hh`: `save_bmp(image, path)` (throws), the counterpart of `load_image`.
-  * Migrated: `render_texture` (removed), sprite atlases, `texture_layer`, simplex canvas (keeps its float draw colour and still stops + throws if presenting the canvas fails), KE backdrop + screenshot, tutorial drawing/04, demoscene `vga_canvas` (streaming `texture`, palette lookup written straight into `lock()` rows -- its intermediate RGBA buffer is gone), docs (concepts/drawing.md section 4 rewritten for the three modes), tests (`test_draw`, `test_window_presentation`, `test_world_compositor`; new `test_texture`, 12 cases, mutation-checked). Not migrated: `test/simplex/test_entry_point.cc`'s capture helper -- it sits next to the two pre-existing simplex pixel failures and is left alone until those are diagnosed. `games/ke/tests/enemies.cc` has no build target; it was syntax-checked by hand.
+  * Migrated: `render_texture` (removed), sprite atlases, simplex canvas (keeps its float draw colour and still stops + throws if presenting the canvas fails), KE backdrop + screenshot, tutorial drawing/04, demoscene `vga_canvas` (streaming `texture`, palette lookup written straight into `lock()` rows -- its intermediate RGBA buffer is gone), docs (concepts/drawing.md section 4 rewritten for the three modes), tests (`test_draw`, `test_window_presentation`; new `test_texture`, 12 cases, mutation-checked). Not migrated: `test/simplex/test_entry_point.cc`'s capture helper -- it sits next to the two pre-existing simplex pixel failures and is left alone until those are diagnosed. `games/ke/tests/enemies.cc` has no build target; it was syntax-checked by hand.
 
 #### 3.5 Palette Canvas (`neutrino::palette_canvas`)
 * **Why in the engine**: brix's `libs/gfx` (static/dynamic framebuffers: 8-bit indexed buffer, 256-colour palette, fades, blur) and the demoscene `vga_canvas` (indexed buffer, 6-bit DAC palette, palette cycling) are two independent copies of the same machine.
@@ -538,7 +528,6 @@ flowchart TD
    * Remove `static_cast<int>(m_player_x)` from `draw_sprite`.
    * Pass float coordinates directly.
 3. Update `games/ke` (`krypton_egg`):
-   * Replace `to_world_point()` calls with `sprite_batch::add(world_pos, ...)`.
    * Adopt `neutrino::clear(...)` and direct physics debug drawing.
 
 ---
@@ -555,12 +544,12 @@ flowchart TD
 | **P1.6** | Draw calls return `void`; getters return values; failures logged + counted | **S** (½ day) | `include/neutrino/video/draw.hh`, `src/neutrino/video/draw.cc`, `video/world/world_renderer.*` | No for callers that ignore results (all client code) |
 | **P1.7** | Seal sdlpp out of the client-facing API: vocabulary aliases, private `application` inheritance + own `NEUTRINO_MAIN`, guard (warn → fail), migration | **M+** (1-2 days) | `include/neutrino/**`, `src/neutrino/application.cc`, `entry_point.hh`, `test/`, clients, docs | No for clients (aliases name the same types); yes for code calling the dropped `application` re-exports / `render_scene(renderer&)` |
 | **P2.1** | Float render-space drawing: float `render_pos` overloads, int overloads forward to float, optional `pixel_snap` policy | **M+** (1-2 days) | `include/neutrino/video/draw.hh`, `src/neutrino/video/draw.cc`, presentation config | No for source (overloads); output changes for sprites with a fractional `scale` (size/origin no longer rounded) |
-| **P2.2** | Camera-aware world drawing (`to_render`, `sprite_batch::add(world_pos)`) | **S** (½ day) | `video/world/camera.hh`, `video/world/sprite_batch.hh` | No (additive) |
+| **P2.2** | Camera-aware world drawing (`set_camera`; `draw_sprite` / `draw_picture` at a `world_pos`) | **S** (½ day) | `video/painter/camera.hh`, `painter_state.hh`, `draw_sprite.hh`, `draw_picture.hh` | Yes: `camera` is in `video/painter/camera.hh`, its `target` a `world_pos` |
 | **P2.3** | Physics boundary helpers (`to_vec`, `to_aabb`) | **S** (2 hrs) | `include/neutrino/physics/geometry/types.hh` | No (additive) |
 | **P3.1** | Screen clear functions (`neutrino::clear`) | **S** (2 hrs) | `include/neutrino/video/draw.hh`, `globals.hh` | No (additive) |
 | **P3.2** | Physics debug renderer | **M** (2 days) | `include/neutrino/physics/debug_draw.hh`, `src/...` | No (additive) |
 | **P3.3** | Sprite def hitbox integration | **M** (2 days) | `sprite_def_builder.hh`, `sprite_sheet.hh` | No (additive) |
-| **P3.4** | First-class `texture` (one type, `fixed`/`streaming`/`target` access) + `draw_texture` / `draw_texture_quad` / `capture_frame`; migrate `render_texture`, sprite atlases, `texture_layer`, simplex canvas, KE, tests | **L** (3-4 days) | `video/texture.hh` (new), `draw.hh`, `render_texture.*` (removed), `sprite/texture_registry.*`, `world/texture_layer.hh`, simplex adapter, KE, tests, docs | Yes: `render_texture` is replaced by `texture`; the P1.7 `texture` alias becomes the engine class |
+| **P3.4** | First-class `texture` (one type, `fixed`/`streaming`/`target` access) + `draw_texture` / `draw_texture_quad` / `capture_frame`; migrate `render_texture`, sprite atlases, simplex canvas, KE, tests | **L** (3-4 days) | `video/texture.hh` (new), `draw.hh`, `render_texture.*` (removed), `sprite/texture_registry.*`, simplex adapter, KE, tests, docs | Yes: `render_texture` is replaced by `texture`; the P1.7 `texture` alias becomes the engine class |
 | **P3.5** | `palette_canvas` (8-bit indexed + palette, fades/cycling) on a streaming `texture`; migrate demoscene `vga_canvas` | **M** (1-2 days) | `video/palette_canvas.hh` (new), `demos/demoscene` | No (additive) |
 | **P3.6** | Custom image formats and atlases: `video/atlas/` (`bitmask` moved; `image_bank`; `image_bank_builder`; `image_atlas` = `atlas_id` + pages + `atlas_region {atlas, page, dest, id}`, `find_by_id` -> region; masks on demand via `make_bitmask`; `build_atlas` with private shelf placement, `with_palette`; `atlas_packer` removed), `image_builder`, loading (`image_bank_decoder`, `load_atlas`, `register_image_decoder`, `decode_image`), `register_atlas(image_atlas&&)` attaching textures to the atlas's id, sprite layer redesign (now `sprite_layer_plan.md`, RM2), `palette` + `load_palette`, sdlpp colour key; `tileset_bundle` on `build_atlas`; port KE `.bob` | **L** (3-5 days) | `video/atlas/*` (new), `image_builder.hh`, `image_loader.hh`, `palette.hh`, `texture_atlas.hh`, `video/sprite/*`, `tileset_bundle.cc`, sdlpp `surface.hh`, KE `format/bob.*`, `resources.cc`, `ke_collage.cc` | Include paths of the moved headers; KE's `bob_image` API |
 | **P4.1** | Migrate tutorials 01–03 & simplex | **S** (½ day) | `tutorials/*` | No |

@@ -61,6 +61,7 @@ add_executable(neutrino_tests
         video/test_draw_lines.cc
         video/test_draw_curves.cc
         video/test_draw_picture.cc
+        video/test_camera.cc
         video/test_sprite.cc
         video/test_sprite_instance.cc
         video/test_color.cc
@@ -94,10 +95,8 @@ add_executable(neutrino_tests
         video/world/test_resource_cache.cc
         video/world/test_resource_cache_core.cc
         video/world/test_world_renderer.cc
-        video/world/test_world_camera.cc
+        video/world/test_map_cells.cc
         video/world/test_world_draw.cc
-        video/world/test_sprite_batch.cc
-        video/world/test_world_compositor.cc
 
         world/test_tmx_loader.cc
         world/test_tile_resolution.cc

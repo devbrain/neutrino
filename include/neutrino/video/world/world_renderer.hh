@@ -5,13 +5,12 @@
 #pragma once
 
 #include <cstddef>
-#include <functional>
 #include <unordered_map>
 #include <vector>
 
 #include <neutrino/neutrino_export.h>
 #include <neutrino/world/world.hh>
-#include <neutrino/video/world/camera.hh>
+#include <neutrino/video/painter/camera.hh>
 #include <neutrino/video/world/resource_cache.hh>
 
 namespace neutrino {
@@ -90,15 +89,6 @@ namespace neutrino {
             [[nodiscard]] std::size_t tileset_count() const noexcept { return m_handles.size(); }
 
             /**
-             * @brief The map's parallax rest point (its @ref world::parallax_origin),
-             *        which @ref draw injects into the camera.
-             *
-             * A compositor needs it to place game-drawn layers on the same parallax
-             * planes as the tile layers. Returns the origin, or (0,0) if moved-from.
-             */
-            [[nodiscard]] world_point parallax_rest() const noexcept;
-
-            /**
              * @brief The bundle handle for tileset @p index (aligned with
              *        @ref world::tilesets).
              * @throws std::out_of_range if @p index is past the tileset count.
@@ -141,16 +131,6 @@ namespace neutrino {
              * see @ref draw_stats.
              */
             draw_stats draw(const camera& cam, const rect& viewport);
-
-            /**
-             * @brief Draw as @ref draw, firing @p after_layer after each map layer is
-             *        drawn, in map order, with that layer's id.
-             *
-             * The seam a compositor uses to interleave game-drawn content between static
-             * layers. The renderer stays agnostic of what the callback draws.
-             */
-            draw_stats draw(const camera& cam, const rect& viewport,
-                            const std::function <void(world_layer_id done)>& after_layer);
 
         private:
             void draw_layer(const world_tile_layer& layer, const camera& cam, const rect& viewport, draw_stats& stats) const;

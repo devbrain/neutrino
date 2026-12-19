@@ -345,7 +345,7 @@ releases them in dependency order: **states → animations → sheets → textur
 | An indexed sheet in several colourways | `build_atlas(bank, indexed8)` once, `with_palette` per colourway |
 | A Tiled map | the world path; `world_renderer` builds bundles for you |
 | A procedural picture | `image_builder` (or any `image`) → `image_from_surface` in a `sprite_def` |
-| Something drawn every frame | a `texture` render target / a `render_layer`, not an atlas |
+| Something drawn every frame | a `texture` render target, not an atlas |
 
 ---
 

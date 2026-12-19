@@ -204,7 +204,8 @@ All of these were decided with the user on 2026-12-17.
   maps milestone's.
 - **S18. The camera is painter state, in its smallest cut** (painter.md §2.20):
   `video/painter/camera.hh`, `set_camera`, `with_parallax`, `world_pos` forms of
-  `draw_sprite` and `draw_picture`, and `visible_world_rect`. It closes O4.
+  `draw_sprite` and `draw_picture`, and `visible_world_bounds` (a `world_bounds`, named in
+  step 5). It closes O4.
 
 ### Migration
 
@@ -220,8 +221,8 @@ All of these were decided with the user on 2026-12-17.
 | 1. atlas owner | public `register_atlas` / `unregister_atlas`, `picture_size` |
 | 3. instances | the old `sprite_instance`, `sprite_set_handle::spawn` |
 | 4. KE and Luxor | `sprite_cache`, `sprite_set_handle`, and whatever else only they used |
-| 5. camera | `video/world/camera.hh` (moved), `sprite_batch`, `draw_layer`, `sprite_draw`; `world_compositor`, `render_layer`, `layer_view` and `texture_layer` (their `draw` takes a `sprite_batch&`, and nothing outside the engine uses them), with `test_world_compositor.cc`, `test_world_draw.cc` and the website's row for them |
-| 6. world renderer | `tileset_bundle`, `render_bundle`, `bundle_handle`, then the rest of the old layer: `sprite_def`, `sprite_def_builder`, `sprite_set`, `sprite_sheet`, `sprite_visual`, `sprite_appearance`, `sprite_animation`, `sprite_state`, `sprites_manager` with its `service_locator` slot and the tick in `application::on_update`, `resource_registry`, `atlas_loader` (Aseprite), `image_identity`, the old `draw_sprite` and `sprite_draw_params`, and their tests; `images_atlases_sprites.md` §3.5–3.9 and §4–§5, and `world_sprite_integration.md` §9 |
+| 5. camera | `video/world/camera.hh` (the camera moved to the painter, the map math internal), `sprite_batch`, `draw_layer`, `sprite_draw`; `world_compositor`, `render_layer`, `layer_view` and `texture_layer` (their `draw` takes a `sprite_batch&`, and nothing outside the engine uses them), `world_rect`, `world_renderer::parallax_rest()` and its `draw` with an after-layer callback, with `test_sprite_batch.cc`, `test_world_compositor.cc`, `test_world_draw.cc`'s cases for them and `world_sprite_integration.md` §9; the website's row waits for its rewrite |
+| 6. world renderer | `tileset_bundle`, `render_bundle`, `bundle_handle`, then the rest of the old layer: `sprite_def`, `sprite_def_builder`, `sprite_set`, `sprite_sheet`, `sprite_visual`, `sprite_appearance`, `sprite_animation`, `sprite_state`, `sprites_manager` with its `service_locator` slot and the tick in `application::on_update`, `resource_registry`, `atlas_loader` (Aseprite), `image_identity`, the old `draw_sprite` and `sprite_draw_params`, and their tests; `images_atlases_sprites.md` §3.5–3.9 and §4–§5 |
 
 After step 6, `video/sprite/` holds only the new layer.
 
