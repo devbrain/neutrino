@@ -313,6 +313,9 @@ namespace neutrino {
         }
         set_pixel_snap(m_pimpl->m_cfg.snap);
         m_pimpl->m_last_render_size = render_size();
+        // A run owes its scenes no time left from a run before it in the same process
+        // (NEUTRINO_MAIN's application runs once per SDL_AppInit).
+        m_pimpl->m_accum = 0.0f;
         service_locator::instance().set_window(get_window());
         service_locator::instance().set_gamepads(m_pimpl->m_gamepads);
         service_locator::instance().set_sound_system(m_pimpl->m_sound_system.emplace());

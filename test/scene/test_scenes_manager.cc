@@ -1351,4 +1351,32 @@ TEST_SUITE("neutrino::scene scenes_manager frames without a step") {
         CHECK(seen[0].held(key::b));
         mgr.finish();
     }
+
+    TEST_CASE("an application run again owes its scenes no time from the run before") {
+        // A step of 0.4 s. Each run has one frame of 0.25 s: neither runs a step, unless the
+        // second inherits the first one's 0.25 s.
+        application_config cfg;
+        cfg.title = "frames without a step: a second run";
+        cfg.width = 100;
+        cfg.height = 100;
+        cfg.flags = window_flags::hidden;
+        cfg.fixed.period = sim_duration{0.4f};
+        cfg.fixed.max_frame = sim_duration{1.0f};
+        std::vector <input_snapshot> first_seen;
+        std::vector <input_snapshot> second_seen;
+        neutrino::test::test_application app(cfg);
+
+        empty_manager().push_scene_sync(std::make_unique <seeing_scene>(first_seen));
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        app.iterate();
+        REQUIRE(first_seen.empty());           // no step ran
+
+        app.restart();
+        scenes_manager& mgr = empty_manager();
+        mgr.push_scene_sync(std::make_unique <seeing_scene>(second_seen));
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        app.iterate();
+        CHECK(second_seen.empty());
+        mgr.finish();
+    }
 }
