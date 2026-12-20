@@ -69,9 +69,9 @@ namespace {
     [[nodiscard]] neutrino::atlas load_pictures() {
         const neutrino::image sheet = neutrino::load_image(asset_path("arcade_platformer.png"));
         const neutrino::rect cells[] = {
-            {0, 0, 32, 32},   // walker_picture
-            {128, 0, 32, 32}, // tree_picture
-            {192, 0, 16, 16}, // spark_picture
+            {0, 0, 32, 32},     // walker_picture
+            {208, 0, 48, 48},   // tree_picture
+            {128, 112, 16, 16}, // spark_picture
         };
         return neutrino::atlas::create(
             neutrino::build_atlas(neutrino::slice_image(sheet, cells, neutrino::anchor::bottom_centre)),
@@ -170,7 +170,7 @@ namespace {
         void render_sorted() {
             std::vector <standing> list;
             for (const neutrino::render_pos& t : m_trees) {
-                list.push_back({t, tree_picture, 2.5f});
+                list.push_back({t, tree_picture, 1.5f});
             }
             for (const walker& w : m_walkers) {
                 list.push_back({w.feet, walker_picture, 2.0f});
@@ -188,7 +188,7 @@ namespace {
                 neutrino::draw_picture(w.feet, m_sheet.address(walker_picture), {.scale = 2.0f});
             }
             for (const neutrino::render_pos& t : m_trees) {
-                neutrino::draw_picture(t, m_sheet.address(tree_picture), {.scale = 2.5f});
+                neutrino::draw_picture(t, m_sheet.address(tree_picture), {.scale = 1.5f});
             }
         }
 

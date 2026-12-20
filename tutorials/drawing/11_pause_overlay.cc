@@ -56,8 +56,8 @@
 //                 popped
 //   passes_input  they get the input too; otherwise only the top scene does
 //
-// The default, hides_below | pauses_below, is a full-screen scene. Flags other than
-// passes_input must not change while the scene is on the stack.
+// The default, hides_below | pauses_below, is a full-screen scene. A scene's flags are fixed:
+// they must not change while it is on the stack.
 //
 // A frame. The engine goes through the visible scenes bottom to top. Each renders, its
 // compositor combines its layers into its picture (its canvas), and only then does the scene

@@ -89,7 +89,7 @@ namespace {
         const neutrino::image sheet = neutrino::load_image(asset_path("arcade_platformer.png"));
         const neutrino::rect standing[] = {
             {0, 0, 32, 32},     // player_picture
-            {128, 0, 32, 32},   // tree_picture
+            {208, 0, 48, 48},   // tree_picture
             {80, 112, 16, 16},  // coin_picture
         };
         // The backdrop, at the bottom left of the sheet, cut into two bands that meet: each
@@ -177,7 +177,7 @@ namespace {
             draw_ground();
             // Call order: the trees, then the coins, then the player in front.
             for (const neutrino::world_pos& tree : m_trees) {
-                neutrino::draw_picture(tree, m_pictures.standing.address(tree_picture), {.scale = 2.0f});
+                neutrino::draw_picture(tree, m_pictures.standing.address(tree_picture), {.scale = 1.5f});
             }
             for (const neutrino::world_pos& coin : m_coins) {
                 neutrino::draw_picture(coin, m_pictures.standing.address(coin_picture), {.scale = 1.8f});

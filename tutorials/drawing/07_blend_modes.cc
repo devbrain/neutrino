@@ -124,7 +124,9 @@
 //   fireflies have been.
 // - Declare m_fireflies with the default blend instead of add: within a second the fades
 //   turn the layer into black that hides the scene.
-// - Declare m_keys before m_sunset: the key bar turns orange.
+// - Declare the m_keys member before m_sunset (the members' order stacks the layers; the
+//   initialiser list's does not): the vignette darkens the ends of the key bar at once, and
+//   once key 2 brings the sunset in, the bar takes the pink of its bottom rows.
 //
 
 #include <neutrino/scene/base_scene.hh>

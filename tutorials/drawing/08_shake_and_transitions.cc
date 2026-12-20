@@ -32,7 +32,7 @@
 // Easing. A transition runs a progress p from 0 to 1, holds it, and runs it back. p follows
 // smoothstep of the time, p = 3t^2 - 2t^3, so it starts and ends gently.
 //
-// TV off. An old CRT switching off: the picture collapses to a bright line, then the line to
+// TV off. An old CRT switching off: the picture collapses to a thin line, then the line to
 // a dot. Over the first 60% of p the vertical scale goes from 1 to 0.006 (a line about two
 // units high stays), over the last 40% the horizontal scale from 1 to 0, both about the
 // centre of the screen:
