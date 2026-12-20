@@ -25,6 +25,7 @@
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/scene/builtin_transitions.hh>
 #include <neutrino/scene/scene_stack.hh>
+#include <neutrino/user_storage.hh>
 #include <neutrino/window.hh>
 
 // ---- input -------------------------------------------------------------------------------------

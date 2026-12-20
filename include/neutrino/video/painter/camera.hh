@@ -76,4 +76,29 @@ namespace neutrino {
      *         to 0, or a target too close to the limit of a float).
      */
     NEUTRINO_EXPORT [[nodiscard]] world_bounds visible_world_bounds(const camera& c);
+
+    /**
+     * @brief Where @p c shows the world point @p p: the render position a draw at @p p lands
+     *        at, `(p - target) * zoom + size / 2`.
+     *
+     * The size is the bound target's, read at the call, as visible_world_bounds() reads it:
+     * the layer being drawn in a scene's render(), the render size elsewhere. So a HUD label
+     * can follow a world object, and a game can tell whether a point is on screen.
+     *
+     * @throws std::runtime_error when @p c's zoom is not finite and positive, its target or rest
+     *         is not finite, or the result is not finite.
+     */
+    NEUTRINO_EXPORT [[nodiscard]] render_pos to_render_coords(world_pos p, const camera& c);
+
+    /**
+     * @brief The world point @p c shows at the render position @p p: the inverse of
+     *        to_render_coords(world_pos, const camera&), `(p - size / 2) / zoom + target`.
+     *
+     * With the pointer's render position (to_render_coords() of an event's point), the world
+     * point under the pointer: what a click picks. The size is read as for
+     * to_render_coords(world_pos, const camera&).
+     *
+     * @throws std::runtime_error as to_render_coords(world_pos, const camera&) does.
+     */
+    NEUTRINO_EXPORT [[nodiscard]] world_pos to_world_coords(render_pos p, const camera& c);
 }

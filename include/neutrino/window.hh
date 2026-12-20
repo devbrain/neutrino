@@ -47,6 +47,12 @@ namespace neutrino {
     ///        when the window system cannot tell.
     NEUTRINO_EXPORT [[nodiscard]] dim window_size();
 
+    /// @brief The size of the window's drawable in pixels: window_size() times the display's
+    ///        density, so larger on a high-density display. What a screenshot holds, or a
+    ///        renderer the game drives itself must fill. {0, 0}, logged, when the window
+    ///        system cannot tell.
+    NEUTRINO_EXPORT [[nodiscard]] dim window_pixel_size();
+
     /// @brief Ask for a client area of @p size, in window coordinates. A request: some window
     ///        systems apply it later (window_size() changes then), keep the window within the
     ///        desktop, or refuse it, and it does nothing while the window is fullscreen or

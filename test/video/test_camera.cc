@@ -8,6 +8,7 @@
 #include <doctest/doctest.h>
 
 #include <neutrino/video/atlas/atlas.hh>
+#include <neutrino/video/device.hh>
 #include <neutrino/video/atlas/image_atlas.hh>
 #include <neutrino/video/image/image_bank.hh>
 #include <neutrino/video/image/image_builder.hh>
@@ -336,6 +337,47 @@ TEST_SUITE("neutrino::camera") {
         const camera tiny{.zoom = 1e-40f};
         CHECK_NOTHROW(set_camera(tiny));
         CHECK_THROWS_WITH((void) visible_world_bounds(tiny), doctest::Contains("too large"));
+    }
+
+    TEST_CASE("to_render_coords and to_world_coords project through a camera, on the bound target's size") {
+        test::test_application app("camera coordinates");
+        const camera c{.target = {100.0f, 50.0f}, .zoom = 2.0f};
+        {
+            const target square;                                // 32 x 32: 8 world pixels each way
+            CHECK(to_render_coords(world_pos{100.0f, 50.0f}, c) == render_pos{16.0f, 16.0f});
+            CHECK(to_render_coords(world_pos{92.0f, 42.0f}, c) == render_pos{0.0f, 0.0f});
+            CHECK(to_render_coords(world_pos{103.5f, 44.25f}, c) == render_pos{23.0f, 4.5f});
+            CHECK(to_world_coords(render_pos{0.0f, 0.0f}, c) == world_pos{92.0f, 42.0f});
+            CHECK(to_world_coords(render_pos{23.0f, 4.5f}, c) == world_pos{103.5f, 44.25f});
+            // where a draw at the world point lands
+            const atlas pic = make_picture(1);
+            set_camera(camera{.target = c.target});
+            const world_pos p{94.0f, 45.0f};
+            const render_pos projected = to_render_coords(p, camera{.target = c.target});
+            CHECK(same_frames(drawn([&] { draw_picture(p, pic.address(0)); }),
+                              drawn([&] { draw_picture(projected, pic.address(0)); })));
+        }
+        {
+            const target wide(dim{64, 32});
+            CHECK(to_render_coords(world_pos{100.0f, 50.0f}, c) == render_pos{32.0f, 16.0f});
+            CHECK(to_world_coords(render_pos{0.0f, 0.0f}, c) == world_pos{84.0f, 42.0f});
+        }
+        // No target bound: the render size
+        const dim size = render_size();
+        CHECK(to_render_coords(c.target, c) == render_pos{size.width / 2.0f, size.height / 2.0f});
+        CHECK(to_world_coords(render_pos{size.width / 2.0f, size.height / 2.0f}, c) == c.target);
+
+        CHECK_THROWS((void) to_render_coords(world_pos{}, camera{.zoom = 0.0f}));
+        // A zoom below zero gives finite, wrong results: the camera check refuses it
+        CHECK_THROWS_WITH((void) to_render_coords(world_pos{}, camera{.zoom = -1.0f}),
+                          doctest::Contains("the zoom must be finite and positive"));
+        CHECK_THROWS_WITH((void) to_world_coords(render_pos{}, camera{.zoom = -1.0f}),
+                          doctest::Contains("the zoom must be finite and positive"));
+        CHECK_THROWS((void) to_world_coords(render_pos{}, camera{.target = {not_a_number, 0.0f}}));
+        CHECK_THROWS_WITH((void) to_render_coords(world_pos{3e38f, 0.0f}, camera{.zoom = 10.0f}),
+                          doctest::Contains("not finite"));
+        CHECK_THROWS_WITH((void) to_world_coords(render_pos{3e38f, 0.0f}, camera{.zoom = 1e-3f}),
+                          doctest::Contains("not finite"));
     }
 
     TEST_CASE("a camera whose zoom is not finite and positive, or whose positions are not finite, is refused") {

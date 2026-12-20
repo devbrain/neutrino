@@ -10,6 +10,7 @@
 #include <neutrino/application.hh>
 #include <neutrino/input/input_snapshot.hh>
 #include <neutrino/scene/scene_stack.hh>
+#include <sdlpp/core/app_metadata.hh>
 #include <sdlpp/core/error.hh>
 #include <sdlpp/input/mouse.hh>
 #include <sdlpp/video/display.hh>
@@ -34,6 +35,7 @@
 #include "video/texture/texture_record.hh"
 #include "services/application_scoped.hh"
 #include "services/service_access.hh"
+#include "user_storage_state.hh"
 
 #include <neutrino/video/device.hh>
 #include <neutrino/video/world/resource_cache.hh>
@@ -216,6 +218,7 @@ namespace neutrino {
         // clamp truly starves it.
         ENFORCE(std::isfinite(fx.max_frame.count()) && fx.max_frame.count() > 0.0f,
                 "application_config.fixed.max_frame must be finite and > 0 (got ", fx.max_frame.count(), ")");
+        detail::check_user_storage_names(m_pimpl->m_cfg.organization, m_pimpl->m_cfg.application_name);
     }
 
     application::~application() {
@@ -227,6 +230,7 @@ namespace neutrino {
             scenes_manager::release_actions();
             detail::close_application_scope();
         }
+        detail::close_user_storage();
         m_pimpl->m_resource_cache.reset();
         service_locator::instance().clear_application(*this);
     }
@@ -266,6 +270,20 @@ namespace neutrino {
     }
 
     void application::on_config(int argc, char* argv[]) {
+        // The names, as the application's metadata. SDL keeps it as global properties, which
+        // SDL_Quit forgets, so every start sets it; this runs after SDL_Init and before the
+        // window is made, which is when Wayland and X11 read it.
+        const auto tell = [](sdlpp::app_metadata_property p, const std::string& value) {
+            if (value.empty()) {
+                return;
+            }
+            if (const auto set = sdlpp::set_app_metadata_property(p, value); !set) {
+                LOG_ERROR("application metadata:", set.error());
+            }
+        };
+        tell(sdlpp::app_metadata_property::name, m_pimpl->m_cfg.application_name);
+        tell(sdlpp::app_metadata_property::creator, m_pimpl->m_cfg.organization);
+
         // argv[0] names the program. A harness may start one with no arguments at all.
         m_pimpl->m_arguments.clear();
         if (argv == nullptr) {
@@ -343,6 +361,8 @@ namespace neutrino {
         // allocated against are up either way.
         m_pimpl->m_services_published = true;
         scenes_manager::setup_actions();
+        // ready() may read the player's settings
+        detail::open_user_storage(m_pimpl->m_cfg.organization, m_pimpl->m_cfg.application_name);
         ready();
         if (auto scene = create_initial_scene()) {
             m_pimpl->m_scenes_manager.push_scene_sync(std::move(scene));
@@ -631,6 +651,8 @@ namespace neutrino {
                 LOG_ERROR("application::teardown threw during shutdown");
             }
         }
+        // After teardown(), which may save: closing commits (a failure is logged)
+        detail::close_user_storage();
         // The application-scoped objects go next, newest first, while SDL is still up: the
         // texture allocator (made early in on_ready()). The painter state went with the scenes
         // (R48). The handles the scenes held are already back. They may use the services below, never

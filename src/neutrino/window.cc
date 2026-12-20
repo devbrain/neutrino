@@ -31,6 +31,15 @@ namespace neutrino {
         return *size;
     }
 
+    dim window_pixel_size() {
+        const auto size = running_window("window_pixel_size()").get_size_in_pixels <dim>();
+        if (!size) {
+            LOG_ERROR("window_pixel_size():", size.error());
+            return dim{0, 0};
+        }
+        return *size;
+    }
+
     void set_window_size(dim size) {
         auto& w = running_window("set_window_size()");
         ENFORCE(size.width > 0 && size.height > 0, "set_window_size(): an empty size ",

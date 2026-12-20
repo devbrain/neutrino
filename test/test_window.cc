@@ -9,6 +9,7 @@
 #include <neutrino/video/image/image_builder.hh>
 #include <failsafe/logger/backend/capture_backend.hh>
 
+#include <cmath>
 #include <stdexcept>
 #include <string>
 
@@ -42,6 +43,7 @@ namespace {
 TEST_SUITE("neutrino::window") {
     TEST_CASE("every call needs a running application") {
         CHECK_THROWS_WITH_AS(static_cast <void>(neutrino::window_size()), not_running, std::runtime_error);
+        CHECK_THROWS_WITH_AS(static_cast <void>(neutrino::window_pixel_size()), not_running, std::runtime_error);
         CHECK_THROWS_WITH_AS(neutrino::set_window_size({10, 10}), not_running, std::runtime_error);
         CHECK_THROWS_WITH_AS(neutrino::set_window_title("t"), not_running, std::runtime_error);
         CHECK_THROWS_WITH_AS(neutrino::set_window_icon(solid_icon()), not_running, std::runtime_error);
@@ -54,6 +56,15 @@ TEST_SUITE("neutrino::window") {
         const auto size = neutrino::window_size();
         CHECK(size.width == 100);
         CHECK(size.height == 80);
+    }
+
+    TEST_CASE("window_pixel_size is the drawable in pixels: window_size times the display's density") {
+        neutrino::test::test_application h(shown_window());
+        const float density = SDL_GetWindowPixelDensity(neutrino::get_window().get());
+        REQUIRE(density > 0.0f);
+        const auto pixels = neutrino::window_pixel_size();
+        CHECK(pixels.width == static_cast <int>(std::lround(100 * density)));
+        CHECK(pixels.height == static_cast <int>(std::lround(80 * density)));
     }
 
     TEST_CASE("set_window_size asks for a size; window_size reports it once in effect") {

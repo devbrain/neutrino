@@ -1639,6 +1639,8 @@ struct camera {
 
 void set_camera(const camera& c);            // painter_state.hh: saved by push_state, one per scene
 [[nodiscard]] world_bounds visible_world_bounds(const camera& c);   // what the layer drawn shows
+[[nodiscard]] render_pos to_render_coords(world_pos p, const camera& c);   // where c shows p
+[[nodiscard]] world_pos to_world_coords(render_pos p, const camera& c);    // the world point at p
 
 set_camera(m_cam);
 draw_sprite(world_pos{x, y}, hero);          // through the camera, scaled by its zoom
@@ -1663,6 +1665,13 @@ WITH_STATE() { set_camera(m_cam.with_parallax(0.25f, 0.05f)); draw_mountains(); 
   a game culls with (`contains`, `intersects`). Turning it into cells is the maps
   milestone's (RM11); the world renderer's cell math is internal until then
   (`src/neutrino/video/world/map_cells.hh`).
+- **`to_render_coords(world_pos, camera)` and `to_world_coords(render_pos, camera)`** are the
+  projection and its inverse as calls (decided with the user 2026-12-20, "free, camera
+  passed"): a HUD label that follows a world object, the world point under the pointer. The
+  camera is passed, not read from the painter state, so `fixed_update()` can pick too; the
+  size is read as `visible_world_bounds` reads it, the bound layer in `render()`, the render
+  size elsewhere. Both check the camera as `visible_world_bounds` does and refuse a result
+  that is not finite.
 - **`world_pos` forms in RM2:** `draw_sprite` (both forms) and `draw_picture` at a point.
   The others (text, lines, curves, geometry, meshes) come when a game asks. Text needs a
   decision first: scaled by the zoom, or kept at its pixel size.
@@ -3386,7 +3395,10 @@ demo called either. Decided and built 2026-12-20:
   test links only the public library and reaches the window through `get_renderer()`).
 - What a game used the window for is `window.hh`: `toggle_fullscreen()` and
   `is_fullscreen()` (moved from `device.hh`), `window_size()` / `set_window_size()` (window
-  coordinates, as `application_config`), `set_window_title()` and `set_window_icon()`.
+  coordinates, as `application_config`), `set_window_title()` and `set_window_icon()`;
+  `window_pixel_size()`, the drawable in pixels, followed (the user, 2026-12-20), in place
+  of `get_renderer().get_output_size()`, which reports a bound texture's size on some
+  renderers.
   `device.hh` keeps the rendering side; it cannot take an `image`, as the video layers put
   it below `image/`.
 - The mouse pointer is `input/mouse_pointer.hh`: `set_mouse_pointer_visible()` /

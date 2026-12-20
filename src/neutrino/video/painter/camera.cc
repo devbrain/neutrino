@@ -43,6 +43,24 @@ namespace neutrino {
         return shown;
     }
 
+    render_pos to_render_coords(world_pos p, const camera& c) {
+        detail::check_camera(c);
+        const world_delta at = (p - c.target) * c.zoom + half_view(1.0f);
+        ENFORCE(std::isfinite(at.x) && std::isfinite(at.y),
+                "to_render_coords: the render position is not finite; point, target, zoom:", p.x, p.y,
+                c.target.x, c.target.y, c.zoom);
+        return render_pos{at.x, at.y};
+    }
+
+    world_pos to_world_coords(render_pos p, const camera& c) {
+        detail::check_camera(c);
+        const world_delta from_centre = world_delta{p.x, p.y} - half_view(1.0f);
+        const world_pos at{c.target.x + from_centre.x / c.zoom, c.target.y + from_centre.y / c.zoom};
+        ENFORCE(finite(at), "to_world_coords: the world point is not finite; position, target, zoom:", p.x, p.y,
+                c.target.x, c.target.y, c.zoom);
+        return at;
+    }
+
     namespace detail {
         void check_camera(const camera& c) {
             ENFORCE(std::isfinite(c.zoom) && c.zoom > 0.0f, "camera: the zoom must be finite and positive:", c.zoom);

@@ -143,7 +143,17 @@ overloads stay as conveniences that go *through* the VFS.
   locale, as Luxor's `set_locale` does today); `options.case_insensitive` per mount.
 - RAII file handles, `exists`, `stat`, `list`.
 - A writable mount for saves at the pref path, separate from read-only game data (SDL's
-  title / user storage split).
+  title / user storage split). *The saves half exists since 2026-12-20:* `user_storage.hh`,
+  SDL user storage held by the engine from `ready()` to quit and named by
+  `application_config::organization` and `application_name` (decided with the user: storage,
+  not a raw pref path; free functions; poll `user_storage_ready()`; nullopt / false and a log
+  line on failure; `commit_user_storage()`). The VFS can mount it when it comes. The two
+  names name the save folder, so the application checks they hold only ASCII letters, digits,
+  spaces, '-' and '_', with no space at either end and no name Windows reserves (the user,
+  2026-12-20, after the review found ':' refused on Windows alone). Paths are
+  `std::filesystem::path`; UTF-8 text becomes one through utf8cpp, which comes with failsafe
+  (`path(utf8::utf8to16(text))`): the user turned down MSVC's `/utf-8` and a UTF-8 code-page
+  manifest as too intrusive.
 
 ### 5.3 Data locator
 

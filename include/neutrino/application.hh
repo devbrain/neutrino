@@ -89,6 +89,17 @@ namespace neutrino {
         /// default textures are rebuilt by their producers and restorers, and one without is
         /// lost, which ends the application.
         texture_loss_policy texture_loss = texture_loss_policy::producers;
+        /// Who makes the game ("Example Games"), and the game's name ("Sky Duel"): they name
+        /// the player's own files (user_storage.hh), and are told to the system as the
+        /// application's creator and name (the app's name in the desktop's audio mixer,
+        /// for one). Set both or neither: without them the game has no user storage.
+        /// As they name the save folder, each holds only ASCII letters, digits, spaces, '-'
+        /// and '_', does not start or end with a space, and is not a name Windows reserves
+        /// (CON, NUL, COM1, ...); the constructor checks it (ENFORCE). Never change them once
+        /// the game is out: the saves stay in the folder the old names gave.
+        std::string organization;
+        /// See @ref organization.
+        std::string application_name;
     };
 
     /// @brief Base class for a Neutrino game: owns the window, renderer, main
@@ -175,13 +186,16 @@ namespace neutrino {
             virtual void teardown() {}
             /// @brief Raw SDL event hook, called after input/gamepad bookkeeping and
             /// render-space resize delivery. Default: dispatch scene transitions and
-            /// events to the scene stack, containing scene exceptions. Override to
-            /// replace scene dispatch; explicitly call application::event(e) to retain it.
+            /// events to the scene stack. A scene that throws there (in handle_event(), or in
+            /// a scene change applied here) ends the application (R57): the exception is
+            /// logged and leaves through the entry point. Override to replace scene
+            /// dispatch; explicitly call application::event(e) to retain it.
             /// Ignored scene-transition requests are reclaimed at shutdown. Exceptions
             /// from overrides propagate to the application entry point.
             virtual void event(const neutrino::event& e);
             /// @brief Render-space size change, deduplicated by the final event wrapper.
-            /// Default: notify the active scene, containing scene exceptions. Override
+            /// Default: notify the active scene. A scene that throws in on_resize() ends the
+            /// application (R57): logged, then it leaves through the entry point. Override
             /// to replace that delivery; call the base implementation to retain it.
             /// Scene activation delivers its initial size separately. A custom application
             /// can query render_size() in ready() for its initial size. Exceptions from
