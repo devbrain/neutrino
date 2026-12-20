@@ -62,14 +62,14 @@ namespace neutrino {
     ///        calls.
     NEUTRINO_EXPORT void set_draw_color(const color& c);
     /// @brief Read the current scene's draw colour.
-    NEUTRINO_EXPORT [[nodiscard]] color get_draw_color();
+    [[nodiscard]] NEUTRINO_EXPORT color get_draw_color();
 
     /// @brief Set the blend mode applied to the current scene's subsequent draws, textures
     ///        included (R49; defaults to @c blend). A value outside the enum is counted as a
     ///        draw failure and leaves the mode as it was.
     NEUTRINO_EXPORT void set_draw_blend_mode(blend_mode mode = blend_mode::blend);
     /// @brief Read the current scene's draw blend mode.
-    NEUTRINO_EXPORT [[nodiscard]] blend_mode get_draw_blend_mode();
+    [[nodiscard]] NEUTRINO_EXPORT blend_mode get_draw_blend_mode();
 
     /// @brief Set the current scene's line style (solid, dashed or dotted, with its lengths),
     ///        used by its subsequent draw_line(), draw_line_thick(), draw_arrow(), draw_cross()
@@ -78,7 +78,7 @@ namespace neutrino {
     ///         so every pattern ends; the lengths it does not use are not read.
     NEUTRINO_EXPORT void set_line_style(const line_style& style);
     /// @brief Read the current scene's line style.
-    NEUTRINO_EXPORT [[nodiscard]] line_style get_line_style();
+    [[nodiscard]] NEUTRINO_EXPORT line_style get_line_style();
 
     /// @brief Set the camera the current scene's subsequent draws at a world_pos go through
     ///        (painter.md §2.20). Read it back with get_painter_state(); push_state() saves it,
@@ -90,13 +90,13 @@ namespace neutrino {
     class NEUTRINO_EXPORT painter_state_scope;
 
     /// @brief push_state() now; pop_state() when the returned scope ends.
-    NEUTRINO_EXPORT [[nodiscard]] painter_state_scope scoped_state();
+    [[nodiscard]] NEUTRINO_EXPORT painter_state_scope scoped_state();
     /// @brief push_state(@p s) now; pop_state() when the returned scope ends. @throws as
     ///        push_state(@p s).
-    NEUTRINO_EXPORT [[nodiscard]] painter_state_scope scoped_state(const painter_state& s);
+    [[nodiscard]] NEUTRINO_EXPORT painter_state_scope scoped_state(const painter_state& s);
 
     /// @brief A copy of the current state: inspect it, or change it and pass it to push_state().
-    NEUTRINO_EXPORT [[nodiscard]] painter_state get_painter_state();
+    [[nodiscard]] NEUTRINO_EXPORT painter_state get_painter_state();
     /// @brief Save the current state; the state itself does not change. The common case: save,
     ///        change a field or two, draw, restore.
     NEUTRINO_EXPORT void push_state();

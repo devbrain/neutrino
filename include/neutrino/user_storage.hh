@@ -61,47 +61,47 @@
 
 namespace neutrino {
     /// @brief Can the game read and write its files now?
-    NEUTRINO_EXPORT [[nodiscard]] bool user_storage_ready();
+    [[nodiscard]] NEUTRINO_EXPORT bool user_storage_ready();
 
     /// @brief The bytes of the file at @p path; nullopt when there is none, or (logged) when it
     ///        cannot be read.
-    NEUTRINO_EXPORT [[nodiscard]] std::optional <std::vector <std::uint8_t>>
+    [[nodiscard]] NEUTRINO_EXPORT std::optional <std::vector <std::uint8_t>>
     read_user_file(const std::filesystem::path& path);
 
     /// @brief The file at @p path as text, its bytes unchanged (UTF-8 by convention); nullopt
     ///        when there is none, or (logged) when it cannot be read.
-    NEUTRINO_EXPORT [[nodiscard]] std::optional <std::string> read_user_text(const std::filesystem::path& path);
+    [[nodiscard]] NEUTRINO_EXPORT std::optional <std::string> read_user_text(const std::filesystem::path& path);
 
     /// @brief Write @p bytes as the file at @p path, replacing it, and make the folders on the
     ///        way. False, logged, when it fails.
-    NEUTRINO_EXPORT [[nodiscard]] bool write_user_file(const std::filesystem::path& path,
+    [[nodiscard]] NEUTRINO_EXPORT bool write_user_file(const std::filesystem::path& path,
                                                        std::span <const std::uint8_t> bytes);
 
     /// @brief Write @p text as the file at @p path, replacing it, and make the folders on the
     ///        way. False, logged, when it fails.
-    NEUTRINO_EXPORT [[nodiscard]] bool write_user_text(const std::filesystem::path& path, std::string_view text);
+    [[nodiscard]] NEUTRINO_EXPORT bool write_user_text(const std::filesystem::path& path, std::string_view text);
 
     /// @brief Is there a file or a folder at @p path?
-    NEUTRINO_EXPORT [[nodiscard]] bool user_file_exists(const std::filesystem::path& path);
+    [[nodiscard]] NEUTRINO_EXPORT bool user_file_exists(const std::filesystem::path& path);
 
     /// @brief The names of the files and folders in @p directory, the storage's top by default,
     ///        in no particular order. Empty when the folder is missing, or (logged) when it
     ///        cannot be read.
-    NEUTRINO_EXPORT [[nodiscard]] std::vector <std::filesystem::path>
+    [[nodiscard]] NEUTRINO_EXPORT std::vector <std::filesystem::path>
     list_user_files(const std::filesystem::path& directory = {});
 
     /// @brief Remove the file, or the empty folder, at @p path; nothing there is done already.
     ///        False, logged, when it fails.
-    NEUTRINO_EXPORT [[nodiscard]] bool remove_user_file(const std::filesystem::path& path);
+    [[nodiscard]] NEUTRINO_EXPORT bool remove_user_file(const std::filesystem::path& path);
 
     /// @brief Rename (move) the file or folder at @p from to @p to, making the folders on the
     ///        way to it. False, logged, when there is nothing at @p from or it fails.
-    NEUTRINO_EXPORT [[nodiscard]] bool rename_user_file(const std::filesystem::path& from,
+    [[nodiscard]] NEUTRINO_EXPORT bool rename_user_file(const std::filesystem::path& from,
                                                         const std::filesystem::path& to);
 
     /// @brief Commit what was written: close the storage, which makes the platform keep the
     ///        writes, and open it again. user_storage_ready() may be false for a while after,
     ///        where opening takes time. False, logged, when closing or opening fails; the
     ///        storage stays closed when opening fails.
-    NEUTRINO_EXPORT [[nodiscard]] bool commit_user_storage();
+    [[nodiscard]] NEUTRINO_EXPORT bool commit_user_storage();
 }

@@ -38,7 +38,7 @@ namespace neutrino {
     NEUTRINO_EXPORT void set_mouse_pointer_visible(bool visible);
 
     /// @brief Is the pointer shown? Hiding it is the game's choice: true until it asks.
-    NEUTRINO_EXPORT [[nodiscard]] bool is_mouse_pointer_visible();
+    [[nodiscard]] NEUTRINO_EXPORT bool is_mouse_pointer_visible();
 
     /// @brief Point with @p picture, its pixel at @p hotspot over the mouse position: anchor's
     ///        fractions of its size or its pixels, as quad_params::pivot. A hotspot outside the

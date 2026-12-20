@@ -39,19 +39,19 @@ namespace neutrino {
     /// @brief Is the window fullscreen? The window system's answer, now: after toggle_fullscreen()
     /// it changes once the toggle is applied and, on asynchronous window systems, once the switch
     /// completes. Main thread. ENFORCE: an application runs.
-    NEUTRINO_EXPORT [[nodiscard]] bool is_fullscreen();
+    [[nodiscard]] NEUTRINO_EXPORT bool is_fullscreen();
 
     /// @brief The size of the window's client area in window coordinates, the unit of
     ///        application_config::width and height. On a high-density display the drawable has
     ///        more pixels than this; render_size() is what scenes draw in. {0, 0}, logged,
     ///        when the window system cannot tell.
-    NEUTRINO_EXPORT [[nodiscard]] dim window_size();
+    [[nodiscard]] NEUTRINO_EXPORT dim window_size();
 
     /// @brief The size of the window's drawable in pixels: window_size() times the display's
     ///        density, so larger on a high-density display. What a screenshot holds, or a
     ///        renderer the game drives itself must fill. {0, 0}, logged, when the window
     ///        system cannot tell.
-    NEUTRINO_EXPORT [[nodiscard]] dim window_pixel_size();
+    [[nodiscard]] NEUTRINO_EXPORT dim window_pixel_size();
 
     /// @brief Ask for a client area of @p size, in window coordinates. A request: some window
     ///        systems apply it later (window_size() changes then), keep the window within the

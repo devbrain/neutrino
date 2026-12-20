@@ -41,7 +41,7 @@ namespace neutrino {
 
     /// @brief push_layer(@p lid) now; pop_layer() when the returned scope ends, also on an
     ///        exception. ENFORCE: as push_layer().
-    NEUTRINO_EXPORT [[nodiscard]] layer_scope scoped_layer(layer_id lid);
+    [[nodiscard]] NEUTRINO_EXPORT layer_scope scoped_layer(layer_id lid);
 
     /**
      * @brief Ends a scoped_layer() push when it is destroyed.
@@ -86,7 +86,7 @@ namespace neutrino {
      * One answer for the whole frame. Always false for an every-frame layer, which keeps
      * nothing. ENFORCE: a scene with layers is being rendered, and @p lid is one of them.
      */
-    NEUTRINO_EXPORT [[nodiscard]] bool needs_redraw(layer_id lid);
+    [[nodiscard]] NEUTRINO_EXPORT bool needs_redraw(layer_id lid);
 }
 
 /**

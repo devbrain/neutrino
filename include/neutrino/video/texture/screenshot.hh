@@ -25,5 +25,5 @@ namespace neutrino {
      * ENFORCE: a running application; not inside a scene's render() or compositor (frames
      * do not nest); no texture bound (compose(), bind()).
      */
-    NEUTRINO_EXPORT [[nodiscard]] image screenshot();
+    [[nodiscard]] NEUTRINO_EXPORT image screenshot();
 }

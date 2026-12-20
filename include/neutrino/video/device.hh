@@ -21,13 +21,13 @@ namespace neutrino {
 
     /// @brief The active application's renderer, the target every draw call issues to.
     ///        Escape hatch: see the note on @ref renderer.
-    NEUTRINO_EXPORT [[nodiscard]] renderer& get_renderer();
+    [[nodiscard]] NEUTRINO_EXPORT renderer& get_renderer();
 
     /// @brief The size of the coordinate space scenes draw in: the logical size
     /// when logical presentation is active, otherwise the drawable's pixel size.
     /// This is what a scene's viewport and camera should use. Derived from the
     /// renderer state every call — never cached, so it cannot drift.
-    NEUTRINO_EXPORT [[nodiscard]] dim render_size();
+    [[nodiscard]] NEUTRINO_EXPORT dim render_size();
 
     /// @brief How float render-space coordinates reach SDL. SDL3 draws in floats, so by default
     /// fractions pass straight through: under a scaled presentation they land on distinct physical
@@ -43,12 +43,12 @@ namespace neutrino {
     /// @c application_config::snap at startup; it may be changed at any time.
     NEUTRINO_EXPORT void set_pixel_snap(pixel_snap mode) noexcept;
     /// @brief The snapping policy currently applied by draw calls.
-    NEUTRINO_EXPORT [[nodiscard]] pixel_snap get_pixel_snap() noexcept;
+    [[nodiscard]] NEUTRINO_EXPORT pixel_snap get_pixel_snap() noexcept;
 
     /// @brief Total draw calls that SDL rejected since startup, plus the painter's render targets
     ///        that could not be made (monotonic). Tests and tools take the difference across a
     ///        span of draws; 0 new failures means everything was submitted.
-    NEUTRINO_EXPORT [[nodiscard]] std::uint64_t draw_failure_count() noexcept;
+    [[nodiscard]] NEUTRINO_EXPORT std::uint64_t draw_failure_count() noexcept;
 
     /// @brief Destroy every texture the texture allocator has pooled for reuse (painter.md §2.14);
     ///        the render targets in use are untouched. Main thread only. ENFORCE: the application
@@ -58,10 +58,10 @@ namespace neutrino {
     /// @brief Map a window point (as delivered in mouse/touch events) into render
     /// coordinates. One call accounts for BOTH the HiDPI scale AND logical-
     /// presentation letterboxing, so all input coordinates must go through it.
-    NEUTRINO_EXPORT [[nodiscard]] fpoint to_render_coords(fpoint window_pt);
+    [[nodiscard]] NEUTRINO_EXPORT fpoint to_render_coords(fpoint window_pt);
 
     /// @brief Inverse of to_render_coords(): map a render point back to a window point.
-    NEUTRINO_EXPORT [[nodiscard]] fpoint to_window_coords(fpoint render_pt);
+    [[nodiscard]] NEUTRINO_EXPORT fpoint to_window_coords(fpoint render_pt);
 
     // The same mapping in the strong spaces of <neutrino/coordinates.hh>. The two spaces differ by
     // the HiDPI scale and the letterbox offset, so passing one where the other belongs is silently

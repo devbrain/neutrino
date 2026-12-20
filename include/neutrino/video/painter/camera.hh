@@ -75,7 +75,7 @@ namespace neutrino {
      *         is not finite, or the area it shows is too large to be finite (a zoom too close
      *         to 0, or a target too close to the limit of a float).
      */
-    NEUTRINO_EXPORT [[nodiscard]] world_bounds visible_world_bounds(const camera& c);
+    [[nodiscard]] NEUTRINO_EXPORT world_bounds visible_world_bounds(const camera& c);
 
     /**
      * @brief Where @p c shows the world point @p p: the render position a draw at @p p lands
@@ -88,7 +88,7 @@ namespace neutrino {
      * @throws std::runtime_error when @p c's zoom is not finite and positive, its target or rest
      *         is not finite, or the result is not finite.
      */
-    NEUTRINO_EXPORT [[nodiscard]] render_pos to_render_coords(world_pos p, const camera& c);
+    [[nodiscard]] NEUTRINO_EXPORT render_pos to_render_coords(world_pos p, const camera& c);
 
     /**
      * @brief The world point @p c shows at the render position @p p: the inverse of
@@ -100,5 +100,5 @@ namespace neutrino {
      *
      * @throws std::runtime_error as to_render_coords(world_pos, const camera&) does.
      */
-    NEUTRINO_EXPORT [[nodiscard]] world_pos to_world_coords(render_pos p, const camera& c);
+    [[nodiscard]] NEUTRINO_EXPORT world_pos to_world_coords(render_pos p, const camera& c);
 }

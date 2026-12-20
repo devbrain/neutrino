@@ -47,7 +47,7 @@ namespace neutrino::detail {
      * that may be persisted or shared across builds. This is a byte digest, not
      * the scalar @ref hash_value finalizer, and the two do not agree.
      */
-    NEUTRINO_EXPORT [[nodiscard]] std::uint64_t hash_bytes(const void* data, std::size_t length) noexcept;
+    [[nodiscard]] NEUTRINO_EXPORT std::uint64_t hash_bytes(const void* data, std::size_t length) noexcept;
 
     /**
      * @brief Content hash of a typed span, hashed over its object bytes.

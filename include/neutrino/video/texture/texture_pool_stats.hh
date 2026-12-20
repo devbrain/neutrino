@@ -21,5 +21,5 @@ namespace neutrino {
 
     /// @brief The texture allocator's counts now (painter.md §2.14). ENFORCE: the application is
     ///        ready.
-    NEUTRINO_EXPORT [[nodiscard]] pool_stats texture_pool_stats();
+    [[nodiscard]] NEUTRINO_EXPORT pool_stats texture_pool_stats();
 }
