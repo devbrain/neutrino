@@ -242,11 +242,8 @@ namespace neutrino {
         void draw_line_thick(world_pos a, world_pos b, float w, const color& c) {
             check_positive(w, "draw_line_thick: the width");
             const float z = zoom();
-            line_params p;
-            p.width = w;
-            p.ends = line_end::round;
             const world_pos points[] = {a, b};
-            world_polyline(points, p, closed::no, z, c, at_zoom(drawing::painter().line, z));
+            world_polyline(points, round_stroke(w), closed::no, z, c, at_zoom(drawing::painter().line, z));
         }
 
         void draw_line_dashed(world_pos a, world_pos b, float dash, float gap) {
@@ -285,14 +282,27 @@ namespace neutrino {
             check_positive(thickness, "draw_arrow: the thickness");
             const float z = zoom();
             const line_style style = at_zoom(drawing::painter().line, z);
+            if (const float w = width_at(thickness, z); w > 1.0f) {
+                // Wide strokes through the end pixels' centres, as draw_line_thick's.
+                const render_pos f = centre(from, z);
+                const render_pos t = centre(to, z);
+                std::vector <render_pos> stroke{f, t};
+                through_centres(stroke, round_stroke(w), closed::no, z, c, style);
+                if (const auto head = arrow_head(f, t, head_size * z, head_angle)) {
+                    for (const render_pos& end : *head) {
+                        stroke = {t, end};
+                        through_centres(stroke, round_stroke(w), closed::no, z, c, style);
+                    }
+                }
+                return;
+            }
             if (!target_draws()) {
                 return;
             }
             const bool snap = snapping();
             const render_pos f = snap_pos(named(from, z), snap);
             const render_pos t = snap_pos(named(to, z), snap);
-            DRAW_CHECK(paint(c, style).draw_arrow(f.x, f.y, t.x, t.y, head_size * z, head_angle,
-                                                  width_at(thickness, z)));
+            DRAW_CHECK(paint(c, style).draw_arrow(f.x, f.y, t.x, t.y, head_size * z, head_angle, 1.0f));
         }
 
         void draw_cross(world_pos centre_at, float size, float thickness) {
@@ -304,11 +314,21 @@ namespace neutrino {
             check_positive(thickness, "draw_cross: the thickness");
             const float z = zoom();
             const line_style style = at_zoom(drawing::painter().line, z);
+            if (const float w = width_at(thickness, z); w > 1.0f) {
+                // Wide diagonals through the centre pixel's centre, as draw_arrow's strokes.
+                const render_pos m = centre(centre_at, z);
+                const float h = size * z / 2.0f;
+                std::vector <render_pos> stroke{{m.x - h, m.y - h}, {m.x + h, m.y + h}};
+                through_centres(stroke, round_stroke(w), closed::no, z, c, style);
+                stroke = {{m.x - h, m.y + h}, {m.x + h, m.y - h}};
+                through_centres(stroke, round_stroke(w), closed::no, z, c, style);
+                return;
+            }
             if (!target_draws()) {
                 return;
             }
             const render_pos m = snap_pos(named(centre_at, z), snapping());
-            DRAW_CHECK(paint(c, style).draw_cross(m.x, m.y, size * z, width_at(thickness, z)));
+            DRAW_CHECK(paint(c, style).draw_cross(m.x, m.y, size * z, 1.0f));
         }
 
         void draw_rect(const world_bounds& b) {

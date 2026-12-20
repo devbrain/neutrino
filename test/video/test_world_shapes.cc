@@ -187,7 +187,7 @@ TEST_SUITE("neutrino::world shapes") {
         CHECK(lit(same, 11, 11));
     }
 
-    TEST_CASE("the zoom scales the circles' radii, the arrow's head and the cross's size") {
+    TEST_CASE("the zoom scales the circles' radii, the arrow's head and stroke, and the cross's size") {
         test::test_application app("world shapes curves");
         set_draw_color(ink);
         // A circle of radius 5 about (7, 7): at zoom 1, 11 pixels across; at zoom 2, 22.
@@ -221,6 +221,37 @@ TEST_SUITE("neutrino::world shapes") {
         set_camera(at_origin(1.0f));
         const image cross_one = drawn([] { draw_cross(world_pos{7, 7}, 5); });
         CHECK(lit_count(cross) > 3 * lit_count(cross_one));
+
+        // An arrow's head and stroke too: from (2, 7) to (12, 7), its head 4 long at 30 degrees,
+        // spreads 4 · sin 30° = 2 each side of the shaft at zoom 1, twice that at zoom 2, and
+        // its one-pixel stroke is two pixels thick there.
+        const auto rows_lit = [](const image& frame) {
+            int n = 0;
+            for (int y = 0; y < side; ++y) {
+                bool any = false;
+                for (int x = 0; x < side; ++x) {
+                    any = any || lit(frame, x, y);
+                }
+                n += any ? 1 : 0;
+            }
+            return n;
+        };
+        const auto down = [](const image& frame, int x) {
+            int n = 0;
+            for (int y = 0; y < side; ++y) {
+                n += lit(frame, x, y) ? 1 : 0;
+            }
+            return n;
+        };
+        const image arrow_one = drawn([] { draw_arrow(world_pos{2, 7}, world_pos{12, 7}, 4, 30); });
+        set_camera(at_origin(2.0f));
+        const image arrow_two = drawn([] { draw_arrow(world_pos{2, 7}, world_pos{12, 7}, 4, 30); });
+        CHECK(rows_lit(arrow_one) == 5);
+        // Twice the rows at zoom 2: 10, or 9 where the software renderer cuts the round ends'
+        // fractional corners to whole pixels (painter.md §2.17).
+        CHECK(rows_lit(arrow_two) >= 2 * rows_lit(arrow_one) - 1);
+        CHECK(down(arrow_one, 4) == 1);                           // the shaft, far from the head
+        CHECK(down(arrow_two, 8) == 2);
     }
 
     TEST_CASE("past zoom 1 a pattern keeps its lengths in world pixels") {

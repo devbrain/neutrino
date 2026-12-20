@@ -78,10 +78,7 @@ namespace neutrino {
 
         // A wide line with round ends (painter.md §2.17), in the scene's line style.
         void draw_line_thick(render_pos a, render_pos b, float w, const sdlpp::color& c) {
-            line_params p;
-            p.width = w;
-            p.ends = line_end::round;
-            drawing::draw_thick_line(a, b, p, c);
+            drawing::draw_thick_line(a, b, round_stroke(w), c);
         }
 
         void draw_line_dashed(render_pos a, render_pos b, float dash, float gap) {
@@ -116,8 +113,20 @@ namespace neutrino {
             draw_arrow(from, to, head_size, head_angle, thickness, painter().draw_color);
         }
 
+        // Thicker than a pixel, the shaft and the two sides of the head are wide lines with round
+        // ends, as draw_line_thick draws (painter.md §2.17); one pixel thick, sdlpp's lines.
         void draw_arrow(render_pos from, render_pos to, float head_size, float head_angle, float thickness,
                         const sdlpp::color& c) {
+            if (thickness > 1.0f) {
+                const line_params p = round_stroke(thickness);
+                drawing::draw_thick_line(from, to, p, c);
+                if (const auto head = drawing::arrow_head(from, to, head_size, head_angle)) {
+                    for (const render_pos& end : *head) {
+                        drawing::draw_thick_line(to, end, p, c);
+                    }
+                }
+                return;
+            }
             if (!target_draws()) {
                 return;
             }
@@ -132,7 +141,15 @@ namespace neutrino {
             draw_cross(centre, size, thickness, painter().draw_color);
         }
 
+        // Thicker than a pixel, the diagonals are wide lines with round ends, as draw_arrow's.
         void draw_cross(render_pos centre, float size, float thickness, const sdlpp::color& c) {
+            if (thickness > 1.0f) {
+                const line_params p = round_stroke(thickness);
+                const float h = size / 2.0f;
+                drawing::draw_thick_line({centre.x - h, centre.y - h}, {centre.x + h, centre.y + h}, p, c);
+                drawing::draw_thick_line({centre.x - h, centre.y + h}, {centre.x + h, centre.y - h}, p, c);
+                return;
+            }
             if (!target_draws()) {
                 return;
             }

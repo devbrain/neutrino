@@ -13,6 +13,8 @@
 #include <neutrino/video/painter/draw_lines.hh>
 #include <sdlpp/video/vertex.hh>
 
+#include <array>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -59,6 +61,21 @@ namespace neutrino::detail::drawing {
     // draw_line(a, b, p) in @p c where @p p has no gradient: draw_line_thick's forms that are
     // given a colour (draw_lines.cc).
     void draw_thick_line(render_pos a, render_pos b, const line_params& p, const color& c);
+
+    // A stroke @p width pixels wide with round ends: draw_line_thick's, and draw_arrow's and
+    // draw_cross's thicker than a pixel.
+    [[nodiscard]] inline line_params round_stroke(float width) noexcept {
+        line_params p;
+        p.width = width;
+        p.ends = line_end::round;
+        return p;
+    }
+
+    // The two ends of an arrow's head at @p to, coming from @p from: @p head_size long, each
+    // @p head_angle degrees off the shaft, where the one-pixel arrow (sdlpp's) puts them. None
+    // when the arrow has no length or no head (draw_lines.cc).
+    [[nodiscard]] std::optional <std::array <render_pos, 2>> arrow_head(render_pos from, render_pos to, float head_size,
+                                                                       float head_angle);
 
     // How a polyline's points are given: the pixels they name, whose centres it runs through
     // (draw_polyline()), or the render points it runs through, placed already (the world_pos

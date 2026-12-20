@@ -8,6 +8,7 @@
 #include <failsafe/enforce.hh>
 
 #include <cmath>
+#include <numbers>
 #include <vector>
 
 #include "video/painter/draw_common.hh"
@@ -178,6 +179,26 @@ namespace neutrino {
             void draw_thick_line(render_pos a, render_pos b, const line_params& p, const color& c) {
                 const render_pos points[] = {a, b};
                 draw_lines(points, p, closed::no, c, painter().line);
+            }
+
+            std::optional <std::array <render_pos, 2>> arrow_head(render_pos from, render_pos to, float head_size,
+                                                                  float head_angle) {
+                const float dx = to.x - from.x;
+                const float dy = to.y - from.y;
+                const float length = std::sqrt(dx * dx + dy * dy);
+                if (!(length > 0.0f) || !(head_size > 0.0f)) {
+                    return std::nullopt;
+                }
+                const float ux = dx / length;
+                const float uy = dy / length;
+                const float rad = head_angle * std::numbers::pi_v <float> / 180.0f;
+                const float cos_a = std::cos(rad);
+                const float sin_a = std::sin(rad);
+                // The shaft's direction turned back, and head_angle to either side.
+                const render_pos one{-ux * cos_a + uy * sin_a, -ux * sin_a - uy * cos_a};
+                const render_pos other{-ux * cos_a - uy * sin_a, ux * sin_a - uy * cos_a};
+                return std::array <render_pos, 2>{render_pos{to.x + head_size * one.x, to.y + head_size * one.y},
+                                                  render_pos{to.x + head_size * other.x, to.y + head_size * other.y}};
             }
 
             void draw_polyline_with(std::span <const render_pos> points, const line_params& p, closed shape,

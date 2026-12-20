@@ -1167,6 +1167,12 @@ void fill_polygon(std::span<const render_pos> points, const color& c);          
   slightly; a width that is not positive and finite fails ENFORCE, where it was a counted
   draw failure, and equal points draw nothing, as for every wide line. One-pixel lines,
   anti-aliased lines and circles keep sdlpp's pixel-exact drawing.
+- The strokes of `draw_arrow` and `draw_cross` thicker than a pixel are drawn the same way
+  (since 2026-12-20): the shaft, each side of the head and each diagonal a wide line with
+  round ends, as wide as the thickness. They went through sdlpp's round brush, whose widths
+  came out odd (2·round(t/2)+1: 3 pixels for a thickness of 2). One pixel thick, they keep
+  sdlpp's lines. The world forms' wide strokes run through the end world pixels' centres,
+  as `draw_line_thick`'s.
 - On the software renderer (below) a line's fractional vertices are cut to whole pixels:
   gradient bands, round ends and corners and diagonal edges land up to a pixel up and left.
   The renderer's rectangle shortcut never applies to a line or a fill: no two of their

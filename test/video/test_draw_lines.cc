@@ -337,6 +337,36 @@ TEST_SUITE("neutrino::video::draw_lines") {
         CHECK(same_frames(drawn([] { draw_line_thick(point{4, 10}, point{20, 14}, 5.0f, colors::red); }), wide));
     }
 
+    TEST_CASE("draw_arrow and draw_cross thicker than a pixel stroke as draw_line_thick does") {
+        test::test_application app("lines thick arrow and cross");
+        set_draw_color(colors::red);
+        for (const float w : {2.0f, 3.0f, 4.0f}) {
+            CAPTURE(w);
+            // Far from the head, the shaft is the wide line itself: w rows across.
+            const image arrow = drawn([&] { draw_arrow(render_pos{2, 14}, render_pos{28, 14}, 6.0f, 30.0f, w); });
+            const image shaft = drawn([&] { draw_line_thick(render_pos{2, 14}, render_pos{28, 14}, w); });
+            int across = 0;
+            for (int y = 0; y < target_size; ++y) {
+                CAPTURE(y);
+                CHECK(lit(arrow, 10, y) == lit(shaft, 10, y));
+                across += lit(arrow, 10, y) ? 1 : 0;
+            }
+            CHECK(across == static_cast <int>(w));
+            // The head's sides end 6 · sin 30° = 3 rows above and below the shaft, past its width.
+            CHECK(lit(arrow, 23, 11));
+            CHECK(lit(arrow, 23, 17));
+            CHECK_FALSE(lit(shaft, 23, 11));
+            CHECK_FALSE(lit(shaft, 23, 17));
+            // A cross is its two diagonals.
+            const image cross = drawn([&] { draw_cross(render_pos{16, 16}, 10.0f, w); });
+            const image diagonals = drawn([&] {
+                draw_line_thick(render_pos{11, 11}, render_pos{21, 21}, w);
+                draw_line_thick(render_pos{11, 21}, render_pos{21, 11}, w);
+            });
+            CHECK(same_frames(cross, diagonals));
+        }
+    }
+
     TEST_CASE("points: repeats count once, fewer than two draw nothing, a closed line has no ends") {
         test::test_application app("lines points");
         set_draw_color(colors::white);
