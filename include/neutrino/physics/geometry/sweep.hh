@@ -328,12 +328,13 @@ namespace neutrino::physics {
             return std::nullopt; // Point is outside
         }
 
-        const double dx = d.x(), dy = d.y();
-        const double xx = x.x(), xy = x.y();
+        const double dx = static_cast<double>(d.x()), dy = static_cast<double>(d.y());
+        const double xx = static_cast<double>(x.x()), xy = static_cast<double>(x.y());
         const double dd = dx * dx + dy * dy;
         const double cross_xd = xx * dy - xy * dx;
         const double dist_sq = (cross_xd * cross_xd) / dd; // perpendicular distance^2 to the centre
-        const double rr = static_cast<double>(circ.radius) * circ.radius;
+        const double r = static_cast<double>(circ.radius);
+        const double rr = r * r;
 
         // Compare perpendicular distance to the radius in squared-distance units with a
         // scale-aware tolerance, so a true tangent (dist_sq == rr) survives float rounding
