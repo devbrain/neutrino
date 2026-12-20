@@ -27,6 +27,7 @@
  * are not in it.
  */
 
+#include <concepts>
 #include <string_view>
 
 #include <neutrino/geometry_types.hh>
@@ -45,6 +46,24 @@ namespace neutrino {
      */
     NEUTRINO_EXPORT rect draw_text(const point& position, std::string_view text, font_id font,
                                    const text_params& params = {});
+
+    namespace detail {
+        NEUTRINO_EXPORT rect draw_text(world_pos position, std::string_view text, font_id font,
+                                       const text_params& params);
+    }
+
+    /**
+     * @brief Draw @p text held by the world position @p position, through the current scene's
+     *        camera (painter.md §2.20): at the render pixel the camera puts it on, at the
+     *        font's own size whatever the zoom, so a label on a world object stays readable.
+     * @return The layout box, in render pixels.
+     * @throws as draw_text(const point&, std::string_view, font_id, const text_params&), and
+     *         when the scene has set no camera (set_camera()).
+     */
+    template<std::same_as <world_pos> P>
+    rect draw_text(P position, std::string_view text, font_id font, const text_params& params = {}) {
+        return detail::draw_text(position, text, font, params);
+    }
 
     /**
      * @brief Draw @p text wrapped to @p box's width, from its top-left, each line aligned

@@ -37,12 +37,21 @@ namespace neutrino::detail::drawing {
 
     sdlpp::renderer& paint(const sdlpp::color& c, reads_line line) {
         const painter_state& s = painter();
+        if (line == reads_line::yes) {
+            return paint(c, s.line);
+        }
         auto& r = get_renderer();
         DRAW_CHECK(r.set_draw_color(c));
         DRAW_CHECK(r.set_draw_blend_mode(to_sdl_blend(s.blend)));
-        if (line == reads_line::yes) {
-            DRAW_CHECK(r.set_line_style(to_sdl_line(s.line)));
-        }
+        return r;
+    }
+
+    sdlpp::renderer& paint(const sdlpp::color& c, const line_style& line) {
+        const painter_state& s = painter();
+        auto& r = get_renderer();
+        DRAW_CHECK(r.set_draw_color(c));
+        DRAW_CHECK(r.set_draw_blend_mode(to_sdl_blend(s.blend)));
+        DRAW_CHECK(r.set_line_style(to_sdl_line(line)));
         return r;
     }
 

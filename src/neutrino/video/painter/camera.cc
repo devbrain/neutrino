@@ -78,10 +78,22 @@ namespace neutrino {
             return at;
         }
 
-        camera_projection through_camera(world_pos p) {
+        const camera& current_camera() {
             const painter_state& state = drawing::painter();
             ENFORCE(state.camera.has_value(), "a draw at a world_pos needs a camera: set_camera() first");
-            const camera& c = *state.camera;
+            return *state.camera;
+        }
+
+        render_pos projected(world_pos p) {
+            const render_pos at = through_camera(p).position;
+            ENFORCE(std::isfinite(at.x) && std::isfinite(at.y),
+                    "a world position is not finite through the camera; position, render position:", p.x, p.y, at.x,
+                    at.y);
+            return at;
+        }
+
+        camera_projection through_camera(world_pos p) {
+            const camera& c = current_camera();
             const world_delta half = half_view(1.0f);
             const world_delta at = (p - c.target) * c.zoom + half;
             return camera_projection{render_pos{at.x, at.y}, c.zoom};

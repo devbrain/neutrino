@@ -16,9 +16,8 @@
 namespace neutrino {
     using namespace detail::drawing;
 
-    namespace {
-        // ENFORCE: @p p can be drawn, whatever the points.
-        void check_params(const line_params& p) {
+    namespace detail::drawing {
+        void check_line_params(const line_params& p) {
             ENFORCE(std::isfinite(p.width) && p.width > 0.0f, "line_params: the width must be positive and finite:",
                     p.width);
             ENFORCE(std::isfinite(p.cut_angle) && p.cut_angle >= 0.0f && p.cut_angle <= 180.0f,
@@ -29,6 +28,9 @@ namespace neutrino {
                     || p.corners == line_corner::round,
                     "line_params: unknown line_corner", static_cast <int>(p.corners));
         }
+    }
+
+    namespace {
 
         // Whether @p a and @p b are one point of a line (line_same_point).
         [[nodiscard]] bool same_point(render_pos a, render_pos b) noexcept {
@@ -36,18 +38,20 @@ namespace neutrino {
         }
 
         // The pixel centres a polyline runs through, rebuilt at each call in a scratch buffer
-        // that keeps its capacity: each point snapped by the policy and moved to its pixel's
-        // centre, points in a row closer than line_same_point once, and a closed polyline's
-        // last point dropped when it is its first again. ENFORCE: every point is finite.
-        [[nodiscard]] const std::vector <render_pos>& centres(std::span <const render_pos> points, closed shape) {
+        // that keeps its capacity: each point named snapped by the policy and moved to its
+        // pixel's centre, or taken as it is when @p kind says the points are the centres,
+        // points in a row closer than line_same_point once, and a closed polyline's last point
+        // dropped when it is its first again. ENFORCE: every point is finite.
+        [[nodiscard]] const std::vector <render_pos>& centres(std::span <const render_pos> points, closed shape,
+                                                              line_points kind) {
             static std::vector <render_pos> buffer;
             buffer.clear();
             const bool snap = snapping();
             for (const render_pos& point : points) {
                 ENFORCE(std::isfinite(point.x) && std::isfinite(point.y), "draw_polyline: a point is not finite:",
                         point.x, point.y);
-                const render_pos snapped = snap_pos(point, snap);
-                const render_pos c{snapped.x + 0.5f, snapped.y + 0.5f};
+                const render_pos c = kind == line_points::centres ? point
+                                                                 : snap_pos(point, snap) + render_delta{0.5f, 0.5f};
                 if (buffer.empty() || !same_point(buffer.back(), c)) {
                     buffer.push_back(c);
                 }
@@ -58,18 +62,20 @@ namespace neutrino {
             return buffer;
         }
 
-        // A polyline through @p points, in @p base where @p p has no gradient: one draw.
-        void draw_lines(std::span <const render_pos> points, const line_params& p, closed shape, const color& base) {
+        // A polyline through @p points, given as @p kind says, with the pattern @p style, in
+        // @p base where @p p has no gradient: one draw.
+        void draw_lines(std::span <const render_pos> points, const line_params& p, closed shape, const color& base,
+                        const line_style& style, line_points kind = line_points::named) {
             require_scene();
-            check_params(p);
-            const auto& through = centres(points, shape);
+            check_line_params(p);
+            const auto& through = centres(points, shape, kind);
             if (through.size() < 2 || !target_draws()) {
                 return;
             }
             static line_mesh mesh;
             mesh.vertices.clear();
             mesh.indices.clear();
-            build_line(mesh, through, shape, p, painter().line, base);
+            build_line(mesh, through, shape, p, style, base);
             if (mesh.indices.empty()) {
                 return;
             }
@@ -171,7 +177,12 @@ namespace neutrino {
         namespace drawing {
             void draw_thick_line(render_pos a, render_pos b, const line_params& p, const color& c) {
                 const render_pos points[] = {a, b};
-                draw_lines(points, p, closed::no, c);
+                draw_lines(points, p, closed::no, c, painter().line);
+            }
+
+            void draw_polyline_with(std::span <const render_pos> points, const line_params& p, closed shape,
+                                    const color& c, const line_style& style, line_points kind) {
+                draw_lines(points, p, shape, c, style, kind);
             }
         }
     }
@@ -185,12 +196,12 @@ namespace neutrino {
     }
 
     void draw_polyline(std::span <const render_pos> points, const line_params& p, closed shape) {
-        draw_lines(points, p, shape, painter().draw_color);
+        draw_lines(points, p, shape, painter().draw_color, painter().line);
     }
 
     void draw_rect(const rect& r, const line_params& p) {
         require_scene();
-        check_params(p);
+        check_line_params(p);
         if (r.w <= 0 || r.h <= 0) {
             return;
         }
@@ -203,11 +214,11 @@ namespace neutrino {
             line_params along = p;
             along.ends = line_end::flat;
             const render_pos points[] = {{x0, y0}, {x1, y1}};
-            draw_lines(points, along, closed::no, painter().draw_color);
+            draw_lines(points, along, closed::no, painter().draw_color, painter().line);
             return;
         }
         const render_pos points[] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
-        draw_lines(points, p, closed::yes, painter().draw_color);
+        draw_lines(points, p, closed::yes, painter().draw_color, painter().line);
     }
 
     void fill_polygon(std::span <const render_pos> points) {

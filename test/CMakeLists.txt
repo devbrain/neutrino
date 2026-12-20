@@ -59,6 +59,7 @@ add_executable(neutrino_tests
         video/test_draw_curves.cc
         video/test_draw_picture.cc
         video/test_camera.cc
+        video/test_world_shapes.cc
         video/test_sprite.cc
         video/test_sprite_instance.cc
         video/test_color.cc

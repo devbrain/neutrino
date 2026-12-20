@@ -20,10 +20,19 @@ namespace neutrino::detail {
         float zoom;
     };
 
+    /// @brief The current scene's camera. ENFORCE: a scene is current (R48), and it has set a
+    ///        camera (O16).
+    [[nodiscard]] const camera& current_camera();
+
     /// @brief @p p through the current scene's camera, onto the bound target's render space
     ///        (painter.md §2.20): `(p - target) * zoom + size / 2`. ENFORCE: a scene is
     ///        current (R48), and it has set a camera (O16).
     [[nodiscard]] camera_projection through_camera(world_pos p);
+
+    /// @brief The render point @p p lands on through the current scene's camera, unsnapped:
+    ///        where a shape or text at a world_pos goes. ENFORCE: as through_camera(), and a
+    ///        finite point.
+    [[nodiscard]] render_pos projected(world_pos p);
 
     /// @brief The world point @p c shows at @p p on a target @p units render units in size:
     ///        `(p - units / 2) / zoom + target`, to_world_coords() with the size given.

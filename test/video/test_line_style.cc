@@ -12,6 +12,7 @@
 #include "video/sdl/line_style_sdl.hh"
 
 #include <array>
+#include <string>
 #include <limits>
 
 using namespace neutrino;
@@ -43,6 +44,15 @@ namespace {
             lit[static_cast <std::size_t>(x)] = px->a != 0;
         }
         return lit;
+    }
+
+    // @p lit as text: '#' lit, '.' not.
+    [[nodiscard]] std::string as_text(const std::array <bool, 25>& lit) {
+        std::string out;
+        for (const bool on : lit) {
+            out += on ? '#' : '.';
+        }
+        return out;
     }
 }
 
@@ -107,19 +117,12 @@ TEST_SUITE("neutrino::line_style") {
         CHECK(solid[2]);
         CHECK(solid[6]);
 
-        // Dashes of 4 every 8 pixels: [0, 4], [8, 12], [16, 20], [24, 24].
-        const auto dashed = draw_row(line_style::dashed(4.0f, 4.0f));
-        CHECK(dashed[2]);
-        CHECK_FALSE(dashed[6]);                                          // inside the first gap
-        CHECK(dashed[10]);
-        CHECK_FALSE(dashed[14]);
+        // Dashes of 4 pixels and gaps of 4, from the first pixel; the last dash cut at the last.
+        CHECK(as_text(draw_row(line_style::dashed(4.0f, 4.0f))) == "####....####....####....#");
+        CHECK(as_text(draw_row(line_style::dashed(3.0f, 2.0f))) == "###..###..###..###..###..");
 
         // A dot every 4 pixels: 0, 4, 8, ...
-        const auto dotted = draw_row(line_style::dotted(4.0f));
-        CHECK(dotted[4]);
-        CHECK(dotted[8]);
-        CHECK_FALSE(dotted[2]);
-        CHECK_FALSE(dotted[6]);
+        CHECK(as_text(draw_row(line_style::dotted(4.0f))) == "#...#...#...#...#...#...#");
 
         set_line_style(line_style::solid());
     }
@@ -127,25 +130,14 @@ TEST_SUITE("neutrino::line_style") {
     TEST_CASE("draw_line starts the pattern the offset into it") {
         test::test_application app("line style offset pixels");
 
-        // Dashes of 4 every 8, 2 in: [0, 2], [6, 10], [14, 18], [22, 24].
+        // Dashes of 4 every 8, 2 in: what is left of the first, then whole ones.
         const auto dashed = draw_row(line_style::dashed(4.0f, 4.0f, 2.0f));
-        CHECK(dashed[0]);
-        CHECK(dashed[1]);
-        CHECK_FALSE(dashed[3]);
-        CHECK_FALSE(dashed[4]);
-        CHECK(dashed[7]);
-        CHECK(dashed[8]);
-        CHECK_FALSE(dashed[11]);
+        CHECK(as_text(dashed) == "##....####....####....###");
         CHECK(draw_row(line_style::dashed(4.0f, 4.0f, -6.0f)) == dashed);   // modulo the period
         CHECK(draw_row(line_style::dashed(4.0f, 4.0f, 8.0f)) == draw_row(line_style::dashed(4.0f, 4.0f)));
 
         // A dot every 4, 1 in: 3, 7, 11, ...
-        const auto dotted = draw_row(line_style::dotted(4.0f, 1.0f));
-        CHECK(dotted[3]);
-        CHECK(dotted[7]);
-        CHECK(dotted[11]);
-        CHECK_FALSE(dotted[0]);
-        CHECK_FALSE(dotted[4]);
+        CHECK(as_text(draw_row(line_style::dotted(4.0f, 1.0f))) == "...#...#...#...#...#...#.");
 
         set_line_style(line_style::solid());
     }

@@ -270,6 +270,7 @@ neutrino_subsystem(video_painter DIR video/painter
         draw_mesh.cc
         draw_picture.cc
         draw_texture.cc
+        draw_world.cc
         layer_id.cc
         layer_ops.cc
         layer_stack.cc

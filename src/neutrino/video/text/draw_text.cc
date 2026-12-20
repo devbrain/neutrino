@@ -19,6 +19,7 @@
 #include <neutrino/video/painter/draw_picture.hh>
 
 #include "services/service_access.hh"
+#include "video/painter/camera_projection.hh"
 #include "video/painter/draw_common.hh"
 #include "video/text/fonts_manager.hh"
 #include "video/text/text_layout_engine.hh"
@@ -175,5 +176,15 @@ namespace neutrino {
             }
         }
         return mask;
+    }
+
+    namespace detail {
+        // At the whole render pixel the camera puts @p position on, at the font's own size
+        // (painter.md §2.20).
+        rect draw_text(world_pos position, std::string_view text, font_id font, const text_params& params) {
+            const render_pos at = projected(position);
+            const point whole{static_cast <int>(std::lround(at.x)), static_cast <int>(std::lround(at.y))};
+            return neutrino::draw_text(whole, text, font, params);
+        }
     }
 }

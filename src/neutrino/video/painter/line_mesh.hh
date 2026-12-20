@@ -59,4 +59,19 @@ namespace neutrino::detail::drawing {
     // draw_line(a, b, p) in @p c where @p p has no gradient: draw_line_thick's forms that are
     // given a colour (draw_lines.cc).
     void draw_thick_line(render_pos a, render_pos b, const line_params& p, const color& c);
+
+    // How a polyline's points are given: the pixels they name, whose centres it runs through
+    // (draw_polyline()), or the render points it runs through, placed already (the world_pos
+    // forms, draw_world.cc).
+    enum class line_points : bool { named, centres };
+
+    // draw_polyline() with the pattern @p style and the points as @p kind gives them, in @p c
+    // where @p p has no gradient. ENFORCE: as draw_polyline() (draw_lines.cc). @p style is
+    // not checked: its lengths are at least one pixel and its offset finite, as
+    // set_line_style() makes the painter's and the world forms' zoom keeps them.
+    void draw_polyline_with(std::span <const render_pos> points, const line_params& p, closed shape, const color& c,
+                            const line_style& style, line_points kind);
+
+    // ENFORCE: @p p can be drawn, whatever the points: draw_polyline()'s check (draw_lines.cc).
+    void check_line_params(const line_params& p);
 }

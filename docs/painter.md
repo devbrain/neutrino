@@ -250,6 +250,10 @@ state.
   dots toward the line's start, so marching ants change it every frame. A dashed or dotted
   style's offset is finite, or setting it fails ENFORCE as a bad length does. sdlpp's
   `line_style` has the same field, so one-pixel lines shift as wide ones do.
+- **A dash of n pixels lights n, and a gap of n leaves n dark,** on one-pixel lines as on
+  wide ones (§2.17): the pattern is laid from the outer edge of the first pixel to the
+  outer edge of the last. Until 2026-12-20 sdlpp drew a one-pixel dash one pixel long and
+  its gap one short (fixed upstream, sdlpp `for_each_pixel_dash`).
 - **A layer push does not touch the state** (R39): the state says how to draw, a layer
   where. A helper that pushes a layer and wants its colour changes undone wraps them in
   `scoped_state()` too.
@@ -1694,9 +1698,34 @@ WITH_STATE() { set_camera(m_cam.with_parallax(0.25f, 0.05f)); draw_mountains(); 
   scene member, since the layers are the scene's; named `world_under` because a member
   `to_world_coords` would hide the free one. It reads the bound target as the style does,
   so it works in `fixed_update()` and in `render()` outside a layer with its own size.
-- **`world_pos` forms in RM2:** `draw_sprite` (both forms) and `draw_picture` at a point.
-  The others (text, lines, curves, geometry, meshes) come when a game asks. Text needs a
-  decision first: scaled by the zoom, or kept at its pixel size.
+- **`world_pos` forms:** `draw_sprite` (both forms) and `draw_picture` at a point (RM2);
+  since 2026-12-20 the shapes and text too (`primitives.hh`, `draw_lines.hh`,
+  `draw_text.hh`): `draw_point`, `draw_line` (and `_aa`, `_thick`, `_dashed`, `_dotted`),
+  `draw_arrow`, `draw_cross`, `draw_circle(_fill)`, `draw_rect(_fill)` at a `world_bounds`,
+  `draw_line`/`draw_rect` with `line_params`, `draw_polyline`, `fill_polygon` and
+  `draw_text`. Curves, geometry and meshes come when a game asks. The rules, decided with
+  the user 2026-12-20:
+  - **Shapes scale with the zoom, text does not** ("shapes scale, text not"): sizes, radii,
+    head sizes, widths and the line style's lengths are times the zoom, so a world drawn at
+    zoom 2 is the world at zoom 1 scaled. Text lands where the camera puts its position, at
+    the font's own size, so a label stays readable.
+  - **A `world_pos` names a world pixel,** as a `render_pos` names a render pixel: lines run
+    through the centres of the world pixels they join; areas (`world_bounds`,
+    `fill_polygon`'s corners) are corners, where they land.
+  - **One world pixel wide, never under one render pixel** ("zoom wide, ≥ 1 px"): a call
+    with no width draws zoom render pixels wide, at least one; up to zoom 1 it is its
+    one-pixel render form at the pixels named, past it a wide line (a point a square, a
+    rectangle's border a ring inside it, a circle a ring as wide as the zoom). Given widths
+    (`draw_line_thick`, arrow and cross thickness, `line_params::width`) are width × zoom
+    with the same floor. Flat ends reach the outer edges of the end world pixels, so a
+    zoomed line covers them; dotted lines keep their dots on the pixels' centres.
+  - **Patterns scale with the zoom** ("scale with zoom"): the line style's dash, gap,
+    spacing and offset, and the explicit `draw_line_dashed`/`_dotted` lengths, are times
+    the zoom, at least one pixel, so a dashed world line keeps its dashes per world pixel.
+  - **`draw_rect` at a `world_bounds` is outline and fill** ("outline and fill"), each with
+    and without a colour; an empty area draws nothing.
+  - Each call ENFORCEs a camera and a finite position through it, widths and pattern
+    lengths positive and finite, and sizes and radii finite and not negative.
 - **A `world_pos` draw with no camera set fails** (ENFORCE, decided with the user
   2026-12-19, closing render_model.md O16), as a painter call with no scene does. A scene
   starts with none, and pushing a state without one unsets it. *Why:* a forgotten

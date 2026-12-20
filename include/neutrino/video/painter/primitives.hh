@@ -324,4 +324,171 @@ namespace neutrino {
     void draw_circle_fill(P centre, float radius, const color& c) {
         detail::draw_circle_fill(centre, radius, c);
     }
+
+    // ---- world-space overloads (painter.md §2.20) ---------------------------------------------
+    // A shape at a world_pos goes through the current scene's camera, as a picture does, and
+    // every length scales with the zoom, so a world drawn at zoom 2 is the world at zoom 1
+    // scaled: sizes, radii, head sizes, widths and the line style's lengths. A world_pos names
+    // the world pixel whose top-left it is, as a render_pos names a render pixel, and lines
+    // run through the centres of the world pixels they join. The calls without a width draw
+    // one world pixel wide: zoom render pixels, and never less than one, so a zoomed-out world
+    // keeps its lines; up to zoom 1 they are their one-pixel render forms. Given widths are
+    // width × zoom with the same floor, and the line style's lengths are times the zoom, at
+    // least one pixel. Text at a world_pos keeps its own size (draw_text.hh).
+    //
+    // Templates, as the render forms are, so a braced `{x, y}` keeps selecting the integer
+    // overload. Every call ENFORCEs a camera (set_camera()), as draw_picture() at a world_pos
+    // does, and its widths and pattern lengths positive and finite, its sizes and radii finite
+    // and not negative.
+
+    namespace detail {
+        NEUTRINO_EXPORT void draw_point(world_pos p);
+        NEUTRINO_EXPORT void draw_point(world_pos p, const color& c);
+        NEUTRINO_EXPORT void draw_line(world_pos a, world_pos b);
+        NEUTRINO_EXPORT void draw_line(world_pos a, world_pos b, const color& c);
+        NEUTRINO_EXPORT void draw_line_aa(world_pos a, world_pos b);
+        NEUTRINO_EXPORT void draw_line_aa(world_pos a, world_pos b, const color& c);
+        NEUTRINO_EXPORT void draw_line_thick(world_pos a, world_pos b, float w);
+        NEUTRINO_EXPORT void draw_line_thick(world_pos a, world_pos b, float w, const color& c);
+        NEUTRINO_EXPORT void draw_line_dashed(world_pos a, world_pos b, float dash, float gap);
+        NEUTRINO_EXPORT void draw_line_dashed(world_pos a, world_pos b, float dash, float gap, const color& c);
+        NEUTRINO_EXPORT void draw_line_dotted(world_pos a, world_pos b, float spacing);
+        NEUTRINO_EXPORT void draw_line_dotted(world_pos a, world_pos b, float spacing, const color& c);
+        NEUTRINO_EXPORT void draw_arrow(world_pos from, world_pos to, float head_size, float head_angle,
+                                        float thickness);
+        NEUTRINO_EXPORT void draw_arrow(world_pos from, world_pos to, float head_size, float head_angle,
+                                        float thickness, const color& c);
+        NEUTRINO_EXPORT void draw_cross(world_pos centre, float size, float thickness);
+        NEUTRINO_EXPORT void draw_cross(world_pos centre, float size, float thickness, const color& c);
+        NEUTRINO_EXPORT void draw_rect(const world_bounds& b);
+        NEUTRINO_EXPORT void draw_rect(const world_bounds& b, const color& c);
+        NEUTRINO_EXPORT void draw_rect_fill(const world_bounds& b);
+        NEUTRINO_EXPORT void draw_rect_fill(const world_bounds& b, const color& c);
+        NEUTRINO_EXPORT void draw_circle(world_pos centre, float radius);
+        NEUTRINO_EXPORT void draw_circle(world_pos centre, float radius, const color& c);
+        NEUTRINO_EXPORT void draw_circle_fill(world_pos centre, float radius);
+        NEUTRINO_EXPORT void draw_circle_fill(world_pos centre, float radius, const color& c);
+    }
+
+    /// @brief Draw the world pixel @p p, through the camera: a square zoom render pixels across,
+    ///        at least one, in the current draw colour.
+    template<std::same_as <world_pos> P>
+    void draw_point(P p) { detail::draw_point(p); }
+    /// @brief Draw the world pixel @p p in colour @p c. @see draw_point(P)
+    template<std::same_as <world_pos> P>
+    void draw_point(P p, const color& c) { detail::draw_point(p, c); }
+
+    /// @brief Draw a line one world pixel wide between world positions @p a and @p b, through the
+    ///        camera, in the current draw colour and the scene's line style, its lengths times the
+    ///        zoom.
+    template<std::same_as <world_pos> P>
+    void draw_line(P a, P b) { detail::draw_line(a, b); }
+    /// @brief Draw a line one world pixel wide between world positions in colour @p c. @see draw_line(P, P)
+    template<std::same_as <world_pos> P>
+    void draw_line(P a, P b, const color& c) { detail::draw_line(a, b, c); }
+
+    /// @brief Draw an anti-aliased line between world positions, through the camera, in the current
+    ///        draw colour: anti-aliased while one render pixel wide, up to zoom 1; past it a line one
+    ///        world pixel wide, as draw_line().
+    template<std::same_as <world_pos> P>
+    void draw_line_aa(P a, P b) { detail::draw_line_aa(a, b); }
+    /// @brief Draw an anti-aliased line between world positions in colour @p c. @see draw_line_aa(P, P)
+    template<std::same_as <world_pos> P>
+    void draw_line_aa(P a, P b, const color& c) { detail::draw_line_aa(a, b, c); }
+
+    /// @brief Draw a line @p w world pixels wide between world positions, through the camera, in the
+    ///        current draw colour: w × zoom render pixels, at least one, with round ends.
+    template<std::same_as <world_pos> P>
+    void draw_line_thick(P a, P b, float w) { detail::draw_line_thick(a, b, w); }
+    /// @brief Draw a line @p w world pixels wide between world positions in colour @p c.
+    /// @see draw_line_thick(P, P, float)
+    template<std::same_as <world_pos> P>
+    void draw_line_thick(P a, P b, float w, const color& c) { detail::draw_line_thick(a, b, w, c); }
+
+    /// @brief Draw a dashed line between world positions, through the camera, in the current draw
+    ///        colour: dashes of @p dash and gaps of @p gap world pixels, times the zoom, at least one
+    ///        pixel; one world pixel wide.
+    template<std::same_as <world_pos> P>
+    void draw_line_dashed(P a, P b, float dash, float gap) { detail::draw_line_dashed(a, b, dash, gap); }
+    /// @brief Draw a dashed line between world positions in colour @p c. @see draw_line_dashed(P, P, float, float)
+    template<std::same_as <world_pos> P>
+    void draw_line_dashed(P a, P b, float dash, float gap, const color& c) {
+        detail::draw_line_dashed(a, b, dash, gap, c);
+    }
+
+    /// @brief Draw a dotted line between world positions, through the camera, in the current draw
+    ///        colour: dots @p spacing world pixels apart, times the zoom, at least one pixel.
+    template<std::same_as <world_pos> P>
+    void draw_line_dotted(P a, P b, float spacing) { detail::draw_line_dotted(a, b, spacing); }
+    /// @brief Draw a dotted line between world positions in colour @p c. @see draw_line_dotted(P, P, float)
+    template<std::same_as <world_pos> P>
+    void draw_line_dotted(P a, P b, float spacing, const color& c) { detail::draw_line_dotted(a, b, spacing, c); }
+
+    /// @brief Draw an arrow between world positions, through the camera, in the current draw colour:
+    ///        its head @p head_size world pixels long and its stroke @p thickness world pixels, both
+    ///        times the zoom (the stroke at least one pixel).
+    template<std::same_as <world_pos> P>
+    void draw_arrow(P from, P to, float head_size = 8.0f, float head_angle = 30.0f, float thickness = 1.0f) {
+        detail::draw_arrow(from, to, head_size, head_angle, thickness);
+    }
+    /// @brief Draw an arrow one world pixel thick between world positions in colour @p c.
+    /// @see draw_arrow(P, P, float, float, float)
+    template<std::same_as <world_pos> P>
+    void draw_arrow(P from, P to, float head_size, float head_angle, const color& c) {
+        detail::draw_arrow(from, to, head_size, head_angle, 1.0f, c);
+    }
+    /// @brief Draw an arrow between world positions with stroke @p thickness in colour @p c.
+    /// @see draw_arrow(P, P, float, float, float)
+    template<std::same_as <world_pos> P>
+    void draw_arrow(P from, P to, float head_size, float head_angle, float thickness, const color& c) {
+        detail::draw_arrow(from, to, head_size, head_angle, thickness, c);
+    }
+
+    /// @brief Draw an X at world position @p centre, through the camera, spanning @p size × @p size
+    ///        world pixels with stroke @p thickness, both times the zoom (the stroke at least one
+    ///        pixel), in the current draw colour.
+    template<std::same_as <world_pos> P>
+    void draw_cross(P centre, float size = 5.0f, float thickness = 1.0f) {
+        detail::draw_cross(centre, size, thickness);
+    }
+    /// @brief Draw an X one world pixel thick at world position @p centre in colour @p c.
+    /// @see draw_cross(P, float, float)
+    template<std::same_as <world_pos> P>
+    void draw_cross(P centre, float size, const color& c) { detail::draw_cross(centre, size, 1.0f, c); }
+    /// @brief Draw an X at world position @p centre with stroke @p thickness in colour @p c.
+    /// @see draw_cross(P, float, float)
+    template<std::same_as <world_pos> P>
+    void draw_cross(P centre, float size, float thickness, const color& c) {
+        detail::draw_cross(centre, size, thickness, c);
+    }
+
+    /// @brief Draw the border of the world area @p b, through the camera, one world pixel wide
+    ///        inside it (zoom render pixels, at least one), in the current draw colour.
+    template<std::same_as <world_bounds> B>
+    void draw_rect(const B& b) { detail::draw_rect(b); }
+    /// @brief Draw the border of the world area @p b in colour @p c. @see draw_rect(const B&)
+    template<std::same_as <world_bounds> B>
+    void draw_rect(const B& b, const color& c) { detail::draw_rect(b, c); }
+    /// @brief Fill the world area @p b, through the camera, in the current draw colour.
+    template<std::same_as <world_bounds> B>
+    void draw_rect_fill(const B& b) { detail::draw_rect_fill(b); }
+    /// @brief Fill the world area @p b in colour @p c.
+    template<std::same_as <world_bounds> B>
+    void draw_rect_fill(const B& b, const color& c) { detail::draw_rect_fill(b, c); }
+
+    /// @brief Draw a circle of @p radius world pixels about the world pixel @p centre, through the
+    ///        camera, one world pixel wide (zoom render pixels, at least one), in the current draw
+    ///        colour.
+    template<std::same_as <world_pos> P>
+    void draw_circle(P centre, float radius) { detail::draw_circle(centre, radius); }
+    /// @brief Draw a circle of @p radius world pixels about the world pixel @p centre in colour @p c.
+    template<std::same_as <world_pos> P>
+    void draw_circle(P centre, float radius, const color& c) { detail::draw_circle(centre, radius, c); }
+    /// @brief Fill a circle of @p radius world pixels about the world pixel @p centre, through the
+    ///        camera, in the current draw colour.
+    template<std::same_as <world_pos> P>
+    void draw_circle_fill(P centre, float radius) { detail::draw_circle_fill(centre, radius); }
+    /// @brief Fill a circle of @p radius world pixels about the world pixel @p centre in colour @p c.
+    template<std::same_as <world_pos> P>
+    void draw_circle_fill(P centre, float radius, const color& c) { detail::draw_circle_fill(centre, radius, c); }
 }

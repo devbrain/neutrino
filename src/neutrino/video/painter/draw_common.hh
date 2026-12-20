@@ -93,6 +93,10 @@ namespace neutrino::detail::drawing {
     // blend and line style are scratch.
     sdlpp::renderer& paint(const sdlpp::color& c, reads_line line = reads_line::no);
 
+    // paint() for a call that reads the line style, with @p line instead of the painter
+    // state's: a line at a world_pos, whose pattern the camera's zoom scales.
+    sdlpp::renderer& paint(const sdlpp::color& c, const line_style& line);
+
     // Metrics are computed in float. Snapped (pixel_snap::logical) every value is rounded to a
     // whole pixel -- held exactly in a float, so output matches the old integer path pixel for
     // pixel. Unsnapped, the fraction reaches SDL.

@@ -144,4 +144,35 @@ namespace neutrino {
     ///        A template, as in primitives.hh, so a braced `{x, y}` keeps selecting the point form.
     template<std::same_as <render_pos> P>
     void draw_line(P a, P b, const line_params& p) { detail::draw_line(a, b, p); }
+
+    // ---- world-space forms (painter.md §2.20; the rules in primitives.hh) ----------------------
+    // Through the current scene's camera, the line running through the centres of the world
+    // pixels named; @c line_params::width is in world pixels, times the zoom and at least one
+    // render pixel, and so are the line style's lengths. Flat ends reach the outer edges of the
+    // end world pixels. ENFORCE: a camera (set_camera()); as their render forms.
+
+    namespace detail {
+        NEUTRINO_EXPORT void draw_line(world_pos a, world_pos b, const line_params& p);
+        NEUTRINO_EXPORT void draw_rect(const world_bounds& b, const line_params& p);
+    }
+
+    /// @brief draw_line() between world positions, through the camera.
+    template<std::same_as <world_pos> P>
+    void draw_line(P a, P b, const line_params& p) { detail::draw_line(a, b, p); }
+
+    /// @brief draw_polyline() through world positions, through the camera.
+    NEUTRINO_EXPORT void draw_polyline(std::span <const world_pos> points, const line_params& p,
+                                       closed shape = closed::no);
+
+    /// @brief Draw the border of the world area @p b with @p p, through the camera: along its
+    ///        border world pixels, as draw_rect(const rect&, const line_params&) goes along the
+    ///        border pixels of its rectangle.
+    template<std::same_as <world_bounds> B>
+    void draw_rect(const B& b, const line_params& p) { detail::draw_rect(b, p); }
+
+    /// @brief fill_polygon() with corners at world positions, through the camera: an area's
+    ///        corners, where they land, as draw_rect_fill() at world bounds fills.
+    NEUTRINO_EXPORT void fill_polygon(std::span <const world_pos> points);
+    /// @brief fill_polygon() at world positions, in colour @p c.
+    NEUTRINO_EXPORT void fill_polygon(std::span <const world_pos> points, const color& c);
 }
