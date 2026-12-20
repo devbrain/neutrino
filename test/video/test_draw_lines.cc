@@ -267,6 +267,49 @@ TEST_SUITE("neutrino::video::draw_lines") {
         }));
     }
 
+    TEST_CASE("the line style's offset starts a wide line that far into its pattern") {
+        test::test_application app("lines offset");
+        set_draw_color(colors::white);
+        // Dashes of 6 every 10 along x = 2..22, the pattern 2 in: pixels 2-5, 10-15 and 20-22.
+        set_line_style(line_style::dashed(6.0f, 4.0f, 2.0f));
+        const image dashes = drawn([] { draw_line(point{2, 6}, point{22, 6}, line_params{}); });
+        CHECK(lit_where(dashes, [](int x, int y) {
+            return y == 6 && ((x >= 2 && x <= 5) || (x >= 10 && x <= 15) || (x >= 20 && x <= 22));
+        }));
+        set_line_style(line_style::dashed(6.0f, 4.0f, -8.0f));                   // the same, modulo 10
+        CHECK(same_frames(drawn([] { draw_line(point{2, 6}, point{22, 6}, line_params{}); }), dashes));
+
+        // A dot every 4, 1 in: x = 5, 9, ..., 21.
+        set_line_style(line_style::dotted(4.0f, 1.0f));
+        const image dots = drawn([] { draw_line(point{2, 6}, point{22, 6}, line_params{}); });
+        CHECK(lit_where(dots, [](int x, int y) { return y == 6 && x >= 2 && x <= 22 && (x - 2) % 4 == 3; }));
+
+        SUBCASE("a closed line's pattern goes once round from the offset") {
+            line_params c;
+            set_line_style(line_style::dashed(6.0f, 4.0f));
+            const image plain = drawn([&] { draw_rect(rect{4, 4, 20, 16}, c); });
+            set_line_style(line_style::dashed(6.0f, 4.0f, 10.0f));             // a whole period
+            CHECK(same_frames(drawn([&] { draw_rect(rect{4, 4, 20, 16}, c); }), plain));
+            set_line_style(line_style::dashed(6.0f, 4.0f, 3.0f));
+            const image moved = drawn([&] { draw_rect(rect{4, 4, 20, 16}, c); });
+            CHECK_FALSE(same_frames(moved, plain));
+            // The pattern starts 3 in at the first pixel's edge: the first dash is cut to 3
+            // pixels (x = 4..6), the gap is x = 7..10, the next dash starts at x = 11.
+            CHECK(lit(moved, 4, 4));
+            CHECK(lit(moved, 6, 4));
+            CHECK_FALSE(lit(moved, 7, 4));
+            CHECK_FALSE(lit(moved, 10, 4));
+            CHECK(lit(moved, 11, 4));
+            // Once round: added up, no pixel is drawn twice where the pattern's end meets its
+            // start, the dash it started in wrapping back over the line's end.
+            const auto state = scoped_state();
+            set_draw_blend_mode(blend_mode::add);
+            set_draw_color(color{100, 0, 0, 255});
+            CHECK(uniform(drawn([&] { draw_rect(rect{4, 4, 20, 16}, c); }), color{100, 0, 0, 255}));
+        }
+        set_line_style(line_style::solid());
+    }
+
     TEST_CASE("dotted: a square as wide as the line every spacing pixels") {
         test::test_application app("lines dots");
         set_draw_color(colors::white);

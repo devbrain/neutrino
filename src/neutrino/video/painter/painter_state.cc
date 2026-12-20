@@ -19,7 +19,7 @@
 namespace neutrino {
     namespace {
         // ENFORCE (painter.md §2.4): the lengths @p style's pattern uses are finite and at least
-        // one pixel, so every dashed or dotted line ends.
+        // one pixel, so every dashed or dotted line ends, and its offset is finite.
         void check_line_style(const line_style& style) {
             const auto length = [](float v, const char* name) {
                 ENFORCE(std::isfinite(v) && v >= 1.0f, "line_style:", name, "must be finite and at least one pixel:",
@@ -30,6 +30,9 @@ namespace neutrino {
                 length(style.gap, "gap");
             } else if (style.pattern == line_pattern::dotted) {
                 length(style.spacing, "spacing");
+            }
+            if (style.pattern != line_pattern::solid) {
+                ENFORCE(std::isfinite(style.offset), "line_style: the offset must be finite:", style.offset);
             }
         }
 

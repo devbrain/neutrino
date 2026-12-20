@@ -32,6 +32,17 @@ namespace neutrino::detail::drawing {
             return a * (1.0f / length(a));
         }
 
+        // Where in its pattern of @p period a line starts: @p offset, finite (set_line_style()
+        // checks it), wrapped into [0, period).
+        float pattern_phase(float offset, float period) noexcept {
+            const double p = static_cast <double>(period);
+            double phase = std::fmod(static_cast <double>(offset), p);
+            if (phase < 0.0) {
+                phase += p;
+            }
+            return phase < p ? static_cast <float>(phase) : 0.0f;   // -tiny + period rounds to it
+        }
+
         // Left of the direction @p d as seen on screen, where y grows down.
         constexpr vec left_of(vec d) noexcept { return {d.y, -d.x}; }
 
@@ -142,9 +153,9 @@ namespace neutrino::detail::drawing {
 
                 void draw(const line_style& style) {
                     if (style.pattern == line_pattern::dotted) {
-                        draw_dots(style.spacing);
+                        draw_dots(style.spacing, style.offset);
                     } else if (style.pattern == line_pattern::dashed) {
-                        draw_dashes(style.dash, style.gap);
+                        draw_dashes(style.dash, style.gap, style.offset);
                     } else if (m_loop) {
                         m_pts.clear();
                         for (std::size_t k = 0; k < m_c.size(); ++k) {
@@ -636,23 +647,31 @@ namespace neutrino::detail::drawing {
                 // Dashes of @p dash pixels and gaps of @p gap, laid from the outer edge of the
                 // first pixel: along an open line to the outer edge of its last, round a closed
                 // one once.
-                void draw_dashes(float dash, float gap) {
+                void draw_dashes(float dash, float gap, float offset) {
                     const float period = dash + gap;
-                    const float limit = m_loop ? m_length - 0.5f : m_length + 0.5f;
+                    // The pattern starts @p offset into its period at the line's first pixel edge.
+                    // An open line's runs to the outer edge of its last pixel, the dash it starts
+                    // in cut there too; a closed line's goes once round, a dash it starts in
+                    // wrapping back over the line's end.
+                    const float first = -0.5f - pattern_phase(offset, period);
+                    const float limit = m_loop ? first + m_length : m_length + 0.5f;
                     for (std::size_t q = 0;; ++q) {
-                        const float a = -0.5f + period * static_cast <float>(q);
+                        const float a = first + period * static_cast <float>(q);
                         if (a >= limit) {
                             break;
                         }
-                        piece(a, std::min(a + dash, limit));
+                        piece(m_loop ? a : std::max(a, -0.5f), std::min(a + dash, limit));
                     }
                 }
 
-                // Dots every @p spacing pixels from the first point, centred on pixels.
-                void draw_dots(float spacing) {
+                // Dots every @p spacing pixels from the first point, centred on pixels, the line
+                // starting @p offset into the pattern: the first dot is @p spacing minus that in.
+                void draw_dots(float spacing, float offset) {
                     const bool round = m_ends == line_end::round;
+                    const float phase = pattern_phase(offset, spacing);
+                    const float first = phase > 0.0f ? spacing - phase : 0.0f;
                     for (std::size_t q = 0;; ++q) {
-                        const float u = spacing * static_cast <float>(q);
+                        const float u = first + spacing * static_cast <float>(q);
                         if (m_loop ? u >= m_length - 1e-4f : u > m_length + 1e-4f) {
                             break;
                         }

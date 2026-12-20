@@ -245,6 +245,11 @@ state.
   dash and a gap, or the dot spacing — is not finite or is less than one pixel; nothing
   is set or pushed then. *Why:* a pattern is drawn a dash or a dot at a time, and a
   length near zero would never end (§2.17).
+- **A line style's offset** (decided with the user 2026-12-20) is how far into its pattern
+  a line starts, in pixels, modulo the period, negative too: raising it moves the dashes or
+  dots toward the line's start, so marching ants change it every frame. A dashed or dotted
+  style's offset is finite, or setting it fails ENFORCE as a bad length does. sdlpp's
+  `line_style` has the same field, so one-pixel lines shift as wide ones do.
 - **A layer push does not touch the state** (R39): the state says how to draw, a layer
   where. A helper that pushes a layer and wants its colour changes undone wraps them in
   `scoped_state()` too.
@@ -1120,7 +1125,9 @@ void fill_polygon(std::span<const render_pos> points, const color& c);          
   edge, so the first dash covers `dash` pixels; each dash has the line's ends, and a corner
   inside a dash keeps the line's corners. A closed polyline is dashed once round. Dotted, a
   dot as wide as the line every `spacing` pixels from the first point, centred on a pixel:
-  a square, or a disc with round ends. The lengths a pattern uses are finite and at least
+  a square, or a disc with round ends. The style's `offset` starts the pattern that far in:
+  an open line's first dash is cut short, or it starts in a gap; a closed line's dash it
+  starts in wraps back over its end, still once round. The lengths a pattern uses are finite and at least
   one pixel: `set_line_style`, `push_state` and `scoped_state` fail ENFORCE otherwise (§2.4),
   so every pattern ends.
 - `draw_line(a, b, p)` is `draw_polyline` over {a, b}. `draw_rect(r, p)` draws along the

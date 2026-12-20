@@ -12,7 +12,8 @@
 // agreeing.
 
 namespace neutrino::detail {
-    /// @p style as sdlpp's line style, the pattern mapped by name and the lengths copied.
+    /// @p style as sdlpp's line style, the pattern mapped by name, the lengths and the offset
+    /// copied.
     [[nodiscard]] constexpr sdlpp::line_style to_sdl_line(const line_style& style) noexcept {
         sdlpp::line_style out;
         switch (style.pattern) {
@@ -23,10 +24,12 @@ namespace neutrino::detail {
         out.dash = style.dash;
         out.gap = style.gap;
         out.spacing = style.spacing;
+        out.offset = style.offset;
         return out;
     }
 
-    /// sdlpp's @p style as neutrino's, the pattern mapped by name and the lengths copied.
+    /// sdlpp's @p style as neutrino's, the pattern mapped by name, the lengths and the offset
+    /// copied.
     [[nodiscard]] constexpr line_style from_sdl_line(const sdlpp::line_style& style) noexcept {
         line_style out;
         switch (style.type) {
@@ -37,6 +40,7 @@ namespace neutrino::detail {
         out.dash = style.dash;
         out.gap = style.gap;
         out.spacing = style.spacing;
+        out.offset = style.offset;
         return out;
     }
 }
