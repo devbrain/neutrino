@@ -89,6 +89,11 @@ surface, texture, renderer, and input facilities. Migrated code must not include
 Simplex headers, retain its global scale, or link its library. Do not derive from
 both application classes or run two event loops.
 
+**Simplex is retired (2026-12-20).** The user judged its essentials migrated and had it
+removed from SDL++ before the rest of this table was done; §5.3 records what was ported,
+what was replaced, and what was retired with it. The last SDL++ commit that still holds
+Simplex is `f7dc342`, where the retired parts can be recovered from.
+
 ### 1.2 Contracts for the distinctive components
 
 **Mesh effects.** Preserve subdivided sprite meshes, horizontal/vertical waves,
@@ -654,6 +659,31 @@ Keep the standard SDL++ wrapper facilities in SDL++; the migration removes its
 higher-level Simplex module.
 
 ### 5.3 Retire Simplex
+
+*Done 2026-12-20, ahead of the rule below: the user judged the essentials migrated.*
+Nothing outside SDL++ used Simplex by then (the Neutrino tree with KE and Luxor, and
+the sibling game repositories, were searched); Neutrino's own `neutrino::simplex`
+application never included it, though every Neutrino build still compiled its library.
+SDL++ lost `include/simplex/`, `src/simplex/`, the `simplex` target with its
+`neutrino::simplex` and `simplex::simplex` aliases, `examples/simplex/`,
+`test/simplex/test_collide.cc` and `test/video/test_sprite_atlas.cc`, and was built with
+`SDLPP_WITH_IMAGE` / `SDLPP_WITH_FONT` both on and both off. Against the inventory:
+
+- **Migrated or replaced:** meshes and effects (`painter/mesh_effects.hh`,
+  `draw_mesh.hh`); atlases, frame rectangles and collision masks (`atlas`,
+  `image_atlas`, `bitmask`); frame animation (`sprite`, `sprite_instance`); the
+  application, primitive wrappers, `dp` and geometry had no consumer left.
+- **Retired with it,** recoverable from SDL++ `f7dc342`: the movement queue and easing
+  (`animated_sprite::queue_movement`), the WGT loader (`src/simplex/sprite_atlas.cc`), the
+  CPU fire buffer that was to become Playground's canvas (`examples/simplex/example_fire.cc`),
+  and the basic, collision, animation and circle-physics examples.
+- **Collision tests:** 21 of Simplex's 35 cases have a same-named case in Neutrino's
+  physics tests (`test/physics/test_collide.cc`). The other 14 (`intersect_times`, the
+  moving-shape `intersects(..., time)`, the line/segment predicates and the coordinate
+  bridge) were not ported one by one; Neutrino tests its own `intersect_param`, `sweep`
+  and `toi`.
+
+The rule as first written:
 
 Remove Simplex only after each inventory entry has a migrated consumer, a covered
 replacement, or a documented intentionally retired behavior. Completing the four
