@@ -83,6 +83,7 @@ const sidebars: SidebarsConfig = {
         'concepts/coordinate-spaces',
         'concepts/sprites',
         'concepts/drawing',
+        'concepts/player-files',
       ],
     },
   ],

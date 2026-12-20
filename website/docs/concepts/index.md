@@ -36,6 +36,8 @@ Read these in order — together they describe the shape of every frame your gam
 - **[Drawing](./drawing.md)** — colours, immediate-mode primitives and atlas pictures, drawing
   order, the camera with parallax, render textures, a scene's layers and compositor, and the
   painter state.
+- **[The player's files](./player-files.md)** — settings and saves in the place each platform
+  keeps for them, named by `application_config`'s organization and application name.
 
 ## Planned
 

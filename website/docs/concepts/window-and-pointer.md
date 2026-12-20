@@ -70,17 +70,19 @@ To start in fullscreen, set `application_config::fullscreen = true`.
 ## Size
 
 ```cpp
-const neutrino::dim size = neutrino::window_size();   // the client area, in window coordinates
-neutrino::set_window_size(neutrino::dim{1280, 720});  // a request
+const neutrino::dim size = neutrino::window_size();         // the client area, in window coordinates
+const neutrino::dim pixels = neutrino::window_pixel_size(); // the drawable, in pixels
+neutrino::set_window_size(neutrino::dim{1280, 720});        // a request
 ```
 
 `window_size()` is the client area in **window coordinates**, the unit of
 `application_config::width` and `height` and of mouse events. On a high-density display the
-drawable has more pixels than that, and with a logical size the game draws in its own canvas:
+drawable has more pixels than that: `window_pixel_size()` is the drawable in pixels, what a
+screenshot of the window holds. With a logical size the game draws in its own canvas:
 `render_size()` is what scenes draw in, and what `on_resize` reports.
 [Window and renderer coordinates](./window-and-renderer-coordinates.md) explains how the three
-relate. When the window system cannot tell the size, `window_size()` logs it and returns
-`{0, 0}`.
+relate. When the window system cannot tell a size, `window_size()` and `window_pixel_size()`
+log it and return `{0, 0}`.
 
 `set_window_size()` asks for a client area of that size, in window coordinates. It is a request:
 

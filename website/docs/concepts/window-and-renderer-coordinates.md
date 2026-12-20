@@ -51,24 +51,20 @@ for world positions, camera movement, and the strong quantity types.
 ```cpp
 #include <neutrino/video/device.hh>
 #include <neutrino/window.hh>
-#include <stdexcept>
 
-void inspect_sizes() { // Call from ready(), with the window as the render target.
-    const neutrino::dim window = neutrino::window_size();   // window points
-    const neutrino::dim canvas = neutrino::render_size();   // what scenes draw in
-    // The drawable has no call of its own: the raw renderer, the escape hatch, reports it.
-    const auto drawable = neutrino::get_renderer().get_output_size<neutrino::dim>();
-    if (!drawable) {
-        throw std::runtime_error("Cannot query the drawable size");
-    }
-    // Example: window.width == 800, drawable->width == 1600, canvas.width == 640.
+void inspect_sizes() { // Call from ready() or a scene, with the window as the render target.
+    const neutrino::dim window = neutrino::window_size();           // window points
+    const neutrino::dim drawable = neutrino::window_pixel_size();   // the drawable's pixels
+    const neutrino::dim canvas = neutrino::render_size();           // what scenes draw in
+    // Example: window.width == 800, drawable.width == 1600, canvas.width == 640.
 }
 ```
 
 Call these after the application is ready, in `ready()` or scene callbacks; they are not
-constructor-time queries. `window_size()` returns `{0, 0}`, and logs it, when the window system
-cannot tell. Query the drawable's size with the **window as the render target**, before binding
-an offscreen texture. Without a logical size, the drawable's size is simply `render_size()`.
+constructor-time queries. `window_size()` and `window_pixel_size()` return `{0, 0}`, and log
+it, when the window system cannot tell. Both ask the window itself, so a bound texture does not
+change them; `render_size()` is the one to read with the **window as the render target**.
+Without a logical size, the drawable's size is simply `render_size()`.
 
 `render_size()` reports the current logical presentation size if one is enabled. With the
 window as the target and no logical presentation, it reports the **window drawable size**.
@@ -276,9 +272,8 @@ undo its destination rectangle. Apply that extra mapping yourself.
 For texture dimensions, use `texture::size()`. `render_size()` describes the window's
 render space; it is not a texture-size query.
 
-Query the drawable's size before binding a texture. In the bundled SDL software renderer,
-even the raw `get_output_size<dim>()` can report the bound texture's dimensions. Using
-`texture::size()` for texture layout avoids relying on that backend-specific behaviour.
+`window_pixel_size()` asks the window, not the renderer, so it reports the drawable even while a
+texture is bound. For a texture's own layout use `texture::size()`.
 :::
 
 See the [render texture tutorial](../tutorial/drawing/04-render-textures.md) for creation,
@@ -322,12 +317,12 @@ makes. See [the window and the mouse pointer](./window-and-pointer.md).
 |---|---|---|
 | Place a HUD button | `render_size()` | Lay out and hit-test in the same render coordinates. |
 | Aim at the cursor or drag a handle | `input.pointer().render` | Check availability and content bounds. |
-| Select a world object | Render-space pointer | Invert the scene's camera: `target + (pointer - size / 2) / zoom`. |
+| Select a world object | Render-space pointer | `to_world_coords(pointer, camera)`: the world point under it. |
 | Pick a minimap location | Render-space pointer | Undo the minimap destination transform, then its map projection. |
 | Interact with a panel drawn into a layer or texture | Render-space pointer | Undo the panel's destination rectangle, then test its bounds. |
 | Anchor a window-relative UI element to a drawn point | `to_window_coords(render_pos)` | Supply the window points to the receiving API. |
 | Know the window's own size | `window_size()` | Window points; change it with `set_window_size()`. |
-| Inspect output resolution | The raw renderer's `get_output_size<dim>()` with the window target active | Compare with `window_size()` to understand density. |
+| Inspect output resolution | `window_pixel_size()` | Compare with `window_size()` to understand density. |
 
 Keep positions as floats while converting and hit testing. Round only when the receiving
 operation requires integer coordinates. Treat positions outside the canvas as meaningful

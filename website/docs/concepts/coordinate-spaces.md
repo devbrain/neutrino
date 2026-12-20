@@ -387,21 +387,23 @@ restored with the rest of the [painter state](./drawing.md#7-the-painter-state),
 plane is another camera, made with `with_parallax()`; see
 [the camera and parallax](./drawing.md#4-the-camera-and-parallax).
 
-### Going back: from the pointer to the world
+### Both ways: `to_render_coords` and `to_world_coords`
 
-The engine has no inverse call; the formula inverts directly:
+The camera's projection is a call, and so is its inverse:
 
 ```cpp
-const neutrino::dim size = neutrino::render_size();
-const neutrino::render_pos r = in.pointer().render;
-const neutrino::world_pos under_pointer{
-    m_cam.target.x + (r.x - size.width / 2.0f) / m_cam.zoom,
-    m_cam.target.y + (r.y - size.height / 2.0f) / m_cam.zoom,
-};
+#include <neutrino/video/painter/camera.hh>
+
+// Where the camera shows a world point: a HUD label that follows an enemy
+const neutrino::render_pos over = neutrino::to_render_coords(m_enemy_pos, m_cam);
+// The world point under the pointer: what a click picks
+const neutrino::world_pos under_pointer = neutrino::to_world_coords(in.pointer().render, m_cam);
 ```
 
-This holds for a scene that draws its world straight into the canvas, or into a layer the size of
-the canvas.
+`to_world_coords()` is `target + (r - size / 2) / zoom`. Both read `size` as
+`visible_world_bounds()` does: the layer being drawn while `render()` runs, the render size
+elsewhere, in `fixed_update()` for one. Outside `render()` they hold for a scene that draws its
+world straight into the canvas, or into a layer the size of the canvas.
 
 ---
 
