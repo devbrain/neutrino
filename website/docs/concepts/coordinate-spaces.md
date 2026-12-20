@@ -383,9 +383,9 @@ void render() override {
 ```
 
 A draw at a `world_pos` before the scene has set a camera throws. The camera is saved and
-restored with the rest of the [painter state](./drawing.md#7-the-painter-state), and a parallax
+restored with the rest of the [painter state](./drawing/painter.md#the-painter-state), and a parallax
 plane is another camera, made with `with_parallax()`; see
-[the camera and parallax](./drawing.md#4-the-camera-and-parallax).
+[the camera and parallax](./drawing/camera.md#parallax-planes).
 
 ### Both ways: `to_render_coords` and `to_world_coords`
 

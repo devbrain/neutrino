@@ -14,7 +14,7 @@ In [part 15](./15-meshes-and-effects.md) you drew pictures through meshes yourse
 | brix's board | A board drawn once into a 96×96 layer, turned in 3-D every frame | `rotate_3d` in the layer's style, `destination` |
 | The switch | Each key changes the scene through one transition | `replace_scene(next, t)`; `crossfade`, `fade_through`, `wipe`, `slide`, `melt` |
 
-The full source is `tutorials/drawing/16_layer_effects_and_transitions.cc`. Layer effects are described under [Layer style](../../concepts/drawing.md#layer-style) on the Drawing concept page, transitions under [Transitions](../../concepts/scenes.md#transitions) on the Scenes page.
+The full source is `tutorials/drawing/16_layer_effects_and_transitions.cc`. Layer effects are described under [Effects on layers](../../concepts/drawing/meshes-and-effects.md#effects-on-layers), transitions under [Transitions](../../concepts/drawing/scene-pictures-and-transitions.md#transitions).
 
 ---
 
@@ -187,4 +187,4 @@ The drawing tutorials run in one program, the launcher ([Running the parts](./in
 - The built-ins are `crossfade`, `fade_through`, `wipe`, `slide` and `melt`, structs of fields with defaults, checked when given. A game's own transition is any type with `update()`, `draw()` and `finished()`.
 - Doom's melt falls the same way for the same seed, on every machine; give each melt its own seed for variety.
 
-Back to the **[Drawing Tutorial overview](./index.md)**, or on to the **[Drawing Concept Page](../../concepts/drawing.md#layer-style)** for the full reference.
+Back to the **[Drawing Tutorial overview](./index.md)**, or on to the **[Drawing concept pages](../../concepts/drawing/index.md)** for the full reference.

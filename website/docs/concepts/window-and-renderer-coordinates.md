@@ -217,7 +217,7 @@ The painter has no viewport and no renderer scale. A part of the screen is one o
 
 - **A clip.** `painter_state::clip` stops drawing outside a rectangle and leaves the
   coordinates as they are, so a clipped panel is laid out and hit-tested in render
-  coordinates like everything else. See [the painter state](./drawing.md#7-the-painter-state).
+  coordinates like everything else. See [the painter state](./drawing/painter.md#the-painter-state).
 - **A layer or a texture with its own size.** A scene layer declared with its own `size` is
   drawn in its own pixels and lands where its style's `destination` puts it; a target texture
   is drawn into a rectangle with `draw_texture()`. Either way the panel has its own origin and

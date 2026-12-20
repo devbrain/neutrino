@@ -14,7 +14,7 @@ Every draw call in neutrino renders when it is called. A scene that declares no 
 | `m_world` | The boat, sailing and bobbing on the water | Every frame, in 320 × 180 pixels of its own |
 | `m_hud` | The speed, the number of times the HUD was drawn, and the key bar | Only when the speed it shows changes |
 
-The full source is `tutorials/drawing/06_layers.cc`. The pictures themselves (the scenery, the boat, the key bar) are plain primitives in `tutorials/drawing/common/night_lake.hh`, shared by parts 6 to 12 and 16, so each part shows only what it teaches. Layers are described under [Layers and the Compositor](../../concepts/drawing.md#6-layers-and-the-compositor) on the Drawing concept page.
+The full source is `tutorials/drawing/06_layers.cc`. The pictures themselves (the scenery, the boat, the key bar) are plain primitives in `tutorials/drawing/common/night_lake.hh`, shared by parts 6 to 12 and 16, so each part shows only what it teaches. Layers are described on the [Layers](../../concepts/drawing/layers.md) concept page.
 
 ---
 
@@ -173,7 +173,7 @@ m_boat_x = std::fmod(m_boat_x + m_speed * seconds + world_w, static_cast <float>
 What happens to the layers each frame:
 
 - **Pushing a layer switches the GPU's render target**, which flushes the renderer's queue of draws. Push each layer once a frame. Pushes nest, and they never change the order the layers are combined in.
-- **A push does not touch the painter state.** The draw colour, blend, line style and clip stay as they were: a layer is where draws go, the state how ([The Painter State](../../concepts/drawing.md#7-the-painter-state)).
+- **A push does not touch the painter state.** The draw colour, blend, line style and clip stay as they were: a layer is where draws go, the state how ([The painter state](../../concepts/drawing/painter.md#the-painter-state)).
 - **Every push is popped before `render()` returns.** `WITH_LAYER` and `scoped_layer` do it for you; a frame left with a layer pushed fails, naming it.
 - **After `render()`, the compositor runs.** This scene keeps the default one: each layer that has something to show (pushed this frame, or on demand and not needing a redraw), in declaration order, with its own style. Then the scene's picture is copied into the window.
 - **What a layer costs**: its texture, 1280 × 720 × 4 bytes (3.5 MB) for a layer that mirrors the picture, 320 × 180 × 4 (225 KB) for the world; and one textured quad a frame to combine it.

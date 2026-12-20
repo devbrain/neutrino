@@ -57,4 +57,4 @@ A 16-part hands-on series focused entirely on 2D drawing: primitives, drawing or
 The tutorials are the **narrow path** — focused practical implementations chosen for teaching. Each step links to the [concept pages](../concepts/index.md) that explain the architectural reasoning, mathematics, and edge cases.
 
 If you would rather read the wide architectural explanation first, start at
-[The frame](../concepts/the-frame.md) or [Drawing](../concepts/drawing.md).
+[The frame](../concepts/the-frame.md) or [Drawing](../concepts/drawing/index.md).

@@ -33,9 +33,11 @@ Read these in order — together they describe the shape of every frame your gam
 - **[Sprites](./sprites.md)** — pictures packed into atlases (`atlas`), sprites made of their
   pictures and durations (`sprite`), and the instances a game advances and draws
   (`sprite_instance`).
-- **[Drawing](./drawing.md)** — colours, immediate-mode primitives and atlas pictures, drawing
-  order, the camera with parallax, render textures, a scene's layers and compositor, and the
-  painter state.
+- **[Drawing](./drawing/index.md)** — eleven pages: the painter and its state, shapes and lines,
+  pictures and textures, text, colour and blending, the camera, meshes and effects, a scene's
+  layers and compositor, and how scenes' pictures are stacked and changed by transitions.
+  The [guides](../guides/planning-a-games-picture.md) plan whole games' pictures with them, and
+  the [how-to pages](../howto/index.md) solve common tasks.
 - **[The player's files](./player-files.md)** — settings and saves in the place each platform
   keeps for them, named by `application_config`'s organization and application name.
 

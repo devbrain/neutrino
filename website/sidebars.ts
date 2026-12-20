@@ -9,11 +9,13 @@ import type {SidebarsConfig} from '@docusaurus/plugin-content-docs';
  * renamed. The cost is that a new page must be listed here -- which is the intended friction,
  * since an unlisted page is usually one nobody decided where to put.
  *
- * Three sections, deliberately distinct in kind:
+ * Five sections, deliberately distinct in kind:
  *   Get started -- the shortest path from nothing to a running window.
  *   Tutorials   -- narrow paths: the Platformer builds one game end to end, the Drawing series
  *                  walks through the drawing API part by part.
  *   Concepts    -- the wide explanation, entered from either of the above.
+ *   Guides      -- how to plan with the concepts: a whole game's picture, and case studies.
+ *   How-to      -- one common task each, solved with its code and a screenshot.
  * The exhaustive layer (every signature) is the Doxygen site, linked from the navbar.
  */
 const sidebars: SidebarsConfig = {
@@ -82,8 +84,50 @@ const sidebars: SidebarsConfig = {
         'concepts/window-and-pointer',
         'concepts/coordinate-spaces',
         'concepts/sprites',
-        'concepts/drawing',
+        {
+          type: 'category',
+          label: 'Drawing',
+          collapsed: false,
+          link: {type: 'doc', id: 'concepts/drawing/index'},
+          items: [
+            'concepts/drawing/painter',
+            'concepts/drawing/shapes-and-lines',
+            'concepts/drawing/pictures-and-textures',
+            'concepts/drawing/text',
+            'concepts/drawing/colour-and-blending',
+            'concepts/drawing/camera',
+            'concepts/drawing/meshes-and-effects',
+            'concepts/drawing/layers',
+            'concepts/drawing/compositor',
+            'concepts/drawing/scene-pictures-and-transitions',
+          ],
+        },
         'concepts/player-files',
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Guides',
+      collapsed: false,
+      link: {type: 'doc', id: 'guides/planning-a-games-picture'},
+      items: [
+        'guides/an-arcade-games-picture',
+        'guides/a-puzzle-games-picture',
+        'guides/a-strategy-maps-picture',
+      ],
+    },
+    {
+      type: 'category',
+      label: 'How-to',
+      collapsed: false,
+      link: {type: 'doc', id: 'howto/index'},
+      items: [
+        'howto/hud-and-text',
+        'howto/panels-and-menus',
+        'howto/maps',
+        'howto/selection-and-overlays',
+        'howto/effects',
+        'howto/screens-and-transitions',
       ],
     },
   ],

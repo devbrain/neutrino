@@ -13,7 +13,7 @@ In this part you use Neutrino's immediate-mode primitives ([`<neutrino/video/pai
 3. **Line styles:** plain, anti-aliased, thick, dashed and dotted lines, an arrow and a cross.
 4. **A proximity sensor:** a circular zone that changes colour when an actor enters it.
 
-The full source is `tutorials/drawing/01_primitives_and_ui.cc`. The reference for everything here is the [Drawing concept page](../../concepts/drawing.md).
+The full source is `tutorials/drawing/01_primitives_and_ui.cc`. The reference for everything here is the [Shapes and lines](../../concepts/drawing/shapes-and-lines.md) concept page, with the [Painter](../../concepts/drawing/painter.md) page for the state and coordinates.
 
 ---
 
@@ -133,7 +133,7 @@ neutrino::draw_rect(neutrino::render_rect{m_actor_pos.x - 16.0f, m_actor_pos.y -
 neutrino::draw_cross(m_actor_pos, 5.0f, 1.0f, neutrino::colors::white);
 ```
 
-`draw_cross` takes each arm's half-length and the stroke width. The box is a `render_rect`, the float form of `rect`: spell the float types out, because a braced `{x, y, w, h}` selects the integer overload.
+`draw_cross` draws an X: two diagonals spanning a square `size` pixels wide, centred on the point, with the stroke width. The box is a `render_rect`, the float form of `rect`: spell the float types out, because a braced `{x, y, w, h}` selects the integer overload.
 
 ---
 

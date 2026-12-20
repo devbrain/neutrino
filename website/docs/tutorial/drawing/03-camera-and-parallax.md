@@ -19,7 +19,7 @@ You will build a wide world of trees, coins and ground tiles that a player walks
 | Endless scenery and ground | Only the tiles the camera shows are drawn | `visible_world_bounds` |
 | A zoom bar that does not move | Drawn at points, which the camera does not touch | `draw_rect_fill(rect, ...)` |
 
-The full source is `tutorials/drawing/03_camera_and_parallax.cc`. The reference is [The camera and parallax](../../concepts/drawing.md#4-the-camera-and-parallax) on the Drawing concept page, and the [Coordinate spaces](../../concepts/coordinate-spaces.md) page for `world_pos` and its algebra.
+The full source is `tutorials/drawing/03_camera_and_parallax.cc`. The reference is the [Camera](../../concepts/drawing/camera.md) concept page, and the [Coordinate spaces](../../concepts/coordinate-spaces.md) page for `world_pos` and its algebra.
 
 ---
 

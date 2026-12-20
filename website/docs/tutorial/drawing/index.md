@@ -17,7 +17,7 @@ This tutorial series teaches Neutrino's rendering architecture from the ground u
 
 :::tip[Companion Concept Pages]
 While these tutorials focus on practical, step-by-step implementation, the theory and engine mechanics are explained in:
-- **[Drawing Concept Page](../../concepts/drawing.md)** — immediate primitives, drawing order, the camera, render textures, and layers
+- **[Drawing concept pages](../../concepts/drawing/index.md)** — the painter, shapes, pictures and textures, text, colour, the camera, meshes, layers, the compositor and transitions
 - **[Coordinate Spaces Concept Page](../../concepts/coordinate-spaces.md)** — window space, render space, and world space
 - **[Sprites Concept Page](../../concepts/sprites.md)** — atlases, sprites, and the instances a game plays
 :::

@@ -104,6 +104,8 @@ const config: Config = {
           items: [
             {label: 'Get started', to: '/docs/get-started/what-is-neutrino'},
             {label: 'Concepts', to: '/docs/concepts/the-frame'},
+            {label: 'Guides', to: '/docs/guides/planning-a-games-picture'},
+            {label: 'How-to', to: '/docs/howto'},
           ],
         },
         {

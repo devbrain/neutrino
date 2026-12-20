@@ -19,7 +19,7 @@ Parts 6 to 11 each showed one layer technique on its own. This part puts them to
 
 Each effect is explained in its own part. This page explains what is new when they meet: one picture, drawn in hundreds of pieces, must still shake, shrink and turn as one.
 
-The full source is `tutorials/drawing/12_night_lake.cc`, with the pictures in `tutorials/drawing/common/night_lake.hh`. The layers and the compositor are described under [Layers and the Compositor](../../concepts/drawing.md#6-layers-and-the-compositor) on the Drawing concept page.
+The full source is `tutorials/drawing/12_night_lake.cc`, with the pictures in `tutorials/drawing/common/night_lake.hh`. The layers and the compositor are described on the [Layers](../../concepts/drawing/layers.md) and [Compositor](../../concepts/drawing/compositor.md) concept pages.
 
 ---
 

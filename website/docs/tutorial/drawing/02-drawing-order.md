@@ -20,7 +20,7 @@ Neutrino does not sort draws for you: drawing is immediate, and nothing is recor
 
 Tab or Space switches the walkers and trees to plain call order, so you can see what goes wrong without the sort.
 
-The full source is `tutorials/drawing/02_drawing_order.cc`. The reference is [Drawing order](../../concepts/drawing.md#3-drawing-order) and [Layers and the compositor](../../concepts/drawing.md#6-layers-and-the-compositor) on the Drawing concept page.
+The full source is `tutorials/drawing/02_drawing_order.cc`. The reference is [Drawing order](../../concepts/drawing/painter.md#drawing-order) on the Painter concept page, and the [Layers](../../concepts/drawing/layers.md) and [Compositor](../../concepts/drawing/compositor.md) concept pages.
 
 ---
 

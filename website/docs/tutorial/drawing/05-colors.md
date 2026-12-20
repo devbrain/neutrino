@@ -19,7 +19,7 @@ You will build a single screen with six rows, one per operation:
 | 5 | `operator*` | A brightness ramp from ×0 to ×2 |
 | 6 | `color` ↔ `fcolor` | An animation computed in floats, and the truncation the conversion performs |
 
-The full source is `tutorials/drawing/05_colors.cc`. The reference for everything here is the [Colors section of the Drawing concept page](../../concepts/drawing.md#1-colors-neutrinovideocolorhh).
+The full source is `tutorials/drawing/05_colors.cc`. The reference for everything here is the [Colour and blending](../../concepts/drawing/colour-and-blending.md) concept page.
 
 ---
 
@@ -193,4 +193,4 @@ The drawing tutorials run in one program, the launcher ([Running the parts](./in
 - Translucent colours show because draws blend: `blend_mode::blend` is the default, and `none` writes colour and alpha as they are.
 - The palette is X11: check the value when the exact shade matters.
 
-Continue to **[Part 6: Layers](./06-layers.md)** to draw a scene in layers, each redrawn only when it must. The full reference is the **[Drawing Concept Page](../../concepts/drawing.md)**.
+Continue to **[Part 6: Layers](./06-layers.md)** to draw a scene in layers, each redrawn only when it must. The full reference is the **[Drawing concept pages](../../concepts/drawing/index.md)**.

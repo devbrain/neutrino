@@ -16,7 +16,7 @@ So far each layer was drawn whole, in place or moved by its style. A scene can a
 | The buoys | 100: the world itself | every frame, at new places |
 | The boat | 0: the view follows it | every frame, in the middle |
 
-The full source is `tutorials/drawing/09_scrolling_layers.cc`. Compositors are described under [A compositor of your own](../../concepts/drawing.md#a-compositor-of-your-own) on the Drawing concept page.
+The full source is `tutorials/drawing/09_scrolling_layers.cc`. Compositors are described on the [Compositor](../../concepts/drawing/compositor.md) concept page.
 
 ---
 

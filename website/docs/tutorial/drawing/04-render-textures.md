@@ -6,7 +6,7 @@ description: Draw a picture once into a target texture and use it many times —
 
 # Part 4: Offscreen Render Textures
 
-A target texture is a picture the GPU draws into. You make it once, then draw it as often as you like: anywhere, scaled, turned and tinted. In this part you use two, one for each job a texture does that a [layer](../../concepts/drawing.md#6-layers-and-the-compositor) does not, and you give each one the thing every target texture needs: a way to draw it again.
+A target texture is a picture the GPU draws into. You make it once, then draw it as often as you like: anywhere, scaled, turned and tinted. In this part you use two, one for each job a texture does that a [layer](../../concepts/drawing/layers.md) does not, and you give each one the thing every target texture needs: a way to draw it again.
 
 | Picture | How it is made | How it is drawn |
 |---|---|---|
@@ -14,7 +14,7 @@ A target texture is a picture the GPU draws into. You make it once, then draw it
 | A minimap of the land | the land drawn once at a fifth of its size into a 128 × 72 texture; drawn again when the land changes | one `draw_texture` into a corner, then the moving blips over it |
 | The sky, the hills and the ground | — | drawn every frame, straight onto the screen |
 
-The full source is `tutorials/drawing/04_render_textures.cc`. Everything it uses is described under [Textures on the Drawing concept page](../../concepts/drawing.md#5-textures-neutrinovideotexturehh).
+The full source is `tutorials/drawing/04_render_textures.cc`. Everything it uses is described under [Textures](../../concepts/drawing/pictures-and-textures.md#textures) on the Pictures and textures concept page.
 
 ---
 
@@ -31,7 +31,7 @@ That makes two jobs cheap:
 
 ### A texture or a layer
 
-A [layer](../../concepts/drawing.md#6-layers-and-the-compositor) is a texture too, but one the engine owns: it is as big as the screen (or the size you give it), it belongs to one scene, and the scene's compositor draws it in place. An on-demand layer keeps its picture between frames and tells you when to draw it again. So:
+A [layer](../../concepts/drawing/layers.md) is a texture too, but one the engine owns: it is as big as the screen (or the size you give it), it belongs to one scene, and the scene's compositor draws it in place. An on-demand layer keeps its picture between frames and tells you when to draw it again. So:
 
 | You want | Use |
 |---|---|

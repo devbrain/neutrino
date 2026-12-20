@@ -15,7 +15,7 @@ brix, the puzzle game these pictures come from, drew each of its lasers as five 
 | Gems: diamond, octagon, hexagon, star, cross, pearl | tiles from an atlas | `fill_polygon`, the pearls from `ellipse()` |
 | A curved beam | — | `cubic_bezier()` drawn with `draw_polyline`, round ends, coloured along its length |
 
-The full source is `tutorials/drawing/13_lines_curves_and_fills.cc`. Everything it uses is listed under [Wide lines, curves and fills on the Drawing concept page](../../concepts/drawing.md#wide-lines-neutrinovideopainterdraw_lineshh).
+The full source is `tutorials/drawing/13_lines_curves_and_fills.cc`. Everything it uses is described on the [Shapes and lines](../../concepts/drawing/shapes-and-lines.md) concept page.
 
 ---
 
@@ -290,4 +290,4 @@ The drawing tutorials run in one program, the launcher ([Running the parts](./in
 - Curve functions return points within a tolerance; draw them with `draw_polyline` or fill them with `fill_polygon`.
 - `fill_polygon` fills any simple polygon, convex or not, in either winding.
 
-Back to the **[Drawing Tutorial overview](./index.md)**, or on to the **[Drawing Concept Page](../../concepts/drawing.md#wide-lines-neutrinovideopainterdraw_lineshh)** for the full reference.
+Back to the **[Drawing Tutorial overview](./index.md)**, or on to the **[Shapes and lines](../../concepts/drawing/shapes-and-lines.md)** concept page for the full reference.

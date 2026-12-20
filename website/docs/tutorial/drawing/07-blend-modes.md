@@ -14,7 +14,7 @@ In [part 6](./06-layers.md) every layer was laid over the ones below it. A layer
 | A sunset, orange to rose | `mod` | Colours everything below it; key 2 fades it in and out |
 | A vignette, white in the middle | `mul` | Darkens the edges; key 3 fades it in and out |
 
-The full source is `tutorials/drawing/07_blend_modes.cc`. The blend modes of layers are listed under [Layer style](../../concepts/drawing.md#layer-style) on the Drawing concept page.
+The full source is `tutorials/drawing/07_blend_modes.cc`. The blend modes of layers are listed under [Blend modes of layers](../../concepts/drawing/colour-and-blending.md#blend-modes-of-layers) on the Colour and blending concept page.
 
 ---
 

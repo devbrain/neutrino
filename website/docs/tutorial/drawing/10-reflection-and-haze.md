@@ -14,7 +14,7 @@ In [part 9](./09-scrolling-layers.md) a compositor drew a layer in two parts to 
 | Ripples | The same band in strips two units high, each shifted by a sine, fainter with depth | one `draw_layer` per strip |
 | Heat haze | The land drawn again over itself in strips, each shifted sideways | `source` and `destination` |
 
-The full source is `tutorials/drawing/10_reflection_and_haze.cc`. The scenery comes from `tutorials/drawing/common/night_lake.hh`, which parts 6 to 12 and 16 share. Compositors are described under [A compositor of your own](../../concepts/drawing.md#a-compositor-of-your-own) on the Drawing concept page, the fields of a style under [Layer style](../../concepts/drawing.md#layer-style).
+The full source is `tutorials/drawing/10_reflection_and_haze.cc`. The scenery comes from `tutorials/drawing/common/night_lake.hh`, which parts 6 to 12 and 16 share. Compositors are described on the [Compositor](../../concepts/drawing/compositor.md) concept page, the fields of a style under [The style](../../concepts/drawing/layers.md#the-style) on the Layers page.
 
 ---
 

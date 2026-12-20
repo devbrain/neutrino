@@ -458,7 +458,7 @@ neutrino::draw_sprite(
 
 `flip` is one of the `quad_params` fields, beside `scale`. A flipped picture swings round its pivot, and the pivot here is the bottom centre of the 32px picture: the character turns about its central vertical axis, and its feet stay on the same spot of the ground.
 
-The position is passed as a `neutrino::render_pos` because `m_player_x` and `m_player_y` are floats: the fractional part reaches the renderer instead of being truncated to a whole pixel, so slow movement stays smooth when the 640×360 canvas is scaled up to a larger window. (Pixel-art games that want every sprite on a whole logical pixel opt into `pixel_snap::logical`; see [Drawing](../concepts/drawing.md#float-coordinates--pixel-snapping).)
+The position is passed as a `neutrino::render_pos` because `m_player_x` and `m_player_y` are floats: the fractional part reaches the renderer instead of being truncated to a whole pixel, so slow movement stays smooth when the 640×360 canvas is scaled up to a larger window. (Pixel-art games that want every sprite on a whole logical pixel opt into `pixel_snap::logical`; see [Drawing](../concepts/drawing/painter.md#coordinates).)
 
 ---
 

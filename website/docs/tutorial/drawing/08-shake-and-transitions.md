@@ -16,7 +16,7 @@ description: A hit that shakes the picture and flashes it red, an old TV switchi
 
 The key bar stays still through all of them.
 
-The full source is `tutorials/drawing/08_shake_and_transitions.cc`. The style's fields are described under [Layer style](../../concepts/drawing.md#layer-style) on the Drawing concept page. The transitions here move the layers of one scene; changing from one scene to another through a transition is a different thing, done by the scene stack ([Through a transition](../../concepts/scenes.md#through-a-transition), and [part 16](./16-layer-effects-and-transitions.md)).
+The full source is `tutorials/drawing/08_shake_and_transitions.cc`. The style's fields are described under [The style](../../concepts/drawing/layers.md#the-style) on the Layers concept page. The transitions here move the layers of one scene; changing from one scene to another through a transition is a different thing, done by the scene stack ([Through a transition](../../concepts/scenes.md#through-a-transition), and [part 16](./16-layer-effects-and-transitions.md)).
 
 ---
 

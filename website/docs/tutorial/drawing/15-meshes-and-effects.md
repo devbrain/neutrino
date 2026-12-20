@@ -16,7 +16,7 @@ A flat picture is drawn as two triangles. Lay a grid over it instead and move th
 | Heat haze | The air over a desert road shimmers | `wave_horizontal` on part of a layer, in a compositor |
 | A board | A brix-style board drawn once, then drawn every frame through an effect | `compose()`, `rotate_3d`, the skews, `perspective`, `pinch_punch`, `wave_vertical` |
 
-The full source is `tutorials/drawing/15_meshes_and_effects.cc`. Everything it uses is listed under [Meshes on the Drawing concept page](../../concepts/drawing.md#meshes-neutrinovideopainterdraw_meshhh).
+The full source is `tutorials/drawing/15_meshes_and_effects.cc`. Everything it uses is described on the [Meshes and effects](../../concepts/drawing/meshes-and-effects.md) concept page.
 
 ---
 
@@ -273,4 +273,4 @@ The drawing tutorials run in one program, the launcher ([Running the parts](./in
 - A triangle shows its part of the picture evenly, so a turned picture bends slightly along each cell's diagonal. The default 9 × 9 grid keeps that under half a pixel for a 128-pixel picture.
 - A layer's texture, or one made with `compose()`, can be drawn through a mesh in a compositor or in `render()`, without reading anything back.
 
-Back to the **[Drawing Tutorial overview](./index.md)**, or on to the **[Drawing Concept Page](../../concepts/drawing.md#meshes-neutrinovideopainterdraw_meshhh)** for the full reference.
+Back to the **[Drawing Tutorial overview](./index.md)**, or on to the **[Meshes and effects](../../concepts/drawing/meshes-and-effects.md)** concept page for the full reference.

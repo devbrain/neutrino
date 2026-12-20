@@ -105,7 +105,7 @@ not compile, as the atlas would be gone at the end of the line. There is no empt
 gets its atlas later holds a `std::optional <atlas>`.
 
 A picture can be drawn on its own with `draw_picture()`; see
-[Atlas pictures](./drawing.md#atlas-pictures).
+[Atlas pictures](./drawing/pictures-and-textures.md#atlas-pictures).
 
 ---
 
@@ -233,7 +233,7 @@ neutrino::draw_sprite(position, m_player, params);        // an instance's curre
 neutrino::draw_sprite(position, m_coin, 2, params);       // frame 2 of a sprite
 ```
 
-`draw_sprite` draws the frame's picture as [`draw_picture()`](./drawing.md#atlas-pictures)
+`draw_sprite` draws the frame's picture as [`draw_picture()`](./drawing/pictures-and-textures.md#drawing-a-picture)
 draws it, with the same `quad_params`: held by the picture's own pivot unless `params.pivot` is
 set, and scaled, flipped, turned, tinted and cropped about it.
 
@@ -243,7 +243,7 @@ The position's type decides the space:
 |---|---|
 | `point` | Render space, whole pixels |
 | `render_pos` | Render space, with fractions; the `pixel_snap` policy may round them |
-| `world_pos` | World space, through the scene's [camera](./drawing.md#4-the-camera-and-parallax); the scale is multiplied by its zoom |
+| `world_pos` | World space, through the scene's [camera](./drawing/camera.md); the scale is multiplied by its zoom |
 
 The platformer flips its character to face where it runs. The pivot is the bottom centre, so the
 character turns on the spot:
@@ -262,7 +262,7 @@ neutrino::draw_sprite(
 
 There is no sprite batch. Sprites are drawn in call order, on the layer pushed at the time, so
 what is in front is a matter of declared layers, call order and the game's own sort; see
-[drawing order](./drawing.md#3-drawing-order).
+[drawing order](./drawing/painter.md#drawing-order).
 
 A sprite can also be the mouse pointer, animated by the window system; see
 [the mouse pointer](./window-and-pointer.md#the-mouse-pointer).
@@ -305,5 +305,5 @@ tiles. That code is due to be redesigned; a game draws its actors with the sprit
 
 ## Next
 
-- [Drawing](./drawing.md) — pictures, primitives, the camera, layers and the painter state.
+- [Drawing](./drawing/index.md) — pictures, primitives, the camera, layers and the painter state.
 - [The frame](./the-frame.md) — the fixed steps that advance every instance.
