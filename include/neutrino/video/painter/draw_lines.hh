@@ -64,10 +64,10 @@ namespace neutrino {
         float width{1.0f};
         /// From the left edge to the right edge, as seen walking from the first point to the
         /// last on screen.
-        std::vector <color> width_gradient;
+        std::vector <color> width_gradient{};
         /// Over the whole length, from the first pixel to the last; a closed polyline's comes
         /// back round to its first point.
-        std::vector <color> length_gradient;
+        std::vector <color> length_gradient{};
         line_end ends{line_end::flat};
         line_corner corners{line_corner::sharp};
         /// Degrees, 0..180: a sharp corner narrower than this is drawn cut, so narrow angles

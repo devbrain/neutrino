@@ -33,19 +33,19 @@ namespace neutrino {
     struct NEUTRINO_EXPORT painter_state {
         /// @brief The colour of draws that are not given one (set_draw_color()). Default:
         ///        opaque black.
-        color draw_color;
+        color draw_color{};
         /// @brief How every draw, textures included, combines with the target
         ///        (set_draw_blend_mode()). A texture keeps no blend of its own: the form SDL uses
         ///        follows from its alpha_mode (painter.md §2.8, R49). Default: @c blend.
         blend_mode blend{blend_mode::blend};
         /// @brief How draw_line() draws: solid, dashed or dotted (set_line_style()). Default:
         ///        solid.
-        line_style line;
+        line_style line{};
         /// @brief Nothing outside it is drawn. Unset: no clip.
-        std::optional <rect> clip;
+        std::optional <rect> clip{};
         /// @brief What draws at a world_pos go through (set_camera(), painter.md §2.20). Unset:
         ///        none, and a draw at a world_pos fails.
-        std::optional <neutrino::camera> camera;
+        std::optional <neutrino::camera> camera{};
     };
 
     // The painter state functions (painter.md §2.4). They act on the current scene's state;

@@ -73,7 +73,7 @@ namespace neutrino {
         /// at the drawable's pixel size and a larger window shows more. Set selects
         /// *logical presentation*: scenes always draw in this coordinate space and
         /// SDL scales it to the drawable using @ref scale. See render_size().
-        std::optional <dim> logical_size;
+        std::optional <dim> logical_size{};
         /// Fit mode for @ref logical_size; ignored in reflow mode.
         scale_mode scale = scale_mode::letterbox;
         /// How float draw coordinates reach SDL (see @ref pixel_snap). Integer-scaled pixel art
@@ -98,9 +98,9 @@ namespace neutrino {
         /// and '_', does not start or end with a space, and is not a name Windows reserves
         /// (CON, NUL, COM1, ...); the constructor checks it (ENFORCE). Never change them once
         /// the game is out: the saves stay in the folder the old names gave.
-        std::string organization;
+        std::string organization{};
         /// See @ref organization.
-        std::string application_name;
+        std::string application_name{};
     };
 
     /// @brief Base class for a Neutrino game: owns the window, renderer, main

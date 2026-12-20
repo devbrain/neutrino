@@ -29,7 +29,7 @@ namespace neutrino {
     struct NEUTRINO_EXPORT layer_settings {
         /// @brief The layer's own resolution. Unset: the pixel size of the target the scene is
         ///        drawn into (R42), followed through resizes.
-        std::optional <dim> size;
+        std::optional <dim> size{};
         /// @brief See @ref redraw_mode.
         redraw_mode redraw{redraw_mode::every_frame};
         /// @brief How the layer is drawn when its scene's layers are combined; `style_of(id)`

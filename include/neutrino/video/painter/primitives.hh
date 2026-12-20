@@ -169,12 +169,12 @@ namespace neutrino {
     /// @brief Draw an arrow along segment @p l in colour @p c with an explicit @p thickness (px).
     NEUTRINO_EXPORT void draw_arrow(const line& l, int head_size, float head_angle, float thickness, const color& c);
 
-    /// @brief Draw a small plus/cross centred at @p center; @p size is each arm's
-    ///        half-length in pixels, @p thickness the stroke width; current draw colour.
+    /// @brief Draw an X centred at @p center: two diagonals spanning a @p size × @p size
+    ///        square, @p thickness pixels wide; current draw colour.
     NEUTRINO_EXPORT void draw_cross(const point& center, int size = 5, float thickness = 1.0f);
-    /// @brief Draw a cross centred at @p center with arm half-length @p size (px), in colour @p c.
+    /// @brief Draw an X centred at @p center, spanning @p size × @p size pixels, in colour @p c.
     NEUTRINO_EXPORT void draw_cross(const point& center, int size, const color& c);
-    /// @brief Draw a cross centred at @p center (arm half-length @p size px, stroke @p thickness px) in colour @p c.
+    /// @brief Draw an X centred at @p center (spanning @p size × @p size px, stroke @p thickness px) in colour @p c.
     NEUTRINO_EXPORT void draw_cross(const point& center, int size, float thickness, const color& c);
 
     // ---- float render-space overloads -----------------------------------------------------------
@@ -280,15 +280,15 @@ namespace neutrino {
         detail::draw_arrow(from, to, head_size, head_angle, thickness, c);
     }
 
-    /// @brief Draw a cross centred at @p centre (arm half-length @p size) in the current draw colour.
+    /// @brief Draw an X centred at @p centre, spanning @p size × @p size, in the current draw colour.
     template<std::same_as <render_pos> P>
     void draw_cross(P centre, float size = 5.0f, float thickness = 1.0f) {
         detail::draw_cross(centre, size, thickness);
     }
-    /// @brief Draw a 1px cross centred at @p centre in colour @p c.
+    /// @brief Draw a 1px X centred at @p centre, spanning @p size × @p size, in colour @p c.
     template<std::same_as <render_pos> P>
     void draw_cross(P centre, float size, const color& c) { detail::draw_cross(centre, size, 1.0f, c); }
-    /// @brief Draw a cross centred at @p centre with stroke @p thickness in colour @p c.
+    /// @brief Draw an X centred at @p centre, spanning @p size × @p size, with stroke @p thickness in colour @p c.
     template<std::same_as <render_pos> P>
     void draw_cross(P centre, float size, float thickness, const color& c) {
         detail::draw_cross(centre, size, thickness, c);

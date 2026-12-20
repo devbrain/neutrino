@@ -69,7 +69,7 @@ namespace neutrino {
         float      rotation_degrees{0.0f};
         /// @brief The centre of @ref scale and @ref rotation_degrees, from the top-left of the
         ///        rectangle the layer is drawn onto. Unset: that rectangle's centre.
-        std::optional <point> pivot;
+        std::optional <point> pivot{};
         /// @brief Mirrors the layer horizontally, vertically or both. A diagonal flip is refused
         ///        (render_model.md R35).
         flip_mode  flip{};
@@ -79,11 +79,11 @@ namespace neutrino {
         ///        inside the layer; for one without a size of its own, inside the render area
         ///        and on the part of it the target holds (an overscan or an integer scale can
         ///        cut some off).
-        std::optional <rect> source;
+        std::optional <rect> source{};
         /// @brief Where the layer, or its @ref source part, lands: stretched onto this
         ///        rectangle. Unset: in place — a layer that mirrors the canvas lands on the same
         ///        pixels, and a layer with a size of its own is stretched over the render area.
-        std::optional <rect> destination;
+        std::optional <rect> destination{};
         /**
          * @brief Mesh effects (painter.md §2.18), run in order on a grid laid where the flat
          *        settings put the layer; the layer is then drawn through the grid. None: one
@@ -103,13 +103,13 @@ namespace neutrino {
          * ENFORCE when the layer is combined: no effect is empty; every corner is finite after
          * them.
          */
-        std::vector <mesh_effect> effects;
+        std::vector <mesh_effect> effects{};
         /// @brief The cells across and down of @ref effects' grid, 1 to 256 each way. Unset:
         ///        sized from the layer, ceil(9 × sqrt(L / 128)) each way, 9 to 256, L the larger
         ///        side of the rectangle the flat settings give, in render units, so a layer
         ///        turned in 3-D strays under half a render unit, as draw_mesh()'s default does
         ///        for a 128-unit picture: 21 × 21 for a layer 640 units wide. Unused without
         ///        effects, but checked.
-        std::optional <grid_size> grid;
+        std::optional <grid_size> grid{};
     };
 }

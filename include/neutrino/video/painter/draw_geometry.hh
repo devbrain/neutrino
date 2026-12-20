@@ -40,12 +40,12 @@ namespace neutrino {
     ///        of the picture or texture it shows.
     struct vertex {
         /// Render space; a whole number is a pixel's corner.
-        render_pos position;
+        render_pos position{};
         /// Untextured, the colour; textured, it multiplies the texture (white shows it as it is).
         /// Interpolated across each triangle.
         neutrino::color color{255, 255, 255, 255};
         /// The point of the picture or texture shown here; unused untextured.
-        uv_pos uv;
+        uv_pos uv{};
     };
 
     /// @brief What a texture shows beyond its edges, where a uv is outside 0..1.
