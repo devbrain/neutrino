@@ -18,10 +18,14 @@ namespace neutrino {
             return std::isfinite(p.x) && std::isfinite(p.y);
         }
 
+        // Half of @p units, a render size, in world pixels at @p zoom.
+        [[nodiscard]] world_delta half_of(dim units, float zoom) noexcept {
+            return world_delta{static_cast <float>(units.width), static_cast <float>(units.height)} * (0.5f / zoom);
+        }
+
         // Half the bound target's render size, in world pixels at @p zoom.
         [[nodiscard]] world_delta half_view(float zoom) {
-            const dim units = detail::bound_target_geometry().units();
-            return world_delta{static_cast <float>(units.width), static_cast <float>(units.height)} * (0.5f / zoom);
+            return half_of(detail::bound_target_geometry().units(), zoom);
         }
     }
 
@@ -54,11 +58,7 @@ namespace neutrino {
 
     world_pos to_world_coords(render_pos p, const camera& c) {
         detail::check_camera(c);
-        const world_delta from_centre = world_delta{p.x, p.y} - half_view(1.0f);
-        const world_pos at{c.target.x + from_centre.x / c.zoom, c.target.y + from_centre.y / c.zoom};
-        ENFORCE(finite(at), "to_world_coords: the world point is not finite; position, target, zoom:", p.x, p.y,
-                c.target.x, c.target.y, c.zoom);
-        return at;
+        return detail::world_at(p, c, detail::bound_target_geometry().units(), "to_world_coords:");
     }
 
     namespace detail {
@@ -67,6 +67,15 @@ namespace neutrino {
             ENFORCE(finite(c.target), "camera: the target must be finite:", c.target.x, c.target.y);
             ENFORCE(finite(c.parallax_rest), "camera: the parallax rest must be finite:", c.parallax_rest.x,
                     c.parallax_rest.y);
+        }
+
+        world_pos world_at(render_pos p, const camera& c, dim units, const char* who) {
+            check_camera(c);
+            const world_delta from_centre = world_delta{p.x, p.y} - half_of(units, 1.0f);
+            const world_pos at{c.target.x + from_centre.x / c.zoom, c.target.y + from_centre.y / c.zoom};
+            ENFORCE(finite(at), who, "the world point is not finite; position, target, zoom:", p.x, p.y,
+                    c.target.x, c.target.y, c.zoom);
+            return at;
         }
 
         camera_projection through_camera(world_pos p) {

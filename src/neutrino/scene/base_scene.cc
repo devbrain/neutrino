@@ -8,6 +8,7 @@
 
 #include <failsafe/enforce.hh>
 
+#include "video/painter/camera_projection.hh"
 #include "video/painter/layer_stack.hh"
 #include "video/painter/canvas.hh"
 #include "video/painter/painter_state_stack.hh"
@@ -51,6 +52,24 @@ namespace neutrino {
         ENFORCE(lid != m_layer_stack->base_layer(),
                 "the base layer is drawn as it is: declare a layer for drawing that must move or fade");
         return m_layer_stack->style(lid);
+    }
+
+    std::optional <world_pos> base_scene::world_under(layer_id lid, render_pos p, const camera& cam) const {
+        ENFORCE(m_layer_stack != nullptr, "world_under in a scene that declared no layers");
+        detail::check_camera(cam);
+        const auto q = m_layer_stack->layer_point(lid, fpoint{p.x, p.y});
+        if (!q) {
+            return std::nullopt;                          // a scale of 0 hides the layer
+        }
+        // In the part of the layer drawn: its source, in the layer's units, or all of it.
+        const dim units = m_layer_stack->units(lid);
+        const rect drawn = m_layer_stack->style(lid).source.value_or(rect{0, 0, units.width, units.height});
+        const bool on = q->x >= static_cast <float>(drawn.x) && q->x < static_cast <float>(drawn.x + drawn.w)
+                        && q->y >= static_cast <float>(drawn.y) && q->y < static_cast <float>(drawn.y + drawn.h);
+        if (!on) {
+            return std::nullopt;                          // NaN lands here too
+        }
+        return detail::world_at(render_pos{q->x, q->y}, cam, units, "world_under:");
     }
 
     layer_id base_scene::declare_layer(const layer_settings& settings) {

@@ -111,6 +111,9 @@ namespace {
 
             [[nodiscard]] layer_id add(const layer_settings& s = {}) { return declare_layer(s); }
             [[nodiscard]] layer_style& style(layer_id id) { return style_of(id); }
+            [[nodiscard]] std::optional <world_pos> pick(layer_id id, render_pos p, const camera& c) const {
+                return world_under(id, p, c);
+            }
 
             [[nodiscard]] layer_id base() const {
                 const detail::layer_stack* s = scene_context_access::layer_stack_of(const_cast <layer_scene*>(this));
@@ -637,6 +640,99 @@ TEST_SUITE("neutrino::compositor") {
         CHECK(f.at(3, 3) == RED);
         CHECK(f.at(0, 4) == BLACK);
         CHECK(f.at(4, 2) == BLACK);
+    }
+
+    TEST_CASE("world_under: on a layer drawn as it is, the point to_world_coords gives") {
+        fixture f;
+        const layer_id a = f.scene->add();
+        const camera cam{.target = world_pos{100.0f, 50.0f}, .zoom = 2.0f};
+        for (const render_pos p : {render_pos{4.0f, 4.0f}, render_pos{6.0f, 1.5f}, render_pos{0.0f, 7.5f}}) {
+            const auto w = f.scene->pick(a, p, cam);
+            REQUIRE(w.has_value());
+            CHECK(*w == to_world_coords(p, cam));
+        }
+        CHECK(f.scene->pick(a, render_pos{6.0f, 4.0f}, cam) == world_pos{101.0f, 50.0f});
+        CHECK(f.scene->pick(f.scene->base(), render_pos{6.0f, 4.0f}, cam) == world_pos{101.0f, 50.0f});
+        // Off the layer: past an edge, or not a number.
+        CHECK_FALSE(f.scene->pick(a, render_pos{8.0f, 4.0f}, cam));
+        CHECK_FALSE(f.scene->pick(a, render_pos{-0.5f, 4.0f}, cam));
+        CHECK_FALSE(f.scene->pick(a, render_pos{4.0f, 8.0f}, cam));
+        CHECK_FALSE(f.scene->pick(a, render_pos{std::numeric_limits <float>::quiet_NaN(), 4.0f}, cam));
+
+        SUBCASE("in render units under a logical presentation") {
+            // 4 x 4 units on the 8 x 8 target: the layer's size is 4 x 4 units.
+            REQUIRE(get_renderer().set_logical_presentation(4, 4, sdlpp::logical_presentation::letterbox));
+            const camera plain{};
+            CHECK(f.scene->pick(a, render_pos{3.0f, 2.0f}, plain) == world_pos{1.0f, 0.0f});
+            CHECK_FALSE(f.scene->pick(a, render_pos{4.0f, 2.0f}, plain));
+            REQUIRE(get_renderer().set_logical_presentation(0, 0, sdlpp::logical_presentation::disabled));
+        }
+        SUBCASE("the same in render() as between frames") {
+            std::optional <world_pos> seen;
+            f.scene->draw = [&] { seen = f.scene->pick(a, render_pos{6.0f, 1.5f}, cam); };
+            f.frame();
+            CHECK(seen == f.scene->pick(a, render_pos{6.0f, 1.5f}, cam));
+            CHECK(seen == to_world_coords(render_pos{6.0f, 1.5f}, cam));
+        }
+    }
+
+    TEST_CASE("world_under: undoes a layer's own size and its destination, as a split-screen view") {
+        fixture f;
+        // A 4 x 4 layer stretched onto the right half, 4 x 8: a pixel of it is 1 x 2 units.
+        const layer_id view = f.scene->add({.size = dim{4, 4}, .style = {.destination = render_rect{4, 0, 4, 8}}});
+        const camera cam{.target = world_pos{10.0f, 20.0f}};
+        CHECK(f.scene->pick(view, render_pos{6.0f, 4.0f}, cam) == world_pos{10.0f, 20.0f});   // its centre
+        CHECK(f.scene->pick(view, render_pos{7.0f, 6.0f}, cam) == world_pos{11.0f, 21.0f});   // layer (3, 3)
+        CHECK(f.scene->pick(view, render_pos{7.0f, 6.0f}, camera{.target = world_pos{10.0f, 20.0f}, .zoom = 2.0f})
+              == world_pos{10.5f, 20.5f});
+        CHECK_FALSE(f.scene->pick(view, render_pos{2.0f, 4.0f}, cam));                         // the left half
+        CHECK(to_world_coords(render_pos{7.0f, 6.0f}, cam) != world_pos{11.0f, 21.0f});         // why it exists
+    }
+
+    TEST_CASE("world_under: undoes the offset, scale, pivot, flip and rotation; off the part drawn is nothing") {
+        fixture f;
+        const layer_id a = f.scene->add();
+        const camera cam{};                       // the world point is the layer's point - (4, 4)
+        const auto at = [&](render_pos p) {
+            const auto w = f.scene->pick(a, p, cam);
+            REQUIRE(w.has_value());
+            return *w;
+        };
+        f.scene->style(a).offset = render_delta{2.0f, 0.0f};
+        CHECK(at(render_pos{6.0f, 4.0f}) == world_pos{0.0f, 0.0f});
+
+        f.scene->style(a) = {.scale = 0.5f, .pivot = render_delta{0, 0}};
+        CHECK(at(render_pos{2.0f, 1.0f}) == world_pos{0.0f, -2.0f});    // layer (4, 2)
+        CHECK_FALSE(f.scene->pick(a, render_pos{5.0f, 1.0f}, cam));     // layer (10, 2): past its edge
+
+        f.scene->style(a) = {.flip = flip_mode::horizontal};
+        CHECK(at(render_pos{1.0f, 4.0f}) == world_pos{3.0f, 0.0f});     // layer (7, 4)
+
+        f.scene->style(a) = {.rotation_degrees = 90.0f};                // clockwise about (4, 4)
+        const world_pos turned = at(render_pos{4.0f, 6.0f});            // layer (6, 4) is drawn there
+        CHECK(turned.x == doctest::Approx(2.0f));
+        CHECK(turned.y == doctest::Approx(0.0f));
+
+        f.scene->style(a) = {.source = rect{0, 0, 4, 4}};               // only the top-left quarter, in place
+        CHECK(at(render_pos{2.0f, 2.0f}) == world_pos{-2.0f, -2.0f});
+        CHECK_FALSE(f.scene->pick(a, render_pos{6.0f, 6.0f}, cam));
+
+        f.scene->style(a) = {.scale = 0.0f};                            // hidden
+        CHECK_FALSE(f.scene->pick(a, render_pos{4.0f, 4.0f}, cam));
+    }
+
+    TEST_CASE("world_under: refuses a scene without layers, a layer not its own and a bad camera") {
+        fixture f;
+        CHECK_THROWS_WITH((void) f.scene->pick(layer_id{}, render_pos{}, camera{}),
+                          doctest::Contains("declared no layers"));
+        const layer_id a = f.scene->add();
+        CHECK_THROWS_WITH((void) f.scene->pick(layer_id{}, render_pos{}, camera{}),
+                          doctest::Contains("is not one of this stack's"));
+        CHECK_THROWS_WITH((void) f.scene->pick(a, render_pos{}, camera{.zoom = 0.0f}),
+                          doctest::Contains("zoom must be finite and positive"));
+        CHECK_THROWS_WITH((void) f.scene->pick(a, render_pos{}, camera{.target = world_pos{1e38f, 0.0f},
+                                                                       .zoom = 1e-38f}),
+                          doctest::Contains("not finite"));
     }
 
     TEST_CASE("a non-finite opacity fails the frame") {

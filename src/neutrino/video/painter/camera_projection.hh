@@ -5,6 +5,7 @@
 #pragma once
 
 #include <neutrino/coordinates.hh>
+#include <neutrino/geometry_types.hh>
 #include <neutrino/video/painter/camera.hh>
 
 namespace neutrino::detail {
@@ -23,4 +24,9 @@ namespace neutrino::detail {
     ///        (painter.md §2.20): `(p - target) * zoom + size / 2`. ENFORCE: a scene is
     ///        current (R48), and it has set a camera (O16).
     [[nodiscard]] camera_projection through_camera(world_pos p);
+
+    /// @brief The world point @p c shows at @p p on a target @p units render units in size:
+    ///        `(p - units / 2) / zoom + target`, to_world_coords() with the size given.
+    ///        ENFORCE: check_camera(); a finite result (@p who names the call in the message).
+    [[nodiscard]] world_pos world_at(render_pos p, const camera& c, dim units, const char* who);
 }

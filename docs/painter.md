@@ -1684,6 +1684,16 @@ WITH_STATE() { set_camera(m_cam.with_parallax(0.25f, 0.05f)); draw_mountains(); 
   size is read as `visible_world_bounds` reads it, the bound layer in `render()`, the render
   size elsewhere. Both check the camera as `visible_world_bounds` does and refuse a result
   that is not finite.
+- **`base_scene::world_under(layer_id, render_pos, const camera&)`** picks on a layer
+  (decided with the user 2026-12-20, "scene call"): the world point under a render position
+  when the world is drawn into a layer with a size of its own, or one its style places
+  elsewhere (a split-screen view on its destination). It undoes the layer's style as the
+  default compositor draws it (source, destination, flip, scale, rotation, pivot, offset),
+  then the camera with the layer's size: `(q − size / 2) / zoom + target`. Nothing off the
+  part of the layer drawn, or while a scale of 0 hides it; mesh effects are not undone. A
+  scene member, since the layers are the scene's; named `world_under` because a member
+  `to_world_coords` would hide the free one. It reads the bound target as the style does,
+  so it works in `fixed_update()` and in `render()` outside a layer with its own size.
 - **`world_pos` forms in RM2:** `draw_sprite` (both forms) and `draw_picture` at a point.
   The others (text, lines, curves, geometry, meshes) come when a game asks. Text needs a
   decision first: scaled by the zoom, or kept at its pixel size.

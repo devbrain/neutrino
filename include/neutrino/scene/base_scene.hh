@@ -13,6 +13,7 @@
 #include <neutrino/input/input_snapshot.hh>
 #include <neutrino/durations.hh>
 #include <neutrino/geometry_types.hh>
+#include <neutrino/video/painter/camera.hh>
 #include <neutrino/video/painter/composition.hh>
 #include <neutrino/video/painter/layer_id.hh>
 #include <neutrino/video/painter/layer_settings.hh>
@@ -168,6 +169,34 @@ namespace neutrino {
              * as it is; declare a layer for drawing that must move or fade (R45).
              */
             [[nodiscard]] layer_style& style_of(layer_id lid);
+
+            /**
+             * @brief The world point under the render position @p p on the layer @p lid, seen
+             *        through @p cam; nothing where @p p is off the layer (decided with the user
+             *        2026-12-20).
+             *
+             * What a game picks with the pointer when its world is drawn into a layer with a
+             * size of its own, or one its style places elsewhere: a split-screen view on its
+             * destination, a map stretched over part of the screen. The layer's style is undone
+             * first, as the default compositor draws it (source, destination, flip, scale,
+             * rotation, pivot, offset), which gives the point in the layer's own units; then
+             * @p cam, as a draw into the layer applies it:
+             * `(q - size / 2) / zoom + target`, the size being the layer's (its own size, or
+             * the render size for a layer that mirrors the canvas). On a layer drawn as it is,
+             * that is to_world_coords(p, cam). Mesh effects are not undone.
+             *
+             * @p p is in the scene's render space, as to_render_coords() gives an event's
+             * point, and read as the bound target's, as the layer's style is: call it in
+             * fixed_update() or handle_event(), or in render() outside a layer with a size of
+             * its own. Off the layer is outside the part of it drawn (its source, or all of it),
+             * or anywhere while a scale of 0 hides it. The base layer may be named: it is drawn
+             * as it is.
+             *
+             * ENFORCE: the scene declared layers, and @p lid is one of them; @p cam's zoom is
+             * finite and positive and its target and rest are finite; the world point is
+             * finite.
+             */
+            [[nodiscard]] std::optional <world_pos> world_under(layer_id lid, render_pos p, const camera& cam) const;
 
 #if NEUTRINO_WITH_UI
             /**

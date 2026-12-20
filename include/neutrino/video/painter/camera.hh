@@ -96,7 +96,9 @@ namespace neutrino {
      *
      * With the pointer's render position (to_render_coords() of an event's point), the world
      * point under the pointer: what a click picks. The size is read as for
-     * to_render_coords(world_pos, const camera&).
+     * to_render_coords(world_pos, const camera&). For a world drawn into a layer with a size of
+     * its own, or placed by its style (a split-screen view on its destination), pick with
+     * base_scene::world_under(), which undoes the layer's placement first.
      *
      * @throws std::runtime_error as to_render_coords(world_pos, const camera&) does.
      */
