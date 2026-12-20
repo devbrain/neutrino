@@ -1,21 +1,21 @@
 ---
 sidebar_position: 6
 title: Drawing
-description: Colours, immediate-mode primitives, depth-sorted batches, coarse ordering bands, look-at cameras, and offscreen render textures.
+description: Colours, immediate-mode primitives and atlas pictures, drawing order, the camera and parallax, render textures, a scene's layers and compositor, and the painter state.
 ---
 
 # Drawing
 
 Rendering in a 2D engine is often caught between two extremes:
-- **Pure immediate mode** makes drawing lines, debug hitboxes, and UI trivially easy, but struggles with 2.5D actor sorting, camera transformations, and batching.
+- **Pure immediate mode** makes drawing lines, debug hitboxes, and UI trivially easy, but leaves ordering, cameras and effects to the caller.
 - **Pure retained scene graphs** solve hierarchical transforms and sorting, but introduce heavy heap allocations, synchronization boilerplate, and friction for simple one-off draws.
 
-Neutrino resolves this tension by providing **two distinct, complementary rendering paths** built on top of a unified geometry and camera model:
+Neutrino draws in **immediate mode**, and adds what immediate mode lacks around it rather than under it:
 
-1. **Immediate Primitives ([`painter.hh`](pathname:///api/)):** Unbuffered, direct submissions to the GPU renderer in call order. Ideal for debug shapes, HUD frames, progress bars, and overlays.
-2. **Depth-Sorted Batches ([`sprite_batch`](pathname:///api/)):** A lightweight draw sink that decouples *when* entities decide to draw from *how* they are projected, depth-sorted, and painter-ordered.
-
-Alongside these paths, **Look-at Cameras ([`camera`](pathname:///api/))** provide mathematically exact, drift-free parallax projection, while **Textures ([`texture`](pathname:///api/))** let you bake complex or static scenes to VRAM once and draw them cheaply, or stream CPU-generated pixels every frame. Underneath, a scene can declare **layers** that a **compositor** combines (part 6), and the **painter state** can be saved and restored (part 7).
+1. **Draw calls ([`painter.hh`](pathname:///api/))** submit straight to the bound target in call order: primitives, wide lines, fills, meshes, atlas pictures, sprites and textures. Nothing is recorded or sorted.
+2. **The painter state** — colour, blend mode, line style, clip and **camera** — is what every call reads. The camera makes a draw at a `world_pos` land where the scene looks; a draw at a plain point does not, so the world and the HUD share one API.
+3. **Layers** give a scene an order that does not depend on call order, and pictures it can fade, shake, turn or keep between frames. A **compositor** combines them after `render()`.
+4. **Textures** let you bake complex or static drawing once and draw it cheaply, or stream CPU-generated pixels every frame.
 
 ```mermaid
 flowchart TD
@@ -23,28 +23,28 @@ flowchart TD
         Actors["World Actors<br/><i>(Player, Enemies, Projectiles)</i>"]
         Debug["Physics & Hitboxes<br/><i>(Colliders, Velocities)</i>"]
         HUD["Screen UI & HUD<br/><i>(Health Bar, Minimap)</i>"]
-        StaticMap["Map Geometry<br/><i>(Tilesets, Backdrops)</i>"]
+        StaticMap["Static Scenery<br/><i>(Backdrops, baked art)</i>"]
     end
 
-    subgraph Pipeline ["Drawing Subsystems"]
-        Cam["camera & to_screen()<br/><i>(Look-at, zoom, parallax)</i>"]
-        RT["texture::compose()<br/><i>(Bake static layers to VRAM)</i>"]
-        Batch["sprite_batch<br/><i>(Sort by layer, depth, call order)</i>"]
-        Imm["draw_* immediate primitives<br/><i>(Direct call-order submission)</i>"]
+    subgraph Pipeline ["Drawing"]
+        Cam["set_camera()<br/><i>(draws at a world_pos)</i>"]
+        RT["texture::compose()<br/><i>(Bake once)</i>"]
+        Imm["draw_* calls<br/><i>(Call order)</i>"]
+        Layers["Declared layers<br/><i>(push_layer / WITH_LAYER)</i>"]
     end
 
-    subgraph Presentation ["Global Renderer / Target Canvas"]
-        Target["neutrino::renderer (640x360 Render Space)"]
+    subgraph Presentation ["The Scene's Picture"]
+        Comp["Compositor<br/><i>(layers combined by their style)</i>"]
     end
 
     StaticMap -->|"Bake once"| RT
-    RT -->|"draw_texture()"| Target
-    Actors -->|"batch.add(pos, layer, depth)"| Batch
-    Cam -.->|"Projects world coords"| Batch
-    Batch -->|"batch.flush()"| Target
+    RT -->|"draw_texture()"| Imm
+    Actors -->|"draw_sprite(world_pos, ...)"| Cam
+    Cam --> Imm
     Debug -->|"draw_line(), draw_rect()"| Imm
-    HUD -->|"draw_sprite(), draw_rect_fill()"| Imm
-    Imm --> Target
+    HUD -->|"draw_picture(point, ...), draw_rect_fill()"| Imm
+    Imm --> Layers
+    Layers --> Comp
 ```
 
 ---
@@ -54,20 +54,17 @@ flowchart TD
 | Type | Header | Role | Lifetime & Responsibility |
 |---|---|---|---|
 | [`color`, `fcolor`, `colors`](pathname:///api/) | `<neutrino/video/color.hh>` | Colour values | `color` is 8-bit RGBA, `fcolor` float RGBA; `colors::` is the named X11 palette. Plain values, freely copied.
-| [`draw_*`](pathname:///api/) | `<neutrino/video/painter.hh>` | Immediate-mode primitives, textures and atlas pictures (`draw_sprite` comes with `<neutrino/video/sprite.hh>`) | Free functions submitting directly to `get_renderer()` in call order. |
-| [`sprite_draw_params`](pathname:///api/) | `<neutrino/video/sprite/draw_sprite.hh>` | Draw transform | Value struct: `.scale`, `.flip`, and `.rotation_degrees`. |
-| [`draw_picture`, `quad_params`, `fit`](pathname:///api/) | `<neutrino/video/painter/draw_picture.hh>` | An atlas picture | Draws one picture of an uploaded atlas, by its `atlas_address`, at a point or fitted into a rectangle; `quad_params` holds the pivot it is held by, scale, flip, rotation, tint and crop. |
+| [`draw_*`](pathname:///api/) | `<neutrino/video/painter.hh>` | Immediate-mode primitives, textures and atlas pictures (`draw_sprite` comes with `<neutrino/video/sprite.hh>`) | Free functions submitting directly to the bound target in call order. |
+| [`draw_picture`, `quad_params`, `fit_mode`](pathname:///api/) | `<neutrino/video/painter/draw_picture.hh>` | An atlas picture | Draws one picture of an uploaded atlas, by its `atlas_address`, at a point or fitted into a rectangle; `quad_params` holds the pivot it is held by, scale, flip, rotation, tint and crop. |
 | [`line_params`, `draw_polyline`, `fill_polygon`, `draw_geometry`](pathname:///api/) | `<neutrino/video/painter/draw_lines.hh>`, `draw_geometry.hh` | Lines, fills and triangles | Wide lines with gradients, ends and corners; simple polygons filled; triangles with a colour at each corner, textured or not. Each call is one draw. |
 | [`draw_mesh`, `mesh_params`, `mesh_grid`, `per_corner`](pathname:///api/) | `<neutrino/video/painter/draw_mesh.hh>`, `mesh_effects.hh` | Meshes and effects | A picture or a texture drawn through a grid whose corners effects move, recolour or point elsewhere; the built-in effects are values the scene owns. Each call is one draw. |
 | [`cubic_bezier`, `catmull_rom`, `arc`, `ellipse`](pathname:///api/) | `<neutrino/video/painter/draw_curves.hh>` | Curves | Functions returning points, within a tolerance, to draw with `draw_polyline` or fill with `fill_polygon`. |
-| [`draw_layer`](pathname:///api/) | `<neutrino/video/world/sprite_batch.hh>` | Coarse ordering band | Strongly-typed integer wrapper sorting categories before continuous depth. |
-| [`sprite_batch`](pathname:///api/) | `<neutrino/video/world/sprite_batch.hh>` | Depth-sorted draw sink | Collects sprite visuals and states, sorts back-to-front, projects through a camera, and flushes. |
-| [`camera`](pathname:///api/) | `<neutrino/video/world/camera.hh>` | 2D look-at camera | Defines viewport center (`target`), `zoom`, and parallax origin (`parallax_rest`). |
+| [`draw_sprite`](pathname:///api/) | `<neutrino/video/sprite/draw_sprite.hh>` | A sprite's frame | Draws a frame of a sprite, or an instance's current frame, as `draw_picture` draws a picture. See [Sprites](./sprites.md). |
+| [`camera`, `set_camera`, `visible_world_bounds`](pathname:///api/) | `<neutrino/video/painter/camera.hh>` | 2D look-at camera | The world point shown at the centre (`target`), `zoom`, and where parallax planes line up (`parallax_rest`). Painter state: draws at a `world_pos` go through it. |
 | [`texture`](pathname:///api/) | `<neutrino/video/texture.hh>` | GPU image | One type, three access modes (`fixed`, `streaming`, `target`). Draw it with `draw_texture()`; bake target textures once with `compose()`, or draw into one with `WITH_TARGET`. |
-| [`render_layer`](pathname:///api/) | `<neutrino/video/world/render_layer.hh>` | Compositor slot | Game-owned layer slotted between static tile map layers in a `world_compositor`. |
-| [`layer_id`, `push_layer`, `scoped_layer`, `WITH_LAYER`, `layer_style`](pathname:///api/) | `<neutrino/video/painter/layer_ops.hh>` | A scene's layers | Declared with `declare_layer` in the scene's constructor; pushed and popped during its `render()`; styled live with `style_of(id)`. Not to be confused with `draw_layer`, a `sprite_batch` sort band. |
+| [`layer_id`, `push_layer`, `scoped_layer`, `WITH_LAYER`, `layer_style`](pathname:///api/) | `<neutrino/video/painter/layer_ops.hh>` | A scene's layers | Declared with `declare_layer` in the scene's constructor; pushed and popped during its `render()`; styled live with `style_of(id)`. |
 | [`composition`, `compositor`](pathname:///api/) | `<neutrino/video/painter/composition.hh>` | Combining the layers | What a scene's compositor receives after `render()`; `default_compositor` draws the layers in declaration order. |
-| [`painter_state`, `scoped_state`, `WITH_STATE`](pathname:///api/) | `<neutrino/video/painter/painter_state.hh>` | Colour, blend, line style, clip | Each scene's own; saved and restored around helpers; every push popped before the call into the scene returns. |
+| [`painter_state`, `scoped_state`, `WITH_STATE`](pathname:///api/) | `<neutrino/video/painter/painter_state.hh>` | Colour, blend, line style, clip, camera | Each scene's own; saved and restored around helpers; every push popped before the call into the scene returns. |
 
 ---
 
@@ -194,7 +191,7 @@ SDL3 draws in floats, and so does Neutrino: every primitive is implemented once 
 
 ```cpp
 neutrino::draw_rect_fill(neutrino::render_rect{x, y, 24.0f, 4.0f}, neutrino::colors::red);
-neutrino::draw_sprite(neutrino::render_pos{m_player_x, m_player_y}, m_player.state());
+neutrino::draw_sprite(neutrino::render_pos{m_player_x, m_player_y}, m_player);
 ```
 
 Spell the float types out. A braced `{x, y}` deliberately keeps selecting the integer overload, so existing calls such as `draw_point({1, 2})` stay unambiguous.
@@ -234,33 +231,19 @@ neutrino::draw_line(0, 0, 50, 50, neutrino::colors::green);
 neutrino::draw_point(12, 10);
 ```
 
-### Immediate sprite drawing
+### Sprites
 
-You can also draw sprites immediately without a batch:
+A sprite's frame is drawn as its picture is, with the same `quad_params`, at a point, a
+`render_pos` or a `world_pos`:
 
 ```cpp
-neutrino::sprite_draw_params params{
-    .scale = 2.0f,
-    .flip = neutrino::sprite_flip::horizontal,
-    .rotation_degrees = 45.0f,
-};
-
-// Draw a registered visual reference at an anchor point
-neutrino::draw_sprite(neutrino::point{100, 150}, player_visual, params);
-
-// Or draw an animated runtime state (advances automatically with the frame loop)
-neutrino::draw_sprite(neutrino::point{200, 150}, player_instance.state(), params);
+neutrino::draw_sprite(neutrino::point{100, 150}, m_player, {.scale = 2.0f});       // an instance's current frame
+neutrino::draw_sprite(neutrino::point{200, 150}, m_coin, 3);                        // frame 3 of a sprite
+neutrino::draw_sprite(m_enemy_pos, m_enemy, {.flip = neutrino::flip_mode::horizontal});   // a world_pos: through the camera
 ```
 
-:::tip[Pixel-perfect tile stretching]
-When rendering tile grids under fractional camera zoom, rounding position and size independently causes 1-pixel seams between neighboring tiles.
-
-For this specific use case, `sprite/draw_sprite.hh` provides an explicit destination rectangle overload:
-```cpp
-neutrino::draw_sprite(neutrino::rect{x, y, w, h}, tile_visual, neutrino::sprite_flip::none);
-```
-Here, the caller derives `rect` from two projected world corners, guaranteeing that adjacent tiles share exact integer boundaries on screen.
-:::
+The game advances its instances in `fixed_update`; drawing never moves them. See
+[Sprites](./sprites.md) for atlases, sprites and instances.
 
 ### Atlas pictures
 
@@ -451,153 +434,113 @@ SDL's software renderer cuts every vertex to whole pixels before it draws. A gra
 
 ---
 
-## 3. Depth-Sorted Batches (`<neutrino/video/world/sprite_batch.hh>`)
+## 3. Drawing Order
 
-Immediate mode submits draws in **call order**. In top-down RPGs, 2.5D platformers, and isometric worlds, call order is not sufficient:
+Immediate mode draws in **call order**: what is drawn later lies on top. In top-down RPGs, 2.5D
+platformers and isometric worlds that is not enough on its own — an actor standing in front of
+another must be drawn over it, whichever entity's update ran first. Neutrino keeps no draw list to
+sort for you. It gives you three tools instead, each for a different kind of order:
 
-1. **The Painter's Problem:** An actor standing in front of another actor must be drawn on top of them, regardless of which entity's `update()` ran first.
-2. **The Coordinate Collision Trap:** Games often fake layer sorting by adding arbitrary constants to the Y coordinate (e.g. `depth = pos.y + 1000` for capsules, `depth = pos.y + 2000` for particles). As soon as the map is taller than 1,000 units, a capsule at the top of the map draws *under* an actor at the bottom of the map.
-3. **Z-Fighting on Ties:** When two sprites share the exact same depth, unstable sort algorithms cause them to flicker back and forth every frame.
+| Order between | Comes from | Example |
+|---|---|---|
+| **Planes** of the scene | Declared layers: the order of `declare_layer` calls, whatever order they are drawn in | The world, then the HUD over it |
+| **Categories** within a plane | Call order | The floor, then shadows, then what stands on the floor, then sparks |
+| **Depth** within a category | The game's own sort | Trees and walkers sorted by where their feet are |
 
-`neutrino::sprite_batch` eliminates all three issues.
-
-```mermaid
-flowchart TD
-    subgraph Queuing ["1. Collection (Unordered calls from Scene)"]
-        E1["batch.add(pos, layer{0}, depth=120, hero_visual)"]
-        E2["batch.add(pos, layer{0}, depth=80, tree_visual)"]
-        E3["batch.add(pos, layer{1}, depth=10, spark_visual)"]
-        E4["batch.add(pos, layer{0}, depth=80, rock_visual)"]
-    end
-
-    subgraph Sort ["2. Multi-Tier Stable Sort Key: (layer, depth, call_order)"]
-        Key["Sorted Order:<br/>1. layer 0, depth 80 (tree) [insertion #2]<br/>2. layer 0, depth 80 (rock) [insertion #4 - stable tie]<br/>3. layer 0, depth 120 (hero) [in front of tree]<br/>4. layer 1, depth 10 (spark) [always over layer 0]"]
-    end
-
-    subgraph Projection ["3. Camera Transform (for world-space batch)"]
-        Transform["pos_screen = to_screen(cam, plane, viewport, pos)<br/>final_scale = params.scale * cam.zoom"]
-    end
-
-    subgraph Flush ["4. Back-to-Front Flush"]
-        Blit["Sequential draw_sprite() submissions to GPU backbuffer"]
-    end
-
-    Queuing --> Sort --> Projection --> Flush
-```
-
-### The 3-tier sort key
-
-Every sprite queued in a batch is ordered by three criteria:
-
-```text
-Sort Key = (draw_layer, depth, call_order)
-```
-
-1. **`draw_layer` (Coarse Category Band):** An explicit ordering band. A sprite in `draw_layer{1}` will **always** draw above all sprites in `draw_layer{0}`, even if its continuous depth is `-9999.0f`.
-2. **`depth` (Fine Continuous Depth):** Typically the entity's Y-coordinate (`pos.y`). Orders objects naturally within the same category band.
-3. **`call_order` (Stable Tie-Breaking):** The batch uses `std::stable_sort`. If two sprites have identical `draw_layer` and identical `depth`, their submission order is strictly preserved. No flickering or Z-fighting occurs.
+The depth sort is plain C++: collect what stands, sort it, draw it. A **stable** sort keeps things at
+the same depth in the order they were listed, so nothing flickers when two share a row. From
+`tutorials/drawing/02_drawing_order.cc`:
 
 ```cpp
-#include <neutrino/video/world/sprite_batch.hh>
-
-// Category bands defined by your game
-enum class game_layer : int {
-    shadows     = 0,
-    decorations = 1,
-    actors      = 2,
-    projectiles = 3,
-    particles   = 4,
-};
-
-neutrino::draw_layer to_layer(game_layer l) {
-    return neutrino::draw_layer{static_cast<int>(l)};
+void render_sorted() {
+    std::vector <standing> list;
+    for (const neutrino::render_pos& t : m_trees) {
+        list.push_back({t, tree_picture, 1.5f});
+    }
+    for (const walker& w : m_walkers) {
+        list.push_back({w.feet, walker_picture, 2.0f});
+    }
+    std::stable_sort(list.begin(), list.end(),
+                     [](const standing& a, const standing& b) { return a.feet.y < b.feet.y; });
+    for (const standing& s : list) {
+        neutrino::draw_picture(s.feet, m_sheet.address(s.picture), {.scale = s.scale});
+    }
 }
-
-// Queueing into the batch
-batch.add(tree_pos,   to_layer(game_layer::decorations), tree_pos.y,   tree_visual);
-batch.add(shadow_pos, to_layer(game_layer::shadows),     hero_pos.y,   shadow_visual);
-batch.add(hero_pos,   to_layer(game_layer::actors),      hero_pos.y,   hero_state);
-batch.add(spark_pos,  to_layer(game_layer::particles),   spark_pos.y,  spark_visual);
 ```
 
-### Screen-space vs. Camera-aware batches
+Avoid faking categories by adding constants to the depth (`depth = y + 1000` for particles): as
+soon as the map is taller than the constant, the categories mix. Use call order or a layer for a
+category, and the sort only for depth.
 
-A `sprite_batch` operates in one of two modes depending on its constructor:
-
-#### 1. Screen-Space Batch (Default)
-```cpp
-neutrino::sprite_batch hud_batch;
-```
-Positions added to `hud_batch` are literal integer render pixels. No camera, parallax, or zoom is applied. This is the natural sink for UI components, floating health text, or compositing into a target `texture`.
-
-#### 2. World-Space Batch (Camera-Aware)
-```cpp
-neutrino::sprite_batch actor_batch(cam, viewport, plane);
-```
-Positions added to `actor_batch` are continuous `neutrino::world_point` coordinates. During `plan()` and `flush()`:
-- Positions are transformed through [`to_screen()`](pathname:///api/) using the camera and layer parallax plane.
-- The viewport's top-left corner is added automatically.
-- The sprite's scale is multiplied by the camera zoom: `params.scale * cam.zoom`.
-
-### The Plan & Flush lifecycle
-
-A batch separates planning from drawing:
-
-- **`batch.add(...)`**: Fast, unbuffered push to internal queue. Null options (`std::nullopt`) are safely ignored, allowing callers to pass lookup results directly without boilerplate guards.
-- **`batch.plan()`**: Performs the stable sort and camera projection, returning a `std::vector<sprite_draw>`. It **does not draw** and does not clear the queue, allowing callers to inspect, debug, or pass draw commands to custom systems.
-- **`batch.flush()`**: Calls `plan()`, iterates through the sorted vector, draws each valid entry via `draw_sprite()`, and clears the queue.
-
-:::note[Resilient to asset errors]
-`sprite_batch::flush()` follows the engine's no-throw draw policy: if a queued visual or animation state is invalid (e.g. uninitialized or expired lease), it is silently skipped as a no-op rather than throwing an exception or terminating the frame loop.
-:::
+[Drawing tutorial, Part 2](../tutorial/drawing/02-drawing-order.md) runs this scene and switches
+between the sorted order and plain call order.
 
 ---
 
-## 4. The Camera Model & Parallax Plane Projection (`<neutrino/video/world/camera.hh>`)
+## 4. The Camera and Parallax
 
-In 2D tile engines, camera systems often suffer from **parallax drift**: when the camera pans, layers moving at different parallax speeds drift out of alignment, creating gaps between the background art and the playfield.
+Header: `<neutrino/video/painter/camera.hh>`.
 
-Neutrino prevents drift by formulating the camera as a **look-at target with an explicit parallax origin**:
+The camera is a **look-at target with a zoom**:
 
 ```cpp
-#include <neutrino/video/world/camera.hh>
-
-neutrino::camera cam;
-cam.target        = neutrino::world_point{640.0f, 360.0f}; // Look-at point shown at viewport center
-cam.zoom          = 1.5f;                                  // Scale factor (>1 zooms in, <1 zooms out)
-cam.parallax_rest = neutrino::world_point{0.0f, 0.0f};     // World point where all layers align
+struct camera {
+    world_pos target{};          // the world point shown at the centre of the layer drawn
+    float zoom{1.0f};            // render pixels per world pixel: > 1 zooms in
+    world_pos parallax_rest{};   // where every parallax plane lines up
+};
 ```
 
-### The parallax projection math
+`set_camera()` makes it **painter state**. From then on a draw at a `world_pos` goes through it,
+and a draw at a `point` or a `render_pos` does not, so the world and the HUD can share a layer:
 
-When projecting a point `p` for a layer with parallax factor `f = (factor_x, factor_y)` and static offset `layer_offset`:
+```cpp
+neutrino::set_camera(m_cam);
+neutrino::draw_picture(m_player, m_pictures.standing.address(player_picture), {.scale = 2.0f});   // a world_pos
+neutrino::draw_rect_fill(neutrino::rect{12, 12, 340, 24}, neutrino::color{0, 0, 0, 180});          // screen space
+```
 
-1. **Calculate the Effective Target:**
-   ```text
-   effective_target.x = rest.x + factor.x * (target.x - rest.x)
-   effective_target.y = rest.y + factor.y * (target.y - rest.y)
-   ```
+A world position `p` lands at `(p - target) * zoom + size / 2`, where `size` is the render size of
+the layer being drawn, read at the draw; the draw's scale is multiplied by the zoom, and the
+painter's snapping then applies as to any render position. A draw at a `world_pos` with no camera
+set throws. `draw_picture` and `draw_sprite` take a `world_pos`; the primitives do not.
 
-   - When `factor = 1.0` (ordinary actor and tile layers), `effective_target = target`. The layer tracks the camera 1:1.
-   - When `factor = 0.0` (distant sky or static wallpaper), `effective_target = rest`. The layer remains pinned to the rest origin regardless of where the camera travels.
-   - When `target == rest`, `effective_target = rest` for **all** parallax factors. **Every parallax layer aligns perfectly at the rest point.**
+Each scene has its own camera, saved and restored with the rest of the [painter state](#7-the-painter-state). The camera
+holds no smoothing or bounds: a game moves `target` and `zoom` itself, in `fixed_update`. Part 3 of
+the drawing tutorial follows its player with exponential damping:
 
-2. **Project to Viewport Pixels:**
-   The top-left world origin of the layer is found by backing off half the viewport:
-   ```text
-   layer_origin = effective_target - viewport / (2.0 * zoom) - layer_offset
-   screen_pixel = round((p - layer_origin) * zoom)
-   ```
+```cpp
+const float blend = 1.0f - std::exp(-6.0f * dt_sec);
+m_cam.target += (m_player - m_cam.target) * blend;
+```
+
+### Parallax planes
+
+In 2D engines, camera systems often suffer from **parallax drift**: when the camera pans, layers
+moving at different speeds drift out of alignment with the playfield. Neutrino prevents it with an
+explicit point where every plane lines up, `parallax_rest`.
+
+A parallax plane is **another camera**. `with_parallax(x, y)` returns the camera of a plane that
+moves `x` times as fast across and `y` times as fast up and down:
+
+```text
+plane.target = rest + factor * (target - rest)        // per axis; zoom and rest kept
+```
+
+- At `factor = 1` the plane moves with the world: `plane.target = target`.
+- At `factor = 0` it stays where the rest shows it, wherever the camera goes.
+- Above 1 it is a foreground plane, moving faster than the world.
+- When `target == rest`, every plane's target is the rest: **all planes line up there**.
 
 ```mermaid
 flowchart LR
     Target["cam.target: (800, 400)<br/><i>Look-at center</i>"]
     Rest["cam.parallax_rest: (0, 0)<br/><i>Alignment anchor</i>"]
-    
-    subgraph ParallaxLayers ["Effective Layer Centers"]
-        Sky["Sky Layer (f = 0.0)<br/>Effective: (0, 0)<br/><i>Completely static</i>"]
-        Mtn["Mountains (f = 0.5)<br/>Effective: (400, 200)<br/><i>Half-speed scroll</i>"]
-        Fore["Playfield (f = 1.0)<br/>Effective: (800, 400)<br/><i>Full-speed scroll</i>"]
+
+    subgraph ParallaxLayers ["Plane targets"]
+        Sky["Sky (factor 0.0)<br/>Target: (0, 0)<br/><i>Completely static</i>"]
+        Mtn["Mountains (factor 0.5)<br/>Target: (400, 200)<br/><i>Half-speed scroll</i>"]
+        Fore["Playfield (factor 1.0)<br/>Target: (800, 400)<br/><i>Full-speed scroll</i>"]
     end
 
     Target & Rest --> Sky
@@ -605,23 +548,42 @@ flowchart LR
     Target & Rest --> Fore
 ```
 
-### Visibility culling
-
-Before drawing tile layers or dispatching actor updates, query the camera's visible range:
+Draw each plane with its camera set, inside `WITH_STATE` so the scene's own camera is back
+afterwards. From `tutorials/drawing/03_camera_and_parallax.cc`:
 
 ```cpp
-// 1. For finite tile layers: returns [x0, x1) x [y0, y1) clamped to grid bounds
-neutrino::cell_range range = neutrino::visible_cell_range(world, tile_layer, cam, viewport.dimensions());
-
-for (int y = range.y0; y < range.y1; ++y) {
-    for (int x = range.x0; x < range.x1; ++x) {
-        // Only iterate and render cells currently inside the camera's frustum
-    }
+WITH_STATE() {
+    draw_band(m_cam.with_parallax(0.25f, 1.0f), clouds_picture, ground_y + 20.0f - hills_height - clouds_height);
+}
+WITH_STATE() {
+    draw_band(m_cam.with_parallax(0.55f, 1.0f), hills_picture, ground_y + 20.0f - hills_height);
 }
 
-// 2. For infinite / chunked maps: returns unclamped floor/ceil bounds for chunk intersection
-neutrino::cell_range bounds = neutrino::visible_cell_bounds(world, layer_header, cam, viewport.dimensions());
+// 5. The world itself, at parallax 1: the scene's camera.
+neutrino::set_camera(m_cam);
 ```
+
+The camera knows no map types: a map layer's parallax factors are passed in as numbers.
+
+### Visibility culling
+
+`visible_world_bounds(camera)` is the world area the camera shows on the bound target: its render
+size divided by the zoom, centred on the target. Draw only what lies in it:
+
+```cpp
+void draw_band(const neutrino::camera& plane, std::size_t picture, float top) {
+    neutrino::set_camera(plane);
+    const neutrino::world_bounds shown = neutrino::visible_world_bounds(plane);
+    for (float x = std::floor(shown.min.x / backdrop_width) * backdrop_width; x < shown.max.x; x += backdrop_width) {
+        neutrino::draw_picture(neutrino::world_pos{x, top}, m_pictures.scenery.address(picture),
+                               {.scale = scenery_scale});
+    }
+}
+```
+
+See [Coordinate spaces](./coordinate-spaces.md#5-world-to-render-space-the-camera) for the
+projection worked through with numbers, and
+[Drawing tutorial, Part 3](../tutorial/drawing/03-camera-and-parallax.md) for the whole scene.
 
 ---
 
@@ -646,7 +608,7 @@ neutrino::draw_texture(tex);                                          // 1:1 at 
 neutrino::draw_texture(tex, neutrino::rect{50, 50, 160, 120});        // stretched to a rectangle
 neutrino::draw_texture(tex, neutrino::render_rect{x, y, 32.0f, 32.0f},
                        {.src = neutrino::rect{0, 0, 16, 16},          // a sub-rectangle
-                        .flip = neutrino::sprite_flip::horizontal,
+                        .flip = neutrino::flip_mode::horizontal,
                         .rotation_degrees = 45.0f,                    // about the centre, or .pivot
                         .tint = neutrino::colors::red});              // colour/alpha for this draw only
 
@@ -708,7 +670,7 @@ canvas->update(pixels);           // std::span<const std::uint32_t>, width * hei
     auto px = canvas->lock();     // or write in place; uploaded when the lock ends
     px.row(10)[20] = 0xFF0000FFu; // RGBA8888
 }
-neutrino::draw_texture(*canvas, viewport);
+neutrino::draw_texture(*canvas, neutrino::rect{0, 0, 640, 400});
 ```
 
 ### Reading pixels back
@@ -825,7 +787,7 @@ set_compositor([this](neutrino::composition& c) {
 - `layers()` lists the base layer, then the declared ones; `has_content(id)`, `draw_layer(id)`, `draw_layer(id, style)`, `draw_layers(first, last)` and `texture(id)` reach them; `below()` gives the pictures of the visible scenes below, bottom to top.
 - The compositor runs right after `render()`, with the default painter state. The painter's draw functions draw onto the scene's picture meanwhile: a vignette, a debug overlay. Pushing a layer there fails: the layers are finished.
 - A layer the compositor does not draw is not shown. `set_compositor(neutrino::default_compositor)` puts the default back.
-- Drawing tutorials 06–11 (`tutorials/drawing/`) show one technique each: declared layers and their redraw modes, blend modes and trails, a shake and transitions through `style_of`, layers scrolled and wrapped by a compositor, a reflection and a heat haze drawn in strips, and a pause overlay that reads `below()`. Tutorial 12 (`12_night_lake`) puts them together in one scene. [Part 16](../tutorial/drawing/16-layer-effects-and-transitions.md) bends layers through effects in their styles.
+- Drawing tutorials 6–11 show one technique each: [declared layers and their redraw modes](../tutorial/drawing/06-layers.md), [blend modes and trails](../tutorial/drawing/07-blend-modes.md), [a shake and transitions through `style_of`](../tutorial/drawing/08-shake-and-transitions.md), [layers scrolled and wrapped by a compositor](../tutorial/drawing/09-scrolling-layers.md), [a reflection and a heat haze drawn in strips](../tutorial/drawing/10-reflection-and-haze.md), and [a pause overlay that reads `below()`](../tutorial/drawing/11-pause-overlay.md). [Part 12](../tutorial/drawing/12-night-lake.md) puts them together in one scene. [Part 16](../tutorial/drawing/16-layer-effects-and-transitions.md) bends layers through effects in their styles.
 
 ---
 
@@ -833,7 +795,7 @@ set_compositor([this](neutrino::composition& c) {
 
 Header: `<neutrino/video/painter/painter_state.hh>`.
 
-The draw colour, the blend mode, the line style and the clip are the **painter state** — what every draw call reads. Each scene has its own: a new scene starts from the defaults (opaque black, `blend`, solid lines, no clip), what it sets stays until it changes it, and a colour set in one scene never reaches another. Set them as before (`set_draw_color()`, `set_draw_blend_mode()`, `set_line_style()`); save and restore them around a helper so its changes do not leak into the caller:
+The draw colour, the blend mode, the line style, the clip and the camera are the **painter state** — what every draw call reads. Each scene has its own: a new scene starts from the defaults (opaque black, `blend`, solid lines, no clip, no camera), what it sets stays until it changes it, and a colour set in one scene never reaches another. Set them with `set_draw_color()`, `set_draw_blend_mode()`, `set_line_style()` and `set_camera()`; save and restore them around a helper so its changes do not leak into the caller:
 
 ```cpp
 #include <neutrino/video/painter/painter_state.hh>
@@ -848,7 +810,7 @@ void draw_panel(neutrino::rect area) {
 ```
 
 - `push_state()` saves, `push_state(s)` saves and replaces the whole state, `pop_state()` restores; `scoped_state()` / `scoped_state(s)` pop for you, also on an exception, and `WITH_STATE() { ... }` / `WITH_STATE(s) { ... }` do it for a block. Each call into a scene — an update, an event, a frame — must pop what it pushes: one that ends with a push left fails, after the push is undone.
-- **Draws set what they use at the call.** State set straight on the renderer through `native()` does not reach neutrino's draws.
+- **Draws set what they use at the call.** State set straight on the raw renderer (`get_renderer()`), or on a texture's SDL texture through `texture::native()`, does not reach neutrino's draws.
 - **The clip follows the painter**, not the target: it applies to whichever texture or layer is bound. A clip set straight on the renderer — by a UI backend — is kept while the painter has none.
 - `line_style` is neutrino's own: `{.pattern = neutrino::line_pattern::dashed, .dash = 6, .gap = 3}`.
 
@@ -856,77 +818,93 @@ void draw_panel(neutrino::rect area) {
 
 ## 8. Putting It All Together: A Multi-Layer Scene Architecture
 
-Here is how a real game scene coordinates offscreen render textures, camera-aware sprite batches, and immediate-mode UI:
+Here is how a game scene combines layers, the camera, sprites, a baked texture and a HUD:
 
 ```cpp
-#include <neutrino/scene/base_scene.hh>
-#include <neutrino/video/painter.hh>
-#include <neutrino/video/texture.hh>
-#include <neutrino/video/world/camera.hh>
-#include <neutrino/video/world/sprite_batch.hh>
+#include <neutrino/neutrino.hh>
+
+#include <algorithm>
+#include <chrono>
+#include <optional>
+#include <vector>
+
+using namespace std::chrono_literals;
+
+[[nodiscard]] neutrino::atlas load_actors() {
+    return neutrino::atlas::create(neutrino::build_atlas(neutrino::slice_grid(
+        neutrino::load_image("assets/actors.png"), {.cell = {32, 32}}, neutrino::anchor::bottom_centre)));
+}
 
 class gameplay_scene final : public neutrino::base_scene {
 public:
+    // The planes, bottom to top: the world, then the HUD over it.
+    gameplay_scene()
+        : m_world(declare_layer()),
+          m_hud(declare_layer()) {
+        for (float x = 100.0f; x < 1000.0f; x += 150.0f) {
+            m_enemies.push_back({neutrino::world_pos{x, 200.0f}, neutrino::sprite_instance{m_walk}});
+        }
+    }
+
     void on_enter() override {
-        // 1. Bake static backdrop into an offscreen render texture once
+        // 1. Bake the static backdrop into a target texture once, and again after a device reset.
         m_backdrop = neutrino::texture::create(neutrino::dim{640, 360}, neutrino::texture_access::target);
         if (m_backdrop) {
-            m_backdrop->compose([&] {
-                bake_static_level_art();
-            });
+            m_backdrop->compose([this] { bake_static_level_art(); });
+            m_backdrop->on_lost([this](neutrino::texture& t) { t.compose([this] { bake_static_level_art(); }); });
         }
+    }
 
-        // 2. Configure camera
-        m_cam.target = neutrino::world_point{320.0f, 180.0f};
-        m_cam.zoom = 1.0f;
+    void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+        // 2. The game advances its sprites and moves its camera.
+        m_player.advance(dt);
+        for (enemy& e : m_enemies) {
+            e.look.advance(dt);
+        }
+        // ... move the player and the enemies from the input ...
+        m_cam.target = m_player_pos;
     }
 
     void render() override {
-        const neutrino::rect viewport{0, 0, 640, 360};
+        WITH_LAYER(m_world) {
+            // 3. The backdrop, in screen space.
+            if (m_backdrop) {
+                neutrino::draw_texture(*m_backdrop);
+            }
 
-        // Pass 1: Blit static baked backdrop (0 draw calls for individual tiles)
-        if (m_backdrop) {
-            neutrino::draw_texture(*m_backdrop);
-        }
-
-        // Pass 2: Depth-sorted gameplay actors using camera batch
-        neutrino::world_layer_header actor_plane; // parallax = 1.0
-        neutrino::sprite_batch actor_batch(m_cam, viewport, actor_plane);
-
-        // Queue all active game entities
-        for (const auto& enemy : m_enemies) {
-            actor_batch.add(
-                neutrino::to_world_point(enemy.position),
-                neutrino::draw_layer{1}, // Actors band
-                enemy.position.y,        // Y-depth sorting
-                enemy.sprite.state()
-            );
-        }
-
-        // Queue player
-        actor_batch.add(
-            neutrino::to_world_point(m_player.position),
-            neutrino::draw_layer{1},
-            m_player.position.y,
-            m_player.sprite.state()
-        );
-
-        // Sorts by (layer, depth, call order), projects through camera, and draws
-        actor_batch.flush();
-
-        // Pass 3: Immediate-mode debug overlays (hitboxes & velocity vectors)
-        if (m_show_debug) {
-            for (const auto& enemy : m_enemies) {
-                const auto sp = neutrino::to_screen(m_cam, viewport.dimensions(), neutrino::to_world_point(enemy.position));
-                neutrino::draw_rect(neutrino::rect{sp.x - 16, sp.y - 32, 32, 32}, neutrino::colors::red);
+            // 4. What the camera shows, back to front by where the feet are.
+            neutrino::set_camera(m_cam);
+            const neutrino::world_bounds shown = neutrino::visible_world_bounds(m_cam);
+            std::vector <standing> list{{m_player_pos, &m_player}};
+            for (const enemy& e : m_enemies) {
+                if (shown.contains(e.feet)) {
+                    list.push_back({e.feet, &e.look});
+                }
+            }
+            std::stable_sort(list.begin(), list.end(),
+                             [](const standing& a, const standing& b) { return a.feet.y < b.feet.y; });
+            for (const standing& s : list) {
+                neutrino::draw_sprite(s.feet, *s.look);
             }
         }
 
-        // Pass 4: Immediate-mode HUD in screen space
-        draw_hud();
+        // 5. The HUD, in render pixels on its own layer: the camera does not move it.
+        WITH_LAYER(m_hud) {
+            draw_hud();
+        }
     }
 
 private:
+    struct enemy {
+        neutrino::world_pos feet;
+        neutrino::sprite_instance look;
+    };
+    // One thing that stands in the world, for the sort.
+    struct standing {
+        neutrino::world_pos feet;
+        const neutrino::sprite_instance* look;
+    };
+
     void bake_static_level_art() {
         neutrino::draw_rect_fill(neutrino::rect{0, 0, 640, 360}, neutrino::colors::midnight_blue);
         // ... draw mountains, distant stars, etc. ...
@@ -939,11 +917,29 @@ private:
         neutrino::draw_rect(neutrino::rect{20, 20, 200, 16}, neutrino::colors::white);
     }
 
-    neutrino::camera m_cam;
-    std::optional<neutrino::texture> m_backdrop;
-    // ... player and enemies ...
+    neutrino::layer_id m_world;
+    neutrino::layer_id m_hud;
+    // The pictures, the sprites over them, then the instances playing them.
+    neutrino::atlas m_sheet = load_actors();
+    neutrino::sprite m_idle = neutrino::sprite::create(m_sheet.address(0));
+    neutrino::sprite m_walk = neutrino::sprite::create(m_sheet.address(1), 3, 100ms, neutrino::sprite_loop::loop);
+    neutrino::sprite_instance m_player{m_idle};
+    std::vector <enemy> m_enemies;
+
+    neutrino::world_pos m_player_pos{320.0f, 220.0f};
+    neutrino::camera m_cam{.target = m_player_pos};
+    std::optional <neutrino::texture> m_backdrop;
 };
 ```
+
+- The **layers** fix the order of the planes; within the world, call order and the game's own
+  sort decide who stands in front.
+- The **camera** is set once per frame and applies to every draw at a `world_pos`; the backdrop
+  and the HUD are drawn at points and stay put.
+- The **sprites** are members, declared after the atlas they show, and advanced in
+  `fixed_update`; drawing never moves them.
+- The **texture** is drawn once and restored by its `on_lost` restorer after a device reset;
+  see [Drawing tutorial, Part 4](../tutorial/drawing/04-render-textures.md).
 
 ---
 
@@ -953,13 +949,14 @@ Neutrino's drawing architecture is designed so you never fight the engine:
 - Use **`color`** for every draw, **`fcolor`** for colour maths, and remember the palette is X11.
 - Use **`painter.hh`** when you want simple, call-order drawing with zero setup.
 - Use **`line_params`** for lines wider than a pixel, with gradients, ends and corners, the **curve functions** for their points, and **`fill_polygon`** for shapes.
-- Use **`sprite_batch`** when entities need camera transforms and depth sorting across categorical bands.
-- Use **`camera`** for drift-free look-at targeting and parallax math.
+- Use **`draw_picture`** and **`draw_sprite`** for atlas pictures and sprites, at a point or at a `world_pos`.
+- Use **declared layers**, **call order** and **your own sort** for drawing order.
+- Use **`set_camera()`** for drift-free look-at targeting, and **`with_parallax()`** for parallax planes.
 - Use a **target `texture`** to turn expensive repeated draws into a single `draw_texture()`.
 - Use **layers** when parts of a scene must be ordered, faded, moved or redrawn on their own — `style_of(id)` animates them — and a **compositor** of your own for what a style cannot say.
-- Use **`scoped_state()`** around helpers that change the colour, blend or clip.
+- Use **`scoped_state()`** or **`WITH_STATE`** around helpers that change the colour, blend, clip or camera.
 
 For more details on how these pieces fit into the rest of the engine, continue to:
-- **[Sprites](./sprites.md)** — how definitions, cache leases, and runtime instances feed into visuals.
+- **[Sprites](./sprites.md)** — pictures in atlases, sprites, and the instances a game plays.
 - **[Coordinate spaces](./coordinate-spaces.md)** — the strong typing behind window, render, and world space.
 - **[The frame](./the-frame.md)** — the simulation loop that drives `fixed_update` and `render`.

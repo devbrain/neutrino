@@ -19,18 +19,23 @@ Read these in order — together they describe the shape of every frame your gam
 
 - **[The frame](./the-frame.md)** — one simulation clock, fixed steps, rendering as an event, and
   why `fixed_update` receives a constant `dt`.
-- **[Scenes](./scenes.md)** — the stack, lifecycle hooks, opaque versus overlay, and why
-  transitions are queued rather than immediate.
+- **[Scenes](./scenes.md)** — the stack, lifecycle hooks, full screens versus overlays, why
+  changes are queued rather than immediate, and transitions between scenes.
 - **[Input](./input.md)** — the per-frame snapshot, why edges and held state are different things,
   and the two spaces a pointer position can be in.
 - **[Window and renderer coordinates](./window-and-renderer-coordinates.md)** — window points,
-  drawable pixels, logical canvases, and practical input mapping with HiDPI, bars, and viewports.
+  drawable pixels, logical canvases, and practical input mapping with HiDPI and bars.
+- **[The window and the mouse pointer](./window-and-pointer.md)** — fullscreen, window size, title
+  and icon while the game runs, and the pointer: hidden, the system's arrow, a picture or an
+  animation.
 - **[Coordinate spaces](./coordinate-spaces.md)** — window, render, and world space; the strong quantity
   types (`world_pos`, `world_delta`, `world_velocity`) that prevent space confusion at compile time.
-- **[Sprites](./sprites.md)** — the three-tier sprite pipeline (`sprite_def` → `sprite_set` → `sprite_instance`),
-  sheets, dynamic atlases, clips, and automatic cache leasing.
-- **[Drawing](./drawing.md)** — immediate-mode primitives, depth-sorted batches, coarse ordering bands,
-  look-at cameras with parallax alignment, and offscreen render textures.
+- **[Sprites](./sprites.md)** — pictures packed into atlases (`atlas`), sprites made of their
+  pictures and durations (`sprite`), and the instances a game advances and draws
+  (`sprite_instance`).
+- **[Drawing](./drawing.md)** — colours, immediate-mode primitives and atlas pictures, drawing
+  order, the camera with parallax, render textures, a scene's layers and compositor, and the
+  painter state.
 
 ## Planned
 
@@ -40,7 +45,7 @@ directly from them.
 
 | Page | Covers | Header |
 |---|---|---|
-| Tile worlds | Tiled loading, tilesets, layers, the compositor | `world/` |
+| Tile worlds | Tiled loading, tilesets, map layers (the tile-map renderer is due to be redesigned) | `world/` |
 | Physics | Body kinds, the four passes, move-and-slide, targets vs velocities, owner slots, events | `physics/collide/world.hh` |
 | Audio | Effects, music, the PC speaker, codec registration | `audio/audio.hh` |
-| Resource lifetime | Caches, leases, `ready()` and `teardown()` | `application.hh` |
+| Resource lifetime | Owners (atlas, font, texture, sprite), device resets, `ready()` and `teardown()` | `application.hh` |

@@ -88,10 +88,12 @@ neutrino::rotate_3d m_flip{.pitch = 10.0f, .yaw_speed = 60.0f, .shade = 0.6f};
 
 void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
     // ...
-    m_flip.advance(dt);        // 60 degrees a second, kept within 0..360
+    m_flip.advance(dt);
+    // ...
 }
 
 void draw_card() const {
+    // ... its shadow ...
     const bool back = m_flip.yaw > 90.0f && m_flip.yaw < 270.0f;
     neutrino::rotate_3d turn = m_flip;
     if (back) {
@@ -101,7 +103,7 @@ void draw_card() const {
 }
 ```
 
-The scene owns its effects. They are members, `fixed_update()` moves them, and `render()` draws them, so a paused scene's effects stand still (Space). They are values, too: `{turn}` gives `draw_mesh` a copy. Past 90° the card draws its back picture with a copy of the turn, 180° less. The outline is the same, and the back reads the right way round instead of mirrored.
+`advance(dt)` adds `yaw_speed` × `dt`, 60 degrees a second, to `yaw`, and keeps it within 0–360. The scene owns its effects. They are members, `fixed_update()` moves them, and `render()` draws them, so a paused scene's effects stand still (Space). They are values, too: `{turn}` gives `draw_mesh` a copy. Past 90° the card draws its back picture with a copy of the turn, 180° less. The outline is the same, and the back reads the right way round instead of mirrored.
 
 ### Step 3: A lens, changing what the corners show
 
@@ -158,7 +160,7 @@ void draw_haze(neutrino::composition& c) const {
 
 `.source` picks the band out of the texture, in the texture's own pixels. The layer has a size of its own, 292 × 128, and the compositor draws it at that size, so one of its pixels is one render unit. The grid is one cell across and one pixel high per row, and `wave_horizontal` moves each row sideways: 1.5 units, 6 waves down the band, running at 1.5 waves a second (`m_haze.advance(dt)`). A row moved away from an edge of the picture leaves a gap, and the desert drawn whole underneath fills it. The clip keeps a row moved the other way inside the picture. H turns the haze off.
 
-Part 10 (`tutorials/drawing/10_reflection_and_haze.cc`) made the same haze from strips 2 render units high, each shifted a whole unit. A mesh shifts each row by a fraction and blends between rows, so the shimmer is smooth.
+[Part 10](./10-reflection-and-haze.md) made the same haze from strips 2 render units high, each shifted a whole unit. A mesh shifts each row by a fraction and blends between rows, so the shimmer is smooth.
 
 ### Step 5: A board drawn once, turned every frame
 

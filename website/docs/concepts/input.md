@@ -32,8 +32,9 @@ when needed, then calls `event(e)`:
 - The default `resize_scene(size)` calls the active scene's `on_resize(size)`. An override
   replaces this notification. Scene activation delivers an initial size separately;
   an application without scenes can query `render_size()` in `ready()`.
-- The default event and resize hooks contain scene exceptions. Exceptions from custom
-  overrides propagate to the application entry point.
+- In the default event and resize hooks, an exception from a scene is logged and
+  [ends the application](./scenes.md#a-scene-that-throws-ends-the-application). An exception
+  from an override of either hook propagates to the application entry point.
 
 Simplex replaces the scene update, rendering, event, and resize hooks. It forwards the
 snapshot to `on_update()` and lets SDL presentation scale its fixed canvas. It does not
@@ -166,8 +167,10 @@ drawable pixels than window points, and logical presentation can add scaling and
 The distinct `window_pos` and `render_pos` types prevent accidentally mixing these spaces.
 Use `pointer().render` for drawing and hit testing in render space.
 
-For diagrams, worked HiDPI examples, and button, viewport, and minimap use cases, see
-[window and renderer coordinates](./window-and-renderer-coordinates.md).
+For diagrams, worked HiDPI examples, and button and minimap use cases, see
+[window and renderer coordinates](./window-and-renderer-coordinates.md). What the pointer looks
+like — hidden, the system's arrow, a picture or an animation — is the window's business, not the
+snapshot's: see [the mouse pointer](./window-and-pointer.md#the-mouse-pointer).
 
 If you need to convert explicitly, the mapping is available in both directions:
 
@@ -348,8 +351,8 @@ of the bindings that fired. Held state stays, so the scenes see the key held and
 released, and the raw key events still reach `handle_event()`. Holding the key does not
 repeat it. If two global actions
 share an input, the one registered first takes it; a disabled one is skipped. No scene is
-current while the callback runs, so drawing fails there; `toggle_fullscreen()`,
-`pin_scene()` and `screenshot()` work. A throwing callback is logged and ends the application,
+current while the callback runs, so drawing fails there; `toggle_fullscreen()`
+([the window](./window-and-pointer.md#fullscreen)), `pin_scene()` and `screenshot()` work. A throwing callback is logged and ends the application,
 as a throwing scene does.
 `rebind()` keeps the callback.
 
@@ -386,7 +389,7 @@ Case and extra blanks do not matter when reading. `neutrino::to_string()`,
 const neutrino::action_bindings bindings{
     {"left", m_left}, {"fire", m_fire}, {"fullscreen", m_fullscreen}};
 
-std::ofstream out(path);   // e.g. under sdlpp's get_pref_path
+std::ofstream out(path);   // the game chooses where, e.g. its per-user settings folder
 out << bindings;           // "left = Left, A, Pad DPad Left" ...
 
 std::ifstream in(path);
@@ -405,10 +408,10 @@ given bindings is not written.
 - **Using held state for a one-shot action:** It repeats on every simulation step while down.
 - **Polling live state inside a scene update:** It bypasses substep edge stripping and scene
   input isolation. Use the supplied snapshot.
-- **Moving on key-down events:** Movement should use held state during `fixed_update()` or
-  a per-frame application update, rather than advancing only when key-repeat events arrive.
-- **Expecting every press to reach a fixed step:** Account for the current zero-substep
-  limitation described above.
+- **Moving on key-down events:** Movement should use held state during `fixed_update()` (or
+  Simplex's `on_update()`), rather than advancing only when key-repeat events arrive.
+- **Expecting an edge in every substep:** Only the first substep of a frame gets its edges;
+  later substeps of the same frame see held state only.
 
 ## Next
 

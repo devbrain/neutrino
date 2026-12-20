@@ -166,6 +166,7 @@ Each gem is a list of corners. `ring()` makes regular polygons and stars, altern
 ```cpp
 [[nodiscard]] shape ring(render_pos c, int n, float r_even, float r_odd) {
     shape out;
+    out.reserve(static_cast<std::size_t>(n));
     for (int i = 0; i < n; ++i) {
         const float angle = 6.28318531f * static_cast<float>(i) / static_cast<float>(n) - 1.57079633f;
         const float r = i % 2 == 0 ? r_even : r_odd;
@@ -174,12 +175,17 @@ Each gem is a list of corners. `ring()` makes regular polygons and stars, altern
     return out;
 }
 
-case gem::sapphire: return ring(c, 6, 13.0f, 13.0f);         // a hexagon: convex, a fan
-case gem::topaz:    return ring(c, 10, 14.0f, 6.0f);          // a star: ear clipping
-case gem::pearl:    return neutrino::ellipse(c, 11.0f, 11.0f, tolerance);
+// in gem_shape(g, c, tolerance):
+case gem::sapphire:
+    return ring(c, 6, 13.0f, 13.0f);
+case gem::topaz:
+    return ring(c, 10, 14.0f, 6.0f);
+// ...
+case gem::pearl:
+    return neutrino::ellipse(c, 11.0f, 11.0f, tolerance);
 ```
 
-The ruby (a diamond) and the emerald (an octagon) are written out corner by corner. The amethyst is a cross of twelve corners. Each gem is three fills: a translucent shadow, the body, and a smaller, lighter copy as its shine. Scaling a simple polygon keeps it simple:
+The sapphire is a hexagon, convex, so it is filled as a fan; the topaz is a star of ten corners, cut by ear clipping. The ruby (a diamond) and the emerald (an octagon) are written out corner by corner. The amethyst is a cross of twelve corners. Each gem is three fills: a translucent shadow, the body, and a smaller, lighter copy as its shine. Scaling a simple polygon keeps it simple:
 
 ```cpp
 void draw_gem(gem g, render_pos c, float tolerance) {

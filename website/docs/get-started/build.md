@@ -36,8 +36,8 @@ two minutes on a warm network. Subsequent configures reuse what it fetched.
 :::note[What gets downloaded]
 
 Configuring pulls in [neutrino-cmake](https://github.com/devbrain/neutrino-cmake) (the shared build
-infrastructure), then SDL3 and sdlpp, euler, the onyx image/font/animation libraries, musac for
-audio, stb, pugixml, nlohmann/json, zstd, and doctest. They land under `build/_deps/`. Nothing is
+infrastructure), then SDL3 and sdlpp, euler, bstream, the onyx image/font/animation libraries,
+musac for audio, lib_nuklearpp for the UI, stb, pugixml, nlohmann/json, zstd, and doctest. They land under `build/_deps/`. Nothing is
 installed system-wide.
 :::
 
@@ -46,7 +46,7 @@ installed system-wide.
 The examples bake their asset paths in at compile time, so they run from any working directory.
 
 ```bash
-./build/bin/neutrino_sprite_demo   # sprite sheets, animation states, explicit cleanup
+./build/bin/neutrino_sprite_demo   # a sprite sheet: pictures, sprites and their instances
 ./build/bin/neutrino_map_viewer    # Tiled maps: orthogonal, isometric, hexagonal
 ```
 
@@ -73,6 +73,8 @@ shared build infrastructure namespaces options per component, and this component
 |---|---|---|
 | `NEUTRINO_NEUTRINO_BUILD_TESTS` | `ON` when top-level | Builds `neutrino_tests` |
 | `NEUTRINO_NEUTRINO_BUILD_EXAMPLES` | `ON` when top-level | Builds the example programs |
+| `NEUTRINO_NEUTRINO_BUILD_TUTORIALS` | `ON` | Builds the [tutorial](../tutorial/index.md) programs |
+| `NEUTRINO_NEUTRINO_ENABLE_UI` | `ON` | Builds the UI subsystem (lib_nuklearpp); the drawing tutorials' launcher needs it |
 | `NEUTRINO_NEUTRINO_BUILD_BENCHMARKS` | `OFF` | |
 | `NEUTRINO_NEUTRINO_BUILD_DOCS` | `OFF` | Builds the Doxygen API reference |
 | `NEUTRINO_NEUTRINO_BUILD_SHARED` | `OFF` | Shared instead of static library |
@@ -137,5 +139,5 @@ host's C++ compiler while CMake configures, so the same call works there unchang
 ## Next
 
 With a build in hand, the [concepts](../concepts/index.md) explain the model behind the engine —
-start with [The frame](../concepts/the-frame.md). The [tutorial](../tutorial/index.md) will build a
-small platformer from an empty window up.
+start with [The frame](../concepts/the-frame.md). The [tutorials](../tutorial/index.md) build a
+small platformer from an empty window up, and walk through the drawing API part by part.

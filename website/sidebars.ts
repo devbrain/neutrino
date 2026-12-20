@@ -11,7 +11,8 @@ import type {SidebarsConfig} from '@docusaurus/plugin-content-docs';
  *
  * Three sections, deliberately distinct in kind:
  *   Get started -- the shortest path from nothing to a running window.
- *   Tutorial    -- one narrow path, building a single game end to end.
+ *   Tutorials   -- narrow paths: the Platformer builds one game end to end, the Drawing series
+ *                  walks through the drawing API part by part.
  *   Concepts    -- the wide explanation, entered from either of the above.
  * The exhaustive layer (every signature) is the Doxygen site, linked from the navbar.
  */
@@ -49,10 +50,17 @@ const sidebars: SidebarsConfig = {
           link: {type: 'doc', id: 'tutorial/drawing/index'},
           items: [
             'tutorial/drawing/primitives-and-ui',
-            'tutorial/drawing/batches-and-ordering',
+            'tutorial/drawing/drawing-order',
             'tutorial/drawing/camera-and-parallax',
             'tutorial/drawing/render-textures',
             'tutorial/drawing/colors',
+            'tutorial/drawing/layers',
+            'tutorial/drawing/blend-modes',
+            'tutorial/drawing/shake-and-transitions',
+            'tutorial/drawing/scrolling-layers',
+            'tutorial/drawing/reflection-and-haze',
+            'tutorial/drawing/pause-overlay',
+            'tutorial/drawing/night-lake',
             'tutorial/drawing/lines-curves-and-fills',
             'tutorial/drawing/ui-panel',
             'tutorial/drawing/meshes-and-effects',
@@ -71,6 +79,7 @@ const sidebars: SidebarsConfig = {
         'concepts/scenes',
         'concepts/input',
         'concepts/window-and-renderer-coordinates',
+        'concepts/window-and-pointer',
         'concepts/coordinate-spaces',
         'concepts/sprites',
         'concepts/drawing',

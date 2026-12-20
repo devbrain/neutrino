@@ -8,8 +8,8 @@ description: What the engine does, what it deliberately does not, and who it sui
 
 Neutrino is a C++20 game engine for 2D games, built on [SDL3](https://www.libsdl.org/) through the
 [sdlpp](https://github.com/devbrain/lib_sdlpp) wrapper. It gives you an application and frame loop,
-a scene stack, sprites and atlases, a tile-world renderer, a collision and movement system, and
-audio — as a library you link against, not a program you launch.
+a scene stack, a painter with layers and a camera, atlases and sprites, a collision and movement
+system, and audio — as a library you link against, not a program you launch.
 
 There is no editor and no scripting layer. You write C++, you build with CMake, and you get a
 binary.
@@ -18,12 +18,12 @@ binary.
 
 | | |
 |---|---|
-| **Application** | Window, renderer, main loop, and a fixed-timestep simulation clock decoupled from the display rate |
-| **Scenes** | A stack with lifecycle hooks, opaque and overlay modes, and queued transitions |
-| **Input** | A per-frame snapshot delivered to the simulation, with press/release edges separated from held state |
-| **Sprites** | Definitions, sheets, runtime atlas packing, animation clips and playback state |
-| **Drawing** | Depth-sorted batches with ordering bands, cameras with parallax, offscreen render textures |
-| **Tile worlds** | Tiled (TMX/TSX) loading, tilesets, layers, and a compositor |
+| **Application** | Window, renderer, main loop, and a fixed-timestep simulation clock decoupled from the display rate; fullscreen, window size, title, icon and mouse pointer under the game's control |
+| **Scenes** | A stack with lifecycle hooks, full-screen and overlay scenes, and queued changes, through a transition or without |
+| **Input** | A per-frame snapshot delivered to the simulation, with press/release edges separated from held state, and rebindable actions |
+| **Sprites** | Pictures packed into atlases, sprites made of their pictures and durations, and instances the game plays |
+| **Drawing** | Primitives, wide lines, curves, fills and meshes; a camera with parallax; a scene's layers and its compositor; offscreen render textures |
+| **Tile worlds** | Tiled (TMX/TSX) loading and a tile-map renderer, due to be redesigned |
 | **Physics** | Static, kinematic, carrier and bullet bodies; move-and-slide; swept CCD; sensors and events |
 | **Audio** | Sound effects, music streaming, a PC-speaker synth, and custom codec registration |
 
@@ -62,7 +62,8 @@ integrating a velocity over a duration gives an offset, and adding two positions
 The same separation applies to render space and window space, which differ by display scaling and
 letterboxing.
 
-**Resources are owned, leased, and released explicitly.** Sprite sets are leased from a cache.
+**Resources are owned and released explicitly.** An atlas, a font, a texture and a sprite are
+move-only owners, each released when it goes, so a scene keeps what it draws as members.
 Applications get a matching pair of `ready()` and `teardown()` hooks, and the second runs while the
 renderer is still alive — because releasing a GPU handle after the device is gone is a bug that
 hides until it crashes on exit.

@@ -54,7 +54,7 @@ The delays come from the seed, and the same seed falls the same way on every mac
 
 ### Step 1: The lake, waved
 
-The lake has the three layers of part 6: the scenery, drawn once; the boat and the buoys, in a 320×180 layer of their own; the HUD, redrawn when what it shows changes. The scenery's and the boat's styles are the same: scaled up 2%, so a row moved sideways never pulls the scenery's edge into the screen, and a grid of one column and 120 rows:
+The lake has the three layers of [part 6](./06-layers.md): the scenery, drawn once; the boat and the buoys, in a 320×180 layer of their own; the HUD, redrawn when what it shows changes. The scenery's and the boat's styles are the same: scaled up 2%, so a row moved sideways never pulls the scenery's edge into the screen, and a grid of one column and 120 rows:
 
 ```cpp
 [[nodiscard]] neutrino::layer_style wobbled() {
@@ -82,7 +82,7 @@ A style can also hold a copy of an effect, `effects = {m_wobble}`. Then the scen
 
 ### Step 2: The board, turned
 
-The board is a layer of its own, 96×96 pixels, stretched onto 192×192 render units in the middle of the screen by its style's `destination`. It is drawn once, with the drawing part 15 used (`common/brix_board.hh`), and again only if the GPU loses it:
+The board is a layer of its own, 96×96 pixels, stretched onto 192×192 render units in the middle of the screen by its style's `destination`. It is drawn once, with the drawing [part 15](./15-meshes-and-effects.md) used (`common/brix_board.hh`), and again only if the GPU loses it:
 
 ```cpp
 m_board(declare_layer({.size = neutrino::dim{brix_board::pixels, brix_board::pixels},
@@ -92,6 +92,7 @@ m_board(declare_layer({.size = neutrino::dim{brix_board::pixels, brix_board::pix
 style_of(m_board).effects = {std::ref(m_turn)};
 
 void render() override {
+    // ... the background layer ...
     if (neutrino::needs_redraw(m_board)) {
         WITH_LAYER(m_board) {
             brix_board::draw();

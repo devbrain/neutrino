@@ -22,7 +22,7 @@ transform for you.
 
 | Measurement | Units | Use it for |
 |---|---|---|
-| **Window size and position within the window** | Window points | Initial window dimensions, raw mouse events, APIs that expect window-relative positions. |
+| **Window size and position within the window** | Window points | Window dimensions (`application_config::width`, `window_size()`, `set_window_size()`), raw mouse events, APIs that expect window-relative positions. |
 | **Drawable size** | Physical output pixels | Understanding HiDPI density and the resolution of the window's rendering surface. |
 | **Renderer coordinates** | Drawing units | Shapes, sprites, HUD layout, and hit testing. With logical presentation, these are your design canvas units. |
 
@@ -40,8 +40,9 @@ flowchart TB
     R -.->|"to_window_coords(): inverse mapping"| W
 ```
 
-This diagram assumes the default viewport and renderer scale. The full conversion also
-accounts for those settings, as explained [below](#viewports-and-renderer-scale).
+This diagram assumes the raw renderer's view is left as the engine sets it. The full
+conversion also follows a view changed through the escape hatch, as explained
+[below](#panels-clips-layers-and-the-raw-view).
 Camera projection is a further, separate transform: see [coordinate spaces](./coordinate-spaces.md)
 for world positions, camera movement, and the strong quantity types.
 
@@ -49,28 +50,29 @@ for world positions, camera movement, and the strong quantity types.
 
 ```cpp
 #include <neutrino/video/device.hh>
+#include <neutrino/window.hh>
 #include <stdexcept>
 
 void inspect_sizes() { // Call from ready(), with the window as the render target.
-    const auto window = neutrino::get_window().get_size<neutrino::dim>();
+    const neutrino::dim window = neutrino::window_size();   // window points
+    const neutrino::dim canvas = neutrino::render_size();   // what scenes draw in
+    // The drawable has no call of its own: the raw renderer, the escape hatch, reports it.
     const auto drawable = neutrino::get_renderer().get_output_size<neutrino::dim>();
-    if (!window || !drawable) {
-        throw std::runtime_error("Cannot query window or drawable size");
+    if (!drawable) {
+        throw std::runtime_error("Cannot query the drawable size");
     }
-
-    const neutrino::dim canvas = neutrino::render_size();
-    // Example: window->width == 800, drawable->width == 1600, canvas.width == 640.
+    // Example: window.width == 800, drawable->width == 1600, canvas.width == 640.
 }
 ```
 
-Call these helpers after the application's rendering services are available, such as in
-`ready()` or scene callbacks. They are not constructor-time queries. Query the window's
-output size with the **window as the render target**, before binding an offscreen texture.
+Call these after the application is ready, in `ready()` or scene callbacks; they are not
+constructor-time queries. `window_size()` returns `{0, 0}`, and logs it, when the window system
+cannot tell. Query the drawable's size with the **window as the render target**, before binding
+an offscreen texture. Without a logical size, the drawable's size is simply `render_size()`.
 
 `render_size()` reports the current logical presentation size if one is enabled. With the
 window as the target and no logical presentation, it reports the **window drawable size**.
-It does not calculate the visible bounds of a
-custom viewport or divide those bounds by an explicit renderer scale. Offscreen targets
+It is the size of the whole canvas, not of a panel drawn inside it. Offscreen targets
 also need special care; see [render textures](#render-textures-add-another-space).
 
 ## Choose a canvas policy
@@ -122,7 +124,7 @@ texture filtering.
 ## Worked example: HiDPI and letterboxing
 
 Use the configuration above and suppose the display supplies a density of **2 drawable
-pixels per window point** on both axes. Keep the default viewport and renderer scale.
+pixels per window point** on both axes.
 
 ![An 800 by 600 point window contains a 1600 by 1200 pixel drawable. The 640 by 360 logical canvas fills its width, with 75 point letterbox bars above and below. A click at window position 200, 200 maps to render position 160, 100.](../../static/img/concepts/window-renderer-coordinates.svg)
 
@@ -203,8 +205,8 @@ bool button_clicked(const neutrino::input_snapshot& input, neutrino::dim canvas)
 
 Pass the canvas size used by your layout. For the worked example,
 `button_clicked(input, neutrino::dim{640, 360})` accepts the click at `(160, 100)`.
-The per-frame application and Simplex update hooks receive the snapshot directly.
-If calling from a scene's fixed update, also consider the
+The snapshot reaches a game through a scene's `fixed_update()` or Simplex's `on_update()`;
+an `application` has no update hook of its own. Both run on the fixed tick, so also consider the
 [fixed-step edge delivery rules](./input.md#input-across-simulation-substeps).
 
 For raw mouse events, construct a `window_pos` from the event's window-relative x/y and
@@ -212,42 +214,33 @@ call `to_render_coords()` once. Do not feed `pointer().render` back into that co
 Raw touch positions are normalized: multiply them by the **window size in points** first,
 then convert the resulting window position.
 
-## Viewports and renderer scale
+## Panels: clips, layers and the raw view
 
-A **viewport** gives drawing a local origin and limits it to a region of the target.
-An explicit **renderer scale** scales drawing coordinates. Both are separate from logical
-presentation, which fits the overall canvas into the window.
+The painter has no viewport and no renderer scale. A part of the screen is one of these:
 
-For example, with density 1 and logical presentation disabled:
+- **A clip.** `painter_state::clip` stops drawing outside a rectangle and leaves the
+  coordinates as they are, so a clipped panel is laid out and hit-tested in render
+  coordinates like everything else. See [the painter state](./drawing.md#7-the-painter-state).
+- **A layer or a texture with its own size.** A scene layer declared with its own `size` is
+  drawn in its own pixels and lands where its style's `destination` puts it; a target texture
+  is drawn into a rectangle with `draw_texture()`. Either way the panel has its own origin and
+  scale, and a pointer position maps into it as in
+  [render textures](#render-textures-add-another-space) below.
+- **A camera.** A world drawn at `world_pos` goes through the scene's camera; see
+  [coordinate spaces](./coordinate-spaces.md#5-world-to-render-space-the-camera).
 
-```text
-viewport origin = (100, 50)
-renderer scale  = (2, 2)
-local draw point = (20, 10)
-
-window position = (viewport origin + local draw point) × renderer scale
-                = (240, 120)
-```
-
-The viewport origin is scaled too. `to_render_coords(window_pos{240, 120})` maps back
-to `(20, 10)` while this window view is active. Neither conversion tests whether the
-point is inside the viewport; perform that check separately.
-
-This matters for split-screen views and editor panels. `input.pointer().render` is
-calculated **when the snapshot is captured**. Changing the viewport later does not
-recalculate that stored position. Keep `pointer().window` and convert it using the
-intended window view, or explicitly apply your panel's transform to the stored position.
-Respect `on_screen` in either case.
-
-Restore temporary viewport and scale changes after drawing a panel, so the next pass
-and the next frame's input sampling use the intended view. `render_size()` still describes
-the overall logical canvas or drawable; it is not a query for the panel's local bounds.
+The raw renderer behind `get_renderer()` still has SDL's viewport and scale. They are an escape
+hatch: the painter does not set them, and they change what `to_render_coords()` returns, since
+it follows the window's current view. `input.pointer().render` is calculated **when the
+snapshot is captured**, so a view changed later does not move that stored position. Put any
+such change back after drawing, so the next frame's input sampling uses the intended view.
 
 ## Render textures add another space
 
-A target `texture` has its own dimensions and drawing state. Binding one directs drawing
-into that texture. Later, `draw_texture(tex, destination)` places the result in the window's render space.
-Each target has its own viewport, scale, and logical presentation settings.
+A target `texture` has its own dimensions. Binding one directs drawing into that texture,
+in its own pixels: (0, 0) is its top-left. Later, `draw_texture(tex, destination)` places the
+result in the window's render space. A scene layer is the same: its own pixels inside, placed
+by its style when the layers are combined.
 
 ```mermaid
 flowchart TB
@@ -280,14 +273,12 @@ embedded in an editor.
 texture is the active render target. Binding the minimap does not make these helpers
 undo its destination rectangle. Apply that extra mapping yourself.
 
-For texture dimensions, use `texture::size()`. For the pixel dimensions of the
-currently bound target, SDL++ provides `get_renderer().get_current_output_size<dim>()`.
-`render_size()` uses the current target's logical size when enabled, but otherwise delegates
-to the renderer's output-size query; it is not a generic texture-size query.
+For texture dimensions, use `texture::size()`. `render_size()` describes the window's
+render space; it is not a texture-size query.
 
-Query window output dimensions before binding a texture. In the bundled SDL software
-renderer, even `get_output_size<dim>()` can report the bound texture's dimensions. Using
-`texture::size()` for texture layout avoids relying on that backend-specific behavior.
+Query the drawable's size before binding a texture. In the bundled SDL software renderer,
+even the raw `get_output_size<dim>()` can report the bound texture's dimensions. Using
+`texture::size()` for texture layout avoids relying on that backend-specific behaviour.
 :::
 
 See the [render texture tutorial](../tutorial/drawing/04-render-textures.md) for creation,
@@ -321,17 +312,22 @@ If a feature depends on window points or physical pixels, handle the relevant wi
 and query those dimensions explicitly. Avoid caching a density or bar offset indefinitely:
 the mapping can change after resizing, entering fullscreen, or moving between monitors.
 
+The game can cause these changes itself: `toggle_fullscreen()` and `set_window_size()` resize
+the window, and the scenes hear about it through `on_resize` as they do for a resize the player
+makes. See [the window and the mouse pointer](./window-and-pointer.md).
+
 ## Which space should I use?
 
 | Task | Start with | Additional work |
 |---|---|---|
 | Place a HUD button | `render_size()` | Lay out and hit-test in the same render coordinates. |
 | Aim at the cursor or drag a handle | `input.pointer().render` | Check availability and content bounds. |
-| Select a world object | Render-space pointer | Apply the inverse of that view's camera projection. |
+| Select a world object | Render-space pointer | Invert the scene's camera: `target + (pointer - size / 2) / zoom`. |
 | Pick a minimap location | Render-space pointer | Undo the minimap destination transform, then its map projection. |
-| Interact with a split-screen panel | Window-space pointer | Map into the correct panel view and test its bounds. |
+| Interact with a panel drawn into a layer or texture | Render-space pointer | Undo the panel's destination rectangle, then test its bounds. |
 | Anchor a window-relative UI element to a drawn point | `to_window_coords(render_pos)` | Supply the window points to the receiving API. |
-| Inspect output resolution | Renderer `get_output_size<dim>()` with the window target active | Compare with window size to understand density. |
+| Know the window's own size | `window_size()` | Window points; change it with `set_window_size()`. |
+| Inspect output resolution | The raw renderer's `get_output_size<dim>()` with the window target active | Compare with `window_size()` to understand density. |
 
 Keep positions as floats while converting and hit testing. Round only when the receiving
 operation requires integer coordinates. Treat positions outside the canvas as meaningful

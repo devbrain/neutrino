@@ -96,14 +96,13 @@ Acting on the position regardless snaps your object to a meaningless coordinate.
 
 A scene is a logical part of the game, and the engine draws each visible one as it is over
 the scenes below, bottom to top. Its flags alone decide how: a scene with `hides_below` is
-a plain copy, an overlay is blended over what is below. Code that draws today draws
-unchanged, and a full screen costs nothing extra: the bottom full-screen scene draws
-straight into the window.
+a plain copy, an overlay is blended over what is below. A full screen costs nothing extra:
+the bottom full-screen scene draws straight into the window.
 
-- **An overlay is isolated.** It is drawn on its own, then blended over the scenes below. A
-  translucent colour drawn with blend `none` (the default draw blend) is therefore blended
-  over them, where drawing into the window used to overwrite them; to cover what is below,
-  draw opaque colour.
+- **An overlay is isolated.** It is drawn on its own, then blended over the scenes below, so
+  what it draws translucent lets them show through, and where it draws nothing they show
+  as they are. To cover what is below, draw opaque colour. Its `mul` or `mod` draws see only
+  the overlay's own pixels; to dim the scenes below, draw a translucent rectangle.
 - **Fades, shakes and transitions are the scene's layers' business**, not settings on the
   scene: a pause menu fades in by fading its layer, `style_of(m_menu).opacity = t`. See
   [Drawing, part 6](./drawing.md#6-layers-and-the-compositor).

@@ -39,8 +39,8 @@ flowchart LR
 
     WinMouse -->|"to_render_coords()<br/>Un-letterbox & scale"| HUD
     HUD -->|"to_window_coords()<br/>Letterbox & scale"| WinMouse
-    Actors -->|"camera.to_screen() / sprite_batch"| HUD
-    Map -->|"camera.to_screen() / compositor"| HUD
+    Actors -->|"draw at a world_pos,<br/>through set_camera()"| HUD
+    Map -->|"drawn through the camera"| HUD
 ```
 
 ---
@@ -50,7 +50,7 @@ flowchart LR
 | Space | Type | Origin (0, 0) | Units | Represents |
 |---|---|---|---|---|
 | **Window space** | [`neutrino::window_pos`](pathname:///api/) | Top-left of the window's client area | Window coordinates (points) | Mouse positions reported by SDL; these need not equal drawable pixels on HiDPI displays. |
-| **Render space** | [`neutrino::render_pos`](pathname:///api/) | Renderer view origin | Logical drawing units, or drawable pixels in the default reflow view | Coordinates used for drawing, including the configured logical presentation, viewport, and scale. |
+| **Render space** | [`neutrino::render_pos`](pathname:///api/) | Top-left of the canvas | Logical drawing units, or drawable pixels in the default reflow view | Coordinates used for drawing and hit testing: the logical canvas when one is set. |
 | **World space** | [`neutrino::world_pos`](pathname:///api/) | Arbitrary origin (0, 0) | Simulation units | Unbounded continuous coordinates where physics bodies, tiles, and actors exist. |
 
 ---
@@ -69,9 +69,9 @@ This guarantees your game draws to a stable, predictable canvas regardless of wh
 
 Mouse positions arrive in **window coordinates**, which can differ from drawable pixels.
 For example, a window measuring `640 x 400` points can have a `1280 x 800` pixel drawable
-on a HiDPI display. `to_render_coords()` accounts for that density difference, logical
-presentation, the viewport, and render scale. Raw SDL touch events use normalized coordinates;
-convert them to window coordinates before using this mapping.
+on a HiDPI display. `to_render_coords()` accounts for that density difference and for logical
+presentation. Raw SDL touch events use normalized coordinates; convert them to window
+coordinates before using this mapping.
 
 ```mermaid
 flowchart TD
@@ -89,7 +89,7 @@ flowchart TD
 
 Suppose your game has a logical design canvas of `640 x 360` (16:9 aspect ratio), and runs
 in a `1280 x 800` window under `scale_mode::letterbox`. For this example, assume a pixel
-density of 1, so window points and drawable pixels coincide, with the default viewport and scale:
+density of 1, so window points and drawable pixels coincide:
 
 1. **Calculate the Uniform Scale Factor (S):**
    The canvas expands to fill the width (`1280 px`):
@@ -126,7 +126,7 @@ The result is `render_pos{320.0f, 180.0f}` — the exact center of your `640 x 3
 If your game passed the raw window coordinates `(640.0, 400.0)` directly into gameplay:
 - `x = 640.0` is the extreme right edge of your canvas.
 - `y = 400.0` is `40 px` below the bottom of the screen!
-- A player clicking the center of their screen would shoot or click entirely outside the game viewport!
+- A player clicking the center of their screen would shoot or click entirely outside the game canvas!
 
 ### Code: Converting between Input Spaces
 
@@ -146,8 +146,8 @@ neutrino::window_pos back_to_win = neutrino::to_window_coords(mouse_render);
 // back_to_win == {640.0f, 400.0f}
 ```
 
-The [`input_snapshot`](./input.md) passed to application, Simplex, and scene update hooks
-has already converted pointer input for you. For example, in a scene:
+The [`input_snapshot`](./input.md) passed to a scene's `fixed_update()` and to Simplex's
+`on_update()` has already converted pointer input for you. For example, in a scene:
 
 ```cpp
 void my_scene::fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
@@ -241,21 +241,23 @@ B = world_pos{140.0f, 80.0f}
    *(Note: `world_delta{}.normalized()` safely yields `{0.0f, 0.0f}` without producing `NaN` on zero vectors).*
 
 ### Step 2: Velocity and Time Integration
-The character has a movement speed of `150.0 units/second`:
+The character has a movement speed of `150.0 units/second`. A direction is an offset, not a
+rate, so it becomes a velocity explicitly:
 ```text
-vel = dir * 150.0f = world_velocity{0.8 * 150.0, 0.6 * 150.0} = world_velocity{120.0f, 90.0f}
+vel = world_velocity{dir.x, dir.y} * 150.0f = world_velocity{0.8 * 150.0, 0.6 * 150.0} = world_velocity{120.0f, 90.0f}
 speed = vel.speed() = sqrt(120.0^2 + 90.0^2) = 150.0 units/sec
 ```
 
-The simulation advances by a fixed tick of `60 Hz` (`dt = 1/60 s ≈ 0.016667 s`):
+The simulation advances by a fixed tick, by default `120 Hz` (`dt = 1/120 s ≈ 0.008333 s`,
+`application_config::fixed.period`):
 ```text
-step_offset = vel * dt = {120.0 * (1/60), 90.0 * (1/60)} = world_delta{2.0f, 1.5f}
+step_offset = vel * dt = {120.0 * (1/120), 90.0 * (1/120)} = world_delta{1.0f, 0.75f}
 ```
 
 ### Step 3: Updating Position
 Adding the displacement to the original location gives the new position:
 ```text
-A_new = A + step_offset = {100.0 + 2.0, 50.0 + 1.5} = world_pos{102.0f, 51.5f}
+A_new = A + step_offset = {100.0 + 1.0, 50.0 + 0.75} = world_pos{101.0f, 50.75f}
 ```
 
 In C++ code:
@@ -266,11 +268,11 @@ world_pos target_pos{140.0f, 80.0f};
 world_delta diff = target_pos - player_pos;          // {40.0f, 30.0f}
 world_delta dir = diff.normalized();                 // {0.8f, 0.6f}
 
-world_velocity vel = dir * 150.0f;                   // {120.0f, 90.0f}
-world_seconds dt{1.0f / 60.0f};
+world_velocity vel = world_velocity{dir.x, dir.y} * 150.0f;  // {120.0f, 90.0f}
+world_seconds dt{1.0f / 120.0f};
 
-world_delta step = vel * dt;                         // {2.0f, 1.5f}
-player_pos += step;                                  // {102.0f, 51.5f}
+world_delta step = vel * dt;                         // {1.0f, 0.75f}
+player_pos += step;                                  // {101.0f, 50.75f}
 ```
 
 ---
@@ -318,53 +320,96 @@ Dividing `world_delta` by `world_seconds` yields the exact velocity to retain fo
 
 ---
 
-## 5. World to Render Space (Camera & Viewport)
+## 5. World to Render Space: the Camera
 
-Game worlds are vast; rendering viewports are bounded. Transforming coordinates from World space into Render space
-is the job of the **camera**:
+Game worlds are vast; the canvas is bounded. Turning a world position into a render position is
+the job of the **camera** (`<neutrino/video/painter/camera.hh>`): the world point shown at the
+centre of the layer being drawn, and a zoom.
 
 ```mermaid
 flowchart LR
     WorldActor["Actor in World<br/><code>world_pos{1280.0, 490.0}</code>"]
-    Camera["Camera centered at:<br/><code>world_pos{1200.0, 450.0}</code><br/>Zoom: 1.0x"]
+    Camera["Camera target:<br/><code>world_pos{1200.0, 450.0}</code><br/>Zoom: 1.0x"]
     ScreenTarget["Render Canvas (640x360)<br/>Canvas Center: (320.0, 180.0)<br/><b>Render pixel: (400.0, 220.0)</b>"]
 
-    WorldActor -->|"Offset from camera:<br/>(+80.0, +40.0)"| Camera
+    WorldActor -->|"Offset from target:<br/>(+80.0, +40.0)"| Camera
     Camera -->|"Center on canvas"| ScreenTarget
 ```
+
+A world position `p` becomes the render position
+
+```text
+render = (p - target) * zoom + size / 2
+```
+
+where `size` is the render size of the layer being drawn, read at the draw.
 
 ### Numeric Walkthrough: Camera Transformation
 
 1. **World Setup:**
    - Player position: `player_pos = world_pos{1200.0f, 450.0f}`
    - Enemy position: `enemy_pos = world_pos{1280.0f, 490.0f}`
-   - Camera tracks the player: `camera_pos = world_pos{1200.0f, 450.0f}`
-   - Virtual canvas size: `640 x 360` (Canvas center is `center_render = {320.0f, 180.0f}`)
+   - Camera tracks the player: `target = world_pos{1200.0f, 450.0f}`
+   - Canvas size: `640 x 360` (half of it is `{320.0f, 180.0f}`)
 2. **Calculate Relative Offset:**
    ```text
-   offset_world = enemy_pos - camera_pos = {1280.0 - 1200.0, 490.0 - 450.0} = world_delta{+80.0f, +40.0f}
+   offset_world = enemy_pos - target = {1280.0 - 1200.0, 490.0 - 450.0} = world_delta{+80.0f, +40.0f}
    ```
 3. **Apply Camera Zoom (Z = 1.0×):**
    ```text
-   render_pos = center_render + (offset_world * Z) = {320.0 + 80.0, 180.0 + 40.0} = render_pos{400.0f, 220.0f}
+   render_pos = (offset_world * Z) + size / 2 = {80.0 + 320.0, 40.0 + 180.0} = render_pos{400.0f, 220.0f}
    ```
 4. **Effect of 2.0× Zoom:**
    Under 2.0× zoom, the relative offset doubles:
    ```text
-   render_pos = {320.0 + (80.0 * 2.0), 180.0 + (40.0 * 2.0)} = render_pos{480.0f, 260.0f}
+   render_pos = {(80.0 * 2.0) + 320.0, (40.0 * 2.0) + 180.0} = render_pos{480.0f, 260.0f}
    ```
 
-When using [`sprite_batch`](pathname:///api/), the camera transformation is applied automatically when queuing sprites:
+### The camera is painter state
+
+A scene sets its camera with `set_camera()`, and from then on the **type of a position** decides
+whether a draw goes through it: a draw at a `world_pos` does, scaled by the zoom; a draw at a
+`point` or a `render_pos` does not. The world and the HUD can share a layer:
+
 ```cpp
-// sprite_batch transforms world_pos -> render coordinates under the active camera:
-batch.add(enemy_world_pos, enemy_sprite.state(), draw_layer{1}, depth);
+#include <neutrino/video/painter.hh>
+#include <neutrino/video/sprite.hh>
+
+void render() override {
+    neutrino::set_camera(m_cam);                                    // painter state, per scene
+    neutrino::draw_sprite(m_enemy_pos, m_enemy);                    // a world_pos: through the camera
+    neutrino::draw_picture(neutrino::point{8, 8}, m_icons.address(0));   // a point: screen space
+}
 ```
+
+A draw at a `world_pos` before the scene has set a camera throws. The camera is saved and
+restored with the rest of the [painter state](./drawing.md#7-the-painter-state), and a parallax
+plane is another camera, made with `with_parallax()`; see
+[the camera and parallax](./drawing.md#4-the-camera-and-parallax).
+
+### Going back: from the pointer to the world
+
+The engine has no inverse call; the formula inverts directly:
+
+```cpp
+const neutrino::dim size = neutrino::render_size();
+const neutrino::render_pos r = in.pointer().render;
+const neutrino::world_pos under_pointer{
+    m_cam.target.x + (r.x - size.width / 2.0f) / m_cam.zoom,
+    m_cam.target.y + (r.y - size.height / 2.0f) / m_cam.zoom,
+};
+```
+
+This holds for a scene that draws its world straight into the canvas, or into a layer the size of
+the canvas.
 
 ---
 
 ## 6. Axis-Aligned World Bounds (`world_bounds`)
 
-For spatial queries, collision volumes, and culling, Neutrino provides [`world_bounds`](pathname:///api/):
+For spatial queries, collision volumes, and culling, Neutrino provides [`world_bounds`](pathname:///api/).
+`visible_world_bounds(camera)` returns one: the world area the camera shows on the layer being
+drawn, which is what a game culls with.
 
 ```cpp
 struct world_bounds {
@@ -421,6 +466,6 @@ assert(room.contains(outside_point) == false);
 
 ## Next
 
-- [Sprites](./sprites.md) — pure data definitions, GPU atlases, and automatic cache leasing.
+- [Sprites](./sprites.md) — pictures in atlases, sprites, and the instances a game plays.
 - [The frame](./the-frame.md) — how fixed update substeps drive physics deterministically.
 - [Input](./input.md) — how pointer coordinates are packaged in the input snapshot.

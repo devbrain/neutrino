@@ -55,7 +55,7 @@ const config: Config = {
       {
         docs: {
           sidebarPath: './sidebars.ts',
-          editUrl: 'https://github.com/devbrain/neutrino/tree/main/website/',
+          editUrl: 'https://github.com/devbrain/neutrino/tree/master/website/',
           showLastUpdateTime: true,
         },
         // No blog: this is reference material, not a news feed. Re-enable if release notes

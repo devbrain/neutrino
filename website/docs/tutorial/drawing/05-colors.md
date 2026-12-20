@@ -39,8 +39,8 @@ The demo keeps a small palette and two indices into it:
 
 ```cpp
 constexpr std::array palette{
-    neutrino::colors::crimson,  neutrino::colors::tomato,     neutrino::colors::orange,
-    neutrino::colors::gold,     neutrino::colors::lime_green, neutrino::colors::forest_green,
+    neutrino::colors::crimson,      neutrino::colors::tomato,    neutrino::colors::orange,
+    neutrino::colors::gold,         neutrino::colors::lime_green, neutrino::colors::forest_green,
     // ...
 };
 
@@ -52,7 +52,7 @@ if (in.pressed(neutrino::key::up))    m_to = (m_to + 1) % palette.size();
 
 ## Row 1: `mix()` and `lerp()`
 
-`a.mix(b, t)` moves from `a` (at `t = 0`) to `b` (at `t = 1`) on every channel. `neutrino::lerp(a, b, t)` is the same as a free function.
+`a.mix(b, t)` moves from `a` (at `t = 0`) to `b` (at `t = 1`) on every channel. `neutrino::lerp(a, b, t)` is the same as a free function. The swatch on the right takes its `t` from `wave(4.0f)`, a triangle wave that goes from 0 to 1 and back every four seconds.
 
 ```cpp
 for (int i = 0; i < steps; ++i) {
@@ -60,8 +60,9 @@ for (int i = 0; i < steps; ++i) {
     swatch(left + i * cell, y, cell, row_height, from().mix(to(), t));
 }
 
-const float t = wave(4.0f);   // 0..1..0 every four seconds
-swatch(x, y, w, row_height, neutrino::lerp(from(), to(), t));
+const float t = wave(4.0f);
+// ...
+swatch(left + strip_w + 20, y, right - (left + strip_w + 20), row_height, neutrino::lerp(from(), to(), t));
 ```
 
 Use it for fades, damage flashes, day/night tints and health bars that shift from green to red. The 8-bit result truncates: halfway between black and white is 127.
@@ -81,9 +82,9 @@ neutrino::set_draw_blend_mode(neutrino::blend_mode::none);
 `premultiply()` multiplies r, g and b by alpha and keeps alpha. Drawn opaque, the bottom half therefore shows what each straight-alpha swatch would look like over black:
 
 ```cpp
-neutrino::color pre = c.premultiply();   // rgb scaled by alpha
-pre.a = 255;
-swatch(x, y + half, cell, half, pre);
+neutrino::color pre = c.premultiply(); // rgb scaled by alpha
+pre.a = 255;                           // drawn opaque: what straight alpha over black shows
+swatch(left + i * cell, y + half, cell, half, pre);
 ```
 
 Premultiplied colours are what premultiplied blend modes and many image pipelines expect.
@@ -120,7 +121,8 @@ The right half adds a dim colour to itself again and again. Each channel climbs 
 ```cpp
 const neutrino::color dim = from() * 0.25f;
 neutrino::color acc = dim;
-for (...) {
+// ...
+for (int x = start; x + cell <= right; x += cell) {
     swatch(x, y, cell - 2, row_height, acc);
     acc = acc + dim;
 }
@@ -130,11 +132,11 @@ for (...) {
 
 ## Row 5: `operator*`
 
-`c * f` scales r, g and b by `f`, clamps to 255 and leaves alpha alone. Below 1 it darkens, above 1 it brightens:
+`c * f` scales r, g and b by `f`, clamps to 255 and leaves alpha alone. Below 1 it darkens, above 1 it brightens. The row has 21 cells, from ×0.0 to ×2.0:
 
 ```cpp
 for (int i = 0; i < steps; ++i) {
-    const float factor = static_cast<float>(i) * 0.1f;   // 0.0 .. 2.0
+    const float factor = static_cast<float>(i) * 0.1f;
     swatch(left + i * cell, y, cell, row_height, from() * factor);
 }
 ```
@@ -153,7 +155,7 @@ const neutrino::fcolor b{to()};
 const float s = 0.5f + 0.5f * std::sin(m_time * 3.0f);
 const neutrino::fcolor pulse{
     a.r + (b.r - a.r) * s,
-    std::sqrt(a.g * b.g),          // a float-only operation
+    std::sqrt(a.g * b.g),          // a float-only operation: geometric mean of green
     a.b * (1.0f - s) + b.b * s,
     1.0f,
 };
@@ -188,7 +190,7 @@ The drawing tutorials run in one program, the launcher ([Running the parts](./in
 
 - `color` is what you draw with; `fcolor` is for maths; convert explicitly, once.
 - `mix` / `lerp` blend, `+` adds light, `*` changes brightness, `premultiply` folds alpha into rgb, `luminance` / `to_grayscale` measure brightness.
-- Translucent primitives need `set_draw_blend_mode(blend_mode::blend)`.
+- Translucent colours show because draws blend: `blend_mode::blend` is the default, and `none` writes colour and alpha as they are.
 - The palette is X11: check the value when the exact shade matters.
 
-Back to the **[Drawing Tutorial overview](./index.md)**, or on to the **[Drawing Concept Page](../../concepts/drawing.md)** for the full reference.
+Continue to **[Part 6: Layers](./06-layers.md)** to draw a scene in layers, each redrawn only when it must. The full reference is the **[Drawing Concept Page](../../concepts/drawing.md)**.

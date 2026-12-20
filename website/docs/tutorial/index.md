@@ -16,8 +16,8 @@ platforms that carry you. Those are the parts hardest to discover from headers a
 
 :::info[In progress]
 
-The platformer tutorial is being published step by step. Steps 1 and 2 are available below. In the meantime,
-the [examples](https://github.com/devbrain/neutrino/tree/main/examples) in the repository are working
+The platformer tutorial is being published step by step. Steps 1 to 3 are available below. In the meantime,
+the [examples](https://github.com/devbrain/neutrino/tree/master/examples) in the repository are working
 code you can read and run — `sprite_demo` for sprites and animation, `map_viewer` for Tiled maps.
 :::
 
@@ -32,20 +32,25 @@ A complete journey building a 2D platformer from an empty window up to moving pl
 | Step | You build | You learn |
 |---|---|---|
 | 1 | [A window and an empty scene](./step-01-window-and-scene.md) | The application, the frame loop, the scene stack |
-| 2 | [One sprite on screen](./step-02-one-sprite.md) | Sprite definitions, sets, and the draw batch |
-| 3 | [Moving it with the keyboard](./step-03-moving-with-keyboard.md) | The input snapshot; edges versus held state |
+| 2 | [One sprite on screen](./step-02-one-sprite.md) | Pictures cut from a sheet into an atlas, a sprite, an instance, and `draw_sprite` |
+| 3 | [Moving it with the keyboard](./step-03-moving-with-keyboard.md) | The input snapshot; edges versus held state; flipping and switching sprites |
 
 ### 2. [Drawing Tutorial Series](./drawing/index.md) (Rendering Deep Dive)
 
-A 5-part hands-on series focused entirely on mastering 2D drawing, sorting, cameras, offscreen buffers, and colours:
+A 16-part hands-on series focused entirely on 2D drawing: primitives, drawing order, the camera, render textures, colours, a scene's layers and compositor, lines and fills, a UI, meshes, and transitions:
 
 | Part | You build | You learn |
 |---|---|---|
 | **1** | [Primitives & UI](./drawing/01-primitives-and-ui.md) | Player HUD, status gauges, and diagnostic physics gizmos |
-| **2** | [Batches & Ordering Bands](./drawing/02-batches-and-ordering.md) | 2.5D depth sorting, coarse `draw_layer` bands, and tie-breaking |
-| **3** | [Camera & Parallax](./drawing/03-camera-and-parallax.md) | Look-at tracking, smooth zoom, and drift-free multi-plane parallax |
-| **4** | [Offscreen Render Textures](./drawing/04-render-textures.md) | `texture::compose()`, bake-once static art, and cached minimaps |
+| **2** | [Drawing Order](./drawing/02-drawing-order.md) | Declared layers, call order, and your own depth sort |
+| **3** | [Camera & Parallax](./drawing/03-camera-and-parallax.md) | The painter's camera, smooth tracking and zoom, and parallax planes that line up |
+| **4** | [Offscreen Render Textures](./drawing/04-render-textures.md) | `texture::compose()`, one picture drawn many times, and restorers |
 | **5** | [Colors](./drawing/05-colors.md) | Mixing, premultiplied alpha, grayscale, additive light, brightness, and `color` ↔ `fcolor` |
+| **6–12** | [Layers](./drawing/06-layers.md) to [The Night Lake](./drawing/12-night-lake.md) | A scene's layers: redraw modes, blend modes, shakes, scrolling, reflections, a pause overlay, and all of them in one scene |
+| **13** | [Lines, Curves & Fills](./drawing/13-lines-curves-and-fills.md) | Wide lines with gradients, curves, and polygon fills |
+| **14** | [A UI Panel](./drawing/14-ui-panel.md) | A declared UI, views, custom widgets, and input |
+| **15** | [Meshes & Effects](./drawing/15-meshes-and-effects.md) | Pictures drawn through grids: waves, 3-D turns, a lens |
+| **16** | [Layer Effects & Transitions](./drawing/16-layer-effects-and-transitions.md) | Layers bent by their style, and transitions between scenes |
 
 ## How this fits the rest of the docs
 
