@@ -83,7 +83,9 @@ reach the platform as UTF-8.
 The engine's text is UTF-8, and a `std::string` holding it needs a word when it becomes a path:
 on Windows a path made from a plain `std::string` reads it in the system's code page, and a
 name outside that page comes out wrong. A literal is written as a `u8` string; text the game
-holds goes through UTF-16 with utf8cpp, which comes with the engine (through failsafe):
+holds goes through UTF-16 with utf8cpp, which comes with the engine (through failsafe). (MSVC
+reads a source file without a BOM in the system's code page unless given `/utf-8`, so there a
+non-ASCII literal needs a BOM in its file, or `\u` escapes: `u8"\u0441\u043E..."`.)
 
 ```cpp
 #include <utf8.h>
