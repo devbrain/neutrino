@@ -3353,7 +3353,9 @@ moved everything about the world here, as the world will be refactored. It holds
   precision over long play); then the rest of the old sprite layer goes
   (sprite_layer_plan.md §3). It already lives in `video/world/`: on 2026-12-19 the user
   had it moved there, its draw calls, builders and manager internal, and `render_bundle`
-  merged into `tileset_bundle`, so `video/sprite/` holds only the new layer;
+  merged into `tileset_bundle`, so `video/sprite/` holds only the new layer. What of it
+  only tests used went the same day (sprite_layer_plan.md §3): a state now always plays an
+  animation, and a sheet has no names;
 - `world_renderer` drawing one map layer at a time and single objects, so a game draws
   between map layers and sorts map objects with its actors;
 - turning the camera's `visible_world_bounds` into cells (the internal `visible_cell_bounds`

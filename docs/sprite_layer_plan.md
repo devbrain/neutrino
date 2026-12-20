@@ -1,7 +1,7 @@
 # Sprites — the RM2 plan
 
-Status: **designed with the user 2026-12-17; steps 1 (the atlas owner), 2 (sprites), 3
-(instances) and 4 (KE and Luxor) done.** Decision record:
+Status: **designed with the user 2026-12-17; done 2026-12-19 with step 6.** The world
+renderer's port (S17) and the old layer it draws with moved to RM11. Decision record:
 [`render_model.md`](render_model.md) R62. Public contract and steps:
 [`painter.md`](painter.md) §2.20 and RM2. Trello: **[P3.7]**.
 
@@ -228,7 +228,12 @@ All of these were decided with the user on 2026-12-17.
 
 `video/sprite/` holds only the new layer since 2026-12-19, ahead of RM11: at the user's word
 the old layer moved into `video/world/`, its draw calls, builders and manager internal, and
-`render_bundle` merged into `tileset_bundle`, its one user.
+`render_bundle` merged into `tileset_bundle`, its one user. The same day the user had the
+old layer's functions that only tests used deleted: the sheet's names (`find_visual_ref`,
+named visuals, `bind`, `find`), the sheet built from a CPU atlas and
+`register_sprite_sheet(image_atlas&&)`, and the fixed-appearance states with
+`set_sprite_state_appearance`, `restart_sprite_animation`, `switch_sprite_animation` and
+`sprite_state_finished`; a state now always plays an animation.
 
 ## 4. Risks
 

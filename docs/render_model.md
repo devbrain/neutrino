@@ -2836,6 +2836,17 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   or ported, and the tiles' time passed to `draw` or advanced by the game; Luxor holding the
   slicer's `grid_params`; keeping `sprite_def` until RM11.
 
+  *Amended 2026-12-19 with the user, after RM2:* only sprite files stay in `video/sprite/`.
+  - What is left of the old layer moves into `video/world/`, where the world draws with it
+    until RM11; its draw calls, builders and manager are internal.
+  - `render_bundle` merges into `tileset_bundle`, its one user.
+  - The old layer's functions that only tests used are deleted: the sheet's names, the sheet
+    built from a CPU atlas, `register_sprite_sheet(image_atlas&&)`, and the
+    fixed-appearance states with the calls that set, restart, switch and query them.
+
+  `draw_sprite.hh` stays in `sprite/`: the painter sits below sprites and knows nothing of
+  them, as `draw_text.hh` stays in `text/`.
+
 **Proposed, not yet agreed:**
 
 - **R7** — superseded by R37: the free functions draw with the one painter; there is no
@@ -3086,7 +3097,7 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   - the world renderer's types (S17), and the rest of the old sprite layer deleted. The
     old layer moved into `video/world/` on 2026-12-19, its draw calls, builders and
     manager internal and `render_bundle` merged into `tileset_bundle`, so `video/sprite/`
-    holds only the new layer;
+    holds only the new layer, and what of it only tests used went;
   - `world_renderer` drawing a map layer at a time, and single objects;
   - `visible_world_bounds` turned into cells;
   - map layer offsets, opacity and tint;

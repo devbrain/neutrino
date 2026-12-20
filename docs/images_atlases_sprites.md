@@ -380,6 +380,9 @@ Status: **done** = in the working tree, **planned** = agreed, not yet applied,
 | public `register_atlas` / `unregister_atlas`, `picture_size`, `load_picture` → `atlas_address` | `atlas::create` → `atlas` (an owner), the two calls internal; `get_picture_properties`; `load_picture` → `atlas` | done (RM2 step 1) |
 | `sprite_instance` (a state and a lease on its set, from `sprite_set_handle::spawn`) | `sprite_instance{sprite_id, start}`: a copyable value the game advances | done (RM2 step 3) |
 | `sprite_cache`, `sprite_set_handle`, `acquire_sprite`, `key_for(sprite_def)` | deleted: an atlas and the sprites over it are owners, held by the game | done (RM2 step 4) |
+| the old layer in `video/sprite/` (`sprite_sheet`, `sprite_appearance`, `sprite_animation`, `sprite_state`, `sprites_manager`, the old `draw_sprite`) | `video/world/`, where the world draws with it until RM11; draw calls, builders and manager internal | done (2026-12-19) |
+| `render_bundle` | merged into `tileset_bundle` | done (2026-12-19) |
+| sheet names (`find_visual_ref`, named visuals, `bind`, `find`), `sprite_sheet(const image_atlas&)`, `register_sprite_sheet(image_atlas&&)`, fixed-appearance states and their calls | deleted: only tests used them | done (2026-12-19) |
 | `gpu_texture_atlas {texture, format, width, height}` | `gpu_texture_atlas {page textures, placements}`; `texture_registry::get(atlas, picture_idx)` → `{texture, rect}` | done (uncommitted) |
 | `image_atlas::find_by_id` → `optional<size_t>` | → `optional<atlas_address>` | done |
 | `video/sprite/detail/id_strong_type.hh` | `neutrino/detail/id_strong_type.hh` (atlas sits below sprite); `operator<<` for every id | done (uncommitted) |
