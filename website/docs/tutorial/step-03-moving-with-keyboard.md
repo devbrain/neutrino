@@ -340,8 +340,8 @@ void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in)
    other external inputs, and deterministic simulation behavior. Snapshots alone do not
    guarantee byte-for-byte replays.
 
-Every application runs this scheduler; Simplex delivers the snapshot to `on_update()` on the
-same fixed ticks.
+Every application runs this scheduler. Simplex instead delivers the snapshot to `on_update()`
+once per frame, with the frame's elapsed time.
 See [where input is delivered](../concepts/input.md#where-input-is-delivered).
 
 ---

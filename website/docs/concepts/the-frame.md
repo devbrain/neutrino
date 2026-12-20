@@ -11,8 +11,9 @@ Neutrino's default scene scheduler advances simulation in fixed time steps. A sc
 Rendering follows the updates and draws the latest state.
 
 Once per frame the application captures a fresh input snapshot and runs the scheduler
-described here with the elapsed seconds. Every application runs it; Simplex too, whose
-`on_update(dt, input)` is called on each fixed tick. See [Input](./input.md#where-input-is-delivered).
+described here with the elapsed seconds. Every application runs it. Simplex's
+`on_update(dt, input)` does not run on it: it runs once per frame with the frame's elapsed
+seconds, as olcPixelGameEngine's `OnUserUpdate` does. See [Input](./input.md#where-input-is-delivered).
 
 ## Why not just use the frame delta?
 
@@ -136,8 +137,8 @@ this filtering and repeat an edge across substeps.
 
 A display faster than the simulation has frames that run no substep: at 144 Hz with the default
 120 Hz simulation, one frame in six. Their edges are kept for the next substep that runs, so a
-press in such a frame is neither lost nor seen twice. Simplex's `on_update()` runs on the same
-ticks with the same rules; see [Input](./input.md#input-across-simulation-substeps).
+press in such a frame is neither lost nor seen twice. Simplex's `on_update()` runs once per frame,
+so each call sees the edges of its frame; see [Input](./input.md#input-across-simulation-substeps).
 
 ## Rendering
 
@@ -166,7 +167,8 @@ request, not a limitation you should work around by re-deriving positions in `re
 ## What this means for your code
 
 - Put simulation in `fixed_update` and drawing in `render`. Simplex calls `on_update(dt, input)`
-  on the same fixed ticks, so the same rules apply to it.
+  once per frame instead, with the frame's elapsed seconds, not clamped: cap `dt` yourself where
+  a stall must not move things far.
 - Treat the `dt` you are handed as authoritative. Do not measure elapsed time yourself.
 - Do not assume `fixed_update` runs once per frame. It may run zero times, or five.
 - Do not assume `render` runs between every pair of substeps. It does not.

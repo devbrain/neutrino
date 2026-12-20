@@ -202,8 +202,9 @@ bool button_clicked(const neutrino::input_snapshot& input, neutrino::dim canvas)
 Pass the canvas size used by your layout. For the worked example,
 `button_clicked(input, neutrino::dim{640, 360})` accepts the click at `(160, 100)`.
 The snapshot reaches a game through a scene's `fixed_update()` or Simplex's `on_update()`;
-an `application` has no update hook of its own. Both run on the fixed tick, so also consider the
-[fixed-step edge delivery rules](./input.md#input-across-simulation-substeps).
+an `application` has no update hook of its own. A scene's runs on the fixed tick, so also consider
+the [fixed-step edge delivery rules](./input.md#input-across-simulation-substeps); Simplex's runs
+once per frame.
 
 For raw mouse events, construct a `window_pos` from the event's window-relative x/y and
 call `to_render_coords()` once. Do not feed `pointer().render` back into that conversion.
@@ -281,7 +282,7 @@ composition, and drawing.
 
 ### Simplex's canvas
 
-Constructing a `neutrino::simplex::application` with `(320, 200, "Demo", 3.0f)` creates a
+Starting a Simplex program with `SIMPLEX_MAIN(demo, 320, 200, "Demo", 3.0f)` creates a
 **320 × 200 drawing canvas** and requests an initial **960 × 600 point window**.
 The final drawable pixel count depends on the display. Presentation uses integer scaling.
 

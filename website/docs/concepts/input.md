@@ -20,7 +20,7 @@ would make its speed depend on OS key repeat.
 | Hook | When it runs | Default behavior |
 |---|---|---|
 | `base_scene::fixed_update(sim_duration dt, const input_snapshot& input)` | Zero or more times per frame, from the engine's fixed-step scheduler | Your scene implements simulation using a constant time step. |
-| `simplex::application::on_update(float dt, const input_snapshot& input)` | Zero or more times per frame, on the same fixed tick | Your Simplex callback receives the constant tick length and the snapshot; return `false` to stop. |
+| `simplex::application::on_update(float dt, const input_snapshot& input)` | Once per frame, before the fixed-step scheduler | Your Simplex callback receives the seconds since the previous frame (not clamped) and the frame's snapshot, edges included; return `false` to stop. |
 
 The final application callbacks keep common input bookkeeping in place. After input
 tracking, `handle_event()` detects render-space size changes and calls `resize_scene(size)`
@@ -36,9 +36,9 @@ when needed, then calls `event(e)`:
   [ends the application](./scenes.md#a-scene-that-throws-ends-the-application). An exception
   from an override of either hook propagates to the application entry point.
 
-Simplex replaces the scene update, rendering, event, and resize hooks. It forwards the
-snapshot to `on_update()` and lets SDL presentation scale its fixed canvas. It does not
-dispatch raw events to scenes. Ignored scene-transition requests remain owned until shutdown.
+Simplex runs one scene of its own: events and resizes reach it through the default hooks and
+are ignored there. It hands each frame's snapshot to `on_update()` once, after the global
+actions took their presses, and lets SDL presentation scale its fixed canvas.
 
 ```mermaid
 flowchart TD
@@ -50,9 +50,9 @@ flowchart TD
     Resize -. "default" .-> SceneResize["Active scene: on_resize(size)"]
     Event -. "default" .-> Actions["Scene transitions / top scene: handle_event(e)"]
     Track --> Sample["Once per frame: capture input_snapshot"]
+    Sample -. "Simplex" .-> Simplex["on_update(frame_dt, input)<br/>once per frame, with its edges"]
     Sample --> Update["Fixed-step scheduler"]
     Update --> Steps["0..N scene fixed_update calls<br/>Only the first substep receives edges"]
-    Steps -- "Simplex" --> Simplex["on_update(tick_dt, input)<br/>per fixed_update"]
 ```
 
 The scheduler is not a hook: every application runs it. Overriding `event()` or
@@ -66,14 +66,12 @@ For example, this complete Simplex application checks Escape once per frame:
 
 class input_demo final : public neutrino::simplex::application {
 public:
-    input_demo() : application(320, 200, "Input demo", 3.0f) {}
-
     bool on_update(float, const neutrino::input_snapshot& input) override {
         return !input.pressed(neutrino::key::escape);
     }
 };
 
-SIMPLEX_MAIN(input_demo)
+SIMPLEX_MAIN(input_demo, 320, 200, "Input demo", 3.0f)
 ```
 
 ## The snapshot
@@ -150,7 +148,8 @@ This applies to the snapshot supplied to `fixed_update()`, which is the engine's
 there is no separate live-polling call that could report the same `pressed` edge in several
 substeps.
 
-Simplex's `on_update()` runs on the same ticks and follows the same rules.
+Simplex's `on_update()` has no substeps: it runs once per frame, and each call sees the edges
+of its frame.
 
 ## Pointer position: two spaces
 
