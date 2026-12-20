@@ -46,8 +46,10 @@ neutrino_subsystem(core DIR .
         entry_point.hh
         geometry_types.hh
         neutrino.hh
+        window.hh
     PRIVATE
         application.cc
+        window.cc
 )
 
 neutrino_subsystem(detail
@@ -94,6 +96,7 @@ neutrino_subsystem(input
         input_snapshot.hh
         keys.hh
         mouse_click.hh
+        mouse_pointer.hh
         action_id.hh
         action.hh
         action_bindings.hh
@@ -106,6 +109,8 @@ neutrino_subsystem(input
         input_snapshot.cc
         modifier_match.hh
         mouse_click.cc
+        mouse_pointer.cc
+        mouse_pointer_state.hh
         action_tables.cc
         action_tables.hh
         action.cc
@@ -201,6 +206,7 @@ neutrino_subsystem(video
         draw_failures.hh
         fullscreen.cc
         fullscreen.hh
+        window_access.hh
         sdl/blend_mode_sdl.hh
         sdl/flip_mode_sdl.hh
         sdl/line_style_sdl.hh

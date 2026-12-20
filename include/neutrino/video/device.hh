@@ -11,37 +11,17 @@
 #include <neutrino/geometry_types.hh>
 #include <sdlpp/utility/geometry.hh>
 #include <sdlpp/video/renderer.hh>
-#include <sdlpp/video/window.hh>
 
 namespace neutrino {
-    // Raw SDL objects, under engine-owned names. They are the escape hatch below the
-    // engine: drawing straight through the renderer bypasses pixel_snap, the draw-failure counter
-    // and everything else the painter adds. Prefer the painter's draw calls (painter.hh); reach
-    // for these for genuinely low-level work.
+    // The raw SDL renderer, under an engine-owned name: the escape hatch below the painter, for
+    // the rare effect the engine cannot provide. Drawing straight through it bypasses pixel_snap,
+    // the draw-failure counter, the painter state and everything else the painter adds. Prefer
+    // the painter's draw calls (painter.hh). The window is the engine's (window.hh).
     using renderer = sdlpp::renderer; // sdlpp-ok
-    using window = sdlpp::window;     // sdlpp-ok
 
     /// @brief The active application's renderer, the target every draw call issues to.
     ///        Escape hatch: see the note on @ref renderer.
     NEUTRINO_EXPORT [[nodiscard]] renderer& get_renderer();
-    /// @brief The active application's window (the renderer's presentation surface).
-    NEUTRINO_EXPORT [[nodiscard]] window& get_window();
-
-    /// @brief Switch the window between fullscreen and windowed, deferred: the toggle is applied
-    /// at the start of the next cycle, while events are handled, as scene transitions are. The
-    /// resize that follows reaches base_scene::on_resize like any other.
-    ///
-    /// It flips the state the window is in or is being switched to, so toggles made in one cycle
-    /// cancel in pairs, and on window systems that switch asynchronously (Wayland, macOS) a toggle
-    /// made before the previous switch completed still reverses it. A switch made by something
-    /// else (the window manager, the system) is followed: the next toggle flips it. A failure is
-    /// logged when the toggle is applied. Callable from any thread. ENFORCE: an application runs
-    /// (from ready() until teardown()).
-    NEUTRINO_EXPORT void toggle_fullscreen();
-    /// @brief Is the window fullscreen? The window system's answer, now: after toggle_fullscreen()
-    /// it changes once the toggle is applied and, on asynchronous window systems, once the switch
-    /// completes. Main thread.
-    NEUTRINO_EXPORT [[nodiscard]] bool is_fullscreen();
 
     /// @brief The size of the coordinate space scenes draw in: the logical size
     /// when logical presentation is active, otherwise the drawable's pixel size.

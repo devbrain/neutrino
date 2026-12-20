@@ -41,6 +41,7 @@
 #include "scene/scenes_manager.hh"
 #include "services/application_scoped.hh"
 #include "services/service_access.hh"
+#include "video/window_access.hh"
 #include "services/service_locator.hh"
 #include "test_application.hh"
 #include "ui/ui_fonts.hh"

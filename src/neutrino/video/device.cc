@@ -4,6 +4,7 @@
 #include <neutrino/video/device.hh>
 
 #include "services/service_locator.hh"
+#include "video/window_access.hh"
 
 namespace neutrino {
     namespace {

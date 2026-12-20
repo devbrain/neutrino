@@ -10,9 +10,11 @@
 
 #include <neutrino/application.hh>
 #include <neutrino/video/device.hh>
+#include <neutrino/window.hh>
 
 #include "test_application.hh"
 #include "video/fullscreen.hh"
+#include "video/window_access.hh"
 
 namespace {
     using neutrino::detail::fullscreen_tracker;

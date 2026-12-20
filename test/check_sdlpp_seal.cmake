@@ -3,7 +3,7 @@
 #   cmake -DROOT=<repo> [-DMODE=warn|fail] -P check_sdlpp_seal.cmake
 #
 # Public headers (include/neutrino/**, except detail/): `sdlpp::` is flagged unless the line carries
-# the marker `sdlpp-ok` (alias definitions, the get_renderer()/get_window() escape hatch, the entry
+# the marker `sdlpp-ok` (alias definitions, the get_renderer() escape hatch, the entry
 # point plumbing). Including <sdlpp/...> from a public header is fine: sdlpp stays reachable.
 #
 # Client-facing code (tutorials/, examples/, website/docs/): both `sdlpp::` and `<sdlpp/` are

@@ -16,6 +16,7 @@
 #include <neutrino/video/texture/texture_loss_policy.hh>
 #include <neutrino/geometry_types.hh>
 #include <neutrino/video/device.hh>
+#include <neutrino/window.hh>
 #include <sdlpp/app/game_application.hh>
 #include <sdlpp/input/gamepad.hh>
 
@@ -127,12 +128,13 @@ namespace neutrino {
             void toggle_fullscreen();
 
         protected:
-            // Inside a class derived from application, an unqualified get_renderer()/get_window()
-            // finds these base members by class-scope lookup BEFORE the free neutrino:: functions;
-            // were they left private, such calls would fail access checking instead of falling
-            // back. Re-exported here: they return the same objects as the free functions.
+            // Inside a class derived from application, an unqualified get_renderer() finds this
+            // base member by class-scope lookup BEFORE the free neutrino:: function; were it left
+            // private, such calls would fail access checking instead of falling back.
+            // Re-exported here: it returns the same object as the free function. The window is
+            // not: it is the engine's (window.hh), and a call to get_window() fails access
+            // checking on purpose.
             using game_application::get_renderer;
-            using game_application::get_window;
 
             /// @brief One-time setup hook, called once after the window,
             /// renderer, services, and input subsystems are up but before the

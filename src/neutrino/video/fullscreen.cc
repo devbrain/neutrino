@@ -3,8 +3,9 @@
 //
 
 #include "fullscreen.hh"
+#include "services/service_locator.hh"
 
-#include <neutrino/video/device.hh>
+#include <neutrino/window.hh>
 #include <failsafe/enforce.hh>
 
 namespace neutrino {
@@ -62,6 +63,8 @@ namespace neutrino {
     }
 
     bool is_fullscreen() {
-        return get_window().is_fullscreen();
+        sdlpp::window* const w = service_locator::instance().maybe_window();
+        ENFORCE(w != nullptr, "is_fullscreen() needs a running application");
+        return w->is_fullscreen();
     }
 }

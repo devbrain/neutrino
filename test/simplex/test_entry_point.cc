@@ -60,7 +60,7 @@ namespace {
 
             bool on_create() override {
                 ++probe.created;
-                probe.window = neutrino::get_window().get();
+                probe.window = SDL_GetRenderWindow(neutrino::get_renderer().get()); // the window is internal (RM12)
                 if (probe.create) probe.create();
                 return probe.create_result;
             }
@@ -537,7 +537,7 @@ TEST_SUITE("neutrino::simplex scaling") {
         probe.update = check_coordinates;
         REQUIRE(session.init() == SDL_APP_CONTINUE);
         int width = 0, height = 0;
-        REQUIRE(SDL_GetWindowSize(neutrino::get_window().get(), &width, &height));
+        REQUIRE(SDL_GetWindowSize(SDL_GetRenderWindow(neutrino::get_renderer().get()), &width, &height));
         CHECK(width == 960);
         CHECK(height == 600);
         session.frame(0.05f);

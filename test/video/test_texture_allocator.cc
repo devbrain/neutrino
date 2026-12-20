@@ -18,6 +18,7 @@
 #include "scene/scenes_manager.hh"
 #include "services/service_access.hh"
 #include "services/service_locator.hh"
+#include "video/window_access.hh"
 #include "video/texture/target_geometry.hh"
 #include "video/texture/texture_allocator.hh"
 #include "video/texture/texture_table.hh"

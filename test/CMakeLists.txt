@@ -29,6 +29,7 @@ add_executable(neutrino_tests
         test_main.cc
         test_coordinates.cc
         test_application_arguments.cc
+        test_window.cc
 
         audio/test_audio.cc
         scene/test_base_scene.cc
@@ -43,6 +44,7 @@ add_executable(neutrino_tests
         input/test_action.cc
         input/test_binding.cc
         input/test_action_table.cc
+        input/test_mouse_pointer.cc
 
         events/test_events.cc
 

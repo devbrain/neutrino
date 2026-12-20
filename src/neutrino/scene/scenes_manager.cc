@@ -24,6 +24,7 @@
 #include "services/service_access.hh"
 #include "services/service_locator.hh"
 #include "video/draw_failures.hh"
+#include "video/window_access.hh"
 #include "video/painter/canvas.hh"
 #include "video/painter/composite_draw.hh"
 #include "video/painter/layer_stack.hh"

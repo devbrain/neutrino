@@ -7,7 +7,7 @@ keep them there (2026-12-04).
 
 | Directory | What it holds | Public headers |
 |---|---|---|
-| *(root)* | Value types every layer shares; the device | `color.hh`, `blend_mode.hh`, `flip_mode.hh`, `alpha_mode.hh`, `line_style.hh`, `anchor.hh`, `device.hh` (renderer, window, fullscreen, render size, pixel snap, coordinate mapping, `draw_failure_count`, `trim_texture_pool`) |
+| *(root)* | Value types every layer shares; the device | `color.hh`, `blend_mode.hh`, `flip_mode.hh`, `alpha_mode.hh`, `line_style.hh`, `anchor.hh`, `device.hh` (renderer, render size, pixel snap, coordinate mapping, `draw_failure_count`, `trim_texture_pool`) |
 | `image/` | CPU pixels | `image`, `image_builder`, `image_bank`, `image_bank_builder`, `image_loader`, `image_slicer`, `palette`, `bitmask` |
 | `texture/` | GPU pixels | `texture`, `texture_pool_stats`, `screenshot` |
 | `atlas/` | Pictures packed into pages, their addresses, their upload | `atlas_id`, `image_atlas`, `atlas` (`atlas::create`, `get_picture_properties`), `picture_loader` (`load_picture`: one image to an `atlas`) |

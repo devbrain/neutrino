@@ -20,6 +20,7 @@
 #include "audio/sound_system.hh"
 #include "input/modifier_match.hh"
 #include "input/gamepads.hh"
+#include "input/mouse_pointer_state.hh"
 #include "scene/scenes_manager.hh"
 #include "services/service_locator.hh"
 #include "video/world/sprites_manager.hh"
@@ -548,6 +549,14 @@ namespace neutrino {
                                                || now.height != m_pimpl->m_last_render_size.height) {
                 m_pimpl->m_last_render_size = now;
                 resize_scene(now);
+            }
+        }
+        // The pointer is scaled by the window coordinates one render pixel spans
+        // (input/mouse_pointer.hh), which a resize or a fullscreen switch may change.
+        if (e.type() == sdlpp::event_type::window_resized
+            || e.type() == sdlpp::event_type::window_pixel_size_changed) {
+            if (auto* pointer = detail::maybe_mouse_pointer()) {
+                pointer->refresh();
             }
         }
         event(e);

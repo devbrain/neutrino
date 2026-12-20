@@ -126,9 +126,11 @@ is in [`render_model.md`](render_model.md). Where the files live: [`video_module
 - **The painter knows nothing about animation.** An animation is a producer choosing which
   picture to draw this frame; a tile, a character frame and a glyph are the same thing to
   the painter.
-- **`get_renderer()` is hidden**, with no escape hatch, and `get_window()` with it (RM12).
-  Everything SDL_Renderer can do is reachable through the painter. Outside `src/` only tests
-  call them today; tests link `neutrino_objects` and include an internal header instead.
+- **`get_renderer()` stays public**, the escape hatch for the rare effect the engine cannot
+  provide (R1 amended 2026-12-20); everything else SDL_Renderer can do is reachable through
+  the painter. **`get_window()` is internal** (RM12): a game changes the window through
+  `window.hh` and the pointer through `input/mouse_pointer.hh`. Tests link
+  `neutrino_objects` and include an internal header.
 
 ---
 
@@ -814,8 +816,9 @@ needs text input (sdlpp's `text_input_session`, not exposed by neutrino yet), `d
 (FM3), a log backend (failsafe's `logger::set_backend`) and a command registry.
 
 **The mouse cursor is not a scene.** It is SDL's hardware cursor, drawn by the OS: no layer
-and no lag. sdlpp wraps `SDL_CreateColorCursor`; SDL 3.4 adds `SDL_CreateAnimatedCursor`.
-A pixel-art cursor must be scaled to window pixels. neutrino has no cursor API yet.
+and no lag. sdlpp wraps `SDL_CreateColorCursor` and SDL 3.4's `SDL_CreateAnimatedCursor`.
+The cursor is in window coordinates, so a pixel-art cursor must be scaled to the window:
+`input/mouse_pointer.hh` does it (RM12, 2026-12-20).
 
 ### 2.12 Rendering into a texture
 
@@ -2515,7 +2518,7 @@ to rebuild it, when it is made:
 | `texture` (`target` access), `bind()` / `compose()`, `renderer_target_scope` | unchanged; `bind()` cooperates with the layer stack |
 | render targets created wherever they are needed; nothing reuses them | layer targets and canvases from the internal `texture_allocator` (§3.3) |
 | `blend_mode`: neutrino's own enum, mapped to SDL's internally (R34); the presets; each texture its own blend | the painter's blend for every draw, five operations, SDL's form from the source's alpha mode (R49); `custom_blend` deferred (R48) |
-| `get_renderer()` and `get_window()` public (`application.hh`, `device.hh`) | hidden (RM12) |
+| `get_renderer()` and `get_window()` public (`application.hh`, `device.hh`) | `get_renderer()` public, the escape hatch; `get_window()` internal, `window.hh` and `input/mouse_pointer.hh` instead (RM12, built 2026-12-20) |
 | `sprite_draw_params`: no tint, crop or fit | `quad_params` and `draw_picture` (done, RM1 step 6); `sprite_draw_params` stays with the old sprite layer |
 | `world_compositor`, `render_layer`, `layer_view`, `texture_layer`, `sprite_batch` | deleted in RM2 (§2.20): order is the scene's, the camera is painter state |
 | `world_renderer` | draws from atlases and sprites, a map layer at a time, in RM11 |
@@ -2600,7 +2603,7 @@ RM1 ──► RM2 ──► RM11
  └────► RM6 ──► RM7 ──► RM8 (also needs RM3)
 
 RM10: independent (scene manager only)
-RM12: independent (the raw SDL objects leave the public API)
+RM12: independent (the window leaves the public API)
 ```
 
 ### RM1 — The painter
@@ -2938,7 +2941,8 @@ Each step brings its website pages along. *Exit:*
 - KE's frames identical except ±1 on blended pixels;
 - no doc describes the deleted parts of the old layer. What is left of it moved into
   `video/world/` (2026-12-19), so `video/sprite/` holds only the new layer; its deletion
-  moved to RM11 with the world, and nothing outside `src/` calling SDL_Renderer to RM12.
+  moved to RM11 with the world, and nothing outside `src/` calling SDL_Renderer to RM12
+  (narrowed to the window on 2026-12-20: `get_renderer()` stays public, R1).
 
 *Done 2026-12-19*, with step 6.
 
@@ -3370,21 +3374,48 @@ moved everything about the world here, as the world will be refactored. It holds
   owned as a texture is;
 - what is left of `world_sprite_integration.md`.
 
-### RM12 — No raw SDL objects
+### RM12 — The window is the engine's
 
-Split off RM2 (its step 7) by the user on 2026-12-19, to be designed in its turn.
-`get_renderer()` and `get_window()` leave the public API (R1), and with them the `renderer`
-and `window` aliases and `application`'s protected re-exports of both. Tests link
-`neutrino_objects` and reach them through an internal header. Today 28 test files call them,
-and no game, tutorial, example or demo does. Open:
-- what a game uses instead of `get_window()` to change the window's title, icon or size
-  while it runs;
-- `texture::adopt()` and `texture::native()`, which take and hand out SDL textures: once
-  the renderer is hidden, `adopt` can be fed only through raw SDL, and a change made through
-  `native()` is lost when the texture is made again after a device reset;
-- the internal header, and whether the accessors keep their names or move to `detail::`.
+Split off RM2 (its step 7) by the user on 2026-12-19, and designed with the user on
+2026-12-20, who narrowed it to the window: `get_renderer()` stays public (R1 amended), the
+escape hatch for the rare effect the engine cannot provide. No game, tutorial, example or
+demo called either. Decided and built 2026-12-20:
+- `get_window()` leaves the public API, with the `window` alias and `application`'s
+  protected re-export. It keeps its name in an internal header, `video/window_access.hh`,
+  as `register_atlas` did, for the engine and the tests (five test files; simplex's entry
+  test links only the public library and reaches the window through `get_renderer()`).
+- What a game used the window for is `window.hh`: `toggle_fullscreen()` and
+  `is_fullscreen()` (moved from `device.hh`), `window_size()` / `set_window_size()` (window
+  coordinates, as `application_config`), `set_window_title()` and `set_window_icon()`.
+  `device.hh` keeps the rendering side; it cannot take an `image`, as the video layers put
+  it below `image/`.
+- The mouse pointer is `input/mouse_pointer.hh`: `set_mouse_pointer_visible()` /
+  `is_mouse_pointer_visible()`; `set_mouse_pointer(image, anchor hotspot)`;
+  `set_mouse_pointer(atlas_address)`, held by the picture's pivot, as `draw_picture()`
+  holds it (the user, 2026-12-20); `set_mouse_pointer(sprite_id)`, held by the sprite's
+  pivot, its frames of one size and one pivot, played by the window system on its own
+  clock; `reset_mouse_pointer()`. Atlas pictures are read back from their atlas once, when
+  called. Pictures are in render pixels, scaled to the window with nearest-neighbour
+  filtering by the whole number of window coordinates a render pixel spans, and made again
+  when that changes; an animation made again goes on from the frame it is on (SDL starts a
+  new cursor at its first frame, so a pointer played once would play again). The engine
+  keeps the pictures (`application_scoped`, R38), so the image, the sprite or the atlas can
+  go.
+- A refusal by the window system, or a read-back the renderer cannot do, is logged and the
+  game goes on; a wrong argument fails ENFORCE.
+- On SDL 3.4.22's software renderer a translucent atlas picture comes back opaque: its
+  static textures are RLE-encoded, and the RLE blitter writes alpha 255 into an ARGB8888
+  target. An SDL bug, open upstream, that hits every translucent textured draw into a target
+  there; GL reads the pointer back right (checked 2026-12-20).
+- lib_sdlpp gained `window::set_icon(const surface&)` and `set_default_cursor()`.
 
-*Exit:* nothing outside `src/` reaches SDL_Renderer or the SDL window, the tests apart.
+Open: `texture::adopt()` and `texture::native()`, which the user wants "flexible enough to
+accept renderer and to work with the default renderer". Three readings were put to the user
+on 2026-12-20: document the round trip through `get_renderer()`; a renderer parameter that
+defaults to the application's; or a texture from another renderer copied onto the
+application's.
+
+*Exit:* nothing outside `src/` reaches the SDL window, the tests apart.
 
 ---
 

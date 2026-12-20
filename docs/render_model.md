@@ -63,11 +63,13 @@ Rules:
   `atlas_address` to draw this frame. A tile, a character frame and a glyph are the same
   thing to the painter: a quad cut from an atlas picture.
 - **The painter is the only interface for drawing** (R1). The world, simplex, the demos,
-  the tutorials and the games all draw through it. `get_renderer()`, public today
-  (`application.hh`, `device.hh`), becomes hidden (RM12), and `get_window()` with it, so
-  nothing outside neutrino calls SDL_Renderer. There is no escape hatch: what SDL_Renderer
-  can do is reachable through the painter (§3.7). Outside `src/` only tests call
-  `get_renderer()`; they link `neutrino_objects` and include an internal header instead.
+  the tutorials and the games all draw through it. `get_renderer()` stays public, the
+  escape hatch for the rare effect the engine cannot provide (R1 amended 2026-12-20); what
+  SDL_Renderer can do is otherwise reachable through the painter (§3.7). The window is the
+  engine's: `get_window()` is internal (RM12), and a game changes the window through
+  `window.hh` and the pointer through `input/mouse_pointer.hh`. Outside `src/` only tests
+  reach the window: those linking `neutrino_objects` through an internal header, simplex's
+  entry test (public library only) through `get_renderer()`.
 
 ## 3. The painter — public contract
 
@@ -935,10 +937,15 @@ implemented then: pausing by change of state (R29), built 2026-12-08 with fixed 
 and the safety net (R56), which R57 replaced the same day.
 
 **The mouse cursor is not a scene**, and not a painter matter. SDL's hardware cursor is
-drawn by the OS: no layer and no lag. sdlpp wraps `SDL_CreateColorCursor`
-(`sdlpp/input/mouse.hh`), and SDL 3.4 adds `SDL_CreateAnimatedCursor`. The cursor is in
-window pixels, so a pixel-art cursor must be scaled to the window. neutrino has no cursor
-API yet (§10).
+drawn by the OS: no layer and no lag. sdlpp wraps `SDL_CreateColorCursor` and SDL 3.4's
+`SDL_CreateAnimatedCursor` (`sdlpp/input/mouse.hh`). The cursor is in window coordinates,
+so a pixel-art cursor must be scaled to the window. neutrino's pointer API is
+`input/mouse_pointer.hh` (RM12, 2026-12-20): shown or hidden; a picture held at an anchor;
+an atlas picture, held by its pivot; a sprite, held by its pivot, its frames played by the
+window system on its own clock; the system's arrow again. Its pictures are in render
+pixels, scaled to the window with nearest-neighbour filtering by the whole number of window
+coordinates a render pixel spans, and made again when that changes (a resize, a fullscreen
+switch), an animation going on from the frame it is on.
 
 ## 6. Meshes and effects
 
@@ -1495,10 +1502,10 @@ rect draw_text(const rect& box, std::string_view, const font&, const text_params
 | render targets | `texture` (`target` access), `bind()` / `compose()`, `renderer_target_scope` | not tied to layers; how the game renders into a texture (R37) |
 | frame boundary | `application::on_render`: clear → `render_scene()` → present | each scene's context in use during its `render()`, its compositor after it, canvases into the window (RM1) |
 | scene stack | `scenes_manager`: one stack; `hides_below`, `pauses_below`, `passes_input`, fixed while on the stack (R55); the pinned scene (`pin_scene` / `unpin_scene`); pausing by change of state (§5.7, RM10) | a context per scene (RM1) |
-| mouse cursor | — (sdlpp wraps `SDL_CreateColorCursor`) | a cursor API over SDL's hardware cursor, scaled to the window (§5.7) |
+| mouse cursor | `input/mouse_pointer.hh` over SDL's hardware cursor, scaled to the window (§5.7; RM12, 2026-12-20) | — |
 | blend modes | `blend_mode`: neutrino's own enum (none, blend, add, mul, mod, `blend_premultiplied`, `add_premultiplied`), mapped to SDL's in `video/sdl/blend_mode_sdl.hh` (R34) | painter state; layer blend when combined |
 | meshes + effects | lib_sdlpp `simplex::sprite_mesh`, `mesh_effect`s | not in neutrino; renders directly; uv vs whole texture; white vertices |
-| raw renderer access | `get_renderer()` and `get_window()` public (`application.hh`, `device.hh`); used outside `src/` only by tests | hidden, no escape hatch (R1, RM12) |
+| raw renderer access | `get_renderer()` public, the escape hatch (`device.hh`); the window internal, changed through `window.hh` (RM12, 2026-12-20) | — (R1 amended 2026-12-20) |
 | painter state | colour and blend are global SDL_Renderer state, the line style global state of sdlpp's renderer wrapper; no clip rect in `painter.hh`; `blend_mode` has only the presets | `painter_state` per painter with clip (R25); `push_state` (R24); `custom_blend` (R26) |
 | atlas lifetime | `register_atlas` / `unregister_atlas` public; CPU pages dropped after upload | internal registration; keep CPU pages (§8) |
 | device reset | — (no handler for the three render events) | re-upload, redraw flags, notify owners (§8.3) |
@@ -1517,6 +1524,10 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   simplex, the demos, the tutorials and the games draw through it; `get_renderer()` becomes
   hidden, with no escape hatch (amended 2026-11-10) (§2). *Amended 2026-12-19 with the
   user:* `get_window()` goes too, and both move from RM2 to an epic of their own, RM12.
+  *Amended 2026-12-20 with the user:* `get_renderer()` stays public, for the rare effect
+  the engine cannot provide; only `get_window()` leaves (RM12). What a game used the window
+  for is `window.hh` (fullscreen, size, title, icon), and the mouse pointer is
+  `input/mouse_pointer.hh` (§5.7).
 - **R2 — Immediate drawing, no recording.** A draw call renders into the current layer's
   texture when it is called (§3.1).
 - **R3 — Declared layers, each a texture.** Each scene declares its layers ahead of time
@@ -3012,7 +3023,8 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   Exit: KE's frames identical except ±1 on blended pixels; no old sprite code or doc left.
   *Amended 2026-12-19 (R62):* the part of the old layer the world renderer draws with, and
   its port, moved to RM11; `get_renderer()` hidden, and with it nothing outside `src/`
-  calling SDL_Renderer, moved to RM12 (R1). *Done 2026-12-19.*
+  calling SDL_Renderer, moved to RM12 (R1; narrowed to the window on 2026-12-20, when
+  `get_renderer()` stayed public). *Done 2026-12-19.*
 - **RM3 — Geometry and primitives.** Public `draw_geometry` (textured triangles,
   per-vertex colour); thick and gradient lines, curves. Exit: a brix-style beam and cursor
   demo. *Designed 2026-12-08* (R58; painter.md §2.17 and RM3): wide lines (`line_params`) with
@@ -3102,10 +3114,11 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   - `visible_world_bounds` turned into cells;
   - map layer offsets, opacity and tint;
   - the shape of `world_tileset`, and `resource_cache` (whether it is needed at all).
-- **RM12 — No raw SDL objects.** Split off RM2 by the user on 2026-12-19, to be designed in
-  its turn (painter.md RM12): `get_renderer()` and `get_window()` leave the public API, with
-  the tests on an internal header (R1); open are what replaces `get_window()` for a game,
-  and `texture::adopt()` / `texture::native()`.
+- **RM12 — The window is the engine's.** Split off RM2 by the user on 2026-12-19 as "no
+  raw SDL objects"; narrowed to the window on 2026-12-20, when `get_renderer()` stayed
+  public (R1). `get_window()` is internal, with the tests on an internal header; `window.hh`
+  and `input/mouse_pointer.hh` give a game what it used the window for (painter.md RM12).
+  *Built 2026-12-20.* Open: `texture::adopt()` / `texture::native()`.
 
 Dependencies: RM1 → RM2 → RM11; RM1 → RM3 → RM4 → RM5; RM1 → RM6 → RM7 (text uses RM6's
 device-reset handling and replacement; `font_plan.md` §5 has the detail — its Phases A–B
