@@ -69,6 +69,7 @@ neutrino_subsystem(utils
         json.cc
         json.hh
         lru.hh
+        utf8_path.hh
 )
 
 neutrino_subsystem(events

@@ -5,6 +5,7 @@
 #include <bstream/stream_copier.hh>
 
 #include "video/world/image_identity.hh"
+#include "utils/utf8_path.hh"
 
 #include <cstddef>
 #include <fstream>
@@ -52,7 +53,7 @@ namespace neutrino {
         content_key hash_file_identity(const std::filesystem::path& path) {
             std::ifstream in(path, std::ios::binary);
             if (!in) {
-                THROW_RUNTIME("image_identifier: cannot open image file: ", path.string());
+                THROW_RUNTIME("image_identifier: cannot open image file: ", path);
             }
             std::vector <std::uint8_t> bytes;
             bstream::stream_copier::copy_to_vector(in, bytes);
@@ -82,7 +83,7 @@ namespace neutrino {
         std::error_code ec;
         const auto mtime = std::filesystem::last_write_time(source, ec);
         const auto size = std::filesystem::file_size(source, ec);
-        const std::string key = source.string();
+        const std::string key = utils::path_to_utf8(source);
         if (!ec) {
             const auto it = m_stat_cache.find(key);
             if (it != m_stat_cache.end() && it->second.mtime == mtime && it->second.size == size) {

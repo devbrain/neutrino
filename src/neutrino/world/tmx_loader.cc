@@ -5,6 +5,7 @@
 #include <neutrino/world/tmx_loader.hh>
 
 #include "world/tmx/parser.hh"
+#include "utils/utf8_path.hh"
 
 #include <failsafe/exception.hh>
 
@@ -17,7 +18,7 @@ namespace neutrino {
         [[nodiscard]] std::string read_text_file(const std::filesystem::path& path) {
             std::ifstream input(path, std::ios::binary);
             if (!input) {
-                THROW_RUNTIME("failed to open world file:", path.string());
+                THROW_RUNTIME("failed to open world file:", path);
             }
             std::ostringstream out;
             out << input.rdbuf();
@@ -40,23 +41,23 @@ namespace neutrino {
         [[nodiscard]] std::filesystem::path resolve_external_path(
             const std::filesystem::path& base,
             std::string_view source) {
-            const auto relative = std::filesystem::path(std::string(source));
+            const auto relative = utils::path_from_utf8(source);
             if (relative.is_absolute()) {
-                THROW_RUNTIME("external tileset path must be relative:", relative.string());
+                THROW_RUNTIME("external tileset path must be relative:", relative);
             }
 
             std::error_code ec;
             const auto canonical_base = std::filesystem::weakly_canonical(base, ec);
             if (ec) {
-                THROW_RUNTIME("failed to resolve world directory:", base.string());
+                THROW_RUNTIME("failed to resolve world directory:", base);
             }
 
             const auto candidate = std::filesystem::weakly_canonical(canonical_base / relative, ec);
             if (ec) {
-                THROW_RUNTIME("failed to resolve external tileset path:", relative.string());
+                THROW_RUNTIME("failed to resolve external tileset path:", relative);
             }
             if (!path_has_prefix(candidate, canonical_base)) {
-                THROW_RUNTIME("external tileset path escapes world directory:", relative.string());
+                THROW_RUNTIME("external tileset path escapes world directory:", relative);
             }
             return candidate;
         }

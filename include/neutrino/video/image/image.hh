@@ -13,6 +13,7 @@
  * what sprite atlases are built from; it becomes a GPU texture when a sheet is registered.
  */
 #include <filesystem>
+#include <string>
 #include <failsafe/enforce.hh>
 
 #include <sdlpp/video/surface.hh>
@@ -29,7 +30,9 @@ namespace neutrino {
      * @throws std::runtime_error carrying the error if the file cannot be written.
      */
     inline void save_bmp(const image& img, const std::filesystem::path& pth) {
-        auto v = sdlpp::save_bmp(img, pth.string()); // sdlpp-ok: implementation
+        // SDL takes UTF-8 file names; string() is the native narrow encoding (the ANSI code page on Windows)
+        const std::u8string name = pth.u8string();
+        auto v = sdlpp::save_bmp(img, std::string(name.begin(), name.end())); // sdlpp-ok: implementation
         if (!v) {
             THROW_RUNTIME(v.error());
         }

@@ -4,6 +4,8 @@
 
 #include "world/tmx/component.hh"
 
+#include "utils/utf8_path.hh"
+
 #include <filesystem>
 #include <string>
 #include <utility>
@@ -36,7 +38,7 @@ namespace neutrino::world_tmx {
             } else if (type == "color") {
                 out.set_property(name, parse_color(value));
             } else if (type == "file") {
-                out.set_property(name, std::filesystem::path(value.empty() ? "." : value));
+                out.set_property(name, value.empty() ? std::filesystem::path(".") : utils::path_from_utf8(value));
             } else if (type == "object") {
                 out.set_property(name, world_object_reference{parse_integral <world_object_id>(value, name)});
             } else if (type == "string") {

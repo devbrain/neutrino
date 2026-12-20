@@ -106,6 +106,7 @@ add_executable(neutrino_tests
         detail/test_generic_handle.cc
 
         utils/test_lru.cc
+        utils/test_utf8_path.cc
 
         tools/test_bin2c.cc
 )
