@@ -669,7 +669,7 @@ class play_scene : public neutrino::base_scene {
   The old scene exits at once.
 - **Simplex is a scene.** `application_adapter::create_initial_scene()` installs a
   `simplex_scene`. Its persistent picture stays the adapter's texture, drawn in
-  `on_create` and every fixed tick; the scene's `render()` copies it onto the scene's
+  `on_create` and in every frame's `on_update`; the scene's `render()` copies it onto the scene's
   canvas. Simplex programs have no layers (R47).
 - **A scene rendered outside the scene manager** — a test calling `scene.render()`
   directly — has no scene current, so its first draw fails ENFORCE (R48). Engine tests

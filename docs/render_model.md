@@ -1950,7 +1950,8 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
 
 - **R47 — Simplex keeps its own picture; simplex programs have no layers** (2026-11-23;
   amends R45 and §5.6). The simplex picture stays the adapter's texture, at the program's
-  own pixel size, drawn in `on_create` and every fixed tick; the simplex scene's
+  own pixel size, drawn in `on_create` and every fixed tick (every frame's `on_update`
+  since 2026-12-20, when simplex followed olcPixelGameEngine's frame); the simplex scene's
   `render()` copies it onto the scene's canvas, as it does today. RM1 step 3's "the
   simplex scene's persistent picture on an on-demand layer" is dropped. Simplex exposes no
   layers to its programs. If it ever offers more, it is at most the default compositor's

@@ -160,9 +160,11 @@ add_executable(game_format_tests test_main.cc test_game_formats.cc)
 target_link_libraries(game_format_tests PRIVATE ke_format it_format doctest::doctest)
 add_test(NAME game_format_tests COMMAND game_format_tests)
 
-# Exercise the public entry macro separately from the main engine test process.
+# Exercise the public entry macro separately from the main engine test process. The engine's
+# objects, as neutrino_tests: the tests drive the frame through the simplex internals.
 add_executable(simplex_entry_tests test_main.cc simplex/test_entry_point.cc)
-target_link_libraries(simplex_entry_tests PRIVATE neutrino doctest::doctest)
+target_include_directories(simplex_entry_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/neutrino)
+target_link_libraries(simplex_entry_tests PRIVATE neutrino_objects doctest::doctest)
 add_test(NAME simplex_entry_tests COMMAND simplex_entry_tests)
 
 # The tutorials' launcher, run headless: every tutorial opens, runs and goes back on Escape. It

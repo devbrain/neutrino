@@ -50,6 +50,7 @@ neutrino_subsystem(core DIR .
         window.hh
     PRIVATE
         application.cc
+        application_internals.hh
         user_storage.cc
         user_storage_state.hh
         window.cc
@@ -409,6 +410,8 @@ neutrino_subsystem(simplex
         entry_point.hh
     PRIVATE
         application.cc
+        entry_point.cc
+        detail/application_access.hh
         detail/application_adapter.cc
         detail/application_adapter.hh
         detail/simplex_scene.cc

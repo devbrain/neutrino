@@ -38,9 +38,8 @@ namespace {
 
     class starfield : public simplex::application {
         public:
-            starfield(int width_px, int height_px, const std::string& title, float scale)
-                : application(width_px, height_px, title, scale),
-                  m_stars(250) {
+            starfield()
+                : m_stars(250) {
             }
 
             bool on_create() override {

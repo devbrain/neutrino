@@ -45,6 +45,7 @@ namespace neutrino {
     class application;
     namespace detail {
         struct application_access;
+        struct application_internals;
     }
     /// @brief Startup configuration for @ref application -- window geometry,
     /// presentation, and frame pacing. Passed once to the application
@@ -118,6 +119,7 @@ namespace neutrino {
     /// base through detail::application_access.
     class NEUTRINO_EXPORT application : private sdlpp::game_application { // sdlpp-ok
         friend struct detail::application_access;
+        friend struct detail::application_internals; // the engine's own hooks (src/)
 
         public:
             application();
@@ -232,7 +234,8 @@ namespace neutrino {
             /// @brief Build this frame's input snapshot from the tracked input state (pointer mapped
             /// into render space, mouse-button edge/held), sampled once per frame for update_scene.
             [[nodiscard]] input_snapshot sample_input();
-            /// @brief Drive the scene stack's fixed-step scheduler for one frame: up to
+            /// @brief Drive the scene stack for one frame: the global actions, the engine's frame
+            /// hook (application_internals), then the fixed-step scheduler: up to
             /// fixed_step_config::max_substeps ticks, input edges on the first only; a frame that
             /// runs none keeps its edges for the next tick that runs. A scene
             /// exception is logged and ends the application (R57). Quits when the stack is empty.

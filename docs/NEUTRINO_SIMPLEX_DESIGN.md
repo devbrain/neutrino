@@ -1,4 +1,4 @@
-# Neutrino Playground (`neutrino::playground`)
+# Neutrino Simplex (`neutrino::simplex`)
 
 Design proposal for small interactive programs inspired by olcPixelGameEngine.
 
@@ -6,71 +6,72 @@ Design proposal for small interactive programs inspired by olcPixelGameEngine.
 with `SIMPLEX_MAIN` as its entry point. Sections 2 and 3.5 describe that runtime
 and its input contract. The CPU canvas, drawing conveniences, and example programs
 remain proposed work; the current canvas is a persistent render-target texture.
-The historical Playground name below refers to this Neutrino facade, while SDL++
-Simplex is the older module being retired.
+This document called the facade Playground until 2026-12-20, when the user named it
+Simplex. "SDL++ Simplex" below is the older SDL++ module of that name, now retired
+(section 5.3).
 
 ## 1. Purpose and scope
 
-Playground should make a short experiment easy to start: create one class, choose
+Simplex should make a short experiment easy to start: create one class, choose
 a logical canvas size, and implement a frame callback. Its intended uses include
 pixel art, cellular automata, raycasting, procedural graphics, and educational
 visualizations. A first program should need one source file and no external assets.
 
 The useful lessons from the inspected olcPixelGameEngine checkout are its small
 lifecycle, persistent CPU pixel canvas, accessible input, embedded font, and images
-drawn over the canvas. Playground implements that composition with Neutrino's
+drawn over the canvas. Simplex implements that composition with Neutrino's
 existing sprite subsystem.
 It does not promise OLC source compatibility or identical rasterization.
 
-Playground is also the successor to SDL++'s Simplex module. Migrate its distinct
-capabilities into reusable Neutrino components, expose convenient Playground APIs,
-and retire Simplex once its consumers and useful examples have migrated.
-**Playground must have no Simplex dependency**, including during its implementation.
+Simplex is also the successor to SDL++'s Simplex module, whose name it took. Migrate its distinct
+capabilities into reusable Neutrino components, expose convenient Simplex APIs,
+and retire SDL++ Simplex once its consumers and useful examples have migrated.
+**Simplex must have no SDL++ Simplex dependency**, including during its implementation.
 
 The first version includes:
 
 - One window with a fixed logical resolution, uniform integer scaling, and resize support.
-- One `on_create()` callback, one `on_update(dt, input)` per fixed simulation tick, and one shutdown hook.
+- One `on_create()` callback, one `on_update(dt, input)` per frame with the frame's elapsed time (as olcPixelGameEngine's `OnUserUpdate`), and one shutdown hook.
 - A persistent CPU canvas, clipped primitives, CPU image blits, and embedded text.
 - Existing Neutrino sprites and text overlays with explicit composition order.
 - Keyboard and mouse polling in logical canvas coordinates.
 - Image loading through the existing Neutrino image loader.
 
 Mesh effects, motion sequencing, and the optional WGT asset loader follow the
-initial canvas work as part of the Simplex migration. Audio conveniences,
+initial canvas work as part of the SDL++ Simplex migration. Audio conveniences,
 fixed-step callbacks, render targets, layers, and richer text can follow concrete
 examples. These additions should not delay the four small programs in section 6;
-finishing those programs alone does not complete Simplex's retirement.
+finishing those programs alone does not complete SDL++ Simplex's retirement.
 
 Optional image resizing and pixel-art presentation filters use the existing
 `scaler` library. Scaler remains a separate library owning those algorithms;
-Neutrino supplies adapters and Playground supplies a convenient interface.
+Neutrino supplies adapters and Simplex supplies a convenient interface.
 
-### 1.1 Simplex succession and component destinations
+### 1.1 SDL++ Simplex succession and component destinations
 
 The sibling `lib_sdlpp` repository already contains `simplex`, an earlier small-game
 layer with substantial overlap. Preserve useful behavior while consolidating its
-implementation into Neutrino. Simplex source paths in this table are relative to
+implementation into Neutrino. SDL++ Simplex source paths in this table are relative to
 `lib_sdlpp`; links point to existing Neutrino replacements.
 
-| Simplex component | Decision | Destination and evolution |
+| SDL++ Simplex component | Decision | Destination and evolution |
 | --- | --- | --- |
-| `sprite_mesh` and effects (`include/simplex/mesh.hh`, `include/simplex/effects.hh`) | Migrate | Reusable mesh/deformation components in Neutrino's video layer; Playground queues their rendering using managed texture handles. |
+| `sprite_mesh` and effects (`include/simplex/mesh.hh`, `include/simplex/effects.hh`) | Migrate | Reusable mesh/deformation components in Neutrino's video layer; Simplex queues their rendering using managed texture handles. |
 | Movement queue and easing (`include/simplex/sprite.hh`, `src/simplex/sprite.cc`) | Extract | A small Neutrino motion-sequence utility independent of sprite images, animation clocks, and renderers. |
-| CPU fire buffer and upload (`examples/simplex/example_fire.cc`) | Generalize | Playground's persistent CPU canvas, dirty upload, logical presentation, and managed shutdown. |
+| CPU fire buffer and upload (`examples/simplex/example_fire.cc`) | Generalize | Simplex's persistent CPU canvas, dirty upload, logical presentation, and managed shutdown. |
 | WGT loader (`src/simplex/sprite_atlas.cc`) | Migrate separately | An optional Neutrino asset loader using `lib_bstream`, producing CPU image/atlas data before GPU upload. |
 | Atlas ownership, frame rectangles, and collision masks (`include/simplex/sprite_atlas.hh`) | Replace with existing components | [CPU atlases](../include/neutrino/video/atlas/image_atlas.hh), [GPU atlases](../include/neutrino/video/atlas/atlas.hh), and [bitmasks](../include/neutrino/video/image/bitmask.hh); add only missing conveniences. |
 | Frame animation (`include/simplex/sprite.hh`) | Replace with existing components | [Sprites](../include/neutrino/video/sprite/sprite.hh) (`sprite`, `sprite_builder`) and their [`sprite_instance`](../include/neutrino/video/sprite/sprite_instance.hh) playheads. |
 | Collision math and display bridge (`include/simplex/collide/shapes.hh`, `include/simplex/collide/bridge.hh`) | Consolidate | Existing [Neutrino physics geometry](../include/neutrino/physics/geometry/shapes.hh); preserve useful test cases and explicit coordinate conversion, without another collision implementation. |
 | Application and primitive wrappers (`include/simplex/simplex.hh`, `src/simplex/simplex.cc`) | Retire after consumer migration | Neutrino's application adapter and existing SDL++/Neutrino rendering operations, with the CPU/GPU distinction defined below. |
 | `dp` and duplicate geometry (`include/simplex/dp.hh`, `include/simplex/geometry.hh`) | Retire after consumer migration | Existing Neutrino geometry and logical canvas coordinates; remove process-wide scale from the migrated API. |
-| Examples and tests (`examples/simplex/`, `test/simplex/test_collide.cc`, `test/video/test_sprite_atlas.cc`) | Port selectively | Playground demonstrations and Neutrino component tests with meaningful behavioral assertions and portable assets. |
+| Examples and tests (`examples/simplex/`, `test/simplex/test_collide.cc`, `test/video/test_sprite_atlas.cc`) | Port selectively | Simplex demonstrations and Neutrino component tests with meaningful behavioral assertions and portable assets. |
 
-Simplex currently submits its primitives directly to the GPU renderer. Its base
+SDL++ Simplex currently submits its primitives directly to the GPU renderer. Its base
 `on_render()` presents the frame, so its basic example can draw during `on_update()`.
 Neutrino clears the backbuffer before scene rendering; that execution pattern
-cannot be transferred unchanged. Simplex's `dp` conversion also rounds after
-applying a process-wide display scale, while Playground uses a fixed logical
+cannot be transferred unchanged. SDL++ Simplex's `dp` conversion also rounds after
+applying a process-wide display scale, while Simplex uses a fixed logical
 canvas and lets SDL handle presentation scaling. Even the free `draw_sprite()`
 helper converts positions through `dp::px()`; its explicit scale argument alone
 does not remove that dependency.
@@ -78,21 +79,21 @@ does not remove that dependency.
 The fire example proves that a CPU buffer plus texture upload already has a local
 precedent. It is implemented inside the demo, however, rather than exposed as a
 reusable persistent canvas. Generalizing that path, adding the embedded text API,
-and integrating sprite batching and ownership remain Playground work. Review the demo's
+and integrating sprite batching and ownership remain Simplex work. Review the demo's
 failure paths before reuse: texture creation can return early while subsequent
 updates still assume an initialized CPU buffer. It also selects linear sampling,
 which must change to nearest-neighbor for the proposed pixel-art presentation.
 
-For migrated Simplex capabilities, the ownership rule is one implementation in
-Neutrino, accessible to both regular scenes and Playground. SDL++ provides its low-level
+For migrated SDL++ Simplex capabilities, the ownership rule is one implementation in
+Neutrino, accessible to both regular scenes and Simplex. SDL++ provides its low-level
 surface, texture, renderer, and input facilities. Migrated code must not include
-Simplex headers, retain its global scale, or link its library. Do not derive from
+SDL++ Simplex headers, retain its global scale, or link its library. Do not derive from
 both application classes or run two event loops.
 
-**Simplex is retired (2026-12-20).** The user judged its essentials migrated and had it
+**SDL++ Simplex is retired (2026-12-20).** The user judged its essentials migrated and had it
 removed from SDL++ before the rest of this table was done; §5.3 records what was ported,
 what was replaced, and what was retired with it. The last SDL++ commit that still holds
-Simplex is `f7dc342`, where the retired parts can be recovered from.
+it is `f7dc342`, where the retired parts can be recovered from.
 
 ### 1.2 Contracts for the distinctive components
 
@@ -103,7 +104,7 @@ composition within a frame must not accidentally accumulate across frames. Use
 logical coordinates and explicit texture ownership. Queue an owned snapshot of
 the final vertices/indices, or an equivalent immutable payload, so modifying the
 source mesh after submission cannot alter an earlier draw command. Keep UVs and
-texture sampling explicit. Simplex's current `perspective_effect` is geometric
+texture sampling explicit. SDL++ Simplex's current `perspective_effect` is geometric
 tapering; it does not establish OLC-equivalent perspective-correct texturing.
 
 **Motion sequencing.** Extract relative offsets, durations, easing, cancellation,
@@ -122,7 +123,7 @@ and allocations, and check dimension/product overflow before allocating pixels.
 Preserve the file's sprite identifiers, empty slots, palette information, and
 transparency semantics through the CPU representation or explicit metadata. Use
 existing Neutrino atlas construction for upload. This is an optional asset-format
-API; Playground startup and generated examples must not require WGT files.
+API; Simplex startup and generated examples must not require WGT files.
 
 **Tests and examples.** Port the intent of existing tests and reconcile overlapping
 coverage with Neutrino. Several current mesh/effect checks only verify vertex
@@ -138,9 +139,9 @@ bundled assets, or an explicit optional command-line path.
 The sibling `scaler` repository provides whole-image CPU resizing, pixel-art
 filters, an algorithm capability database, and OpenGL GPU implementations.
 Borrow OLC's convenient image operations while keeping scaling algorithms in
-Scaler. The first Playground version still works without this optional integration.
+Scaler. The first Simplex version still works without this optional integration.
 
-| Operation | Implementation owner | Playground responsibility |
+| Operation | Implementation owner | Simplex responsibility |
 | --- | --- | --- |
 | Resize a CPU surface or generated image | Scaler CPU algorithms | Adapt the surface, validate dimensions and format, and reuse output storage where possible. |
 | Filter the canvas with EPX, HQ, xBR, or another supported algorithm | Scaler through a Neutrino adapter | Select a supported algorithm/backend/factor and cache the presentation result. |
@@ -174,14 +175,18 @@ Two integration gaps in the inspected code must be handled explicitly:
 [`simplex::application`](../include/neutrino/simplex/application.hh) owns a private
 `application_adapter` derived from `neutrino::application`. The facade defines the
 user's boolean continuation callback; the adapter integrates it with the engine's
-window, services, and final SDL callbacks. Configuration is supplied to the facade's
-constructor, and [`SIMPLEX_MAIN`](../include/neutrino/simplex/entry_point.hh) drives
-startup and shutdown.
+window, services, and final SDL callbacks. The facade is default constructible; its
+settings come through setters, which
+[`SIMPLEX_MAIN`](../include/neutrino/simplex/entry_point.hh) calls with its arguments.
+The adapter is made from them at startup, and `SIMPLEX_MAIN` drives startup and shutdown.
 
 Like every Neutrino application, the adapter runs a scene: its `create_initial_scene()`
-installs one built-in `simplex_scene`. The scene's `fixed_update` runs the user's
-`on_update` into the canvas and its `render` draws the canvas. The adapter keeps the
-canvas and the user lifecycle (`on_create` in `ready()`, `on_destroy` in `teardown()`).
+installs one built-in `simplex_scene`, whose `render` draws the canvas. The user's
+`on_update` runs once per frame from the engine's frame hook, an engine-internal call
+(`detail::application_internals`) that the adapter installs: the scene's `fixed_update`
+does nothing. The adapter keeps the canvas and the user lifecycle (`on_create` in
+`ready()`, `on_update` in `run_update()`, `on_destroy` in `teardown()`); both
+`on_create` and `on_update` run with the scene's painter state current (R48).
 
 ```mermaid
 classDiagram
@@ -190,9 +195,13 @@ classDiagram
     simplex_application *-- application_adapter : owns
     application_adapter --> simplex_application : lifecycle callbacks
     application_adapter ..> simplex_scene : initial scene
-    simplex_scene --> application_adapter : run_update / present
+    application --> application_adapter : frame hook (run_update)
+    simplex_scene --> application_adapter : present
     class simplex_application {
-        +application(width, height, title, scale)
+        +set_canvas_size(width, height)
+        +set_title(title)
+        +set_scale(scale)
+        +arguments()
         +on_create() bool
         +on_update(dt, input) bool
         +on_destroy() void
@@ -201,10 +210,11 @@ classDiagram
         #ready()
         #create_initial_scene()
         #teardown()
+        +run_update(dt, input)
+        +present()
         +rethrow_failure()
     }
     class simplex_scene {
-        +fixed_update(dt, input)
         +render()
     }
 ```
@@ -212,23 +222,25 @@ classDiagram
 The engine keeps common frame bookkeeping in its final callbacks:
 
 - `application::on_update()` dispatches audio callbacks, advances sprite animations,
-  captures one input snapshot, and runs the scene stack's fixed-step scheduler.
+  captures one input snapshot, fires the global actions, runs the frame hook (simplex's
+  `on_update`) with what they left of the snapshot, and runs the scene stack's
+  fixed-step scheduler.
 - `application::on_render()` clears the renderer, renders the scene stack,
   presents the frame, and clears transient gamepad input. SDL++ clears keyboard
   and mouse transients when iteration completes.
 - `application::handle_event()` maintains gamepad state, detects render-space size
   changes, calls `resize_scene(size)` when the size changes, and calls `event(e)`.
-  The default hooks notify the scene stack and contain scene exceptions. Overrides
-  replace scene dispatch; they can explicitly call the base implementation to retain it.
+  The default hooks notify the scene stack; a scene that throws there ends the
+  application (R57). Overrides replace scene dispatch; they can explicitly call the
+  base implementation to retain it.
   Initial scene sizing still occurs when a scene enters or resumes; a custom
   application can query `render_size()` in `ready()` for its initial size.
 
-The scheduler and the stack render are engine internals, not hooks: they contain
-scene exceptions (log the error and pop the scene) and exit when the stack becomes
-empty. Simplex runs through them unchanged. Its scene catches a callback failure
-itself, stops the application and records the failure; after every iteration
-`SIMPLEX_MAIN` calls the adapter's `rethrow_failure()` and reports a recorded
-failure as `SDL_APP_FAILURE`.
+The scheduler and the stack render are engine internals, not hooks: a scene that
+throws in them ends the application (R57), and they exit when the stack becomes
+empty. The adapter catches a failure of the user's callbacks itself, stops the
+application and records the failure; after every iteration the entry point calls
+the adapter's `rethrow_failure()` and reports a recorded failure as `SDL_APP_FAILURE`.
 
 Events and resizes reach the simplex scene through the default hooks and are
 ignored there: input comes from the frame snapshot, and SDL presentation scales
@@ -243,29 +255,43 @@ Cleanup runs in `teardown()` while engine services are alive.
 Current public lifecycle API, in `neutrino::simplex::application`:
 
 ```cpp
-application(int width_px, int height_px, const std::string& title, float scale = 1.0f);
+application(); // the settings come from the setters
+void set_canvas_size(int width_px, int height_px); // required
+void set_title(std::string title);                 // default: empty
+void set_scale(float scale);                       // default: 1
+const std::vector<std::string>& arguments() const noexcept;
 virtual bool on_create(); // default: true
 virtual bool on_update(float dt, const neutrino::input_snapshot& input) = 0;
 virtual void on_destroy(); // default: no-op
 ```
 
-The constructor validates positive dimensions and finite positive scale, checks
-scaled window dimensions before conversion to `int`, and constructs the adapter.
-It does not initialize SDL or allocate the canvas. Logical dimensions remain
-`width_px` by `height_px`; the initial window dimensions are multiplied by scale
-and fractional window points are truncated. Presentation uses integer scaling.
-Uniform scale is intentional. HiDPI can change the window's physical pixel size.
-
 Include `<neutrino/simplex/entry_point.hh>` in the main source file and use
-`SIMPLEX_MAIN(DerivedApplication, constructor_arguments...)`. The entry point owns
-the user object and initializes SDL, the window, renderer, and engine services
-before calling `on_create()`. It tears down the runtime and user object while SDL
-is still available. There is no separate `construct()` / `start()` API.
+`SIMPLEX_MAIN(DerivedApplication, width_px, height_px, title[, scale])`: a subclass needs
+no constructor to pass the settings on (decided 2026-12-20). The macro default-constructs
+the class, then calls the setters with its arguments, so they win over what the
+constructor set. The setters are for before startup only: a call once startup has begun
+fails (ENFORCE); at runtime the title changes with `neutrino::set_window_title()`. The
+command line is read with `arguments()`, from `on_create()` on.
+
+`set_canvas_size()` refuses dimensions that are not positive and `set_scale()` a scale
+that is not finite and positive (`std::invalid_argument`); a construction that throws
+fails startup. At startup the adapter is made from the settings: no canvas size, or
+scaled window dimensions that do not fit an `int` or truncate to nothing, fail it before
+SDL starts. A scale left out of `SIMPLEX_MAIN` keeps the constructor's. Logical
+dimensions remain `width_px` by `height_px`; the initial window dimensions are
+multiplied by scale and fractional window points are truncated. Presentation uses
+integer scaling. Uniform scale is intentional. HiDPI can change the window's physical
+pixel size.
+
+The entry point owns the user object and initializes SDL, the window, renderer, and
+engine services before calling `on_create()`. It tears down the runtime and user object
+while SDL is still available. There is no separate `construct()` / `start()` API.
 
 | Engine hook | Adapter responsibility |
 | --- | --- |
 | `ready()` | Allocate and initialize the persistent canvas, then enter `on_create()`. Planned CPU drawing and font resources join this stage. |
-| `create_initial_scene()` | Install the `simplex_scene`. Its `fixed_update` binds the canvas, forwards the tick and snapshot to `on_update(dt, input)`, restores the previous target, and stops if the callback returns false. Planned sprite batching also begins here. |
+| `create_initial_scene()` | Install the `simplex_scene`, which draws the canvas in its `render`. |
+| frame hook | Once per frame, after the global actions and before the scene stack's fixed steps, while the simplex scene is on the stack: bind the canvas, make the scene's painter state current, forward the frame's `dt` and snapshot to `on_update(dt, input)`, restore the previous target, and stop if the callback returns false. Planned sprite batching also begins here. |
 | scene `render` | Draw the canvas; the planned CPU path uploads dirty pixels first and flushes the sprite batch afterward. A failure is recorded for `rethrow_failure()`, like an `on_update` failure. |
 | `teardown()` | Stop callbacks, invoke the user's shutdown hook when applicable, and release owned device resources while services are alive. Discard any future queued draws before releasing their owners. |
 
@@ -279,31 +305,35 @@ returns false or throws after creating resources. Do not call it if startup
 failed before entering `on_create()`. Internal cleanup must run in both cases.
 
 Uncaught creation or frame-callback failures reach the entry point and become
-`SDL_APP_FAILURE`. The simplex scene catches them itself, stops the application
-and records the exception; the adapter's update and render overrides rethrow it
-after the scene stack has run, outside the engine's scene exception handlers. Exceptions from `on_destroy()` are logged and
+`SDL_APP_FAILURE`. The adapter catches them itself, stops the application and
+records the exception; the entry point rethrows it after the iteration and reports
+it. A push of painter state that `on_create` or `on_update` leaves behind fails the
+same way. Exceptions from `on_destroy()` are logged and
 contained so resource cleanup completes; cleanup is never retried. User virtual
 callbacks are not invoked from the facade's destructor.
 
 ### 2.3 Frame timing
 
-`on_update` runs through the engine's fixed-step scheduler, like any scene's
-`fixed_update`. It receives the constant tick length (1/120 s by default) and runs as
-many times per frame as the frame's elapsed time accrued: zero, one or several, up
-to `fixed_step_config::max_substeps`. The first tick of a frame receives the input
-edges; later ticks receive `without_edges()` copies. `max_frame` clamps a stalled
-frame before it feeds the accumulator, so simulation time is already bounded.
+`on_update` runs once per frame, as olcPixelGameEngine's `OnUserUpdate` does. `dt` is
+the seconds since the previous frame as the engine measured them, not clamped: a stall
+(a dragged window, a debugger, a slow load) arrives as one long frame, and a program
+that moves things by `speed * dt` caps it itself where that matters (section 6.1 plans
+that for the starfield). The engine's `fixed_step_config` paces the scene stack's fixed
+steps, not this call. Each update receives the frame's input snapshot, edges included,
+so a press shows in exactly one update.
 
-**Behaviour change (M1, D6):** `on_update` used to run once per frame with the raw
-frame delta. Code that integrates with `dt` is unaffected; code that counts calls
-as frames, or draws once per call expecting one call per frame, must not.
+**Behaviour change (2026-12-20):** from M1 (D6) `on_update` ran on the engine's fixed
+tick (1/120 s by default, zero to several times a frame, edges on the first tick only).
+The user returned it to once per frame, following olcPixelGameEngine. Code that
+integrates with `dt` is unaffected; code that relied on a constant `dt` must not.
 
 The frame sequence is:
 
-1. The engine captures one immutable input snapshot, then runs the scene stack's
-   fixed ticks. The planned overlay path starts an empty frame batch here.
-2. Each tick runs `on_update(dt, input)` in the simplex scene: CPU drawing changes
-   persistent pixels; sprite and overlay text calls add entries to the batch.
+1. The engine captures one immutable input snapshot and fires the global actions, which
+   take their presses out of it. The planned overlay path starts an empty frame batch here.
+2. The frame hook runs `on_update(dt, input)` into the canvas, as the simplex scene:
+   CPU drawing changes persistent pixels; sprite and overlay text calls add entries
+   to the batch. The scene stack's fixed steps follow; the simplex scene's do nothing.
 3. Let [`application::on_render()`](../src/neutrino/application.cc) clear the backbuffer.
 4. In the simplex scene's `render()`, update the canvas presentation texture and
    draw it. The default path uploads the dirty CPU canvas once; optional Scaler
@@ -313,7 +343,7 @@ The frame sequence is:
 
 In the planned CPU path, do not submit immediate hardware drawing from `on_update()`: the engine clears it
 before the render hook. Draw into the persistent canvas or queue existing sprite
-visuals for rendering there. Do not call the user callback from `fixed_update()`.
+visuals for rendering there.
 
 ## 3. Canvas, resources, and input
 
@@ -354,7 +384,7 @@ transparent black and ignore out-of-bounds writes. Drawing is clipped. Nonpositi
 rectangle sizes and negative radii draw nothing. Clip before iteration and avoid
 signed overflow for extreme coordinates. The canvas texture is alpha-composited
 onto the engine's black backbuffer; sprite overlays use the shared sprite
-renderer's alpha-blending path. Document these choices as Playground behavior,
+renderer's alpha-blending path. Document these choices as Simplex behavior,
 rather than assuming they match OLC's selectable pixel modes.
 
 #### 3.1.1 Optional Scaler presentation stage
@@ -397,11 +427,11 @@ Expose the requested and active algorithm/backend/factor in the comparison demo.
 Unsupported requests must yield a clear diagnostic. Use a CPU implementation of
 the same filter when available and fallback is allowed; switching to another
 filter or ordinary nearest presentation must be an explicit, reported fallback.
-Default Playground startup must not require an OpenGL renderer or any filter.
+Default Simplex startup must not require an OpenGL renderer or any filter.
 
 ### 3.2 Reuse Neutrino sprites and ownership
 
-Playground is a convenience layer over Neutrino's sprite subsystem. Use its
+Simplex is a convenience layer over Neutrino's sprite subsystem. Use its
 existing assets, identifiers, registries, animation clocks, and resource owners.
 
 | Responsibility | Existing component |
@@ -454,7 +484,7 @@ Do not introduce a second vector implementation. Proposed convenience names are
 aliases to existing types:
 
 ```cpp
-namespace neutrino::pg {
+namespace neutrino::simplex {
     using point = neutrino::point;
     using pointf = neutrino::world_point;
     using rect = neutrino::rect;
@@ -471,31 +501,31 @@ point does not replace the engine's distinct `world_pos`, `world_delta`, and oth
 
 ### 3.4 Drawing and text API
 
-These are proposed member signatures; `pg` denotes `neutrino::pg`:
+These are proposed member signatures; `simplex` denotes `neutrino::simplex`:
 
 ```cpp
 int screen_width() const noexcept;
 int screen_height() const noexcept;
-void clear(pg::color color = pg::colors::black);
-void draw(int x, int y, pg::color color);
-void draw_line(pg::point from, pg::point to, pg::color color);
-void draw_rect(pg::rect bounds, pg::color color);
-void fill_rect(pg::rect bounds, pg::color color);
-void draw_circle(pg::point center, int radius, pg::color color);
-void fill_circle(pg::point center, int radius, pg::color color);
-void draw_triangle(pg::point a, pg::point b, pg::point c, pg::color color);
-void fill_triangle(pg::point a, pg::point b, pg::point c, pg::color color);
-void draw_image(pg::point pos, const sdlpp::surface& image);
-void draw_string(pg::point pos, std::string_view text,
-                 pg::color color = pg::colors::white, int scale = 1);
+void clear(simplex::color color = simplex::colors::black);
+void draw(int x, int y, simplex::color color);
+void draw_line(simplex::point from, simplex::point to, simplex::color color);
+void draw_rect(simplex::rect bounds, simplex::color color);
+void fill_rect(simplex::rect bounds, simplex::color color);
+void draw_circle(simplex::point center, int radius, simplex::color color);
+void fill_circle(simplex::point center, int radius, simplex::color color);
+void draw_triangle(simplex::point a, simplex::point b, simplex::point c, simplex::color color);
+void fill_triangle(simplex::point a, simplex::point b, simplex::point c, simplex::color color);
+void draw_image(simplex::point pos, const sdlpp::surface& image);
+void draw_string(simplex::point pos, std::string_view text,
+                 simplex::color color = simplex::colors::white, int scale = 1);
 
 // Queue existing Neutrino sprites for this frame; owners must survive the flush.
-void draw_sprite(pg::pointf pos, neutrino::sprite_id sprite, std::size_t frame,
+void draw_sprite(simplex::pointf pos, neutrino::sprite_id sprite, std::size_t frame,
                  const neutrino::quad_params& params = {});
-void draw_sprite(pg::pointf pos, const neutrino::sprite_instance& instance,
+void draw_sprite(simplex::pointf pos, const neutrino::sprite_instance& instance,
                  const neutrino::quad_params& params = {});
-void draw_overlay_string(pg::point pos, std::string_view text,
-                         pg::color color = pg::colors::white, int scale = 1);
+void draw_overlay_string(simplex::point pos, std::string_view text,
+                         simplex::color color = simplex::colors::white, int scale = 1);
 ```
 
 The facade's `draw_sprite()` overloads enqueue into its frame batch; the existing
@@ -533,7 +563,7 @@ input.gamepad_button_state(0, sdlpp::gamepad_button::south);
 ```
 
 The engine samples once per frame. Simplex receives that snapshot by const
-reference (later ticks of the same frame get a copy without edges); repeated reads do not consume edges or
+reference, in the frame's one update; repeated reads do not consume edges or
 query live device state again. The reference is valid during the callback. Copy
 the value if it must be retained afterward. Input transients are cleared at frame
 completion, after drawing, so press/release and wheel events remain visible for
@@ -563,8 +593,6 @@ is specified in section 6.1.
 
 class Hello final : public neutrino::simplex::application {
 public:
-    Hello() : application(320, 240, "Hello, Simplex!", 3.0f) {}
-
     bool on_update(float, const neutrino::input_snapshot& input) override {
         clear(sdlpp::colors::black);
         fill_circle({160, 100}, 20, sdlpp::colors::cyan);
@@ -573,36 +601,39 @@ public:
     }
 };
 
-SIMPLEX_MAIN(Hello)
+SIMPLEX_MAIN(Hello, 320, 240, "Hello, Simplex!", 3.0f)
 ```
 
 ## 5. Implementation and retirement sequence
 
-### 5.1 Playground foundation
+### 5.1 Simplex foundation
 
-Proposed placement:
+Placement; the files marked (proposed) do not exist yet:
 
 ```text
-include/neutrino/playground.hh              # umbrella header
-include/neutrino/playground/
-    playground.hh                          # public facade and callbacks
-    types.hh                               # aliases, no new math implementation
-src/neutrino/playground/
-    playground.cc                          # lifecycle and application adapter
-    canvas.cc                              # CPU drawing and dirty upload
-    sprite_draw.cc                         # the frame batch of sprites and overlay text
-    font_render.cc                         # CPU glyphs and shared sprite-sheet atlas
-examples/playground/
+include/neutrino/simplex/
+    application.hh                         # public facade and callbacks
+    entry_point.hh                         # SIMPLEX_MAIN
+    types.hh                               # (proposed) aliases, no new math implementation
+src/neutrino/simplex/
+    application.cc                         # the facade
+    entry_point.cc                         # SIMPLEX_MAIN's callbacks, on the engine's side
+    detail/application_adapter.cc          # lifecycle and the engine application
+    detail/simplex_scene.cc                # the one scene: draws the canvas
+    canvas.cc                              # (proposed) CPU drawing and dirty upload
+    sprite_draw.cc                         # (proposed) the frame batch of sprites and overlay text
+    font_render.cc                         # (proposed) CPU glyphs and shared sprite-sheet atlas
+tutorials/simplex/
     CMakeLists.txt
-    01_starfield.cc
-    02_game_of_life.cc
-    03_raycaster.cc
-    04_sprite_hud.cc
+    01_stars/                              # the starfield (a first version)
+    02_game_of_life/                       # (proposed)
+    03_raycaster/                          # (proposed)
+    04_sprite_hud/                         # (proposed)
 ```
 
-1. Inventory Simplex consumers, examples, tests, headers, and CMake references;
+1. Inventory SDL++ Simplex consumers, examples, tests, headers, and CMake references;
    record each destination from section 1.1. Start the canvas upload work from the
-   fire demo's approach, with explicit error handling and no Simplex linkage.
+   fire demo's approach, with explicit error handling and no SDL++ Simplex linkage.
 2. Implement the adapter, startup/exit contract, logical resolution, and input.
 3. Add the persistent canvas, primitives, CPU font, and starfield.
 4. Add CPU image blits and Game of Life; verify pixel persistence and clipping.
@@ -613,17 +644,16 @@ examples/playground/
 
 Compile the implementation into the existing `neutrino::neutrino` target. Add the
 four executables under the existing `NEUTRINO_NEUTRINO_BUILD_EXAMPLES` option,
-linked only to `neutrino::neutrino`. The public include remains
-`<neutrino/playground.hh>`. Reuse dependencies already linked by Neutrino; a separate
+linked only to `neutrino::neutrino`. The public includes are
+`<neutrino/simplex/application.hh>` and `<neutrino/simplex/entry_point.hh>`; neither
+spells SDL++. Reuse dependencies already linked by Neutrino; a separate
 library target or new dependency-fetching layer is unnecessary for the first version.
 
-Simplex currently has its own library target, with `neutrino::simplex` and
+SDL++ Simplex had its own library target, with `neutrino::simplex` and
 `simplex::simplex` aliases, created when both `SDLPP_WITH_IMAGE` and `SDLPP_WITH_FONT`
-are enabled. Do not link those targets from Playground or from migrated Neutrino
-components. Move selected implementation code and tests to their Neutrino owners;
-reuse existing Neutrino facilities for the overlapping capabilities. The temporary
-presence of Simplex in SDL++ while old consumers migrate must not become a build,
-include, or runtime dependency of Playground.
+were enabled. Neither this Simplex nor the migrated Neutrino components linked those
+targets: selected implementation code and tests moved to their Neutrino owners, and
+existing Neutrino facilities cover the overlapping capabilities (section 5.3).
 
 Implementation checks should target behavior: pixel persistence and alpha blending,
 clipping, a single callback per frame, CPU/GPU ordering, input edges, upload counts,
@@ -636,10 +666,10 @@ checks where supported, plus interactive checks for resizing and HiDPI.
 
 1. Move the mesh/effect implementation into Neutrino's video layer and extract
    motion sequencing into an independent Neutrino utility, applying section 1.2's
-   contracts. These components must work in a regular scene as well as Playground.
-   Playground adds convenient drawing and construction APIs rather than owning
+   contracts. These components must work in a regular scene as well as Simplex.
+   Simplex adds convenient drawing and construction APIs rather than owning
    another implementation of them.
-2. Port useful Simplex demonstrations, including fire, animation/deformation,
+2. Port useful SDL++ Simplex demonstrations, including fire, animation/deformation,
    collision, and circle physics. Use Neutrino animation and physics for overlapping
    behavior. Preserve distinctive interaction or regression cases from the basic
    paddle example in a migrated example or test. These migration demonstrations
@@ -653,15 +683,15 @@ checks where supported, plus interactive checks for resizing and HiDPI.
    to the replacement APIs and rerun its relevant build and behavior checks.
 
 Compile migrated implementation into `neutrino::neutrino`, without exposing
-Simplex types in public headers. Shared video and motion components belong outside
-`playground/`; keep Playground's simple API and runtime integration inside it.
+SDL++ Simplex types in public headers. Shared video and motion components belong outside
+`simplex/`; keep Simplex's simple API and runtime integration inside it.
 Keep the standard SDL++ wrapper facilities in SDL++; the migration removes its
-higher-level Simplex module.
+higher-level SDL++ Simplex module.
 
-### 5.3 Retire Simplex
+### 5.3 Retire SDL++ Simplex
 
 *Done 2026-12-20, ahead of the rule below: the user judged the essentials migrated.*
-Nothing outside SDL++ used Simplex by then (the Neutrino tree with KE and Luxor, and
+Nothing outside SDL++ used SDL++ Simplex by then (the Neutrino tree with KE and Luxor, and
 the sibling game repositories, were searched); Neutrino's own `neutrino::simplex`
 application never included it, though every Neutrino build still compiled its library.
 SDL++ lost `include/simplex/`, `src/simplex/`, the `simplex` target with its
@@ -675,9 +705,9 @@ SDL++ lost `include/simplex/`, `src/simplex/`, the `simplex` target with its
   application, primitive wrappers, `dp` and geometry had no consumer left.
 - **Retired with it,** recoverable from SDL++ `f7dc342`: the movement queue and easing
   (`animated_sprite::queue_movement`), the WGT loader (`src/simplex/sprite_atlas.cc`), the
-  CPU fire buffer that was to become Playground's canvas (`examples/simplex/example_fire.cc`),
+  CPU fire buffer that was to become this Simplex's canvas (`examples/simplex/example_fire.cc`),
   and the basic, collision, animation and circle-physics examples.
-- **Collision tests:** 21 of Simplex's 35 cases have a same-named case in Neutrino's
+- **Collision tests:** 21 of SDL++ Simplex's 35 cases have a same-named case in Neutrino's
   physics tests (`test/physics/test_collide.cc`). The other 14 (`intersect_times`, the
   moving-shape `intersects(..., time)`, the line/segment predicates and the coordinate
   bridge) were not ported one by one; Neutrino tests its own `intersect_param`, `sweep`
@@ -685,39 +715,39 @@ SDL++ lost `include/simplex/`, `src/simplex/`, the `simplex` target with its
 
 The rule as first written:
 
-Remove Simplex only after each inventory entry has a migrated consumer, a covered
+Remove SDL++ Simplex only after each inventory entry has a migrated consumer, a covered
 replacement, or a documented intentionally retired behavior. Completing the four
-initial Playground programs is an earlier milestone, not the removal criterion.
+initial Simplex programs is an earlier milestone, not the removal criterion.
 
 The final removal includes:
 
 - `include/simplex/` and `src/simplex/`, including generated export-header setup.
 - The `simplex` target and its aliases, target links, subdirectory additions, and
   any install/export rules or package references found in the inventory.
-- Old Simplex example targets and test wiring, after their useful behavior has
-  moved into Playground demonstrations or Neutrino component tests.
+- Old SDL++ Simplex example targets and test wiring, after their useful behavior has
+  moved into Simplex demonstrations or Neutrino component tests.
 - Obsolete includes, namespace references, and usage instructions in active
-  consumers and documentation. Historical migration notes may still name Simplex.
+  consumers and documentation. Historical migration notes may still name SDL++ Simplex.
 
-Validate the retirement with a fresh Neutrino build, the four Playground programs,
+Validate the retirement with a fresh Neutrino build, the four Simplex programs,
 ported demonstrations, and relevant tests. Build SDL++ independently with its
 image/font options both enabled and disabled to catch dangling conditional target
-references. Check the final source and build graph for active Simplex dependencies;
+references. Check the final source and build graph for active SDL++ Simplex dependencies;
 a stale local library or generated header must not hide a missing migration.
 
 ### 5.4 Optional Scaler integration
 
 Add the reusable surface/resizing adapter in Neutrino's video layer and the
-presentation policy in Playground. Scaler continues to own the algorithms and
+presentation policy in Simplex. Scaler continues to own the algorithms and
 capability definitions. This work follows the baseline examples and is independent
-of completing Simplex's retirement.
+of completing SDL++ Simplex's retirement.
 
 The current Scaler CMake interface exposes `scaler::scaler` and `neutrino::scaler`,
 can link OpenGL/GLEW, and fetches GLEW on non-Apple platforms. Before adopting it as
 a CPU-only dependency, separate CPU/GPU targets or add explicit backend options
 so a CPU-only configure does not fetch or require OpenGL/GLEW. Keep integration
 optional and private where the public API permits; use the existing library rather
-than copying its headers or algorithms into Playground.
+than copying its headers or algorithms into Simplex.
 
 Start with opaque canvas filtering, then extend Scaler's alpha handling before
 offering transparent sprite resizing. Validate pitch/format conversion, supported
@@ -914,7 +944,7 @@ not a one-to-one translation of the frame callback into a scene callback.
   image data independent of the runtime resources.
 - Keep the migrated Neutrino mesh/effect and motion-sequence components when moving
   to scenes. Their implementations and data contracts are shared; change only the
-  Playground-specific submission and lifecycle integration where necessary.
+  Simplex-specific submission and lifecycle integration where necessary.
 - Reuse the optional Neutrino-to-Scaler adapter for image resizing in a full
   application. Carry over the filter policy deliberately if the new renderer
   uses a different backend; logical coordinates remain independent of filtering.

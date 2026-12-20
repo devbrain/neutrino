@@ -11,6 +11,7 @@
 #include <neutrino/simplex/application.hh>
 #include <neutrino/video/device.hh>
 
+#include "application_internals.hh"
 #include "simplex/detail/application_adapter.hh"
 #include "simplex/detail/simplex_scene.hh"
 #include "scene/scene_context_access.hh"
@@ -80,6 +81,8 @@ namespace neutrino::simplex::detail {
                                              const std::string& title, float scale)
         : application(make_config(width_px, height_px, title, scale)),
           m_owner(owner), m_canvas_size{width_px, height_px} {
+        neutrino::detail::application_internals::set_frame_hook(
+            *this, [this](float dt, const input_snapshot& input) { run_update(dt, input); });
     }
 
     void application_adapter::ready() {
@@ -96,7 +99,7 @@ namespace neutrino::simplex::detail {
             checked(neutrino::get_renderer().set_logical_presentation(size.width, size.height,
                                                                       sdlpp::logical_presentation::integer_scale));
         });
-        // The scene the user's callbacks run as: on_create here, on_update from its updates.
+        // The scene the user's callbacks run as: on_create here, on_update in run_update().
         m_scene = std::make_unique <simplex_scene>(*this);
 
         try {
@@ -129,19 +132,35 @@ namespace neutrino::simplex::detail {
     }
 
     void application_adapter::run_update(float dt, const input_snapshot& input) noexcept {
-        // Also guards the remaining fixed ticks of a frame in which on_update returned false
-        // or threw: no callback runs after the application stopped.
-        if (m_state != lifecycle::running || !is_running()) return;
+        // No callback runs after the application stopped (on_update returned false or threw),
+        // nor before on_create succeeded.
+        if (m_state != lifecycle::running || !is_running() || m_running_scene == nullptr) return;
         try {
             // The canvas persists between frames (the documented contract), and so does the
             // scene's painter state: no clear here; on_update clears when it wants a fresh frame.
             canvas_scope canvas(*m_canvas);
-            const bool keep_running = m_owner->on_update(dt, input);
+            bool keep_running = false;
+            {
+                // The frame hook runs outside the scene stack, so on_update runs as the scene
+                // here, as on_create does in ready() (R48).
+                neutrino::detail::painter_state_stack::current_scope as_scene(
+                    *neutrino::detail::scene_context_access::painter_state_stack_of(m_running_scene));
+                keep_running = m_owner->on_update(dt, input);
+                as_scene.finish("on_update");
+            }
             canvas.restore();
             if (!keep_running) stop();
         } catch (...) {
             fail(std::current_exception());
         }
+    }
+
+    void application_adapter::scene_entered(base_scene* scene) noexcept {
+        m_running_scene = scene;
+    }
+
+    void application_adapter::scene_exited() noexcept {
+        m_running_scene = nullptr;
     }
 
     void application_adapter::present() noexcept {

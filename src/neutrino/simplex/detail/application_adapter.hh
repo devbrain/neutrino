@@ -16,24 +16,31 @@ namespace neutrino::simplex {
 
     namespace detail {
         // Runs a simplex::application on the engine. The canvas and the user's lifecycle live
-        // here; the frame itself runs through the scene stack: create_initial_scene() installs a
-        // simplex_scene that calls run_update() on every fixed tick and present() on every render.
-        // ready() makes that scene and runs on_create as it, so the painter state the user sets
-        // there is the scene's, and lasts into its updates (R48).
+        // here. The program's on_update runs once per frame, as olcPixelGameEngine's does: the
+        // engine's frame hook (application_internals) calls run_update() with the frame's
+        // elapsed time and input. create_initial_scene() installs a simplex_scene, whose render
+        // presents the canvas. ready() makes that scene and runs on_create as it, so the painter
+        // state the user sets there is the scene's, and lasts into its updates (R48).
         class NEUTRINO_EXPORT application_adapter : public neutrino::application {
             public:
                 application_adapter(simplex::application* owner, int width_px, int height_px,
                                     const std::string& title, float scale = 1.0f);
 
-                // One fixed tick of the user's on_update, drawing into the canvas. Never throws:
-                // a failure stops the application and is kept for rethrow_failure().
+                using neutrino::application::arguments;
+
+                // The frame's on_update, drawing into the canvas. Never throws: a failure stops
+                // the application and is kept for rethrow_failure().
                 void run_update(float dt, const input_snapshot& input) noexcept;
                 // Draw the canvas to the current target. Never throws: a failure stops the
                 // application and is kept for rethrow_failure().
                 void present() noexcept;
-                // Throw the first failure recorded since the last call, if any. The engine
-                // contains scene exceptions (log and pop); SIMPLEX_MAIN calls this after every
-                // iteration to report them as SDL_APP_FAILURE instead.
+                // The simplex scene entered / left the scene stack: on_update runs as it while
+                // it is there, and not at all once it left (a program that popped or replaced
+                // it).
+                void scene_entered(base_scene* scene) noexcept;
+                void scene_exited() noexcept;
+                // Throw the first failure recorded since the last call, if any. The simplex
+                // entry point calls this after every iteration to report it as SDL_APP_FAILURE.
                 void rethrow_failure();
 
             protected:
@@ -52,6 +59,9 @@ namespace neutrino::simplex {
                 std::optional<neutrino::texture> m_canvas;
                 // Made in ready(), so on_create runs as it; create_initial_scene() hands it over.
                 std::unique_ptr <base_scene> m_scene;
+                // That scene while it is on the scene stack (scene_entered() to scene_exited():
+                // the stack calls on_exit before it destroys a scene); on_update runs as it.
+                base_scene* m_running_scene = nullptr;
                 lifecycle m_state = lifecycle::idle;
                 std::exception_ptr m_failure;
         };

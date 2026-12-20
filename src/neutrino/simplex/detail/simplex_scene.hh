@@ -9,8 +9,9 @@
 namespace neutrino::simplex::detail {
     class application_adapter;
 
-    // The one scene of a simplex application: every fixed tick runs the user's on_update into
-    // the canvas, every render draws the canvas. The adapter owns the canvas and the lifecycle;
+    // The one scene of a simplex application: every render draws the canvas. The user's
+    // on_update runs once per frame from the adapter's frame hook, not on the fixed tick, which
+    // does nothing here. The adapter owns the canvas and the lifecycle;
     // on_create / on_destroy stay in its ready() / teardown(), so a failed on_create still
     // fails startup. Events and resizes keep the base_scene defaults (ignored): input comes
     // from the snapshot and the canvas has a fixed size.
@@ -19,6 +20,8 @@ namespace neutrino::simplex::detail {
             explicit simplex_scene(application_adapter& adapter);
 
         private:
+            void on_enter() override;
+            void on_exit() override;
             void fixed_update(sim_duration dt, const input_snapshot& in) override;
             void render() override;
 

@@ -36,6 +36,7 @@
 #include "services/application_scoped.hh"
 #include "services/service_access.hh"
 #include "user_storage_state.hh"
+#include "application_internals.hh"
 
 #include <neutrino/video/device.hh>
 #include <neutrino/video/world/resource_cache.hh>
@@ -184,6 +185,9 @@ namespace neutrino {
         bool m_services_published = false;
         // The program's arguments after its name (arguments()), kept by on_config().
         std::vector <std::string> m_arguments;
+        // Once per frame, after the global actions and before the fixed steps: the simplex
+        // adapter's (application_internals).
+        detail::application_internals::frame_hook m_frame_hook;
 
         explicit impl(const application_config& cfg)
             : m_cfg(cfg) {
@@ -391,6 +395,12 @@ namespace neutrino {
             // snapshot the scenes get (P3.11).
             const auto taken = m_pimpl->m_scenes_manager.fire_global_actions(sampled);
             const input_snapshot& input = taken ? *taken : sampled;
+            // The frame hook (simplex's on_update) runs once per frame with the elapsed time as
+            // it is, after the global actions took their presses and before the fixed steps.
+            // It never throws.
+            if (m_pimpl->m_frame_hook) {
+                m_pimpl->m_frame_hook(dt, input);
+            }
             // Fixed-step scheduler: the sim advances in constant `period` ticks decoupled from the
             // display rate. Clamp the frame delta (a stall must not spiral) into the accumulator, then
             // run whole ticks -- up to max_substeps -- with a constant dt. Input was sampled
@@ -676,5 +686,9 @@ namespace neutrino {
         service_locator::instance().clear_application(*this);
         // Last, after everything above that may play through it, and before SDL quits.
         m_pimpl->m_sound_system.reset();
+    }
+
+    void detail::application_internals::set_frame_hook(application& app, frame_hook hook) {
+        app.m_pimpl->m_frame_hook = std::move(hook);
     }
 }

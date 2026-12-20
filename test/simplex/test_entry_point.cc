@@ -7,7 +7,9 @@
 #include <neutrino/video/device.hh>
 #include <neutrino/video/painter/primitives.hh>
 #include <neutrino/video/painter/painter_state.hh>
-#include <neutrino/video/painter/painter_state.hh>
+#include <neutrino/input/action.hh>
+#include <neutrino/scene/base_scene.hh>
+#include <neutrino/scene/scene_stack.hh>
 #include <sdlpp/app/game_application.hh>
 #include <functional>
 #include <limits>
@@ -15,6 +17,8 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+
+#include "simplex/detail/application_access.hh"
 
 namespace {
     struct probe_state {
@@ -29,11 +33,12 @@ namespace {
         std::vector<float> updates;
         std::vector<neutrino::input_snapshot> inputs;
         int constructor_failure = 0;
+        bool constructor_settings = false;
         int created = 0;
         int cleaned = 0;
         int destroyed = 0;
-        int argc = 0;
-        std::string argument;
+        std::vector<std::string> arguments_before_startup{"unset"};
+        std::vector<std::string> arguments;
         bool video_alive_at_cleanup = false;
         bool video_alive_at_destruction = false;
         bool window_alive_at_destruction = false;
@@ -43,9 +48,14 @@ namespace {
 
     class probe_app final : public neutrino::simplex::application {
         public:
-            probe_app(int argc, char* argv[]) : application(probe.width, probe.height, "Simplex entry test", probe.scale) {
-                probe.argc = argc;
-                if (argc > 0) probe.argument = argv[0];
+            probe_app() {
+                probe.arguments_before_startup = arguments();
+                if (probe.constructor_settings) {
+                    // SIMPLEX_MAIN applies its own after the constructor.
+                    set_canvas_size(10, 10);
+                    set_title("set by the constructor");
+                    set_scale(2.0f);
+                }
                 if (probe.constructor_failure == 1) throw std::runtime_error("constructor failure");
                 if (probe.constructor_failure == 2) throw 42;
             }
@@ -60,6 +70,7 @@ namespace {
 
             bool on_create() override {
                 ++probe.created;
+                probe.arguments = arguments();
                 probe.window = SDL_GetRenderWindow(neutrino::get_renderer().get()); // the window is internal (RM12)
                 if (probe.create) probe.create();
                 return probe.create_result;
@@ -81,17 +92,17 @@ namespace {
     };
 }
 
-SIMPLEX_MAIN(probe_app, argc, argv)
+SIMPLEX_MAIN(probe_app, probe.width, probe.height, "Simplex entry test", probe.scale)
 
 namespace {
     // Access the virtual frame hooks through member pointers, without inventing
-    // a derived object or changing the production clock. This exercises the real
-    // engine scheduler with exact deltas, including frames with zero physics ticks.
+    // a derived object or changing the production clock. This runs the real engine
+    // frame with an exact delta, including an empty one.
     struct frame_driver : sdlpp::game_application {
         static void frame(sdlpp::game_application& app, float dt) {
-            const auto tick = &frame_driver::on_update;
+            const auto update = &frame_driver::on_update;
             const auto draw = &frame_driver::on_render;
-            (app.*tick)(dt);
+            (app.*update)(dt);
             (app.*draw)(neutrino::get_renderer());
         }
     };
@@ -114,13 +125,14 @@ namespace {
 
             SDL_AppResult init() {
                 char name[] = "simplex-test";
-                char* argv[] = {name, nullptr};
-                return SDL_AppInit(&state, 1, argv);
+                char level[] = "--level=3";
+                char* argv[] = {name, level, nullptr};
+                return SDL_AppInit(&state, 2, argv);
             }
 
             void frame(float dt) {
                 auto& owner = *static_cast<neutrino::simplex::application*>(state);
-                auto* runtime = neutrino::simplex::detail::application_access::get(owner);
+                auto* runtime = neutrino::simplex::detail::application_access::runtime(owner);
                 frame_driver::frame(*static_cast<sdlpp::game_application*>(runtime), dt);
             }
 
@@ -145,17 +157,23 @@ namespace {
             SDL_Texture* texture;
     };
 
-    // on_update runs on the engine's fixed tick (fixed_step_config default: 120 Hz, at most 5
-    // ticks per frame). A frame of `one_tick` seconds runs exactly one update; 0 runs none.
-    constexpr float tick = 1.0f / 120.0f;
-    constexpr float one_tick = 0.01f;
+    // on_update runs once per frame, with the frame's elapsed seconds.
+    constexpr float frame_dt = 1.0f / 60.0f;
 
-    // A real SDL_AppIterate measures its delta from the previous frame. Waiting first makes sure
-    // the frame accrues at least one tick (the first frame after init could otherwise run none).
-    SDL_AppResult iterate_with_ticks(void* state) {
-        SDL_Delay(20);
-        return SDL_AppIterate(state);
+    // Scene changes arrive as SDL events: hand the queued ones to the application.
+    void deliver_queued_events(void* state) {
+        SDL_Event event{};
+        while (SDL_PollEvent(&event)) {
+            REQUIRE(SDL_AppEvent(state, &event) == SDL_APP_CONTINUE);
+        }
     }
+
+    struct other_scene final : neutrino::base_scene {
+        int* updates;
+        explicit other_scene(int* counter) : updates(counter) {}
+        void fixed_update(neutrino::sim_duration, const neutrino::input_snapshot&) override { ++*updates; }
+        void render() override {}
+    };
 
     void check_pixel(SDL_Renderer* renderer, int x, int y, Uint8 red, Uint8 green, Uint8 blue) {
         std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> pixels(SDL_RenderReadPixels(renderer, nullptr),
@@ -174,8 +192,8 @@ TEST_SUITE("neutrino::simplex entry point") {
         app_session session;
         REQUIRE(session.init() == SDL_APP_CONTINUE);
         REQUIRE(session.state != nullptr);
-        CHECK(probe.argc == 1);
-        CHECK(probe.argument == "simplex-test");
+        CHECK(probe.arguments_before_startup.empty());
+        CHECK(probe.arguments == std::vector<std::string>{"--level=3"});
         CHECK(probe.created == 1);
         CHECK(SDL_AppIterate(session.state) == SDL_APP_CONTINUE);
         SDL_Event event{};
@@ -229,6 +247,64 @@ TEST_SUITE("neutrino::simplex entry point") {
         CHECK(SDL_WasInit(0) == 0);
     }
 
+    TEST_CASE("SIMPLEX_MAIN's settings win over the constructor's") {
+        app_session session;
+        probe.constructor_settings = true;
+        REQUIRE(session.init() == SDL_APP_CONTINUE);
+        SDL_Window* const window = SDL_GetRenderWindow(neutrino::get_renderer().get());
+        int width = 0, height = 0;
+        REQUIRE(SDL_GetWindowSize(window, &width, &height));
+        CHECK(width == probe.width);
+        CHECK(height == probe.height);
+        CHECK(std::string(SDL_GetWindowTitle(window)) == "Simplex entry test");
+    }
+
+    TEST_CASE("the setters are for before startup") {
+        app_session session;
+        REQUIRE(session.init() == SDL_APP_CONTINUE);
+        auto& owner = *static_cast<neutrino::simplex::application*>(session.state);
+        CHECK_THROWS(owner.set_canvas_size(10, 10));
+        CHECK_THROWS(owner.set_title("late"));
+        CHECK_THROWS(owner.set_scale(2.0f));
+        SDL_Window* const window = SDL_GetRenderWindow(neutrino::get_renderer().get());
+        int width = 0, height = 0;
+        REQUIRE(SDL_GetWindowSize(window, &width, &height));
+        CHECK(width == probe.width);
+        CHECK(height == probe.height);
+        CHECK(std::string(SDL_GetWindowTitle(window)) == "Simplex entry test");
+    }
+
+    TEST_CASE("a program that set no canvas size does not start") {
+        app_session session;
+        char name[] = "simplex-test";
+        char* argv[] = {name, nullptr};
+        int sentinel = 0;
+        void* state = &sentinel;
+        CHECK(neutrino::simplex::detail::start(&state, 1, argv, std::make_unique<probe_app>()) == SDL_APP_FAILURE);
+        CHECK(state == nullptr);
+        CHECK(probe.created == 0);
+        CHECK(probe.destroyed == 1);
+        CHECK(SDL_WasInit(0) == 0);
+    }
+
+    TEST_CASE("SIMPLEX_MAIN without a scale keeps the constructor's") {
+        app_session session;
+        auto app = std::make_unique<probe_app>();
+        app->set_scale(2.0f);
+        neutrino::simplex::detail::main_settings(64, 48, "No scale").apply(*app);
+        char name[] = "simplex-test";
+        char* argv[] = {name, nullptr};
+        void* state = nullptr;
+        REQUIRE(neutrino::simplex::detail::start(&state, 1, argv, std::move(app)) == SDL_APP_CONTINUE);
+        int width = 0, height = 0;
+        REQUIRE(SDL_GetWindowSize(SDL_GetRenderWindow(neutrino::get_renderer().get()), &width, &height));
+        CHECK(width == 128);
+        CHECK(height == 96);
+        neutrino::simplex::detail::quit(state);
+        CHECK(probe.cleaned == 1);
+        CHECK(probe.destroyed == 1);
+    }
+
     TEST_CASE("callbacks safely reject an absent application") {
         CHECK(SDL_AppIterate(nullptr) == SDL_APP_FAILURE);
         SDL_Event event{};
@@ -239,22 +315,74 @@ TEST_SUITE("neutrino::simplex entry point") {
 
 
 TEST_SUITE("neutrino::simplex frames") {
-    TEST_CASE("update runs once per fixed tick, as many ticks as the frame accrued") {
+    TEST_CASE("update runs once per frame with the frame's elapsed time, not clamped") {
         app_session session;
         REQUIRE(session.init() == SDL_APP_CONTINUE);
-        // Ticks accrue across frames: 0.01 -> 1 (0.0017 left over), 0 -> 0,
-        // 0.02 -> 2 (0.005 left), 0.5 -> clamped to max_frame 0.25 -> capped at 5.
-        std::vector<std::size_t> per_frame;
-        for (float dt : {one_tick, 0.0f, 0.02f, 0.5f}) {
-            const auto before = probe.updates.size();
+        // Whatever the frame's length: an empty frame, short ones, and a stall longer than the
+        // engine's fixed-step clamp (application_config::fixed.max_frame, 0.25 s).
+        const std::vector<float> frames{0.01f, 0.0f, 0.02f, 0.5f, 3.0f};
+        for (float dt : frames) {
             session.frame(dt);
-            per_frame.push_back(probe.updates.size() - before);
         }
-        CHECK(per_frame == std::vector<std::size_t>{1, 0, 2, 5});
-        for (float dt : probe.updates) CHECK(dt == doctest::Approx(tick));
+        CHECK(probe.updates == frames);
     }
 
-    TEST_CASE("updates receive keyboard mouse wheel and gamepad snapshots, edges on the first tick only") {
+    TEST_CASE("a real iteration passes the time measured since the previous frame") {
+        app_session session;
+        REQUIRE(session.init() == SDL_APP_CONTINUE);
+        SDL_Delay(30);
+        REQUIRE(SDL_AppIterate(session.state) == SDL_APP_CONTINUE);
+        REQUIRE(probe.updates.size() == 1);
+        CHECK(probe.updates[0] >= 0.03f);
+    }
+
+    TEST_CASE("a popped simplex scene gets no more updates and the program ends") {
+        app_session session;
+        probe.update = [] { neutrino::pop_scene(); };
+        REQUIRE(session.init() == SDL_APP_CONTINUE);
+        REQUIRE(SDL_AppIterate(session.state) == SDL_APP_CONTINUE);
+        REQUIRE(probe.updates.size() == 1);
+        deliver_queued_events(session.state);
+        CHECK(SDL_AppIterate(session.state) == SDL_APP_SUCCESS);
+        CHECK(probe.updates.size() == 1);
+    }
+
+    TEST_CASE("a replaced simplex scene gets no more updates; its replacement runs") {
+        app_session session;
+        int other_updates = 0;
+        probe.update = [&other_updates] {
+            neutrino::replace_scene(std::make_unique<other_scene>(&other_updates));
+        };
+        REQUIRE(session.init() == SDL_APP_CONTINUE);
+        REQUIRE(SDL_AppIterate(session.state) == SDL_APP_CONTINUE);
+        REQUIRE(probe.updates.size() == 1);
+        deliver_queued_events(session.state);
+        for (int frame = 0; frame < 3; ++frame) {
+            session.frame(frame_dt * 2.0f);
+        }
+        CHECK(probe.updates.size() == 1);
+        CHECK(other_updates > 0);
+    }
+
+    TEST_CASE("global actions fire before on_update and take their press from its snapshot") {
+        app_session session;
+        std::vector<std::size_t> fired_after;
+        const neutrino::global_action fullscreen{{neutrino::key::f11}, [&fired_after] {
+            fired_after.push_back(probe.updates.size());
+        }};
+        REQUIRE(session.init() == SDL_APP_CONTINUE);
+        SDL_Event key{};
+        key.type = SDL_EVENT_KEY_DOWN;
+        key.key.scancode = SDL_SCANCODE_F11;
+        key.key.down = true;
+        REQUIRE(SDL_AppEvent(session.state, &key) == SDL_APP_CONTINUE);
+        session.frame(frame_dt);
+        REQUIRE(probe.inputs.size() == 1);
+        CHECK(fired_after == std::vector<std::size_t>{0});
+        CHECK_FALSE(probe.inputs[0].key(neutrino::key::f11).pressed);
+    }
+
+    TEST_CASE("updates receive keyboard mouse wheel and gamepad snapshots, edges in their frame only") {
         app_session session;
         REQUIRE(session.init() == SDL_APP_CONTINUE);
         SDL_VirtualJoystickDesc desc{};
@@ -294,22 +422,12 @@ TEST_SUITE("neutrino::simplex frames") {
         button.gbutton.down = true;
         REQUIRE(SDL_AppEvent(session.state, &button) == SDL_APP_CONTINUE);
 
-        // Each frame runs one or more ticks; the first sees the frame's edges, the rest only held
-        // state. Returns the frame's first snapshot after checking the later ones.
+        // Each frame runs exactly one update, which sees the edges of that frame's events.
         const auto next_frame = [&]() -> neutrino::input_snapshot {
             const auto before = probe.inputs.size();
-            REQUIRE(iterate_with_ticks(session.state) == SDL_APP_CONTINUE);
-            REQUIRE(probe.inputs.size() > before);
-            for (auto i = before + 1; i < probe.inputs.size(); ++i) {
-                const auto& later = probe.inputs[i];
-                CHECK_FALSE(later.key(sdlpp::scancode::space).pressed);
-                CHECK_FALSE(later.key(sdlpp::scancode::space).released);
-                CHECK_FALSE(later.mouse(sdlpp::mouse_button::left).pressed);
-                CHECK(later.wheel() == 0);
-                CHECK(later.key(sdlpp::scancode::space).held
-                      == probe.inputs[before].key(sdlpp::scancode::space).held);
-            }
-            return probe.inputs[before];
+            REQUIRE(SDL_AppIterate(session.state) == SDL_APP_CONTINUE);
+            REQUIRE(probe.inputs.size() == before + 1);
+            return probe.inputs.back();
         };
         const auto check_buttons = [](const neutrino::input_snapshot& input,
                                       bool pressed, bool released, bool held) {
@@ -367,7 +485,7 @@ TEST_SUITE("neutrino::simplex frames") {
             CHECK(pointer.render.y == doctest::Approx(expected.y));
             CHECK(pointer.on_screen == (SDL_GetMouseFocus() != nullptr));
         };
-        session.frame(one_tick);
+        session.frame(frame_dt);
         CHECK(probe.updates.size() == 1);
         CHECK(SDL_GetRenderTarget(renderer) == nullptr);
     }
@@ -384,11 +502,13 @@ TEST_SUITE("neutrino::simplex frames") {
         };
         REQUIRE(session.init() == SDL_APP_CONTINUE);
         capture_target output;
-        session.frame(0.05f);
+        session.frame(frame_dt);
         CHECK(SDL_GetRenderTarget(output.renderer) == output.texture);
         check_pixel(output.renderer, 1, 1, 0, 255, 0);
         check_pixel(output.renderer, 3, 3, 255, 0, 0);
-        session.frame(0.0f); // no tick: the canvas is presented again unchanged
+        check_pixel(output.renderer, 4, 4, 0, 0, 0);
+        session.frame(frame_dt); // the next frame draws on what the last one left
+        check_pixel(output.renderer, 1, 1, 0, 255, 0);
         check_pixel(output.renderer, 3, 3, 255, 0, 0);
         check_pixel(output.renderer, 4, 4, 255, 0, 0);
         probe.update = [] {
@@ -396,7 +516,7 @@ TEST_SUITE("neutrino::simplex frames") {
             REQUIRE(neutrino::get_renderer().set_draw_color(sdlpp::colors::blue));
             REQUIRE(neutrino::get_renderer().clear());
         };
-        session.frame(one_tick);
+        session.frame(frame_dt);
         check_pixel(output.renderer, 1, 1, 0, 0, 255);
         check_pixel(output.renderer, 3, 3, 0, 0, 255);
     }
@@ -410,14 +530,14 @@ TEST_SUITE("neutrino::simplex frames") {
             REQUIRE(session.init() == SDL_APP_CONTINUE);
             {
                 capture_target output;
-                session.frame(0.0f);
+                session.frame(frame_dt);
                 check_pixel(output.renderer, 1, 1, 0, 255, 0);
             }
             SDL_Event event{};
             event.type = reset;
             REQUIRE(SDL_AppEvent(session.state, &event) == SDL_APP_CONTINUE);
             capture_target output;
-            session.frame(0.0f); // no tick: the canvas as the reset left it
+            session.frame(frame_dt); // the update draws nothing: the canvas as the reset left it
             check_pixel(output.renderer, 1, 1, 0, 0, 0);
         }
 
@@ -441,9 +561,25 @@ TEST_SUITE("neutrino::simplex frames") {
             CHECK(neutrino::get_draw_blend_mode() == neutrino::blend_mode::blend);
         };
         REQUIRE(session.init() == SDL_APP_CONTINUE);
-        session.frame(one_tick);
-        session.frame(0.05f);
-        CHECK(probe.updates.size() >= 2);
+        session.frame(frame_dt);
+        session.frame(frame_dt);
+        CHECK(probe.updates.size() == 2);
+    }
+
+    TEST_CASE("what on_update sets lasts into the next frame's on_update") {
+        app_session session;
+        const neutrino::color color{90, 80, 70, 60};
+        probe.update = [color] {
+            if (probe.updates.size() == 1) {
+                neutrino::set_draw_color(color);
+            } else {
+                CHECK(neutrino::get_draw_color() == color);
+            }
+        };
+        REQUIRE(session.init() == SDL_APP_CONTINUE);
+        session.frame(frame_dt);
+        session.frame(frame_dt);
+        CHECK(probe.updates.size() == 2);
     }
 
     TEST_CASE("a push left by on_create fails startup") {
@@ -453,15 +589,23 @@ TEST_SUITE("neutrino::simplex frames") {
         CHECK(probe.updates.empty());
     }
 
-    TEST_CASE("returning false stops immediately, even within the same frame, and never invokes another update") {
+    TEST_CASE("a push left by on_update fails the program") {
+        app_session session;
+        probe.update = [] { neutrino::push_state(); };
+        REQUIRE(session.init() == SDL_APP_CONTINUE);
+        CHECK(SDL_AppIterate(session.state) == SDL_APP_FAILURE);
+        CHECK(SDL_AppIterate(session.state) == SDL_APP_SUCCESS);
+        CHECK(probe.updates.size() == 1);
+    }
+
+    TEST_CASE("returning false stops the program and never invokes another update") {
         app_session session;
         probe.update_result = false;
         REQUIRE(session.init() == SDL_APP_CONTINUE);
-        // A frame worth several ticks: the first returns false, the rest of that frame must not run.
-        session.frame(0.05f);
+        session.frame(frame_dt);
         REQUIRE(probe.updates.size() == 1);
         CHECK(SDL_AppIterate(session.state) == SDL_APP_SUCCESS);
-        session.frame(0.05f);
+        session.frame(frame_dt);
         CHECK(probe.updates.size() == 1);
         session.quit();
         CHECK(probe.cleaned == 1);
@@ -474,7 +618,7 @@ TEST_SUITE("neutrino::simplex frames") {
         REQUIRE(session.init() == SDL_APP_CONTINUE);
         {
             capture_target output;
-            CHECK(iterate_with_ticks(session.state) == SDL_APP_FAILURE);
+            CHECK(SDL_AppIterate(session.state) == SDL_APP_FAILURE);
             CHECK(SDL_GetRenderTarget(output.renderer) == output.texture);
             CHECK(SDL_AppIterate(session.state) == SDL_APP_SUCCESS);
             CHECK(probe.updates.size() == 1);
@@ -505,7 +649,7 @@ TEST_SUITE("neutrino::simplex frames") {
         SUBCASE("unknown exception") { probe.cleanup_failure = 2; }
         REQUIRE(session.init() == SDL_APP_CONTINUE);
         auto& owner = *static_cast<neutrino::simplex::application*>(session.state);
-        auto* runtime = neutrino::simplex::detail::application_access::get(owner);
+        auto* runtime = neutrino::simplex::detail::application_access::runtime(owner);
         runtime->on_quit();
         CHECK(probe.cleaned == 1);
         CHECK(probe.video_alive_at_cleanup);
@@ -540,7 +684,20 @@ TEST_SUITE("neutrino::simplex scaling") {
         REQUIRE(SDL_GetWindowSize(SDL_GetRenderWindow(neutrino::get_renderer().get()), &width, &height));
         CHECK(width == 960);
         CHECK(height == 600);
-        session.frame(0.05f);
+        session.frame(frame_dt);
+    }
+
+    TEST_CASE("the setters refuse sizes and scales that are not positive") {
+        app_session session;
+        probe_app app;
+        CHECK_THROWS_AS(app.set_canvas_size(0, 48), std::invalid_argument);
+        CHECK_THROWS_AS(app.set_canvas_size(64, -1), std::invalid_argument);
+        CHECK_THROWS_AS(app.set_scale(0.0f), std::invalid_argument);
+        CHECK_THROWS_AS(app.set_scale(-1.0f), std::invalid_argument);
+        CHECK_THROWS_AS(app.set_scale(std::numeric_limits<float>::quiet_NaN()), std::invalid_argument);
+        CHECK_THROWS_AS(app.set_scale(std::numeric_limits<float>::infinity()), std::invalid_argument);
+        CHECK_NOTHROW(app.set_canvas_size(64, 48));
+        CHECK_NOTHROW(app.set_scale(0.5f));
     }
 
     TEST_CASE("invalid sizes and scales fail before SDL startup or float to int conversion") {
@@ -555,7 +712,6 @@ TEST_SUITE("neutrino::simplex scaling") {
         SUBCASE("window width overflows") { probe.width = std::numeric_limits<int>::max(); probe.scale = 2.0f; }
         SUBCASE("window height overflows") { probe.height = std::numeric_limits<int>::max(); probe.scale = 2.0f; }
         SUBCASE("scaled dimension truncates to zero") { probe.scale = std::numeric_limits<float>::min(); }
-        CHECK_THROWS_AS(probe_app(0, nullptr), std::invalid_argument);
         CHECK(session.init() == SDL_APP_FAILURE);
         CHECK(session.state == nullptr);
         CHECK(probe.created == 0);
@@ -565,9 +721,10 @@ TEST_SUITE("neutrino::simplex scaling") {
 
     TEST_CASE("INT_MAX is representable at unit scale without float rounding") {
         app_session session;
-        probe.width = std::numeric_limits<int>::max();
-        // Construction validates configuration without allocating the enormous canvas.
-        CHECK_NOTHROW(probe_app(0, nullptr));
+        // Launching validates the settings without allocating the enormous canvas.
+        probe_app app;
+        app.set_canvas_size(std::numeric_limits<int>::max(), 48);
+        CHECK_NOTHROW(neutrino::simplex::detail::application_access::launch(app));
         CHECK(probe.created == 0);
         CHECK(SDL_WasInit(0) == 0);
     }
