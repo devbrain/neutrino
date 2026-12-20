@@ -29,6 +29,7 @@ add_executable(neutrino_tests
         test_main.cc
         test_coordinates.cc
         test_application_arguments.cc
+        test_random.cc
         test_user_storage.cc
         test_window.cc
 
