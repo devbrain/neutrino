@@ -11,10 +11,12 @@
 
 // Text is UTF-8; on Windows a path's narrow encoding is the ANSI code page. The names mix
 // Cyrillic and Greek, which no single ANSI code page holds, so a crossing through the narrow
-// encoding fails there. (On Linux the narrow encoding is already UTF-8.)
+// encoding fails there. (On Linux the narrow encoding is already UTF-8.) They are spelled with
+// escapes ("файл_λ.bmp", "каталог_λ"), which mean the same characters however the compiler
+// reads the source: MSVC reads a file without a BOM in the ANSI code page unless given /utf-8.
 
 namespace {
-    const auto& file_name = u8"файл_λ.bmp";
+    const auto& file_name = u8"\u0444\u0430\u0439\u043B_\u03BB.bmp";
 
     std::string utf8_of(const char8_t* begin, const char8_t* end) {
         return {begin, end};
@@ -27,7 +29,7 @@ TEST_SUITE("neutrino::utils utf8 paths") {
         const std::filesystem::path path(file_name);
         CHECK(neutrino::utils::path_to_utf8(path) == text);
         CHECK(neutrino::utils::path_from_utf8(text) == path);
-        const std::filesystem::path nested = std::filesystem::path(u8"каталог_λ") / path;
+        const std::filesystem::path nested = std::filesystem::path(u8"\u043A\u0430\u0442\u0430\u043B\u043E\u0433_\u03BB") / path;
         CHECK(neutrino::utils::path_from_utf8(neutrino::utils::path_to_utf8(nested)) == nested);
     }
 

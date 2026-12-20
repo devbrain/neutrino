@@ -37,8 +37,10 @@
  * path made from a plain std::string reads it in the system's code page, so the engine's UTF-8
  * text becomes a path through UTF-16, with utf8cpp (which comes with failsafe):
  * `std::filesystem::path(utf8::utf8to16(text))`; a literal is a u8 string
- * (`std::filesystem::path(u8"сохранение.sav")`). The names list_user_files() gives are paths
- * too: `utf8::utf16to8(p.u16string())` is their UTF-8 text.
+ * (`std::filesystem::path(u8"сохранение.sav")`). MSVC reads a source file without a BOM in
+ * the system's code page unless given /utf-8, so there a non-ASCII literal needs a BOM in its
+ * file or \u escapes. The names list_user_files() gives are paths too:
+ * `utf8::utf16to8(p.u16string())` is their UTF-8 text.
  *
  * A missing file is a normal case (the first run): read_user_file() gives nullopt for it, and
  * says nothing; so does list_user_files() for a missing folder, and so do both for a path the
