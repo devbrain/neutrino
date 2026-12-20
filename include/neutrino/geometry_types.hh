@@ -64,4 +64,13 @@ namespace neutrino {
     [[nodiscard]] constexpr world_point to_world_point(world_delta d) noexcept { return {d.x, d.y}; }
     /// @brief An untyped world point read back as a typed gameplay position.
     [[nodiscard]] constexpr world_pos to_world_pos(world_point p) noexcept { return {p.x, p.y}; }
+
+    /// @brief An integer rectangle entering render space (docs/coordinates.md §3): where a
+    ///        layer lands (layer_style::destination) built from whole units, such as the rows
+    ///        and scroll amounts that also pick its source part. Exact for values up to 2^24,
+    ///        far past any screen.
+    [[nodiscard]] constexpr render_rect to_render_rect(const rect& r) noexcept {
+        return {static_cast <float>(r.x), static_cast <float>(r.y), static_cast <float>(r.w),
+                static_cast <float>(r.h)};
+    }
 }

@@ -9,6 +9,7 @@
 #include <neutrino/video/blend_mode.hh>
 #include <neutrino/video/flip_mode.hh>
 #include <neutrino/video/color.hh>
+#include <neutrino/coordinates.hh>
 #include <neutrino/geometry_types.hh>
 #include <neutrino/video/painter/draw_mesh.hh>
 #include <neutrino/neutrino_export.h>
@@ -50,7 +51,9 @@ namespace neutrino {
      * the layer, the effects run on it in order, and the layer is drawn through it.
      *
      * Positions and sizes are in render units: offset, pivot, destination, and source unless
-     * the layer has a size of its own, when source is in its own pixels.
+     * the layer has a size of its own, when source is in its own pixels. Offset, pivot and
+     * destination are floats (docs/coordinates.md §4): a layer is placed, moved and animated
+     * by fractions of a unit, which the presentation's scale can make whole pixels.
      */
     struct NEUTRINO_EXPORT layer_style {
         /// @brief How the layer combines with what is below; the painter uses the premultiplied
@@ -60,16 +63,16 @@ namespace neutrino {
         float      opacity{1.0f};
         /// @brief Multiplies the layer's colour: fade to black, a damage flash, night.
         color      tint{colors::white};
-        /// @brief Moves the layer, after scaling and rotation: screen shake.
-        point      offset{};
+        /// @brief Moves the layer, after scaling and rotation: screen shake. Finite.
+        render_delta offset{};
         /// @brief Scales the layer about @ref pivot, per axis. Finite and not negative; 0 hides
         ///        it. Mirroring is @ref flip.
         layer_scale scale{};
         /// @brief Rotates the layer about @ref pivot, clockwise. Finite.
         float      rotation_degrees{0.0f};
         /// @brief The centre of @ref scale and @ref rotation_degrees, from the top-left of the
-        ///        rectangle the layer is drawn onto. Unset: that rectangle's centre.
-        std::optional <point> pivot{};
+        ///        rectangle the layer is drawn onto. Unset: that rectangle's centre. Finite.
+        std::optional <render_delta> pivot{};
         /// @brief Mirrors the layer horizontally, vertically or both. A diagonal flip is refused
         ///        (render_model.md R35).
         flip_mode  flip{};
@@ -83,7 +86,8 @@ namespace neutrino {
         /// @brief Where the layer, or its @ref source part, lands: stretched onto this
         ///        rectangle. Unset: in place — a layer that mirrors the canvas lands on the same
         ///        pixels, and a layer with a size of its own is stretched over the render area.
-        std::optional <rect> destination{};
+        ///        Finite; one without area draws nothing.
+        std::optional <render_rect> destination{};
         /**
          * @brief Mesh effects (painter.md §2.18), run in order on a grid laid where the flat
          *        settings put the layer; the layer is then drawn through the grid. None: one

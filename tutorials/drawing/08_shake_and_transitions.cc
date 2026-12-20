@@ -68,7 +68,8 @@
 // time, in fixed_update() or render(); the compositor reads it after render(). The fields
 // used here (<neutrino/video/painter/layer_style.hh>):
 //
-//   offset            moves the layer, in render units, after scaling and turning
+//   offset            moves the layer, in render units, fractions too, after scaling and
+//                     turning
 //   tint              multiplies its colour; white changes nothing
 //   scale             per axis, layer_scale{sx, sy}; a single float scales both. Finite and
 //                     not negative: 0 hides the layer; mirroring is done by flip, not by -1
@@ -117,7 +118,6 @@
 #include <tutorials.hh>
 
 #include <algorithm>
-#include <cmath>
 #include <memory>
 #include <optional>
 #include <random>
@@ -162,8 +162,7 @@ namespace {
                 // The hit: the picture jumps about, less and less, and is red at first.
                 const float reach = 7.0f * m_hit / hit_time;
                 std::uniform_real_distribution <float> jump(-reach, reach);
-                const neutrino::point offset{static_cast <int>(std::lround(jump(m_rng))),
-                                             static_cast <int>(std::lround(jump(m_rng)))};
+                const neutrino::render_delta offset{jump(m_rng), jump(m_rng)};
                 const float red = smooth((m_hit - (hit_time - flash_time)) / flash_time);
                 const color tint = neutrino::colors::white.mix(hit_red, red);
 
@@ -171,11 +170,11 @@ namespace {
                 const float p = transition_progress();
                 neutrino::layer_scale scale{};
                 float rotation = 0.0f;
-                std::optional <neutrino::point> pivot;     // unset: the centre of the screen
+                std::optional <neutrino::render_delta> pivot;     // unset: the centre of the screen
                 if (m_spin) {
                     scale = neutrino::layer_scale{1.0f - p};
                     rotation = 540.0f * p;
-                    pivot = neutrino::point{screen_w / 2, 2 * (waterline - 12)}; // the boat's sail
+                    pivot = neutrino::render_delta{screen_w / 2, 2 * (waterline - 12)}; // the boat's sail
                 } else {
                     // A line first, the height going to almost nothing; then a dot.
                     const float collapse = std::min(p / 0.6f, 1.0f);

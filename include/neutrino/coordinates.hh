@@ -179,6 +179,27 @@ namespace neutrino {
         [[nodiscard]] friend constexpr bool operator==(render_pos, render_pos) = default;
     };
 
+    /// @brief An OFFSET in RENDER space: the gap between two render positions, a point measured
+    /// from another (a pivot inside a rectangle), or a layer's shake (docs/coordinates.md §4).
+    /// The algebra is @ref world_delta's: added, scaled and negated; added to a @ref render_pos.
+    struct render_delta {
+        float x{};
+        float y{};
+
+        [[nodiscard]] constexpr render_delta operator-() const noexcept { return {-x, -y}; }
+
+        [[nodiscard]] float length() const noexcept { return std::sqrt(x * x + y * y); }
+        [[nodiscard]] constexpr float length_sq() const noexcept { return x * x + y * y; }
+
+        /// @brief The same direction with unit length; a zero delta stays zero (no NaN).
+        [[nodiscard]] render_delta normalized() const noexcept {
+            const float len = length();
+            return len > 0.0f ? render_delta{x / len, y / len} : render_delta{};
+        }
+
+        [[nodiscard]] friend constexpr bool operator==(render_delta, render_delta) = default;
+    };
+
     /// @brief An axis-aligned rectangle in RENDER space: top-left corner plus size, in logical /
     /// presentation pixels (floats; fractions are meaningful under scaled presentation).
     struct render_rect {
@@ -196,4 +217,39 @@ namespace neutrino {
         float y{};
         [[nodiscard]] friend constexpr bool operator==(window_pos, window_pos) = default;
     };
+
+    // ---- the render algebra: world's, in render space ------------------------------------------
+
+    /// @brief Two render places -> the offset between them (@p to relative to @p from).
+    [[nodiscard]] constexpr render_delta operator-(render_pos to, render_pos from) noexcept {
+        return {to.x - from.x, to.y - from.y};
+    }
+
+    /// @brief A render place, displaced.
+    [[nodiscard]] constexpr render_pos operator+(render_pos p, render_delta d) noexcept {
+        return {p.x + d.x, p.y + d.y};
+    }
+    /// @copydoc operator+(render_pos, render_delta)
+    [[nodiscard]] constexpr render_pos operator+(render_delta d, render_pos p) noexcept { return p + d; }
+    /// @brief A render place, displaced backwards.
+    [[nodiscard]] constexpr render_pos operator-(render_pos p, render_delta d) noexcept {
+        return {p.x - d.x, p.y - d.y};
+    }
+
+    constexpr render_pos& operator+=(render_pos& p, render_delta d) noexcept { return p = p + d; }
+    constexpr render_pos& operator-=(render_pos& p, render_delta d) noexcept { return p = p - d; }
+
+    [[nodiscard]] constexpr render_delta operator+(render_delta a, render_delta b) noexcept {
+        return {a.x + b.x, a.y + b.y};
+    }
+    [[nodiscard]] constexpr render_delta operator-(render_delta a, render_delta b) noexcept {
+        return {a.x - b.x, a.y - b.y};
+    }
+    [[nodiscard]] constexpr render_delta operator*(render_delta d, float s) noexcept {
+        return {d.x * s, d.y * s};
+    }
+    [[nodiscard]] constexpr render_delta operator*(float s, render_delta d) noexcept { return d * s; }
+
+    constexpr render_delta& operator+=(render_delta& a, render_delta b) noexcept { return a = a + b; }
+    constexpr render_delta& operator-=(render_delta& a, render_delta b) noexcept { return a = a - b; }
 }

@@ -16,6 +16,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -244,6 +245,39 @@ TEST_SUITE("neutrino::video::texture") {
         CHECK(same_rgb(pixel_at(out.to_image(), 0, 0), colors::red));
 
         CHECK_THROWS(draw_texture(src, rect{0, 0, 2, 1}, {.flip = flip_mode::diagonal}));
+    }
+
+    TEST_CASE("draw_texture turns about its pivot, measured from the destination's corner") {
+        test::test_application app("texture draw pivot");
+        auto src = make_red_blue();
+        auto out = make_target(6, 6);
+        const auto turned = [&](std::optional <render_delta> pivot) {
+            out.compose([&] {
+                draw_texture(src, rect{2, 2, 2, 1}, {.rotation_degrees = 90.0f, .pivot = pivot});
+            }, colors::black);
+            return out.to_image();
+        };
+        // About the corner (2, 2): red lands on (1, 2), blue below it on (1, 3).
+        const image corner = turned(render_delta{0.0f, 0.0f});
+        CHECK(same_rgb(pixel_at(corner, 1, 2), colors::red));
+        CHECK(same_rgb(pixel_at(corner, 1, 3), colors::blue));
+        CHECK(same_rgb(pixel_at(corner, 2, 2), colors::black));
+        // Half a unit in, about (2.5, 2.5): a column to the right.
+        const image half = turned(render_delta{0.5f, 0.5f});
+        CHECK(same_rgb(pixel_at(half, 2, 2), colors::red));
+        CHECK(same_rgb(pixel_at(half, 2, 3), colors::blue));
+        CHECK(same_rgb(pixel_at(half, 1, 2), colors::black));
+        // Unset is the destination's centre.
+        const image centre = turned(render_delta{1.0f, 0.5f});
+        const image unset = turned(std::nullopt);
+        for (int y = 0; y < 6; ++y) {
+            for (int x = 0; x < 6; ++x) {
+                CAPTURE(x);
+                CAPTURE(y);
+                CHECK(same_rgb(pixel_at(unset, x, y), pixel_at(centre, x, y)));
+            }
+        }
+        CHECK_FALSE(same_rgb(pixel_at(unset, 1, 2), colors::red));
     }
 
     TEST_CASE("draw_texture_quad maps the texture onto arbitrary corners") {

@@ -581,7 +581,7 @@ namespace {
                 neutrino::layer_style& world = style_of(m_world);
                 const point origin = m_state.view_origin();
                 world.source = rect{origin.x, origin.y, map_view_width, map_view_height};
-                world.destination = rect{0, 0, map_view_width, map_view_height};
+                world.destination = neutrino::render_rect{0, 0, map_view_width, map_view_height};
                 // An inline window, added to the frame the panel was built into.
                 WITH_UI(m_ui, ui) {
                     info_window(ui);

@@ -33,6 +33,7 @@ namespace night_lake {
     using neutrino::color;
     using neutrino::point;
     using neutrino::rect;
+    using neutrino::to_render_rect;
 
     // The screen in render units: the logical size the window scales up.
     inline constexpr int screen_w = 640;

@@ -215,19 +215,19 @@ TEST_SUITE("neutrino::layer effects") {
             check_corner(s.at(0, s.rows), 0, side, 0, 1);
         }
         SUBCASE("onto a destination") {
-            first_corners({.style = {.destination = rect{4, 6, 10, 12}}});
+            first_corners({.style = {.destination = render_rect{4, 6, 10, 12}}});
             check_corner(s.at(0, 0), 4, 6, 0, 0);
             check_corner(s.at(s.cols, 0), 14, 6, 1, 0);
             check_corner(s.at(0, s.rows), 4, 18, 0, 1);
         }
         SUBCASE("a source part, in render units for a layer that mirrors the canvas, onto a destination") {
-            first_corners({.style = {.source = rect{8, 8, 16, 8}, .destination = rect{0, 0, 16, 8}}});
+            first_corners({.style = {.source = rect{8, 8, 16, 8}, .destination = render_rect{0, 0, 16, 8}}});
             check_corner(s.at(0, 0), 0, 0, 0.25f, 0.25f);
             check_corner(s.at(s.cols, 0), 16, 0, 0.75f, 0.25f);
             check_corner(s.at(0, s.rows), 0, 8, 0.25f, 0.5f);
         }
         SUBCASE("scaled about a pivot, then moved by the offset") {
-            first_corners({.style = {.offset = point{3, 5}, .scale = 0.5f, .pivot = point{0, 0}}});
+            first_corners({.style = {.offset = render_delta{3, 5}, .scale = 0.5f, .pivot = render_delta{0, 0}}});
             check_corner(s.at(0, 0), 3, 5, 0, 0);
             check_corner(s.at(s.cols, 0), 19, 5, 1, 0);
             check_corner(s.at(0, s.rows), 3, 21, 0, 1);
@@ -428,7 +428,7 @@ TEST_SUITE("neutrino::layer effects") {
             same(16, 8, overscan, {.scale = 0.5f, .rotation_degrees = 180.0f});
         }
         SUBCASE("an overscan, stretched onto a destination") {
-            same(16, 8, overscan, {.destination = rect{6, 2, 4, 4}});
+            same(16, 8, overscan, {.destination = render_rect{6, 2, 4, 4}});
         }
         SUBCASE("an integer scale on a smaller target, scaled") {
             same(64, 64, sdlpp::logical_presentation::integer_scale, {.scale = 0.5f});
@@ -443,7 +443,7 @@ TEST_SUITE("neutrino::layer effects") {
         px.scale_x = 4.0f;
         px.scale_y = 4.0f;
         px.units = dim{16, 8};
-        const auto placed = detail::place_composited(dim{side, side}, {.destination = rect{6, 2, 4, 4}},
+        const auto placed = detail::place_composited(dim{side, side}, {.destination = render_rect{6, 2, 4, 4}},
                                                      detail::in_place::mirrored, px);
         REQUIRE(placed.has_value());
         CHECK(placed->part.x == 0.0f);
@@ -469,26 +469,27 @@ TEST_SUITE("neutrino::layer effects") {
             return std::pair{s.cols, s.rows};
         };
         CHECK(cells({}) == std::pair{9, 9});                                            // 32 units: at least 9
-        CHECK(cells({.destination = rect{0, 0, 640, 64}}) == std::pair{21, 21});        // ceil(9 × √5)
-        CHECK(cells({.destination = rect{0, 0, 64, 640}}) == std::pair{21, 21});        // the larger side
-        CHECK(cells({.scale = 2.0f, .destination = rect{0, 0, 320, 16}}) == std::pair{21, 21}); // as scaled
-        CHECK(cells({.rotation_degrees = 90.0f, .destination = rect{0, 0, 640, 16}}) == std::pair{21, 21});
-        CHECK(cells({.destination = rect{0, 0, 100000, 4}}) == std::pair{252, 252});    // ceil(251.6)
-        CHECK(cells({.destination = rect{0, 0, 200000, 4}}) == std::pair{256, 256});    // at most 256
+        CHECK(cells({.destination = render_rect{0, 0, 640, 64}}) == std::pair{21, 21});        // ceil(9 × √5)
+        CHECK(cells({.destination = render_rect{0, 0, 64, 640}}) == std::pair{21, 21});        // the larger side
+        CHECK(cells({.scale = 2.0f, .destination = render_rect{0, 0, 320, 16}}) == std::pair{21, 21}); // as scaled
+        CHECK(cells({.rotation_degrees = 90.0f, .destination = render_rect{0, 0, 640, 16}}) == std::pair{21, 21});
+        CHECK(cells({.destination = render_rect{0, 0, 100000, 4}}) == std::pair{252, 252});    // ceil(251.6)
+        CHECK(cells({.destination = render_rect{0, 0, 200000, 4}}) == std::pair{256, 256});    // at most 256
         CHECK(cells({.grid = grid_size{3, 5}}) == std::pair{3, 5});
         SUBCASE("the same as the layer turns or moves, at a side where the rule steps") {
             // 128 units: 9 cells, and 10 just above. Measured from turned corners, float error
             // put some angles and places above.
             for (int angle = 0; angle < 360; ++angle) {
                 CAPTURE(angle);
-                CHECK(cells({.rotation_degrees = static_cast <float>(angle), .destination = rect{0, 0, 128, 8}})
+                CHECK(cells({.rotation_degrees = static_cast <float>(angle), .destination = render_rect{0, 0, 128, 8}})
                       == std::pair{9, 9});
             }
             // 15 render units over 32 pixels: 2.13 pixels a unit.
             REQUIRE(get_renderer().set_logical_presentation(15, 15, sdlpp::logical_presentation::letterbox));
             std::vector <std::pair <int, int>> found;
             for (int x = -64; x < 64; ++x) {
-                found.push_back(cells({.offset = point{x, 3}, .destination = rect{0, 0, 128, 8}}));
+                found.push_back(cells({.offset = render_delta{static_cast <float>(x), 3},
+                                       .destination = render_rect{0, 0, 128, 8}}));
             }
             REQUIRE(get_renderer().set_logical_presentation(0, 0, sdlpp::logical_presentation::disabled));
             for (std::size_t i = 0; i < found.size(); ++i) {
@@ -499,7 +500,7 @@ TEST_SUITE("neutrino::layer effects") {
         SUBCASE("in render units, not pixels") {
             // Two pixels per render unit: 1280 pixels would be 29 cells.
             REQUIRE(get_renderer().set_logical_presentation(16, 16, sdlpp::logical_presentation::letterbox));
-            const auto found = cells({.destination = rect{0, 0, 640, 4}});
+            const auto found = cells({.destination = render_rect{0, 0, 640, 4}});
             REQUIRE(get_renderer().set_logical_presentation(0, 0, sdlpp::logical_presentation::disabled));
             CHECK(found == std::pair{21, 21});
         }
@@ -534,7 +535,7 @@ TEST_SUITE("neutrino::layer effects") {
         }
         SUBCASE("a source part onto a destination, skewed, tinted and half opaque") {
             both({.opacity = 0.5f, .tint = color{255, 128, 255, 255}, .source = rect{4, 0, 12, 16},
-                  .destination = rect{2, 4, 24, 20}, .effects = {skew_horizontal{.angle = 20.0f}}},
+                  .destination = render_rect{2, 4, 24, 20}, .effects = {skew_horizontal{.angle = 20.0f}}},
                  render_rect{2, 4, 24, 20}, {.tint = color{255, 128, 255, 128}, .source = rect{4, 0, 12, 16}});
         }
         SUBCASE("added, and turned in 3-D") {
@@ -560,10 +561,10 @@ TEST_SUITE("neutrino::layer effects") {
         };
         SUBCASE("in place") { same({}); }
         SUBCASE("moved and scaled about a pivot") {
-            same({.offset = point{4, -2}, .scale = layer_scale{0.5f, 0.75f}, .pivot = point{8, 8}});
+            same({.offset = render_delta{4, -2}, .scale = layer_scale{0.5f, 0.75f}, .pivot = render_delta{8, 8}});
         }
         SUBCASE("onto a destination, a part") {
-            same({.source = rect{4, 4, 8, 8}, .destination = rect{6, 2, 16, 24}});
+            same({.source = rect{4, 4, 8, 8}, .destination = render_rect{6, 2, 16, 24}});
         }
         SUBCASE("flipped both ways") { same({.flip = flip_mode::horizontal | flip_mode::vertical}); }
         SUBCASE("turned a half turn") { same({.rotation_degrees = 180.0f}); }
@@ -628,7 +629,9 @@ TEST_SUITE("neutrino::layer effects") {
                 CAPTURE(source.y);
                 CAPTURE(source.w);
                 CAPTURE(source.h);
-                CHECK_THROWS_WITH(combine(size, {.source = source, .destination = rect{0, 0, 16, 16}, .effects = effects},
+                CHECK_THROWS_WITH(combine(size,
+                                          {.source = source, .destination = render_rect{0, 0, 16, 16},
+                                           .effects = effects},
                                           units, mode),
                                   doctest::Contains("a layer's source part"));
             };
@@ -638,7 +641,9 @@ TEST_SUITE("neutrino::layer effects") {
                 CAPTURE(source.y);
                 CAPTURE(source.w);
                 CAPTURE(source.h);
-                CHECK_NOTHROW(combine(size, {.source = source, .destination = rect{0, 0, 16, 16}, .effects = effects},
+                CHECK_NOTHROW(combine(size,
+                                      {.source = source, .destination = render_rect{0, 0, 16, 16},
+                                       .effects = effects},
                                       units, mode));
             };
             refused(std::nullopt, rect{0, 0, 0, 8});
@@ -682,7 +687,8 @@ TEST_SUITE("neutrino::layer effects") {
         seen before;
         seen after;
         const layer_id a = f.scene->add();
-        f.scene->style(a) = {.offset = point{2, 0}, .effects = {record(before), move_by{8.0f, 0.0f}, record(after)}};
+        f.scene->style(a) = {.offset = render_delta{2, 0},
+                             .effects = {record(before), move_by{8.0f, 0.0f}, record(after)}};
         f.scene->draw = [&] { paint(a, rect{0, 0, 4, side}, RED); };
         const image img = f.frame();
         REQUIRE(before.calls == 1);
@@ -750,7 +756,7 @@ TEST_SUITE("neutrino::layer effects") {
 
     TEST_CASE("the mouse is mapped into the layer through the flat settings only") {
         fixture f;
-        const layer_id a = f.scene->add({.style = {.offset = point{4, 2}, .rotation_degrees = 30.0f}});
+        const layer_id a = f.scene->add({.style = {.offset = render_delta{4, 2}, .rotation_degrees = 30.0f}});
         f.scene->draw = [&] { paint(a, rect{0, 0, 1, 1}, RED); };
         (void) f.frame();
         const detail::layer_stack* stack = scene_context_access::layer_stack_of(f.scene);

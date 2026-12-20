@@ -302,7 +302,7 @@ TEST_SUITE("neutrino::compositor") {
 
     TEST_CASE("destination stretches a layer with its own size onto a rectangle: brix's plasma") {
         fixture f;
-        const layer_id cells = f.scene->add({.size = dim{2, 2}, .style = {.destination = rect{2, 2, 4, 4}}});
+        const layer_id cells = f.scene->add({.size = dim{2, 2}, .style = {.destination = render_rect{2, 2, 4, 4}}});
         f.scene->draw = [&] {
             push_layer(cells);                     // in the layer's own pixels: one per cell
             draw_rect_fill(rect{0, 0, 1, 1}, RED);
@@ -357,6 +357,44 @@ TEST_SUITE("neutrino::compositor") {
         CHECK(lp->mode == sdlpp::logical_presentation::letterbox);
     }
 
+    TEST_CASE("offset, pivot and destination take fractions of a render unit") {
+        // 4 x 4 render units on the 8 x 8 target: a unit is two pixels, a half unit one.
+        fixture f;
+        REQUIRE(get_renderer().set_logical_presentation(4, 4, sdlpp::logical_presentation::letterbox));
+        const layer_id a = f.scene->add();
+        layer_style s;
+        f.scene->draw = [&] { paint(a, rect{1, 1, 1, 1}, RED); };   // pixels 2..3
+        f.scene->set_compositor([&](composition& c) { c.draw_layer(a, s); });
+
+        SUBCASE("half a unit of offset moves one pixel") {
+            s.offset = render_delta{0.5f, -0.5f};
+            f.frame();
+            CHECK(f.at(2, 2) == BLACK);
+            CHECK(f.at(3, 1) == RED);
+            CHECK(f.at(4, 2) == RED);
+            CHECK(f.at(4, 3) == BLACK);
+        }
+        SUBCASE("a destination half a unit in lands a pixel in") {
+            s.destination = render_rect{0.5f, 0.5f, 4.0f, 4.0f};
+            f.frame();
+            CHECK(f.at(2, 2) == BLACK);
+            CHECK(f.at(3, 3) == RED);
+            CHECK(f.at(4, 4) == RED);
+            CHECK(f.at(5, 5) == BLACK);
+        }
+        SUBCASE("a pivot half a unit off the corner") {
+            // Scaled by 2 about pixel (1, 1): the red pixels 2..3 go to 3..6.
+            s.scale = 2.0f;
+            s.pivot = render_delta{0.5f, 0.5f};
+            f.frame();
+            CHECK(f.at(2, 2) == BLACK);
+            CHECK(f.at(3, 3) == RED);
+            CHECK(f.at(6, 6) == RED);
+            CHECK(f.at(7, 7) == BLACK);
+        }
+        REQUIRE(get_renderer().set_logical_presentation(0, 0, sdlpp::logical_presentation::disabled));
+    }
+
     TEST_CASE("scale per axis about the centre; a pivot moves the centre; 0 draws nothing") {
         fixture f;
         const layer_id a = f.scene->add();
@@ -373,7 +411,7 @@ TEST_SUITE("neutrino::compositor") {
         CHECK(f.at(2, 5) == BLACK);
 
         s.scale = 0.5f;                            // one float: both axes
-        s.pivot = point{0, 0};
+        s.pivot = render_delta{0, 0};
         f.frame();
         CHECK(f.at(3, 3) == RED);
         CHECK(f.at(4, 4) == BLACK);
@@ -445,7 +483,7 @@ TEST_SUITE("neutrino::compositor") {
             lands_back(a, rect{1, 2, 1, 1}, 1.0f);
         }
         SUBCASE("a scale about a pivot") {
-            const layer_id a = f.scene->add({.style = {.scale = 2.0f, .pivot = point{1, 1}}});
+            const layer_id a = f.scene->add({.style = {.scale = 2.0f, .pivot = render_delta{1, 1}}});
             lands_back(a, rect{2, 2, 1, 1}, 1.0f);
         }
         SUBCASE("a rotation about the centre") {
@@ -458,7 +496,8 @@ TEST_SUITE("neutrino::compositor") {
             lands_back(a, rect{1, 2, 1, 1}, 1.0f);
         }
         SUBCASE("a source part stretched onto a destination") {
-            const layer_id a = f.scene->add({.style = {.source = rect{0, 0, 4, 4}, .destination = rect{0, 0, 8, 8}}});
+            const layer_id a =
+                f.scene->add({.style = {.source = rect{0, 0, 4, 4}, .destination = render_rect{0, 0, 8, 8}}});
             lands_back(a, rect{1, 2, 1, 1}, 1.0f);
         }
         SUBCASE("a layer with its own size: its own pixels") {
@@ -491,7 +530,7 @@ TEST_SUITE("neutrino::compositor") {
         CHECK(f.at(5, 1) == BLUE);
         CHECK(f.at(1, 1) == BLACK);
 
-        s.destination = rect{0, 0, 8, 8};
+        s.destination = render_rect{0, 0, 8, 8};
         f.frame();
         CHECK(f.at(1, 1) == BLUE);
         CHECK(f.at(6, 6) == BLUE);
@@ -575,7 +614,7 @@ TEST_SUITE("neutrino::compositor") {
         fixture f;
         // 8×8 pixels, 4×2 render units: the picture in the rows 2..5.
         REQUIRE(get_renderer().set_logical_presentation(4, 2, sdlpp::logical_presentation::letterbox));
-        const layer_id a = f.scene->add({.style = {.scale = 0.5f, .pivot = point{0, 0}}});
+        const layer_id a = f.scene->add({.style = {.scale = 0.5f, .pivot = render_delta{0, 0}}});
         f.scene->draw = [&] { paint(a, rect{0, 0, 4, 2}, RED); };   // the whole picture
         f.frame();
         REQUIRE(get_renderer().set_logical_presentation(0, 0, sdlpp::logical_presentation::disabled));
@@ -590,7 +629,7 @@ TEST_SUITE("neutrino::compositor") {
         fixture f;
         // 8×8 pixels, 4×2 render units: the picture in the rows 2..5, two pixels per unit.
         REQUIRE(get_renderer().set_logical_presentation(4, 2, sdlpp::logical_presentation::letterbox));
-        const layer_id a = f.scene->add({.style = {.destination = rect{0, 0, 2, 1}}});
+        const layer_id a = f.scene->add({.style = {.destination = render_rect{0, 0, 2, 1}}});
         f.scene->draw = [&] { paint(a, rect{0, 0, 4, 2}, RED); };   // the whole picture
         f.frame();
         REQUIRE(get_renderer().set_logical_presentation(0, 0, sdlpp::logical_presentation::disabled));
@@ -605,6 +644,24 @@ TEST_SUITE("neutrino::compositor") {
         const layer_id a = f.scene->add({.style = {.opacity = std::numeric_limits <float>::quiet_NaN()}});
         f.scene->draw = [&] { paint(a, rect{0, 0, 8, 8}, RED); };
         CHECK_THROWS_WITH(f.frame(), doctest::Contains("opacity must be finite"));
+    }
+
+    TEST_CASE("a non-finite offset, pivot or destination fails the frame") {
+        constexpr float nan = std::numeric_limits <float>::quiet_NaN();
+        constexpr float inf = std::numeric_limits <float>::infinity();
+        const auto fails = [](const layer_style& style, const char* what) {
+            fixture f;
+            const layer_id a = f.scene->add({.style = style});
+            f.scene->draw = [&] { paint(a, rect{0, 0, 8, 8}, RED); };
+            CHECK_THROWS_WITH(f.frame(), doctest::Contains(what));
+        };
+        fails({.offset = render_delta{nan, 0}}, "offset must be finite");
+        fails({.offset = render_delta{0, -inf}}, "offset must be finite");
+        fails({.pivot = render_delta{inf, 0}}, "pivot must be finite");
+        fails({.pivot = render_delta{0, nan}}, "pivot must be finite");
+        fails({.destination = render_rect{nan, 0, 4, 4}}, "destination must be finite");
+        fails({.destination = render_rect{0, 0, inf, 4}}, "destination must be finite");
+        fails({.destination = render_rect{0, 0, 4, nan}}, "destination must be finite");
     }
 
     TEST_CASE("a frame or a compositor that leaves a push_state() fails, and the push is undone") {
@@ -928,7 +985,7 @@ TEST_SUITE("neutrino::render shortcuts, edges") {
         CHECK(detail::is_identity_style({.blend = blend_mode::none}));
         CHECK_FALSE(detail::is_identity_style({.blend = blend_mode::add}));
         CHECK_FALSE(detail::is_identity_style({.opacity = 0.5f}));
-        CHECK_FALSE(detail::is_identity_style({.destination = rect{0, 0, 1, 1}}));
+        CHECK_FALSE(detail::is_identity_style({.destination = render_rect{0, 0, 1, 1}}));
     }
 
     TEST_CASE("an on-demand canvas drawn under another presentation needs a redraw") {
@@ -966,7 +1023,7 @@ TEST_SUITE("neutrino::layer members") {
         f.frame();
         CHECK(f.at(1, 1) == RED);
 
-        f.scene->style(a).offset = point{4, 4};    // between frames, as fixed_update would
+        f.scene->style(a).offset = render_delta{4, 4};    // between frames, as fixed_update would
         f.frame();
         CHECK(f.at(5, 5) == RED);
         CHECK(f.at(1, 1) == BLACK);

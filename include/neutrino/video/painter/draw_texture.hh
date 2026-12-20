@@ -32,15 +32,15 @@ namespace neutrino {
      *
      * @ref src selects a sub-rectangle in texture pixels (unset: the whole texture). @ref flip
      * mirrors horizontally / vertically (a diagonal flip is not supported here -- use
-     * draw_texture_quad()). @ref rotation_degrees rotates clockwise about @ref pivot, given in
-     * destination-local pixels (unset: the destination's centre). @ref tint multiplies the
-     * texture's colour and alpha for this draw only.
+     * draw_texture_quad()). @ref rotation_degrees rotates clockwise about @ref pivot, measured
+     * in render units from the destination's top-left (unset: the destination's centre).
+     * @ref tint multiplies the texture's colour and alpha for this draw only.
      */
     struct texture_draw_params {
         std::optional <rect> src{};
         flip_mode flip{flip_mode::none};
         float rotation_degrees{0.0f};
-        std::optional <render_pos> pivot{};
+        std::optional <render_delta> pivot{};
         color tint{255, 255, 255, 255};
     };
 

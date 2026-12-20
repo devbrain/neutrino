@@ -115,7 +115,7 @@
 // the top-left of the rectangle the piece is drawn onto: its destination. Every piece has a
 // different destination, so each gets its own pivot, and all of them name the same point of
 // the screen. That is why moved() needs a destination: even a layer drawn whole names one
-// (.destination = screen).
+// (.destination = whole_screen).
 //
 // draw_band() draws rows of a scrolled layer as tutorial 09 draws a whole one, in two parts,
 // with a band's fields named: the scroll, the rows taken, the row they land on, the shift.
@@ -148,7 +148,7 @@
 //   spin, turns) about its own centre, and the picture falls apart into slats. T gives a TV
 //   off and a spin in turn.
 // - Turn on the haze (3) and the reflections (2), and press T: a thousand pieces move as one.
-// - Draw the HUD through the camera, c.draw_layer(m_hud, cam.moved({.destination = screen})):
+// - Draw the HUD through the camera, c.draw_layer(m_hud, cam.moved({.destination = whole_screen})):
 //   it shakes and spins with the picture.
 // - Draw the sunset before the sparks: the fireflies keep their green in the orange light.
 //
@@ -175,6 +175,8 @@ namespace {
     using neutrino::layer_style;
 
     constexpr int lake_h = screen_h - horizon;
+    // Where a layer drawn whole lands: a destination is a render_rect, floats.
+    constexpr neutrino::render_rect whole_screen = to_render_rect(screen);
 
     [[nodiscard]] color modulate(const color& a, const color& b) noexcept {
         const auto mul = [](std::uint8_t x, std::uint8_t y) {
@@ -222,7 +224,7 @@ namespace {
         static constexpr float flash = 0.18f;
 
         float left{0.0f};                                 // seconds of it left
-        neutrino::point offset{};
+        neutrino::render_delta offset{};
         std::mt19937 rng{42};
 
         void start() {
@@ -233,7 +235,7 @@ namespace {
             left = std::max(0.0f, left - seconds);
             const float reach = 7.0f * left / duration;
             std::uniform_real_distribution <float> jump(-reach, reach);
-            offset = neutrino::point{static_cast <int>(std::lround(jump(rng))), static_cast <int>(std::lround(jump(rng)))};
+            offset = neutrino::render_delta{jump(rng), jump(rng)};
         }
 
         [[nodiscard]] color tint() const {
@@ -319,23 +321,23 @@ namespace {
     // What moves the whole picture in a frame: the hit's shake and flash, the transition's
     // scale and turn.
     struct camera {
-        neutrino::point offset{};
+        neutrino::render_delta offset{};
         color tint{neutrino::colors::white};
         neutrino::layer_scale scale{};
         float rotation{0.0f};
-        neutrino::point pivot{screen_w / 2, screen_h / 2};
+        neutrino::render_pos pivot{screen_w / 2, screen_h / 2};
 
         // @p s, a style that gives a piece of a layer and where it lands (source and
         // destination), moved by the camera (IN NEUTRINO). A style's pivot is measured from
         // its destination's corner, so each piece gets the camera's pivot from its own
         // corner: then the pieces turn and scale about the same point, as one picture.
         [[nodiscard]] layer_style moved(layer_style s) const {
-            const rect& dest = s.destination.value();
-            s.offset = neutrino::point{s.offset.x + offset.x, s.offset.y + offset.y};
+            const neutrino::render_rect& dest = s.destination.value();
+            s.offset += offset;
             s.tint = modulate(s.tint, tint);
             s.scale = scale;
             s.rotation_degrees = rotation;
-            s.pivot = neutrino::point{pivot.x - dest.x, pivot.y - dest.y};
+            s.pivot = pivot - neutrino::render_pos{dest.x, dest.y};
             return s;
         }
     };
@@ -348,7 +350,7 @@ namespace {
         if (t.spin) {
             cam.scale = neutrino::layer_scale{1.0f - p};
             cam.rotation = 540.0f * p;
-            cam.pivot = neutrino::point{screen_w / 2, 2 * (waterline - 12)}; // the boat's sail
+            cam.pivot = neutrino::render_pos{screen_w / 2, 2 * (waterline - 12)}; // the boat's sail
         } else {
             const float collapse = std::min(p / 0.6f, 1.0f);
             const float shrink = std::clamp((p - 0.6f) / 0.4f, 0.0f, 1.0f);
@@ -371,11 +373,11 @@ namespace {
     void draw_band(composition& c, layer_id id, const band& b, const camera& cam, layer_style look = {}) {
         const int right_part = screen_w - b.scroll;
         look.source = rect{b.scroll, b.from_y, right_part, b.rows};
-        look.destination = rect{b.shift, b.to_y, right_part, b.rows};
+        look.destination = to_render_rect(rect{b.shift, b.to_y, right_part, b.rows});
         c.draw_layer(id, cam.moved(look));
         if (b.scroll > 0) {
             look.source = rect{0, b.from_y, b.scroll, b.rows};
-            look.destination = rect{b.shift + right_part, b.to_y, b.scroll, b.rows};
+            look.destination = to_render_rect(rect{b.shift + right_part, b.to_y, b.scroll, b.rows});
             c.draw_layer(id, cam.moved(look));
         }
     }
@@ -548,14 +550,15 @@ namespace {
                     draw_world_reflection(c, cam);
                 }
                 draw_world(c, cam);
-                c.draw_layer(m_sparks, cam.moved({.blend = neutrino::blend_mode::add, .destination = screen}));
+                c.draw_layer(m_sparks, cam.moved({.blend = neutrino::blend_mode::add, .destination = whole_screen}));
                 if (m_sunset_fade.level > 0.0f) {
                     c.draw_layer(m_sunset, cam.moved({.blend = neutrino::blend_mode::mod,
-                                                      .opacity = m_sunset_fade.level, .destination = screen}));
+                                                      .opacity = m_sunset_fade.level, .destination = whole_screen}));
                 }
                 if (m_vignette_fade.level > 0.0f) {
                     c.draw_layer(m_vignette, cam.moved({.blend = neutrino::blend_mode::mul,
-                                                        .opacity = m_vignette_fade.level, .destination = screen}));
+                                                        .opacity = m_vignette_fade.level,
+                                                        .destination = whole_screen}));
                 }
                 c.draw_layer(m_hud);                        // as it is: it neither shakes nor turns
             }
@@ -604,7 +607,7 @@ namespace {
                     const int d = to_y - horizon;
                     layer_style look = water_look(d);
                     look.source = rect{0, waterline - 1 - row, world_w, 1};
-                    look.destination = rect{ripple(d), to_y, screen_w, 2};
+                    look.destination = to_render_rect(rect{ripple(d), to_y, screen_w, 2});
                     c.draw_layer(m_world, cam.moved(look));
                 }
             }
@@ -613,13 +616,14 @@ namespace {
             // at a time, each shifted.
             void draw_world(composition& c, const camera& cam) const {
                 if (!m_haze) {
-                    c.draw_layer(m_world, cam.moved({.destination = screen}));
+                    c.draw_layer(m_world, cam.moved({.destination = whole_screen}));
                     return;
                 }
                 for (int row = 0; row < world_h; ++row) {
                     const int to_y = 2 * row;
-                    c.draw_layer(m_world, cam.moved({.source = rect{0, row, world_w, 1},
-                                                     .destination = rect{haze_shift(to_y), to_y, screen_w, 2}}));
+                    c.draw_layer(m_world,
+                                 cam.moved({.source = rect{0, row, world_w, 1},
+                                            .destination = to_render_rect(rect{haze_shift(to_y), to_y, screen_w, 2})}));
                 }
             }
 

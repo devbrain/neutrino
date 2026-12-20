@@ -36,7 +36,8 @@ namespace neutrino::detail {
         // The pivot in the target's pixels: @p pivot, in render units from @p frame's top-left,
         // or @p frame's centre.
         [[nodiscard]] fpoint frame_point(const sdlpp::rect <float>& frame, // sdlpp-ok: internal
-                                         const std::optional <point>& pivot, const pixel_mapping& px) noexcept {
+                                         const std::optional <render_delta>& pivot,
+                                         const pixel_mapping& px) noexcept {
             if (!pivot) {
                 return {frame.x + frame.w / 2.0f, frame.y + frame.h / 2.0f};
             }
@@ -228,8 +229,12 @@ namespace neutrino::detail {
                 static_cast <float>(r.w) * scale_x, static_cast <float>(r.h) * scale_y};
     }
 
-    fpoint pixel_mapping::scaled(const point& d) const noexcept {
-        return {static_cast <float>(d.x) * scale_x, static_cast <float>(d.y) * scale_y};
+    sdlpp::rect <float> pixel_mapping::to_pixels(const render_rect& r) const noexcept { // sdlpp-ok: internal
+        return {area.x + r.x * scale_x, area.y + r.y * scale_y, r.w * scale_x, r.h * scale_y};
+    }
+
+    fpoint pixel_mapping::scaled(const render_delta& d) const noexcept {
+        return {d.x * scale_x, d.y * scale_y};
     }
 
     pixel_space::pixel_space()
@@ -271,7 +276,7 @@ namespace neutrino::detail {
         // Not add: SDL's add keeps the target's alpha, so onto a transparent target it leaves
         // alpha 0 where the texture had some, which is not the texture.
         const bool copies = s.blend == blend_mode::none || s.blend == blend_mode::blend;
-        return copies && s.opacity >= 1.0f && s.tint == colors::white && s.offset == point{0, 0}
+        return copies && s.opacity >= 1.0f && s.tint == colors::white && s.offset == render_delta{}
                && s.scale == layer_scale{1.0f} && s.rotation_degrees == 0.0f && s.flip == flip_mode::none
                && !s.source && !s.destination && s.effects.empty();
     }
@@ -282,6 +287,14 @@ namespace neutrino::detail {
         ENFORCE(valid_scale(s.scale.x) && valid_scale(s.scale.y),
                 "a layer's or canvas's scale must be finite and not negative:", s.scale.x, s.scale.y);
         ENFORCE(std::isfinite(s.opacity), "a layer's or canvas's opacity must be finite");
+        ENFORCE(std::isfinite(s.offset.x) && std::isfinite(s.offset.y), "a layer's or canvas's offset must be finite:",
+                s.offset.x, s.offset.y);
+        ENFORCE(!s.pivot || (std::isfinite(s.pivot->x) && std::isfinite(s.pivot->y)),
+                "a layer's or canvas's pivot must be finite");
+        ENFORCE(!s.destination
+                || (std::isfinite(s.destination->x) && std::isfinite(s.destination->y)
+                    && std::isfinite(s.destination->w) && std::isfinite(s.destination->h)),
+                "a layer's or canvas's destination must be finite");
         const grid_size grid = s.grid.value_or(grid_size{});
         ENFORCE(valid_grid(grid), "a layer's grid is 1 to", max_cells, "cells each way, not", grid.cols, "x",
                 grid.rows);

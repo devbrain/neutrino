@@ -5,6 +5,7 @@
 #include <ke/scenes/console_scene.hh>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <memory>
 
@@ -46,7 +47,8 @@ void console_scene::fixed_update(neutrino::sim_duration dt, const neutrino::inpu
 }
 
 void console_scene::render() {
-    style_of(m_panel).offset = neutrino::point{0, static_cast <int>((m_slide - 1.0f) * panel_height)};
+    // Whole pixels: the panel steps down a row at a time, as pixel art does.
+    style_of(m_panel).offset = neutrino::render_delta{0.0f, std::trunc((m_slide - 1.0f) * panel_height)};
     const neutrino::font_id font = rs::require_ke_assets().font.value();
     const model& m = model::instance();
     char status[48];

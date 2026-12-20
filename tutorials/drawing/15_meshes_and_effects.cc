@@ -372,7 +372,7 @@ namespace {
                   m_front(declare_layer()) {
                 set_compositor([this](neutrino::composition& c) {
                     c.draw_layer(m_back);
-                    c.draw_layer(m_desert, {.destination = desert_place});
+                    c.draw_layer(m_desert, {.destination = neutrino::to_render_rect(desert_place)});
                     if (m_haze_on) {
                         draw_haze(c);
                     }

@@ -148,7 +148,11 @@ For every coordinate in a public API:
 4. **Crossing spaces** is a named conversion (§5); nothing converts implicitly between
    two spaces.
 
-Applied to the questions that started this:
+Applied to the questions that started this. Done in neutrino on 2026-12-20, ahead of
+phase 4: `offset`, `pivot` and `destination` of `layer_style`, and `texture_draw_params::pivot`,
+with a neutrino `render_delta` beside its `render_pos` (world's algebra, §3) and
+`to_render_rect(rect)` for an integer rectangle entering render space. The others wait for
+phase 4.
 
 | Field | Type | Why |
 |---|---|---|
@@ -158,7 +162,7 @@ Applied to the questions that started this:
 | `layer_style::destination` | `std::optional<render_rect>` | where the layer lands (R43) |
 | `layer_settings::size` | `std::optional<texel_extent>` | a texture size |
 | `texture_draw_params::src` | `std::optional<texel_rect>` | part of a texture |
-| `texture_draw_params::pivot` | `std::optional<render_delta>` | destination-local today, so a delta, not the `render_pos` it is declared as |
+| `texture_draw_params::pivot` | `std::optional<render_delta>` | destination-local, so a delta, not the `render_pos` it was declared as |
 | `input_snapshot` pointer | `window_pos`, then `render_pos` through the renderer | as SDL delivers it, then converted |
 
 ## 5. Conversions

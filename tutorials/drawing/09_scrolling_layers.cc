@@ -124,11 +124,11 @@ namespace {
         const int right_part = screen_w - s;
         // Its right part, from s to its edge, at the left of the screen...
         c.draw_layer(id, {.source = rect{s, 0, right_part, screen_h},
-                          .destination = rect{0, 0, right_part, screen_h}});
+                          .destination = to_render_rect(rect{0, 0, right_part, screen_h})});
         // ...and its left part after it.
         if (s > 0) {
             c.draw_layer(id, {.source = rect{0, 0, s, screen_h},
-                              .destination = rect{right_part, 0, s, screen_h}});
+                              .destination = to_render_rect(rect{right_part, 0, s, screen_h})});
         }
     }
 

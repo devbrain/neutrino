@@ -1825,7 +1825,8 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     as `draw_texture`'s pivot is, and a pivot is measured from that rectangle's top-left.
     A layer that mirrors the canvas, drawn whole in place, is copied whole, bars included,
     so the copy stays exact, but its pivot is measured from the render area it shows.
-    Offset and pivot stay `point` until R40's `render_delta` exists.
+    Offset and pivot were `point` until R40's `render_delta` existed; since 2026-12-20
+    they are `render_delta`s, and `destination` a `render_rect`.
   - **A `mod` layer below full opacity** is drawn with `mul`: SDL's `mod` ignores alpha
     and cannot fade, and `mul` with the usual modulation fades the tint exactly for the
     layer's opaque pixels (§5.4.1).

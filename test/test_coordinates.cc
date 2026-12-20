@@ -26,11 +26,19 @@ static_assert(!std::is_same_v<world_pos, world_delta>);
 static_assert(!std::is_same_v<world_pos, world_velocity>);
 static_assert(!std::is_same_v<world_delta, world_velocity>);
 static_assert(!std::is_same_v<render_pos, window_pos>);
+static_assert(!std::is_same_v<render_pos, render_delta>);
+static_assert(!std::is_convertible_v<render_delta, render_pos>);
+static_assert(!std::is_convertible_v<render_pos, render_delta>);
+static_assert(!std::is_convertible_v<world_delta, render_delta>);
+static_assert(!std::is_convertible_v<rect, render_rect>);
 // ...and that the algebra lands in the right type.
 static_assert(std::is_same_v<decltype(world_pos{} - world_pos{}), world_delta>);
 static_assert(std::is_same_v<decltype(world_pos{} + world_delta{}), world_pos>);
 static_assert(std::is_same_v<decltype(world_velocity{} * world_seconds{}), world_delta>);
 static_assert(std::is_same_v<decltype(world_delta{} / world_seconds{}), world_velocity>);
+static_assert(std::is_same_v<decltype(render_pos{} - render_pos{}), render_delta>);
+static_assert(std::is_same_v<decltype(render_pos{} + render_delta{}), render_pos>);
+static_assert(std::is_same_v<decltype(render_delta{} * 2.0f), render_delta>);
 
 TEST_SUITE("neutrino coordinates") {
     TEST_CASE("positions and offsets compose the way places and gaps do") {
@@ -147,5 +155,44 @@ TEST_SUITE("neutrino coordinates") {
         static_assert(!std::is_convertible_v<render_pos, window_pos>);
         constexpr render_pos r{160.0f, 100.0f};
         CHECK(r == render_pos{160.0f, 100.0f});
+    }
+
+    // Render space has world's algebra: a pivot is a place minus a rectangle's corner, a
+    // shake is a gap that adds up.
+    TEST_CASE("render positions and offsets compose as world ones do") {
+        constexpr render_pos a{10.0f, 4.0f};
+        constexpr render_pos b{13.0f, 8.0f};
+        constexpr render_delta d = b - a;
+        CHECK(d == render_delta{3.0f, 4.0f});
+        CHECK(d.length() == doctest::Approx(5.0f));
+        CHECK(d.length_sq() == doctest::Approx(25.0f));
+        CHECK(a + d == b);
+        CHECK(d + a == b);
+        CHECK(b - d == a);
+        CHECK((d + d) == render_delta{6.0f, 8.0f});
+        CHECK((d - d) == render_delta{});
+        CHECK((d * 2.0f) == render_delta{6.0f, 8.0f});
+        CHECK((0.5f * d) == render_delta{1.5f, 2.0f});
+        CHECK((-d) == render_delta{-3.0f, -4.0f});
+        CHECK(render_delta{}.normalized() == render_delta{});
+        CHECK(d.normalized().length() == doctest::Approx(1.0f));
+
+        render_pos p = a;
+        p += d;
+        CHECK(p == b);
+        p -= d;
+        CHECK(p == a);
+        render_delta shake{0.5f, -0.25f};
+        shake += render_delta{0.25f, 0.25f};
+        CHECK(shake == render_delta{0.75f, 0.0f});
+        shake -= render_delta{0.75f, 0.0f};
+        CHECK(shake == render_delta{});
+    }
+
+    TEST_CASE("an integer rectangle enters render space by a named call, exactly") {
+        constexpr render_rect r = to_render_rect(rect{-3, 7, 640, 16});
+        CHECK(r == render_rect{-3.0f, 7.0f, 640.0f, 16.0f});
+        CHECK(to_render_rect(rect{}) == render_rect{});
+        CHECK(to_render_rect(rect{16777216, -16777216, 1, 2}) == render_rect{16777216.0f, -16777216.0f, 1.0f, 2.0f});
     }
 }

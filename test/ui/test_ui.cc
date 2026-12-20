@@ -896,7 +896,7 @@ TEST_SUITE("neutrino::ui") {
 
     TEST_CASE("the mouse is mapped through the UI layer's style and the UI scale") {
         fixture f;
-        f.scene->style(f.scene->the_ui().layer()).offset = point{16, 0};
+        f.scene->style(f.scene->the_ui().layer()).offset = render_delta{16, 0};
         f.frame();
         // The window {0, 0, 24, 20} at scale 2, moved 16 right: render x 16..63.
         CHECK(f.at(10, 10) == BLACK);

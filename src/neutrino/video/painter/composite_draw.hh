@@ -66,8 +66,10 @@ namespace neutrino::detail {
         [[nodiscard]] static pixel_mapping of_bound_target();
         /// @brief A rectangle in render units, in pixels.
         [[nodiscard]] sdlpp::rect <float> to_pixels(const rect& r) const noexcept; // sdlpp-ok: internal
+        /// @copydoc to_pixels(const rect&) const
+        [[nodiscard]] sdlpp::rect <float> to_pixels(const render_rect& r) const noexcept; // sdlpp-ok: internal
         /// @brief A displacement in render units, in pixels: scaled, not moved.
-        [[nodiscard]] fpoint scaled(const point& d) const noexcept;
+        [[nodiscard]] fpoint scaled(const render_delta& d) const noexcept;
     };
 
     /**

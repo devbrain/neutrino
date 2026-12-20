@@ -456,13 +456,13 @@ struct layer_style {
     blend_mode blend{blend_mode::blend};   // none, blend, add, mul, mod (§2.8)
     float      opacity{1.0f};
     color      tint{colors::white};        // fade to black, damage flash, night
-    point      offset{};                   // screen shake; render units
+    render_delta offset{};                 // screen shake; render units, fractions too
     layer_scale scale{1.0f};               // per axis; one float scales both
     float      rotation_degrees{0.0f};
-    std::optional<point> pivot;            // centre of scale and rotation; unset: the middle
+    std::optional<render_delta> pivot;     // centre of scale and rotation; unset: the middle
     flip_mode  flip{};                     // flip_mode.hh; diagonal: refused (R35)
     std::optional<rect> source;            // only part of it: render units, or its pixels; inside it
-    std::optional<rect> destination;       // where it lands, in render units; unset: in place
+    std::optional<render_rect> destination; // where it lands, in render units; unset: in place
     std::vector<mesh_effect> effects;      // ordered: rotate_3d, wave, perspective… (§2.19)
     std::optional<grid_size> grid;         // the effects' grid; unset: sized from the layer
 };
@@ -472,10 +472,15 @@ style_of(m_hud).opacity   = m_fade.value();
 style_of(m_board).effects = {rotate_3d{.yaw = m_angle}};
 ```
 
-- **Coordinate types follow docs/coordinates.md (R40):** `offset` and `pivot` become
-  `render_delta`s, `destination` a `render_rect`, and `source` a `render_rect` for a layer
-  that mirrors the canvas, a texel rectangle for a layer with its own `size`; the struct
-  above shows today's types.
+- **Coordinate types follow docs/coordinates.md (R40):** `offset` and `pivot` are
+  `render_delta`s and `destination` a `render_rect` (done 2026-12-20): a layer is placed,
+  moved and animated by fractions of a render unit, which a scaled presentation makes
+  whole pixels. They are finite, or the frame fails ENFORCE as a bad rotation does. An
+  integer rectangle enters with `to_render_rect(rect)` (decided with the user 2026-12-20),
+  for destinations built from the rows and scroll amounts that also pick the `source`.
+  `source` is still a `rect`: R40 makes it a `render_rect` for a layer that mirrors the
+  canvas and a texel rectangle for a layer with its own `size`, which waits for a texel
+  type.
 - **Named for what it is** (R45): how a layer looks when combined — `layer_style`, read
   and changed through `style_of(id)`, first given as `layer_settings::style`. Was
   `layer_composite_settings` and `composite(id)`.

@@ -170,7 +170,7 @@ namespace {
                                          .tint = water_tint,
                                          .flip = neutrino::flip_mode::vertical,
                                          .source = rect{0, horizon - lake_h, screen_w, lake_h},
-                                         .destination = rect{0, horizon, screen_w, lake_h}});
+                                         .destination = to_render_rect(rect{0, horizon, screen_w, lake_h})});
             }
 
             // The rippling reflection: the same band in strips two units high. The strip at
@@ -185,7 +185,7 @@ namespace {
                                              .tint = water_tint,
                                              .flip = neutrino::flip_mode::vertical,
                                              .source = rect{0, horizon - d - 2, screen_w, 2},
-                                             .destination = rect{shift, horizon + d, screen_w, 2}});
+                                             .destination = to_render_rect(rect{shift, horizon + d, screen_w, 2})});
                 }
             }
 
@@ -195,7 +195,7 @@ namespace {
                 for (int y = haze_top; y < horizon; y += 2) {
                     const int shift = static_cast <int>(std::lround(2.5f * std::sin(m_time * 6.0f + static_cast <float>(y) * 0.15f)));
                     c.draw_layer(m_scenery, {.source = rect{0, y, screen_w, 2},
-                                             .destination = rect{shift, y, screen_w, 2}});
+                                             .destination = to_render_rect(rect{shift, y, screen_w, 2})});
                 }
             }
 

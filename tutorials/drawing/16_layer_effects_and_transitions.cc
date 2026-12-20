@@ -273,7 +273,7 @@ namespace {
     };
 
     // The board: 96x96 pixels stretched onto 192x192 units, in the middle of the screen.
-    constexpr rect board_place{(screen_w - 2 * brix_board::pixels) / 2, 76, 2 * brix_board::pixels,
+    constexpr neutrino::render_rect board_place{(screen_w - 2 * brix_board::pixels) / 2, 76, 2 * brix_board::pixels,
                                2 * brix_board::pixels};
     constexpr color board_background{18, 20, 30, 255};
 
