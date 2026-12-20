@@ -16,6 +16,7 @@
 #include <string>
 #include <failsafe/enforce.hh>
 
+#include <neutrino/neutrino_export.h>
 #include <sdlpp/video/surface.hh>
 #include <sdlpp/video/pixels.hh>
 
@@ -37,4 +38,20 @@ namespace neutrino {
             THROW_RUNTIME(v.error());
         }
     }
+
+    /**
+     * @brief An independent copy of @p img: the same size, format and pixels, a palette of its
+     *        own with the same colours, and the same colour key, blend mode and colour and alpha
+     *        modulation.
+     *
+     * An image is move-only; this is how a game keeps one and hands another on, such as a
+     * screenshot kept in memory for a texture's producer. Changing either image afterwards,
+     * its pixels or its palette, leaves the other as it was. Any format of whole pixel rows is
+     * copied: padded ones (RGB888, which is XRGB8888) and the small indexed ones (INDEX1,
+     * INDEX2, INDEX4) included.
+     *
+     * @throws std::runtime_error when @p img is empty, is not rows of whole pixels (a FourCC
+     *         format), or its pixels cannot be read or the copy made.
+     */
+    [[nodiscard]] NEUTRINO_EXPORT image copy_image(const image& img);
 }

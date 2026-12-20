@@ -64,6 +64,7 @@ add_executable(neutrino_tests
         video/test_color.cc
         video/test_palette.cc
         video/test_image_builder.cc
+        video/test_image_copy.cc
         video/test_image_bank_builder.cc
         video/test_image_slicer.cc
         video/test_shelf_packer.cc
