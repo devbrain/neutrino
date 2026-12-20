@@ -1020,10 +1020,10 @@ TEST_SUITE("neutrino::video::fill_polygon") {
 
     TEST_CASE("under pixel_snap::logical a thin polygon is checked as given, not as rounded") {
         // Rounded to whole pixels, the top and bottom of a thin ellipse fall on the same row and
-        // the polygon would touch itself; as given it is simple, and fills.
+        // the polygon would touch itself; as given it is simple, so fill_polygon takes it.
         test::test_application app("fill snap thin");
         const snap_scope snap(pixel_snap::logical);
-        int filled = 0;
+        const target t;
         for (const float rx : {3.0f, 5.0f, 10.0f, 14.0f}) {
             for (const float ry : {0.3f, 0.6f, 1.0f, 1.5f, 2.0f}) {
                 for (const float cx : {16.0f, 16.25f, 16.5f, 16.7f}) {
@@ -1033,13 +1033,11 @@ TEST_SUITE("neutrino::video::fill_polygon") {
                         CAPTURE(cx);
                         CAPTURE(cy);
                         const std::vector <render_pos> oval = ellipse(render_pos{cx, cy}, rx, ry);
-                        CHECK_NOTHROW((void) drawn([&] { fill_polygon(oval, colors::white); }));
-                        ++filled;
+                        CHECK_NOTHROW(fill_polygon(oval, colors::white));
                     }
                 }
             }
         }
-        CHECK(filled == 320);
     }
 
     TEST_CASE("few points, points on one line and repeated points") {

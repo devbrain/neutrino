@@ -12,7 +12,6 @@
 #include "image_atlas_access.hh"
 #include "test_application.hh"
 #include "services/service_access.hh"
-#include "video/atlas/texture_registry.hh"
 #include "video/text/fonts_manager.hh"
 #include "video/text/glyph_atlas_access.hh"
 #include "video/text/glyph_mapping_access.hh"
@@ -21,7 +20,6 @@
 #include <onyx_font/bios_font.hh>
 
 #include <array>
-#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -302,15 +300,6 @@ TEST_SUITE("neutrino::font onyx bitmap pixels") {
             CHECK(mismatches == 0);
         }
     }
-
-    TEST_CASE("BIOS 8x16 conversion cost") {
-        const auto t0 = std::chrono::steady_clock::now();
-        const auto c = convert_bitmap_font(onyx_font::bios_font_8x16());
-        const auto t1 = std::chrono::steady_clock::now();
-        CHECK(c.glyphs.glyph_count() == 256);
-        MESSAGE("BIOS 8x16 conversion (glyphs, pack, code point lookup): ",
-                std::chrono::duration <double, std::milli>(t1 - t0).count(), " ms");
-    }
 }
 
 // A font is move-only, as a texture is, and there is no empty one; it gives its id only while
@@ -432,15 +421,6 @@ TEST_SUITE("neutrino::font queries") {
 }
 
 TEST_SUITE("neutrino::font::create") {
-    TEST_CASE("a BIOS font has 256 glyphs") {
-        neutrino::test::test_application app("bios font");
-        const font vga = font::create(bios_font::vga_8x16);
-        const auto& f = require_fonts_manager().get(vga);
-        CHECK(f.glyph_props.size() == 256);
-        CHECK(require_texture_registry().picture_count(f.atlas) == 256);
-        CHECK(glyph_of(f, U'░').glyph == 0xB0);
-    }
-
     TEST_CASE("every BIOS font has its height") {
         neutrino::test::test_application app("bios fonts");
         for (const auto [which, height] : {std::pair{bios_font::cga_8x8, 8}, std::pair{bios_font::ega_8x14, 14},

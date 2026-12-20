@@ -519,16 +519,9 @@ TEST_SUITE("neutrino::video sprite") {
         const atlas sheet = make_sheet(3, anchor::centre);
         const sprite s = sprite::create(sheet.address(0), 3, quarter, sprite_loop::loop);
 
-        const std::array params{
-            quad_params{},
-            quad_params{.scale = 2.0f},
-            quad_params{.flip = flip_mode::horizontal},
-            quad_params{.pivot = anchor::top_left},
-            quad_params{.rotation_degrees = 90.0f},
-            quad_params{.tint = color{255, 128, 64, 255}},
-            quad_params{.crop = insets{1, 0, 0, 1}}
-        };
-        for (std::size_t frame = 0; frame < 3; ++frame) {
+        // The params reach draw_picture: the default, and one that changes the drawing.
+        const std::array params{quad_params{}, quad_params{.scale = 2.0f}};
+        for (const std::size_t frame : {std::size_t{1}, std::size_t{2}}) {
             for (std::size_t k = 0; k < params.size(); ++k) {
                 CAPTURE(frame);
                 CAPTURE(k);

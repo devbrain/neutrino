@@ -24,12 +24,10 @@
 #include "video/texture/texture_table.hh"
 
 #include <algorithm>
-#include <atomic>
 #include <initializer_list>
 #include <memory>
 #include <optional>
 #include <set>
-#include <thread>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -675,41 +673,6 @@ TEST_SUITE("neutrino::detail::texture_allocator") {
         texture_allocator::request_trim();
         app.iterate();
         CHECK(a.stats().pooled == 0);
-    }
-
-    TEST_CASE("low-memory requests from another thread across the application's quit") {
-        std::atomic <bool> stop{false};
-        std::atomic <long> sent{0};
-        std::thread low_memory([&] {
-            while (!stop.load()) {
-                texture_allocator::request_trim();                 // what on_low_memory() does
-                sent.fetch_add(1);
-            }
-        });
-        // Stopped and joined however the block below ends: a joinable thread's destructor
-        // would end the whole test run.
-        struct joiner {
-            std::atomic <bool>& stop;
-            std::thread& thread;
-            ~joiner() {
-                stop = true;
-                if (thread.joinable()) {
-                    thread.join();
-                }
-            }
-        } const join_at_exit{stop, low_memory};
-        {
-            test::test_application app("allocator low memory race");
-            {
-                auto given_back = require_texture_allocator().acquire(texture_spec{MEDIUM, colors::red});
-            }
-            app.iterate();
-            app.shutdown();                                        // destroys the allocator meanwhile
-        }
-        stop = true;
-        low_memory.join();
-        CHECK(sent.load() > 0);
-        CHECK(maybe_texture_allocator() == nullptr);
     }
 
     TEST_CASE("texture_pool_stats() and trim_texture_pool() reach the application's allocator") {

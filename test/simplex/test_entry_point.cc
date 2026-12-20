@@ -467,27 +467,33 @@ TEST_SUITE("neutrino::simplex frames") {
         probe.scale = 3.0f;
         REQUIRE(session.init() == SDL_APP_CONTINUE);
         auto* renderer = neutrino::get_renderer().get();
-        // Verify the window's scale and viewport offset, including unclamped
-        // coordinates outside the viewport on dummy drivers with mouse at (0,0).
+        // Verify the window's scale and viewport offset: first with the dummy driver's mouse
+        // where it starts, at (0,0), which is outside the viewport and stays unclamped, then
+        // with it moved inside the window.
         const SDL_Rect viewport{7, 5, probe.width - 7, probe.height - 5};
         REQUIRE(SDL_SetRenderViewport(renderer, &viewport));
         float x = 0.0f, y = 0.0f;
         SDL_GetMouseState(&x, &y);
-        const sdlpp::point<float> expected{x / probe.scale - viewport.x,
-                                           y / probe.scale - viewport.y};
         probe.update = [&] {
             REQUIRE(SDL_GetRenderTarget(renderer) != nullptr);
-            REQUIRE(probe.inputs.size() == 1);
             const auto& pointer = probe.inputs.back().pointer();
             CHECK(pointer.window.x == doctest::Approx(x));
             CHECK(pointer.window.y == doctest::Approx(y));
-            CHECK(pointer.render.x == doctest::Approx(expected.x));
-            CHECK(pointer.render.y == doctest::Approx(expected.y));
+            CHECK(pointer.render.x == doctest::Approx(x / probe.scale - static_cast<float>(viewport.x)));
+            CHECK(pointer.render.y == doctest::Approx(y / probe.scale - static_cast<float>(viewport.y)));
             CHECK(pointer.on_screen == (SDL_GetMouseFocus() != nullptr));
         };
         session.frame(frame_dt);
         CHECK(probe.updates.size() == 1);
         CHECK(SDL_GetRenderTarget(renderer) == nullptr);
+
+        // The dummy driver has no warp of its own: SDL moves its mouse to the point directly.
+        x = 60.0f;
+        y = 45.0f;
+        SDL_WarpMouseInWindow(SDL_GetRenderWindow(renderer), x, y);
+        REQUIRE(SDL_SetRenderViewport(renderer, &viewport));
+        session.frame(frame_dt);   // render (60 / 3 - 7, 45 / 3 - 5) = (13, 10)
+        CHECK(probe.updates.size() == 2);
     }
 
     TEST_CASE("callback drawing survives the engine clear and canvas pixels persist") {

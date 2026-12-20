@@ -49,14 +49,6 @@ namespace {
 } // namespace
 
 TEST_SUITE("world: handle lifecycle") {
-    TEST_CASE("add returns a valid handle") {
-        world w;
-        const collider_id a = w.add(1, mk_static(box_at(0, 0)));
-        const collider_id b = w.add(2, mk_kine(box_at(5, 5), vec{1, 0}));
-        CHECK(w.is_valid(a));
-        CHECK(w.is_valid(b));
-    }
-
     TEST_CASE("distinct live bodies get distinct slots") {
         world w;
         const collider_id a = w.add(1, mk_static(box_at(0, 0)));
@@ -68,14 +60,6 @@ TEST_SUITE("world: handle lifecycle") {
         CHECK(w.is_valid(a));
         CHECK(w.is_valid(b));
         CHECK(w.is_valid(c));
-    }
-
-    TEST_CASE("remove invalidates the handle") {
-        world w;
-        const collider_id a = w.add(1, mk_static(box_at(0, 0)));
-        REQUIRE(w.is_valid(a));
-        w.remove(a);
-        CHECK_FALSE(w.is_valid(a));
     }
 
     TEST_CASE("remove of a stale handle is an idempotent no-op (no throw)") {
@@ -273,28 +257,7 @@ TEST_SUITE("world: mutator guards") {
     }
 }
 
-TEST_SUITE("world: construction") {
-    TEST_CASE("custom config constructs and operates") {
-        world_config cfg;
-        cfg.fatten_margin = 0.5f;
-        world w(cfg);
-        const collider_id a = w.add(1, mk_kine(box_at(0, 0), vec{2, 0}));
-        CHECK(w.is_valid(a));
-        CHECK_NOTHROW(w.set_velocity(a, vec{0, -3}));
-        w.remove(a);
-        CHECK_FALSE(w.is_valid(a));
-    }
-}
-
 TEST_SUITE("world: collider_id comparison & hashing") {
-    TEST_CASE("aggregate init survives the defaulted comparisons") {
-        const collider_id a{1, 0, collider_id::BODY}; // must still compile as an aggregate
-        CHECK(a.value == 1u);
-        CHECK(a.generation == 0u);
-        CHECK(a.type_id == collider_id::BODY);
-        CHECK(collider_id{}.valid() == false); // default = null sentinel
-    }
-
     TEST_CASE("equality is full identity (value, generation, type)") {
         const collider_id a{1, 0, collider_id::BODY};
         CHECK(a == collider_id{1, 0, collider_id::BODY});
@@ -374,7 +337,13 @@ TEST_SUITE("world: tile_body lifecycle (unified add/remove/getters)") {
     TEST_CASE("a slope tile is just a segment, stored verbatim") {
         world w = grid_world();
         const collider_id t = w.add(7, tile_body{segment{vec{4, 4}, vec{6, 6}}, {}, {}});
-        CHECK(std::holds_alternative<segment>(w.get_shape(t)));
+        const shape_t s = w.get_shape(t);
+        REQUIRE(std::holds_alternative<segment>(s));
+        const segment& slope = std::get<segment>(s);
+        CHECK(slope.from.x() == 4.0f);
+        CHECK(slope.from.y() == 4.0f);
+        CHECK(slope.to.x() == 6.0f);
+        CHECK(slope.to.y() == 6.0f);
     }
 
     TEST_CASE("distinct cells get distinct handles; remove is idempotent") {

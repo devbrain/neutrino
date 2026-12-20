@@ -47,12 +47,13 @@ namespace neutrino::physics {
 }
 namespace {
     // ---- deterministic RNG -------------------------------------------------
+    // Draws take the high bits: the low bits of an LCG cycle with short periods (bit 0 alternates).
     struct lcg {
         std::uint32_t s;
         std::uint32_t operator()() { s = s * 1664525u + 1013904223u; return s; }
     };
     float frand(lcg& r, float lo, float hi) {
-        return lo + (hi - lo) * (static_cast<float>(r() & 0xFFFFFFu) / static_cast<float>(0xFFFFFFu));
+        return lo + (hi - lo) * (static_cast<float>(r() >> 8) / static_cast<float>(0xFFFFFFu));
     }
 
     bool t_should_collide(filter_props a, filter_props b) {
@@ -61,7 +62,7 @@ namespace {
 
     // ---- random shapes -----------------------------------------------------
     shape_t rand_target(lcg& r) {
-        switch (r() % 3u) {
+        switch ((r() >> 16) % 3u) {
             case 0: {
                 const float x = frand(r, -10, 10), y = frand(r, -10, 10);
                 return aabb{{x, y}, {x + frand(r, 0.5f, 3.0f), y + frand(r, 0.5f, 3.0f)}};
@@ -73,11 +74,21 @@ namespace {
         }
     }
     moving_shape_t rand_mover(lcg& r) {
-        if (r() & 1u) {
+        if ((r() >> 16) & 1u) {
             const float x = frand(r, -10, 10), y = frand(r, -10, 10);
             return aabb{{x, y}, {x + frand(r, 0.4f, 2.0f), y + frand(r, 0.4f, 2.0f)}};
         }
         return circle{{frand(r, -10, 10), frand(r, -10, 10)}, frand(r, 0.3f, 1.5f)};
+    }
+
+    // A collider on one of four layers that, half the time, ignores one of them.
+    filter_props rand_filter(lcg& r) {
+        filter_props f;
+        f.category = static_cast<uint16_t>(1u << ((r() >> 16) % 4u));
+        if ((r() >> 16) & 1u) {
+            f.mask = static_cast<uint16_t>(~(1u << ((r() >> 16) % 4u)));
+        }
+        return f;
     }
 
     // ---- a recorded resident (the test's ground-truth copy) ----------------
@@ -207,19 +218,20 @@ TEST_SUITE("world queries: cast vs brute force") {
         for (int scene = 0; scene < 300; ++scene) {
             world w;
             std::vector<rec> recs;
-            const int n = 5 + static_cast<int>(r() % 20u);
+            const int n = 5 + static_cast<int>((r() >> 16) % 20u);
             for (int i = 0; i < n; ++i) {
                 const shape_t s = rand_target(r);
-                filter_props f;
-                f.category = static_cast<uint16_t>(1u << (r() % 4u));
+                const filter_props f = rand_filter(r);
                 const auto cid = w.add(static_cast<entity_id_t>(i), mk_static(s, f));
                 recs.push_back({s, f, cid});
             }
 
-            // a bullet mover (not in the tree, no self-exclusion) cast across the scene
+            // a bullet mover (not in the tree, no self-exclusion) cast across the scene. It skips
+            // layer 8, and targets that ignore its layer 1 skip it.
             bullet b;
             b.shape = rand_mover(r);
-            b.filter.mask = static_cast<uint16_t>(0xFu); // collides with categories 1,2,4,8
+            b.filter.category = static_cast<uint16_t>(0x1u);
+            b.filter.mask = static_cast<uint16_t>(0x7u);
             const auto bid = w.add(9999, b);
             const vec delta{frand(r, -8, 8), frand(r, -8, 8)};
 
@@ -333,18 +345,18 @@ TEST_SUITE("world queries: raycast vs brute force") {
         for (int scene = 0; scene < 300; ++scene) {
             world w;
             std::vector<rec> recs;
-            const int n = 5 + static_cast<int>(r() % 20u);
+            const int n = 5 + static_cast<int>((r() >> 16) % 20u);
             for (int i = 0; i < n; ++i) {
                 const shape_t s = rand_target(r);
-                filter_props f;
-                f.category = static_cast<uint16_t>(1u << (r() % 4u));
+                const filter_props f = rand_filter(r);
                 const auto cid = w.add(static_cast<entity_id_t>(i), mk_static(s, f));
                 recs.push_back({s, f, cid});
             }
             const segment ray{{frand(r, -12, 12), frand(r, -12, 12)},
                               {frand(r, -12, 12), frand(r, -12, 12)}};
-            filter_props rf;
-            rf.mask = 0xFu;
+            filter_props rf; // skips layer 8, and targets that ignore its layer 1 skip it
+            rf.category = 0x1u;
+            rf.mask = 0x7u;
 
             const auto got = w.raycast(ray, rf);
             const auto exp = brute_raycast(ray, recs, rf);
@@ -403,19 +415,18 @@ TEST_SUITE("world queries: overlap vs brute force") {
         for (int scene = 0; scene < 300; ++scene) {
             world w;
             std::vector<rec> recs;
-            const int n = 4 + static_cast<int>(r() % 14u);
+            const int n = 4 + static_cast<int>((r() >> 16) % 14u);
             for (int i = 0; i < n; ++i) {
                 // keep them clustered so overlaps actually happen. Build aabbs from an origin +
                 // POSITIVE w/h so min <= max always holds (independent min/max could invert).
                 shape_t s;
-                if (r() & 1u) {
+                if ((r() >> 16) & 1u) {
                     const float x = frand(r, -3, 3), y = frand(r, -3, 3);
                     s = aabb{{x, y}, {x + frand(r, 0.5f, 2.0f), y + frand(r, 0.5f, 2.0f)}};
                 } else {
                     s = circle{{frand(r, -3, 3), frand(r, -3, 3)}, frand(r, 0.5f, 1.5f)};
                 }
-                filter_props f;
-                f.category = static_cast<uint16_t>(1u << (r() % 3u));
+                const filter_props f = rand_filter(r);
                 const auto cid = w.add(static_cast<entity_id_t>(i), mk_static(s, f));
                 recs.push_back({s, f, cid});
             }
@@ -456,6 +467,16 @@ TEST_SUITE("world: fat-box proxy refit") {
         return std::visit([](const auto& shp) { return enclose(shp); }, s);
     };
     const aabb BIG{{-1000, -1000}, {1000, 1000}};
+
+    TEST_CASE("world_config::fatten_margin sizes a moving body's fat box") {
+        world_config cfg;
+        cfg.fatten_margin = 0.5f;
+        world w(cfg);
+        kinematic_body kb; kb.shape = aabb{{0, 0}, {1, 1}}; kb.velocity = vec{5, 0};
+        const collider_id k = w.add(1, kb);
+        // the whole margin leads along +x, the direction of motion; half of it pads each side in y
+        CHECK(box_eq(world_test_access::proxy_box(w, k), aabb{{0, -0.25f}, {1.5f, 1.25f}}));
+    }
 
     TEST_CASE("a small move within the fat margin does not re-fit the proxy") {
         world w; // default fatten_margin 0.1

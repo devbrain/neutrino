@@ -3,6 +3,7 @@
 //
 #include <doctest/doctest.h>
 
+#include <neutrino/video/device.hh>
 #include <neutrino/video/painter/primitives.hh>
 #include <neutrino/video/painter/painter_state.hh>
 #include <neutrino/video/line_style.hh>
@@ -100,12 +101,16 @@ TEST_SUITE("neutrino::line_style") {
         CHECK(from_sdl_line(sdlpp::line_style::dotted(6.0f, 1.5f)) == line_style::dotted(6.0f, 1.5f));
     }
 
-    TEST_CASE("set_line_style reaches the renderer; get_line_style reads it back") {
+    TEST_CASE("set_line_style reaches the renderer at the next line drawn; get_line_style reads it back") {
         test::test_application app("line style state");
-        CHECK(get_line_style() == line_style::solid());                  // the renderer's default
+        CHECK(get_line_style() == line_style::solid());                  // the painter's default
         for (const auto& style : STYLES) {
             set_line_style(style);
             CHECK(get_line_style() == style);
+            draw_line(0, 0, 1, 0);                                       // a line sets the style it uses
+            const auto drawn_with = get_renderer().get_line_style();
+            REQUIRE(drawn_with.has_value());
+            CHECK(*drawn_with == to_sdl_line(style));
         }
         set_line_style(line_style::solid());
     }

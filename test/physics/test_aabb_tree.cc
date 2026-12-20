@@ -282,7 +282,6 @@ TEST_SUITE("aabb_tree: helpers") {
     }
 
     TEST_CASE("aabb::area") {
-        CHECK(aabb{{0.0f, 0.0f}, {2.0f, 3.0f}}.area() == 6.0f);
         CHECK(aabb{{-1.0f, -1.0f}, {1.0f, 1.0f}}.area() == 4.0f);
         CHECK(aabb{{0.0f, 0.0f}, {0.0f, 5.0f}}.area() == 0.0f); // degenerate (line)
         CHECK(aabb{{3.0f, 3.0f}, {3.0f, 3.0f}}.area() == 0.0f); // degenerate (point)
@@ -432,9 +431,10 @@ TEST_SUITE("aabb_tree: invariants across insertion patterns") {
     TEST_CASE("pseudo-random scatter") {
         std::vector<aabb> boxes;
         std::uint32_t seed = 0x1234567u;
+        // draws take the LCG's high bits: its low bits cycle with short periods (bit 0 alternates)
         auto next = [&seed]() {
             seed = seed * 1664525u + 1013904223u;
-            return seed;
+            return seed >> 16;
         };
         for (int i = 0; i < 512; ++i) {
             const float x = static_cast<float>(next() % 2000u) * 0.1f;
@@ -456,24 +456,6 @@ TEST_SUITE("aabb_tree: invariants across insertion patterns") {
 }
 
 TEST_SUITE("aabb_tree: balance quality (AVL strategy)") {
-    TEST_CASE("height is logarithmic on adversarial monotonic insertion") {
-        dynamic_aabb_tree t;
-        const int n = 1024;
-        std::map<entity_id_t, aabb> exp;
-        for (int i = 0; i < n; ++i) {
-            const aabb b = box_at(static_cast<float>(i), 0.0f);
-            insert_leaf(t, i, b);
-            exp[i] = b;
-        }
-        validate_tree(t, exp);
-
-        // AVL height bound: h <= 1.4405 * log2(n+2) - 0.3277. Use a generous ceiling.
-        const int ideal = static_cast<int>(std::ceil(std::log2(static_cast<double>(n))));
-        CHECK_MESSAGE(t[t.m_root].height <= 2 * ideal,
-                      "tree height grew far beyond logarithmic -> not balanced");
-        CHECK(max_imbalance(t, t.m_root) <= 1);
-    }
-
     // The strongest form of the guarantee: the strict AVL invariant must hold after
     // EVERY insert, not just at the end -- and regardless of insertion order. Uses the
     // adversarial strip pattern fed in a scrambled order.
@@ -485,9 +467,10 @@ TEST_SUITE("aabb_tree: balance quality (AVL strategy)") {
             order[i] = i;
         }
         std::uint32_t seed = 0xC0FFEEu;
+        // draws take the LCG's high bits: its low bits cycle with short periods (bit 0 alternates)
         auto next = [&seed]() {
             seed = seed * 1664525u + 1013904223u;
-            return seed;
+            return seed >> 16;
         };
         for (int i = n - 1; i > 0; --i) {
             const int j = static_cast<int>(next() % static_cast<std::uint32_t>(i + 1));
@@ -815,7 +798,8 @@ TEST_SUITE("aabb_tree: removal structure") {
             ids.push_back(kv.first);
         }
         std::uint32_t seed = 0xBEEFu;
-        auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return seed; };
+        // draws take the LCG's high bits: its low bits cycle with short periods (bit 0 alternates)
+        auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return seed >> 16; };
         for (int i = n - 1; i > 0; --i) {
             std::swap(ids[i], ids[static_cast<int>(next() % static_cast<std::uint32_t>(i + 1))]);
         }
@@ -837,7 +821,8 @@ TEST_SUITE("aabb_tree: insert/remove sequences") {
     // be structurally correct, hold the exact live leaf set, and stay strictly AVL.
     TEST_CASE("interleaved churn keeps all invariants after every op") {
         std::uint32_t seed = 0x5151u;
-        auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return seed; };
+        // draws take the LCG's high bits: its low bits cycle with short periods (bit 0 alternates)
+        auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return seed >> 16; };
 
         dynamic_aabb_tree t;
         std::map<entity_id_t, aabb> live;
@@ -884,7 +869,8 @@ TEST_SUITE("aabb_tree: insert/remove sequences") {
         const std::size_t cap_after_fill = t.m_storage.capacity_used();
 
         std::uint32_t seed = 0x1357u;
-        auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return seed; };
+        // draws take the LCG's high bits: its low bits cycle with short periods (bit 0 alternates)
+        auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return seed >> 16; };
         for (int cycle = 0; cycle < 3000; ++cycle) {
             // remove a random live leaf ...
             auto it = live.begin();
@@ -1005,15 +991,24 @@ TEST_SUITE("aabb_tree: update and handles") {
         const float margin = 0.5f;
 
         std::uint32_t seed = 0x99u;
-        auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return seed; };
+        // draws take the LCG's high bits: its low bits cycle with short periods (bit 0 alternates)
+        auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return seed >> 16; };
         auto rand_box = [&]() {
             return box_at(static_cast<float>(next() % 200u) * 0.25f,
                           static_cast<float>(next() % 200u) * 0.25f);
+        };
+        // A unit box 0..1.25 (in 0.25 steps) from the fat box's min corner on each axis: inside the
+        // 2x2 fat box while both offsets are <= 1.0, escaped otherwise.
+        auto nudge = [&](const aabb& fat) {
+            const float dx = static_cast<float>(next() % 6u) * 0.25f;
+            const float dy = static_cast<float>(next() % 6u) * 0.25f;
+            return box_at(fat.min.x() + dx, fat.min.y() + dy);
         };
 
         struct live_entry { node_ptr h; aabb fat; };
         std::map<entity_id_t, live_entry> live;
         entity_id_t next_id = 0;
+        int absorbed = 0, reinserted = 0;
 
         for (int op = 0; op < 800; ++op) {
             const unsigned choice = next() % 3u;
@@ -1030,15 +1025,18 @@ TEST_SUITE("aabb_tree: update and handles") {
             } else {                            // update (broadphase policy lives here)
                 auto it = live.begin();
                 std::advance(it, static_cast<long>(next() % live.size()));
-                const aabb tight = rand_box();
+                // half the moves are small steps that mostly stay inside the fat box, half are jumps
+                const aabb tight = (next() & 1u) ? nudge(it->second.fat) : rand_box();
                 if (detail::contains(it->second.fat, tight)) {
                     // still enclosed: hand the tight box down; the tree must absorb it
                     CHECK_FALSE(update_leaf(t, it->second.h, tight));
+                    ++absorbed;
                 } else {
                     // escaped: recenter with a fresh fat box; the tree must reinsert
                     const aabb new_fat = fatten(tight, margin);
                     CHECK(update_leaf(t, it->second.h, new_fat));
                     it->second.fat = new_fat;
+                    ++reinserted;
                 }
                 REQUIRE(is_leaf(t[it->second.h]));                   // handle still a leaf ...
                 CHECK(t[it->second.h].entity_id == it->first);       // ... for the same entity
@@ -1052,6 +1050,8 @@ TEST_SUITE("aabb_tree: update and handles") {
             validate_tree(t, expected);
             CHECK(max_imbalance(t, t.m_root) <= 1);
         }
+        CHECK(absorbed > 40);   // both update paths really ran
+        CHECK(reinserted > 40);
     }
 }
 
@@ -1112,7 +1112,8 @@ TEST_SUITE("aabb_tree: query") {
         dynamic_aabb_tree t;
         std::map<entity_id_t, aabb> live;
         std::uint32_t seed = 0xA11CEu;
-        auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return seed; };
+        // draws take the LCG's high bits: its low bits cycle with short periods (bit 0 alternates)
+        auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return seed >> 16; };
         auto rand_box = [&](float maxw) {
             const float x = static_cast<float>(next() % 500u) * 0.2f;
             const float y = static_cast<float>(next() % 500u) * 0.2f;
@@ -1271,7 +1272,8 @@ TEST_SUITE("aabb_tree: raycast") {
         dynamic_aabb_tree t;
         std::map<entity_id_t, aabb> live;
         std::uint32_t seed = 0x4A11u;
-        auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return seed; };
+        // draws take the LCG's high bits: its low bits cycle with short periods (bit 0 alternates)
+        auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return seed >> 16; };
         auto coord = [&]() { return static_cast<float>(next() % 1000u) * 0.1f; };
         for (int i = 0; i < 300; ++i) {
             const aabb b = box_at(coord(), coord(), 0.5f + static_cast<float>(next() % 30u) * 0.1f,
@@ -1293,9 +1295,19 @@ TEST_SUITE("aabb_tree: raycast") {
         }
         const segment ray = seg(-1.0f, 0.5f, 20.0f, 0.5f); // crosses every box, left to right
 
+        // The tree holds the boxes in x order, so the left-first descent reaches box 0 first. Its
+        // entry then clips the ray in front of every other box, so no other leaf may be visited.
+        node_ptr leftmost = t.m_root;
+        while (!is_leaf(t[leftmost])) {
+            leftmost = t[leftmost].left;
+        }
+        REQUIRE(t[leftmost].entity_id == 0);
+
         float best = 2.0f;
         entity_id_t best_id = -1;
+        int calls = 0;
         raycast(t, ray, [&](entity_id_t id, const aabb&, const line_hit& h) {
+            ++calls;
             if (h.entry_param < best) {
                 best = h.entry_param;
                 best_id = id;
@@ -1303,6 +1315,7 @@ TEST_SUITE("aabb_tree: raycast") {
             return h.entry_param; // clip the ray to this candidate's entry -> prune farther boxes
         });
         CHECK(best_id == 0); // box at x=0 is nearest along +x
+        CHECK(calls == 1);   // the other nine were pruned, not visited
     }
 
     TEST_CASE("returning 0 stops the raycast after the first candidate") {

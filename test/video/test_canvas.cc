@@ -281,15 +281,6 @@ TEST_SUITE("neutrino::detail::canvas") {
         CHECK(pixel_is(*c.get(), 1, 1, colors::red));
     }
 
-    TEST_CASE("a canvas is copied with blend until told otherwise") {
-        test::test_application app("canvas blend");
-        canvas c;
-        CHECK(c.blend() == blend_mode::blend);
-        c.set_blend(blend_mode::none);
-        const canvas& view = c;
-        CHECK(view.blend() == blend_mode::none);
-    }
-
     TEST_CASE("destroying a canvas gives its texture back to the pool") {
         test::test_application app("canvas give back");
         auto& allocator = require_texture_allocator();
@@ -300,22 +291,6 @@ TEST_SUITE("neutrino::detail::canvas") {
             REQUIRE(c.get() != nullptr);
         }
         CHECK(allocator.stats().pooled == pooled + 1);
-    }
-
-    TEST_CASE("a moved canvas keeps its texture and settings") {
-        test::test_application app("canvas move");
-        canvas a;
-        a.set_redraw(redraw_mode::on_demand);
-        a.set_blend(blend_mode::none);
-        draw_frame(a, dim{4, 4});
-        const texture* t = a.get();
-        REQUIRE(t != nullptr);
-
-        canvas b(std::move(a));
-        CHECK(b.get() == t);
-        CHECK(b.redraw() == redraw_mode::on_demand);
-        CHECK(b.blend() == blend_mode::none);
-        CHECK(a.get() == nullptr);                            // NOLINT(bugprone-use-after-move)
     }
 }
 

@@ -210,12 +210,6 @@ TEST_SUITE("neutrino::video atlas filter") {
 }
 
 TEST_SUITE("neutrino::video atlas indexed banks") {
-    TEST_CASE("an indexed bank with a colour key stays INDEX8 on the CPU") {
-        const image_atlas cpu = keyed_glyph_atlas();
-        REQUIRE(atlas_test::page_count(cpu) == 1);
-        CHECK(atlas_test::page(cpu, 0).format() == pixel_format::INDEX8);
-    }
-
     TEST_CASE("after upload the key is transparent and the palette colours are intact") {
         neutrino::test::test_application app("indexed atlas upload");
         SUBCASE("automatic upload format") {

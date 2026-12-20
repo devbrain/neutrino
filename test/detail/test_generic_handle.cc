@@ -76,7 +76,6 @@ TEST_SUITE("neutrino::detail::generic_handle") {
         static_assert(!std::is_constructible_v <first_id, std::uint32_t>);
         static_assert(!std::is_convertible_v <std::uint32_t, first_id>);
         static_assert(std::is_trivially_copyable_v <first_id>);
-        CHECK(true);
     }
 
     TEST_CASE("the engine's plain ids are generic handles") {

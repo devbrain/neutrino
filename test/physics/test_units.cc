@@ -51,16 +51,6 @@ TEST_SUITE("units: legal algebra") {
         CHECK(eq((a + b).value, 4.0f, 1.0f));
         CHECK(eq((a - b).value, -2.0f, 3.0f));
     }
-
-    TEST_CASE("the two real-world chains type-check and compute correctly") {
-        // delta = v * dt ; then take the part up to the TOI -- the exact shape of the bullet/
-        // move-and-slide math that previously had the dt bug.
-        const duration dt{0.5f};
-        const displacement delta = velocity{{20.0f, 0.0f}} * dt; // -> (10, 0)
-        CHECK(eq(delta.value, 10.0f, 0.0f));
-        const displacement to_hit = delta * fraction{0.375f};    // -> (3.75, 0)
-        CHECK(eq(to_hit.value, 3.75f, 0.0f));
-    }
 }
 
 // ---- illegal combinations must NOT compile ---------------------------------------
@@ -79,6 +69,5 @@ TEST_SUITE("units: illegal combinations are rejected") {
         // sanity: the LEGAL ones are satisfied
         static_assert(mul<velocity, duration>);
         static_assert(mul<displacement, fraction>);
-        CHECK(true); // the real assertions are the static_asserts above
     }
 }

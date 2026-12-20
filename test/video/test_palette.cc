@@ -40,11 +40,6 @@ TEST_SUITE("neutrino::load_palette") {
         CHECK_THROWS_AS((void)load_palette(bytes, palette_encoding::rgb8), std::runtime_error);
     }
 
-    TEST_CASE("the entry count is bytes / 3") {
-        const auto bytes = filled(16, 0);
-        CHECK(load_palette(bytes, palette_encoding::rgb8).size() == 16);
-    }
-
     TEST_CASE("vga6 rejects a channel above 63") {
         const std::vector <std::uint8_t> bytes{0, 64, 0};
         CHECK_THROWS_AS((void)load_palette(bytes, palette_encoding::vga6), std::runtime_error);
@@ -56,9 +51,10 @@ TEST_SUITE("neutrino::load_palette") {
         CHECK(pal.get_color(0) == color{0, 130, 255, 255});
     }
 
-    TEST_CASE("rgb8 stores channels as-is, opaque") {
+    TEST_CASE("rgb8 stores channels as-is, opaque, an entry per 3 bytes") {
         const std::vector <std::uint8_t> bytes{12, 200, 255, 0, 64, 128};
         const palette pal = load_palette(bytes, palette_encoding::rgb8);
+        CHECK(pal.size() == 2);
         CHECK(pal.get_color(0) == color{12, 200, 255, 255});
         CHECK(pal.get_color(1) == color{0, 64, 128, 255});
     }

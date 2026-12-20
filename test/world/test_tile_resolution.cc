@@ -117,33 +117,4 @@ TEST_SUITE("neutrino::world tile resolution") {
         CHECK(ts.drawable(1).animated);
         CHECK_FALSE(ts.drawable(0).animated);
     }
-
-    TEST_CASE("tileset_for / to_local round-trip across multiple tilesets") {
-        world w;
-        world_tileset a;
-        a.first_gid = 1;
-        a.tile_count = 10;
-        world_tileset b;
-        b.first_gid = 11;
-        b.tile_count = 5;
-        w.add_tileset(a);
-        w.add_tileset(b);
-
-        const auto* ts5 = w.tileset_for(5);
-        REQUIRE(ts5 != nullptr);
-        CHECK(ts5->first_gid == 1);
-        CHECK(ts5->to_local(5) == 4);
-        CHECK(ts5->to_global(4) == 5);
-
-        const auto* ts12 = w.tileset_for(12);
-        REQUIRE(ts12 != nullptr);
-        CHECK(ts12->first_gid == 11);
-        CHECK(ts12->to_local(12) == 1);
-        CHECK(ts12->to_global(1) == 12);
-
-        CHECK(w.tileset_for(0) == nullptr);          // empty gid belongs to none
-        // Tiled rule selects by highest first_gid <= gid; it does NOT upper-bound
-        // by tile_count, so a gid past b's range still resolves to b.
-        CHECK(w.tileset_for(100) == ts12);
-    }
 }

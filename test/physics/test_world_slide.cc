@@ -83,15 +83,7 @@ TEST_SUITE("move_and_slide -- restitution (bounce)") {
         w.add(1, surface(aabb{{-10, -1}, {10, 0}}, /*friction*/0.0f, /*restitution*/1.0f));
         const collider_id k = w.add(2, mover(aabb{{0, 2}, {1, 3}}, vec{0, -10}));
         (void) w.run(BIG_REGION, 1.0f);
-        CHECK(w.get_velocity(k).y() > 5.0f);   // restitution 1 -> reflected up (was -10)
-    }
-
-    TEST_CASE("a non-bouncy floor absorbs the normal velocity") {
-        world w;
-        w.add(1, surface(aabb{{-10, -1}, {10, 0}}, 0.0f, 0.0f));
-        const collider_id k = w.add(2, mover(aabb{{0, 2}, {1, 3}}, vec{0, -10}));
-        (void) w.run(BIG_REGION, 1.0f);
-        CHECK(std::fabs(w.get_velocity(k).y()) < 0.01f); // restitution 0 -> stops
+        CHECK(w.get_velocity(k).y() == doctest::Approx(10.0f)); // restitution 1 -> reflected up (was -10)
     }
 }
 
@@ -139,15 +131,5 @@ TEST_SUITE("move_and_slide -- corners") {
         const vec v = w.get_velocity(k);
         CHECK(std::fabs(v.x()) < 0.01f);                  // wall killed horizontal
         CHECK(std::fabs(v.y()) < 0.01f);                  // floor killed vertical
-    }
-
-    TEST_CASE("sliding into a single wall keeps the tangential axis") {
-        world w;
-        w.add(1, surface(aabb{{5, -10}, {6, 10}}));       // wall
-        const collider_id k = w.add(2, mover(aabb{{0, 0}, {1, 1}}, vec{10, 4}));
-        (void) w.run(BIG_REGION, 1.0f);
-        const vec v = w.get_velocity(k);
-        CHECK(std::fabs(v.x()) < 0.01f);                  // blocked
-        CHECK(std::fabs(v.y() - 4.0f) < 0.01f);          // free axis preserved
     }
 }

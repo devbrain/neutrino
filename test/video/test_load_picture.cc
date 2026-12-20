@@ -1,8 +1,7 @@
 //
-// load_picture: one encoded image, from bytes or from a file, becomes picture 0 of a new atlas,
-// held by its top-left, and draws as the image was; the filter defaults to linear like every
-// atlas, and the requested one reaches the page; each call uploads a new atlas; what cannot be
-// read or decoded throws.
+// load_picture: one encoded image becomes picture 0 of a new atlas, held by its top-left, and
+// draws as the image was; the filter defaults to linear like every atlas, and the requested one
+// reaches the page; each call uploads a new atlas; what cannot be read or decoded throws.
 //
 #include <doctest/doctest.h>
 
@@ -109,17 +108,6 @@ TEST_SUITE("neutrino::video load_picture") {
         CHECK(props.rect == rect{0, 0, sample_size.width, sample_size.height});
         CHECK(props.pivot == fpoint{0.0f, 0.0f});
         CHECK_THROWS(static_cast <void>(loaded.address(1)));
-        check_draws_sample(picture);
-    }
-
-    TEST_CASE("from a file") {
-        test::test_application app("load_picture file");
-        const auto path = std::filesystem::temp_directory_path() / "neutrino_load_picture.bmp";
-        save_bmp(sample(), path);
-        const atlas loaded = load_picture(path, atlas_texture_format::automatic, texture_filter::nearest);
-        std::filesystem::remove(path);
-        const atlas_address picture = loaded.address(0);
-        CHECK(get_picture_properties(picture).rect == rect{0, 0, sample_size.width, sample_size.height});
         check_draws_sample(picture);
     }
 

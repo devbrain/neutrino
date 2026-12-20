@@ -69,14 +69,6 @@ namespace {
 }
 
 TEST_SUITE("neutrino::detail::application_scoped") {
-    TEST_CASE("outside the scope nothing is made") {
-        close_application_scope();
-        CHECK_FALSE(application_scope_is_open());
-        CHECK(application_scoped <first>::maybe() == nullptr);
-        CHECK_THROWS((void) application_scoped <first>::instance());
-        CHECK(application_scoped <first>::maybe() == nullptr);
-    }
-
     TEST_CASE("instance() makes the object once; maybe() sees it") {
         scope s;
         CHECK(application_scoped <first>::maybe() == nullptr);
@@ -116,6 +108,7 @@ TEST_SUITE("neutrino::detail::application_scoped") {
             (void) application_scoped <counted>::instance();
             CHECK(g_made == 1);
         }
+        CHECK_FALSE(application_scope_is_open());
         CHECK(application_scoped <counted>::maybe() == nullptr);
         CHECK_THROWS((void) application_scoped <counted>::instance());
         CHECK(g_made == 1);

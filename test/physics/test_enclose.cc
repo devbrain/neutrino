@@ -18,11 +18,6 @@ namespace {
         return a.min.x() == b.min.x() && a.min.y() == b.min.y()
             && a.max.x() == b.max.x() && a.max.y() == b.max.y();
     }
-
-    // enclose must never under-cover: the returned box is well-formed (min <= max).
-    bool well_formed(const aabb& b) {
-        return b.min.x() <= b.max.x() && b.min.y() <= b.max.y();
-    }
 } // namespace
 
 TEST_SUITE("enclose: segment") {
@@ -30,7 +25,6 @@ TEST_SUITE("enclose: segment") {
         const segment s{{1.0f, 2.0f}, {4.0f, 6.0f}};
         const aabb b = enclose(s);
         CHECK(box_eq(b, aabb{{1.0f, 2.0f}, {4.0f, 6.0f}}));
-        CHECK(well_formed(b));
     }
 
     TEST_CASE("reversed endpoints produce the same box (to < from)") {
@@ -42,16 +36,12 @@ TEST_SUITE("enclose: segment") {
 
     TEST_CASE("mixed-direction diagonal (x increases, y decreases)") {
         const segment s{{1.0f, 6.0f}, {4.0f, 2.0f}};
-        const aabb b = enclose(s);
-        CHECK(box_eq(b, aabb{{1.0f, 2.0f}, {4.0f, 6.0f}}));
-        CHECK(well_formed(b));
+        CHECK(box_eq(enclose(s), aabb{{1.0f, 2.0f}, {4.0f, 6.0f}}));
     }
 
     TEST_CASE("negative coordinates") {
         const segment s{{-3.0f, -1.0f}, {-5.0f, 2.0f}};
-        const aabb b = enclose(s);
-        CHECK(box_eq(b, aabb{{-5.0f, -1.0f}, {-3.0f, 2.0f}}));
-        CHECK(well_formed(b));
+        CHECK(box_eq(enclose(s), aabb{{-5.0f, -1.0f}, {-3.0f, 2.0f}}));
     }
 
     TEST_CASE("degenerate segment (a point) -> zero-area box") {
@@ -75,11 +65,6 @@ TEST_SUITE("enclose: aabb") {
         const aabb in{{-1.5f, 0.0f}, {3.0f, 4.5f}};
         CHECK(box_eq(enclose(in), in));
     }
-
-    TEST_CASE("zero-area box round-trips unchanged") {
-        const aabb in{{2.0f, 2.0f}, {2.0f, 2.0f}};
-        CHECK(box_eq(enclose(in), in));
-    }
 }
 
 TEST_SUITE("enclose: circle") {
@@ -87,17 +72,13 @@ TEST_SUITE("enclose: circle") {
         const circle c{{0.0f, 0.0f}, 2.0f};
         const aabb b = enclose(c);
         CHECK(box_eq(b, aabb{{-2.0f, -2.0f}, {2.0f, 2.0f}}));
-        CHECK(well_formed(b));
         CHECK(b.size().x() == 4.0f); // 2 * radius
         CHECK(b.size().y() == 4.0f);
     }
 
     TEST_CASE("off-center circle, negative coordinates") {
         const circle c{{-3.0f, 5.0f}, 1.5f};
-        const aabb b = enclose(c);
-        CHECK(box_eq(b, aabb{{-4.5f, 3.5f}, {-1.5f, 6.5f}}));
-        CHECK(box_eq(b, aabb{{c.center.x() - c.radius, c.center.y() - c.radius},
-                             {c.center.x() + c.radius, c.center.y() + c.radius}}));
+        CHECK(box_eq(enclose(c), aabb{{-4.5f, 3.5f}, {-1.5f, 6.5f}}));
     }
 
     TEST_CASE("zero-radius circle degenerates to its center point") {
@@ -106,13 +87,6 @@ TEST_SUITE("enclose: circle") {
         CHECK(box_eq(b, aabb{{7.0f, -4.0f}, {7.0f, -4.0f}}));
         CHECK(b.size().x() == 0.0f);
         CHECK(b.size().y() == 0.0f);
-    }
-
-    TEST_CASE("box center equals circle center") {
-        const circle c{{2.0f, -6.0f}, 3.0f};
-        const aabb b = enclose(c);
-        CHECK(b.center().x() == c.center.x());
-        CHECK(b.center().y() == c.center.y());
     }
 }
 
@@ -129,7 +103,5 @@ TEST_SUITE("enclose: constexpr") {
 
         constexpr aabb cb = enclose(circle{{1.0f, 1.0f}, 2.0f});
         static_assert(cb.min.x() == -1.0f && cb.max.x() == 3.0f);
-
-        CHECK(true); // keep doctest happy; the real assertions are above
     }
 }

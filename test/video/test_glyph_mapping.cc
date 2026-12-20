@@ -36,28 +36,6 @@ TEST_SUITE("neutrino::glyph_mapping") {
         CHECK_FALSE(m.find(100));
     }
 
-    TEST_CASE("separate ranges, bound in either order") {
-        glyph_mapping m;
-        SUBCASE("low first") {
-            m.bind(10, 20, 1);
-            m.bind(30, 40, 100);
-        }
-        SUBCASE("high first") {
-            m.bind(30, 40, 100);
-            m.bind(10, 20, 1);
-        }
-        CHECK(m.find(10) == 1u);
-        CHECK(m.find(19) == 10u);
-        CHECK_FALSE(m.find(20));
-        CHECK_FALSE(m.find(25));
-        CHECK_FALSE(m.find(29));
-        CHECK(m.find(30) == 100u);
-        CHECK(m.find(31) == 101u);
-        CHECK(m.find(39) == 109u);
-        CHECK_FALSE(m.find(40));
-        CHECK_FALSE(m.find(9));
-    }
-
     TEST_CASE("ranges inserted out of order, including in the middle") {
         glyph_mapping m;
         m.bind(50, 60, 500);

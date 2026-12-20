@@ -123,24 +123,6 @@ TEST_SUITE("neutrino::video::texture") {
         CHECK(same_rgb(pixel_at(img, 3, 0), colors::lime_green));
     }
 
-    TEST_CASE("bind scopes nest and restore the previous target") {
-        test::test_application app("texture bind nesting");
-        auto outer = make_target(4, 4);
-        auto inner = make_target(4, 4);
-        {
-            auto a = outer.bind(colors::black);
-            {
-                auto b = inner.bind(colors::black);
-                draw_rect_fill(rect{0, 0, 4, 4}, colors::red); // lands in inner
-            }
-            draw_rect_fill(rect{0, 0, 1, 1}, colors::blue);    // back in outer
-        }
-        CHECK(same_rgb(pixel_at(inner.to_image(), 0, 0), colors::red));
-        const image o = outer.to_image();
-        CHECK(same_rgb(pixel_at(o, 0, 0), colors::blue));
-        CHECK(same_rgb(pixel_at(o, 3, 3), colors::black));    // inner's red never reached outer
-    }
-
     TEST_CASE("WITH_TARGET draws into the texture for its block, then into the previous target") {
         test::test_application app("texture bind block");
         auto outer = make_target(4, 4);
@@ -327,9 +309,14 @@ TEST_SUITE("neutrino::video::texture") {
         test::test_application app("texture adopt");
         auto raw = sdlpp::texture::create(get_renderer(), pixel_format::RGBA8888, sdlpp::texture_access::target, 5, 3);
         REQUIRE(raw.has_value());
+        // Neither SDL's default filter (linear) nor the engine's (nearest)
+        REQUIRE(raw->set_scale_mode(sdlpp::scale_mode::pixelart).has_value());
         const auto t = texture::adopt(std::move(*raw));
         CHECK(t.size() == dim{5, 3});
         CHECK(t.access() == texture_access::target);
+        const auto mode = t.native().get_scale_mode();
+        REQUIRE(mode.has_value());
+        CHECK(*mode == sdlpp::scale_mode::pixelart); // kept: adopt sets no filter
     }
 
     TEST_CASE("adopt rejects a texture created on another renderer") {

@@ -199,7 +199,6 @@ TEST_SUITE("neutrino::detail::enum") {
             return x;
         };
         static_assert(build() == enum_test_u8::b);
-        CHECK(build() == enum_test_u8::b);
     }
 
     TEST_CASE("has requires every flag of the mask") {
@@ -217,9 +216,6 @@ TEST_SUITE("neutrino::detail::enum") {
         static_assert(neutrino::has(set, e::none));
         static_assert(neutrino::has(e::none, e::none));
         static_assert(!neutrino::has(e::none, e::a));
-
-        CHECK(neutrino::has(set, e::c));
-        CHECK_FALSE(neutrino::has(set, e::b));
     }
 
     TEST_CASE("has works for every underlying width") {

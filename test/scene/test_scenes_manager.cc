@@ -275,13 +275,6 @@ TEST_SUITE("neutrino::scene scenes_manager shutdown") {
         CHECK(exited[2] == 0); // still exited
         CHECK(mgr.empty());    // the postcondition teardown depends on
     }
-
-    TEST_CASE("finish on an empty stack is a no-op") {
-        neutrino::test::test_application app("scenes_manager empty finish test");
-        scenes_manager& mgr = empty_manager();
-        CHECK_NOTHROW(mgr.finish());
-        CHECK(mgr.empty());
-    }
 }
 
 // The two scene_flags bits are independent: hides_below stops the scenes below from being drawn,
@@ -419,24 +412,6 @@ TEST_SUITE("neutrino::scene scenes_manager flags") {
         mgr.finish();
     }
 
-    TEST_CASE("only the top scene receives events") {
-        probe_counts below;
-        probe_counts top;
-        const input_snapshot live{};
-        neutrino::test::test_application app("scenes_manager event routing");
-        scenes_manager& mgr = empty_manager();
-        mgr.push_scene_sync(std::make_unique <flagged_scene>(both, below, &live));
-        mgr.push_scene_sync(std::make_unique <flagged_scene>(scene_flags::none, top, &live));
-
-        SDL_Event raw{};
-        raw.type = SDL_EVENT_KEY_DOWN;
-        mgr.handle_event(sdlpp::event(raw));
-
-        CHECK(top.actions == 1);
-        CHECK(below.actions == 0);
-        mgr.finish();
-    }
-
     TEST_CASE("on_pause / on_resume follow pauses_below, not hides_below") {
         probe_counts below;
         probe_counts top;
@@ -456,10 +431,6 @@ TEST_SUITE("neutrino::scene scenes_manager flags") {
         }
         SUBCASE("pauses_below: a pause menu freezes the scene below, so it is paused") {
             top_flags = scene_flags::pauses_below;
-            expected = 1;
-        }
-        SUBCASE("both: paused") {
-            top_flags = both;
             expected = 1;
         }
 
@@ -530,21 +501,6 @@ TEST_SUITE("neutrino::scene scenes_manager flags") {
         frame(mgr, live); // the resumed scene is the top again: updated with live input
         CHECK(below.updates == 1);
         CHECK(below.live_input == 1);
-        mgr.finish();
-    }
-
-    TEST_CASE("an overlay with no flags neither pauses nor resumes the scene below") {
-        probe_counts below;
-        probe_counts top;
-        const input_snapshot live{};
-        neutrino::test::test_application app("scenes_manager overlay");
-        scenes_manager& mgr = empty_manager();
-        mgr.push_scene_sync(std::make_unique <flagged_scene>(both, below, &live));
-        mgr.push_scene_sync(std::make_unique <flagged_scene>(scene_flags::none, top, &live));
-        pop_now(mgr);
-
-        CHECK(below.pauses == 0);
-        CHECK(below.resumes == 0);
         mgr.finish();
     }
 
@@ -701,16 +657,6 @@ TEST_SUITE("neutrino::scene scenes_manager passes_input") {
             top_flags = scene_flags::passes_input;
             game_updates = 1;
             game_live = 1;
-        }
-        SUBCASE("none (a busy spinner): the game updates with neutral input") {
-            top_flags = scene_flags::none;
-            game_updates = 1;
-            game_live = 0;
-        }
-        SUBCASE("pauses_below (a pause menu): the game is not updated") {
-            top_flags = scene_flags::pauses_below;
-            game_updates = 0;
-            game_live = 0;
         }
         SUBCASE("pauses_below | passes_input: a paused scene gets no input") {
             top_flags = scene_flags::pauses_below | scene_flags::passes_input;

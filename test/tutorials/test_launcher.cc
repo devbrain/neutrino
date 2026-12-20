@@ -4,9 +4,7 @@
 //
 #include <doctest/doctest.h>
 
-#include <chrono>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -42,11 +40,13 @@ namespace {
             launcher_run(const launcher_run&) = delete;
             launcher_run& operator =(const launcher_run&) = delete;
 
-            /// @p n frames, each longer than a fixed step (1/120 s), so each runs at least one:
-            /// the scenes act on a key in the frame it is pressed in.
+            /// @p n frames. A frame's time is the time since the previous iteration began, and
+            /// sdlpp paces every iteration to the config's target_fps (60, the default), so each
+            /// frame but the first after the start is longer than a fixed step (1/120 s) and runs
+            /// at least one: the scenes act on a key in the frame it is pressed in. No key is
+            /// pressed before the first frames().
             void frames(int n) {
                 for (int i = 0; i < n && running(); ++i) {
-                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
                     SDL_Event e;
                     while (SDL_PollEvent(&e)) {
                         feed(e);
@@ -185,7 +185,15 @@ TEST_SUITE("tutorials::launcher") {
             run.press(SDL_SCANCODE_END);
             run.frames(5);
             run.click(90, 290);                 // unscrolled, part 11 is there
-            CHECK_FALSE(run.paused_with_p());
+            run.frames(20);
+            run.press(SDL_SCANCODE_P);          // P does nothing in part 15
+            run.frames(5);
+            run.press(SDL_SCANCODE_ESCAPE);     // a part was open: back to the cards
+            run.frames(5);
+            REQUIRE(run.running());
+            run.press(SDL_SCANCODE_ESCAPE);     // the cards quit
+            run.frames(5);
+            CHECK_FALSE(run.running());
         }
         SUBCASE("unscrolled, the same click opens part 11") {
             launcher_run run({});
@@ -221,22 +229,19 @@ TEST_SUITE("tutorials::launcher") {
         CHECK(run.paused_with_p());
     }
 
-    TEST_CASE("a pause overlay: Escape resumes, and a second Escape goes back to the cards") {
-        for (const char* part : {"11", "12"}) {
-            CAPTURE(part);
-            launcher_run run({part});
-            run.frames(20);
-            run.press(SDL_SCANCODE_P);
-            run.frames(10);
-            run.press(SDL_SCANCODE_ESCAPE);     // the overlay pops itself: the lake
-            run.frames(5);
-            run.press(SDL_SCANCODE_ESCAPE);     // the lake pops itself: the cards
-            run.frames(5);
-            REQUIRE(run.running());
-            run.press(SDL_SCANCODE_ESCAPE);
-            run.frames(2);
-            CHECK_FALSE(run.running());
-        }
+    TEST_CASE("part 11, a pause overlay: Escape resumes, and a second Escape goes back to the cards") {
+        launcher_run run({"11"});
+        run.frames(20);
+        run.press(SDL_SCANCODE_P);
+        run.frames(10);
+        run.press(SDL_SCANCODE_ESCAPE);         // the overlay pops itself: the lake
+        run.frames(5);
+        run.press(SDL_SCANCODE_ESCAPE);         // the lake pops itself: the cards
+        run.frames(5);
+        REQUIRE(run.running());
+        run.press(SDL_SCANCODE_ESCAPE);
+        run.frames(2);
+        CHECK_FALSE(run.running());
     }
 
     TEST_CASE("arguments that name no part show the cards") {

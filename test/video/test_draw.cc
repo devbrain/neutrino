@@ -10,6 +10,7 @@
 
 #include "test_application.hh"
 
+#include <functional>
 #include <limits>
 #include <memory>
 #include <utility>
@@ -140,11 +141,57 @@ namespace {
         REQUIRE(surface->fill(sdlpp::colors::white).has_value());
         return register_picture(*surface);
     }
+
+    constexpr int side = 64;
+
+    // What @p draw draws into a black side x side target, read back once it is no longer bound.
+    [[nodiscard]] neutrino::image drawn(const std::function <void()>& draw) {
+        auto t = neutrino::texture::create(neutrino::dim{side, side}, neutrino::texture_access::target);
+        REQUIRE(t.has_value());
+        {
+            auto scope = t->bind(neutrino::colors::black);
+            draw();
+        }
+        return t->to_image();
+    }
+
+    [[nodiscard]] neutrino::color at(const neutrino::image& frame, int x, int y) {
+        const auto px = frame.get_pixel(x, y);
+        REQUIRE(px.has_value());
+        return *px;
+    }
+
+    [[nodiscard]] bool any_lit(const neutrino::image& frame) {
+        for (int y = 0; y < side; ++y) {
+            for (int x = 0; x < side; ++x) {
+                const neutrino::color c = at(frame, x, y);
+                if ((c.r | c.g | c.b) != 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    [[nodiscard]] bool same_frames(const neutrino::image& a, const neutrino::image& b) {
+        for (int y = 0; y < side; ++y) {
+            for (int x = 0; x < side; ++x) {
+                const neutrino::color p = at(a, x, y);
+                const neutrino::color q = at(b, x, y);
+                if (p.r != q.r || p.g != q.g || p.b != q.b || p.a != q.a) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
 }
 
 TEST_SUITE("neutrino::video::draw") {
-    TEST_CASE("immediate draw helpers render with an application context") {
-        neutrino::test::test_application test_app("Video draw test scaffolding");
+    TEST_CASE("the integer draw helpers draw what their render_pos forms draw") {
+        neutrino::test::test_application test_app("Video draw integer forms");
+        using neutrino::render_pos;
+        using neutrino::render_rect;
 
         sdlpp::color red = sdlpp::colors::red;
         CHECK_DRAWS(neutrino::set_draw_color(red));
@@ -154,102 +201,50 @@ TEST_SUITE("neutrino::video::draw") {
         CHECK(current.g == red.g);
         CHECK(current.b == red.b);
 
-        CHECK_DRAWS(neutrino::draw_point(10, 20));
-        CHECK_DRAWS(neutrino::draw_point(15, 25, sdlpp::colors::green));
-        CHECK_DRAWS(neutrino::draw_line(0, 0, 50, 50));
-        CHECK_DRAWS(neutrino::draw_line(10, 0, 10, 40, sdlpp::colors::blue));
-        CHECK_DRAWS(neutrino::draw_rect(10, 10, 40, 40));
-        CHECK_DRAWS(neutrino::draw_rect(5, 5, 25, 25, sdlpp::colors::white));
-        CHECK_DRAWS(neutrino::draw_rect_fill(15, 15, 30, 30));
-        CHECK_DRAWS(neutrino::draw_circle(50, 50, 10));
-        CHECK_DRAWS(neutrino::draw_circle_fill(50, 50, 10, sdlpp::colors::yellow));
-        CHECK_DRAWS(neutrino::draw_arrow(neutrino::point{0, 0}, neutrino::point{20, 20}));
-        CHECK_DRAWS(neutrino::draw_cross(neutrino::point{50, 50}, 5, sdlpp::colors::cyan));
-
-        auto sprite_surface = sdlpp::surface::create_rgb(4, 4, sdlpp::pixel_format_enum::RGBA8888);
-        REQUIRE(sprite_surface.has_value());
-        REQUIRE(sprite_surface->put_pixel(0, 0, sdlpp::colors::white).has_value());
-
-        const auto sprite = register_picture(*sprite_surface);
-
-        CHECK_DRAWS(neutrino::draw_sprite(neutrino::point{20, 20}, sprite));
-        CHECK_DRAWS(neutrino::draw_sprite(
-            neutrino::point{24, 20},
-            sprite,
-            {.flip = neutrino::flip_mode::horizontal | neutrino::flip_mode::vertical}));
-        CHECK_DRAWS(neutrino::draw_sprite(
-            neutrino::point{28, 20},
-            sprite,
-            {.flip = neutrino::flip_mode::diagonal}));
-        CHECK_DRAWS(neutrino::draw_sprite(
-            neutrino::point{32, 20},
-            sprite,
-            {.flip = neutrino::flip_mode::diagonal | neutrino::flip_mode::horizontal}));
-        CHECK_DRAWS(neutrino::draw_sprite(
-            neutrino::point{36, 20},
-            sprite,
-            {.flip = neutrino::flip_mode::diagonal | neutrino::flip_mode::vertical}));
-        CHECK_DRAWS(neutrino::draw_sprite(
-            neutrino::point{40, 20},
-            sprite,
-            {.flip = neutrino::flip_mode::diagonal | neutrino::flip_mode::horizontal | neutrino::flip_mode::vertical}));
-        CHECK_DRAWS(neutrino::draw_sprite(
-            neutrino::point{52, 20},
-            sprite,
-            {.scale = 2.0f}));
-        CHECK_DRAWS(neutrino::draw_sprite(
-            neutrino::point{60, 20},
-            sprite,
-            {.scale = 2.0f, .flip = neutrino::flip_mode::diagonal | neutrino::flip_mode::horizontal}));
+        // Each pair is drawn into fresh targets and compared pixel for pixel. Nothing is
+        // symmetric, so swapped x and y, or width and height, show; the forms given a colour get
+        // one other than the painter's red, so a colour that is not passed on shows too.
+        const auto same = [](const std::function <void()>& as_int, const std::function <void()>& as_render) {
+            const neutrino::image want = drawn(as_render);
+            CHECK(any_lit(want));
+            CHECK(same_frames(drawn(as_int), want));
+        };
+        same([] { neutrino::draw_point(10, 21); }, [] { neutrino::draw_point(render_pos{10, 21}); });
+        same([] { neutrino::draw_point(15, 26, sdlpp::colors::green); },
+             [] { neutrino::draw_point(render_pos{15, 26}, sdlpp::colors::green); });
+        same([] { neutrino::draw_line(3, 5, 50, 20); },
+             [] { neutrino::draw_line(render_pos{3, 5}, render_pos{50, 20}); });
+        same([] { neutrino::draw_line(10, 2, 12, 40, sdlpp::colors::blue); },
+             [] { neutrino::draw_line(render_pos{10, 2}, render_pos{12, 40}, sdlpp::colors::blue); });
+        // The rectangle forms take two corners, either way round.
+        same([] { neutrino::draw_rect(10, 12, 40, 30); }, [] { neutrino::draw_rect(render_rect{10, 12, 30, 18}); });
+        same([] { neutrino::draw_rect(45, 33, 5, 7, sdlpp::colors::white); },
+             [] { neutrino::draw_rect(render_rect{5, 7, 40, 26}, sdlpp::colors::white); });
+        same([] { neutrino::draw_rect_fill(15, 11, 45, 29); },
+             [] { neutrino::draw_rect_fill(render_rect{15, 11, 30, 18}); });
+        same([] { neutrino::draw_rect_fill(40, 50, 8, 3, sdlpp::colors::yellow); },
+             [] { neutrino::draw_rect_fill(render_rect{8, 3, 32, 47}, sdlpp::colors::yellow); });
+        same([] { neutrino::draw_circle(30, 22, 10); }, [] { neutrino::draw_circle(render_pos{30, 22}, 10.0f); });
+        same([] { neutrino::draw_circle(22, 35, 7, sdlpp::colors::cyan); },
+             [] { neutrino::draw_circle(render_pos{22, 35}, 7.0f, sdlpp::colors::cyan); });
+        same([] { neutrino::draw_circle_fill(35, 28, 9); },
+             [] { neutrino::draw_circle_fill(render_pos{35, 28}, 9.0f); });
+        same([] { neutrino::draw_circle_fill(25, 40, 12, sdlpp::colors::yellow); },
+             [] { neutrino::draw_circle_fill(render_pos{25, 40}, 12.0f, sdlpp::colors::yellow); });
+        same([] { neutrino::draw_arrow(neutrino::point{2, 5}, neutrino::point{40, 30}); },
+             [] { neutrino::draw_arrow(render_pos{2, 5}, render_pos{40, 30}); });
+        same([] { neutrino::draw_cross(neutrino::point{20, 30}, 7, sdlpp::colors::cyan); },
+             [] { neutrino::draw_cross(render_pos{20, 30}, 7.0f, sdlpp::colors::cyan); });
     }
 
-    TEST_CASE("flip_mode ^ toggles flags") {
-        using neutrino::flip_mode;
-        CHECK((flip_mode::horizontal ^ flip_mode::horizontal) == flip_mode::none);
-        CHECK((flip_mode::none ^ flip_mode::horizontal) == flip_mode::horizontal);
-        CHECK(((flip_mode::horizontal | flip_mode::diagonal) ^ flip_mode::horizontal) == flip_mode::diagonal);
-        auto flip = flip_mode::vertical;
-        flip ^= flip_mode::vertical | flip_mode::horizontal;
-        CHECK(flip == flip_mode::horizontal);
+    TEST_CASE("a sprite rotation that is not finite is refused") {
+        neutrino::test::test_application app("Sprite rotation refusal");
+        const auto sprite = white_square_sprite();
+        CHECK_THROWS_WITH(neutrino::draw_sprite(neutrino::point{20, 20}, sprite,
+                                                {.rotation_degrees = std::numeric_limits <float>::infinity()}),
+                          doctest::Contains("rotation must be finite"));
     }
 
-    TEST_CASE("sprite rotation renders through both draw paths") {
-        neutrino::test::test_application app("Sprite rotation test scaffolding");
-
-        auto surface = sdlpp::surface::create_rgb(4, 4, sdlpp::pixel_format_enum::RGBA8888);
-        REQUIRE(surface.has_value());
-        REQUIRE(surface->fill(sdlpp::colors::white).has_value());
-        const auto sprite = register_picture(*surface);
-        const neutrino::point at{20, 20};
-
-        using neutrino::flip_mode;
-
-        // Non-diagonal path (copy_ex): rotation alone, hex-120, and rotation + flip.
-        CHECK_DRAWS(neutrino::draw_sprite(at, sprite, {.rotation_degrees = 90.0f}));
-        CHECK_DRAWS(neutrino::draw_sprite(at, sprite, {.rotation_degrees = 120.0f}));
-        CHECK_DRAWS(neutrino::draw_sprite(
-            at, sprite, {.flip = flip_mode::horizontal, .rotation_degrees = 45.0f}));
-
-        // Diagonal path (render_geometry): rotation composed with a diagonal flip.
-        CHECK_DRAWS(neutrino::draw_sprite(
-            at, sprite, {.flip = flip_mode::diagonal, .rotation_degrees = 90.0f}));
-        CHECK_DRAWS(neutrino::draw_sprite(
-            at, sprite,
-            {.scale = 2.0f,
-             .flip = flip_mode::diagonal | flip_mode::horizontal,
-             .rotation_degrees = 120.0f}));
-
-        // Negative angle and a full turn are accepted.
-        CHECK_DRAWS(neutrino::draw_sprite(at, sprite, {.rotation_degrees = -90.0f}));
-        CHECK_DRAWS(neutrino::draw_sprite(at, sprite, {.rotation_degrees = 360.0f}));
-
-        // 0 degrees takes the no-rotation path (byte-identical: angle 0, no pivot).
-        CHECK_DRAWS(neutrino::draw_sprite(at, sprite, {.rotation_degrees = 0.0f}));
-
-        // A non-finite rotation is rejected.
-        CHECK_THROWS(neutrino::draw_sprite(
-            at, sprite, {.rotation_degrees = std::numeric_limits<float>::infinity()}));
-    }
     TEST_CASE("float rectangles reach SDL unrounded unless pixel_snap::logical") {
         neutrino::test::test_application app("Float draw test scaffolding");
         const neutrino::render_rect r{10.25f, 10.25f, 2.0f, 2.0f}; // physical [41, 49) at 4x

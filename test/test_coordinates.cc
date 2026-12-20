@@ -153,8 +153,6 @@ TEST_SUITE("neutrino coordinates") {
     TEST_CASE("render and window positions are not interchangeable") {
         static_assert(!std::is_convertible_v<window_pos, render_pos>);
         static_assert(!std::is_convertible_v<render_pos, window_pos>);
-        constexpr render_pos r{160.0f, 100.0f};
-        CHECK(r == render_pos{160.0f, 100.0f});
     }
 
     // Render space has world's algebra: a pivot is a place minus a rectangle's corner, a

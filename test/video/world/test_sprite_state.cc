@@ -8,7 +8,6 @@
 
 #include <chrono>
 #include <thread>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -32,18 +31,6 @@ TEST_SUITE("neutrino::video::sprite_state") {
             REQUIRE(surface->put_pixel(0, 0, sdlpp::colors::white).has_value());
             return neutrino::build_atlas(*surface);
         }
-    }
-
-    TEST_CASE("sprite_state_id supports invalid handles and unordered containers") {
-        const neutrino::sprite_state_id invalid;
-
-        CHECK_FALSE(invalid.valid());
-
-        std::unordered_set <neutrino::sprite_state_id> states;
-        states.insert(invalid);
-        states.insert(invalid);
-
-        CHECK(states.size() == 1);
     }
 
     TEST_CASE("invalid sprite resource unregisters are no-ops") {

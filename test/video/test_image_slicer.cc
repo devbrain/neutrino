@@ -297,16 +297,6 @@ TEST_SUITE("neutrino::video slice_grid") {
         CHECK(slice_grid(sheet, {.cell = {3, 3}, .count = 6}).entries.size() == 6);
     }
 
-    TEST_CASE("an indexed sheet gives indexed cells") {
-        const palette pal = ramp(32);
-        const image sheet = indexed_sheet(pal, {8, 4});
-        const image_bank bank = slice_grid(sheet, {.cell = {4, 4}});
-        REQUIRE(bank.entries.size() == 2);
-        CHECK(bank.entries[1].pixels.format() == pixel_format::INDEX8);
-        CHECK(bank.entries[1].pixels.color_key() == sheet.color_key());
-        CHECK(index_at(bank.entries[1].pixels, 1, 2) == index_of(5, 2));
-    }
-
     TEST_CASE("what does not fit fails") {
         const image sheet = rgba_sheet({8, 8});
         CHECK_THROWS_AS(static_cast <void>(slice_grid(sheet, {.cell = {0, 4}})), std::runtime_error);

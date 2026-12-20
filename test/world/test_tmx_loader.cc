@@ -140,6 +140,13 @@ TEST_CASE("tmx loader reads compressed tile data") {
 #if defined(NEUTRINO_TMX_ENABLE_ZSTD)
     REQUIRE(zstd_layer.cells.size() == 10000);
 #endif
+    // Known cells of the fixtures' 100x100 grid.
+    CHECK(gzip_layer.at(0, 0).gid == 35);
+    CHECK(gzip_layer.at(5, 0).gid == 33);
+    CHECK(gzip_layer.at(0, 1).gid == 17);
+    CHECK(gzip_layer.at(4, 1).gid == 46);
+    CHECK(gzip_layer.at(2, 4).gid == 31);
+    CHECK(gzip_layer.at(99, 99).gid == 0);
     CHECK(same_cells(zlib_layer.cells, gzip_layer.cells));
     CHECK(same_cells(json_gzip_layer.cells, gzip_layer.cells));
 #if defined(NEUTRINO_TMX_ENABLE_ZSTD)
@@ -1250,11 +1257,16 @@ TEST_CASE("tmx loader reads infinite maps and chunks") {
 }
 
 TEST_CASE("tmx loader reads image layers") {
-    for (const auto& file : {
-             "test-rs/tiled_image_layers.tmx",
-             "test-rs/js_tiled_image_layers.json"
+    struct fixture {
+        const char* file;
+        unsigned width;    // the JSON image layer declares no size
+        unsigned height;
+    };
+    for (const auto& f : {
+             fixture{"test-rs/tiled_image_layers.tmx", 448, 192},
+             fixture{"test-rs/js_tiled_image_layers.json", 0, 0}
          }) {
-        const auto world = load_world(file);
+        const auto world = load_world(f.file);
         REQUIRE(world.image_layers().size() == 2);
         CHECK(image_layer(world, 0).name == "Image Layer 1");
         CHECK(!image_layer(world, 0).image);
@@ -1262,12 +1274,8 @@ TEST_CASE("tmx loader reads image layers") {
         CHECK(second.name == "Image Layer 2");
         REQUIRE(second.image);
         CHECK(std::get <neutrino::image_from_disk>(second.image->source).source == "tilesheet.png");
-        if (second.image->width != 0) {
-            CHECK(second.image->width == 448);
-        }
-        if (second.image->height != 0) {
-            CHECK(second.image->height == 192);
-        }
+        CHECK(second.image->width == f.width);
+        CHECK(second.image->height == f.height);
     }
 }
 

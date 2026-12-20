@@ -77,6 +77,22 @@ TEST_SUITE("neutrino::audio") {
         neutrino::set_music_volume(0.7f);
         CHECK(neutrino::get_music_volume() == 0.7f);
 
+        // Out-of-range volumes are clamped to [0, 1].
+        neutrino::set_master_volume(-0.5f);
+        CHECK(neutrino::get_master_volume() == 0.0f);
+        neutrino::set_master_volume(1.5f);
+        CHECK(neutrino::get_master_volume() == 1.0f);
+
+        neutrino::set_sfx_volume(-0.5f);
+        CHECK(neutrino::get_sfx_volume() == 0.0f);
+        neutrino::set_sfx_volume(1.5f);
+        CHECK(neutrino::get_sfx_volume() == 1.0f);
+
+        neutrino::set_music_volume(-0.5f);
+        CHECK(neutrino::get_music_volume() == 0.0f);
+        neutrino::set_music_volume(1.5f);
+        CHECK(neutrino::get_music_volume() == 1.0f);
+
         // PC Speaker Stream
         auto speaker = neutrino::create_pc_speaker();
         CHECK(speaker.is_queue_empty());
@@ -107,7 +123,9 @@ TEST_SUITE("neutrino::audio") {
             auto sfx = neutrino::load_sfx(in);
             CHECK_FALSE(sfx.is_playing());
             sfx.play();
+            CHECK(sfx.is_playing());
             sfx.stop();
+            CHECK_FALSE(sfx.is_playing());
         }
 
         {

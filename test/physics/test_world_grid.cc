@@ -328,7 +328,8 @@ TEST_SUITE("world+grid: invariants & identity") {
 }
 
 TEST_SUITE("world+grid: grid<->BVH agreement (G4.5)") {
-    // Deterministic LCG so a pass is reproducible (no Math.random-style flakiness).
+    // Deterministic LCG so a pass is reproducible (no Math.random-style flakiness). Draws take its high
+    // bits: its low bits cycle with short periods (the low 3 bits repeat every 8 calls).
     struct rng {
         uint32_t s;
         uint32_t next() { s = s * 1664525u + 1013904223u; return s; }
@@ -352,7 +353,7 @@ TEST_SUITE("world+grid: grid<->BVH agreement (G4.5)") {
         entity_id_t eid = 1;
         int placed = 0, guard = 0;
         while (placed < n && guard++ < 1000) {
-            const uint32_t cx = r.next() % 8u, cy = r.next() % 8u;
+            const uint32_t cx = (r.next() >> 16) % 8u, cy = (r.next() >> 16) % 8u;
             const uint32_t cell = cy * 8u + cx;
             if (!used.insert(cell).second) continue;
             // 0.8 x 0.8 box centred in the 2x2 cell (origin 0,0): centre = (cx*2+1, cy*2+1)
@@ -362,6 +363,7 @@ TEST_SUITE("world+grid: grid<->BVH agreement (G4.5)") {
             sc.bodies.add(eid, static_body{shape_t{box}, {}, {}});
             ++eid; ++placed;
         }
+        REQUIRE(placed == n);
         return sc;
     }
 
@@ -374,7 +376,7 @@ TEST_SUITE("world+grid: grid<->BVH agreement (G4.5)") {
 
     TEST_CASE("raycast agrees between the grid and the BVH over random scenes/rays") {
         rng r{0xC0FFEEu};
-        int compared = 0, hits = 0;
+        int hits = 0;
         for (int trial = 0; trial < 300; ++trial) {
             scene sc = build(r, 10);
             for (int q = 0; q < 5; ++q) {
@@ -388,10 +390,8 @@ TEST_SUITE("world+grid: grid<->BVH agreement (G4.5)") {
                     CHECK(a->second == doctest::Approx(b->second).epsilon(0.001)); // same toi
                     ++hits;
                 }
-                ++compared;
             }
         }
-        CHECK(compared == 1500);
         CHECK(hits > 100); // sanity: the rays actually hit things often enough to be meaningful
     }
 
@@ -404,7 +404,7 @@ TEST_SUITE("world+grid: grid<->BVH agreement (G4.5)") {
 
     TEST_CASE("swept cast agrees between the grid and the BVH over random scenes/sweeps") {
         rng r{0x1234567u};
-        int compared = 0, hits = 0;
+        int hits = 0;
         for (int trial = 0; trial < 300; ++trial) {
             scene sc = build(r, 10);
             for (int q = 0; q < 5; ++q) {
@@ -419,10 +419,8 @@ TEST_SUITE("world+grid: grid<->BVH agreement (G4.5)") {
                     CHECK(a->second == doctest::Approx(b->second).epsilon(0.001));
                     ++hits;
                 }
-                ++compared;
             }
         }
-        CHECK(compared == 1500);
         CHECK(hits > 100);
     }
 }
@@ -433,7 +431,7 @@ TEST_SUITE("world+grid: triangle (solid slope) tiles") {
     static const triangle SLOPE{vec{4, 4}, vec{6, 4}, vec{4, 6}};
     static const segment  DIAG{vec{6, 4}, vec{4, 6}};
 
-    TEST_CASE("a triangle slope tile is hit by raycast / cast and reports its handle") {
+    TEST_CASE("a triangle slope tile is hit by raycast and reports its handle") {
         world w = grid_world();
         w.add(1, tile_body{shape_t{SLOPE}, {}, {}});
         const auto r = w.raycast(segment{vec{0, 4.5f}, vec{16, 4.5f}}); // ray crossing the slope

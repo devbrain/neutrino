@@ -79,7 +79,8 @@ TEST_SUITE("triangle: intersect_param (raycast)") {
     }
     TEST_CASE("brute-force: entry param matches the first densely-sampled inside point") {
         const vec rays[][2] = {
-            {{-1, 1}, {5, 1}}, {{2, -1}, {2, 5}}, {{-1, -1}, {3, 3}}, {{5, 0.5f}, {-1, 0.5f}},
+            {{2, -1}, {2, 5}}, {{-1, -1}, {3, 3}}, {{5, 0.5f}, {-1, 0.5f}},
+            {{6, 6}, {3, 3}}, // stops short of the hypotenuse: its line crosses T, the segment does not
         };
         for (const auto& r : rays) {
             const segment s{r[0], r[1]};
@@ -131,10 +132,7 @@ TEST_SUITE("triangle: swept_intersection (no leak from any side)") {
     }
 
     TEST_CASE("a mover fully inside with NONZERO velocity still reports toi 0 (not a future edge)") {
-        // box inside the triangle, moving toward the left leg: the penetration it starts in wins.
-        const auto h = swept_intersection(aabb{vec{1.0f, 1.0f}, vec{1.4f, 1.4f}}, vec{-4, 0}, T, vec{0, 0}, 1.0f);
-        REQUIRE(h.has_value());
-        CHECK(h->entry_time == doctest::Approx(0.0f));
+        // circle inside the triangle, moving toward the bottom leg: the penetration it starts in wins.
         const auto hc = swept_intersection(circle{vec{1.0f, 1.0f}, 0.3f}, vec{0, -4}, T, vec{0, 0}, 1.0f);
         REQUIRE(hc.has_value());
         CHECK(hc->entry_time == doctest::Approx(0.0f));

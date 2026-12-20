@@ -28,12 +28,6 @@ namespace {
     collider_id add_box(world& w, entity_id_t eid, const aabb& box) {
         return w.add(eid, static_body{shape_t{box}, {}, {}});
     }
-
-    collider_id add_sensor(world& w, entity_id_t eid, const aabb& box) {
-        material_props m;
-        m.response = response_mode::SENSOR;
-        return w.add(eid, static_body{shape_t{box}, m, {}});
-    }
 }
 
 TEST_SUITE("world: dedup_by_entity (entity-level collider grouping)") {
@@ -52,6 +46,14 @@ TEST_SUITE("world: dedup_by_entity (entity-level collider grouping)") {
         CHECK(ents[0].who == near7); // the NEAREST collider of entity 7 is the one kept
         CHECK(w.get_eid(ents[1].who) == 9u);
         CHECK(ents[0].toi < ents[1].toi); // still nearest-first
+
+        // Farthest-first input: entity 7's farther collider arrives first, so the nearer one must
+        // replace it, and the result must be re-sorted (entity 9 came in ahead of entity 7).
+        const std::vector<contact> reversed{raw[2], raw[1], raw[0]};
+        const auto from_reversed = w.dedup_by_entity(reversed);
+        REQUIRE(from_reversed.size() == 2);
+        CHECK(from_reversed[0].who == near7);
+        CHECK(w.get_eid(from_reversed[1].who) == 9u);
     }
 
     TEST_CASE("entities with distinct eids pass through unchanged") {
@@ -75,17 +77,6 @@ TEST_SUITE("world: dedup_by_entity (entity-level collider grouping)") {
         REQUIRE(ents.size() == 2);
         CHECK(w.get_eid(ents[0].who) == 4u); // nearest entity first
         CHECK(w.get_eid(ents[1].who) == 5u);
-    }
-
-    TEST_CASE("works on swept_triggers results (sensors sharing an eid)") {
-        world w = ed_world();
-        add_sensor(w, 3, aabb{vec{3, 0}, vec{3.2f, 4}}); // one trigger entity, two sensor colliders
-        add_sensor(w, 3, aabb{vec{6, 0}, vec{6.2f, 4}});
-
-        const auto ents = w.dedup_by_entity(
-            w.swept_triggers(moving_shape_t{aabb{vec{0, 1}, vec{1, 2}}}, vec{10, 0}));
-        REQUIRE(ents.size() == 1);
-        CHECK(w.get_eid(ents[0].who) == 3u);
     }
 
     TEST_CASE("empty in -> empty out") {

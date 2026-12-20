@@ -1,11 +1,9 @@
 //
 // Tests for image_bank_builder: pictures share the bank's format, palette and colour key;
-// positions and ids (sparse, repeated); mismatched pictures are rejected; an indexed bank builds
-// an indexed atlas.
+// positions and ids (sparse, repeated); mismatched pictures are rejected.
 //
 #include <doctest/doctest.h>
 
-#include "image_atlas_access.hh"
 #include <neutrino/video/atlas/image_atlas.hh>
 #include <neutrino/video/image/image_bank_builder.hh>
 
@@ -122,19 +120,5 @@ TEST_SUITE("neutrino::image_bank_builder") {
         // an RGBA bank takes only RGBA builders, checked at compile time
         static_assert(!std::is_invocable_v <decltype(&rgba_image_bank_builder::add), rgba_image_bank_builder&,
                                             indexed_image_builder&&, std::uint32_t>);
-    }
-
-    TEST_CASE("an indexed bank builds an indexed atlas") {
-        const palette pal = grey_ramp(17);
-        auto bank = indexed_image_bank_builder(pal, std::uint8_t{16});
-        bank.add(bank.next({8, 8}), 10);
-        bank.add(bank.next({4, 12}), 30);
-
-        const image_atlas a = build_atlas(std::move(bank).build());
-        REQUIRE(atlas_test::page_count(a) == 1);
-        CHECK(atlas_test::page(a, 0).format() == pixel_format::INDEX8);
-        CHECK(a.picture_count() == 2);
-        CHECK(a.find_by_id(30).value().picture_idx == 1);
-        CHECK(a.picture_size(1) == dim{4, 12});
     }
 }

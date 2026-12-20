@@ -279,24 +279,19 @@ TEST_SUITE("neutrino::video::draw_picture") {
             const image frame = drawn([&] { draw_picture(point{16, 16}, picture, {.rotation_degrees = 180.0f}); });
             check_placed(frame, {4, 4}, [](int x, int y) { return point{15 - x, 15 - y}; });
         }
-        SUBCASE("0 draws exactly as no rotation") {
-            const image none = drawn([&] { draw_picture(point{8, 8}, picture); });
-            const image zero = drawn([&] { draw_picture(point{8, 8}, picture, {.rotation_degrees = 0.0f}); });
-            CHECK(same_frames(none, zero));
-        }
     }
+
+    // The named anchors are fractions of the picture.
+    static_assert(anchor::top_left == anchor::fraction(0.0f, 0.0f));
+    static_assert(anchor::centre == anchor::fraction(0.5f, 0.5f));
+    static_assert(anchor::bottom_centre == anchor::fraction(0.5f, 1.0f));
+    static_assert(anchor::pixel(1.0f, 3.0f).units() == anchor::unit::pixel);
 
     TEST_CASE("the pivot holds the picture: on the point, and scale, rotation and flip work about it") {
         test::test_application app("draw_picture pivot");
         const atlas picture_atlas = make_picture();
         const atlas_address picture = picture_atlas.address(0);
 
-        SUBCASE("the named anchors are fractions of the picture") {
-            static_assert(anchor::top_left == anchor::fraction(0.0f, 0.0f));
-            static_assert(anchor::centre == anchor::fraction(0.5f, 0.5f));
-            static_assert(anchor::bottom_centre == anchor::fraction(0.5f, 1.0f));
-            static_assert(anchor::pixel(1.0f, 3.0f).units() == anchor::unit::pixel);
-        }
         SUBCASE("unset, it is the top-left") {
             const image unset = drawn([&] { draw_picture(point{8, 8}, picture, {.rotation_degrees = 30.0f}); });
             const image top_left = drawn([&] {
@@ -385,10 +380,16 @@ TEST_SUITE("neutrino::video::draw_picture") {
             {.flip = f::vertical},
             {.flip = f::horizontal | f::vertical},
             {.rotation_degrees = 90.0f},
+            {.rotation_degrees = -90.0f},
+            {.rotation_degrees = 360.0f},
             {.rotation_degrees = 33.0f},
             {.flip = f::horizontal, .rotation_degrees = 45.0f},
             {.flip = f::diagonal},
             {.flip = f::diagonal | f::horizontal},
+            {.flip = f::diagonal | f::vertical},
+            {.flip = f::diagonal | f::horizontal | f::vertical},
+            {.scale = 2.0f, .flip = f::diagonal | f::horizontal},
+            {.flip = f::diagonal, .rotation_degrees = 90.0f},
             {.scale = 2.0f, .flip = f::diagonal | f::vertical, .rotation_degrees = 120.0f},
         };
         for (std::size_t i = 0; i < cases.size(); ++i) {

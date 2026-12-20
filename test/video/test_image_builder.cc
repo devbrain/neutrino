@@ -25,6 +25,16 @@ namespace {
     }
 }
 
+// Palette and colour key exist only for indexed builders.
+static_assert(std::is_constructible_v <indexed_image_builder, dim>);
+static_assert(std::is_constructible_v <indexed_image_builder, dim, const palette&>);
+static_assert(std::is_constructible_v <indexed_image_builder, dim, const palette&, std::uint8_t>);
+static_assert(std::is_constructible_v <rgba_image_builder, dim>);
+static_assert(!std::is_constructible_v <rgba_image_builder, dim, const palette&>);
+static_assert(!std::is_constructible_v <rgba_image_builder, dim, std::optional <std::uint8_t>>);
+static_assert(std::is_same_v <indexed_image_builder::pixel_type, std::uint8_t>);
+static_assert(std::is_same_v <rgba_image_builder::pixel_type, color>);
+
 TEST_SUITE("neutrino::image_builder") {
     TEST_CASE("indexed set writes the index") {
         auto b = indexed_image_builder({4, 3}, grey_ramp(16));
@@ -45,12 +55,6 @@ TEST_SUITE("neutrino::image_builder") {
         const image img = std::move(b).build();
         const auto* px = static_cast <const std::uint8_t*>(img.get_pixels());
         CHECK(px[img.pitch() + 6] == 3);
-    }
-
-    TEST_CASE("row and set address the same pixel") {
-        auto b = indexed_image_builder({5, 5}, grey_ramp(8));
-        b.set(2, 4, std::uint8_t{7});
-        CHECK(b.row(4)[2] == 7);
     }
 
     TEST_CASE("indexed transparent index becomes the colour key") {
@@ -127,18 +131,5 @@ TEST_SUITE("neutrino::image_builder") {
         CHECK_THROWS_AS(b.set(4, 0, std::uint8_t{1}), std::runtime_error);
         CHECK_THROWS_AS(b.set(0, -1, std::uint8_t{1}), std::runtime_error);
         CHECK_THROWS_AS((void)b.row(4), std::runtime_error);
-    }
-
-    TEST_CASE("palette and colour key exist only for indexed builders") {
-        // Compile-time checks; the test case only gives them a name in the report.
-        static_assert(std::is_constructible_v <indexed_image_builder, dim>);
-        static_assert(std::is_constructible_v <indexed_image_builder, dim, const palette&>);
-        static_assert(std::is_constructible_v <indexed_image_builder, dim, const palette&, std::uint8_t>);
-        static_assert(std::is_constructible_v <rgba_image_builder, dim>);
-        static_assert(!std::is_constructible_v <rgba_image_builder, dim, const palette&>);
-        static_assert(!std::is_constructible_v <rgba_image_builder, dim, std::optional <std::uint8_t>>);
-        static_assert(std::is_same_v <indexed_image_builder::pixel_type, std::uint8_t>);
-        static_assert(std::is_same_v <rgba_image_builder::pixel_type, color>);
-        CHECK(true);
     }
 }

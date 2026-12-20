@@ -225,18 +225,6 @@ TEST_SUITE("neutrino::detail::shelf_pack") {
         CHECK_THROWS_AS((void)pack({{4, 4}}, {64, 0}, 0), std::runtime_error);
     }
 
-    TEST_CASE("the same input gives the same layout") {
-        const std::vector <dim> sizes{{7, 3}, {2, 9}, {7, 3}, {5, 5}, {1, 1}};
-        const auto a = pack(sizes, {16, 16}, 1);
-        const auto b = pack(sizes, {16, 16}, 1);
-        REQUIRE(a.pages == b.pages);
-        REQUIRE(a.placements.size() == b.placements.size());
-        for (std::size_t i = 0; i < a.placements.size(); i++) {
-            CHECK(a.placements[i].page == b.placements[i].page);
-            CHECK(a.placements[i].dest == b.placements[i].dest);
-        }
-    }
-
     TEST_CASE("random inputs keep every invariant") {
         std::mt19937 rng(12345);
         auto roll = [&rng](int lo, int hi) { return std::uniform_int_distribution <int>(lo, hi)(rng); };

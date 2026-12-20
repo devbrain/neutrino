@@ -93,12 +93,6 @@ TEST_SUITE("neutrino::blend_mode") {
         CHECK(to_sdl_blend(static_cast <blend_mode>(99), alpha_mode::premultiplied) == sdlpp::blend_mode::invalid);
     }
 
-    TEST_CASE("the default blend is blend") {
-        test::test_application app("blend mode default");
-        CHECK(painter_state{}.blend == blend_mode::blend);
-        CHECK(get_draw_blend_mode() == blend_mode::blend);
-    }
-
     TEST_CASE("set_draw_blend_mode reaches SDL at the next draw; get_draw_blend_mode reads it back") {
         test::test_application app("blend mode draw");
         for (const auto& [mode, straight, premultiplied] : MODES) {

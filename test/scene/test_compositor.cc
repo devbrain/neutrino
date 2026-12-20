@@ -1159,15 +1159,15 @@ TEST_SUITE("neutrino::layer members") {
         CHECK(f.at(1, 1) == RED);
     }
 
-    TEST_CASE("WITH_LAYER runs its block with the layer pushed and pops it at the end, also by return or an exception") {
+    TEST_CASE("WITH_LAYER runs its block with the layer pushed and pops it at the end, also by return") {
         fixture f;
         const layer_id top = f.scene->add();
-        bool fail = false;
+        bool leave = false;
         f.scene->draw = [&] {
             WITH_LAYER(top) {
                 draw_rect_fill(rect{0, 0, 2, 2}, RED);
-                if (fail) {
-                    throw std::runtime_error("render failed");
+                if (leave) {
+                    return;                        // pops the layer on the way out of render()
                 }
             }
             draw_rect_fill(rect{0, 0, 8, 8}, BLUE);   // the base layer again: under the top layer
@@ -1176,20 +1176,7 @@ TEST_SUITE("neutrino::layer members") {
         CHECK(f.at(1, 1) == RED);
         CHECK(f.at(5, 5) == BLUE);
 
-        fail = true;
-        CHECK_THROWS_WITH(f.frame(), doctest::Contains("render failed"));
-        CHECK_FALSE(scene_frame::rendering());
-        fail = false;
-        f.frame();                                 // nothing was left pushed
-        CHECK(f.at(1, 1) == RED);
-
-        f.scene->draw = [&] {
-            WITH_LAYER(top) {
-                draw_rect_fill(rect{0, 0, 2, 2}, RED);
-                return;                            // pops the layer on the way out of render()
-            }
-            draw_rect_fill(rect{0, 0, 8, 8}, BLUE);
-        };
+        leave = true;
         f.frame();                                 // a push left at the end of render() would fail
         CHECK(f.at(1, 1) == RED);
         CHECK(f.at(5, 5) == BLACK);

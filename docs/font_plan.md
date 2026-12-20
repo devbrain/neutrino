@@ -537,9 +537,8 @@ prove them.
        `bitmap_view::row(y)` with its bit order — a BIOS glyph is 8 calls);
      - the pixel-kind check (calling `put_index` on a coverage builder) is one predictable
        branch, then an ENFORCE.
-     FM1 measures it: building BIOS 8×16 and a synthetic 20 000-glyph font, reported in
-     the test log; if per-pixel cost shows up, the row forms are the answer, not a
-     different API.
+     FM1 measured it: building BIOS 8×16 and a synthetic 20 000-glyph font (the figures
+     below); if per-pixel cost shows up, the row forms are the answer, not a different API.
    - Tests: coordinates and crop (negative bearing, ink above and below the baseline,
      derived `bearing_x` / `y_offset`); non-ink writes ignored; overlap rules per kind;
      blank glyphs give an empty picture and picture *i* = glyph *i*; every coverage pixel
@@ -641,7 +640,8 @@ tests of item 2 waited for drawing (FM3) and came last, with the exit's FON face
   `transform`, without per-pixel bounds checks. Measured (release, 20 000 glyphs of 16×16):
   per-pixel `put` 34 ms, `put_mask` ~21 ms, `put_span` ~15 ms, packing 24–32 ms; BIOS 8×16
   conversion 4.4 ms, most of it the code point lookup. Debug build per pixel: 1652 ms before,
-  ~500 ms after. The timings are printed by the cost test cases.
+  ~500 ms after. The cost test cases that printed these timings were removed on 2026-12-20:
+  they checked only a glyph count, so they were benchmarks, not tests.
 - **Item 2, drawing tests (2026-12-07):** a full-coverage pixel reads the tint exactly (FM3's
   colour test, and here). At ×3 with `linear`, drawn on transparent black so that a pixel's
   alpha is the coverage the filter made, every edge pixel is the tint scaled by its coverage,
@@ -658,13 +658,12 @@ tests of item 2 waited for drawing (FM3) and came last, with the exit's FON face
 - **Tests:** `test/video/test_glyph_atlas.cc` (24 cases: crop, bearing and offset, pictures per
   kind, empty glyphs, entry ids, font properties, misuse, duplicate ids, all-empty font;
   `put_span` incl. coverage 0, span / put order, `put_mask` against per-pixel writes, clear
-  masks, indexed runs; three cost cases;
+  masks, indexed runs;
   `register_font` stores the atlas and properties, `unregister_font` removes both and
   tolerates repeats); `test/video/test_font.cc` (22 cases: lookup rules incl. the id → index rewrite; ABC spacing on a
   synthetic font; every BIOS font incl. ░, é, ☺ / U+0001 and no €; CP437 and proportional FON
   files found by detection, from `test/video/data/fonts/`; custom decoder registered and found;
-  explicit decoder; failures; every BIOS glyph pixel-exact against onyx; conversion cost; font
-  queries); `test/video/test_bitmask.cc` adds `row`; `test/video/test_text_layout.cc` (23 cases on a synthetic
+  explicit decoder; failures; every BIOS glyph pixel-exact against onyx; font queries); `test/video/test_bitmask.cc` adds `row`; `test/video/test_text_layout.cc` (23 cases on a synthetic
   monospace font: empty text, newlines, `\r\n`, tabs, letter and line spacing, scale, word
   wrap, long words, trailing spaces, alignment, fit, caret round trip, hit test, UTF-8,
   missing glyphs); the builder test adds advance rounding (6.4 → 410/64) and NaN.

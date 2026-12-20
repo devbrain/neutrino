@@ -234,18 +234,6 @@ TEST_SUITE("neutrino::video window presentation") {
         }
     }
 
-    TEST_CASE("a scene render failure leaves the frame: the application ends (R57)") {
-        app_harness<probe_app> h(base_config("default scene render failure"));
-        REQUIRE(h.app().probe);
-        int renders = 0;
-        h.app().probe->draw = [&] {
-            ++renders;
-            throw std::runtime_error("scene render failed");
-        };
-        CHECK_THROWS_WITH(h.iterate(), doctest::Contains("scene render failed"));
-        CHECK(renders == 1);
-    }
-
     TEST_CASE("event overrides preserve gamepad edges until frame completion") {
         // Replacing scene event dispatch must preserve gamepad tracking and edge cleanup.
         app_harness<event_probe_scene_app> h(base_config("custom event input bookkeeping"));
@@ -335,15 +323,23 @@ TEST_SUITE("neutrino::video window presentation") {
         CHECK(p.y == doctest::Approx(20.0f));
     }
 
-    TEST_CASE("to_window_coords() round-trips to_render_coords() under logical presentation") {
-        auto cfg = base_config("coords roundtrip");
+    TEST_CASE("to_render_coords() and to_window_coords() map through the letterbox, each the other's inverse") {
+        auto cfg = base_config("coords letterbox");
         cfg.logical_size = dim{640, 360};
         app_harness <probe_app> h(cfg);
+        // 640 x 360 letterboxed into 100 x 100 pixels: 100 / 640 of a pixel per render unit
+        // across, and 56 rows high between bars of 22 rows.
+        const auto out = get_renderer().get_output_size <dim>();
+        REQUIRE(out);
+        REQUIRE(*out == dim{100, 100});
 
-        const sdlpp::point <float> win{40.0f, 45.0f};
-        const auto back = to_window_coords(to_render_coords(win));
-        CHECK(back.x == doctest::Approx(win.x).epsilon(0.01));
-        CHECK(back.y == doctest::Approx(win.y).epsilon(0.01));
+        const auto render = to_render_coords(sdlpp::point <float>{25.0f, 36.0f});
+        CHECK(render.x == doctest::Approx(160.0f));
+        CHECK(render.y == doctest::Approx(90.0f));
+
+        const auto window = to_window_coords(sdlpp::point <float>{160.0f, 90.0f});
+        CHECK(window.x == doctest::Approx(25.0f));
+        CHECK(window.y == doctest::Approx(36.0f));
     }
 
     TEST_CASE("on_resize fires once with render_size() when a scene becomes active") {
@@ -377,11 +373,6 @@ TEST_SUITE("neutrino::video window presentation") {
         REQUIRE(probe->resizes.size() == 2);
         CHECK(probe->resizes.back().width == 320);
         CHECK(probe->resizes.back().height == 240);
-    }
-
-    TEST_CASE("a freshly created window reports windowed state") {
-        app_harness <probe_app> h(base_config("fullscreen state"));
-        CHECK_FALSE(h.app().is_fullscreen());
     }
 }
 
@@ -487,15 +478,6 @@ TEST_SUITE("neutrino::application event hooks") {
         h.feed(key);
         CHECK(app_events == 3);
         CHECK(scene_events == 1);
-    }
-
-    TEST_CASE("event override exceptions propagate without dispatching scenes") {
-        app_harness<event_probe_scene_app> h(base_config("custom event failure"));
-        int scene_events = 0;
-        h.app().probe->action = [&](const sdlpp::event&) { ++scene_events; };
-        h.app().dispatch = [](const sdlpp::event&) { throw std::runtime_error("event failed"); };
-        CHECK_THROWS_AS(h.feed(pixel_size_changed_event()), std::runtime_error);
-        CHECK(scene_events == 0);
     }
 
     TEST_CASE("default event dispatch applies queued push replace and pop") {

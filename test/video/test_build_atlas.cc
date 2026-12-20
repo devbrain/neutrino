@@ -302,12 +302,12 @@ TEST_SUITE("neutrino::build_atlas") {
         CHECK_FALSE(a.find_by_id(UINT32_MAX).has_value());
     }
 
-    TEST_CASE("find_by_id agrees with a linear search over sparse, unordered ids") {
+    TEST_CASE("find_by_id agrees with a linear search over sparse, unordered, repeated ids") {
         image_bank bank;
         std::uint32_t id = 1000;
         for (int i = 0; i < 200; i++) {
-            id = (id * 37 + 11) % 997; // scrambled, with repeats
-            bank.entries.push_back({solid_rgba({1, 1}, color{1, 1, 1, 255}), id});
+            id = (id * 37 + 11) % 97; // scrambled; 200 ids from 96 values, each one two or three times
+            bank.entries.push_back({solid_rgba({1, 1}, color{1, 1, 1, 255}), id * 7}); // sparse: 0, 7, 14, ...
         }
         const auto a = build_atlas(bank);
         for (std::uint32_t probe = 0; probe < 1000; probe++) {
@@ -389,18 +389,6 @@ TEST_SUITE("neutrino::build_atlas") {
         target = std::move(source);
         CHECK(target.id() == source_id);
         CHECK(target.address(0).atlas == source_id);
-    }
-
-    TEST_CASE("find_by_id returns the picture's address") {
-        image_bank bank;
-        bank.entries.push_back({solid_rgba({2, 2}, color{1, 1, 1, 255}), 4});
-        bank.entries.push_back({solid_rgba({5, 3}, color{1, 1, 1, 255}), 9});
-        const auto a = build_atlas(bank);
-        const auto r = a.find_by_id(9);
-        REQUIRE(r.has_value());
-        CHECK(r->atlas == a.id());
-        CHECK(r->picture_idx == 1);
-        CHECK(a.picture_size(r->picture_idx) == dim{5, 3});
     }
 
     TEST_CASE("atlas ids key unordered containers and print") {

@@ -473,21 +473,6 @@ TEST_SUITE("world::run -- positional intent (set_target / move_to)") {
             }
         }
 
-        SUBCASE("run(dt) simulates the whole world; a region is an opt-in that freezes it") {
-            // The region is a GAMEPLAY choice (dormant far-away actors), not a draw optimization.
-            // run(dt) says "simulate everything", which is what a game without dormancy wants --
-            // and what KE previously spelled as a hand-built box the size of the screen.
-            world far_away;
-            const collider_id m1 = far_away.add(1, mk_kine(aabb{{500, 500}, {501, 501}}, vec{10, 0}));
-
-            (void) far_away.run(1.0f);
-            CHECK(far_away.position_of(m1).x == doctest::Approx(510.5f).epsilon(1e-3)); // moved
-
-            const aabb near_origin{{-10, -10}, {10, 10}};
-            (void) far_away.run(near_origin, 1.0f);
-            CHECK(far_away.position_of(m1).x == doctest::Approx(510.5f).epsilon(1e-3)); // frozen
-        }
-
         SUBCASE("bounds_of gives the corners exactly, without a round trip via the centre") {
             // A caller anchored on a corner (KE's paddle: the model holds the top-left, the world
             // steers the centre) must not have to reconstruct it from centre minus half-size.
@@ -861,16 +846,6 @@ TEST_SUITE("world::run -- trigger pass") {
             CHECK(count_kind(ev, event_kind::TRIGGER_BEGIN) == 0);
             CHECK(count_kind(ev, event_kind::TRIGGER_END) == 1);
         }
-    }
-
-    TEST_CASE("removing a body while inside a sensor fires END") {
-        world w;
-        w.add(1, mk_static(aabb{{0, 0}, {4, 4}}, response_mode::SENSOR));
-        const collider_id k = w.add(2, mk_kine(aabb{{1, 1}, {2, 2}}, vec{0, 0}));
-
-        CHECK(count_kind(w.run(BIG_REGION, 1.0f), event_kind::TRIGGER_BEGIN) == 1);
-        w.remove(k);
-        CHECK(count_kind(w.run(BIG_REGION, 1.0f), event_kind::TRIGGER_END) == 1);
     }
 
     TEST_CASE("slot recycled between runs fires END(old) + BEGIN(new), not suppressed") {

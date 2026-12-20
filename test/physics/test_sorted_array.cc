@@ -181,7 +181,8 @@ TEST_SUITE("sorted_array: dynamic") {
         sorted_array<int> a;
         std::set<int> ref;
         std::uint32_t seed = 0xC0FFEEu;
-        auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return seed; };
+        // draws take the LCG's high bits: its low bits cycle with short periods (bit 0 alternates)
+        auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return seed >> 16; };
 
         for (int op = 0; op < 4000; ++op) {
             const int v = static_cast<int>(next() % 200u);
@@ -302,7 +303,8 @@ TEST_SUITE("sorted_array: fixed") {
         fixed_sorted_array<int, cap> a;
         std::set<int> ref;
         std::uint32_t seed = 0x1234u;
-        auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return seed; };
+        // draws take the LCG's high bits: its low bits cycle with short periods (bit 0 alternates)
+        auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return seed >> 16; };
 
         for (int op = 0; op < 5000; ++op) {
             const int v = static_cast<int>(next() % 50u);

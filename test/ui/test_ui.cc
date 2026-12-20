@@ -320,12 +320,14 @@ TEST_SUITE("neutrino::ui") {
         CHECK(s.ui_of(second).layer() != s.the_ui().layer());
         CHECK(s.ui_of(second).scale() == doctest::Approx(1.0f));
         CHECK(s.the_ui().scale() == doctest::Approx(2.0f));
-        CHECK_THROWS((void) s.ui_of(ui_id{}));
+        CHECK_THROWS_WITH((void) s.ui_of(ui_id{}), doctest::Contains("a UI id that names no UI"));
 
         ui_scene other;
-        CHECK_THROWS((void) s.ui_of(other.id()));
-        CHECK_THROWS((void) other.add_ui({.scale = 0.0f}));
-        CHECK_THROWS((void) other.add_ui({.scale = -1.0f}));
+        CHECK_THROWS_WITH((void) s.ui_of(other.id()), doctest::Contains("is not one of this scene's"));
+        CHECK_THROWS_WITH((void) other.add_ui({.scale = 0.0f}),
+                          doctest::Contains("a UI's scale must be finite and positive"));
+        CHECK_THROWS_WITH((void) other.add_ui({.scale = -1.0f}),
+                          doctest::Contains("a UI's scale must be finite and positive"));
     }
 
     TEST_CASE("the views are built once per frame; frame() exists only while one is open") {

@@ -9,15 +9,47 @@
 #include <neutrino/input/hotkey.hh>
 #include <neutrino/input/mouse_click.hh>
 #include <neutrino/input/gamepad_button.hh>
+#include <neutrino/scene/base_scene.hh>
 
+#include <SDL3/SDL.h>
+
+#include <chrono>
+#include <memory>
 #include <stdexcept>
+#include <thread>
 #include <type_traits>
+#include <utility>
+
+#include "scene/scenes_manager.hh"
+#include "services/service_locator.hh"
+#include "test_application.hh"
 
 using namespace neutrino;
 
 namespace {
     button_state down_edge() { return button_state{true, false, true}; }   // pressed this frame
     button_state up_edge() { return button_state{false, true, false}; }    // released this frame
+
+    // Counts, over the fixed steps it runs, the steps that saw Space and the left mouse button
+    // pressed and held.
+    class counting_scene final : public base_scene {
+        public:
+            void fixed_update(sim_duration, const input_snapshot& in) override {
+                ++steps;
+                key_pressed += in.pressed(key::space) ? 1 : 0;
+                key_held += in.held(key::space) ? 1 : 0;
+                mouse_pressed += in.pressed(mouse_button::left) ? 1 : 0;
+                mouse_held += in.held(mouse_button::left) ? 1 : 0;
+            }
+
+            void render() override {}
+
+            int steps = 0;
+            int key_pressed = 0;
+            int key_held = 0;
+            int mouse_pressed = 0;
+            int mouse_held = 0;
+    };
 } // namespace
 
 TEST_SUITE("neutrino::input input_snapshot") {
@@ -128,42 +160,36 @@ TEST_SUITE("neutrino::input input_snapshot") {
     }
 
     TEST_CASE("a press is observed exactly once across a multi-substep frame") {
-        input_snapshot in;
-        in.set_mouse(sdlpp::mouse_button::left, down_edge());
-        in.set_key(sdlpp::scancode::space, down_edge());
-        in.set_gamepad_connected(0, true);
-        in.set_gamepad_button(0, sdlpp::gamepad_button::south, down_edge());
+        application_config cfg;
+        cfg.title = "substeps";
+        cfg.width = 100;
+        cfg.height = 100;
+        cfg.flags = window_flags::hidden;
+        cfg.fixed.period = sim_duration{0.0001f};   // a frame of 1 ms or more runs max_substeps steps
+        test::test_application app(cfg);
+        auto scene = std::make_unique <counting_scene>();
+        const auto* counts = scene.get();
+        service_locator::instance().get_scenes_manager().push_scene_sync(std::move(scene));
 
-        const input_snapshot held_only = in.without_edges();
+        SDL_Event space_down{};
+        space_down.type = SDL_EVENT_KEY_DOWN;
+        space_down.key.scancode = SDL_SCANCODE_SPACE;
+        space_down.key.down = true;
+        app.feed(space_down);
+        SDL_Event left_down{};
+        left_down.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+        left_down.button.button = SDL_BUTTON_LEFT;
+        left_down.button.down = true;
+        app.feed(left_down);
+        // The frame's clock started when startup ended.
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        app.iterate();
 
-        const hotkey jump{sdlpp::scancode::space};
-        const gamepad_button gp_jump{sdlpp::gamepad_button::south};
-
-        int mouse_fired = 0;
-        int key_fired = 0;
-        int gp_fired = 0;
-        int key_held_seen = 0;
-
-        constexpr int substeps = 4;
-        for (int step = 0; step < substeps; ++step) {
-            const input_snapshot& s = (step == 0) ? in : held_only;
-            if (s.mouse(sdlpp::mouse_button::left).pressed) {
-                ++mouse_fired;
-            }
-            if (s.pressed(jump)) {
-                ++key_fired;
-            }
-            if (s.pressed(gp_jump)) {
-                ++gp_fired;
-            }
-            if (s.held(jump)) {
-                ++key_held_seen;
-            }
-        }
-        CHECK(mouse_fired == 1);
-        CHECK(key_fired == 1);
-        CHECK(gp_fired == 1);
-        CHECK(key_held_seen == substeps);
+        REQUIRE(counts->steps > 1);
+        CHECK(counts->key_pressed == 1);
+        CHECK(counts->mouse_pressed == 1);
+        CHECK(counts->key_held == counts->steps);
+        CHECK(counts->mouse_held == counts->steps);
     }
 
     TEST_CASE("a default snapshot reports nothing pressed and an off-screen pointer") {

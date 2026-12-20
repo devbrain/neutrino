@@ -145,18 +145,6 @@ TEST_SUITE("world: carriers (moving platforms / conveyors)") {
         CHECK(box_of(w, rider).center().x() == doctest::Approx(cx0)); // bbox lied; shape-aware says no
     }
 
-    TEST_CASE("a body that is not riding is not carried") {
-        world w = carrier_world();
-        w.add(1, carrier_body{moving_shape_t{aabb{vec{10, 8}, vec{16, 10}}}, {}, {}, vec{60, 0}, vec{0, 0}});
-        const collider_id other = w.add(2, kinematic_body{
-                                            moving_shape_t{aabb{vec{40, 40}, vec{41, 41}}}, {}, {}, vec{0, 0}});
-        const float ox0 = box_of(w, other).min.x();
-
-        (void)w.run(aabb{vec{0, 0}, vec{64, 64}}, DT);
-
-        CHECK(box_of(w, other).min.x() == doctest::Approx(ox0)); // untouched
-    }
-
     TEST_CASE("a rider carried into a wall stops, doesn't tunnel (blocked, not tunnelling)") {
         world w = carrier_world();
         w.add(1, carrier_body{moving_shape_t{aabb{vec{10, 8}, vec{16, 10}}}, {}, {}, vec{600, 0}, vec{0, 0}}); // dx=+10

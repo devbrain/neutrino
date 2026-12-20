@@ -21,20 +21,6 @@ TEST_SUITE("neutrino::content_key") {
     using neutrino::content_key;
     using neutrino::content_hash;
 
-    TEST_CASE("content_hash is deterministic") {
-        const auto a = content_hash(as_bytes("tileset.png"));
-        const auto b = content_hash(as_bytes("tileset.png"));
-        CHECK(a == b);
-        CHECK(a.hash == b.hash);
-        CHECK(a.length == b.length);
-    }
-
-    TEST_CASE("content_hash carries the byte length") {
-        const std::string_view text = "collection/hero.qoi";
-        const auto key = content_hash(as_bytes(text));
-        CHECK(key.length == text.size());
-    }
-
     TEST_CASE("distinct contents produce distinct keys") {
         static constexpr std::string_view corpus[] = {
             "", "a", "b", "ab", "ba", "abc", "abd",

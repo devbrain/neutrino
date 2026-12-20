@@ -251,7 +251,8 @@ TEST_SUITE("neutrino::detail::scene_frame") {
             CHECK(bound() == raw(s.target(hud)));
             pop_layer();
             CHECK(bound() == raw(s.target(s.base_layer())));
-            CHECK_THROWS(pop_layer());                            // the frame's own push is not popped
+            // The frame's own push is not popped.
+            CHECK_THROWS_WITH(pop_layer(), doctest::Contains("pop_layer with nothing pushed"));
             frame.finish();
         }
         CHECK(bound() == before);
@@ -265,8 +266,8 @@ TEST_SUITE("neutrino::detail::scene_frame") {
         stack_scene other;
         const layer_id theirs = other.layer(0);
         scene_frame frame(&mine);
-        CHECK_THROWS(push_layer(theirs));
-        CHECK_THROWS(push_layer(layer_id{}));
+        CHECK_THROWS_WITH(push_layer(theirs), doctest::Contains("is not one of this stack's"));
+        CHECK_THROWS_WITH(push_layer(layer_id{}), doctest::Contains("is not one of this stack's"));
         frame.finish();
     }
 

@@ -6,8 +6,6 @@
 
 #include <atomic>
 #include <chrono>
-#include <filesystem>
-#include <fstream>
 #include <memory>
 #include <optional>
 #include <sstream>
@@ -489,24 +487,5 @@ TEST_SUITE("neutrino::action_bindings") {
         CHECK_THROWS(action_bindings{{" a", a}});
         CHECK_THROWS(action_bindings{{"two\nlines", a}});
         CHECK_THROWS(action_bindings{{"x", a}, {"x", b}});
-    }
-
-    TEST_CASE("through a file") {
-        const auto path = std::filesystem::temp_directory_path() / "neutrino_test_action_bindings.txt";
-        action left{key::left};
-        const action_bindings b{{"left", left}};
-        {
-            std::ofstream out(path);
-            REQUIRE(out);
-            out << b;
-        }
-        left.rebind({key::a});
-        {
-            std::ifstream in(path);
-            REQUIRE(in);
-            in >> b;
-        }
-        std::filesystem::remove(path);
-        CHECK(left.bindings() == std::vector <binding>{key::left});
     }
 }

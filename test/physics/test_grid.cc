@@ -351,7 +351,7 @@ TEST_SUITE("grid: raycast (DDA)") {
         return s;
     }
 
-    TEST_CASE("visits every cell the ray crosses (no tunnelling) in near->far order") {
+    TEST_CASE("visits exactly the cells the ray crosses (no tunnelling, no extras) in near->far order") {
         const vec mn{0, 0}, mx{8, 8};
         const uint32_t W = 4, H = 4; // cell 2x2
         // rays chosen to avoid exact cell corners (where a point-sampler is an unreliable oracle).
@@ -379,6 +379,9 @@ TEST_SUITE("grid: raycast (DDA)") {
             const auto exp = sampled_cells(W, H, mn, mx, r[0], r[1]);
             for (const auto& c : exp) {
                 CHECK(got.count(c) == 1);            // every sampled cell was visited (no miss)
+            }
+            for (const auto& c : got) {
+                CHECK(exp.count(c) == 1);            // and only those (no cell off the ray)
             }
             CHECK_FALSE(got.empty());
         }

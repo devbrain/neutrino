@@ -58,7 +58,9 @@ TEST_SUITE("neutrino::window") {
         CHECK(size.height == 80);
     }
 
-    TEST_CASE("window_pixel_size is the drawable in pixels: window_size times the display's density") {
+    // The dummy driver's density is 1, so here the drawable is as large as the client area: this
+    // checks the size reported, not that pixels differ from window coordinates.
+    TEST_CASE("window_pixel_size is the drawable's size in pixels") {
         neutrino::test::test_application h(shown_window());
         const float density = SDL_GetWindowPixelDensity(neutrino::get_window().get());
         REQUIRE(density > 0.0f);

@@ -17,7 +17,6 @@
 #include "video/text/fonts_manager.hh"
 #include "video/text/glyph_atlas_access.hh"
 
-#include <chrono>
 #include <cstdint>
 #include <limits>
 #include <optional>
@@ -400,85 +399,5 @@ TEST_SUITE("neutrino::video font from a glyph atlas") {
         b.empty_glyph(' ');
         const font f = font::create(std::move(b).build());
         CHECK(require_texture_registry().picture_count(require_fonts_manager().get(f).atlas) == 1);
-    }
-}
-
-// Build cost of the glyph builder (font_plan.md FM1 item 2): timings go to the test log.
-TEST_SUITE("neutrino::glyph_atlas_builder cost") {
-    TEST_CASE("synthetic 20 000-glyph font, 16x16, one put per pixel") {
-        constexpr int glyphs = 20000;
-        const auto t0 = std::chrono::steady_clock::now();
-        alpha_builder b(metrics);
-        for (int g = 0; g < glyphs; g++) {
-            b.start_glyph(static_cast <std::uint32_t>(g), {.advance = 16});
-            for (int y = 0; y < 16; y++) {
-                for (int x = 0; x < 16; x++) {
-                    if (((x * 7 + y * 3 + g) & 3) != 0) {
-                        b.put(x, y - 12, 0xFF);
-                    }
-                }
-            }
-            b.end_glyph();
-        }
-        const auto t1 = std::chrono::steady_clock::now();
-        const auto atlas = std::move(b).build();
-        const auto t2 = std::chrono::steady_clock::now();
-        CHECK(atlas.glyph_count() == glyphs);
-        MESSAGE("20000 glyphs per pixel: glyphs ", std::chrono::duration <double, std::milli>(t1 - t0).count(),
-                " ms, pack ", std::chrono::duration <double, std::milli>(t2 - t1).count(), " ms");
-    }
-
-    TEST_CASE("synthetic 20 000-glyph font, 16x16, one put_mask per glyph") {
-        constexpr int glyphs = 20000;
-        // The same pixels as the per-pixel case; the pattern repeats every 4 glyphs.
-        std::vector <bitmask> masks;
-        for (int v = 0; v < 4; v++) {
-            bitmask& m = masks.emplace_back(16, 16);
-            for (int y = 0; y < 16; y++) {
-                for (int x = 0; x < 16; x++) {
-                    m.set(x, y, ((x * 7 + y * 3 + v) & 3) != 0);
-                }
-            }
-        }
-        const auto t0 = std::chrono::steady_clock::now();
-        alpha_builder b(metrics);
-        for (int g = 0; g < glyphs; g++) {
-            b.start_glyph(static_cast <std::uint32_t>(g), {.advance = 16});
-            b.put_mask(0, -12, masks[static_cast <std::size_t>(g & 3)], 0xFF);
-            b.end_glyph();
-        }
-        const auto t1 = std::chrono::steady_clock::now();
-        const auto atlas = std::move(b).build();
-        const auto t2 = std::chrono::steady_clock::now();
-        CHECK(atlas.glyph_count() == glyphs);
-        MESSAGE("20000 glyphs put_mask: glyphs ", std::chrono::duration <double, std::milli>(t1 - t0).count(),
-                " ms, pack ", std::chrono::duration <double, std::milli>(t2 - t1).count(), " ms");
-    }
-
-    TEST_CASE("synthetic 20 000-glyph font, 16x16, one put_span per row") {
-        constexpr int glyphs = 20000;
-        std::uint8_t rows[4][16][16]{};
-        for (int v = 0; v < 4; v++) {
-            for (int y = 0; y < 16; y++) {
-                for (int x = 0; x < 16; x++) {
-                    rows[v][y][x] = ((x * 7 + y * 3 + v) & 3) != 0 ? 0xFF : 0;
-                }
-            }
-        }
-        const auto t0 = std::chrono::steady_clock::now();
-        alpha_builder b(metrics);
-        for (int g = 0; g < glyphs; g++) {
-            b.start_glyph(static_cast <std::uint32_t>(g), {.advance = 16});
-            for (int y = 0; y < 16; y++) {
-                b.put_span(0, y - 12, rows[g & 3][y]);
-            }
-            b.end_glyph();
-        }
-        const auto t1 = std::chrono::steady_clock::now();
-        const auto atlas = std::move(b).build();
-        const auto t2 = std::chrono::steady_clock::now();
-        CHECK(atlas.glyph_count() == glyphs);
-        MESSAGE("20000 glyphs put_span: glyphs ", std::chrono::duration <double, std::milli>(t1 - t0).count(),
-                " ms, pack ", std::chrono::duration <double, std::milli>(t2 - t1).count(), " ms");
     }
 }

@@ -2,6 +2,10 @@
 
 #include <neutrino/video/world/world_renderer.hh>
 #include <neutrino/video/world/resource_cache.hh>
+#include <neutrino/video/color.hh>
+#include <neutrino/video/device.hh>
+#include <neutrino/video/image/image.hh>
+#include <neutrino/video/texture/texture.hh>
 
 #include "test_application.hh"
 #include "video/test_images.hh"
@@ -11,6 +15,8 @@
 #include <sdlpp/video/surface.hh>
 
 #include <chrono>
+#include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -68,6 +74,23 @@ namespace {
         };
         ts.tiles = {animated};
         return ts;
+    }
+
+    // animated_ts with tiles 0, 1 and 2 painted red, green and blue, so the colour an animated
+    // tile draws tells which tile it shows: 0 at first, 2 past 100ms, never the static tile 1.
+    world_tileset coloured_animated_ts() {
+        auto pixels = image::create_rgb(32, 32, pixel_format::RGBA8888);
+        REQUIRE(pixels.has_value());
+        REQUIRE(pixels->fill_rect(rect{0, 0, 16, 16}, colors::red).has_value());
+        REQUIRE(pixels->fill_rect(rect{16, 0, 16, 16}, colors::green).has_value());
+        REQUIRE(pixels->fill_rect(rect{0, 16, 16, 16}, colors::blue).has_value());
+        world_tileset ts = animated_ts();
+        ts.image->source = image_from_surface{std::make_shared <const image>(std::move(*pixels)), std::nullopt};
+        return ts;
+    }
+
+    bool same_rgb(const color& c, const color& expected) {
+        return c.r == expected.r && c.g == expected.g && c.b == expected.b;
     }
 
     sprites_manager& manager() {
@@ -459,14 +482,26 @@ TEST_SUITE("neutrino::video world draw") {
         neutrino::test::test_application app("world draw object animated");
         resource_cache cache;
 
-        world w = world_with(animated_ts(), tile_object_layer(2)); // gid 2 = animated local id 1
+        world w = world_with(coloured_animated_ts(), tile_object_layer(2)); // gid 2 = animated local id 1
         world_renderer r(w, cache);
 
-        manager().update(sprite_animation_duration{std::chrono::milliseconds{120}});
-        const draw_stats stats = r.draw(origin_camera(rect{0, 0, 64, 64}), rect{0, 0, 64, 64});
+        // The object covers (0,0)..(16,16) of a 64x64 target: the colour at its centre is its tile's.
+        auto target = texture::create(dim{64, 64}, texture_access::target);
+        REQUIRE(target.has_value());
+        const auto drawn_colour = [&] {
+            const auto bound = target->bind(colors::black);
+            const draw_stats stats = r.draw(origin_camera(rect{0, 0, 64, 64}), rect{0, 0, 64, 64});
+            CHECK(stats.drawn == 1);
+            CHECK(stats.failed == 0);
+            const image frame = get_renderer().read_pixels().value();
+            const auto px = frame.get_pixel(8, 8);
+            REQUIRE(px.has_value());
+            return *px;
+        };
 
-        CHECK(stats.drawn == 1);
-        CHECK(stats.failed == 0);
+        CHECK(same_rgb(drawn_colour(), colors::red));    // t=0: frame 0, tile 0
+        manager().update(sprite_animation_duration{std::chrono::milliseconds{120}});
+        CHECK(same_rgb(drawn_colour(), colors::blue));   // past 100ms: frame 1, tile 2
     }
 
     TEST_CASE("an image layer draws its picture once") {
