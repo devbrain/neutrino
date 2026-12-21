@@ -2668,6 +2668,8 @@ RM1 ──► RM2 ──► RM11
  │       │
  └────► RM6 ──► RM7 ──► RM8 (also needs RM3)
 
+RM9:  independent (atlases only; one item with the roadmap's P3.5 palette canvas since
+      2026-12-21; not started, render_model.md §14)
 RM10: independent (scene manager only)
 RM12: independent (the window leaves the public API)
 ```
@@ -3359,8 +3361,11 @@ atlas no producer; a reset ends them (none comes on Linux with OpenGL).
 
 ### RM7 — Text
 
-Planned in [`font_plan.md`](font_plan.md). `draw_text` draws through `painter.hh`, so it lands
-on the current layer once RM1 exists, with no change to the call.
+Planned in [`font_plan.md`](font_plan.md). `draw_text` is a painter draw call: it lands on
+the current layer, with no change to the call. *Status 2026-12-21:* built through FM5
+(font_plan.md §6: FM0–FM3 and FM4 step 1 built, FM5 closed); a device reset rebuilds glyph
+atlases since RM6 (`670d3a5`). The rest waits for a game that needs it: replacement in place
+(FM6 item 1), the growing atlas (FM4 step 2), kerning and the other Phase D items.
 
 ### RM8 — Nuklear
 

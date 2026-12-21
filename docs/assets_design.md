@@ -1,9 +1,10 @@
 # Assets — design draft
 
-Status: **draft, low priority** (written 2026-11-04). Nothing here is scheduled; the
-painter ([`render_model.md`](render_model.md)), fonts ([`font_plan.md`](font_plan.md))
-and sprites ([`sprite_layer_plan.md`](sprite_layer_plan.md)) come first. This document
-records the findings so that work on them does not paint the asset layer into a corner.
+Status: **draft, low priority** (written 2026-11-04, facts updated 2026-12-21). Nothing here
+is scheduled. The painter ([`render_model.md`](render_model.md)), fonts
+([`font_plan.md`](font_plan.md)) and sprites ([`sprite_layer_plan.md`](sprite_layer_plan.md)),
+which came first, are built. This document records the findings so that the asset layer is not
+painted into a corner.
 
 ---
 
@@ -62,8 +63,8 @@ The runtime resource manager:
 | Asset | Loader input | Cache / identity | Lifetime |
 |---|---|---|---|
 | image | `load_image(path)`, `load_image(span)`, `decode_image(span, decoder)` | — | caller |
-| atlas | `build_atlas` + internal `register_atlas` | atlas id (registry) | application (sprite plan D12) |
-| tileset (world) | TMX loader, filesystem paths | `resource_cache`: content-keyed, acquire / release, cold LRU budget | refcount + budget |
+| atlas | `atlas::create(build_atlas(bank))`, `load_picture(path)` → an `atlas` (R62, 2026-12-17; `register_atlas` is internal) | atlas id (registry) | RAII object (move-only, as a font) |
+| tileset (world) | TMX loader, filesystem paths | `resource_cache`: content-keyed, acquire / release, cold LRU budget; whether it stays is RM11's | refcount + budget |
 | sound effect | `load_sfx(std::string)`, `load_sfx(std::istream&)` | — | RAII object |
 | music | `load_music(std::string)`, `load_music(std::istream&)`, `play_music(path)` | — | RAII object, streamed |
 | font | `font::create(bytes [, decoder], face, font_options)`, `font::create(bios_font)`, `font::create(glyph_atlas&&, glyph_mapping)`; `font::at_size` (`font_plan.md` P12) | a `font` object, registered in the application's font registry, giving the `font_id` the drawing calls take; no content key; the sizes of a scalable face share it | RAII object (move-only, as a texture); a scalable face is freed with its last size |
@@ -167,15 +168,15 @@ neutrino provides the probing machinery, the game provides the signatures.
 - `load<T>(vpath)` over the existing decoders; one registration scheme for image,
   image bank, font, audio and map decoders.
 - **One copy per key**: a generic cache keyed by virtual path or by the game's name
-  (`atlas_cache` in the sprite plan, D13, is one instance). `resource_cache` (tilesets)
+  (the 2026-11 sprite plan's `atlas_cache`, never built, was one). `resource_cache` (tilesets)
   shows the acquire / release / budget shape already in the tree.
 - Identity stays id-based where it already is (atlas ids never reused, value handles):
   that gives referential integrity without fix-up tables.
 
 ### 5.5 Lifetime: scopes and groups
 
-Gregory's global / level / cinematic / streamed split matches what is already decided:
-atlases application-lifetime by default, *group release* later (`render_model.md` §8.2).
+Gregory's global / level / cinematic / streamed split matches what is already decided: an
+atlas lives as long as its owner (R62), *group release* later (`render_model.md` §8.2).
 An **asset group** — a manifest of what a level or scene needs — is the natural unit for
 that release and gives a loading screen something to count.
 
@@ -183,7 +184,10 @@ that release and gives a loading screen something to count.
 
 Synchronous on the main thread today. Minimum: "load this group with progress behind a
 loading scene" — file reads through `SDL_AsyncIO` or worker threads, decoding on workers,
-GPU upload on the main thread. Requires a thread-safe VFS (§4.2).
+GPU upload on the main thread. Requires a thread-safe VFS (§4.2). Separate "load" and
+"upload" lifecycle hooks were looked at on 2026-12-20 and left alone by the user: the
+resource types upload themselves (`atlas::create`, `font::create`), so background loading
+comes as this API (AS6), not as hooks.
 
 ### 5.7 Development conveniences
 
@@ -240,8 +244,8 @@ without game code.
 
 ## 8. Relation to the other plans
 
-- **Sprites** (D12, D13): atlases application-lifetime; `atlas_cache` is the first cache
-  of §5.4; reload = replacement in place.
+- **Sprites** (R62, RM2, built 2026-12-19): an atlas is an owner, as a font is; a cache of
+  atlases (§5.4) and reload (replacement in place) are not built.
 - **Painter** (§8): replacement in place, group release, device reset — the GPU side of
   lifetime; asset groups (§5.5) decide *when* a group is released.
 - **Fonts** (FM4): `font::create(bytes, …)` takes the byte source of §5.1 once it exists;

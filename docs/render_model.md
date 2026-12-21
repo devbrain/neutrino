@@ -1509,7 +1509,7 @@ rect draw_text(const rect& box, std::string_view, const font&, const text_params
 | painter state | colour and blend are global SDL_Renderer state, the line style global state of sdlpp's renderer wrapper; no clip rect in `painter.hh`; `blend_mode` has only the presets | `painter_state` per painter with clip (R25); `push_state` (R24); `custom_blend` (R26) |
 | atlas lifetime | `register_atlas` / `unregister_atlas` public; CPU pages dropped after upload | internal registration; keep CPU pages (§8) |
 | device reset | — (no handler for the three render events) | re-upload, redraw flags, notify owners (§8.3) |
-| palette animation | `atlas_texture_format::indexed8`; pages uploaded through `SDL_CreateTextureFromSurface`, which bakes the palette in; `vga_canvas` looks colours up on the CPU | INDEX8 page textures with a live, shared palette; a palette handle (§6.2, RM9) |
+| palette animation | `atlas_texture_format::indexed8`; pages uploaded through `SDL_CreateTextureFromSurface`, which bakes the palette in; `vga_canvas` looks colours up on the CPU | INDEX8 page textures with a live, shared palette; a palette handle (§6.2, RM9; one item with the roadmap's P3.5 palette canvas since 2026-12-21) |
 | text | `font_id` registry, glyph atlases, `glyph_mapping`, layout (`font_plan.md` FM1–FM2); `draw_text`, `render_text`, `text_mask` (FM3, 2026-12-06), used by KE, the drawing tutorials and the demoscene; TrueType / OpenType and vector fonts at any size (FM4 step 1, 2026-12-06) | atlas growth (FM4 step 2); device reset and replacement (FM6) |
 
 ## 11. Decisions
@@ -3056,11 +3056,14 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   review fixes 2026-12-08).
 - **RM7 — Text.** Planned in its own document, [`font_plan.md`](font_plan.md) (phases A–D,
   milestones FM0–FM7). Drawing stays immediate, so decision P2 there holds: FM3's
-  `draw_text` draws through `painter.hh` now and lands on the current layer once RM1 exists,
-  with no change to the call. Its original exit criteria: KE's BIOS text, a brix-style
+  `draw_text` is a painter draw call and lands on the current layer, with no change to the
+  call. Its original exit criteria: KE's BIOS text, a brix-style
   baked-colour font, an indexed-colour glyph-bank font with per-glyph Y offsets
   (Westwood-style, test data) and a TTF label draw through the painter; a forced device
   reset and a forced font replacement keep all of them; no game includes `onyx_font/…`.
+  *Status 2026-12-21:* built through FM5 (font_plan.md §6); a device reset rebuilds glyph
+  atlases (RM6, `670d3a5`); replacement in place (FM6 item 1) and the Phase D items wait for
+  a game that needs them.
 - **RM8 — Nuklear as a producer.** A Nuklear backend that draws `nk_convert`
   output as geometry with atlas addresses (glyph atlases included), and an engine
   `nk_user_font` over `font`. Exit: a warlords-style UI panel on its own layer over the
@@ -3085,7 +3088,9 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   `vga_canvas` on an INDEX8 streaming texture. Tests on the software renderer: one picture
   drawn before and after a palette change shows both colours; the transparent index shows
   what is below; a texture sharing the palette changes with it. Exit: a colour-cycling
-  demo (water, lava) and `vga_canvas` without the CPU lookup.
+  demo (water, lava) and `vga_canvas` without the CPU lookup. *Merged 2026-12-21* by the
+  user with the roadmap's P3.5 (`palette_canvas`, `neutrino_ergonomics_roadmap.md` §3.5) into
+  one item; open: CPU lookup at upload (P3.5) or INDEX8 on the GPU (this entry). Not started.
 - **RM10 — The pinned scene.** `pin_scene` / `unpin_scene` and the slot in
   `scenes_manager`; pausing by change of state (of the stack and the slot; flags are fixed,
   R55); `passes_input`; resize notices to the pinned scene (§5.7). *Status 2026-11-14:* done —

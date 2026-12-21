@@ -1,7 +1,9 @@
 # Fonts — implementation plan
 
-Status: **in progress** — FM0 and FM1 done, FM2, FM3 and FM4 step 1 built, FM5 closed
-(written 2026-11-04, expanded 2026-11-05, updated 2026-12-07).
+Status: **built through FM5** — FM0 and FM1 done, FM2, FM3 and FM4 step 1 built, FM5 closed,
+FM6's device-reset half taken over by RM6, FM7's Nuklear part done by painter RM8; the rest
+waits for a game that needs it (written 2026-11-04, expanded 2026-11-05, updated
+2026-12-21).
 
 This document is self-contained: it states the goal, the vocabulary, every decision that
 shapes the work, the target API and the order of the work. The *reasoning* behind the
@@ -48,26 +50,26 @@ In scope: loading fonts (standard containers, built-in BIOS fonts, game-specific
 formats), measuring and wrapping text, drawing it to the screen, rasterising it into CPU
 images, and keeping glyph atlases alive across device resets and asset switches.
 
-Out of scope here: the Nuklear binding (postponed, §5 Phase D), kerning, painting vector
-glyphs as line geometry, rich text (mixed fonts / colours inside one string),
-right-to-left and complex scripts, and `printf`-style formatting (callers use
+Out of scope here: the Nuklear binding (done by painter RM8, 2026-12-11; FM7), kerning,
+painting vector glyphs as line geometry, rich text (mixed fonts / colours inside one
+string), right-to-left and complex scripts, and `printf`-style formatting (callers use
 `std::format`).
 
 ### 1.2 What exists today
 
 | Piece | State |
 |---|---|
-| neutrino | links `neutrino::onyx_font`; `glyph_atlas` and `glyph_atlas_builder`; a `font`, made by `font::create` and converting to the `font_id` that drawing, layout and the UI take (P12, 2026-12-16; until then `register_font` / `unregister_font` gave the `font_id`); onyx bitmap fonts through decoders and `font::create(bios_font)`, layout queries in `text_layout.hh` (FM1, built 2026-11-08/09, done 2026-12-07); `glyph_mapping` and `font::create(glyph_atlas&&, glyph_mapping)` (FM2, 2026-11-09); `draw_text`, `render_text` and `text_mask` (FM3, 2026-12-06); TrueType / OpenType and vector fonts at any size, `f.at_size(px)` (FM4 step 1, 2026-12-06, as `font_at_size`). Not yet: atlas growth (FM4 step 2), rebuild after a device reset (FM6) |
+| neutrino | links `neutrino::onyx_font`; `glyph_atlas` and `glyph_atlas_builder`; a `font`, made by `font::create` and converting to the `font_id` that drawing, layout and the UI take (P12, 2026-12-16; until then `register_font` / `unregister_font` gave the `font_id`); onyx bitmap fonts through decoders and `font::create(bios_font)`, layout queries in `text_layout.hh` (FM1, built 2026-11-08/09, done 2026-12-07); `glyph_mapping` and `font::create(glyph_atlas&&, glyph_mapping)` (FM2, 2026-11-09); `draw_text`, `render_text` and `text_mask` (FM3, 2026-12-06); TrueType / OpenType and vector fonts at any size, `f.at_size(px)` (FM4 step 1, 2026-12-06, as `font_at_size`). A device reset rebuilds glyph atlases (FM6 item 2, taken over by RM6: `670d3a5`). Not yet: atlas growth (FM4 step 2), replacement in place (FM6 item 1) |
 | onyx_font | `bitmap_font` (glyphs of 1, 2, 4 or 8 bits with one transparent value; `char32_t` glyph codes in a `charset` — CP437 for BIOS — over a range or a code map, `get_codes()`; ABC spacing; since 2026-12-06), `vector_font` (BGI, Microsoft vector), `ttf_font` (behind `NEUTRINO_ONYX_FONT_LOADER_TTF`, needs FreeType), `font_factory` (`analyze`, `load_bitmap` / `load_vector` / `load_ttf`, `load_all_*`), `font_registry` (decoder plugins: Windows FNT / FON, GEM, BGI and, since 2026-12-06/07, 27 game font formats, onyx's `docs/game_fonts.md`), `font_source` (one source over every kind), `glyph_cache<Surface>` (rasterises and packs glyphs on demand), `text_renderer` (draw / aligned / wrapped / measure; word wrap since 2026-12-06), `bios_font_8x8/14/16` |
-| atlases | `image_atlas`, `build_atlas`, `register_atlas`, `atlas_address` (P3.6, P3.7 M0) — static only: no pictures can be added after registration |
-| drawing | immediate quads from atlas pictures (`painter/draw_picture.cc`); the painter ([P3.8], `render_model.md`) is designed, not built |
+| atlases | `image_atlas`, `build_atlas`, `atlas_address`; an `atlas`, made by `atlas::create`, owns its pages (R62, 2026-12-17; `register_atlas` is internal) — static only: no pictures can be added after it is made |
+| drawing | immediate quads from atlas pictures (`painter/draw_picture.cc`), on the painter's current layer (painter RM1, built) |
 
 Prerequisites from other plans that are **not** in the tree yet:
 
 - `image_bank_decoder` and `with_palette` — card [P3.6b];
 - per-atlas filter mode and atlas growth after registration — built here (FM0; growth in FM4 step 2, P8);
-- the painter (RM1), replacement in place (`render_model.md` §8.2) and device-reset
-  handling (RM6, built 2026-12-07) — card [P3.8].
+- replacement in place (`render_model.md` §8.2). The painter (RM1) and device-reset
+  handling (RM6, 2026-12-07) are built.
 
 ## 2. Vocabulary
 
@@ -974,7 +976,8 @@ Exit: RM7's original exit criteria (`render_model.md` §14) are met.
 
 Each item waits for a game that needs it.
 
-- **FM7 — Nuklear** (postponed, painter RM8): an engine `nk_user_font` over `font`
+- **FM7 — Nuklear** (done by painter RM8, 2026-12-11: `src/neutrino/ui/ui_fonts.cc` gives
+  Nuklear a `nk_user_font` whose width is `measure`): an engine `nk_user_font` over `font`
   (width = `measure`, glyph query = the glyph table) and Nuklear as a geometry producer.
   *Amended 2026-12-09 by render_model.md R59:* the backend draws Nuklear's text commands with
   `draw_text`, so the `nk_user_font` needs only width = `measure`, and no glyph query.

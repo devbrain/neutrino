@@ -258,7 +258,7 @@ flowchart TD
 **Goal**: Connect graphics, physics, and screen management into a cohesive ecosystem.
 
 #### 3.1 First-Class Screen & Canvas Operations
-* Add global screen operations to `draw.hh` / `globals.hh`:
+* Proposed: global screen operations in `draw.hh` / `globals.hh`:
   ```cpp
   /// @brief Clear the active render target / screen with color (defaults to black).
   void clear(const color& c = colors::black);
@@ -266,7 +266,11 @@ flowchart TD
   /// @brief Clear the screen with a specific background color and reset the viewport.
   void clear_screen(const color& c);
   ```
-* Automatically works whether rendering to the window, an offscreen `render_texture`, or a `simplex::application` canvas.
+* Meant to work whether rendering to the window, an offscreen `render_texture`, or a `simplex::application` canvas.
+* **Status** (2026-12-21):
+  * `clear()` exists, with no colour: `<neutrino/video/painter/layer_ops.hh>`. It clears the current layer to its clear colour (transparent, or opaque white for a `mod` layer), or the scene's picture in a scene without layers (`painter.md` §2.5).
+  * `clear_screen` is dropped: the engine owns and clears the back buffer, and painter calls draw only into a scene being rendered (`render_model.md` R48). `render_texture` is gone too (P3.4).
+  * Left: `clear(const color&)`, an overload of `clear()`. `tutorials/simplex/01_stars/starfield.cc` clears with `draw_rect_fill` today; olcPixelGameEngine's `Clear` is the same call (`NEUTRINO_SIMPLEX_DESIGN.md` lists `clear(color)`).
 
 #### 3.2 Physics Debug Rendering
 * **Location**: `<neutrino/physics/debug_draw.hh>`.
@@ -290,6 +294,7 @@ flowchart TD
 #### 3.3 Authoring Colliders on Visual Sprites
 * Let a sprite's frames declare hitboxes, relative to the picture's pivot.
 * Expose them so games can configure physics bodies from sprite data.
+* **Superseded** (2026-12-21): the `sprite_def` / `sprite_def_builder` this targeted were deleted in RM2 step 6 (06ba246). An atlas entry carries pixels and the game's id only; hit boxes are the game's side tables keyed by id, and a game that wants pixel-perfect collision keeps its own masks (`images_atlases_sprites.md` §3.2, §3.3). The engine part left is `make_bitmask(image, rect)` (P3.6b).
 
 #### 3.4 First-Class Textures (`neutrino::texture`)
 * **Problem**: neutrino has no first-class texture. Textures exist only as hidden sprite-atlas storage (`texture_registry`) or as `render_texture` (target-only, `compose()` + `blit()` only). Everything else falls to raw SDL and loses what `draw.hh` adds (`pixel_snap`, `DRAW_CHECK` / `draw_failure_count()`, render-space types). brix (planned port) uses five texture patterns, none expressible today: static image textures drawn by sub-rect with flip (backdrops, wallpapers, tileset and font atlases), a render target bound across begin/end and then used as a source, screen read-back into a texture, palette framebuffers streamed every frame, and textured quads (`SDL_RenderGeometry`) for rotation effects.
@@ -355,6 +360,7 @@ flowchart TD
 * **Why in the engine**: brix's `libs/gfx` (static/dynamic framebuffers: 8-bit indexed buffer, 256-colour palette, fades, blur) and the demoscene `vga_canvas` (indexed buffer, 6-bit DAC palette, palette cycling) are two independent copies of the same machine.
 * **Shape**: an indexed `std::vector<std::uint8_t>` buffer plus a 256-entry `color` palette, uploaded through a streaming `texture` once per frame (palette lookup on upload), drawn with `draw_texture`. Palette ops: `set_color`, 6-bit DAC helpers, `cycle(start, count, step)`, `fade_in/out(step, steps)`. Pixel ops: `put_pixel`, `get_pixel`, h/v lines, `clear`, `fill`, raw `pixels()` span; effect helpers (brix's blur) come over with the port.
 * **Builds on** P3.4 (`texture_access::streaming`). Migrates `demos/demoscene/vga_canvas` first, then brix `libs/gfx`.
+* **Merged with painter RM9** (palette animation, `render_model.md` §14) into one item by the user on 2026-12-21. Open: this card looks colours up on the CPU at upload; RM9 plans INDEX8 textures with a live, shared palette on the GPU. `vga_canvas` already draws through a streaming `texture` (P3.4) and spells no sdlpp.
 
 #### 3.6 Custom Image Formats and Atlases (decoders, image banks, palettes)
 * **Why**: retro games ship their own image formats, and every port so far parses them ad hoc. KE's `.bob` decoder takes an onyx output surface and does its own shelf packing, so both call sites need `sdlpp::image::sdl_surface_adapter`; brix (`~/proj/ares/brix`, `resources/classic_loader.cc`) hand-rolls its formats on raw `SDL_Surface`s; Crystal Caves / Secret Agent (`~/games/cc/cc1/native/modern`, `formats/prographx.*`) decode EGA planes with a mask plane by hand. The recurring needs:
@@ -489,7 +495,10 @@ flowchart TD
 **Goal**: Remove unnecessary ceremony and migrate all tutorials, games, and tests.
 
 #### 4.1 Streamlining `base_scene`
-* Provide default implementations for pure virtual stubs:
+* **Done** (2026-12-21 review), by other means than sketched below:
+  * The scene calls are free functions, as the application is one per program: `push_scene`, `pop_scene`, `replace_scene` (each also with a `transition`), `pin_scene` and `unpin_scene` in `<neutrino/scene/scene_stack.hh>`; `render_size()` in `<neutrino/video/device.hh>`; a scene also gets `on_resize(dim)`.
+  * The stubs are P1.4: `handle_event(const event&)` and `on_enter` / `on_exit` / `on_pause` / `on_resume` have defaults; `is_opaque()` became `flags()`, returning `scene_flags` (`hides_below`, `pauses_below`, `passes_input`; `base_scene.hh`). Only `fixed_update` and `render` stay pure.
+* Proposed: default implementations for pure virtual stubs:
   ```cpp
   class base_scene {
   public:
@@ -504,7 +513,7 @@ flowchart TD
       [[nodiscard]] virtual bool is_opaque() const { return true; } // Default: opaque
   };
   ```
-* Provide scene-level convenience methods:
+* Proposed: scene-level convenience methods:
   ```cpp
   void pop_this_scene();
   void push_next_scene(std::unique_ptr<base_scene> scene);
@@ -512,6 +521,7 @@ flowchart TD
   ```
 
 #### 4.2 Migration of Tutorials and Games
+Trello splits this into P4.2 (tutorials) and P4.3 (games and demos). *Status 2026-12-21:* every tutorial is on the current API; what is left is tutorial 01's headers (precise or the umbrella, undecided) and the starfield's fixes (P4.2), and in the games KE's palette and `ke_collage` SDL spellings, Luxor's `pixel_format` masks and the demoscene's `vga_canvas` (P4.3).
 1. Update `tutorials/01_window_and_scene`:
    * Replace 7 `#include`s with `#include <neutrino/neutrino.hh>`.
    * Replace `SDLPP_MAIN` with `NEUTRINO_MAIN`.
@@ -539,14 +549,15 @@ flowchart TD
 | **P2.1** | Float render-space drawing: float `render_pos` overloads, int overloads forward to float, optional `pixel_snap` policy | **M+** (1-2 days) | `include/neutrino/video/draw.hh`, `src/neutrino/video/draw.cc`, presentation config | No for source (overloads); output changes for sprites with a fractional `scale` (size/origin no longer rounded) |
 | **P2.2** | Camera-aware world drawing (`set_camera`; `draw_sprite` / `draw_picture` at a `world_pos`) | **S** (½ day) | `video/painter/camera.hh`, `painter_state.hh`, `draw_sprite.hh`, `draw_picture.hh` | Yes: `camera` is in `video/painter/camera.hh`, its `target` a `world_pos` |
 | **P2.3** | Physics boundary helpers (`to_vec`, `to_aabb`) | **S** (2 hrs) | `include/neutrino/physics/geometry/types.hh` | No (additive) |
-| **P3.1** | Screen clear functions (`neutrino::clear`) | **S** (2 hrs) | `include/neutrino/video/draw.hh`, `globals.hh` | No (additive) |
+| **P3.1** | `clear()` (done); `clear(const color&)` left; `clear_screen` dropped (§3.1) | **S** (2 hrs) | `include/neutrino/video/painter/layer_ops.hh` | No (additive) |
 | **P3.2** | Physics debug renderer | **M** (2 days) | `include/neutrino/physics/debug_draw.hh`, `src/...` | No (additive) |
-| **P3.3** | Sprite hitbox integration | **M** (2 days) | `video/sprite/` | No (additive) |
+| **P3.3** | Sprite hitbox integration (superseded, §3.3; `make_bitmask` is P3.6b) | — | — | — |
 | **P3.4** | First-class `texture` (one type, `fixed`/`streaming`/`target` access) + `draw_texture` / `draw_texture_quad` / `capture_frame`; migrate `render_texture`, sprite atlases, simplex canvas, KE, tests | **L** (3-4 days) | `video/texture.hh` (new), `draw.hh`, `render_texture.*` (removed), `sprite/texture_registry.*`, simplex adapter, KE, tests, docs | Yes: `render_texture` is replaced by `texture`; the P1.7 `texture` alias becomes the engine class |
-| **P3.5** | `palette_canvas` (8-bit indexed + palette, fades/cycling) on a streaming `texture`; migrate demoscene `vga_canvas` | **M** (1-2 days) | `video/palette_canvas.hh` (new), `demos/demoscene` | No (additive) |
+| **P3.5** | `palette_canvas` (8-bit indexed + palette, fades/cycling) on a streaming `texture`; migrate demoscene `vga_canvas`; one item with painter RM9 (§3.5) | **M** (1-2 days) | `video/palette_canvas.hh` (new), `demos/demoscene` | No (additive) |
 | **P3.6** | Custom image formats and atlases: `video/atlas/` (`bitmask` moved; `image_bank`; `image_bank_builder`; `image_atlas` = `atlas_id` + pages + `atlas_region {atlas, page, dest, id}`, `find_by_id` -> region; masks on demand via `make_bitmask`; `build_atlas` with private shelf placement, `with_palette`; `atlas_packer` removed), `image_builder`, loading (`image_bank_decoder`, `load_atlas`, `register_image_decoder`, `decode_image`), `register_atlas(image_atlas&&)` attaching textures to the atlas's id, sprite layer redesign (now `sprite_layer_plan.md`, RM2), `palette` + `load_palette`, sdlpp colour key; `tileset_bundle` on `build_atlas`; port KE `.bob` | **L** (3-5 days) | `video/atlas/*` (new), `image_builder.hh`, `image_loader.hh`, `palette.hh`, `texture_atlas.hh`, `video/sprite/*`, `tileset_bundle.cc`, sdlpp `surface.hh`, KE `format/bob.*`, `resources.cc`, `ke_collage.cc` | Include paths of the moved headers; KE's `bob_image` API |
-| **P4.1** | Migrate tutorials 01–03 & simplex | **S** (½ day) | `tutorials/*` | No |
-| **P4.2** | Migrate `games/ke` and demos | **M** (1 day) | `games/ke/*`, `demos/*` | No |
+| **P4.1** | Scene utilities (done as free functions, §4.1) | **S** | `include/neutrino/scene/scene_stack.hh`, `video/device.hh` | No |
+| **P4.2** | Migrate tutorials 01–03 & simplex | **S** (½ day) | `tutorials/*` | No |
+| **P4.3** | Migrate `games/ke` and demos | **M** (1 day) | `games/ke/*`, `demos/*` | No |
 
 *Total Estimated Effort*: ~1.5 to 2 weeks of focused implementation.
 
@@ -558,7 +569,7 @@ flowchart TD
    * Test float draw overloads round once at submission, and that `draw_sprite({x, y}, ...)` brace-init resolves unambiguously.
    * Static-assert that `world_pos` does **not** implicitly convert to `world_point`, `render_pos` or `physics::vec`.
    * Test `input_snapshot` fluent methods against synthetic input events.
-   * Test `neutrino::clear(color)` on both window renderer and offscreen `render_texture`.
+   * Test `neutrino::clear(color)` on a layer, a scene without layers and a `texture_access::target` texture (`render_texture` is gone, P3.4).
 2. **Headless & Display Regression Testing**:
    * Ensure `cmake-build-release/bin/neutrino_tests` (623 cases / 293,523 assertions) remains 100% green at every step.
    * Verify all existing games (`games/ke`, `games/luxor`) compile and run without regression.
