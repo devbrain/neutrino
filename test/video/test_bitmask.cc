@@ -1,8 +1,55 @@
 #include <doctest/doctest.h>
 #include <neutrino/video/image/bitmask.hh>
+#include <neutrino/video/image/image_builder.hh>
+#include <neutrino/video/image/palette.hh>
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
 #include <limits>
 #include <stdexcept>
+#include <string>
+#include <vector>
+
+#include <SDL3/SDL_pixels.h>
+
+namespace {
+    using namespace neutrino;
+
+    // A mask as rows of '#' (solid) and '.' (transparent).
+    std::vector <std::string> picture_of(const bitmask& m) {
+        std::vector <std::string> rows;
+        for (int y = 0; y < m.height(); ++y) {
+            std::string row;
+            for (int x = 0; x < m.width(); ++x) {
+                row += m.get(x, y) ? '#' : '.';
+            }
+            rows.push_back(row);
+        }
+        return rows;
+    }
+
+    // An image of @p format whose row y is @p rows[y], as stored.
+    image raw_image(pixel_format format, int width, std::initializer_list <std::vector <std::uint8_t>> rows) {
+        auto img = image::create_rgb(width, static_cast <int>(rows.size()), format);
+        REQUIRE(img.has_value());
+        const auto bytes = img->pixels();
+        std::size_t y = 0;
+        for (const auto& row : rows) {
+            REQUIRE(row.size() <= img->pitch());
+            std::copy(row.begin(), row.end(), bytes.begin() + static_cast <std::ptrdiff_t>(y * img->pitch()));
+            ++y;
+        }
+        return std::move(*img);
+    }
+
+    // Palette entries 1 and 2 share one colour; 0 and 3 have their own.
+    palette shared_colour_palette() {
+        return load_palette(std::vector <std::uint8_t>{0, 0, 0, 200, 10, 10, 200, 10, 10, 0, 90, 0},
+                            palette_encoding::rgb8);
+    }
+}
 
 TEST_SUITE("neutrino::video::atlas::bitmask") {
     TEST_CASE("Constructor and dimensions") {
@@ -181,5 +228,108 @@ TEST_SUITE("neutrino::video::atlas::bitmask") {
         CHECK(mask.row(0)[1] == 0);
         CHECK_THROWS_AS((void)mask.row(2), std::runtime_error);
         CHECK_THROWS_AS((void)mask.row(-1), std::runtime_error);
+    }
+}
+
+TEST_SUITE("neutrino::video make_bitmask") {
+    TEST_CASE("an RGBA image: alpha 0 is transparent, any other alpha solid; the area's top-left is (0, 0)") {
+        auto b = rgba_image_builder({4, 3});
+        b.set(1, 0, color{9, 9, 9, 1});
+        b.set(3, 1, color{9, 9, 9, 255});
+        b.set(0, 2, color{0, 0, 0, 128});
+        b.set(2, 2, color{255, 255, 255, 255});
+        const image img = std::move(b).build();
+        CHECK(picture_of(make_bitmask(img, rect{0, 0, 4, 3}))
+              == std::vector <std::string>{".#..", "...#", "#.#."});
+        CHECK(picture_of(make_bitmask(img, rect{1, 1, 3, 2})) == std::vector <std::string>{"..#", ".#."});
+        CHECK(picture_of(make_bitmask(img, rect{3, 1, 1, 1})) == std::vector <std::string>{"#"});
+    }
+
+    TEST_CASE("an RGBA image's colour key is its colour at any alpha, as a draw leaves it out") {
+        auto b = rgba_image_builder({4, 1});
+        b.set(0, 0, color{10, 20, 30, 105}); // the key
+        b.set(1, 0, color{10, 20, 30, 255}); // the key's colour, other alpha
+        b.set(2, 0, color{10, 20, 31, 105}); // other colour, the key's alpha
+        image img = std::move(b).build();     // (3, 0) stays alpha 0
+        REQUIRE(img.set_color_key(color{10, 20, 30, 105}).has_value());
+        CHECK(picture_of(make_bitmask(img, rect{0, 0, 4, 1})) == std::vector <std::string>{"..#."});
+    }
+
+    TEST_CASE("an image without alpha is solid but for its colour key") {
+        auto created = image::create_rgb(3, 2, pixel_format::RGB24);
+        REQUIRE(created.has_value());
+        image img = std::move(*created);
+        for (int y = 0; y < 2; ++y) {
+            for (int x = 0; x < 3; ++x) {
+                REQUIRE(img.put_pixel(x, y, (x + y) % 2 == 0 ? color{255, 0, 255, 255} : color{1, 2, 3, 255}));
+            }
+        }
+        CHECK(picture_of(make_bitmask(img, rect{0, 0, 3, 2})) == std::vector <std::string>{"###", "###"});
+        REQUIRE(img.set_color_key(color{255, 0, 255, 255}).has_value());
+        CHECK(picture_of(make_bitmask(img, rect{0, 0, 3, 2})) == std::vector <std::string>{".#.", "#.#"});
+    }
+
+    TEST_CASE("an indexed image is masked by index: only the key's index, not its colour, is transparent") {
+        auto b = indexed_image_builder({4, 2}, shared_colour_palette(), 2);
+        b.set(0, 0, 1); // the key's colour, another index
+        b.set(1, 0, 2);
+        b.set(2, 0, 3);
+        b.set(3, 1, 2);
+        const image img = std::move(b).build(); // the rest stays index 0
+        CHECK(picture_of(make_bitmask(img, rect{0, 0, 4, 2})) == std::vector <std::string>{"#.##", "###."});
+        CHECK(picture_of(make_bitmask(img, rect{1, 0, 2, 2})) == std::vector <std::string>{".#", "##"});
+    }
+
+    TEST_CASE("an indexed image without a palette is masked by its key; without a key it is solid") {
+        auto keyed = indexed_image_builder({3, 1}, 7);
+        keyed.set(1, 0, 7);
+        CHECK(picture_of(make_bitmask(std::move(keyed).build(), rect{0, 0, 3, 1}))
+              == std::vector <std::string>{"#.#"});
+
+        auto plain = indexed_image_builder({3, 1}, shared_colour_palette());
+        plain.set(1, 0, 2);
+        CHECK(picture_of(make_bitmask(std::move(plain).build(), rect{0, 0, 3, 1}))
+              == std::vector <std::string>{"###"});
+    }
+
+    TEST_CASE("the small indexed formats are read by index, in their own bit order") {
+        SUBCASE("INDEX4MSB: a byte's first pixel is its high half") {
+            image img = raw_image(pixel_format::INDEX4MSB, 3, {{0x12, 0x30}, {0x21, 0x20}});
+            REQUIRE(img.set_color_key(2U).has_value());
+            CHECK(picture_of(make_bitmask(img, rect{0, 0, 3, 2})) == std::vector <std::string>{"#.#", ".#."});
+            CHECK(picture_of(make_bitmask(img, rect{1, 1, 2, 1})) == std::vector <std::string>{"#."});
+        }
+        SUBCASE("INDEX4LSB: a byte's first pixel is its low half") {
+            image img = raw_image(pixel_format::INDEX4LSB, 3, {{0x12, 0x03}});
+            REQUIRE(img.set_color_key(2U).has_value());
+            CHECK(picture_of(make_bitmask(img, rect{0, 0, 3, 1})) == std::vector <std::string>{".##"});
+        }
+        SUBCASE("INDEX1MSB, across a byte") {
+            image img = raw_image(pixel_format::INDEX1MSB, 10, {{0b10110000, 0b01000000}});
+            REQUIRE(img.set_color_key(0U).has_value());
+            CHECK(picture_of(make_bitmask(img, rect{0, 0, 10, 1})) == std::vector <std::string>{"#.##.....#"});
+            CHECK(picture_of(make_bitmask(img, rect{7, 0, 3, 1})) == std::vector <std::string>{"..#"});
+        }
+        SUBCASE("INDEX1LSB, across a byte") {
+            image img = raw_image(pixel_format::INDEX1LSB, 10, {{0b00001101, 0b00000010}});
+            REQUIRE(img.set_color_key(0U).has_value());
+            CHECK(picture_of(make_bitmask(img, rect{0, 0, 10, 1})) == std::vector <std::string>{"#.##.....#"});
+        }
+    }
+
+    TEST_CASE("an area that is empty or not inside the image, an empty image, and INDEX2 throw") {
+        const image img = std::move(rgba_image_builder({4, 3})).build();
+        CHECK_THROWS_WITH((void) make_bitmask(img, rect{0, 0, 0, 3}), doctest::Contains("the area is empty"));
+        CHECK_THROWS_WITH((void) make_bitmask(img, rect{0, 0, 4, -1}), doctest::Contains("the area is empty"));
+        for (const rect outside : {rect{-1, 0, 2, 2}, rect{0, -1, 2, 2}, rect{3, 0, 2, 1}, rect{0, 2, 1, 2},
+                                   rect{std::numeric_limits <int>::max(), 0, 1, 1}}) {
+            CHECK_THROWS_WITH((void) make_bitmask(img, outside), doctest::Contains("is not inside the image of 4 x 3"));
+        }
+        CHECK_THROWS_WITH((void) make_bitmask(image{}, rect{0, 0, 1, 1}),
+                          doctest::Contains("is not inside the image of 0 x 0"));
+
+        // INDEX2 has no name in sdlpp's pixel formats, so its bit order cannot be told.
+        const image two_bit = raw_image(static_cast <pixel_format>(SDL_PIXELFORMAT_INDEX2LSB), 4, {{0x00}});
+        CHECK_THROWS_WITH((void) make_bitmask(two_bit, rect{0, 0, 4, 1}), doctest::Contains("convert it to INDEX8"));
     }
 }

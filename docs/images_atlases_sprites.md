@@ -351,7 +351,11 @@ placements). Neither side needs the other's key.
 | Colour key on an RGB image | `world_image::transparent_color` | transparency + bitmask |
 
 Masks are not stored anywhere by the engine: `make_bitmask(image, rect)` computes one from
-either transparency source when a game asks for it.
+either transparency source when a game asks for it. An indexed image (INDEX1, INDEX4, INDEX8)
+is read by index: the key's index alone is transparent, also when another entry has its
+colour, and the palette is not read. On any other image the key is a colour matched at any
+alpha, as SDL draws it, and the image is converted to RGBA once per call, so a game masking
+many pictures of one sheet slices it first.
 
 ---
 
@@ -368,7 +372,7 @@ Status: **done** = in the working tree, **planned** = agreed, not yet applied,
 | `atlas_frame` (`atlas_rect`, `mask`) | `atlas_address {atlas, picture_idx}`; rect in the private `atlas_placement {page, rect}` — no mask; the game's id only in the atlas's lookup (`atlas_region`, the address + `id`, dropped 2026-12-04) | done |
 | `image_atlas::surface()`, `frame()`, `frame_count()`, `add_frame()` | `address(i)` (was `region(i)` until 2026-12-04), `picture_count()`, `picture_size(i)`; pages private | done |
 | `image_atlas_old` | removed | done (uncommitted) |
-| `atlas_frame::evaluate_bitmask`, `atlas_mask_options` | `make_bitmask(image, rect)` in `bitmask.hh`, on demand | planned |
+| `atlas_frame::evaluate_bitmask`, `atlas_mask_options` | `make_bitmask(image, rect)` in `bitmask.hh`, on demand | done (2026-12-21) |
 | `atlas_packer.hh`, `pack_*`, stb_rect_pack | removed; placement private to `build_atlas` | files deleted (uncommitted; `image_loader.hh`, `tileset_bundle` still to port); stb_rect_pack planned |
 | frame-image draft (`indexed_image`, `rgba_image`, `frame<T>`, `*_frames`, `decoded_frames`, `to_*_image`, `frame_image.hh`) | `image` + `image_builder` + `image_bank` | planned |
 | `atlas_decoder` | `image_bank_decoder` | planned |
