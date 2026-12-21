@@ -8,6 +8,7 @@
 #include <neutrino/video/sprite.hh>
 #include <neutrino/video/device.hh>
 #include <neutrino/video/color.hh>
+#include <failsafe/logger.hh>
 
 namespace luxor {
     void play_scene::on_enter() {

@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include <neutrino/neutrino.hh>
+#include <failsafe/logger.hh>
 
 #include <ke/game/mechanics.hh>
 #include <ke/game/model.hh>
