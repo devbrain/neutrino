@@ -119,6 +119,21 @@ TEST_SUITE("world: carriers (moving platforms / conveyors)") {
         CHECK(box_of(w, rider).center().x() == doctest::Approx(cx0 + 1.0f).epsilon(0.05));
     }
 
+    TEST_CASE("a body hovering just above the riding gap is not a rider") {
+        world w = carrier_world();
+        // A conveyor isolates the ride decision from a push. The riding gap is two skins
+        // (0.02): a body 0.01 above the top rides, one 0.05 above hovers and stays put.
+        w.add(1, carrier_body{moving_shape_t{aabb{vec{10, 8}, vec{16, 10}}}, {}, {}, vec{0, 0}, vec{120, 0}});
+        const collider_id rider = add_rider(w, 2, 11, 10);
+        const collider_id hover = w.add(3, kinematic_body{
+                                            moving_shape_t{aabb{vec{14, 10.05f}, vec{15, 11.05f}}}, {}, {}, vec{0, 0}});
+        const float rx0 = box_of(w, rider).min.x();
+        const float hx0 = box_of(w, hover).min.x();
+        (void)w.run(aabb{vec{0, 0}, vec{64, 64}}, DT);  // the belt drags a rider by 2
+        CHECK(box_of(w, rider).min.x() == doctest::Approx(rx0 + 2.0f).epsilon(0.05));
+        CHECK(box_of(w, hover).min.x() == doctest::Approx(hx0));
+    }
+
     TEST_CASE("an AABB touching only the carrier's top corner (no real support) is not a rider") {
         world w = carrier_world();
         // a CONVEYOR (no body motion -> no push) isolates the carry/ride decision: a corner

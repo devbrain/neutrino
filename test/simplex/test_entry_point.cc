@@ -7,6 +7,7 @@
 #include <neutrino/video/device.hh>
 #include <neutrino/video/painter/primitives.hh>
 #include <neutrino/video/painter/painter_state.hh>
+#include <neutrino/video/texture/screenshot.hh>
 #include <neutrino/input/action.hh>
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/scene/scene_stack.hh>
@@ -140,7 +141,7 @@ namespace {
             void* state = nullptr;
     };
 
-    // Read a target texture rather than the undefined post-present window buffer.
+    // A target texture of the caller's, bound around a frame: the frame must leave it bound.
     class capture_target {
         public:
             capture_target() : renderer(neutrino::get_renderer().get()), previous(SDL_GetRenderTarget(renderer)) {
@@ -175,15 +176,14 @@ namespace {
         void render() override {}
     };
 
-    void check_pixel(SDL_Renderer* renderer, int x, int y, Uint8 red, Uint8 green, Uint8 blue) {
-        std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> pixels(SDL_RenderReadPixels(renderer, nullptr),
-                                                                        SDL_DestroySurface);
-        REQUIRE(pixels != nullptr);
-        Uint8 r = 0, g = 0, b = 0, a = 0;
-        REQUIRE(SDL_ReadSurfacePixel(pixels.get(), x, y, &r, &g, &b, &a));
-        CHECK(r == red);
-        CHECK(g == green);
-        CHECK(b == blue);
+    // What the window shows at (x, y): the canvas is the window's size, at a scale of 1.
+    void check_pixel(int x, int y, Uint8 red, Uint8 green, Uint8 blue) {
+        const neutrino::image shot = neutrino::screenshot();
+        const auto pixel = shot.get_pixel(x, y);
+        REQUIRE(pixel.has_value());
+        CHECK(pixel->r == red);
+        CHECK(pixel->g == green);
+        CHECK(pixel->b == blue);
     }
 }
 
@@ -507,24 +507,26 @@ TEST_SUITE("neutrino::simplex frames") {
             if (probe.updates.size() == 2) neutrino::draw_point(4, 4);
         };
         REQUIRE(session.init() == SDL_APP_CONTINUE);
-        capture_target output;
-        session.frame(frame_dt);
-        CHECK(SDL_GetRenderTarget(output.renderer) == output.texture);
-        check_pixel(output.renderer, 1, 1, 0, 255, 0);
-        check_pixel(output.renderer, 3, 3, 255, 0, 0);
-        check_pixel(output.renderer, 4, 4, 0, 0, 0);
+        {
+            capture_target output;
+            session.frame(frame_dt);
+            CHECK(SDL_GetRenderTarget(output.renderer) == output.texture);
+        }
+        check_pixel(1, 1, 0, 255, 0);
+        check_pixel(3, 3, 255, 0, 0);
+        check_pixel(4, 4, 0, 0, 0);
         session.frame(frame_dt); // the next frame draws on what the last one left
-        check_pixel(output.renderer, 1, 1, 0, 255, 0);
-        check_pixel(output.renderer, 3, 3, 255, 0, 0);
-        check_pixel(output.renderer, 4, 4, 255, 0, 0);
+        check_pixel(1, 1, 0, 255, 0);
+        check_pixel(3, 3, 255, 0, 0);
+        check_pixel(4, 4, 255, 0, 0);
         probe.update = [] {
             // The renderer's colour is scratch (R48): a raw clear sets its own.
             REQUIRE(neutrino::get_renderer().set_draw_color(sdlpp::colors::blue));
             REQUIRE(neutrino::get_renderer().clear());
         };
         session.frame(frame_dt);
-        check_pixel(output.renderer, 1, 1, 0, 0, 255);
-        check_pixel(output.renderer, 3, 3, 0, 0, 255);
+        check_pixel(1, 1, 0, 0, 255);
+        check_pixel(3, 3, 0, 0, 255);
     }
 
     TEST_CASE("a render reset clears the canvas to black; a lost device ends the program") {
@@ -534,17 +536,13 @@ TEST_SUITE("neutrino::simplex frames") {
             app_session session;
             probe.create = [] { neutrino::draw_point(1, 1, sdlpp::colors::green); };
             REQUIRE(session.init() == SDL_APP_CONTINUE);
-            {
-                capture_target output;
-                session.frame(frame_dt);
-                check_pixel(output.renderer, 1, 1, 0, 255, 0);
-            }
+            session.frame(frame_dt);
+            check_pixel(1, 1, 0, 255, 0);
             SDL_Event event{};
             event.type = reset;
             REQUIRE(SDL_AppEvent(session.state, &event) == SDL_APP_CONTINUE);
-            capture_target output;
             session.frame(frame_dt); // the update draws nothing: the canvas as the reset left it
-            check_pixel(output.renderer, 1, 1, 0, 0, 0);
+            check_pixel(1, 1, 0, 0, 0);
         }
 
         app_session session;

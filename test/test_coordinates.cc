@@ -3,13 +3,15 @@
 //
 // These pin the ALGEBRA -- which combinations exist and what they produce. The combinations that
 // must NOT compile (world_pos + world_pos, world_velocity used as world_delta) cannot be asserted
-// at runtime; they are guarded by static_assert on the type relationships below, which fail to
-// compile if an operator is ever added that collapses two of these types together.
+// at runtime; they are guarded by static_assert on the type relationships and the operators
+// below, which fail to compile if an operator is ever added that collapses two of these types
+// together.
 //
 #include <doctest/doctest.h>
 
 #include <neutrino/coordinates.hh>
 #include <neutrino/geometry_types.hh>
+#include <neutrino/physics/geometry/types.hh>
 
 #include <type_traits>
 
@@ -18,7 +20,14 @@ using namespace neutrino;
 namespace {
     constexpr world_seconds half{0.5f};
     constexpr world_seconds two{2.0f};
+
+    template <typename A, typename B>
+    concept addable = requires(A a, B b) { a + b; };
 } // namespace
+
+// Two positions do not add: a position moves by a delta.
+static_assert(!addable<world_pos, world_pos>);
+static_assert(addable<world_pos, world_delta>);
 
 // The whole value of the exercise is that these are DISTINCT types, not aliases for one another.
 // If any of these ever becomes a typedef of another, the bug class comes straight back.
@@ -136,6 +145,9 @@ TEST_SUITE("neutrino coordinates") {
         static_assert(!std::is_convertible_v<world_pos, world_point>);
         static_assert(!std::is_convertible_v<world_point, world_pos>);
         static_assert(!std::is_convertible_v<world_delta, world_point>);
+        // Nor does a gameplay position slip into render space or into physics untyped.
+        static_assert(!std::is_convertible_v<world_pos, render_pos>);
+        static_assert(!std::is_convertible_v<world_pos, physics::vec>);
 
         constexpr world_pos p{12.5f, -3.25f};
         const world_point wp = to_world_point(p);

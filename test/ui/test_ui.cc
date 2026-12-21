@@ -332,7 +332,8 @@ TEST_SUITE("neutrino::ui") {
 
     TEST_CASE("the views are built once per frame; frame() exists only while one is open") {
         fixture f;
-        CHECK_THROWS((void) f.scene->the_ui().frame());
+        CHECK_THROWS_WITH((void) f.scene->the_ui().frame(),
+                          doctest::Contains("a UI's frame is reached outside its build"));
         f.frame();
         CHECK(f.scene->view.builds == 1);
         f.frame();
@@ -632,7 +633,7 @@ TEST_SUITE("neutrino::ui") {
                 draw_rect_fill(rect{0, 0, 4, 4}, GREEN);
             }
         };
-        CHECK_THROWS((void) to_nk_image(map));        // outside the build of a UI
+        CHECK_THROWS_WITH((void) to_nk_image(map), doctest::Contains("to_nk_image(layer_id) outside the build of a UI"));
         f.scene->view.extra = [map](ui_frame& ui) {
             nkx::canvas(nkx::context_ref(ui)).image(nkx::rect{14, 6, 4, 4}, map);
         };

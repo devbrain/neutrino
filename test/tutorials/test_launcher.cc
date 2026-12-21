@@ -155,22 +155,18 @@ TEST_SUITE("tutorials::launcher") {
         run.press(SDL_SCANCODE_ESCAPE);         // back to the cards
         run.frames(5);
         REQUIRE(run.running());
-        // Right, Right, Down, Down, Left: part 12, the third row's second card. Its P pauses it,
-        // so it takes two Escapes to leave; a missed arrow lands on a card that has no pause
-        // (part 1, 4, 5, 10 or 13), which the first Escape leaves and the second quits.
-        for (const SDL_Scancode arrow : {SDL_SCANCODE_RIGHT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_DOWN,
-                                         SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT}) {
+        // The cards, four to a row: 1 4 5 6 / 7 8 9 10 / 11 12 13 14 / 15 16. Left and Right
+        // step along that order, from one row's end to the next row's start. Down: part 7; Left:
+        // part 6; Right: part 7; Up: part 1; Down three times: parts 7, 11, 15; Left three times:
+        // parts 14, 13, 12. Part 12 pauses with P. Had any one arrow been lost, the focus would
+        // end on part 8 or 13, where P does not pause.
+        for (const SDL_Scancode arrow : {SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_UP,
+                                         SDL_SCANCODE_DOWN, SDL_SCANCODE_DOWN, SDL_SCANCODE_DOWN,
+                                         SDL_SCANCODE_LEFT, SDL_SCANCODE_LEFT, SDL_SCANCODE_LEFT}) {
             run.press(arrow);
         }
         run.press(SDL_SCANCODE_RETURN);
-        run.frames(20);
-        run.press(SDL_SCANCODE_P);
-        run.frames(5);
-        run.press(SDL_SCANCODE_ESCAPE);         // resumes
-        run.frames(5);
-        run.press(SDL_SCANCODE_ESCAPE);         // back to the cards
-        run.frames(5);
-        REQUIRE(run.running());
+        REQUIRE(run.paused_with_p());           // part 12 was open: back to the cards
         run.press(SDL_SCANCODE_ESCAPE);         // quits
         run.frames(2);
         CHECK_FALSE(run.running());

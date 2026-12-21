@@ -876,8 +876,9 @@ TEST_SUITE("neutrino::scene scenes_manager pinned scene") {
         scenes_manager& mgr = empty_manager();
         pin_now(mgr, std::make_unique <flagged_scene>(scene_flags::passes_input, fps, &live));
 
-        CHECK_THROWS(pop_now(mgr));
-        CHECK_THROWS(replace_now(mgr, std::make_unique <flagged_scene>(both, other, &live)));
+        CHECK_THROWS_WITH(pop_now(mgr), doctest::Contains("pop_scene: the stack has no scene to pop"));
+        CHECK_THROWS_WITH(replace_now(mgr, std::make_unique <flagged_scene>(both, other, &live)),
+                          doctest::Contains("replace_scene: the stack has no scene to replace"));
         CHECK(fps.exits == 0);
         CHECK(other.enters == 0);
         CHECK_FALSE(mgr.empty());
