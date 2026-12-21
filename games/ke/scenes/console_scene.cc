@@ -6,8 +6,9 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
+#include <format>
 #include <memory>
+#include <string>
 
 #include <ke/assets/backdrop.hh>
 #include <ke/assets/registry.hh>
@@ -51,9 +52,8 @@ void console_scene::render() {
     style_of(m_panel).offset = neutrino::render_delta{0.0f, std::trunc((m_slide - 1.0f) * panel_height)};
     const neutrino::font_id font = rs::require_ke_assets().font.value();
     const model& m = model::instance();
-    char status[48];
-    std::snprintf(status, sizeof status, "LEVEL %d  SCORE %06ld  LIVES %d", m.get_level() + 1, m.get_score(),
-                  std::max(0, m.get_lives()));
+    const std::string status = std::format("LEVEL {}  SCORE {:06}  LIVES {}", m.get_level() + 1, m.get_score(),
+                                           std::max(0, m.get_lives()));
     WITH_LAYER(m_panel) {
         neutrino::draw_rect_fill(neutrino::rect{0, 0, rs::ke_screen_w, panel_height},
                                  neutrino::color{0, 0, 0, 200});

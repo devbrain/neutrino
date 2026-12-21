@@ -12,7 +12,7 @@
 #include <neutrino/video/texture/texture.hh>
 
 namespace neutrino::simplex {
-    class NEUTRINO_EXPORT application;
+    class application;
 
     namespace detail {
         // Runs a simplex::application on the engine. The canvas and the user's lifecycle live
