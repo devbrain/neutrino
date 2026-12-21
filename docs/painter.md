@@ -305,7 +305,8 @@ void push_layer(layer_id);
 void pop_layer();
 [[nodiscard]] layer_scope scoped_layer(layer_id);   // pushes now, pops at the end of the scope
 WITH_LAYER(lid) { ... }                             // scoped_layer(lid) for the block (R52)
-void clear();
+void clear();                                       // what draws land on now, to its clear colour
+void clear(const color&);                           // ... to that colour, every pixel, alpha too
 [[nodiscard]] bool needs_redraw(layer_id);
 ```
 
@@ -413,9 +414,17 @@ if (m_score_changed || needs_redraw(m_hud)) {
 - **For an every-frame layer it is always false**: such a layer keeps nothing, and
   its owner draws it every frame anyway.
 
-**`clear()`** clears the current layer — the base layer when none is pushed, the canvas in
-a scene without layers — to transparent; a `mod` layer to opaque white (§2.8). Like
-every painter call it needs a scene (R48).
+**`clear()`** clears what the scene's draws land on now: a texture it bound in `render()`
+(`texture::bind()`, `WITH_TARGET`, `compose()`) to transparent; otherwise the current
+layer — the base layer when none is pushed, the canvas in a scene without layers — to
+transparent, a `mod` layer to opaque white (§2.8); a scene drawing straight into the target
+(R44), that target to black. A layer or a canvas whose texture could not be made has nothing
+to clear. **`clear(c)`** clears the same target to `c` (P3.1, 2026-12-21): just a clear —
+every pixel takes `c`, its alpha too, with no blending, tint, clip or layer effect, so a
+`mod` layer holds `c` too. A target texture holds `c` premultiplied, as it holds any colour
+(R49); `WITH_TARGET(tex, c)` and `texture::bind(c)` clear so too. Like every painter call
+they need a scene current (R48); outside a scene's `render()` — simplex's `on_update`, where
+olcPixelGameEngine calls `Clear` — they clear the target bound now, `clear()` to transparent.
 
 **`size`** gives a layer its own resolution; it is scaled to the canvas when combined.
 

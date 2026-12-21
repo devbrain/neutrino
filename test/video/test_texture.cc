@@ -123,6 +123,23 @@ TEST_SUITE("neutrino::video::texture") {
         CHECK(same_rgb(pixel_at(img, 3, 0), colors::lime_green));
     }
 
+    TEST_CASE("a clear colour is held premultiplied in a premultiplied target, as it is in a straight one") {
+        test::test_application app("texture clear colour");
+        const color translucent{0, 0, 200, 51}; // 20 % alpha: held premultiplied, its blue is 40
+        auto t = make_target(2, 2);
+        REQUIRE(t.alpha_mode() == alpha_mode::premultiplied);
+        t.fill(translucent);
+        CHECK(pixel_at(t.to_image(), 1, 1) == translucent); // read back as straight colour (R49)
+        t.fill(colors::red);
+        {
+            const auto bound = t.bind(translucent);
+        }
+        CHECK(pixel_at(t.to_image(), 0, 0) == translucent);
+        t.set_alpha_mode(alpha_mode::straight);
+        t.fill(translucent);
+        CHECK(pixel_at(t.to_image(), 0, 0) == translucent); // held as it is, read back so
+    }
+
     TEST_CASE("WITH_TARGET draws into the texture for its block, then into the previous target") {
         test::test_application app("texture bind block");
         auto outer = make_target(4, 4);

@@ -1213,9 +1213,130 @@ TEST_SUITE("neutrino::layer members") {
             };
             f.frame();
             CHECK(f.at(0, 0) == BLUE);
-            CHECK(f.at(4, 4) == BLACK);
+            CHECK(pixel(f.out, 4, 4) == BLACK);    // opaque, as the window is cleared
         }
-        CHECK_THROWS_WITH(clear(), doctest::Contains("outside a scene's render()"));
+        {
+            fixture f;
+            const layer_id tint = f.scene->add({.style = {.blend = blend_mode::mod}});
+            f.scene->draw = [&] {
+                draw_rect_fill(rect{0, 0, 8, 8}, GREEN); // the base layer
+                push_layer(tint);
+                draw_rect_fill(rect{0, 0, 8, 8}, RED);
+                clear();                           // white again: a mod layer that changes nothing
+                pop_layer();
+            };
+            f.frame();
+            CHECK(f.at(4, 4) == GREEN);
+        }
+        CHECK_THROWS_WITH(clear(), doctest::Contains("a painter call with no scene current"));
+    }
+
+    TEST_CASE("clear(c): every pixel the scene draws on now takes c, its alpha too, with no layer effect") {
+        const color translucent{0, 0, 200, 51};    // 20 % alpha: held premultiplied, its blue is 40
+        SUBCASE("the current layer, replaced, not blended over what was drawn") {
+            fixture f;
+            (void) f.scene->add();                 // render() starts on the base layer
+            f.scene->draw = [&] {
+                draw_rect_fill(rect{0, 0, 8, 8}, RED);
+                clear(translucent);
+                draw_rect_fill(rect{0, 0, 1, 1}, BLUE);
+            };
+            f.frame();
+            CHECK(f.at(0, 0) == BLUE);
+            CHECK(f.at(4, 4) == color{0, 0, 40, 255}); // a canvas is copied with no alpha
+        }
+        SUBCASE("a mod layer takes c, not its white") {
+            fixture f;
+            const layer_id tint = f.scene->add({.style = {.blend = blend_mode::mod}});
+            f.scene->draw = [&] {
+                draw_rect_fill(rect{0, 0, 8, 8}, GREEN); // the base layer
+                push_layer(tint);
+                clear(color{0, 128, 0, 255});        // green × half green: half green
+                pop_layer();
+            };
+            f.frame();
+            const color tinted = f.at(4, 4);
+            CHECK(tinted.r == 0);
+            CHECK(near(tinted.g, 128));
+        }
+        SUBCASE("a scene without layers: its canvas") {
+            const shortcuts_set on_canvas{false, false};
+            fixture f;
+            f.scene->draw = [&] {
+                draw_rect_fill(rect{0, 0, 8, 8}, RED);
+                clear(GREEN);
+                draw_rect_fill(rect{0, 0, 1, 1}, BLUE);
+            };
+            f.frame();
+            CHECK(f.at(0, 0) == BLUE);
+            CHECK(f.at(4, 4) == GREEN);
+        }
+        SUBCASE("a scene drawing straight into the target: that target, which holds c as it is") {
+            fixture f;                             // no layers, full screen: into the target (R44)
+            f.scene->draw = [&] {
+                draw_rect_fill(rect{0, 0, 8, 8}, RED);
+                clear(translucent);
+            };
+            f.frame();
+            CHECK(pixel(f.out, 4, 4) == translucent); // a straight target
+        }
+        CHECK_THROWS_WITH(clear(GREEN), doctest::Contains("a painter call with no scene current"));
+    }
+
+    TEST_CASE("clear() and clear(c) inside a bound texture clear that texture, not the layer under it") {
+        const color translucent{0, 0, 200, 51};
+        for (const bool layers : {true, false}) {
+            CAPTURE(layers);
+            fixture f;                             // without layers: straight into the target (R44)
+            if (layers) {
+                (void) f.scene->add();
+            }
+            auto made = texture::create(dim{4, 4}, texture_access::target);
+            REQUIRE(made.has_value());
+            texture side = std::move(*made);
+            side.fill(BLUE);
+            auto other = texture::create(dim{4, 4}, texture_access::target);
+            REQUIRE(other.has_value());
+            other->fill(BLUE);
+            f.scene->draw = [&] {
+                draw_rect_fill(rect{0, 0, 8, 8}, RED);
+                WITH_TARGET(side) {
+                    clear(translucent);
+                }
+                other->compose([] { clear(); }, std::nullopt);
+            };
+            f.frame();
+            CHECK(f.at(4, 4) == RED);              // left alone
+            CHECK(pixel(side, 1, 1) == translucent);  // read back as straight colour (R49)
+            CHECK(pixel(*other, 1, 1).a == 0);     // to transparent, as compose() clears
+        }
+    }
+
+    TEST_CASE("once a bound texture's scope ends, clear() clears the frame's own target again") {
+        for (const bool layers : {true, false}) {
+            CAPTURE(layers);
+            fixture f;                             // without layers: straight into the target (R44)
+            const layer_id tint = layers ? f.scene->add({.style = {.blend = blend_mode::mod}}) : layer_id{};
+            auto made = texture::create(dim{4, 4}, texture_access::target);
+            REQUIRE(made.has_value());
+            texture side = std::move(*made);
+            f.scene->draw = [&] {
+                draw_rect_fill(rect{0, 0, 8, 8}, GREEN);
+                if (layers) {
+                    push_layer(tint);
+                    draw_rect_fill(rect{0, 0, 8, 8}, RED);
+                }
+                WITH_TARGET(side) {
+                    draw_rect_fill(rect{0, 0, 4, 4}, BLUE);
+                }
+                clear();                           // the mod layer to white; the target to black
+                if (layers) {
+                    pop_layer();
+                }
+            };
+            f.frame();
+            CHECK(pixel(f.out, 4, 4) == (layers ? GREEN : BLACK));
+        }
     }
 
     TEST_CASE("needs_redraw: true for an on-demand layer until a frame pushes it; never for every-frame") {
@@ -1445,6 +1566,7 @@ TEST_SUITE("neutrino::failed targets") {
             auto overlay = std::make_unique <layer_scene>(scene_flags::none);   // no layers
             overlay->draw = [] {
                 clear();                               // nothing to clear
+                clear(GREEN);
                 draw_rect_fill(rect{0, 0, 8, 8}, BLUE);
             };
             mgr.push_scene_sync(std::make_unique <plain_scene>(RED, scene_flags::hides_below));

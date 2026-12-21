@@ -268,9 +268,9 @@ flowchart TD
   ```
 * Meant to work whether rendering to the window, an offscreen `render_texture`, or a `simplex::application` canvas.
 * **Status** (2026-12-21):
-  * `clear()` exists, with no colour: `<neutrino/video/painter/layer_ops.hh>`. It clears the current layer to its clear colour (transparent, or opaque white for a `mod` layer), or the scene's picture in a scene without layers (`painter.md` §2.5).
+  * `clear()` and `clear(const color&)` exist: `<neutrino/video/painter/layer_ops.hh>` (`clear(c)` done 2026-12-21). Both clear what the scene's draws land on now — a texture bound in `render()`, else the current layer, else the scene's picture — `clear()` to that target's clear colour (transparent; opaque white for a `mod` layer; black straight into the target), `clear(c)` to `c`: every pixel, alpha too, with no blending or layer effect (`painter.md` §2.5). Outside a scene's `render()` (simplex's `on_update`) they clear the target bound now, as draws land there. There is no default argument: `clear()` is the colourless call. Whether simplex gives olcPixelGameEngine's `Clear` a black default is P3.15's.
   * `clear_screen` is dropped: the engine owns and clears the back buffer, and painter calls draw only into a scene being rendered (`render_model.md` R48). `render_texture` is gone too (P3.4).
-  * Left: `clear(const color&)`, an overload of `clear()`. `tutorials/simplex/01_stars/starfield.cc` clears with `draw_rect_fill` today; olcPixelGameEngine's `Clear` is the same call (`NEUTRINO_SIMPLEX_DESIGN.md` lists `clear(color)`).
+  * `tutorials/simplex/01_stars/starfield.cc` clears with `clear(colors::black)`.
 
 #### 3.2 Physics Debug Rendering
 * **Location**: `<neutrino/physics/debug_draw.hh>`.
@@ -549,7 +549,7 @@ Trello splits this into P4.2 (tutorials) and P4.3 (games and demos). *Status 202
 | **P2.1** | Float render-space drawing: float `render_pos` overloads, int overloads forward to float, optional `pixel_snap` policy | **M+** (1-2 days) | `include/neutrino/video/draw.hh`, `src/neutrino/video/draw.cc`, presentation config | No for source (overloads); output changes for sprites with a fractional `scale` (size/origin no longer rounded) |
 | **P2.2** | Camera-aware world drawing (`set_camera`; `draw_sprite` / `draw_picture` at a `world_pos`) | **S** (½ day) | `video/painter/camera.hh`, `painter_state.hh`, `draw_sprite.hh`, `draw_picture.hh` | Yes: `camera` is in `video/painter/camera.hh`, its `target` a `world_pos` |
 | **P2.3** | Physics boundary helpers (`to_vec`, `to_aabb`) | **S** (2 hrs) | `include/neutrino/physics/geometry/types.hh` | No (additive) |
-| **P3.1** | `clear()` (done); `clear(const color&)` left; `clear_screen` dropped (§3.1) | **S** (2 hrs) | `include/neutrino/video/painter/layer_ops.hh` | No (additive) |
+| **P3.1** | `clear()` and `clear(const color&)` (done 2026-12-21); `clear_screen` dropped (§3.1) | **S** (2 hrs) | `include/neutrino/video/painter/layer_ops.hh` | No (additive) |
 | **P3.2** | Physics debug renderer | **M** (2 days) | `include/neutrino/physics/debug_draw.hh`, `src/...` | No (additive) |
 | **P3.3** | Sprite hitbox integration (superseded, §3.3; `make_bitmask` is P3.6b) | — | — | — |
 | **P3.4** | First-class `texture` (one type, `fixed`/`streaming`/`target` access) + `draw_texture` / `draw_texture_quad` / `capture_frame`; migrate `render_texture`, sprite atlases, simplex canvas, KE, tests | **L** (3-4 days) | `video/texture.hh` (new), `draw.hh`, `render_texture.*` (removed), `sprite/texture_registry.*`, simplex adapter, KE, tests, docs | Yes: `render_texture` is replaced by `texture`; the P1.7 `texture` alias becomes the engine class |
@@ -569,7 +569,7 @@ Trello splits this into P4.2 (tutorials) and P4.3 (games and demos). *Status 202
    * Test float draw overloads round once at submission, and that `draw_sprite({x, y}, ...)` brace-init resolves unambiguously.
    * Static-assert that `world_pos` does **not** implicitly convert to `world_point`, `render_pos` or `physics::vec`.
    * Test `input_snapshot` fluent methods against synthetic input events.
-   * Test `neutrino::clear(color)` on a layer, a scene without layers and a `texture_access::target` texture (`render_texture` is gone, P3.4).
+   * Test `neutrino::clear(color)` on a layer, a scene without layers and a `texture_access::target` texture (`render_texture` is gone, P3.4). Done 2026-12-21 (`test/scene/test_compositor.cc`).
 2. **Headless & Display Regression Testing**:
    * Ensure `cmake-build-release/bin/neutrino_tests` (623 cases / 293,523 assertions) remains 100% green at every step.
    * Verify all existing games (`games/ke`, `games/luxor`) compile and run without regression.

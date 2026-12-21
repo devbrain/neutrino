@@ -5,6 +5,7 @@
 #include <neutrino/video/painter/layer_ops.hh>
 
 #include <exception>
+#include <optional>
 #include <utility>
 
 #include <failsafe/enforce.hh>
@@ -13,6 +14,7 @@
 #include "scene/scene_frame.hh"
 #include "video/painter/layer_stack.hh"
 #include "video/painter/painter_context.hh"
+#include "video/painter/painter_state_stack.hh"
 
 namespace neutrino {
     namespace {
@@ -68,10 +70,29 @@ namespace neutrino {
         }
     }
 
+    namespace {
+        // clear() and clear(c): in a scene's render(), what its frame draws on now; outside it,
+        // where draws land too — a scene current (R48), as in simplex's on_update — the target
+        // bound now, to @p c or to transparent.
+        void clear_drawn_on(const std::optional <color>& c) {
+            require_layers_open("clear");
+            if (detail::scene_frame::rendering()) {
+                detail::scene_frame::clear_current(c);
+                return;
+            }
+            (void) detail::painter_state_stack::instance(); // ENFORCE: a scene is current (R48)
+            if (!detail::target_discards()) {
+                detail::clear_bound_target(c.value_or(colors::transparent));
+            }
+        }
+    }
+
     void clear() {
-        require_layers_open("clear");
-        ENFORCE(detail::scene_frame::rendering(), "clear outside a scene's render()");
-        detail::scene_frame::clear_current();
+        clear_drawn_on(std::nullopt);
+    }
+
+    void clear(const color& c) {
+        clear_drawn_on(c);
     }
 
     bool needs_redraw(layer_id lid) {

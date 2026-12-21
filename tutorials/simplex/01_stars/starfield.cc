@@ -8,6 +8,7 @@
 #include <neutrino/simplex/entry_point.hh>
 #include <neutrino/simplex/application.hh>
 #include <neutrino/random.hh>
+#include <neutrino/video/painter/layer_ops.hh>
 #include <neutrino/video/painter/primitives.hh>
 #include <neutrino/video/painter/painter_state.hh>
 #include <neutrino/video/device.hh>
@@ -41,7 +42,7 @@ namespace {
 
                 const auto [w, h] = render_size();
                 // The canvas persists between frames: clear it, or the stars leave trails.
-                draw_rect_fill(rect{0, 0, w, h}, neutrino::colors::black);
+                clear(colors::black);
                 const auto center_x = static_cast <float>(w) / 2.0f;
                 const auto center_y = static_cast <float>(h) / 2.0f;
                 constexpr float focal_length = 400.0f;

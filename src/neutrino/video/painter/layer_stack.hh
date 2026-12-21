@@ -135,6 +135,10 @@ namespace neutrino::detail {
             ///        clear colour. A layer whose texture could not be made has nothing to
             ///        clear. ENFORCE: a frame is open.
             void clear_current();
+            /// @brief The current layer's texture — the newest push, or the base layer — the
+            ///        one bound while the game binds nothing; null when it could not be made.
+            ///        ENFORCE: a frame is open.
+            [[nodiscard]] const texture* current_target() const;
 
             // ---- combining (painter.md §3.4, R43) ----------------------------------------
 

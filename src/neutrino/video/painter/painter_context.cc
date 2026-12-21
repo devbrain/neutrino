@@ -100,7 +100,8 @@ namespace neutrino::detail {
         }
     }
 
-    void texture_bound() {
+    void texture_bound(const texture& t) {
+        painter_context::instance().bound = &t;
         (void) set_target_discards(false);    // a real target, inside a failed layer too
         if (const auto clip = current_clip()) {
             apply_clip(clip);                 // the clip follows the painter (R39)
@@ -109,13 +110,33 @@ namespace neutrino::detail {
         }
     }
 
+    void clear_bound_target(const color& c) {
+        const painter_context* context = painter_context::maybe();
+        const texture* bound = context != nullptr ? context->bound : nullptr;
+        const color stored = bound != nullptr && bound->alpha_mode() == alpha_mode::premultiplied
+                                 ? c.premultiply()
+                                 : c;
+        auto& r = get_renderer();
+        // The draw colour is scratch: every draw call sets the colour it uses (R48)
+        auto cleared = r.set_draw_color(stored);
+        if (cleared) {
+            cleared = r.clear();
+        }
+        if (!cleared) {
+            LOG_ERROR("cannot clear the bound target:", cleared.error());
+            count_draw_failure();
+        }
+    }
+
     target_state save_target() noexcept {
-        return {current_clip().has_value(), target_discards()};
+        const painter_context* c = painter_context::maybe();
+        return {current_clip().has_value(), target_discards(), c != nullptr ? c->bound : nullptr};
     }
 
     void restore_target(const target_state& saved) noexcept {
         if (painter_context* c = painter_context::maybe()) {
             c->discards = saved.discards;     // the target bound again draws as it did
+            c->bound = saved.bound;
         }
         if (const auto clip = current_clip()) {
             try_apply_clip(clip);             // the clip follows the painter (R39)

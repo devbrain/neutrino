@@ -5,9 +5,11 @@
 
 #include <doctest/doctest.h>
 #include <neutrino/video/device.hh>
+#include <neutrino/video/painter/layer_ops.hh>
 #include <neutrino/video/painter/primitives.hh>
 #include <neutrino/video/painter/painter_state.hh>
 #include <neutrino/video/texture/screenshot.hh>
+#include <neutrino/video/texture/texture.hh>
 #include <neutrino/input/action.hh>
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/scene/scene_stack.hh>
@@ -527,6 +529,47 @@ TEST_SUITE("neutrino::simplex frames") {
         session.frame(frame_dt);
         check_pixel(1, 1, 0, 0, 255);
         check_pixel(3, 3, 0, 0, 255);
+    }
+
+    TEST_CASE("clear(c) and clear() in on_update clear the canvas, as olcPixelGameEngine's Clear") {
+        app_session session;
+        probe.create = [] { neutrino::draw_point(1, 1, sdlpp::colors::green); };
+        probe.update = [] {
+            if (probe.updates.size() == 1) neutrino::clear(sdlpp::colors::blue);
+            if (probe.updates.size() == 2) neutrino::clear(); // to transparent: the window shows black
+        };
+        REQUIRE(session.init() == SDL_APP_CONTINUE);
+        session.frame(frame_dt);
+        check_pixel(1, 1, 0, 0, 255);
+        check_pixel(5, 5, 0, 0, 255);
+        session.frame(frame_dt);
+        check_pixel(1, 1, 0, 0, 0);
+        check_pixel(5, 5, 0, 0, 0);
+    }
+
+    TEST_CASE("in on_update, a texture the program bound is cleared, not the canvas") {
+        app_session session;
+        neutrino::color cleared{1, 2, 3, 4};
+        neutrino::color coloured{};
+        probe.create = [] { neutrino::draw_point(1, 1, sdlpp::colors::green); };
+        probe.update = [&] {
+            auto side = neutrino::texture::create(neutrino::dim{2, 2}, neutrino::texture_access::target);
+            REQUIRE(side.has_value());
+            side->fill(sdlpp::colors::red);
+            WITH_TARGET(*side) {
+                neutrino::clear();
+            }
+            cleared = *side->to_image().get_pixel(0, 0);
+            WITH_TARGET(*side) {
+                neutrino::clear(sdlpp::colors::blue);
+            }
+            coloured = *side->to_image().get_pixel(1, 1);
+        };
+        REQUIRE(session.init() == SDL_APP_CONTINUE);
+        session.frame(frame_dt);
+        CHECK(cleared.a == 0);                 // to transparent
+        CHECK(coloured == neutrino::color{0, 0, 255, 255});
+        check_pixel(1, 1, 0, 255, 0);          // the canvas is left alone
     }
 
     TEST_CASE("a render reset clears the canvas to black; a lost device ends the program") {

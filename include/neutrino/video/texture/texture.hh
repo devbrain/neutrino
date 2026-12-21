@@ -80,6 +80,8 @@ namespace neutrino {
             /// Drawing into the target did nothing: a layer's or a canvas's whose texture could
             /// not be made (painter.md §3.6).
             bool discards{false};
+            /// The texture texture::bind() had bound; null for a target bound otherwise.
+            const texture* bound{nullptr};
         };
     }
 
@@ -237,8 +239,9 @@ namespace neutrino {
             // ---- target ------------------------------------------------------------------------
 
             /// @brief Make this texture the render target until the returned scope ends. If
-            ///        @p clear is set, the texture is cleared to it first; nullopt keeps the
-            ///        existing contents (persistent canvases). The draw colour is left untouched.
+            ///        @p clear is set, every pixel takes it first, premultiplied in a
+            ///        premultiplied texture (R49); nullopt keeps the existing contents
+            ///        (persistent canvases). The draw colour is left untouched.
             [[nodiscard]] renderer_target_scope bind(std::optional <color> clear = std::nullopt);
 
             /// @brief Draw into the texture: bind it, clear to @p clear (default transparent;

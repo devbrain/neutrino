@@ -197,6 +197,12 @@ namespace neutrino::detail {
         lr.target.clear();                     // nothing for a failed texture
     }
 
+    const texture* layer_stack::current_target() const {
+        ENFORCE(!m_stack.empty(), "clear() with no layer frame open");
+        const auto& lr = m_layers[m_stack.back().layer];
+        return lr.target ? &lr.target.get() : nullptr;
+    }
+
     void layer_stack::release_every_frame() {
         ENFORCE(m_stack.empty(), "release_every_frame() with a frame open");
         for (auto& lr : m_layers) {

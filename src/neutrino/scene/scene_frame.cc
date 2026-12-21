@@ -33,7 +33,8 @@ namespace neutrino::detail {
           m_canvas(scene_context_access::canvas_of(scene)),
           m_compositor(scene_context_access::compositor_of(scene)),
           m_below(below),
-          m_over(over) {
+          m_over(over),
+          m_bound_before(painter_context::instance().bound) {
         ENFORCE(!rendering(), "a scene is already being rendered");
         // The scene's painter state for render() and its compositor (R48), before anything is
         // bound: the canvas or the base layer takes its clip.
@@ -179,21 +180,38 @@ namespace neutrino::detail {
         // painter state current before the frame is back. Never throws.
     }
 
-    void scene_frame::clear_current() {
+    const texture* scene_frame::own_target() const {
+        if (m_layers) {
+            return m_layers->current_target();
+        }
+        if (m_canvas_binding) {
+            return m_canvas->get();
+        }
+        return m_bound_before;                 // drawing straight into it (R44), or discarding
+    }
+
+    void scene_frame::clear_current(const std::optional <color>& c) {
         ENFORCE(rendering(), "clear() outside a scene's render()");
-        scene_frame& f = *painter_context::instance().frame;
-        if (f.m_layers) {
+        painter_context& context = painter_context::instance();
+        const scene_frame& f = *context.frame;
+        const texture* own = f.own_target();
+        if (target_discards()) {
+            return;                            // a layer or a canvas that could not be made
+        }
+        if (context.bound != own) {
+            // A texture of the game's, bound in render() (texture::bind(), WITH_TARGET,
+            // compose()): to transparent, as compose() clears one
+            clear_bound_target(c.value_or(colors::transparent));
+        } else if (c) {
+            clear_bound_target(*c);            // the frame's own target, whatever its clear colour
+        } else if (f.m_layers) {
             f.m_layers->clear_current();
         } else if (f.m_canvas_binding) {
             f.m_canvas->clear();
-        } else if (f.m_discard) {
-            // The canvas could not be made: nothing to clear.
         } else {
-            // Drawing straight into the target (R44), or the canvas could not be made: the
-            // scene's picture is the target, cleared as the window is, to black.
-            auto& r = get_renderer();
-            const sdlpp::renderer::draw_color_guard black(r, colors::black); // sdlpp-ok: internal
-            (void) r.clear();
+            // Drawing straight into the target (R44): the scene's picture is the target,
+            // cleared as the window is, to black.
+            clear_bound_target(colors::black);
         }
     }
 

@@ -159,12 +159,9 @@ namespace neutrino {
         auto& r = get_renderer();
         renderer_target_scope scope(r);
         set_render_target(m_texture);
-        detail::texture_bound();                  // drawn into; the painter's clip, or none (R39)
+        detail::texture_bound(*this);             // drawn into; the painter's clip, or none (R39)
         if (clear) {
-            // Clearing uses the renderer's draw colour, which is scratch: every draw call sets
-            // the colour it uses (R48).
-            (void) r.set_draw_color(*clear);
-            (void) r.clear();
+            detail::clear_bound_target(*clear);
         }
         return scope;
     }

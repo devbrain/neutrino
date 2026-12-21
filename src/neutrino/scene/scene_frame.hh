@@ -142,11 +142,19 @@ namespace neutrino::detail {
             /// @brief The layers of the scene being rendered; null outside a frame, and in a
             ///        scene without layers.
             [[nodiscard]] static layer_stack* get_current_layers_stack() noexcept;
-            /// @brief clear() for the scene being rendered: its current layer; without layers,
-            ///        its canvas; drawing straight into the target, that target, to black; a
-            ///        canvas that could not be made, nothing. ENFORCE: a frame is open.
-            static void clear_current();
+            /// @brief clear() and clear(c) for the scene being rendered: what its draws land on
+            ///        now, to @p c, or else to that target's own clear colour. A texture the
+            ///        game bound in render() (texture::bind()), to transparent; otherwise its
+            ///        current layer, to the layer's clear colour; without layers, its canvas,
+            ///        to transparent; drawing straight into the target, that target, to black;
+            ///        a layer or a canvas that could not be made, nothing. ENFORCE: a frame is
+            ///        open; with layers, a layer frame is (not while combining).
+            static void clear_current(const std::optional <color>& c);
         private:
+            /// The target the frame draws on now when the game has bound nothing: the current
+            /// layer's texture; without layers, the canvas's; else the target bound before the
+            /// frame. Null for a layer whose texture could not be made, and for the window.
+            [[nodiscard]] const texture* own_target() const;
             /// Runs the compositor onto the canvas, then marks the pushed layers drawn.
             void combine();
             /// Draws m_over over the scene's picture, with the default painter state.
@@ -167,6 +175,9 @@ namespace neutrino::detail {
             /// Instead of the binding, when the canvas could not be made and the scene may not
             /// draw into the target bound before: drawing does nothing (painter.md §3.6).
             std::optional <discard_scope> m_discard;
+            /// The texture bound when the frame began (painter_context::bound): where a scene
+            /// drawing straight into the target draws; null for the window.
+            const texture* m_bound_before;
             bool m_finished{false};
     };
 }

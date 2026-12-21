@@ -9,6 +9,7 @@
 
 #include <neutrino/neutrino_export.h>
 #include <neutrino/detail/unique_name.hh>
+#include <neutrino/video/color.hh>
 #include <neutrino/video/painter/layer_id.hh>
 
 namespace neutrino {
@@ -69,14 +70,30 @@ namespace neutrino {
     };
 
     /**
-     * @brief Clears what the scene being rendered draws on now: its current layer (the newest
-     *        push, or the base layer) to the layer's clear colour — transparent, or opaque
-     *        white for a @c mod layer — or, in a scene without layers, the scene's picture.
+     * @brief Clears what the scene being rendered draws on now, every pixel, to that target's
+     *        clear colour: a texture bound in render() (texture::bind(), WITH_TARGET,
+     *        compose()) to transparent; otherwise the current layer (the newest push, or the
+     *        base layer) to the layer's — transparent, or opaque white for a @c mod layer — or,
+     *        in a scene without layers, the scene's picture.
      *
      * For an on-demand layer, the way to start again; an every-frame layer is cleared at its
-     * first push anyway. ENFORCE: a scene is being rendered.
+     * first push anyway. A layer or a canvas whose texture could not be made has nothing to
+     * clear. Outside a scene's render(), where draws land too — simplex's on_update — it
+     * clears the target bound now, to transparent. ENFORCE: a scene is current, as for any
+     * painter call (R48).
      */
     NEUTRINO_EXPORT void clear();
+
+    /**
+     * @brief Clears what the scene being rendered draws on now — the target clear() clears —
+     *        to @p c: every pixel takes @p c, its alpha too.
+     *
+     * Just a clear: no blending, no tint, no clip, and no layer effect, so a @c mod layer
+     * holds @p c too. A target texture holds it premultiplied, as it holds any colour (R49).
+     * olcPixelGameEngine's Clear(): in simplex's on_update it clears the canvas. ENFORCE: a
+     * scene is current, as for any painter call (R48).
+     */
+    NEUTRINO_EXPORT void clear(const color& c);
 
     /**
      * @brief For an on-demand layer of the scene being rendered: true when it must be drawn in
