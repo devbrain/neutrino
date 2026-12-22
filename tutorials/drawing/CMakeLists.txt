@@ -6,7 +6,7 @@ add_executable(neutrino_tutorial_drawing_03_camera 03_camera_and_parallax.cc)
 foreach(target IN ITEMS neutrino_tutorial_drawing_02_order neutrino_tutorial_drawing_03_camera)
     target_link_libraries(${target} PRIVATE neutrino::neutrino)
     target_compile_features(${target} PRIVATE cxx_std_20)
-    target_compile_definitions(${target} PRIVATE NEUTRINO_TUTORIAL_ASSET_DIR="${NEUTRINO_TUTORIALS_ASSET_DIR}")
+    add_dependencies(${target} neutrino_tutorials_assets)
 endforeach()
 
 # The other parts run in the launcher, neutrino_tutorials: a card for each part, which opens

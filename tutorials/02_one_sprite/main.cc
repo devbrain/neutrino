@@ -25,6 +25,7 @@
 #include <neutrino/video/sprite/sprite_instance.hh>
 
 #include <neutrino/entry_point.hh>
+#include <neutrino/program_folder.hh>
 #include <neutrino/video/color.hh>
 
 #include <chrono>
@@ -49,21 +50,10 @@ namespace {
     // Visual scale factor for pixel-art sprites.
     constexpr float sprite_scale = 2.0f;
 
-    // Helper function to resolve asset paths across build and run environments.
+    // The build copies the tutorials' assets beside the program, into assets/
+    // (tutorials/CMakeLists.txt), so they are found wherever the program runs from.
     [[nodiscard]] std::filesystem::path asset_path(const std::string& filename) {
-#ifdef NEUTRINO_TUTORIAL_ASSET_DIR
-        auto p = std::filesystem::path{NEUTRINO_TUTORIAL_ASSET_DIR} / filename;
-        if (std::filesystem::exists(p)) {
-            return p;
-        }
-#endif
-        if (std::filesystem::exists("tutorials/assets/" + filename)) {
-            return "tutorials/assets/" + filename;
-        }
-        if (std::filesystem::exists("assets/" + filename)) {
-            return "assets/" + filename;
-        }
-        return filename;
+        return neutrino::program_folder() / "assets" / filename;
     }
 
     // =========================================================================

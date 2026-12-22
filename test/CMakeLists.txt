@@ -29,6 +29,7 @@ add_executable(neutrino_tests
         test_main.cc
         test_coordinates.cc
         test_application_arguments.cc
+        test_program_folder.cc
         test_random.cc
         test_user_storage.cc
         test_window.cc
@@ -133,6 +134,8 @@ target_compile_definitions(neutrino_tests
         PRIVATE
         NEUTRINO_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/world/data"
         NEUTRINO_FONT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/video/data/fonts"
+        # The program's own file name, which program_folder() holds (test_program_folder.cc)
+        NEUTRINO_TESTS_FILE_NAME="$<TARGET_FILE_NAME:neutrino_tests>"
 )
 
 if(NEUTRINO_NEUTRINO_TMX_ENABLE_ZSTD)

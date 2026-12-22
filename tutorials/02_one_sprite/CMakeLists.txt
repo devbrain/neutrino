@@ -9,7 +9,4 @@ target_link_libraries(neutrino_tutorial_02_one_sprite
 
 target_compile_features(neutrino_tutorial_02_one_sprite PRIVATE cxx_std_20)
 
-target_compile_definitions(neutrino_tutorial_02_one_sprite
-    PRIVATE
-    NEUTRINO_TUTORIAL_ASSET_DIR="${NEUTRINO_TUTORIALS_ASSET_DIR}"
-)
+add_dependencies(neutrino_tutorial_02_one_sprite neutrino_tutorials_assets)

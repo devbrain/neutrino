@@ -46,12 +46,15 @@ neutrino_subsystem(core DIR .
         entry_point.hh
         geometry_types.hh
         neutrino.hh
+        program_folder.hh
         random.hh
         user_storage.hh
         window.hh
     PRIVATE
         application.cc
         application_internals.hh
+        program_folder.cc
+        program_folder_internals.hh
         random.cc
         user_storage.cc
         user_storage_state.hh
