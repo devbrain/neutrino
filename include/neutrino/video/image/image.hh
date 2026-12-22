@@ -31,7 +31,7 @@ namespace neutrino {
      * @throws std::runtime_error carrying the error if the file cannot be written.
      */
     inline void save_bmp(const image& img, const std::filesystem::path& pth) {
-        // SDL takes UTF-8 file names; string() is the native narrow encoding (the ANSI code page on Windows)
+        // SDL takes UTF-8 file names; string() is the native narrow encoding, on Windows not always UTF-8
         const std::u8string name = pth.u8string();
         auto v = sdlpp::save_bmp(img, std::string(name.begin(), name.end())); // sdlpp-ok: implementation
         if (!v) {

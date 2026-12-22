@@ -152,9 +152,14 @@ overloads stay as conveniences that go *through* the VFS.
   names name the save folder, so the application checks they hold only ASCII letters, digits,
   spaces, '-' and '_', with no space at either end and no name Windows reserves (the user,
   2026-12-20, after the review found ':' refused on Windows alone). Paths are
-  `std::filesystem::path`; UTF-8 text becomes one through utf8cpp, which comes with failsafe
-  (`path(utf8::utf8to16(text))`): the user turned down MSVC's `/utf-8` and a UTF-8 code-page
-  manifest as too intrusive.
+  `std::filesystem::path`, and narrow strings are UTF-8 in them: `path("сохранение.sav")`
+  and a path from UTF-8 text name the right file. On Windows with MSVC or clang-cl,
+  neutrino's CMake gives every executable that links neutrino directly or through PUBLIC
+  links `/utf-8` (MSVC) and a UTF-8 code-page manifest (Windows 10 version 1903 or later),
+  hidden from the game; MinGW, older Windows and a PRIVATE-only link keep the ANSI code page (the user,
+  2026-12-22, replacing the 2026-12-20 rule that UTF-8 text became a path through utf8cpp,
+  `path(utf8::utf8to16(text))`). The engine's own conversions stay explicit
+  (`utils/utf8_path.hh`).
 
 ### 5.3 Data locator
 

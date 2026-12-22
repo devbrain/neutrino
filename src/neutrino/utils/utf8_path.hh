@@ -9,9 +9,11 @@
  * @brief Paths to and from UTF-8 text.
  *
  * Text in neutrino is UTF-8: SDL's file names, the XML of a TMX world, messages. A path's narrow
- * string() and its constructor from a char string use the native narrow encoding instead, on
- * Windows the ANSI code page, which garbles non-ASCII names (and MSVC throws on characters the
- * code page lacks). Paths cross to and from text through these two.
+ * string() and its constructor from a char string use the native narrow encoding instead. On
+ * Windows that is the process code page: UTF-8 in an executable neutrino's CMake gives its
+ * manifest (MSVC or clang-cl; Windows 10 version 1903 or later), else the ANSI code page, which
+ * garbles non-ASCII names (and MSVC throws on characters the code page lacks). The engine does not
+ * count on the first: paths cross to and from text through these two.
  */
 
 #include <filesystem>

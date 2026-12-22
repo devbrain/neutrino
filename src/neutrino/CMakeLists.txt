@@ -503,6 +503,28 @@ target_link_libraries(neutrino_objects
         nlohmann_json::nlohmann_json
         pugixml::pugixml)
 
+# Narrow strings are UTF-8 on Windows too, in the engine and in every executable that links it
+# directly or through PUBLIC links (CMake passes sources and compile options along those only), so
+# std::filesystem::path("игра.png"), and a path made from the engine's UTF-8 text, name the right
+# file; path::string() gives UTF-8 back. Two settings make it so, and a game does nothing for them:
+# - MSVC reads the sources as UTF-8 and stores narrow literals as UTF-8 (/utf-8), the defaults of
+#   GCC and Clang, clang-cl's too;
+# - an executable runs with UTF-8 as its process code page (the activeCodePage manifest; Windows
+#   10 version 1903 or later), which std::filesystem, the fstreams, the C runtime and the -A
+#   functions read narrow strings in. Only executables get it: it is a setting of the process.
+# The engine's own conversions do not count on either (utils/utf8_path.hh). MinGW programs get
+# no manifest. An install(EXPORT) of neutrino would install the manifest and name it through
+# $<INSTALL_INTERFACE:>.
+if(MSVC)
+        target_compile_options(neutrino_objects
+                PUBLIC
+                $<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/utf-8>
+                $<$<COMPILE_LANG_AND_ID:C,MSVC>:/utf-8>)
+        target_sources(neutrino_objects
+                INTERFACE
+                $<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:${PROJECT_SOURCE_DIR}/cmake/utf8_code_page.manifest>)
+endif()
+
 if(NEUTRINO_NEUTRINO_ENABLE_UI)
         # Public: the UI's headers include lib_nuklearpp's, and a game calls nkx:: (R59).
         target_link_libraries(neutrino_objects

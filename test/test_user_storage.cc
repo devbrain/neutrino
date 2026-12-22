@@ -218,7 +218,7 @@ TEST_SUITE("user storage") {
         SUBCASE("a non-ASCII name") {
             // Cyrillic and Greek together ("папка_λ/сохранение_λ.sav"): no single Windows ANSI
             // code page holds both. Escapes mean the same characters however the compiler reads
-            // the source (MSVC reads a file without a BOM in the ANSI code page).
+            // the source.
             const std::filesystem::path dir(u8"\u043F\u0430\u043F\u043A\u0430_\u03BB");
             const std::filesystem::path name(u8"\u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435_\u03BB.sav");
             REQUIRE(neutrino::write_user_text(dir / name, "x"));

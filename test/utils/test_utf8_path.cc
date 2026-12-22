@@ -7,13 +7,17 @@
 #include <filesystem>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <system_error>
 
-// Text is UTF-8; on Windows a path's narrow encoding is the ANSI code page. The names mix
-// Cyrillic and Greek, which no single ANSI code page holds, so a crossing through the narrow
-// encoding fails there. (On Linux the narrow encoding is already UTF-8.) They are spelled with
-// escapes ("файл_λ.bmp", "каталог_λ"), which mean the same characters however the compiler
-// reads the source: MSVC reads a file without a BOM in the ANSI code page unless given /utf-8.
+// Text is UTF-8. On Windows a path's narrow encoding is the process code page: UTF-8 in an
+// executable neutrino's CMake gives its manifest (MSVC or clang-cl; Windows 10 version 1903 or
+// later), as this one, the ANSI code page elsewhere. The names mix Cyrillic and Greek, which no
+// single ANSI code page holds, so there a crossing through the narrow encoding fails; the
+// engine's conversions do not cross it, so they hold either way. (On Linux the narrow encoding
+// is UTF-8.) Most names are spelled with escapes ("файл_λ.bmp", "каталог_λ"), which mean the same
+// characters however the compiler reads the source; the narrow-string case spells its name out,
+// as a game would.
 
 namespace {
     const auto& file_name = u8"\u0444\u0430\u0439\u043B_\u03BB.bmp";
@@ -46,5 +50,19 @@ TEST_SUITE("neutrino::utils utf8 paths") {
 
         std::error_code ec;
         std::filesystem::remove_all(dir, ec);
+    }
+
+    TEST_CASE("a narrow string is UTF-8 in a path, a literal too") {
+        // neutrino's CMake makes it so on Windows: MSVC stores the literal as UTF-8 (/utf-8), and the
+        // program's code page, which std::filesystem reads narrow strings in, is UTF-8 (the manifest).
+        // Elsewhere it is so already. The escape tells /utf-8 is there: without it, MSVC stores the
+        // literal in the build machine's ANSI code page, where λ is '?' or one byte; a name spelled out
+        // in UTF-8 bytes can pass through a single-byte code page unchanged, so the spelled-out check
+        // below cannot tell.
+        static_assert(std::string_view("\u03BB") == "\xCE\xBB", "narrow literals must be UTF-8 (MSVC: /utf-8)");
+        const std::string text = utf8_of(std::begin(file_name), std::end(file_name) - 1);
+        CHECK(std::filesystem::path(text) == std::filesystem::path(file_name));
+        CHECK(std::filesystem::path(file_name).string() == text);
+        CHECK(std::filesystem::path("файл_λ.bmp") == std::filesystem::path(file_name));
     }
 }

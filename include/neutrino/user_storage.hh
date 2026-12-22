@@ -33,14 +33,15 @@
  *
  * Paths are relative to the storage, in any number of folders ("saves/slot1.sav"), and may not
  * hold "." or ".."; '/' goes between the parts on every platform. A write makes the folders on
- * the way. A path reaches the platform as UTF-8, converted from its own encoding. On Windows a
- * path made from a plain std::string reads it in the system's code page, so the engine's UTF-8
- * text becomes a path through UTF-16, with utf8cpp (which comes with failsafe):
- * `std::filesystem::path(utf8::utf8to16(text))`; a literal is a u8 string
- * (`std::filesystem::path(u8"сохранение.sav")`). MSVC reads a source file without a BOM in
- * the system's code page unless given /utf-8, so there a non-ASCII literal needs a BOM in its
- * file or \u escapes. The names list_user_files() gives are paths too:
- * `utf8::utf16to8(p.u16string())` is their UTF-8 text.
+ * the way. A path reaches the platform as UTF-8, converted from its own encoding. Narrow strings
+ * are UTF-8 in a path, a literal too: `std::filesystem::path("сохранение.sav")` and a path made
+ * from the engine's UTF-8 text name the right file, and string() gives UTF-8 back. Outside Windows
+ * that is so already. On Windows neutrino's CMake makes it so for an executable that links neutrino
+ * directly or through PUBLIC links, built with MSVC or clang-cl: the compiler stores literals as
+ * UTF-8 (MSVC is given /utf-8), and the program runs with UTF-8 as its code page (a manifest, which
+ * Windows 10 version 1903 and later read). Otherwise on Windows (older Windows, MinGW, an
+ * executable that reaches neutrino only through a PRIVATE link) narrow strings are read in the
+ * ANSI code page. The names list_user_files() gives are paths too.
  *
  * A missing file is a normal case (the first run): read_user_file() gives nullopt for it, and
  * says nothing; so does list_user_files() for a missing folder, and so do both for a path the
