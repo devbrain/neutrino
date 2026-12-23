@@ -1,13 +1,13 @@
 # fs — the DOS file layer: implementation guide
 
-Status: **designed with the user on 2026-12-22 and 2026-12-23, plan approved; one open question
-(§11); not built yet.** This guide is the reference for building neutrino's file layer for original DOS game
+Status: **designed with the user on 2026-12-22 and 2026-12-23, plan approved, every question
+decided; not built yet.** This guide is the reference for building neutrino's file layer for original DOS game
 data: the model, every public type and method, the rules they follow, worked use cases,
 compatibility with warlords, the way libvfs fits in later, the files, the tests and the steps.
 The wider asset plan (typed loaders, caches, asset groups, background loading) stays in
 [`assets_design.md`](assets_design.md); this layer is its bottom floor.
 
-Sections 1–10 follow the decisions listed in §2.3; §11 holds what is still open.
+Sections 1–10 follow the decisions listed in §2.3; §11 records how the open questions closed.
 
 ## Contents
 
@@ -101,7 +101,7 @@ neutrino, with neutrino's names and a few deliberate changes (§6.3).
 
 ### 2.3 Decisions
 
-All decided by the user: F1–F20 on 2026-12-22; F5 revised and F21–F31 (the questions Q2–Q12 of
+All decided by the user: F1–F20 on 2026-12-22; F5 revised and F21–F32 (the questions Q2–Q13 of
 the first draft) on 2026-12-23.
 
 | # | Decision |
@@ -137,6 +137,7 @@ the first draft) on 2026-12-23.
 | F29 | `directory::from(source)` lists at once, as `directory::open(root)` (was Q10) |
 | F30 | A Windows name holding a lone surrogate is kept in its three-byte form and folded byte by byte, so it stays listed and opens (was Q11) |
 | F31 | File names: this guide `docs/fs.md`; the internal shared state `src/neutrino/fs/folder.*` (was Q12) |
+| F32 | Paths are cleaned and canonized inside the layer, requests and listed names alike: split at `/` and `\`, empty parts and `.` dropped, `..` a step back, a part's trailing `.` dropped (DOS). A request climbing above its folder names nothing; a listed name of several parts becomes folders, merged with real ones of the same folded name; a listed name climbing above its folder is left out with a warning. No Unicode normalisation (was Q13) |
 
 ---
 
@@ -185,8 +186,9 @@ namespace neutrino {
 
 The contract a source keeps:
 
-- `list()` gives exact names; a file and a folder may share a name (they are kept apart, §4.3).
-  Two entries of one kind never share an exact name.
+- `list()` gives exact names, as the source has them, separators and dots included: the
+  directory cleans them (§4.4). A file and a folder may share a name (they are kept apart,
+  §4.3). Two entries of one kind never share an exact name.
 - `subdirectory()` and `open()` are called only with names `list()` gave, of the right kind. A
   source throws if the thing has gone since (a file deleted on disk).
 - A source may be shared by many handles and called again for the same name; it keeps no
@@ -474,33 +476,60 @@ at files, `subdirectory()` only at subfolders, and `exists()` says `file` when b
 
 When one index holds several entries for the folded name of a request:
 
-1. the entry whose exact name equals the request part, byte for byte, wins;
+1. the entry whose exact name, cleaned (§4.4), equals the request part byte for byte wins;
 2. otherwise the entry whose exact name is first in byte order (`std::string`'s `<`).
 
-When a folder is listed and any folded name holds more than one entry of a kind, one warning is
-logged (`LOG_WARN`) for that folder, naming the clashing names. Listings report each folded name
+When a folder is listed and any folded name holds more than one entry of a kind, or an entry
+is left out (§4.4), one warning is logged (`LOG_WARN`) for that folder, naming those names. Listings report each folded name
 once.
 
 Example: a folder with `README` and `Readme`. `file("README")` is `README` and `file("Readme")`
 is `Readme` (exact case); `file("readme")` is `README` (no exact match, and `README` comes first in
 byte order: `'E'` is 0x45, `'e'` 0x65); `files()` reports `readme` once.
 
-### 4.4 Paths
+### 4.4 Paths: cleaned and canonized
 
-`exists`, `subdirectory` and `file` take a relative path:
+The layer cleans every path itself, the paths game code asks for and the names sources list
+alike (F32), so game code passes what it has: a name from a DOS table, a path with `\`, a name
+with a trailing dot.
 
-- it splits at `/` and `\`; empty parts are skipped, so `"a//b"`, `"/a/b"` and `"a\\b\\"` are
-  `a`, `b`;
-- every part is a name, looked up with §4.1 and §4.3; `.` and `..` are ordinary names, which no
-  listing holds, so they are never found (a handle cannot reach above its folder);
+**Cleaning a path** gives its parts:
+
+1. it splits at `/` and `\`; empty parts are dropped, so `"a//b"`, `"/a/b"` and `"a\\b\\"` are
+   `a`, `b`;
+2. a part `.` is dropped; a part `..` steps back over the part before it, so
+   `"picts/../data/x.dat"` is `data`, `x.dat`;
+3. any other part ending in `.` loses that final `.`, as in DOS, where `README.` is `README` (an
+   empty extension). This comes after step 2, so `...` is the name `..`, not a step back.
+
+**A request** (`exists`, `subdirectory`, `file`) is cleaned, then:
+
+- every part is a name, looked up with §4.1 and §4.3;
 - every part but the last must be a subfolder; the last is a file for `file()`, a folder for
   `subdirectory()`, either for `exists()`;
-- a path with no parts (`""`, `"/"`) names nothing: `exists` gives nothing, `file` and
-  `subdirectory` throw — as warlords' lookups of `""`.
+- a path with no parts (`""`, `"/"`, `"."`) names nothing, and neither does one whose `..`
+  climbs above the folder it is asked from: `exists` gives nothing, `file` and `subdirectory`
+  throw — as warlords' lookups of `""`. A handle never reaches outside its folder.
+
+**An entry name a source lists** is cleaned the same way:
+
+- a name of one part is the entry, under its cleaned name (`README.` on a Linux disk is the file
+  `README`);
+- a name of several parts, `DATA\FILE.DAT` (a DOS archive unpacked by a tool that kept the
+  backslashes; an archive source listing `PICS/CASTLE.PIC` flat), is the entry `FILE.DAT` in a
+  folder `DATA` of this folder. Such folders are made by the layer; a real folder of the same
+  folded name and they are one folder, holding the entries of both, and the same-name rule
+  (§4.3) applies inside it. Opening such an entry asks the source that listed it for its whole
+  exact name;
+- a name that cleans to no parts, or whose `..` climbs above the folder, is left out, with the
+  folder's warning (§4.3) naming it: an archive cannot place a file outside itself.
 
 `root.file("PICTS/ARMIES.PCK")` and `root.subdirectory("picts").file("armies.pck")` find the same
-file and share the same cached listing of `picts`. warlords never passes a separator, so its
-results do not change.
+file and share the same cached listing of `picts`. warlords never passes a separator, a dot part
+or a trailing dot, so its results do not change.
+
+There is no Unicode normalisation: a precomposed `é` and `e` + a combining accent stay different
+names, as in warlords (§4.1).
 
 ### 4.5 Listings and order
 
@@ -848,7 +877,9 @@ CHECK(root.file("war2.pal").open().read_all() == palette_bytes);
 | names that are not valid UTF-8 | fold to `""`, all collide | fold byte by byte, each reachable | F15: a defect in warlords |
 | two names folding alike | the one the OS lists first (unspecified) | exact case, else first in byte order; a warning | F7 |
 | order of listings and matches | hash-map order (unspecified) | sorted | F8 |
-| separators in a name | never found (a name, not a path) | a path | F6; warlords never passes one |
+| separators in a request | part of the name | a path | F6; warlords never passes one |
+| an entry named `DATA\FILE.DAT` | a file of that name | the file `FILE.DAT` in a folder `DATA`, merged with a real `DATA` | F32 |
+| `.` and `..` parts; a trailing `.` | part of the name | dropped; a step back; dropped (DOS) | F32; warlords never passes them |
 | `memory_directory::builder::add_file("A")` then `("a")` | the second replaces the first | two files, chosen by the same-name rule | F11: sources keep exact names |
 | OS paths (`path_of_file`, `root_path`) | given | none | F3 |
 | callbacks, `shared_ptr` / `unique_ptr` | yes | vectors, value handles | F9, F10 |
@@ -958,6 +989,10 @@ const neutrino::directory w2 = neutrino::directory::from(std::make_shared <vfs_s
 - **The index**: `std::map<std::string, std::vector<source_entry>>` per kind, keyed by folded
   name — sorted for listings, small vectors for the same-name rule; the warning is logged while
   the index is built.
+- **Folders the layer makes** (§4.4): a listed name of several parts puts its entry into a
+  `folder` with no source of its own, keyed by the folded part; when a real subfolder of that
+  folded name is entered, its listing joins the same `folder`. Every entry keeps the source that
+  listed it and its whole exact name, which `open()` and `subdirectory()` are called with.
 - **`file`**: the `shared_ptr<folder>` and its `source_entry`.
 - **`file_stream`**: an `std::istream` whose buffer it owns (`std::unique_ptr<std::streambuf>`),
   and its size. The buffer is a `std::filebuf` for a disk file (one that refuses positions
@@ -989,7 +1024,7 @@ trees; no game data).
 | `test_name_pattern.cc` | every part kind, wildcard stems, extensions, the examples, `<=>`, hash; the `name` field; byte-folded names | warlords `test_name_template.cc` (21 cases) |
 | `test_memory_source.cc` | exists / open / subfolders / errors / listings / zero-copy / nested trees through `directory::from` | warlords `test_memory_directory.cc` (15 cases) |
 | `test_disk_source.cc` | construction, exists, subfolders and their cache, listings, patterns, case-insensitive access on a temporary folder | warlords `test_assets_directory.cc`, its temporary-folder cases (13); the game-data cases (W2, W2SCN, W2D) are not ported: neutrino's tests use no game data, and KE runs on real data |
-| `test_directory_rules.cc` | the same-name rule and its warning; byte-order fallback; file and folder of one name; sorted listings; paths (`/`, `\`, empty parts, `.`, `..`, a file on the way); empty paths; byte-folded names on a disk folder (POSIX: a name with the byte `0x81`); handles outliving their parents; listings not refreshed | new |
+| `test_directory_rules.cc` | the same-name rule and its warning; byte-order fallback; file and folder of one name; sorted listings; cleaning requests (`/`, `\`, empty parts, `.`, `..`, `...`, a trailing `.`, a file on the way, climbing above the folder); empty paths; cleaning listed names (a POSIX disk name holding `\`, memory names holding `/`, merged with a real folder of the same folded name, `README.`, a name climbing above its folder left out and warned); byte-folded names on a disk folder (POSIX: a name with the byte `0x81`); handles outliving their parents; listings not refreshed | new |
 | `test_file_stream.cc` | read, gcount, seekg, tellg, size, read_all; the end and seeking past it (F28); move; memory and disk streams; parsing through the stream; reading it through `sdlpp::from_istream` | new |
 
 Mutation testing follows the review, as for every step.
@@ -1004,8 +1039,8 @@ when the user says so).
 1. **neutrino-cmake**: `utf8proc.cmake` with `neutrino_fetch_utf8proc()`, pinned 2.11.3;
    committed and pushed (the user's libraries rule); pulled into both neutrino build trees.
    *Done when* a neutrino configure fetches it and a test links it.
-2. **The fs layer**: §3 and §4 in the files of §8.1; the tests of §9. It starts once §11 Q13 is
-   answered. *Done when* the
+2. **The fs layer**: §3 and §4 in the files of §8.1; the tests of §9. Every detail it needs is
+   decided (§2.3). *Done when* the
    ported warlords tests and the new ones pass, debug and release, with no warnings.
 3. **KE**: `ke` and `ke_collage` take the data folder and find `ke.rsc` through the layer
    (§5.13); `default_archive` becomes `default_data_folder`. *Done when* KE starts on its data
@@ -1018,11 +1053,7 @@ when the user says so).
 
 ## 11. Open questions
 
-Q1 was closed on 2026-12-23 by F5's revision; Q2–Q12 were decided the same day as F21–F31.
-
-| # | Question | Draft in this guide | Where |
-|---|---|---|---|
-| Q13 | Entry names holding `/` or `\` — a DOS zip unpacked by a Linux tool can create a file literally named `DATA\FILE.DAT`; warlords finds it by that single name, while a path here splits it into `DATA` and `FILE.DAT`, so it cannot be named | leave such entries out of the indexes, with a warning naming them, so a lookup never has two meanings; the other option is to look a request up whole first, then as a path | §4.4 |
+None. Q1 was closed on 2026-12-23 by F5's revision; Q2–Q13 were decided the same day as F21–F32.
 
 ---
 
