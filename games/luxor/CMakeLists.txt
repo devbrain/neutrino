@@ -32,7 +32,8 @@ FetchContent_MakeAvailable(sinfl)
 FetchContent_Declare(
     7zip
     GIT_REPOSITORY https://github.com/ip7z/7zip.git
-    GIT_TAG        main
+    # A release tag, not the moving main branch (see tinyobjloader below)
+    GIT_TAG        26.06
     GIT_SHALLOW    TRUE
     SOURCE_SUBDIR  none
 )
@@ -42,7 +43,9 @@ FetchContent_MakeAvailable(7zip)
 FetchContent_Declare(
     tinyobjloader
     GIT_REPOSITORY https://github.com/tinyobjloader/tinyobjloader.git
-    GIT_TAG        release
+    # A release tag, not the moving release branch: that branch was restructured after
+    # v2.0.1 (sources under src/, no tiny_obj_loader.cc at the top), which broke this build.
+    GIT_TAG        v2.0.1
     GIT_SHALLOW    TRUE
     SOURCE_SUBDIR  none
 )
