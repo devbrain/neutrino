@@ -4,7 +4,7 @@
 
 #include <ke/krypton_egg.hh>
 
-#include <fstream>
+#include <filesystem>
 #include <memory>
 #include <array>       // TEMP: bonus-map dump
 #include <cstdio>      // TEMP: bonus-map dump
@@ -14,6 +14,8 @@
 
 #include <failsafe/logger.hh>
 #include <neutrino/application.hh>
+#include <neutrino/fs/directory.hh>
+#include <neutrino/fs/file_stream.hh>
 
 #include <ke/assets/registry.hh>
 #include <ke/format/archive.hh>
@@ -90,9 +92,10 @@ krypton_egg::krypton_egg()
 
 std::unique_ptr <neutrino::base_scene> krypton_egg::create_initial_scene() {
     // quit() only FLAGS the app as stopping -- on_ready() still asks for the initial scene
-    // afterwards. So every path where ready() bailed out early reaches here: a resource
-    // file that would not open, a parse failure, an archive with no levels, and the
-    // bonus-map dump. In all of them m_assets was never built, and the gameplay scene
+    // afterwards. So every path where ready() bailed out early reaches here: a parse
+    // failure, an archive with no levels, and the bonus-map dump (a data folder that is
+    // missing, or one without ke.rsc, throws instead and never gets here). In all of them
+    // m_assets was never built, and the gameplay scene
     // takes it by reference -- dereferencing the empty pointer to bind that reference is
     // undefined behaviour, on the most ordinary failure a player can hit.
     //
@@ -105,17 +108,16 @@ std::unique_ptr <neutrino::base_scene> krypton_egg::create_initial_scene() {
 }
 
 void krypton_egg::ready() {
-    // `ke <archive>` reads that archive; no argument, or more than one, the default.
-    const std::string path = arguments().size() == 1 ? arguments().front() : default_archive;
-    std::ifstream ifs(path.c_str(), std::ios::binary);
-    if (!ifs) {
-        // The path that was actually tried, not the default -- naming the built-in path
-        // while a command-line one failed sends the reader after the wrong file.
-        LOG_ERROR("ke: cannot open", path);
-        quit();
-        return;
-    }
-    auto res = rs::parse(ifs);
+    // `ke <data folder>` reads ke.rsc from that folder, found whatever its case; no argument, or
+    // more than one, the default folder. A folder that is missing, or one without ke.rsc, throws:
+    // the application ends in order, logging the message, which names the folder tried, and
+    // ke.rsc when that is what is missing (R57).
+    const std::filesystem::path folder = arguments().size() == 1
+                                             ? std::filesystem::path(arguments().front()) // UTF-8
+                                             : std::filesystem::path(default_data_folder);
+    const neutrino::directory data = neutrino::directory::open(folder);
+    neutrino::file_stream rsc = data.file("ke.rsc").open();
+    auto res = rs::parse(rsc);
     if (!res) {
         LOG_ERROR("ke: failed to parse resources");
         quit();

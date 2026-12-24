@@ -1,8 +1,8 @@
 # fs — the DOS file layer: implementation guide
 
 Status: **designed with the user on 2026-12-22, 2026-12-23 and 2026-12-24, plan approved, every
-question decided. Step 1 done; step 2 built and reviewed (2026-12-24): every type of §3,
-with the tests of §9.** This guide is the reference for building neutrino's file layer for original DOS game
+question decided. Every step of §10 is done (2026-12-24): the layer is built and reviewed, KE
+reads its data folder through it, and `assets_design.md` records it.** This guide is the reference for building neutrino's file layer for original DOS game
 data: the model, every public type and method, the rules they follow, worked use cases,
 compatibility with warlords, the way libvfs fits in later, the files, the tests and the steps.
 The wider asset plan (typed loaders, caches, asset groups, background loading) stays in
@@ -863,7 +863,8 @@ void krypton_egg::ready() {
 ```
 
 A folder that is missing, or one without `ke.rsc`, throws from `ready()`; the application ends
-in order and logs the message (R57), which names the folder and the file.
+in order and logs the message (R57), which names the folder, and `ke.rsc` when that is what is
+missing.
 
 ### 5.14 Tests with a memory tree
 
@@ -1114,10 +1115,11 @@ when the user says so).
    2026-12-24*; F36 and F37 were decided while building it.
 3. **KE**: `ke` and `ke_collage` take the data folder and find `ke.rsc` through the layer
    (§5.13); `default_archive` becomes `default_data_folder`. *Done when* KE starts on its data
-   folder and the KE tests pass.
+   folder and the KE tests pass. *Done 2026-12-24*: `ke_tests` also start KE on a copy of
+   `ke.rsc` named `KE.RSC`, and on a folder without it, or none, whose message names them.
 4. **Docs**: `assets_design.md` records the layer (A1 reversed; AS1 and AS2 reshaped: libvfs
    becomes `vfs_source` later, loader overloads come later) and points here. The website is a
-   separate cycle; Trello only when the user asks.
+   separate cycle; Trello only when the user asks. *Done 2026-12-24.*
 
 ---
 

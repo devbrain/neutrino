@@ -1,7 +1,7 @@
 //
 // RM6's exit test (painter.md §3.9): a forced device reset re-renders a KE frame pixel for
-// pixel. The real game runs through its SDL callbacks on KE's resource archive (ke_session.hh);
-// without the archive the test is skipped.
+// pixel. The real game runs through its SDL callbacks on KE's data folder (ke_session.hh);
+// without it the test is skipped.
 //
 // screenshot() draws every scene again, so the frame after the reset is drawn from what the
 // reset restored: the sprite atlases (from their CPU pages, texture_loss_policy::cpu_images),
@@ -16,7 +16,6 @@
 
 #include "ke_session.hh"
 
-#include <filesystem>
 #include <string>
 
 namespace {
@@ -42,13 +41,13 @@ namespace {
 }
 
 TEST_CASE("a forced device reset re-renders a KE frame pixel for pixel") {
-    const std::string archive = krypton_egg::default_archive;
-    if (!std::filesystem::exists(archive)) {
-        MESSAGE("no KE archive at ", archive, ": skipped");
+    const std::string data = krypton_egg::default_data_folder;
+    if (!ke_test::has_data(data)) {
+        MESSAGE("no KE data at ", data, ": skipped");
         return;
     }
     ke_test::session game;
-    REQUIRE(game.init(archive) == SDL_APP_CONTINUE);
+    REQUIRE(game.init(data) == SDL_APP_CONTINUE);
     for (int frame = 0; frame < 3; ++frame) {
         REQUIRE(SDL_AppIterate(game.state) == SDL_APP_CONTINUE);
     }

@@ -1,10 +1,12 @@
 # Assets — design draft
 
-Status: **draft, low priority** (written 2026-11-04, facts updated 2026-12-21). Nothing here
+Status: **draft, low priority** (written 2026-11-04, facts updated 2026-12-24). Nothing here
 is scheduled. The painter ([`render_model.md`](render_model.md)), fonts
 ([`font_plan.md`](font_plan.md)) and sprites ([`sprite_layer_plan.md`](sprite_layer_plan.md)),
-which came first, are built. This document records the findings so that the asset layer is not
-painted into a corner.
+which came first, are built. So is this plan's bottom floor, the file layer for original game
+data ([`fs.md`](fs.md), built 2026-12-24): folders looked up as DOS does, streams, name
+patterns, sources. This document records the findings so that the rest of the asset layer is
+not painted into a corner.
 
 ---
 
@@ -22,8 +24,11 @@ per-type *loaders*, not an asset *system*. Every game has built the missing part
   step per edition (`wl2`, `wl2deluxe`, `wl2scn`, `wl210`), a `font_service`, a
   `texture_cache`, and a `vault` that stores converted assets (msgpack): a derived-data
   cache.
-- **KE** — data path from `argv[1]` (hard-coded in `ke_collage.cc`), `ke.rsc` read with
-  `std::ifstream`, a hand-made `ke_assets` struct owned by the application.
+- **KE** — its data folder from `argv[1]`, or a hard-coded default
+  (`krypton_egg::default_data_folder`, and a copy of the path in `ke_collage.cc`), `ke.rsc`
+  found in it whatever its case through the file layer
+  (`fs.md` §5.13, since 2026-12-24; it was a path read with `std::ifstream`), a hand-made
+  `ke_assets` struct owned by the application.
 
 This is the "push common machinery to neutrino" situation again.
 
@@ -74,6 +79,12 @@ Four input types (`std::string`, `std::filesystem::path`, `std::span<const uint8
 registration exists per type (`register_image_decoder`, the audio `register_decoder`, the
 planned `register_font_decoder`) but is not unified.
 
+The file layer (`fs.md`, 2026-12-24) is in front of the loaders, not yet inside them: a game finds
+a file with `directory` (`directory::open(root)`, a memory tree from `directory::make()`, or a
+`directory_source` of its own) and reads it as a `file_stream`, which is an `std::istream`, so
+`load_sfx` and `load_music` take one already, and `read_all()` gives the bytes the span
+loaders take. Overloads taking a `file` or a `file_stream` come later (`fs.md` §1.3).
+
 ## 4. libvfs (`~/proj/ares/vfs`)
 
 The author's own VFS library; already on neutrino-cmake (commit `b9d7f4b`).
@@ -119,30 +130,43 @@ The author's own VFS library; already on neutrino-cmake (commit `b9d7f4b`).
 The same arrangement as onyx_image and onyx_font: libvfs underneath, neutrino's own
 vocabulary on top. Games mount data and open files through neutrino types only.
 
+*Reshaped 2026-12-22 by the file layer (`fs.md`):* lookup in any case, paths, sorted listings,
+patterns and the stream are neutrino's, above every source (`fs.md` F4, F11); libvfs comes in
+under that layer as one more source, `vfs_source` (`fs.md` §7), not under a facade that asks it
+for case-insensitive mounts. The middle column below is that layer, with the mounts with precedence
+it does not have yet (overlays, `fs.md` F19).
+
 ```
  game                    asset groups, typed loads, its own data layout
  ─────────────────────────────────────────────────────────────────────────────
- neutrino (public)       data locator   │ vfs facade              │ typed loaders + caches
-                         base / pref    │ mounts with precedence, │ load<T>(vpath) → image,
-                         path, original │ case-insensitive option,│ image_bank, atlas, font,
-                         game detection │ RAII files, read_all,   │ sound, music, map, bytes;
-                                        │ open_io → SDL_IOStream  │ caches; groups; async
+ neutrino (public)       data locator   │ file layer (fs.md)      │ typed loaders + caches
+                         base / pref    │ directory, file,        │ load<T>(vpath) → image,
+                         path, original │ file_stream; any case,  │ image_bank, atlas, font,
+                         game detection │ patterns; later: mounts │ sound, music, map, bytes;
+                                        │ with precedence         │ caches; groups; async
  ─────────────────────────────────────────────────────────────────────────────
- libvfs (hidden)         mount tree, modules (physfs, zip, tar, lha, floppy, game archives)
+ sources                 the disk, memory trees, the games' own (FGI); libvfs later as
+                         vfs_source: mount tree, modules (physfs, zip, tar, lha, floppy)
 ```
 
 ### 5.1 Byte source
 
-One input type for every loader: an `SDL_IOStream`-backed stream opened from the VFS
-(SDL3 supports custom stream interfaces), plus `read_all(vpath) → bytes`. Image, font, TMX
-and game-parser loaders take it directly; audio through a musac `io_stream` adapter. Path
-overloads stay as conveniences that go *through* the VFS.
+*Built 2026-12-24 as `file_stream` (`fs.md` F5, F21):* one move-only stream type for every
+source, and it is an `std::istream`, with `size()` and `read_all()` → bytes. The SDL-based
+loaders will read it through `sdlpp::from_istream` inside the engine (`fs.md` F19), so the fs
+headers spell no SDL type; audio takes an `std::istream` already. Still to come: every loader
+taking it, and path overloads that go *through* the layer (AS2).
+
+(The draft had an `SDL_IOStream`-backed stream opened from the VFS, plus `read_all(vpath)`.)
 
 ### 5.2 VFS facade
 
 - `mount(vpath, source, options)` with **precedence** (overlays for patches, mods and
-  locale, as Luxor's `set_locale` does today); `options.case_insensitive` per mount.
-- RAII file handles, `exists`, `stat`, `list`.
+  locale, as Luxor's `set_locale` does today). *Case-insensitive lookup is not a mount option
+  any more:* the file layer does it above every source, always (`fs.md` F4, §4).
+- RAII file handles, `exists`, `stat`, `list`: *built 2026-12-24* as value handles,
+  `directory` (`exists`, `subdirectory`, `file`, `files`, `subdirectories`, `match`) and `file`
+  (`open`, `name`, `size`), `fs.md` §3.
 - A writable mount for saves at the pref path, separate from read-only game data (SDL's
   title / user storage split). *The saves half exists since 2026-12-20:* `user_storage.hh`,
   SDL user storage held by the engine from `ready()` to quit and named by
@@ -213,6 +237,10 @@ A resource database with revision history, chunk / stack allocators, pointer fix
 
 - **A1 — overlays and case-insensitive lookup: in libvfs or in the facade?** Proposed: in
   libvfs — they are filesystem semantics, and the facade would otherwise re-resolve paths.
+  *Case-insensitive lookup decided the other way on 2026-12-22 (`fs.md` F4):* it sits above
+  libvfs, in neutrino's file layer, which resolves every path itself (`fs.md` §4.4), and libvfs
+  becomes a source built from its existing client calls. Overlays stay open, for the mounts
+  (not in the file layer's epic, `fs.md` F19).
 - **A2 — libvfs build profile for neutrino.** Proposed: static, in-process modules only;
   the shared-library plugin path stays in libvfs for other users.
 - **A3 — nested archives.** Can archive modules read from a stream / VFS file instead of
@@ -228,15 +256,24 @@ A resource database with revision history, chunk / stack allocators, pointer fix
 
 ## 7. Milestones (unscheduled)
 
-- **AS1 — libvfs fixes**: union mounts with precedence, case-insensitive mounts, locking,
-  stream-input archive modules (A3), static profile (A2), instances (A4).
+- **AS1 — libvfs fixes**: union mounts with precedence, locking, stream-input archive
+  modules (A3), static profile (A2), instances (A4). *Reshaped 2026-12-22:* no
+  case-insensitive mounts (the file layer folds, A1); needed only once libvfs comes in as
+  `vfs_source` (`fs.md` §7).
 - **AS2 — neutrino VFS facade + byte source**: mounts, RAII files, `read_all`,
   `open_io` → `SDL_IOStream`; every loader accepts it; path overloads route through the
-  VFS.
+  VFS. *Reshaped and half built 2026-12-24:* the file layer (`fs.md`) is the handles and the
+  byte source (`directory`, `file`, `file_stream`, an `std::istream`, no `SDL_IOStream` in the
+  public API); libvfs joins it later as `vfs_source`. Still to do: the loader overloads taking a
+  `file` or a `file_stream`, path overloads routed through the layer, and mounts with
+  precedence.
 - **AS3 — data locator**: base / pref path, original-data discovery and edition probing;
   KE and Luxor drop their hard-coded paths.
 - **AS4 — game archives as modules**: Luxor's archives, KE's `.rsc`; Luxor's own `vfs`
-  retires.
+  retires. *Reshaped 2026-12-22 (`fs.md` F17):* a game's archive format stays in the game, as a
+  `directory_source` of its own when its files are opened by name through the layer (warlords'
+  FGI, `fgi_source`), or parsed from a `file_stream` by the game's own reader (KE's `.rsc`, as
+  KE does since 2026-12-24; Shadow's index-addressed PAK, `fs.md` §5.10).
 - **AS5 — typed loaders and caches**: `load<T>`, unified decoder registration, one cache
   shape for every asset type.
 - **AS6 — asset groups and background loading**: manifests, group release
@@ -245,9 +282,16 @@ A resource database with revision history, chunk / stack allocators, pointer fix
 
 Dependencies: AS1 → AS2 → AS3, AS4, AS5 → AS6. AS2 is the step that pays off first: once
 every loader takes one byte source, fonts, audio and images can be loaded from archives
-without game code.
+without game code. Since 2026-12-24 AS2's first half, the file layer, is built without AS1;
+AS1 waits for `vfs_source`.
 
 ## 8. Relation to the other plans
+
+- **The file layer** ([`fs.md`](fs.md), built 2026-12-24): the bottom floor of this plan —
+  folders of original data looked up as DOS does, `file_stream`, name patterns, and sources
+  (the disk, memory trees, the games' own, libvfs later). Typed loaders, caches, groups and
+  background loading build on it; background loading (AS6) decides what threads it needs
+  (`fs.md` §4.8).
 
 - **Sprites** (R62, RM2, built 2026-12-19): an atlas is an owner, as a font is; a cache of
   atlases (§5.4) and reload (replacement in place) are not built.
@@ -263,6 +307,7 @@ without game code.
 - J. Gregory, *Game Engine Architecture*, 3rd ed., ch. 7: §7.1 file system, §7.2.1
   offline resource management, §7.2.2 runtime resource management (registry, lifetime,
   memory, composite resources, cross-references, post-load initialisation).
+- neutrino: [`fs.md`](fs.md), the file layer's guide.
 - libvfs: `~/proj/ares/vfs` (`include/vfs/*.hh`, `include/vfs/api/vfs_module.h`,
   `src/extra/*`).
 - SDL3: `SDL_iostream.h`, `SDL_storage.h`, `SDL_asyncio.h`, `SDL_filesystem.h`.

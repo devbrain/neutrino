@@ -1,12 +1,16 @@
 //
 // The real game, driven through its SDL callbacks (NEUTRINO_MAIN(krypton_egg), in ke_app.cc) on
-// KE's resource archive, for the tests that need the whole application.
+// KE's data folder, for the tests that need the whole application.
 //
 #pragma once
 
 #include <SDL3/SDL.h>
 
+#include <neutrino/fs/directory.hh>
+
+#include <filesystem>
 #include <string>
+#include <system_error>
 #include <utility>
 
 // SDL's application callbacks, defined by NEUTRINO_MAIN(krypton_egg) in ke_app.cc. SDL_main.h
@@ -19,16 +23,24 @@ extern "C" {
 }
 
 namespace ke_test {
+    /// Whether @p folder is a KE data folder: it holds ke.rsc, in any case.
+    inline bool has_data(const std::string& folder) {
+        std::error_code error;
+        return std::filesystem::is_directory(folder, error)
+               && neutrino::directory::open(folder).exists("ke.rsc") == neutrino::entry_kind::file;
+    }
+
     class session {
         public:
             ~session() {
                 SDL_AppQuit(std::exchange(state, nullptr), SDL_APP_SUCCESS);
             }
 
-            SDL_AppResult init(std::string archive) {
-                m_archive = std::move(archive);
+            /// The game started on @p data_folder, as `ke <data folder>`.
+            SDL_AppResult init(std::string data_folder) {
+                m_data_folder = std::move(data_folder);
                 char name[] = "ke";
-                char* argv[] = {name, m_archive.data(), nullptr};
+                char* argv[] = {name, m_data_folder.data(), nullptr};
                 return SDL_AppInit(&state, 2, argv);
             }
 
@@ -61,6 +73,6 @@ namespace ke_test {
             void* state = nullptr;
 
         private:
-            std::string m_archive;
+            std::string m_data_folder;
     };
 }

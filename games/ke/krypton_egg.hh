@@ -1,9 +1,10 @@
 //
 // Created by igor on 12/07/2026.
 //
-// The Krypton Egg application: loads the game's resource archive (the path in argv[1], or the
-// default one) and runs the gameplay scene. NEUTRINO_MAIN(krypton_egg) is in main.cc, so tests
-// can drive the application through its SDL callbacks.
+// The Krypton Egg application: loads the game's resource archive, ke.rsc, from its data folder
+// (the folder in argv[1], or the default one) and runs the gameplay scene.
+// NEUTRINO_MAIN(krypton_egg) is in main.cc, so tests can drive the application through its SDL
+// callbacks.
 //
 
 #pragma once
@@ -18,8 +19,9 @@
 
 class krypton_egg : public neutrino::application {
     public:
-        /// The resource archive read when the command line names none (`ke <archive>`).
-        static constexpr const char* default_archive = "/home/igor/games/ke/Krypton-Egg_DOS_EN/ke.rsc";
+        /// The data folder read when the command line names none (`ke <data folder>`); ke.rsc is
+        /// found in it whatever its case.
+        static constexpr const char* default_data_folder = "/home/igor/games/ke/Krypton-Egg_DOS_EN";
 
         krypton_egg();
 

@@ -58,13 +58,14 @@ add_executable(ke_collage
 )
 target_link_libraries(ke_collage PRIVATE ke_format neutrino neutrino::bstream)
 
-# Tests: the game run headless through its SDL callbacks, on its resource archive.
+# Tests: the game run headless through its SDL callbacks, on its data folder.
 if(NEUTRINO_NEUTRINO_BUILD_TESTS)
     add_executable(ke_tests
             tests/test_main.cc
             tests/ke_app.cc
             tests/ke_session.hh
             tests/test_console.cc
+            tests/test_data_folder.cc
             tests/test_device_reset.cc
             tests/test_sheets.cc
     )

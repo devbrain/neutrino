@@ -1,7 +1,7 @@
 //
 // RM10's exit test (painter.md RM10): the console over the real game. ` (a global_action) pins
 // it; its pauses_below freezes the game while the panel slides down; ` again slides it up and
-// unpins it, and the game runs on. Without KE's archive the test is skipped.
+// unpins it, and the game runs on. Without KE's data folder the test is skipped.
 //
 #include <doctest/doctest.h>
 
@@ -16,7 +16,6 @@
 
 #include <SDL3/SDL.h>
 
-#include <filesystem>
 #include <functional>
 #include <memory>
 #include <string>
@@ -51,13 +50,13 @@ namespace {
 }
 
 TEST_CASE("` pins the console over KE, which freezes; ` again slides it up and unpins it") {
-    const std::string archive = krypton_egg::default_archive;
-    if (!std::filesystem::exists(archive)) {
-        MESSAGE("no KE archive at ", archive, ": skipped");
+    const std::string data = krypton_egg::default_data_folder;
+    if (!ke_test::has_data(data)) {
+        MESSAGE("no KE data at ", data, ": skipped");
         return;
     }
     ke_test::session game;
-    REQUIRE(game.init(archive) == SDL_APP_CONTINUE);
+    REQUIRE(game.init(data) == SDL_APP_CONTINUE);
     const unsigned start = game_clock();
     REQUIRE(frames_until(game, [&] { return game_clock() > start; })); // the game runs
     CHECK_FALSE(panel_down());
@@ -77,9 +76,9 @@ TEST_CASE("` pins the console over KE, which freezes; ` again slides it up and u
 }
 
 TEST_CASE("the console opens again after another scene took its slot") {
-    const std::string archive = krypton_egg::default_archive;
-    if (!std::filesystem::exists(archive)) {
-        MESSAGE("no KE archive at ", archive, ": skipped");
+    const std::string data = krypton_egg::default_data_folder;
+    if (!ke_test::has_data(data)) {
+        MESSAGE("no KE data at ", data, ": skipped");
         return;
     }
     // A scene pinned in the console's place: the console leaves the slot without sliding up.
@@ -91,7 +90,7 @@ TEST_CASE("the console opens again after another scene took its slot") {
     };
 
     ke_test::session game;
-    REQUIRE(game.init(archive) == SDL_APP_CONTINUE);
+    REQUIRE(game.init(data) == SDL_APP_CONTINUE);
     game.tap(SDL_SCANCODE_GRAVE);
     REQUIRE(frames_until(game, panel_down));
 

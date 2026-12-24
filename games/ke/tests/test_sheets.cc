@@ -2,7 +2,7 @@
 // KE's sheets (assets/sprites.hh): each BOB sheet uploaded as pictures in block order, held by
 // the top-left, or -- the enemies -- by the BOB offset, which the game adds to an actor's
 // position; and the sparks and capsules as sprites of those pictures, at KE's 70 Hz. The real
-// game runs on KE's resource archive (ke_session.hh); without the archive the test is skipped.
+// game runs on KE's data folder (ke_session.hh); without it the test is skipped.
 //
 #include <doctest/doctest.h>
 
@@ -18,7 +18,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <filesystem>
 #include <string>
 
 namespace {
@@ -53,13 +52,13 @@ namespace {
 }
 
 TEST_CASE("KE's sheets hold the BOB frames, and its sparks and capsules play them") {
-    const std::string archive = krypton_egg::default_archive;
-    if (!std::filesystem::exists(archive)) {
-        MESSAGE("no KE archive at ", archive, ": skipped");
+    const std::string data = krypton_egg::default_data_folder;
+    if (!ke_test::has_data(data)) {
+        MESSAGE("no KE data at ", data, ": skipped");
         return;
     }
     ke_test::session game;
-    REQUIRE(game.init(archive) == SDL_APP_CONTINUE);
+    REQUIRE(game.init(data) == SDL_APP_CONTINUE);
     REQUIRE(SDL_AppIterate(game.state) == SDL_APP_CONTINUE);
 
     const rs::ke_assets& a = rs::require_ke_assets();
@@ -87,13 +86,13 @@ TEST_CASE("KE's sheets hold the BOB frames, and its sparks and capsules play the
 }
 
 TEST_CASE("a spark goes on the tick it has played") {
-    const std::string archive = krypton_egg::default_archive;
-    if (!std::filesystem::exists(archive)) {
-        MESSAGE("no KE archive at ", archive, ": skipped");
+    const std::string data = krypton_egg::default_data_folder;
+    if (!ke_test::has_data(data)) {
+        MESSAGE("no KE data at ", data, ": skipped");
         return;
     }
     ke_test::session game;
-    REQUIRE(game.init(archive) == SDL_APP_CONTINUE);
+    REQUIRE(game.init(data) == SDL_APP_CONTINUE);
     REQUIRE(SDL_AppIterate(game.state) == SDL_APP_CONTINUE);
 
     // The game's own mechanics, ticked here at a fixed step rather than by the frames.

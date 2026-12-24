@@ -1,5 +1,6 @@
 //
 // Debug tool: dump every image resource in a KE archive to PNG in the working directory.
+// `ke_collage <data folder>` reads ke.rsc from that folder, found whatever its case.
 //   * each BOB sheet  -> a labeled contact sheet <base>.png (every frame with its block
 //     number below it in the BIOS 8x8 font; for verifying the frame->number tables);
 //   * each GIF        -> a plain decoded <base>.png.
@@ -14,8 +15,8 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <optional>
 #include <span>
@@ -178,92 +179,101 @@ namespace {
     }
 }
 
-int main(int argc, char** argv) {
-    const char* path = argc > 1 ? argv[1] : "/home/igor/games/ke/Krypton-Egg_DOS_EN/ke.rsc";
+namespace {
+    int run(int argc, char** argv) {
+        const std::filesystem::path folder = argc > 1 ? std::filesystem::path(argv[1]) // UTF-8
+                                                      : std::filesystem::path("/home/igor/games/ke/Krypton-Egg_DOS_EN");
+        neutrino::file_stream rsc = neutrino::directory::open(folder).file("ke.rsc").open();
 
-    std::ifstream ifs(path, std::ios::binary);
-    if (!ifs) {
-        std::cerr << "cannot open " << path << "\n";
-        return 1;
-    }
-
-    const rs::load_result lr = rs::load_resource(ifs);
-    for (const auto& d : lr.diagnostics) {
-        std::cerr << (d.severity == rs::diagnostic::severity_level::error ? "error: " : "warning: ")
-                  << d.message << "\n";
-    }
-    if (lr.has_errors()) {
-        return 1;
-    }
-
-    const auto find = [&](std::string_view name) -> const rs::resource* {
-        for (const auto& r : lr.resources) {
-            if (r.name == name) {
-                return &r;
-            }
+        const rs::load_result lr = rs::load_resource(rsc);
+        for (const auto& d : lr.diagnostics) {
+            std::cerr << (d.severity == rs::diagnostic::severity_level::error ? "error: " : "warning: ")
+                      << d.message << "\n";
         }
-        return nullptr;
-    };
+        if (lr.has_errors()) {
+            return 1;
+        }
 
-    // Palette for a sheet: sibling <base>.pal, else the gameplay palette, else grayscale.
-    const auto palette_for = [&](const std::string& base) -> sdlpp::palette {
-        for (const std::string& cand : {base + ".pal", std::string("ke_play.pal")}) {
-            if (const auto* pr = find(cand)) {
-                if (auto p = palette_from_rgb(read_bytes(ifs, *pr))) {
-                    return std::move(*p);
+        const auto find = [&](std::string_view name) -> const rs::resource* {
+            for (const auto& r : lr.resources) {
+                if (r.name == name) {
+                    return &r;
                 }
             }
+            return nullptr;
+        };
+
+        // Palette for a sheet: sibling <base>.pal, else the gameplay palette, else grayscale.
+        const auto palette_for = [&](const std::string& base) -> sdlpp::palette {
+            for (const std::string& cand : {base + ".pal", std::string("ke_play.pal")}) {
+                if (const auto* pr = find(cand)) {
+                    if (auto p = palette_from_rgb(read_bytes(rsc, *pr))) {
+                        return std::move(*p);
+                    }
+                }
+            }
+            return rs::bob_grayscale_palette();
+        };
+
+        bool ok = true;
+        for (const auto& r : lr.resources) {
+            if (r.name.ends_with(".bob")) {
+                // BOB sprite sheet -> labeled contact sheet.
+                const std::string base = r.name.substr(0, r.name.size() - 4);
+
+                rs::bob_image bob;
+                std::string err;
+                if (const auto data = read_bytes(rsc, r); !bob.parse(data, err)) {
+                    std::cerr << "parse " << r.name << ": " << err << "\n";
+                    ok = false;
+                    continue;
+                }
+
+                neutrino::image image;
+                sdlpp::image::sdl_surface_adapter adaptor(image);
+                std::vector <neutrino::rect> rects;
+                if (const sdlpp::palette pal = palette_for(base);
+                    !bob.decode_atlas(pal, adaptor, err, rects)) {
+                    std::cerr << "decode " << r.name << ": " << err << "\n";
+                    ok = false;
+                    continue;
+                }
+
+                // Keep the source extension in the output name: the archive has both a
+                // <base>.bob and a <base>.gif for some names (ke_menu, ke_monst), so
+                // <base>.png alone would collide.
+                ok &= make_collage(image, rects, r.name + ".png");
+            } else if (r.name.ends_with(".gif")) {
+                // GIF -> plain PNG.
+                const auto data = read_bytes(rsc, r);
+                onyx_image::memory_surface surf;
+                onyx_image::decode_options opts;
+                opts.output = onyx_image::color_output::rgba;
+                if (const auto dr = onyx_image::gif_decoder::decode(data, surf, opts); !dr) {
+                    std::cerr << "decode " << r.name << ": " << dr.message << "\n";
+                    ok = false;
+                    continue;
+                }
+                const std::filesystem::path out = r.name + ".png";
+                if (!onyx_image::save_png(surf, out)) {
+                    std::cerr << "failed to save " << out << "\n";
+                    ok = false;
+                    continue;
+                }
+                std::cerr << "wrote " << out << " (" << surf.width() << "x" << surf.height() << ")\n";
+            }
         }
-        return rs::bob_grayscale_palette();
-    };
-
-    bool ok = true;
-    for (const auto& r : lr.resources) {
-        if (r.name.ends_with(".bob")) {
-            // BOB sprite sheet -> labeled contact sheet.
-            const std::string base = r.name.substr(0, r.name.size() - 4);
-
-            rs::bob_image bob;
-            std::string err;
-            if (const auto data = read_bytes(ifs, r); !bob.parse(data, err)) {
-                std::cerr << "parse " << r.name << ": " << err << "\n";
-                ok = false;
-                continue;
-            }
-
-            neutrino::image image;
-            sdlpp::image::sdl_surface_adapter adaptor(image);
-            std::vector <neutrino::rect> rects;
-            if (const sdlpp::palette pal = palette_for(base);
-                !bob.decode_atlas(pal, adaptor, err, rects)) {
-                std::cerr << "decode " << r.name << ": " << err << "\n";
-                ok = false;
-                continue;
-            }
-
-            // Keep the source extension in the output name: the archive has both a
-            // <base>.bob and a <base>.gif for some names (ke_menu, ke_monst), so
-            // <base>.png alone would collide.
-            ok &= make_collage(image, rects, r.name + ".png");
-        } else if (r.name.ends_with(".gif")) {
-            // GIF -> plain PNG.
-            const auto data = read_bytes(ifs, r);
-            onyx_image::memory_surface surf;
-            onyx_image::decode_options opts;
-            opts.output = onyx_image::color_output::rgba;
-            if (const auto dr = onyx_image::gif_decoder::decode(data, surf, opts); !dr) {
-                std::cerr << "decode " << r.name << ": " << dr.message << "\n";
-                ok = false;
-                continue;
-            }
-            const std::filesystem::path out = r.name + ".png";
-            if (!onyx_image::save_png(surf, out)) {
-                std::cerr << "failed to save " << out << "\n";
-                ok = false;
-                continue;
-            }
-            std::cerr << "wrote " << out << " (" << surf.width() << "x" << surf.height() << ")\n";
-        }
+        return ok ? 0 : 1;
     }
-    return ok ? 0 : 1;
+}
+
+// A folder that is missing, or one without ke.rsc, ends the tool with the message, which names the
+// folder, and ke.rsc when that is what is missing.
+int main(int argc, char** argv) {
+    try {
+        return run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "ke_collage: " << e.what() << "\n";
+        return 1;
+    }
 }
