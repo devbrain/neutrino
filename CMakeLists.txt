@@ -72,8 +72,8 @@ set(BUILD_TESTING OFF)
 # neutrino's public API exposes SDL (image = sdlpp::surface), sdlpp, musac, onyx_image and
 # onyx_font. Static copies of them inside libneutrino.so would sit next to the program's own
 # copies (two SDLs, two sets of global state), so in a shared build they are shared too.
-# Private dependencies (pugixml, zstd) stay static: built position-independent, linked into
-# the .so and hidden there (see --exclude-libs in src/neutrino/CMakeLists.txt).
+# The private dependencies, fetched in src/neutrino/CMakeLists.txt, stay static: built
+# position-independent, linked into the .so and hidden there (--exclude-libs).
 if(NEUTRINO_NEUTRINO_BUILD_SHARED)
     foreach(_dep SDLPP MUSAC ONYX_IMAGE ONYX_FONT NUKLEARPP)
         set(NEUTRINO_${_dep}_BUILD_SHARED ON CACHE BOOL "" FORCE)
@@ -90,15 +90,6 @@ neutrino_fetch_sdlpp()
 
 include(${NEUTRINO_CMAKE_DIR}/deps/euler.cmake)
 neutrino_fetch_euler()
-
-# Binary I/O shared by the engine and game resource parsers.
-if(NOT TARGET neutrino::bstream)
-    FetchContent_Declare(bstream
-        GIT_REPOSITORY https://github.com/devbrain/lib_bstream.git
-        GIT_TAG e741fca8c703b48e95fbfc51674857e2fdd227c1
-    )
-    FetchContent_MakeAvailable(bstream)
-endif()
 
 # stb single-header libraries. Declared BEFORE onyx_image (which also pulls stb):
 # FetchContent honours the first declaration, so pinning to a fixed commit here
@@ -126,62 +117,6 @@ neutrino_fetch_musac()
 if(NEUTRINO_NEUTRINO_ENABLE_UI)
     include(${NEUTRINO_CMAKE_DIR}/deps/nuklearpp.cmake)
     neutrino_fetch_nuklearpp()
-endif()
-
-FetchContent_Declare(pugixml
-    GIT_REPOSITORY https://github.com/zeux/pugixml.git
-    GIT_TAG v1.14
-    GIT_SHALLOW TRUE
-    # pugixml pins cmake_minimum_required(VERSION 3.5); CMake >= 4 deprecates < 3.10.
-    # Bump it to 3.10...3.31, like the other deps (see neutrino-cmake xsimd/SDL2).
-    PATCH_COMMAND ${CMAKE_COMMAND} -P ${NEUTRINO_CMAKE_DIR}/patches/patch_cmake_minimum.cmake
-)
-FetchContent_MakeAvailable(pugixml)
-
-FetchContent_Declare(nlohmann_json
-    GIT_REPOSITORY https://github.com/nlohmann/json.git
-    GIT_TAG v3.11.3
-    GIT_SHALLOW TRUE
-)
-FetchContent_MakeAvailable(nlohmann_json)
-
-if(NEUTRINO_NEUTRINO_TMX_ENABLE_ZSTD)
-    set(ZSTD_BUILD_PROGRAMS OFF CACHE BOOL "" FORCE)
-    set(ZSTD_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-    set(ZSTD_BUILD_CONTRIB OFF CACHE BOOL "" FORCE)
-    set(ZSTD_BUILD_SHARED OFF CACHE BOOL "" FORCE)
-    set(ZSTD_BUILD_STATIC ON CACHE BOOL "" FORCE)
-    set(ZSTD_BUILD_COMPRESSION OFF CACHE BOOL "" FORCE)
-    set(ZSTD_BUILD_DECOMPRESSION ON CACHE BOOL "" FORCE)
-    set(ZSTD_BUILD_DICTBUILDER OFF CACHE BOOL "" FORCE)
-    set(ZSTD_BUILD_DEPRECATED OFF CACHE BOOL "" FORCE)
-    set(ZSTD_LEGACY_SUPPORT OFF CACHE BOOL "" FORCE)
-    set(ZSTD_MULTITHREAD_SUPPORT OFF CACHE BOOL "" FORCE)
-    set(ZSTDLIB_VISIBLE hidden CACHE STRING "" FORCE)
-    set(ZSTDERRORLIB_VISIBLE hidden CACHE STRING "" FORCE)
-    set(ZDICTLIB_VISIBLE hidden CACHE STRING "" FORCE)
-    set(ZSTDLIB_STATIC_API hidden CACHE STRING "" FORCE)
-    set(ZDICTLIB_STATIC_API hidden CACHE STRING "" FORCE)
-
-    FetchContent_Declare(zstd
-        GIT_REPOSITORY https://github.com/facebook/zstd.git
-        GIT_TAG v1.5.6
-        GIT_SHALLOW TRUE
-        SOURCE_SUBDIR build/cmake
-        # zstd's build system lives in build/cmake and pins
-        # cmake_minimum_required(VERSION 3.5 FATAL_ERROR); CMake >= 4 deprecates < 3.10.
-        PATCH_COMMAND ${CMAKE_COMMAND} -DPATCH_FILE=build/cmake/CMakeLists.txt
-                      -P ${NEUTRINO_CMAKE_DIR}/patches/patch_cmake_minimum.cmake
-    )
-    FetchContent_MakeAvailable(zstd)
-
-    if(TARGET libzstd_static)
-        set_target_properties(libzstd_static
-            PROPERTIES
-            POSITION_INDEPENDENT_CODE ON
-            C_VISIBILITY_PRESET hidden
-        )
-    endif()
 endif()
 
 # ============================================================================

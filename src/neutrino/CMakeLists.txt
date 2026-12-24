@@ -471,6 +471,84 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
 endif()
 
 # ----------------------------------------------------------------------------
+# Private dependencies
+# ----------------------------------------------------------------------------
+# Libraries only the engine's sources use. No public header includes them, so neutrino_objects
+# links them PRIVATE (below), and they are fetched here, not with the public ones in the
+# top-level CMakeLists.txt. Each is one target for the whole build: a game that uses one too
+# (KE, IT and Luxor read with bstream, Luxor parses JSON) links that target, and a project that
+# adds neutrino and has fetched one first keeps its copy. bstream comes through neutrino-cmake's
+# recipe, which leaves BSTREAM_WITH_BOOST_PFR (reading whole structs) to the project: off unless
+# set first, as neither the engine nor its games read structs.
+
+function(neutrino_fetch_private_dependencies)
+    # Their targets stay in the IDE's Dependencies folder; src/ sets Engine.
+    set(CMAKE_FOLDER "Dependencies")
+    include(FetchContent)
+
+    include(${NEUTRINO_CMAKE_DIR}/deps/bstream.cmake)
+    neutrino_fetch_bstream()
+
+    FetchContent_Declare(pugixml
+        GIT_REPOSITORY https://github.com/zeux/pugixml.git
+        GIT_TAG v1.14
+        GIT_SHALLOW TRUE
+        # pugixml pins cmake_minimum_required(VERSION 3.5); CMake >= 4 deprecates < 3.10.
+        # Bump it to 3.10...3.31, like the other deps (see neutrino-cmake xsimd/SDL2).
+        PATCH_COMMAND ${CMAKE_COMMAND} -P ${NEUTRINO_CMAKE_DIR}/patches/patch_cmake_minimum.cmake
+    )
+    FetchContent_MakeAvailable(pugixml)
+
+    FetchContent_Declare(nlohmann_json
+        GIT_REPOSITORY https://github.com/nlohmann/json.git
+        GIT_TAG v3.11.3
+        GIT_SHALLOW TRUE
+    )
+    FetchContent_MakeAvailable(nlohmann_json)
+
+    if(NEUTRINO_NEUTRINO_TMX_ENABLE_ZSTD)
+        set(ZSTD_BUILD_PROGRAMS OFF CACHE BOOL "" FORCE)
+        set(ZSTD_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+        set(ZSTD_BUILD_CONTRIB OFF CACHE BOOL "" FORCE)
+        set(ZSTD_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+        set(ZSTD_BUILD_STATIC ON CACHE BOOL "" FORCE)
+        set(ZSTD_BUILD_COMPRESSION OFF CACHE BOOL "" FORCE)
+        set(ZSTD_BUILD_DECOMPRESSION ON CACHE BOOL "" FORCE)
+        set(ZSTD_BUILD_DICTBUILDER OFF CACHE BOOL "" FORCE)
+        set(ZSTD_BUILD_DEPRECATED OFF CACHE BOOL "" FORCE)
+        set(ZSTD_LEGACY_SUPPORT OFF CACHE BOOL "" FORCE)
+        set(ZSTD_MULTITHREAD_SUPPORT OFF CACHE BOOL "" FORCE)
+        set(ZSTDLIB_VISIBLE hidden CACHE STRING "" FORCE)
+        set(ZSTDERRORLIB_VISIBLE hidden CACHE STRING "" FORCE)
+        set(ZDICTLIB_VISIBLE hidden CACHE STRING "" FORCE)
+        set(ZSTDLIB_STATIC_API hidden CACHE STRING "" FORCE)
+        set(ZDICTLIB_STATIC_API hidden CACHE STRING "" FORCE)
+
+        FetchContent_Declare(zstd
+            GIT_REPOSITORY https://github.com/facebook/zstd.git
+            GIT_TAG v1.5.6
+            GIT_SHALLOW TRUE
+            SOURCE_SUBDIR build/cmake
+            # zstd's build system lives in build/cmake and pins
+            # cmake_minimum_required(VERSION 3.5 FATAL_ERROR); CMake >= 4 deprecates < 3.10.
+            PATCH_COMMAND ${CMAKE_COMMAND} -DPATCH_FILE=build/cmake/CMakeLists.txt
+                          -P ${NEUTRINO_CMAKE_DIR}/patches/patch_cmake_minimum.cmake
+        )
+        FetchContent_MakeAvailable(zstd)
+
+        if(TARGET libzstd_static)
+            set_target_properties(libzstd_static
+                PROPERTIES
+                POSITION_INDEPENDENT_CODE ON
+                C_VISIBILITY_PRESET hidden
+            )
+        endif()
+    endif()
+endfunction()
+
+neutrino_fetch_private_dependencies()
+
+# ----------------------------------------------------------------------------
 # Target
 # ----------------------------------------------------------------------------
 
