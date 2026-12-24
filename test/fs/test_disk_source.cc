@@ -1,10 +1,13 @@
 //
 // The disk source (fs.md §3.1, §3.2): one folder of the host's file system by exact names, on a
 // fresh temporary folder. Its methods are reached through directory_source, as the layer does.
+// Then directory::open() on such folders: warlords' test_assets_directory.cc, its temporary-folder
+// cases unchanged in meaning (path_of is gone, F3; match_files comes with name_pattern).
 //
 
 #include <doctest/doctest.h>
 
+#include <neutrino/fs/directory.hh>
 #include <neutrino/fs/directory_source.hh>
 #include <neutrino/fs/file_stream.hh>
 #include "fs/directory_sources/disk_source.hh"
@@ -28,6 +31,7 @@
 // Names are spelled in escapes, so they mean the same bytes however the compiler reads the source.
 
 namespace {
+    using neutrino::directory;
     using neutrino::directory_source;
     using neutrino::entry_kind;
     using neutrino::source_entry;
@@ -252,4 +256,86 @@ TEST_SUITE("neutrino::detail disk_source") {
         CHECK(has_entry(pictures->list(), "TILES.BMP"));
     }
 #endif
+}
+
+TEST_SUITE("neutrino::directory on disk") {
+    TEST_CASE("open() lists the root at once; a missing root or a file throws there") {
+        const temporary_folder folder;
+        static_cast <void>(folder.write("test.txt", ""));
+        const auto dir = directory::open(folder.path());
+        CHECK(dir.exists("test.txt") == entry_kind::file);
+        CHECK(dir.location() == path_to_utf8(folder.path()));
+        CHECK_THROWS_WITH_AS(static_cast <void>(directory::open(folder.path() / "missing")),
+                             doctest::Contains("Cannot list"), std::runtime_error);
+        CHECK_THROWS_WITH_AS(static_cast <void>(directory::open(folder.path() / "test.txt")),
+                             doctest::Contains("Cannot list"), std::runtime_error);
+    }
+
+    TEST_CASE("exists() finds a file and a folder in any case, and nothing for a missing name") {
+        const temporary_folder folder;
+        static_cast <void>(folder.write("data.dat", ""));
+        std::filesystem::create_directory(folder.path() / "subdir");
+        const auto dir = directory::open(folder.path());
+        for (const char* name : {"data.dat", "DATA.DAT", "Data.Dat"}) {
+            CHECK(dir.exists(name) == entry_kind::file);
+        }
+        CHECK(dir.exists("subdir") == entry_kind::directory);
+        CHECK(dir.exists("SUBDIR") == entry_kind::directory);
+        CHECK_FALSE(dir.exists("notfound.txt").has_value());
+        CHECK_FALSE(dir.exists("missing").has_value());
+    }
+
+    TEST_CASE("file() finds a file in any case, by its exact name, and reads it") {
+        const temporary_folder folder;
+        static_cast <void>(folder.write("Config.DAT", "settings"));
+        const auto dir = directory::open(folder.path());
+        const auto found = dir.file("CONFIG.dat");
+        CHECK(found.name() == "Config.DAT");
+        CHECK(found.size() == 8);
+        CHECK(text_of(found.open()) == "settings");
+    }
+
+    TEST_CASE("subdirectory() enters a folder, in any case, by steps or by a path") {
+        const temporary_folder folder;
+        std::filesystem::create_directory(folder.path() / "army");
+        static_cast <void>(folder.write("army/aam.dat", "A"));
+        const auto dir = directory::open(folder.path());
+        const auto army = dir.subdirectory("ARMY");
+        CHECK(army.exists("aam.dat") == entry_kind::file);
+        CHECK(army.location() == path_to_utf8(folder.path() / "army"));
+        CHECK(text_of(dir.file("Army/AAM.DAT").open()) == "A");
+    }
+
+    TEST_CASE("a subfolder is listed once: every spelling and every copy shares that listing") {
+        const temporary_folder folder;
+        std::filesystem::create_directory(folder.path() / "data");
+        static_cast <void>(folder.write("data/file.txt", ""));
+        const auto dir = directory::open(folder.path());
+        const auto copy = dir;
+        const auto first = dir.subdirectory("data");
+        static_cast <void>(folder.write("data/later.txt", ""));
+        CHECK(first.files() == std::vector <std::string>{"file.txt"});
+        CHECK(dir.subdirectory("DATA").files() == std::vector <std::string>{"file.txt"});
+        CHECK(copy.subdirectory("Data").files() == std::vector <std::string>{"file.txt"});
+        CHECK_FALSE(dir.exists("data/later.txt").has_value());
+        CHECK(directory::open(folder.path()).subdirectory("data").files()
+              == std::vector <std::string>{"file.txt", "later.txt"});
+    }
+
+    TEST_CASE("subdirectories() lists the folders only") {
+        const temporary_folder folder;
+        for (const char* name : {"army", "city", "sound"}) {
+            std::filesystem::create_directory(folder.path() / name);
+        }
+        static_cast <void>(folder.write("readme.txt", ""));
+        const auto dir = directory::open(folder.path());
+        CHECK(dir.subdirectories() == std::vector <std::string>{"army", "city", "sound"});
+        CHECK(dir.files() == std::vector <std::string>{"readme.txt"});
+    }
+
+    TEST_CASE("subdirectories() of a folder holding only files is empty") {
+        const temporary_folder folder;
+        static_cast <void>(folder.write("only_files.txt", ""));
+        CHECK(directory::open(folder.path()).subdirectories().empty());
+    }
 }

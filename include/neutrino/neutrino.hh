@@ -30,6 +30,12 @@
 #include <neutrino/user_storage.hh>
 #include <neutrino/window.hh>
 
+// ---- fs ----------------------------------------------------------------------------------------
+#include <neutrino/fs/directory_source.hh>
+#include <neutrino/fs/directory.hh>
+#include <neutrino/fs/file.hh>
+#include <neutrino/fs/file_stream.hh>
+
 // ---- input -------------------------------------------------------------------------------------
 #include <neutrino/input/input.hh>
 

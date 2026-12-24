@@ -1044,6 +1044,9 @@ and memory sources are (F33), is decided when it is built.
   `directory::from` lists a source. The disk source makes its streams with `from_file`, the memory
   source with `from_bytes` (F35); `file_stream` befriends nothing. `directory::builder` holds each
   file's bytes shared and each subfolder as a builder; `build()` turns them into `memory_source`s.
+  A `memory_source` serves a `detail::memory_tree`: its files by exact name, each with its bytes
+  shared, and its subfolders, each a `std::shared_ptr<const memory_tree>`; nothing changes a tree a
+  source holds, so one subtree can sit in several places.
 - **Windows names**: `disk_source` converts with `utils::wchar_to_utf8`, which encodes through
   utf8proc and writes a lone surrogate in its three-byte form (utf8cpp would refuse one).
 
@@ -1068,7 +1071,7 @@ hermetic (temporary folders, memory trees; no game data).
 | File | What | From |
 |---|---|---|
 | `test_name_pattern.cc` | every part kind, wildcard stems, extensions, the examples, `<=>`, hash; the `name` field; byte-folded names | warlords `test_name_template.cc` (21 cases) |
-| `test_memory_source.cc` | exists / open / subfolders / errors / listings / zero-copy / nested trees through `directory::make()`; a builder added in two places | warlords `test_memory_directory.cc` (15 cases) |
+| `test_memory_source.cc` | the source itself: sizes, exact names (case, separators, dots), a file and a folder of one name, shared bytes (no copy), subfolders, one tree in two places, `location()`, names not listed; then, through `directory::make()`: exists / open / subfolders / errors / listings / zero-copy / nested trees; a builder added in two places | warlords `test_memory_directory.cc` (15 cases) |
 | `test_disk_source.cc` | the source itself: kinds, sizes, exact names (non-ASCII, not UTF-8, holding `\`, a lone surrogate on Windows), pipes and broken links as files, symbolic links followed, opening, subfolders, `location()`, nothing read before `list()`, its errors, a second `list()`; then, through `directory`: construction, exists, subfolders and their cache, listings, patterns, case-insensitive access on a temporary folder | warlords `test_assets_directory.cc`, its temporary-folder cases (13); the game-data cases (W2, W2SCN, W2D) are not ported: neutrino's tests use no game data, and KE runs on real data |
 | `test_directory_rules.cc` | the same-name rule and its warning; byte-order fallback; file and folder of one name; sorted listings; cleaning requests (`/`, `\`, empty parts, `.`, `..`, `...`, a trailing `.`, a file on the way, climbing above the folder); empty paths; cleaning listed names (a POSIX disk name holding `\`, memory names holding `/`, merged with a real folder of the same folded name, `README.`, a name climbing above its folder left out and warned); byte-folded names on a disk folder (POSIX: a name with the byte `0x81`); handles outliving their parents; listings not refreshed | new |
 | `test_file_stream.cc` | read, gcount, seekg, tellg, size, read_all; the end and seeking past it (F28); offsets at the type's limits; move and the stream moved from; parsing through the stream; reading it through `sdlpp::from_istream` — each for a memory and a disk stream; shared bytes; `from_file`'s errors, a non-ASCII name, the size taken at opening; a byte put back only over the same byte, for both | new |

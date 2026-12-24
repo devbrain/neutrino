@@ -453,11 +453,17 @@ neutrino_subsystem(text DIR video/text
 
 neutrino_subsystem(fs
         PUBLIC
+            directory.hh
             directory_source.hh
+            file.hh
             file_stream.hh
         PRIVATE
+            directory.cc
             directory_source.cc
+            file.cc
             file_stream.cc
+            folder.cc
+            folder.hh
             stream_buffs/bounded_stream_buffer.hh
             stream_buffs/disk_stream_buffer.cc
             stream_buffs/disk_stream_buffer.hh
@@ -465,6 +471,8 @@ neutrino_subsystem(fs
             stream_buffs/memory_stream_buffer.hh
             directory_sources/disk_source.cc
             directory_sources/disk_source.hh
+            directory_sources/memory_source.cc
+            directory_sources/memory_source.hh
 )
 
 if(NEUTRINO_NEUTRINO_ENABLE_UI)

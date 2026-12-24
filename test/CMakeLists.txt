@@ -53,6 +53,8 @@ add_executable(neutrino_tests
 
         fs/test_file_stream.cc
         fs/test_disk_source.cc
+        fs/test_directory_rules.cc
+        fs/test_memory_source.cc
 
         video/test_bitmask.cc
         video/test_draw.cc
