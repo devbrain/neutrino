@@ -51,6 +51,9 @@ add_executable(neutrino_tests
 
         events/test_events.cc
 
+        fs/test_file_stream.cc
+        fs/test_disk_source.cc
+
         video/test_bitmask.cc
         video/test_draw.cc
         video/test_draw_geometry.cc
@@ -111,7 +114,7 @@ add_executable(neutrino_tests
         detail/test_generic_handle.cc
 
         utils/test_lru.cc
-        utils/test_utf8_path.cc
+        utils/test_encoding.cc
 
         tools/test_bin2c.cc
 )

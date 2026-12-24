@@ -5,7 +5,7 @@
 #include <neutrino/world/tmx_loader.hh>
 
 #include "world/tmx/parser.hh"
-#include "utils/utf8_path.hh"
+#include "utils/encoding.hh"
 
 #include <failsafe/exception.hh>
 

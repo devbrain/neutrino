@@ -159,7 +159,7 @@ overloads stay as conveniences that go *through* the VFS.
   hidden from the game; MinGW, older Windows and a PRIVATE-only link keep the ANSI code page (the user,
   2026-12-22, replacing the 2026-12-20 rule that UTF-8 text became a path through utf8cpp,
   `path(utf8::utf8to16(text))`). The engine's own conversions stay explicit
-  (`utils/utf8_path.hh`).
+  (`utils/encoding.hh`).
 
 ### 5.3 Data locator
 

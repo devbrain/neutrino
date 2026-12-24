@@ -75,10 +75,11 @@ neutrino_subsystem(detail
 
 neutrino_subsystem(utils
     PRIVATE
+        encoding.cc
+        encoding.hh
         json.cc
         json.hh
         lru.hh
-        utf8_path.hh
 )
 
 neutrino_subsystem(events
@@ -449,6 +450,23 @@ neutrino_subsystem(text DIR video/text
             text_layout_engine.hh
             glyph_mapping.cc
 )
+
+neutrino_subsystem(fs
+        PUBLIC
+            directory_source.hh
+            file_stream.hh
+        PRIVATE
+            directory_source.cc
+            file_stream.cc
+            stream_buffs/bounded_stream_buffer.hh
+            stream_buffs/disk_stream_buffer.cc
+            stream_buffs/disk_stream_buffer.hh
+            stream_buffs/memory_stream_buffer.cc
+            stream_buffs/memory_stream_buffer.hh
+            directory_sources/disk_source.cc
+            directory_sources/disk_source.hh
+)
+
 if(NEUTRINO_NEUTRINO_ENABLE_UI)
     neutrino_subsystem(ui
         PUBLIC
@@ -488,6 +506,9 @@ function(neutrino_fetch_private_dependencies)
 
     include(${NEUTRINO_CMAKE_DIR}/deps/bstream.cmake)
     neutrino_fetch_bstream()
+
+    include(${NEUTRINO_CMAKE_DIR}/deps/utf8proc.cmake)
+    neutrino_fetch_utf8proc()
 
     FetchContent_Declare(pugixml
         GIT_REPOSITORY https://github.com/zeux/pugixml.git
@@ -579,7 +600,9 @@ target_link_libraries(neutrino_objects
         PRIVATE
         neutrino::bstream
         nlohmann_json::nlohmann_json
-        pugixml::pugixml)
+        pugixml::pugixml
+        utf8proc::utf8proc
+)
 
 # Narrow strings are UTF-8 on Windows too, in the engine and in every executable that links it
 # directly or through PUBLIC links (CMake passes sources and compile options along those only), so
@@ -590,7 +613,7 @@ target_link_libraries(neutrino_objects
 # - an executable runs with UTF-8 as its process code page (the activeCodePage manifest; Windows
 #   10 version 1903 or later), which std::filesystem, the fstreams, the C runtime and the -A
 #   functions read narrow strings in. Only executables get it: it is a setting of the process.
-# The engine's own conversions do not count on either (utils/utf8_path.hh). MinGW programs get
+# The engine's own conversions do not count on either (utils/encoding.hh). MinGW programs get
 # no manifest. An install(EXPORT) of neutrino would install the manifest and name it through
 # $<INSTALL_INTERFACE:>.
 if(MSVC)

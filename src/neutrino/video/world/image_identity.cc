@@ -5,7 +5,7 @@
 #include <bstream/stream_copier.hh>
 
 #include "video/world/image_identity.hh"
-#include "utils/utf8_path.hh"
+#include "utils/encoding.hh"
 
 #include <cstddef>
 #include <fstream>

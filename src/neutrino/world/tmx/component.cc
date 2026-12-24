@@ -4,7 +4,7 @@
 
 #include "world/tmx/component.hh"
 
-#include "utils/utf8_path.hh"
+#include "utils/encoding.hh"
 
 #include <filesystem>
 #include <string>

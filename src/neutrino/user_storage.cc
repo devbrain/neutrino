@@ -18,7 +18,7 @@
 #include <sdlpp/io/storage.hh>
 
 #include "user_storage_state.hh"
-#include "utils/utf8_path.hh"
+#include "utils/encoding.hh"
 
 namespace neutrino {
     namespace {

@@ -1,7 +1,8 @@
 # fs — the DOS file layer: implementation guide
 
-Status: **designed with the user on 2026-12-22 and 2026-12-23, plan approved, every question
-decided; not built yet.** This guide is the reference for building neutrino's file layer for original DOS game
+Status: **designed with the user on 2026-12-22, 2026-12-23 and 2026-12-24, plan approved, every
+question decided. Step 1 done; step 2 under way: `file_stream`, the disk source and the
+encoding utilities are built (2026-12-24).** This guide is the reference for building neutrino's file layer for original DOS game
 data: the model, every public type and method, the rules they follow, worked use cases,
 compatibility with warlords, the way libvfs fits in later, the files, the tests and the steps.
 The wider asset plan (typed loaders, caches, asset groups, background loading) stays in
@@ -55,7 +56,7 @@ neutrino, with neutrino's names and a few deliberate changes (§6.3).
 | In this epic | Later, or elsewhere |
 |---|---|
 | `directory`, `file`, `file_stream`, `name_pattern` | overlays and mounts (patches, locales); Luxor keeps its own vfs until then |
-| `directory_source`, `disk_source`, `memory_source` | `vfs_source` over libvfs (§7) |
+| `directory_source`; inside neutrino, the disk and memory sources | `vfs_source` over libvfs (§7) |
 | case folding, the same-name rule, paths, sorted listings | loader overloads taking `file` / `file_stream` (`load_image`, `font::create`, …); those taking `std::istream` (`load_sfx`, `load_music`) take a `file_stream` already |
 | | writing through `std::ostream` (user storage): its own pass (2026-12-23) |
 | KE moved onto the layer | Luxor moved onto the layer |
@@ -75,7 +76,7 @@ neutrino, with neutrino's names and a few deliberate changes (§6.3).
                       (DOS lookup: folding, the same-name rule, paths, sorting, caching)
  ─────────────────────────────────────────────────────────────────────────────────────────
  sources (exact)      directory_source:  list() · subdirectory(name) · open(name) · location()
-                      disk_source │ memory_source │ a game's archive (fgi_source) │ vfs_source (later)
+                      disk_source │ memory_source (inside neutrino) │ a game's archive (fgi_source) │ vfs_source (later)
 ```
 
 - A **source** knows exact names only. It lists one folder, gives the source of a subfolder
@@ -102,7 +103,7 @@ neutrino, with neutrino's names and a few deliberate changes (§6.3).
 ### 2.3 Decisions
 
 All decided by the user: F1–F20 on 2026-12-22; F5 revised and F21–F32 (the questions Q2–Q13 of
-the first draft) on 2026-12-23.
+the first draft) on 2026-12-23; F13, F21, F25 and F31 revised and F33–F35 on 2026-12-24.
 
 | # | Decision |
 |---|---|
@@ -118,7 +119,7 @@ the first draft) on 2026-12-23.
 | F10 | Listings return `std::vector` |
 | F11 | Sources give exact names; folding, the same-name rule, sorting, path splitting and caching are in the handles |
 | F12 | Headers in `include/neutrino/fs/` |
-| F13 | Names: `directory`, `file`, `file_stream`; `directory_source`, `disk_source`, `memory_source`; `name_pattern`, `name_match` |
+| F13 | Names: `directory`, `file`, `file_stream`; `directory_source`, and inside neutrino `disk_source`, `memory_source`; `name_pattern`, `name_match` (revised 2026-12-24 by F33; the two sources were public) |
 | F14 | `directory` methods: `exists`, `subdirectory`, `file`, `files`, `subdirectories`, `match`; `file::open()` gives the stream |
 | F15 | Names that are not valid UTF-8 fold byte by byte, ASCII letters only |
 | F16 | Folding is utf8proc's, through neutrino-cmake |
@@ -126,18 +127,21 @@ the first draft) on 2026-12-23.
 | F18 | Opening is two-step: `file()` checks the file exists, `file::open()` reads |
 | F19 | No overlays or mounts in this epic; `text_reader` stays in warlords; loader overloads come later |
 | F20 | KE moves onto the layer in this epic; Luxor later |
-| F21 | `file_stream` adds `size()` and `read_all()` (the rest as bytes, for the loaders that take bytes) to `std::istream`; a source builds one with `from_bytes` (was Q2) |
+| F21 | `file_stream` adds `size()` and `read_all()` (the rest as bytes, for the loaders that take bytes) to `std::istream`; a source builds one with `from_bytes`, or `from_file` for a file on disk (F35) (was Q2; `from_file` added 2026-12-24) |
 | F22 | A `file` handle tells `name()`, the exact name, and `size()`, from the listing (was Q3) |
 | F23 | Where a folder is, for messages: `location()` on `directory` and `directory_source` ("label" would read as a DOS volume label) (was Q4) |
 | F24 | A source lists `source_entry {name, kind, size}` (was Q5) |
-| F25 | `memory_source::builder`, warlords' shape: `add_file` (bytes, or shared bytes), `add_subdirectory`, `build` (was Q6) |
+| F25 | A memory tree's builder has warlords' shape: `add_file` (bytes, or shared bytes), `add_subdirectory`, `build` (was Q6; revised 2026-12-24 by F34: it was `memory_source::builder`, building a `shared_ptr<const memory_source>`) |
 | F26 | A pattern match carries the folded `name`, ready for `directory::file()` (was Q7) |
 | F27 | Handles are never empty: no default constructor; a member set later is `std::optional<directory>` (was Q8) |
 | F28 | `seekg` past the end fails (failbit) for every source (was Q9) |
 | F29 | `directory::from(source)` lists at once, as `directory::open(root)` (was Q10) |
 | F30 | A Windows name holding a lone surrogate is kept in its three-byte form and folded byte by byte, so it stays listed and opens (was Q11) |
-| F31 | File names: this guide `docs/fs.md`; the internal shared state `src/neutrino/fs/folder.*` (was Q12) |
+| F31 | File names: this guide `docs/fs.md`; the internal shared state `src/neutrino/fs/folder.*`; the folding and the path and wide-string conversions `src/neutrino/utils/encoding.*`, in `neutrino::utils` (was Q12; revised 2026-12-24: the folding was `src/neutrino/fs/fold.*`) |
 | F32 | Paths are cleaned and canonized inside the layer, requests and listed names alike: split at `/` and `\`, empty parts and `.` dropped, `..` a step back, a part's trailing `.` dropped (DOS). A request climbing above its folder names nothing; a listed name of several parts becomes folders, merged with real ones of the same folded name; a listed name climbing above its folder is left out with a warning. No Unicode normalisation (was Q13) |
+| F33 | The disk and memory sources are inside neutrino (`neutrino::detail`), not public: `directory::open(root)` is the way to a disk folder, `directory::make()` (F34) to a memory tree. `directory_source` stays public for the games' own sources. A factory giving games the disk source itself, to wrap in a source of their own, can come when a game needs one |
+| F34 | A memory tree: `directory::make()` gives a `directory::builder`, `name_pattern::make()`'s shape; `add_subdirectory(name, builder)` takes a builder, and `build()` gives the `directory`, so game code holds no smart pointer for it (F9) |
+| F35 | `file_stream::from_file(path)`: a file on disk, read in binary by the name as written (no folding); its size is measured when it is opened, and seeking past it fails (F28); throws if the file is missing, not a file, or cannot be opened. The disk source makes its streams with it, so `file_stream` befriends nothing, and the games' own sources can read disk files |
 
 ---
 
@@ -195,15 +199,17 @@ The contract a source keeps:
   per-call state that a second call would break.
 - Sources are not required to be thread-safe (§4.8).
 
-### 3.2 `disk_source` — a folder on disk
+### 3.2 The disk source — a folder on disk, inside neutrino
+
+Internal (F33), in `src/neutrino/fs/directory_sources/disk_source.hh`; `directory::open(root)` makes one.
 
 ```cpp
-namespace neutrino {
+namespace neutrino::detail {
     /// A folder of the host's file system.
-    class NEUTRINO_EXPORT disk_source final : public directory_source {
+    class disk_source final : public directory_source {
         public:
-            /// The folder @p root. Nothing is read until list().
-            explicit disk_source(std::filesystem::path root);
+            /// The folder @p root, made absolute. Nothing is read until list().
+            explicit disk_source(const std::filesystem::path& root);
 
             [[nodiscard]] std::vector <source_entry> list() const override;
             [[nodiscard]] std::shared_ptr <const directory_source>
@@ -211,54 +217,60 @@ namespace neutrino {
             [[nodiscard]] file_stream open(const std::string& name) const override;
             [[nodiscard]] std::string location() const override;   ///< root, as UTF-8
     };
+    // (The overrides are private: the layer reaches them through directory_source.)
 }
 ```
 
+- The root is made absolute and cleaned lexically (`games/./w2/` gives `<current folder>/games/w2`),
+  reading nothing.
 - Lists with `std::filesystem::directory_iterator`. An entry is a directory when
-  `is_directory()` says so — following symbolic links, as warlords does — and a file otherwise.
+  `is_directory()` says so — following symbolic links, as warlords does — and a file otherwise:
+  a device, a pipe, a broken link and an entry whose status cannot be read are files too. A
+  regular file has its size; any other file has 0, and opening it throws.
 - Exact names: on POSIX the file name's own bytes (valid UTF-8 or not); on Windows the UTF-16
-  name converted to UTF-8 with utf8cpp (a lone surrogate, which utf8cpp refuses, is written in
-  its three-byte form, so the name stays unique and folds byte by byte; §4.1).
+  name converted to UTF-8 with `utils::wchar_to_utf8` (a lone surrogate is written in its
+  three-byte form, so the name stays unique and folds byte by byte; §4.1).
 - `list()` remembers each name's `std::filesystem::path`, so `open()` and `subdirectory()` never
-  convert a name back.
-- `open()` opens the remembered path with a `std::filebuf` (read, binary): the stream of §3.6.
-  The path is wide on Windows, so every name opens. Files packed inside an Android app are not
-  reachable this way (only through SDL); original DOS game data is not shipped so.
-- `list()` throws when the folder cannot be listed (missing, not a folder, no permission).
+  convert a name back. A second `list()` replaces what the first remembered; a name the last
+  `list()` did not give opens nothing (`Cannot find <location>/<name>: the folder's listing has no
+  such name`).
+- `open()` opens the remembered path with `file_stream::from_file` (§3.6). The path is wide on
+  Windows, so every name opens. Files packed inside an Android app
+  are not reachable this way (only through SDL); original DOS game data is not shipped so.
+- `list()` throws when the folder cannot be listed (missing, not a folder, no permission):
+  `Cannot list <location>: <cause>`.
+- `location()` is the root through `utils::path_to_utf8`: its own bytes on POSIX,
+  `wchar_to_utf8` of it on Windows.
 
-### 3.3 `memory_source` — a tree in memory
+### 3.3 `directory::make()` — a tree in memory
 
 ```cpp
 namespace neutrino {
-    /// A folder whose files are bytes in memory: an archive unpacked by the game, test data.
-    class NEUTRINO_EXPORT memory_source final : public directory_source {
+    /// A tree of files in memory, built name by name: an archive unpacked by the game, test data.
+    class NEUTRINO_EXPORT directory::builder {
         public:
-            class builder {
-                public:
-                    /// The file @p name holding @p bytes; the same name again replaces it.
-                    builder& add_file(std::string name, std::vector <std::uint8_t> bytes);
-                    /// The file @p name sharing @p bytes: every open() reads them without a copy.
-                    builder& add_file(std::string name,
-                                      std::shared_ptr <const std::vector <std::uint8_t>> bytes);
-                    /// The subfolder @p name; the same name again replaces it.
-                    builder& add_subdirectory(std::string name,
-                                              std::shared_ptr <const memory_source> folder);
-                    [[nodiscard]] std::shared_ptr <const memory_source> build();
-            };
-
-            [[nodiscard]] std::vector <source_entry> list() const override;
-            [[nodiscard]] std::shared_ptr <const directory_source>
-            subdirectory(const std::string& name) const override;
-            [[nodiscard]] file_stream open(const std::string& name) const override;
-            [[nodiscard]] std::string location() const override;   ///< "memory"
+            /// The file @p name holding @p bytes; the same name again replaces it.
+            builder& add_file(std::string name, std::vector <std::uint8_t> bytes);
+            /// The file @p name sharing @p bytes: every open() reads them without a copy.
+            builder& add_file(std::string name,
+                              std::shared_ptr <const std::vector <std::uint8_t>> bytes);
+            /// The subfolder @p name, holding what @p folder holds now; the same name again
+            /// replaces it.
+            builder& add_subdirectory(std::string name, const builder& folder);
+            /// The tree, as a folder handle, listed at once. Leaves the builder empty.
+            [[nodiscard]] directory build();
     };
 }
 ```
 
+- `directory::make()` (§3.4) gives an empty builder, as `name_pattern::make()` does (§3.7).
 - Names are exact (folding is the handle's work, F11). `add_file("A")` and `add_file("a")` are
   two files; a lookup chooses between them by the same-name rule (§4.3).
-- Every `open()` of a file shares its bytes: no copy, as warlords' `memory_resource`.
-- `build()` leaves the builder empty.
+- Every `open()` of a file shares its bytes: no copy, as warlords' `memory_resource`. The
+  builder holds the bytes shared too, so `add_subdirectory` copies the tree's names, never its
+  bytes, and one builder can be added in several places.
+- `build()` never throws (§4.6). Under the handle is the internal `detail::memory_source`
+  (§8.2), whose `location()` is `"memory"`.
 
 ### 3.4 `fs/directory.hh` — a folder handle
 
@@ -274,6 +286,10 @@ namespace neutrino {
 
             /// The folder @p source gives, listed now. Throws if listing it fails.
             [[nodiscard]] static directory from(std::shared_ptr <const directory_source> source);
+
+            /// A tree in memory, to build (§3.3).
+            class builder;
+            [[nodiscard]] static builder make();
 
             /// What @p path names: a file, a folder, or nothing. Never throws for a name that is
             /// missing; throws only when a folder on the way cannot be listed.
@@ -354,6 +370,11 @@ namespace neutrino {
             /// Bytes in memory, shared, not copied.
             [[nodiscard]] static file_stream
             from_bytes(std::shared_ptr <const std::vector <std::uint8_t>> bytes);
+
+            /// The file @p path on disk, read in binary, by the name as written (no case folding:
+            /// that is directory's work). Its size is the one it has now; seeking past it fails.
+            /// Throws if the file is missing, is not a file, or cannot be opened.
+            [[nodiscard]] static file_stream from_file(const std::filesystem::path& path);
     };
 }
 ```
@@ -361,9 +382,13 @@ namespace neutrino {
 - It is an `std::istream`: reading, seeking and their errors are the standard's (§4.6, §4.7). A
   binary read is `s.read(reinterpret_cast<char*>(p), n)`, checked with `gcount()` or the stream's
   state.
-- `file_stream` is the only byte type the layer gives. A game's source builds it with
-  `from_bytes`; `disk_source` opens it over a `std::filebuf` inside the engine, and `vfs_source`
-  (§7) will over a buffer calling libvfs.
+- `file_stream` is the only byte type the layer gives. A source builds it with `from_bytes`, as
+  the memory tree does, or with `from_file`, as the disk source does (F35); `vfs_source` (§7)
+  will over a buffer calling libvfs, inside neutrino.
+- `from_file` opens the path as written, exactly: it is how a source reads a file it has found,
+  and finding is the source's and the directory's work. Its buffer is a `std::filebuf` that
+  refuses positions past the size the file had when it was opened; a file that grows later is
+  read up to that size, by `read_all()` too.
 - SDL-based loaders inside the engine read it through `sdlpp::from_istream(stream)`, which reads
   the stream's buffer; nothing in the fs headers names an SDL type.
 
@@ -439,7 +464,7 @@ in §4.9.
 
 ### 4.1 Folding
 
-`fold(name)`:
+`utils::utf8_casefold(name)`, in `src/neutrino/utils/encoding.hh` (F31):
 
 1. **Valid UTF-8**: utf8proc's case folding, `utf8proc_map(…, UTF8PROC_CASEFOLD)`, with no other
    flag — no normalisation, so a precomposed `é` and `e` + combining accent stay different, as
@@ -545,8 +570,9 @@ folded name — the same order on every platform and run. They cover this one fo
 | `file(path)` | a part is missing; a part on the way is a file; the last part is a folder | the same |
 | `exists(path)` | only when a folder on the way cannot be listed | the folder's location and the cause |
 | `file::open()` | the source cannot open the file | the file's name, the location, the cause |
+| `file_stream::from_file` | the file is missing, is not a file (a folder, a device), or cannot be opened | the path and the cause: `Cannot open <path>: no such file` |
 | `file_stream` reading and seeking | never by itself: as every `std::istream`, failbit (a read past the end, a failed `seekg`) and badbit (the buffer failed), unless the caller asks `exceptions()` for `std::ios_base::failure` | — |
-| `memory_source::builder` | never | — |
+| `directory::builder` | never | — |
 
 warlords' messages read `"<name> not found inside <root>"`, `"<name> is file and not directory"`,
 `"<name> is a directory inside <root>"`; neutrino's say the same things in its own wording. The
@@ -561,6 +587,10 @@ condition and the type are what is compatible, not the text.
   over the shared bytes, read in place (no copy). Both seek both ways (`seekg`, `tellg`).
 - Seeking past the end fails (failbit) for every source (F28): the disk buffer refuses a
   position past the size, as the memory buffer does.
+- A byte is put back (`putback`, `unget`) only over the same byte, for every source: the bytes
+  never change. `std::filebuf` alone would keep a different byte in its buffer and give it back
+  (libstdc++), and steps back over a refill on some standard libraries and not on others; the
+  layer's buffers do neither (2026-12-24).
 
 ### 4.8 Threads
 
@@ -682,24 +712,23 @@ if (root.exists("pics") == neutrino::entry_kind::directory) {
 ### 5.7 An archive unpacked into memory (SZP-style)
 
 ```cpp
-// The archive is found and read through the layer, unpacked by the game's code into a
-// memory_source, and walked like any folder.
-std::shared_ptr <const neutrino::memory_source> unpack_szp(std::vector <std::uint8_t> packed) {
-    neutrino::memory_source::builder scenario;
-    neutrino::memory_source::builder pics;
+// The archive is found and read through the layer, unpacked by the game's code into a tree in
+// memory, and walked like any folder.
+neutrino::directory unpack_szp(std::vector <std::uint8_t> packed) {
+    auto scenario = neutrino::directory::make();
+    auto pics = neutrino::directory::make();
     for (const szp_entry& e : szp_entries(packed)) {                 // the game's format
         auto bytes = szp_inflate(packed, e);
         if (e.folder == "PICS") pics.add_file(e.name, std::move(bytes));
         else scenario.add_file(e.name, std::move(bytes));
     }
-    scenario.add_subdirectory("PICS", pics.build());
+    scenario.add_subdirectory("PICS", pics);
     return scenario.build();
 }
 
 const auto szp = neutrino::name_pattern::make().wildcard_stem().extension("szp").build();
 for (const neutrino::name_match& m : scenarios.match(szp)) {
-    const neutrino::directory scn =
-        neutrino::directory::from(unpack_szp(scenarios.file(m.name).open().read_all()));
+    const neutrino::directory scn = unpack_szp(scenarios.file(m.name).open().read_all());
     load_scenario(scn, m.stem);   // scn.file("scenario.scn"), scn.subdirectory("pics"), ...
 }
 ```
@@ -820,11 +849,10 @@ in order and logs the message (R57), which names the folder and the file.
 ### 5.14 Tests with a memory tree
 
 ```cpp
-const neutrino::directory root = neutrino::directory::from(
-    neutrino::memory_source::builder{}
-        .add_file("WAR2.PAL", palette_bytes)
-        .add_subdirectory("Terrain0", neutrino::memory_source::builder{}.add_file("A0.PCK", army).build())
-        .build());
+const neutrino::directory root = neutrino::directory::make()
+    .add_file("WAR2.PAL", palette_bytes)
+    .add_subdirectory("Terrain0", neutrino::directory::make().add_file("A0.PCK", army))
+    .build();
 
 CHECK(root.exists("terrain0/a0.pck") == neutrino::entry_kind::file);
 CHECK(root.files() == std::vector <std::string>{"war2.pal"});
@@ -840,21 +868,21 @@ CHECK(root.file("war2.pal").open().read_all() == palette_bytes);
 | warlords (`warlords::sage`) | neutrino |
 |---|---|
 | `vfs::from_path(root)` | `directory::open(root)` |
-| `vfs_directory`, `assets_directory` | `directory` (over `disk_source`) |
-| `memory_directory`, `memory_directory::builder` | `memory_source`, `memory_source::builder`, then `directory::from` |
+| `vfs_directory`, `assets_directory` | `directory` (over the disk source, inside neutrino) |
+| `memory_directory`, `memory_directory::builder` | `directory`, `directory::make()` → `directory::builder` |
 | `fgi_directory` | an `fgi_source` in warlords (§5.8) |
-| `szp_archive::inflate()` → `memory_directory` | → a `memory_source` (§5.7) |
+| `szp_archive::inflate()` → `memory_directory` | → a `directory` built in memory (§5.7) |
 | `exists(name)` → `std::optional<entry_t>` | `exists(path)` → `std::optional<entry_kind>` |
 | `entry_t::File`, `entry_t::Directory` | `entry_kind::file`, `entry_kind::directory` |
 | `load(name)`, `load_subdir(name)` | `subdirectory(path)` |
 | `open(name)` → `std::unique_ptr<loadable_resource>` | `file(path)` → `file` |
 | `loadable_resource::load()` → `std::unique_ptr<std::istream>` | `file::open()` → `file_stream`, an `std::istream` |
-| `fs_resource`, `memory_resource` | `file_stream` from `disk_source`, `memory_source` |
+| `fs_resource`, `memory_resource` | `file_stream`, over a `std::filebuf` or over shared bytes |
 | `match_files(nt)` → `unordered_map<result_t, std::string>` | `match(pattern)` → `std::vector<name_match>` (`.name` is the map's value) |
 | `for_each_file(f)`, `for_each_directory(f)` | `files()`, `subdirectories()` |
 | `name_template`, `name_template::make()`, `result_t` | `name_pattern`, `name_pattern::make()`, `name_match` |
 | `path_of_file`, `path_of`, `root_path` | none (F3) |
-| `tools::utf8_casefold`, `utf8_to_lower`, `filename_to_lower` | internal |
+| `tools::utf8_casefold`, `utf8_to_lower`, `filename_to_lower` | the same names in `neutrino::utils` (`src/neutrino/utils/encoding.hh`), internal |
 | `text_reader` | stays in warlords |
 
 ### 6.2 The same
@@ -881,6 +909,7 @@ CHECK(root.file("war2.pal").open().read_all() == palette_bytes);
 | an entry named `DATA\FILE.DAT` | a file of that name | the file `FILE.DAT` in a folder `DATA`, merged with a real `DATA` | F32 |
 | `.` and `..` parts; a trailing `.` | part of the name | dropped; a step back; dropped (DOS) | F32; warlords never passes them |
 | `memory_directory::builder::add_file("A")` then `("a")` | the second replaces the first | two files, chosen by the same-name rule | F11: sources keep exact names |
+| `memory_directory::builder::add_subdirectory`, `build` | take and give a `shared_ptr<memory_directory>` | take a builder, give a `directory` | F34, F9 |
 | OS paths (`path_of_file`, `root_path`) | given | none | F3 |
 | callbacks, `shared_ptr` / `unique_ptr` | yes | vectors, value handles | F9, F10 |
 
@@ -891,7 +920,7 @@ warlords' tests pass unchanged in meaning; the cases above get their own tests (
 When warlords moves to neutrino:
 
 - the ~60 files that use the layer are renamed by §6.1;
-- `fgi_directory` becomes an `fgi_source`; `szp_archive::inflate` builds a `memory_source`;
+- `fgi_directory` becomes an `fgi_source`; `szp_archive::inflate` builds a tree with `directory::make()`;
 - the ten OS-path call sites move to streams: the FGI reader (`wl2d_game_assets.cc`), the
   executable parsers (`wl1`, `wl210`), `fs_resource` over `.lbm` / `.pck` (`wl1`, `wl210`), the
   music and sound paths (`audio_registry.cc`), the WL1 map (`wl1_scenario_loader.cc`), the tile
@@ -937,7 +966,7 @@ class vfs_source final : public neutrino::directory_source {
         neutrino::file_stream open(const std::string& name) const override {
             // A file_stream over a std::streambuf whose underflow / seekoff / seekpos call
             // vfs::read / seek / tell on the vfs::file*, closed with the stream; built inside
-            // neutrino, as disk_source's.
+            // neutrino, as the disk source's.
             return vfs_stream(vfs::open(m_path + "/" + name, vfs::READ_ONLY));
         }
 
@@ -951,6 +980,9 @@ class vfs_source final : public neutrino::directory_source {
 vfs::mount("zipfs", "/home/igor/games/w2.zip", "/data/w2");
 const neutrino::directory w2 = neutrino::directory::from(std::make_shared <vfs_source>("/data/w2"));
 ```
+
+Whether `vfs_source` is public, as written here, or inside neutrino behind a factory, as the disk
+and memory sources are (F33), is decided when it is built.
 
 ### 7.2 What does not change then
 
@@ -968,16 +1000,19 @@ const neutrino::directory w2 = neutrino::directory::from(std::make_shared <vfs_s
 
 | File | Holds |
 |---|---|
-| `include/neutrino/fs/directory_source.hh` | `entry_kind`, `source_entry`, `directory_source`, `disk_source`, `memory_source` |
-| `include/neutrino/fs/directory.hh` | `directory` |
+| `include/neutrino/fs/directory_source.hh` | `entry_kind`, `source_entry`, `directory_source` |
+| `include/neutrino/fs/directory.hh` | `directory`, `directory::builder` |
 | `include/neutrino/fs/file.hh` | `file` |
 | `include/neutrino/fs/file_stream.hh` | `file_stream` |
 | `include/neutrino/fs/name_pattern.hh` | `name_match`, `name_pattern`, `name_pattern::builder`, `std::hash<name_match>` |
-| `src/neutrino/fs/fold.hh`, `fold.cc` | `fold()`: utf8proc, the byte-by-byte rule; internal |
+| `src/neutrino/utils/encoding.hh`, `.cc` | the folding, `utf8_casefold()` (§4.1: utf8proc, the byte-by-byte rule), with `utf8_to_lower()` and `filename_to_lower()`; wide strings to and from UTF-8, `wchar_to_utf8()` and `utf8_to_wchar()`, and paths to and from UTF-8, `path_to_utf8()` and `path_from_utf8()` (a lone surrogate in its three-byte form, F30); internal, in `neutrino::utils` |
 | `src/neutrino/fs/folder.hh`, `folder.cc` | the shared state behind handles: one folder's listing, its two indexes, its cached subfolders; internal |
-| `src/neutrino/fs/directory.cc`, `file.cc` | the handles; path splitting; errors |
-| `src/neutrino/fs/file_stream.cc` | the stream, its `std::streambuf`, the shared position |
-| `src/neutrino/fs/disk_source.cc`, `memory_source.cc` | the two sources |
+| `src/neutrino/fs/directory.cc`, `file.cc` | the handles, `directory::builder`; path splitting; errors |
+| `src/neutrino/fs/file_stream.cc` | the stream |
+| `src/neutrino/fs/stream_buffs/bounded_stream_buffer.hh` | the seeking and putting back every buffer shares (F28, §4.7): a class template over the std buffer it extends; internal |
+| `src/neutrino/fs/stream_buffs/memory_stream_buffer.hh`, `.cc` | the buffer over shared bytes; internal |
+| `src/neutrino/fs/stream_buffs/disk_stream_buffer.hh`, `.cc` | the disk buffer: a `std::filebuf` refusing positions past the end (F28); internal |
+| `src/neutrino/fs/directory_sources/disk_source.hh`, `.cc`; `memory_source.hh`, `.cc` | the two sources, in `neutrino::detail`; internal (F33) |
 | `src/neutrino/fs/name_pattern.cc` | matching and the builder |
 | `include/neutrino/neutrino.hh` | includes the five fs headers |
 
@@ -995,19 +1030,30 @@ const neutrino::directory w2 = neutrino::directory::from(std::make_shared <vfs_s
   listed it and its whole exact name, which `open()` and `subdirectory()` are called with.
 - **`file`**: the `shared_ptr<folder>` and its `source_entry`.
 - **`file_stream`**: an `std::istream` whose buffer it owns (`std::unique_ptr<std::streambuf>`),
-  and its size. The buffer is a `std::filebuf` for a disk file (one that refuses positions
-  past the end, F28), or one over the shared bytes
-  that keeps them alive and sets its get area to them (no copy). A move hands the buffer over and
-  points the moved-to stream at it (`set_rdbuf`), as `std::ifstream`'s move does.
-- **Windows names**: `disk_source` converts with utf8cpp (failsafe brings it); a lone surrogate
-  is written in its three-byte form by the source itself, since utf8cpp refuses it.
+  and its size. Both buffers derive through `bounded_stream_buffer<Buffer, Derived>`, which seeks
+  and puts back the same way for each (a template, since `std::filebuf` already derives from
+  `std::streambuf`); each gives it its position, its length and a move. The buffer is a
+  `std::filebuf` for a disk file (one that refuses positions past the end, F28), or one over the
+  shared bytes that keeps them alive and sets its get area to them (no copy). A move hands the
+  buffer over and points the moved-to stream at it (`set_rdbuf`), as `std::ifstream`'s move does;
+  the stream moved from is left with no buffer (`rdbuf(nullptr)`, after `exceptions(goodbit)` so
+  that its badbit cannot throw out of the `noexcept` move): it is `bad()` and reads and seeks
+  nothing.
+- **The sources inside neutrino** (F33): `detail::disk_source`, made by `directory::open(root)`,
+  and `detail::memory_source`, made by `directory::builder::build()`; each is then listed as
+  `directory::from` lists a source. The disk source makes its streams with `from_file`, the memory
+  source with `from_bytes` (F35); `file_stream` befriends nothing. `directory::builder` holds each
+  file's bytes shared and each subfolder as a builder; `build()` turns them into `memory_source`s.
+- **Windows names**: `disk_source` converts with `utils::wchar_to_utf8`, which encodes through
+  utf8proc and writes a lone surrogate in its three-byte form (utf8cpp would refuse one).
 
 ### 8.3 Dependencies and build
 
 - **utf8proc 2.11.3**: a new `neutrino-cmake/cmake/deps/utf8proc.cmake`,
   `neutrino_fetch_utf8proc()`, `NEUTRINO_UTF8PROC_VERSION`, the shape of `utf8cpp.cmake`;
+  fetched with the engine's other private dependencies in `src/neutrino/CMakeLists.txt` and
   linked **privately** into `neutrino_objects` (no public header includes it).
-- utf8cpp (through failsafe), failsafe (`THROW_RUNTIME`, `LOG_WARN`): already neutrino's;
+- failsafe (`THROW_RUNTIME`, `LOG_WARN`): already neutrino's;
   sdlpp's `from_istream` when the engine's SDL-based loaders take a `file_stream` (later, F19).
 - Shared build: every public type `NEUTRINO_EXPORT`, hidden visibility otherwise.
 - The sdlpp seal: the fs headers spell no `sdlpp::`.
@@ -1016,16 +1062,17 @@ const neutrino::directory w2 = neutrino::directory::from(std::make_shared <vfs_s
 
 ## 9. Tests
 
-All in `neutrino_tests`, under `test/fs/`, headless and hermetic (temporary folders, memory
-trees; no game data).
+All in `neutrino_tests`, under `test/fs/` (the folding's under `test/utils/`), headless and
+hermetic (temporary folders, memory trees; no game data).
 
 | File | What | From |
 |---|---|---|
 | `test_name_pattern.cc` | every part kind, wildcard stems, extensions, the examples, `<=>`, hash; the `name` field; byte-folded names | warlords `test_name_template.cc` (21 cases) |
-| `test_memory_source.cc` | exists / open / subfolders / errors / listings / zero-copy / nested trees through `directory::from` | warlords `test_memory_directory.cc` (15 cases) |
-| `test_disk_source.cc` | construction, exists, subfolders and their cache, listings, patterns, case-insensitive access on a temporary folder | warlords `test_assets_directory.cc`, its temporary-folder cases (13); the game-data cases (W2, W2SCN, W2D) are not ported: neutrino's tests use no game data, and KE runs on real data |
+| `test_memory_source.cc` | exists / open / subfolders / errors / listings / zero-copy / nested trees through `directory::make()`; a builder added in two places | warlords `test_memory_directory.cc` (15 cases) |
+| `test_disk_source.cc` | the source itself: kinds, sizes, exact names (non-ASCII, not UTF-8, holding `\`, a lone surrogate on Windows), pipes and broken links as files, symbolic links followed, opening, subfolders, `location()`, nothing read before `list()`, its errors, a second `list()`; then, through `directory`: construction, exists, subfolders and their cache, listings, patterns, case-insensitive access on a temporary folder | warlords `test_assets_directory.cc`, its temporary-folder cases (13); the game-data cases (W2, W2SCN, W2D) are not ported: neutrino's tests use no game data, and KE runs on real data |
 | `test_directory_rules.cc` | the same-name rule and its warning; byte-order fallback; file and folder of one name; sorted listings; cleaning requests (`/`, `\`, empty parts, `.`, `..`, `...`, a trailing `.`, a file on the way, climbing above the folder); empty paths; cleaning listed names (a POSIX disk name holding `\`, memory names holding `/`, merged with a real folder of the same folded name, `README.`, a name climbing above its folder left out and warned); byte-folded names on a disk folder (POSIX: a name with the byte `0x81`); handles outliving their parents; listings not refreshed | new |
-| `test_file_stream.cc` | read, gcount, seekg, tellg, size, read_all; the end and seeking past it (F28); move; memory and disk streams; parsing through the stream; reading it through `sdlpp::from_istream` | new |
+| `test_file_stream.cc` | read, gcount, seekg, tellg, size, read_all; the end and seeking past it (F28); offsets at the type's limits; move and the stream moved from; parsing through the stream; reading it through `sdlpp::from_istream` — each for a memory and a disk stream; shared bytes; `from_file`'s errors, a non-ASCII name, the size taken at opening; a byte put back only over the same byte, for both | new |
+| `test/utils/test_encoding.cc` | full folding, no normalisation, byte-by-byte folding of names that are not UTF-8, a lone surrogate's three-byte form, NUL and the empty name; wide strings to UTF-8 and back, U+FFFD; paths to UTF-8 and back; `filename_to_lower` on POSIX and Windows; with the path cases of the former `test_utf8_path.cc` (a non-ASCII `save_bmp`, narrow literals as UTF-8) | new |
 
 Mutation testing follows the review, as for every step.
 
@@ -1054,6 +1101,8 @@ when the user says so).
 ## 11. Open questions
 
 None. Q1 was closed on 2026-12-23 by F5's revision; Q2–Q13 were decided the same day as F21–F32.
+On 2026-12-24 the user asked whether the disk and memory sources should be private to neutrino,
+behind factories: decided as F33 and F34; `file_stream::from_file` followed the same day (F35).
 
 ---
 
