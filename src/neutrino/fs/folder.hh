@@ -13,8 +13,9 @@
 
 namespace neutrino::detail {
     /// The parts of @p path, cleaned (fs.md §4.4): split at '/' and '\', empty parts and "." dropped,
-    /// ".." a step back over the part before it, then a final '.' of any other part dropped. Nothing
-    /// when a ".." climbs above the start; no parts when the path names the start itself.
+    /// ".." a step back over the part before it, then every final '.' of any other part dropped, and
+    /// a part of dots only with them. Nothing when a ".." climbs above the start; no parts when the
+    /// path names the start itself.
     [[nodiscard]] std::optional <std::vector <std::string>> clean_path(std::string_view path);
 
     /// One entry of a folder, from the source that listed it.

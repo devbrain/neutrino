@@ -1,8 +1,8 @@
 # fs — the DOS file layer: implementation guide
 
 Status: **designed with the user on 2026-12-22, 2026-12-23 and 2026-12-24, plan approved, every
-question but one decided. Step 1 done; step 2 built and reviewed (2026-12-24): every type of §3,
-with the tests of §9; one question from the review is open (§11, Q14).** This guide is the reference for building neutrino's file layer for original DOS game
+question decided. Step 1 done; step 2 built and reviewed (2026-12-24): every type of §3,
+with the tests of §9.** This guide is the reference for building neutrino's file layer for original DOS game
 data: the model, every public type and method, the rules they follow, worked use cases,
 compatibility with warlords, the way libvfs fits in later, the files, the tests and the steps.
 The wider asset plan (typed loaders, caches, asset groups, background loading) stays in
@@ -103,7 +103,7 @@ neutrino, with neutrino's names and a few deliberate changes (§6.3).
 ### 2.3 Decisions
 
 All decided by the user: F1–F20 on 2026-12-22; F5 revised and F21–F32 (the questions Q2–Q13 of
-the first draft) on 2026-12-23; F13, F21, F25 and F31 revised and F33–F36 on 2026-12-24.
+the first draft) on 2026-12-23; F13, F21, F25, F31 and F32 revised and F33–F37 on 2026-12-24.
 
 | # | Decision |
 |---|---|
@@ -138,11 +138,12 @@ the first draft) on 2026-12-23; F13, F21, F25 and F31 revised and F33–F36 on 2
 | F29 | `directory::from(source)` lists at once, as `directory::open(root)` (was Q10) |
 | F30 | A Windows name holding a lone surrogate is kept in its three-byte form and folded byte by byte, so it stays listed and opens (was Q11) |
 | F31 | File names: this guide `docs/fs.md`; the internal shared state `src/neutrino/fs/folder.*`; the folding and the path and wide-string conversions `src/neutrino/utils/encoding.*`, in `neutrino::utils` (was Q12; revised 2026-12-24: the folding was `src/neutrino/fs/fold.*`) |
-| F32 | Paths are cleaned and canonized inside the layer, requests and listed names alike: split at `/` and `\`, empty parts and `.` dropped, `..` a step back, a part's trailing `.` dropped (DOS). A request climbing above its folder names nothing; a listed name of several parts becomes folders, merged with real ones of the same folded name; a listed name climbing above its folder is left out with a warning. No Unicode normalisation (was Q13) |
+| F32 | Paths are cleaned and canonized inside the layer, requests and listed names alike: split at `/` and `\`, empty parts and `.` dropped, `..` a step back, a part's trailing `.` dropped (DOS; every one of them since F37). A request climbing above its folder names nothing; a listed name of several parts becomes folders, merged with real ones of the same folded name; a listed name climbing above its folder is left out with a warning. No Unicode normalisation (was Q13; revised 2026-12-24 by F37: one final `.` was dropped) |
 | F33 | The disk and memory sources are inside neutrino (`neutrino::detail`), not public: `directory::open(root)` is the way to a disk folder, `directory::make()` (F34) to a memory tree. `directory_source` stays public for the games' own sources. A factory giving games the disk source itself, to wrap in a source of their own, can come when a game needs one |
 | F34 | A memory tree: `directory::make()` gives a `directory::builder`, `name_pattern::make()`'s shape; `add_subdirectory(name, builder)` takes a builder, and `build()` gives the `directory`, so game code holds no smart pointer for it (F9) |
 | F35 | `file_stream::from_file(path)`: a file on disk, read in binary by the name as written (no folding); its size is measured when it is opened, and seeking past it fails (F28); throws if the file is missing, not a file, or cannot be opened. The disk source makes its streams with it, so `file_stream` befriends nothing, and the games' own sources can read disk files |
 | F36 | Choices made while building the handles (agreed 2026-12-24): `directory::from(nullptr)` throws `std::invalid_argument`; a source whose `subdirectory()` gives no source throws `std::runtime_error` when that folder is entered; a folder the layer makes alone is at its parent's location plus `/` and its name (`memory/DATA`); when real folders fold alike, the entries the layer places join whichever one a lookup picks; `directory::builder` has no public default constructor (a builder can be copied), `directory::make()` is the way to one |
+| F37 | Cleaning drops every final `.` of a part, as Windows does, not one; a part of three dots or more is dots only and goes as a whole, as `.` does (listed, it is left out with the warning). So a cleaned part never ends in `.`, and every name `files()`, `subdirectories()` and `match()` report is found again by it (F26). DOS names never end in `.`: warlords is unaffected (was Q14, 2026-12-24; revises F32) |
 
 ---
 
@@ -534,8 +535,11 @@ with a trailing dot.
    `a`, `b`;
 2. a part `.` is dropped; a part `..` steps back over the part before it, so
    `"picts/../data/x.dat"` is `data`, `x.dat`;
-3. any other part ending in `.` loses that final `.`, as in DOS, where `README.` is `README` (an
-   empty extension). This comes after step 2, so `...` is the name `..`, not a step back.
+3. any other part loses every final `.`, as in DOS, where `README.` is `README` (an empty
+   extension), and as Windows does, where `README..` is `README` too (F37). This comes after
+   step 2: a part of three dots or more is dots only, so it goes as a whole, as `.` does, and
+   `a/.../b` is `a`, `b`. A cleaned part never ends in `.`, so every name `files()`,
+   `subdirectories()` and `match()` report is found again by it (F26).
 
 **A request** (`exists`, `subdirectory`, `file`) is cleaned, then:
 
@@ -922,7 +926,7 @@ CHECK(root.file("war2.pal").open().read_all() == palette_bytes);
 | order of listings and matches | hash-map order (unspecified) | sorted | F8 |
 | separators in a request | part of the name | a path | F6; warlords never passes one |
 | an entry named `DATA\FILE.DAT` | a file of that name | the file `FILE.DAT` in a folder `DATA`, merged with a real `DATA` | F32 |
-| `.` and `..` parts; a trailing `.` | part of the name | dropped; a step back; dropped (DOS) | F32; warlords never passes them |
+| `.` and `..` parts; trailing `.`s | part of the name | dropped; a step back; dropped (DOS, Windows) | F32, F37; warlords never passes them |
 | `memory_directory::builder::add_file("A")` then `("a")` | the second replaces the first | two files, chosen by the same-name rule | F11: sources keep exact names |
 | `memory_directory::builder::add_subdirectory`, `build` | take and give a `shared_ptr<memory_directory>` | take a builder, give a `directory` | F34, F9 |
 | OS paths (`path_of_file`, `root_path`) | given | none | F3 |
@@ -1088,7 +1092,7 @@ hermetic (temporary folders, memory trees; no game data).
 | `test_name_pattern.cc` | every part kind, wildcard stems, extensions, the examples, `<=>`, hash; the `name` field; byte-folded names | warlords `test_name_template.cc` (23 cases) |
 | `test_memory_source.cc` | the source itself: sizes, exact names (case, separators, dots), a file and a folder of one name, shared bytes (no copy), subfolders, one tree in two places, `location()`, names not listed; then, through `directory::make()`: exists / open / subfolders / errors / listings / zero-copy / nested trees; a builder added in two places | warlords `test_memory_directory.cc` (16 cases) |
 | `test_disk_source.cc` | the source itself: kinds, sizes, exact names (non-ASCII, not UTF-8, holding `\`, a lone surrogate on Windows), pipes and broken links as files, symbolic links followed, opening, subfolders, `location()`, nothing read before `list()`, its errors, a second `list()`; then, through `directory`: construction, exists, subfolders and their cache, listings, patterns, case-insensitive access on a temporary folder | warlords `test_assets_directory.cc`, its temporary-folder cases (13); the game-data cases (W2, W2SCN, W2D) are not ported: neutrino's tests use no game data, and KE runs on real data |
-| `test_directory_rules.cc` | the same-name rule and its warning; byte-order fallback; file and folder of one name; sorted listings; cleaning requests (`/`, `\`, empty parts, `.`, `..`, `...`, a trailing `.`, a file on the way, climbing above the folder); empty paths; cleaning listed names (a POSIX disk name holding `\`, memory names holding `/`, merged with a real folder of the same folded name, `README.`, a name climbing above its folder left out and warned); byte-folded names on a disk folder (POSIX: a name with the byte `0x81`); handles outliving their parents; listings not refreshed | new |
+| `test_directory_rules.cc` | the same-name rule and its warning; byte-order fallback; file and folder of one name; sorted listings; cleaning requests (`/`, `\`, empty parts, `.`, `..`, parts of dots only, final `.`s, a file on the way, climbing above the folder); empty paths; cleaning listed names (a POSIX disk name holding `\`, memory names holding `/`, merged with a real folder of the same folded name, `README.`, a name climbing above its folder left out and warned); byte-folded names on a disk folder (POSIX: a name with the byte `0x81`); handles outliving their parents; listings not refreshed | new |
 | `test_file_stream.cc` | read, gcount, seekg, tellg, size, read_all; the end and seeking past it (F28); offsets at the type's limits; move and the stream moved from; parsing through the stream; reading it through `sdlpp::from_istream` — each for a memory and a disk stream; shared bytes; `from_file`'s errors, a non-ASCII name, the size taken at opening; a byte put back only over the same byte, for both | new |
 | `test/utils/test_encoding.cc` | full folding, no normalisation, byte-by-byte folding of names that are not UTF-8, a lone surrogate's three-byte form, NUL and the empty name; wide strings to UTF-8 and back, U+FFFD; paths to UTF-8 and back; `filename_to_lower` on POSIX and Windows; with the path cases of the former `test_utf8_path.cc` (a non-ASCII `save_bmp`, narrow literals as UTF-8) | new |
 
@@ -1103,10 +1107,11 @@ when the user says so).
 
 1. **neutrino-cmake**: `utf8proc.cmake` with `neutrino_fetch_utf8proc()`, pinned 2.11.3;
    committed and pushed (the user's libraries rule); pulled into both neutrino build trees.
-   *Done when* a neutrino configure fetches it and a test links it.
+   *Done when* a neutrino configure fetches it and a test links it. *Done.*
 2. **The fs layer**: §3 and §4 in the files of §8.1; the tests of §9. Every detail it needs is
    decided (§2.3). *Done when* the
-   ported warlords tests and the new ones pass, debug and release, with no warnings.
+   ported warlords tests and the new ones pass, debug and release, with no warnings. *Done
+   2026-12-24*; F36 and F37 were decided while building it.
 3. **KE**: `ke` and `ke_collage` take the data folder and find `ke.rsc` through the layer
    (§5.13); `default_archive` becomes `default_data_folder`. *Done when* KE starts on its data
    folder and the KE tests pass.
@@ -1118,20 +1123,9 @@ when the user says so).
 
 ## 11. Open questions
 
-**Q14** (2026-12-24, from the review of step 2). Cleaning drops one final `.` (F32, §4.4 step 3),
-so a listed name ending in two dots keeps one, and the names `files()` and `match()` report then
-cannot always be looked up again, as F26 promises:
-
-- `X..` is listed as `x.`; `file("x.")` cleans to `x` and finds the file `X`, or nothing;
-- `....` is listed as `...`, which a request cleans to `..`; `...` is listed as `..`, which a
-  request reads as a step back.
-
-DOS names never end in `.`, so warlords is unaffected. Options: (a) cleaning drops every final
-`.`, as Windows does: `X..` is `X`, a part of three or more dots alone names nothing (listed, it
-is left out and warned), and every reported name can be looked up again; (b) keep F32 as it is
-and say in F26 that such names cannot be looked up.
-
-Closed: Q1 on 2026-12-23 by F5's revision; Q2–Q13 the same day as F21–F32.
+None. Q1 was closed on 2026-12-23 by F5's revision; Q2–Q13 were decided the same day as
+F21–F32; Q14 (from the review of step 2: with one final `.` dropped, `X..` was listed as `x.`,
+which a lookup cleaned to `x`) was decided on 2026-12-24 as F37.
 On 2026-12-24 the user asked whether the disk and memory sources should be private to neutrino,
 behind factories: decided as F33 and F34; `file_stream::from_file` followed the same day (F35),
 and the choices made while building the handles were agreed as F36. A lazy file in a memory tree

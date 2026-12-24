@@ -40,17 +40,18 @@ namespace neutrino::detail {
         std::size_t start = 0;
         while (true) {
             const std::size_t end = path.find_first_of("/\\", start);
-            std::string_view part = path.substr(start, end == std::string_view::npos ? end : end - start);
+            const std::string_view part = path.substr(start, end == std::string_view::npos ? end : end - start);
             if (part == "..") {
                 if (parts.empty()) {
                     return std::nullopt;
                 }
                 parts.pop_back();
-            } else if (!part.empty() && part != ".") {
-                if (part.back() == '.') {
-                    part.remove_suffix(1);
+            } else if (part != ".") {
+                // Every final '.' goes, as on Windows; a part of dots only goes with them, as "." does
+                const std::size_t last = part.find_last_not_of('.');
+                if (last != std::string_view::npos) {
+                    parts.emplace_back(part.substr(0, last + 1));
                 }
-                parts.emplace_back(part);
             }
             if (end == std::string_view::npos) {
                 return parts;

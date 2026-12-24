@@ -276,12 +276,49 @@ TEST_SUITE("neutrino::directory rules") {
         CHECK(dir.subdirectory("/./PICS.").files() == names{"tiles.bmp"});
     }
 
-    TEST_CASE("\"...\" is the name \"..\", not a step back") {
-        const auto dotted = directory::make().add_file("...", bytes_of("dots")).build();
-        CHECK(dotted.files() == names{".."});
-        CHECK(dotted.exists("...") == entry_kind::file);
-        CHECK(read(dotted, ".../") == "dots");
-        CHECK_FALSE(dotted.exists("..").has_value());
+    TEST_CASE("every final dot is dropped; a part of three dots or more is dropped, as \".\" is") {
+        const auto dir = sample();
+        for (const char* path : {"PICS../TILES.BMP...", "PICS/.../TILES.BMP", ".../PICS/..../TILES.BMP"}) {
+            CAPTURE(path);
+            CHECK(read(dir, path) == "tiles");
+        }
+        CHECK(dir.subdirectory("PICS...").files() == names{"tiles.bmp"});
+        for (const char* path : {"...", "....", ".../....", "PICS/.../.."}) {
+            CAPTURE(path);
+            CHECK_FALSE(dir.exists(path).has_value());
+            CHECK_THROWS_WITH_AS(static_cast <void>(dir.file(path)), doctest::Contains("names nothing inside it"),
+                                 std::runtime_error);
+        }
+        CHECK_FALSE(dir.exists("PICS/.../../..").has_value());
+    }
+
+    TEST_CASE("every name files(), subdirectories() and match() report is found again by it") {
+        scoped_log_capture logs(LOGGER_LEVEL_WARN);
+        auto sub = directory::make();
+        sub.add_file("IN.DAT", bytes_of("in"));
+        const auto dir = directory::make()
+                             .add_file("X..", bytes_of("X.."))
+                             .add_file("Y...", bytes_of("Y..."))
+                             .add_file("Z.DAT.", bytes_of("Z.DAT."))
+                             .add_file("...", bytes_of("..."))
+                             .add_file("....", bytes_of("...."))
+                             .add_subdirectory("DIR..", sub)
+                             .build();
+        CHECK(logs.count("names left out, naming nothing inside it: ..., ....") == 1);
+        CHECK(dir.files() == names{"x", "y", "z.dat"});
+        for (const auto& name : dir.files()) {
+            CAPTURE(name);
+            CHECK(dir.exists(name) == entry_kind::file);
+            CHECK(read(dir, name) == dir.file(name).name());
+        }
+        CHECK(dir.subdirectories() == names{"dir"});
+        CHECK(read(dir, dir.subdirectories().front() + "/in.dat") == "in");
+        const auto matches = dir.match(neutrino::name_pattern::make().wildcard_stem().build());
+        REQUIRE(matches.size() == 3);
+        for (const auto& m : matches) {
+            CAPTURE(m.name);
+            CHECK(dir.exists(m.name) == entry_kind::file);
+        }
     }
 
     TEST_CASE("a path with no parts, or climbing above the folder, names nothing") {
