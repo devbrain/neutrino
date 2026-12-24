@@ -457,6 +457,7 @@ neutrino_subsystem(fs
             directory_source.hh
             file.hh
             file_stream.hh
+            name_pattern.hh
         PRIVATE
             directory.cc
             directory_source.cc
@@ -464,6 +465,7 @@ neutrino_subsystem(fs
             file_stream.cc
             folder.cc
             folder.hh
+            name_pattern.cc
             stream_buffs/bounded_stream_buffer.hh
             stream_buffs/disk_stream_buffer.cc
             stream_buffs/disk_stream_buffer.hh

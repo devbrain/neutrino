@@ -16,6 +16,11 @@ namespace neutrino {
     /// Copyable; keeps its folder's listing and source alive (fs.md §4.2).
     class NEUTRINO_EXPORT file {
         public:
+            /// A copy shares the entry. There is no move: a move copies, so the handle moved from
+            /// still names its file (F27: handles are never empty).
+            file(const file&) = default;
+            file& operator=(const file&) = default;
+
             /// The file's contents, from the start. Throws if the source cannot open it.
             [[nodiscard]] file_stream open() const;
 

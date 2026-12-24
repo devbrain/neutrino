@@ -11,11 +11,8 @@
 
 namespace neutrino::detail {
     namespace {
-        /// By name in this folder, then by the whole exact name: the byte order of the same-name rule.
+        /// The byte order of the same-name rule (§4.3): of the exact names, as listed.
         bool before(const folder_entry& a, const folder_entry& b) {
-            if (a.name != b.name) {
-                return a.name < b.name;
-            }
             return a.source_name < b.source_name;
         }
 

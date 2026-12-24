@@ -101,6 +101,16 @@ namespace neutrino {
         return m_folder->subfolder_names();
     }
 
+    std::vector <name_match> directory::match(const name_pattern& pattern) const {
+        std::vector <name_match> matches;
+        for (const auto& name : m_folder->file_names()) {
+            if (auto accepted = pattern.accept(name)) {
+                matches.push_back(std::move(*accepted));
+            }
+        }
+        return matches;
+    }
+
     std::string directory::location() const {
         return m_folder->location();
     }

@@ -35,6 +35,7 @@
 #include <neutrino/fs/directory.hh>
 #include <neutrino/fs/file.hh>
 #include <neutrino/fs/file_stream.hh>
+#include <neutrino/fs/name_pattern.hh>
 
 // ---- input -------------------------------------------------------------------------------------
 #include <neutrino/input/input.hh>

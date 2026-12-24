@@ -13,6 +13,7 @@
 
 #include <neutrino/fs/directory_source.hh>
 #include <neutrino/fs/file.hh>
+#include <neutrino/fs/name_pattern.hh>
 #include <neutrino/neutrino_export.h>
 
 namespace neutrino {
@@ -25,6 +26,11 @@ namespace neutrino {
     /// (fs.md §4). Copyable; the copies share one listing. Keeps its source alive.
     class NEUTRINO_EXPORT directory {
         public:
+            /// A copy shares the listing. There is no move: a move copies, so the handle moved from
+            /// still names its folder (F27: handles are never empty).
+            directory(const directory&) = default;
+            directory& operator=(const directory&) = default;
+
             /// The folder @p root on disk, listed now. Throws if it is missing, not a folder, or
             /// cannot be listed.
             [[nodiscard]] static directory open(const std::filesystem::path& root);
@@ -54,6 +60,9 @@ namespace neutrino {
 
             /// The folded names of the folder's subfolders, sorted, each once.
             [[nodiscard]] std::vector <std::string> subdirectories() const;
+
+            /// The folder's files that @p pattern accepts, sorted by folded name.
+            [[nodiscard]] std::vector <name_match> match(const name_pattern& pattern) const;
 
             /// Where the folder is, for messages (the source's location()).
             [[nodiscard]] std::string location() const;

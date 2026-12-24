@@ -11,6 +11,7 @@
 #include <neutrino/fs/directory_source.hh>
 #include <neutrino/fs/file.hh>
 #include <neutrino/fs/file_stream.hh>
+#include <neutrino/fs/name_pattern.hh>
 #include "fs/directory_sources/memory_source.hh"
 
 #include <failsafe/logger.hh>
@@ -207,10 +208,14 @@ TEST_SUITE("neutrino::directory rules") {
         CHECK(read(dir, "dATA/data.dat") == "dATA.DAT");
     }
 
-    TEST_CASE("the byte order is of the names in the folder, cleaned, before the names listed") {
-        const auto dir = folder_of({"x/../README", "Readme"});
-        CHECK(read(dir, "readme") == "x/../README");
-        CHECK(dir.file("readme").name() == "x/../README");
+    TEST_CASE("the byte order is of the exact names, as listed, not cleaned") {
+        scoped_log_capture logs(LOGGER_LEVEL_WARN);
+        const auto dir = folder_of({"./readme", "README", "x/../Readme"});
+        CHECK(logs.count("./readme, README, x/../Readme") == 1);
+        CHECK(read(dir, "rEADME") == "./readme");
+        CHECK(read(dir, "README") == "README");
+        CHECK(read(dir, "Readme") == "x/../Readme");
+        CHECK(dir.file("readme").name() == "./readme");
     }
 
     TEST_CASE("a file and a subfolder of one name never compete and are not warned") {
@@ -234,6 +239,28 @@ TEST_SUITE("neutrino::directory rules") {
         CHECK(dir.files() == names{"a.dat", "b.dat", "c.dat", "strasse", "\xC3\xA4.dat"});
         CHECK(read(dir, "\xC3\xA4.dat") == "\xC3\x84.DAT");
         CHECK(read(dir, "Strasse") == "STRA\xC3\x9F" "E");
+    }
+
+    TEST_CASE("match() looks at this folder's files, folded and sorted, each name ready for file()") {
+        auto sub = directory::make();
+        sub.add_file("AAM3.PCK", bytes_of("sub"));
+        auto builder = directory::make();
+        for (const char* name : {"AAM2.PCK", "Aam1.PCK", "AAM1.pck", "aam9.PCK", "AAM4.PCK.", "X/AAM5.PCK"}) {
+            builder.add_file(name, bytes_of(name));
+        }
+        builder.add_subdirectory("AAM6.PCK", directory::make()).add_subdirectory("SUB", sub);
+        scoped_log_capture logs(LOGGER_LEVEL_WARN);
+        const auto dir = builder.build();
+        CHECK(logs.count("AAM1.pck, Aam1.PCK") == 1);
+        const auto pattern = neutrino::name_pattern::make().prefix_char('a').stem("am").suffix_int_range(1, 8, 1)
+                                 .extension("pck").build();
+        const auto matches = dir.match(pattern);
+        REQUIRE(matches.size() == 3);
+        CHECK(matches[0].name == "aam1.pck");
+        CHECK(matches[1].name == "aam2.pck");
+        CHECK(matches[2].name == "aam4.pck");
+        CHECK(read(dir, matches[0].name) == "AAM1.pck");
+        CHECK(read(dir, matches[2].name) == "AAM4.PCK.");
     }
 
     TEST_CASE("a request is cleaned: separators, empty parts, dot parts and a final dot") {
@@ -409,6 +436,8 @@ TEST_SUITE("neutrino::directory rules") {
         CHECK_THROWS_WITH_AS(static_cast <void>(dir.subdirectory("sub")),
                              doctest::Contains("Cannot enter SUB in broken: its source gave no folder"),
                              std::runtime_error);
+        CHECK_THROWS_WITH_AS(static_cast <void>(dir.exists("sub/x")), doctest::Contains("its source gave no folder"),
+                             std::runtime_error);
     }
 
     TEST_CASE("handles outlive their parents") {
@@ -426,6 +455,24 @@ TEST_SUITE("neutrino::directory rules") {
         CHECK(copy.name() == "TILES.BMP");
         CHECK(copy.size() == 5);
         CHECK(text_of(copy.open()) == "tiles");
+    }
+
+    TEST_CASE("a handle moved from still names what it named (F27)") {
+        auto dir = sample();
+        const auto moved = std::move(dir);
+        CHECK(dir.location() == "memory");
+        CHECK(read(dir, "README.TXT") == "readme");
+        CHECK(read(moved, "README.TXT") == "readme");
+        auto readme = moved.file("readme.txt");
+        auto other = moved.file("pics/tiles.bmp");
+        other = std::move(readme);
+        CHECK(readme.name() == "README.TXT");
+        CHECK(text_of(readme.open()) == "readme");
+        CHECK(other.name() == "README.TXT");
+        auto pictures = moved.subdirectory("pics");
+        pictures = std::move(dir);
+        CHECK(dir.files() == names{"readme.txt"});
+        CHECK(pictures.files() == names{"readme.txt"});
     }
 
     TEST_CASE("handles are not default-constructible") {

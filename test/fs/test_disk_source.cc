@@ -2,7 +2,7 @@
 // The disk source (fs.md §3.1, §3.2): one folder of the host's file system by exact names, on a
 // fresh temporary folder. Its methods are reached through directory_source, as the layer does.
 // Then directory::open() on such folders: warlords' test_assets_directory.cc, its temporary-folder
-// cases unchanged in meaning (path_of is gone, F3; match_files comes with name_pattern).
+// cases unchanged in meaning (path_of is gone, F3; match_files is match()).
 //
 
 #include <doctest/doctest.h>
@@ -14,6 +14,7 @@
 #include "utils/encoding.hh"
 
 #include <algorithm>
+#include <cstddef>
 #include <filesystem>
 #include <memory>
 #include <stdexcept>
@@ -337,5 +338,51 @@ TEST_SUITE("neutrino::directory on disk") {
         const temporary_folder folder;
         static_cast <void>(folder.write("only_files.txt", ""));
         CHECK(directory::open(folder.path()).subdirectories().empty());
+    }
+
+    TEST_CASE("match() with a simple pattern") {
+        const temporary_folder folder;
+        for (const char* name : {"data1.dat", "data2.dat", "data3.dat", "other.txt"}) {
+            static_cast <void>(folder.write(name, ""));
+        }
+        const auto pattern = neutrino::name_pattern::make().stem("data").suffix_int_range(1, 9, 1).extension("dat")
+                                 .build();
+        CHECK(directory::open(folder.path()).match(pattern).size() == 3);
+    }
+
+    TEST_CASE("match() with the army pattern gives every part") {
+        const temporary_folder folder;
+        for (const char* name : {"aam1.pck", "aam2.pck", "bam1.pck", "bam2.pck", "readme.txt"}) {
+            static_cast <void>(folder.write(name, ""));
+        }
+        const auto pattern = neutrino::name_pattern::make().prefix_char('a').stem("am").suffix_int_range(1, 8, 1)
+                                 .extension("pck").build();
+        const auto matches = directory::open(folder.path()).match(pattern);
+        REQUIRE(matches.size() == 2);
+        for (std::size_t i = 0; i < matches.size(); ++i) {
+            CHECK(matches[i].prefix == "a");
+            CHECK(matches[i].stem == "am");
+            CHECK(matches[i].suffix == std::to_string(i + 1));
+            CHECK(matches[i].extension == "pck");
+        }
+    }
+
+    TEST_CASE("match() is case-insensitive") {
+        const temporary_folder folder;
+        static_cast <void>(folder.write("DATA.DAT", ""));
+        static_cast <void>(folder.write("Data2.DAT", ""));
+        const auto pattern = neutrino::name_pattern::make().stem("data").suffix_int_range(1, 9, 1).extension("dat")
+                                 .build();
+        const auto matches = directory::open(folder.path()).match(pattern);
+        REQUIRE(matches.size() == 1);
+        CHECK(matches[0].name == "data2.dat");
+    }
+
+    TEST_CASE("match() with no matches is empty") {
+        const temporary_folder folder;
+        static_cast <void>(folder.write("unrelated.txt", ""));
+        static_cast <void>(folder.write("other.dat", ""));
+        const auto pattern = neutrino::name_pattern::make().stem("config").extension("ini").build();
+        CHECK(directory::open(folder.path()).match(pattern).empty());
     }
 }

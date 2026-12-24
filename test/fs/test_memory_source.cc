@@ -2,7 +2,7 @@
 // The memory source (fs.md §3.1, §3.3): one folder of a tree in memory by exact names. Its
 // methods are reached through directory_source, as the layer does. Then directory::builder, which
 // makes the trees, through the handle it builds: warlords' test_memory_directory.cc, unchanged in
-// meaning (its match_files case comes with name_pattern), and the builder's own rules.
+// meaning (its match_files case is match()), and the builder's own rules.
 //
 
 #include <doctest/doctest.h>
@@ -235,6 +235,22 @@ TEST_SUITE("neutrino::directory memory tree") {
                              doctest::Contains("is a file, not a folder"), std::runtime_error);
         CHECK_THROWS_WITH_AS(static_cast <void>(dir.subdirectory("missing")), doctest::Contains("no missing in memory"),
                              std::runtime_error);
+    }
+
+    TEST_CASE("match() finds the files a pattern accepts") {
+        const auto dir = directory::make()
+                             .add_file("a0.pck", bytes{1})
+                             .add_file("a1.pck", bytes{2})
+                             .add_file("a2.pck", bytes{3})
+                             .add_file("ashadow.pck", bytes{4})
+                             .add_file("readme.txt", bytes{5})
+                             .build();
+        const auto pattern = neutrino::name_pattern::make().prefix("a").suffix_int_range(0, 8, 1).extension("pck")
+                                 .build();
+        const auto matched = dir.match(pattern);
+        REQUIRE(matched.size() == 3);
+        CHECK(matched[2].name == "a2.pck");
+        CHECK(dir.file(matched[2].name).open().read_all() == bytes{3});
     }
 
     TEST_CASE("files() and subdirectories() list the folded names of each kind, sorted") {

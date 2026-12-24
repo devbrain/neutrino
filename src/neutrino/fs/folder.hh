@@ -63,7 +63,7 @@ namespace neutrino::detail {
             /// The subfolders of one folded name: the listed ones, which compete by the same-name rule,
             /// and the entries of the folder the layer makes for that name (§4.4), which join each.
             struct subfolders {
-                std::vector <folder_entry> listed; ///< Sorted by name, then source_name
+                std::vector <folder_entry> listed; ///< Sorted by source_name
                 std::vector <pending> inner;
                 std::string inner_name; ///< The first in byte order of the inner entries' parts here
                 mutable std::vector <std::shared_ptr <const folder>> entered; ///< One per listed, or one
