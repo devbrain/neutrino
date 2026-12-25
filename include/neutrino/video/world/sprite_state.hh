@@ -14,7 +14,7 @@
 #include <neutrino/video/world/sprite_appearance.hh>
 
 namespace neutrino {
-    namespace detail {
+    namespace detail::handles {
         struct sprite_state_id_tag;
     }
 
@@ -24,7 +24,7 @@ namespace neutrino {
      * A state is a playback cursor over a registered @ref sprite_animation. It has
      * no world position; callers provide position when drawing.
      */
-    using sprite_state_id = detail::generic_handle <detail::sprite_state_id_tag>;
+    using sprite_state_id = detail::handles::generic_handle <detail::handles::sprite_state_id_tag>;
 
     /**
      * @brief Create a runtime state that plays a registered animation from zero.

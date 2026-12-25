@@ -90,7 +90,7 @@ namespace neutrino {
         return to_nk_font(ui_font{f});
     }
 
-    namespace detail {
+    namespace detail::handles {
         nkx::font_ref to_nk_font(const generic_handle <font_id_tag>& f) {
             return neutrino::to_nk_font(ui_font{f});
         }

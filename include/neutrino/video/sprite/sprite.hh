@@ -22,7 +22,7 @@
 #include <neutrino/video/atlas/image_atlas.hh>
 
 namespace neutrino {
-    namespace detail {
+    namespace detail::handles {
         struct sprite_id_tag;
     }
 
@@ -30,7 +30,7 @@ namespace neutrino {
      * @brief The id of a @ref sprite: what draw_sprite() and the queries take. A sprite converts
      *        to it, and it is good while that sprite is.
      */
-    using sprite_id = detail::generic_handle <detail::sprite_id_tag>;
+    using sprite_id = detail::handles::generic_handle <detail::handles::sprite_id_tag>;
 
     /// @brief What a sprite does after its last frame.
     enum class sprite_loop : std::uint8_t {

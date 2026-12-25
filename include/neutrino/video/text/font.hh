@@ -21,7 +21,7 @@
 #include <neutrino/video/atlas/atlas.hh>
 
 namespace neutrino {
-    namespace detail {
+    namespace detail::handles {
         struct font_id_tag;
     }
 
@@ -29,7 +29,7 @@ namespace neutrino {
      * @brief The id of a registered @ref font: what the drawing, layout and UI calls take. A
      *        font converts to it, and it is good while that font is.
      */
-    using font_id = detail::generic_handle <detail::font_id_tag>;
+    using font_id = detail::handles::generic_handle <detail::handles::font_id_tag>;
 
     // ------------------------------------------------------------------------------------
     // Font files: decoders (the same arrangement as image decoders)

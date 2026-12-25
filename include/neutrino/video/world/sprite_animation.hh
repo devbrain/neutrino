@@ -15,7 +15,7 @@
 #include <neutrino/video/world/sprite_appearance.hh>
 
 namespace neutrino {
-    namespace detail {
+    namespace detail::handles {
         struct sprite_animation_id_tag;
     }
 
@@ -25,7 +25,7 @@ namespace neutrino {
      * The handle identifies animation metadata stored by the internal sprite
      * manager. It is not a playback clock and carries no world position.
      */
-    using sprite_animation_id = detail::generic_handle <detail::sprite_animation_id_tag>;
+    using sprite_animation_id = detail::handles::generic_handle <detail::handles::sprite_animation_id_tag>;
 
     /**
      * @brief Duration type used by sprite animation definitions.

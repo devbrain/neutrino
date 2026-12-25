@@ -30,7 +30,12 @@ namespace neutrino::detail {
             return id.m_value;
         }
     };
+}
 
+// The handles' own namespace: argument-dependent lookup on a handle searches only it, so a
+// handle argument never brings neutrino::detail's functions into a call. Nothing but the
+// handles, their tags and the conversions meant to be found through them lives here.
+namespace neutrino::detail::handles {
     /**
      * @brief Phantom-typed opaque wrapper over a 32-bit id, the base of every strong handle.
      *
@@ -87,8 +92,8 @@ namespace neutrino::detail {
 }
 
 template<typename Tag>
-struct std::hash <neutrino::detail::id_strong_type<Tag>> {
-    [[nodiscard]] std::size_t operator()(const neutrino::detail::id_strong_type<Tag>& id) const noexcept {
+struct std::hash <neutrino::detail::handles::id_strong_type<Tag>> {
+    [[nodiscard]] std::size_t operator()(const neutrino::detail::handles::id_strong_type<Tag>& id) const noexcept {
         return neutrino::detail::hash_value(id.m_value);
     }
 };

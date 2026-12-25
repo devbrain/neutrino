@@ -149,9 +149,9 @@ namespace neutrino {
     [[nodiscard]] NEUTRINO_EXPORT nk_nine_slice nine_slice(const atlas_address& picture, insets borders);
 }
 
-namespace neutrino::detail {
-    // A font_id, an atlas_id and every other handle is a detail::generic_handle: argument-
-    // dependent lookup finds their conversions here.
+namespace neutrino::detail::handles {
+    // A font_id, an atlas_id and every other handle is a generic_handle of this namespace:
+    // argument-dependent lookup finds their conversions here.
 
     /// @brief to_nk_font(ui_font{f}): a font_id is a font wherever lib_nuklearpp takes one.
     [[nodiscard]] NEUTRINO_EXPORT nkx::font_ref to_nk_font(const generic_handle <font_id_tag>& f);

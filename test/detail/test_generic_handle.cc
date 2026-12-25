@@ -8,6 +8,8 @@
 #include "detail/generic_handle_factory.hh"
 
 #include <neutrino/video/atlas/atlas_id.hh>
+#include <neutrino/video/sprite/draw_sprite.hh>
+#include <neutrino/video/text/draw_text.hh>
 #include <neutrino/video/world/sprite_sheet.hh>
 #include <neutrino/video/world/sprite_state.hh>
 #include <neutrino/video/text/font.hh>
@@ -23,11 +25,23 @@
 namespace {
     struct first_tag;
     struct second_tag;
-    using first_id = neutrino::detail::generic_handle <first_tag>;
-    using second_id = neutrino::detail::generic_handle <second_tag>;
+    using first_id = neutrino::detail::handles::generic_handle <first_tag>;
+    using second_id = neutrino::detail::handles::generic_handle <second_tag>;
 }
 
-TEST_SUITE("neutrino::detail::generic_handle") {
+namespace handle_lookup_pins {
+    using namespace neutrino;
+
+    // A handle argument brings only its own namespace into a call, so the engine's internal
+    // world_pos forms stay out of it and a braced position is a point. Never called; it only
+    // has to compile.
+    [[maybe_unused]] void a_handle_argument_finds_no_internal_overload(font_id font, sprite_id sprite) {
+        draw_text({16, 150}, "big", font, text_params{.scale = 2});
+        draw_sprite({1, 2}, sprite, 0, quad_params{});
+    }
+}
+
+TEST_SUITE("neutrino::detail::handles::generic_handle") {
     using neutrino::detail::id_access;
     using neutrino::detail::make_handle;
 
@@ -50,7 +64,7 @@ TEST_SUITE("neutrino::detail::generic_handle") {
 
         // A kind minted for the first time starts at the bottom, whatever the others did.
         struct third_tag;
-        using third_id = neutrino::detail::generic_handle <third_tag>;
+        using third_id = neutrino::detail::handles::generic_handle <third_tag>;
         CHECK(make_handle <third_id>() == id_access::make <third_id>(0));
     }
 
@@ -66,7 +80,7 @@ TEST_SUITE("neutrino::detail::generic_handle") {
         CHECK(map.at(a) == 10);
         CHECK_FALSE(map.contains(b));
 
-        using base = neutrino::detail::id_strong_type <first_tag>;
+        using base = neutrino::detail::handles::id_strong_type <first_tag>;
         CHECK(std::hash <first_id>{}(a) == std::hash <base>{}(a));
     }
 
@@ -79,16 +93,15 @@ TEST_SUITE("neutrino::detail::generic_handle") {
     }
 
     TEST_CASE("the engine's plain ids are generic handles") {
-        static_assert(std::is_same_v <neutrino::atlas_id,
-                                      neutrino::detail::generic_handle <neutrino::detail::atlas_id_tag>>);
-        static_assert(std::is_same_v <neutrino::font_id,
-                                      neutrino::detail::generic_handle <neutrino::detail::font_id_tag>>);
+        namespace handles = neutrino::detail::handles;
+        static_assert(std::is_same_v <neutrino::atlas_id, handles::generic_handle <handles::atlas_id_tag>>);
+        static_assert(std::is_same_v <neutrino::font_id, handles::generic_handle <handles::font_id_tag>>);
         static_assert(std::is_same_v <neutrino::sprite_sheet_id,
-                                      neutrino::detail::generic_handle <neutrino::detail::sprite_sheet_id_tag>>);
+                                      handles::generic_handle <handles::sprite_sheet_id_tag>>);
         static_assert(std::is_same_v <neutrino::sprite_animation_id,
-                                      neutrino::detail::generic_handle <neutrino::detail::sprite_animation_id_tag>>);
+                                      handles::generic_handle <handles::sprite_animation_id_tag>>);
         static_assert(std::is_same_v <neutrino::sprite_state_id,
-                                      neutrino::detail::generic_handle <neutrino::detail::sprite_state_id_tag>>);
+                                      handles::generic_handle <handles::sprite_state_id_tag>>);
         static_assert(!std::equality_comparable_with <neutrino::atlas_id, neutrino::font_id>);
 
         std::unordered_set <neutrino::sprite_state_id> states{id_access::make <neutrino::sprite_state_id>(3)};

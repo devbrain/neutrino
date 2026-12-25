@@ -172,7 +172,7 @@ needs `atlas/` and `texture/`, which sit above `image/` (`docs/video_module.md`)
 ### 3.3 Atlas — `video/atlas/`
 
 ```cpp
-using atlas_id = detail::generic_handle <detail::atlas_id_tag>; // atlas/atlas_id.hh, minted by build_atlas
+using atlas_id = detail::handles::generic_handle <detail::handles::atlas_id_tag>; // atlas/atlas_id.hh, minted by build_atlas
 
 struct atlas_address {            // which picture -- known at load time, before any GPU
     atlas_id    atlas;
@@ -226,8 +226,13 @@ Rules:
 - **The CPU atlas is short-lived.** Load, define sprites from its addresses, upload. The
   upload consumes it, so its rects are never kept twice.
 - **The atlas id is minted at build time** from an engine-wide counter (no renderer
-  needed) and is preserved by moves. It is a `detail::generic_handle`, like every other
-  plain engine handle.
+  needed) and is preserved by moves. It is a `detail::handles::generic_handle`, like every
+  other plain engine handle. The handles, their base and their tags have that namespace to
+  themselves (decided with the user 2026-12-25): argument-dependent lookup on a handle
+  searched all of `neutrino::detail` before, so `draw_text({16, 150}, "big", font,
+  text_params{...})` written without `neutrino::` met the internal `world_pos` form and was
+  ambiguous (and `draw_sprite` with a `sprite_id`). Only the UI's `to_nk_font(font_id)` and
+  `to_nk_id(handle)`, which lib_nuklearpp finds through the handle on purpose, live there too.
 - **Output format.** `indexed8` keeps indices and requires every entry to be INDEX8 with
   the same palette (the same refcounted SDL palette, or equal colours), else throws.
   `rgba` expands. `automatic` picks indexed when the bank qualifies, RGBA otherwise.

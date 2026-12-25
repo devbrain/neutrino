@@ -529,7 +529,7 @@ only what is its own: `canvas_size()` (olc's `ScreenWidth`/`ScreenHeight`) and
 
 ```cpp
 draw_text({16, 140}, "Hello, Simplex!", builtin_font());
-draw_text(point{16, 150}, "big", builtin_font(), text_params{.color = colors::yellow, .scale = 2});
+draw_text({16, 150}, "big", builtin_font(), text_params{.color = colors::yellow, .scale = 2});
 ```
 
 *Why free functions:* a facade member hides every free function of its name inside the

@@ -21,7 +21,7 @@
 namespace neutrino {
     class sprite_sheet;
 
-    namespace detail {
+    namespace detail::handles {
         struct sprite_sheet_id_tag;
     }
 
@@ -31,9 +31,9 @@ namespace neutrino {
      * The handle identifies sprite-sheet metadata stored by the internal sprite
      * resource manager. It does not identify a world object and carries no position.
      */
-    using sprite_sheet_id = detail::generic_handle <detail::sprite_sheet_id_tag>;
+    using sprite_sheet_id = detail::handles::generic_handle <detail::handles::sprite_sheet_id_tag>;
 
-    namespace detail {
+    namespace detail::handles {
         struct sprite_visual_id_tag;
     }
 
@@ -44,7 +44,7 @@ namespace neutrino {
      * live world object; runtime appearance stores @ref sprite_visual_ref values.
      */
     class NEUTRINO_EXPORT sprite_visual_id
-        : public detail::id_strong_type <detail::sprite_visual_id_tag> {
+        : public detail::handles::id_strong_type <detail::handles::sprite_visual_id_tag> {
         friend class sprite_sheet;
         friend struct std::hash <sprite_visual_id>;
 
@@ -231,7 +231,7 @@ namespace neutrino {
 template<>
 struct std::hash <neutrino::sprite_visual_id> {
     [[nodiscard]] std::size_t operator()(const neutrino::sprite_visual_id& id) const noexcept {
-        using base_type = neutrino::detail::id_strong_type <neutrino::detail::sprite_visual_id_tag>;
+        using base_type = neutrino::detail::handles::id_strong_type <neutrino::detail::handles::sprite_visual_id_tag>;
         auto result = std::hash <base_type>{}(static_cast <const base_type&>(id));
         neutrino::detail::hash_combine(result, neutrino::detail::hash_value(id.m_owner));
         return result;
