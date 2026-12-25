@@ -23,12 +23,8 @@ namespace neutrino {
 
         sdlpp::event create_event(std::uint32_t category, std::string_view cat_name, int32_t code, void* data1, void* data2) {
             ENFORCE(category != INVALID_EVENT, "events for ", cat_name, "were not registered");
-            SDL_Event custom{};
-            custom.type = category;
-            custom.user.code = code;
-            custom.user.data1 = data1;
-            custom.user.data2 = data2;
-            return sdlpp::event{custom};
+            return sdlpp::event{sdlpp::user_event{.type = static_cast <sdlpp::event_type>(category),
+                                                  .code = code, .data1 = data1, .data2 = data2}};
         }
 
         void drain_events(std::uint32_t& category, [[maybe_unused]] std::string_view cat_name) {

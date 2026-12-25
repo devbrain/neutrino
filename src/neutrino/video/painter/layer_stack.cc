@@ -198,7 +198,7 @@ namespace neutrino::detail {
     }
 
     const texture* layer_stack::current_target() const {
-        ENFORCE(!m_stack.empty(), "clear() with no layer frame open");
+        ENFORCE(!m_stack.empty(), "the current layer's target asked for with no layer frame open");
         const auto& lr = m_layers[m_stack.back().layer];
         return lr.target ? &lr.target.get() : nullptr;
     }

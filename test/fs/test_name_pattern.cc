@@ -10,6 +10,8 @@
 #include <neutrino/fs/name_pattern.hh>
 
 #include <functional>
+#include <optional>
+#include <stdexcept>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -332,7 +334,24 @@ TEST_SUITE("neutrino::name_pattern") {
         REQUIRE(result.has_value());
         CHECK(result->name == "\x81" "abc.dat");
         CHECK(result->stem == "\x81" "abc");
-        CHECK(name_pattern::make().prefix_char('\x81').stem("abc").build().accept("\x81" "ABC").has_value());
+        CHECK(name_pattern::make().prefix("\x81").stem("abc").build().accept("\x81" "ABC").has_value());
+    }
+
+    TEST_CASE("a single character and the characters of a set must be ASCII: they match one byte") {
+        CHECK_THROWS_AS(name_pattern::make().prefix_char('\x81'), std::invalid_argument);
+        CHECK_THROWS_AS(name_pattern::make().suffix_char('\xC3'), std::invalid_argument);
+        CHECK_THROWS_WITH_AS(name_pattern::make().extension_char('\xFF'),
+                             doctest::Contains("extension_char takes an ASCII character; got the byte 255"),
+                             std::invalid_argument);
+        CHECK_THROWS_WITH_AS(name_pattern::make().prefix_char_set("ab\xC3\xA9"),
+                             doctest::Contains("prefix_char_set takes ASCII characters only"), std::invalid_argument);
+        CHECK_THROWS_AS(name_pattern::make().suffix_char_set("\xC3\xA9"), std::invalid_argument);
+        CHECK_THROWS_AS(name_pattern::make().extension_char_set("x\x81"), std::invalid_argument);
+        // A non-ASCII character is matched whole by a literal or one_of, and folded: "É" is "é"
+        CHECK_FALSE(name_pattern::make().stem("caf").suffix_one_of({"\xC3\xA9"}).build().accept("caf\xC3").has_value());
+        CHECK(name_pattern::make().stem("caf").suffix_one_of({"\xC3\xA9"}).build().accept("CAF\xC3\x89").has_value());
+        CHECK(name_pattern::make().prefix_char('\x7F').stem("x").build().accept("\x7F" "x").has_value()); // last ASCII
+        CHECK(name_pattern::make().prefix_char_set("").stem("x").build().accept("ax") == std::nullopt);
     }
 
     TEST_CASE("a single character is lower-cased only if it is an ASCII letter") {

@@ -5,6 +5,8 @@
 #include <type_traits>
 #include <utility>
 
+#include <failsafe/exception.hh>
+
 #include "utils/encoding.hh"
 
 namespace neutrino {
@@ -21,6 +23,34 @@ namespace neutrino {
 
         char ascii_lower(char c) {
             return c >= 'A' && c <= 'Z' ? static_cast <char>(c - 'A' + 'a') : c;
+        }
+
+        bool is_ascii(char c) {
+            return static_cast <unsigned char>(c) < 0x80;
+        }
+
+        /// The character of a one-character part, lower-cased if it is a letter. It must be ASCII:
+        /// a part matches one byte of the name, and no other character is one byte in UTF-8.
+        char ascii_char(const char* method, char c) {
+            if (!is_ascii(c)) {
+                THROW_INVALID_ARG("name_pattern::builder::", method, "takes an ASCII character; got the byte",
+                                  static_cast <int>(static_cast <unsigned char>(c)));
+            }
+            return ascii_lower(c);
+        }
+
+        /// The characters of a character-set part, lower-cased. ASCII only, as ascii_char().
+        std::string ascii_set(const char* method, const std::string& allowed) {
+            std::string lower;
+            lower.reserve(allowed.size());
+            for (const char c : allowed) {
+                if (!is_ascii(c)) {
+                    THROW_INVALID_ARG("name_pattern::builder::", method, "takes ASCII characters only; got",
+                                      "\"" + allowed + "\"");
+                }
+                lower += ascii_lower(c);
+            }
+            return lower;
         }
 
         /// The base and the extension, after the last '.'. A name with no '.', a '.' first or a '.'
@@ -227,7 +257,7 @@ namespace neutrino {
     }
 
     name_pattern::builder& name_pattern::builder::prefix_char(char c) {
-        m_pattern.m_prefix = char_part{ascii_lower(c)};
+        m_pattern.m_prefix = char_part{ascii_char("prefix_char", c)};
         return *this;
     }
 
@@ -237,7 +267,7 @@ namespace neutrino {
     }
 
     name_pattern::builder& name_pattern::builder::prefix_char_set(const std::string& allowed) {
-        m_pattern.m_prefix = char_set_part{utils::utf8_casefold(allowed)};
+        m_pattern.m_prefix = char_set_part{ascii_set("prefix_char_set", allowed)};
         return *this;
     }
 
@@ -274,7 +304,7 @@ namespace neutrino {
     }
 
     name_pattern::builder& name_pattern::builder::suffix_char(char c) {
-        m_pattern.m_suffix = char_part{ascii_lower(c)};
+        m_pattern.m_suffix = char_part{ascii_char("suffix_char", c)};
         return *this;
     }
 
@@ -284,7 +314,7 @@ namespace neutrino {
     }
 
     name_pattern::builder& name_pattern::builder::suffix_char_set(const std::string& allowed) {
-        m_pattern.m_suffix = char_set_part{utils::utf8_casefold(allowed)};
+        m_pattern.m_suffix = char_set_part{ascii_set("suffix_char_set", allowed)};
         return *this;
     }
 
@@ -309,7 +339,7 @@ namespace neutrino {
     }
 
     name_pattern::builder& name_pattern::builder::extension_char(char c) {
-        m_pattern.m_extension = char_part{ascii_lower(c)};
+        m_pattern.m_extension = char_part{ascii_char("extension_char", c)};
         return *this;
     }
 
@@ -319,7 +349,7 @@ namespace neutrino {
     }
 
     name_pattern::builder& name_pattern::builder::extension_char_set(const std::string& allowed) {
-        m_pattern.m_extension = char_set_part{utils::utf8_casefold(allowed)};
+        m_pattern.m_extension = char_set_part{ascii_set("extension_char_set", allowed)};
         return *this;
     }
 

@@ -518,14 +518,17 @@ TEST_SUITE("neutrino::painter_state per scene") {
         constexpr color half_blue{0, 0, 255, 128};
         set_draw_color(half_blue);                 // blended onto transparent: read back as it is
         t->compose([] {
+            // Not neutrino's: red, added (onto transparent that leaves the alpha 0), dashed
             REQUIRE(get_renderer().set_draw_color(colors::red));
-            REQUIRE(get_renderer().set_draw_blend_mode(sdlpp::blend_mode::blend));
+            REQUIRE(get_renderer().set_draw_blend_mode(sdlpp::blend_mode::add));
             REQUIRE(get_renderer().set_line_style(sdlpp::line_style::dashed(1.0f, 1.0f)));
+            REQUIRE(get_renderer().draw_point(0, 3)); // the renderer's own draw uses them
             draw_point(0, 0);
             draw_line(0, 1, 3, 1);
         }, colors::transparent);
 
         const image img = t->to_image();
+        CHECK(empty(img, 0, 3));                   // added: the renderer's blend took effect
         CHECK(lit(img, 0, 0, half_blue));
         for (int x = 0; x < 4; ++x) {
             CAPTURE(x);

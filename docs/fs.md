@@ -103,7 +103,8 @@ neutrino, with neutrino's names and a few deliberate changes (§6.3).
 ### 2.3 Decisions
 
 All decided by the user: F1–F20 on 2026-12-22; F5 revised and F21–F32 (the questions Q2–Q13 of
-the first draft) on 2026-12-23; F13, F21, F25, F31 and F32 revised and F33–F37 on 2026-12-24.
+the first draft) on 2026-12-23; F13, F21, F25, F31 and F32 revised and F33–F37 on 2026-12-24; F38
+on 2026-12-25.
 
 | # | Decision |
 |---|---|
@@ -144,6 +145,7 @@ the first draft) on 2026-12-23; F13, F21, F25, F31 and F32 revised and F33–F37
 | F35 | `file_stream::from_file(path)`: a file on disk, read in binary by the name as written (no folding); its size is measured when it is opened, and seeking past it fails (F28); throws if the file is missing, not a file, or cannot be opened. The disk source makes its streams with it, so `file_stream` befriends nothing, and the games' own sources can read disk files |
 | F36 | Choices made while building the handles (agreed 2026-12-24): `directory::from(nullptr)` throws `std::invalid_argument`; a source whose `subdirectory()` gives no source throws `std::runtime_error` when that folder is entered; a folder the layer makes alone is at its parent's location plus `/` and its name (`memory/DATA`); when real folders fold alike, the entries the layer places join whichever one a lookup picks; `directory::builder` has no public default constructor (a builder can be copied), `directory::make()` is the way to one |
 | F37 | Cleaning drops every final `.` of a part, as Windows does, not one; a part of three dots or more is dots only and goes as a whole, as `.` does (listed, it is left out with the warning). So a cleaned part never ends in `.`, and every name `files()`, `subdirectories()` and `match()` report is found again by it (F26). DOS names never end in `.`: warlords is unaffected (was Q14, 2026-12-24; revises F32) |
+| F38 | A one-character part and the characters of a set must be ASCII; a non-ASCII one throws `std::invalid_argument` from the builder method that takes it. Both match one byte of a name, and only an ASCII character is one byte in UTF-8: a set holding `é` took either of its two bytes alone. A non-ASCII character is matched whole, and folded, by a literal or `one_of`. warlords' patterns are ASCII: unaffected (2026-12-25, found by the comment review) |
 
 ---
 
@@ -464,7 +466,8 @@ template<> struct std::hash <neutrino::name_match>;   // as warlords' hash of re
 
 The builder is warlords' `name_template::builder`, method for method; the matching rules are
 in §4.9. As `directory::builder`, it has no public default constructor: `name_pattern::make()` is
-the way to one. The hash mixes every field of `name_match`, the `name` too.
+the way to one. The hash mixes every field of `name_match`, the `name` too. A one-character part
+and a set take ASCII characters only (F38).
 
 ---
 
@@ -632,9 +635,10 @@ streams from it. Background loading (`assets_design.md` AS6) will decide what it
    - A wildcard stem takes everything between the prefix and the suffix; with a suffix part it
      is greedy — the suffix is tried from the right end leftwards and the first that ends the
      base wins. It may be empty.
-5. The parts: a literal (folded at build); one character (ASCII lower-cased at build); exactly
+5. The parts: a literal (folded at build); one ASCII character (lower-cased at build); exactly
    *n* digits; one of several literals (the **longest** that fits wins); one character of a set
-   (folded at build); exactly *n* digits whose value is in `[min, max]`.
+   of ASCII characters (lower-cased at build); exactly *n* digits whose value is in
+   `[min, max]`. A non-ASCII character for those two throws (F38): each matches one byte.
 6. The result carries the folded name and each matched part; parts the pattern lacks are empty,
    except the extension (rule 3).
 
@@ -928,6 +932,7 @@ CHECK(root.file("war2.pal").open().read_all() == palette_bytes);
 | separators in a request | part of the name | a path | F6; warlords never passes one |
 | an entry named `DATA\FILE.DAT` | a file of that name | the file `FILE.DAT` in a folder `DATA`, merged with a real `DATA` | F32 |
 | `.` and `..` parts; trailing `.`s | part of the name | dropped; a step back; dropped (DOS, Windows) | F32, F37; warlords never passes them |
+| a non-ASCII character in a one-character or set part | taken; matches one byte of it | refused, `std::invalid_argument` | F38; warlords' patterns are ASCII |
 | `memory_directory::builder::add_file("A")` then `("a")` | the second replaces the first | two files, chosen by the same-name rule | F11: sources keep exact names |
 | `memory_directory::builder::add_subdirectory`, `build` | take and give a `shared_ptr<memory_directory>` | take a builder, give a `directory` | F34, F9 |
 | OS paths (`path_of_file`, `root_path`) | given | none | F3 |
@@ -1090,7 +1095,7 @@ hermetic (temporary folders, memory trees; no game data).
 
 | File | What | From |
 |---|---|---|
-| `test_name_pattern.cc` | every part kind, wildcard stems, extensions, the examples, `<=>`, hash; the `name` field; byte-folded names | warlords `test_name_template.cc` (23 cases) |
+| `test_name_pattern.cc` | every part kind, wildcard stems, extensions, the examples, `<=>`, hash; the `name` field; byte-folded names; non-ASCII characters refused in a one-character or set part | warlords `test_name_template.cc` (23 cases) |
 | `test_memory_source.cc` | the source itself: sizes, exact names (case, separators, dots), a file and a folder of one name, shared bytes (no copy), subfolders, one tree in two places, `location()`, names not listed; then, through `directory::make()`: exists / open / subfolders / errors / listings / zero-copy / nested trees; a builder added in two places | warlords `test_memory_directory.cc` (16 cases) |
 | `test_disk_source.cc` | the source itself: kinds, sizes, exact names (non-ASCII, not UTF-8, holding `\`, a lone surrogate on Windows), pipes and broken links as files, symbolic links followed, opening, subfolders, `location()`, nothing read before `list()`, its errors, a second `list()`; then, through `directory`: construction, exists, subfolders and their cache, listings, patterns, case-insensitive access on a temporary folder | warlords `test_assets_directory.cc`, its temporary-folder cases (13); the game-data cases (W2, W2SCN, W2D) are not ported: neutrino's tests use no game data, and KE runs on real data |
 | `test_directory_rules.cc` | the same-name rule and its warning; byte-order fallback; file and folder of one name; sorted listings; cleaning requests (`/`, `\`, empty parts, `.`, `..`, parts of dots only, final `.`s, a file on the way, climbing above the folder); empty paths; cleaning listed names (a POSIX disk name holding `\`, memory names holding `/`, merged with a real folder of the same folded name, `README.`, a name climbing above its folder left out and warned); byte-folded names on a disk folder (POSIX: a name with the byte `0x81`); handles outliving their parents; listings not refreshed | new |

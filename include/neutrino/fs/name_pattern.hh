@@ -80,8 +80,9 @@ namespace neutrino {
             std::optional <part> m_extension;
     };
 
-    /// Builds a name_pattern part by part; each part set again replaces it. Literals and sets are
-    /// case folded here, a single character lower-cased if it is an ASCII letter.
+    /// Builds a name_pattern part by part; each part set again replaces it. Literals are case folded
+    /// here; a single character and the characters of a set are lower-cased. Those two match one
+    /// byte of a name, so they must be ASCII: a non-ASCII one throws std::invalid_argument.
     class NEUTRINO_EXPORT name_pattern::builder {
         public:
             builder& prefix(const std::string& s); ///< A literal

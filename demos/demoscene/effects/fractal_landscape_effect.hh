@@ -55,7 +55,6 @@ private:
 
     void init_palette();
     void generate_terrain();
-    void midpoint_displacement(int x0, int y0, int x1, int y1, float roughness);
 
     vga_canvas m_canvas;
 

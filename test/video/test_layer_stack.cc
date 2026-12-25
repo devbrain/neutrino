@@ -239,6 +239,14 @@ TEST_SUITE("neutrino::detail::layer_stack") {
         CHECK(second != first);
     }
 
+    TEST_CASE("clearing the current layer and asking for its target need a frame open, and say which") {
+        test::test_application app("layer stack no frame");
+        layer_stack s(dim{4, 4});
+        (void) s.declare();
+        CHECK_THROWS_WITH(s.clear_current(), doctest::Contains("clear() with no layer frame open"));
+        CHECK_THROWS_WITH((void) s.current_target(), doctest::Contains("target asked for with no layer frame open"));
+    }
+
     TEST_CASE("a frame pushes the base layer, cleared, under everything; end_frame pops it") {
         test::test_application app("layer stack frame");
         auto canvas = texture::create(dim{4, 4}, texture_access::target);
