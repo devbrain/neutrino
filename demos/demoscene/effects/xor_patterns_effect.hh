@@ -14,8 +14,8 @@ namespace demoscene {
  * - Bitwise coordinate superposition generating infinite self-similar Sierpinski fractal lattices:
  *   C(x, y) = (x ⊕ y) mod 256.
  * - Dynamic moving multi-center circular distance XOR: C(x, y) = r₁(x, y) ⊕ r₂(x, y).
- * - Animated 4-bit modular XOR automata mandala.
- * - In-place palette cycling producing continuous hypnotic motion.
+ * - Animated 8-bit modular XOR automata mandala.
+ * - Moving centers and time-shifted coordinates producing continuous hypnotic motion.
  */
 class xor_patterns_effect final : public effect_base {
 public:

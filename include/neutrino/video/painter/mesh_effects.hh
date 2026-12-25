@@ -6,8 +6,7 @@
 
 /**
  * @file mesh_effects.hh
- * @brief The built-in mesh effects (painter.md §2.18, render_model.md R60): waves, skews,
- *        perspective, pinch and punch, a turn in 3-D.
+ * @brief The built-in mesh effects: waves, skews, perspective, pinch and punch, a turn in 3-D.
  *
  * Each is a value with named fields and an operator() taking the whole grid, so it is a
  * mesh_effect. A scene keeps its effects as members, changes their fields in fixed_update()

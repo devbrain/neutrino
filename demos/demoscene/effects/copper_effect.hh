@@ -12,7 +12,7 @@ namespace demoscene {
  * @brief Reconstruction of the classic Amiga/DOS Copper & Raster Bars (COPPER5.PAS).
  *
  * Demonstrates:
- * - Real-time additive RGB raster bar wave interference.
+ * - Real-time additive raster bar intensity interference.
  * - Cylindrical specular lighting gradients across metallic bars.
  * - Dynamic perspective mirror reflection floor.
  * - Multiple iconic color themes (Metallic Copper, Synthwave Neon, Rainbow Spectrum).

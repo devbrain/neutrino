@@ -191,7 +191,7 @@ void bounce_effect::render_shaded_sphere(int cx, int cy, float rx, float ry, uin
                 // Lambertian diffuse dot product: N · L
                 const float diffuse = std::max(0.0f, nx * lx + ny * ly + nz * lz);
 
-                // Specular highlight: (N · H)^12
+                // Specular highlight: (N · H)^14
                 const float hx = lx;
                 const float hy = ly;
                 const float hz = lz + 1.0f;
@@ -251,7 +251,7 @@ void bounce_effect::render(const neutrino::rect& viewport) {
 
     // 3. Render 3D Shaded Spheres with squash & stretch deformation
     for (const auto& b : m_balls) {
-        // Volume-preserving squash & stretch: rx * ry = R^2
+        // Roughly volume-preserving squash & stretch: rx * ry ≈ R^2
         const float rx = b.radius * (1.0f + b.squash);
         const float ry = b.radius * (1.0f - b.squash * 0.75f);
 

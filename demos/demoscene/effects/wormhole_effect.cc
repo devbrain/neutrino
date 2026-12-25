@@ -81,7 +81,7 @@ void wormhole_effect::render(const neutrino::rect& viewport) {
         }
 
         r += r_step;
-        r_step += 0.25f; // Rings widen exponentially as they approach the camera
+        r_step += 0.25f; // Ring spacing grows linearly as the rings approach the camera
         if (color_idx < 31) {
             color_idx++;
         }

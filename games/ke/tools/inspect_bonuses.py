@@ -3,7 +3,6 @@
 
 Uses only Python's standard library. --verify also requires a C++20 compiler.
 The addresses and effect meanings are specific to the executable fingerprint below.
-See ../docs/bonuses.md for the handler traces behind the names.
 """
 import argparse
 import collections

@@ -42,7 +42,7 @@ void dypp_effect::init_palette() {
     // 6: Ribbon shadow
     m_canvas.set_rgb(6, 12, 10, 25);
 
-    // 10..34: 24-level vertical ribbon gradient (Crest specular to deep violet base)
+    // 10..33: 24-level vertical ribbon gradient (Crest specular to deep violet base)
     for (int i = 0; i < 24; ++i) {
         const float t = static_cast<float>(i) / 23.0f;
         uint8_t r = 0, g = 0, b = 0;

@@ -1,6 +1,5 @@
 //
-// Shared image fixtures for video/sprite/world tests. Consolidates helpers that were
-// copy-pasted (and drifting) across many test files. Construction-validity guards
+// Shared image fixtures for the world tests (test/video/world). Construction-validity guards
 // (REQUIRE) stay here; the values tests actually assert on (sizes, ids) are passed in.
 //
 #pragma once

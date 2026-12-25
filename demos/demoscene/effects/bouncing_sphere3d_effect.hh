@@ -17,7 +17,7 @@ namespace demoscene {
  * Origin: ROT10.PAS by Bas van Gaalen (Holland, 1994).
  *
  * Demonstrates:
- * - 3D rotating spherical point cloud & latitude/longitude wireframe rings.
+ * - 3D rotating spherical point cloud & latitude wireframe rings.
  * - Authentic 1994 parabolic gravity bounce table ptab[256].
  * - Wall-to-wall horizontal bounding kinematics with floor bounce.
  * - 3D quaternion rotation via euler::quaternion<float> with hoisted matrix transforms.

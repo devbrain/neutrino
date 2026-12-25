@@ -3,7 +3,7 @@
 //
 // Owns the physical world (a simulation *tool*, not domain state) and steps the game each
 // frame, translating physics events into domain changes on the model -- ball bounce/english,
-// brick hit -> fling, and (as the game grows) bonus spawns, scoring, life loss. This is the
+// brick hit -> fling, bonus spawns and pickups, enemies, scoring, life loss. This is the
 // only component that touches neutrino::physics; the model stays a pure domain container.
 //
 

@@ -19,7 +19,7 @@
 
 namespace neutrino::detail {
     /**
-     * @brief The UI's images (render_model.md R59): a small id for each atlas picture and each
+     * @brief The UI's images: a small id for each atlas picture and each
      *        layer used as an image, given the first time and the same every time after. A
      *        picture's id is kept until the application ends (application_scoped); a layer's
      *        until its scene's UIs go (forget_layers). Ids are never given twice.

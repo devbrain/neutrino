@@ -12,8 +12,7 @@
 
 namespace neutrino::detail {
     /**
-     * @brief What a scene's canvas and layers mirror: the target the scene manager draws into
-     *        (render_model.md R42).
+     * @brief What a scene's canvas and layers mirror: the target the scene manager draws into.
      *
      * Its pixel size, and its logical presentation: SDL 3.4 keeps the presentation per
      * target, so a texture given the same size and presentation as the window maps render

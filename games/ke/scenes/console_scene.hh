@@ -1,15 +1,15 @@
 //
 // Created by igor on 08/12/2026.
 //
-// RM10's exit demo (painter.md RM10): a Quake-style console over the game.
+// A Quake-style console over the game, a pinned scene.
 //
 // The ` key toggles it through a global_action, which fires before the scenes see the input,
 // even while the console has the game paused, and takes the press out of their snapshot. The
-// console scene is pinned only while the console is open. Its flags are fixed (R55):
-// pauses_below, so the game below stops (on_pause, R29) and the console takes the keyboard.
-// The panel slides down and back up on a layer of the scene's own, moved by its style's offset
-// (R45), and shows a few lines of the game's state. Typing, a log backend and commands are
-// follow-ups outside RM10.
+// console scene is pinned only while the console is open. Its flags are fixed, as a scene's
+// flags are while it is on the stack: pauses_below, so the game below stops (on_pause) and the
+// console takes the keyboard. The panel slides down and back up on a layer of the scene's own,
+// moved by its style's offset, and shows a few lines of the game's state. Typing, a log backend
+// and commands are not done yet.
 //
 
 #pragma once

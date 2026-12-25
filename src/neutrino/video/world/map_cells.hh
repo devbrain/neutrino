@@ -10,8 +10,7 @@
  *        layer drawn, and which of its cells the camera shows -- for finite or
  *        infinite/chunked layers, orthogonal, isometric, or hexagonal.
  *
- * Moved out of the public camera header in RM2 step 5: the camera (camera.hh) knows no map
- * types, and turning what it shows into cells is the maps milestone's (painter.md RM11).
+ * Kept out of the public camera header: the camera (camera.hh) knows no map types.
  * Positions are in tile pixels (@ref world_point), the map's own space.
  *
  * @ref visible_cell_range inverts the exact transform @ref to_screen applies, so
@@ -109,7 +108,7 @@ namespace neutrino {
     [[nodiscard]] cell_range visible_cell_bounds(const world& w, const world_layer_header& layer, const camera& cam, dim viewport);
 
     /**
-     * @brief Cells of a finite orthogonal tile layer intersecting the viewport.
+     * @brief Cells of a finite tile layer intersecting the viewport.
      *
      * @ref visible_cell_bounds clamped into the layer grid, so the result never yields
      * a negative or out-of-bounds index. Use this for finite layers; use
@@ -129,9 +128,10 @@ namespace neutrino {
      *        map's orientation.
      *
      * The one place the cell→pixel layout lives. Orthogonal maps use the plain grid
-     * `(cx·tw, (cy+1)·th)`; hexagonal (staggered) maps use Tiled's hex stagger formula
-     * (`hex_side_length`, `stagger_axis`, `stagger_index`). The renderer anchors each
-     * tile here, so adding an orientation only touches this and @ref visible_cell_bounds.
+     * `(cx·tw, (cy+1)·th)`; isometric maps Tiled's diamond projection; hexagonal and
+     * staggered maps Tiled's hex stagger formula (`hex_side_length`, `stagger_axis`,
+     * `stagger_index`). The renderer anchors each tile here, so adding an orientation only
+     * touches this and @ref visible_cell_bounds.
      */
     [[nodiscard]] world_point cell_to_world(const world& w, int cx, int cy);
 }

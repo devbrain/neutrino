@@ -1,10 +1,9 @@
 //
-// Tests for transitions (painter.md §2.19, render_model.md R61): the transition value, what
-// draw() is given, the three stack calls with one; the old picture, on the window's pixel
-// grid; draw_old in whole pixels; the held new scene; the updates on fixed steps; the drawing
-// over the new scene; the end; a change while one runs; a change that leaves no scene; a
-// reset that loses the old picture; a transition that throws. The tests use a transition
-// that records its calls.
+// Tests for transitions: the transition value, what draw() is given, the three stack calls
+// with one; the old picture, on the window's pixel grid; draw_old in whole pixels; the held new
+// scene; the updates on fixed steps; the drawing over the new scene; the end; a change while one
+// runs; a change that leaves no scene; a reset that loses the old picture; a transition that
+// throws. The tests use a transition that records its calls.
 //
 #include <doctest/doctest.h>
 
@@ -60,8 +59,8 @@ namespace {
         return mgr;
     }
 
-    // Delivers the queued changes as the main loop does: each event's exception is kept and
-    // the first is thrown at the end.
+    // Delivers the queued changes as the main loop does, and goes on past an event's
+    // exception: the first is thrown at the end.
     void deliver(scenes_manager& mgr) {
         std::exception_ptr failure;
         SDL_Event ev;

@@ -157,26 +157,25 @@ namespace neutrino::physics {
     node_ptr find_best_sibling(const dynamic_aabb_tree& t, const aabb& new_box) {
         auto itr = t.m_root;
         while (!is_leaf(t[itr])) {
-            // 1. Cost of creating a new parent right here, merging with 'index'
+            // 1. Cost of creating a new parent right here, merging with 'itr'
             auto combined_aabb = detail::combine(t[itr], new_box);
             auto cost = combined_aabb.area();
             const auto& n = t[itr];
-            //  Inherited cost multiplier used as you descend deeper into the hierarchy
+            //  Inherited cost added as you descend deeper into the hierarchy
             // (This discourages making deeply nested, overlapping strands)
             auto inheritance_cost = cost - detail::area(n);
 
             // Compute cost of descending into the Left Child.
-            // Both children are dereferenced unconditionally: this relies on the
+            // Both children are dereferenced unconditionally. That is safe: is_leaf()
+            // above is false only when BOTH children are set. It relies on the
             // full-binary-tree invariant -- every node has either 0 children (a leaf)
-            // or exactly 2, never 1. is_leaf() above only guarantees "at least one
-            // child is set", so the unchecked t[n.left]/t[n.right] are safe ONLY while
-            // the mutators (insert_leaf, the rotations) preserve that invariant. A
-            // one-child node would make t[INVALID_NODE] index out of bounds.
+            // or exactly 2, never 1 -- which the mutators (insert_leaf, the rotations)
+            // preserve; a one-child node would be mistaken for a leaf.
             float cost_left = detail::get_cost_of_child(t[n.left], new_box) + inheritance_cost;
             float cost_right = detail::get_cost_of_child(t[n.right], new_box) + inheritance_cost;
 
             // If the cost of splitting right here is cheaper than descending further into
-            // either child, we BREAK the loop. 'index' is our chosen sibling!
+            // either child, we BREAK the loop. 'itr' is our chosen sibling!
             if ((cost < cost_left) && (cost < cost_right)) {
                 break;
             }

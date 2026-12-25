@@ -1,5 +1,5 @@
 //
-// TAB level parser. See docs/tab.md for the format specification.
+// TAB level parser.
 //
 
 #pragma once
@@ -11,7 +11,8 @@
 #include <vector>
 
 namespace rs {
-    // One grid cell: a collision/type attribute plus a graphical tile index.
+    // One grid cell: the attribute (the bonus a brick drops, or a special brick's hits) plus
+    // the tile id (the brick's graphic and hit behaviour).
     struct tab_cell {
         std::uint8_t attribute = 0;
         std::uint8_t tile = 0;
@@ -39,4 +40,4 @@ namespace rs {
         // is present; trailing bytes that don't form a full 586-byte level are ignored.
         bool parse(std::span <const std::uint8_t> data, std::string& error);
     };
-} // namespace ke
+} // namespace rs

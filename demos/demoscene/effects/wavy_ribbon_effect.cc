@@ -179,7 +179,7 @@ void wavy_ribbon_effect::render(const neutrino::rect& viewport) {
     }
     // Mode 2: Phosphor Wave Trail / CRT Decay
     else if (m_mode == 2) {
-        // ~85% attenuation decay
+        // Decay to ~85% each frame
         for (int i = 0; i < vga_canvas::pixel_count; ++i) {
             raw[i] = static_cast<uint8_t>((static_cast<uint32_t>(raw[i]) * 218) >> 8);
         }

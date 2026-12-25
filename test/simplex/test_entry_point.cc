@@ -74,7 +74,7 @@ namespace {
             bool on_create() override {
                 ++probe.created;
                 probe.arguments = arguments();
-                probe.window = SDL_GetRenderWindow(neutrino::get_renderer().get()); // the window is internal (RM12)
+                probe.window = SDL_GetRenderWindow(neutrino::get_renderer().get()); // the window is internal
                 if (probe.create) probe.create();
                 return probe.create_result;
             }
@@ -522,7 +522,7 @@ TEST_SUITE("neutrino::simplex frames") {
         check_pixel(3, 3, 255, 0, 0);
         check_pixel(4, 4, 255, 0, 0);
         probe.update = [] {
-            // The renderer's colour is scratch (R48): a raw clear sets its own.
+            // The renderer's colour is scratch: each draw call sets its own, and so does a raw clear.
             REQUIRE(neutrino::get_renderer().set_draw_color(sdlpp::colors::blue));
             REQUIRE(neutrino::get_renderer().clear());
         };
@@ -573,7 +573,7 @@ TEST_SUITE("neutrino::simplex frames") {
     }
 
     TEST_CASE("a render reset clears the canvas to black; a lost device ends the program") {
-        // painter.md §3.9: simplex records nothing to redraw its canvas from.
+        // Simplex records nothing to redraw its canvas from: a reset leaves it cleared.
         for (const SDL_EventType reset : {SDL_EVENT_RENDER_TARGETS_RESET, SDL_EVENT_RENDER_DEVICE_RESET}) {
             CAPTURE(static_cast <int>(reset));
             app_session session;
@@ -596,7 +596,7 @@ TEST_SUITE("neutrino::simplex frames") {
     }
 
     TEST_CASE("the painter state set in on_create lasts into on_update, between frames") {
-        // on_create runs as the simplex scene, so what it sets is the scene's (R48).
+        // on_create runs as the simplex scene, so what it sets is the scene's.
         app_session session;
         const neutrino::color color{12, 34, 56, 78};
         probe.create = [color] {

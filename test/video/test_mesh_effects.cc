@@ -1,5 +1,5 @@
 //
-// The built-in mesh effects (painter.md §2.18, R60): each one's corners against its formula, a
+// The built-in mesh effects: each one's corners against its formula, a
 // pixel test of each read back from a target, advance(), the checks, and the seam test that sets
 // the default grid.
 //

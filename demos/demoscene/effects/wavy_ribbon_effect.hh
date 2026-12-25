@@ -18,7 +18,7 @@ namespace demoscene {
  * - Multi-phase accumulator stepping (add1=+1, add2=-1, add3=-1).
  * - Multi-strand 3D silk ribbon rendering with vertical scanline gradient rasterization.
  * - Real-time Fourier harmonic decomposition (displaying individual wave components).
- * - Authentic 1994 pastel seafoam/copper palette and CRT phosphor trails.
+ * - Authentic 1995 pastel seafoam/copper palette and CRT phosphor trails.
  */
 class wavy_ribbon_effect final : public effect_base {
 public:
@@ -66,7 +66,7 @@ private:
     int m_i2 = 25;
     int m_i3 = 100;
 
-    int m_mode = 1;          // 0=Authentic 1994, 1=3D Silk Ribbon, 2=Phosphor Wave, 3=Fourier Spectrum
+    int m_mode = 1;          // 0=Authentic 1995, 1=3D Silk Ribbon, 2=Phosphor Wave, 3=Fourier Spectrum
     int m_theme = 0;         // 0=Seafoam/Copper, 1=Cyberpunk Neon, 2=Aurora Borealis, 3=Golden Sunset
     float m_amplitude = 1.0f;
     float m_speed = 1.0f;

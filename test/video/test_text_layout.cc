@@ -273,7 +273,7 @@ TEST_SUITE("neutrino::text_layout public API") {
         CHECK_THROWS_AS((void)measure("x", gone), std::runtime_error);
     }
 
-    // FM1's exit: an onyx face that is not a BIOS font measures and wraps correctly. The
+    // An onyx face that is not a BIOS font measures and wraps correctly. The
     // reference is onyx_font's own layout of the same face: its widths sum the glyphs' advances
     // (from their ABC spacing), its line height is the face's, and its word wrap follows the
     // rules neutrino's does.

@@ -1,5 +1,5 @@
 //
-// draw_geometry (painter.md §2.17, R58): triangles with a colour at each corner, untextured, showing
+// draw_geometry: triangles with a colour at each corner, untextured, showing
 // an atlas picture (uv 0..1 over the picture) or a texture (uv 0..1 over it, clamped or repeated).
 // Pixels are read back from an offscreen target.
 //

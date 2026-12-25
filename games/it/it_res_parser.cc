@@ -105,8 +105,8 @@ static std::vector <res_location> parse_resource_locations(std::istream& is) {
 
 static int32_t var_decode(bstream::span_reader& br) {
     static constexpr int32_t dword_41020C[] = {
-        -67372032, // 0xfc000000
-        -263169, // 0xfffcffff
+        -67372032, // 0xfbfbfc00
+        -263169, // 0xfffbfbff
         128, // 0x00000080
         1151, // 0x0000047f
         1152, // 0x00000480

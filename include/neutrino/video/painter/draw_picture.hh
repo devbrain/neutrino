@@ -6,12 +6,12 @@
 
 /**
  * @file draw_picture.hh
- * @brief Drawing one picture of a registered atlas, at a point or fitted into a rectangle
- *        (render_model.md R50), placed and turned about its pivot (R51).
+ * @brief Drawing one picture of a registered atlas, at a point or fitted into a rectangle,
+ *        placed and turned about its pivot.
  *
  * The contract of primitives.hh applies: render-space coordinates, the pixel_snap policy,
  * draw-failure counting, and the current scene's painter state. A picture at a world_pos goes
- * through the scene's camera (camera.hh, painter.md §2.20).
+ * through the scene's camera (camera.hh).
  */
 
 #include <neutrino/geometry_types.hh>

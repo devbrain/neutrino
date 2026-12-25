@@ -175,8 +175,8 @@ namespace {
                          max_imbalance(t, n.left), max_imbalance(t, n.right)});
     }
 
-    // Locate the leaf carrying `eid` by traversing from the root (insert_leaf returns
-    // void, so tests recover a leaf handle this way). Returns a null node_ptr if absent.
+    // Locate the leaf carrying `eid` by traversing from the root (for tests that did not keep
+    // the handle insert_leaf returns). Returns a null node_ptr if absent.
     node_ptr find_leaf(const dynamic_aabb_tree& t, entity_id_t eid) {
         std::vector<node_ptr> stack;
         if (t.m_root) {

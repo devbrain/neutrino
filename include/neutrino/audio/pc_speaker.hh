@@ -19,7 +19,7 @@ namespace neutrino {
     /// Tones, beeps and silences are appended to an internal queue and played
     /// back in order. Move-only, non-copyable. A default-constructed (inert)
     /// speaker, as returned when audio is inactive, accepts every call as a
-    /// silent no-op. Its volume follows the sfx group volume.
+    /// silent no-op. Its volume is the sfx group volume, taken at each play().
     class NEUTRINO_EXPORT pc_speaker {
     public:
         /// @brief Construct an inert speaker (no backing stream; all calls are no-ops).

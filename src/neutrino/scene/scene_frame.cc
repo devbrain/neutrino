@@ -36,13 +36,13 @@ namespace neutrino::detail {
           m_over(over),
           m_bound_before(painter_context::instance().bound) {
         ENFORCE(!rendering(), "a scene is already being rendered");
-        // The scene's painter state for render() and its compositor (R48), before anything is
+        // The scene's painter state for render() and its compositor, before anything is
         // bound: the canvas or the base layer takes its clip.
         if (scene != nullptr) {
             m_painter.emplace(*scene_context_access::painter_state_stack_of(scene));
         }
         // The target bound now is the one the scene manager draws into: the canvas and the
-        // layers mirror it (R42).
+        // layers mirror it.
         const target_geometry geometry = bound_target_geometry();
         if (onto == frame_target::bound_target) {
             ENFORCE(!m_layers, "a scene with layers is drawn onto its canvas");
@@ -62,7 +62,7 @@ namespace neutrino::detail {
             m_canvas_binding = m_canvas->bind(); // render() draws onto the canvas
             if (!m_canvas_binding && onto != frame_target::canvas_or_bound_target) {
                 // Its drawing would land under the scenes below it, copied into the target
-                // later, or be overwritten by them: it does nothing instead (painter.md §3.6).
+                // later, or be overwritten by them: it does nothing instead.
                 m_discard.emplace();
             }
         }
@@ -103,7 +103,7 @@ namespace neutrino::detail {
             combining& operator=(const combining&) = delete;
         } const guard{*m_layers};
 
-        // The base layer's texture as the canvas (R41): drawing it onto a cleared canvas would
+        // The base layer's texture as the canvas: drawing it onto a cleared canvas would
         // copy it exactly, so the declared layers go straight onto it instead.
         texture* base = m_layers->base_texture();
         const bool share = shortcuts().base_layer_as_canvas && !m_over && base && m_canvas
@@ -119,7 +119,7 @@ namespace neutrino::detail {
             // Cleared unless redrawn on demand. Without a texture the compositor is skipped:
             // it would draw into the target below, before the canvases under this one.
             if (auto binding = m_canvas->bind()) {
-                // The default painter state, not what render() left (R43). It ends before the
+                // The default painter state, not what render() left. It ends before the
                 // binding, while the canvas is still bound.
                 const auto state = scoped_state(painter_state{});
                 painter_state_stack& painter = painter_state_stack::instance();
@@ -145,7 +145,7 @@ namespace neutrino::detail {
         // Onto the canvas: still bound from render() in a scene without layers; bound again
         // after the compositor in one with layers, which continues on what it drew. A canvas
         // that cannot be made discards the transition, as it does the scene's drawing. With
-        // neither, into the target bound before the frame, where the scene drew (R44).
+        // neither, into the target bound before the frame, where the scene drew.
         const bool into_target = draws_into_target();
         std::optional <renderer_target_scope> binding;
         if (!into_target && !m_canvas_binding) {
@@ -155,7 +155,7 @@ namespace neutrino::detail {
             }
         }
         {
-            // The default painter state, not what render() left, as for a compositor (R43).
+            // The default painter state, not what render() left, as for a compositor.
             const auto state = scoped_state(painter_state{});
             painter_state_stack& painter = painter_state_stack::instance();
             const std::size_t inside = painter.depth();
@@ -187,7 +187,7 @@ namespace neutrino::detail {
         if (m_canvas_binding) {
             return m_canvas->get();
         }
-        return m_bound_before;                 // drawing straight into it (R44), or discarding
+        return m_bound_before;                 // drawing straight into it, or discarding
     }
 
     void scene_frame::clear_current(const std::optional <color>& c) {
@@ -209,7 +209,7 @@ namespace neutrino::detail {
         } else if (f.m_canvas_binding) {
             f.m_canvas->clear();
         } else {
-            // Drawing straight into the target (R44): the scene's picture is the target,
+            // Drawing straight into the target: the scene's picture is the target,
             // cleared as the window is, to black.
             clear_bound_target(colors::black);
         }

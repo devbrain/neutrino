@@ -1,9 +1,9 @@
 //
-// draw_picture: an atlas picture held by its pivot (unset: the top-left), at a point (the pivot
-// on the point) or fitted into a rectangle (stretch, aspect, centre; the pivot where the fit puts
-// it, flip inside the box). Scale and rotation work about the pivot in both forms; flip carries
-// it along. Tint, and an in-place crop. Pixels are read back from an offscreen target, so every
-// placement rule is checked where it lands.
+// draw_picture: an atlas picture held by its pivot (unset: the picture's own, by default the
+// top-left), at a point (the pivot on the point) or fitted into a rectangle (stretch, aspect,
+// centre; the pivot where the fit puts it, flip inside the box). Scale and rotation work about the
+// pivot in both forms; flip carries it along. Tint, and an in-place crop. Pixels are read back
+// from an offscreen target, so every placement rule is checked where it lands.
 //
 // The software renderer the tests run on turns an axis-aligned quad drawn as geometry back into
 // a plain copy (SDL_SW_RenderGeometryRaw in SDL_render.c), keeping only its top-left and
@@ -145,8 +145,7 @@ namespace {
         return true;
     }
 
-    // Picture pixel (x, y) of a picture of @p size, for each x in [x0, x1) and y in [y0, y1),
-    // is where @p where puts it.
+    // Picture pixel (x, y), for each x in [x0, x1) and y in [y0, y1), is where @p where puts it.
     void check_placed(const image& frame, int x0, int x1, int y0, int y1,
                       const std::function <point(int, int)>& where) {
         for (int y = y0; y < y1; ++y) {

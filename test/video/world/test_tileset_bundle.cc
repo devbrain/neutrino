@@ -17,10 +17,6 @@ using namespace neutrino;
 using namespace neutrino::test;
 
 namespace {
-    // A world_image whose embedded data is a BMP of a blank w*h surface, so
-    // build_bundle can decode it through load_image with no on-disk asset.
-    // A world_image backed by an already-decoded surface (the Flavor-1 source): no
-    // encode/decode round-trip, build_bundle borrows the pixels directly.
     // Uniform tileset: one shared image sliced into a tile_count grid.
     world_tileset uniform_tileset(unsigned image_wh, unsigned tile_wh, unsigned columns,
                                   unsigned tile_count, int off_x = 0, int off_y = 0) {
@@ -164,7 +160,7 @@ TEST_SUITE("neutrino::video tileset bundle") {
 
         REQUIRE(bundle.visuals.size() >= 10);   // spans the highest id
         CHECK(bundle.visual(0).valid());
-        CHECK(bundle.visual(9).valid());        // the sparse high id resolves (was invalid before)
+        CHECK(bundle.visual(9).valid());        // the sparse high id resolves
         CHECK_FALSE(bundle.visual(5).valid());  // a genuine gap stays invalid
 
         destroy_bundle(bundle);

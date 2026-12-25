@@ -21,14 +21,13 @@
 
 namespace neutrino::detail {
     /**
-     * @brief The internal owner of one scene's layers, part of its scene context
-     *        (painter.md §3.4).
+     * @brief The internal owner of one scene's layers, part of its scene context.
      *
      * It holds their settings, their targets from the texture allocator and the frame's
      * flags. It knows its size and the allocator, not scenes. The first declare() also makes
-     * the base layer (R31), the bottom one, which begin_frame() pushes under every other push
+     * the base layer, the bottom one, which begin_frame() pushes under every other push
      * and end_frame() pops. It keeps its own record of the pushes: a layer push changes
-     * where draws go, not the painter state, so it is independent of push_state() (R39).
+     * where draws go, not the painter state, so it is independent of push_state().
      *
      * In a stack with no layers declared every frame hook does nothing.
      *
@@ -43,8 +42,8 @@ namespace neutrino::detail {
         };
 
         public:
-            /// @brief A stack whose layers without a size of their own mirror @p geometry
-            ///        (R42), with a serial no other stack has. A plain size reads as a target
+            /// @brief A stack whose layers without a size of their own mirror @p geometry,
+            ///        with a serial no other stack has. A plain size reads as a target
             ///        of that many pixels without a logical presentation.
             explicit layer_stack(target_geometry geometry);
             /// @brief Ends the bindings of the layers still pushed, newest first, so the target
@@ -68,23 +67,23 @@ namespace neutrino::detail {
              *
              * Takes a target from the texture allocator if the layer has none — at its own
              * size, or the stack's geometry — cleared to its clear colour: opaque white for a
-             * @c mod layer, transparent for any other (painter.md §2.8). Binds it, clearing it
+             * @c mod layer, transparent for any other. Binds it, clearing it
              * again if this is the layer's first push in the frame and its redraw mode is
              * @c every_frame, and sets its logical presentation: the stack's for a layer
              * without a size of its own, so render space maps onto it as onto the target the
-             * scene is drawn into (R42); none for a layer with one, which is drawn in its own
+             * scene is drawn into; none for a layer with one, which is drawn in its own
              * pixels. A layer whose texture could not be made is pushed with nothing
-             * bound, and is not retried here: drawing into it does nothing (painter.md §3.6),
+             * bound, and is not retried here: drawing into it does nothing,
              * and the target below it is left as it was. Pushing a layer again in the same frame, or while
              * it is already pushed, continues drawing on it. The painter state is not touched:
-             * a layer is where draws go, the state how (R39); the painter's clip follows onto
+             * a layer is where draws go, the state how; the painter's clip follows onto
              * the layer. ENFORCE: @p lid is a layer of this stack; not combining — the layers
              * are finished.
              */
             void push(layer_id lid);
             /**
              * @brief Ends the most recent push: binds again the target bound before it. The
-             *        painter state is not touched (R39).
+             *        painter state is not touched.
              *
              * ENFORCE: something is pushed — begin_frame()'s push of the base layer does not
              * count, only end_frame() ends it — and the bound target is still the layer's
@@ -118,7 +117,7 @@ namespace neutrino::detail {
             ///        nothing; never throws.
             void abort_frame() noexcept;
             /// @brief Gives back the texture of every every-frame layer, the base layer's too:
-            ///        what a scene hidden under one with @c hides_below does each frame (R41).
+            ///        what a scene hidden under one with @c hides_below does each frame.
             ///        An on-demand layer keeps its texture, and so does a failed one. Each takes
             ///        one again at its next push. ENFORCE: no frame is open.
             void release_every_frame();
@@ -140,7 +139,7 @@ namespace neutrino::detail {
             ///        ENFORCE: a frame is open.
             [[nodiscard]] const texture* current_target() const;
 
-            // ---- combining (painter.md §3.4, R43) ----------------------------------------
+            // ---- combining ---------------------------------------------------------------
 
             /// @brief The base layer, then the declared layers, in declaration order; empty
             ///        while none is declared.
@@ -152,23 +151,23 @@ namespace neutrino::detail {
             [[nodiscard]] const layer_style& style(layer_id lid) const;
             /// @brief Where a point of the target lands in the layer, in the units drawn into
             ///        it: render units for a layer that mirrors the target, its own pixels for
-            ///        one with a size (R43). The inverse of drawing the layer with its style
+            ///        one with a size. The inverse of drawing the layer with its style
             ///        onto the target bound now, as the default compositor does
             ///        (draw_composited()); nothing while a scale of 0 hides it. The style's
             ///        flat fields only: its effects are not undone. The UI maps the mouse with
-            ///        it (R59). @p render_pt is in the bound target's render units. ENFORCE: a
+            ///        it. @p render_pt is in the bound target's render units. ENFORCE: a
             ///        layer of this stack; validate_style().
             [[nodiscard]] std::optional <fpoint> layer_point(layer_id lid, fpoint render_pt) const;
             /// @brief The point of the bound target, in its render units, that the layer's
             ///        point @p layer_pt (as layer_point() gives it) is drawn at: the inverse of
             ///        layer_point(). Nothing while a scale of 0 hides the layer. The style's
             ///        flat fields only, as layer_point(). The UI places the input method's area
-            ///        with it (R59). ENFORCE: a layer of this stack; validate_style().
+            ///        with it. ENFORCE: a layer of this stack; validate_style().
             [[nodiscard]] std::optional <fpoint> render_point(layer_id lid, fpoint layer_pt) const;
             /// @brief The layer's size in the units drawn into it: its own pixels for a layer
-            ///        with a size; for one that mirrors the target (R42), the target's render
+            ///        with a size; for one that mirrors the target, the target's render
             ///        space: during the frame, the target the layers mirror; between frames,
-            ///        the target bound now. The UI lays its windows out within it (R59).
+            ///        the target bound now. The UI lays its windows out within it.
             ///        ENFORCE: a layer of this stack.
             [[nodiscard]] dim units(layer_id lid) const;
             /// @brief Where @p part, a rectangle in the layer's units (units()), lies on the
@@ -186,7 +185,7 @@ namespace neutrino::detail {
             /**
              * @brief Draws the layer onto the bound target, the canvas, with @p settings
              *        (draw_composited()): in the canvas's pixels, the presentation and clip off
-             *        meanwhile (R43). A layer without a size of its own mirrors the canvas; one
+             *        meanwhile. A layer without a size of its own mirrors the canvas; one
              *        with a size of its own is stretched over the render area unless
              *        @c destination says where. Does nothing for a layer without content.
              *        ENFORCE: a layer of this stack; combining; @p settings valid.
@@ -205,10 +204,10 @@ namespace neutrino::detail {
             /// @brief True between begin_combine() and end_combine().
             [[nodiscard]] bool combining() const noexcept;
             /// @brief The base layer's texture, or null while it has none or it failed. For the
-            ///        canvas to share (R41).
+            ///        canvas to share.
             [[nodiscard]] texture* base_texture();
-            /// @brief Binds the base layer's texture, to combine the declared layers onto it
-            ///        (R41): not cleared — it holds what render() drew — and with the stack's
+            /// @brief Binds the base layer's texture, to combine the declared layers onto it:
+            ///        not cleared — it holds what render() drew — and with the stack's
             ///        presentation. Nothing for a base layer without a texture. ENFORCE:
             ///        combining.
             [[nodiscard]] std::optional <renderer_target_scope> bind_base();
@@ -245,7 +244,7 @@ namespace neutrino::detail {
 
         private:
             /// What a layer without a size of its own mirrors: the target's size and its
-            /// logical presentation (R42). Of no size until the first begin_frame(), when a
+            /// logical presentation. Of no size until the first begin_frame(), when a
             /// layer pushed takes the bound target's.
             target_geometry m_geometry;
             /// Carried by every layer_id this stack makes.
@@ -257,7 +256,7 @@ namespace neutrino::detail {
                 std::optional <discard_scope>        discard; // a failed layer's instead: drawing into it does nothing
                 bool                                 frame{false}; // begin_frame()'s push of the base layer
             };
-            std::vector<entry> m_layers;           // the base layer, then declaration order (§3.1)
+            std::vector<entry> m_layers;           // the base layer, then declaration order
             std::vector<layer_id> m_ids;           // the ids of m_layers, for layers()
             std::vector<pushed_entry>  m_stack;    // back() is the current layer
             bool m_combining{false};               // between begin_combine() and end_combine()

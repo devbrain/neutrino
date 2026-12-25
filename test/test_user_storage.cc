@@ -315,7 +315,7 @@ TEST_SUITE("user storage") {
             REQUIRE(neutrino::user_storage_ready());
             std::filesystem::remove_all(home.root() / org);
             std::ofstream(home.root() / org) << "in the way";
-            // (after the start: ready() installs the engine's log backend)
+            // (after the start: on_ready() installs the engine's log backend)
             scoped_log_capture logs;
             CHECK_FALSE(neutrino::commit_user_storage());
             CHECK(logs.count("user storage: cannot open") == 1);

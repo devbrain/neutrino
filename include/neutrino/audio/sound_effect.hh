@@ -48,7 +48,7 @@ namespace neutrino {
         /// format, or too long to be a short effect).
         explicit sound_effect(std::shared_ptr<const std::vector<uint8_t>> data);
         /// @brief Effect backed by pre-decoded, device-rate PCM (interleaved float),
-        /// as produced by load_sfx once at load. Channels play it back with no decode
+        /// as a data-backed effect caches on its first play(). Channels play it back with no decode
         /// and no resampler. @p rate must equal the output device rate and @p channels
         /// its interleave; the buffer is shared read-only across concurrent channels.
         sound_effect(std::shared_ptr<const std::vector<float>> pcm, unsigned rate, unsigned channels);

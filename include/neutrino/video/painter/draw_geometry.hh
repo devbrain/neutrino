@@ -7,7 +7,7 @@
 /**
  * @file draw_geometry.hh
  * @brief Triangles with a colour at each corner, untextured or showing an atlas picture or a
- *        texture (painter.md §2.17, render_model.md R58).
+ *        texture.
  *
  * The contract of primitives.hh applies: render-space coordinates, the pixel_snap policy,
  * draw-failure counting, and the current scene's painter state (its blend, clip and target).

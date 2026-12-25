@@ -30,8 +30,8 @@ namespace neutrino {
      * pivot is its top-left; a draw call's quad_params::pivot holds it elsewhere. The atlas is
      * released when it goes. Each call uploads anew: nothing is cached by path.
      *
-     * After a render device reset the file is read again (painter.md §3.9); if it is gone or
-     * changed size by then, the picture is lost, which ends the application.
+     * After a render device reset the file is read again; if it is gone or changed size by
+     * then, the picture is lost, which ends the application.
      *
      * @param path Image file; the format is detected as by @ref load_image.
      * @param format Requested upload format, as for atlas::create().

@@ -1,13 +1,13 @@
 //
-// draw_text and render_text (font_plan.md FM3): the glyphs land where the layout puts them, the
-// point holds the text by its left edge, centre or right edge, a box wraps it, the colour tints
-// it (also at the edges linear filtering makes, FM1), and both return the layout box.
+// draw_text and render_text: the glyphs land where the layout puts them, the point holds the
+// text by its left edge, centre or right edge, a box wraps it, the colour tints it (also at the
+// edges linear filtering makes), and both return the layout box.
 // render_text gives the pixels draw_text gives on a target cleared alike. Pixels are read back
 // from an offscreen target. text_mask gives the bits of the pixels the text covers, in its
 // layout box.
 //
 // This file includes draw_text.hh (and with it text_layout.hh) before draw_picture.hh on
-// purpose: the text function fit() once hid draw_picture's enum, then named fit (R53).
+// purpose: the text function fit() once hid draw_picture's enum, then named fit, now fit_mode.
 //
 #include <doctest/doctest.h>
 
@@ -292,7 +292,7 @@ TEST_SUITE("neutrino::video::draw_text") {
         CHECK_FALSE(lit(tinted, 3, 0)); // the glyph is 3 wide
     }
 
-    // FM1 item 2: a coverage picture is white on every pixel, transparent ones included, so
+    // A coverage picture is white on every pixel, transparent ones included, so
     // linear filtering blends only coverage, never colour. Drawn on transparent black, a pixel's
     // alpha is the coverage the filter made, and its colour must be the tint scaled by it; a
     // picture with black transparent pixels would mix black in (tint x coverage squared).

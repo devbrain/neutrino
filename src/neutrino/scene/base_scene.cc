@@ -74,7 +74,7 @@ namespace neutrino {
 
     layer_id base_scene::declare_layer(const layer_settings& settings) {
         if (!m_layer_stack) {
-            // No geometry yet: the first begin_frame() gives it the target's (R42).
+            // No geometry yet: the first begin_frame() gives it the target's.
             m_layer_stack = std::make_unique <detail::layer_stack>(detail::target_geometry{});
         }
         return m_layer_stack->declare(settings);

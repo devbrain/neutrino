@@ -19,7 +19,7 @@
 
 namespace neutrino::detail {
     namespace {
-        // Every target has this format (painter.md §3.3), so a size alone gives its bytes.
+        // Every target has this format, so a size alone gives its bytes.
         constexpr auto TARGET_FORMAT = pixel_format::ARGB8888;
 
         // Set by request_trim(), consumed by begin_frame(). Not a member: a low-memory request
@@ -77,7 +77,7 @@ namespace neutrino::detail {
 
     void texture_allocator::on_device_reset() {
         // Every texture is gone: the pool first, then each handle's texture, recreated in place
-        // so the painters' handles stay valid. A failed handle is tried again.
+        // so their owners' handles stay valid. A failed handle is tried again.
         trim();
         m_table.for_each([this](texture_slot& slot) {
             destroy_held(slot);
@@ -216,7 +216,7 @@ namespace neutrino::detail {
             handle.set_clear_color(spec.clear_color);
         }
         if (!handle) {
-            return std::nullopt;               // could not be made: the caller discards drawing (§3.6)
+            return std::nullopt;               // could not be made: the caller discards drawing
         }
         try {
             auto scope = handle.get().bind(fresh || wipe ? std::optional <color>{spec.clear_color} : std::nullopt);

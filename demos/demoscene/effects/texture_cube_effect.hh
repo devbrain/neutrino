@@ -21,7 +21,7 @@ namespace demoscene {
  * - Backface culling via 2D screen cross product: (x1 - x0)(y2 - y0) - (y1 - y0)(x2 - x0).
  * - Scanline affine texture coordinate interpolation (du, dv).
  * - Directional Lambertian face lighting: I = ambient + diffuse · (N · L).
- * - 3 procedural 64x64 textures: Demoscene Checkerboard, Cyber Grid, and Aztec Gold.
+ * - 3 procedural 64x64 textures: Demoscene Checkerboard, Cyber Grid, and Concentric Target.
  */
 class texture_cube_effect final : public effect_base {
 public:

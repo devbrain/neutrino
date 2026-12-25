@@ -8,7 +8,7 @@
  *        collider, advances them one frame at a time, and answers spatial queries.
  *
  * The @ref neutrino::physics::world is an "actors-and-solids" collision world for a 2D action/
- * platformer game. It stores four flavours of collider, each added through @ref
+ * platformer game. It stores five flavours of collider, each added through @ref
  * neutrino::physics::world::add :
  *   - **static bodies** -- immovable free-form geometry (any shape), held in a dynamic AABB tree
  *     (the broadphase BVH).
@@ -86,7 +86,7 @@ namespace neutrino::physics {
              *            optional static tile @c grid.
              * @note When @c cfg.grid is set, @c cfg.bounds MUST also be set and be an exact integer
              *       multiple of the grid's @c tile_size (the grid shares the world's coordinate
-             *       frame); both are enforced here and abort loudly on violation.
+             *       frame); both are enforced here and throw on violation.
              */
             explicit world(const world_config& cfg);
 
@@ -153,7 +153,7 @@ namespace neutrino::physics {
              *         the cell's current generation.
              * @warning Requires a configured grid (@c world_config.grid). A @c mergeable tile must be
              *          added before the first @ref run (static geometry is baked once); adding one
-             *          afterwards aborts.
+             *          afterwards throws.
              */
             collider_id add(entity_id_t eid, const tile_body& body);
 
@@ -182,7 +182,7 @@ namespace neutrino::physics {
              * @param shape New shape as the wide @ref shape_t.
              * @note A moving body/bullet must stay an aabb|circle (a segment/triangle would later
              *       trip the swept narrow-phase); a tile's new shape must still fit its current cell;
-             *       a mergeable tile cannot be reshaped after the first @ref run. Violations abort.
+             *       a mergeable tile cannot be reshaped after the first @ref run. Violations throw.
              */
             void set_shape(collider_id cid, const shape_t& shape);
 
@@ -195,7 +195,7 @@ namespace neutrino::physics {
 
             /**
              * @brief Set a carrier's conveyor belt speed -- the tangential drag imparted to riders.
-             * @param cid Handle to a @c CARRIER body (carrier-only; aborts otherwise).
+             * @param cid Handle to a @c CARRIER body (carrier-only; throws otherwise).
              * @param v   Belt velocity added to a rider's motion; @c {0,0} switches the belt off.
              *            The carrier's own rigid motion is set separately via @ref set_velocity.
              */
@@ -220,7 +220,7 @@ namespace neutrino::physics {
              * The target persists across frames until changed, until @ref clear_target, or until an
              * immediate @ref move_by / @ref move_to takes manual control; @p target is the body's
              * tight-box centre.
-             * @param cid    Handle to a kinematic actor (aborts for static/carrier/bullet/tile).
+             * @param cid    Handle to a kinematic actor (throws for static/carrier/bullet/tile).
              * @param target Absolute world position the body's centre should reach.
              */
             void set_target(collider_id cid, const vec& target);
@@ -254,7 +254,7 @@ namespace neutrino::physics {
              * @param delta The displacement to attempt.
              * @param dt    The time this move represents (for the effective-velocity read-back).
              * @pre @p dt > 0. A non-positive duration would apply no displacement yet still clear a
-             *      standing target -- silently doing nothing while cancelling intent -- so it aborts.
+             *      standing target -- silently doing nothing while cancelling intent -- so it throws.
              * @return Where it ended up, its effective velocity, the blocked remainder, and contact count.
              */
             move_result move_by(collider_id cid, units::displacement delta, units::duration dt);
@@ -291,7 +291,8 @@ namespace neutrino::physics {
             // for it: `{vx, vy}` resolves to the vec overload exactly as before, while an explicit
             // `world_velocity{...}` deduces here. That keeps the migration genuinely additive.
             // (move_by/move_to need no such guard: their duration argument already tells the two
-            // overload sets apart.) Pinned by "the untyped call patterns still compile" below.
+            // overload sets apart.) Pinned by "the untyped call patterns still compile" in
+            // test_world_run.cc.
 
             /// @brief @ref set_velocity in gameplay-space types -- a REQUESTED rate.
             template<std::same_as <world_velocity> V>
@@ -387,7 +388,7 @@ namespace neutrino::physics {
 
             /**
              * @brief The collider's current (post-@ref run) shape, by value.
-             * @param cid Handle to a live collider (aborts if invalid).
+             * @param cid Handle to a live collider (throws if invalid).
              * @return The shape as the wide @ref shape_t (a bullet's moving shape is widened) so the
              *         caller has one type to @c std::visit.
              */
@@ -395,14 +396,14 @@ namespace neutrino::physics {
 
             /**
              * @brief The collider's current velocity (post-slide for actors).
-             * @param cid Handle to a live collider (aborts if invalid).
+             * @param cid Handle to a live collider (throws if invalid).
              * @return The stored velocity; @c {0,0} for a static body or tile.
              */
             [[nodiscard]] vec get_velocity(collider_id cid) const;
 
             /**
              * @brief The game entity id carried as payload (the reverse of @ref add 's @c eid argument).
-             * @param cid Handle to a live collider (aborts if invalid).
+             * @param cid Handle to a live collider (throws if invalid).
              * @return The @c entity_id_t supplied when the collider was added.
              */
             [[nodiscard]] entity_id_t get_eid(collider_id cid) const;
@@ -1092,7 +1093,7 @@ namespace neutrino::physics {
                         if constexpr (std::is_same_v <std::decay_t <T>, segment>) {
                             return intersect_param(s, shape); // ray first
                         } else {
-                            return intersect_param(shape, s); // aabb/circle first
+                            return intersect_param(shape, s); // aabb/circle/triangle first
                         }
                     }();
                     if (hit && hit->segment_overlaps()) {
@@ -1523,7 +1524,7 @@ namespace neutrino::physics {
              * included, from above), it translates the actor down onto that surface, leaving the
              * standard skin gap so the next frame's cast does not re-hit at toi 0.
              *
-             * @param cid      A live kinematic @c BODY actor (aborts otherwise).
+             * @param cid      A live kinematic @c BODY actor (throws otherwise).
              * @param max_drop Max reach below the feet (>= 0). Size it to the tallest one-frame step
              *                 down (a few px + slope*speed*dt), small enough that a true cliff (drop >
              *                 @c max_drop) still lets the actor fall.
@@ -1569,7 +1570,7 @@ namespace neutrino::physics {
              * taller than @c max_step, no headroom to lift, a ledge with no tread, or a non-walkable
              * (steep/side) tread leaves the actor untouched.
              *
-             * @param cid      A live kinematic @c BODY actor (aborts otherwise).
+             * @param cid      A live kinematic @c BODY actor (throws otherwise).
              * @param step     The horizontal displacement to apply FROM WHERE THE ACTOR IS NOW (its
              *                 component along @c up is ignored).
              * @param max_step Max lift height (>= 0).
@@ -1654,7 +1655,7 @@ namespace neutrino::physics {
              * so footing agrees with move-and-slide / @ref snap_to_ground / @ref step_up on what
              * "ground" is (a @c ONE_WAY platform counts only from above).
              *
-             * @param cid      A live @c BODY actor (aborts if invalid).
+             * @param cid      A live @c BODY actor (throws if invalid).
              * @param max_drop Reach below the feet that still counts as support (>= 0) -- small for a
              *                 touching "am I at the edge?" check, larger to also catch a step within stride.
              * @return A @ref footing with the per-foot contacts plus its
@@ -1714,7 +1715,8 @@ namespace neutrino::physics {
             struct slide_result {
                 vec velocity; // post-slide velocity (also written back to the body)
                 bool grounded = false;
-                std::array <contact, 4> contacts{}; // surfaces hit this move (for run() -> events)
+                std::array <contact, 4> contacts{}; // surfaces hit this move (for run() -> events): the
+                                                    // first 4; a later pass still slides, unrecorded
                 int count = 0;
             };
 
@@ -2326,7 +2328,7 @@ namespace neutrino::physics {
             update_leaf(m_space_partition, stored.proxy, box);
         } else if (cid.type_id == collider_id::BULLET) {
             auto& stored = m_bullets_storage[cid.value];
-            stored.shape = detail::narrow(shape); // ENFORCE non-segment + shape_t -> moving_shape_t
+            stored.shape = detail::narrow(shape); // ENFORCE aabb|circle + shape_t -> moving_shape_t
         } else {
             // TILE: reshape in place. The new shape must still fit the same cell
             // (no re-bucketing) -- else it could overhang into a cell that won't find it.
@@ -2402,7 +2404,7 @@ namespace neutrino::physics {
         // and walk the body away from where this move just put it -- the opposite of an "immediate"
         // move. An explicit move takes manual control, so it ENDS target mode. (Clearing rather than
         // rejecting the combination: a controller that calls set_target every frame -- the normal
-        // pattern -- simply re-establishes it on the next frame, whereas an abort would forbid a
+        // pattern -- simply re-establishes it on the next frame, whereas a throw would forbid a
         // one-off nudge outright. Observable via has_target().)
         stored.target.reset();
         const vec after = detail::tight_box(stored.shape).center();

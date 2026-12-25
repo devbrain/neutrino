@@ -15,7 +15,7 @@
  * @brief The mouse pointer: shown or hidden, the system's arrow, a picture, an atlas picture or
  *        an animation.
  *
- * The pointer is the operating system's (render_model.md §5.7): drawn over the window with no
+ * The pointer is the operating system's: drawn over the window with no
  * layer and no frame of lag, and not a scene's. Its pictures are in render pixels, as the
  * game's art is: the engine scales them to the window with nearest-neighbour filtering, by the
  * window coordinates one render pixel spans rounded to a whole number (at least 1), and makes

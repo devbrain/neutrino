@@ -140,7 +140,7 @@ namespace neutrino {
 
     }
 
-    // --- A picture's clamp (painter.md §2.18) and a layer's cut (§2.19) ------------------------
+    // --- A picture's clamp and a layer's cut -----------------------------------------------------
     //
     // A picture's clamp: a triangle whose points leave the picture is cut along its edges (u and
     // v at 0 and 1), and each piece's points are clamped: inside, the picture as the effects left

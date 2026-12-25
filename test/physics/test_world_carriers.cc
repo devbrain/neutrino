@@ -152,7 +152,7 @@ TEST_SUITE("world: carriers (moving platforms / conveyors)") {
         // conveyor again, to test the ride decision without a push.
         w.add(1, carrier_body{moving_shape_t{aabb{vec{0, -1}, vec{1, 0}}}, {}, {}, vec{0, 0}, vec{120, 0}});
         // circle at (1.9,1) r1: bbox bottom y=0, x-span [0.9,2.9] overlaps the carrier in x, but the
-        // circle is ~1.33 from the corner -> not touching, must not be dragged.
+        // circle's centre is ~1.35 from the corner (more than r) -> not touching, must not be dragged.
         const collider_id rider = w.add(2, kinematic_body{
                                             moving_shape_t{circle{vec{1.9f, 1.0f}, 1.0f}}, {}, {}, vec{0, 0}});
         const float cx0 = box_of(w, rider).center().x();

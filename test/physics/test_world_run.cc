@@ -3,7 +3,8 @@
 //
 // Tests for world::run() -- the per-frame driver in <neutrino/physics/collide/world.hh>.
 // run() detects and returns events (the game reacts after it returns); it never mutates the
-// world on the game's behalf. Three passes feed one reused event buffer:
+// world on the game's behalf. Four passes feed one reused event buffer:
+//   * carriers -- carry riders, push actors, crush pinned   -> CRUSH (tested in test_world_carriers.cc)
 //   * movement -- kinematic move-and-slide vs solids        -> COLLISION
 //   * bullets  -- swept cast + integrate (region-culled)    -> BULLET_HIT / BULLET_EXPIRED
 //   * triggers -- sensor-overlap begin/end edge diff        -> TRIGGER_BEGIN / TRIGGER_END
@@ -110,8 +111,8 @@ TEST_SUITE("world::run -- movement pass (COLLISION)") {
 
     // Regression: a kinematic mover resting flush against a wall (landed there by a prior
     // move-and-slide, so it sits `skin` short) must be free to move AWAY from that wall the next
-    // frame. The KE paddle surfaced this: driven into a pillar then pulled back, it intermittently
-    // stayed pinned -- the away-move was being cancelled as if still into-surface.
+    // frame (a paddle driven into a pillar, then pulled back): the away-move must not be cancelled
+    // as if still into-surface.
     TEST_CASE("kinematic resting on a wall moves away freely (no toi-0 pin)") {
         world w;
         w.add(1, mk_static(aabb{{304, -10}, {320, 10}}));                   // right pillar, left face x=304
@@ -138,8 +139,8 @@ TEST_SUITE("world::run -- movement pass (COLLISION)") {
 
 TEST_SUITE("world::run -- positional intent (set_target / move_to)") {
     // set_target is the position-driven mirror of set_velocity: the body carries a target and the
-    // movement pass derives the step velocity, CLAMPED to geometry. It replaces the KE paddle's
-    // (target-current)/dt hack -- the source of the intermittent wall-pin freeze.
+    // movement pass derives the step velocity, CLAMPED to geometry -- not a game-made
+    // (target-current)/dt, which is a huge into-wall velocity whenever the target lies past a wall.
 
     TEST_CASE("set_target with a clear path reaches the target") {
         world w;
@@ -283,7 +284,7 @@ TEST_SUITE("world::run -- positional intent (set_target / move_to)") {
 
     // dt <= 0 has no meaningful reading: the solver integrates velocity*dt, so no displacement
     // would be applied, yet the standing target would still be cleared -- silently doing nothing
-    // while cancelling intent. Abort instead, and leave the body untouched.
+    // while cancelling intent. Throw instead, and leave the body untouched.
     TEST_CASE("an immediate move rejects a non-positive duration") {
         world w;
         const collider_id k = w.add(1, mk_kine(aabb{{0, 0}, {1, 1}}, vec{0, 0}));
@@ -422,8 +423,8 @@ TEST_SUITE("world::run -- positional intent (set_target / move_to)") {
         }
 
         SUBCASE("position_of reads the centre for every shape, not just an aabb") {
-            // This is what replaced KE's hand-rolled shape_center(): a get_if<aabb> read-back
-            // silently froze the position the moment a body was modelled as a circle.
+            // A read-back through get_if<aabb> would silently freeze the position of a body
+            // modelled as a circle.
             world w2;
             const collider_id c = w2.add(1, [] {
                 kinematic_body x;
@@ -527,9 +528,8 @@ TEST_SUITE("world::run -- bullet pass") {
     }
 
     // Regression: a circle bullet that rests exactly on a wall's Minkowski boundary and then
-    // moves AWAY must separate, not re-graze at toi 0 and get pinned (delta*0). Before the
-    // to_swept_hit_forward filter this stuck the ball to walls/paddle in KE, vibrating with a
-    // repeated bounce sound.
+    // moves AWAY must separate, not re-graze at toi 0 and get pinned (delta*0):
+    // to_swept_hit_forward filters that resting-and-leaving contact.
     TEST_CASE("resting circle bullet moving away separates (no toi-0 pin)") {
         world w;
         w.add(1, mk_static(aabb{{4, -5}, {5, 5}}));                        // left face x=4
@@ -559,8 +559,7 @@ TEST_SUITE("world::run -- bullet pass") {
     }
 
     // Regression: a bullet that STARTS engulfed in a solid (e.g. a fast paddle swung onto it)
-    // must be ejected along the MTV, not pinned at toi 0 deep inside. In KE this stuck the ball
-    // in the middle of the paddle, vibrating with repeated hit sounds until the paddle moved.
+    // must be ejected along the MTV, not pinned at toi 0 deep inside.
     TEST_CASE("engulfed circle bullet is depenetrated, not pinned inside a solid") {
         world w;
         w.add(1, mk_static(aabb{{-5, -1}, {5, 1}}));                       // solid slab, top face y=1
@@ -638,7 +637,7 @@ TEST_SUITE("world::run -- bullet pass") {
         REQUIRE(w.is_valid(targets[0]));
         w.remove(targets[0]);
 
-        // Event 1 now names a dead collider: is_valid says so, and dereferencing it aborts --
+        // Event 1 now names a dead collider: is_valid says so, and dereferencing it throws --
         // which is why the consumer must guard instead of calling get_eid unconditionally.
         CHECK_FALSE(w.is_valid(targets[1]));
         CHECK_THROWS((void) w.get_eid(targets[1]));

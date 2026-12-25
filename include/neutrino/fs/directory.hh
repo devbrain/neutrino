@@ -22,12 +22,12 @@ namespace neutrino {
         struct memory_tree;
     }
 
-    /// A folder of game data, looked up as DOS does: names in any case, paths with '/' or '\'
-    /// (fs.md §4). Copyable; the copies share one listing. Keeps its source alive.
+    /// A folder of game data, looked up as DOS does: names in any case, paths with '/' or '\'.
+    /// Copyable; the copies share one listing. Keeps its source alive.
     class NEUTRINO_EXPORT directory {
         public:
             /// A copy shares the listing. There is no move: a move copies, so the handle moved from
-            /// still names its folder (F27: handles are never empty).
+            /// still names its folder (handles are never empty).
             directory(const directory&) = default;
             directory& operator=(const directory&) = default;
 
@@ -39,7 +39,7 @@ namespace neutrino {
             /// std::invalid_argument if @p source is null.
             [[nodiscard]] static directory from(std::shared_ptr <const directory_source> source);
 
-            /// A tree in memory, to build (§3.3).
+            /// A tree in memory, to build.
             class builder;
             [[nodiscard]] static builder make();
 

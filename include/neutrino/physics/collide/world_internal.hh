@@ -21,7 +21,7 @@
  *   - @c tight_box -- the un-fattened bounding box of a shape.
  *
  * @note Pulls in @ref world_types.hh for the public vocabulary these internals depend on. Included
- *       by @ref world.hh; game code includes only @ref world_types.hh.
+ *       by @ref world.hh; game code does not include it directly.
  */
 
 #pragma once
@@ -63,7 +63,7 @@ namespace neutrino::physics::detail {
         shape_t shape{aabb{}};      ///< Current shape.
         material_props material;    ///< Surface response.
         filter_props filter;        ///< Collision layers.
-        vec velocity{0, 0};         ///< Per-frame velocity (kinematic/carrier).
+        vec velocity{0, 0};         ///< Velocity, world units / second (kinematic/carrier).
         vec surface_velocity{0, 0}; ///< CARRIER only: tangential drag imparted to riders (conveyor).
         std::optional <vec> target{}; ///< KINEMATIC positional intent (world::set_target): when set,
                                     ///< the movement pass derives velocity from the gap to it and

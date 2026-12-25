@@ -7,7 +7,7 @@
 #   neutrino_subsystem(<name> [DIR <dir>] [PUBLIC <headers>...] [PRIVATE <files>...])
 #
 #   DIR      the subsystem's folder; defaults to <name>. "." is the library root.
-#   PUBLIC   installed headers, relative to include/neutrino/<dir>.
+#   PUBLIC   public headers, relative to include/neutrino/<dir>.
 #   PRIVATE  sources and internal headers, relative to src/neutrino/<dir>.
 #
 # Each call appends to NEUTRINO_SOURCES; add_library() below takes the whole list.
@@ -346,7 +346,7 @@ neutrino_subsystem(video_sprite DIR video/sprite
         sprite_registry.hh
 )
 
-# The tile world, and the old sprite layer it draws with until RM11 replaces both.
+# The tile world, and the old sprite layer it draws with until the world's refactor replaces both.
 neutrino_subsystem(video_world DIR video/world
     PUBLIC
         resource_cache.hh
@@ -525,7 +525,7 @@ function(neutrino_fetch_private_dependencies)
         GIT_TAG v1.14
         GIT_SHALLOW TRUE
         # pugixml pins cmake_minimum_required(VERSION 3.5); CMake >= 4 deprecates < 3.10.
-        # Bump it to 3.10...3.31, like the other deps (see neutrino-cmake xsimd/SDL2).
+        # Bump it to 3.10...3.31, like other deps (see neutrino-cmake's xsimd recipe).
         PATCH_COMMAND ${CMAKE_COMMAND} -P ${NEUTRINO_CMAKE_DIR}/patches/patch_cmake_minimum.cmake
     )
     FetchContent_MakeAvailable(pugixml)
@@ -637,7 +637,7 @@ if(MSVC)
 endif()
 
 if(NEUTRINO_NEUTRINO_ENABLE_UI)
-        # Public: the UI's headers include lib_nuklearpp's, and a game calls nkx:: (R59).
+        # Public: the UI's headers include lib_nuklearpp's, and a game calls nkx::.
         target_link_libraries(neutrino_objects
                 PUBLIC
                 neutrino::nuklearpp
@@ -670,7 +670,7 @@ if(_lib_type STREQUAL "SHARED")
                 CXX_VISIBILITY_PRESET hidden
                 C_VISIBILITY_PRESET hidden
                 VISIBILITY_INLINES_HIDDEN YES)
-        # Static private dependencies (pugixml, zstd) are linked in; keep their symbols out of
+        # Static private dependencies (pugixml, utf8proc, zstd) are linked in; keep their symbols out of
         # the .so's exports.
         if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND NOT APPLE)
                 target_link_options(neutrino PRIVATE "LINKER:--exclude-libs,ALL")

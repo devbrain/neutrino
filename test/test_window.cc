@@ -1,5 +1,5 @@
 //
-// The window while the application runs (window.hh, RM12): its size, title and icon. The window
+// The window while the application runs (window.hh): its size, title and icon. The window
 // itself is internal (video/window_access.hh): reached here only to see what the calls did.
 //
 

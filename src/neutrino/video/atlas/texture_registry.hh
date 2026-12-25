@@ -104,7 +104,7 @@ namespace neutrino {
     class texture_registry {
         public:
             /**
-             * @brief Upload a CPU texture atlas and copy its frame metadata.
+             * @brief Upload a CPU texture atlas and keep its picture placements and pivots.
              */
             atlas_id add(const sdlpp::renderer& renderer,
                      image_atlas&& atlas,

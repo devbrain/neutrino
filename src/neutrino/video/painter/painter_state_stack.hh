@@ -17,14 +17,14 @@
 
 namespace neutrino::detail {
     /**
-     * A scene's painter state and its saves (painter.md §2.4, R48): what the draw calls read
+     * A scene's painter state and its saves: what the draw calls read
      * while the scene is current. Each scene owns one. The current one is the scene the scene
      * manager is calling into (painter_context::scene), made current by a current_scope; with
      * none current, every painter call fails ENFORCE (instance()).
      *
      * The state is the painter's own: the draw calls set the SDL state they use from it at
      * each call, so the renderer's colour, blend and line style are scratch. The clip is put
-     * on whichever target is bound (R39).
+     * on whichever target is bound.
      */
     class painter_state_stack {
         public:
@@ -74,7 +74,7 @@ namespace neutrino::detail {
             /// saved. Never throws: a failure is logged.
             void pop_to(std::size_t depth) noexcept;
 
-            /// Ends a call into the scene that began with @p depth saves (R48): a push left is
+            /// Ends a call into the scene that began with @p depth saves: a push left is
             /// undone, then fails ENFORCE, naming @p what.
             void end_call(std::size_t depth, const char* what);
 
@@ -94,7 +94,7 @@ namespace neutrino::detail {
 
     /**
      * Makes a scene's painter state current for one call the scene manager makes into the
-     * scene (R48), and puts back the one current before when it ends: calls nest, as a scene's
+     * scene, and puts back the one current before when it ends: calls nest, as a scene's
      * update may render the stack (screenshot()). The clip of the state made current goes on
      * the target bound now, and the previous one's comes back at the end.
      *

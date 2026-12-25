@@ -1,5 +1,5 @@
 //
-// File-name patterns (fs.md §3.7, §4.9). First warlords' test_name_template.cc, unchanged in
+// File-name patterns. First warlords' test_name_template.cc, unchanged in
 // meaning (result_t is name_match, which also carries the folded name), then neutrino's own: the
 // name field, full folding, names that are not UTF-8, every kind of part in every place, and the
 // builder.

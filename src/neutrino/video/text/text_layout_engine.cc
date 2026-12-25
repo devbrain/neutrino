@@ -34,8 +34,8 @@ namespace neutrino::detail {
             return cp == U' ' || cp == U'\t';
         }
 
-        // Pens are in 1/64 pixel of the unscaled font (P9); px() scales and rounds to whole
-        // pixels (T3: positions snap).
+        // Pens are in 1/64 pixel of the unscaled font; px() scales and rounds to whole
+        // pixels, so positions snap.
         class metrics {
             public:
                 metrics(const loaded_font& font, const text_params& params)

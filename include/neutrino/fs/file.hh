@@ -13,11 +13,11 @@ namespace neutrino {
     }
 
     /// A file found in a directory: it existed when it was found; nothing is read until open().
-    /// Copyable; keeps its folder's listing and source alive (fs.md §4.2).
+    /// Copyable; keeps its folder's listing and source alive.
     class NEUTRINO_EXPORT file {
         public:
             /// A copy shares the entry. There is no move: a move copies, so the handle moved from
-            /// still names its file (F27: handles are never empty).
+            /// still names its file (handles are never empty).
             file(const file&) = default;
             file& operator=(const file&) = default;
 

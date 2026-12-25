@@ -54,7 +54,7 @@ namespace neutrino::detail {
             return std::nullopt;               // no geometry to take a texture at
         }
         // Taken at the first bind, or the first since release(). A canvas is cleared to
-        // transparent, whatever its blend (painter.md §2.8); an every-frame one at its first
+        // transparent, whatever its blend; an every-frame one at its first
         // bind in the frame.
         auto scope = bind_pooled(m_target, {m_geometry.size, colors::transparent},
                                  !m_bound && m_redraw == redraw_mode::every_frame, m_geometry);
@@ -129,7 +129,7 @@ namespace neutrino::detail {
         if (!has_content()) {
             return;
         }
-        // The canvas mirrors the target: in place it lands 1:1 (R42, R43).
+        // The canvas mirrors the target: in place it lands 1:1.
         draw_composited(m_shared ? *m_shared : m_target.get(), layer_style{.blend = m_blend},
                         in_place::mirrored, px);
     }

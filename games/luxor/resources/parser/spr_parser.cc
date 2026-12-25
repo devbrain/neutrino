@@ -384,7 +384,7 @@ namespace luxor::rc {
                             spr.anims.back().frames.push_back(frame);
                         }
                     } else {
-                        // Skip unknown value types
+                        // Unknown value types are an error
                         return unexpected("Unknown GVF property value type: (" + std::to_string(val_type) + ", " + std::to_string(val_subtype) + ")");
                     }
                 }

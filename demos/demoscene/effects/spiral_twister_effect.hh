@@ -14,9 +14,9 @@ namespace demoscene {
  *
  * Demonstrates:
  * - 3D Gouraud-shaded twisting column (classic demoscene twister) with harmonic wobbles.
- * - Logarithmic / Archimedean polar spiral vortex evaluated via euler::complex<float>.
- * - Amiga-style sine spiral ribbon scroller with VGA font bitpatterns.
- * - Real-time palette cycling and shading.
+ * - Archimedean polar spiral vortex evaluated via euler::complex<float>.
+ * - Amiga-style sine ribbon with a cylindrical shading profile.
+ * - Switchable palette themes and real-time shading.
  */
 class spiral_twister_effect final : public effect_base {
 public:

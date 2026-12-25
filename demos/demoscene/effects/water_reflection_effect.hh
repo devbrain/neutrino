@@ -17,8 +17,8 @@ namespace demoscene {
  *   y_refl(j) = H_sky - j + A_v · sin(j/λ_v + ω_v t) · (j / d);
  *   x_refl(j) = A_h · cos(j/λ_h + ω_h t) · (j / d).
  * - Multi-bank VGA palette partitioning (0..127 skyline / 128..255 tinted watery reflection).
- * - Procedural demoscene procedural skylines (Cyberpunk Metropolis, Alpine Sunset, Starry Citadel).
- * - Interactive wind agitation, wave amplitude, and daylight cycle.
+ * - Procedural demoscene skylines (Cyberpunk Metropolis, Alpine Sunset, Cosmic Citadel).
+ * - Interactive wind agitation, wave amplitude, and palette themes.
  */
 class water_reflection_effect final : public effect_base {
 public:

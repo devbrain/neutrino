@@ -301,7 +301,7 @@ void trans_glass3d_effect::render(const neutrino::rect& viewport) {
         const float fresnel = 1.0f - std::abs(normal.z()); // Edge brightening (Fresnel effect)
         const float intensity = std::clamp(0.25f * diffuse + 0.75f * fresnel, 0.0f, 1.0f);
 
-        // Glass tint intensity (40..90 per face) so multiple overlapping faces add to full saturation!
+        // Glass tint intensity (45..90 per face) so multiple overlapping faces add to full saturation!
         const uint8_t tint = static_cast<uint8_t>(45.0f + intensity * 45.0f);
 
         const int sx0 = screen_x[face.v0];

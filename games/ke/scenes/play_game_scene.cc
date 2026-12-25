@@ -199,7 +199,7 @@ void play_game_scene::fixed_update(neutrino::sim_duration dt, const neutrino::in
     }
     // Poll the frame's render-space pointer (no event gating, no manual coord conversion) and hand
     // it to the domain as the paddle-centre target; physics resolves it against the walls. dt is a
-    // constant seconds tick -- no ms/1000 conversion any more.
+    // constant tick, in seconds.
     //
     // Only when the pointer is actually over the window: off-screen the reported position is not
     // meaningful, and steering from it would drag the paddle to the left wall before the player has

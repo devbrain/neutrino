@@ -1,5 +1,5 @@
 //
-// draw_mesh (painter.md §2.18, R60): a picture or a texture drawn through a grid of vertices that
+// draw_mesh: a picture or a texture drawn through a grid of vertices that
 // effects change. Pixels are read back from an offscreen target; what the effects are given is
 // recorded by an effect added last.
 //

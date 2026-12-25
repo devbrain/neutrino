@@ -10,7 +10,7 @@ foreach(target IN ITEMS neutrino_tutorial_drawing_02_order neutrino_tutorial_dra
 endforeach()
 
 # The other parts run in the launcher, neutrino_tutorials: a card for each part, which opens
-# its scene. The cards are a UI (render_model.md R59), so the launcher and its parts are built
+# its scene. The cards are a UI, so the launcher and its parts are built
 # only with NEUTRINO_NEUTRINO_ENABLE_UI.
 if(NEUTRINO_NEUTRINO_ENABLE_UI)
     # The launcher and its parts, one object library: each part's card registers itself

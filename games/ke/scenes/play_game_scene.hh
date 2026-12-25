@@ -27,7 +27,7 @@ class play_game_scene : public neutrino::base_scene {
         explicit play_game_scene(rs::ke_assets& assets)
             : m_assets(assets),
               // KE's 320x200 picture, stretched over the screen when combined. Drawn when the
-              // level changes or the layer has lost what it held (painter.md §3.9).
+              // level changes or the layer has lost what it held (its first frame, a device reset).
               m_backdrop(declare_layer({.size = neutrino::dim{rs::ke_screen_w, rs::ke_screen_h},
                                         .redraw = neutrino::redraw_mode::on_demand})),
               m_play(declare_layer()) {

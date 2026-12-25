@@ -174,14 +174,14 @@ namespace neutrino {
      *        importer) hands over a surface.
      *
      * @ref identity is an optional stable content id the producer supplies so the
-     * resource cache can dedup identical content; when absent the cache keys on the
-     * surface instance, so identical-but-distinct surfaces do not dedup (still correct,
-     * just not shared). Must reference *immutable* pixels — a surface mutated per frame
+     * resource cache can dedup identical content; when absent the cache hashes the
+     * surface's pixels, which dedups identical content too, at the cost of a pass over
+     * them. Must reference *immutable* pixels — a surface mutated per frame
      * is keyed once and never re-uploaded; live content belongs to a render layer, not here.
      */
     struct image_from_surface {
         std::shared_ptr <const neutrino::image> pixels; ///< The already-decoded, immutable pixels.
-        std::optional <std::uint64_t> identity;        ///< Stable content id for cache dedup; unset keys on the surface itself.
+        std::optional <std::uint64_t> identity;        ///< Stable content id for dedup; unset: the pixels are hashed.
     };
 
     /// @brief Where an image's pixels come from. See @ref world_image.

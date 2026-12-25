@@ -57,7 +57,7 @@ namespace neutrino {
 
         // The end of a frame drawn at @p now window pixels; @p last is the previous frame's.
         // The pooled textures of an old size would be reused only if the window came back to
-        // exactly that size (painter.md §3.3). They are dropped after the first frame at the
+        // exactly that size. They are dropped after the first frame at the
         // new size, so the textures given back during it go too: those of a scene popped or
         // hidden before it was drawn at the new size. Pooled textures of other sizes stay.
         void drop_old_window_size(dim& last, dim now) {
@@ -70,7 +70,7 @@ namespace neutrino {
             }
         }
 
-        // The toggles made since the last cycle (P3.11, "Deferred fullscreen"): one switch if
+        // The toggles made since the last cycle: one switch if
         // they did not cancel out. A refused switch is logged, and the next toggle flips the
         // state the window is still in.
         void apply_fullscreen_toggles(sdlpp::window& window) {
@@ -88,9 +88,9 @@ namespace neutrino {
             }
         }
 
-        // Runs one restorer (texture::on_lost) with a painter state of its own, the defaults
-        // (painter.md §3.9): a reset is handled outside every scene, and painter calls need one
-        // current (R48). What the restorer sets stays with it, so neither the next restorer nor
+        // Runs one restorer (texture::on_lost) with a painter state of its own, the defaults:
+        // a reset is handled outside every scene, and painter calls need one
+        // current. What the restorer sets stays with it, so neither the next restorer nor
         // a scene current around the reset sees it; a push it leaves is undone and fails, which
         // loses its texture.
         void run_restorer(const std::function <void()>& restore) {
@@ -100,11 +100,11 @@ namespace neutrino {
             current.finish("a restorer (texture::on_lost)");
         }
 
-        // A render reset or a lost device (painter.md §3.9): the textures restored, or a throw,
+        // A render reset or a lost device: the textures restored, or a throw,
         // which ends the application, when the policy forbids it, the device is gone or a texture
         // could not be restored.
         void restore_textures(sdlpp::event_type reset, texture_loss_policy policy, texture_registry& atlases) {
-            // Render resets (painter.md §3.9, R54). What cannot be restored ends the application: the
+            // What a render reset cannot restore ends the application: the
             // throw leaves through sdlpp's event entry point as SDL_APP_FAILURE, and SDL shuts the
             // application down in order (on_quit(), teardown(), destructors).
             if (reset == sdlpp::event_type::render_device_lost) {
@@ -158,7 +158,7 @@ namespace neutrino {
         texture_registry m_textures;
         sprites_manager m_sprites;
         // The shared tileset render-resource cache. Held by pointer and
-        // torn down explicitly in ~application while m_textures/m_sprites are still
+        // torn down explicitly in on_quit() (~application as a fallback) while m_textures/m_sprites are still
         // published, since destroy_bundle unregisters through the service_locator.
         std::unique_ptr <resource_cache> m_resource_cache;
         std::unique_ptr <fonts_manager> m_fonts_manager;
@@ -170,14 +170,14 @@ namespace neutrino {
         // not spuriously re-fire the hook.
         dim m_last_render_size{0, 0};
         // The window's pixel size in the last frame: what the canvases and the layers without
-        // a size of their own take (R42). A frame at another size drops the pooled textures of
-        // this one (painter.md §3.3). Zero before the first frame.
+        // a size of their own take. A frame at another size drops the pooled textures of
+        // this one. Zero before the first frame.
         dim m_last_frame_pixels{0, 0};
         // Fixed-step accumulator: unconsumed real time (seconds) carried between frames.
         // on_update adds the clamped frame delta and drains it in whole `fixed.period` ticks.
         float m_accum = 0.0f;
-        // Set once on_ready() has published the services, immediately before the subclass's
-        // ready() hook runs. SDL calls on_quit() even when startup failed before on_ready (a
+        // Set once on_ready() has published the services, before the subclass's ready() hook
+        // runs. SDL calls on_quit() even when startup failed before on_ready (a
         // renderer that could not be created, say), and application::teardown() promises the
         // subclass a live renderer/audio and a ready() that has run. Without this marker that
         // promise is broken exactly when it matters, turning a recoverable startup failure into
@@ -313,7 +313,7 @@ namespace neutrino {
         detail::open_application_scope();
         m_pimpl->m_scope_open = true;
 
-        // Every engine event type, registered before any game code runs (P3.11, "Engine events").
+        // Every engine event type, registered before any game code runs.
         scenes_manager::register_events();
         detail::fullscreen_event::init();
         detail::fullscreen().begin(get_window().is_fullscreen());
@@ -350,7 +350,7 @@ namespace neutrino {
         m_pimpl->m_fonts_manager = std::make_unique <fonts_manager>();
         service_locator::instance().set_fonts_manager(*m_pimpl->m_fonts_manager);
         service_locator::instance().set_sprite_registry(m_pimpl->m_sprite_registry);
-        // The texture allocator is application_scoped (R38). Made here, early, so it is
+        // The texture allocator is application_scoped. Made here, early, so it is
         // destroyed after anything made later that may hold its handles.
         (void) require_texture_allocator();
 
@@ -392,7 +392,7 @@ namespace neutrino {
         if (!m_pimpl->m_scenes_manager.empty()) {
             // Global actions fire once per frame, before the fixed steps: a frame that runs no
             // step does not lose their press. Each takes the press it fires on from the
-            // snapshot the scenes get (P3.11).
+            // snapshot the scenes get.
             const auto taken = m_pimpl->m_scenes_manager.fire_global_actions(sampled);
             const input_snapshot& input = taken ? *taken : sampled;
             // The frame hook (simplex's on_update) runs once per frame with the elapsed time as
@@ -413,7 +413,7 @@ namespace neutrino {
             // substep (a display faster than the sim) keeps its edges for the next one that runs.
             const input_snapshot held_only = input.without_edges();
             m_pimpl->m_accum += std::min(dt, fx.max_frame.count());
-            // A scene that throws ends the application (R57): the exception leaves through sdlpp's
+            // A scene that throws ends the application: the exception leaves through sdlpp's
             // iterate entry point as SDL_APP_FAILURE, and SDL shuts the application down in order
             // (on_quit(): every scene's on_exit, then teardown()). Logged here with what threw.
             try {
@@ -428,7 +428,7 @@ namespace neutrino {
                 }
                 // Hit the substep cap with time still owed: the machine cannot keep up. DROP the
                 // backlog instead of carrying it -- otherwise, at any frame rate below
-                // max_substeps/period (24 FPS with the defaults), the debt grows every frame and
+                // 1 / (max_substeps * period) (24 FPS with the defaults), the debt grows every frame and
                 // simulation plus input fall ever further behind, which is precisely the
                 // spiral-of-death the cap exists to prevent. The game runs in slow motion for the
                 // stall rather than accumulating an unpayable debt.
@@ -518,7 +518,7 @@ namespace neutrino {
         // Read while the window is bound: the size the canvases and layers mirror this frame.
         const dim window_pixels = detail::bound_target_geometry().size;
         r.set_draw_color(sdlpp::colors::black);
-        // The scene manager clears the window itself, unless a full-screen canvas covers it (R44).
+        // The scene manager clears the window itself, unless a full-screen canvas covers it.
         render_scene();
         r.present();
         drop_old_window_size(m_pimpl->m_last_frame_pixels, window_pixels);
@@ -533,7 +533,7 @@ namespace neutrino {
     }
 
     void application::render_scene() {
-        // A scene that throws ends the application (R57); logged here with what threw.
+        // A scene that throws ends the application; logged here with what threw.
         try {
             m_pimpl->m_scenes_manager.render();
         } catch (const std::exception& ex) {
@@ -598,7 +598,7 @@ namespace neutrino {
 
     void application::event(const neutrino::event& e) {
         // A scene that throws -- in handle_event, or in a scene change applied here (on_enter,
-        // on_exit, on_pause, on_resume, on_resize) -- ends the application (R57): the exception
+        // on_exit, on_pause, on_resume, on_resize) -- ends the application: the exception
         // leaves through sdlpp's event entry point as SDL_APP_FAILURE. Logged here.
         try {
             m_pimpl->m_scenes_manager.handle_event(e);
@@ -612,7 +612,7 @@ namespace neutrino {
     }
 
     void application::resize_scene(dim size) {
-        // A scene that throws ends the application (R57); logged here.
+        // A scene that throws ends the application; logged here.
         try {
             m_pimpl->m_scenes_manager.notify_resize(size);
         } catch (const std::exception& ex) {
@@ -625,7 +625,7 @@ namespace neutrino {
     }
 
     void application::on_low_memory() {
-        // SDL may deliver this from any thread (painter.md §3.3), even while on_quit() is
+        // SDL may deliver this from any thread, even while on_quit() is
         // destroying the texture allocator, and textures may only be destroyed on the main
         // thread. So only set the trim flag, which lives outside the allocator: nothing here
         // touches an object that may be going away. The next begin_frame() runs the trim.
@@ -664,8 +664,8 @@ namespace neutrino {
         // After teardown(), which may save: closing commits (a failure is logged)
         detail::close_user_storage();
         // The application-scoped objects go next, newest first, while SDL is still up: the
-        // texture allocator (made early in on_ready()). The painter state went with the scenes
-        // (R48). The handles the scenes held are already back. They may use the services below, never
+        // texture allocator (made early in on_ready()). The painter state went with the scenes.
+        // The handles the scenes held are already back. They may use the services below, never
         // the reverse.
         if (m_pimpl->m_scope_open) {
             m_pimpl->m_scope_open = false;

@@ -1,5 +1,6 @@
 //
-// Tests for scenes_manager's shutdown path.
+// Tests for scenes_manager: its shutdown path, the flags, passes_input, the pinned scene, a scene
+// that throws, and frames without a step.
 //
 // finish() runs at application shutdown, while the renderer and audio are still alive, and the
 // application's own teardown() runs immediately after it. That ordering is a contract: teardown
@@ -85,7 +86,7 @@ namespace {
 
             [[nodiscard]] scene_flags flags() const override { return m_flags; }
 
-            // To change the flags while the scene is on the stack, which fails (R55).
+            // To change the flags while the scene is on the stack, which fails.
             void set_flags(scene_flags flags) { m_flags = flags; }
             // Flags to switch to inside the next handle_event.
             void set_flags_on_action(scene_flags flags) { m_flags_on_action = flags; }
@@ -151,10 +152,10 @@ namespace {
         mgr.handle_event(sdlpp::event(raw));
     }
 
-    // Transition requests are only queued; deliver them the way the main loop does. The main loop
-    // contains each event's exception (application::event) and keeps polling, so this does too and
-    // rethrows the first one at the end. Stopping at a throw would leave SDL's poll sentinel in the
-    // queue, and the next drain would end at it before reaching the events queued after it.
+    // Transition requests are only queued; deliver them the way the main loop does, except that an
+    // event's exception is kept and polling goes on; the first one is rethrown at the end. Stopping at a
+    // throw would leave SDL's poll sentinel in the queue, and the next drain would end at it before
+    // reaching the events queued after it.
     void deliver(scenes_manager& mgr) {
         std::exception_ptr failure;
         SDL_Event ev;
@@ -215,7 +216,7 @@ namespace {
             std::string m_name;
     };
 
-    // A scene whose fixed_update, render or on_pause throws, as told.
+    // A scene whose fixed_update, render, on_pause or handle_event throws, as told.
     class throwing_scene : public base_scene {
         public:
             enum class where { update, render, pause, event };
@@ -265,10 +266,10 @@ TEST_SUITE("neutrino::scene scenes_manager shutdown") {
 
         CHECK_NOTHROW(mgr.finish());
 
-        // Top-to-bottom, and the thrower does not stop the ones underneath it. Before the
-        // per-scene guard, the throw escaped finish() with scenes 1 and 0 still on the stack --
-        // and shutdown carried on regardless, so application::teardown() would then free assets
-        // those two still referenced.
+        // Top-to-bottom, and the thrower does not stop the ones underneath it. Without the
+        // per-scene guard, the throw would escape finish() with scenes 1 and 0 still on the stack --
+        // and shutdown carries on regardless, so application::teardown() would then free assets
+        // those two still use.
         REQUIRE(exited.size() == 3);
         CHECK(exited[0] == 2);
         CHECK(exited[1] == 1); // threw
@@ -447,7 +448,7 @@ TEST_SUITE("neutrino::scene scenes_manager flags") {
     }
 
     TEST_CASE("a scene whose on_enter throws: the exception leaves the change, nothing is rolled back") {
-        // R57: a scene that throws ends the application. It stays on the stack, and the
+        // A scene that throws ends the application. It stays on the stack, and the
         // application's shutdown (finish) gives it on_exit with the others.
         class failing_scene : public base_scene {
             public:
@@ -507,7 +508,7 @@ TEST_SUITE("neutrino::scene scenes_manager flags") {
     using strings = std::vector <std::string>;
 
     TEST_CASE("under a pause menu, a busy spinner and the game below it both get on_pause") {
-        // R29: a scene is told when it stops being updated, not only the one directly below.
+        // A scene is told when it stops being updated, not only the one directly below.
         probe_counts game;
         probe_counts spinner;
         probe_counts menu;
@@ -583,7 +584,7 @@ TEST_SUITE("neutrino::scene scenes_manager flags") {
 
     TEST_CASE("a screenshot taken in on_pause shows only scenes that have entered") {
         // The scenes a change pauses are told while neither the leaving scene nor the entering
-        // one is on the stack (R29).
+        // one is on the stack.
         struct log_t {
             int screenshots = 0;
             bool drawn_unentered = false;
@@ -951,7 +952,7 @@ TEST_SUITE("neutrino::scene scenes_manager pinned scene") {
     }
 
     TEST_CASE("pinning a pausing scene in place of another tells the scenes below nothing") {
-        // They are paused before and after: no on_resume, then on_pause, in between (R29).
+        // They are paused before and after: no on_resume, then on_pause, in between.
         strings log;
         neutrino::test::test_application app("scenes_manager pin in place");
         scenes_manager& mgr = empty_manager();
@@ -1042,7 +1043,7 @@ TEST_SUITE("neutrino::scene scenes_manager pinned scene") {
     }
 }
 
-// R57: a scene that throws ends the application. The exception leaves the application's frame or
+// A scene that throws ends the application. The exception leaves the application's frame or
 // event, which sdlpp's entry points turn into SDL_APP_FAILURE; SDL then shuts it down in order.
 TEST_SUITE("neutrino::scene a scene that throws ends the application") {
     TEST_CASE("a throw in fixed_update, render or handle_event leaves the frame or the event") {

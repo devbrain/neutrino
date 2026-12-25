@@ -197,7 +197,7 @@ namespace neutrino::detail {
                 }
                 fire = e.fire;
             }
-            // A global action that throws ends the application, as a scene does (R57).
+            // A global action that throws ends the application, as a scene does.
             try {
                 (*fire)();
             } catch (const std::exception& ex) {

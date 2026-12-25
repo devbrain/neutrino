@@ -8,7 +8,7 @@
 #include <neutrino/neutrino_export.h>
 
 namespace neutrino {
-    /// @brief The texture allocator's pool, as texture_pool_stats() reports it (painter.md §3.3).
+    /// @brief The texture allocator's pool, as texture_pool_stats() reports it.
     struct NEUTRINO_EXPORT pool_stats {
         std::size_t held{0}; // textures in live handles
         std::size_t pooled{0}; // textures waiting for reuse
@@ -19,7 +19,7 @@ namespace neutrino {
         std::size_t destroyed{0};
     };
 
-    /// @brief The texture allocator's counts now (painter.md §2.14). ENFORCE: the application is
+    /// @brief The texture allocator's counts now. ENFORCE: the application is
     ///        ready.
     [[nodiscard]] NEUTRINO_EXPORT pool_stats texture_pool_stats();
 }

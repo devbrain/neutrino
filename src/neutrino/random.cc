@@ -27,9 +27,9 @@ namespace neutrino {
             if (min == max) {
                 return min;
             }
-            // In double: (max - min) * u is exact there (24 by 24 significand bits), so the one
-            // rounding is the sum's, whether or not the compiler fuses the multiply and the
-            // add (it does on ARM). The same seed gives the same floats everywhere.
+            // In double: (max - min) * u is exact there (24 by 24 significand bits), so the result
+            // is the same whether or not the compiler fuses the multiply and the add (it does on
+            // ARM). The same seed gives the same floats everywhere.
             const double offset = static_cast <double>(max - min) * static_cast <double>(g.uniform <float>());
             const auto value = static_cast <float>(static_cast <double>(min) + offset);
             // The rounding can reach max for u just below 1: the range is [min, max).

@@ -18,7 +18,7 @@ namespace neutrino::detail {
         std::map <std::string, std::shared_ptr <const memory_tree>, std::less <>> subfolders;
     };
 
-    /// A folder of a tree in memory (fs.md §3.3); directory::builder makes the tree. Its
+    /// A folder of a tree in memory; directory::builder makes the tree. Its
     /// location() is "memory".
     class memory_source final : public directory_source {
         public:

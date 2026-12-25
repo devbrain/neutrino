@@ -91,7 +91,7 @@ namespace neutrino {
     }
 
 
-    // Runs @p call — a call into @p scene — with the scene's painter state current (R48): what
+    // Runs @p call — a call into @p scene — with the scene's painter state current: what
     // it sets stays the scene's, and a push it leaves fails, naming @p what, after it is
     // undone. The state current before comes back afterwards, also when the call throws.
     template<class Call>
@@ -218,9 +218,9 @@ namespace neutrino {
         m_text_area.reset();
         // Orderly teardown of the scene stack (top to bottom).
         //
-        // The one place a throwing scene does not end the application (R57): the application is
+        // The one place a throwing scene does not end the application: the application is
         // ending already. Each on_exit is guarded INDIVIDUALLY and the scene is popped either way. A single throw
-        // used to escape this loop with that scene and everything under it still on the stack --
+        // escaping this loop would leave that scene and everything under it on the stack --
         // and shutdown continues regardless, so the application's own teardown would then release
         // assets those surviving scenes still reference, leaving them to be destroyed later
         // against dead services. One scene failing to exit cleanly must not strand the rest.
@@ -274,8 +274,8 @@ namespace neutrino {
         return n == 0 ? nullptr : m_stack[n - 1].get();
     }
 
-    // The flags @p scene entered the stack with (R55); ENFORCE: its flags() still returns them.
-    // A scene that changed them ends the application, as a scene that throws does (R57).
+    // The flags @p scene entered the stack with; throws unless its flags() still returns them.
+    // A scene that changed them ends the application, as a scene that throws does.
     static scene_flags flags_of(const base_scene& scene) {
         return detail::scene_context_access::flags_of(scene);
     }
@@ -284,7 +284,7 @@ namespace neutrino {
                                       bool pins, const base_scene* held) {
         using access = detail::scene_context_access;
         // 1. The flags of the stack as it will be, read before anything changes: a scene whose
-        //    flags() changed (R55) ends the application with the stack as it was.
+        //    flags() changed ends the application with the stack as it was.
         if (entering) {
             access::fix_flags(*entering);
         }
@@ -321,7 +321,7 @@ namespace neutrino {
             as_current(scene, "on_exit", [scene] { scene->on_exit(); });
         }
 
-        // 3. The scenes whose state changes are told (R29): on_pause from the top down, then
+        // 3. The scenes whose state changes are told: on_pause from the top down, then
         //    on_resume from the bottom up. Neither the leaving scene nor the entering one is on
         //    the stack meanwhile, so a screenshot() taken in on_pause shows only entered scenes.
         //    A scene on the stack now at @p i is at i + 1 in the next stack from @p at up, when
@@ -362,7 +362,7 @@ namespace neutrino {
     }
 
     blend_mode scenes_manager::scene_blend(const base_scene* scene) {
-        // The scene's flags are the only source (painter.md §2.3, R45): a full-screen scene is
+        // The scene's flags are the only source: a full-screen scene is
         // a plain copy, an overlay is blended over what is below. A transparent window shows
         // what its alpha says: a none copy would leave see-through what the scene left empty,
         // where the cleared window was opaque black, so there every scene blends.
@@ -374,12 +374,12 @@ namespace neutrino {
 
     void scenes_manager::apply_push(std::unique_ptr <base_scene>&& scene, transition t) {
         // on_pause / on_resume follow pauses_below: they tell a scene that its fixed_update stops
-        // and starts again. A scene without pauses_below (e.g. busy_scene) leaves the scenes
+        // and starts again. A scene without pauses_below (a busy overlay, say) leaves the scenes
         // below running, so they must NOT receive on_pause, otherwise any refresh logic wired to
         // on_resume would fire every time the overlay is dismissed -- spawning duplicate
         // background syncs during in-flight async work. hides_below is irrelevant here: a hidden
         // scene that still updates is not paused. The new scene goes on top of the stack, below
-        // the pinned scene if there is one. With a transition it is held (painter.md §2.19).
+        // the pinned scene if there is one. With a transition it is held.
         detail::old_picture picture = begin_change(t, /*keeps_a_scene=*/true);
         base_scene* const next = scene.get();
         change_stack(active_count(), /*leaves=*/false, std::move(scene), /*pins=*/false,
@@ -430,7 +430,7 @@ namespace neutrino {
         change_stack(m_stack.size() - 1, /*leaves=*/true, nullptr, /*pins=*/false, held());
     }
 
-    // ---- transitions (painter.md §2.19) -----------------------------------------------------
+    // ---- transitions -----------------------------------------------------------------------
 
     detail::old_picture scenes_manager::begin_change(const transition& t, bool keeps_a_scene) {
         // The old picture first, as the screen shows it: with the running transition drawn.
@@ -459,7 +459,7 @@ namespace neutrino {
         // The window: its size, its mapping of render space and where that puts the render area.
         const detail::pixel_mapping window = detail::pixel_mapping::of_bound_target();
         // The scenes, the pinned one excepted, drawn again as screenshot() draws them: into a
-        // texture like the window, on the same pixels (R42).
+        // texture like the window, on the same pixels.
         detail::texture_handle shot;
         {
             auto into_shot = detail::bind_pooled(shot, {window.target.size, colors::black}, true, window.target);
@@ -520,9 +520,9 @@ namespace neutrino {
 
         // Propagate the fixed-step update to every scene from the topmost pauses_below one
         // upward. This is independent of render(), which walks to hides_below instead. Scenes
-        // beneath an overlay without pauses_below (e.g. busy_scene) stay alive: their
-        // async_task::poll() keeps running, so completion callbacks fire while a spinner is
-        // shown on top.
+        // beneath an overlay without pauses_below (a busy spinner, say) stay alive: their
+        // fixed_update() keeps running, so the work they poll there completes while a spinner
+        // is shown on top.
         const size_t index = update_floor();
         // Live input runs from the top scene down through scenes with passes_input and stops at
         // the first scene without it -- or at the topmost pauses_below scene, since a paused
@@ -531,11 +531,11 @@ namespace neutrino {
         // must not act on the pointer or buttons: handing it the real snapshot would let a
         // background scene react to clicks *through* a modal or busy overlay. It gets a neutral
         // snapshot -- nothing held, nothing pressed, pointer off-screen. A scene the input
-        // reaches gets it without what its UIs and those above took (R59).
+        // reaches gets it without what its UIs and those above took.
         const size_t floor = input_floor();
 
         // A running transition's step comes first, unless a pinned scene with pauses_below
-        // stops the stack, and the scene it holds stops with it (painter.md §2.19). If it
+        // stops the stack, and the scene it holds stops with it. If it
         // finished, it ends: its scene is resumed, but is updated and gets input only from the
         // next step, as the floors above were read with it held.
         const base_scene* const held_now = held();
@@ -641,9 +641,9 @@ namespace neutrino {
         if (!canvas) {
             return p;
         }
-        // Straight into the target (R44) when the canvas would only copy the scene: no layers,
+        // Straight into the target when the canvas would only copy the scene: no layers,
         // an every-frame canvas, and nothing above that can read below() — only a compositor
-        // of a scene's own can. A canvas is always copied as it is (R45).
+        // of a scene's own can. A canvas is always copied as it is.
         bool direct = detail::shortcuts().bottom_scene_into_target
                       && detail::scene_context_access::layer_stack_of(bottom) == nullptr
                       && canvas->redraw() == redraw_mode::every_frame;
@@ -670,7 +670,7 @@ namespace neutrino {
     }
 
     void scenes_manager::render_scenes(std::size_t count) {
-        // Nothing is left current from before the frame, nor after it (painter.md §3.1): what
+        // Nothing is left current from before the frame, nor after it: what
         // a scope that ended out of order left is reset, logged and counted.
         struct idle_check {
             idle_check() noexcept { detail::check_idle("before a frame"); }
@@ -680,7 +680,7 @@ namespace neutrino {
         } const idle;
 
         // The target is cleared here, once, to black — unless the bottom scene's canvas will
-        // cover it with an opaque copy (R44). Then it is cleared only if nothing ends up
+        // cover it with an opaque copy. Then it is cleared only if nothing ends up
         // covering it, or if that scene has no layers, its canvas could not be made and its
         // render() draws straight into the target: until the copies, nothing else is drawn
         // there.
@@ -713,7 +713,7 @@ namespace neutrino {
         const size_t index = p.bottom;
 
         // A scene hidden under one with hides_below gives back the textures of its every-frame
-        // canvas and layers (R41), first, so the scenes drawn this frame can reuse them.
+        // canvas and layers, first, so the scenes drawn this frame can reuse them.
         for (size_t i = 0; i < index; i++) {
             base_scene* const hidden = m_stack[i].get();
             if (detail::canvas* canvas = detail::scene_context_access::canvas_of(hidden)) {
@@ -724,7 +724,7 @@ namespace neutrino {
             }
         }
 
-        // The UIs' views, after the fixed steps and before any scene draws (R59).
+        // The UIs' views, after the fixed steps and before any scene draws.
         build_uis(index, count);
 
         for (size_t i = index; i < count; i++) {
@@ -732,11 +732,11 @@ namespace neutrino {
             {
                 // The scene draws onto its canvas, or into its layers, which its compositor then
                 // combines onto the canvas; the free push_layer / pop_layer reach them meanwhile.
-                // The bottom scene may draw straight into the target (R44), and does if its
+                // The bottom scene may draw straight into the target, and does if its
                 // canvas cannot be made: its picture is the first there. Any other scene's failed
-                // canvas discards its drawing (painter.md §3.6). If render() or the compositor
-                // throws, the frame unwinds and the application ends (R57). A running transition
-                // draws over the picture of the scene it holds, in its frame (painter.md §2.19).
+                // canvas discards its drawing. If render() or the compositor
+                // throws, the frame unwinds and the application ends. A running transition
+                // draws over the picture of the scene it holds, in its frame.
                 const auto onto = i != index ? detail::frame_target::canvas
                                   : p.direct ? detail::frame_target::bound_target
                                              : detail::frame_target::canvas_or_bound_target;
@@ -760,7 +760,7 @@ namespace neutrino {
             }
         }
 
-        // The canvases into the target bound now, bottom to top (painter.md §3.2).
+        // The canvases into the target bound now, bottom to top.
         if (!bottom_shows()) {
             clear_once();
         }
@@ -800,7 +800,7 @@ namespace neutrino {
         if (!m_stack.empty()) {
             // Events follow the same chain as the live input in fixed_update: from the top down
             // through passes_input scenes, never past a pauses_below one. A scene's UIs see each
-            // first (R59): what one takes goes no further.
+            // first: what one takes goes no further.
             const size_t floor = input_floor();
             for (size_t i = m_stack.size(); i-- > floor;) {
                 base_scene* const scene = m_stack[i].get();
@@ -815,7 +815,7 @@ namespace neutrino {
         }
     }
 
-    // ---- the scenes' UIs (R59) ------------------------------------------------------------
+    // ---- the scenes' UIs ------------------------------------------------------------------
 
     void scenes_manager::track_mouse_buttons(const sdlpp::event& ev) noexcept {
         if (const auto* m = ev.as <sdlpp::mouse_motion_event>()) {

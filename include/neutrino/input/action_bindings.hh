@@ -20,7 +20,7 @@ namespace neutrino {
      * @brief Named actions, for saving and loading their bindings on any stream:
      * @code
      * action_bindings b{{"left", left}, {"fire", fire}, {"fullscreen", m_fullscreen}};
-     * std::ofstream out(path);   // the game chooses the stream, e.g. under sdlpp's get_pref_path
+     * std::ofstream out(path);   // any stream: a file, or a std::stringstream for write_user_text()
      * out << b;
      * std::ifstream in(path);
      * in >> b;
@@ -28,8 +28,8 @@ namespace neutrino {
      *
      * The game names its actions only here. Writing gives one `name = bindings` line per action
      * (the text form of binding.hh), except an action never given bindings; a keycode binding
-     * that maps to no key under the current layout is logged. Reading takes the whole stream,
-     * then rebinds each listed action, whatever the order of the lines; the bindings read are
+     * that maps to no key under the current layout is logged. Reading takes the whole stream
+     * and rebinds each listed action, whatever the order of the lines; the bindings read are
      * not the defaults, so resetting an action still goes back to the game's. A bad or missing
      * line keeps the old bindings and is logged; a line for a name not listed is logged and
      * skipped; blank lines and lines starting with '#' are skipped. Reading never throws on bad

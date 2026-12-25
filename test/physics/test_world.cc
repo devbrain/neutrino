@@ -1,7 +1,7 @@
 //
 // Created by igor on 21/06/2026.
 //
-// Tests for the collision world (Layer 3) skeleton in
+// Tests for the collision world in
 // <neutrino/physics/collide/world.hh>: collider lifecycle (add/remove), the
 // generation-tagged handle (collider_id) and its validity/recycling semantics, and
 // the mutator precondition guards (set_shape / set_velocity / remove).

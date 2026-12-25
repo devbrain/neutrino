@@ -8,8 +8,8 @@
  * @file sprite_builders.hh
  * @brief The old sprite layer's builder functions: an appearance from a registered visual,
  *        and a timed animation frame from an appearance. Internal: the world's tileset bundle
- *        builds its tiles' animations with them, until the maps milestone (RM11) replaces the
- *        old layer.
+ *        builds its tiles' animations with them, until the world renderer moves to the new
+ *        sprite layer and the old one goes.
  */
 
 #include <neutrino/video/flip_mode.hh>

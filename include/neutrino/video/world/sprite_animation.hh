@@ -151,10 +151,9 @@ namespace neutrino {
     /**
      * @brief Unregister a sprite animation definition.
      *
-     * Invalid or already-erased handles are ignored. A registered animation cannot
-     * be unregistered while any runtime sprite state is playing it.
-     *
-     * @pre An application must be initialized.
+     * Invalid or already-erased handles, and any handle once the application is torn
+     * down, are ignored. A registered animation cannot be unregistered while any runtime
+     * sprite state is playing it.
      */
     NEUTRINO_EXPORT void unregister_sprite_animation(sprite_animation_id animation);
 }

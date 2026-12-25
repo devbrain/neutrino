@@ -7,7 +7,7 @@
 /**
  * @file ui.hh
  * @brief The UI: lib_nuklearpp's core and toolkit on a layer of a scene, its input routed and its
- *        frame drawn by the engine (render_model.md R59).
+ *        frame drawn by the engine.
  *
  * A scene declares a UI in its constructor, as it declares layers: `declare_ui(config)` gives
  * the UI a layer of its own, at its place in declaration order, and an id; `ui(id)` reaches it.
@@ -253,7 +253,7 @@ namespace neutrino {
 /**
  * @brief Runs the block that follows with @p name, a `neutrino::ui_frame&`, naming the open
  *        frame of the scene's UI @p id: windows added inline, in render(), to the frame its
- *        views were built into (R59).
+ *        views were built into.
  *
  * @code
  * void render() override {

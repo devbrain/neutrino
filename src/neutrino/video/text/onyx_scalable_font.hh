@@ -4,8 +4,7 @@
 
 #pragma once
 
-// onyx scalable fonts (TrueType / OpenType, BGI and other vector fonts) -> glyph_atlas + glyph_mapping,
-// at any size (font_plan.md FM4 step 1).
+// onyx scalable fonts (TrueType / OpenType, BGI and other vector fonts) -> glyph_atlas + glyph_mapping, at any size.
 
 #include <cstddef>
 #include <cstdint>
@@ -38,8 +37,8 @@ namespace neutrino {
     };
 
     /**
-     * @brief A scalable face, shared by every size registered from it (font_plan.md P7): onyx's
-     *        font, the data it reads, and the options its sizes are drawn with.
+     * @brief A scalable face, shared by every size registered from it: onyx's font, the data
+     *        it reads, and the options its sizes are drawn with.
      *
      * Not copyable or movable: onyx's font_source points into the face's own members.
      */

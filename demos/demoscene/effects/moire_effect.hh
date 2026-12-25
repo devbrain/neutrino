@@ -13,7 +13,7 @@ namespace demoscene {
  * Demonstrates:
  * - Analytical dual/triple concentric ring superpositions on moving Lissajous centers.
  * - Flat XOR distance bitmask interference: ((r1 ^ r2) >> 4) & 1.
- * - Continuous wave superposition: I(x, y) = sin(ω₁ r₁) + sin(ω₂ r₂) + sin(ω₃ r₃).
+ * - Continuous wave superposition: I(x, y) = (sin(ω₁ r₁) + sin(ω₂ r₂)) / 2.
  * - Row-invariant dy² hoisting and high-performance Mode 13h inner loop evaluation.
  */
 class moire_effect final : public effect_base {

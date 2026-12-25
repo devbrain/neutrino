@@ -20,14 +20,14 @@
  * streaming one) fail ENFORCE and throw: they are programming errors, not runtime conditions.
  *
  * Inside compose() / bind() coordinates are the texture's own pixels ((0, 0) is its top-left):
- * SDL keeps viewport and scale per render target, and logical presentation applies only to the
- * window. Bindings nest -- each restores the target that was current before it.
+ * SDL keeps viewport, scale and logical presentation per render target, and a texture starts
+ * without a presentation. Bindings nest -- each restores the target that was current before it.
  *
- * A texture keeps no blend of its own: every draw takes the painter's (painter.md §2.8, R49).
+ * A texture keeps no blend of its own: every draw takes the painter's.
  * What it does keep is its @ref alpha_mode, what its pixels hold, from which a draw picks the
  * form of that blend: @c target textures are premultiplied, the others straight.
  *
- * After a render reset (painter.md §3.9, R54) the engine makes every texture again in place,
+ * After a render reset the engine makes every texture again in place,
  * so a texture object stays valid, and refills it from what its owner gave: a @c fixed
  * texture from the producer given to from_image(), a @c target or @c streaming texture by its
  * restorer (on_lost()). See @ref texture_loss_policy for what happens to one that has neither.
@@ -72,13 +72,13 @@ namespace neutrino {
         struct texture_internal;
 
         /// @brief Internal: what a renderer_target_scope saves of the target bound when it
-        ///        begins, and puts back when it ends (painter.md §3.1).
+        ///        begins, and puts back when it ends.
         struct target_state {
             /// The painter had a clip, so the target held it: if the painter has none when the
-            /// scope ends, the target's clip is cleared; otherwise it keeps its own (R39).
+            /// scope ends, the target's clip is cleared; otherwise it keeps its own.
             bool painter_clip{false};
             /// Drawing into the target did nothing: a layer's or a canvas's whose texture could
-            /// not be made (painter.md §3.6).
+            /// not be made.
             bool discards{false};
             /// The texture texture::bind() had bound; null for a target bound otherwise.
             const texture* bound{nullptr};
@@ -154,7 +154,7 @@ namespace neutrino {
             ///        untinted: @p img's colour and alpha modulation (a CPU blit's) are not taken.
             ///
             /// After a device reset it is made again from @p producer, which must return an image
-            /// of the same size (painter.md §3.9). Without one it is lost then, unless the
+            /// of the same size. Without one it is lost then, unless the
             /// application runs with texture_loss_policy::cpu_images, which keeps a copy of @p img.
             /// @p where names the call in the message of a lost texture.
             /// @return nullopt if the upload fails, or the copy for cpu_images cannot be made.
@@ -163,7 +163,7 @@ namespace neutrino {
                 std::source_location where = std::source_location::current());
 
             /// @brief A blank texture of @p size, nearest-filtered. A @c target texture is
-            ///        premultiplied, the others straight (R49). A @c target texture's contents
+            ///        premultiplied, the others straight. A @c target texture's contents
             ///        start undefined -- compose() clears it by default.
             ///        @c streaming textures must use a 32-bit @p format (update() / lock() are 32-bit).
             /// @return nullopt if @p size is degenerate or the driver cannot create it (e.g. no
@@ -193,7 +193,7 @@ namespace neutrino {
             ~texture();
 
             /**
-             * @brief How to fill this texture again after a render reset (painter.md §3.9): the
+             * @brief How to fill this texture again after a render reset: the
              *        engine makes it again in place, empty, then calls @p restore with it.
              *
              * A @c target texture loses its contents at a device reset and at a render-targets
@@ -218,7 +218,7 @@ namespace neutrino {
 
             void set_filter(texture_filter filter);
 
-            /// @brief Say what the pixels hold (R49): a target drawn into with @c none and
+            /// @brief Say what the pixels hold: a target drawn into with @c none and
             ///        translucent colour is straight; images exported premultiplied, or a
             ///        streaming texture written so, are premultiplied. It describes the pixels,
             ///        so it can change when they do.
@@ -240,7 +240,7 @@ namespace neutrino {
 
             /// @brief Make this texture the render target until the returned scope ends. If
             ///        @p clear is set, every pixel takes it first, premultiplied in a
-            ///        premultiplied texture (R49); nullopt keeps the existing contents
+            ///        premultiplied texture; nullopt keeps the existing contents
             ///        (persistent canvases). The draw colour is left untouched.
             [[nodiscard]] renderer_target_scope bind(std::optional <color> clear = std::nullopt);
 
@@ -259,7 +259,7 @@ namespace neutrino {
             }
 
             /// @brief Read the texture's pixels back to the CPU (target textures only), as
-            ///        straight colour (R49): a premultiplied texture's colour is divided by its
+            ///        straight colour: a premultiplied texture's colour is divided by its
             ///        alpha. A pixel with alpha 0 has no straight colour and reads back as
             ///        transparent black, even if additive light gave it colour. All of its
             ///        pixels, whatever logical presentation it has: the bars too, and the

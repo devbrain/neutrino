@@ -56,7 +56,7 @@ void glenz_vector_effect::build_models() {
     }
 
     // ------------------------------------------------------------------------
-    // Model 2: Stella Octangula / Star Polyhedron (compound tetrahedra)
+    // Model 2: Star Polyhedron (stellated cube)
     // ------------------------------------------------------------------------
     {
         auto& model = m_models[static_cast<size_t>(PolyType::StarOctangula)];

@@ -20,7 +20,7 @@ namespace demoscene {
  * - High-harmonic 3D Lissajous knot trajectories and parametric space curves.
  * - Multi-axis orientation control using euler::quaternion<float>.
  * - Simulated CRT phosphor persistence and decay via in-place framebuffer fading.
- * - Multiple iconic retro phosphor color schemes (P1 Green, P3 Amber, P4 White, Cyan).
+ * - Multiple iconic retro phosphor color schemes (P1 Green, P3 Amber, Cyan).
  */
 class fadeplot_effect final : public effect_base {
 public:

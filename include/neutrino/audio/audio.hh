@@ -32,17 +32,20 @@ namespace neutrino {
     /// @brief True if an audio device is open and sound can actually play.
     NEUTRINO_EXPORT bool audio_active();
 
-    /// @brief Set the master volume; clamped to [0, 1] and applied immediately to all live audio. No-op if audio is inactive.
+    /// @brief Set the master volume; clamped to [0, 1] and applied immediately to all live audio.
+    /// No-op while no application runs.
     NEUTRINO_EXPORT void set_master_volume(float volume);
-    /// @brief Current master volume in [0, 1] (1.0 if audio is inactive).
+    /// @brief Current master volume in [0, 1] (1.0 while no application runs).
     NEUTRINO_EXPORT float get_master_volume();
-    /// @brief Set the sound-effects group volume; clamped to [0, 1] and applied immediately to live effects. No-op if audio is inactive.
+    /// @brief Set the sound-effects group volume; clamped to [0, 1] and applied immediately to live
+    /// effects. No-op while no application runs.
     NEUTRINO_EXPORT void set_sfx_volume(float volume);
-    /// @brief Current sfx group volume in [0, 1] (1.0 if audio is inactive).
+    /// @brief Current sfx group volume in [0, 1] (1.0 while no application runs).
     NEUTRINO_EXPORT float get_sfx_volume();
-    /// @brief Set the music group volume; clamped to [0, 1] and applied immediately to the music slot and all live music streams. No-op if audio is inactive.
+    /// @brief Set the music group volume; clamped to [0, 1] and applied immediately to the music
+    /// slot and all live music streams. No-op while no application runs.
     NEUTRINO_EXPORT void set_music_volume(float volume);
-    /// @brief Current music group volume in [0, 1] (1.0 if audio is inactive).
+    /// @brief Current music group volume in [0, 1] (1.0 while no application runs).
     NEUTRINO_EXPORT float get_music_volume();
 
     /// @brief Load a sound effect from a file. The path is validated eagerly (a
@@ -60,7 +63,7 @@ namespace neutrino {
     /// @brief Load a sound effect from a stream (archives, embedded resources,
     /// network, ...). The istream is read to EOF during the call and may be
     /// destroyed afterwards; the encoded bytes are kept in memory by the
-    /// returned object and each concurrent channel decodes its own view.
+    /// returned object, which decodes them once, on its first play() (see sound_effect).
     /// @throws std::runtime_error if nothing can be read from @p is.
     NEUTRINO_EXPORT sound_effect load_sfx(std::istream& is);
     /// @brief Load a music stream from a stream. The istream is read to EOF

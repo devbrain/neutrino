@@ -1,12 +1,12 @@
 //
-// Tests for scalable fonts (font_plan.md FM4 step 1): BGI and TrueType files registered at a size;
+// Tests for scalable fonts: BGI and TrueType files registered at a size;
 // what is rasterised (every vector glyph; the TrueType glyph set, extra glyphs and default glyph);
 // font properties and advances from onyx; glyph pictures holding every pixel onyx draws, styled or
 // not, so a label drawn by render_text is the label onyx draws; at_size sharing the face;
 // texture filters; vector and outline decoders; failures.
 //
 // The BGI font is made here; the TrueType font is Noto Sans (SIL OFL), cut down to Latin-1 and a few
-// more characters (test/video/data/fonts/README.md).
+// more characters (em dash, ellipsis, euro sign).
 //
 #include <doctest/doctest.h>
 

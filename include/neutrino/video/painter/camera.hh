@@ -6,7 +6,7 @@
 
 /**
  * @file camera.hh
- * @brief The camera a scene draws its world through (painter.md §2.20).
+ * @brief The camera a scene draws its world through.
  */
 
 #include <neutrino/neutrino_export.h>
@@ -15,7 +15,7 @@
 namespace neutrino {
     /**
      * @brief What a draw at a @ref world_pos goes through: the world point shown at the centre
-     *        of the layer drawn, and a zoom (painter.md §2.20).
+     *        of the layer drawn, and a zoom.
      *
      * set_camera() makes it painter state: push_state() saves it, and each scene has its own.
      * The position's type decides what it applies to: a draw at a @ref world_pos goes through

@@ -1,6 +1,6 @@
 //
 // Game-wide built render assets, published through a KE-local service accessor so
-// define_sprites / the scene / the actors layer reach them without threading.
+// define_sprites, the scenes, the model and the mechanics reach them without threading.
 //
 
 #pragma once
@@ -32,7 +32,7 @@ namespace rs {
         std::optional<ke_sheet>     digits;  ///< KE_DIGIT score/lives
         std::optional<ke_sheet>     board;   ///< KE_BORD wall pillars (backdrop, top-left pivot)
         std::optional<ke_sheet>     fill;    ///< KE_FILL score/fill tiles (backdrop, top-left pivot)
-        std::optional<neutrino::font> font;  ///< the BIOS 8x8 font (the game-over text), made with the assets
+        std::optional<neutrino::font> font;  ///< the BIOS 8x8 font (game over, the console), made with the assets
 
         std::vector<ke_level>       levels;
 
@@ -47,7 +47,7 @@ namespace rs {
         ke_assets& operator=(const ke_assets&) = delete;
     };
 
-    // KE service accessor: the owner (scene) publishes a non-owning pointer; callers reach
+    // KE service accessor: the owner (the application) publishes a non-owning pointer; callers reach
     // the assets through it. Mirrors neutrino's service_locator pattern.
     void set_ke_assets(ke_assets& assets);
     [[nodiscard]] ke_assets& require_ke_assets();

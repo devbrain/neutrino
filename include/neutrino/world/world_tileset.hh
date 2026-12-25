@@ -52,11 +52,11 @@ namespace neutrino {
      * Unifies the two tileset kinds so callers never special-case them: for a
      * uniform grid tileset @ref image is the shared tileset image and @ref src is
      * the tile's sub-rectangle; for a collection-of-images tileset @ref image is
-     * the tile's own image and @ref src covers all of it. @ref origin is the
+     * the tile's own image and @ref src is its world_tile::source_rect, or all of the image. @ref origin is the
      * tileset's per-tile draw offset in pixels (applied by the renderer).
      * @ref animated is true when the tile has an animation — resolve its frames
-     * with @ref world_tileset::animation_of. Pure data: the bridge turns @ref image
-     * into a texture; world never touches the GPU.
+     * with @ref world_tileset::animation_of. Pure data: the video world layer (tileset_bundle)
+     * turns @ref image into a texture; world never touches the GPU.
      */
     struct tile_drawable {
         const world_image* image{nullptr}; ///< Shared tileset image, or the tile's own image.
@@ -121,7 +121,7 @@ namespace neutrino {
          *
          * Uniform tileset: @ref tile_drawable::image is the shared image and
          * @ref tile_drawable::src is @ref tile_rect(id). Collection tileset (the
-         * tile owns an image): its image, with @c src covering the whole image.
+         * tile owns an image): its image, with @c src its source_rect, or the whole image.
          *
          * @throws std::logic_error (via @ref tile_rect) for a uniform tile whose
          *         tileset has no shared image or a zero/too-small tile size.

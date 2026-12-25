@@ -109,7 +109,7 @@ namespace neutrino::test {
                 app->init_sdl_();
                 app->on_init(0, nullptr);
                 m_started = true;
-                // Painter calls need a scene current (R48); a test runs as this one.
+                // Painter calls need a scene current; a test runs as this one.
                 m_scene = std::make_unique <idle_scene>();
                 m_as_scene.emplace(*neutrino::detail::scene_context_access::painter_state_stack_of(m_scene.get()));
             }
@@ -125,7 +125,7 @@ namespace neutrino::test {
 
             App m_app;
             bool m_started{false};
-            /// The scene tests run as (R48). Not on the scene stack, so a test that empties the
+            /// The scene tests run as. Not on the scene stack, so a test that empties the
             /// stack (scenes_manager::finish()) does not end it.
             std::unique_ptr <base_scene> m_scene;
             std::optional <neutrino::detail::painter_state_stack::current_scope> m_as_scene;

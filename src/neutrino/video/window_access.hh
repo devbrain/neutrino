@@ -7,7 +7,7 @@
 #include <sdlpp/video/window.hh>
 
 namespace neutrino {
-    /// @brief The active application's window. Internal (RM12): a game changes the window
+    /// @brief The active application's window. Internal: a game changes the window
     ///        through window.hh and never holds it. For the engine and its tests.
     [[nodiscard]] sdlpp::window& get_window();
 }

@@ -26,8 +26,8 @@ class krypton_egg : public neutrino::application {
         krypton_egg();
 
     protected:
-        // Default to the sprite gallery (built from m_res, loaded in ready()). Swap for
-        // play_game_scene to run the game.
+        // The gameplay scene, over the assets ready() built; none when ready() bailed out. Swap
+        // in sprite_gallery_scene (built from m_res) to see the sprites.
         std::unique_ptr <neutrino::base_scene> create_initial_scene() override;
 
         void ready() override;
@@ -47,7 +47,7 @@ class krypton_egg : public neutrino::application {
         // is non-copyable/non-movable (it is published by address), so a by-value member could
         // only be destroyed with the application itself, which is too late.
         std::unique_ptr <rs::ke_assets> m_assets;
-        // The console (` toggles it, RM10's exit demo): made once the assets are published, which
+        // The console (` toggles it): made once the assets are published, which
         // its scene draws with, and released before them.
         std::unique_ptr <ke_console> m_console;
 };

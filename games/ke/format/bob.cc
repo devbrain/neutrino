@@ -315,4 +315,4 @@ namespace rs {
         }
         return std::move(*pal);
     }
-} // namespace ke
+} // namespace rs

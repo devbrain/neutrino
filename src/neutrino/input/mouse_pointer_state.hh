@@ -49,7 +49,7 @@ namespace neutrino::detail {
      * @brief The pointer the game set (input/mouse_pointer.hh): its frames at one render pixel
      *        to one image pixel, and the SDL cursor made from them at the window's scale.
      *
-     * application_scoped (R38): made by the first set_mouse_pointer(), destroyed when the
+     * application_scoped: made by the first set_mouse_pointer(), destroyed when the
      * application quits, which destroys the cursor and so puts the system's arrow back.
      * Main thread only.
      */

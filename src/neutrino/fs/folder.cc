@@ -11,12 +11,12 @@
 
 namespace neutrino::detail {
     namespace {
-        /// The byte order of the same-name rule (§4.3): of the exact names, as listed.
+        /// The byte order of the same-name rule: of the exact names, as listed.
         bool before(const folder_entry& a, const folder_entry& b) {
             return a.source_name < b.source_name;
         }
 
-        /// The same-name rule (§4.3) over @p entries, sorted by before(): the first whose name is
+        /// The same-name rule over @p entries, sorted by before(): the first whose name is
         /// @p part byte for byte, else the first.
         std::size_t chosen(const std::vector <folder_entry>& entries, const std::string& part) {
             const auto exact = std::find_if(entries.begin(), entries.end(), [&part](const folder_entry& e) {

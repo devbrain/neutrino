@@ -80,7 +80,7 @@ namespace neutrino {
                  *
                  * A callback runs outside the lock, may add or remove records (a removed one is
                  * skipped, a new one is checked next time). One that throws is logged and the
-                 * exception leaves: the application ends (R57).
+                 * exception leaves: the application ends.
                  *
                  * @return @p in without the edges taken; nothing if no global action fired, so
                  *         the scenes get @p in itself.
@@ -90,7 +90,7 @@ namespace neutrino {
                 /**
                  * @brief As fire_globals(in), with the global actions checked against
                  *        @p checked instead of @p in: @p in with some keys left out (those a text
-                 *        field with the keyboard uses, R59). The edges of the bindings that fired
+                 *        field with the keyboard uses). The edges of the bindings that fired
                  *        are taken from both, so the scenes get @p in without them.
                  *
                  * @return @p in without the edges taken; nothing if no global action fired.

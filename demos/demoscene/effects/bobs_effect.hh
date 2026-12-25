@@ -15,7 +15,7 @@ namespace demoscene {
  * - Pixel accumulation buffer: buffer[p] = (buffer[p] + stamp[u, v]) mod 64.
  * - Multi-harmonic Lissajous orbits creating interwoven ribbon filaments.
  * - Modern euler::radian angle accumulation.
- * - Interactive trail decay and bob count tuning.
+ * - Interactive trail decay and speed tuning.
  */
 class bobs_effect final : public effect_base {
 public:

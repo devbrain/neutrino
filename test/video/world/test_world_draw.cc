@@ -24,8 +24,6 @@ using namespace neutrino;
 using namespace neutrino::test;
 
 namespace {
-    // Embedded BMP of a w*h surface, decodable by build_bundle through load_image
-    // with no on-disk asset.
     // 16x16 tiles, a 2x2 grid in a 32x32 image (gids first_gid..first_gid+3).
     world_tileset square_ts(world_tile_id first_gid = 1) {
         world_tileset ts;

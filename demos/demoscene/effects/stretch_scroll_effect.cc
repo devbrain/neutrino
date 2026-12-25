@@ -282,7 +282,7 @@ void stretch_scroll_effect::render_accordion_stretcher() {
     constexpr int h = vga_canvas::height;
     constexpr int start_x = 109;
 
-    // Center the 102x32 logo around y = 40..71
+    // Center the 102x32 logo horizontally, at y = 35..66
     constexpr int base_y = 35;
     for (int y = 0; y < logo_h; ++y) {
         for (int x = 0; x < logo_w; ++x) {

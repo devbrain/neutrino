@@ -35,7 +35,7 @@ namespace neutrino {
             return std::min <std::uint32_t>(255u, (c * 255u + a / 2u) / a);
         }
 
-        // @p img, premultiplied, as straight colour (R49): each pixel's colour divided by its
+        // @p img, premultiplied, as straight colour: each pixel's colour divided by its
         // alpha. A pixel with alpha 0 has no straight colour; it becomes transparent black.
         // Worked on in ARGB8888, and handed back in the format it came in.
         [[nodiscard]] image straight_from_premultiplied(image img) {
@@ -159,7 +159,7 @@ namespace neutrino {
         auto& r = get_renderer();
         renderer_target_scope scope(r);
         set_render_target(m_texture);
-        detail::texture_bound(*this);             // drawn into; the painter's clip, or none (R39)
+        detail::texture_bound(*this);             // drawn into; the painter's clip, or none
         if (clear) {
             detail::clear_bound_target(*clear);
         }

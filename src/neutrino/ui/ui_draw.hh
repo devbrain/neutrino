@@ -11,7 +11,7 @@ namespace neutrino::detail {
 
     /**
      * @brief Draws the frame Nuklear built for @p ui with the painter, into the target bound now
-     *        (the UI's layer), in a painter state of its own (render_model.md R59).
+     *        (the UI's layer), in a painter state of its own.
      *
      * Each command is drawn as the painter draws its shapes, scaled by the UI scale:
      * - fills (rectangles, gradients, circles, pies, triangles, polygons) cover the area between

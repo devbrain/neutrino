@@ -65,7 +65,7 @@ namespace neutrino {
     /// @brief An untyped world point read back as a typed gameplay position.
     [[nodiscard]] constexpr world_pos to_world_pos(world_point p) noexcept { return {p.x, p.y}; }
 
-    /// @brief An integer rectangle entering render space (docs/coordinates.md §3): where a
+    /// @brief An integer rectangle entering render space: where a
     ///        layer lands (layer_style::destination) built from whole units, such as the rows
     ///        and scroll amounts that also pick its source part. Exact for values up to 2^24,
     ///        far past any screen.

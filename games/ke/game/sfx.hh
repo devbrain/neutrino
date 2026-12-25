@@ -1,6 +1,6 @@
 //
 // KE sound-effect player: loads KE_MAIN.DIG once (via the KE dig_decoder) into one
-// overlapping sound_effect per sample, and plays a ke_sfx event by index (tab.md §8).
+// overlapping sound_effect per sample, and plays a ke_sfx event by index.
 //
 
 #pragma once

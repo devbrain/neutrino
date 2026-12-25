@@ -1,5 +1,5 @@
 //
-// Curves as points (painter.md §2.17, R58): the flattening itself is euler's (euler/geometry) and
+// Curves as points: the flattening itself is euler's (euler/geometry) and
 // tested there; here, that neutrino hands it render positions both ways, keeps the conventions
 // (angles clockwise on screen, a closed curve's first point not repeated) and checks its input.
 //

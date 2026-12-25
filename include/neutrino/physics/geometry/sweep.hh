@@ -68,7 +68,8 @@ namespace neutrino::physics {
      *
      * @param entry_src Source hit supplying the entry parameter and entry normal.
      * @param exit_src  Source hit supplying the exit parameter and exit normal.
-     * @param time      Window duration (seconds) the clamped [0,1] parameters are scaled by.
+     * @param time      Window duration (in the caller's time unit) the clamped [0,1] parameters are
+     *                  scaled by.
      * @return A @ref swept_hit with @c entry_time / @c exit_time in [0, @p time] and the
      *         carried-over entry/exit normals.
      */
@@ -207,8 +208,8 @@ namespace neutrino::physics {
         // degenerates to the whole line (NEG_INF/INF), so the entry is attributed to the motion
         // axis and the returned normal is parallel to the motion rather than the resting face.
         // A mover exactly tangent and sliding along the face can then get a spurious toi-0 hit
-        // with the wrong normal -- a bullet (which, unlike move_and_slide, keeps no `skin` gap
-        // and stops exactly at contact) sliding along a wall would pin. This is MEASURE-ZERO
+        // with the wrong normal -- a `stop` bullet (which, unlike move_and_slide, keeps no `skin`
+        // gap and stops exactly at contact) sliding along a wall would pin. This is MEASURE-ZERO
         // float-exact tangency: the moment the mover is a hair off the face (a near-tangent bullet
         // is either separated -> clean miss, or overlapping -> depenetrated by the bullet-pass
         // eject) it behaves correctly, so it does not arise from normal motion. A real fix needs
@@ -368,13 +369,16 @@ namespace neutrino::physics {
      * @brief Computes the raw line-parameter intersection and normal between two segments.
      *
      * This function checks if the finite segment `a` intersects the finite segment `b`.
-     * If they intersect, it returns the intersection parameter along segment `a` (as both
+     * If they cross, it returns the intersection parameter along segment `a` (as both
      * entry and exit parameters) and the unit normal of segment `b` pointing opposite to
-     * `a`'s direction.
+     * `a`'s direction. Collinear overlapping segments return the shared interval along `a`,
+     * with the normal pointing away from `b` toward `a`; a zero-length segment gets a {0,0}
+     * normal.
      *
      * @param a The first segment.
      * @param b The second segment.
-     * @return A @ref line_hit if they intersect, or std::nullopt if they are parallel or do not overlap.
+     * @return A @ref line_hit if they intersect, or std::nullopt if they do not meet (parallel
+     *         segments meet only when collinear and overlapping).
      */
     [[nodiscard]] inline std::optional <line_hit> intersect_param(const segment& a, const segment& b) noexcept {
         const vec r = a.to - a.from;
@@ -838,7 +842,8 @@ namespace neutrino::physics {
         // Resting-and-leaving: overlapping at t=0 but the overlap ENDS by ~t=0 (the mover is
         // flush and separating), so it is not a forward collision. Filter it -- otherwise a
         // mover resting flush on the segment re-grazes at toi 0 every frame and pins. This is
-        // the segment-path analogue of to_swept_hit_forward's `exit_param <= LEAVING_REST_EPS`.
+        // the segment-path analogue of to_swept_hit_forward's
+        // `exit_param * sweep length <= LEAVING_REST_EPS`.
         // A mover that DEEPLY overlaps and leaves later (exit well after 0) still reports toi 0,
         // matching the box overloads + what move_and_slide needs to resolve the penetration.
         if (start_overlap && !end_overlap

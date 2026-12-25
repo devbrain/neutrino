@@ -1,7 +1,6 @@
 //
-// RM6's exit test (painter.md §3.9): a forced device reset re-renders a KE frame pixel for
-// pixel. The real game runs through its SDL callbacks on KE's data folder (ke_session.hh);
-// without it the test is skipped.
+// A forced device reset re-renders a KE frame pixel for pixel. The real game runs through its
+// SDL callbacks on KE's data folder (ke_session.hh); without it the test is skipped.
 //
 // screenshot() draws every scene again, so the frame after the reset is drawn from what the
 // reset restored: the sprite atlases (from their CPU pages, texture_loss_policy::cpu_images),

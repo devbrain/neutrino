@@ -15,8 +15,8 @@
 
 namespace neutrino::detail {
     /**
-     * @brief The internal owner of the painter's render targets: every layer target and every
-     *        scene's canvas (painter.md §3.3).
+     * @brief The internal owner of the engine's pooled render targets: every layer target and
+     *        scene canvas, a transition's old picture, the UI's cells.
      *
      * acquire() hands out a texture_handle holding a pooled texture of the spec's size, or a new
      * one, always cleared to the spec's colour. Destroying the handle gives the texture back to
@@ -28,7 +28,7 @@ namespace neutrino::detail {
      * allocator's. Every texture, the allocator's included, is made on the application's
      * renderer.
      *
-     * It is application_scoped (R38), reached with require_texture_allocator() and
+     * It is application_scoped, reached with require_texture_allocator() and
      * maybe_texture_allocator(). on_ready() makes it early, so it is destroyed after anything
      * made later that may hold its handles; on_quit() destroys it when it closes the
      * application scope, after the scenes and teardown() and before SDL shuts down. Main
@@ -117,14 +117,14 @@ namespace neutrino::detail {
     };
 
     /**
-     * @brief Binds a render target from the pool: what a canvas and a layer do at each bind
-     *        (painter.md §3.4).
+     * @brief Binds a render target from the pool: what a canvas and a layer do at each bind,
+     *        and a transition when it takes its picture.
      *
      * Takes a texture for @p handle from the allocator if it has none, at @p spec, and
      * clears it to the spec's colour as it binds it, so it is bound once; a kept one takes the
      * spec's clear colour for its later refills, and is cleared if @p wipe. Sets
-     * @p presentation on it: a pooled texture keeps its last owner's (R42). A failed handle binds nothing and is not retried here: only resize() or a device
-     * reset retries it.
+     * @p presentation on it: a pooled texture keeps its last owner's. A failed handle binds
+     * nothing and is not retried here: only resize() or a device reset retries it.
      */
     [[nodiscard]] std::optional <renderer_target_scope> bind_pooled(texture_handle& handle, const texture_spec& spec,
                                                                     bool wipe, const target_geometry& presentation);

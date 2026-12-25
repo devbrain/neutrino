@@ -19,13 +19,12 @@ namespace neutrino {
     NEUTRINO_EXPORT std::ostream& operator << (std::ostream& os, const layer_id& v);
 
     /**
-     * @brief Names one layer of one painter: what `declare_layer` returns (painter.md §2.5).
+     * @brief Names one layer of one scene: what `declare_layer` returns.
      *
      * A small value. It holds the serial of the layer stack that declared the layer and the
-     * layer's index, which is also its place in the declaration order (painter.md §3.4). Every
-     * layer call checks both, so a layer of another painter — another scene's included — is
-     * rejected. It owns nothing: copying or destroying it does not touch the layer, which lives
-     * as long as its painter.
+     * layer's index, which is also its place in the declaration order. Every layer call
+     * checks both, so a layer of another scene is rejected. It owns nothing: copying or
+     * destroying it does not touch the layer, which lives as long as its scene.
      *
      * A default-constructed id names no layer; using it fails ENFORCE.
      */

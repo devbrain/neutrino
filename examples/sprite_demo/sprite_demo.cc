@@ -82,7 +82,7 @@ namespace {
             neutrino::atlas_texture_format::rgba);
     }
 
-    // A sprite of @p pictures, @p each shown for @p each.
+    // A sprite of @p pictures, each shown for @p each.
     [[nodiscard]] neutrino::sprite make_sprite(const neutrino::atlas& sheet, std::initializer_list <picture> pictures,
                                                std::chrono::milliseconds each, neutrino::sprite_loop loop) {
         neutrino::sprite_builder b;

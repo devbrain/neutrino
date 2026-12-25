@@ -42,7 +42,8 @@ namespace {
 
     constexpr auto replacement = static_cast <wchar_t>(0xFFFD);
 
-    // Lone surrogates: a high one at the end, a low one, a high one before a letter.
+    // Lone surrogates: a high one at the end, a low one, a high one before a letter, a low one
+    // before a high one.
     const std::wstring lone_high{L'A', static_cast <wchar_t>(0xD800)};
     const std::wstring lone_low{L'A', static_cast <wchar_t>(0xDC00)};
     const std::wstring high_then_letter{static_cast <wchar_t>(0xDBFF), L'B'};

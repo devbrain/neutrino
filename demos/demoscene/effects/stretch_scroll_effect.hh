@@ -23,7 +23,7 @@ namespace demoscene {
  * - Vertical continuous text buffer rasterization with BIOS 8x8 font.
  * - Horizontal pixel doubling (160x41 bitmap expanded to full 320x200 canvas).
  * - Accordion rubber-band vertical scanline pulling from EFFECT4.PAS.
- * - Layered copper bar backdrop with CRT phosphor persistence.
+ * - Layered copper bar backdrop.
  */
 class stretch_scroll_effect final : public effect_base {
 public:

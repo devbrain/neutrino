@@ -8,7 +8,7 @@
  * @file draw_sheet_sprite.hh
  * @brief The old sprite layer's draw calls: a registered sheet visual at a caller-supplied
  *        position, or stretched over a rectangle. Internal: only the world renderer draws with
- *        them, until the maps milestone (RM11) replaces the old layer.
+ *        them, until it moves to the new sprite layer and the old one goes.
  *
  * The contract of painter/primitives.hh applies: render-space coordinates, the pixel_snap
  * policy, draw-failure counting, and the current scene's painter state.

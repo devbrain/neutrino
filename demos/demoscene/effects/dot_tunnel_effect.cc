@@ -163,7 +163,7 @@ void dot_tunnel_effect::render(const neutrino::rect& viewport) {
             if (sx >= 0 && sx < vga_canvas::width && sy >= 0 && sy < vga_canvas::height) {
                 raw[sy * vga_canvas::width + sx] = dot_color;
 
-                // Close particles get drawn larger (2x2 with glow)
+                // Close particles get drawn larger (2x2)
                 if (z < 32.0f) {
                     if (sx + 1 < vga_canvas::width) raw[sy * vga_canvas::width + sx + 1] = dot_color;
                     if (sy + 1 < vga_canvas::height) raw[(sy + 1) * vga_canvas::width + sx] = dot_color;

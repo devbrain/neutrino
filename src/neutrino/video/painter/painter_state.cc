@@ -18,7 +18,7 @@
 
 namespace neutrino {
     namespace {
-        // ENFORCE (painter.md §2.4): the lengths @p style's pattern uses are finite and at least
+        // ENFORCE: the lengths @p style's pattern uses are finite and at least
         // one pixel, so every dashed or dotted line ends, and its offset is finite.
         void check_line_style(const line_style& style) {
             const auto length = [](float v, const char* name) {

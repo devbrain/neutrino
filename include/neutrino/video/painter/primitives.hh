@@ -28,7 +28,7 @@
  *
  * Every draw call reads the current scene's painter state (painter_state.hh) and sets
  * the SDL state it uses from it at the call: state set straight on the renderer does not
- * reach it. With no scene current a draw fails ENFORCE (R48). Overloads that take no
+ * reach it. With no scene current a draw fails ENFORCE. Overloads that take no
  * @c color draw with the state's draw colour; overloads that take a trailing @c color draw
  * with that colour for the single call, and the state does not change.
  */
@@ -325,7 +325,7 @@ namespace neutrino {
         detail::draw_circle_fill(centre, radius, c);
     }
 
-    // ---- world-space overloads (painter.md §2.20) ---------------------------------------------
+    // ---- world-space overloads ------------------------------------------------------------------
     // A shape at a world_pos goes through the current scene's camera, as a picture does, and
     // every length scales with the zoom, so a world drawn at zoom 2 is the world at zoom 1
     // scaled: sizes, radii, head sizes, widths and the line style's lengths. A world_pos names

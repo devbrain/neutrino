@@ -1,5 +1,5 @@
 //
-// KE sound-effect event table: game event -> KE_MAIN.DIG sample index (tab.md §8).
+// KE sound-effect event table: game event -> KE_MAIN.DIG sample index.
 // The engine plays SFX by index; "pool" events span a range of interchangeable variations.
 //
 
@@ -9,7 +9,7 @@
 
 namespace rs {
 
-    // Gameplay sound events (tab.md §8), corroborated by the reverse-engineered handlers.
+    // Gameplay sound events, corroborated by the reverse-engineered handlers.
     enum class ke_sfx {
         brick_slide,    // a multi-hit brick takes a hit (downgrade)
         brick_break,    // brick destroyed
@@ -39,13 +39,13 @@ namespace rs {
     };
 
     // A contiguous span of KE_MAIN.DIG sample indices. count > 1 marks a variation *pool*
-    // (tab.md §8: the engine picks one of [first, first+count) per occurrence).
+    // (the engine picks one of [first, first+count) per occurrence).
     struct ke_sfx_range {
         uint16_t first;
         uint16_t count;
     };
 
-    // KE_MAIN.DIG sample range for @p e (tab.md §8; comments are the designer's name1 ids).
+    // KE_MAIN.DIG sample range for @p e (comments are the designer's name1 ids).
     [[nodiscard]] constexpr ke_sfx_range ke_sfx_samples(ke_sfx e) noexcept {
         switch (e) {
             case ke_sfx::brick_slide:    return {0, 9};   // KESLID01..09

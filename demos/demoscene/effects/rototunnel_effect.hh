@@ -16,7 +16,7 @@ namespace demoscene {
  * Demonstrates:
  * - Cylindrical polar texture mapping: u = (θ / π) · W_tex, v = (D / r) + speed·t.
  * - Dynamic Lissajous camera sway simulating 3D flight through a winding tube.
- * - 1/z distance attenuation and exponential depth fog.
+ * - 1/z distance attenuation and linear depth fog.
  * - Seamless 256x256 procedural textures (Checkered Stone, Cyber Hex, Organic Ribs).
  */
 class rototunnel_effect final : public effect_base {

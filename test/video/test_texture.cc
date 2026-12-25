@@ -129,7 +129,7 @@ TEST_SUITE("neutrino::video::texture") {
         auto t = make_target(2, 2);
         REQUIRE(t.alpha_mode() == alpha_mode::premultiplied);
         t.fill(translucent);
-        CHECK(pixel_at(t.to_image(), 1, 1) == translucent); // read back as straight colour (R49)
+        CHECK(pixel_at(t.to_image(), 1, 1) == translucent); // read back as straight colour
         t.fill(colors::red);
         {
             const auto bound = t.bind(translucent);

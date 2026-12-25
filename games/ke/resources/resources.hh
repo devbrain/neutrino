@@ -26,7 +26,7 @@ namespace rs {
         std::map <std::string, tile_sheet_def> tile_sheets;
         std::vector <ke_level> levels;
         // DIG sound banks (KE_MAIN.DIG + the per-screen tracks), keyed by name; raw bytes a
-        // rs::dig_decoder plays from. See tab.md §8 / dig.md.
+        // rs::dig_decoder plays from.
         std::map <std::string, std::vector <std::uint8_t>> audio;
     };
 

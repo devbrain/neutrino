@@ -1,7 +1,7 @@
 //
 // Tests for a scene's layer frame: detail::scene_frame on its own, the free push_layer /
 // pop_layer (video/painter/layer_ops.hh), and the scene manager running the frame around each
-// scene's render() (painter.md §3.2).
+// scene's render().
 //
 #include <doctest/doctest.h>
 
@@ -51,7 +51,7 @@ namespace {
         return px->r == c.r && px->g == c.g && px->b == c.b && px->a == c.a;
     }
 
-    // Sets the render shortcuts for one test and puts them back after it (R41, R44).
+    // Sets the render shortcuts for one test and puts them back after it.
     struct shortcuts_set {
         neutrino::detail::render_shortcuts saved = neutrino::detail::shortcuts();
         shortcuts_set(bool into_target, bool base_as_canvas) {
@@ -179,7 +179,7 @@ namespace {
             void render() override {
                 ++renders;
                 seen_size = render_size();
-                set_draw_blend_mode(blend_mode::blend);  // the default, none, would not blend
+                set_draw_blend_mode(blend_mode::blend);  // the default: a translucent fill blends
                 draw_rect_fill(m_area, m_fill);
             }
 
@@ -207,7 +207,7 @@ namespace {
     }
 
     // The pixel as the screen shows it: the target stands in for the window, which has no
-    // alpha, and a full-screen scene's canvas is copied with none (painter.md §2.3).
+    // alpha, and a full-screen scene's canvas is copied with none.
     [[nodiscard]] color shown(const texture& t, int x, int y) {
         const color c = pixel(t, x, y);
         return color{c.r, c.g, c.b, 255};
@@ -350,7 +350,7 @@ TEST_SUITE("neutrino::detail::scene_frame") {
             CHECK(c->get() == nullptr);                           // not during render()
             frame.finish();
         }
-        CHECK(c->get() != nullptr);                               // taken to combine (R41)
+        CHECK(c->get() != nullptr);                               // taken to combine
         CHECK(c->drawn());
         CHECK(bound() == before);
     }
@@ -462,7 +462,7 @@ TEST_SUITE("neutrino::scene layers") {
 
         mgr.render();
 
-        CHECK(scene->seen_size == dim{4, 4});                     // render space, as before
+        CHECK(scene->seen_size == dim{4, 4});                     // render space, on either path
         CHECK(shown(out, 2, 2) == colors::red);                   // one render unit: 2 x 2 pixels
         CHECK(shown(out, 3, 3) == colors::red);
         CHECK(shown(out, 1, 1) == colors::black);

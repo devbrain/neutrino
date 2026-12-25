@@ -203,7 +203,7 @@ TEST_SUITE("neutrino::video::atlas::bitmask") {
     }
 
     TEST_CASE("Overlaps: Multi-pixel scanning / Large masks") {
-        // Creates two 64x64 masks to test SIMD / vector alignment behavior
+        // Two 64x64 masks that meet only at mask1's last pixel
         neutrino::bitmask mask1(64, 64);
         neutrino::bitmask mask2(64, 64);
 

@@ -16,7 +16,7 @@ namespace demoscene {
  * Demonstrates:
  * - Surface gradient normal vectors: ∇H = (∂H/∂x, ∂H/∂y).
  * - Precomputed 256x256 Phong specular/diffuse spherical lightmap lookup.
- * - Dynamic moving light source with specular sheen and drop shadows.
+ * - Dynamic moving light source with specular sheen.
  * - Multiple procedural bump heightmaps (Demoscene Emblem, Cyber Circuit, Greek Maze).
  */
 class bump_effect final : public effect_base {

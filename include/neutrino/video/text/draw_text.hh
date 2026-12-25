@@ -6,14 +6,14 @@
 
 /**
  * @file draw_text.hh
- * @brief Drawing text (font_plan.md FM3): on the painter, one glyph quad per glyph, into a
- *        CPU image, or as a mask of its pixels; all from the layout of text_layout.hh.
+ * @brief Drawing text: on the painter, one glyph quad per glyph, into a CPU image, or as a
+ *        mask of its pixels; all from the layout of text_layout.hh.
  *
  * draw_text follows the contract of primitives.hh: render-space coordinates, the pixel_snap
  * policy, draw-failure counting, and the current scene's painter state (layer, target, clip,
  * blend). Each glyph is drawn as draw_picture() draws its picture, with
  * @c text_params::scale as the scale and @c text_params::color as the tint; positions are
- * whole pixels (T3).
+ * whole pixels.
  *
  * At a point, the point holds the text: y is the top of the first line's cell; x is the left
  * edge of the text for text_align::left, its centre for center, its right edge for right.
@@ -54,8 +54,8 @@ namespace neutrino {
 
     /**
      * @brief Draw @p text held by the world position @p position, through the current scene's
-     *        camera (painter.md §2.20): at the render pixel the camera puts it on, at the
-     *        font's own size whatever the zoom, so a label on a world object stays readable.
+     *        camera: at the render pixel the camera puts it on, at the font's own size
+     *        whatever the zoom, so a label on a world object stays readable.
      * @return The layout box, in render pixels.
      * @throws as draw_text(const point&, std::string_view, font_id, const text_params&), and
      *         when the scene has set no camera (set_camera()).
@@ -77,7 +77,7 @@ namespace neutrino {
 
     /**
      * @brief Draw @p text into @p target, laid out and placed as draw_text(point) places it, in
-     *        @p target's pixels (font_plan.md FM3 item 3).
+     *        @p target's pixels.
      *
      * Each glyph's picture is copied from the font's pages in system memory (kept since
      * font::create() or font::at_size() made it), scaled by nearest neighbour, tinted by @c text_params::color and

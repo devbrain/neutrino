@@ -39,7 +39,7 @@ namespace rs {
     }
 
     void draw_backdrop(const ke_sheet& board, const ke_sheet& fill, std::size_t fill_block) {
-        // Teal base (Mode-X colour fill, tab.md §6 / ke_dump render_level) over the whole
+        // Teal base (Mode-X colour fill, as in ke_dump render_level) over the whole
         // target; every tile then draws over it, in this order, with its top-left pivot at the
         // given pixel.
         neutrino::draw_rect_fill(neutrino::rect{0, 0, ke_screen_w, ke_screen_h}, neutrino::color{6, 34, 42, 255});

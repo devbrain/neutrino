@@ -18,7 +18,7 @@ namespace neutrino::detail {
     struct texture_table_test_access;
 
     /**
-     * @brief The texture allocator's record of one live or failed handle (painter.md §3.3).
+     * @brief The texture allocator's record of one live or failed handle.
      */
     struct texture_slot {
         /// @brief What the handle asked for. The size follows texture_allocator::resize().

@@ -87,9 +87,8 @@ namespace rs {
         [[nodiscard]] constexpr ke_tick frame_duration() const noexcept { return ke_tick{ticks}; }
     };
 
-    // Runtime-ID order from ke.exe 0x49284; TAB uses ID+1 (docs/bonuses.md).
-    // Frames are zero-based KE_SPELL blocks. The sequences were correct even when
-    // the attribute decode and several effect names were not.
+    // Runtime-ID order from ke.exe 0x49284; TAB uses ID+1.
+    // Frames are zero-based KE_SPELL blocks.
     inline constexpr std::array <ke_anim, 28> ke_spell_capsule_anim = {
         {
             {{62, 63, 64, 65, 66, 65, 64, 63}, 8, 5}, // 0  enlarge_paddle (ping-pong)
@@ -123,8 +122,8 @@ namespace rs {
         }
     };
 
-    // Enemy animation per spawn type (0..7), from ke.exe's 0x496B8 descriptor table (matches
-    // tab.md §7). Frames are 0-based KE_NMY blocks; ship_demon (type 2) is the long one.
+    // Enemy animation per spawn type (0..7), from ke.exe's 0x496B8 descriptor table. Frames
+    // are 0-based KE_NMY blocks; ship_demon (type 2) is the long one.
     inline constexpr std::array <ke_anim, 8> ke_nmy_enemy_anim = {
         {
             {{0, 1}, 2, 6}, // 0 insectoid

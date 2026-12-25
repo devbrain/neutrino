@@ -24,7 +24,7 @@ namespace neutrino::detail {
             return folder;
         }
 
-        /// What @p entry is (fs.md §3.2, as warlords): a folder when is_directory() says so,
+        /// What @p entry is, as warlords has it: a folder when is_directory() says so,
         /// following symbolic links, and a file otherwise: a device, a pipe, a broken link, an entry
         /// whose status cannot be read. Only a regular file has a size; any other file has 0.
         source_entry entry_of(const std::filesystem::directory_entry& entry) {

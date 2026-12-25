@@ -1,5 +1,5 @@
 //
-// FM2 (font_plan.md): game fonts through the general path. Each synthetic format below is a
+// Glyph-bank fonts: game fonts through the general path. Each synthetic format below is a
 // small decoder that writes its glyphs into a glyph_atlas_builder in its native pixel kind
 // and states a glyph_mapping; the font is made with font::create(atlas, mapping), then laid
 // out and its pictures checked.
@@ -158,7 +158,7 @@ namespace {
     }
 
     // ---------------------------------------------------------------------------------------
-    // Jazz-style: glyphs 0-25 are A-Z (8 px wide boxes, each a different height), glyph 126
+    // Jazz-style: glyphs 0-25 are A-Z (advance 8, 7 px wide, 1 to 8 px high in turn), glyph 126
     // is the "unsupported" block; no space glyph.
     // ---------------------------------------------------------------------------------------
     decoded decode_jazz() {

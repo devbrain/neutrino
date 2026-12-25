@@ -15,9 +15,9 @@ namespace demoscene {
  *
  * Demonstrates:
  * - Coulomb's Law vector field integration: E(r) = Σ qi · (r - ri) / |r - ri|³.
- * - Field line numerical integration using Euler/Runge-Kutta steps.
+ * - Field line numerical integration using normalized Euler steps.
  * - Real-time SIMD-accelerated equipotential scalar potential field coloring.
- * - Interactive positive and negative charge placement and physics simulation.
+ * - Positive and negative point charges moving on Lissajous orbits.
  * - Authentic 1994 FIELD.PAS coordinate grid mode.
  */
 class field_lines_effect final : public effect_base {

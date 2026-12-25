@@ -7,7 +7,7 @@
 /**
  * @file draw_lines.hh
  * @brief Wide lines: polylines and rectangles of any width, with colour gradients across and
- *        along them, chosen ends and corners (painter.md §2.17, render_model.md R58).
+ *        along them, chosen ends and corners.
  *
  * The contract of primitives.hh applies: render-space coordinates, the pixel_snap policy,
  * draw-failure counting, and the current scene's painter state (its blend, clip, target and
@@ -145,7 +145,7 @@ namespace neutrino {
     template<std::same_as <render_pos> P>
     void draw_line(P a, P b, const line_params& p) { detail::draw_line(a, b, p); }
 
-    // ---- world-space forms (painter.md §2.20; the rules in primitives.hh) ----------------------
+    // ---- world-space forms (the rules in primitives.hh) ----------------------------------------
     // Through the current scene's camera, the line running through the centres of the world
     // pixels named; @c line_params::width is in world pixels, times the zoom and at least one
     // render pixel, and so are the line style's lengths. Flat ends reach the outer edges of the

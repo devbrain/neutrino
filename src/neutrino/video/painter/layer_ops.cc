@@ -72,7 +72,7 @@ namespace neutrino {
 
     namespace {
         // clear() and clear(c): in a scene's render(), what its frame draws on now; outside it,
-        // where draws land too — a scene current (R48), as in simplex's on_update — the target
+        // where draws land too — a scene current, as in simplex's on_update — the target
         // bound now, to @p c or to transparent.
         void clear_drawn_on(const std::optional <color>& c) {
             require_layers_open("clear");
@@ -80,7 +80,7 @@ namespace neutrino {
                 detail::scene_frame::clear_current(c);
                 return;
             }
-            (void) detail::painter_state_stack::instance(); // ENFORCE: a scene is current (R48)
+            (void) detail::painter_state_stack::instance(); // ENFORCE: a scene is current
             if (!detail::target_discards()) {
                 detail::clear_bound_target(c.value_or(colors::transparent));
             }

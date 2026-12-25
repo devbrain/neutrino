@@ -1,8 +1,7 @@
 //
-// Tests for a layer combined through mesh effects (painter.md §2.19, render_model.md R61): the
-// grid laid where the flat settings put the layer, its size when unset, the effects after the
-// flat settings and in order, the drawing (draw_mesh of the layer's texture, clamped), and the
-// checks.
+// Tests for a layer combined through mesh effects: the grid laid where the flat settings put the
+// layer, its size when unset, the effects after the flat settings and in order, the drawing
+// (draw_mesh of the layer's texture, clamped), and the checks.
 //
 #include <doctest/doctest.h>
 
@@ -51,7 +50,7 @@ namespace {
         return mgr;
     }
 
-    // A target standing in for the window, black, read back as it is held (R49).
+    // A target standing in for the window, black, read back as it is held.
     [[nodiscard]] texture make_output() {
         auto out = texture::create(dim{side, side}, texture_access::target);
         REQUIRE(out.has_value());

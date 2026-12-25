@@ -18,7 +18,6 @@ namespace demoscene {
  * Demonstrates:
  * - 3D orientation tracking using euler::quaternion<float> (eliminating gimbal lock).
  * - Perspective divide: x' = x·d / (z + z0).
- * - Vector mathematics via euler::vec3<float> for backface culling (dot product with camera ray).
  * - Sub-pixel anti-aliased vector rendering using neutrino::draw_line_aa().
  */
 class rotate3d_effect final : public effect_base {

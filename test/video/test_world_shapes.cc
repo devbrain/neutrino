@@ -1,7 +1,7 @@
 //
 // Created by igor on 20/12/2026.
 //
-// The world_pos forms of the shape and text calls (painter.md §2.20): through the camera, every
+// The world_pos forms of the shape and text calls: through the camera, every
 // length scaled by its zoom, one world pixel wide where no width is given, never under one
 // render pixel, text at its own size.
 
@@ -248,7 +248,7 @@ TEST_SUITE("neutrino::world shapes") {
         const image arrow_two = drawn([] { draw_arrow(world_pos{2, 7}, world_pos{12, 7}, 4, 30); });
         CHECK(rows_lit(arrow_one) == 5);
         // Twice the rows at zoom 2: 10, or 9 where the software renderer cuts the round ends'
-        // fractional corners to whole pixels (painter.md §2.17).
+        // fractional corners to whole pixels.
         CHECK(rows_lit(arrow_two) >= 2 * rows_lit(arrow_one) - 1);
         CHECK(down(arrow_one, 4) == 1);                           // the shaft, far from the head
         CHECK(down(arrow_two, 8) == 2);
@@ -265,7 +265,7 @@ TEST_SUITE("neutrino::world shapes") {
             row += lit(dashed, x, 5) ? '#' : '.';
         }
         CHECK(row == "########....########....########");
-        // The line style's offset scales too: a quarter of a 3-pixel period in.
+        // The line style's offset scales too: one pixel into a 3-pixel period.
         const image shifted = drawn([] {
             push_state();
             set_line_style(line_style::dashed(2, 1, 1));

@@ -69,8 +69,8 @@ namespace neutrino {
      * @brief The collision mask of @p area of @p img: a pixel is solid unless its alpha is 0
      *        or it is the image's colour key.
      *
-     * Masks are made on demand; the engine keeps none (`images_atlases_sprites.md` §6). The
-     * mask is @p area's size, its (0, 0) the area's top-left pixel.
+     * Masks are made on demand; the engine keeps none. The mask is @p area's size, its (0, 0)
+     * the area's top-left pixel.
      *
      * An indexed image (INDEX1, INDEX4, INDEX8) is read by index: the colour key's index alone
      * is transparent, also when another entry has its colour, and the palette is not read, so

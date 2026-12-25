@@ -32,7 +32,8 @@
  * @note Neutrino already applies this idea internally (@c physics::units::velocity / @c duration /
  *       @c displacement) but strips it at the public boundary. This is that discipline, made
  *       public. Conversion to and from the untyped representations is explicit and one-directional
- *       per call (@ref to_xy / the explicit constructors), so every boundary crossing is visible.
+ *       per call (to_world_point() / to_world_pos() in geometry_types.hh, or a braced pair of floats),
+ *       so every boundary crossing is visible.
  */
 
 #include <chrono>
@@ -180,7 +181,7 @@ namespace neutrino {
     };
 
     /// @brief An OFFSET in RENDER space: the gap between two render positions, a point measured
-    /// from another (a pivot inside a rectangle), or a layer's shake (docs/coordinates.md §4).
+    /// from another (a pivot inside a rectangle), or a layer's shake (layer_style::offset).
     /// The algebra is @ref world_delta's: added, scaled and negated; added to a @ref render_pos.
     struct render_delta {
         float x{};

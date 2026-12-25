@@ -43,7 +43,8 @@ namespace neutrino {
     using outline_font_decoder = onyx_font::outline_font_decoder;
 
     /**
-     * @brief Add a bitmap font decoder, tried after the built-in ones (GEM, Windows FNT / FON).
+     * @brief Add a bitmap font decoder, tried after the built-in ones (GEM, Windows FNT / FON,
+     *        and the game font formats onyx_font reads).
      * @throws std::runtime_error when @p dec is null.
      */
     NEUTRINO_EXPORT void register_font_decoder(std::unique_ptr <bitmap_font_decoder> dec);
@@ -61,7 +62,7 @@ namespace neutrino {
      */
     NEUTRINO_EXPORT void register_font_decoder(std::unique_ptr <outline_font_decoder> dec);
 
-    /// The code points a TrueType / OpenType font is rasterised for (font_plan.md P8).
+    /// The code points a TrueType / OpenType font is rasterised for.
     enum class glyph_set {
         basic_latin, ///< U+0020 to U+007E
         latin1       ///< U+0020 to U+007E and U+00A0 to U+00FF
@@ -142,7 +143,7 @@ namespace neutrino {
                                              texture_filter filter = texture_filter::linear);
 
             /**
-             * @brief A font whose glyph ids are not code points (font_plan.md F3, FM2).
+             * @brief A font whose glyph ids are not code points.
              *
              * @p mapping takes code points to the atlas's glyph ids; many code points may share a
              * glyph. Unmapped code points draw the glyph whose id is

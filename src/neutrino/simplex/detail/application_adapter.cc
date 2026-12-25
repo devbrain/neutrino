@@ -57,8 +57,7 @@ namespace neutrino::simplex::detail {
 
         // Keep callback drawing in the persistent canvas, restoring the previous
         // target even when a callback throws or uses nested render targets. The draw colour
-        // the callbacks set is the simplex scene's painter state, which persists by itself
-        // (R48).
+        // the callbacks set is the simplex scene's painter state, which persists by itself.
         class canvas_scope {
             public:
                 explicit canvas_scope(neutrino::texture& canvas)
@@ -91,7 +90,7 @@ namespace neutrino::simplex::detail {
         if (!m_canvas) {
             throw std::runtime_error("Simplex canvas texture could not be created");
         }
-        // A render reset empties the canvas (painter.md §3.9): it comes back as it starts, black
+        // A render reset empties the canvas: it comes back as it starts, black
         // and with its logical presentation, and the program draws on it again. Only the picture
         // is lost; simplex records nothing to redraw it from.
         m_canvas->on_lost([size = m_canvas_size](neutrino::texture& canvas) {
@@ -136,13 +135,13 @@ namespace neutrino::simplex::detail {
         // nor before on_create succeeded.
         if (m_state != lifecycle::running || !is_running() || m_running_scene == nullptr) return;
         try {
-            // The canvas persists between frames (the documented contract), and so does the
+            // The canvas persists between frames (simplex::application::on_update promises it), and so does the
             // scene's painter state: no clear here; on_update clears when it wants a fresh frame.
             canvas_scope canvas(*m_canvas);
             bool keep_running = false;
             {
                 // The frame hook runs outside the scene stack, so on_update runs as the scene
-                // here, as on_create does in ready() (R48).
+                // here, as on_create does in ready().
                 neutrino::detail::painter_state_stack::current_scope as_scene(
                     *neutrino::detail::scene_context_access::painter_state_stack_of(m_running_scene));
                 keep_running = m_owner->on_update(dt, input);
@@ -168,7 +167,7 @@ namespace neutrino::simplex::detail {
         // Presenting the canvas is the whole frame: a rejected copy stops the app (the entry point
         // reports it) rather than being logged and skipped like an ordinary draw. The engine's
         // own copy, below the painter: the canvas replaces the frame whatever blend the user's
-        // callbacks left in the scene's painter state (R49).
+        // callbacks left in the scene's painter state.
         try {
             auto& native = m_canvas->native();
             const auto size = m_canvas->size();

@@ -119,7 +119,7 @@ void blinking_stars_effect::init_palette() {
         }
     }
 
-    // Constellation lines color (index 200..205)
+    // Constellation lines colors (index 200..201)
     m_canvas.set_rgb_6bit(200, 10, 15, 25);
     m_canvas.set_rgb_6bit(201, 15, 22, 35);
 

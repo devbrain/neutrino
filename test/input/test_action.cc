@@ -86,7 +86,7 @@ namespace {
         return cfg;
     }
 
-    // Records what F11 looked like to the top scene.
+    // Records what F11 and B looked like to the scene's first step.
     class probe_scene final : public base_scene {
         public:
             explicit probe_scene(scene_flags flags = scene_flags::hides_below | scene_flags::pauses_below)

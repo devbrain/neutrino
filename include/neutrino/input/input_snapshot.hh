@@ -3,7 +3,7 @@
 // scancodes, and gamepad states), sampled ONCE per frame by the application and handed to
 // base_scene::fixed_update on the frame's fixed ticks, and to Simplex's on_update once per frame.
 // A pure value type: no service lookup, directly constructible in a test so a scene's update
-// can be driven with synthetic input (findings #12). Discrete, one-shot events still arrive
+// can be driven with synthetic input. Discrete, one-shot events still arrive
 // through base_scene::handle_event.
 //
 

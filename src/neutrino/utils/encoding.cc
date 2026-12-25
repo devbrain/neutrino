@@ -73,8 +73,8 @@ namespace neutrino::utils {
                 }
             }
 
-            // A lone surrogate is encoded in its three-byte form (F30); a value that is no code
-            // point (negative, or past U+10FFFF) is not encoded at all.
+            // A lone surrogate is encoded in its three-byte form; a value that is no code point
+            // (negative, or past U+10FFFF) utf8proc does not encode: it becomes U+FFFD.
             utf8proc_uint8_t buf[4];
             const utf8proc_ssize_t length = utf8proc_encode_char(codepoint, buf);
             if (length > 0) {
@@ -135,7 +135,7 @@ namespace neutrino::utils {
             return {reinterpret_cast <const char*>(mapped), static_cast <std::size_t>(length)};
         }
 
-        // Not valid UTF-8, or utf8proc failed: byte by byte, ASCII letters only (§4.1).
+        // Not valid UTF-8, or utf8proc failed: byte by byte, ASCII letters only.
         std::string out(s);
         for (char& c : out) {
             if (c >= 'A' && c <= 'Z') {

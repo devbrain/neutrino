@@ -223,7 +223,8 @@ namespace neutrino::physics {
      *
      * Identical fields to @ref static_body, a distinct type purely so @ref world::add buckets it into
      * the grid cell containing its centre. The shape must fit within one cell -- larger or free-form
-     * statics belong in @ref static_body (BVH). Slopes are just @c segment tiles, like resident walls.
+     * statics belong in @ref static_body (BVH). Slopes are just @c segment or @c triangle tiles, like
+     * resident walls.
      */
     struct tile_body {
         shape_t shape;           ///< Tile shape (must fit one grid cell).
@@ -299,7 +300,7 @@ namespace neutrino::physics {
         world_pos      position{};  ///< Post-move shape centre.
         world_velocity velocity{};  ///< Effective velocity = applied displacement / dt.
         world_delta    remaining{}; ///< Requested-but-unapplied displacement.
-        int            contacts{0}; ///< Number of solids touched during the move.
+        int            contacts{0}; ///< Contacts with solids during the move, at most 4.
 
         /// @brief Did the move touch anything solid (i.e. was it clamped)?
         [[nodiscard]] bool blocked() const noexcept { return contacts > 0; }
@@ -311,7 +312,7 @@ namespace neutrino::physics {
         vec position{};   ///< Post-move shape centre (tight-box centre).
         vec velocity{};   ///< Effective velocity = applied displacement / dt; 0 on a fully blocked axis.
         vec remaining{};  ///< Requested-but-unapplied displacement ({0,0} == the move fully applied).
-        int contacts{0};  ///< Number of solids touched during the move.
+        int contacts{0};  ///< Contacts with solids during the move, at most 4.
 
         /// @brief Did the move touch anything solid (i.e. was it clamped)?
         [[nodiscard]] bool blocked() const noexcept { return contacts > 0; }
@@ -359,7 +360,7 @@ namespace neutrino::physics {
          * @brief Construct an event.
          * @param kind_   The event kind.
          * @param mover_  The acting collider (mover / bullet / sensor / crushed actor).
-         * @param target_ The other collider (the surface hit / the other sensor / the carrier).
+         * @param target_ The other collider (the surface hit / what the sensor overlaps / the carrier).
          * @param normal_ Contact normal where meaningful (else zero).
          * @param toi_    Time of impact where meaningful (else @c -1).
          */
@@ -383,7 +384,8 @@ namespace neutrino::physics {
     struct world_config {
         float fatten_margin = 0.1f; ///< Broadphase fat-AABB margin for moving bodies.
         float skin = 0.01f;         ///< Back-off so the mover never quite touches (anti-jitter).
-        int max_slide_iter = 4;     ///< Move-and-slide corner passes (a floor+wall corner needs 2).
+        int max_slide_iter = 4;     ///< Move-and-slide corner passes (a floor+wall corner needs 2); only
+                                    ///< the first 4 contacts are reported (COLLISION events, move_result::contacts).
         /**
          * @brief Cap on responses a single bullet may make within ONE step (see @ref bullet_on_hit).
          *

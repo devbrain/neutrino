@@ -78,8 +78,8 @@ namespace neutrino {
             return first;
         }
 
-        // The bank can be packed as indexed pages: every non-empty picture is INDEX8 with
-        // the same palette and the same colour key (or none). Returns the first such picture.
+        // The image can be packed as an indexed page: it is not empty and is INDEX8. Returns
+        // it, or null.
         [[nodiscard]] const image* indexed_source(const image& pixels) {
             if (is_empty(pixels)) {
                 return nullptr;

@@ -1,5 +1,5 @@
 //
-// Tests for the UI (render_model.md R59): a scene's UIs declared like layers, the input they
+// Tests for the UI: a scene's UIs declared like layers, the input they
 // take from the scene (events, the input snapshot, global actions), the mouse mapped through
 // the UI's layer and scale, and Nuklear's commands drawn by the painter.
 //

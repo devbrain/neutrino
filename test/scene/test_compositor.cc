@@ -1,8 +1,7 @@
 //
 // Tests for combining a scene's layers onto its canvas: the default compositor, a scene's own
-// compositor through composition, and the placement of a layer by its composite settings
-// (painter.md §2.7–2.9, §3.4, §3.5; render_model.md R43); what a layer or a canvas whose
-// texture cannot be made does to the picture (§3.6).
+// compositor through composition, and the placement of a layer by its style;
+// what a layer or a canvas whose texture cannot be made does to the picture.
 //
 #include <doctest/doctest.h>
 
@@ -55,7 +54,7 @@ namespace {
         return SDL_GetRenderTarget(get_renderer().get());
     }
 
-    // Sets the render shortcuts for one test and puts them back after it (R41, R44).
+    // Sets the render shortcuts for one test and puts them back after it.
     struct shortcuts_set {
         neutrino::detail::render_shortcuts saved = neutrino::detail::shortcuts();
         shortcuts_set(bool into_target, bool base_as_canvas) {
@@ -75,7 +74,7 @@ namespace {
     }
 
     // A target texture standing in for the window, filled with black. The window shows its
-    // pixels as they are held, so they are read back so too, not as straight colour (R49).
+    // pixels as they are held, so they are read back so too, not as straight colour.
     [[nodiscard]] texture make_output(dim size) {
         auto out = texture::create(size, texture_access::target);
         REQUIRE(out.has_value());
@@ -191,7 +190,7 @@ namespace {
         }
 
         /// The pixel as the screen shows it: the target stands in for the window, which has no
-        /// alpha, and a full-screen scene's canvas is copied with none (painter.md §2.3).
+        /// alpha, and a full-screen scene's canvas is copied with none.
         [[nodiscard]] color at(int x, int y) const {
             const color c = pixel(out, x, y);
             return color{c.r, c.g, c.b, 255};
@@ -999,8 +998,7 @@ TEST_SUITE("neutrino::render shortcuts") {
     }
 
     TEST_CASE("a covering canvas replaces the window's clear") {
-        // (A scene whose render threw used to be cleared late here; since R57 the application
-        // ends and that frame is never shown.)
+        // (A scene whose render() throws ends the application, and that frame is never shown.)
         fixture f;
         (void)f.scene->add();                      // a layered scene: through its canvas
         CHECK(f.mgr.covers_target());
@@ -1272,7 +1270,7 @@ TEST_SUITE("neutrino::layer members") {
             CHECK(f.at(4, 4) == GREEN);
         }
         SUBCASE("a scene drawing straight into the target: that target, which holds c as it is") {
-            fixture f;                             // no layers, full screen: into the target (R44)
+            fixture f;                             // no layers, full screen: into the target
             f.scene->draw = [&] {
                 draw_rect_fill(rect{0, 0, 8, 8}, RED);
                 clear(translucent);
@@ -1287,7 +1285,7 @@ TEST_SUITE("neutrino::layer members") {
         const color translucent{0, 0, 200, 51};
         for (const bool layers : {true, false}) {
             CAPTURE(layers);
-            fixture f;                             // without layers: straight into the target (R44)
+            fixture f;                             // without layers: straight into the target
             if (layers) {
                 (void) f.scene->add();
             }
@@ -1307,7 +1305,7 @@ TEST_SUITE("neutrino::layer members") {
             };
             f.frame();
             CHECK(f.at(4, 4) == RED);              // left alone
-            CHECK(pixel(side, 1, 1) == translucent);  // read back as straight colour (R49)
+            CHECK(pixel(side, 1, 1) == translucent);  // read back as straight colour
             CHECK(pixel(*other, 1, 1).a == 0);     // to transparent, as compose() clears
         }
     }
@@ -1315,7 +1313,7 @@ TEST_SUITE("neutrino::layer members") {
     TEST_CASE("once a bound texture's scope ends, clear() clears the frame's own target again") {
         for (const bool layers : {true, false}) {
             CAPTURE(layers);
-            fixture f;                             // without layers: straight into the target (R44)
+            fixture f;                             // without layers: straight into the target
             const layer_id tint = layers ? f.scene->add({.style = {.blend = blend_mode::mod}}) : layer_id{};
             auto made = texture::create(dim{4, 4}, texture_access::target);
             REQUIRE(made.has_value());
@@ -1364,8 +1362,8 @@ TEST_SUITE("neutrino::layer members") {
 }
 
 TEST_SUITE("neutrino::compositor wrapping") {
-    // What a transition does (painter.md §2.9): wrap whatever compositor the scene has, the
-    // default or the game's own, draw over what it composes, and put it back when done.
+    // What a wrapper does, a vignette over the whole frame say: wrap whatever compositor the scene
+    // has, the default or the game's own, draw over what it composes, and put it back when done.
     [[nodiscard]] compositor wrap_with(const compositor& inner, rect mark, color c) {
         return [inner, mark, c](composition& comp) {
             inner(comp);                                   // the scene, composed as it is
@@ -1383,7 +1381,7 @@ TEST_SUITE("neutrino::compositor wrapping") {
         CHECK(f.at(1, 1) == BLUE);                         // the wrapper's, over the layer
         CHECK(f.at(5, 5) == RED);                          // the wrapped default compositor's
 
-        f.scene->set_compositor(inner);                    // the transition ends
+        f.scene->set_compositor(inner);                    // the wrapper is done
         f.frame();
         CHECK(f.at(1, 1) == RED);
         using fn = void (*)(composition&);
@@ -1446,7 +1444,7 @@ TEST_SUITE("neutrino::compositor wrapping") {
 
         incoming->set_compositor(inner);                   // back to the default
         f.frame();
-        CHECK(scene_context_access::canvas_of(f.scene)->get() == nullptr);   // straight in again (R44)
+        CHECK(scene_context_access::canvas_of(f.scene)->get() == nullptr);   // straight in again
         CHECK(f.at(1, 1) == BLUE);
         CHECK(f.at(6, 6) == RED);
     }
@@ -1524,7 +1522,7 @@ TEST_SUITE("neutrino::screenshot") {
 }
 
 namespace {
-    // While alive, no texture is handed out, as when SDL cannot create one (painter.md §3.6).
+    // While alive, no texture is handed out, as when SDL cannot create one.
     struct refusing_textures {
         refusing_textures() { require_texture_allocator().refuse_textures(true); }
         ~refusing_textures() { require_texture_allocator().refuse_textures(false); }
@@ -1540,7 +1538,7 @@ TEST_SUITE("neutrino::failed targets") {
         const layer_id failed = f.scene->add({.size = dim{0, 8}});
         f.scene->draw = [&] {
             paint(a, rect{4, 0, 4, 8}, RED);
-            paint(failed, rect{0, 0, 8, 8}, BLUE);  // once landed on the base layer
+            paint(failed, rect{0, 0, 8, 8}, BLUE);  // discarded, not landed on the base layer
             draw_rect_fill(rect{0, 0, 2, 2}, GREEN); // the base layer draws after it
         };
         const auto failures = draw_failure_count();

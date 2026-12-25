@@ -14,9 +14,9 @@ namespace demoscene {
  * Origin: SCAPE.PAS & SCAPE2.PAS by Bas van Gaalen (Holland, 1994).
  *
  * Demonstrates:
- * - Recursive diamond-square midpoint displacement 2D fractal heightmap generation.
+ * - Iterative diamond-square midpoint displacement 2D fractal heightmap generation.
  * - Real-time perspective voxel raymarch / column projection with horizon buffer occlusion.
- * - Interactive 3D flight camera with 6-DOF controls (pitch, yaw, speed, altitude).
+ * - Interactive 3D flight camera controls (pitch, yaw, speed, altitude).
  * - Altitude color zoning: deep water, sand shoreline, green valleys, rocky ridges, snow peaks.
  * - Distance fog atmospheric attenuation.
  */

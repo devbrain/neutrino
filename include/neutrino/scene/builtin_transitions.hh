@@ -6,8 +6,7 @@
 
 /**
  * @file builtin_transitions.hh
- * @brief The built-in transitions: melt, crossfade, fade_through, wipe and slide (painter.md
- *        §2.19, render_model.md R61).
+ * @brief The built-in transitions: melt, crossfade, fade_through, wipe and slide.
  *
  * Each is a struct of fields, written with designated initialisers and given to a stack call
  * (scene_stack.hh):

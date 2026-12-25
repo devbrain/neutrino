@@ -116,7 +116,7 @@ TEST_SUITE("neutrino::random_generator") {
             REQUIRE(u < 1.0f);
         }
         CHECK(g.between(3.0f, 3.0f) == 3.0f);
-        // A range one float wide: min + (max - min) * u rounds up to max for u >= 0.5, and
+        // A range one float wide: min + (max - min) * u rounds up to max for u > 0.5, and
         // max is outside the range.
         const float next = std::nextafter(1.0f, 2.0f);
         for (int i = 0; i < 200; ++i) {

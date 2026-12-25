@@ -10,7 +10,7 @@
 
 namespace neutrino::detail {
     /**
-     * @brief A length in 1/64 pixel: 26.6 fixed point, FreeType's unit (font_plan.md P9).
+     * @brief A length in 1/64 pixel: 26.6 fixed point, FreeType's unit.
      *
      * Registered fonts keep glyph advances in it so fractional (TTF) advances add up without
      * drift; layout rounds each glyph's position to a whole pixel. Public glyph_properties

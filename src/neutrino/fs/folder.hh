@@ -12,7 +12,7 @@
 #include <neutrino/fs/directory_source.hh>
 
 namespace neutrino::detail {
-    /// The parts of @p path, cleaned (fs.md §4.4): split at '/' and '\', empty parts and "." dropped,
+    /// The parts of @p path, cleaned: split at '/' and '\', empty parts and "." dropped,
     /// ".." a step back over the part before it, then every final '.' of any other part dropped, and
     /// a part of dots only with them. Nothing when a ".." climbs above the start; no parts when the
     /// path names the start itself.
@@ -26,9 +26,9 @@ namespace neutrino::detail {
         std::uint64_t size; ///< Bytes of a file, as listed
     };
 
-    /// One folder's listing, indexed by folded name, and the subfolders entered so far (fs.md §4.2,
-    /// §8.2). Its entries never change once listed; only the cache of subfolders fills. A handle
-    /// holds it shared. Not thread-safe (§4.8).
+    /// One folder's listing, indexed by folded name, and the subfolders entered so far. Its
+    /// entries never change once listed; only the cache of subfolders fills. A handle holds it
+    /// shared. Not thread-safe.
     class folder {
         public:
             /// The folder @p source gives, listed now. Throws if listing fails.
@@ -37,7 +37,8 @@ namespace neutrino::detail {
             /// What the cleaned part @p part names here: a file when there are both (warlords' order).
             [[nodiscard]] std::optional <entry_kind> kind_of(const std::string& part) const;
 
-            /// The file the cleaned part @p part names, by the same-name rule (§4.3); null if none.
+            /// The file the cleaned part @p part names, by the same-name rule (the entry of that exact
+            /// name, else the first in byte order); null if none.
             [[nodiscard]] const folder_entry* find_file(const std::string& part) const;
 
             /// The subfolder the cleaned part @p part names, by the same-name rule, listed the first
@@ -62,7 +63,8 @@ namespace neutrino::detail {
             };
 
             /// The subfolders of one folded name: the listed ones, which compete by the same-name rule,
-            /// and the entries of the folder the layer makes for that name (§4.4), which join each.
+            /// and the entries of the folder the layer makes for that name (from listed names of
+            /// several parts), which join each.
             struct subfolders {
                 std::vector <folder_entry> listed; ///< Sorted by source_name
                 std::vector <pending> inner;
@@ -75,7 +77,8 @@ namespace neutrino::detail {
 
             folder(std::string location, std::vector <pending> items);
 
-            /// The folder of @p items, logging the warning of §4.3 for it and the names @p left_out.
+            /// The folder of @p items, logging one warning for its names that fold alike and the names
+            /// @p left_out.
             [[nodiscard]] static std::shared_ptr <const folder>
             make(std::string location, std::vector <pending> items, std::vector <std::string> left_out);
 

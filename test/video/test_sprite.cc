@@ -1,8 +1,8 @@
 //
-// Sprites (sprite_layer_plan.md S6–S9, painter.md RM2 step 2): the owner and its id; each way to
-// make one, and what each refuses; the queries, and sprite_frame_at at every boundary; frames from
-// two atlases; draw_sprite at a frame index, drawn as draw_picture draws the frame's image; and
-// the loud failures: an unknown sprite, a frame out of range, an atlas that went.
+// Sprites: the owner and its id; each way to make one, and what each refuses; the queries, and
+// sprite_frame_at at every boundary; frames from two atlases; draw_sprite at a frame index, drawn
+// as draw_picture draws the frame's image; and the loud failures: an unknown sprite, a frame out
+// of range, an atlas that went.
 //
 // Durations are whole binary fractions of a second (0.25 s, 0.5 s, 0.125 s), so every boundary
 // lies exactly where the sums put it.

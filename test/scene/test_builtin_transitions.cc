@@ -1,5 +1,5 @@
 //
-// Tests for the built-in transitions (painter.md §2.19, builtin_transitions.hh): melt, crossfade,
+// Tests for the built-in transitions (builtin_transitions.hh): melt, crossfade,
 // fade_through, wipe and slide. Their fields and the checks made when one is given; each
 // one's picture at set times, read back with screenshot(), on a render area that starts
 // inside a pixel too; the step each ends at; the melt's delays, its fall and its seed.
@@ -260,7 +260,7 @@ namespace {
         return n;
     }
 
-    // How far from a tie a value is taken to be on its side: the docs' rules are checked,
+    // How far from a tie a value is taken to be on its side: the rules are checked as stated,
     // not the floats the engine computes them in.
     constexpr double tie = 1e-3;
 
@@ -345,7 +345,7 @@ namespace {
         return false;
     }
 
-    // None, the ten presentations step 2's old picture is checked under (render areas on
+    // None, the ten presentations test_transitions.cc checks the old picture under (render areas on
     // whole pixels and inside pixels, bars and overscan), and two at 1.25 pixels a unit. SDL
     // floors a presented size and centres it, so a render area's edges lie on whole or half
     // pixels.

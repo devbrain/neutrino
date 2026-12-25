@@ -13,9 +13,9 @@ namespace demoscene {
  *
  * Demonstrates:
  * - Real-time 2D grid deformation using compound sinusoidal displacement fields.
- * - Dynamic texture mapping with forward/inverse mesh warping.
+ * - Dynamic texture mapping with inverse mesh warping.
  * - Authentic 1994 striped Dutch flag / retro demoscene checkerboard patterns.
- * - Parameterized wave harmonics, amplitude modulation, and palette animation.
+ * - Parameterized wave harmonics and amplitude modulation.
  */
 class sinmap_effect final : public effect_base {
 public:

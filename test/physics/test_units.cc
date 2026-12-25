@@ -1,7 +1,7 @@
 //
 // Created by igor on 23/06/2026.
 //
-// Tests for the strong physical-unit types in <neutrino/physics/collide/units.hh>. Two things to
+// Tests for the strong physical-unit types in <neutrino/physics/geometry/units.hh>. Two things to
 // pin down: the legal arithmetic produces the right value, and the ILLEGAL combinations do
 // not compile (the whole point -- they are what catch the dt/toi confusion bugs).
 //

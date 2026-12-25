@@ -25,13 +25,13 @@
 #include <ke/resources/cell.hh> // TEMP: bonus-map dump
 
 namespace {
-    // The sprite-gallery debug scene needs room for names, so the app runs larger than the
-    // game's 320x200 (switch these back with play_game_scene).
+    // The game's 320x200. The sprite-gallery debug scene needs room for its names: run it at
+    // 640x480.
     constexpr int window_width = 320;
     constexpr int window_height = 200;
 
     // Dump each level's runtime bonus IDs ((attr>>2)-1) using the production decoder.
-    // KE_DUMP_BONUS provides a visual grid to cross-check with docs/bonuses.md.
+    // KE_DUMP_BONUS prints it as a grid per level, to cross-check the decode against the game.
     void dump_bonus_map(const std::vector <rs::ke_level>& levels) {
         std::array <int, 32> global{};
         std::printf("\n===== KE BONUS MAP (ID = (attr>>2)-1, decoded via cell.hh) =====\n");
@@ -111,7 +111,7 @@ void krypton_egg::ready() {
     // `ke <data folder>` reads ke.rsc from that folder, found whatever its case; no argument, or
     // more than one, the default folder. A folder that is missing, or one without ke.rsc, throws:
     // the application ends in order, logging the message, which names the folder tried, and
-    // ke.rsc when that is what is missing (R57).
+    // ke.rsc when that is what is missing.
     const std::filesystem::path folder = arguments().size() == 1
                                              ? std::filesystem::path(arguments().front()) // UTF-8
                                              : std::filesystem::path(default_data_folder);
@@ -163,7 +163,7 @@ neutrino::application_config krypton_egg::make_config() {
     cfg.scale = neutrino::scale_mode::integer_scale;
     cfg.snap = neutrino::pixel_snap::logical;
     // KE uploads its sheets with no producers (rs::make_ke_sheet): the engine keeps their CPU
-    // pages to upload them again after a render device reset (painter.md §3.9).
+    // pages to upload them again after a render device reset.
     cfg.texture_loss = neutrino::texture_loss_policy::cpu_images;
     return cfg;
 }

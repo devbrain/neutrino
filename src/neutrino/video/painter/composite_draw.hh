@@ -20,12 +20,11 @@ namespace neutrino {
     class texture;
 }
 
-// Drawing a finished layer with its style, or a canvas with its blend (painter.md §2.7, §2.8,
-// §3.5; R42, R43): the placement and the alpha rules the compositor and the copy of the
-// canvases into the window share.
+// Drawing a finished layer with its style, or a canvas with its blend: the placement and the
+// alpha rules the compositor and the copy of the canvases into the window share.
 
 namespace neutrino::detail {
-    /// The SDL blend a finished layer or canvas is drawn with (painter.md §2.8): blended
+    /// The SDL blend a finished layer or canvas is drawn with: blended
     /// drawing into a transparent target leaves premultiplied colour in it, so @c blend and
     /// @c add become their premultiplied forms; the others are unchanged.
     [[nodiscard]] sdlpp::blend_mode premultiplied(blend_mode mode) noexcept; // sdlpp-ok: internal
@@ -43,7 +42,7 @@ namespace neutrino::detail {
     [[nodiscard]] bool apply_style_modulation(texture& t, const layer_style& s);
 
     /**
-     * @brief How render units land on the bound target's pixels: the target's geometry (R42)
+     * @brief How render units land on the bound target's pixels: the target's geometry
      *        and where its logical presentation puts render space.
      *
      * A value, read once per target: the compositor keeps one for all the layers it draws
@@ -73,7 +72,7 @@ namespace neutrino::detail {
     };
 
     /**
-     * @brief Draws in the bound target's own pixels while it lives (R42, R43).
+     * @brief Draws in the bound target's own pixels while it lives.
      *
      * Turns the target's logical presentation and clip off, so a texture that mirrors the
      * target lands 1:1 on its pixels; its mapping converts the settings given in render
@@ -106,27 +105,25 @@ namespace neutrino::detail {
     /// black window, gives the texture's pixels unchanged, alpha included: opacity 1, a white
     /// tint, no offset, scale, rotation, flip, source, destination or effects, and a blend of
     /// none or blend (add keeps the target's alpha). What lets a copy be skipped: the base
-    /// layer's texture serving as the canvas (R41), the bottom scene drawing straight into the
-    /// window (R44).
+    /// layer's texture serving as the canvas, the bottom scene drawing straight into the
+    /// window.
     [[nodiscard]] bool is_identity_style(const layer_style& s) noexcept;
 
-    /// ENFORCE what draw_composited() needs of @p s: no diagonal flip; a finite rotation; a
-    /// finite scale that is not negative; a finite opacity; a grid, if set, of 1 to 256 cells
-    /// each way; no empty effect. A scene's frame checks its
-    /// canvas's settings with it, so a bad one fails that scene's frame, not the copy into the
-    /// window after every scene.
+    /// ENFORCE what draw_composited() needs of @p s: no diagonal flip; a finite rotation,
+    /// opacity and offset, and pivot and destination if set; a finite scale that is not
+    /// negative; a grid, if set, of 1 to 256 cells each way; no empty effect.
     void validate_style(const layer_style& s);
 
     /// Where draw_composited() puts a texture whose settings leave @c destination unset.
     enum class in_place : std::uint8_t {
-        /// The texture mirrors the target (R42): it lands on the same pixels.
+        /// The texture mirrors the target: it lands on the same pixels.
         mirrored,
         /// The texture has a size of its own: it is stretched over the render area.
         render_area,
     };
 
     /**
-     * @brief Where draw_composited() puts a texture (R43): the part drawn, the rectangle it
+     * @brief Where draw_composited() puts a texture: the part drawn, the rectangle it
      *        lands on, and its flip and turn about the pivot.
      */
     struct composite_placement {
@@ -171,7 +168,7 @@ namespace neutrino::detail {
     [[nodiscard]] fpoint target_point(const composite_placement& p, fpoint texel) noexcept;
 
     /**
-     * @brief Draws @p t into the bound target with @p s, inside @p space (R43).
+     * @brief Draws @p t into the bound target with @p s, inside @p space.
      *
      * @c source is in render units for a texture that mirrors the target, in its own pixels
      * otherwise; unset, all of it, or, stretched onto a @c destination, the render area of a
@@ -179,7 +176,7 @@ namespace neutrino::detail {
      * unset, where @p where says: its @c source part, or all of it, in place. It is then flipped, scaled and rotated
      * about the pivot, measured from that rectangle — from the render area for a texture that
      * mirrors the target drawn whole — and moved by the offset, with
-     * apply_style_modulation(). With effects (painter.md §2.19), a grid is laid over that
+     * apply_style_modulation(). With effects, a grid is laid over that
      * part — over the render area for a texture that mirrors the target drawn whole, as far
      * as the texture holds it — where
      * those settings put its points, in render units, run through the effects and drawn as

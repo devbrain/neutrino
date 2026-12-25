@@ -51,7 +51,7 @@ void field_lines_effect::init_palette() {
                 255,
                 static_cast<uint8_t>(120 + t * 135));
         }
-        // 241..255: Charge markers (+ / - cores)
+        // 241..255: White (the charges' center sparks)
         for (int i = 241; i <= 255; ++i) {
             m_canvas.set_rgb(static_cast<uint8_t>(i), 255, 255, 255);
         }

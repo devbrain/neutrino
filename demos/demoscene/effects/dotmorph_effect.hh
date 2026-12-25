@@ -18,7 +18,7 @@ namespace demoscene {
  * Demonstrates:
  * - 3D vertices smoothly morphing between multiple parametric topological manifolds
  *   (Sphere, Torus, Cube, Double Helix, Trefoil Knot).
- * - Smooth Hermite / cosine interpolation: P_i(t) = lerp(A_i, B_i, smoothstep(alpha)).
+ * - Smooth cosine interpolation: P_i(t) = lerp(A_i, B_i, (1 - cos(pi·alpha)) / 2).
  * - 3D quaternion rotation via euler::quaternion<float> with hoisted rotation matrix.
  * - Perspective depth projection and depth-cued phosphor glow.
  */

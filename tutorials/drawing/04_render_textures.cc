@@ -3,7 +3,7 @@
 //
 // A target texture is a picture the GPU draws into. You make it once with compose(), then
 // draw it with draw_texture() as often as you like: anywhere, scaled, turned and tinted.
-// This program uses two, one for each job a texture does that a layer (part 6) does not:
+// This program uses two, one for each job a texture does that a layer (tutorial 06) does not:
 //
 // 1. A picture used many times. One drone is drawn once into a 32x32 texture, in white and
 //    greys, so a tint colours it. Every frame draws that texture six times, each copy turned
@@ -21,7 +21,7 @@
 //
 // The sky, the hills and the ground are drawn every frame, straight onto the screen. A
 // backdrop that fills the screen is a layer's job: an on-demand layer keeps it between
-// frames and says when to draw it again (part 6).
+// frames and says when to draw it again (tutorial 06).
 //
 // Controls: arrows or WASD move the ship, Space makes new land, Escape goes back to the cards.
 //

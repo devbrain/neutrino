@@ -14,7 +14,7 @@
 #include <neutrino/fs/directory_source.hh>
 
 namespace neutrino::detail {
-    /// A folder of the host's file system (fs.md §3.2).
+    /// A folder of the host's file system.
     class disk_source final : public directory_source {
         public:
             /// The folder @p root, made absolute. Nothing is read until list().

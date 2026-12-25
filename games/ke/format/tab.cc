@@ -32,4 +32,4 @@ namespace rs {
 
         return true;
     }
-} // namespace ke
+} // namespace rs

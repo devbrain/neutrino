@@ -8,9 +8,10 @@
  * @file physics.hh
  * @brief Public physics surface: geometry shapes/queries and the collision world.
  *
- * Only the two client entry points are listed. The broadphase building blocks (grid, AABB tree,
- * sorted array) and collide/world_internal.hh are implementation details that world.hh pulls in
- * itself; they are not supported entry points for game code.
+ * Only the two client entry points are listed. The broadphase building blocks (grid, AABB tree)
+ * and collide/world_internal.hh are implementation details that world.hh pulls in itself; the
+ * sorted array is a stand-alone container the world does not use. None of them are supported
+ * entry points for game code.
  */
 
 #include <neutrino/physics/geometry/shapes.hh>  // gathers all geometry headers (overlap, sweep, clip, ...)

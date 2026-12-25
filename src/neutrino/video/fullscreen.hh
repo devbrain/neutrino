@@ -20,7 +20,7 @@ namespace neutrino::detail {
     using fullscreen_event = custom_event <fullscreen_events>;
 
     /**
-     * @brief The state behind the deferred toggle_fullscreen() (P3.11, "Deferred fullscreen").
+     * @brief The state behind the deferred toggle_fullscreen().
      *
      * A toggle flips the state the window is in, or is being switched to: the state last sent
      * to SDL, or a switch made by something else (the window manager, the system), which is

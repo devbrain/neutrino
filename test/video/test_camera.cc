@@ -1,9 +1,9 @@
 //
 // Created by igor on 19/12/2026.
 //
-// The camera (painter.md §2.20, RM2 step 5): a draw at a world_pos goes through the scene's
-// camera onto the layer drawn; one at a point or a render_pos does not. A world_pos draw is a
-// render_pos draw at the projected point, its scale multiplied by the zoom.
+// The camera: a draw at a world_pos goes through the scene's camera onto the layer drawn; one at
+// a point or a render_pos does not. A world_pos draw is a render_pos draw at the projected
+// point, its scale multiplied by the zoom.
 
 #include <doctest/doctest.h>
 

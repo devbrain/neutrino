@@ -13,7 +13,7 @@ namespace demoscene {
  *
  * Demonstrates:
  * - 2.5D optical refraction simulation via hemispherical displacement fields.
- * - Displacement calculation: z = √(R² - x² - y²); offset = (R - z) / 2.
+ * - Displacement calculation: z = √(R² - x² - y²); offset = 0.45 · (R - z).
  * - Interactive lens positioning and automated harmonic bouncing.
  */
 class lens_effect final : public effect_base {
@@ -51,7 +51,7 @@ private:
     static constexpr int diameter = radius * 2;
 
     vga_canvas m_canvas;
-    std::vector<int8_t> m_displacement_map; // (diameter x diameter)
+    std::vector<int8_t> m_displacement_map; // diameter x diameter (Δx, Δy) pairs
     std::vector<uint8_t> m_background;      // (320 x 200)
 
     float m_lens_x = 160.0f;

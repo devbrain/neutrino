@@ -4,9 +4,8 @@
 
 #pragma once
 
-// Text layout queries (font_plan.md P1, FM1 item 5): measure, wrap, fit, caret position and
-// hit test, one code path for every font kind. Nothing here touches pixels; draw_text (FM3)
-// draws the same layout.
+// Text layout queries: measure, wrap, fit, caret position and hit test, one code path for
+// every font kind. Nothing here touches pixels; draw_text draws the same layout.
 //
 // Text is UTF-8; malformed bytes show the default glyph. Indices are byte offsets into the
 // text. Coordinates are pixels from the top-left of the text block (the top of the first
@@ -40,7 +39,7 @@ namespace neutrino {
         neutrino::color color{255, 255, 255, 255};
         /// Each line within the wrap width, or within the widest line when not wrapping.
         text_align align = text_align::left;
-        /// Multiplies every metric; keep it whole for pixel fonts (T3). Must be > 0.
+        /// Multiplies every metric; keep it whole for pixel fonts. Must be > 0.
         float scale = 1.0f;
         /// Extra pixels between neighbouring characters, on top of the font's letter spacing.
         int letter_spacing = 0;

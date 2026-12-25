@@ -17,7 +17,7 @@ namespace demoscene {
  * @brief Reconstruction of Bas van Gaalen's 3D Rotating Checkerboard (3DCHKBRD.PAS).
  *
  * Demonstrates:
- * - 3D parametric surface mesh (36 vertices, 25 quads, alternating checked tiles).
+ * - 3D parametric surface mesh (49 vertices, 36 quads, alternating checked tiles).
  * - Multi-axis quaternion rotation eliminating gimbal lock (euler::quaternion<float>).
  * - Dynamic undulating surface wave displacement: z(u, v, t) = A·sin(ku·u + t)·cos(kv·v + t).
  * - Depth sorting (Painter's Algorithm) and Lambertian diffuse lighting with face normals.
@@ -76,7 +76,7 @@ private:
     float m_time = 0.0f;
 
     int m_wave_mode = 1;     // 0 = Flat Rigid Plane, 1 = Undulating Ripple Wave, 2 = Hyperbolic Twist
-    int m_color_theme = 0;   // 0 = Classic B&W / Amber, 1 = Cyberpunk Cyan/Magenta, 2 = Emerald & Gold
+    int m_color_theme = 0;   // 0 = Classic Ivory / Slate, 1 = Cyberpunk Cyan/Magenta, 2 = Emerald & Gold
 };
 
 } // namespace demoscene

@@ -15,8 +15,8 @@
  * @brief The application's window, while it runs: fullscreen, size, title and icon.
  *
  * application_config sets the fullscreen state, the size and the title at startup; these
- * change them later, and set the icon. The window itself is the engine's (render_model.md R1,
- * RM12): a game reaches it only through these calls.
+ * change them later, and set the icon. The window itself is the engine's: a game reaches it
+ * only through these calls.
  *
  * Each call needs a running application, from ready() until teardown() (ENFORCE), and the
  * main thread, except toggle_fullscreen(), which any thread may call. A change the window

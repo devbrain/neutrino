@@ -21,7 +21,7 @@ namespace neutrino::detail {
 
     struct shelf_layout {
         std::vector <dim> pages; // trimmed size of each page
-        std::vector <shelf_placement> placements; // placements[i] = sizes[i]
+        std::vector <shelf_placement> placements; // placements[i] = where entries[i] goes
     };
 
     template<typename T>
@@ -52,7 +52,8 @@ namespace neutrino::detail {
         shelf_layout rc;
         rc.placements.resize(entries.size());
 
-        // 1. Validate. If any cell is wider or taller than M, throw, naming the entry. An empty bank gives an atlas with no pages.
+        // 1. Validate. If any cell is wider or taller than max_page, throw, naming the entry. An
+        // empty bank gives an atlas with no pages.
         std::vector <placeable> placeables;
         int widest = 0;
         std::int64_t area = 0;

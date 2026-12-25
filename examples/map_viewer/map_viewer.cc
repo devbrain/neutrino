@@ -39,10 +39,10 @@ namespace {
         return fs::path{NEUTRINO_MAP_VIEWER_ASSET_DIR} / "island" / "island.tmx";
     }
 
-    // The TMX loader keeps external image sources as raw relative paths (with empty
-    // bytes); build_bundle then decodes them via load_image() relative to the current
-    // directory. Rewrite each to an absolute path against the map's directory so the
-    // viewer runs from anywhere.
+    // The TMX loader keeps external image sources as raw relative paths; build_bundle
+    // then decodes them via load_image() relative to the current directory. Rewrite
+    // each to an absolute path against the map's directory so the viewer runs from
+    // anywhere.
     void absolutize_image_paths(world& w, const fs::path& base) {
         auto fix = [&](world_image& img) {
             // Only a disk-backed image carries a rewritable path; memory/surface images
@@ -138,7 +138,7 @@ namespace {
 
             void on_resize(dim render) override {
                 // The render coordinate space changed (resize / fullscreen / HiDPI):
-                // cache it so viewport() no longer polls the renderer every frame.
+                // cache it so viewport() does not poll the renderer every frame.
                 m_view = render;
             }
 
@@ -160,7 +160,7 @@ namespace {
 
             [[nodiscard]] rect viewport() const {
                 // Kept current by on_resize (fired on scene entry and on every render-
-                // space change), so this no longer polls the renderer each frame.
+                // space change), so this does not poll the renderer each frame.
                 return rect{0, 0, m_view.width, m_view.height};
             }
 

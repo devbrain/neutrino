@@ -7,7 +7,7 @@
 /**
  * @file transition.hh
  * @brief One scene changing into another: the window's last frame drawn over the new scene
- *        until the transition ends (painter.md §2.19, render_model.md R61).
+ *        until the transition ends.
  *
  * A transition is given to a stack call (scene_stack.hh):
  * @code
@@ -32,7 +32,7 @@
  * the stack as it is at the change: of several changes in one event pump, a later one shows
  * the stack the earlier ones left. A reset of the renderer that loses the old picture ends
  * the transition at the next fixed step, and draw() is not called meanwhile. A transition
- * that throws ends the application (R57).
+ * that throws ends the application.
  */
 
 #include <concepts>

@@ -101,7 +101,7 @@ TEST_CASE("vfs core functionality") {
     std::string text_patched(data_patched.begin(), data_patched.end());
     CHECK(text_patched == "Overridden animdefs content!");
 
-    // Unmount patch directory -> original from nhp restored
+    // Unmount patch directory -> original from the base directory restored
     CHECK(fs.unmount(""));
     auto data_restored = fs.read("data/animdefs.txt");
     CHECK(data_restored.size() == 15614);

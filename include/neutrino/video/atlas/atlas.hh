@@ -6,8 +6,8 @@
 
 /**
  * @file atlas.hh
- * @brief @ref atlas: a CPU atlas uploaded to the GPU, owned as a @ref font or a @ref texture is
- *        (sprite_layer_plan.md S1), and the queries on its pictures.
+ * @brief @ref atlas: a CPU atlas uploaded to the GPU, owned as a @ref font or a @ref texture is,
+ *        and the queries on its pictures.
  */
 
 #include <cstddef>
@@ -47,8 +47,8 @@ namespace neutrino {
     };
 
     /**
-     * @brief Makes an atlas again after a render device reset (painter.md §3.9): the same pages,
-     *        with every picture where it was. Its atlas id does not matter.
+     * @brief Makes an atlas again after a render device reset: the same pages, with every
+     *        picture where it was. Its atlas id does not matter.
      *
      * Typically the code that built the atlas, run again: @c [] { return build_atlas(load_bank()); }.
      */

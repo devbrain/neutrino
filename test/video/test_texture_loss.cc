@@ -1,10 +1,10 @@
 //
-// RM6 (painter.md §3.9, R54): after a render reset every texture is made again behind the same
-// object and refilled by what its owner gave -- a fixed texture by its producer, a target or
-// streaming texture by its restorer, an atlas by its producer -- or, under
-// texture_loss_policy::cpu_images, from the CPU copy the engine kept. What cannot be refilled, a
-// lost device, and any reset under texture_loss_policy::abend end the application: the event
-// handler throws, naming what was lost and where it was made.
+// After a render reset every texture is made again behind the same object and refilled by what
+// its owner gave -- a fixed texture by its producer, a target or streaming texture by its
+// restorer, an atlas by its producer -- or, under texture_loss_policy::cpu_images, from the CPU
+// copy the engine kept. What cannot be refilled, a lost device, and any reset under
+// texture_loss_policy::abend end the application: the event handler throws, naming what was
+// lost and where it was made.
 //
 // The dummy renderer loses nothing, so the tests check that each texture was made again (a new
 // SDL texture behind the same object) and that its pixels came from its source.
@@ -397,7 +397,7 @@ TEST_SUITE("neutrino::video texture loss") {
 
     TEST_CASE("a restorer draws with a painter state of its own, the defaults, a scene current or not") {
         // An application handles a reset outside every scene, and a painter call needs one
-        // current (R48): each restorer runs with a painter state of its own (painter.md §3.9).
+        // current: each restorer runs with a painter state of its own.
         // It starts from the defaults, and what it sets stays with it: neither the next
         // restorer nor the scene current around the reset sees it.
         test::test_application app("restorer painter state");

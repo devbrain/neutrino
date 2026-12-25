@@ -153,7 +153,7 @@ namespace {
                 m_player_vy += gravity * dt_sec;
                 m_player_y += m_player_vy * dt_sec;
 
-                // Simple ground collision check (Step 4 introduces the real physics engine)
+                // Simple ground collision check
                 if (m_player_y >= ground_y) {
                     m_player_y = ground_y;
                     m_player_vy = 0.0f;

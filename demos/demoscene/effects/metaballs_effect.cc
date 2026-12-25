@@ -52,7 +52,7 @@ void metaballs_effect::init_palette() {
         }
         break;
     }
-    case 2: { // Emerald Acid / Toxic Slime: Dark moss -> Radiant lime green -> Toxic yellow
+    case 2: { // Emerald Acid / Toxic Slime: Dark moss -> Radiant lime green -> Blinding white
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.6f) {

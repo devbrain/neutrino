@@ -162,6 +162,6 @@ namespace {
 
 } // namespace
 
-// NEUTRINO_MAIN macro expands to the platform entry point (e.g. main / WinMain / SDL_main)
-// and handles initializing the application instance.
+// NEUTRINO_MAIN defines SDL's application callbacks for one tutorial_app instance; SDL's main
+// header, included by <neutrino/entry_point.hh>, makes them the platform entry point.
 NEUTRINO_MAIN(tutorial_app)

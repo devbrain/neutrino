@@ -44,7 +44,7 @@ void bobs_effect::on_enter() {
 }
 
 void bobs_effect::stamp_bob(int center_x, int center_y) {
-    // 16x16 circular kernel with soft additive falloff
+    // 17x17 circular kernel (radius 8) with soft additive falloff
     constexpr int radius = 8;
     for (int dy = -radius; dy <= radius; ++dy) {
         const int py = center_y + dy;

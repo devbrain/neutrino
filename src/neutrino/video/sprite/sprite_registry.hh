@@ -32,7 +32,7 @@ namespace neutrino {
         std::vector <sim_duration> ends;
     };
 
-    /// The sprites of the application (sprite_layer_plan.md S6), by id.
+    /// The sprites of the application, by id.
     class sprite_registry {
         public:
             [[nodiscard]] sprite_id add(registered_sprite&& s);

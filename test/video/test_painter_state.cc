@@ -516,7 +516,7 @@ TEST_SUITE("neutrino::painter_state per scene") {
         auto t = texture::create(dim{4, 4}, texture_access::target);
         REQUIRE(t.has_value());
         constexpr color half_blue{0, 0, 255, 128};
-        set_draw_color(half_blue);                 // blend none: written as it is
+        set_draw_color(half_blue);                 // blended onto transparent: read back as it is
         t->compose([] {
             REQUIRE(get_renderer().set_draw_color(colors::red));
             REQUIRE(get_renderer().set_draw_blend_mode(sdlpp::blend_mode::blend));

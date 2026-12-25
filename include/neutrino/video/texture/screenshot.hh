@@ -3,7 +3,7 @@
 //
 
 /// @file screenshot.hh
-/// @brief What the window shows, as an image (render_model.md R46).
+/// @brief What the window shows, as an image.
 
 #pragma once
 

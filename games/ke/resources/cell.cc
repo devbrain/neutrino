@@ -1,7 +1,7 @@
 //
-// Compile-time verification against docs/bonuses.md and tab.md §5 (brick types).
+// Compile-time verification of the bonus and brick-type decode traced in ke.exe.
 // ke_cell::decode is constexpr, so these static_asserts are the test
-// suite for this module (the standalone `ke` target has no doctest harness).
+// suite for this module.
 //
 
 #include <ke/resources/cell.hh>

@@ -5,7 +5,7 @@
 #pragma once
 
 // The layout behind text_layout.hh, over a loaded_font so it runs without an application.
-// draw_text / render_text (FM3) consume the same text_layout.
+// draw_text / render_text consume the same text_layout.
 
 #include <cstddef>
 #include <optional>

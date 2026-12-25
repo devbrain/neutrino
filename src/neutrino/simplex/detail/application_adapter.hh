@@ -20,7 +20,7 @@ namespace neutrino::simplex {
         // engine's frame hook (application_internals) calls run_update() with the frame's
         // elapsed time and input. create_initial_scene() installs a simplex_scene, whose render
         // presents the canvas. ready() makes that scene and runs on_create as it, so the painter
-        // state the user sets there is the scene's, and lasts into its updates (R48).
+        // state the user sets there is the scene's, and lasts into its updates.
         class NEUTRINO_EXPORT application_adapter : public neutrino::application {
             public:
                 application_adapter(simplex::application* owner, int width_px, int height_px,

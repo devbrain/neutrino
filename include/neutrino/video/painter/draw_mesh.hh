@@ -7,8 +7,7 @@
 /**
  * @file draw_mesh.hh
  * @brief A picture or a texture drawn through a grid whose corners effects move, recolour or
- *        point elsewhere: a waving flag, a card turning in 3-D, a lens (painter.md §2.18,
- *        render_model.md R60).
+ *        point elsewhere: a waving flag, a card turning in 3-D, a lens.
  *
  * draw_mesh() lays a grid over a rectangle, calls the effects in order with the whole grid and
  * draws its cells with draw_geometry(); with no effects it draws one copy, as draw_texture()
@@ -41,7 +40,7 @@ namespace neutrino {
 
     /// @brief How many cells a mesh has across (@ref cols) and down (@ref rows). The default,
     ///        9 × 9, is the fewest with which a 128-pixel picture, turned in 3-D any way, strays
-    ///        under half a pixel from its true projection (painter.md §2.18).
+    ///        under half a pixel from its true projection.
     struct grid_size {
         int cols{9};
         int rows{9};

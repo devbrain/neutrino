@@ -76,7 +76,7 @@ namespace neutrino {
             draw_line_thick(a, b, w, painter().draw_color);
         }
 
-        // A wide line with round ends (painter.md §2.17), in the scene's line style.
+        // A wide line with round ends, in the scene's line style.
         void draw_line_thick(render_pos a, render_pos b, float w, const sdlpp::color& c) {
             drawing::draw_thick_line(a, b, round_stroke(w), c);
         }
@@ -114,7 +114,7 @@ namespace neutrino {
         }
 
         // Thicker than a pixel, the shaft and the two sides of the head are wide lines with round
-        // ends, as draw_line_thick draws (painter.md §2.17); one pixel thick, sdlpp's lines.
+        // ends, as draw_line_thick draws; one pixel thick, sdlpp's lines.
         void draw_arrow(render_pos from, render_pos to, float head_size, float head_angle, float thickness,
                         const sdlpp::color& c) {
             if (thickness > 1.0f) {

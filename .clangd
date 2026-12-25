@@ -4,14 +4,13 @@
 CompileFlags:
   CompilationDatabase: cmake-build-debug/
   Add:
-    # doctest uses the GCC/Clang `__COUNTER__` builtin to mint a
-    # unique identifier per TEST_CASE (doctest/doctest.h:421). If
-    # clangd's indexer doesn't define `__COUNTER__`, doctest's
-    # `#else` branch leaves DOCTEST_ANONYMOUS undefined and every
-    # TEST_CASE in the file expands to an unknown-identifier error
-    # — that's the "test files are all red" symptom. CLion's bundled
-    # clangd hits this; clang's native builtin still wins at real
-    # compile time, so this fallback only affects indexing.
+    # doctest names each TEST_CASE's hidden function after
+    # DOCTEST_COUNTER: `__COUNTER__` where the compiler has it,
+    # `__LINE__` otherwise (doctest/doctest.h). This gives clangd's
+    # indexer a `__COUNTER__` too; the compiler's builtin still wins at
+    # real compile time, so it only affects indexing. Older doctest
+    # releases left DOCTEST_ANONYMOUS undefined without `__COUNTER__`,
+    # and every TEST_CASE showed as an error in CLion's bundled clangd.
     - "-D__COUNTER__=__LINE__"
 
 Diagnostics:

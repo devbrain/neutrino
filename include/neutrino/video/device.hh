@@ -50,8 +50,8 @@ namespace neutrino {
     ///        span of draws; 0 new failures means everything was submitted.
     [[nodiscard]] NEUTRINO_EXPORT std::uint64_t draw_failure_count() noexcept;
 
-    /// @brief Destroy every texture the texture allocator has pooled for reuse (painter.md §2.14);
-    ///        the render targets in use are untouched. Main thread only. ENFORCE: the application
+    /// @brief Destroy every texture the texture allocator has pooled for reuse; the render
+    ///        targets in use are untouched. Main thread only. ENFORCE: the application
     ///        is ready.
     NEUTRINO_EXPORT void trim_texture_pool();
 

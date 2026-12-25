@@ -68,10 +68,8 @@ namespace {
                    enemy.pos.y + r.y + r.h - 2 - inset);
     }
 
-    // Ball responses. All four take and return a world_velocity: these are RATES, and none of
-    // them can now be handed where a position belongs (nor a position handed in). The centre
-    // read-back that used to live here as shape_center() is gone -- world::position_of does it,
-    // for every shape, and returns a world_pos rather than an anonymous float pair.
+    // Ball responses. All three take and return a world_velocity: these are RATES, and none of
+    // them can now be handed where a position belongs (nor a position handed in).
 
     // Reflect velocity v about surface normal n:  v - 2(v.n)n.
     neutrino::world_velocity reflect(neutrino::world_velocity v, const neutrino::physics::vec& n) {
@@ -148,7 +146,7 @@ void game_mechanics::spawn_ball(model& m, neutrino::world_pos pos, neutrino::wor
     //
     // Same-step bounce is correct in the engine and would remove the ball's visible one-frame rest
     // against a surface, but KE cannot consume it yet: handle_balls drains the event buffer AFTER
-    // run() returns and reconstructs the contact from get_shape(m_balls[bi]) -- both to place the
+    // run() returns and reconstructs the contact from position_of(m_balls[bi]) -- both to place the
     // spark effect and to derive the paddle-english x. Under `bounce` the shape has already
     // travelled the post-impact remainder, so that read yields the REBOUND position rather than the
     // impact position: sparks land off the contact and english is computed from the wrong offset,
@@ -228,7 +226,7 @@ void game_mechanics::handle_paddle(model& m) {
     // only reaches between the pillars) simply stops AT the pillar, its effective velocity reading
     // ~0. That fabricated into-wall velocity WAS the intermittent paddle-freeze; it can no longer be
     // expressed. The collider keeps its load-time size (fixed until a power-up resizes it); the
-    // resolved position is read back in run_step after the world steps.
+    // resolved position is read back in tick() after the world steps.
     const paddle_info& p = m.get_paddle();
     const auto cx = static_cast <float>(p.target_x); // target_x is the desired paddle centre
     const auto cy = static_cast <float>(p.y) + static_cast <float>(p.h) * 0.5f;
@@ -320,7 +318,7 @@ void game_mechanics::handle_balls(model& m, const neutrino::physics::world_event
             } else {
                 // Multi-hit brick survived: drop one durability tier -- the tile id (and so
                 // the KE_BRICK block index b.frame) subtracts 0x10, showing the damaged
-                // graphic (tab.md §5). Guarded so a low tier can't underflow the frame.
+                // graphic. Guarded so a low tier can't underflow the frame.
                 if (b.frame >= 0x10) {
                     b.frame -= 0x10;
                 }
@@ -455,7 +453,7 @@ void game_mechanics::apply_bonus(model& m, rs::bonus b, int mag) {
             sfx.play(rs::ke_sfx::bonus_jao);
             break;
         default:
-            // Mapping is known; these mechanics still need implementation (docs/bonuses.md).
+            // Mapping is known; these mechanics still need implementation.
             LOG_DEBUG("Bonus effect not implemented:", b);
             break;
     }

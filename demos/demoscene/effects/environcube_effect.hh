@@ -20,7 +20,7 @@ namespace demoscene {
  * Demonstrates:
  * - Spherical environment reflection mapping: R = 2(N·V)N - V; (u, v) = R_{x,y}/2 + 0.5.
  * - Multi-axis quaternion 3D rotation via euler::quaternion<float>.
- * - Perspective texture-mapped triangle rasterization across 3D polyhedra.
+ * - Affine texture-mapped triangle rasterization across 3D polyhedra.
  * - Procedural chrome studio environment maps (Liquid Chrome, Sunset Horizon, Cyber Neon).
  */
 class environcube_effect final : public effect_base {

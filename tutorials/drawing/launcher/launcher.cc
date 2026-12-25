@@ -1,5 +1,5 @@
 //
-// The tutorials' launcher: a card for each tutorial, drawn with the UI (render_model.md R59).
+// The tutorials' launcher: a card for each tutorial, drawn with the UI.
 //
 // The cards are one window over the whole screen, the cards themselves in a group that
 // scrolls between the heading and the keys. Each card is a custom widget drawn on its canvas

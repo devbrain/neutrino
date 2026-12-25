@@ -13,9 +13,9 @@
 #include <neutrino/application.hh>
 #include <neutrino/entry_point.hh>
 // =========================================================================
-// The Application: tutorial_app
+// The Application: luxor_app
 // =========================================================================
-// Logical design resolution for our platformer.
+// Logical design resolution for the game.
 // Operating in 800x600 coordinates decoupled from physical monitor resolution.
 constexpr int logical_width = 800;
 constexpr int logical_height = 600;

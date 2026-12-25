@@ -13,7 +13,7 @@
 
 namespace neutrino::detail {
     /**
-     * @brief A transition's old picture (painter.md §2.19), on the window's pixel grid.
+     * @brief A transition's old picture, on the window's pixel grid.
      *
      * It holds the window pixels whose centres are in the render area, as @c taken maps it:
      * copied from the window and drawn back in whole pixels, so it lands where it was on
@@ -52,7 +52,7 @@ namespace neutrino::detail {
     void fill_whole_pixels(const render_rect& r, const color& c);
 
     /**
-     * @brief A transition while it runs (painter.md §2.19): the transition, its old picture
+     * @brief A transition while it runs: the transition, its old picture
      *        and the scene it holds.
      *
      * The scene manager makes one at a change given a transition, and drops it when the
@@ -75,7 +75,7 @@ namespace neutrino::detail {
             [[nodiscard]] bool lost() const;
             /**
              * @brief The transition's draw(), into the target bound now, which shows the
-             *        scene's picture: its canvas, or the target it draws straight into (R44).
+             *        scene's picture: its canvas, or the target it draws straight into.
              *        The old picture covers the render area of that target. The painter state
              *        is the caller's to set; what draw() throws passes through. ENFORCE: not
              *        lost().

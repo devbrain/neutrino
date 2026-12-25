@@ -17,7 +17,7 @@ namespace demoscene {
  * - 4 canonical demoscene procedural UV coordinate transformations:
  *   1. Dual Symmetric Planes: Flying between infinite parallel floor and ceiling planes (u = x/|y|, v = 1/|y|).
  *   2. Logarithmic Swirl Tunnel: Polar spiral vortex with harmonic twisting.
- *   3. Concentric Harmonic Waves: Radial ripple wave mapping (v = r + r·sin(4r)).
+ *   3. Concentric Harmonic Waves: Radial ripple wave mapping (v = r + r·sin(10r - 4t)).
  *   4. TV CRT Barrel Warp: Non-linear magnetic tube pincushion curvature and edge vignette.
  * - Distance fog attenuation and texture repeat wrapping.
  */

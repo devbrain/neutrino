@@ -1,5 +1,5 @@
 //
-// Tests for neutrino's line_style and its internal mapping to sdlpp's (video/line_style_sdl.hh).
+// Tests for neutrino's line_style and its internal mapping to sdlpp's (video/sdl/line_style_sdl.hh).
 //
 #include <doctest/doctest.h>
 

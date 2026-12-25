@@ -18,16 +18,16 @@
 namespace neutrino {
     /**
      * @brief What every draw call reads: the draw colour, the blend mode, the line style, the
-     *        clip and the camera (painter.md §2.4).
+     *        clip and the camera.
      *
-     * Each scene owns one, with its own saves (R48): the painter calls act on the scene the
+     * Each scene owns one, with its own saves: the painter calls act on the scene the
      * scene manager is calling into — its on_enter / on_exit, updates, events, render(), its
      * compositor, pause, resume and resize. A new scene starts from the defaults, and what it
      * sets stays until it changes it, so a colour set in one scene never reaches another.
      * push_state() saves it and pop_state() restores it, so a helper that wraps its changes in
      * scoped_state() cannot leave them for its caller. Each call into a scene must pop every
      * push it makes: one that ends with a push left fails, after the push is undone. Pushing a
-     * layer does not touch it: a layer is where draws go, the state how (R39). The clip
+     * layer does not touch it: a layer is where draws go, the state how. The clip
      * belongs to the painter, not to a target: it applies to whichever target is bound.
      */
     struct NEUTRINO_EXPORT painter_state {
@@ -36,27 +36,27 @@ namespace neutrino {
         color draw_color{};
         /// @brief How every draw, textures included, combines with the target
         ///        (set_draw_blend_mode()). A texture keeps no blend of its own: the form SDL uses
-        ///        follows from its alpha_mode (painter.md §2.8, R49). Default: @c blend.
+        ///        follows from its alpha_mode. Default: @c blend.
         blend_mode blend{blend_mode::blend};
         /// @brief How draw_line() draws: solid, dashed or dotted (set_line_style()). Default:
         ///        solid.
         line_style line{};
         /// @brief Nothing outside it is drawn. Unset: no clip.
         std::optional <rect> clip{};
-        /// @brief What draws at a world_pos go through (set_camera(), painter.md §2.20). Unset:
+        /// @brief What draws at a world_pos go through (set_camera()). Unset:
         ///        none, and a draw at a world_pos fails.
         std::optional <neutrino::camera> camera{};
     };
 
-    // The painter state functions (painter.md §2.4). They act on the current scene's state;
+    // The painter state functions. They act on the current scene's state;
     // main thread only, like drawing. Each fails ENFORCE with no scene current: in ready(),
-    // teardown(), a scene's constructor (R48).
+    // teardown(), a scene's constructor.
     //
     // The state is the painter's own: set_draw_color(), set_draw_blend_mode() and
     // set_line_style() change it, and each draw call sets the SDL state it uses from it, so
     // state set straight on the renderer through native() does not reach neutrino's draws.
     // The clip is applied to whichever target is bound, after a layer push or a
-    // texture::bind() too (R39).
+    // texture::bind() too.
 
     /// @brief Set the current scene's draw colour, used by its subsequent colourless draw
     ///        calls.
@@ -65,7 +65,7 @@ namespace neutrino {
     [[nodiscard]] NEUTRINO_EXPORT color get_draw_color();
 
     /// @brief Set the blend mode applied to the current scene's subsequent draws, textures
-    ///        included (R49; defaults to @c blend). A value outside the enum is counted as a
+    ///        included (defaults to @c blend). A value outside the enum is counted as a
     ///        draw failure and leaves the mode as it was.
     NEUTRINO_EXPORT void set_draw_blend_mode(blend_mode mode = blend_mode::blend);
     /// @brief Read the current scene's draw blend mode.
@@ -80,8 +80,8 @@ namespace neutrino {
     /// @brief Read the current scene's line style.
     [[nodiscard]] NEUTRINO_EXPORT line_style get_line_style();
 
-    /// @brief Set the camera the current scene's subsequent draws at a world_pos go through
-    ///        (painter.md §2.20). Read it back with get_painter_state(); push_state() saves it,
+    /// @brief Set the camera the current scene's subsequent draws at a world_pos go through.
+    ///        Read it back with get_painter_state(); push_state() saves it,
     ///        and pushing a state without one unsets it.
     /// @throws when @p c's zoom is not finite and positive, or its target or rest is not
     ///         finite.

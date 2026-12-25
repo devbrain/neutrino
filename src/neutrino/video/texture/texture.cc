@@ -51,7 +51,7 @@ namespace neutrino {
         }
 
         // Engine defaults for every texture: nearest-filtered (pixel art stays crisp). No blend:
-        // every draw sets the painter's on its source (R49).
+        // every draw sets the painter's on its source.
         void apply_defaults(sdlpp::texture& tex) {
             (void) tex.set_scale_mode(sdlpp::scale_mode::nearest);
         }

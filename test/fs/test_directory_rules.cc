@@ -1,5 +1,5 @@
 //
-// The directory's own rules (fs.md §4.2-§4.5): the same-name rule and its warning, sorted
+// The directory's own rules: the same-name rule and its warning, sorted
 // listings, paths cleaned in requests and in listed names, the folders the layer makes, listing
 // once and caching, and handles outliving their parents. Mostly on memory trees; disk folders where
 // only a disk can hold the name.

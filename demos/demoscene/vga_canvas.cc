@@ -65,7 +65,7 @@ void vga_canvas::clear(uint8_t color_index) noexcept {
 
 void vga_canvas::ensure_texture() {
     if (!m_texture) {
-        // Streaming, RGBA8888, nearest-filtered (the neutrino::texture defaults).
+        // Streaming; RGBA8888 and nearest filtering are the neutrino::texture defaults.
         m_texture = neutrino::texture::create(neutrino::dim{width, height}, neutrino::texture_access::streaming);
     }
 }

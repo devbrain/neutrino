@@ -22,7 +22,7 @@ namespace neutrino::detail {
     class ui_state;
 
     /**
-     * @brief The UIs one scene declared (render_model.md R59), in declaration order, and what
+     * @brief The UIs one scene declared, in declaration order, and what
      *        the scene manager does with them each frame.
      *
      * A UI declared later is above the ones before it: its layer is declared later. Events

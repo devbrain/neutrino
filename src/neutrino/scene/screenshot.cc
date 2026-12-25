@@ -35,7 +35,7 @@ namespace neutrino {
                 "screenshot() while a texture is bound: call it with the window as the target");
 
         // The window's size and its mapping of render space: the scenes land on the same
-        // pixels as on the screen (R42).
+        // pixels as on the screen.
         const detail::target_geometry window = detail::bound_target_geometry();
         auto shot = texture::create(window.size, texture_access::target);
         ENFORCE(shot.has_value(), "screenshot(): a texture of the window's size could not be made");

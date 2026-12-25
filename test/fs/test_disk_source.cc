@@ -1,8 +1,9 @@
 //
-// The disk source (fs.md §3.1, §3.2): one folder of the host's file system by exact names, on a
+// The disk source: one folder of the host's file system by exact names, on a
 // fresh temporary folder. Its methods are reached through directory_source, as the layer does.
 // Then directory::open() on such folders: warlords' test_assets_directory.cc, its temporary-folder
-// cases unchanged in meaning (path_of is gone, F3; match_files is match()).
+// cases unchanged in meaning (path_of is gone: a file is read as a stream, never by an OS path;
+// match_files is match()).
 //
 
 #include <doctest/doctest.h>

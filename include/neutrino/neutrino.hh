@@ -15,6 +15,8 @@
  *     be included by exactly one translation unit; pulling it in here would produce duplicate
  *     symbols in any game with more than one source file.
  *   - <neutrino/simplex/...> -- the simplified application layer; opt in explicitly.
+ *   - <neutrino/ui/...> -- the UI, which a build may leave out (NEUTRINO_NEUTRINO_ENABLE_UI); opt in
+ *     explicitly.
  *   - <neutrino/detail/...> and other internals -- not part of the public surface.
  */
 

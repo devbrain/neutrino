@@ -19,7 +19,7 @@
 
 namespace neutrino::detail {
     /**
-     * @brief The UI's fonts (render_model.md R59): one Nuklear font per font and the params that
+     * @brief The UI's fonts: one Nuklear font per font and the params that
      *        change its widths, made the first time it is asked for, kept until the application
      *        ends (application_scoped).
      *
@@ -50,7 +50,7 @@ namespace neutrino::detail {
              *
              * Nuklear is C: an exception must not pass through it, so a measure that throws is
              * kept, and the width is 0. Called when control is back from Nuklear (after a UI's
-             * build), so the failure ends the application in order (R57).
+             * build), so the failure ends the application in order.
              */
             void rethrow_failure();
 

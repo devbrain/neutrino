@@ -1,7 +1,9 @@
 //
 // DIG audio-bank decoder (magic "DIG*") -- a musac codec for Krypton Egg's digitised SFX.
-// See ~/proj/ke_dump/docs/dig.md for the format. This lives in KE (not in musac) because
-// DIG is a KE-specific format; it plugs into musac by subclassing musac::decoder.
+// A bank is a 20-byte header (the magic, a little-endian sample count, reserved bytes), a table
+// of 20-byte sample descriptors (PCM offset and size, rate, flags, two name offsets), then the
+// PCM and the names they point at. This lives in KE (not in musac) because DIG is a
+// KE-specific format; it plugs into musac by subclassing musac::decoder.
 //
 
 #pragma once

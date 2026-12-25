@@ -6,8 +6,8 @@
 
 /**
  * @file sprite.hh
- * @brief @ref sprite: images and their timing, owned as a @ref font or an @ref atlas is
- *        (sprite_layer_plan.md S6–S9), and the queries on it.
+ * @brief @ref sprite: images and their timing, owned as a @ref font or an @ref atlas is, and
+ *        the queries on it.
  */
 
 #include <cstddef>

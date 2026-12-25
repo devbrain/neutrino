@@ -1,5 +1,5 @@
 //
-// See dig.hh and ~/proj/ke_dump/docs/dig.md.
+// See dig.hh.
 //
 
 #include <ke/format/dig.hh>

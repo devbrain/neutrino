@@ -27,13 +27,13 @@ namespace neutrino {
     /// Input runs from the top down through scene_flags::passes_input scenes. Rendering walks
     /// down to the nearest scene with scene_flags::hides_below, updating to the nearest one with
     /// scene_flags::pauses_below. After every change of the stack or the slot, a scene gets
-    /// on_pause when it stops being updated and on_resume when it starts again (R29).
+    /// on_pause when it stops being updated and on_resume when it starts again.
     /// An optional pinned scene sits above the stack: push, pop and replace act below it, and
     /// otherwise it is the topmost scene (kept as the last element of the stack).
-    /// A change given a transition (painter.md §2.19) holds the new scene while it runs: no
+    /// A change given a transition holds the new scene while it runs: no
     /// fixed_update and no input until it ends; it draws over that scene's picture.
-    /// A call into a scene that throws leaves the manager: the application ends (R57).
-    /// A scene's UIs (R59) are offered each event before the scene, take their share of its
+    /// A call into a scene that throws leaves the manager: the application ends.
+    /// A scene's UIs are offered each event before the scene, take their share of its
     /// input snapshot, are built before the scenes draw and drawn after the scene's render().
     class scenes_manager {
         public:
@@ -41,7 +41,7 @@ namespace neutrino {
             ~scenes_manager();
 
             /// @brief Push a new scene on top; the scenes it stops updating get on_pause, before
-            /// its on_enter. With a transition @p t, if not empty (ENFORCE: not moved from).
+            /// its on_enter. With a transition @p t, if not empty.
             static void push_scene(std::unique_ptr <base_scene>&& scene, transition t = {});
             /// @brief Pop the topmost scene; the scenes updated again get on_resume, after its
             /// on_exit. With a transition @p t, if not empty.
@@ -72,12 +72,12 @@ namespace neutrino {
             ///        reaching, loses what was kept for it.
             void keep_edges(const input_snapshot& in);
             /// @brief Clears the target bound now to black, unless covers_target(), and draws
-            ///        the visible scenes into it, bottom to top (painter.md §3.2); a running
+            ///        the visible scenes into it, bottom to top; a running
             ///        transition over the scene it holds.
             void render();
             /// @brief True when this frame's render() will cover the whole target with an
             ///        opaque copy — the bottom visible scene's canvas, drawn with @c none in
-            ///        place — and so does not clear it first (R44). render() clears the target
+            ///        place — and so does not clear it first. render() clears the target
             ///        itself otherwise, and late if that canvas ends the frame with nothing to
             ///        show.
             [[nodiscard]] bool covers_target() const;
@@ -108,14 +108,14 @@ namespace neutrino {
             static void release_actions();
 
             /// The global actions pressed in @p live fire, once per frame, before the fixed
-            /// steps: each takes the press it fires on from the scenes' snapshot (P3.11). No scene
+            /// steps: each takes the press it fires on from the scenes' snapshot. No scene
             /// is current while they run. While a UI the input reaches has a text field with the
-            /// keyboard, they do not fire on the keys it uses (R59). Returns @p live without the
+            /// keyboard, they do not fire on the keys it uses. Returns @p live without the
             /// taken edges, or nothing if none fired (the scenes then get @p live itself).
             [[nodiscard]] std::optional <input_snapshot> fire_global_actions(const input_snapshot& live) const;
         private:
             /// What render() does this frame: the bottom visible scene (the topmost with
-            /// hides_below, or the first), whether it draws straight into the target (R44),
+            /// hides_below, or the first), whether it draws straight into the target,
             /// and whether its canvas's copy covers the target.
             struct frame_plan {
                 std::size_t bottom{0};
@@ -135,7 +135,7 @@ namespace neutrino {
             /// holds: then it may be the stack's size, and no scene gets input.
             [[nodiscard]] std::size_t input_floor() const;
 
-            // The scenes' UIs (R59). Without the UI subsystem no scene has any, and these do
+            // The scenes' UIs. Without the UI subsystem no scene has any, and these do
             // what a scene without UIs needs.
 
             /// Offers @p ev to @p scene's UIs, with the scene's painter state current; true if
@@ -167,14 +167,14 @@ namespace neutrino {
             void update_text_input();
             /// The topmost UI the input reaches whose text field has the keyboard; null if none.
             [[nodiscard]] const detail::ui_state* typing_ui() const;
-            /// The blend @p scene's picture is copied with: from its flags alone (R45).
+            /// The blend @p scene's picture is copied with: from its flags alone.
             [[nodiscard]] static blend_mode scene_blend(const base_scene* scene);
             /// One change of the stack or the slot. If @p leaves, the scene at @p at leaves; if
             /// @p entering, it enters at @p at -- as the pinned scene if @p pins. In order: the
-            /// flags of the stack as it will be are read (a changed one fails, R55, with nothing
+            /// flags of the stack as it will be are read (a changed one fails, with nothing
             /// changed); the leaving scene is taken out and exits; the scenes below the topmost
             /// one with pauses_below are not updated, and each whose state changes is told
-            /// (R29), on_pause from the top down, then on_resume from the bottom up; the
+            /// on_pause from the top down, then on_resume from the bottom up; the
             /// entering scene goes in and enters, and gets on_pause right after if it entered
             /// paused. @p held, if not null, is the scene a transition holds after the change:
             /// paused, whatever the flags say.
@@ -189,7 +189,7 @@ namespace neutrino {
             /// Fire on_resize on the top stack scene (below the pinned one) with the live
             /// render_size().
             void notify_top_resized();
-            // ---- transitions (painter.md §2.19) ----------------------------------------------
+            // ---- transitions ----------------------------------------------------------------
 
             /// Before a change of the scenes push, pop and replace act on, given @p t: if
             /// @p keeps_a_scene, takes the old picture with the running transition drawn;

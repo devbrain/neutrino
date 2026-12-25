@@ -31,7 +31,7 @@ namespace neutrino {
             /// bytes (load_image, font::create, load_palette). The position is then the end.
             [[nodiscard]] std::vector <std::uint8_t> read_all();
 
-            // For sources (§3.1):
+            // For sources:
             /// Bytes in memory, shared, not copied.
             [[nodiscard]] static file_stream
             from_bytes(std::shared_ptr <const std::vector <std::uint8_t>> bytes);

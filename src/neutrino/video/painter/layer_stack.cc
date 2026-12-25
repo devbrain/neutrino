@@ -17,7 +17,7 @@
 
 namespace neutrino::detail {
     namespace {
-        // What a layer is cleared to (painter.md §2.8): a mod layer multiplies what is below,
+        // What a layer is cleared to: a mod layer multiplies what is below,
         // so it starts opaque white, which leaves it unchanged; every other layer starts
         // transparent.
         [[nodiscard]] color clear_color_of(const layer_settings& s) noexcept {
@@ -26,7 +26,7 @@ namespace neutrino::detail {
     }
 
     std::uint32_t layer_stack::next_serial() noexcept {
-        // Scenes, and so their painters, may be built on any thread: a loading thread, say.
+        // Scenes, and so their layer stacks, may be built on any thread: a loading thread, say.
         static std::atomic <std::uint32_t> s_counter{0};
         for (;;) {
             const std::uint32_t serial = s_counter.fetch_add(1, std::memory_order_relaxed);
@@ -51,7 +51,7 @@ namespace neutrino::detail {
     layer_id layer_stack::declare(const layer_settings& settings) {
         ENFORCE(!m_combining, "declare_layer inside a compositor");
         if (m_layers.empty()) {
-            // The base layer (R31): the stack's geometry, every frame, default composite
+            // The base layer: the stack's geometry, every frame, default composite
             // settings.
             m_layers.emplace_back(layer_settings{}, texture_handle{}, false);
             m_ids.push_back({m_serial, 0});
@@ -77,7 +77,7 @@ namespace neutrino::detail {
         auto& lr = m_layers[idx];
         const color clear = clear_color_of(lr.settings);
         // A layer without a size of its own mirrors the stack's geometry, or the bound
-        // target's until the stack has one (R42).
+        // target's until the stack has one.
         const target_geometry mirrored = m_geometry.size.empty() ? bound_target_geometry() : m_geometry;
         const bool first = !lr.pushed;
         lr.pushed = true;
@@ -88,7 +88,7 @@ namespace neutrino::detail {
         const dim size = lr.settings.size.value_or(mirrored.size);
         auto binding = bind_pooled(lr.target, {size, clear}, first && lr.settings.redraw == redraw_mode::every_frame,
                                    lr.settings.size ? target_geometry{} : mirrored);
-        // A failed layer has nothing bound: drawing into it does nothing (painter.md §3.6).
+        // A failed layer has nothing bound: drawing into it does nothing.
         std::optional <discard_scope> discard;
         if (!binding) {
             discard.emplace();
@@ -129,7 +129,7 @@ namespace neutrino::detail {
         }
         for (auto& lr : m_layers) {
             // The blend is live: a resize, a reset or clear() refills with the colour of the
-            // blend the layer has now (painter.md §2.8).
+            // blend the layer has now.
             lr.target.set_clear_color(clear_color_of(lr.settings));
         }
         if (resized) {
@@ -236,7 +236,7 @@ namespace neutrino::detail {
         ENFORCE(is_valid(lid), "layer", lid, "is not one of this stack's");
         const layer_settings& settings = m_layers[lid.m_index].settings;
         const pixel_mapping px = pixel_mapping::of_bound_target();
-        // A layer that mirrors the target has the target's pixels (R42); one with a size, that.
+        // A layer that mirrors the target has the target's pixels; one with a size, that.
         const in_place where = settings.size ? in_place::render_area : in_place::mirrored;
         const auto placed = place_composited(settings.size.value_or(px.target.size), settings.style, where, px);
         if (!placed) {
@@ -273,7 +273,7 @@ namespace neutrino::detail {
         if (settings.size) {
             return *settings.size;
         }
-        // The target's render space (R42): during the frame the one the layers mirror; between
+        // The target's render space: during the frame the one the layers mirror; between
         // frames the target bound now, which the next frame mirrors.
         return (m_stack.empty() ? bound_target_geometry() : m_geometry).units();
     }
@@ -324,7 +324,7 @@ namespace neutrino::detail {
             return;
         }
         auto& lr = m_layers[idx];
-        const pixel_space px(bound_mapping()); // the canvas's own pixels (R43)
+        const pixel_space px(bound_mapping()); // the canvas's own pixels
         draw_composited(lr.target.get(), settings,
                         lr.settings.size ? in_place::render_area : in_place::mirrored, px);
     }
@@ -343,7 +343,7 @@ namespace neutrino::detail {
             return std::nullopt;
         }
         auto scope = t->bind();
-        apply_presentation(m_geometry);        // the base layer mirrors the target (R42)
+        apply_presentation(m_geometry);        // the base layer mirrors the target
         return scope;
     }
 

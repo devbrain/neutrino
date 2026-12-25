@@ -64,7 +64,7 @@ void water_effect::init_palette() {
         }
         break;
     }
-    case 1: { // Deep Emerald Lagoon: Dark moss -> Jade turquoise -> Sunlit gold
+    case 1: { // Deep Emerald Lagoon: Dark moss -> Jade turquoise -> Sunlit white
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.65f) {

@@ -8,8 +8,9 @@
 // reached through the grid_test_access friend tap -- the same pattern as the world tests.
 //
 // Covered: storage (set/get/clear/free-list), the physical<->cell mappings, the physical
-// set/get/clear/reset API, the region `query`, and the DDA `raycast` (incl. supercover at
-// exact corners and along grid lines). The cell->shape materialization stays in the world.
+// set/get/clear/reset API, the region `query`, the DDA `raycast` (incl. supercover at
+// exact corners and along grid lines), the moving-shape `swept` band, the `from_tile_size`
+// factory and the `compile_runs` boundary merge. The cell->shape materialization stays in the world.
 //
 #include <doctest/doctest.h>
 

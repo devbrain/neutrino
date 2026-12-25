@@ -1,6 +1,6 @@
 //
-// Tests for the internal layer stack (painter.md §3.4): declare, push and target, so far; a
-// layer whose texture cannot be made discards what is drawn into it (§3.6).
+// Tests for the internal layer stack: declare, push, pop and target, the base layer and the
+// frame hooks; a layer whose texture cannot be made discards what is drawn into it.
 //
 #include <doctest/doctest.h>
 
@@ -276,7 +276,7 @@ TEST_SUITE("neutrino::detail::layer_stack") {
         s.pop();
 
         CHECK(bound() == raw(s.target(s.base_layer())));
-        CHECK(get_painter_state().draw_color == colors::blue);// a layer is where, not how (R39)
+        CHECK(get_painter_state().draw_color == colors::blue);// a layer is where, not how
         CHECK(pixel_is(*s.target(hud), 0, 0, colors::blue));
         s.end_frame();
     }

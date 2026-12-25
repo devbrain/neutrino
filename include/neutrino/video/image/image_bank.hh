@@ -34,8 +34,8 @@ namespace neutrino {
      * picture beyond its pixels and its pivot (a hit box, a flag) belongs in its own tables
      * keyed by id.
      *
-     * **The pivot is where the picture is held when drawn** (sprite_layer_plan.md S3): the
-     * atlas keeps it, and draw_picture() holds the picture by it unless the call gives its own.
+     * **The pivot is where the picture is held when drawn**: the atlas keeps it, and
+     * draw_picture() holds the picture by it unless the call gives its own.
      * Frames of different sizes line up by it. It must be finite: build_atlas() checks.
      *
      * The entry's position (picture @c i of the atlas is entry @c i) is an engine-side index.

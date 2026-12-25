@@ -1,7 +1,7 @@
 //
-// RM10's exit test (painter.md RM10): the console over the real game. ` (a global_action) pins
-// it; its pauses_below freezes the game while the panel slides down; ` again slides it up and
-// unpins it, and the game runs on. Without KE's data folder the test is skipped.
+// The console over the real game. ` (a global_action) pins it; its pauses_below freezes the
+// game while the panel slides down; ` again slides it up and unpins it, and the game runs on.
+// Without KE's data folder the test is skipped.
 //
 #include <doctest/doctest.h>
 

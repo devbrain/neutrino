@@ -20,11 +20,12 @@ namespace neutrino {
     /**
      * @brief Draw an onyx bitmap font into an alpha glyph atlas.
      *
-     * Glyph ids are the font's byte codes, from first to last char; glyph i is byte
-     * first + i. The mapping takes every code point the font's charset encodes to a byte in
-     * the font (cp437's control-byte pictures included). Font properties: baseline = ascent,
-     * line height = pixel height + external leading, space advance = the break char's advance,
-     * default glyph = the default char. Advance = A + B + C (B defaults to the bitmap width).
+     * A glyph's id is the first of the font's codes that shows it; a glyph no code shows is left
+     * out. The mapping takes every code point the font's charset encodes to a code of the font
+     * (cp437's control-byte pictures included), or, for a Unicode font, each code to its glyph.
+     * Font properties: baseline = ascent, line height = pixel height + external leading, space
+     * advance = the break char's advance (the average width without one), default glyph = the
+     * default char's glyph. Advance = A + B + C (B defaults to the bitmap width).
      */
     [[nodiscard]] converted_font convert_bitmap_font(const onyx_font::bitmap_font& font);
 }

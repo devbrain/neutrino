@@ -19,7 +19,7 @@ namespace neutrino {
     NEUTRINO_EXPORT std::ostream& operator << (std::ostream& os, const ui_id& v);
 
     /**
-     * @brief Names one UI of one scene: what `declare_ui` returns (render_model.md R59).
+     * @brief Names one UI of one scene: what `declare_ui` returns.
      *
      * A small value, as layer_id is. It holds the serial of the scene's UIs that declared it and
      * the UI's index, its place in declaration order. Every call checks both, so a UI of another

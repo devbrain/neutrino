@@ -3,7 +3,7 @@
 //
 
 /// @file composition.hh
-/// @brief What a compositor receives, and the default compositor (painter.md §2.9).
+/// @brief What a compositor receives, and the default compositor.
 
 #pragma once
 
@@ -24,7 +24,7 @@ namespace neutrino {
 
     /**
      * @brief A scene's finished layers, handed to its compositor, which draws them onto the
-     *        scene's canvas (painter.md §2.9, R43).
+     *        scene's canvas.
      *
      * Made by the engine for one compositor call, after the scene's render(), with the canvas
      * bound and the default painter state. The free draw functions draw onto the canvas

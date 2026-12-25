@@ -13,7 +13,7 @@
 #include <ke/assets/sprites.hh>
 
 namespace rs {
-    // KE screen + playfield geometry (tab.md §3/§6, mirrored from ke_dump render_level).
+    // KE screen + playfield geometry (mirrored from ke_dump render_level).
     inline constexpr int ke_screen_w = 320;
     inline constexpr int ke_screen_h = 200;
     inline constexpr int ke_cell_w = 16;
@@ -31,12 +31,13 @@ namespace rs {
     inline constexpr std::size_t ke_bord_left = 0;
     inline constexpr std::size_t ke_bord_right = 1;
 
-    // KE_FILL block 6 is the level-entry fill tile (the engine cycles 6..46; the static
-    // background locks to block 6).
+    // KE_FILL block 6 is the level-entry fill tile (the engine cycles 6..46; draw_backdrop
+    // defaults to block 6).
     inline constexpr std::size_t ke_default_fill_block = 6;
 
     // KE_FILL blocks 6..46 are the per-level fill tiles; successive levels step through
-    // them, so each level's background differs (mirrors the original engine cycling 6..46).
+    // them, so each level's background differs (the original engine cycles 6..46 over time,
+    // the same on every level).
     inline constexpr std::size_t ke_fill_block_first = ke_default_fill_block; // 6
     inline constexpr std::size_t ke_fill_block_count = 41; // blocks 6..46
 

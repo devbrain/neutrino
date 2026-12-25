@@ -28,8 +28,8 @@ namespace neutrino {
             return content_hash(std::as_bytes(std::span <const std::uint8_t>(data)));
         }
 
-        // Content identity of a decoded surface: hash the canonical RGBA8888 the packer
-        // uploads (atlas_packer converts every source), so identical raw bytes under a
+        // Content identity of a decoded surface: hash the canonical RGBA8888 the tileset
+        // bundle packs (build_bundle converts every source), so identical raw bytes under a
         // different pixel format or palette -- which render differently -- get distinct
         // keys, and a freed address cannot alias a cold-pool entry.
         content_key hash_surface_identity(const sdlpp::surface& surf) {

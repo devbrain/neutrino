@@ -1,5 +1,5 @@
 //
-// file_stream (fs.md §3.6, §4.7): an std::istream over a file's bytes, in memory (from_bytes) or
+// file_stream: an std::istream over a file's bytes, in memory (from_bytes) or
 // on disk (from_file). The cases that hold for every stream run twice, as the subcases "memory"
 // and "disk"; the disk files live in a fresh temporary folder, removed afterwards.
 //

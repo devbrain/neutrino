@@ -1,8 +1,8 @@
 //
 // Semantic decode of a TAB grid cell (and level). Turns the two raw TAB bytes
-// per cell into the reverse-engineered meaning documented in
-// docs/bonuses.md (attributes) and ~/proj/ke_dump/docs/tab.md (§5 tile id),
-// so gameplay reads intent instead of re-deriving bit math at every call site.
+// per cell (the attribute: the bonus; the tile id: the brick) into their
+// reverse-engineered meaning, so gameplay reads intent instead of re-deriving
+// bit math at every call site.
 //
 
 #pragma once
@@ -21,7 +21,7 @@ namespace rs {
     // neutrino::frame_duration via std::chrono::duration_cast.
     using ke_tick = std::chrono::duration <std::int32_t, std::ratio <1, 70>>;
 
-    // Gameplay class of a brick, decoded from the raw tile id (tab.md §5).
+    // Gameplay class of a brick, decoded from the raw tile id.
     enum class brick_kind : std::uint8_t {
         empty,          // 0x00        -- no brick
         single_hit,     // tier 1      -- destroyed in one hit
@@ -34,7 +34,7 @@ namespace rs {
 
     // Runtime indices into ke.exe's sprite/effect tables, NOT the TAB's 1-based codes.
     // destroy_brick (0x329BA) subtracts one; spawn_bonus (0x2D712) rejects IDs >= 28
-    // BEFORE applying its redundant 0x1F mask. See docs/bonuses.md for the evidence.
+    // BEFORE applying its redundant 0x1F mask.
     enum class bonus : std::uint8_t {
         enlarge_paddle     = 0,  // size += mag, original size index clamped to 0..12
         damage_paddle      = 1,  // consume ONE shield point; kill an unshielded paddle
@@ -69,7 +69,7 @@ namespace rs {
 
     inline constexpr std::size_t bonus_count = 28;
 
-    // The 8 enemy types a level's spawn_seq cycles through (tab.md §7). Each indexes the
+    // The 8 enemy types a level's spawn_seq cycles through. Each indexes the
     // enemy animation table (ke.exe 0x496B8 / KE_NMY.BOB); see enemy_anim.
     enum class enemy : std::uint8_t {
         insectoid = 0,
@@ -90,7 +90,7 @@ namespace rs {
         int          graphic = -1;   // KE_BRICK.BOB block (tile_id - 1); -1 when empty
         int          hits = 0;       // hits to destroy: 1-3 destructible, attr>>2 special, 0 otherwise
         std::uint8_t colour = 0;     // brick colour/family (tile low nibble), preserved across damage
-        bonus        bonus_type = bonus::none; // dropped bonus (docs/bonuses.md); none = no bonus
+        bonus        bonus_type = bonus::none; // dropped bonus; none = no bonus
         // Bonus strength = (attr & 3) + 1, range 1-4. Scales the effect: paddle grow/shrink
         // steps, extra lives, ball-speed delta, etc. (some, e.g. extra_ball, ignore it).
         // Meaningful only with a real bonus -- 0 when drops_bonus is false.
@@ -102,7 +102,7 @@ namespace rs {
             return kind == brick_kind::empty;
         }
 
-        // Decode one raw (tile id, attribute) pair. See tab.md §4/§5.
+        // Decode one raw (tile id, attribute) pair.
         [[nodiscard]] static constexpr ke_cell decode(std::uint8_t tile_id, std::uint8_t attribute) noexcept {
             ke_cell c;
             c.tile_id = tile_id;
@@ -161,15 +161,15 @@ namespace rs {
         }
     };
 
-    // A decoded level: the semantic brick grid plus the spawn schedule (tab.md
-    // §2/§7). Mirrors tab_level's 18x16 row-major layout.
+    // A decoded level: the semantic brick grid plus the spawn schedule.
+    // Mirrors tab_level's 18x16 row-major layout.
     struct ke_level {
         static constexpr int cols = tab_level::cols; // 18
         static constexpr int rows = tab_level::rows; // 16
 
         std::array <ke_cell, static_cast <std::size_t>(cols) * rows> cells{};
-        ke_tick spawn_period{0};              // enemy spawn countdown reload (§7)
-        std::array <enemy, 8> spawn_seq{}; // enemy type cycle (tab.md §7); see enemy_anim
+        ke_tick spawn_period{0};              // enemy spawn countdown reload
+        std::array <enemy, 8> spawn_seq{}; // enemy type cycle; see enemy_anim
 
         [[nodiscard]] constexpr const ke_cell& at(int x, int y) const {
             return cells[static_cast <std::size_t>(y) * cols + x];

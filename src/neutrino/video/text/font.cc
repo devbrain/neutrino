@@ -63,7 +63,7 @@ namespace neutrino {
             }
         }
 
-        // What a font's glyph atlas is made again from after a device reset (painter.md §3.9):
+        // What a font's glyph atlas is made again from after a device reset:
         // the RGBA8888 copies of its pages the font keeps for render_text, each converted back to
         // its page's format. That round trip is exact for a direct-colour page; an indexed page
         // cannot come back from its copy (the indices and the palette are gone), so it is kept as

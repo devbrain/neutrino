@@ -16,7 +16,7 @@
 
 namespace neutrino {
     /**
-     * @brief A scale factor per axis (render_model.md R43). One @c float scales both axes:
+     * @brief A scale factor per axis. One @c float scales both axes:
      *        `settings.scale = 2.0f`.
      */
     struct NEUTRINO_EXPORT layer_scale {
@@ -38,26 +38,25 @@ namespace neutrino {
     };
 
     /**
-     * @brief How a finished layer is drawn when its scene's layers are combined: its style
-     *        (painter.md §2.7, R45).
+     * @brief How a finished layer is drawn when its scene's layers are combined: its style.
      *
      * Given at declaration as layer_settings::style, changed through base_scene::style_of(id).
      * It is live: change it at any time, and the compositor reads it when it runs, after
      * `render()`. Animating it frame by frame is how a layer fades, shakes or turns; nothing
      * is redrawn into the layer. A scene itself has no style: its picture is copied as it is,
-     * with the blend its flags give. The flat settings place the layer as one quad (R43): flipped,
+     * with the blend its flags give. The flat settings place the layer as one quad: flipped,
      * then scaled and rotated about the pivot, then moved by the offset. Mesh effects then bend
-     * it (painter.md §2.19, R61): with @ref effects, a grid is laid where the flat settings put
-     * the layer, the effects run on it in order, and the layer is drawn through it.
+     * it: with @ref effects, a grid is laid where the flat settings put the layer, the effects
+     * run on it in order, and the layer is drawn through it.
      *
      * Positions and sizes are in render units: offset, pivot, destination, and source unless
      * the layer has a size of its own, when source is in its own pixels. Offset, pivot and
-     * destination are floats (docs/coordinates.md §4): a layer is placed, moved and animated
-     * by fractions of a unit, which the presentation's scale can make whole pixels.
+     * destination are floats: a layer is placed, moved and animated by fractions of a unit,
+     * which the presentation's scale can make whole pixels.
      */
     struct NEUTRINO_EXPORT layer_style {
         /// @brief How the layer combines with what is below; the painter uses the premultiplied
-        ///        form of @c blend and @c add (painter.md §2.8).
+        ///        form of @c blend and @c add.
         blend_mode blend{blend_mode::blend};
         /// @brief 0 (invisible) to 1. Scales colour as well as alpha.
         float      opacity{1.0f};
@@ -73,8 +72,7 @@ namespace neutrino {
         /// @brief The centre of @ref scale and @ref rotation_degrees, from the top-left of the
         ///        rectangle the layer is drawn onto. Unset: that rectangle's centre. Finite.
         std::optional <render_delta> pivot{};
-        /// @brief Mirrors the layer horizontally, vertically or both. A diagonal flip is refused
-        ///        (render_model.md R35).
+        /// @brief Mirrors the layer horizontally, vertically or both. A diagonal flip is refused.
         flip_mode  flip{};
         /// @brief Only this part of the layer. In render units for a layer without a size of
         ///        its own, like everything drawn into it; in its own pixels for a layer with one.
@@ -89,9 +87,9 @@ namespace neutrino {
         ///        Finite; one without area draws nothing.
         std::optional <render_rect> destination{};
         /**
-         * @brief Mesh effects (painter.md §2.18), run in order on a grid laid where the flat
-         *        settings put the layer; the layer is then drawn through the grid. None: one
-         *        quad, as before.
+         * @brief Mesh effects, run in order on a grid laid where the flat settings put the
+         *        layer; the layer is then drawn through the grid. None: one quad, as the flat
+         *        settings place it.
          *
          * The grid's corners start where the flat settings put the layer's points: its
          * @ref source part, on its @ref destination or in place, flipped, scaled and turned

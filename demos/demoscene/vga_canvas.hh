@@ -68,7 +68,7 @@ public:
     void cycle_palette(uint8_t start_index, uint8_t count, int step = 1);
 
     /**
-     * @brief Setup default standard 256-color grayscale or rainbow ramp.
+     * @brief Set up the default 256-color grayscale ramp, or the fire ramp (black, red, yellow, white).
      */
     void set_default_grayscale();
     void set_default_fire_palette();
@@ -105,7 +105,7 @@ public:
 
     /**
      * @brief Additive pixel stamp for Shaded Bobs and glowing trails:
-     * buffer[p] = (buffer[p] + delta) mod (max_val + 1)
+     * buffer[p] = (buffer[p] + delta) & max_val, which wraps at max_val + 1 when max_val is 2^n - 1 (as 63 is)
      */
     inline void add_pixel(int x, int y, uint8_t delta, uint8_t max_val = 63) noexcept {
         if (x >= 0 && x < width && y >= 0 && y < height) {

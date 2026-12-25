@@ -210,7 +210,7 @@ void dots_wave_effect::render(const neutrino::rect& viewport) {
         m_canvas.put_pixel(sx, sy, color_idx);
 
         if (pz < 170.0f) {
-            // Near plane magnification: plot 2x2 dot with soft halo
+            // Near plane magnification: two dimmer neighbour pixels as a soft halo
             m_canvas.put_pixel(sx + 1, sy, static_cast<uint8_t>(color_idx * 0.75f));
             m_canvas.put_pixel(sx, sy + 1, static_cast<uint8_t>(color_idx * 0.75f));
         }

@@ -4,9 +4,9 @@
 
 #pragma once
 
-// Uploading and releasing atlases by id, inside the library (sprite_layer_plan.md S1): games
-// hold an atlas, which uploads with register_atlas() and releases itself; fonts and the old
-// sprite layer keep their atlases by id.
+// Uploading and releasing atlases by id, inside the library: games hold an atlas, which
+// uploads with register_atlas() and releases itself; fonts and the old sprite layer keep
+// their atlases by id.
 
 #include <source_location>
 

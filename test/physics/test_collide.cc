@@ -1,10 +1,11 @@
 //
 // Unit tests for neutrino::physics — pure world-space collision math.
 //
-// Covers the full public surface of <neutrino/physics/geometry/shapes.hh>: containment,
-// static overlap tests, the slab AABB/segment sweep, closest-point / squared-
+// Covers the aabb / circle / segment queries of <neutrino/physics/geometry/shapes.hh>
+// (triangles and enclose have their own test files): containment,
+// static overlap tests and MTVs, the slab AABB/segment sweep, closest-point / squared-
 // distance queries, circle/segment and segment/segment intersection, and the
-// three continuous-collision-detection (CCD) overloads. Also pins the edge
+// continuous-collision-detection (CCD) overloads. Also pins the edge
 // cases surfaced in review: no NaN for zero-duration sweeps that start
 // overlapped, point-on-segment for degenerate segments, numerically stable
 // point-to-segment distance, scale-consistent degeneracy thresholds, tangent
@@ -13,7 +14,7 @@
 // Query categories under test:
 //   intersects(A, B)              -> bool       static overlap
 //   intersect_param(shape, seg)   -> line_hit   raw geometry (segment parameters)
-//   swept_intersection(A,av,B,bv,t) -> swept_hit  CCD (absolute seconds)
+//   swept_intersection(A,av,B,bv,t) -> swept_hit  CCD (times in [0, t])
 //
 
 #include <doctest/doctest.h>
@@ -62,8 +63,8 @@ namespace constexpr_checks {
     static_assert(intersect_param(box, seg).has_value());
     static_assert(closest_point(vec{-1.0f, 1.0f}, box).x() == 0.0f);
 
-    // Newly constexpr now that euler's expression evaluation is constexpr:
-    // point/segment distance + closest point, and the aabb/aabb sweep.
+    // constexpr because euler's expression evaluation is: point/segment distance + closest point,
+    // and the aabb/aabb sweep.
     constexpr segment hseg{{0.0f, 0.0f}, {10.0f, 0.0f}};
     static_assert(closest_parameter(vec{5.0f, 5.0f}, hseg) == 0.5f);
     static_assert(closest_point(vec{5.0f, 5.0f}, hseg).x() == 5.0f);
@@ -72,7 +73,7 @@ namespace constexpr_checks {
                                      aabb{{5.0f, 0.0f}, {7.0f, 2.0f}}, vec{0.0f, 0.0f}, 1.0f)
                       ->entry_time == 0.3f);
 
-    // New static-overlap matrix entries (all constexpr):
+    // The segment entries of the static-overlap matrix (all constexpr):
     static_assert(contains(hseg, vec{5.0f, 0.0f}));
     static_assert(intersects(hseg, aabb{{4.0f, -1.0f}, {6.0f, 1.0f}}));
     static_assert(intersects(box, hseg));

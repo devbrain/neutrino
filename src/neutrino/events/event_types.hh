@@ -33,7 +33,7 @@ namespace neutrino {
      *   - category() is the SDL type, to recognise the events in handle_event(); the invalid
      *     value until init().
      *
-     * Engine-internal: games do not post engine events (P3.11, "Engine events").
+     * Engine-internal: games do not post engine events.
      */
     template<command_like Code>
     class custom_event {

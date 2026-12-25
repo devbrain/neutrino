@@ -1,9 +1,8 @@
 //
-// Sprite instances (sprite_layer_plan.md S10–S14, painter.md RM2 step 3): a sprite playing,
-// advanced by the game. Leftover time carried over many ticks; several frames in one advance;
-// loop against once, where a loop never finishes; the flags; a start past the end; switching by
-// assignment; copies; a still; the time kept in the cycle; draw_sprite of an instance; and the
-// loud failures: a dead sprite, a time out of bounds.
+// Sprite instances: a sprite playing, advanced by the game. Leftover time carried over many
+// ticks; several frames in one advance; loop against once, where a loop never finishes; the flags;
+// a start past the end; switching by assignment; copies; a still; the time kept in the cycle;
+// draw_sprite of an instance; and the loud failures: a dead sprite, a time out of bounds.
 //
 // Durations are whole binary fractions of a second, so every boundary lies exactly where the sums
 // put it; the 70 Hz case uses a tick that is no binary fraction on purpose.

@@ -278,7 +278,7 @@ namespace neutrino {
         }
 
         // Seam-free tiling: build the destination from two rounded world corners of the
-        // tile's pixel AABB (bottom-left anchor + tileset offset, D1). to_screen rounds
+        // tile's pixel AABB (bottom-left anchor + tileset offset). to_screen rounds
         // each corner, so a shared world edge maps to one screen pixel and adjacent
         // tiles/objects meet exactly -- no 1px gap under fractional zoom.
         const tile_drawable d = ts->drawable(local);

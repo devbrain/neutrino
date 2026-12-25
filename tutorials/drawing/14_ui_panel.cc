@@ -1,7 +1,7 @@
 //
 // Neutrino Drawing Tutorial 14: A UI Panel
 //
-// A scrolling world map with a Windows 3.1-style side panel (render_model.md R59). The panel
+// A scrolling world map with a Windows 3.1-style side panel. The panel
 // is a UI the scene declares as it declares layers, laid out in units of two render pixels:
 // 1. The map     -- 64 x 48 tiles drawn onto a layer of the world's size when it starts and when
 //                   a mark is added; its style's source picks the part in view. A click on the

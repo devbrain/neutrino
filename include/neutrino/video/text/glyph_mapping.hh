@@ -16,7 +16,7 @@ namespace neutrino {
     }
 
     /**
-     * @brief Maps Unicode code points to glyph ids (font_plan.md F3, FM2).
+     * @brief Maps Unicode code points to glyph ids.
      *
      * Holds sorted, non-overlapping half-open ranges [begin, end) of code points; the code
      * point @c begin + k maps to glyph @c first_glyph + k. Many code points may map to one

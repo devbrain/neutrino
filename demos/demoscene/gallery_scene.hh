@@ -14,7 +14,7 @@ namespace demoscene {
  * @brief Master coordinator scene for the Neutrino Demoscene Gallery.
  *
  * Responsibilities:
- * - Hosts and switches between all demoscene effects (Wormhole, Voxel, Rotate3D, Bobs, Plasma, Stars, Lens).
+ * - Hosts and switches between all demoscene effects.
  * - Dispatches input and fixed updates to the active effect.
  * - Renders the educational retro HUD (formula, 1994 DOS notes, interactive controls) using embedded BIOS font.
  */

@@ -189,15 +189,15 @@ namespace neutrino {
             /// @brief Raw SDL event hook, called after input/gamepad bookkeeping and
             /// render-space resize delivery. Default: dispatch scene transitions and
             /// events to the scene stack. A scene that throws there (in handle_event(), or in
-            /// a scene change applied here) ends the application (R57): the exception is
+            /// a scene change applied here) ends the application: the exception is
             /// logged and leaves through the entry point. Override to replace scene
             /// dispatch; explicitly call application::event(e) to retain it.
             /// Ignored scene-transition requests are reclaimed at shutdown. Exceptions
             /// from overrides propagate to the application entry point.
             virtual void event(const neutrino::event& e);
             /// @brief Render-space size change, deduplicated by the final event wrapper.
-            /// Default: notify the active scene. A scene that throws in on_resize() ends the
-            /// application (R57): logged, then it leaves through the entry point. Override
+            /// Default: notify the active scene and the pinned scene. A scene that throws in
+            /// on_resize() ends the application: logged, then it leaves through the entry point. Override
             /// to replace that delivery; call the base implementation to retain it.
             /// Scene activation delivers its initial size separately. A custom application
             /// can query render_size() in ready() for its initial size. Exceptions from
@@ -217,7 +217,7 @@ namespace neutrino {
             /// ready(); the scene is pushed synchronously, so the stack is
             /// populated before the first frame. Required: every application has
             /// a scene. Returning nullptr fails startup, and so does a throwing
-            /// on_enter: a scene that throws ends the application (R57).
+            /// on_enter: a scene that throws ends the application.
             virtual std::unique_ptr <base_scene> create_initial_scene() = 0;
         private:
             // SDL application plumbing (overrides of the private base), configured through
@@ -238,10 +238,10 @@ namespace neutrino {
             /// hook (application_internals), then the fixed-step scheduler: up to
             /// fixed_step_config::max_substeps ticks, input edges on the first only; a frame that
             /// runs none keeps its edges for the next tick that runs. A scene
-            /// exception is logged and ends the application (R57). Quits when the stack is empty.
+            /// exception is logged and ends the application. Quits when the stack is empty.
             void update_scene(float dt, const input_snapshot& input);
             /// @brief Render the scene stack. A scene exception is logged and ends the
-            /// application (R57).
+            /// application.
             void render_scene();
         private:
             struct impl;

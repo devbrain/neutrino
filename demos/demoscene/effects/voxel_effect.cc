@@ -24,7 +24,7 @@ void voxel_effect::generate_heightmap() {
             val += 0.125f * (std::cos(fx * 6.283f * 4.0f) * std::sin(fy * 6.283f * 4.0f));
             val += 0.065f * (std::sin((fx + fy) * 6.283f * 8.0f));
 
-            // Normalize from [-0.94, 0.94] to [10, 240]
+            // Normalize from [-0.94, 0.94] to about [27, 233]
             const float normalized = (val + 1.0f) * 0.5f;
             m_heightmap[static_cast<size_t>(y * map_size + x)] = static_cast<uint8_t>(
                 std::clamp(normalized * 220.0f + 20.0f, 10.0f, 250.0f)
@@ -40,8 +40,8 @@ void voxel_effect::on_enter() {
     // 0 = black
     // 1..40 = Sky gradient (dark blue to twilight haze)
     // 41..120 = Deep valley river blue / lowlands green
-    // 121..190 = Rocky mountain hills (terracotta / canyon brown)
-    // 191..255 = Mountain peaks / snow
+    // 121..200 = Rocky mountain hills (terracotta / canyon brown)
+    // 201..255 = Mountain peaks / snow
     m_canvas.set_rgb(0, 0, 0, 0);
 
     for (int i = 1; i <= 40; ++i) {

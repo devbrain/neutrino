@@ -150,7 +150,7 @@ void waving_flag_effect::render(const neutrino::rect& viewport) {
         std::memset(raw + y * vga_canvas::width, bg, vga_canvas::width);
     }
 
-    // 2. Draw vertical flagpole on left (x = 36..39)
+    // 2. Draw vertical flagpole on left (x = 37..39)
     constexpr int pole_x = 38;
     for (int y = 18; y < 192; ++y) {
         raw[y * vga_canvas::width + pole_x - 1] = 110; // Dark chrome
@@ -175,7 +175,7 @@ void waving_flag_effect::render(const neutrino::rect& viewport) {
         const float u = p.base_x / (static_cast<float>(flag_cols) * 2.8f);
         const float v = (p.base_y + 60.0f) / 120.0f;
 
-        // Wave amplitude scales with distance from pole: u^0.75 (clamped at pole)
+        // Wave amplitude scales with distance from pole: u^0.75 (zero at the pole)
         const float flutter = std::pow(u, 0.75f) * m_wave_amp;
 
         // Traveling compound wave physics
@@ -207,7 +207,7 @@ void waving_flag_effect::render(const neutrino::rect& viewport) {
 
             raw[sy * vga_canvas::width + sx] = final_c;
 
-            // Draw 2x2 particle for foreground nodes
+            // Draw 2x1 particle for foreground nodes
             if (u > 0.4f && crest_derivative > 0.5f && sx + 1 < vga_canvas::width) {
                 raw[sy * vga_canvas::width + sx + 1] = final_c;
             }

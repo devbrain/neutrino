@@ -216,7 +216,7 @@ void rototunnel_effect::render(const neutrino::rect& viewport) {
 
             uint8_t col = tex[(iv << 8) | iu];
 
-            // Exponential depth fog towards center
+            // Linear depth fog towards center
             const float fog = std::clamp((r - 6.0f) / 55.0f, 0.0f, 1.0f);
             col = static_cast<uint8_t>(static_cast<float>(col) * fog);
 

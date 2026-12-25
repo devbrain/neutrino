@@ -1,7 +1,7 @@
 //
 // Created by igor on 20/12/2026.
 //
-// The world_pos forms of the shape and text calls (painter.md §2.20): through the current
+// The world_pos forms of the shape and text calls: through the current
 // scene's camera, every length scaled by its zoom like a picture, widths at least one render
 // pixel, text at its own pixel size.
 //

@@ -63,13 +63,13 @@ namespace neutrino {
         std::vector <glyph_properties> glyph_props;
         /// Code point -> glyph index (glyph i = picture i).
         glyph_mapping lookup;
-        /// glyph_props[i].advance in 26.6, what layout adds up (P9).
+        /// glyph_props[i].advance in 26.6, what layout adds up.
         std::vector <detail::fixed26_6> advances;
         /// Index of the glyph whose id is font_props.default_glyph, when the font has it.
         std::optional <std::size_t> default_index;
         /// The glyph pictures in system memory (render_text).
         std::shared_ptr <glyph_pixels> pixels;
-        /// The scalable face, shared by every size drawn from it (font::at_size, font_plan.md P7);
+        /// The scalable face, shared by every size drawn from it (font::at_size);
         /// null for bitmap fonts and fonts built from a glyph atlas.
         std::shared_ptr <const scalable_face> face;
     };

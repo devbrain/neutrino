@@ -12,7 +12,7 @@ namespace demoscene {
  *
  * Demonstrates:
  * - 2D wave superposition combining Cartesian and circular trigonometric fields.
- * - Genuine 1990s hardware palette cycling: rotating 256 colors without recomputing pixels.
+ * - Genuine 1990s hardware palette cycling: rotating palette entries 1..255 in the DAC registers.
  * - euler::radian phase animation.
  */
 class plasma_effect final : public effect_base {

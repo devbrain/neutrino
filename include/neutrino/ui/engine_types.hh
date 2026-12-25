@@ -6,7 +6,7 @@
 
 /**
  * @file engine_types.hh
- * @brief The engine's types in lib_nuklearpp's calls (render_model.md R59): fonts, images and
+ * @brief The engine's types in lib_nuklearpp's calls: fonts, images and
  *        handles through lib_nuklearpp's conversion concepts, and the coordinates that are no
  *        UI coordinates kept out of its geometry concepts.
  *
@@ -50,7 +50,7 @@
 #include <neutrino/video/text/text_layout.hh>
 
 namespace nkx {
-    // World and window space are no UI coordinates (R59).
+    // World and window space are no UI coordinates.
     template<>
     inline constexpr bool disable_geometry<neutrino::world_pos> = true;
     template<>
@@ -64,7 +64,7 @@ namespace nkx {
 namespace neutrino {
     /**
      * @brief A font with the params that change how wide its text is: what the UI measures
-     *        and draws its text with (R59).
+     *        and draws its text with.
      *
      * `ui_font{m_title_font, {.scale = 2}}`; a @ref font or a `font_id` converts to one with the
      * default params, so each goes wherever lib_nuklearpp takes a font. A temporary font does
@@ -116,14 +116,14 @@ namespace neutrino {
      * An application-wide table gives each address a small id the first time it is used, and
      * the same id every time after; the image carries that id, the picture's size and the
      * whole picture as its region. The address stays good while its atlas is registered, also
-     * across a device reset (RM6), so an image kept in a style or theme stays valid.
+     * across a device reset, so an image kept in a style or theme stays valid.
      * @throws (ENFORCE) for an atlas that is not registered or a picture it does not have.
      */
     [[nodiscard]] NEUTRINO_EXPORT struct nk_image to_nk_image(const atlas_address& picture);
 
     /**
      * @brief Layer @p layer of the scene whose UI is being built, as an image, drawn as the
-     *        layer is when the UI's frame is drawn (R59): a minimap kept on an on-demand layer.
+     *        layer is when the UI's frame is drawn: a minimap kept on an on-demand layer.
      *
      * Its size is the layer's: its own, or the target's for a layer that mirrors it. A layer
      * with nothing to show draws nothing.

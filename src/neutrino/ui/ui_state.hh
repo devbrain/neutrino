@@ -33,7 +33,7 @@ namespace neutrino::detail {
     class scene_uis;
 
     /**
-     * @brief One UI of a scene (render_model.md R59): its Nuklear context and toolkit, its views,
+     * @brief One UI of a scene: its Nuklear context and toolkit, its views,
      *        its share of the input and its frame, drawn on its layer.
      *
      * The engine runs a frame in four steps: offer() each event between frames; mask() the
@@ -90,7 +90,7 @@ namespace neutrino::detail {
 
             /**
              * @brief Clears from @p in the keys pressed now that the text field with the
-             *        keyboard uses, for the global actions (R59); nothing while none has it.
+             *        keyboard uses, for the global actions; nothing while none has it.
              *
              * Its text keys (no Ctrl, Alt or GUI held; Shift may be), its editing keys
              * (Backspace, Delete, Enter, Tab, Esc, the arrows, Home, End, Page Up and Down,
@@ -196,7 +196,7 @@ namespace neutrino::detail {
             bool m_shown{false};                  ///< drawn in the last frame
             std::optional <std::chrono::steady_clock::time_point> m_last_build;
 
-            // Input (R59): where each press went, the mouse, the claims of the last frame.
+            // Input: where each press went, the mouse, the claims of the last frame.
             nkx::sdlpp::key_state m_nk_keys;      ///< the keys given to Nuklear
             std::array <owner, 6> m_buttons{};    ///< by sdlpp mouse button (1..5)
             std::bitset <input_snapshot::max_scancodes> m_keys;         ///< pressed onto the UI, held

@@ -6,8 +6,8 @@
 
 /**
  * @file sprite_instance.hh
- * @brief @ref sprite_instance: a sprite playing, advanced by the game (sprite_layer_plan.md
- *        S10–S14), and @ref sprite_event, what an advance did.
+ * @brief @ref sprite_instance: a sprite playing, advanced by the game, and @ref sprite_event,
+ *        what an advance did.
  */
 
 #include <cstddef>

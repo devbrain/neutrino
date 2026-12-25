@@ -1,7 +1,7 @@
 //
 // Tests for neutrino's blend_mode and alpha_mode, and their internal mapping to SDL's
-// (video/blend_mode_sdl.hh): the painter's blend for every draw, in the form the source's
-// alpha mode needs (painter.md §2.8, R49).
+// (video/sdl/blend_mode_sdl.hh): the painter's blend for every draw, in the form the source's
+// alpha mode needs.
 //
 #include <doctest/doctest.h>
 
@@ -99,7 +99,7 @@ TEST_SUITE("neutrino::blend_mode") {
             CAPTURE(static_cast <std::uint32_t>(mode));
             set_draw_blend_mode(mode);
             CHECK(get_draw_blend_mode() == mode);
-            draw_point(0, 0);                         // a draw sets the blend it uses (R48)
+            draw_point(0, 0);                         // a draw sets the blend it uses
             CHECK(get_renderer().get_draw_blend_mode() == straight);   // primitives are straight
         }
     }

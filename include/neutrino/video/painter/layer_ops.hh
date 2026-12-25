@@ -3,7 +3,7 @@
 //
 
 /// @file layer_ops.hh
-/// @brief The layers of the scene being rendered: pushing, popping, clearing (painter.md §2.5).
+/// @brief The layers of the scene being rendered: pushing, popping, clearing.
 
 #pragma once
 
@@ -21,7 +21,7 @@ namespace neutrino {
      * push a layer without holding the scene. The first push of a layer in a frame clears it
      * unless it is redrawn on demand; pushing it again continues drawing on it. Pushes nest,
      * and every push is ended by a pop_layer() before render() returns. The painter state is
-     * not touched (R39): a layer is where draws go, the state how.
+     * not touched: a layer is where draws go, the state how.
      *
      * ENFORCE: a scene is being rendered; it declared layers (base_scene::declare_layer); and
      * @p lid is one of them — a layer of another scene, or layer_id{}, is refused.
@@ -30,7 +30,7 @@ namespace neutrino {
 
     /**
      * @brief Ends the most recent push_layer(): the layer below it is current again, or the
-     *        scene's base layer. The painter state is not touched (R39).
+     *        scene's base layer. The painter state is not touched.
      *
      * ENFORCE: a scene with layers is being rendered; something was pushed — the frame's own
      * push of the base layer does not count; and the bound target is still the layer's, so a
@@ -80,7 +80,7 @@ namespace neutrino {
      * first push anyway. A layer or a canvas whose texture could not be made has nothing to
      * clear. Outside a scene's render(), where draws land too — simplex's on_update — it
      * clears the target bound now, to transparent. ENFORCE: a scene is current, as for any
-     * painter call (R48).
+     * painter call.
      */
     NEUTRINO_EXPORT void clear();
 
@@ -89,9 +89,9 @@ namespace neutrino {
      *        to @p c: every pixel takes @p c, its alpha too.
      *
      * Just a clear: no blending, no tint, no clip, and no layer effect, so a @c mod layer
-     * holds @p c too. A target texture holds it premultiplied, as it holds any colour (R49).
+     * holds @p c too. A target texture holds it premultiplied, as it holds any colour.
      * olcPixelGameEngine's Clear(): in simplex's on_update it clears the canvas. ENFORCE: a
-     * scene is current, as for any painter call (R48).
+     * scene is current, as for any painter call.
      */
     NEUTRINO_EXPORT void clear(const color& c);
 

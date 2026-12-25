@@ -1,5 +1,5 @@
 //
-// The memory source (fs.md §3.1, §3.3): one folder of a tree in memory by exact names. Its
+// The memory source: one folder of a tree in memory by exact names. Its
 // methods are reached through directory_source, as the layer does. Then directory::builder, which
 // makes the trees, through the handle it builds: warlords' test_memory_directory.cc, unchanged in
 // meaning (its match_files case is match()), and the builder's own rules.

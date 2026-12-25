@@ -84,14 +84,14 @@ namespace neutrino::detail {
 
         // An unset grid's cells each way for a layer whose larger side is @p larger render units:
         // the fewest with which it strays under half a render unit, turned any way, as
-        // draw_mesh()'s default does for a 128-unit picture (painter.md §2.19): the error grows
+        // draw_mesh()'s default does for a 128-unit picture: the error grows
         // with the side and falls with the square of the cells.
         [[nodiscard]] int cells_for(double larger) noexcept {
             const double n = std::ceil(9.0 * std::sqrt(larger / 128.0));
             return static_cast <int>(std::clamp(n, 9.0, static_cast <double>(max_cells)));
         }
 
-        // Draws @p t through @p s's effects (painter.md §2.19): a grid over @p grid_part (in
+        // Draws @p t through @p s's effects: a grid over @p grid_part (in
         // the texture's pixels) is laid where @p p puts those points, in render units, run
         // through the effects, and drawn in the target's pixels, clamped. The cells laid past
         // @p held, the pixels the texture holds, are not drawn (keep_laid_within()).
@@ -330,7 +330,7 @@ namespace neutrino::detail {
         composite_placement placed;
         // The part drawn, in the texture's pixels. A texture that mirrors the target takes its
         // source in render units, like everything else drawn into it; one with a size of its
-        // own in its own pixels (R43).
+        // own in its own pixels.
         if (s.source) {
             const rect& r = *s.source;
             placed.source = where == in_place::mirrored

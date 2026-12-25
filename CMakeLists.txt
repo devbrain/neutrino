@@ -38,7 +38,7 @@ neutrino_option(
     NEUTRINO_NEUTRINO_TMX_ENABLE_ZSTD
     "Enable zstd-compressed TMX data support"
     ON)
-# The UI (render_model.md R59): lib_nuklearpp's core and toolkit on a scene's layers, its input
+# The UI: lib_nuklearpp's core and toolkit on a scene's layers, its input
 # routed by the scene manager. OFF, <neutrino/ui/...>, declare_ui() and ui() are absent;
 # base_scene keeps the same layout either way.
 neutrino_option(
@@ -69,9 +69,10 @@ set(BUILD_TESTING OFF)
 # ============================================================================
 # Shared build
 # ============================================================================
-# neutrino's public API exposes SDL (image = sdlpp::surface), sdlpp, musac, onyx_image and
-# onyx_font. Static copies of them inside libneutrino.so would sit next to the program's own
-# copies (two SDLs, two sets of global state), so in a shared build they are shared too.
+# neutrino's public API exposes SDL (image = sdlpp::surface), sdlpp, musac, onyx_image,
+# onyx_font and, with the UI, lib_nuklearpp. Static copies of them inside libneutrino.so would
+# sit next to the program's own copies (two SDLs, two sets of global state), so in a shared
+# build they are shared too.
 # The private dependencies, fetched in src/neutrino/CMakeLists.txt, stay static: built
 # position-independent, linked into the .so and hidden there (--exclude-libs).
 if(NEUTRINO_NEUTRINO_BUILD_SHARED)
@@ -94,7 +95,7 @@ neutrino_fetch_euler()
 # stb single-header libraries. Declared BEFORE onyx_image (which also pulls stb):
 # FetchContent honours the first declaration, so pinning to a fixed commit here
 # makes the stb version reproducible for both neutrino and onyx_image instead of
-# tracking a moving master. neutrino itself no longer uses stb (atlases are packed by
+# tracking a moving master. neutrino itself does not use stb (atlases are packed by
 # its own shelf packer).
 FetchContent_Declare(stb
     GIT_REPOSITORY https://github.com/nothings/stb.git

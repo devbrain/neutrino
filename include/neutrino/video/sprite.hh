@@ -21,14 +21,13 @@
  *
  * - **image_atlas** -- an indexed list of pictures packed into CPU pages (`build_atlas`).
  * - **atlas_id** -- names an atlas; `atlas::create` consumes and uploads it under that id.
- * - **sprite** (@ref sprite_id) -- pictures and their durations, drawn at a frame index
- *   (sprite_layer_plan.md S6–S9).
+ * - **sprite** (@ref sprite_id) -- pictures and their durations, drawn at a frame index.
  * - **sprite_instance** -- a sprite playing: its id and a playhead, drawn at its current
- *   frame (sprite_layer_plan.md S10–S14).
+ *   frame.
  *
  * Actors in a tile world are drawn by the game at a @c world_pos, through the scene's camera
  * (`<neutrino/video/painter/camera.hh>`), after the map; their order is the game's: declared
- * layers, call order and its own sort (painter.md §2.20).
+ * layers, call order and its own sort.
  */
 
 #include <neutrino/video/atlas/atlas.hh>

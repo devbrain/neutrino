@@ -1,8 +1,8 @@
 //
-// Tests for the internal texture allocator, its handles and its slot table (painter.md §3.3).
+// Tests for the internal texture allocator, its handles and its slot table.
 //
 // The allocator cases run inside a test_application: handles reach the allocator the
-// application publishes, so that is the allocator under test. Every case checks the §3.3
+// application publishes, so that is the allocator under test. Most cases check the allocator's
 // invariants after each operation (see `invariants` below).
 //
 #include <doctest/doctest.h>
@@ -89,7 +89,7 @@ namespace {
         color clear;
     };
 
-    // The invariants of painter.md §3.3. check() is given every handle the test still owns;
+    // The allocator's invariants. check() is given every handle the test still owns;
     // it is called after each operation, so the peak per size it records is the true peak.
     class invariants {
         public:
@@ -637,7 +637,7 @@ TEST_SUITE("neutrino::detail::texture_allocator") {
 
     TEST_CASE("low memory trims the pool at the start of the next frame") {
         test::test_application app("allocator low memory");
-        // No scene: a scene's frame would take a canvas texture after the trim (R41), one no
+        // No scene: a scene's frame would take a canvas texture after the trim, one no
         // handle here watches.
         service_locator::instance().get_scenes_manager().finish();
         auto& a = require_texture_allocator();

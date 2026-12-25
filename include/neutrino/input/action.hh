@@ -102,7 +102,7 @@ namespace neutrino {
      *        rebinding screen shows, `action left{"Move left", key::left, key::a};`.
      *
      * The bindings act as one virtual button (see check() in binding.hh). Default-constructed,
-     * an action is empty and not in the table; it registers once it is given bindings with
+     * an action is empty and not in the table; it is listed once it is given bindings with
      * rebind(). Checking one never given bindings answers false and logs a warning, once per
      * object. Movable (the record moves with it), not copyable.
      */
@@ -151,8 +151,9 @@ namespace neutrino {
      * takes that press (the edges of the bindings that fired) out of the scenes' input
      * snapshot; holding the key does not repeat it. The raw events still reach handle_event().
      * Two on one input: the first registered takes it. A throwing callback is logged and ends
-     * the application, as a throwing scene does (R57). No scene is current while it runs. Default-constructed it is empty and never
-     * fires; rebind() keeps the callback. Movable, not copyable.
+     * the application, as a throwing scene does. No scene is current while it runs.
+     * Default-constructed it is empty and never fires; rebind() keeps the callback. Movable, not
+     * copyable.
      */
     class NEUTRINO_EXPORT global_action : public detail::action_handle {
         public:

@@ -51,7 +51,7 @@ namespace neutrino::physics {
 
             /**
              * @brief Return a slot to the free list.
-             * @param index The node to free; a null handle is a no-op. Double-freeing aborts.
+             * @param index The node to free; a null handle is a no-op. Double-freeing throws.
              */
             void deallocate(node_ptr index);
 

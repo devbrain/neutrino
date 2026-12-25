@@ -4,8 +4,8 @@
 
 #pragma once
 
-// What the engine keeps about each live texture to make it again after a render reset
-// (painter.md §3.9, R54), and the reset steps that use it.
+// What the engine keeps about each live texture to make it again after a render reset, and
+// the reset steps that use it.
 
 #include <neutrino/video/texture/texture.hh>
 #include <neutrino/video/texture/texture_loss_policy.hh>
@@ -44,8 +44,8 @@ namespace neutrino::detail {
         /// A fixed texture's image, kept under texture_loss_policy::cpu_images when it has no
         /// producer.
         std::optional <image> cpu_copy;
-        /// Restored by its manager, not here: the texture allocator's layer targets and
-        /// canvases, the texture registry's atlas pages.
+        /// Restored by its manager, not here: the texture allocator's pooled targets, the
+        /// texture registry's atlas pages.
         bool managed{false};
         /// Made by texture::adopt(): a fixed one has no image to be made again from.
         bool adopted{false};
@@ -76,7 +76,7 @@ namespace neutrino::detail {
         static void replace(texture& t, sdlpp::texture raw); // sdlpp-ok
 
         /// Runs one restorer, @p restore, which calls it with its texture. The application's
-        /// gives it a painter state of its own (painter.md §3.9): textures sit below the
+        /// gives it a painter state of its own: textures sit below the
         /// painter, so the reset steps below take it from above. What it throws loses the
         /// texture.
         using restorer_runner = void (*)(const std::function <void()>& restore);

@@ -179,7 +179,7 @@ void linedance_effect::render(const neutrino::rect& viewport) {
         const int x2 = std::clamp(static_cast<int>(m_points[i - 1].x()), 0, w - 1);
         const int y2 = std::clamp(static_cast<int>(m_points[i - 1].y()), 0, h - 1);
 
-        // Color graded along chain nodes: head is bright 255, tail fades to 60
+        // Color graded along chain nodes: head is bright 254, tail fades to 67
         const uint8_t col = static_cast<uint8_t>(255 - (i * 190) / chain_nodes);
 
         if (m_mode == 0) { // 4-Way Kaleidoscope Mirror Symmetry

@@ -14,8 +14,8 @@ namespace demoscene {
  *
  * Demonstrates:
  * - 360-degree rotating polar beam with Bresenham line sweep.
- * - Analog CRT phosphor persistence and exponential decay trails.
- * - Dynamic radar targets (blips) illuminated during beam passage with heading history.
+ * - Analog CRT phosphor persistence and linear decay trails.
+ * - Dynamic radar targets (blips) illuminated during beam passage with heading lines.
  * - Concentric range rings, cardinal azimuth markers, and sonar/radar display modes.
  */
 class radar_sweep_effect final : public effect_base {

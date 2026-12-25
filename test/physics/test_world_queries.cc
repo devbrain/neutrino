@@ -4,14 +4,14 @@
 // Brute-force correctness suite for the world's spatial queries
 // (<neutrino/physics/collide/world.hh>): the swept `cast`, the `raycast`, `line_of_sight`,
 // and the internal resident-vs-resident `overlap`. Each tree-accelerated query is
-// cross-checked against a linear scan over the same scene using the Layer-1 primitives
+// cross-checked against a linear scan over the same scene using the geometry primitives
 // directly (swept_intersection / intersect_param / intersects) -- the tree must agree with
 // brute force exactly. Plus targeted scenarios: anti-tunneling, initial overlap, filtering,
 // self-exclusion.
 //
-// `cast` and `overlap` are internal (low-level / not game-facing); they are reached through
-// the `world_test_access` friend tap so the suite can verify them without widening the API.
-// `raycast` / `line_of_sight` are public and called directly.
+// The stored-mover `cast` and `overlap` are internal (low-level / not game-facing); they are
+// reached through the `world_test_access` friend tap so the suite can verify them without
+// widening the API. `raycast` / `line_of_sight` and the shape `cast` are public and called directly.
 //
 #include <doctest/doctest.h>
 

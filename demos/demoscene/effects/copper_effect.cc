@@ -169,7 +169,7 @@ void copper_effect::render(const neutrino::rect& viewport) {
         for (int y = top_y; y < bot_y; ++y) {
             if (y >= 0 && y < horizon_y) {
                 // Cylindrical specular lighting profile across the bar's thickness:
-                // Peak brightness at 30% from the top (specular highlight crest)
+                // Peak brightness at 35% from the top (specular highlight crest)
                 const float u = static_cast<float>(y - top_y) / static_cast<float>(bar.height);
                 float profile = 0.0f;
                 if (u < 0.35f) {
@@ -183,7 +183,7 @@ void copper_effect::render(const neutrino::rect& viewport) {
         }
     }
 
-    // 2. Render Copper Bars (upper half) with 3D horizontal cylindrical bulge
+    // 2. Render Copper Bars (above the horizon) with 3D horizontal cylindrical bulge
     for (int y = 0; y < horizon_y; ++y) {
         const float intensity = scanline_intensity[static_cast<size_t>(y)];
         if (intensity <= 0.001f) continue;
@@ -201,7 +201,7 @@ void copper_effect::render(const neutrino::rect& viewport) {
         }
     }
 
-    // 3. Render Perspective Reflective Mirror Floor (lower half)
+    // 3. Render Perspective Reflective Mirror Floor (below the horizon)
     if (m_mirror_floor) {
         for (int y = horizon_y; y < vga_canvas::height; ++y) {
             // Mirror source Y with perspective compression

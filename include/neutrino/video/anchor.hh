@@ -8,9 +8,8 @@
  * @file anchor.hh
  * @brief A point of a picture: where it is held when drawn, and what it turns about.
  *
- * A value type every video layer shares: an image in a bank carries one as its pivot
- * (sprite_layer_plan.md S3), the atlas keeps it, and draw_picture() and the mesh effects take
- * one.
+ * A value type every video layer shares: an image in a bank carries one as its pivot, the
+ * atlas keeps it, and draw_picture() and the mesh effects take one.
  */
 
 #include <cstdint>

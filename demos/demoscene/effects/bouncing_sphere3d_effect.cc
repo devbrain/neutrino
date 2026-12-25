@@ -186,7 +186,7 @@ void bouncing_sphere3d_effect::render(const neutrino::rect& viewport) {
     const int bounce_y = 35 + k_ptab[static_cast<size_t>(m_pc) & 255];
     const float center_x = m_obj_x;
 
-    // Render floor grid shadow
+    // Render floor shadow
     const int shadow_y = 175;
     const int shadow_x = static_cast<int>(center_x);
     const int shadow_r = std::max(6, 32 - (175 - bounce_y) / 4);
@@ -224,7 +224,7 @@ void bouncing_sphere3d_effect::render(const neutrino::rect& viewport) {
                 const int sy = static_cast<int>(static_cast<float>(bounce_y) + (-ry * dist) / denom);
 
                 if (sx >= 0 && sx < vga_canvas::width && sy >= 0 && sy < vga_canvas::height) {
-                    // ROT10 color: z div 2 + 32 (range 0..64)
+                    // ROT10 color: z div 2 + 32 (clamped to 1..64)
                     const int col_val = std::clamp(static_cast<int>(rz * 0.5f) + 32, 1, 64);
                     raw[sy * vga_canvas::width + sx] = static_cast<uint8_t>(col_val);
 
@@ -235,7 +235,7 @@ void bouncing_sphere3d_effect::render(const neutrino::rect& viewport) {
             }
         }
     }
-    // Mode 1: Wireframe Rings (Latitude & Longitude)
+    // Mode 1: Wireframe Rings (Latitude)
     else if (m_mode == 1) {
         auto draw_line = [raw](int x0, int y0, int x1, int y1, uint8_t col) {
             int dx = std::abs(x1 - x0);
@@ -255,7 +255,7 @@ void bouncing_sphere3d_effect::render(const neutrino::rect& viewport) {
             }
         };
 
-        // Draw 6 latitude rings
+        // Draw 5 latitude rings
         constexpr int ring_steps = 24;
         constexpr float radius = 30.0f;
 

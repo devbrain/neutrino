@@ -59,7 +59,7 @@ namespace neutrino {
         // Registration is *conditional* on holding a stream, so it must track the stream
         // we replace: unregister ourselves, move, then re-register only if we now hold a
         // stream. A defaulted move-assign would leave a formerly-null (unregistered) target
-        // holding a live stream but unregistered -- it would miss group-volume and shutdown.
+        // holding a live stream but unregistered -- it would miss group-volume changes and its finish/loop callbacks.
         // The source keeps its registration until its destructor (its stream is null now,
         // so that registration is harmless, matching the move constructor).
         if (this != &other) {

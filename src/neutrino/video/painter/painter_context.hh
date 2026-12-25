@@ -15,19 +15,19 @@ namespace neutrino::detail {
     class scene_frame;
 
     /**
-     * @brief What is current for drawing: one per application (painter.md §3.1).
+     * @brief What is current for drawing: one per application.
      *
      * Three axes, each changed by scopes of its own, because they change at different times:
-     *   - the scene the scene manager is calling into, whose painter state the draw calls read
-     *     (R48): painter_state_stack::current_scope;
+     *   - the scene the scene manager is calling into, whose painter state the draw calls read:
+     *     painter_state_stack::current_scope;
      *   - the frame open now, one scene's render() and its compositor: scene_frame;
-     *   - the bound target, which may discard what is drawn into it (§3.6) and which holds
-     *     the painter's clip (R39): discard_scope, texture::bind() and the
+     *   - the bound target, which may discard what is drawn into it and which holds
+     *     the painter's clip: discard_scope, texture::bind() and the
      *     renderer_target_scope it returns.
-     * A layer push changes the target but not the state (R39), so no scope sets more than one
+     * A layer push changes the target but not the state, so no scope sets more than one
      * axis.
      *
-     * application_scoped (R38): made at first use, destroyed when the application quits, so
+     * application_scoped: made at first use, destroyed when the application quits, so
      * each application starts with nothing current. Main thread only, like drawing.
      */
     struct painter_context {
@@ -36,7 +36,7 @@ namespace neutrino::detail {
         /// The frame open now; null outside one.
         scene_frame* frame{nullptr};
         /// Drawing into the bound target does nothing: it is a layer's or a canvas's whose
-        /// texture could not be made (§3.6).
+        /// texture could not be made.
         bool discards{false};
         /// The texture bound now by texture::bind() — the engine's binds of layers and
         /// canvases go through it too; null while the target bound is one set otherwise (the
@@ -59,7 +59,7 @@ namespace neutrino::detail {
      *        open and the bound target does not discard. What is left — a texture::bind()
      *        scope that ended out of order, after the failed layer or canvas it began in — is
      *        reset, logged (rate-limited) and counted in draw_failure_count(), and the frame
-     *        draws as usual (painter.md §3.1).
+     *        draws as usual.
      *
      * The scene is not checked: one may be current around a frame — screenshot() from an
      * update, the test harness's — and only the engine's scopes set it. Never throws.
@@ -71,10 +71,10 @@ namespace neutrino::detail {
     /// True while the bound target discards drawing; false with no application.
     [[nodiscard]] bool target_discards() noexcept;
 
-    // The painter's clip follows the painter (R39): SDL keeps a clip per target, so it is put
+    // The painter's clip follows the painter: SDL keeps a clip per target, so it is put
     // on each target bound. A clip set straight on the renderer — a UI backend's — is kept
     // when the painter has none: only a texture just bound loses the clip it held. The
-    // painter's clip is the current scene's (R48); with no scene current there is none.
+    // painter's clip is the current scene's; with no scene current there is none.
 
     /// Sets @p clip on the target bound now. A failure is logged and counted, like a draw's.
     void apply_clip(const std::optional <rect>& clip);
@@ -88,7 +88,7 @@ namespace neutrino::detail {
     void texture_bound(const texture& t);
 
     /// Every pixel of the target bound now takes @p c, its alpha too, as SDL clears: no
-    /// blending, clip or viewport. A premultiplied texture holds @p c premultiplied (R49); the
+    /// blending, clip or viewport. A premultiplied texture holds @p c premultiplied; the
     /// window, or a target bound otherwise, holds @p c as it is. A failure is logged and
     /// counted, like a draw's.
     void clear_bound_target(const color& c);

@@ -16,7 +16,7 @@ namespace tutorials {
     /// The scene is pushed over the cards and pops itself on Escape, which goes back to them.
     struct tutorial {
         int part;                  ///< Its part in its series: "Part 6" on the card, and `neutrino_tutorials 6`.
-        std::string_view title;    ///< Its title, as its page's, without "Part N:".
+        std::string_view title;    ///< Its title, without "Part N:".
         std::string_view summary;  ///< One line under the title.
         std::unique_ptr <neutrino::base_scene> (*make_scene)(); ///< Makes its scene.
     };

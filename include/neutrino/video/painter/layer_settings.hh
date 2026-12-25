@@ -11,7 +11,7 @@
 
 namespace neutrino {
     /**
-     * @brief What a layer holds in a frame that does not draw it (painter.md §2.5).
+     * @brief What a layer holds in a frame that does not draw it.
      */
     enum class redraw_mode : std::uint8_t {
         /// @brief Cleared at its first push in each frame; a frame that does not push it shows
@@ -24,11 +24,11 @@ namespace neutrino {
     };
 
     /**
-     * @brief What `declare_layer` is given (painter.md §2.5). Every field has a default.
+     * @brief What `declare_layer` is given. Every field has a default.
      */
     struct NEUTRINO_EXPORT layer_settings {
         /// @brief The layer's own resolution. Unset: the pixel size of the target the scene is
-        ///        drawn into (R42), followed through resizes.
+        ///        drawn into, followed through resizes.
         std::optional <dim> size{};
         /// @brief See @ref redraw_mode.
         redraw_mode redraw{redraw_mode::every_frame};

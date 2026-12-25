@@ -214,7 +214,7 @@ void spiral_twister_effect::render_polar_spiral() {
             const float r = std::sqrt(z.norm());
             const float theta = std::atan2(z.imag(), z.real());
 
-            // Multi-arm logarithmic & Archimedean spiral formula
+            // Multi-arm Archimedean spiral formula
             const float spiral_arm = theta * (4.0f / pi) + (r * 0.12f) - (m_time * 4.5f);
             const float ripple = std::sin(spiral_arm) + 0.5f * std::sin(r * 0.08f - m_time * 3.0f);
             const float wave = 0.5f + 0.5f * std::cos(theta * 3.0f + ripple * 2.0f);
@@ -248,7 +248,7 @@ void spiral_twister_effect::render_sine_ribbon() {
             const float v = static_cast<float>(dy + ribbon_thickness / 2) / static_cast<float>(ribbon_thickness);
             const float shade = std::sin(v * std::numbers::pi_v<float>); // Cylindrical profile
 
-            // Color bands moving along ribbon
+            // Color from the cylindrical shade across the ribbon
             const int color_idx = static_cast<int>(shade * 200.0f + 40.0f);
             const uint8_t col = static_cast<uint8_t>(std::clamp(color_idx, 1, 255));
 

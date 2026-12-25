@@ -48,7 +48,7 @@ namespace neutrino {
      * releasing the current level's, so a shared tileset never drops to refcount
      * zero (and never rebuilds) across the switch.
      *
-     * @ref draw renders the world's finite orthogonal tile layers (static and
+     * @ref draw renders the world's tile layers (finite and infinite, static and
      * animated tiles), tile objects, and image layers.
      */
     class NEUTRINO_EXPORT world_renderer {
@@ -134,14 +134,12 @@ namespace neutrino {
             void draw_layer(const world_tile_layer& layer, const camera& cam, const rect& viewport, draw_stats& stats) const;
             void draw_layer(const world_image_layer& layer, const camera& cam, const rect& viewport, draw_stats& stats) const;
             void draw_layer(const world_object_layer& layer, const camera& cam, const rect& viewport, draw_stats& stats) const;
-            /// Resolve @p gid to its bundle visual (or shared animation state) and draw
-            /// it at @p pos, updating @p stats. Shared by the tile-cell and tile-object
-            /// paths. Counts a skip for an unresolvable gid, never throws.
             /// Draw the tile @p gid with its bottom-left at world @p anchor, composing
-            /// @p flip / @p rotation. Non-rotated, non-diagonal tiles use the seam-free
-            /// two-corner path (dst from two rounded world corners) so adjacent tiles
-            /// and tiled objects meet exactly under fractional zoom; rotated/diagonal
-            /// ones use the anchor/scale path. Shared by tile cells and tile objects.
+            /// @p flip / @p rotation. Non-rotated, non-diagonal tiles of an orthogonal map use
+            /// the seam-free two-corner path (dst from two rounded world corners) so adjacent
+            /// tiles and tiled objects meet exactly under fractional zoom; rotated/diagonal
+            /// ones, and the tiles of other maps, use the anchor/scale path. Shared by tile
+            /// cells and tile objects.
             /// An unresolvable gid counts a skip; never throws.
             void draw_gid_at(world_tile_id gid, const world_point& anchor, flip_mode flip, float rotation,
                              const world_layer_header& layer, const camera& cam, const rect& viewport,

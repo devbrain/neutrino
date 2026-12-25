@@ -6,8 +6,7 @@
 /// call from within scene callbacks and from any point in the frame.
 ///
 /// push_scene, pop_scene and replace_scene also take a @ref transition: the window's last
-/// frame drawn over the new scene until it ends, while the new scene is held (transition.hh,
-/// painter.md §2.19).
+/// frame drawn over the new scene until it ends, while the new scene is held (transition.hh).
 
 #pragma once
 
@@ -18,7 +17,7 @@
 #include <neutrino/scene/transition.hh>
 
 namespace neutrino {
-    /// @brief Push a new scene on top of the stack, pausing the current one.
+    /// @brief Push a new scene on top of the stack; one with pauses_below pauses the scenes below.
     NEUTRINO_EXPORT void push_scene(std::unique_ptr <base_scene> scene);
     /// @brief push_scene(), through @p t: the pushed scene is held until it ends.
     ///        ENFORCE: @p t holds one.

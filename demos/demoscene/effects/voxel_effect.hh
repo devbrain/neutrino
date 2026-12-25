@@ -12,7 +12,7 @@ namespace demoscene {
  * @brief Reconstruction of the Comanche-style Voxel Space engine (VOXEL.PAS).
  *
  * Demonstrates:
- * - Procedural fractal heightfield (Diamond-Square / Midpoint Displacement).
+ * - Procedural heightfield (multi-octave sinusoidal synthesis).
  * - Front-to-back raymarched 3D terrain projection.
  * - 1D vertical occlusion horizon buffer (oldy[320]) preventing overdraw.
  * - Interactive flight controls (altitude, heading, speed).

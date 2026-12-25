@@ -5,8 +5,7 @@
 #pragma once
 
 // A grid of corners run through mesh effects and cut into triangles: what draw_mesh() and a
-// layer combined with effects share (painter.md §2.18, §2.19; render_model.md R60, R61).
-// Internal.
+// layer combined with effects share. Internal.
 
 #include <span>
 #include <vector>
@@ -42,10 +41,10 @@ namespace neutrino::detail::drawing {
                        const char* not_finite);
 
     // Gives each triangle its own three corners. SDL's software renderer takes two triangles in
-    // a row that share two corners and make an axis-aligned rectangle for a copy (painter.md
-    // §2.17): it truncates the copy's position and size apart, so cells at fractional places
-    // leave a pixel between them, and it leaves the corners' colour on the texture. A mesh's
-    // cells are drawn as triangles everywhere. GPU renderers expand indices into vertices
-    // anyway, so this costs them nothing.
+    // a row that share two corners and make an axis-aligned rectangle for a copy
+    // (SDL_SW_RenderGeometryRaw): it truncates the copy's position and size apart, so cells at
+    // fractional places leave a pixel between them, and it leaves the corners' colour on the
+    // texture. A mesh's cells are drawn as triangles everywhere. GPU renderers expand indices
+    // into vertices anyway, so this costs them nothing.
     void separate(laid_mesh& m);
 }

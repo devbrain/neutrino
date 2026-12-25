@@ -2,7 +2,7 @@
 #
 #   cmake -DROOT=<repo> [-DMODE=warn|fail] -P check_onyx_font_seal.cmake
 #
-# neutrino owns the font vocabulary (font_plan.md: fonts, draw_text, render_text, text_mask);
+# neutrino owns the font vocabulary (fonts, draw_text, render_text, text_mask);
 # onyx_font is reached only through neutrino's plugin point, neutrino::bitmap_font_decoder. Since
 # neutrino links onyx_font PUBLIC (font.hh needs the decoder type), the build itself would let any
 # program include onyx_font's headers; this check does not.
@@ -13,7 +13,7 @@
 # Allowed:
 #   games/ke/ke_collage.cc  an offline tool, a plain main() without an application, so it cannot
 #                           register a font; it draws its labels from onyx_font's BIOS font
-#                           (agreed 2026-12-06, font_plan.md FM3 item 4)
+#                           (agreed 2026-12-06)
 #
 # MODE=warn (default) reports and passes; MODE=fail fails when anything is flagged.
 

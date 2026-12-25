@@ -107,7 +107,7 @@ void attractors_effect::init_palette() {
         }
         break;
     }
-    case 3: { // Cyberpunk Twilight (Deep Violet -> Magenta -> Cyan)
+    case 3: { // Cyberpunk Twilight (Deep Violet -> Magenta -> White)
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.5f) {
@@ -284,7 +284,7 @@ void attractors_effect::render(const neutrino::rect& viewport) {
     // 1. CRT Phosphor Decay Attenuation or Clear Screen
     if (m_attenuate) {
 #if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
-        // Vectorized SIMD decay (~82% per frame) for all 64,000 pixels in 4,000 cycles
+        // Vectorized SIMD decay (~82% per frame) for all 64,000 pixels in 4,000 16-byte steps
         const __m128i factor = _mm_set1_epi16(210);
         const __m128i zero = _mm_setzero_si128();
         __m128i* ptr = reinterpret_cast<__m128i*>(raw);

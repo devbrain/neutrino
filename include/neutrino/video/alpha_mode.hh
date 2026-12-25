@@ -8,8 +8,8 @@
 
 namespace neutrino {
     /**
-     * @brief What a texture's pixels hold (painter.md §2.8, R49): straight colour, or colour
-     *        already multiplied by alpha.
+     * @brief What a texture's pixels hold: straight colour, or colour already multiplied by
+     *        alpha.
      *
      * A draw combines its source with the painter's blend in the form this says the pixels
      * need: from a premultiplied texture, @c blend and @c add use their premultiplied forms.

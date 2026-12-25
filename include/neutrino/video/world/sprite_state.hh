@@ -49,10 +49,8 @@ namespace neutrino {
     /**
      * @brief Unregister a runtime sprite state.
      *
-     * Invalid or already-erased handles are ignored. Removing a state releases its
-     * reference to its animation.
-     *
-     * @pre An application must be initialized.
+     * Invalid or already-erased handles, and any handle once the application is torn
+     * down, are ignored. Removing a state releases its reference to its animation.
      */
     NEUTRINO_EXPORT void unregister_sprite_state(sprite_state_id state);
 }

@@ -63,7 +63,7 @@ void pixelate_effect::init_palette() {
         m_canvas.set_rgb(static_cast<uint8_t>(16 + i), r, g, b);
     }
 
-    // 80..143: Electric Cyan-Blue-Purple Cosmic Ramp (64 colors)
+    // 80..143: Electric Blue-Cyan-White Cosmic Ramp (64 colors)
     for (int i = 0; i < 64; ++i) {
         const float t = static_cast<float>(i) / 63.0f;
         uint8_t r, g, b;

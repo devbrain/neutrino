@@ -21,7 +21,7 @@ namespace demoscene {
  * - Additive blending per rasterized pixel: framebuffer[y, x] += color.
  * - Overlapping crystal faces create luminous internal seams and gem-like refraction.
  * - 3D quaternion rotation via euler::quaternion<float> with hoisted matrix transforms.
- * - Multiple polyhedra: Glenz Cube, Diamond Octahedron, and Stella Octangula (Star).
+ * - Multiple polyhedra: Glenz Cube, Diamond Octahedron, and a Star (stellated cube).
  */
 class glenz_vector_effect final : public effect_base {
 public:

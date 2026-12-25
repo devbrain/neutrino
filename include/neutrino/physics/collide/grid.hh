@@ -48,7 +48,8 @@ namespace neutrino::physics {
          * @brief An integer cell coordinate @c (x, y) with an INVALID sentinel.
          *
          * A default-constructed coord is INVALID (the "outside the grid" / null result); a coord
-         * tests @c true via @c explicit @c operator bool only when both components are in range.
+         * tests @c true via @c explicit @c operator bool only when neither component is INVALID
+         * (the range check against a grid is @ref grid_storage::is_valid).
          */
         struct grid_coord {
             static constexpr auto INVALID = std::numeric_limits <uint32_t>::max(); ///< Out-of-grid / null sentinel.
@@ -96,7 +97,7 @@ namespace neutrino::physics {
                 /**
                  * @brief Insert or overwrite the payload at cell @p c, constructing @c T in place.
                  * @tparam Args Constructor argument types for @c T.
-                 * @param c    Target cell (must be in range; aborts otherwise).
+                 * @param c    Target cell (must be in range; throws otherwise).
                  * @param args Forwarded to @c T's constructor.
                  * @note Any set (insert OR overwrite) bumps the cell's generation, invalidating prior handles.
                  */
@@ -748,7 +749,7 @@ namespace neutrino::physics {
 
             /**
              * @brief World-space box of cell coord @p c.
-             * @param c A valid cell coord (aborts if INVALID).
+             * @param c A valid cell coord (throws if INVALID).
              * @return The cell's AABB in world space.
              */
             [[nodiscard]] aabb cell_box(const detail::grid_coord& c) const {

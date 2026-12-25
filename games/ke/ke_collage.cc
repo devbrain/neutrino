@@ -1,9 +1,9 @@
 //
 // Debug tool: dump every image resource in a KE archive to PNG in the working directory.
 // `ke_collage <data folder>` reads ke.rsc from that folder, found whatever its case.
-//   * each BOB sheet  -> a labeled contact sheet <base>.png (every frame with its block
+//   * each BOB sheet  -> a labeled contact sheet <base>.bob.png (every frame with its block
 //     number below it in the BIOS 8x8 font; for verifying the frame->number tables);
-//   * each GIF        -> a plain decoded <base>.png.
+//   * each GIF        -> a plain decoded <base>.gif.png.
 //
 // Uses only the format layer (ke_format): it reads the archive directory and decodes the
 // BOB sheets directly, without the engine-facing resource container. GIFs are decoded with

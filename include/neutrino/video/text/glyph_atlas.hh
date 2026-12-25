@@ -29,7 +29,7 @@ namespace neutrino {
     }
 
     /**
-     * @brief Metrics of one glyph (font_plan.md F6, P5).
+     * @brief Metrics of one glyph.
      *
      * Coordinates: x right, y down. The decoder states only @ref glyph and @ref advance (in
      * `start_glyph`); `end_glyph` derives the rest from the pixels written, which are given
@@ -40,7 +40,7 @@ namespace neutrino {
         std::uint32_t glyph = 0;
 
         /// How far the pen moves right after drawing the glyph, in pixels. May be fractional
-        /// (scalable fonts); kept to the nearest 1/64 pixel (P9).
+        /// (scalable fonts); kept to the nearest 1/64 pixel.
         float advance = 0.0f;
 
         /// Pen to the left edge of the glyph's picture. May be negative (ink left of the pen).
@@ -52,7 +52,7 @@ namespace neutrino {
     };
 
     /**
-     * @brief Metrics of the whole font (font_plan.md F6).
+     * @brief Metrics of the whole font.
      *
      * Given to the builder as they are; the builder does not derive any of them.
      */
@@ -144,7 +144,7 @@ namespace neutrino {
                 }
 
                 /// A run of pixels: @p pixels[i] goes to (@p x + i, @p y). Every pixel counts,
-                /// including coverage 0 (P6). Kept as one run, copied whole into the picture.
+                /// including coverage 0. Kept as one run, copied whole into the picture.
                 void put_span(int x, int y, std::span <const pixel_type> pixels) {
                     if (pixels.empty()) {
                         return;
@@ -193,7 +193,7 @@ namespace neutrino {
                     return {w, h};
                 }
 
-                // Replays the writes in order (last write wins, P6) through row spans: the
+                // Replays the writes in order (last write wins) through row spans: the
                 // bounds are known, so no per-pixel check.
                 template<typename Builder>
                 void apply(Builder& builder) {
@@ -361,7 +361,7 @@ namespace neutrino {
                 ENFORCE(std::isfinite(props.advance), "start_glyph(", glyph_id, "): the advance is not finite");
                 this->clear();
                 props.glyph = glyph_id;
-                props.advance = std::round(props.advance * 64.0f) / 64.0f; // 26.6 (P9)
+                props.advance = std::round(props.advance * 64.0f) / 64.0f; // to 1/64 pixel: 26.6 fixed point
                 m_props.push_back(props);
                 m_in_glyph = true;
             }

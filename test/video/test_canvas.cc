@@ -1,7 +1,6 @@
 //
-// Tests for the internal canvas (painter.md §2.6, §3.1, §3.2; render_model.md R41, R42): its
-// texture, clearing, redraw modes, the drawn flag, resizing, the target's presentation, and
-// the copy into the target.
+// Tests for the internal canvas: its texture, clearing, redraw modes, the drawn flag, resizing,
+// the target's presentation, and the copy into the target.
 //
 #include <doctest/doctest.h>
 
@@ -53,9 +52,9 @@ namespace {
         return g;
     }
 
-    // A target texture to copy canvases into, filled with black.
-    // A target texture standing in for the window. The window shows its pixels as they are
-    // held, so they are read back so too, not as straight colour (R49).
+    // A target texture to copy canvases into, filled with black, standing in for the window.
+    // The window shows its pixels as they are held, so they are read back so too, not made
+    // straight as a premultiplied target's are.
     [[nodiscard]] texture make_output(dim size) {
         auto out = texture::create(size, texture_access::target);
         REQUIRE(out.has_value());

@@ -30,10 +30,10 @@ namespace neutrino::detail {
      */
     struct render_shortcuts {
         /// The bottom full-screen scene draws straight into the target when its canvas would
-        /// only copy it 1:1 (R44).
+        /// only copy it 1:1.
         bool bottom_scene_into_target{true};
         /// The base layer's texture serves as the canvas when drawing it onto a cleared canvas
-        /// would copy it exactly (R41).
+        /// would copy it exactly.
         bool base_layer_as_canvas{true};
     };
 
@@ -48,20 +48,19 @@ namespace neutrino::detail {
     /// @brief Where a scene's frame draws.
     enum class frame_target : std::uint8_t {
         /// Onto the scene's canvas, or into its layers, combined onto the canvas. A canvas
-        /// that cannot be made discards what is drawn (painter.md §3.6).
+        /// that cannot be made discards what is drawn.
         canvas,
         /// As @c canvas, but in a scene without layers whose canvas cannot be made, straight
         /// into the target bound now: the bottom scene, whose picture is the first in the
         /// target, so drawing there gives the picture its canvas would have.
         canvas_or_bound_target,
         /// Straight into the target bound now: the bottom full-screen scene when its canvas
-        /// would only copy it 1:1 (R44). Its every-frame canvas gives its texture back.
+        /// would only copy it 1:1. Its every-frame canvas gives its texture back.
         bound_target,
     };
 
     /**
-     * @brief One scene's frame: brackets its render(), then combines its layers
-     *        (painter.md §3.2).
+     * @brief One scene's frame: brackets its render(), then combines its layers.
      *
      * The scene manager makes one around each scene's render():
      * @code
@@ -69,34 +68,35 @@ namespace neutrino::detail {
      * scene->render();
      * frame.finish();
      * @endcode
-     * The constructor makes the scene's painter state current for the frame (R48), then starts
+     * The constructor makes the scene's painter state current for the frame, then starts
      * the scene's canvas frame, with the geometry of the target bound now, which the canvas and
-     * the layers mirror (R42). In a scene without layers it binds
+     * the layers mirror. In a scene without layers it binds
      * the canvas, so render() draws onto it. In a scene with layers it starts the layer frame
      * instead (layer_stack::begin_frame(), which pushes the base layer), and makes the scene's
      * layers the ones the free push_layer() / pop_layer() reach; the canvas is bound only when
-     * the layers are combined (R41).
+     * the layers are combined.
      *
      * finish() ends the frame. Without layers it marks the canvas drawn. With layers it ends
      * the layer frame (layer_stack::end_frame(), which fails if a layer is left pushed), then
-     * combines (R43): binds the canvas, runs the scene's compositor with the default painter
+     * combines: binds the canvas, runs the scene's compositor with the default painter
      * state and a composition whose below() is @p below, and marks the layers pushed this
      * frame and the canvas drawn. When the base layer's texture can serve as the result —
      * the default compositor, the base layer's settings the identity, an every-frame canvas —
-     * the declared layers are drawn straight onto it and the canvas shows it (R41). A canvas that cannot be made skips the compositor. Then it
-     * ends the canvas's frame and its binding, and checks that the frame popped every
-     * push_state() it pushed, as the compositor must too: a push left is popped, and the frame
-     * fails naming it. The destructor puts back the painter state current before the frame.
+     * the declared layers are drawn straight onto it and the canvas shows it. A canvas that
+     * cannot be made skips the compositor. Then it ends the canvas's frame and its binding,
+     * and checks that the frame popped every push_state() it pushed, as the compositor must
+     * too: a push left is popped, and the frame fails naming it. The destructor puts back the
+     * painter state current before the frame.
      *
      * If render() throws, finish() is not reached and the destructor ends every push instead
      * (layer_stack::abort_frame()) and the canvas's binding, so the target bound before the
      * frame is bound again. If the compositor throws, its bindings and state end with it.
      * Either way the destructor ends the frame: no scene's layers are current afterwards.
      *
-     * A transition given to the frame (painter.md §2.19) is drawn over the scene's picture at
+     * A transition given to the frame is drawn over the scene's picture at
      * the end of finish(), after render() and the compositor: onto the canvas, or into the
-     * target where the scene draws straight there (R44), with the default painter state. Then
-     * the base layer's texture never serves as the canvas (R41): the transition would draw on
+     * target where the scene draws straight there, with the default painter state. Then
+     * the base layer's texture never serves as the canvas: the transition would draw on
      * the base layer. A canvas that cannot be made discards it, as it does the scene's drawing.
      *
      * A null scene makes a frame with nothing in it: nothing is bound or pushed, push_layer()
@@ -173,7 +173,7 @@ namespace neutrino::detail {
             /// The canvas bound for render() in a scene without layers.
             std::optional <renderer_target_scope> m_canvas_binding;
             /// Instead of the binding, when the canvas could not be made and the scene may not
-            /// draw into the target bound before: drawing does nothing (painter.md §3.6).
+            /// draw into the target bound before: drawing does nothing.
             std::optional <discard_scope> m_discard;
             /// The texture bound when the frame began (painter_context::bound): where a scene
             /// drawing straight into the target draws; null for the window.

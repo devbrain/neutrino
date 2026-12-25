@@ -10,7 +10,8 @@
  *
  * Engine-owned NAMES for sdlpp's surface types: aliases, so an image passes to
  * sdlpp unchanged. An image is decoded pixels in system memory -- what image_loader.hh returns and
- * what sprite atlases are built from; it becomes a GPU texture when a sheet is registered.
+ * what sprite atlases are built from; it becomes a GPU texture when its atlas is uploaded
+ * (atlas::create) or through texture::from_image().
  */
 #include <filesystem>
 #include <string>

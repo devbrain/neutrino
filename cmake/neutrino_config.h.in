@@ -5,8 +5,7 @@
 #pragma once
 
 /**
- * @brief 1 when neutrino has its UI (render_model.md R59, CMake option
- *        NEUTRINO_NEUTRINO_ENABLE_UI): <neutrino/ui/...>, base_scene::declare_ui() and
- *        base_scene::ui(); 0 without them.
+ * @brief 1 when neutrino has its UI (CMake option NEUTRINO_NEUTRINO_ENABLE_UI):
+ *        <neutrino/ui/...>, base_scene::declare_ui() and base_scene::ui(); 0 without them.
  */
 #cmakedefine01 NEUTRINO_WITH_UI

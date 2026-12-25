@@ -51,9 +51,9 @@
 // flags() says what a scene does to the scenes below it (scene_flags, base_scene.hh):
 //
 //   hides_below   they are not drawn: this scene covers the screen
-//   pauses_below  they are not updated: their fixed_update() stops. The scene directly
-//                 below gets on_pause() when this one is pushed and on_resume() when it is
-//                 popped
+//   pauses_below  they are not updated: their fixed_update() stops. Each scene below that
+//                 was updated gets on_pause() when this one is pushed and on_resume() when it
+//                 is popped
 //   passes_input  they get the input too; otherwise only the top scene does
 //
 // The default, hides_below | pauses_below, is a full-screen scene. A scene's flags are fixed:

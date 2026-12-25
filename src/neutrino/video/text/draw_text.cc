@@ -179,8 +179,7 @@ namespace neutrino {
     }
 
     namespace detail {
-        // At the whole render pixel the camera puts @p position on, at the font's own size
-        // (painter.md §2.20).
+        // At the whole render pixel the camera puts @p position on, at the font's own size.
         rect draw_text(world_pos position, std::string_view text, font_id font, const text_params& params) {
             const render_pos at = projected(position);
             const point whole{static_cast <int>(std::lround(at.x)), static_cast <int>(std::lround(at.y))};

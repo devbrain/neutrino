@@ -101,8 +101,8 @@ TEST_SUITE("neutrino coordinates") {
         }
 
         SUBCASE("differentiating a move gives the rate it happened at") {
-            // This is the EFFECTIVE-velocity computation that was got wrong twice by hand this
-            // cycle: "how fast did the body actually go", not "how fast was it asked to go".
+            // This is the EFFECTIVE-velocity computation, easy to get wrong by hand: "how fast did
+            // the body actually go", not "how fast was it asked to go".
             constexpr world_delta travelled{5.0f, -2.0f};
             constexpr world_velocity effective = travelled / half;
             CHECK(effective.x == doctest::Approx(10.0f));

@@ -104,7 +104,7 @@ namespace neutrino::detail {
         painter_context::instance().bound = &t;
         (void) set_target_discards(false);    // a real target, inside a failed layer too
         if (const auto clip = current_clip()) {
-            apply_clip(clip);                 // the clip follows the painter (R39)
+            apply_clip(clip);                 // the clip follows the painter
         } else if (have_renderer()) {
             apply_clip(std::nullopt);         // not the clip a pooled texture's last owner left
         }
@@ -117,7 +117,7 @@ namespace neutrino::detail {
                                  ? c.premultiply()
                                  : c;
         auto& r = get_renderer();
-        // The draw colour is scratch: every draw call sets the colour it uses (R48)
+        // The draw colour is scratch: every draw call sets the colour it uses
         auto cleared = r.set_draw_color(stored);
         if (cleared) {
             cleared = r.clear();
@@ -139,7 +139,7 @@ namespace neutrino::detail {
             c->bound = saved.bound;
         }
         if (const auto clip = current_clip()) {
-            try_apply_clip(clip);             // the clip follows the painter (R39)
+            try_apply_clip(clip);             // the clip follows the painter
         } else if (saved.painter_clip) {
             try_apply_clip(std::nullopt);     // the target held the painter's clip, now gone
         }

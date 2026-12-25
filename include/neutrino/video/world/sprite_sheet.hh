@@ -208,11 +208,9 @@ namespace neutrino {
     /**
      * @brief Unregister a sprite sheet.
      *
-     * Invalid or already-erased handles are ignored. A registered sheet cannot be
-     * unregistered while any registered animation frame still references one of
-     * its visuals.
-     *
-     * @pre An application must be initialized.
+     * Invalid or already-erased handles, and any handle once the application is torn
+     * down, are ignored. A registered sheet cannot be unregistered while any registered
+     * animation frame still references one of its visuals.
      */
     NEUTRINO_EXPORT void unregister_sprite_sheet(sprite_sheet_id sheet);
 

@@ -348,8 +348,8 @@ void environcube_effect::render(const neutrino::rect& viewport) {
         if (norm_len < 1e-4f) continue;
         const euler::vec3<float> normal = cross_prod / norm_len;
 
-        // Backface culling: only front-facing faces (normal pointing toward viewer z < 0 or > 0)
-        // Camera looks down -Z axis
+        // Backface culling: keep only faces whose normal points toward the viewer (z < 0)
+        // The camera sits at z = -camera_z and looks along +Z
         if (normal.z() >= 0.0f) continue;
 
         // Spherical reflection vector: R = 2(N·V)N - V where V = (0, 0, -1)

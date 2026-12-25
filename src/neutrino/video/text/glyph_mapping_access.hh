@@ -4,7 +4,7 @@
 
 #pragma once
 
-// Private access to a glyph_mapping's ranges: the font registry rewrites them as glyph
+// Private access to a glyph_mapping's ranges: fonts_manager rewrites them as glyph
 // indices, tests inspect merging. Header-only, so the library and the tests see the same
 // definition.
 

@@ -232,7 +232,7 @@ namespace neutrino::detail::drawing {
     }
 
     namespace {
-        // What a tint multiplies a source's pixels by (painter.md §2.13): its colour and alpha for
+        // What a tint multiplies a source's pixels by: its colour and alpha for
         // a straight source. A premultiplied source holds colour already multiplied by alpha, so
         // the tint's alpha scales its colour too.
         [[nodiscard]] color tint_modulation(const color& tint, alpha_mode mode) noexcept {

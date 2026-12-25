@@ -274,9 +274,9 @@ namespace neutrino::physics {
          *
          * Computes the time-of-impact interval against the triangle's boundary (its three edges) via
          * the per-edge segment sweeps. Because a convex mover vs a convex triangle overlaps over ONE
-         * contiguous interval, the first/last boundary touches bound it. If the mover never touches an
-         * edge but already overlaps the triangle's solid interior at @c t=0 (or still does at
-         * @c t=time), the corresponding interval end is anchored to a toi-0 / toi-time contact with
+         * contiguous interval, the first/last boundary touches bound it. If the mover already overlaps
+         * the triangle's solid at @c t=0 (or still does at @c t=time), whether or not it touches an
+         * edge, the corresponding interval end is anchored to a toi-0 / toi-time contact with
          * the nearest edge's outward normal (the push-out direction) -- the edge sweeps only see
          * boundary CROSSINGS, so a mover that starts or ends deep inside the solid would otherwise be
          * mis-reported.
@@ -288,7 +288,8 @@ namespace neutrino::physics {
          * @param tv           The triangle's per-unit-time velocity (~ @c {0,0} for static tiles).
          * @param time         The length of the sweep window.
          * @param mover_centre The mover's centre at @c t=0 (used to pick the push-out edge normal).
-         * @return The @ref swept_hit interval, or @c std::nullopt if the mover never meets the triangle.
+         * @return The @ref swept_hit interval, or @c std::nullopt if the mover never meets the triangle
+         *         or starts flush on it and leaves.
          */
         template<class Mover>
         [[nodiscard]] std::optional<swept_hit> swept_tri(const Mover& m, const vec& mv,
@@ -336,11 +337,12 @@ namespace neutrino::physics {
             }
             // Resting-and-leaving: overlapping at t=0 but the overlap ENDS by ~t=0 (the mover is
             // flush and separating), so it is not a forward collision -- don't pin a mover resting
-            // flush on the triangle (analogue of to_swept_hit_forward's `exit_param <= eps`). A
-            // mover DEEPLY inside that leaves later (exit well after 0) still reports toi 0, which
-            // move_and_slide needs to resolve the penetration. `exit` is NEG_INF when no edge was
-            // crossed (a shallow flush touch), which likewise filters. (time == 1 in every physics
-            // call, but scale the threshold by it to stay correct if a caller passes another.)
+            // flush on the triangle (analogue of to_swept_hit_forward's `exit_param * sweep length
+            // <= eps`). A mover DEEPLY inside that leaves later (exit well after 0) still reports
+            // toi 0, which move_and_slide needs to resolve the penetration. `exit` is NEG_INF when
+            // no edge was crossed (a shallow flush touch), which likewise filters. (time == 1 in
+            // every physics call; `exit` is a time and `mv - tv` a rate, so their product is the
+            // exit distance whatever the window.)
             if (start_overlap && !end_overlap
                 && (!any || exit * exit * euler::length_squared(mv - tv)
                                <= constants::LEAVING_REST_EPS * constants::LEAVING_REST_EPS)) {

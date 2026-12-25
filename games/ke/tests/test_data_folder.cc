@@ -1,7 +1,7 @@
 //
-// KE's data folder (fs.md §5.13): `ke <data folder>` finds ke.rsc there whatever its case; a folder
-// that is missing, or one without ke.rsc, ends startup in order, the message naming the folder,
-// and ke.rsc when that is what is missing (R57).
+// KE's data folder: `ke <data folder>` finds ke.rsc there whatever its case; a folder that is
+// missing, or one without ke.rsc, ends startup in order, the message naming the folder, and
+// ke.rsc when that is what is missing.
 // The case test copies KE's ke.rsc, so without KE's data folder it is skipped.
 //
 #include <doctest/doctest.h>

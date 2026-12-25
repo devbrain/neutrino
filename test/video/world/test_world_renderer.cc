@@ -16,8 +16,9 @@ using namespace neutrino;
 using namespace neutrino::test;
 
 namespace {
-    // Embedded BMP of a size*size surface; different sizes are guaranteed distinct
-    // content (different byte length -> different content key).
+    // The tests tell tilesets apart by their images: bmp_image of different sizes is distinct
+    // content (a different byte length gives a different content key).
+
     // A tileset whose embedded bytes are not a decodable image, so build_bundle
     // (via load_image) throws when the cache tries to acquire it.
     world_tileset broken_ts(world_tile_id first_gid) {
@@ -166,8 +167,8 @@ TEST_SUITE("neutrino::video world_renderer") {
         CHECK_THROWS(world_renderer(w, cache));
 
         // The good tileset was released back to the cache (refcount 0 -> cold), not
-        // left stuck live: without the fix it would sit at refcount 1 forever
-        // (cold_count == 0). The broken one never entered the cache.
+        // left stuck live at refcount 1 (cold_count == 0). The broken one never entered
+        // the cache.
         CHECK(cache.resident_count() == 1);
         CHECK(cache.cold_count() == 1);
     }

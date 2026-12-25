@@ -1,6 +1,6 @@
 //
-// Wide lines (painter.md §2.17, R58): draw_line, draw_polyline and draw_rect with line_params --
-// width, gradients across and along, ends, corners, the scene's line pattern.
+// Wide lines: draw_line, draw_polyline and draw_rect with line_params -- width, gradients across
+// and along, ends, corners, the scene's line pattern -- and fill_polygon.
 //
 // The software renderer the tests run on cuts every vertex to whole pixels (SW_QueueGeometry in
 // SDL_render_sw.c), so what is drawn through it is checked where the vertices are whole: lines

@@ -19,21 +19,20 @@ namespace neutrino::detail {
     class pixel_space;
 
     /**
-     * @brief The internal owner of one scene's canvas, part of its scene context
-     *        (painter.md §2.6, §3.1).
+     * @brief The internal owner of one scene's canvas, part of its scene context.
      *
-     * The canvas is the scene's result, an engine concept the game never sees (R45). In a
+     * The canvas is the scene's result, an engine concept the game never sees. In a
      * scene without layers its render() draws straight onto it; in a scene with layers the
      * compositor draws the layers onto it. The scene manager then copies it into the target
      * as it is, 1:1, with the blend its scene's flags give (draw_canvases()).
      *
      * It holds its texture from the texture allocator, its blend, its redraw mode and the
      * frame's flags. It knows the target it mirrors and the allocator, not
-     * scenes. It is made with its scene and takes its texture at its first bind (R41): at the
-     * pixel size of the target it mirrors, cleared to transparent (painter.md §2.8), with that
-     * target's logical presentation, so render space maps onto it as onto the target (R42).
+     * scenes. It is made with its scene and takes its texture at its first bind: at the
+     * pixel size of the target it mirrors, cleared to transparent, with that
+     * target's logical presentation, so render space maps onto it as onto the target.
      *
-     * A frame, as the scene manager runs it (painter.md §3.2):
+     * A frame, as the scene manager runs it:
      *
      *   1. begin_frame(): takes the target's geometry, resizes a texture it holds, and resets
      *      the frame's flags;
@@ -57,14 +56,13 @@ namespace neutrino::detail {
             /// @brief The blend the canvas is copied into the target with. Its scene's flags are
             ///        the only source: the scene manager sets it before each frame — @c none
             ///        for a scene with @c hides_below, @c blend otherwise and in a transparent
-            ///        window (painter.md §2.3, R45).
+            ///        window.
             void set_blend(blend_mode mode) noexcept;
             /// @brief See set_blend().
             [[nodiscard]] blend_mode blend() const noexcept;
 
-            /// @brief @c on_demand keeps the canvas between frames (simplex's persistent
-            ///        canvas); @c every_frame clears it at its first bind in each frame. Takes
-            ///        effect at the next first bind.
+            /// @brief @c on_demand keeps the canvas between frames; @c every_frame clears it
+            ///        at its first bind in each frame. Takes effect at the next first bind.
             void set_redraw(redraw_mode mode) noexcept;
             /// @brief See set_redraw().
             [[nodiscard]] redraw_mode redraw() const noexcept;
@@ -72,7 +70,7 @@ namespace neutrino::detail {
             /**
              * @brief Starts a frame: the scene manager calls it before the scene's render().
              *
-             * The canvas takes @p geometry, the target the scene is drawn into (R42). A
+             * The canvas takes @p geometry, the target the scene is drawn into. A
              * texture it holds at another size is resized (texture_allocator::resize): the old
              * one is destroyed and the new one needs a redraw; a texture that could not be made
              * is retried only at another size. A new logical presentation takes effect at the
@@ -88,7 +86,7 @@ namespace neutrino::detail {
              * second bind continues drawing on it. An on-demand canvas keeps its contents.
              * Returns nothing before the first begin_frame(), and when the texture could not
              * be made: the scene frame then discards what is drawn, or, for the bottom scene,
-             * has it drawn into the target bound before (painter.md §3.6).
+             * has it drawn into the target bound before.
              */
             [[nodiscard]] std::optional <renderer_target_scope> bind();
             /// @brief Something was drawn on the canvas this frame. Called by whoever draws on
@@ -101,11 +99,11 @@ namespace neutrino::detail {
             void clear();
             /// @brief Gives the texture back to the pool, and stops sharing one; the next bind
             ///        takes one again. What a scene that is not drawn in a frame does with an
-            ///        every-frame canvas (R41).
+            ///        every-frame canvas.
             void release() noexcept;
             /**
              * @brief For this frame, shows @p t — the base layer's texture — instead of a
-             *        texture of its own, which it gives back (R41).
+             *        texture of its own, which it gives back.
              *
              * What combining does when the base layer's texture can serve as the result: the
              * declared layers are drawn onto it, and the canvas shows it until its next
@@ -117,7 +115,7 @@ namespace neutrino::detail {
             [[nodiscard]] bool shared() const noexcept;
             /// @brief release() for an every-frame canvas; an on-demand one keeps its texture,
             ///        whose contents are the point. What a scene hidden under one with
-            ///        @c hides_below does each frame (R41).
+            ///        @c hides_below does each frame.
             void release_every_frame() noexcept;
 
             /// @brief True when something was drawn on the canvas since begin_frame(). The
@@ -144,7 +142,7 @@ namespace neutrino::detail {
              * @brief Draws the canvas into the bound target, 1:1, inside @p px, which turned the
              *        target's logical presentation off (draw_canvases() makes one).
              *
-             * As it is, 1:1, with the premultiplied form of its blend (R45). Does nothing
+             * As it is, 1:1, with the premultiplied form of its blend. Does nothing
              * unless has_content(). A failed draw is counted in draw_failure_count().
              */
             void draw_into_target(const pixel_space& px);
@@ -153,7 +151,7 @@ namespace neutrino::detail {
             blend_mode m_blend{blend_mode::blend};
             /// Whether the canvas is kept between frames.
             redraw_mode m_redraw{redraw_mode::every_frame};
-            /// The target the canvas mirrors: its pixel size and logical presentation (R42).
+            /// The target the canvas mirrors: its pixel size and logical presentation.
             target_geometry m_geometry;
             /// From the texture allocator, at the first bind.
             texture_handle m_target;
@@ -163,16 +161,16 @@ namespace neutrino::detail {
             bool m_bound{false};
             /// Drawn on since begin_frame().
             bool m_drawn{false};
-            /// The texture shown this frame instead of its own: the base layer's (R41).
+            /// The texture shown this frame instead of its own: the base layer's.
             texture* m_shared{nullptr};
     };
 
     /**
      * @brief Draws @p canvases into the bound target in order, the first at the bottom, each
-     *        with canvas::draw_into_target() (painter.md §3.2).
+     *        with canvas::draw_into_target().
      *
      * The target's logical presentation and clip are off while they are drawn, so each canvas,
-     * which mirrors the target (R42), lands 1:1 on its pixels; both are put back afterwards,
+     * which mirrors the target, lands 1:1 on its pixels; both are put back afterwards,
      * the clip as the painter's. Null entries are skipped.
      */
     void draw_canvases(std::span <canvas* const> canvases);

@@ -226,7 +226,7 @@ void multi_sprites_effect::render(const neutrino::rect& viewport) {
     // 1. Copy backdrop onto canvas
     std::memcpy(raw, m_background.data(), vga_canvas::pixel_count);
 
-    // 2. Draw 100 bouncing transparent sprites with bitwise OR
+    // 2. Draw the active transparent sprites (100 by default) with bitwise OR
     for (size_t i = 0; i < m_active_sprites; ++i) {
         const auto& s = m_sprites[i];
         const int sx = s.x;

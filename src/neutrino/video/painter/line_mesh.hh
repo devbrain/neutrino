@@ -4,7 +4,7 @@
 
 #pragma once
 
-// The triangles of a wide line (painter.md §2.17, R58): its pieces of strips across the width,
+// The triangles of a wide line: its pieces of strips across the width,
 // its corners, ends, dashes and dots. Pure geometry, no renderer. Internal.
 
 #include <neutrino/coordinates.hh>
@@ -33,6 +33,15 @@ namespace neutrino::detail::drawing {
     // direction to speak of.
     inline constexpr float line_same_point = 1e-3f;
 
+    // Appends the triangle @p a @p b @p c, indices into @p out's vertices, sharing at most one
+    // corner with the triangle before it: the others it shares are copied. SDL's software
+    // renderer fills two triangles in a row that share two corners and make a one-colour
+    // axis-aligned rectangle as a rect, cut to whole pixels and blended with `blend` whatever
+    // the painter's blend, and leaves that blend for the rest of the call
+    // (SDL_SW_RenderGeometryRaw). It tells shared corners by their indices; given no indices, it
+    // takes equal vertices for shared ones, so only an indexed draw escapes it.
+    void append_triangle(line_mesh& out, int a, int b, int c);
+
     // Appends to @p out the triangles of the polyline through the pixel centres @p centres,
     // drawn with @p p and the pattern @p style; @p base is its colour when @p p has no gradient.
     // @p centres are in render space, at least two of them, no two in a row closer than
@@ -46,15 +55,6 @@ namespace neutrino::detail::drawing {
     // Where the line turns, its pieces meet on the corner's bisector or around it without
     // overlapping; a corner whose bisector would reach back past half a segment (a sharp turn
     // on a short segment) lets its inner side overlap instead.
-    // Appends the triangle @p a @p b @p c, indices into @p out's vertices, sharing at most one
-    // corner with the triangle before it: the others it shares are copied. SDL's software
-    // renderer fills two triangles in a row that share two corners and make a one-colour
-    // axis-aligned rectangle as a rect, cut to whole pixels and blended with `blend` whatever
-    // the painter's blend, and leaves that blend for the rest of the call
-    // (SDL_SW_RenderGeometryRaw). It tells shared corners by their indices; given no indices, it
-    // takes equal vertices for shared ones, so only an indexed draw escapes it.
-    void append_triangle(line_mesh& out, int a, int b, int c);
-
     void build_line(line_mesh& out, std::span <const render_pos> centres, closed shape, const line_params& p,
                     const line_style& style, const color& base);
 

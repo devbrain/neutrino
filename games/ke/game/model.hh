@@ -10,7 +10,7 @@
 #include <ke/assets/sprites.hh>
 
 // The KE domain model: pure game state. It owns no engine subsystems -- game_mechanics
-// drives the physics from this data, and the renderer/actors read it to draw.
+// drives the physics from this data, and the scenes read it to draw.
 //
 // Positions and velocities are the STRONG gameplay types (neutrino::world_pos /
 // neutrino::world_velocity), not bare float pairs. That is what stops a position being handed
@@ -61,7 +61,7 @@ struct ball_state {
 };
 
 struct hit_effect {
-    neutrino::world_pos pos; // impact point
+    neutrino::world_pos pos; // the sparks' top-left, centred on the impact point
     neutrino::sprite_instance anim; // the sparks, played once
 };
 

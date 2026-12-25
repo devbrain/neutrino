@@ -203,7 +203,7 @@ void radar_sweep_effect::update(neutrino::sim_duration dt, const neutrino::input
         float target_angle = std::atan2(dy, dx);
         if (target_angle < 0.0f) target_angle += two_pi;
 
-        // Check if sweeping beam crossed target angle during this frame
+        // Check if the sweeping beam is within 0.12 rad of the target angle
         float diff = m_angle - target_angle;
         while (diff > std::numbers::pi_v<float>) diff -= two_pi;
         while (diff < -std::numbers::pi_v<float>) diff += two_pi;
@@ -235,7 +235,7 @@ void radar_sweep_effect::render(const neutrino::rect& viewport) {
 
     // 2. Draw Scope Range Rings & Reticle
     if (m_show_grid) {
-        // Draw concentric range rings (radii 30, 60, 90)
+        // Draw concentric range rings (radii 30, 60, 92)
         const int ring_radii[] = {30, 60, scope_radius};
         for (int r : ring_radii) {
             constexpr int steps = 180;

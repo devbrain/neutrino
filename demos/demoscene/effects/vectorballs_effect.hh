@@ -69,7 +69,7 @@ private:
     float m_zoom = 220.0f;
     float m_time = 0.0f;
 
-    int m_shape_idx = 0;   // 0 = 3D Cube (4x4x4), 1 = Double Helix, 2 = Torus Knot
+    int m_shape_idx = 0;   // 0 = 3D Cube (3x3x3, hollow), 1 = Double Helix, 2 = Torus Knot
     int m_color_theme = 0; // 0 = Metallic Chrome, 1 = Synthwave Magenta, 2 = Emerald Gold
 };
 

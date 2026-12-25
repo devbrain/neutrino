@@ -24,7 +24,7 @@ namespace neutrino {
     };
 
     /// One folder of game data, by exact names: a disk folder, a memory tree, a game archive,
-    /// libvfs. A directory handle lists it once and does every lookup itself (fs.md §2.1).
+    /// libvfs. A directory handle lists it once and does every lookup itself.
     class NEUTRINO_EXPORT directory_source {
         public:
             virtual ~directory_source();

@@ -6,8 +6,7 @@
 
 /**
  * @file draw_curves.hh
- * @brief Curves as points: quadratic and cubic Bézier, centripetal Catmull-Rom, arc and ellipse
- *        (painter.md §2.17, render_model.md R58).
+ * @brief Curves as points: quadratic and cubic Bézier, centripetal Catmull-Rom, arc and ellipse.
  *
  * Each function returns the points of a polyline that strays no further than @p tolerance pixels
  * from the true curve: draw it with draw_polyline() or fill it with fill_polygon(). They draw

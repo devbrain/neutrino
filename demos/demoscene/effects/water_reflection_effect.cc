@@ -176,7 +176,7 @@ void water_reflection_effect::init_palette() {
         }
     }
 
-    // 128..255: Tinted Water Surface Reflection bank (reflet.c formula: RGB / 2 + water cyan tint)
+    // 128..255: Tinted Water Surface Reflection bank (reflet.c style: R / 3, G / 2, B / 2 + water cyan tint)
     for (int k = 0; k < 128; ++k) {
         const auto& col = m_canvas.get_color(static_cast<uint8_t>(k));
         const uint8_t wr = col.r / 3;
@@ -228,7 +228,7 @@ void water_reflection_effect::render(const neutrino::rect& viewport) {
     for (int j = 0; j < water_h; ++j) {
         const float fj = static_cast<float>(j);
 
-        // Vertical wave movement with distance perspective factor (j / 20.0f)
+        // Vertical wave movement with distance perspective factor (j / 18.0f)
         const int sample_y = std::clamp(
             horizon_y - 1 - j + static_cast<int>(std::sin(fj / 3.0f + vt) * (fj / 18.0f) * amp),
             0, horizon_y - 1

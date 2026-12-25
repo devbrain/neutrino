@@ -6,7 +6,7 @@
 
 /**
  * @file texture_loss_policy.hh
- * @brief What a lost GPU texture costs (painter.md §3.9, R54).
+ * @brief What a lost GPU texture costs.
  */
 
 #include <cstdint>

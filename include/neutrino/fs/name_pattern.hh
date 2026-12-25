@@ -12,7 +12,7 @@
 #include <neutrino/neutrino_export.h>
 
 namespace neutrino {
-    /// A name a pattern accepted, in parts (fs.md §4.9). Every string is folded.
+    /// A name a pattern accepted, in parts. Every string is folded.
     struct name_match {
         std::string name; ///< The whole name, folded: pass it to directory::file()
         std::string prefix;
@@ -24,7 +24,7 @@ namespace neutrino {
     };
 
     /// A file-name pattern: [prefix] stem [suffix] [.extension], each part literal or a class of
-    /// characters, matched without regard to case (fs.md §4.9). Copyable.
+    /// characters, matched without regard to case. Copyable.
     ///
     /// @code
     /// // aam1.pck ... aam8.pck
@@ -81,7 +81,7 @@ namespace neutrino {
     };
 
     /// Builds a name_pattern part by part; each part set again replaces it. Literals and sets are
-    /// folded here (§4.1), a single character lower-cased if it is an ASCII letter.
+    /// case folded here, a single character lower-cased if it is an ASCII letter.
     class NEUTRINO_EXPORT name_pattern::builder {
         public:
             builder& prefix(const std::string& s); ///< A literal

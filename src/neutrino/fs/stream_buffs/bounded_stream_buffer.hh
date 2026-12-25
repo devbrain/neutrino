@@ -8,7 +8,7 @@
 
 namespace neutrino::detail {
     /// What every read-only buffer of the layer does the same, whatever holds its bytes:
-    /// - a position from 0 to the length is reached, any other fails (F28);
+    /// - a position from 0 to the length is reached, any other fails;
     /// - telling the position (an offset of 0 from cur) never moves the buffer;
     /// - a byte is put back only over the same byte, so the bytes never change.
     ///

@@ -82,8 +82,8 @@ namespace neutrino {
         return service_locator::instance().get_sprite_registry();
     }
 
-    // The texture allocator is application_scoped (R38): made in on_ready(), destroyed when
-    // on_quit() closes the application scope. Defined in video/texture_allocator.cc, where
+    // The texture allocator is application_scoped: made in on_ready(), destroyed when
+    // on_quit() closes the application scope. Defined in video/texture/texture_allocator.cc, where
     // the type is complete.
 
     /// The application's texture allocator. ENFORCE: the application is running.

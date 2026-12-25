@@ -1,7 +1,7 @@
 //
 // Created by igor on 25/06/2026.
 //
-// Integration tests for the world <-> static grid fan-out (G4): tiles added via the
+// Integration tests for the world <-> static grid fan-out: tiles added via the
 // unified add(tile_body) participate in the world's queries (raycast / cast /
 // overlap-triggers) and in move_and_slide, merged with the BVH residents (nearest
 // for closest-hit queries, union for overlap). Tiles are bucketed into the single

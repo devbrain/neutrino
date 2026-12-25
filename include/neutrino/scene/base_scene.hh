@@ -33,7 +33,7 @@ namespace neutrino {
         none         = 0, ///< An overlay: the scenes below keep updating and are drawn.
         hides_below  = 1, ///< The scenes below are not drawn (this scene covers the display).
         pauses_below = 2, ///< The scenes below are not updated: each gets on_pause when it stops
-                          ///< being updated and on_resume when it starts again (R29).
+                          ///< being updated and on_resume when it starts again.
         passes_input = 4  ///< The scene sees the live input and the events, and passes them on
                           ///< to the scene below. Input runs from the top down through such
                           ///< scenes and stops at the first scene without this flag; it never
@@ -50,7 +50,7 @@ namespace neutrino {
         class scene_uis;
 
         /// @brief Destroys a scene's UIs; a scene without UIs, or neutrino without the UI
-        ///        subsystem, never has any (R59).
+        ///        subsystem, never has any.
         struct NEUTRINO_EXPORT scene_uis_deleter {
             void operator()(scene_uis* uis) const noexcept;
         };
@@ -64,7 +64,7 @@ namespace neutrino {
 
     /// @brief Abstract scene interface with lifecycle hooks and per-frame callbacks.
     /// Scenes are managed in a stack by scenes_manager. An exception from any call into a scene
-    /// ends the application in order (R57): it is logged, SDL ends with SDL_APP_FAILURE, and
+    /// ends the application in order: it is logged, SDL ends with SDL_APP_FAILURE, and
     /// every scene still gets on_exit.
     class NEUTRINO_EXPORT base_scene {
         friend struct detail::scene_context_access;
@@ -73,7 +73,7 @@ namespace neutrino {
             base_scene();
             virtual ~base_scene();
 
-            /// @brief Called when the scene becomes the active (top) scene.
+            /// @brief Called when the scene enters the stack: pushed, replaced in or pinned.
             virtual void on_enter() {
             }
 
@@ -85,7 +85,7 @@ namespace neutrino {
             /// scene_flags::pauses_below was pushed, replaced in or pinned. fixed_update stops
             /// until on_resume. A scene that enters the stack under such a scene (below a
             /// pinned one) gets it right after on_enter, so every on_resume follows an
-            /// on_pause (R29).
+            /// on_pause.
             virtual void on_pause() {
             }
 
@@ -122,13 +122,13 @@ namespace neutrino {
             /// a pause menu returns `pauses_below`, a busy spinner returns `none`.
             /// Read when the scene enters the stack (push, replace, pin) and fixed from then on:
             /// it must return the same flags for as long as the scene is there, or the scene
-            /// manager fails ENFORCE when it next reads them (R55). A scene that needs other
+            /// manager fails ENFORCE when it next reads them. A scene that needs other
             /// flags is another scene, pushed, replaced or pinned in its place.
             [[nodiscard]] virtual scene_flags flags() const;
 
             /**
              * @brief Replaces the scene's compositor, which draws its layers onto its canvas
-             *        after each render() (painter.md §2.9). Every scene starts with
+             *        after each render(). Every scene starts with
              *        default_compositor; `set_compositor(default_compositor)` puts it back. A
              *        scene that declares no layer draws straight onto its canvas, and its
              *        compositor is not called.
@@ -136,18 +136,18 @@ namespace neutrino {
              * ENFORCE: @p c is not empty; the scene's compositor is not running.
              */
             void set_compositor(compositor c);
-            /// @brief The scene's compositor: to wrap it (a transition), or to put it back later.
+            /// @brief The scene's compositor: to wrap it in another, or to put it back later.
             [[nodiscard]] const compositor& get_compositor() const noexcept;
 
         protected:
             /**
              * @brief Declares a layer of this scene, after the ones declared before it, and
-             *        returns its id (painter.md §2.5).
+             *        returns its id.
              *
              * Meant for the scene's constructor or member initialisers. The first call also
-             * makes the scene's base layer (R31), under every declared one. No texture is taken
+             * makes the scene's base layer, under every declared one. No texture is taken
              * yet: a layer takes its target at its first push. A scene that declares no layer
-             * draws as before, straight onto the bound target, and pays nothing.
+             * draws straight onto its canvas, and pays nothing.
              *
              * The layers are pushed with the free push_layer() / pop_layer()
              * (video/painter/layer_ops.hh) during this scene's render(); an id of this scene's is
@@ -157,7 +157,7 @@ namespace neutrino {
 
             /**
              * @brief How the layer @p lid is drawn when the scene's layers are combined: its
-             *        style, live (painter.md §2.7).
+             *        style, live.
              *
              * Change it at any time — in fixed_update(), in render() — and the compositor reads
              * it after render(): `style_of(m_world).offset = m_shake.offset();`. Animating it
@@ -166,14 +166,13 @@ namespace neutrino {
              *
              * ENFORCE: the scene declared layers, and @p lid is one of them. The base layer —
              * where drawing with no layer pushed goes — has no style of its own: it is drawn
-             * as it is; declare a layer for drawing that must move or fade (R45).
+             * as it is; declare a layer for drawing that must move or fade.
              */
             [[nodiscard]] layer_style& style_of(layer_id lid);
 
             /**
              * @brief The world point under the render position @p p on the layer @p lid, seen
-             *        through @p cam; nothing where @p p is off the layer (decided with the user
-             *        2026-12-20).
+             *        through @p cam; nothing where @p p is off the layer.
              *
              * What a game picks with the pointer when its world is drawn into a layer with a
              * size of its own, or one its style places elsewhere: a split-screen view on its
@@ -201,7 +200,7 @@ namespace neutrino {
 #if NEUTRINO_WITH_UI
             /**
              * @brief Declares a UI of this scene, above the layers and UIs declared before it,
-             *        and returns its id (render_model.md R59, <neutrino/ui/ui.hh>).
+             *        and returns its id (<neutrino/ui/ui.hh>).
              *
              * Meant for the scene's constructor or member initialisers, as declare_layer() is:
              * the UI gets a layer of its own, declared now (its style moves, scales or fades the
@@ -228,18 +227,18 @@ namespace neutrino {
             /// null until then, and always without the UI subsystem. After the layers, so it
             /// is destroyed first.
             std::unique_ptr <detail::scene_uis, detail::scene_uis_deleter> m_uis;
-            /// The scene's result; made with the scene, its texture taken when first drawn (R41).
+            /// The scene's result; made with the scene, its texture taken when first drawn.
             std::unique_ptr <detail::canvas> m_canvas;
             /// Draws the layers onto the canvas after render(); run by detail::scene_frame.
             compositor m_compositor{default_compositor};
-            /// The scene's painter state and its saves (R48): current during every call the
+            /// The scene's painter state and its saves: current during every call the
             /// scene manager makes into the scene.
             std::unique_ptr <detail::painter_state_stack> m_painter_state_stack;
             /// What flags() returned when the scene entered the stack: its flags while it is
-            /// there (R55). Empty until then.
+            /// there. Empty until then.
             std::optional <scene_flags> m_flags_on_stack;
             /// Whether the scene manager has it paused: set when it is told on_pause, cleared
-            /// when it is told on_resume (R29).
+            /// when it is told on_resume.
             bool m_paused{false};
     };
 }

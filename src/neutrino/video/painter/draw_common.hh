@@ -66,20 +66,20 @@ namespace neutrino::detail::drawing {
     ::neutrino::detail::drawing::call_site_checker <std::source_location::current().line()>::run(__VA_ARGS__)
 
     // The current scene's painter state, what every draw call reads. ENFORCE: a scene is
-    // current (R48).
+    // current.
     [[nodiscard]] const painter_state& painter();
 
-    // A textured draw is a painter call: it needs a scene too (R48), also when it turns out
+    // A textured draw is a painter call: it needs a scene too, also when it turns out
     // to draw nothing.
     void require_scene();
 
     // Whether a draw call submits anything: false while the bound target discards drawing,
-    // a layer's or a canvas's whose texture could not be made (painter.md §3.6). A draw
+    // a layer's or a canvas's whose texture could not be made. A draw
     // checks its arguments first, so a wrong one fails there too. ENFORCE: a scene is
-    // current (R48), whatever the answer.
+    // current, whatever the answer.
     [[nodiscard]] bool target_draws();
 
-    // A textured draw's blend (R49): the painter's, in the form @p source's alpha mode
+    // A textured draw's blend: the painter's, in the form @p source's alpha mode
     // needs, set on the texture at the call -- a texture keeps no blend of its own.
     void blend_source(const texture& source);
 
@@ -88,7 +88,7 @@ namespace neutrino::detail::drawing {
     enum class reads_line : bool { no, yes };
 
     // The renderer, with the SDL state a primitive reads set from the current scene's
-    // painter state (R48): colour @p c and the blend, and the line style when @p line says
+    // painter state: colour @p c and the blend, and the line style when @p line says
     // the call reads it. Nothing is left from an earlier call; the renderer's own colour,
     // blend and line style are scratch.
     sdlpp::renderer& paint(const sdlpp::color& c, reads_line line = reads_line::no);
@@ -98,8 +98,8 @@ namespace neutrino::detail::drawing {
     sdlpp::renderer& paint(const sdlpp::color& c, const line_style& line);
 
     // Metrics are computed in float. Snapped (pixel_snap::logical) every value is rounded to a
-    // whole pixel -- held exactly in a float, so output matches the old integer path pixel for
-    // pixel. Unsnapped, the fraction reaches SDL.
+    // whole pixel -- held exactly in a float, so integer coordinates reach SDL unchanged.
+    // Unsnapped, the fraction reaches SDL.
     [[nodiscard]] bool snapping() noexcept;
 
     [[nodiscard]] inline float snap_coord(float v, bool snap) noexcept {
@@ -183,20 +183,21 @@ namespace neutrino::detail::drawing {
         bool snap,
         const sdlpp::fcolor& colour);
 
-    // Whether a repeat of a texture of @p size is drawn clamped instead (draw_geometry, R58): a
+    // Whether a repeat of a texture of @p size is drawn clamped instead (draw_geometry): a
     // renderer that cannot wrap a side that is not a power of two clamps that side, which
     // changes the draw where a uv of @p vertices leaves 0..1 along it.
     [[nodiscard]] bool repeat_drawn_clamped(std::span <const vertex> vertices, dim size,
                                             bool renderer_wraps_npot) noexcept;
 
-    // Drawing is logically const: the only texture state touched (tint) is restored.
+    // Drawing is logically const: the texture state a draw touches is its tint, which is
+    // restored, and its blend, which every draw sets anew.
     [[nodiscard]] sdlpp::texture& drawable(const texture& t) noexcept;
 
-    // ENFORCE (painter.md §2.15): @p source is not the texture being drawn into, a layer's or
+    // ENFORCE: @p source is not the texture being drawn into, a layer's or
     // a canvas's own while it is bound. @p call names the draw call in the message.
     void require_not_target(const texture& source, const char* call);
 
-    // The tint as a vertex colour, for the textured-geometry paths (painter.md §2.13): on a
+    // The tint as a vertex colour, for the textured-geometry paths: on a
     // premultiplied source the tint's alpha scales its colour too.
     [[nodiscard]] sdlpp::fcolor vertex_tint(const color& tint, alpha_mode mode) noexcept;
 

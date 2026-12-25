@@ -1,6 +1,5 @@
 //
 // BOB sprite decoder (flag 0x0305) -> onyx_image surface.
-// See docs/bob.md for the format specification.
 //
 
 #pragma once
@@ -48,8 +47,8 @@ namespace rs {
 
             // Decode every frame into a single rgba8888 atlas, laid out as a shelf-packed
             // tile sheet. Each frame's location is recorded on the surface via
-            // set_subrect (kind = frame, user_tag = frame index). `max_width` bounds the
-            // sheet width; `padding` is the gap in pixels between tiles.
+            // set_subrect (kind = frame, user_tag = frame index) and appended to `rects`.
+            // `max_width` bounds the sheet width; `padding` is the gap in pixels between tiles.
             bool decode_atlas(sdlpp::const_palette_ref palette,
                               onyx_image::surface& surf,
                               std::string& error,
@@ -73,4 +72,4 @@ namespace rs {
     // A 256-entry grayscale SDL palette, for when no real palette is
     // available (matches the BOB grayscale fallback).
     [[nodiscard]] sdlpp::palette bob_grayscale_palette();
-} // namespace ke
+} // namespace rs
