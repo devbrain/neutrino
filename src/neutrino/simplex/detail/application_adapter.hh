@@ -9,12 +9,22 @@
 #include <string>
 #include <neutrino/application.hh>
 #include <optional>
+#include <neutrino/video/text/font.hh>
 #include <neutrino/video/texture/texture.hh>
 
 namespace neutrino::simplex {
     class application;
 
     namespace detail {
+        // What a simplex program set before startup: the engine application is made from it.
+        struct startup_settings {
+            dim canvas_size;
+            std::string title;
+            float scale = 1.0f;
+            bool fullscreen = false;
+            bool vsync = true;
+        };
+
         // Runs a simplex::application on the engine. The canvas and the user's lifecycle live
         // here. The program's on_update runs once per frame, as olcPixelGameEngine's does: the
         // engine's frame hook (application_internals) calls run_update() with the frame's
@@ -23,10 +33,12 @@ namespace neutrino::simplex {
         // state the user sets there is the scene's, and lasts into its updates.
         class NEUTRINO_EXPORT application_adapter : public neutrino::application {
             public:
-                application_adapter(simplex::application* owner, int width_px, int height_px,
-                                    const std::string& title, float scale = 1.0f);
+                application_adapter(simplex::application* owner, const startup_settings& settings);
 
                 using neutrino::application::arguments;
+
+                // The built-in font, from ready() until teardown(); null outside that.
+                [[nodiscard]] const neutrino::font* builtin_font() const noexcept;
 
                 // The frame's on_update, drawing into the canvas. Never throws: a failure stops
                 // the application and is kept for rethrow_failure().
@@ -46,6 +58,9 @@ namespace neutrino::simplex {
             protected:
                 void ready() override;
                 void teardown() override;
+                // The program's on_close_requested while it runs; a failure stops it and is kept
+                // for rethrow_failure().
+                bool on_close_requested() override;
                 std::unique_ptr <base_scene> create_initial_scene() override;
 
             private:
@@ -57,6 +72,7 @@ namespace neutrino::simplex {
                 simplex::application* m_owner;
                 dim m_canvas_size;
                 std::optional<neutrino::texture> m_canvas;
+                std::optional <neutrino::font> m_builtin_font;
                 // Made in ready(), so on_create runs as it; create_initial_scene() hands it over.
                 std::unique_ptr <base_scene> m_scene;
                 // That scene while it is on the scene stack (scene_entered() to scene_exited():

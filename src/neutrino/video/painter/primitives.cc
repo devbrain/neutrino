@@ -4,11 +4,17 @@
 
 #include <neutrino/video/painter/primitives.hh>
 
+#include <array>
 #include <cmath>
 #include <cstdlib>
+#include <vector>
+
+#include <failsafe/enforce.hh>
 
 #include "video/painter/draw_common.hh"
 #include "video/painter/line_mesh.hh"
+#include "video/painter/triangle_raster.hh"
+#include "video/texture/target_geometry.hh"
 
 namespace neutrino {
     using namespace detail::drawing;
@@ -24,12 +30,46 @@ namespace neutrino {
         [[nodiscard]] int whole(float v) noexcept {
             return static_cast <int>(std::lround(v));
         }
+
+        // The pixel a triangle's corner names. The triangle rasterizer is integer-only too, so
+        // a render position rounds as a circle's centre does. ENFORCE: finite.
+        [[nodiscard]] corner_pixel corner_of(render_pos p) {
+            ENFORCE(std::isfinite(p.x) && std::isfinite(p.y), "a triangle's corner is not finite:", p.x, p.y);
+            return {std::round(static_cast <double>(p.x)), std::round(static_cast <double>(p.y))};
+        }
+
+        [[nodiscard]] corner_pixel corner_of(const point& p) noexcept {
+            return {static_cast <double>(p.x), static_cast <double>(p.y)};
+        }
+
+        // The pixels of @p part of the triangle with corner pixels @p corners on the bound
+        // target, in @p c: a rectangle one pixel high for each run of a row, all in one draw.
+        void draw_triangle_part(const std::array <corner_pixel, 3>& corners, triangle_part part,
+                                const sdlpp::color& c) {
+            if (!target_draws()) {
+                return;
+            }
+            const dim units = detail::bound_target_geometry().units();
+            static std::vector <pixel_run> runs;
+            static std::vector <sdlpp::rect <float>> rows;
+            triangle_runs(corners, part, rect{0, 0, units.width, units.height}, runs);
+            if (runs.empty()) {
+                return;
+            }
+            rows.clear();
+            for (const pixel_run& r : runs) {
+                rows.push_back({static_cast <float>(r.first), static_cast <float>(r.y),
+                                static_cast <float>(r.last - r.first + 1), 1.0f});
+            }
+            DRAW_CHECK(paint(c).fill_rects(rows));
+        }
     }
 
     // --- Float render-space implementations -------------------------------------------------------
-    // Every primitive below is implemented once, here, on floats; the integer overloads forward.
-    // The overloads without a colour draw with the painter state's; one given is for that call
-    // only, and the state does not change.
+    // Every primitive below is implemented once, here, on floats; the integer overloads forward,
+    // except the triangles', which take their corners to the rasterizer as they are. The
+    // overloads without a colour draw with the painter state's; one given is for that call only,
+    // and the state does not change.
 
     namespace detail {
         void draw_point(render_pos p) {
@@ -199,6 +239,22 @@ namespace neutrino {
                 return;
             }
             DRAW_CHECK(paint(c).fill_circle(whole(centre.x), whole(centre.y), whole(radius)));
+        }
+
+        void draw_triangle(render_pos p1, render_pos p2, render_pos p3) {
+            draw_triangle(p1, p2, p3, painter().draw_color);
+        }
+
+        void draw_triangle(render_pos p1, render_pos p2, render_pos p3, const sdlpp::color& c) {
+            draw_triangle_part({corner_of(p1), corner_of(p2), corner_of(p3)}, triangle_part::outline, c);
+        }
+
+        void draw_triangle_fill(render_pos p1, render_pos p2, render_pos p3) {
+            draw_triangle_fill(p1, p2, p3, painter().draw_color);
+        }
+
+        void draw_triangle_fill(render_pos p1, render_pos p2, render_pos p3, const sdlpp::color& c) {
+            draw_triangle_part({corner_of(p1), corner_of(p2), corner_of(p3)}, triangle_part::fill, c);
         }
     }
 
@@ -403,6 +459,42 @@ namespace neutrino {
 
     void draw_circle_fill(const circle& shape, const sdlpp::color& c) {
         detail::draw_circle_fill(as_render(point{shape.x, shape.y}), static_cast <float>(shape.radius), c);
+    }
+
+    // --- Triangles ---
+    // The integer forms go to the rasterizer as they are, not through the render_pos forms:
+    // a float would round a coordinate past 2^24.
+
+    void draw_triangle(const point& p1, const point& p2, const point& p3) {
+        draw_triangle(p1, p2, p3, painter().draw_color);
+    }
+
+    void draw_triangle(const point& p1, const point& p2, const point& p3, const sdlpp::color& c) {
+        draw_triangle_part({corner_of(p1), corner_of(p2), corner_of(p3)}, triangle_part::outline, c);
+    }
+
+    void draw_triangle(int x1, int y1, int x2, int y2, int x3, int y3) {
+        draw_triangle(point{x1, y1}, point{x2, y2}, point{x3, y3});
+    }
+
+    void draw_triangle(int x1, int y1, int x2, int y2, int x3, int y3, const sdlpp::color& c) {
+        draw_triangle(point{x1, y1}, point{x2, y2}, point{x3, y3}, c);
+    }
+
+    void draw_triangle_fill(const point& p1, const point& p2, const point& p3) {
+        draw_triangle_fill(p1, p2, p3, painter().draw_color);
+    }
+
+    void draw_triangle_fill(const point& p1, const point& p2, const point& p3, const sdlpp::color& c) {
+        draw_triangle_part({corner_of(p1), corner_of(p2), corner_of(p3)}, triangle_part::fill, c);
+    }
+
+    void draw_triangle_fill(int x1, int y1, int x2, int y2, int x3, int y3) {
+        draw_triangle_fill(point{x1, y1}, point{x2, y2}, point{x3, y3});
+    }
+
+    void draw_triangle_fill(int x1, int y1, int x2, int y2, int x3, int y3, const sdlpp::color& c) {
+        draw_triangle_fill(point{x1, y1}, point{x2, y2}, point{x3, y3}, c);
     }
 
     // --- Arrows ---

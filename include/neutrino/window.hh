@@ -12,11 +12,13 @@
 
 /**
  * @file
- * @brief The application's window, while it runs: fullscreen, size, title and icon.
+ * @brief The application's window, while it runs: fullscreen, size, title, icon, focus, and
+ *        the frame rate it shows.
  *
  * application_config sets the fullscreen state, the size and the title at startup; these
- * change them later, and set the icon. The window itself is the engine's: a game reaches it
- * only through these calls.
+ * change them later, set the icon, and tell whether the window has the focus and how many
+ * frames a second it shows. The window itself is the engine's: a game reaches it only
+ * through these calls.
  *
  * Each call needs a running application, from ready() until teardown() (ENFORCE), and the
  * main thread, except toggle_fullscreen(), which any thread may call. A change the window
@@ -68,4 +70,13 @@ namespace neutrino {
     ///        protocol, SDL's dummy driver): the refusal is logged. ENFORCE: @p icon holds
     ///        pixels.
     NEUTRINO_EXPORT void set_window_icon(const image& icon);
+
+    /// @brief Does the window have the keyboard focus? As the window system last reported it:
+    ///        true from when it gives the window the focus until it takes it away.
+    [[nodiscard]] NEUTRINO_EXPORT bool is_window_focused();
+
+    /// @brief The frames the window showed a second, counted over each second the application
+    ///        has run, as olcPixelGameEngine's GetFPS(): 0 during its first second. A program
+    ///        that wants it in the title bar puts it there with set_window_title().
+    [[nodiscard]] NEUTRINO_EXPORT float frame_rate();
 }

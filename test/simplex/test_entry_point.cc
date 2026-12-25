@@ -8,6 +8,7 @@
 #include <neutrino/video/painter/layer_ops.hh>
 #include <neutrino/video/painter/primitives.hh>
 #include <neutrino/video/painter/painter_state.hh>
+#include <neutrino/video/text/draw_text.hh>
 #include <neutrino/video/texture/screenshot.hh>
 #include <neutrino/video/texture/texture.hh>
 #include <neutrino/input/action.hh>
@@ -46,13 +47,31 @@ namespace {
         bool video_alive_at_destruction = false;
         bool window_alive_at_destruction = false;
         SDL_Window* window = nullptr;
+        // on_close_requested: its answer, how often it was asked, and 1 to throw.
+        bool close_result = true;
+        int close_asked = 0;
+        int close_failure = 0;
+        // The canvas size before startup and in on_create; whether builtin_font() refused before
+        // startup and served in on_destroy.
+        neutrino::dim canvas_before_startup{-1, -1};
+        neutrino::dim canvas_in_create{-1, -1};
+        bool font_refused_before_startup = false;
+        bool font_in_cleanup = false;
+        neutrino::simplex::application* self = nullptr;
     };
     probe_state probe;
 
     class probe_app final : public neutrino::simplex::application {
         public:
             probe_app() {
+                probe.self = this;
                 probe.arguments_before_startup = arguments();
+                probe.canvas_before_startup = canvas_size();
+                try {
+                    static_cast <void>(builtin_font());
+                } catch (const std::runtime_error&) {
+                    probe.font_refused_before_startup = true;
+                }
                 if (probe.constructor_settings) {
                     // SIMPLEX_MAIN applies its own after the constructor.
                     set_canvas_size(10, 10);
@@ -75,6 +94,7 @@ namespace {
                 ++probe.created;
                 probe.arguments = arguments();
                 probe.window = SDL_GetRenderWindow(neutrino::get_renderer().get()); // the window is internal
+                probe.canvas_in_create = canvas_size();
                 if (probe.create) probe.create();
                 return probe.create_result;
             }
@@ -86,7 +106,14 @@ namespace {
                 return probe.update_result;
             }
 
+            bool on_close_requested() override {
+                ++probe.close_asked;
+                if (probe.close_failure == 1) throw std::runtime_error("close failure");
+                return probe.close_result;
+            }
+
             void on_destroy() override {
+                probe.font_in_cleanup = builtin_font().valid();
                 ++probe.cleaned;
                 probe.video_alive_at_cleanup = SDL_WasInit(SDL_INIT_VIDEO) != 0;
                 if (probe.cleanup_failure == 1) throw std::runtime_error("cleanup failure");
@@ -268,6 +295,8 @@ TEST_SUITE("neutrino::simplex entry point") {
         CHECK_THROWS(owner.set_canvas_size(10, 10));
         CHECK_THROWS(owner.set_title("late"));
         CHECK_THROWS(owner.set_scale(2.0f));
+        CHECK_THROWS(owner.set_fullscreen(true));
+        CHECK_THROWS(owner.set_vsync(false));
         SDL_Window* const window = SDL_GetRenderWindow(neutrino::get_renderer().get());
         int width = 0, height = 0;
         REQUIRE(SDL_GetWindowSize(window, &width, &height));
@@ -305,6 +334,63 @@ TEST_SUITE("neutrino::simplex entry point") {
         neutrino::simplex::detail::quit(state);
         CHECK(probe.cleaned == 1);
         CHECK(probe.destroyed == 1);
+    }
+
+    TEST_CASE("set_fullscreen and set_vsync reach the window and the renderer") {
+        app_session session;
+        bool fullscreen = false;
+        bool vsync = true;
+        SUBCASE("the defaults: windowed, in step with the display") {}
+        SUBCASE("fullscreen, not in step") {
+            fullscreen = true;
+            vsync = false;
+        }
+        auto app = std::make_unique<probe_app>();
+        if (fullscreen) app->set_fullscreen(true);
+        if (!vsync) app->set_vsync(false);
+        neutrino::simplex::detail::main_settings(64, 48, "Window settings").apply(*app);
+        char name[] = "simplex-test";
+        char* argv[] = {name, nullptr};
+        void* state = nullptr;
+        REQUIRE(neutrino::simplex::detail::start(&state, 1, argv, std::move(app)) == SDL_APP_CONTINUE);
+        SDL_Window* const window = SDL_GetRenderWindow(neutrino::get_renderer().get());
+        CHECK(((SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0) == fullscreen);
+        int presented = -2;
+        REQUIRE(SDL_GetRenderVSync(neutrino::get_renderer().get(), &presented));
+        CHECK(presented == (vsync ? 1 : 0));
+        neutrino::simplex::detail::quit(state);
+    }
+
+    TEST_CASE("canvas_size is the size set, {0, 0} before; builtin_font serves from on_create to on_destroy") {
+        app_session session;
+        REQUIRE(session.init() == SDL_APP_CONTINUE);
+        CHECK(probe.canvas_before_startup == neutrino::dim{0, 0});
+        CHECK(probe.canvas_in_create == neutrino::dim{probe.width, probe.height});
+        CHECK(probe.self->canvas_size() == neutrino::dim{probe.width, probe.height});
+        CHECK(probe.font_refused_before_startup);
+        // White text with the built-in font: an 8 x 8 letter at the canvas's top-left.
+        probe.update = [] {
+            neutrino::clear(neutrino::colors::black);
+            neutrino::draw_text(neutrino::point{0, 0}, "A", probe.self->builtin_font());
+        };
+        session.frame(frame_dt);
+        const neutrino::image shot = neutrino::screenshot();
+        int lit = 0;
+        for (int y = 0; y < 10; ++y) {
+            for (int x = 0; x < 10; ++x) {
+                const auto pixel = shot.get_pixel(x, y);
+                REQUIRE(pixel.has_value());
+                if (pixel->r == 255 && pixel->g == 255 && pixel->b == 255) {
+                    ++lit;
+                    CHECK(x < 8);
+                    CHECK(y < 8);
+                }
+            }
+        }
+        CHECK(lit > 8);
+        CHECK(lit < 64);
+        session.quit();
+        CHECK(probe.font_in_cleanup);
     }
 
     TEST_CASE("callbacks safely reject an absent application") {
@@ -707,6 +793,52 @@ TEST_SUITE("neutrino::simplex frames") {
         session.quit();
         CHECK(probe.cleaned == 1);
         CHECK(probe.destroyed == 1);
+    }
+}
+
+TEST_SUITE("neutrino::simplex close requests") {
+    TEST_CASE("a quit request asks on_close_requested: false goes on running, true quits") {
+        app_session session;
+        REQUIRE(session.init() == SDL_APP_CONTINUE);
+        SDL_Event event{};
+        event.type = SDL_EVENT_QUIT;
+        probe.close_result = false;
+        CHECK(SDL_AppEvent(session.state, &event) == SDL_APP_CONTINUE);
+        CHECK(probe.close_asked == 1);
+        session.frame(frame_dt);
+        CHECK(probe.updates.size() == 1);
+        probe.close_result = true;
+        CHECK(SDL_AppEvent(session.state, &event) == SDL_APP_SUCCESS);
+        CHECK(probe.close_asked == 2);
+        session.frame(frame_dt);
+        CHECK(probe.updates.size() == 1);
+        session.quit();
+        CHECK(probe.cleaned == 1);
+    }
+
+    TEST_CASE("a program that stopped itself is not asked") {
+        app_session session;
+        REQUIRE(session.init() == SDL_APP_CONTINUE);
+        probe.update_result = false;
+        session.frame(frame_dt);
+        SDL_Event event{};
+        event.type = SDL_EVENT_QUIT;
+        CHECK(SDL_AppEvent(session.state, &event) == SDL_APP_SUCCESS);
+        CHECK(probe.close_asked == 0);
+    }
+
+    TEST_CASE("an exception from on_close_requested fails the program, reported with the event") {
+        app_session session;
+        REQUIRE(session.init() == SDL_APP_CONTINUE);
+        probe.close_failure = 1;
+        SDL_Event event{};
+        event.type = SDL_EVENT_QUIT;
+        CHECK(SDL_AppEvent(session.state, &event) == SDL_APP_FAILURE);
+        CHECK(probe.close_asked == 1);
+        session.frame(frame_dt);
+        CHECK(probe.updates.empty());
+        session.quit();
+        CHECK(probe.cleaned == 1);
     }
 }
 

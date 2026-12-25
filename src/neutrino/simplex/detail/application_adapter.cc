@@ -19,7 +19,10 @@
 
 namespace neutrino::simplex::detail {
     namespace {
-        application_config make_config(int width_px, int height_px, const std::string& title, float scale) {
+        application_config make_config(const startup_settings& settings) {
+            const int width_px = settings.canvas_size.width;
+            const int height_px = settings.canvas_size.height;
+            const float scale = settings.scale;
             if (width_px <= 0 || height_px <= 0 || !std::isfinite(scale) || scale <= 0.0f) {
                 throw std::invalid_argument("Simplex dimensions and scale must be positive; scale must be finite");
             }
@@ -33,11 +36,13 @@ namespace neutrino::simplex::detail {
             }
 
             application_config cfg;
-            cfg.title = title;
+            cfg.title = settings.title;
             cfg.width = static_cast<int>(width);
             cfg.height = static_cast<int>(height);
             cfg.logical_size = neutrino::dim{width_px, height_px};
             cfg.scale = scale_mode::integer_scale;
+            cfg.fullscreen = settings.fullscreen;
+            cfg.vsync = settings.vsync ? 1 : 0;
             return cfg;
         }
 
@@ -76,10 +81,9 @@ namespace neutrino::simplex::detail {
         };
     }
 
-    application_adapter::application_adapter(simplex::application* owner, int width_px, int height_px,
-                                             const std::string& title, float scale)
-        : application(make_config(width_px, height_px, title, scale)),
-          m_owner(owner), m_canvas_size{width_px, height_px} {
+    application_adapter::application_adapter(simplex::application* owner, const startup_settings& settings)
+        : application(make_config(settings)),
+          m_owner(owner), m_canvas_size{settings.canvas_size} {
         neutrino::detail::application_internals::set_frame_hook(
             *this, [this](float dt, const input_snapshot& input) { run_update(dt, input); });
     }
@@ -98,6 +102,7 @@ namespace neutrino::simplex::detail {
             checked(neutrino::get_renderer().set_logical_presentation(size.width, size.height,
                                                                       sdlpp::logical_presentation::integer_scale));
         });
+        m_builtin_font = neutrino::font::create(bios_font::cga_8x8);
         // The scene the user's callbacks run as: on_create here, on_update in run_update().
         m_scene = std::make_unique <simplex_scene>(*this);
 
@@ -128,6 +133,21 @@ namespace neutrino::simplex::detail {
 
     std::unique_ptr<base_scene> application_adapter::create_initial_scene() {
         return std::move(m_scene);
+    }
+
+    const neutrino::font* application_adapter::builtin_font() const noexcept {
+        return m_builtin_font ? &*m_builtin_font : nullptr;
+    }
+
+    bool application_adapter::on_close_requested() {
+        // Only while the program runs: SDL++ hands no event on once the application stopped,
+        // and none arrives before on_create has finished.
+        try {
+            return m_owner->on_close_requested();
+        } catch (...) {
+            fail(std::current_exception());
+            return true;
+        }
     }
 
     void application_adapter::run_update(float dt, const input_snapshot& input) noexcept {
@@ -219,5 +239,6 @@ namespace neutrino::simplex::detail {
         }
         m_scene.reset();                          // a ready() that failed after making it
         m_canvas.reset();
+        m_builtin_font.reset();
     }
 }

@@ -29,6 +29,7 @@ add_executable(neutrino_tests
         test_main.cc
         test_coordinates.cc
         test_application_arguments.cc
+        test_close_request.cc
         test_program_folder.cc
         test_random.cc
         test_user_storage.cc
@@ -59,6 +60,7 @@ add_executable(neutrino_tests
 
         video/test_bitmask.cc
         video/test_draw.cc
+        video/test_triangle_raster.cc
         video/test_draw_geometry.cc
         video/test_draw_mesh.cc
         video/test_mesh_effects.cc

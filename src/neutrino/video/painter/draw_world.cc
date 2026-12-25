@@ -8,12 +8,14 @@
 // A world_pos names the world pixel whose top-left it is, as a render_pos names a render
 // pixel, and a line runs through the centres of the world pixels it joins, so a world drawn
 // at zoom 2 is the world at zoom 1 scaled. Up to zoom 1 the one-pixel calls are their render
-// forms at the pixels named; past it they are wide lines one world pixel wide.
+// forms at the pixels named; past it they are wide lines one world pixel wide, and a
+// triangle is its world pixels, squares as wide as the zoom.
 
 #include <neutrino/video/painter/draw_lines.hh>
 #include <neutrino/video/painter/primitives.hh>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 #include <vector>
@@ -23,6 +25,8 @@
 #include "video/painter/camera_projection.hh"
 #include "video/painter/draw_common.hh"
 #include "video/painter/line_mesh.hh"
+#include "video/painter/triangle_raster.hh"
+#include "video/texture/target_geometry.hh"
 
 namespace neutrino {
     using namespace detail::drawing;
@@ -196,6 +200,75 @@ namespace neutrino {
             const render_pos lo = corner(b.min);
             const render_pos hi = corner(b.max);
             return {lo.x, lo.y, hi.x - lo.x, hi.y - lo.y};
+        }
+
+        // The pixels of @p part of the triangle with the corner world pixels @p corners, in
+        // @p c. Up to zoom 1 the render triangle at the pixels the corners name. Past it the
+        // triangle's world pixels, each a square zoom render pixels across, in one draw: the
+        // corners in whole world pixels from the topmost, leftmost one, which sets the grid.
+        void world_triangle(const std::array <world_pos, 3>& corners, triangle_part part, const color& c) {
+            const float z = zoom();
+            if (z <= 1.0f) {
+                const render_pos a = named(corners[0], z);
+                const render_pos b = named(corners[1], z);
+                const render_pos d = named(corners[2], z);
+                if (part == triangle_part::outline) {
+                    detail::draw_triangle(a, b, d, c);
+                } else {
+                    detail::draw_triangle_fill(a, b, d, c);
+                }
+                return;
+            }
+            world_pos anchor = corners[0];
+            for (const world_pos& p : corners) {
+                ENFORCE(std::isfinite(p.x) && std::isfinite(p.y), "a triangle's corner is not finite:", p.x, p.y);
+                if (p.y < anchor.y || (p.y == anchor.y && p.x < anchor.x)) {
+                    anchor = p;
+                }
+            }
+            if (!target_draws()) {
+                return;
+            }
+            // The grid's origin is the grid point nearest the camera's target, so what the camera
+            // shows is a few world pixels from it, whatever the coordinates.
+            const camera& view = detail::current_camera();
+            const double shift_x = std::round(static_cast <double>(view.target.x) - anchor.x);
+            const double shift_y = std::round(static_cast <double>(view.target.y) - anchor.y);
+            const double origin_x = anchor.x + shift_x;
+            const double origin_y = anchor.y + shift_y;
+            std::array <corner_pixel, 3> pixels{};
+            for (std::size_t i = 0; i < corners.size(); ++i) {
+                pixels[i] = {std::round(static_cast <double>(corners[i].x) - anchor.x) - shift_x,
+                             std::round(static_cast <double>(corners[i].y) - anchor.y) - shift_y};
+            }
+            // The grid's pixels the camera shows, and one more around them for the rounding: the
+            // target's size in world pixels about the target, which is within half a world pixel
+            // of the origin. Far out, where the coordinates lose their low bits, the clamp keeps
+            // the target an int; the rows stay the target's.
+            const dim units = detail::bound_target_geometry().units();
+            const double half_w = static_cast <double>(units.width) / (2.0 * z);
+            const double half_h = static_cast <double>(units.height) / (2.0 * z);
+            const int cx = static_cast <int>(std::clamp(std::round(view.target.x - origin_x), -1.0e9, 1.0e9));
+            const int cy = static_cast <int>(std::clamp(std::round(view.target.y - origin_y), -1.0e9, 1.0e9));
+            const int left = cx - static_cast <int>(std::ceil(half_w)) - 2;
+            const int top = cy - static_cast <int>(std::ceil(half_h)) - 2;
+            const int right = cx + static_cast <int>(std::ceil(half_w)) + 2;
+            const int bottom = cy + static_cast <int>(std::ceil(half_h)) + 2;
+            static std::vector <pixel_run> runs;
+            static std::vector <sdlpp::rect <float>> squares;
+            triangle_runs(pixels, part, rect{left, top, right - left + 1, bottom - top + 1}, runs);
+            if (runs.empty()) {
+                return;
+            }
+            squares.clear();
+            for (const pixel_run& r : runs) {
+                const render_pos lo = corner(world_pos{static_cast <float>(origin_x + r.first),
+                                                       static_cast <float>(origin_y + r.y)});
+                const render_pos hi = corner(world_pos{static_cast <float>(origin_x + (r.last + 1)),
+                                                       static_cast <float>(origin_y + (r.y + 1))});
+                squares.push_back({lo.x, lo.y, hi.x - lo.x, hi.y - lo.y});
+            }
+            DRAW_CHECK(paint(c).fill_rects(squares));
         }
     }
 
@@ -407,6 +480,22 @@ namespace neutrino {
                 return;
             }
             world_disc(centre_at, radius, z, c);
+        }
+
+        void draw_triangle(world_pos p1, world_pos p2, world_pos p3) {
+            draw_triangle(p1, p2, p3, drawing::painter().draw_color);
+        }
+
+        void draw_triangle(world_pos p1, world_pos p2, world_pos p3, const color& c) {
+            world_triangle({p1, p2, p3}, triangle_part::outline, c);
+        }
+
+        void draw_triangle_fill(world_pos p1, world_pos p2, world_pos p3) {
+            draw_triangle_fill(p1, p2, p3, drawing::painter().draw_color);
+        }
+
+        void draw_triangle_fill(world_pos p1, world_pos p2, world_pos p3, const color& c) {
+            world_triangle({p1, p2, p3}, triangle_part::fill, c);
         }
 
         void draw_line(world_pos a, world_pos b, const line_params& p) {

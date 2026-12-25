@@ -21,5 +21,13 @@ namespace neutrino::detail {
         /// @brief Install (or, with an empty hook, remove) @p app's frame hook. The simplex
         ///        adapter runs its program's on_update from it, once per frame.
         static void set_frame_hook(application& app, frame_hook hook);
+
+        /// @brief @p app's frames per second, as SDL++ counts them: over each second it has
+        ///        run, 0 in its first.
+        [[nodiscard]] static float frame_rate(const application& app) noexcept;
+
+        /// @brief Whether @p app's window has the keyboard focus, as the window system last
+        ///        reported it.
+        [[nodiscard]] static bool has_focus(const application& app) noexcept;
     };
 }

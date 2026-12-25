@@ -632,6 +632,12 @@ namespace neutrino {
         detail::texture_allocator::request_trim();
     }
 
+    void application::on_quit_requested() {
+        if (on_close_requested()) {
+            quit();
+        }
+    }
+
     void application::on_quit() noexcept {
         // Tear down the scene stack while the renderer, window and audio are
         // still alive — scenes may release textures / sounds in on_exit().
@@ -690,5 +696,13 @@ namespace neutrino {
 
     void detail::application_internals::set_frame_hook(application& app, frame_hook hook) {
         app.m_pimpl->m_frame_hook = std::move(hook);
+    }
+
+    float detail::application_internals::frame_rate(const application& app) noexcept {
+        return app.fps();
+    }
+
+    bool detail::application_internals::has_focus(const application& app) noexcept {
+        return app.is_focused();
     }
 }

@@ -3,6 +3,7 @@
 #include <neutrino/video/painter/draw_picture.hh>
 #include "video/atlas/atlas_registration.hh"
 #include "video/world/draw_sheet_sprite.hh"
+#include "video/painter/triangle_raster.hh"
 #include <neutrino/video/painter/painter_state.hh>
 #include <neutrino/video/device.hh>
 #include <neutrino/video/atlas/image_atlas.hh>
@@ -44,6 +45,8 @@ namespace {
         neutrino::draw_line_dotted({0, 0}, {5, 5}, 2);
         neutrino::draw_arrow({0, 0}, {5, 5});
         neutrino::draw_cross({3, 3});
+        neutrino::draw_triangle({0, 0}, {5, 0}, {0, 5});
+        neutrino::draw_triangle_fill({0, 0}, {5, 0}, {0, 5}, sdlpp::colors::red);
     }
 
     [[maybe_unused]] void float_overloads_are_reachable(neutrino::atlas_address picture) {
@@ -65,6 +68,8 @@ namespace {
         neutrino::draw_arrow(a, b, 6.0f, 30.0f, sdlpp::colors::red);
         neutrino::draw_cross(a);
         neutrino::draw_cross(a, 4.0f, 1.0f, sdlpp::colors::red);
+        neutrino::draw_triangle(a, b, neutrino::render_pos{0.5f, 5.5f});
+        neutrino::draw_triangle_fill(a, b, neutrino::render_pos{0.5f, 5.5f}, sdlpp::colors::red);
     }
 
     // Restores the process-wide snapping policy when a test changes it.
@@ -235,6 +240,79 @@ TEST_SUITE("neutrino::video::draw") {
              [] { neutrino::draw_arrow(render_pos{2, 5}, render_pos{40, 30}); });
         same([] { neutrino::draw_cross(neutrino::point{20, 30}, 7, sdlpp::colors::cyan); },
              [] { neutrino::draw_cross(render_pos{20, 30}, 7.0f, sdlpp::colors::cyan); });
+        same([] { neutrino::draw_triangle(3, 4, 50, 12, 20, 45); },
+             [] { neutrino::draw_triangle(render_pos{3, 4}, render_pos{50, 12}, render_pos{20, 45}); });
+        same([] { neutrino::draw_triangle({5, 2}, {40, 30}, {12, 50}, sdlpp::colors::green); },
+             [] {
+                 neutrino::draw_triangle(render_pos{5, 2}, render_pos{40, 30}, render_pos{12, 50},
+                                         sdlpp::colors::green);
+             });
+        same([] { neutrino::draw_triangle(5, 2, 40, 30, 12, 50, sdlpp::colors::green); },
+             [] { neutrino::draw_triangle(neutrino::point{5, 2}, neutrino::point{40, 30}, neutrino::point{12, 50},
+                                          sdlpp::colors::green); });
+        same([] { neutrino::draw_triangle_fill(3, 4, 50, 12, 20, 45); },
+             [] { neutrino::draw_triangle_fill(render_pos{3, 4}, render_pos{50, 12}, render_pos{20, 45}); });
+        same([] { neutrino::draw_triangle_fill({5, 2}, {40, 30}, {12, 50}, sdlpp::colors::blue); },
+             [] { neutrino::draw_triangle_fill(render_pos{5, 2}, render_pos{40, 30}, render_pos{12, 50},
+                                               sdlpp::colors::blue); });
+        same([] { neutrino::draw_triangle_fill(5, 2, 40, 30, 12, 50, sdlpp::colors::blue); },
+             [] { neutrino::draw_triangle_fill(neutrino::point{5, 2}, neutrino::point{40, 30}, neutrino::point{12, 50},
+                                               sdlpp::colors::blue); });
+        // The render forms round their corners to whole pixels.
+        same([] { neutrino::draw_triangle_fill({2, 4}, {41, 30}, {12, 50}); },
+             [] {
+                 neutrino::draw_triangle_fill(render_pos{2.4f, 3.6f}, render_pos{40.5f, 30.2f},
+                                              render_pos{11.6f, 50.4f});
+             });
+    }
+
+    TEST_CASE("a triangle draws each of its pixels once, its fill over all its outline's") {
+        neutrino::test::test_application test_app("Video draw triangles");
+        using neutrino::detail::drawing::corner_pixel;
+        using neutrino::detail::drawing::pixel_run;
+        using neutrino::detail::drawing::triangle_part;
+        const neutrino::color half_white{255, 255, 255, 128};
+        const auto check = [&](triangle_part part, const std::function <void()>& draw) {
+            // Half-transparent white on black: a pixel drawn once is half grey, one drawn twice lighter.
+            const neutrino::image frame = drawn(draw);
+            std::vector <pixel_run> runs;
+            neutrino::detail::drawing::triangle_runs({corner_pixel{-6, 3}, corner_pixel{70, 20}, corner_pixel{9, 57}},
+                                                     part, neutrino::rect{0, 0, side, side}, runs);
+            std::vector <bool> expected(static_cast <std::size_t>(side * side), false);
+            for (const pixel_run& r : runs) {
+                for (int x = r.first; x <= r.last; ++x) {
+                    expected[static_cast <std::size_t>(r.y * side + x)] = true;
+                }
+            }
+            const neutrino::color once = at(frame, 9, 57); // a corner: on the outline and in the fill
+            CHECK(once.r > 100);
+            CHECK(once.r < 160);
+            int lit = 0;
+            for (int y = 0; y < side; ++y) {
+                for (int x = 0; x < side; ++x) {
+                    const neutrino::color c = at(frame, x, y);
+                    const bool drawn_here = (c.r | c.g | c.b) != 0;
+                    CHECK(drawn_here == expected[static_cast <std::size_t>(y * side + x)]);
+                    if (drawn_here) {
+                        CHECK(c.r == once.r);
+                        ++lit;
+                    }
+                }
+            }
+            return lit;
+        };
+        // Off the target on the left and the right: what is on it is drawn.
+        const int fill = check(triangle_part::fill, [&] {
+            neutrino::draw_triangle_fill({-6, 3}, {70, 20}, {9, 57}, half_white);
+        });
+        neutrino::set_draw_color(half_white);
+        const int outline = check(triangle_part::outline, [] { neutrino::draw_triangle({-6, 3}, {70, 20}, {9, 57}); });
+        CHECK(outline < fill);
+        CHECK_THROWS_WITH(drawn([] {
+                              neutrino::draw_triangle(neutrino::render_pos{1, 1}, neutrino::render_pos{5, 1},
+                                                      neutrino::render_pos{std::numeric_limits <float>::infinity(), 5});
+                          }),
+                          doctest::Contains("not finite"));
     }
 
     TEST_CASE("a sprite rotation that is not finite is refused") {

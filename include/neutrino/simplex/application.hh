@@ -8,7 +8,9 @@
 #include <memory>
 #include <vector>
 #include <neutrino/neutrino_export.h>
+#include <neutrino/geometry_types.hh>
 #include <neutrino/input/input_snapshot.hh>
+#include <neutrino/video/text/font.hh>
 
 namespace neutrino::simplex {
     namespace detail {
@@ -38,6 +40,19 @@ namespace neutrino::simplex {
             /// Throws std::invalid_argument for a scale that is not finite and positive; a
             /// scaled window that does not fit an int, or truncates to nothing, fails startup.
             void set_scale(float scale);
+            /// Open the window in fullscreen. Default: windowed. At runtime the window switches
+            /// with neutrino::toggle_fullscreen().
+            void set_fullscreen(bool fullscreen);
+            /// Present in step with the display, so a frame never tears. Default: on.
+            void set_vsync(bool vsync);
+
+            /// The canvas size set_canvas_size() set: {0, 0} until it is set.
+            [[nodiscard]] dim canvas_size() const noexcept;
+
+            /// The built-in 8x8 font, the CGA's (Code Page 437), for neutrino::draw_text():
+            /// `draw_text({16, 140}, "Hello", builtin_font())`. From on_create() on, until
+            /// on_destroy() returns; ENFORCE outside that.
+            [[nodiscard]] font_id builtin_font() const;
 
             /// The program's arguments after its name, as given on the command line: from
             /// on_create() on; empty before startup.
@@ -55,6 +70,13 @@ namespace neutrino::simplex {
             /// False requests exit with no further updates.
             /// An exception stops the application and is reported as a failure.
             virtual bool on_update(float dt, const input_snapshot& input) = 0;
+            /// The window's close button, or the system, asks the program to quit: SDL's quit
+            /// request, which a SIGINT or a SIGTERM also sends. Return true to quit, false to go
+            /// on running, as olcPixelGameEngine's OnUserDestroy does; on_destroy() runs only
+            /// once the program ends. Asked between on_create() and the end, not when on_update
+            /// returns false. Draw in on_update, not here. Default: true. An exception stops the
+            /// application and is reported as a failure.
+            virtual bool on_close_requested();
             /// Runs once if on_create was entered, while rendering services are alive.
             /// Exceptions are logged and contained; cleanup is never retried.
             virtual void on_destroy();

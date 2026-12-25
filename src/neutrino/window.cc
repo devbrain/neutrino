@@ -9,6 +9,7 @@
 #include <failsafe/enforce.hh>
 #include <failsafe/logger.hh>
 
+#include "application_internals.hh"
 #include "services/service_locator.hh"
 
 namespace neutrino {
@@ -19,6 +20,15 @@ namespace neutrino {
             sdlpp::window* const w = service_locator::instance().maybe_window();
             ENFORCE(w != nullptr, call, " needs a running application");
             return *w;
+        }
+
+        // The running application: as running_window(), from before ready() until after
+        // teardown(). ENFORCE: an application runs.
+        const application& running_application(const char* call) {
+            running_window(call);
+            const application* const app = service_locator::instance().get_application();
+            ENFORCE(app != nullptr, call, " needs a running application");
+            return *app;
         }
     }
 
@@ -63,5 +73,13 @@ namespace neutrino {
         if (const auto done = w.set_icon(icon); !done) {
             LOG_ERROR("set_window_icon():", done.error());
         }
+    }
+
+    bool is_window_focused() {
+        return detail::application_internals::has_focus(running_application("is_window_focused()"));
+    }
+
+    float frame_rate() {
+        return detail::application_internals::frame_rate(running_application("frame_rate()"));
     }
 }

@@ -1718,7 +1718,7 @@ WITH_STATE() { set_camera(m_cam.with_parallax(0.25f, 0.05f)); draw_mountains(); 
   `draw_text.hh`): `draw_point`, `draw_line` (and `_aa`, `_thick`, `_dashed`, `_dotted`),
   `draw_arrow`, `draw_cross`, `draw_circle(_fill)`, `draw_rect(_fill)` at a `world_bounds`,
   `draw_line`/`draw_rect` with `line_params`, `draw_polyline`, `fill_polygon` and
-  `draw_text`. Curves, geometry and meshes come when a game asks. The rules, decided with
+  `draw_text`; `draw_triangle(_fill)` since 2026-12-25. Curves, geometry and meshes come when a game asks. The rules, decided with
   the user 2026-12-20:
   - **Shapes scale with the zoom, text does not** ("shapes scale, text not"): sizes, radii,
     head sizes, widths and the line style's lengths are times the zoom, so a world drawn at
@@ -1741,6 +1741,23 @@ WITH_STATE() { set_camera(m_cam.with_parallax(0.25f, 0.05f)); draw_mountains(); 
     and without a colour; an empty area draws nothing.
   - Each call ENFORCEs a camera and a finite position through it, widths and pattern
     lengths positive and finite, and sizes and radii finite and not negative.
+- **Triangles** (`primitives.hh`, decided with the user 2026-12-25 for P3.15, olc's
+  `DrawTriangle`/`FillTriangle`): `draw_triangle` and `draw_triangle_fill` take three corner
+  pixels, as a point, six ints, a `render_pos` or a `world_pos`, each with and without a
+  colour, like the circles. The rasterizer (`src/neutrino/video/painter/triangle_raster.cc`) is integer-only, so
+  `render_pos` corners round to whole pixels, as a circle's centre does, and a corner that
+  is not finite throws.
+  - **The fill covers its outline** ("covers its outline"): the outline is the pixels
+    nearest the lines between the corner pixels' centres, one a column or one a row, ties
+    down or right, the same in any corner order; the fill is each row from its leftmost
+    outline pixel to its rightmost, as `draw_rect_fill` and `draw_circle_fill` hold their
+    outlines. Each pixel is drawn once, so a translucent colour blends evenly. Unlike
+    `fill_polygon`, whose corners are positions.
+  - Only the rows on the target are worked out, so a corner far off it costs nothing.
+  - **World forms now** ("yes, now"): up to zoom 1 the render triangle at the pixels the
+    corners name; past it the triangle's world pixels, each a square zoom render pixels
+    across, so a zoomed triangle is the zoom-1 one scaled. The corners are taken in whole
+    world pixels from the topmost, leftmost one, which sets the grid.
 - **A `world_pos` draw with no camera set fails** (ENFORCE, decided with the user
   2026-12-19, closing render_model.md O16), as a painter call with no scene does. A scene
   starts with none, and pushing a state without one unsets it. *Why:* a forgotten
@@ -3469,7 +3486,9 @@ demo called either. Decided and built 2026-12-20:
   coordinates, as `application_config`), `set_window_title()` and `set_window_icon()`;
   `window_pixel_size()`, the drawable in pixels, followed (the user, 2026-12-20), in place
   of `get_renderer().get_output_size()`, which reports a bound texture's size on some
-  renderers.
+  renderers. `is_window_focused()` and `frame_rate()` (olc's `IsFocused`/`GetFPS`) joined
+  them on 2026-12-25 (P3.15), with `application::on_close_requested()`, asked on a quit
+  request (the close button, SIGINT, SIGTERM): false keeps the program running.
   `device.hh` keeps the rendering side; it cannot take an `image`, as the video layers put
   it below `image/`.
 - The mouse pointer is `input/mouse_pointer.hh`: `set_mouse_pointer_visible()` /

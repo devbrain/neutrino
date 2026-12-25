@@ -146,6 +146,10 @@ TEST_SUITE("neutrino::world shapes") {
         same([&] { draw_polyline(wp, line_params{.width = 2}, closed::yes); },
              [&] { draw_polyline(rp, line_params{.width = 2}, closed::yes); });
         same([&] { fill_polygon(wp); }, [&] { fill_polygon(rp); });
+        same([] { draw_triangle(world_pos{2, 2}, world_pos{20, 5}, world_pos{9, 21}); },
+             [] { draw_triangle(render_pos{2, 2}, render_pos{20, 5}, render_pos{9, 21}); });
+        same([] { draw_triangle_fill(world_pos{2, 2}, world_pos{20, 5}, world_pos{9, 21}); },
+             [] { draw_triangle_fill(render_pos{2, 2}, render_pos{20, 5}, render_pos{9, 21}); });
     }
 
     TEST_CASE("at zoom 2 the shapes with straight edges are their zoom-1 pictures, each pixel doubled") {
@@ -178,6 +182,9 @@ TEST_SUITE("neutrino::world shapes") {
             const world_pos corners[] = {{2, 2}, {12, 2}, {12, 9}, {2, 9}};
             fill_polygon(corners);
         });
+        doubled([] { draw_triangle(world_pos{1, 1}, world_pos{14, 4}, world_pos{5, 14}); });
+        doubled([] { draw_triangle_fill(world_pos{1, 1}, world_pos{14, 4}, world_pos{5, 14}); });
+        doubled([] { draw_triangle_fill(world_pos{3, 3}, world_pos{3, 3}, world_pos{3, 3}); }); // one pixel
         // A line from a world pixel to itself is that pixel, as a render one is on GPU renderers
         // (SDL's software renderer draws nothing there).
         set_camera(at_origin(2.0f));
@@ -336,6 +343,8 @@ TEST_SUITE("neutrino::world shapes") {
         no_camera([] { draw_rect(world_bounds{{1, 1}, {4, 4}}); });
         no_camera([] { draw_rect_fill(world_bounds{{1, 1}, {4, 4}}); });
         no_camera([] { draw_circle(world_pos{4, 4}, 2); });
+        no_camera([] { draw_triangle(world_pos{1, 1}, world_pos{4, 1}, world_pos{4, 4}); });
+        no_camera([] { draw_triangle_fill(world_pos{1, 1}, world_pos{4, 1}, world_pos{4, 4}); });
         no_camera([] { draw_line(world_pos{1, 1}, world_pos{4, 4}, line_params{}); });
         no_camera([] {
             const world_pos p[] = {{1, 1}, {4, 1}, {4, 4}};
@@ -357,5 +366,59 @@ TEST_SUITE("neutrino::world shapes") {
         refused([] { draw_arrow(world_pos{1, 1}, world_pos{4, 4}, 8, 30, 0); }, "thickness");
         refused([] { draw_line(world_pos{1, 1}, world_pos{4, 4}, line_params{.width = 0}); }, "width");
         refused([] { draw_point(world_pos{not_a_number, 1}); }, "not finite");
+        refused([] { draw_triangle(world_pos{1, 1}, world_pos{4, not_a_number}, world_pos{4, 4}); },
+                "not finite");
+        refused([] { draw_triangle_fill(world_pos{not_a_number, 1}, world_pos{4, 1}, world_pos{4, 4}); },
+                "not finite");
+        set_camera(at_origin(1.0f));
+        refused([] { draw_triangle(world_pos{1, 1}, world_pos{4, not_a_number}, world_pos{4, 4}); },
+                "not finite");
+    }
+
+    TEST_CASE("past zoom 1 a triangle's grid is set by its topmost, leftmost corner, wherever the camera is") {
+        test::test_application app("world triangles grid");
+        set_draw_color(ink);
+        set_camera(at_origin(2.0f));
+        const image drawn_whole = drawn([] {
+            draw_triangle_fill(world_pos{12, 5}, world_pos{2, 2}, world_pos{4, 12});
+        });
+        CHECK(lit_count(drawn_whole) > 40);
+        const auto whole = picture(drawn_whole);
+        // Half a world pixel further on is one render pixel further on: the grid moves with the
+        // topmost corner, given second here, and the others are taken in whole world pixels
+        // from it.
+        const auto half = picture(drawn([] {
+            draw_triangle_fill(world_pos{12.6f, 5.4f}, world_pos{2.5f, 2.5f}, world_pos{4.4f, 12.6f});
+        }));
+        for (int y = 0; y + 1 < side; ++y) {
+            const auto row = static_cast <std::size_t>(y);
+            CHECK(half[row + 1].substr(1) == whole[row].substr(0, side - 1));
+        }
+        // Far out in the world, with the camera there, the triangle is the same.
+        const float far = 1.0e5f;
+        set_camera(camera{.target = {far + 8.0f, far + 8.0f}, .zoom = 2.0f});
+        CHECK(picture(drawn([far] {
+                  draw_triangle_fill(world_pos{far + 2, far + 2}, world_pos{far + 12, far + 5},
+                                     world_pos{far + 4, far + 12});
+              })) == whole);
+        // A corner two billion world pixels above the camera: the part on the target is drawn,
+        // its edges running almost straight down to the corners below.
+        set_camera(at_origin(2.0f));
+        const image tall = drawn([] {
+            draw_triangle_fill(world_pos{7, -2.0e9f}, world_pos{2, 14}, world_pos{12, 14});
+        });
+        CHECK(lit(tall, 14, 0));
+        CHECK_FALSE(lit(tall, 2, 0));
+        CHECK(lit(tall, 4, 28));
+        CHECK(lit(tall, 25, 28));
+        CHECK_FALSE(lit(tall, 14, 30));
+        // A camera as far out as a float reaches, a triangle across all of it: only the
+        // target's rows are worked out, however far apart the coordinates are.
+        constexpr float edge = 3.0e38f;
+        set_camera(camera{.target = {edge, edge}, .zoom = 2.0f});
+        const image vast = drawn([] {
+            draw_triangle_fill(world_pos{-edge, -edge}, world_pos{edge, -edge}, world_pos{edge, edge});
+        });
+        CHECK(lit_count(vast) <= side * side);
     }
 }

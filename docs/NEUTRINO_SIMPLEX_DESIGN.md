@@ -4,8 +4,10 @@ Design proposal for small interactive programs inspired by olcPixelGameEngine.
 
 **Status:** the runtime facade is implemented as `neutrino::simplex::application`,
 with `SIMPLEX_MAIN` as its entry point. Sections 2 and 3.5 describe that runtime
-and its input contract. The CPU canvas, drawing conveniences, and example programs
-remain proposed work; the current canvas is a persistent render-target texture.
+and its input contract. Programs draw with the engine's free drawing functions and
+the facade's built-in font (section 3.4, decided 2026-12-25). The CPU canvas and
+the example programs remain proposed work; the current canvas is a persistent
+render-target texture.
 This document called the facade Playground until 2026-12-20, when the user named it
 Simplex. "SDL++ Simplex" below is the older SDL++ module of that name, now retired
 (section 5.3).
@@ -259,11 +261,21 @@ application(); // the settings come from the setters
 void set_canvas_size(int width_px, int height_px); // required
 void set_title(std::string title);                 // default: empty
 void set_scale(float scale);                       // default: 1
+void set_fullscreen(bool fullscreen);              // default: windowed
+void set_vsync(bool vsync);                        // default: on
+neutrino::dim canvas_size() const noexcept;        // {0, 0} until set
+neutrino::font_id builtin_font() const;            // from on_create() until on_destroy() returns
 const std::vector<std::string>& arguments() const noexcept;
 virtual bool on_create(); // default: true
 virtual bool on_update(float dt, const neutrino::input_snapshot& input) = 0;
+virtual bool on_close_requested(); // default: true
 virtual void on_destroy(); // default: no-op
 ```
+
+The fullscreen and vsync setters and the close hook close olcPixelGameEngine parity gaps
+(decided with the user 2026-12-25). `set_vsync` takes a bool, on or off as olc's
+`Construct` does; adaptive vsync stays with `application_config`. At runtime the window
+switches with `neutrino::toggle_fullscreen()`.
 
 Include `<neutrino/simplex/entry_point.hh>` in the main source file and use
 `SIMPLEX_MAIN(DerivedApplication, width_px, height_px, title[, scale])`: a subclass needs
@@ -298,7 +310,14 @@ while SDL is still available. There is no separate `construct()` / `start()` API
 Returning false from `on_create()` means initialization failed and produces
 `SDL_APP_FAILURE`. Returning false from `on_update()` requests a normal exit;
 do not promise presentation of that frame's canvas changes. Closing the window
-is also a normal exit. No further user frame callbacks run after a stop request.
+is also a normal exit, unless `on_close_requested()` returns false: it is asked when
+the window's close button or the system (SIGINT, SIGTERM) asks the program to quit,
+between `on_create()` and the end, as olcPixelGameEngine's `OnUserDestroy` is, and false
+keeps the program running. It is a separate hook (decided 2026-12-25) so that
+`on_destroy()` stays the cleanup that runs once; it is not asked after `on_update()`
+returned false, and drawing belongs in `on_update()`. It rests on the engine's
+`application::on_close_requested()`, which every application has. No further user frame
+callbacks run after a stop request.
 
 Call `on_destroy()` exactly once if `on_create()` was entered, including when it
 returns false or throws after creating resources. Do not call it if startup
@@ -306,8 +325,8 @@ failed before entering `on_create()`. Internal cleanup must run in both cases.
 
 Uncaught creation or frame-callback failures reach the entry point and become
 `SDL_APP_FAILURE`. The adapter catches them itself, stops the application and
-records the exception; the entry point rethrows it after the iteration and reports
-it. A push of painter state that `on_create` or `on_update` leaves behind fails the
+records the exception; the entry point rethrows it after the iteration, or after the
+event for `on_close_requested()`, and reports it. A push of painter state that `on_create` or `on_update` leaves behind fails the
 same way. Exceptions from `on_destroy()` are logged and
 contained so resource cleanup completes; cleanup is never retried. User virtual
 callbacks are not invoked from the facade's destructor.
@@ -501,7 +520,27 @@ point does not replace the engine's distinct `world_pos`, `world_delta`, and oth
 
 ### 3.4 Drawing and text API
 
-These are proposed member signatures; `simplex` denotes `neutrino::simplex`:
+**Decided with the user 2026-12-25:** a simplex program draws with the engine's free
+functions, as any scene does: `clear`, `draw_point` (olc's `Draw`), `draw_line`,
+`draw_rect` and `draw_rect_fill`, `draw_circle` and `draw_circle_fill`, and the new
+`draw_triangle` and `draw_triangle_fill` (painter.md, the triangles). The facade adds
+only what is its own: `canvas_size()` (olc's `ScreenWidth`/`ScreenHeight`) and
+`builtin_font()`, the CGA 8x8 font, for `draw_text`:
+
+```cpp
+draw_text({16, 140}, "Hello, Simplex!", builtin_font());
+draw_text(point{16, 150}, "big", builtin_font(), text_params{.color = colors::yellow, .scale = 2});
+```
+
+*Why free functions:* a facade member hides every free function of its name inside the
+program's class (a `clear(color)` member hides `neutrino::clear()`), and the free ones
+already exist. *Why `builtin_font`:* a member `font()` would hide the `neutrino::font`
+type in every program. The window's focus and the frame rate are the engine's
+`is_window_focused()` and `frame_rate()` (window.hh); a program that wants the frame rate
+in the title puts it there with `set_window_title()`.
+
+The member sketch below is superseded by that decision, kept for the CPU canvas's
+`draw_sprite` and overlay ideas, which are still open:
 
 ```cpp
 int screen_width() const noexcept;
@@ -584,20 +623,23 @@ allow the canvas to fit at 1x rather than assume an integer scale always exists.
 
 ## 4. Smallest useful program
 
-This uses the implemented lifecycle and input signature with the proposed canvas
-conveniences; it will compile once those drawing methods exist. The full starfield
+This uses the implemented lifecycle, input and drawing (section 3.4). The full starfield
 is specified in section 6.1.
 
 ```cpp
 #include <neutrino/simplex/entry_point.hh>
+#include <neutrino/video/painter/layer_ops.hh>
+#include <neutrino/video/painter/primitives.hh>
+#include <neutrino/video/text/draw_text.hh>
 
 class Hello final : public neutrino::simplex::application {
 public:
     bool on_update(float, const neutrino::input_snapshot& input) override {
-        clear(sdlpp::colors::black);
-        fill_circle({160, 100}, 20, sdlpp::colors::cyan);
-        draw_string({16, 140}, "Hello, Simplex!");
-        return !input.pressed(sdlpp::scancode::escape);
+        using namespace neutrino;
+        clear(colors::black);
+        draw_circle_fill(160, 100, 20, colors::cyan);
+        draw_text({16, 140}, "Hello, Simplex!", builtin_font());
+        return !input.key(key::escape).pressed;
     }
 };
 

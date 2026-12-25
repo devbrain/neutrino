@@ -54,32 +54,42 @@ namespace neutrino::simplex::detail {
         return sdlpp::detail::app_init(runtime, argc, argv); // sdlpp-ok
     }
 
+    namespace {
+        // A callback's failure was recorded and the application stopped: report it, as
+        // SDL_APP_FAILURE; otherwise @p result. @p where names the SDL callback.
+        SDL_AppResult reported(application& app, SDL_AppResult result, const char* where) noexcept {
+            try {
+                application_access::adapter(app).rethrow_failure();
+            } catch (const std::exception& error) {
+                report(where, error.what());
+                return SDL_APP_FAILURE;
+            } catch (...) {
+                report(where, nullptr);
+                return SDL_APP_FAILURE;
+            }
+            return result;
+        }
+    }
+
     SDL_AppResult iterate(void* appstate) noexcept {
         if (appstate == nullptr) {
             return SDL_APP_FAILURE;
         }
         auto& app = *static_cast <application*>(appstate);
         const SDL_AppResult result = sdlpp::detail::app_iterate(application_access::runtime(app)); // sdlpp-ok
-        // A callback's failure was recorded and the application stopped: report it here, as
-        // SDL_APP_FAILURE.
-        try {
-            application_access::adapter(app).rethrow_failure();
-        } catch (const std::exception& error) {
-            report("Error in iterate", error.what());
-            return SDL_APP_FAILURE;
-        } catch (...) {
-            report("Error in iterate", nullptr);
-            return SDL_APP_FAILURE;
-        }
-        return result;
+        return reported(app, result, "Error in iterate");
     }
 
     SDL_AppResult handle_event(void* appstate, SDL_Event* event) noexcept {
         if (appstate == nullptr) {
             return SDL_APP_FAILURE;
         }
-        return sdlpp::detail::app_handle_event( // sdlpp-ok
-            application_access::runtime(*static_cast <application*>(appstate)), event);
+        auto& app = *static_cast <application*>(appstate);
+        // An event can run a callback too (on_close_requested), and the application stops
+        // after it: its failure is reported here, or never.
+        const SDL_AppResult result =
+            sdlpp::detail::app_handle_event(application_access::runtime(app), event); // sdlpp-ok
+        return reported(app, result, "Error in an event");
     }
 
     void quit(void* appstate) noexcept {

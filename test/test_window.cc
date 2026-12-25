@@ -9,6 +9,7 @@
 #include <neutrino/video/image/image_builder.hh>
 #include <failsafe/logger/backend/capture_backend.hh>
 
+#include <chrono>
 #include <cmath>
 #include <stdexcept>
 #include <string>
@@ -49,6 +50,8 @@ TEST_SUITE("neutrino::window") {
         CHECK_THROWS_WITH_AS(neutrino::set_window_icon(solid_icon()), not_running, std::runtime_error);
         CHECK_THROWS_WITH_AS(neutrino::toggle_fullscreen(), not_running, std::runtime_error);
         CHECK_THROWS_WITH_AS(static_cast <void>(neutrino::is_fullscreen()), not_running, std::runtime_error);
+        CHECK_THROWS_WITH_AS(static_cast <void>(neutrino::is_window_focused()), not_running, std::runtime_error);
+        CHECK_THROWS_WITH_AS(static_cast <void>(neutrino::frame_rate()), not_running, std::runtime_error);
     }
 
     TEST_CASE("window_size is the client area in window coordinates, as configured") {
@@ -108,5 +111,38 @@ TEST_SUITE("neutrino::window") {
         failsafe::logger::backends::scoped_log_capture logs;
         CHECK_NOTHROW(neutrino::set_window_icon(solid_icon()));
         CHECK(logs.contains("set_window_icon()"));
+    }
+
+    TEST_CASE("is_window_focused follows the window system's focus events for the window") {
+        neutrino::test::test_application h(shown_window());
+        const SDL_WindowID id = SDL_GetWindowID(neutrino::get_window().get());
+        REQUIRE(id != 0);
+        SDL_Event e{};
+        e.window.windowID = id;
+        e.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+        h.feed(e);
+        CHECK_FALSE(neutrino::is_window_focused());
+        e.type = SDL_EVENT_WINDOW_FOCUS_GAINED;
+        h.feed(e);
+        CHECK(neutrino::is_window_focused());
+        // Another window's focus is not this one's.
+        e.window.windowID = id + 1;
+        e.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+        h.feed(e);
+        CHECK(neutrino::is_window_focused());
+    }
+
+    TEST_CASE("frame_rate is 0 in the first second, then the frames a second the window showed") {
+        neutrino::test::test_application h(shown_window());
+        CHECK(neutrino::frame_rate() == 0.0f);
+        // Real frames, paced to the configured 60 a second, for a little over a second.
+        const auto start = std::chrono::steady_clock::now();
+        int frames = 0;
+        while (std::chrono::steady_clock::now() - start < std::chrono::milliseconds(1200)) {
+            h.iterate();
+            ++frames;
+        }
+        CHECK(neutrino::frame_rate() > 0.0f);
+        CHECK(neutrino::frame_rate() <= static_cast <float>(frames));
     }
 }

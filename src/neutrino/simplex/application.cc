@@ -18,6 +18,8 @@ namespace neutrino::simplex {
         std::optional <dim> m_canvas_size;
         std::string m_title;
         float m_scale = 1.0f;
+        bool m_fullscreen = false;
+        bool m_vsync = true;
         std::unique_ptr <detail::application_adapter> m_app;
 
         void check_not_started(const char* setter) const {
@@ -53,12 +55,36 @@ namespace neutrino::simplex {
         m_pimpl->m_scale = scale;
     }
 
+    void application::set_fullscreen(bool fullscreen) {
+        m_pimpl->check_not_started("set_fullscreen()");
+        m_pimpl->m_fullscreen = fullscreen;
+    }
+
+    void application::set_vsync(bool vsync) {
+        m_pimpl->check_not_started("set_vsync()");
+        m_pimpl->m_vsync = vsync;
+    }
+
+    dim application::canvas_size() const noexcept {
+        return m_pimpl->m_canvas_size.value_or(dim{0, 0});
+    }
+
+    font_id application::builtin_font() const {
+        const neutrino::font* font = m_pimpl->m_app ? m_pimpl->m_app->builtin_font() : nullptr;
+        ENFORCE(font != nullptr, "builtin_font() is for from on_create() on, until on_destroy() returns");
+        return *font;
+    }
+
     const std::vector <std::string>& application::arguments() const noexcept {
         static const std::vector <std::string> none;
         return m_pimpl->m_app ? m_pimpl->m_app->arguments() : none;
     }
 
     bool application::on_create() {
+        return true;
+    }
+
+    bool application::on_close_requested() {
         return true;
     }
 
@@ -70,9 +96,10 @@ namespace neutrino::simplex {
         ENFORCE(!settings.m_app, "the Simplex application has already started");
         ENFORCE(settings.m_canvas_size.has_value(),
                 "the Simplex canvas has no size: set it with set_canvas_size() before startup (SIMPLEX_MAIN does)");
-        settings.m_app = std::make_unique <application_adapter>(&app, settings.m_canvas_size->width,
-                                                                settings.m_canvas_size->height,
-                                                                settings.m_title, settings.m_scale);
+        settings.m_app = std::make_unique <application_adapter>(
+            &app, startup_settings{.canvas_size = *settings.m_canvas_size, .title = settings.m_title,
+                                   .scale = settings.m_scale, .fullscreen = settings.m_fullscreen,
+                                   .vsync = settings.m_vsync});
     }
 
     detail::application_adapter& detail::application_access::adapter(application& app) noexcept {

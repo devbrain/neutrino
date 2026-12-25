@@ -292,6 +292,8 @@ neutrino_subsystem(video_painter DIR video/painter
         painter_state_stack.hh
         primitives.cc
         texture_target.cc
+        triangle_raster.cc
+        triangle_raster.hh
 )
 
 neutrino_subsystem(video_image DIR video/image

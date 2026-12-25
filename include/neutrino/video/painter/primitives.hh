@@ -7,7 +7,7 @@
 /**
  * @file primitives.hh
  * @brief Immediate-mode 2D primitives on the bound target: points, lines, rectangles,
- *        circles, arrows and crosses.
+ *        circles, triangles, arrows and crosses.
  *
  * Free functions that submit straight to @ref get_renderer() in call order -- no retained
  * scene, no batching. Coordinates are render-space pixels: integer @c point / @c rect
@@ -152,6 +152,33 @@ namespace neutrino {
     /// @brief Draw filled disc @p shape in colour @p c.
     NEUTRINO_EXPORT void draw_circle_fill(const circle& shape, const color& c);
 
+    /// @brief Draw the outline of the triangle whose corners are the pixels @p p1, @p p2 and
+    ///        @p p3, in the current draw colour: the pixels nearest the lines between them, each
+    ///        drawn once, so a translucent colour blends evenly. Equal corners draw one pixel,
+    ///        and corners on one line the line between the outer two.
+    NEUTRINO_EXPORT void draw_triangle(const point& p1, const point& p2, const point& p3);
+    /// @brief Draw the outline of the triangle with corner pixels @p p1, @p p2, @p p3 in colour @p c.
+    NEUTRINO_EXPORT void draw_triangle(const point& p1, const point& p2, const point& p3, const color& c);
+    /// @brief Draw the outline of the triangle with corner pixels (@p x1, @p y1), (@p x2, @p y2)
+    ///        and (@p x3, @p y3) in the current draw colour.
+    NEUTRINO_EXPORT void draw_triangle(int x1, int y1, int x2, int y2, int x3, int y3);
+    /// @brief Draw the outline of the triangle with corner pixels (@p x1, @p y1), (@p x2, @p y2)
+    ///        and (@p x3, @p y3) in colour @p c.
+    NEUTRINO_EXPORT void draw_triangle(int x1, int y1, int x2, int y2, int x3, int y3, const color& c);
+
+    /// @brief Fill the triangle whose corners are the pixels @p p1, @p p2 and @p p3, in the
+    ///        current draw colour: the pixels draw_triangle() draws for them and all they
+    ///        enclose, each drawn once.
+    NEUTRINO_EXPORT void draw_triangle_fill(const point& p1, const point& p2, const point& p3);
+    /// @brief Fill the triangle with corner pixels @p p1, @p p2, @p p3 in colour @p c.
+    NEUTRINO_EXPORT void draw_triangle_fill(const point& p1, const point& p2, const point& p3, const color& c);
+    /// @brief Fill the triangle with corner pixels (@p x1, @p y1), (@p x2, @p y2) and
+    ///        (@p x3, @p y3) in the current draw colour.
+    NEUTRINO_EXPORT void draw_triangle_fill(int x1, int y1, int x2, int y2, int x3, int y3);
+    /// @brief Fill the triangle with corner pixels (@p x1, @p y1), (@p x2, @p y2) and
+    ///        (@p x3, @p y3) in colour @p c.
+    NEUTRINO_EXPORT void draw_triangle_fill(int x1, int y1, int x2, int y2, int x3, int y3, const color& c);
+
     /// @brief Draw an arrow from @p from to @p to in the current draw colour.
     ///        @p head_size is the arrowhead length in pixels, @p head_angle its
     ///        half-angle in degrees, @p thickness the stroke width in pixels.
@@ -215,6 +242,10 @@ namespace neutrino {
         NEUTRINO_EXPORT void draw_circle(render_pos centre, float radius, const color& c);
         NEUTRINO_EXPORT void draw_circle_fill(render_pos centre, float radius);
         NEUTRINO_EXPORT void draw_circle_fill(render_pos centre, float radius, const color& c);
+        NEUTRINO_EXPORT void draw_triangle(render_pos p1, render_pos p2, render_pos p3);
+        NEUTRINO_EXPORT void draw_triangle(render_pos p1, render_pos p2, render_pos p3, const color& c);
+        NEUTRINO_EXPORT void draw_triangle_fill(render_pos p1, render_pos p2, render_pos p3);
+        NEUTRINO_EXPORT void draw_triangle_fill(render_pos p1, render_pos p2, render_pos p3, const color& c);
     }
 
     /// @brief Draw a single pixel at render position @p p in the current draw colour.
@@ -325,6 +356,24 @@ namespace neutrino {
         detail::draw_circle_fill(centre, radius, c);
     }
 
+    /// @brief Draw a triangle's outline, as draw_triangle(const point&, const point&, const point&)
+    ///        does. The triangle rasterizer is integer-only, so the corners are rounded to whole
+    ///        pixels regardless of the pixel_snap policy. @throws when a corner is not finite.
+    template<std::same_as <render_pos> P>
+    void draw_triangle(P p1, P p2, P p3) { detail::draw_triangle(p1, p2, p3); }
+    /// @copydoc draw_triangle(P, P, P)
+    template<std::same_as <render_pos> P>
+    void draw_triangle(P p1, P p2, P p3, const color& c) { detail::draw_triangle(p1, p2, p3, c); }
+
+    /// @brief Fill a triangle, as draw_triangle_fill(const point&, const point&, const point&)
+    ///        does, its corners rounded like draw_triangle(P, P, P)'s. @throws when a corner is
+    ///        not finite.
+    template<std::same_as <render_pos> P>
+    void draw_triangle_fill(P p1, P p2, P p3) { detail::draw_triangle_fill(p1, p2, p3); }
+    /// @copydoc draw_triangle_fill(P, P, P)
+    template<std::same_as <render_pos> P>
+    void draw_triangle_fill(P p1, P p2, P p3, const color& c) { detail::draw_triangle_fill(p1, p2, p3, c); }
+
     // ---- world-space overloads ------------------------------------------------------------------
     // A shape at a world_pos goes through the current scene's camera, as a picture does, and
     // every length scales with the zoom, so a world drawn at zoom 2 is the world at zoom 1
@@ -368,6 +417,10 @@ namespace neutrino {
         NEUTRINO_EXPORT void draw_circle(world_pos centre, float radius, const color& c);
         NEUTRINO_EXPORT void draw_circle_fill(world_pos centre, float radius);
         NEUTRINO_EXPORT void draw_circle_fill(world_pos centre, float radius, const color& c);
+        NEUTRINO_EXPORT void draw_triangle(world_pos p1, world_pos p2, world_pos p3);
+        NEUTRINO_EXPORT void draw_triangle(world_pos p1, world_pos p2, world_pos p3, const color& c);
+        NEUTRINO_EXPORT void draw_triangle_fill(world_pos p1, world_pos p2, world_pos p3);
+        NEUTRINO_EXPORT void draw_triangle_fill(world_pos p1, world_pos p2, world_pos p3, const color& c);
     }
 
     /// @brief Draw the world pixel @p p, through the camera: a square zoom render pixels across,
@@ -491,4 +544,26 @@ namespace neutrino {
     /// @brief Fill a circle of @p radius world pixels about the world pixel @p centre in colour @p c.
     template<std::same_as <world_pos> P>
     void draw_circle_fill(P centre, float radius, const color& c) { detail::draw_circle_fill(centre, radius, c); }
+
+    /// @brief Draw the outline of the triangle whose corners are the world pixels @p p1, @p p2
+    ///        and @p p3, through the camera, in the current draw colour. Up to zoom 1 it is the
+    ///        render triangle at the pixels the corners name. Past it, it is the world pixels of
+    ///        the triangle at zoom 1, each a square zoom render pixels across: the corners are
+    ///        taken in whole world pixels from the topmost, leftmost one, and the pixels are
+    ///        those draw_triangle(const point&, const point&, const point&) draws.
+    template<std::same_as <world_pos> P>
+    void draw_triangle(P p1, P p2, P p3) { detail::draw_triangle(p1, p2, p3); }
+    /// @brief Draw the outline of the triangle with corner world pixels @p p1, @p p2, @p p3 in
+    ///        colour @p c. @see draw_triangle(P, P, P)
+    template<std::same_as <world_pos> P>
+    void draw_triangle(P p1, P p2, P p3, const color& c) { detail::draw_triangle(p1, p2, p3, c); }
+    /// @brief Fill the triangle whose corners are the world pixels @p p1, @p p2 and @p p3,
+    ///        through the camera, in the current draw colour: the pixels its outline,
+    ///        draw_triangle(P, P, P), covers and all they enclose.
+    template<std::same_as <world_pos> P>
+    void draw_triangle_fill(P p1, P p2, P p3) { detail::draw_triangle_fill(p1, p2, p3); }
+    /// @brief Fill the triangle with corner world pixels @p p1, @p p2, @p p3 in colour @p c.
+    ///        @see draw_triangle_fill(P, P, P)
+    template<std::same_as <world_pos> P>
+    void draw_triangle_fill(P p1, P p2, P p3, const color& c) { detail::draw_triangle_fill(p1, p2, p3, c); }
 }
