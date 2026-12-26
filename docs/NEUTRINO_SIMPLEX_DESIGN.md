@@ -7,7 +7,8 @@ with `SIMPLEX_MAIN` as its entry point. Sections 2 and 3.5 describe that runtime
 and its input contract. Programs draw with the engine's free drawing functions and
 the facade's built-in font (section 3.4, decided 2026-12-25). The CPU canvas and
 the example programs remain proposed work; the current canvas is a persistent
-render-target texture.
+render-target texture. The CPU canvas's decisions and the state of its work are in
+section 3.1.
 This document called the facade Playground until 2026-12-20, when the user named it
 Simplex. "SDL++ Simplex" below is the older SDL++ module of that name, now retired
 (section 5.3).
@@ -367,6 +368,49 @@ visuals for rendering there.
 ## 3. Canvas, resources, and input
 
 ### 3.1 Persistent CPU pixels and sprite overlays
+
+**Decided with the user 2026-12-25 and 2026-12-26** (Trello P3.15, items 2 to 4). Where the
+proposal below differs, these win.
+
+- **The canvas is an engine type**, shaped like `texture` (move-only, static `create`), and
+  games can use it too; simplex uses it. It is a picture the program draws onto the screen
+  itself, in call order. There is no automatic composition (R47 stands).
+- **A kind, not one format:** `canvas<image_kind>`, indexed or RGBA, as `image_builder<K>` is.
+  Index calls do not compile on an RGBA canvas. This replaces "a fixed RGBA format" below.
+  16-colour art is indexed, with a 16-entry palette and a byte for each pixel. An indexed
+  canvas reaches the screen as an INDEX8 texture with a live palette on the GPU
+  (`render_model.md` §6.2).
+- **The drawing comes from lib_sdlpp's `surface_renderer`**, not from a rasterizer of
+  neutrino's own, and it must be fast for the common formats: a writer for each format, one
+  lock for each call, integer blending, row fills, benchmarks before and after. The canvas
+  also gives direct row access for tight loops. A single `draw_point` call costs about 34 ns,
+  and that stays: there is no separate single-pixel path.
+- **Pixel modes are state on the canvas**, as olc's `SetPixelMode` / `SetPixelBlend` are.
+  They live in `surface_renderer`, beside its blend mode:
+  - `set_alpha_test(bool)` skips source pixels whose alpha is below 255, with every blend
+    mode;
+  - `set_draw_alpha_mod(uint8_t)` scales the alpha drawn. The existing `set_alpha_mod` is the
+    surface's own modulation, for when the surface is blitted;
+  - `set_draw_function` makes each pixel's colour from (x, y, source colour, destination
+    colour), in place of blending; an empty function turns it off;
+  - on indexed surfaces, `set_draw_index(uint8_t)` writes an exact index, and one 256×256
+    `index_table[source][destination]` gives the index written. Its makers work from the
+    palette: translucency, shading what lies underneath, recolouring.
+- **Colours on indexed surfaces:** a blended colour is stored as the nearest palette colour.
+- **Geometry:** float coordinates round to nearest; a shape's fill covers its outline; the dots
+  of a thick dotted line are round. Coordinates far outside any realistic canvas only have to
+  draw without hanging or crashing.
+
+**The plan and its state** (lib_sdlpp first, each step a commit of its own):
+
+1. Defect fixes in `surface_renderer` and in euler's circle and ellipse rasterizers. Done and
+   pushed.
+2. The performance core. Done and pushed.
+3. Every shape blends, and writes each pixel once. Done and pushed (lib_sdlpp `e05a17c`).
+4. The pixel modes. Done and pushed 2026-12-26 (lib_sdlpp `55dd579`).
+5. The neutrino canvas, sampling and blits (with an sdlpp flip wrapper), simplex on it, the
+   docs, and the four programs of section 6. Its API is still to be proposed. An indexed
+   canvas needs the texture palette work first (`render_model.md` §6.2).
 
 The default draw target is a CPU surface initialized to opaque black. Pixels
 persist between frames until changed; `clear()` is an explicit operation. Drawing

@@ -1039,30 +1039,71 @@ uploading 256 colours.
 - **Fades of the whole screen** — RGBA art and text included — are the layer's `tint` and
   `opacity` (§5.4.2), not the palette.
 
-**What neutrino lacks today.**
+**Decided with the user 2026-12-26.**
 
-- **The palette is baked in at upload.** `atlas_texture_format::indexed8` exists
-  (`texture_registry.cc:20`), but pages are uploaded through `SDL_CreateTextureFromSurface`.
-  That picks an RGBA texture whenever the surface has a colour key or a palette entry with
-  alpha (`SDL_render.c:1832–1848`). Indexed art always has a transparent index, so the
-  palette is always baked in.
-- **The fix:**
-  - create the page texture as INDEX8 explicitly (`SDL_CreateTexture` +
-    `SDL_UpdateTexture`);
-  - attach a palette whose transparent entry has alpha 0, instead of a colour key;
-  - set the texture's blend mode to blend. SDL gives INDEX8 textures `none`, because the
-    format has no alpha channel (`SDL_render.c:1537`).
+- **Indexed art reaches the screen as INDEX8 textures with a live palette** on the GPU.
+  neutrino has no CPU-lookup path: where a renderer lacks INDEX8, SDL converts on the CPU
+  itself. This settles RM9's open question (a CPU lookup at upload, or INDEX8 on the GPU).
+- **16-colour art is indexed**, with a 16-entry palette and a byte for each pixel. SDL refuses
+  INDEX1/2/4 textures (it counts them as 0 bytes a pixel, `SDL_render.c:1510`), so such
+  surfaces are widened to INDEX8 to be uploaded.
+- **Texture palette support starts in lib_sdlpp.** neutrino then adds only its policy.
 
-  The software blitter honours palette alpha (`Blit1toNAlpha`, `SDL_blit_1.c:426`).
-- **A palette handle for the game**, owned by an atlas or shared by several, with
-  operations such as set an entry, cycle a range, fade. Its shape is open (O11).
+**The spike** (2026-12-26, SDL 3.4.22, the software, OpenGL and GLES2 renderers, headless):
+
+- INDEX8 textures are native on all three.
+- A palette change recolours every texture sharing the palette, with no pixel upload.
+- Palette alpha, with blend mode blend, makes pixels transparent.
+- Each draw keeps the palette of its moment.
+- Linear filtering mixes the colours after the lookup, so indices are never averaged.
+
+SDL's source implements palettes natively in every 3.4 renderer: software, OpenGL, GLES2,
+Direct3D 9/11/12, Metal, Vulkan and GPU. Only the first three were tested. Line numbers in
+this section are from SDL 3.4.22.
+
+**What neutrino and lib_sdlpp lack.**
+
+- **No live palette through `SDL_CreateTextureFromSurface`.** sdlpp's
+  `texture::create(renderer, surface)` and neutrino's uploads both use it. A surface with a
+  colour key, or with a palette entry that has alpha, becomes an RGBA texture
+  (`SDL_render.c:1840–1856`). One without gets an INDEX8 texture with a copy of its palette,
+  taken at creation (`SDL_render.c:1733`). So `atlas_texture_format::indexed8`
+  (`texture_registry.cc:27`) freezes the colours at best. A live palette needs the INDEX8
+  texture created directly, its indices uploaded, and the shared palette attached with
+  `SDL_SetTexturePalette`.
+- **Textures have no colour key.** On a palette texture the only transparency is palette alpha,
+  with blend mode blend; SDL gives INDEX8 textures `none`, because the format has no alpha
+  channel (`SDL_render.c:1545`). An image's colour key is CPU-only. One shared palette cannot
+  have an index opaque in a backdrop and transparent in sprites, a common DOS layout with
+  index 0, so either the engine keeps a copy of the palette in step, or that layout breaks.
+  SDL's palette change counter is internal (`SDL_pixels.h:1145`), so neutrino cannot see a
+  change made around it.
+- **lib_sdlpp, first:**
+  - a texture from an indexed surface that shares the surface's palette (narrower indices
+    widened to INDEX8);
+  - creating a texture with a palette;
+  - `texture::set_palette` taking the palette it shares: today it takes a const view and casts
+    the const away;
+  - palette operations: cycle a range, copy from another palette, mix two palettes for fades;
+  - tests of the spike's checks, on the software renderer and headless OpenGL/GLES2;
+  - perhaps a query of a renderer's native texture formats.
+- **neutrino, then. The open questions:**
+  - how an indexed image's colour key reaches the GPU: palette copies the engine keeps in
+    step, the key written into the shared palette, or palette alpha only;
+  - which textures become palette textures: every indexed image, or only on request;
+  - the palette handle (O11): an engine type with the operations, or the sdlpp type;
+  - drawing one picture with several palettes in a frame (16-colour palette banks, team
+    colours, a hit flash): now or later. SDL allows it; a palette changed between two draws
+    flushes the draws queued before it;
+  - palettes attached again after a device reset;
+  - 8-bit rows for streaming textures (`pixel_lock` is 32-bit today), for `vga_canvas` and
+    `canvas<indexed>`.
 - **Pixel tests on the software renderer:**
   - the same picture drawn before and after a palette change shows both colours;
   - the transparent index shows the layer below.
 
-`demos/demoscene/vga_canvas` looks up its palette on the CPU every frame. It could upload
-its 8-bit pixels to an INDEX8 streaming texture with an `SDL_Palette` and let SDL do the
-lookup.
+`demos/demoscene/vga_canvas` looks up its palette on the CPU every frame. It moves to an
+INDEX8 streaming texture with a palette, and SDL does the lookup.
 
 ## 7. Case studies
 
@@ -2923,7 +2964,9 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
 - **O11 — The palette handle:** owned by an atlas or free-standing and shared by several;
   its operations (set an entry, cycle a range, fade toward a target palette); whether
   `with_palette` recolouring (`images_atlases_sprites.md`) becomes a palette swap on the
-  GPU.
+  GPU. *2026-12-26:* texture palette support starts in lib_sdlpp; the handle is one of the
+  open questions listed in §6.2, with the colour key, which textures become palette
+  textures, and palettes per draw.
 - **O12 — Declaring a scene's layers.** Resolved 2026-11-16 (R32), amended 2026-11-17
   (R37): in the constructor, normally in member initialisers, with `declare_layer`, a
   `base_scene` member — the scene owns its context, so it works before the scene is ever
@@ -3090,7 +3133,9 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   what is below; a texture sharing the palette changes with it. Exit: a colour-cycling
   demo (water, lava) and `vga_canvas` without the CPU lookup. *Merged 2026-12-21* by the
   user with the roadmap's P3.5 (`palette_canvas`, `neutrino_ergonomics_roadmap.md` §3.5) into
-  one item; open: CPU lookup at upload (P3.5) or INDEX8 on the GPU (this entry). Not started.
+  one item. *Settled 2026-12-26* by the user: INDEX8 on the GPU, with no CPU lookup (§6.2).
+  The spike ran the same day. Texture palette support starts in lib_sdlpp; neutrino's open
+  questions are listed in §6.2. Not started.
 - **RM10 — The pinned scene.** `pin_scene` / `unpin_scene` and the slot in
   `scenes_manager`; pausing by change of state (of the stack and the slot; flags are fixed,
   R55); `passes_input`; resize notices to the pinned scene (§5.7). *Status 2026-11-14:* done —

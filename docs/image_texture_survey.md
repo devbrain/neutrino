@@ -16,7 +16,7 @@ stays as decided in [`render_model.md`](render_model.md) §8.3.
 
 | Stage | Types | What exists |
 |---|---|---|
-| CPU | `image` (= `sdlpp::surface`), `image_builder<indexed \| rgba>`, `image_bank`, `palette`, `bitmask` | `load_image(path \| bytes)`, `decode_image(bytes, decoder)`, `register_image_decoder`, `save_bmp`, `load_palette`, `make_bitmask`; on the surface: `fill`, `fill_rect`, `get_pixel` / `put_pixel` (locked), `blit_to`, `blit_scaled_to`, `convert`, `duplicate`, `rotate(turns)`, colour key, palette, clip rect |
+| CPU | `image` (= `sdlpp::surface`), `image_builder<indexed \| rgba>`, `image_bank`, `palette`, `palette_builder`, `bitmask` | `load_image(path \| bytes)`, `decode_image(bytes, decoder)`, `register_image_decoder`, `save_bmp`, `load_palette`, `ega_palette`, `vga_palette`, `cga_palette`, `make_bitmask`; on the surface: `fill`, `fill_rect`, `get_pixel` / `put_pixel` (locked), `blit_to`, `blit_scaled_to`, `convert`, `duplicate`, `rotate(turns)`, colour key, palette, clip rect |
 | bridge | `image_atlas`, `atlas_address` | `build_atlas(bank \| image)` (pages capped at the renderer's max texture size, 1 px gutter with edge extrusion), `register_atlas(atlas&&, format, filter)` — the registry keeps the CPU pages for device reset |
 | GPU | `texture` (`fixed` / `streaming` / `target`), `alpha_mode` | `from_image`, `create`, `adopt`, `set_filter`, `update(span)` and `lock()` (streaming only, whole texture), `bind` / `compose` (target), `to_image`, `screenshot()`; `draw_texture`, `draw_picture` |
 
@@ -205,7 +205,8 @@ wait for a user.
 5. **Palettised textures (SDL 3.4).** `SDL_SetTexturePalette` (sdlpp wraps it) gives INDEX8
    textures that share one palette. Palette cycling and fades then run on the GPU without
    re-uploading pixels — exactly what RM9 (palette animation) and O11 (the palette handle)
-   ask for. Worth a spike before RM9 is designed further.
+   ask for. Worth a spike before RM9 is designed further. *Spike done 2026-12-26;* results
+   and the decisions that followed are in `render_model.md` §6.2.
 6. **Wrap / address mode (SDL 3.4).** `SDL_SetRenderTextureAddressMode` is renderer state for
    geometry draws, not texture state. In neutrino it would be painter state or a `quad_params`
    field (tiled backgrounds). There is no user yet, so defer it.
@@ -246,7 +247,7 @@ wait for a user.
 3. Sub-rect `update` for fixed textures.
 4. `texture_options` at upload instead of `set_filter` afterwards.
 5. Linear-filtering fringes: premultiply at upload, bleed, or leave it.
-6. A palettised-texture spike for RM9.
+6. A palettised-texture spike for RM9. Done 2026-12-26 (`render_model.md` §6.2).
 7. Canonical CPU formats (RGBA + INDEX8) as a rule for loaders and operations.
 
 ---
