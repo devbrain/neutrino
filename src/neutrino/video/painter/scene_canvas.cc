@@ -2,7 +2,7 @@
 // Created by igor on 21/11/2026.
 //
 
-#include "video/painter/canvas.hh"
+#include "video/painter/scene_canvas.hh"
 
 #include <exception>
 
@@ -16,30 +16,30 @@
 #include "video/texture/texture_allocator.hh"
 
 namespace neutrino::detail {
-    void canvas::set_blend(blend_mode mode) noexcept {
+    void scene_canvas::set_blend(blend_mode mode) noexcept {
         m_blend = mode;
     }
 
-    blend_mode canvas::blend() const noexcept {
+    blend_mode scene_canvas::blend() const noexcept {
         return m_blend;
     }
 
-    void canvas::set_redraw(redraw_mode mode) noexcept {
+    void scene_canvas::set_redraw(redraw_mode mode) noexcept {
         m_redraw = mode;
     }
 
-    redraw_mode canvas::redraw() const noexcept {
+    redraw_mode scene_canvas::redraw() const noexcept {
         return m_redraw;
     }
 
-    void canvas::begin_frame(const target_geometry& geometry) {
+    void scene_canvas::begin_frame(const target_geometry& geometry) {
         if (!m_target.empty() && m_target.size() != geometry.size) {
             // A failed texture reports the size it asked for, so it is retried only at
             // another size, as a layer's is.
             require_texture_allocator().resize(m_target, geometry.size);
         } else if (m_redraw == redraw_mode::on_demand && m_begun && geometry != m_geometry) {
             // Same pixels, another presentation: what it holds was drawn under another
-            // mapping of render space. An every-frame canvas is cleared anyway.
+            // mapping of render space. An every-frame scene canvas is cleared anyway.
             m_target.invalidate();
         }
         m_geometry = geometry;                 // a new presentation applies at the next bind
@@ -49,11 +49,11 @@ namespace neutrino::detail {
         m_shared = nullptr;                    // shared for one frame at a time
     }
 
-    std::optional <renderer_target_scope> canvas::bind() {
+    std::optional <renderer_target_scope> scene_canvas::bind() {
         if (!m_begun) {
             return std::nullopt;               // no geometry to take a texture at
         }
-        // Taken at the first bind, or the first since release(). A canvas is cleared to
+        // Taken at the first bind, or the first since release(). A scene canvas is cleared to
         // transparent, whatever its blend; an every-frame one at its first
         // bind in the frame.
         auto scope = bind_pooled(m_target, {m_geometry.size, colors::transparent},
@@ -64,80 +64,80 @@ namespace neutrino::detail {
         return scope;
     }
 
-    void canvas::note_drawn() noexcept {
+    void scene_canvas::note_drawn() noexcept {
         m_drawn = true;
     }
 
-    void canvas::share(texture& t) noexcept {
+    void scene_canvas::share(texture& t) noexcept {
         release();                             // its own texture is not needed this frame
         m_shared = &t;
         m_drawn = true;
     }
 
-    void canvas::end_frame() {
+    void scene_canvas::end_frame() {
         if (m_drawn && !m_shared) {
             m_target.mark_drawn();             // does nothing without a texture
         }
     }
 
-    void canvas::clear() {
+    void scene_canvas::clear() {
         m_target.clear();                      // nothing without a texture
     }
 
-    void canvas::release() noexcept {
+    void scene_canvas::release() noexcept {
         m_target = texture_handle{};
         m_shared = nullptr;
     }
 
-    void canvas::release_every_frame() noexcept {
+    void scene_canvas::release_every_frame() noexcept {
         if (m_redraw == redraw_mode::every_frame) {
             release();
         }
     }
 
-    bool canvas::drawn() const noexcept {
+    bool scene_canvas::drawn() const noexcept {
         return m_drawn;
     }
 
-    bool canvas::needs_redraw() const {
+    bool scene_canvas::needs_redraw() const {
         return m_redraw == redraw_mode::on_demand && m_target.needs_redraw();
     }
 
-    const texture* canvas::get() const {
+    const texture* scene_canvas::get() const {
         if (m_shared) {
             return m_shared;
         }
         return m_target ? &m_target.get() : nullptr;
     }
 
-    dim canvas::size() const {
+    dim scene_canvas::size() const {
         return m_shared ? m_shared->size() : m_target.size();
     }
 
-    bool canvas::has_content() const noexcept {
+    bool scene_canvas::has_content() const noexcept {
         if (m_shared) {
             return true;
         }
         return m_target && (m_redraw == redraw_mode::on_demand || m_drawn);
     }
 
-    bool canvas::shared() const noexcept {
+    bool scene_canvas::shared() const noexcept {
         return m_shared != nullptr;
     }
 
-    void canvas::draw_into_target(const pixel_space& px) {
+    void scene_canvas::draw_into_target(const pixel_space& px) {
         if (!has_content()) {
             return;
         }
-        // The canvas mirrors the target: in place it lands 1:1.
+        // The scene canvas mirrors the target: in place it lands 1:1.
         draw_composited(m_shared ? *m_shared : m_target.get(), layer_style{.blend = m_blend},
                         in_place::mirrored, px);
     }
 
-    void draw_canvases(std::span <canvas* const> canvases) {
-        // Each canvas mirrors the target, so it lands 1:1 on its pixels.
+    void draw_scene_canvases(std::span <scene_canvas* const> scene_canvases) {
+        // Each scene canvas mirrors the target, so it lands 1:1 on its pixels.
         const pixel_space px;
-        for (canvas* c : canvases) {
+        for (scene_canvas* c : scene_canvases) {
             if (!c) {
                 continue;
             }
@@ -146,7 +146,7 @@ namespace neutrino::detail {
             try {
                 c->draw_into_target(px);
             } catch (const std::exception& e) {
-                LOG_ERROR("a canvas cannot be drawn:", e.what());
+                LOG_ERROR("a scene canvas cannot be drawn:", e.what());
                 count_draw_failure();
             }
         }

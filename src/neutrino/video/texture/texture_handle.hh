@@ -13,7 +13,7 @@ namespace neutrino::detail {
     class texture_allocator;
 
     /**
-     * @brief A hold on a render target from the texture allocator: a layer's, a canvas's, a
+     * @brief A hold on a render target from the texture allocator: a layer's, a scene canvas's, a
      *        transition's or a UI cell's.
      *
      * Move-only. Destroying a handle gives its texture back to the allocator's pool. A handle is

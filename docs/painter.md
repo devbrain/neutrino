@@ -17,7 +17,7 @@ is in [`render_model.md`](render_model.md). Where the files live: [`video_module
    - [2.3 Defaults](#23-defaults)
    - [2.4 Painter state](#24-painter-state)
    - [2.5 Layers](#25-layers)
-   - [2.6 The canvas](#26-the-canvas)
+   - [2.6 How a scene is drawn](#26-how-a-scene-is-drawn)
    - [2.7 Composite settings](#27-composite-settings)
    - [2.8 Alpha and blend modes](#28-alpha-and-blend-modes)
    - [2.9 The compositor](#29-the-compositor)
@@ -66,17 +66,17 @@ is in [`render_model.md`](render_model.md). Where the files live: [`video_module
   target texture. `push_layer` / `pop_layer` choose where drawing goes. *Why:* a finished
   layer can be moved, faded, rotated or warped as a whole, and the z-order no longer
   depends on the order the code draws in.
-- **The compositor combines the layers onto the canvas** — by default in declaration order,
+- **The compositor combines the layers onto the scene canvas** — by default in declaration order,
   each with its style; a scene can replace it with its own. *Why:* the
   settings cover the common effects; anything else is ordinary drawing code.
-- **The canvas is the result.** Without layers, drawing goes straight onto it; with
+- **The scene canvas is the result.** Without layers, drawing goes straight onto it; with
   layers, drawing outside every layer goes to the base layer, the bottom one. A scene's
-  canvas is what the window shows of that scene.
+  scene canvas is what the window shows of that scene.
 - **One painter; scenes own their layers and their state.** There is one painter,
-  application-wide. Each scene owns its layers, its compositor, its canvas, and its
+  application-wide. Each scene owns its layers, its compositor, its scene canvas, and its
   painter state with its save stack — its scene context — which the painter uses while the
   scene is current: during every call the scene manager makes into it (R48). Drawing with
-  no scene current fails. The scene manager draws the canvases into the window in stack
+  no scene current fails. The scene manager draws the scene canvases into the window in stack
   order. *Why
   one:* drawing is immediate and single-threaded and scenes render one after another, so
   only one painter is ever in use (R37).
@@ -88,25 +88,25 @@ is in [`render_model.md`](render_model.md). Where the files live: [`video_module
 | Term | Meaning |
 |---|---|
 | **painter** | the drawing interface, one for the application: the scene context in use; the free functions of `painter.hh` draw with it |
-| **scene context** | what a scene draws with and into: its layers, compositor and canvas, its painter state and its save stack. Owned by the scene; in use while the scene is current |
+| **scene context** | what a scene draws with and into: its layers, compositor and scene canvas, its painter state and its save stack. Owned by the scene; in use while the scene is current |
 | **current scene** | the scene the scene manager is calling into — enter, exit, update, events, render, its compositor, pause, resume, resize. Painter calls act on its context and fail when there is none (R48) |
 | **pinned scene** | the one scene in the slot above the stack; push, pop and replace never touch it |
 | **layer** | a render target texture a scene declares; drawing goes to it while it is pushed |
 | **current layer** | the layer most recently pushed and not yet popped |
 | **base layer** | in a scene with layers, the bottom layer, made with the first `declare_layer`: drawing with no layer pushed goes to it |
-| **redraw mode** | how a layer or canvas is kept: `every_frame` (the default) clears it at its first push in each frame, so it shows only what that frame drew; `on_demand` keeps its contents between frames and shows them in frames that do not draw it. An *on-demand layer* has `on_demand`; an *every-frame layer* the default |
-| **canvas** | a scene's result; not a layer |
+| **redraw mode** | how a layer or scene canvas is kept: `every_frame` (the default) clears it at its first push in each frame, so it shows only what that frame drew; `on_demand` keeps its contents between frames and shows them in frames that do not draw it. An *on-demand layer* has `on_demand`; an *every-frame layer* the default |
+| **scene canvas** | a scene's result; not a layer |
 | **layer style** | how a layer is drawn when combined (`layer_style`, `style_of(id)`): blend, opacity, tint, transform, effects |
-| **compositor** | the function that draws a scene's layers onto its canvas |
-| **composition** | what a compositor receives: the layers, their textures, the canvases below |
-| **combining** | running the compositor, then drawing the canvases into the window |
+| **compositor** | the function that draws a scene's layers onto its scene canvas |
+| **composition** | what a compositor receives: the layers, their textures, the scene canvases below |
+| **combining** | running the compositor, then drawing the scene canvases into the window |
 | **painter state** | what every draw call reads: colour, blend mode, line style, clip, view |
 | **producer** | anything above the painter that draws: tilemap, sprites, text, primitives, meshes |
 | **quad** | a picture from an atlas placed at a position |
 | **mesh** | a subdivided textured quad deformed by effects |
-| **needs redraw** | an on-demand layer or canvas whose texture holds nothing its owner drew — it is new, taken from the pool, resized or reset — so the owner must draw it in full |
-| **texture allocator** | the internal owner of every layer target and canvas texture: hands them out, takes them back, keeps unused ones for reuse |
-| **texture handle** | a layer's or a canvas's hold on a texture from the allocator; gives it back when destroyed |
+| **needs redraw** | an on-demand layer or scene canvas whose texture holds nothing its owner drew — it is new, taken from the pool, resized or reset — so the owner must draw it in full |
+| **texture allocator** | the internal owner of every layer target and scene canvas texture: hands them out, takes them back, keeps unused ones for reuse |
+| **texture handle** | a layer's or a scene canvas's hold on a texture from the allocator; gives it back when destroyed |
 | **pool** | the allocator's unused textures, kept for reuse |
 | **layer stack** | the internal owner of one scene's layers: their settings, their targets, the frame's flags and the record of the layer pushes (§3.4) |
 | **save stack** | a scene's stack of saved states: one entry per `push_state`, the painter state to restore (§3.1). Layer pushes do not save state (R39) |
@@ -120,7 +120,7 @@ is in [`render_model.md`](render_model.md). Where the files live: [`video_module
 |---|---|---|
 | **Game** | hero, gem, laser gun, board rotation | game state; picks what each producer shows |
 | **Producers** | tilemap, sprites and animations, text, primitives, meshes and effects | time and appearance; they only issue draw calls |
-| **Painter** (public) | the painter, layers, canvas, compositor, painter state, draw calls | *what* is drawn and where |
+| **Painter** (public) | the painter, layers, scene canvas, compositor, painter state, draw calls | *what* is drawn and where |
 | **Internals** (private) | the texture allocator, combining, render state, backend | *how* it reaches the GPU |
 
 - **The painter knows nothing about animation.** An animation is a producer choosing which
@@ -156,17 +156,17 @@ nuts and bolts — full state, inspection, rendering into a texture (§2.4, §2.
 | `texture::bind()`, `renderer_target_scope` (was `target_scope`), `compose()`, `draw_texture`, `draw_texture_quad` | unchanged but for the scope's name; inside a layer, `bind()` redirects drawing into the texture, and the layer is current again when the scope ends |
 | `capture_frame()` | replaced by `screenshot()`: every visible scene, drawn again into a texture of the window's size, read back opaque (R46) |
 | `render_size()`, `pixel_snap`, `draw_failure_count()` | unchanged |
-| `base_scene::render()` | draws onto the scene's canvas, which is drawn into the window |
-| simplex | its screen is CPU pixels (2026-12-26), uploaded to a texture of its own that the simplex scene copies onto its canvas; simplex programs have no layers (R47) and the painter refuses their calls (`NEUTRINO_SIMPLEX_DESIGN.md` §3.1) |
+| `base_scene::render()` | draws onto the scene canvas, which is drawn into the window |
+| simplex | its screen is CPU pixels (2026-12-26), uploaded to a texture of its own that the simplex scene copies onto its scene canvas; simplex programs have no layers (R47) and the painter refuses their calls (`NEUTRINO_SIMPLEX_DESIGN.md` §3.1) |
 
 ### 2.3 Defaults
 
 | Setting | Default | Why it matches today |
 |---|---|---|
 | scene context in use | the current scene's: during every call the scene manager makes into it. None outside scenes, where painter calls fail (R48) | every game runs inside a scene; engine tests run inside the harness's |
-| layers | none: drawing goes onto the canvas | one picture per scene |
-| canvas | the pixel size and logical presentation of the target it is drawn into (R42), cleared every frame | drawing onto it lands on the same pixels as drawing into the window |
-| canvas blend | `none` for a scene with `hides_below`, `blend` otherwise — and `blend` for every scene in a transparent window; set when the scene is pushed, before `on_enter()` | a full-screen scene is a plain copy, pixel-identical; an overlay shows the scenes below; a transparent window stays opaque where nothing was drawn |
+| layers | none: drawing goes onto the scene canvas | one picture per scene |
+| scene canvas | the pixel size and logical presentation of the target it is drawn into (R42), cleared every frame | drawing onto it lands on the same pixels as drawing into the window |
+| scene canvas blend | `none` for a scene with `hides_below`, `blend` otherwise — and `blend` for every scene in a transparent window; set when the scene is pushed, before `on_enter()` | a full-screen scene is a plain copy, pixel-identical; an overlay shows the scenes below; a transparent window stays opaque where nothing was drawn |
 | compositor | `default_compositor` | — |
 | painter state | opaque black, blend `blend`, solid lines, no clip; each scene's own, kept from its creation on (R48, R49) | — |
 | view | identity: screen space | — |
@@ -189,11 +189,11 @@ Six things change underneath, all intended:
 - **An overlay that draws translucent colour with blend `none`** shows it blended over the
   scenes below instead of overwriting them. Drawn into the window, `none`
   replaced the pixels: `(0, 0, 255, 128)` over red came out solid blue. On the overlay's
-  own canvas the alpha is kept, and the copy blends it: `(127, 0, 255)`. Full-screen
+  own scene canvas the alpha is kept, and the copy blends it: `(127, 0, 255)`. Full-screen
   scenes do not change, because the window under them is black. An overlay that wants to
   cover the scenes below draws opaque colour.
 - **Each visible scene costs one copy into the window**, except the bottom full-screen
-  scene when its canvas would only copy it: it draws straight into the window, as today
+  scene when its scene canvas would only copy it: it draws straight into the window, as today
   (R44).
 
 ### 2.4 Painter state
@@ -337,11 +337,11 @@ the declared one: it is always the bottom of the default z-order.
 - **Pushing it** makes it current again over the layers pushed above it. It cannot be
   popped: `pop_layer` with only the base layer current is `pop_layer` with nothing pushed.
 - *Why:* declaring a layer only adds one. A scene that declares a HUD keeps its other
-  drawing as it is, and adopts layers one at a time. *Why a layer and not the canvas:* the
-  canvas belongs to the compositor, and content drawn outside every layer can still be
+  drawing as it is, and adopts layers one at a time. *Why a layer and not the scene canvas:* the
+  scene canvas belongs to the compositor, and content drawn outside every layer can still be
   moved or faded as a whole.
 - *Cost:* a scene with layers pays for its base layer — one clear a frame — whether it
-  draws on it or not. With the default compositor its texture is the canvas, so it adds
+  draws on it or not. With the default compositor its texture is the scene canvas, so it adds
   no combine (R41, §3.8).
 
 **Pushing.**
@@ -356,7 +356,7 @@ the declared one: it is always the bottom of the default z-order.
 - **Pushing never changes the z-order.** *Why:* code may draw the HUD before the world, and
   the HUD is still on top.
 - **Once a scene has declared layers, drawing goes only to layers**: with none pushed, to
-  the base layer (above). *Why:* the canvas then belongs to the compositor.
+  the base layer (above). *Why:* the scene canvas then belongs to the compositor.
 - **One push per layer per frame** is the rule of thumb: every switch of target flushes
   SDL's queue (§3.7).
 
@@ -417,9 +417,9 @@ if (m_score_changed || needs_redraw(m_hud)) {
 
 **`clear()`** clears what the scene's draws land on now: a texture it bound in `render()`
 (`texture::bind()`, `WITH_TARGET`, `compose()`) to transparent; otherwise the current
-layer — the base layer when none is pushed, the canvas in a scene without layers — to
+layer — the base layer when none is pushed, the scene canvas in a scene without layers — to
 transparent, a `mod` layer to opaque white (§2.8); a scene drawing straight into the target
-(R44), that target to black. A layer or a canvas whose texture could not be made has nothing
+(R44), that target to black. A layer or a scene canvas whose texture could not be made has nothing
 to clear. **`clear(c)`** clears the same target to `c` (P3.1, 2026-12-21): just a clear —
 every pixel takes `c`, its alpha too, with no blending, tint, clip or layer effect, so a
 `mod` layer holds `c` too. A target texture holds `c` premultiplied, as it holds any colour
@@ -428,14 +428,14 @@ they need a scene current (R48); outside a scene's `render()` they clear the tar
 now, `clear()` to transparent. A simplex program clears its screen with the application's
 `clear()`.
 
-**`size`** gives a layer its own resolution; it is scaled to the canvas when combined.
+**`size`** gives a layer its own resolution; it is scaled to the scene canvas when combined.
 
 ### 2.6 How a scene is drawn
 
 A scene is a logical part of the game — brix's main menu, play scene, game-over scene —
 and its flags say how it relates to the scenes below (§2.10). Everything visual about it —
 fades, shakes, a picture kept between frames — is done with its layers (R45). The game
-sees no canvas and sets nothing about how its scene is drawn:
+sees no scene canvas and sets nothing about how its scene is drawn:
 
 - **Each scene's picture is copied over the scenes below as it is**, 1:1, with the blend
   its flags give: `none` with `hides_below` (a plain copy), `blend` without (an overlay
@@ -451,10 +451,10 @@ sees no canvas and sets nothing about how its scene is drawn:
 - **To keep a picture between frames**, a scene declares an on-demand layer and
   draws into it; `needs_redraw(id)` says when to draw it in full.
 
-Internally the picture is the scene's canvas (`detail::canvas`, §3.1): at the pixel size
+Internally the picture is the scene canvas (`detail::scene_canvas`, §3.1): at the pixel size
 and logical presentation of the target it is drawn into (R42), its texture taken when
 something is drawn onto it (R41). A scene hidden under one with `hides_below` gives the
-textures of its every-frame canvas and layers back to the pool, and takes them again when
+textures of its every-frame scene canvas and layers back to the pool, and takes them again when
 it is next drawn.
 
 | Concept | Job |
@@ -494,7 +494,7 @@ style_of(m_board).effects = {rotate_3d{.yaw = m_angle}};
   integer rectangle enters with `to_render_rect(rect)` (decided with the user 2026-12-20),
   for destinations built from the rows and scroll amounts that also pick the `source`.
   `source` is still a `rect`: R40 makes it a `render_rect` for a layer that mirrors the
-  canvas and a texel rectangle for a layer with its own `size`, which waits for a texel
+  scene canvas and a texel rectangle for a layer with its own `size`, which waits for a texel
   type.
 - **Named for what it is** (R45): how a layer looks when combined — `layer_style`, read
   and changed through `style_of(id)`, first given as `layer_settings::style`. Was
@@ -503,10 +503,10 @@ style_of(m_board).effects = {rotate_3d{.yaw = m_angle}};
   compositor reads it when it runs. Animating it each frame on the scene's clock is how
   layer effects move.
 - **Flat transforms** draw the layer as one quad (R43). The rectangle it is drawn onto is
-  `destination`, or, unset, the layer in place: a layer that mirrors the canvas lands on
+  `destination`, or, unset, the layer in place: a layer that mirrors the scene canvas lands on
   the same pixels, a layer with its own `size` is stretched over the render area (not the
   letterbox bars). A `source` part stays where it was, or is stretched onto `destination`;
-  without a `source`, a layer that mirrors the canvas gives `destination` its picture, the
+  without a `source`, a layer that mirrors the scene canvas gives `destination` its picture, the
   render area, not the bars, as far as the target holds it (an overscan, or an integer
   scale on a smaller target, cuts some off).
   Then the layer is flipped, scaled and rotated about the pivot (unset: the rectangle's
@@ -520,14 +520,14 @@ style_of(m_board).effects = {rotate_3d{.yaw = m_angle}};
 
 ### 2.8 Alpha and blend modes
 
-Layer targets and canvases are ARGB8888, cleared to transparent, so wherever nothing was
+Layer targets and scene canvases are ARGB8888, cleared to transparent, so wherever nothing was
 drawn, what is below shows through. Blended drawing into a transparent target leaves
 premultiplied colour in it (colour × alpha), so each layer is combined with the
 premultiplied form of its blend:
 
 | `blend` | Combined with | Cleared to | Use |
 |---|---|---|---|
-| `none` | `none` | transparent | a layer that covers everything: a plain copy, the cheapest. On a canvas: an opaque scene |
+| `none` | `none` | transparent | a layer that covers everything: a plain copy, the cheapest. On a scene canvas: an opaque scene |
 | `blend` (default) | `blend_premultiplied` | transparent | normal layers |
 | `add` | `add_premultiplied` | transparent | glow, light, fire |
 | `mul` | `mul` | transparent | darkness, shadows. `src × dst + dst × (1 − srcA)` is already right for premultiplied content; a transparent pixel leaves what is below unchanged |
@@ -539,7 +539,7 @@ premultiplied form of its blend:
 - **`none` is opaque by contract:** pixels a `none` layer does not cover come out black.
 - **A layer is isolated.** `mul` or `mod` draws inside a layer see only that layer; a
   darkness overlay is a layer whose blend is `mul`.
-- **A scene's layers are combined onto its own canvas**, not onto the scenes below. To dim
+- **A scene's layers are combined onto its own scene canvas**, not onto the scenes below. To dim
   the game under a pause menu, the pause scene draws a translucent black rectangle first.
 - **±1 on semi-transparent pixels** compared with drawing straight into the window; opaque
   pixels are identical.
@@ -560,7 +560,7 @@ keeps no blend of its own. What a texture holds is the texture's own business: i
 - **Target textures are premultiplied; fixed and streaming textures are straight**, by
   default. A target starts transparent and is drawn into with `blend` or `add`, which
   leaves premultiplied colour in it — additive light included, whose alpha stays 0 while
-  its colour grows. `adopt()` follows the access it reads. Layers and canvases are
+  its colour grows. `adopt()` follows the access it reads. Layers and scene canvases are
   targets, so a layer texture a game draws itself is drawn right.
 - **`texture::set_alpha_mode()` says otherwise** when the default is wrong: a target drawn
   into with `none` and translucent colour, images exported premultiplied, a streaming
@@ -588,7 +588,7 @@ void set_compositor(compositor);
 void default_compositor(composition& c) {
     for (const layer_id id : c.layers()) {    // declaration order
         if (c.has_content(id)) {              // pushed this frame, or on demand and not needing a redraw
-            c.draw_layer(id);                 // onto the canvas, with its style
+            c.draw_layer(id);                 // onto the scene canvas, with its style
         }
     }
 }
@@ -602,25 +602,25 @@ puts it back.
 |---|---|
 | `layers()` | the base layer, then the declared layers, in declaration order |
 | `has_content(id)` | pushed this frame, or on demand and not needing a redraw |
-| `draw_layer(id)` | draws the layer onto the canvas with its style |
+| `draw_layer(id)` | draws the layer onto the scene canvas with its style |
 | `draw_layer(id, settings)` | draws it with other settings: a second copy, a part, another blend |
 | `draw_layers(first, last)` | `draw_layer(id)` for each layer with content from `first` to `last` |
 | `texture(id)` | a layer's texture, for `draw_texture`, `draw_mesh` or quads with source rects |
-| `below()` | the canvases of the visible scenes below, bottom to top, read-only (§2.10) |
+| `below()` | the scene canvases of the visible scenes below, bottom to top, read-only (§2.10) |
 
-- **The free functions draw onto the canvas** while a compositor runs: a vignette, a melt,
+- **The free functions draw onto the scene canvas** while a compositor runs: a vignette, a melt,
   a debug overlay.
 - **Pushing a layer inside a compositor is an error**: the layers are finished.
 - **A layer the compositor does not draw is not shown** — debug views for free.
-- **When it runs** (R43): right after the scene's `render()`, onto the canvas, cleared
-  unless it is redrawn on demand; then the layers pushed this frame and the canvas are
+- **When it runs** (R43): right after the scene's `render()`, onto the scene canvas, cleared
+  unless it is redrawn on demand; then the layers pushed this frame and the scene canvas are
   marked drawn. Each scene is combined before the scene above it renders, so `below()` is
   ready. The compositor starts with the default painter state, whatever `render()` left. A
   compositor that throws is treated like a `render()` that throws: the application ends
   (R57).
-- **`draw_layer` draws in the canvas's pixels**, with the presentation and the clip off,
-  so a layer that mirrors the canvas is copied exactly; the clip does not apply to it.
-- **`below()`** is the canvases of the visible scenes below, bottom to top, without those
+- **`draw_layer` draws in the scene canvas's pixels**, with the presentation and the clip off,
+  so a layer that mirrors the scene canvas is copied exactly; the clip does not apply to it.
+- **`below()`** is the scene canvases of the visible scenes below, bottom to top, without those
   with nothing drawn: `std::span<const texture* const>`, valid during the call.
 - `set_compositor` fails on an empty compositor, and inside the scene's own compositor.
 
@@ -673,21 +673,21 @@ class play_scene : public neutrino::base_scene {
 };
 ```
 
-- **Every scene owns a scene context:** its layers, its compositor, its canvas, its
+- **Every scene owns a scene context:** its layers, its compositor, its scene canvas, its
   painter state and its save stack. The painter uses it while the scene is current
-  (R48), so the free functions draw into the scene's layers and canvas, with the scene's
+  (R48), so the free functions draw into the scene's layers and scene canvas, with the scene's
   state. *Why per
   scene:* a menu, gameplay and a loading screen need different layers, and the scene's
   lifetime manages their textures. *Why not a painter per scene:* only one scene draws at
   a time (R37).
 - **A frame:** the scene manager walks the visible scenes bottom to top, from the topmost
   one with `hides_below`. For each it makes the scene current, calls `render()`, and, if the scene declared layers, runs its
-  compositor; the pinned scene comes last (§2.11). Then the canvases are drawn into the
+  compositor; the pinned scene comes last (§2.11). Then the scene canvases are drawn into the
   window in that order, each as it is, with the blend its flags give.
-- **Overlays** are scenes whose canvas is blended over the scenes below.
+- **Overlays** are scenes whose scene canvas is blended over the scenes below.
 - **Layers are private to their scene.** Pushing another scene's layer is an error. A
-  compositor reads other scenes only through `below()`: their canvases, never their
-  layers. A pause menu that wants the game blurred or warped draws those canvases itself,
+  compositor reads other scenes only through `below()`: their scene canvases, never their
+  layers. A pause menu that wants the game blurred or warped draws those scene canvases itself,
   as its own bottom content.
 - **Transitions** (§2.19, R61) draw over the new scene with the window's last frame before
   the change, drawn again into a texture of its own as `screenshot()` draws the scenes.
@@ -717,7 +717,7 @@ console.
   below it. *Why a slot:* a scene meant to stay above everything is not covered by the next
   push, and needs no ids or ordering rules to remove.
 - **Otherwise it is the topmost scene**, with all its flags: `hides_below` hides the whole
-  stack, `pauses_below` pauses it, and its canvas's default blend follows `hides_below`. An
+  stack, `pauses_below` pauses it, and its scene canvas's default blend follows `hides_below`. An
   FPS counter overrides `flags()` like any overlay.
 - **Resize notices** go to the top stack scene and to the pinned scene; a scene that becomes
   the top of the stack is sized even with a pinned scene above it.
@@ -941,7 +941,7 @@ Placement rules — the old sprite path's in `world/draw_sheet_sprite.cc`, kept,
   registered, an index out of range, a non-positive or non-finite scale, a non-finite
   rotation or pivot, a negative inset or an unknown `fit_mode` fail ENFORCE. A rectangle with no area
   draws nothing.
-- A quad's source may also be a texture and a source rect — a layer, a canvas — not only an
+- A quad's source may also be a texture and a source rect — a layer, a scene canvas — not only an
   atlas picture (the Doom melt, §4.1): that is `draw_texture`, unchanged.
 - The blend mode comes from the painter state, its form from the picture's alpha mode
   (§2.8).
@@ -962,7 +962,7 @@ void trim_texture_pool();                         // destroys every pooled textu
 ```
 
 A draw call can be stepped into and its effect inspected on the layer texture; layers and
-canvases can be dumped with `texture::to_image()`.
+scene canvases can be dumped with `texture::to_image()`.
 
 ### 2.15 Errors
 
@@ -975,7 +975,7 @@ canvases can be dumped with `texture::to_image()`.
   - `pop_layer` when the bound target is not the layer's: a `texture::bind()` scope
     outlived the layer;
   - a frame ending with a layer still pushed (the message names it);
-  - drawing a layer's or a canvas's own texture into itself;
+  - drawing a layer's or a scene canvas's own texture into itself;
   - `style_of` in a scene that declared no layers, or on the base layer;
   - pushing a layer inside a compositor;
   - a call into a scene — its frame, an update, an event, any other — or a compositor,
@@ -985,7 +985,7 @@ canvases can be dumped with `texture::to_image()`.
     in the style of a layer being drawn;
   - `pop_scene` or `replace_scene` with no scene below the pinned scene;
   - the argument checks of geometry, lines, fills and curves (§2.17).
-- **Silent no-op:** an invalid address ("no picture"); drawing into a layer or canvas whose
+- **Silent no-op:** an invalid address ("no picture"); drawing into a layer or scene canvas whose
   texture could not be made (§3.6), counted once, when the texture is refused.
 - **Wrong arguments throw**, as today: a non-finite or non-positive scale, a non-finite
   rotation.
@@ -1001,7 +1001,7 @@ Still public, built on the same painter:
 
 - **`draw_geometry`, wide lines and curves** — triangles with per-vertex colour, untextured or
   showing a picture or a texture; every other draw can be expressed with them (§2.17, RM3).
-- **Meshes and effects** — `draw_mesh` on atlas pictures, layer textures and canvases (§4.2,
+- **Meshes and effects** — `draw_mesh` on atlas pictures, layer textures and scene canvases (§4.2,
   RM4).
 - **Text** — `draw_text(point, std::string_view, const font&, const text_params& = {})` and
   the wrapped `rect` form, drawn immediately on the current layer; planned in
@@ -1050,14 +1050,14 @@ void draw_geometry(std::span<const vertex> vertices, std::span<const int> indice
   placement are resolved at the call. A uv outside 0..1 fails ENFORCE: it would show the
   picture's neighbours on the page. An invalid address or an empty picture draws nothing;
   an unknown atlas or index fails ENFORCE, as in §2.13.
-- **A texture** — a layer's, a canvas, one of the game's own: uv 0..1 spans the whole
+- **A texture** — a layer's, a scene canvas, one of the game's own: uv 0..1 spans the whole
   texture. `clamp` holds the edge texels beyond it, `repeat` tiles it. A renderer that cannot
   wrap a texture whose width or height is not a power of two (SDL's `texture_wrapping`
   property false) clamps it along each such side; a draw whose uv leave 0..1 along such a
   side is logged, rate-limited per call site, and counted in `draw_failure_count()`. The
   renderer's address mode is set for the draw and put back after it. Drawing a layer's or a
-  canvas's texture into itself fails ENFORCE (§2.15).
-- The vertex colour multiplies the texel. On a premultiplied source (layers and canvases,
+  scene canvas's texture into itself fails ENFORCE (§2.15).
+- The vertex colour multiplies the texel. On a premultiplied source (layers and scene canvases,
   §2.8) it is premultiplied first, by the helper `tint` uses.
 - ENFORCE: without indices, a vertex count that is not a multiple of three; an index count
   that is not; an index out of range; a non-finite position or uv.
@@ -1415,7 +1415,7 @@ style_of(m_world).effects = {m_wobble};           // or a copy, set again when i
   turned about the pivot, moved by the offset. The effects then run on it in order, as in
   `draw_mesh` (§2.18): in render units, anchors on the shape's current box, the waves laid
   on the grid.
-- **A layer that mirrors the canvas, drawn whole, is laid over the render area,** as a
+- **A layer that mirrors the scene canvas, drawn whole, is laid over the render area,** as a
   layer with its own `size` is, though it holds only the pixels the window shows. Where
   an overscan or an integer scale on a smaller window cuts the render area off, the cells
   laid there are cut off by where they were laid, before the effects, and not drawn; a
@@ -1448,7 +1448,7 @@ style_of(m_world).effects = {m_wobble};           // or a copy, set again when i
 - **Checks,** when the layer is combined: those of `draw_mesh` (a grid outside 1 to 256,
   an empty effect, a corner not finite after the effects), and, with effects or without,
   a `source` with no area or not inside the layer (decided with the user, R61). For a
-  layer that mirrors the canvas, inside means inside the render area and on the part of
+  layer that mirrors the scene canvas, inside means inside the render area and on the part of
   it the target holds: an overscan or an integer scale can cut some off.
 
 **Transitions** (`scene/transition.hh`; the built-ins in `scene/builtin_transitions.hh`; the calls
@@ -1502,7 +1502,7 @@ struct iris {                                  // a game's own: any movable type
   each update; true ends the transition: the old picture goes back to the pool, the new
   scene is resumed and takes input from the next step.
 - **It draws over the new scene.** Every frame, after the new scene's `render()` and
-  compositor, `draw()` draws onto the new scene's canvas (or into the window, where that
+  compositor, `draw()` draws onto the scene canvas of the new scene (or into the window, where that
   scene draws straight there, R44), before any scene above it and the pinned scene. It
   starts with the default painter state. The engine calls it itself; `get_compositor()` and
   `set_compositor()` stay the game's.
@@ -1790,7 +1790,7 @@ struct layer_entry {                 // one per layer: the base layer first
 
 struct scene_context {                       // one per scene, owned by base_scene
     detail::layer_stack        layers;          // the base layer, then declaration order (§3.4)
-    detail::canvas             canvas;          // the result: texture, composite, redraw, drawn
+    detail::scene_canvas       scene_canvas;    // the result: texture, composite, redraw, drawn
     compositor                 compositor{default_compositor};
     painter_state              state;           // what every draw call reads; the clip included (R48)
     std::vector<painter_state> saves;           // the save stack: one per push_state
@@ -1822,7 +1822,7 @@ struct painter_context {                     // one: application_scoped<painter_
 - **The scene manager checks the context when each frame starts and ends**
   (`check_idle()`, in `scenes_manager::render()`, so in `screenshot()` too): no frame is
   open and the bound target does not discard. What is left — a `texture::bind()` scope
-  that ended after the failed layer or canvas it began in, between frames or later in the
+  that ended after the failed layer or scene canvas it began in, between frames or later in the
   frame — is reset, logged (rate-limited) and counted in `draw_failure_count()`, and the
   frame draws as usual. *Why not fail:* the check cannot tell which scene left it, and
   failing the frame would pop the top scene. Checked at the start too, because a scope
@@ -1839,12 +1839,12 @@ struct painter_context {                     // one: application_scoped<painter_
   it; the services the application owns directly stay as they are.
 - **A scene's context belongs to `base_scene`**, so `declare_layer` works in the scene's
   member initialisers, where layers are declared (§2.10), and the scene's lifetime is its
-  layers' and canvas's lifetime.
+  layers' and scene canvas's lifetime.
 - **`scene` is set by the scene manager around every call into a scene** (R48) —
   enter, exit, update, events, render, the compositor, pause, resume, resize — and is null
   otherwise; painter calls then fail ENFORCE. Making a scene current puts its clip on the
   bound target; nothing else is copied.
-- **`detail::canvas`** (`src/neutrino/video/painter/canvas.hh`) owns a scene's canvas: its texture
+- **`detail::scene_canvas`** (`src/neutrino/video/painter/scene_canvas.hh`) owns a scene canvas: its texture
   from the allocator, its blend (set from its scene's flags before each copy, R45), its
   redraw mode (every frame; on demand only in its own tests) and the frame's `drawn` flag.
   It knows its size and the allocator, not scenes, so it is tested alone. It is made with
@@ -1855,22 +1855,22 @@ struct painter_context {                     // one: application_scoped<painter_
     texture it holds, and resets the frame's flags;
   - `bind()` takes the texture at its first bind, sets the target's logical presentation
     on it, and makes it the target while `render()` runs, or the compositor. An
-    every-frame canvas is cleared at its first bind in the frame;
+    every-frame scene canvas is cleared at its first bind in the frame;
   - `note_drawn()` is called by whoever draws on it: `scene_frame` calls it for a scene
     without layers whose `render()` returned;
-  - `end_frame()` marks the texture drawn if something was, so an on-demand canvas no
+  - `end_frame()` marks the texture drawn if something was, so an on-demand scene canvas no
     longer needs a redraw;
-  - `release()` gives the texture back: a hidden scene's every-frame canvas, at the start
+  - `release()` gives the texture back: a hidden scene's every-frame scene canvas, at the start
     of the frame, so the scenes drawn can reuse it.
 
-  `draw_canvases()` copies the canvases into the target inside a `detail::pixel_space`
-  (§3.4): its logical presentation and clip off, each canvas as it is, 1:1, with the
+  `draw_scene_canvases()` copies the scene canvases into the target inside a `detail::pixel_space`
+  (§3.4): its logical presentation and clip off, each scene canvas as it is, 1:1, with the
   premultiplied form of the blend its scene's flags give (R45).
-  `has_content()` says whether a canvas is copied, and whether the scenes above see it in
+  `has_content()` says whether a scene canvas is copied, and whether the scenes above see it in
   `below()`.
 - **`detail::scene_frame`** (`src/neutrino/scene/scene_frame.hh`) runs one scene's frame
   around its `render()` and combines its layers in `finish()` (§3.2, R43). The scene
-  manager gives it the canvases drawn so far, for `below()`.
+  manager gives it the scene canvases drawn so far, for `below()`.
 - **A `layer_id` carries its layer stack's serial** as well as its index (§3.4), so a
   layer of a scene that is not being rendered is rejected.
 - **A scene's save stack holds the state pushes only.** The layer pushes are recorded by
@@ -1885,46 +1885,46 @@ struct painter_context {                     // one: application_scoped<painter_
 `application::on_render` (`src/neutrino/application.cc`) calls `render_scene()` and
 presents. `scenes_manager::render()` (`src/neutrino/scene/scenes_manager.cc`) plans the
 frame (`plan()`: the bottom visible scene, whether it draws straight into the window,
-whether its canvas covers it), clears the window to black unless that canvas will cover
+whether its scene canvas covers it), clears the window to black unless that scene canvas will cover
 it (`covers_target()`, R44) — late, if it ends with nothing to show, or before the bottom
-scene's `render()` if it has no layers and its canvas could not be made, so it draws into
+scene's `render()` if it has no layers and its scene canvas could not be made, so it draws into
 the window (§3.6) — and
 walks the visible scenes bottom to top. With the painter, after the allocator's
 `begin_frame()` (§3.3):
 
 1. Every scene hidden under one with `hides_below` gives back the textures of its
-   every-frame canvas and layers (R41), first, so the scenes drawn this frame can reuse
+   every-frame scene canvas and layers (R41), first, so the scenes drawn this frame can reuse
    them.
 2. For each visible scene:
-   1. start the canvas's frame: resize its texture if the render size changed, and reset
+   1. start the scene canvas's frame: resize its texture if the render size changed, and reset
       its `drawn` flag;
    2. the scene becomes current: the painter takes its context, state included (R48);
-   3. a scene without layers binds its canvas, taking its texture at the first frame
+   3. a scene without layers binds its scene canvas, taking its texture at the first frame
       (§3.3) and clearing it unless it is redrawn on demand — or, the bottom full-screen
-      scene whose canvas would only copy it, binds nothing and draws straight into the
+      scene whose scene canvas would only copy it, binds nothing and draws straight into the
       window (R44). In a scene with layers,
       `begin_frame()` on its layer stack resizes the layers if the render size changed,
       resets their `pushed` flags and pushes the base layer; a layer takes its target at
       its first push (§3.4);
    4. call `render()`; if it throws, `abort_frame()` ends every layer push and every
-      `push_state()` left, and the canvas's binding ends, so the target and state from
+      `push_state()` left, and the scene canvas's binding ends, so the target and state from
       before the scene are back, and the exception goes on: the application ends (R57);
    5. `end_frame()` checks that only the base layer is left pushed and pops it, then gives
       back the targets of the every-frame layers that were not pushed;
-   6. if the scene declared layers, combine them (R43): choose the canvas's texture
-      (R41) — the base layer's, when it can serve as the result, or the canvas's own —
+   6. if the scene declared layers, combine them (R43): choose the scene canvas's texture
+      (R41) — the base layer's, when it can serve as the result, or the scene canvas's own —
       bind it, cleared unless it is redrawn on demand, and run the compositor with the
-      default painter state and the canvases of the scenes drawn below (`below()`). On
+      default painter state and the scene canvases of the scenes drawn below (`below()`). On
       the base layer's texture, the default compositor does not draw the base layer. A
-      compositor that throws is treated like a `render()` that throws; a canvas that
+      compositor that throws is treated like a `render()` that throws; a scene canvas that
       cannot be made skips the compositor;
-   7. `mark_drawn()` every handle drawn on this frame: each layer pushed, and the canvas if
+   7. `mark_drawn()` every handle drawn on this frame: each layer pushed, and the scene canvas if
       anything was drawn on it;
-   8. the canvas's binding ends, and the scene stops being current.
+   8. the scene canvas's binding ends, and the scene stops being current.
 3. Do the same for the pinned scene, last.
-4. Clear the window now if it was not cleared because the bottom canvas would cover it,
-   and that canvas has nothing to show. Draw the canvases into the window in that order,
-   each as it is, with the blend its scene's flags give. An every-frame canvas that had
+4. Clear the window now if it was not cleared because the bottom scene canvas would cover it,
+   and that scene canvas has nothing to show. Draw the scene canvases into the window in that order,
+   each as it is, with the blend its scene's flags give. An every-frame scene canvas that had
    nothing drawn on it this frame is not copied, so a hidden pinned scene costs nothing.
 5. Present.
 
@@ -1936,7 +1936,7 @@ bound.
 ### 3.3 Targets and the texture allocator
 
 The texture allocator is the internal owner of the painter's render targets: every layer
-target and every scene's canvas. It creates them, hands
+target and every scene canvas. It creates them, hands
 them out as handles, takes them back when the handles die and keeps them for reuse. It also
 keeps each handle's "needs a redraw" flag true to what the texture holds, through resizes,
 resets and low memory. *Why one class:* clearing, reuse, loss, resize and device reset are
@@ -2066,11 +2066,11 @@ before drawing into a layer or combining it.
 3. It clears the texture to the spec's colour, and the handle needs a redraw. *Why always:*
    a pooled texture holds another scene's pixels, and a new one holds whatever SDL left in
    it; neither may ever be shown. A caller that binds the texture at once may pass
-   `clear = false` and clear it as it binds it: `bind_pooled()`, which canvases and layers
+   `clear = false` and clear it as it binds it: `bind_pooled()`, which scene canvases and layers
    use, does, so a texture is bound once, not twice — each bind flushes SDL's command
    queue.
 
-- **A canvas is acquired at its scene's first frame.** A scene that was never drawn holds
+- **A scene canvas is acquired at its scene's first frame.** A scene that was never drawn holds
   nothing.
 - **A layer takes its target at its first push**, not at `declare_layer`; a layer never
   pushed holds nothing (§3.4).
@@ -2088,7 +2088,7 @@ before drawing into a layer or combining it.
 - **An every-frame layer gives its target back** at the end of a frame that did
   not push it, and takes one again at its next push (§3.4).
 - **A transition's old picture** is a texture of its own, taken from the pool at the change
-  and given back when the transition ends (§2.19); the old scene's canvas goes with its
+  and given back when the transition ends (§2.19); the scene canvas of the old scene goes with its
   scene.
 
 **`needs_redraw()` and `mark_drawn()`.**
@@ -2099,11 +2099,11 @@ before drawing into a layer or combining it.
 - **Only the allocator sets `needs_redraw`; only `mark_drawn()` clears it, and only on a
   live handle.** An empty, failed or detached handle always needs a redraw.
 - **Only the painter calls `mark_drawn()`**, at the end of a scene's frame (§3.2, step
-  1.7), on each handle drawn on in that frame: every layer pushed, and the canvas if
+  1.7), on each handle drawn on in that frame: every layer pushed, and the scene canvas if
   anything was drawn on it. *Why at the end of the frame:* `needs_redraw(id)` then gives
   one answer for the whole frame (§2.5).
 - **The painter reports it** through `needs_redraw(id)`, for
-  on-demand layers and canvases; for the others it answers `false`.
+  on-demand layers and scene canvases; for the others it answers `false`.
 - **`has_content(id)` is `pushed || (on_demand && !needs_redraw())`**: an on-demand layer
   that needs a redraw and was not pushed is not combined.
 - **`clear()` leaves `needs_redraw()` as it is.** A cleared layer counts as drawn when the
@@ -2111,7 +2111,7 @@ before drawing into a layer or combining it.
 
 **Resize.**
 
-- **When the render size changes, the painter resizes its canvas and every layer without a
+- **When the render size changes, the painter resizes its scene canvas and every layer without a
   `size` of its own**, at its next frame (§3.4). A layer with its own size keeps its
   texture and its contents.
 - **`resize(handle, size)` on a live handle:**
@@ -2129,7 +2129,7 @@ before drawing into a layer or combining it.
   (`drop_pooled(old_size)`), by the application after the first frame at the new size:
   those of a pause menu closed before the resize, and those given back during that frame
   by a scene popped or hidden before it was drawn at the new size. The pixel size, not
-  `render_size()`: canvases and layers take the window's pixel size (R42), which changes
+  `render_size()`: scene canvases and layers take the window's pixel size (R42), which changes
   under a fixed logical size too.
   *Why:* they would be reused only if the window came back to exactly that size. Pooled
   textures of other sizes stay.
@@ -2278,7 +2278,7 @@ namespace neutrino::detail {
 ```
 
 **In a scene without layers every hook does nothing**: no base layer is pushed, nothing is
-combined, and drawing goes onto the canvas as today.
+combined, and drawing goes onto the scene canvas as today.
 
 **Identity.** A `layer_id` holds the serial of the stack that declared it and the layer's
 index, which is also its place in the declaration order. Each stack takes the next value
@@ -2300,7 +2300,7 @@ changes (R45).
    texture takes the clear colour of the layer's blend now, for its later refills: the
    blend is live and may have become `mod` or stopped being it. A failed handle is not
    empty and is not retried here (§3.3). Steps 2 and 3 are `detail::bind_pooled()`, which
-   a canvas's bind uses too;
+   a scene canvas's bind uses too;
 3. binds it with `texture::bind()`, clearing it again if this is its first push in the
    frame and its redraw mode is `every_frame`, unless the texture was taken in step 2,
    which came cleared. A failed layer binds nothing, and drawing into it does nothing
@@ -2354,7 +2354,7 @@ changes (R45).
   target bound before the frame is bound again before the scene is popped. It checks
   nothing and never throws.
 - **Combining** is done by `scene_frame::finish()`, after `end_frame()` (R43):
-  `begin_combine()`, the canvas bound, the scene's compositor run with a `composition`
+  `begin_combine()`, the scene canvas bound, the scene's compositor run with a `composition`
   over the stack and the default painter state, `end_combine()` however it ends, then
   `mark_drawn()`. Marking after the compositor keeps `has_content()` and `needs_redraw()`
   one answer for the frame.
@@ -2383,19 +2383,19 @@ dropped once, by the application (`drop_pooled`, §3.3), not by each stack.
 - **The base layer** is pushed every frame, so it keeps its texture.
 - **A scene hidden under one with `hides_below`** gives back the textures of its
   every-frame layers, the base layer's included, at the start of each frame it is not
-  drawn, as it does its every-frame canvas's (R41). Its on-demand layers keep theirs.
+  drawn, as it does its every-frame scene canvas's (R41). Its on-demand layers keep theirs.
 - **Destroying the stack** gives every texture back.
 
 **Combining a layer.** `draw_layer(id, settings)` does nothing for a layer without
-content; otherwise it is one texture copy onto the bound canvas
+content; otherwise it is one texture copy onto the bound scene canvas
 (`detail::draw_composited`, `src/neutrino/video/painter/composite_draw.hh`), inside a
-`detail::pixel_space`: the canvas's logical presentation and clip are off while it lasts,
-and it maps render units onto the canvas's pixels (R43).
+`detail::pixel_space`: the scene canvas's logical presentation and clip are off while it lasts,
+and it maps render units onto the scene canvas's pixels (R43).
 
 | Setting | Becomes |
 |---|---|
-| `source` | the source rectangle: in render units mapped to pixels for a layer that mirrors the canvas, in its own pixels for one with a `size`; the whole layer when unset |
-| `destination` | the rectangle drawn onto, in render units mapped to pixels; unset: the layer in place — 1:1 for a layer that mirrors the canvas, stretched over the render area for one with its own `size` |
+| `source` | the source rectangle: in render units mapped to pixels for a layer that mirrors the scene canvas, in its own pixels for one with a `size`; the whole layer when unset |
+| `destination` | the rectangle drawn onto, in render units mapped to pixels; unset: the layer in place — 1:1 for a layer that mirrors the scene canvas, stretched over the render area for one with its own `size` |
 | `scale`, `pivot` | that rectangle scaled per axis about the pivot (unset: its centre); 0 draws nothing |
 | `rotation_degrees`, `pivot`, `flip` | `copy_ex`'s rotation, centre and flip; `diagonal` fails ENFORCE (R35) |
 | `offset` | added last, in render units mapped to pixels |
@@ -2416,7 +2416,7 @@ scale that is not finite or is negative; `base_layer()` before any layer is decl
 
 ### 3.5 Combining
 
-For each layer the compositor draws, and for each canvas drawn into the window:
+For each layer the compositor draws, and for each scene canvas drawn into the window:
 
 - the SDL blend mode is the premultiplied form of the composite `blend` (§2.8);
 - colour modulation is `tint × opacity`, alpha modulation is `opacity`;
@@ -2426,35 +2426,35 @@ For each layer the compositor draws, and for each canvas drawn into the window:
 
 Both go through `src/neutrino/video/painter/composite_draw.hh`: `pixel_space`, and
 `draw_composited()` with every flat setting and the alpha rules (`premultiplied()`,
-`apply_style_modulation()`). A canvas is drawn as a layer that mirrors the target, with
+`apply_style_modulation()`). A scene canvas is drawn as a layer that mirrors the target, with
 only a blend.
 
 A `mod` layer is cleared to opaque white at its first push; every other layer and every
-canvas to transparent. For a layer, `layer_stack::draw_layer` does all of this (§3.4).
+scene canvas to transparent. For a layer, `layer_stack::draw_layer` does all of this (§3.4).
 
-**The base layer's texture as the canvas** (R41, built 2026-11-22). Combining a scene
-with layers first chooses the canvas's texture for the frame. The base layer's texture
-serves when the compositor is the default one and the canvas is redrawn every frame; the
+**The base layer's texture as the scene canvas** (R41, built 2026-11-22). Combining a scene
+with layers first chooses the scene canvas's texture for the frame. The base layer's texture
+serves when the compositor is the default one and the scene canvas is redrawn every frame; the
 base layer's style is the identity then — it always is, since nothing can change it
 (R45), and the check stays: opacity 1, a white tint, no offset, scale, rotation, flip,
 `source` or `destination`; a blend of `none` or `blend`, not `add`, which keeps the
 target's alpha. Drawing the base layer onto a
-cleared transparent canvas would then copy it exactly, so the copy is skipped: the
-declared layers are drawn straight onto the base layer's texture, which the canvas shows
-until the scene's next frame (`canvas::share()`, `layer_stack::bind_base()` and
-`draw_declared()`). Otherwise the canvas takes its own texture from the pool, cleared, and
+cleared transparent scene canvas would then copy it exactly, so the copy is skipped: the
+declared layers are drawn straight onto the base layer's texture, which the scene canvas shows
+until the scene's next frame (`scene_canvas::share()`, `layer_stack::bind_base()` and
+`draw_declared()`). Otherwise the scene canvas takes its own texture from the pool, cleared, and
 gives it back at the first frame where sharing is possible again. A test switch
 (`detail::shortcuts().base_layer_as_canvas`) turns sharing off, so the tests check that
 both paths give the same pixels.
 
 **The bottom full-screen scene straight into the window** (R44). When the lowest visible
-scene has `hides_below`, no layers, an every-frame canvas with identity settings, and no
+scene has `hides_below`, no layers, an every-frame scene canvas with identity settings, and no
 scene above runs a compositor of its own, `scenes_manager::plan()` has it drawn straight
-into the window (`scene_frame` with `frame_target::bound_target`): its canvas gives its
-texture back and shows nothing. Otherwise a full-screen scene's canvas, copied with
+into the window (`scene_frame` with `frame_target::bound_target`): its scene canvas gives its
+texture back and shows nothing. Otherwise a full-screen scene canvas, copied with
 `none` in place, covers the window, so the scene manager does not clear it
-(`covers_target()`), unless the canvas ends the frame with nothing to show, or the scene
-has no layers, its canvas could not be made and its `render()` draws into the window
+(`covers_target()`), unless the scene canvas ends the frame with nothing to show, or the scene
+has no layers, its scene canvas could not be made and its `render()` draws into the window
 (§3.6).
 `detail::shortcuts().bottom_scene_into_target` turns the first off. With the default
 compositor the layers are drawn with the presentation and clip turned off once for all of
@@ -2472,9 +2472,9 @@ them (`layer_stack::draw_all()`, `draw_declared()`).
   does in `painter/draw_common.cc` today), so a texture always rests at white and opaque.
 - **`texture::bind()` inside a layer** pushes the texture as a temporary target; when its
   scope ends, the layer's target is bound again.
-- **Drawing into a layer or canvas whose texture cannot be made does nothing** (R48,
+- **Drawing into a layer or scene canvas whose texture cannot be made does nothing** (R48,
   amended 2026-11-23). The painter knows the bound target discards: binding a failed
-  layer or canvas sets it, and the target scopes put it back as they end, so a
+  layer or scene canvas sets it, and the target scopes put it back as they end, so a
   `texture::bind()` inside a failed layer draws into its texture and the layer discards
   again after. Draw calls check their arguments and the scene as always, then submit
   nothing, so a wrong argument fails there too; `clear()` clears nothing. The failure is
@@ -2484,14 +2484,14 @@ them (`layer_stack::draw_all()`, `draw_declared()`).
   fallback for when it cannot be made, and SDL would still process every draw. What is
   drawn straight through `native()` reaches the target below; a UI backend that draws
   that way would check the same flag (RM8).
-  - **The exception: the bottom scene without layers.** Its canvas could not be made, so
+  - **The exception: the bottom scene without layers.** Its scene canvas could not be made, so
     its `render()` draws straight into the window, cleared first. Its picture is the first
-    there, so this gives what its canvas would (`frame_target::canvas_or_bound_target`).
+    there, so this gives what its scene canvas would (`frame_target::canvas_or_bound_target`).
     Any other scene's drawing would land under the scenes below it, copied in later, or be
-    overwritten by them, and a failed base layer's would be overwritten by its own canvas:
+    overwritten by them, and a failed base layer's would be overwritten by its own scene canvas:
     those discard.
 - **Outside scenes there is no painter state:** painter calls fail (R48). The scene
-  manager's own drawing — the canvases into the window, the frame's clear, the copies
+  manager's own drawing — the scene canvases into the window, the frame's clear, the copies
   that combine layers — is below the painter and sets SDL directly.
 - **The core is today's `painter/draw_common.cc` and `world/draw_sheet_sprite.cc`:** `resolve_visual` (address → page and rectangle), quad
   placement including the diagonal path, line and rectangle tessellation, pixel snapping.
@@ -2517,12 +2517,12 @@ them (`layer_stack::draw_all()`, `draw_declared()`).
 ### 3.8 Cost
 
 One layer costs one clear and one full-size blend per frame, and two target switches,
-each of which flushes SDL's command queue; one visible scene costs one copy of its canvas
+each of which flushes SDL's command queue; one visible scene costs one copy of its scene canvas
 into the window. A scene with layers also pays for its base layer, drawn on or not
-(§2.5); while the base layer is shown as it is, its texture is the canvas, so the scene
-pays for no canvas texture and no extra copy (R41). The bottom full-screen scene without
-layers costs what it did before canvases: it draws straight into the window (R44). A
-full-screen scene that goes through its canvas covers the window, so the window's clear
+(§2.5); while the base layer is shown as it is, its texture is the scene canvas, so the scene
+pays for no scene canvas texture and no extra copy (R41). The bottom full-screen scene without
+layers costs what it did before scene canvases: it draws straight into the window (R44). A
+full-screen scene that goes through its scene canvas covers the window, so the window's clear
 is skipped. A scene hidden under one with `hides_below` holds no every-frame texture.
 
 | Size | GPU memory per layer | Software renderer, extra per layer per frame |
@@ -2540,8 +2540,8 @@ not (five 1080p layers ≈ 30 ms); the tests use small sizes.
 
 | SDL event | Meaning | Response |
 |---|---|---|
-| `SDL_EVENT_RENDER_TARGETS_RESET` | render targets lost their contents | `on_targets_reset()` (§3.3): every layer and canvas cleared and marked for redraw, so on-demand layers and on-demand canvases report it; layers drawn every frame are redrawn anyway. Every other target texture is refilled by its restorer; the simplex screen keeps its pixels |
-| `SDL_EVENT_RENDER_DEVICE_RESET` | every texture must be recreated | `on_device_reset()` (§3.3): the pool destroyed, every layer and canvas texture recreated in place, cleared and marked for redraw. Every registered atlas rebuilt and uploaded again in place. Every other texture recreated in place, empty, then refilled (below) |
+| `SDL_EVENT_RENDER_TARGETS_RESET` | render targets lost their contents | `on_targets_reset()` (§3.3): every layer and scene canvas cleared and marked for redraw, so on-demand layers and on-demand scene canvases report it; layers drawn every frame are redrawn anyway. Every other target texture is refilled by its restorer; the simplex screen keeps its pixels |
+| `SDL_EVENT_RENDER_DEVICE_RESET` | every texture must be recreated | `on_device_reset()` (§3.3): the pool destroyed, every layer and scene canvas texture recreated in place, cleared and marked for redraw. Every registered atlas rebuilt and uploaded again in place. Every other texture recreated in place, empty, then refilled (below) |
 | `SDL_EVENT_RENDER_DEVICE_LOST` | the device is gone | the application ends with an error |
 
 SDL3 sends them from: D3D11, D3D12 and Vulkan when the GPU driver resets or the GPU goes
@@ -2606,11 +2606,11 @@ to rebuild it, when it is made:
 | Today | Becomes |
 |---|---|
 | `painter.hh` / `painter/*.cc`: immediate drawing; colour and blend are global SDL_Renderer state | the same calls on the one painter, with the current scene's state; none outside scenes (R48) |
-| `application::on_render`: clear → `render_scene()` → present | each scene's context in use during its `render()`, its compositor after it, canvases into the window |
+| `application::on_render`: clear → `render_scene()` → present | each scene's context in use during its `render()`, its compositor after it, scene canvases into the window |
 | `scenes_manager`: one stack, the pinned scene, `passes_input`, fixed flags and pausing by change of state (RM10) | a scene context per scene |
 | simplex adapter: a persistent CPU screen, uploaded when it changed (2026-12-26) | unchanged (R47) |
 | `texture` (`target` access), `bind()` / `compose()`, `renderer_target_scope` | unchanged; `bind()` cooperates with the layer stack |
-| render targets created wherever they are needed; nothing reuses them | layer targets and canvases from the internal `texture_allocator` (§3.3) |
+| render targets created wherever they are needed; nothing reuses them | layer targets and scene canvases from the internal `texture_allocator` (§3.3) |
 | `blend_mode`: neutrino's own enum, mapped to SDL's internally (R34); the presets; each texture its own blend | the painter's blend for every draw, five operations, SDL's form from the source's alpha mode (R49); `custom_blend` deferred (R48) |
 | `get_renderer()` and `get_window()` public (`application.hh`, `device.hh`) | `get_renderer()` public, the escape hatch; `get_window()` internal, `window.hh` and `input/mouse_pointer.hh` instead (RM12, built 2026-12-20) |
 | `sprite_draw_params`: no tint, crop or fit | `quad_params` and `draw_picture` (done, RM1 step 6); `sprite_draw_params` stays with the old sprite layer |
@@ -2665,7 +2665,7 @@ Meshes come from lib_sdlpp's `simplex` (`include/simplex/mesh.hh`, `effects.hh`)
 
 A mesh is a producer of textured geometry: `draw_mesh(mesh, source, …)` draws it on the
 current layer. The source is an `atlas_address` (resolved at the call to page and
-placement) or a texture — a layer, a canvas — so the same effects work on one picture, on a
+placement) or a texture — a layer, a scene canvas — so the same effects work on one picture, on a
 layer when it is combined, and on a whole frame.
 
 Changes in the port:
@@ -2706,11 +2706,11 @@ RM12: independent (the window leaves the public API)
 
 The public contract of §2, without effects. Each step is committed on its own.
 
-*Order* (changed 2026-11-16; was painter core, then scene painters and canvases, then
+*Order* (changed 2026-11-16; was painter core, then scene painters and scene canvases, then
 layers): layers come before painter state. They only add to what exists — a scene without
 layers draws exactly as today — they hold most of the questions still open, and they give
 the texture allocator its first user. Painter state is a refactor of `painter.hh` with
-nothing new to show, so it follows the canvases. Since R37 (2026-11-17) there is one
+nothing new to show, so it follows the scene canvases. Since R37 (2026-11-17) there is one
 painter, so there are no scene painters to build.
 
 1. **The texture allocator** (§3.3): `texture_allocator` and `texture_handle`, tested
@@ -2731,19 +2731,19 @@ painter, so there are no scene painters to build.
    `test/video/test_layer_stack.cc`, `test/scene/test_scene_frame.cc` and
    `test/scene/test_compositor.cc`. *Exit:* scenes without layers draw exactly as today; a
    layered test scene renders as specified.
-3. **Scenes' pictures.** Each scene's canvas (internal, R45) from the allocator, copied
+3. **Scenes' pictures.** Each scene canvas (internal, R45) from the allocator, copied
    into the window in stack order with the blend its flags give; the compositor draws onto
    it; the pooled textures of the window's old pixel size dropped on a resize; `below()`; `screenshot()` in place of
-   `capture_frame()` (R46); R41: the canvas's texture taken when first needed, the base
-   layer's texture as the canvas, with a test switch, and the every-frame canvases of
-   hidden scenes given back. *Done so far (2026-11-22):* `detail::canvas` (§3.1), owned by
+   `capture_frame()` (R46); R41: the scene canvas's texture taken when first needed, the base
+   layer's texture as the scene canvas, with a test switch, and the every-frame scene canvases of
+   hidden scenes given back. *Done so far (2026-11-22):* `detail::scene_canvas` (§3.1), owned by
    `base_scene` and run by `scene_frame`; a scene without layers draws onto it, and the
-   scene manager copies the canvases into the bound target, 1:1, with the blend from the
-   scene's flags; R42's mirrored geometry for canvases and layers; hidden scenes give back
-   the textures of their every-frame canvases and layers. The compositor (R43):
+   scene manager copies the scene canvases into the bound target, 1:1, with the blend from the
+   scene's flags; R42's mirrored geometry for scene canvases and layers; hidden scenes give back
+   the textures of their every-frame scene canvases and layers. The compositor (R43):
    `composition`, `default_compositor`, `set_compositor` / `get_compositor`, `below()`,
    every flat setting of `layer_style` with `layer_scale` and `destination`. The base
-   layer's texture as the canvas (R41), the bottom full-screen scene straight into the
+   layer's texture as the scene canvas (R41), the bottom full-screen scene straight into the
    window (R44), the window's clear skipped under a covering canvas. `screenshot()` (R46).
    Tests in `test/video/test_canvas.cc`, `test/scene/test_scene_frame.cc`,
    `test/scene/test_compositor.cc` and the layer presentation case in
@@ -2761,14 +2761,14 @@ painter, so there are no scene painters to build.
    `alpha_mode` on textures (targets premultiplied, the others straight) with
    `set_alpha_mode()`; `blend_premultiplied` and `add_premultiplied` out of the public
    enum; `texture::set_blend_mode` removed; `to_image()` straight. Drawing into a failed
-   layer or canvas does nothing. Simplex runs `on_create` as its scene; the test harness runs
+   layer or scene canvas does nothing. Simplex runs `on_create` as its scene; the test harness runs
    tests inside its scene.
    *Done before (e9f9c59):* `push_state` / `pop_state` / `scoped_state` /
    `get_painter_state` on the renderer's state, and the clip the painter's own (R39).
    *Done (2026-11-23):* R48 (0dd95af): each scene's state and saves, current during every
    call into it; ENFORCE outside scenes; per-call SDL state; simplex and the test harness.
    R49: the painter's blend for every draw, `alpha_mode`, `to_image()` straight, the default
-   `blend`; tests in `test/video/test_blend_mode.cc`. Failed layers and canvases discard
+   `blend`; tests in `test/video/test_blend_mode.cc`. Failed layers and scene canvases discard
    what is drawn into them, through a painter flag instead of the 1×1 sink R48 planned;
    the bottom scene without layers keeps drawing into the window; tests in
    `test/video/test_layer_stack.cc` and `test/scene/test_compositor.cc` (suite
@@ -2802,8 +2802,8 @@ painter, so there are no scene painters to build.
   and gives its texture back; a layer never pushed never takes one;
 - premultiplied combining leaves no dark fringe; half opacity halves colour as well as
   alpha; a `mul` layer sees only itself; a `mod` layer leaves uncovered pixels unchanged;
-- the canvas's opacity fades the whole scene; an overlay over a full-screen scene;
-  `below()` returns the lower scenes' canvases;
+- the scene canvas's opacity fades the whole scene; an overlay over a full-screen scene;
+  `below()` returns the scene canvases of the lower scenes;
 - a custom compositor draws one layer twice, mirrored, and hides another; a wrapping
   compositor calls the one it wraps;
 - the allocator alone, with its invariants (§3.3) checked after every step (done, step 1);
@@ -2816,9 +2816,9 @@ painter, so there are no scene painters to build.
   `texture::bind()` scope that outlives its layer fails at `pop_layer`;
 - a scene popped and pushed again reuses its textures from the pool;
 - with sharing on and off, a layered scene gives the same pixels; a scene that shakes its
-  base layer takes a canvas texture and gives it back when the shake ends; a scene hidden
-  under one with `hides_below` gives its every-frame canvas's texture back, and an
-  on-demand canvas keeps it;
+  base layer takes a scene canvas texture and gives it back when the shake ends; a scene hidden
+  under one with `hides_below` gives its every-frame scene canvas's texture back, and an
+  on-demand scene canvas keeps it;
 - the clip rect clips; a draw colour set in one scene does not leak into the next, from
   its `render()`, its update or an event handler; a scene's colour lasts from its
   `on_enter` to its frames; a draw or a state function with no scene current fails; a
@@ -2830,7 +2830,7 @@ painter, so there are no scene painters to build.
 - each ENFORCE of §2.15;
 - pixel tests for tint, crop and each fit mode.
 
-*Exit:* everything that draws today draws unchanged on its canvas; a layered test scene
+*Exit:* everything that draws today draws unchanged on its scene canvas; a layered test scene
 renders as specified.
 
 *Exit checked (2026-12-05).* In a real window, each program was captured at the same moment
@@ -3106,7 +3106,7 @@ drawing tutorial 13. *Met 2026-12-09: RM3 is done.*
 ### RM4 — Meshes and effects
 
 `mesh` and the `mesh_effect`s ported from lib_sdlpp with the changes of §4.2; `draw_mesh` on
-atlas pictures, layer textures and canvases. *Designed 2026-12-15* (§2.18, render_model.md
+atlas pictures, layer textures and scene canvases. *Designed 2026-12-15* (§2.18, render_model.md
 R60). Steps, each green and committed on its own:
 
 1. *Core* — `mesh_grid`, `mesh_params`, `draw_mesh` for pictures and textures,
@@ -3188,7 +3188,7 @@ and committed on its own:
    its window past `SDL_Quit()`, and a second start of the same application destroyed its
    new window through the old one's address. It now releases them just before SDL quits
    (lib_sdlpp `6553986`). The tests also pass on OpenGL. A second review found that a
-   layer that mirrors the canvas holds only the part of the render area its target shows:
+   layer that mirrors the scene canvas holds only the part of the render area its target shows:
    under an overscan, or an integer scale on a smaller target, the render area reaches
    past it. The grid over such a layer drawn whole, its picture stretched onto a
    destination and the `source` check now keep to the part the texture holds.
@@ -3205,7 +3205,7 @@ and committed on its own:
    texture like the window; the pixels whose centres are in its render area are then copied
    1:1 over black onto a second pooled texture, opaque, with no modulation of its own, and
    the first goes back at once. While a transition runs, the base
-   layer's texture never serves as its scene's canvas (R41): the transition would draw on
+   layer's texture never serves as its scene canvas (R41): the transition would draw on
    the base layer. The user decided three things the design left open: `draw_old`'s parts
    (no area: nothing; not inside the picture: refused, judged in its pixels), an old picture
    that cannot be made (the change without the transition) and a transition that holds none
@@ -3216,7 +3216,7 @@ and committed on its own:
    transparent; the held scene's `on_pause` / `on_resume`, no update, no events, no input,
    its UI's clicks, the scenes below an overlay updated without input; a scene a pop uncovers
    kept or made paused; the steps before the scenes', stopped by a pausing pinned scene;
-   drawing into the window, onto a canvas, with layers and a compositor, under an overlay,
+   drawing into the window, onto a scene canvas, with layers and a compositor, under an overlay,
    below the pinned scene, with the default painter state, a push left; the end and the
    picture back in the pool; a change while one runs, with a transition, without one, and
    pinning; a change that leaves no scene; a picture that cannot be made; a throw in each
@@ -3317,7 +3317,7 @@ and committed on its own:
    (tutorial 15's page still drew `draw_board`; the melt's delays step by -1, 0 or +1; a
    scene a pop uncovers stays paused, it gets no second `on_pause`), and two engine defects
    the tutorial shows on a small window, each fixed as the user decided:
-   - *A layer that mirrors the canvas was gridded over the part the window holds* (step 1's
+   - *A layer that mirrors the scene canvas was gridded over the part the window holds* (step 1's
      rule): under an overscan or a too-small window its wave's rows fell elsewhere than a
      layer of its own size's, and the boat moved against its water. It is now laid over the
      render area, and the cells laid past what it holds are cut off by where they were
@@ -3350,7 +3350,7 @@ drawing tutorial 16. *Done 2026-12-17.*
 ### RM6 — Atlas lifetime and device reset
 
 Built before RM6, with the allocator (RM1, `818072a`): the two reset events call
-`on_targets_reset()` / `on_device_reset()`, so on-demand layers and on-demand canvases need a
+`on_targets_reset()` / `on_device_reset()`, so on-demand layers and on-demand scene canvases need a
 redraw. RM6 adds the rest of §3.9 (decided with the user 2026-12-07, R54): the texture loss
 policy; atlas producers, and CPU pages under `cpu_images`; texture producers and restorers
 (`from_image`, `on_lost`), every texture recreated in place; producers in `load_picture` and
@@ -3417,7 +3417,7 @@ with `draw_geometry`, text with `draw_text`, images with `draw_picture` (tinted)
 as the painter's clip. `ui_config` holds the UI scale, the default font and the theme; a
 `font_id` is a font wherever lib_nuklearpp takes one (an application-wide `nk_user_font` per
 font and layout params, needing only `measure`). Widgets are written the lib_nuklearpp way
-(`nkx::custom_widget`, its canvas, styles, toolkit painters); `draw_in(widget, fn)` runs
+(`nkx::custom_widget`, its `nkx::canvas`, styles, toolkit painters); `draw_in(widget, fn)` runs
 engine drawing at once into a target the cell's size, shown as an image in the frame's
 order. Images are atlas pictures: an `atlas_address` is accepted wherever lib_nuklearpp
 takes an image (through concepts added to lib_nuklearpp, which also take engine handles as

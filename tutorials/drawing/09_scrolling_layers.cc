@@ -64,7 +64,7 @@
 //
 // A compositor of your own. set_compositor(f) replaces the default compositor with f, a
 // function taking a composition&. The engine calls it every frame after render(), with the
-// scene's picture, its canvas, as the target. Inside it:
+// scene's picture, its scene canvas, as the target. Inside it:
 //
 //   c.draw_layer(id)          draws the layer with its own style, as the default does
 //   c.draw_layer(id, style)   draws it with this style instead of its own
@@ -86,7 +86,7 @@
 // draw_layer() replaces the layer's own whole: the parts get the default blend, opacity and
 // the rest.
 //
-// The engine draws in the canvas's own pixels, with the screen's mapping and clip turned
+// The engine draws in the scene canvas's own pixels, with the screen's mapping and clip turned
 // off, so a part drawn in place lands on exactly the pixels it came from.
 //
 // What it costs. Each draw_layer() is one textured quad, a copy of a part of a texture: six

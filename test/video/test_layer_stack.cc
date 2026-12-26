@@ -210,11 +210,11 @@ TEST_SUITE("neutrino::detail::layer_stack") {
 
     TEST_CASE("destroying the stack binds again the target from before the first push") {
         test::test_application app("layer stack unwind");
-        auto canvas = texture::create(dim{4, 4}, texture_access::target);
-        REQUIRE(canvas.has_value());
-        auto scope = canvas->bind();                          // stands in for the scene's canvas
+        auto scene_target = texture::create(dim{4, 4}, texture_access::target);
+        REQUIRE(scene_target.has_value());
+        auto scope = scene_target->bind();                    // stands in for the scene canvas
         SDL_Texture* before = bound();
-        REQUIRE(before == canvas->native().get());
+        REQUIRE(before == scene_target->native().get());
         {
             layer_stack s(dim{4, 4});
             const layer_id first = s.declare();
@@ -249,9 +249,9 @@ TEST_SUITE("neutrino::detail::layer_stack") {
 
     TEST_CASE("a frame pushes the base layer, cleared, under everything; end_frame pops it") {
         test::test_application app("layer stack frame");
-        auto canvas = texture::create(dim{4, 4}, texture_access::target);
-        REQUIRE(canvas.has_value());
-        auto scope = canvas->bind();
+        auto scene_target = texture::create(dim{4, 4}, texture_access::target);
+        REQUIRE(scene_target.has_value());
+        auto scope = scene_target->bind();
         SDL_Texture* before = bound();
 
         layer_stack s(dim{4, 4});

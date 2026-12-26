@@ -421,7 +421,7 @@ TEST_SUITE("neutrino::scene transitions") {
             neutrino::push_scene(fixture::make(f.log, "B", BLACK), recording_transition{&r});
         }
         SUBCASE("a scene that leaves pixels transparent: black, as in the window") {
-            // Through its canvas, copied with none: the transparent pixels reach the target.
+            // Through its scene canvas, copied with none: the transparent pixels reach the target.
             detail::shortcuts().bottom_scene_into_target = false;
             a.draw = [] { draw_rect_fill(rect{0, 0, 10, 5}, BLUE); }; // the rest left transparent
             rest = BLACK;
@@ -577,10 +577,10 @@ TEST_SUITE("neutrino::scene transitions") {
         next.draw = green_with_state;
         SUBCASE("drawn straight into the window (R44)") {
         }
-        SUBCASE("onto its canvas") {
+        SUBCASE("onto its scene canvas") {
             shortcuts.bottom_scene_into_target = false;
         }
-        SUBCASE("with layers, combined onto its canvas") {
+        SUBCASE("with layers, combined onto its scene canvas") {
             const layer_id id = next.add_layer();
             next.draw = [id, green_with_state] {
                 push_layer(id);

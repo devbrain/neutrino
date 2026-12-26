@@ -83,7 +83,7 @@ namespace neutrino::detail {
         if (c->discards) {
             c->discards = false;
             report_left(s_discards_left, "the bound target still discarded drawing — a texture::bind() "
-                        "scope ended after the failed layer or canvas it began in —", when);
+                        "scope ended after the failed layer or scene canvas it began in —", when);
         }
     }
 

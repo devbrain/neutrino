@@ -158,7 +158,7 @@ phase 4.
 |---|---|---|
 | `layer_style::offset` | `render_delta` | a displacement, animated |
 | `layer_style::pivot` | `std::optional<render_delta>` | measured from the destination's top-left; unset is the centre (R43) |
-| `layer_style::source` | `std::optional<render_rect>`, or `texel_rect` for a layer with its own `size` | part of the layer: render units like everything drawn into a layer that mirrors the canvas (R43) |
+| `layer_style::source` | `std::optional<render_rect>`, or `texel_rect` for a layer with its own `size` | part of the layer: render units like everything drawn into a layer that mirrors the scene canvas (R43) |
 | `layer_style::destination` | `std::optional<render_rect>` | where the layer lands (R43) |
 | `layer_settings::size` | `std::optional<texel_extent>` | a texture size |
 | `texture_draw_params::src` | `std::optional<texel_rect>` | part of a texture |

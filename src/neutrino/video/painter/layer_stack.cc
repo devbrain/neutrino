@@ -125,7 +125,7 @@ namespace neutrino::detail {
         const bool presentation_changed = geometry != m_geometry;
         m_geometry = geometry;                 // a new presentation applies at the next bind
         if (m_layers.empty()) {
-            return;                            // no layers: drawing goes onto the canvas
+            return;                            // no layers: drawing goes onto the scene canvas
         }
         for (auto& lr : m_layers) {
             // The blend is live: a resize, a reset or clear() refills with the colour of the
@@ -324,7 +324,7 @@ namespace neutrino::detail {
             return;
         }
         auto& lr = m_layers[idx];
-        const pixel_space px(bound_mapping()); // the canvas's own pixels
+        const pixel_space px(bound_mapping()); // the scene canvas's own pixels
         draw_composited(lr.target.get(), settings,
                         lr.settings.size ? in_place::render_area : in_place::mirrored, px);
     }
@@ -375,7 +375,7 @@ namespace neutrino::detail {
     }
 
     const pixel_mapping& layer_stack::bound_mapping() {
-        // Read once per target: every layer is drawn onto the same canvas, unless a compositor
+        // Read once per target: every layer is drawn onto the same scene canvas, unless a compositor
         // binds a texture of its own meanwhile, which switches the target.
         const std::uint64_t now = target_switches();
         if (!m_mapping || m_mapping_switches != now) {

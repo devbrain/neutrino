@@ -530,7 +530,7 @@ prove them.
      - `put_*` are **inline** in the header and write into a scratch buffer held
        directly in the builder (not behind a pimpl), so no call crosses the shared-library
        boundary per pixel; only buffer growth is out of line;
-     - the scratch buffer is one canvas reused for every glyph (cleared at
+     - the scratch buffer is one picture reused for every glyph (cleared at
        `start_glyph`); a write outside it grows it geometrically and re-centres, so after
        the first few glyphs nothing is allocated;
      - **row forms** cover the bulk producers with one call per row:
@@ -869,7 +869,7 @@ fonts arrive in two steps, and the first needs nothing new from the engine.
    target, x, y)` (`x` = pen, `y` = baseline) writes 8-bit coverage through onyx's
    `raster_target` concept (`put_pixel`, `width()`, `height()`; optional `put_span`). A
    small internal adaptor forwards that to an `alpha` `glyph_atlas_builder`, with the pen
-   inside a canvas large enough that nothing clips (onyx writes only inside the target's
+   inside a picture large enough that nothing clips (onyx writes only inside the target's
    `width()` × `height()` since 2026-12-06; its `glyph_cache` grows its scratch area while
    pixels touch the edge, and the adaptor does the same), so the builder's crop gives the
    exact bounds — also for synthetic bold / italic (`rasterize_styled_glyph`), which

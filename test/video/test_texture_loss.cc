@@ -776,9 +776,9 @@ TEST_SUITE("neutrino::video texture loss") {
         const image before = drawn(write);
         // render_text tints the font's CPU pages, from which its atlas comes back: no tint may
         // reach the textures.
-        auto canvas = image::create_rgb(32, 16, pixel_format::RGBA8888);
-        REQUIRE(canvas.has_value());
-        render_text(*canvas, point{0, 0}, "Ag", f, {.color = color{255, 0, 0, 128}});
+        auto picture = image::create_rgb(32, 16, pixel_format::RGBA8888);
+        REQUIRE(picture.has_value());
+        render_text(*picture, point{0, 0}, "Ag", f, {.color = color{255, 0, 0, 128}});
 
         CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
         CHECK(same_pixels(drawn(write), before));

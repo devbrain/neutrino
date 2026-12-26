@@ -261,8 +261,6 @@ neutrino_subsystem(video_painter DIR video/painter
     PRIVATE
         camera.cc
         camera_projection.hh
-        canvas.cc
-        canvas.hh
         composite_draw.cc
         composite_draw.hh
         composition.cc
@@ -291,6 +289,8 @@ neutrino_subsystem(video_painter DIR video/painter
         painter_state_stack.cc
         painter_state_stack.hh
         primitives.cc
+        scene_canvas.cc
+        scene_canvas.hh
         texture_target.cc
         triangle_raster.cc
         triangle_raster.hh

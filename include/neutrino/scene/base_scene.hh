@@ -45,7 +45,7 @@ namespace neutrino {
     namespace detail {
         class layer_stack;
         struct scene_context_access;
-        class canvas;
+        class scene_canvas;
         class painter_state_stack;
         class scene_uis;
 
@@ -127,10 +127,10 @@ namespace neutrino {
             [[nodiscard]] virtual scene_flags flags() const;
 
             /**
-             * @brief Replaces the scene's compositor, which draws its layers onto its canvas
+             * @brief Replaces the scene's compositor, which draws its layers onto its scene canvas
              *        after each render(). Every scene starts with
              *        default_compositor; `set_compositor(default_compositor)` puts it back. A
-             *        scene that declares no layer draws straight onto its canvas, and its
+             *        scene that declares no layer draws straight onto its scene canvas, and its
              *        compositor is not called.
              *
              * ENFORCE: @p c is not empty; the scene's compositor is not running.
@@ -147,7 +147,7 @@ namespace neutrino {
              * Meant for the scene's constructor or member initialisers. The first call also
              * makes the scene's base layer, under every declared one. No texture is taken
              * yet: a layer takes its target at its first push. A scene that declares no layer
-             * draws straight onto its canvas, and pays nothing.
+             * draws straight onto its scene canvas, and pays nothing.
              *
              * The layers are pushed with the free push_layer() / pop_layer()
              * (video/painter/layer_ops.hh) during this scene's render(); an id of this scene's is
@@ -181,7 +181,7 @@ namespace neutrino {
              * rotation, pivot, offset), which gives the point in the layer's own units; then
              * @p cam, as a draw into the layer applies it:
              * `(q - size / 2) / zoom + target`, the size being the layer's (its own size, or
-             * the render size for a layer that mirrors the canvas). On a layer drawn as it is,
+             * the render size for a layer that mirrors the scene canvas). On a layer drawn as it is,
              * that is to_world_coords(p, cam). Mesh effects are not undone.
              *
              * @p p is in the scene's render space, as to_render_coords() gives an event's
@@ -228,8 +228,8 @@ namespace neutrino {
             /// is destroyed first.
             std::unique_ptr <detail::scene_uis, detail::scene_uis_deleter> m_uis;
             /// The scene's result; made with the scene, its texture taken when first drawn.
-            std::unique_ptr <detail::canvas> m_canvas;
-            /// Draws the layers onto the canvas after render(); run by detail::scene_frame.
+            std::unique_ptr <detail::scene_canvas> m_scene_canvas;
+            /// Draws the layers onto the scene canvas after render(); run by detail::scene_frame.
             compositor m_compositor{default_compositor};
             /// The scene's painter state and its saves: current during every call the
             /// scene manager makes into the scene.

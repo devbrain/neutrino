@@ -33,8 +33,8 @@ namespace neutrino::detail {
         return scene ? scene->m_uis.get() : nullptr;
     }
 
-    canvas* scene_context_access::canvas_of(base_scene* scene) noexcept {
-        return scene ? scene->m_canvas.get() : nullptr;
+    scene_canvas* scene_context_access::scene_canvas_of(base_scene* scene) noexcept {
+        return scene ? scene->m_scene_canvas.get() : nullptr;
     }
 
     const compositor* scene_context_access::compositor_of(base_scene* scene) noexcept {

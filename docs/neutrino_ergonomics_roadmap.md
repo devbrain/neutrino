@@ -324,7 +324,7 @@ flowchart TD
         const sdlpp::texture& native() const noexcept;                           // escape hatch
     };
     ```
-    `std::nullopt` as the clear colour composes onto the existing contents (persistent canvases).
+    `std::nullopt` as the clear colour composes onto the existing contents (a picture drawn over several frames).
   * **One way to draw any texture**, in `draw.hh`, with the same contract as the rest of it (float render space, `pixel_snap`, `DRAW_CHECK`):
     ```cpp
     struct texture_draw_params { std::optional<rect> src; flip_mode flip{}; float rotation_degrees{};

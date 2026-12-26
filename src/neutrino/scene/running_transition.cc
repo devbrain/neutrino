@@ -357,7 +357,7 @@ namespace neutrino {
             return;
         }
         // In whole pixels of the target, its presentation off: the picture lies on the
-        // window's pixel grid, as the target does (a canvas mirrors the window).
+        // window's pixel grid, as the target does (a scene canvas mirrors the window).
         const detail::pixel_mapping& taken = m_picture->taken;
         const render_rect part_taken = detail::in_taken_units(part, m_area, taken);
         const std::optional <rect> clip = detail::drawing::painter().clip;

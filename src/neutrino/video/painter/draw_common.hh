@@ -74,7 +74,7 @@ namespace neutrino::detail::drawing {
     void require_scene();
 
     // Whether a draw call submits anything: false while the bound target discards drawing,
-    // a layer's or a canvas's whose texture could not be made. A draw
+    // a layer's or a scene canvas's whose texture could not be made. A draw
     // checks its arguments first, so a wrong one fails there too. ENFORCE: a scene is
     // current, whatever the answer.
     [[nodiscard]] bool target_draws();
@@ -194,7 +194,7 @@ namespace neutrino::detail::drawing {
     [[nodiscard]] sdlpp::texture& drawable(const texture& t) noexcept;
 
     // ENFORCE: @p source is not the texture being drawn into, a layer's or
-    // a canvas's own while it is bound. @p call names the draw call in the message.
+    // a scene canvas's own while it is bound. @p call names the draw call in the message.
     void require_not_target(const texture& source, const char* call);
 
     // The tint as a vertex colour, for the textured-geometry paths: on a

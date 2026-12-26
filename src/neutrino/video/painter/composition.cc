@@ -42,7 +42,7 @@ namespace neutrino {
     void default_compositor(composition& c) {
         for (const layer_id id : c.layers()) {    // declaration order
             if (c.has_content(id)) {              // pushed this frame, or on demand and not needing a redraw
-                c.draw_layer(id);                 // onto the canvas, with its style
+                c.draw_layer(id);                 // onto the scene canvas, with its style
             }
         }
     }

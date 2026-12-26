@@ -12,7 +12,7 @@
  * draw-failure counting, and the current scene's painter state, whose blend is used in the
  * form the texture's alpha mode needs.
  *
- * Drawing the texture being drawn into -- a layer's or a canvas's own while it is bound --
+ * Drawing the texture being drawn into -- a layer's or a scene canvas's own while it is bound --
  * fails ENFORCE.
  */
 

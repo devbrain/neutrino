@@ -12,7 +12,7 @@
 
 namespace neutrino::detail {
     /**
-     * @brief What a scene's canvas and layers mirror: the target the scene manager draws into.
+     * @brief What a scene canvas and layers mirror: the target the scene manager draws into.
      *
      * Its pixel size, and its logical presentation: SDL 3.4 keeps the presentation per
      * target, so a texture given the same size and presentation as the window maps render
@@ -49,7 +49,7 @@ namespace neutrino::detail {
     ///        size.
     [[nodiscard]] target_geometry bound_target_geometry();
 
-    /// @brief Sets @p g's logical presentation on the bound target: what a canvas or layer
+    /// @brief Sets @p g's logical presentation on the bound target: what a scene canvas or layer
     ///        does at every bind, since a pooled texture keeps its last owner's. A failure is
     ///        counted in draw_failure_count().
     void apply_presentation(const target_geometry& g);

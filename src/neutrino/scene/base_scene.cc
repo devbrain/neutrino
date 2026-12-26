@@ -10,7 +10,7 @@
 
 #include "video/painter/camera_projection.hh"
 #include "video/painter/layer_stack.hh"
-#include "video/painter/canvas.hh"
+#include "video/painter/scene_canvas.hh"
 #include "video/painter/painter_state_stack.hh"
 #if NEUTRINO_WITH_UI
 #include <neutrino/ui/ui.hh>
@@ -19,7 +19,7 @@
 
 namespace neutrino {
     base_scene::base_scene()
-        : m_canvas(std::make_unique <detail::canvas>()),
+        : m_scene_canvas(std::make_unique <detail::scene_canvas>()),
           m_painter_state_stack(std::make_unique <detail::painter_state_stack>()) {
     }
 

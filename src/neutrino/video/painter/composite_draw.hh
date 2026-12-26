@@ -20,11 +20,11 @@ namespace neutrino {
     class texture;
 }
 
-// Drawing a finished layer with its style, or a canvas with its blend: the placement and the
-// alpha rules the compositor and the copy of the canvases into the window share.
+// Drawing a finished layer with its style, or a scene canvas with its blend: the placement and the
+// alpha rules the compositor and the copy of the scene canvases into the window share.
 
 namespace neutrino::detail {
-    /// The SDL blend a finished layer or canvas is drawn with: blended
+    /// The SDL blend a finished layer or scene canvas is drawn with: blended
     /// drawing into a transparent target leaves premultiplied colour in it, so @c blend and
     /// @c add become their premultiplied forms; the others are unchanged.
     [[nodiscard]] sdlpp::blend_mode premultiplied(blend_mode mode) noexcept; // sdlpp-ok: internal
@@ -46,7 +46,7 @@ namespace neutrino::detail {
      *        and where its logical presentation puts render space.
      *
      * A value, read once per target: the compositor keeps one for all the layers it draws
-     * onto the same canvas.
+     * onto the same scene canvas.
      */
     struct pixel_mapping {
         /// The target, with the presentation pixel_space puts back.
@@ -105,7 +105,7 @@ namespace neutrino::detail {
     /// black window, gives the texture's pixels unchanged, alpha included: opacity 1, a white
     /// tint, no offset, scale, rotation, flip, source, destination or effects, and a blend of
     /// none or blend (add keeps the target's alpha). What lets a copy be skipped: the base
-    /// layer's texture serving as the canvas, the bottom scene drawing straight into the
+    /// layer's texture serving as the scene canvas, the bottom scene drawing straight into the
     /// window.
     [[nodiscard]] bool is_identity_style(const layer_style& s) noexcept;
 

@@ -77,7 +77,7 @@ namespace neutrino::detail {
             [[nodiscard]] std::size_t pooled_count(const dim& size) const;
             /// @brief For the tests: while set, no texture is handed out, pooled or new, as
             ///        when SDL cannot create one — acquire() and resize() give failed handles
-            ///        (logged and counted). A scene's canvas cannot be made to fail otherwise:
+            ///        (logged and counted). A scene canvas cannot be made to fail otherwise:
             ///        it takes the size of the target it is drawn into.
             void refuse_textures(bool refuse) noexcept { m_refuse = refuse; }
 
@@ -117,7 +117,7 @@ namespace neutrino::detail {
     };
 
     /**
-     * @brief Binds a render target from the pool: what a canvas and a layer do at each bind,
+     * @brief Binds a render target from the pool: what a scene canvas and a layer do at each bind,
      *        and a transition when it takes its picture.
      *
      * Takes a texture for @p handle from the allocator if it has none, at @p spec, and

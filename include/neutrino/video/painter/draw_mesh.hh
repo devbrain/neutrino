@@ -150,7 +150,7 @@ namespace neutrino {
                                    const mesh_params& params = {});
 
     /**
-     * @brief Draw @p source, a texture (a layer's, a canvas, one made with compose()), through a
+     * @brief Draw @p source, a texture (a layer's, a scene canvas, one made with compose()), through a
      *        grid laid over @p dst and changed by @p effects in order.
      *
      * As the picture form, but a corner pointing beyond the texture's edges shows what

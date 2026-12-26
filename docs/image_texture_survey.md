@@ -23,7 +23,7 @@ stays as decided in [`render_model.md`](render_model.md) §8.3.
 How the games use it today (counted in the tree):
 
 - **No game calls `texture::from_image`.** Pixels reach the GPU through atlases (sprites, tiles,
-  `draw_picture`) or through `texture::create` for streaming canvases and baked targets.
+  `draw_picture`) or through `texture::create` for streaming textures drawn on the CPU and baked targets.
 - **One picture costs three nested calls.** The render demo draws a single image with
   `register_atlas(build_atlas(load_image(bytes)))`.
 - **Hand-written pixel code in games.** Luxor merges a separate alpha image into its diffuse

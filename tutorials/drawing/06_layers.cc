@@ -31,7 +31,7 @@
 //        layers (textures)                          the scene's picture
 //
 //     3  [ HUD            ] ---.
-//     2  [ world, 320x180 ] ---+---> compositor ---> [ canvas ] ---> window
+//     2  [ world, 320x180 ] ---+---> compositor ---> [ scene canvas ] ---> window
 //     1  [ scenery        ] ---'
 //
 // ==========================================================================================
@@ -109,9 +109,9 @@
 // pixel becomes a crisp 4x4 block of window pixels, not a blur.
 //
 // Combining. After render() returns, the scene's compositor draws the layers onto the
-// scene's picture, its canvas. This scene keeps the default compositor: each layer that has
-// something to show (pushed this frame, or on demand and not needing a redraw), in
-// declaration order, with its own style. Then the canvas is copied into the window.
+// scene's picture, its scene canvas. This scene keeps the default compositor: each layer
+// that has something to show (pushed this frame, or on demand and not needing a redraw),
+// in declaration order, with its own style. Then the scene canvas is copied into the window.
 //
 // What a layer costs: its texture, 1280x720x4 bytes (3.5 MB) for a layer that mirrors the
 // picture, 320x180x4 (225 KB) for the world; and one textured quad a frame to combine it.

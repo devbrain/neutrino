@@ -1,5 +1,5 @@
 //
-// Tests for the internal canvas: its texture, clearing, redraw modes, the drawn flag, resizing,
+// Tests for the internal scene canvas: its texture, clearing, redraw modes, the drawn flag, resizing,
 // the target's presentation, and the copy into the target.
 //
 #include <doctest/doctest.h>
@@ -14,12 +14,12 @@
 
 #include "test_application.hh"
 #include "services/service_access.hh"
-#include "video/painter/canvas.hh"
+#include "video/painter/scene_canvas.hh"
 #include "video/texture/target_geometry.hh"
 #include "video/texture/texture_allocator.hh"
 
 using namespace neutrino;
-using neutrino::detail::canvas;
+using neutrino::detail::scene_canvas;
 using neutrino::detail::target_geometry;
 
 namespace {
@@ -52,7 +52,7 @@ namespace {
         return g;
     }
 
-    // A target texture to copy canvases into, filled with black, standing in for the window.
+    // A target texture to copy scene canvases into, filled with black, standing in for the window.
     // The window shows its pixels as they are held, so they are read back so too, not made
     // straight as a premultiplied target's are.
     [[nodiscard]] texture make_output(dim size) {
@@ -63,8 +63,8 @@ namespace {
         return std::move(*out);
     }
 
-    // One frame of a scene that draws a red square at (0, 0, 2, 2) on the canvas.
-    void draw_frame(canvas& c, const target_geometry& g) {
+    // One frame of a scene that draws a red square at (0, 0, 2, 2) on the scene canvas.
+    void draw_frame(scene_canvas& c, const target_geometry& g) {
         c.begin_frame(g);
         {
             auto scope = c.bind();
@@ -76,11 +76,11 @@ namespace {
     }
 }
 
-TEST_SUITE("neutrino::detail::canvas") {
-    TEST_CASE("a canvas takes nothing before its first bind") {
-        test::test_application app("canvas before");
+TEST_SUITE("neutrino::detail::scene_canvas") {
+    TEST_CASE("a scene canvas takes nothing before its first bind") {
+        test::test_application app("scene canvas before");
         const auto held = require_texture_allocator().stats().held;
-        canvas c;
+        scene_canvas c;
         CHECK(c.get() == nullptr);
         CHECK(c.size() == detail::texture_handle::EMPTY_DIM);
         CHECK_FALSE(c.bind().has_value());                    // no frame begun: nothing to bind
@@ -96,9 +96,9 @@ TEST_SUITE("neutrino::detail::canvas") {
     }
 
     TEST_CASE("the first bind takes a transparent texture of the frame's size") {
-        test::test_application app("canvas take");
+        test::test_application app("scene canvas take");
         const auto held = require_texture_allocator().stats().held;
-        canvas c;
+        scene_canvas c;
         c.begin_frame(dim{8, 4});
         {
             auto scope = c.bind();
@@ -112,9 +112,9 @@ TEST_SUITE("neutrino::detail::canvas") {
         CHECK(require_texture_allocator().stats().held == held + 1);
     }
 
-    TEST_CASE("bind makes the canvas the target until its scope ends") {
-        test::test_application app("canvas bind");
-        canvas c;
+    TEST_CASE("bind makes the scene canvas the target until its scope ends") {
+        test::test_application app("scene canvas bind");
+        scene_canvas c;
         c.begin_frame(dim{4, 4});
         SDL_Texture* before = bound();
         {
@@ -125,9 +125,9 @@ TEST_SUITE("neutrino::detail::canvas") {
         CHECK(bound() == before);
     }
 
-    TEST_CASE("bind sets the frame's presentation: render space maps onto the canvas as onto its target") {
-        test::test_application app("canvas presentation");
-        canvas c;
+    TEST_CASE("bind sets the frame's presentation: render space maps onto the scene canvas as onto its target") {
+        test::test_application app("scene canvas presentation");
+        scene_canvas c;
         c.begin_frame(doubled());
         {
             auto scope = c.bind();
@@ -143,9 +143,9 @@ TEST_SUITE("neutrino::detail::canvas") {
         CHECK(pixel_is(*c.get(), 4, 4, colors::transparent));
     }
 
-    TEST_CASE("an every-frame canvas is cleared at its first bind in a frame, not at the next") {
-        test::test_application app("canvas every frame");
-        canvas c;
+    TEST_CASE("an every-frame scene canvas is cleared at its first bind in a frame, not at the next") {
+        test::test_application app("scene canvas every frame");
+        scene_canvas c;
         draw_frame(c, dim{4, 4});
         REQUIRE(c.get() != nullptr);
         CHECK(pixel_is(*c.get(), 1, 1, colors::red));
@@ -163,9 +163,9 @@ TEST_SUITE("neutrino::detail::canvas") {
         c.end_frame();
     }
 
-    TEST_CASE("an on-demand canvas keeps its contents between frames") {
-        test::test_application app("canvas on demand");
-        canvas c;
+    TEST_CASE("an on-demand scene canvas keeps its contents between frames") {
+        test::test_application app("scene canvas on demand");
+        scene_canvas c;
         c.set_redraw(redraw_mode::on_demand);
         CHECK(c.redraw() == redraw_mode::on_demand);
         draw_frame(c, dim{4, 4});
@@ -179,9 +179,9 @@ TEST_SUITE("neutrino::detail::canvas") {
         c.end_frame();
     }
 
-    TEST_CASE("an on-demand canvas needs a redraw until a frame draws on it") {
-        test::test_application app("canvas needs redraw");
-        canvas c;
+    TEST_CASE("an on-demand scene canvas needs a redraw until a frame draws on it") {
+        test::test_application app("scene canvas needs redraw");
+        scene_canvas c;
         c.set_redraw(redraw_mode::on_demand);
 
         c.begin_frame(dim{4, 4});                             // a frame that draws nothing
@@ -198,9 +198,9 @@ TEST_SUITE("neutrino::detail::canvas") {
         CHECK_FALSE(c.needs_redraw());
     }
 
-    TEST_CASE("an every-frame canvas never needs a redraw") {
-        test::test_application app("canvas every frame redraw");
-        canvas c;
+    TEST_CASE("an every-frame scene canvas never needs a redraw") {
+        test::test_application app("scene canvas every frame redraw");
+        scene_canvas c;
         c.begin_frame(dim{4, 4});
         CHECK_FALSE(c.needs_redraw());
         c.end_frame();
@@ -209,8 +209,8 @@ TEST_SUITE("neutrino::detail::canvas") {
     }
 
     TEST_CASE("drawn() lasts from note_drawn() to the next begin_frame()") {
-        test::test_application app("canvas drawn");
-        canvas c;
+        test::test_application app("scene canvas drawn");
+        scene_canvas c;
         c.begin_frame(dim{4, 4});
         CHECK_FALSE(c.drawn());
         c.note_drawn();
@@ -224,8 +224,8 @@ TEST_SUITE("neutrino::detail::canvas") {
     }
 
     TEST_CASE("a new size gives a new texture, cleared, that needs a redraw") {
-        test::test_application app("canvas resize");
-        canvas c;
+        test::test_application app("scene canvas resize");
+        scene_canvas c;
         c.set_redraw(redraw_mode::on_demand);
         draw_frame(c, dim{4, 4});
         REQUIRE_FALSE(c.needs_redraw());
@@ -238,10 +238,10 @@ TEST_SUITE("neutrino::detail::canvas") {
         c.end_frame();
     }
 
-    TEST_CASE("a canvas whose texture cannot be made binds nothing; another size retries") {
-        test::test_application app("canvas failed");
+    TEST_CASE("a scene canvas whose texture cannot be made binds nothing; another size retries") {
+        test::test_application app("scene canvas failed");
         const auto failures = draw_failure_count();
-        canvas c;
+        scene_canvas c;
         c.begin_frame(dim{0, 4});                             // degenerate
         SDL_Texture* before = bound();
         CHECK_FALSE(c.bind().has_value());
@@ -263,9 +263,9 @@ TEST_SUITE("neutrino::detail::canvas") {
     }
 
     TEST_CASE("release gives the texture back; the next bind takes one again") {
-        test::test_application app("canvas release");
+        test::test_application app("scene canvas release");
         auto& allocator = require_texture_allocator();
-        canvas c;
+        scene_canvas c;
         draw_frame(c, dim{4, 4});
         REQUIRE(c.get() != nullptr);
         const auto pooled = allocator.stats().pooled;
@@ -280,12 +280,12 @@ TEST_SUITE("neutrino::detail::canvas") {
         CHECK(pixel_is(*c.get(), 1, 1, colors::red));
     }
 
-    TEST_CASE("destroying a canvas gives its texture back to the pool") {
-        test::test_application app("canvas give back");
+    TEST_CASE("destroying a scene canvas gives its texture back to the pool") {
+        test::test_application app("scene canvas give back");
         auto& allocator = require_texture_allocator();
         const auto pooled = allocator.stats().pooled;
         {
-            canvas c;
+            scene_canvas c;
             draw_frame(c, dim{4, 4});
             REQUIRE(c.get() != nullptr);
         }
@@ -314,27 +314,27 @@ TEST_SUITE("neutrino::detail::apply_presentation") {
     }
 }
 
-TEST_SUITE("neutrino::detail::draw_canvases") {
-    TEST_CASE("a canvas that mirrors the target lands 1:1 on it") {
-        test::test_application app("canvases copy");
+TEST_SUITE("neutrino::detail::draw_scene_canvases") {
+    TEST_CASE("a scene canvas that mirrors the target lands 1:1 on it") {
+        test::test_application app("scene canvases copy");
         texture out = make_output(dim{8, 8});
         auto scope = out.bind();
-        canvas c;
+        scene_canvas c;
         draw_frame(c, detail::bound_target_geometry());
-        canvas* list[] = {&c};
-        detail::draw_canvases(list);
+        scene_canvas* list[] = {&c};
+        detail::draw_scene_canvases(list);
         CHECK(pixel_is(out, 1, 1, colors::red));
         CHECK(pixel_is(out, 2, 2, colors::black));
     }
 
-    TEST_CASE("canvases go in order, the first at the bottom; an undrawn every-frame one is skipped") {
-        test::test_application app("canvases order");
+    TEST_CASE("scene canvases go in order, the first at the bottom; an undrawn every-frame one is skipped") {
+        test::test_application app("scene canvases order");
         texture out = make_output(dim{8, 8});
         auto scope = out.bind();
         const target_geometry g = detail::bound_target_geometry();
-        canvas below;
+        scene_canvas below;
         draw_frame(below, g);                                 // red at (0, 0, 2, 2)
-        canvas above;
+        scene_canvas above;
         above.begin_frame(g);
         {
             auto bind = above.bind();
@@ -342,7 +342,7 @@ TEST_SUITE("neutrino::detail::draw_canvases") {
             above.note_drawn();
         }
         above.end_frame();
-        canvas idle;
+        scene_canvas idle;
         idle.begin_frame(g);
         {
             auto bind = idle.bind();
@@ -350,33 +350,33 @@ TEST_SUITE("neutrino::detail::draw_canvases") {
         }
         idle.end_frame();
 
-        canvas* list[] = {&below, nullptr, &above, &idle};
-        detail::draw_canvases(list);
+        scene_canvas* list[] = {&below, nullptr, &above, &idle};
+        detail::draw_scene_canvases(list);
         CHECK(pixel_is(out, 0, 0, colors::red));
         CHECK(pixel_is(out, 1, 1, colors::green));            // above wins where they overlap
-        CHECK(pixel_is(out, 5, 5, colors::black));            // the idle canvas was skipped
+        CHECK(pixel_is(out, 5, 5, colors::black));            // the idle scene canvas was skipped
     }
 
-    TEST_CASE("drawing the canvases leaves the target's own clip as it was") {
-        test::test_application app("canvases own clip");
+    TEST_CASE("drawing the scene canvases leaves the target's own clip as it was") {
+        test::test_application app("scene canvases own clip");
         texture out = make_output(dim{8, 8});
         auto scope = out.bind();
         const target_geometry g = detail::bound_target_geometry();
-        canvas c;
+        scene_canvas c;
         draw_frame(c, g);
         const rect own{0, 0, 3, 3};
         REQUIRE(get_renderer().set_clip_rect(own));            // set straight on the renderer
-        canvas* list[] = {&c};
-        detail::draw_canvases(list);
+        scene_canvas* list[] = {&c};
+        detail::draw_scene_canvases(list);
         CHECK(get_renderer().get_clip_rect <rect>().value() == own);
     }
 
-    TEST_CASE("a canvas copied with none overwrites the target; with blend it is blended") {
-        test::test_application app("canvases blend");
+    TEST_CASE("a scene canvas copied with none overwrites the target; with blend it is blended") {
+        test::test_application app("scene canvases blend");
         texture out = make_output(dim{8, 8});
         auto scope = out.bind();
         const target_geometry g = detail::bound_target_geometry();
-        canvas c;
+        scene_canvas c;
         c.begin_frame(g);
         {
             auto bind = c.bind();
@@ -387,8 +387,8 @@ TEST_SUITE("neutrino::detail::draw_canvases") {
         }
         c.end_frame();
         out.fill(colors::blue);
-        canvas* list[] = {&c};
-        detail::draw_canvases(list);                          // blend: half red over blue
+        scene_canvas* list[] = {&c};
+        detail::draw_scene_canvases(list);                    // blend: half red over blue
         const color blended = pixel(out, 1, 1);
         CHECK(blended.r >= 126);
         CHECK(blended.r <= 129);
@@ -397,7 +397,7 @@ TEST_SUITE("neutrino::detail::draw_canvases") {
 
         out.fill(colors::blue);
         c.set_blend(blend_mode::none);
-        detail::draw_canvases(list);                          // none: the canvas, blue gone
+        detail::draw_scene_canvases(list);                    // none: the scene canvas, blue gone
         const color copied = pixel(out, 1, 1);
         CHECK(copied.b == 0);
         CHECK(copied.r >= 126);
@@ -405,14 +405,14 @@ TEST_SUITE("neutrino::detail::draw_canvases") {
     }
 
     TEST_CASE("the target's presentation is off only while copying; the copy lands 1:1") {
-        test::test_application app("canvases presentation");
+        test::test_application app("scene canvases presentation");
         texture out = make_output(dim{8, 8});
         auto scope = out.bind();
         REQUIRE(get_renderer().set_logical_presentation(4, 4, sdlpp::logical_presentation::letterbox));
         const target_geometry g = detail::bound_target_geometry();
         REQUIRE(g == doubled());
 
-        canvas c;
+        scene_canvas c;
         c.begin_frame(g);
         {
             auto bind = c.bind();
@@ -420,8 +420,8 @@ TEST_SUITE("neutrino::detail::draw_canvases") {
             c.note_drawn();
         }
         c.end_frame();
-        canvas* list[] = {&c};
-        detail::draw_canvases(list);
+        scene_canvas* list[] = {&c};
+        detail::draw_scene_canvases(list);
 
         CHECK(pixel_is(out, 0, 0, colors::red));              // render unit (0, 0): 2 x 2 pixels
         CHECK(pixel_is(out, 1, 1, colors::red));

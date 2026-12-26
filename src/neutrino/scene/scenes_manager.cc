@@ -25,7 +25,7 @@
 #include "services/service_locator.hh"
 #include "video/draw_failures.hh"
 #include "video/window_access.hh"
-#include "video/painter/canvas.hh"
+#include "video/painter/scene_canvas.hh"
 #include "video/painter/composite_draw.hh"
 #include "video/painter/layer_stack.hh"
 #include "video/painter/painter_context.hh"
@@ -635,18 +635,18 @@ namespace neutrino {
         }
         base_scene* const bottom = m_stack[p.bottom].get();
         if (!has(flags_of(*bottom), scene_flags::hides_below)) {
-            return p;                          // an overlay at the bottom: through its canvas
+            return p;                          // an overlay at the bottom: through its scene canvas
         }
-        const detail::canvas* canvas = detail::scene_context_access::canvas_of(bottom);
-        if (!canvas) {
+        const detail::scene_canvas* bottom_canvas = detail::scene_context_access::scene_canvas_of(bottom);
+        if (!bottom_canvas) {
             return p;
         }
-        // Straight into the target when the canvas would only copy the scene: no layers,
-        // an every-frame canvas, and nothing above that can read below() — only a compositor
-        // of a scene's own can. A canvas is always copied as it is.
+        // Straight into the target when the scene canvas would only copy the scene: no layers,
+        // an every-frame scene canvas, and nothing above that can read below() — only a compositor
+        // of a scene's own can. A scene canvas is always copied as it is.
         bool direct = detail::shortcuts().bottom_scene_into_target
                       && detail::scene_context_access::layer_stack_of(bottom) == nullptr
-                      && canvas->redraw() == redraw_mode::every_frame;
+                      && bottom_canvas->redraw() == redraw_mode::every_frame;
         for (size_t i = p.bottom + 1; direct && i < count; i++) {
             base_scene* const above = m_stack[i].get();
             if (detail::scene_context_access::layer_stack_of(above) != nullptr
@@ -679,9 +679,9 @@ namespace neutrino {
             idle_check& operator=(const idle_check&) = delete;
         } const idle;
 
-        // The target is cleared here, once, to black — unless the bottom scene's canvas will
+        // The target is cleared here, once, to black — unless the scene canvas of the bottom scene will
         // cover it with an opaque copy. Then it is cleared only if nothing ends up
-        // covering it, or if that scene has no layers, its canvas could not be made and its
+        // covering it, or if that scene has no layers, its scene canvas could not be made and its
         // render() draws straight into the target: until the copies, nothing else is drawn
         // there.
         auto& r = get_renderer();
@@ -697,10 +697,10 @@ namespace neutrino {
             return !m_finished.empty() && m_finished.front() && m_finished.front()->has_content();
         };
 
-        // The canvases drawn so far, bottom to top: what each scene's compositor sees below,
+        // The scene canvases drawn so far, bottom to top: what each scene's compositor sees below,
         // and what is drawn into the target at the end. Members, so a frame allocates nothing.
         std::vector <const texture*>& below = m_below;
-        std::vector <detail::canvas*>& finished = m_finished;
+        std::vector <detail::scene_canvas*>& finished = m_finished;
         below.clear();
         finished.clear();
         const frame_plan p = plan(count);
@@ -713,11 +713,11 @@ namespace neutrino {
         const size_t index = p.bottom;
 
         // A scene hidden under one with hides_below gives back the textures of its every-frame
-        // canvas and layers, first, so the scenes drawn this frame can reuse them.
+        // scene canvas and layers, first, so the scenes drawn this frame can reuse them.
         for (size_t i = 0; i < index; i++) {
             base_scene* const hidden = m_stack[i].get();
-            if (detail::canvas* canvas = detail::scene_context_access::canvas_of(hidden)) {
-                canvas->release_every_frame();
+            if (detail::scene_canvas* hidden_canvas = detail::scene_context_access::scene_canvas_of(hidden)) {
+                hidden_canvas->release_every_frame();
             }
             if (detail::layer_stack* layers = detail::scene_context_access::layer_stack_of(hidden)) {
                 layers->release_every_frame();
@@ -730,16 +730,16 @@ namespace neutrino {
         for (size_t i = index; i < count; i++) {
             base_scene* const scene = m_stack[i].get();
             {
-                // The scene draws onto its canvas, or into its layers, which its compositor then
-                // combines onto the canvas; the free push_layer / pop_layer reach them meanwhile.
+                // The scene draws onto its scene canvas, or into its layers, which its compositor then
+                // combines onto the scene canvas; the free push_layer / pop_layer reach them meanwhile.
                 // The bottom scene may draw straight into the target, and does if its
-                // canvas cannot be made: its picture is the first there. Any other scene's failed
-                // canvas discards its drawing. If render() or the compositor
+                // scene canvas cannot be made: its picture is the first there. Any other scene's failed
+                // scene canvas discards its drawing. If render() or the compositor
                 // throws, the frame unwinds and the application ends. A running transition
                 // draws over the picture of the scene it holds, in its frame.
-                const auto onto = i != index ? detail::frame_target::canvas
+                const auto onto = i != index ? detail::frame_target::scene_canvas
                                   : p.direct ? detail::frame_target::bound_target
-                                             : detail::frame_target::canvas_or_bound_target;
+                                             : detail::frame_target::scene_canvas_or_bound_target;
                 const detail::running_transition* const over =
                     m_transition && m_transition->scene() == scene && !m_transition->lost() ? &*m_transition
                                                                                             : nullptr;
@@ -750,21 +750,21 @@ namespace neutrino {
                 render_with_uis(scene);
                 frame.finish();
             }
-            detail::canvas* canvas = detail::scene_context_access::canvas_of(scene);
-            if (canvas) {
-                canvas->set_blend(scene_blend(scene));
+            detail::scene_canvas* finished_canvas = detail::scene_context_access::scene_canvas_of(scene);
+            if (finished_canvas) {
+                finished_canvas->set_blend(scene_blend(scene));
             }
-            finished.push_back(canvas);
-            if (canvas && canvas->has_content()) {
-                below.push_back(canvas->get());
+            finished.push_back(finished_canvas);
+            if (finished_canvas && finished_canvas->has_content()) {
+                below.push_back(finished_canvas->get());
             }
         }
 
-        // The canvases into the target bound now, bottom to top.
+        // The scene canvases into the target bound now, bottom to top.
         if (!bottom_shows()) {
             clear_once();
         }
-        detail::draw_canvases(finished);
+        detail::draw_scene_canvases(finished);
     }
 
     void scenes_manager::handle_event(const sdlpp::event& ev) {

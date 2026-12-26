@@ -1,12 +1,12 @@
 //
 // The tutorials' launcher: a card for each tutorial, drawn with the UI.
 //
-// The cards are one window over the whole screen, the cards themselves in a group that
-// scrolls between the heading and the keys. Each card is a custom widget drawn on its canvas
-// and registered with the toolkit's keyboard (nkx::ui::focusable), so Tab and the arrows move
-// the focus between the cards and Enter opens the focused one; a click opens the card it
-// hits. A card that takes the focus is scrolled into view. A tutorial opens as a scene pushed over the cards: it hides and pauses them,
-// and pops itself on Escape, which brings them back.
+// The cards are one window over the whole screen, the cards themselves in a group that scrolls
+// between the heading and the keys. Each card is a custom widget drawn on its nkx::canvas and
+// registered with the toolkit's keyboard (nkx::ui::focusable), so Tab and the arrows move the
+// focus between the cards and Enter opens the focused one; a click opens the card it hits. A
+// card that takes the focus is scrolled into view. A tutorial opens as a scene pushed over the
+// cards: it hides and pauses them, and pops itself on Escape, which brings them back.
 //
 
 #include "launcher.hh"

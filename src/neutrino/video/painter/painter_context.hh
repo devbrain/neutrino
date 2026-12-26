@@ -35,11 +35,11 @@ namespace neutrino::detail {
         painter_state_stack* scene{nullptr};
         /// The frame open now; null outside one.
         scene_frame* frame{nullptr};
-        /// Drawing into the bound target does nothing: it is a layer's or a canvas's whose
+        /// Drawing into the bound target does nothing: it is a layer's or a scene canvas's whose
         /// texture could not be made.
         bool discards{false};
         /// The texture bound now by texture::bind() — the engine's binds of layers and
-        /// canvases go through it too; null while the target bound is one set otherwise (the
+        /// scene canvases go through it too; null while the target bound is one set otherwise (the
         /// window). clear() compares it with the frame's own target.
         const texture* bound{nullptr};
         /// A function given to ui_frame::draw_in() is running: it draws into a cell's target,
@@ -61,7 +61,7 @@ namespace neutrino::detail {
     /**
      * @brief At a frame boundary, @p when ("before a frame", "after a frame"): no frame is
      *        open and the bound target does not discard. What is left — a texture::bind()
-     *        scope that ended out of order, after the failed layer or canvas it began in — is
+     *        scope that ended out of order, after the failed layer or scene canvas it began in — is
      *        reset, logged (rate-limited) and counted in draw_failure_count(), and the frame
      *        draws as usual.
      *
@@ -124,7 +124,7 @@ namespace neutrino::detail {
     void restore_target(const target_state& saved) noexcept;
 
     /**
-     * @brief While alive, the bound target discards drawing: what a failed layer or canvas
+     * @brief While alive, the bound target discards drawing: what a failed layer or scene canvas
      *        holds instead of a binding. Ending it puts back the value from before.
      *
      * Movable, not assignable; a moved-from scope puts back nothing. Scopes end in the reverse

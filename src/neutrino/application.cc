@@ -116,7 +116,7 @@ namespace neutrino {
                 throw std::runtime_error(std::string("a render reset (") + event_name
                                          + ") under texture_loss_policy::abend");
             }
-            // The allocator's layer targets and canvases first: cleared and marked for redraw.
+            // The allocator's layer targets and scene canvases first: cleared and marked for redraw.
             if (auto* allocator = maybe_texture_allocator()) {
                 if (device) {
                     allocator->on_device_reset();
@@ -169,7 +169,7 @@ namespace neutrino {
         // that leaves the render space unchanged (e.g. a logical-mode resize) does
         // not spuriously re-fire the hook.
         dim m_last_render_size{0, 0};
-        // The window's pixel size in the last frame: what the canvases and the layers without
+        // The window's pixel size in the last frame: what the scene canvases and the layers without
         // a size of their own take. A frame at another size drops the pooled textures of
         // this one. Zero before the first frame.
         dim m_last_frame_pixels{0, 0};
@@ -515,10 +515,10 @@ namespace neutrino {
         if (auto* allocator = maybe_texture_allocator()) {
             allocator->begin_frame();
         }
-        // Read while the window is bound: the size the canvases and layers mirror this frame.
+        // Read while the window is bound: the size the scene canvases and layers mirror this frame.
         const dim window_pixels = detail::bound_target_geometry().size;
         r.set_draw_color(sdlpp::colors::black);
-        // The scene manager clears the window itself, unless a full-screen canvas covers it.
+        // The scene manager clears the window itself, unless a full-screen scene canvas covers it.
         render_scene();
         r.present();
         drop_old_window_size(m_pimpl->m_last_frame_pixels, window_pixels);

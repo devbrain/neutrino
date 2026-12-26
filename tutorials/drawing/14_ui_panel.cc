@@ -8,8 +8,8 @@
 //                   map scrolls there; a click on the panel never reaches the map.
 // 2. The panel   -- a ui_view class: a minimap kept on an on-demand layer and shown by its
 //                   layer_id, a text field, bevelled buttons with icons from an atlas (custom
-//                   widgets drawn on their canvas), a list of marks; its title in a font of its
-//                   own.
+//                   widgets drawn on their nkx::canvas), a list of marks; its title in a font
+//                   of its own.
 // 3. A compass   -- painter drawing inside a widget (draw_in): a needle pointing at the mark you
 //                   chose.
 // 4. Info        -- a window render() adds inline with WITH_UI: the tile under the mouse.
@@ -310,7 +310,7 @@ namespace {
         return t;
     }
 
-    /// A Windows 3.1 push button: a new widget, so an nkx::custom_widget drawn on its canvas. A black
+    /// A Windows 3.1 push button: a new widget, so an nkx::custom_widget drawn on its nkx::canvas. A black
     /// border, a white highlight and a grey shadow one unit wide, which sink while it is held;
     /// @p icon is an atlas picture, passed as it is.
     bool bevel_button(nkx::context_ref ctx, const neutrino::atlas_address& icon, std::string_view text) {

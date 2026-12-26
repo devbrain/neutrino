@@ -183,9 +183,9 @@ namespace neutrino::detail {
             ///        a layer of this stack.
             [[nodiscard]] bool has_content(layer_id lid) const;
             /**
-             * @brief Draws the layer onto the bound target, the canvas, with @p settings
-             *        (draw_composited()): in the canvas's pixels, the presentation and clip off
-             *        meanwhile. A layer without a size of its own mirrors the canvas; one
+             * @brief Draws the layer onto the bound target, the scene canvas, with @p settings
+             *        (draw_composited()): in the scene canvas's pixels, the presentation and clip off
+             *        meanwhile. A layer without a size of its own mirrors the scene canvas; one
              *        with a size of its own is stretched over the render area unless
              *        @c destination says where. Does nothing for a layer without content.
              *        ENFORCE: a layer of this stack; combining; @p settings valid.
@@ -204,7 +204,7 @@ namespace neutrino::detail {
             /// @brief True between begin_combine() and end_combine().
             [[nodiscard]] bool combining() const noexcept;
             /// @brief The base layer's texture, or null while it has none or it failed. For the
-            ///        canvas to share.
+            ///        scene canvas to share.
             [[nodiscard]] texture* base_texture();
             /// @brief Binds the base layer's texture, to combine the declared layers onto it:
             ///        not cleared — it holds what render() drew — and with the stack's

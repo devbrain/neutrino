@@ -76,9 +76,9 @@ namespace neutrino {
             ///        transition over the scene it holds.
             void render();
             /// @brief True when this frame's render() will cover the whole target with an
-            ///        opaque copy — the bottom visible scene's canvas, drawn with @c none in
+            ///        opaque copy — the scene canvas of the bottom visible scene, drawn with @c none in
             ///        place — and so does not clear it first. render() clears the target
-            ///        itself otherwise, and late if that canvas ends the frame with nothing to
+            ///        itself otherwise, and late if that scene canvas ends the frame with nothing to
             ///        show.
             [[nodiscard]] bool covers_target() const;
             void handle_event(const sdlpp::event& ev);
@@ -116,7 +116,7 @@ namespace neutrino {
         private:
             /// What render() does this frame: the bottom visible scene (the topmost with
             /// hides_below, or the first), whether it draws straight into the target,
-            /// and whether its canvas's copy covers the target.
+            /// and whether its scene canvas's copy covers the target.
             struct frame_plan {
                 std::size_t bottom{0};
                 bool direct{false};
@@ -216,10 +216,10 @@ namespace neutrino {
             [[nodiscard]] base_scene* active_top() const noexcept;
 
             std::vector <std::unique_ptr <base_scene>> m_stack;
-            /// render()'s lists, kept so a frame allocates nothing: the canvases drawn so far,
-            /// for below(), and the canvases to draw into the target.
+            /// render()'s lists, kept so a frame allocates nothing: the scene canvases drawn so far,
+            /// for below(), and the scene canvases to draw into the target.
             std::vector <const texture*> m_below;
-            std::vector <detail::canvas*> m_finished;
+            std::vector <detail::scene_canvas*> m_finished;
             /// fixed_update()'s inputs: per scene, the snapshot it gets (mask_inputs()), and
             /// the masked copies they point into.
             std::vector <const input_snapshot*> m_inputs;

@@ -219,7 +219,7 @@ TEST_SUITE("neutrino::layer effects") {
             check_corner(s.at(s.cols, 0), 14, 6, 1, 0);
             check_corner(s.at(0, s.rows), 4, 18, 0, 1);
         }
-        SUBCASE("a source part, in render units for a layer that mirrors the canvas, onto a destination") {
+        SUBCASE("a source part, in render units for a layer that mirrors the scene canvas, onto a destination") {
             first_corners({.style = {.source = rect{8, 8, 16, 8}, .destination = render_rect{0, 0, 16, 8}}});
             check_corner(s.at(0, 0), 0, 0, 0.25f, 0.25f);
             check_corner(s.at(s.cols, 0), 16, 0, 0.75f, 0.25f);
@@ -676,7 +676,7 @@ TEST_SUITE("neutrino::layer effects") {
         }
     }
 
-    TEST_CASE("a style with effects is not an identity copy: the base layer does not become the canvas") {
+    TEST_CASE("a style with effects is not an identity copy: the base layer does not become the scene canvas") {
         CHECK(detail::is_identity_style({}));
         CHECK_FALSE(detail::is_identity_style({.effects = {[](mesh_grid&) {}}}));
     }

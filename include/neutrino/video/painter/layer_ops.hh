@@ -77,7 +77,7 @@ namespace neutrino {
      *        in a scene without layers, the scene's picture.
      *
      * For an on-demand layer, the way to start again; an every-frame layer is cleared at its
-     * first push anyway. A layer or a canvas whose texture could not be made has nothing to
+     * first push anyway. A layer or a scene canvas whose texture could not be made has nothing to
      * clear. Outside a scene's render(), where draws land too, it clears the target bound
      * now, to transparent. ENFORCE: a scene is current, as for any painter call; a simplex
      * program clears its screen with the application's clear().

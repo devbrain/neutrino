@@ -90,9 +90,9 @@ namespace neutrino {
 
     /**
      * @brief Draw triangles, the vertices taken in threes, showing @p source, a texture: a
-     *        layer's, a canvas, one of the game's own. uv 0..1 spans the whole texture; beyond
+     *        layer's, a scene canvas, one of the game's own. uv 0..1 spans the whole texture; beyond
      *        it @p wrap says what is shown. Each vertex's colour multiplies it; on a
-     *        premultiplied source (layers, canvases) the colour is premultiplied first.
+     *        premultiplied source (layers, scene canvases) the colour is premultiplied first.
      *
      * A renderer that cannot repeat a texture whose width or height is not a power of two clamps
      * it along each such side; a draw whose uv leave 0..1 along such a side is logged,

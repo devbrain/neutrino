@@ -1,7 +1,7 @@
 //
-// Tests for combining a scene's layers onto its canvas: the default compositor, a scene's own
+// Tests for combining a scene's layers onto its scene canvas: the default compositor, a scene's own
 // compositor through composition, and the placement of a layer by its style;
-// what a layer or a canvas whose texture cannot be made does to the picture.
+// what a layer or a scene canvas whose texture cannot be made does to the picture.
 //
 #include <doctest/doctest.h>
 
@@ -32,7 +32,7 @@
 #include "scene/scenes_manager.hh"
 #include "services/service_access.hh"
 #include "services/service_locator.hh"
-#include "video/painter/canvas.hh"
+#include "video/painter/scene_canvas.hh"
 #include "video/texture/target_geometry.hh"
 #include "video/painter/composite_draw.hh"
 #include "video/painter/layer_stack.hh"
@@ -57,8 +57,8 @@ namespace {
     // Sets the render shortcuts for one test and puts them back after it.
     struct shortcuts_set {
         neutrino::detail::render_shortcuts saved = neutrino::detail::shortcuts();
-        shortcuts_set(bool into_target, bool base_as_canvas) {
-            neutrino::detail::shortcuts() = {into_target, base_as_canvas};
+        shortcuts_set(bool into_target, bool base_as_scene_canvas) {
+            neutrino::detail::shortcuts() = {into_target, base_as_scene_canvas};
         }
         ~shortcuts_set() { neutrino::detail::shortcuts() = saved; }
         shortcuts_set(const shortcuts_set&) = delete;
@@ -190,7 +190,7 @@ namespace {
         }
 
         /// The pixel as the screen shows it: the target stands in for the window, which has no
-        /// alpha, and a full-screen scene's canvas is copied with none.
+        /// alpha, and a full-screen scene canvas is copied with none.
         [[nodiscard]] color at(int x, int y) const {
             const color c = pixel(out, x, y);
             return color{c.r, c.g, c.b, 255};
@@ -241,7 +241,7 @@ TEST_SUITE("neutrino::compositor") {
 
         first = false;
         f.frame();
-        CHECK(f.at(1, 1) == BLACK);                // not pushed: not shown, and the canvas was cleared
+        CHECK(f.at(1, 1) == BLACK);                // not pushed: not shown, and the scene canvas was cleared
         CHECK(f.at(5, 5) == BLUE);                 // kept
     }
 
@@ -538,7 +538,7 @@ TEST_SUITE("neutrino::compositor") {
         CHECK(f.at(6, 6) == BLUE);
     }
 
-    TEST_CASE("a layer that mirrors the canvas takes its source in render units") {
+    TEST_CASE("a layer that mirrors the scene canvas takes its source in render units") {
         fixture f;
         // 8×8 pixels, 4×2 render units: the picture in the rows 2..5, two pixels per unit.
         REQUIRE(get_renderer().set_logical_presentation(4, 2, sdlpp::logical_presentation::letterbox));
@@ -806,7 +806,7 @@ TEST_SUITE("neutrino::compositor") {
         }
     }
 
-    TEST_CASE("the compositor starts with the default painter state and draws onto the canvas") {
+    TEST_CASE("the compositor starts with the default painter state and draws onto the scene canvas") {
         fixture f;
         const layer_id a = f.scene->add();
         std::optional <painter_state> inside;
@@ -818,7 +818,7 @@ TEST_SUITE("neutrino::compositor") {
         f.scene->set_compositor([&](composition& c) {
             inside = get_painter_state();
             default_compositor(c);
-            draw_rect_fill(rect{0, 0, 2, 2}, GREEN);   // a free function: onto the canvas
+            draw_rect_fill(rect{0, 0, 2, 2}, GREEN);   // a free function: onto the scene canvas
         });
         f.frame();
         REQUIRE(inside.has_value());
@@ -863,7 +863,7 @@ TEST_SUITE("neutrino::compositor") {
         CHECK_THROWS_WITH(f.frame(), doctest::Contains("inside the scene's own compositor"));
     }
 
-    TEST_CASE("below() gives the canvases of the visible scenes below, bottom to top") {
+    TEST_CASE("below() gives the scene canvases of the visible scenes below, bottom to top") {
         test::test_application app("compositor below");
         scenes_manager& mgr = empty_manager();
         texture out = make_output(dim{8, 8});
@@ -888,25 +888,25 @@ TEST_SUITE("neutrino::compositor") {
 
         mgr.render();
         REQUIRE(seen.size() == 2);                 // not the hidden scene
-        CHECK(seen[0] == scene_context_access::canvas_of(bottom_scene)->get());
-        CHECK(seen[1] == scene_context_access::canvas_of(middle_scene)->get());
+        CHECK(seen[0] == scene_context_access::scene_canvas_of(bottom_scene)->get());
+        CHECK(seen[1] == scene_context_access::scene_canvas_of(middle_scene)->get());
         CHECK(seen[0] != nullptr);
         mgr.finish();
     }
 }
 
 TEST_SUITE("neutrino::render shortcuts") {
-    TEST_CASE("the bottom full-screen scene draws straight into the target; its canvas takes no texture") {
+    TEST_CASE("the bottom full-screen scene draws straight into the target; its scene canvas takes no texture") {
         fixture f;
         f.scene->draw = [&] { draw_rect_fill(rect{2, 2, 2, 2}, RED); };
         f.frame();
-        CHECK(scene_context_access::canvas_of(f.scene)->get() == nullptr);
+        CHECK(scene_context_access::scene_canvas_of(f.scene)->get() == nullptr);
         CHECK_FALSE(f.mgr.covers_target());        // so the window is cleared under it
         CHECK(pixel(f.out, 2, 2) == RED);
         CHECK(pixel(f.out, 1, 1) == BLACK);        // as drawn into the window: opaque
     }
 
-    TEST_CASE("a compositor of a scene's own above keeps the bottom scene's canvas") {
+    TEST_CASE("a compositor of a scene's own above keeps the bottom scene canvas") {
         {
             fixture f;
             f.scene->draw = [&] { draw_rect_fill(rect{2, 2, 2, 2}, RED); };
@@ -917,13 +917,13 @@ TEST_SUITE("neutrino::render shortcuts") {
             above->set_compositor([&](composition& c) { seen_below = c.below().size(); });
             f.mgr.push_scene_sync(std::move(owned));
             f.frame();
-            CHECK(scene_context_access::canvas_of(f.scene)->get() != nullptr);   // below() may read it
+            CHECK(scene_context_access::scene_canvas_of(f.scene)->get() != nullptr); // below() may read it
             CHECK(seen_below == 1);
             CHECK(f.at(2, 2) == RED);
         }
     }
 
-    TEST_CASE("the base layer's texture serves as the canvas, and gives the pixels the long way gives") {
+    TEST_CASE("the base layer's texture serves as the scene canvas, and gives the pixels the long way gives") {
         auto draw = [](layer_scene& scene, layer_id a) {
             scene.draw = [a] {
                 draw_rect_fill(rect{0, 0, 8, 8}, GREEN);       // the base layer
@@ -937,7 +937,7 @@ TEST_SUITE("neutrino::render shortcuts") {
             const layer_id a = f.scene->add();
             draw(*f.scene, a);
             f.frame();
-            const detail::canvas* c = scene_context_access::canvas_of(f.scene);
+            const detail::scene_canvas* c = scene_context_access::scene_canvas_of(f.scene);
             const detail::layer_stack* layers = scene_context_access::layer_stack_of(f.scene);
             CHECK(c->shared());
             CHECK(c->get() == layers->target(layers->base_layer()));
@@ -953,7 +953,7 @@ TEST_SUITE("neutrino::render shortcuts") {
             const layer_id a = f.scene->add();
             draw(*f.scene, a);
             f.frame();
-            const detail::canvas* c = scene_context_access::canvas_of(f.scene);
+            const detail::scene_canvas* c = scene_context_access::scene_canvas_of(f.scene);
             CHECK_FALSE(c->shared());
             REQUIRE(c->get() != nullptr);
             CHECK(c->get() != scene_context_access::layer_stack_of(f.scene)->target(scene_context_access::layer_stack_of(f.scene)->base_layer()));
@@ -977,35 +977,35 @@ TEST_SUITE("neutrino::render shortcuts") {
         detail::layer_stack* layers = scene_context_access::layer_stack_of(f.scene);
         layers->style(layers->base_layer()).opacity = 0.5f;
         f.frame();
-        CHECK_FALSE(scene_context_access::canvas_of(f.scene)->shared());
+        CHECK_FALSE(scene_context_access::scene_canvas_of(f.scene)->shared());
 
         layers->style(layers->base_layer()).opacity = 1.0f;
         f.scene->set_compositor([](composition& c) { default_compositor(c); });
         f.frame();
-        CHECK_FALSE(scene_context_access::canvas_of(f.scene)->shared());
+        CHECK_FALSE(scene_context_access::scene_canvas_of(f.scene)->shared());
         CHECK(f.at(1, 1) == RED);
     }
 
     TEST_CASE("the flags alone give the blend: none for a full screen, blend for an overlay") {
-        const shortcuts_set through_canvas{false, true};
+        const shortcuts_set through_scene_canvas{false, true};
         fixture f;
         auto owned = std::make_unique <layer_scene>(scene_flags::none);
         layer_scene* overlay = owned.get();
         f.mgr.push_scene_sync(std::move(owned));
         f.frame();
-        CHECK(scene_context_access::canvas_of(f.scene)->blend() == blend_mode::none);
-        CHECK(scene_context_access::canvas_of(overlay)->blend() == blend_mode::blend);
+        CHECK(scene_context_access::scene_canvas_of(f.scene)->blend() == blend_mode::none);
+        CHECK(scene_context_access::scene_canvas_of(overlay)->blend() == blend_mode::blend);
     }
 
-    TEST_CASE("a covering canvas replaces the window's clear") {
+    TEST_CASE("a covering scene canvas replaces the window's clear") {
         // (A scene whose render() throws ends the application, and that frame is never shown.)
         fixture f;
-        (void)f.scene->add();                      // a layered scene: through its canvas
+        (void)f.scene->add();                      // a layered scene: through its scene canvas
         CHECK(f.mgr.covers_target());
         f.out.fill(GREEN);                         // stale pixels, as a window has after present
         f.mgr.render();
         const color covered = pixel(f.out, 1, 1);
-        CHECK(covered.r == 0);                     // written over by the canvas, not left green
+        CHECK(covered.r == 0);                     // written over by the scene canvas, not left green
         CHECK(covered.g == 0);
     }
 }
@@ -1019,8 +1019,8 @@ TEST_SUITE("neutrino::render shortcuts, edges") {
         CHECK(pixel(f.out, 1, 1) == BLACK);
     }
 
-    TEST_CASE("in a transparent window a full-screen canvas blends over the clear") {
-        // A none copy would leave see-through what the canvas left empty; the clear is kept.
+    TEST_CASE("in a transparent window a full-screen scene canvas blends over the clear") {
+        // A none copy would leave see-through what the scene canvas left empty; the clear is kept.
         neutrino::application_config cfg;
         cfg.title = "compositor transparent window";
         cfg.width = 8;
@@ -1030,16 +1030,16 @@ TEST_SUITE("neutrino::render shortcuts, edges") {
         scenes_manager& mgr = empty_manager();
         auto owned = std::make_unique <layer_scene>();
         layer_scene* scene = owned.get();
-        (void)scene->add();                        // through its canvas
+        (void)scene->add();                        // through its scene canvas
         mgr.push_scene_sync(std::move(owned));
         CHECK_FALSE(mgr.covers_target());
         mgr.render();
-        CHECK(scene_context_access::canvas_of(scene)->blend() == blend_mode::blend);
+        CHECK(scene_context_access::scene_canvas_of(scene)->blend() == blend_mode::blend);
         mgr.finish();
     }
 
     TEST_CASE("a replaced scene's blend comes from its flags too") {
-        const shortcuts_set through_canvas{false, true};
+        const shortcuts_set through_scene_canvas{false, true};
         fixture f;
         auto owned = std::make_unique <layer_scene>(scene_flags::none);
         layer_scene* overlay = owned.get();
@@ -1049,7 +1049,7 @@ TEST_SUITE("neutrino::render shortcuts, edges") {
             f.mgr.handle_event(sdlpp::event(ev));
         }
         f.frame();
-        CHECK(scene_context_access::canvas_of(overlay)->blend() == blend_mode::blend);
+        CHECK(scene_context_access::scene_canvas_of(overlay)->blend() == blend_mode::blend);
     }
 
     TEST_CASE("a frame says when render() draws straight into the target") {
@@ -1057,7 +1057,7 @@ TEST_SUITE("neutrino::render shortcuts, edges") {
         layer_scene plain;
         {
             scene_frame frame(&plain);
-            CHECK_FALSE(frame.draws_into_target());   // onto its canvas
+            CHECK_FALSE(frame.draws_into_target());   // onto its scene canvas
             frame.finish();
         }
         {
@@ -1082,11 +1082,11 @@ TEST_SUITE("neutrino::render shortcuts, edges") {
         CHECK_FALSE(detail::is_identity_style({.destination = render_rect{0, 0, 1, 1}}));
     }
 
-    TEST_CASE("an on-demand canvas drawn under another presentation needs a redraw") {
-        test::test_application app("canvas presentation change");
+    TEST_CASE("an on-demand scene canvas drawn under another presentation needs a redraw") {
+        test::test_application app("scene canvas presentation change");
         texture out = make_output(dim{8, 8});
         auto scope = out.bind();
-        detail::canvas c;
+        detail::scene_canvas c;
         c.set_redraw(redraw_mode::on_demand);
         detail::target_geometry g = detail::bound_target_geometry();
         c.begin_frame(g);
@@ -1241,7 +1241,7 @@ TEST_SUITE("neutrino::layer members") {
             };
             f.frame();
             CHECK(f.at(0, 0) == BLUE);
-            CHECK(f.at(4, 4) == color{0, 0, 40, 255}); // a canvas is copied with no alpha
+            CHECK(f.at(4, 4) == color{0, 0, 40, 255}); // a scene canvas is copied with no alpha
         }
         SUBCASE("a mod layer takes c, not its white") {
             fixture f;
@@ -1257,8 +1257,8 @@ TEST_SUITE("neutrino::layer members") {
             CHECK(tinted.r == 0);
             CHECK(near(tinted.g, 128));
         }
-        SUBCASE("a scene without layers: its canvas") {
-            const shortcuts_set on_canvas{false, false};
+        SUBCASE("a scene without layers: its scene canvas") {
+            const shortcuts_set on_scene_canvas{false, false};
             fixture f;
             f.scene->draw = [&] {
                 draw_rect_fill(rect{0, 0, 8, 8}, RED);
@@ -1438,13 +1438,13 @@ TEST_SUITE("neutrino::compositor wrapping") {
         f.mgr.push_scene_sync(std::move(owned));
         f.frame();
         REQUIRE(seen_below == 1);                          // not drawn straight into the window
-        CHECK(first_below == scene_context_access::canvas_of(f.scene)->get());
+        CHECK(first_below == scene_context_access::scene_canvas_of(f.scene)->get());
         CHECK(f.at(1, 1) == BLUE);
         CHECK(f.at(6, 6) == RED);
 
         incoming->set_compositor(inner);                   // back to the default
         f.frame();
-        CHECK(scene_context_access::canvas_of(f.scene)->get() == nullptr);   // straight in again
+        CHECK(scene_context_access::scene_canvas_of(f.scene)->get() == nullptr); // straight in again
         CHECK(f.at(1, 1) == BLUE);
         CHECK(f.at(6, 6) == RED);
     }
@@ -1552,11 +1552,11 @@ TEST_SUITE("neutrino::failed targets") {
 
     TEST_CASE("with no textures, the bottom scene draws into the window and a scene above it nothing") {
         // The bottom scene's picture is the first in the window, so drawing there gives what
-        // its canvas would; the overlay's would land under it, or be overwritten by it.
+        // its scene canvas would; the overlay's would land under it, or be overwritten by it.
         for (const bool into_target : {true, false}) {
             CAPTURE(into_target);
             const shortcuts_set shortcuts{into_target, true};
-            test::test_application app("failed canvases");
+            test::test_application app("failed scene canvases");
             scenes_manager& mgr = empty_manager();
             texture out = make_output(dim{8, 8});
             const renderer_target_scope binding = out.bind();
@@ -1587,7 +1587,7 @@ TEST_SUITE("neutrino::failed targets") {
         CHECK(f.at(1, 1) == BLACK);                // cleared: nothing covers it
     }
 
-    TEST_CASE("a frame whose canvas cannot be made discards, unless it may draw into the target") {
+    TEST_CASE("a frame whose scene canvas cannot be made discards, unless it may draw into the target") {
         test::test_application app("failed frame");
         layer_scene plain;
         layer_scene layered;
@@ -1601,7 +1601,7 @@ TEST_SUITE("neutrino::failed targets") {
         }
         CHECK_FALSE(detail::target_discards());
         {
-            scene_frame frame(&plain, {}, detail::frame_target::canvas_or_bound_target);
+            scene_frame frame(&plain, {}, detail::frame_target::scene_canvas_or_bound_target);
             CHECK(frame.draws_into_target());
             CHECK_FALSE(detail::target_discards());
             frame.finish();
@@ -1622,7 +1622,7 @@ TEST_SUITE("neutrino::failed targets") {
     }
 
     TEST_CASE("a frame starts with nothing left current: a discard left by an out-of-order scope is reset") {
-        // The overlay's canvas cannot be made, so it discards; a texture it binds there and
+        // The overlay's scene canvas cannot be made, so it discards; a texture it binds there and
         // keeps past the frame puts the discard back when it ends, after the frame. Without
         // the check the bottom scene's next frame would be thrown away.
         test::test_application app("left current");

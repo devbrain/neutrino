@@ -102,7 +102,7 @@
 //   draw_mesh(dst, source, {effects...}, {.grid = {cols, rows}, .source = part})
 //
 //   dst        where the grid is laid, in render units
-//   source     an atlas picture or a texture: a layer's, a canvas, one made with compose()
+//   source     an atlas picture or a texture: a layer's, a scene canvas, one made with compose()
 //   effects    called in order with the whole grid (a mesh_grid): the built-in ones of
 //              mesh_effects.hh, per_corner(rule), or any function of a mesh_grid&
 //   grid       the cells across and down; 9 x 9 by default

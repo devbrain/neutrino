@@ -137,7 +137,7 @@ namespace {
     // ---- the scene ----------------------------------------------------------------------------
 
     /// One window "W" at {0, 0, 24, 20} UI units without scroll bars, with a red cell drawn on
-    /// its canvas at {6, 6, 4, 3}, and whatever the test adds.
+    /// its nkx::canvas at {6, 6, 4, 3}, and whatever the test adds.
     class window_view : public ui_view {
         public:
             void build(ui_frame& ui) override {
@@ -430,7 +430,7 @@ TEST_SUITE("neutrino::ui") {
             const auto in_fill = [&](int x, int y) {
                 return x >= 0 && y >= 0 && x < 64 && y < 48 && filled.get_pixel(x, y)->b == 255;
             };
-            const float cx = 24.0f;                // the canvas's (12, 10), in the window's content, at scale 2
+            const float cx = 24.0f;                // the nkx::canvas's (12, 10), in the window's content, at scale 2
             const float cy = 20.0f;
             int fill_pixels = 0;
             int stroke_pixels = 0;

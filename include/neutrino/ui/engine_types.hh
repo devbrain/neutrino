@@ -14,8 +14,8 @@
  * `render_rect` and `color`. What their fields cannot say is said here, by conversions found by
  * argument-dependent lookup:
  * - a `font`, a `font_id`, or a `ui_font` (a font with its layout params), is a font wherever
- *   lib_nuklearpp takes one (`nkx::font_like`): `nkx_font_scope(ui, m_title_font)`, a canvas
- *   text's `.font`, a menu's `.font`; a temporary `font` is not, being gone before it is drawn;
+ *   lib_nuklearpp takes one (`nkx::font_like`): `nkx_font_scope(ui, m_title_font)`, an
+ *   `nkx::canvas` text's `.font`, a menu's `.font`; a temporary `font` is not, being gone before it is drawn;
  * - an `atlas_address` is an image (`nkx::image_like`): `nkx::image(ui, coin)`, a button's icon,
  *   a style's background; so is a layer of the scene (`layer_id`), drawn as it is when the frame
  *   is drawn; picture_part() and nine_slice() make a part of a picture and a nine-slice;

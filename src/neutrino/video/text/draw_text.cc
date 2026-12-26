@@ -155,18 +155,18 @@ namespace neutrino {
             return mask;
         }
 
-        auto canvas = image::create_rgb(box.w, box.h, pixel_format::RGBA8888);
-        if (!canvas) {
-            THROW_RUNTIME("text_mask:", canvas.error());
+        auto picture = image::create_rgb(box.w, box.h, pixel_format::RGBA8888);
+        if (!picture) {
+            THROW_RUNTIME("text_mask:", picture.error());
         }
-        if (const auto r = canvas->fill(neutrino::color{0, 0, 0, 0}); !r) {
+        if (const auto r = picture->fill(neutrino::color{0, 0, 0, 0}); !r) {
             THROW_RUNTIME("text_mask:", r.error());
         }
-        render_laid_out(*canvas, f, layout, {-box.x, 0}, white, "text_mask");
+        render_laid_out(*picture, f, layout, {-box.x, 0}, white, "text_mask");
 
         // RGBA8888 is a packed format: each pixel is one 32-bit value, alpha its low byte.
-        const auto bytes = std::as_const(*canvas).pixels();
-        const std::size_t pitch = canvas->pitch();
+        const auto bytes = std::as_const(*picture).pixels();
+        const std::size_t pitch = picture->pitch();
         for (int y = 0; y < box.h; y++) {
             const std::uint8_t* row = bytes.data() + static_cast <std::size_t>(y) * pitch;
             for (int x = 0; x < box.w; x++) {

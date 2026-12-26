@@ -60,8 +60,8 @@
 // they must not change while it is on the stack.
 //
 // A frame. The engine goes through the visible scenes bottom to top. Each renders, its
-// compositor combines its layers into its picture (its canvas), and only then does the scene
-// above it render. So while the pause scene's compositor runs, the lake's picture of this
+// compositor combines its layers into its picture (its scene canvas), and only then does
+// the scene above it render. So while the pause scene's compositor runs, the lake's picture of this
 // very frame is finished. Then the pictures are drawn into the window, bottom to top: copied
 // as they are if their scene hides what is below, blended over it otherwise.
 //

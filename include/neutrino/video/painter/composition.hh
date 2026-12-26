@@ -24,10 +24,10 @@ namespace neutrino {
 
     /**
      * @brief A scene's finished layers, handed to its compositor, which draws them onto the
-     *        scene's canvas.
+     *        scene canvas.
      *
-     * Made by the engine for one compositor call, after the scene's render(), with the canvas
-     * bound and the default painter state. The free draw functions draw onto the canvas
+     * Made by the engine for one compositor call, after the scene's render(), with the scene canvas
+     * bound and the default painter state. The free draw functions draw onto the scene canvas
      * meanwhile: a vignette, a debug overlay. Pushing a layer fails: the layers are finished.
      * A layer the compositor does not draw is not shown.
      *
@@ -45,10 +45,10 @@ namespace neutrino {
             /// @brief True if the layer has something to show: pushed this frame, or redrawn on
             ///        demand and not needing a redraw. ENFORCE: a layer of this scene.
             [[nodiscard]] bool has_content(layer_id lid) const;
-            /// @brief Draws the layer onto the canvas with its own style. Does
+            /// @brief Draws the layer onto the scene canvas with its own style. Does
             ///        nothing for a layer without content. ENFORCE: a layer of this scene.
             void draw_layer(layer_id lid);
-            /// @brief Draws the layer onto the canvas with @p settings instead of its own: a
+            /// @brief Draws the layer onto the scene canvas with @p settings instead of its own: a
             ///        second copy, a part, another blend, effects. Does nothing for a layer
             ///        without content. ENFORCE: a layer of this scene; @p settings as the struct
             ///        says.
@@ -60,8 +60,8 @@ namespace neutrino {
             /// @brief The layer's texture, for draw_texture() or a quad with a source rect; null
             ///        while it has none. ENFORCE: a layer of this scene.
             [[nodiscard]] const neutrino::texture* texture(layer_id lid) const;
-            /// @brief The canvases of the visible scenes below this one, bottom to top, without
-            ///        those with nothing drawn: what will show under this scene's canvas.
+            /// @brief The scene canvases of the visible scenes below this one, bottom to top, without
+            ///        those with nothing drawn: what will show under the scene canvas of this scene.
             ///        Read-only; valid during this call only.
             [[nodiscard]] std::span <const neutrino::texture* const> below() const noexcept;
         private:
@@ -71,7 +71,7 @@ namespace neutrino {
             std::span <const neutrino::texture* const> m_below;
     };
 
-    /// @brief Draws a scene's layers onto its canvas: what a scene's compositor is.
+    /// @brief Draws a scene's layers onto its scene canvas: what a scene's compositor is.
     using compositor = std::function <void(composition&)>;
 
     /**

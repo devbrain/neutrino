@@ -637,7 +637,7 @@ TEST_SUITE("neutrino::detail::texture_allocator") {
 
     TEST_CASE("low memory trims the pool at the start of the next frame") {
         test::test_application app("allocator low memory");
-        // No scene: a scene's frame would take a canvas texture after the trim, one no
+        // No scene: a scene's frame would take a scene canvas texture after the trim, one no
         // handle here watches.
         service_locator::instance().get_scenes_manager().finish();
         auto& a = require_texture_allocator();

@@ -23,13 +23,13 @@
 #include "scene/scenes_manager.hh"
 #include "services/service_locator.hh"
 #include "services/service_access.hh"
-#include "video/painter/canvas.hh"
+#include "video/painter/scene_canvas.hh"
 #include "video/painter/layer_stack.hh"
 #include "video/texture/texture_allocator.hh"
 #include "test_application.hh"
 
 using namespace neutrino;
-using neutrino::detail::canvas;
+using neutrino::detail::scene_canvas;
 using neutrino::detail::layer_stack;
 using neutrino::detail::scene_context_access;
 using neutrino::detail::scene_frame;
@@ -54,8 +54,8 @@ namespace {
     // Sets the render shortcuts for one test and puts them back after it.
     struct shortcuts_set {
         neutrino::detail::render_shortcuts saved = neutrino::detail::shortcuts();
-        shortcuts_set(bool into_target, bool base_as_canvas) {
-            neutrino::detail::shortcuts() = {into_target, base_as_canvas};
+        shortcuts_set(bool into_target, bool base_as_scene_canvas) {
+            neutrino::detail::shortcuts() = {into_target, base_as_scene_canvas};
         }
         ~shortcuts_set() { neutrino::detail::shortcuts() = saved; }
         shortcuts_set(const shortcuts_set&) = delete;
@@ -207,7 +207,7 @@ namespace {
     }
 
     // The pixel as the screen shows it: the target stands in for the window, which has no
-    // alpha, and a full-screen scene's canvas is copied with none.
+    // alpha, and a full-screen scene canvas is copied with none.
     [[nodiscard]] color shown(const texture& t, int x, int y) {
         const color c = pixel(t, x, y);
         return color{c.r, c.g, c.b, 255};
@@ -320,12 +320,12 @@ TEST_SUITE("neutrino::detail::scene_frame") {
         }
     }
 
-    TEST_CASE("a scene without layers renders onto its canvas; finish() marks it drawn") {
-        test::test_application app("scene frame canvas");
+    TEST_CASE("a scene without layers renders onto its scene canvas; finish() marks it drawn") {
+        test::test_application app("scene frame scene canvas");
         SDL_Texture* before = bound();
         const detail::target_geometry target = detail::bound_target_geometry();
         stack_scene plain(0);
-        canvas* c = scene_context_access::canvas_of(&plain);
+        scene_canvas* c = scene_context_access::scene_canvas_of(&plain);
         REQUIRE(c != nullptr);
         {
             scene_frame frame(&plain);
@@ -338,10 +338,10 @@ TEST_SUITE("neutrino::detail::scene_frame") {
         CHECK(c->drawn());
     }
 
-    TEST_CASE("a scene with layers binds its canvas only to combine") {
-        test::test_application app("scene frame layered canvas");
+    TEST_CASE("a scene with layers binds its scene canvas only to combine") {
+        test::test_application app("scene frame layered scene canvas");
         stack_scene scene;
-        canvas* c = scene_context_access::canvas_of(&scene);
+        scene_canvas* c = scene_context_access::scene_canvas_of(&scene);
         REQUIRE(c != nullptr);
         SDL_Texture* before = bound();
         {
@@ -355,8 +355,8 @@ TEST_SUITE("neutrino::detail::scene_frame") {
         CHECK(bound() == before);
     }
 
-    TEST_CASE("a frame whose render() threw ends the canvas's binding, not drawn") {
-        test::test_application app("scene frame canvas abort");
+    TEST_CASE("a frame whose render() threw ends the scene canvas's binding, not drawn") {
+        test::test_application app("scene frame scene canvas abort");
         SDL_Texture* before = bound();
         stack_scene plain(0);
         {
@@ -364,7 +364,7 @@ TEST_SUITE("neutrino::detail::scene_frame") {
             CHECK(bound() != before);
         }
         CHECK(bound() == before);
-        CHECK_FALSE(scene_context_access::canvas_of(&plain)->drawn());
+        CHECK_FALSE(scene_context_access::scene_canvas_of(&plain)->drawn());
     }
 }
 
@@ -410,8 +410,8 @@ TEST_SUITE("neutrino::scene layers") {
         mgr.finish();
     }
 
-    TEST_CASE("a scene without layers renders onto its canvas, which is copied into the target") {
-        const shortcuts_set through_canvas{false, true};          // not straight into the window
+    TEST_CASE("a scene without layers renders onto its scene canvas, which is copied into the target") {
+        const shortcuts_set through_scene_canvas{false, true};    // not straight into the window
         std::optional <SDL_Texture*> seen;
         test::test_application app("scene layers plain");
         scenes_manager& mgr = empty_manager();
@@ -423,7 +423,7 @@ TEST_SUITE("neutrino::scene layers") {
         mgr.render();
 
         REQUIRE(seen.has_value());
-        CHECK(*seen == raw(scene_context_access::canvas_of(scene)->get()));
+        CHECK(*seen == raw(scene_context_access::scene_canvas_of(scene)->get()));
         CHECK(bound() == before);
         mgr.finish();
     }
@@ -431,7 +431,7 @@ TEST_SUITE("neutrino::scene layers") {
     TEST_CASE("the target shows what the scene drew, as if drawn straight into it") {
         std::optional <shortcuts_set> path;
         SUBCASE("straight into the target") {}
-        SUBCASE("through its canvas") { path.emplace(false, true); }
+        SUBCASE("through its scene canvas") { path.emplace(false, true); }
         test::test_application app("scene canvas copy");
         scenes_manager& mgr = empty_manager();
         texture out = make_output(dim{8, 8});
@@ -449,7 +449,7 @@ TEST_SUITE("neutrino::scene layers") {
     TEST_CASE("under a logical presentation the scene lands on the target's pixels as before") {
         std::optional <shortcuts_set> path;
         SUBCASE("straight into the target") {}
-        SUBCASE("through its canvas") { path.emplace(false, true); }
+        SUBCASE("through its scene canvas") { path.emplace(false, true); }
         test::test_application app("scene canvas presentation");
         scenes_manager& mgr = empty_manager();
         texture out = make_output(dim{8, 8});
@@ -474,8 +474,8 @@ TEST_SUITE("neutrino::scene layers") {
         mgr.finish();
     }
 
-    TEST_CASE("with letterbox bars the canvas is the target's whole size, so nothing moves") {
-        const shortcuts_set through_canvas{false, true};
+    TEST_CASE("with letterbox bars the scene canvas is the target's whole size, so nothing moves") {
+        const shortcuts_set through_scene_canvas{false, true};
         test::test_application app("scene canvas letterbox");
         scenes_manager& mgr = empty_manager();
         texture out = make_output(dim{8, 8});
@@ -489,7 +489,7 @@ TEST_SUITE("neutrino::scene layers") {
 
         mgr.render();
 
-        REQUIRE(scene_context_access::canvas_of(scene)->size() == dim{8, 8});
+        REQUIRE(scene_context_access::scene_canvas_of(scene)->size() == dim{8, 8});
         // Read back without the presentation: under it, a readback sees only the render area.
         REQUIRE(get_renderer().set_logical_presentation(0, 0, sdlpp::logical_presentation::disabled));
         CHECK(shown(out, 0, 1) == colors::black);                 // the bar above
@@ -499,7 +499,7 @@ TEST_SUITE("neutrino::scene layers") {
         mgr.finish();
     }
 
-    TEST_CASE("an overlay's canvas is blended over the scene below") {
+    TEST_CASE("an overlay's scene canvas is blended over the scene below") {
         test::test_application app("scene canvas overlay");
         scenes_manager& mgr = empty_manager();
         texture out = make_output(dim{8, 8});
@@ -518,8 +518,8 @@ TEST_SUITE("neutrino::scene layers") {
         mgr.finish();
     }
 
-    TEST_CASE("a hidden scene gives its every-frame canvas back; an on-demand one keeps it") {
-        const shortcuts_set through_canvas{false, true};
+    TEST_CASE("a hidden scene gives its every-frame scene canvas back; an on-demand one keeps it") {
+        const shortcuts_set through_scene_canvas{false, true};
         test::test_application app("scene canvas hidden");
         scenes_manager& mgr = empty_manager();
         auto& allocator = require_texture_allocator();
@@ -527,7 +527,7 @@ TEST_SUITE("neutrino::scene layers") {
         painting_scene* bottom = first.get();
         mgr.push_scene_sync(std::move(first));
         mgr.render();
-        canvas* c = scene_context_access::canvas_of(bottom);
+        scene_canvas* c = scene_context_access::scene_canvas_of(bottom);
         REQUIRE(c->get() != nullptr);
 
         mgr.push_scene_sync(std::make_unique <painting_scene>(rect{0, 0, 2, 2}, colors::green,
@@ -535,18 +535,18 @@ TEST_SUITE("neutrino::scene layers") {
         const auto pooled = allocator.stats().pooled;
         mgr.render();
         CHECK(bottom->renders == 1);                              // hidden: not rendered
-        CHECK(c->get() == nullptr);                               // its canvas went back...
+        CHECK(c->get() == nullptr);                               // its scene canvas went back...
         CHECK(allocator.stats().pooled == pooled);                // ...and the top scene took it
 
         mgr.finish();
     }
 
-    TEST_CASE("a hidden scene with an on-demand canvas keeps its texture") {
+    TEST_CASE("a hidden scene with an on-demand scene canvas keeps its texture") {
         test::test_application app("scene canvas hidden on demand");
         scenes_manager& mgr = empty_manager();
         auto first = std::make_unique <painting_scene>(rect{0, 0, 2, 2}, colors::red, scene_flags::hides_below);
         painting_scene* bottom = first.get();
-        canvas* c = scene_context_access::canvas_of(bottom);
+        scene_canvas* c = scene_context_access::scene_canvas_of(bottom);
         c->set_redraw(redraw_mode::on_demand);
         mgr.push_scene_sync(std::move(first));
         mgr.render();

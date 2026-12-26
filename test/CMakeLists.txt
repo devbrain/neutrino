@@ -93,7 +93,7 @@ add_executable(neutrino_tests
         video/test_line_style.cc
         video/test_painter_state.cc
         video/test_layer_stack.cc
-        video/test_canvas.cc
+        video/test_scene_canvas.cc
         video/test_window_presentation.cc
         video/test_fullscreen.cc
         video/test_glyph_mapping.cc

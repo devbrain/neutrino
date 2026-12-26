@@ -75,7 +75,7 @@ namespace neutrino::detail {
             [[nodiscard]] bool lost() const;
             /**
              * @brief The transition's draw(), into the target bound now, which shows the
-             *        scene's picture: its canvas, or the target it draws straight into.
+             *        scene's picture: its scene canvas, or the target it draws straight into.
              *        The old picture covers the render area of that target. The painter state
              *        is the caller's to set; what draw() throws passes through. ENFORCE: not
              *        lost().

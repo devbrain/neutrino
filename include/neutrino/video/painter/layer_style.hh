@@ -82,7 +82,7 @@ namespace neutrino {
         ///        cut some off).
         std::optional <rect> source{};
         /// @brief Where the layer, or its @ref source part, lands: stretched onto this
-        ///        rectangle. Unset: in place — a layer that mirrors the canvas lands on the same
+        ///        rectangle. Unset: in place — a layer that mirrors the scene canvas lands on the same
         ///        pixels, and a layer with a size of its own is stretched over the render area.
         ///        Finite; one without area draws nothing.
         std::optional <render_rect> destination{};

@@ -8,11 +8,11 @@
 
 namespace neutrino::detail {
     /**
-     * @brief The scene manager's way to a scene's context, its layers, its canvas, its
+     * @brief The scene manager's way to a scene's context, its layers, its scene canvas, its
      *        compositor and its painter state, which base_scene keeps private.
      *
      * A friend of base_scene, so the public header needs only forward declarations of
-     * detail::layer_stack, detail::canvas and detail::painter_state_stack.
+     * detail::layer_stack, detail::scene_canvas and detail::painter_state_stack.
      */
     struct scene_context_access {
         /// @brief The layers of @p scene: null if it declared none, or if @p scene is null.
@@ -22,8 +22,8 @@ namespace neutrino::detail {
         ///        without the UI subsystem.
         [[nodiscard]] static scene_uis* uis_of(base_scene* scene) noexcept;
 
-        /// @brief The canvas of @p scene: null if @p scene is null.
-        [[nodiscard]] static canvas* canvas_of(base_scene* scene) noexcept;
+        /// @brief The scene canvas of @p scene: null if @p scene is null.
+        [[nodiscard]] static scene_canvas* scene_canvas_of(base_scene* scene) noexcept;
 
         /// @brief The compositor of @p scene: null if @p scene is null.
         [[nodiscard]] static const compositor* compositor_of(base_scene* scene) noexcept;

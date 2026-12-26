@@ -13,7 +13,7 @@
  * pixel_snap policy, and draw-failure counting. Its @ref texture_access decides how pixels get in:
  *
  *   - @c fixed     -- uploaded once from an @ref image (backdrops, wallpapers, atlases).
- *   - @c streaming -- rewritten by the CPU each frame through update() / lock() (software canvases).
+ *   - @c streaming -- rewritten by the CPU each frame through update() / lock() (pictures drawn on the CPU).
  *   - @c target    -- drawn into by the GPU: neutrino draws land in it inside compose() / bind().
  *
  * Operations that only make sense for one mode (update() on a fixed texture, bind() on a
@@ -77,8 +77,8 @@ namespace neutrino {
             /// The painter had a clip, so the target held it: if the painter has none when the
             /// scope ends, the target's clip is cleared; otherwise it keeps its own.
             bool painter_clip{false};
-            /// Drawing into the target did nothing: a layer's or a canvas's whose texture could
-            /// not be made.
+            /// Drawing into the target did nothing: a layer's or a scene canvas's whose texture
+            /// could not be made.
             bool discards{false};
             /// The texture texture::bind() had bound; null for a target bound otherwise.
             const texture* bound{nullptr};
@@ -241,7 +241,7 @@ namespace neutrino {
             /// @brief Make this texture the render target until the returned scope ends. If
             ///        @p clear is set, every pixel takes it first, premultiplied in a
             ///        premultiplied texture; nullopt keeps the existing contents
-            ///        (persistent canvases). The draw colour is left untouched.
+            ///        (a picture drawn over several frames). The draw colour is left untouched.
             [[nodiscard]] renderer_target_scope bind(std::optional <color> clear = std::nullopt);
 
             /// @brief Draw into the texture: bind it, clear to @p clear (default transparent;

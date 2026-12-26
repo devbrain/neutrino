@@ -282,19 +282,19 @@ namespace neutrino::detail {
     }
 
     void validate_style(const layer_style& s) {
-        ENFORCE(!has_diagonal_flip(s.flip), "a layer or canvas cannot be combined with a diagonal flip");
-        ENFORCE(std::isfinite(s.rotation_degrees), "a layer's or canvas's rotation must be finite");
+        ENFORCE(!has_diagonal_flip(s.flip), "a layer or scene canvas cannot be combined with a diagonal flip");
+        ENFORCE(std::isfinite(s.rotation_degrees), "a layer's or scene canvas's rotation must be finite");
         ENFORCE(valid_scale(s.scale.x) && valid_scale(s.scale.y),
-                "a layer's or canvas's scale must be finite and not negative:", s.scale.x, s.scale.y);
-        ENFORCE(std::isfinite(s.opacity), "a layer's or canvas's opacity must be finite");
-        ENFORCE(std::isfinite(s.offset.x) && std::isfinite(s.offset.y), "a layer's or canvas's offset must be finite:",
-                s.offset.x, s.offset.y);
+                "a layer's or scene canvas's scale must be finite and not negative:", s.scale.x, s.scale.y);
+        ENFORCE(std::isfinite(s.opacity), "a layer's or scene canvas's opacity must be finite");
+        ENFORCE(std::isfinite(s.offset.x) && std::isfinite(s.offset.y),
+                "a layer's or scene canvas's offset must be finite:", s.offset.x, s.offset.y);
         ENFORCE(!s.pivot || (std::isfinite(s.pivot->x) && std::isfinite(s.pivot->y)),
-                "a layer's or canvas's pivot must be finite");
+                "a layer's or scene canvas's pivot must be finite");
         ENFORCE(!s.destination
                 || (std::isfinite(s.destination->x) && std::isfinite(s.destination->y)
                     && std::isfinite(s.destination->w) && std::isfinite(s.destination->h)),
-                "a layer's or canvas's destination must be finite");
+                "a layer's or scene canvas's destination must be finite");
         const grid_size grid = s.grid.value_or(grid_size{});
         ENFORCE(valid_grid(grid), "a layer's grid is 1 to", max_cells, "cells each way, not", grid.cols, "x",
                 grid.rows);
