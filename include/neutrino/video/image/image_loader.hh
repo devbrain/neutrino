@@ -121,12 +121,12 @@ namespace neutrino {
      *
      * @param bytes The encoded image.
      * @param dec   The decoder to use, possibly configured (e.g. with an external palette).
-     * @param opts  Size limits and colour output; defaults when omitted.
      * @return The decoded image.
      * @throws std::runtime_error carrying the decoder's message if decoding fails.
      */
     [[nodiscard]] NEUTRINO_EXPORT image decode_image(std::span <const std::uint8_t> bytes, const image_decoder& dec);
     /// @copydoc decode_image(std::span<const std::uint8_t>, const image_decoder&)
+    /// @param opts  Size limits and colour output.
     [[nodiscard]] NEUTRINO_EXPORT image decode_image(std::span <const std::uint8_t> bytes, const image_decoder& dec,
                                                      const image_decode_options& opts);
 }
