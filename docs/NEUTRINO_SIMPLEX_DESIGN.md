@@ -896,6 +896,26 @@ on the tested machine without imposing an unsupported universal FPS target.
 of the screen keeps its colours; a fade changes no stored pixel (`get_index` before and after
 agree); the screen is uploaded only in frames that drew on it.
 
+### 6.5 Beyond the four: an oldschool intro
+
+Built 2026-12-26 as a showcase tutorial, not an acceptance example:
+[`tutorials/simplex/02_intro/intro.cc`](../tutorials/simplex/02_intro/intro.cc), target
+`simplex_intro`. A demoscene intro on a 320x200 screen at 3x scale, built on the 256-colour
+screen's palette:
+
+- a palette made with `palette_builder` and set before startup;
+- a plasma drawn once, as an indexed picture made with that palette, which flows by
+  `cycle_palette()` alone;
+- copper bars: each row of the top and bottom strips an entry of its own, recoloured each
+  frame with `set_palette_color()`, drawing no pixel;
+- a sine scroller of 8x8 letters at scale 2 with shadows, the only part drawn each frame:
+  its band of the plasma is put back with one `draw_image()`, whose entries are kept;
+- `fade_palette()` in from black at the start and out on Escape.
+
+Checked headless with a scratch harness at a fixed 1/60 s a frame: the frames show each
+effect, Escape ends the program after the one-second fade, and a frame costs about 4 ms in a
+Debug build. Putting the band back with `draw_point()` instead cost about 19 ms.
+
 ## 7. Moving a prototype into a full Neutrino application
 
 The migration benefit is shared dependencies, assets, and familiar types. It is
