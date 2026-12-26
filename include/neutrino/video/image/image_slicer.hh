@@ -19,7 +19,7 @@
  * Every picture is a copy of its area in the sheet's own pixel format, with its palette and
  * colour key: an indexed sheet gives an indexed bank. Every pixel is copied as it is, a keyed
  * one too, whatever the sheet's palette, blending or modulation. A sheet of under 8 bits per pixel
- * (INDEX1, INDEX4) cannot be sliced; convert it first. Picture @c i has id @c i, and every
+ * (INDEX1, INDEX2, INDEX4) cannot be sliced; convert it first. Picture @c i has id @c i, and every
  * picture the one @p pivot given; a game whose pictures need different pivots sets
  * @c bank.entries[i].pivot before building the atlas.
  */

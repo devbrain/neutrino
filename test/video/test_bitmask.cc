@@ -12,8 +12,6 @@
 #include <string>
 #include <vector>
 
-#include <SDL3/SDL_pixels.h>
-
 namespace {
     using namespace neutrino;
 
@@ -304,6 +302,20 @@ TEST_SUITE("neutrino::video make_bitmask") {
             REQUIRE(img.set_color_key(2U).has_value());
             CHECK(picture_of(make_bitmask(img, rect{0, 0, 3, 1})) == std::vector <std::string>{".##"});
         }
+        SUBCASE("INDEX2MSB: a byte's first pixel is its two high bits") {
+            // Indices 1, 2, 3, 0 and 2.
+            image img = raw_image(pixel_format::INDEX2MSB, 5, {{0b01101100, 0b10000000}});
+            REQUIRE(img.set_color_key(0U).has_value());
+            CHECK(picture_of(make_bitmask(img, rect{0, 0, 5, 1})) == std::vector <std::string>{"###.#"});
+            CHECK(picture_of(make_bitmask(img, rect{3, 0, 2, 1})) == std::vector <std::string>{".#"});
+        }
+        SUBCASE("INDEX2LSB: a byte's first pixel is its two low bits") {
+            // Indices 1, 2, 3, 0 and 2.
+            image img = raw_image(pixel_format::INDEX2LSB, 5, {{0b00111001, 0b00000010}});
+            REQUIRE(img.set_color_key(2U).has_value());
+            CHECK(picture_of(make_bitmask(img, rect{0, 0, 5, 1})) == std::vector <std::string>{"#.##."});
+            CHECK(picture_of(make_bitmask(img, rect{2, 0, 3, 1})) == std::vector <std::string>{"##."});
+        }
         SUBCASE("INDEX1MSB, across a byte") {
             image img = raw_image(pixel_format::INDEX1MSB, 10, {{0b10110000, 0b01000000}});
             REQUIRE(img.set_color_key(0U).has_value());
@@ -317,7 +329,7 @@ TEST_SUITE("neutrino::video make_bitmask") {
         }
     }
 
-    TEST_CASE("an area that is empty or not inside the image, an empty image, and INDEX2 throw") {
+    TEST_CASE("an area that is empty or not inside the image, and an empty image, throw") {
         const image img = std::move(rgba_image_builder({4, 3})).build();
         CHECK_THROWS_WITH((void) make_bitmask(img, rect{0, 0, 0, 3}), doctest::Contains("the area is empty"));
         CHECK_THROWS_WITH((void) make_bitmask(img, rect{0, 0, 4, -1}), doctest::Contains("the area is empty"));
@@ -327,9 +339,5 @@ TEST_SUITE("neutrino::video make_bitmask") {
         }
         CHECK_THROWS_WITH((void) make_bitmask(image{}, rect{0, 0, 1, 1}),
                           doctest::Contains("is not inside the image of 0 x 0"));
-
-        // INDEX2 has no name in sdlpp's pixel formats, so its bit order cannot be told.
-        const image two_bit = raw_image(static_cast <pixel_format>(SDL_PIXELFORMAT_INDEX2LSB), 4, {{0x00}});
-        CHECK_THROWS_WITH((void) make_bitmask(two_bit, rect{0, 0, 4, 1}), doctest::Contains("convert it to INDEX8"));
     }
 }

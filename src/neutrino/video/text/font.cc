@@ -54,6 +54,8 @@ namespace neutrino {
             switch (format) {
                 case pixel_format::INDEX1LSB:
                 case pixel_format::INDEX1MSB:
+                case pixel_format::INDEX2LSB:
+                case pixel_format::INDEX2MSB:
                 case pixel_format::INDEX4LSB:
                 case pixel_format::INDEX4MSB:
                 case pixel_format::INDEX8:

@@ -45,6 +45,10 @@ namespace neutrino {
                     return index_layout{1, false};
                 case pixel_format::INDEX1MSB:
                     return index_layout{1, true};
+                case pixel_format::INDEX2LSB:
+                    return index_layout{2, false};
+                case pixel_format::INDEX2MSB:
+                    return index_layout{2, true};
                 case pixel_format::INDEX4LSB:
                     return index_layout{4, false};
                 case pixel_format::INDEX4MSB:
@@ -143,9 +147,6 @@ namespace neutrino {
             return mask;
         }
 
-        const int bits = sdlpp::bits_per_pixel(img.format());
-        ENFORCE(bits <= 0 || bits >= 8, "make_bitmask: an image of", bits,
-                "bits per pixel that is not INDEX1 or INDEX4 can not be read; convert it to INDEX8");
         // Converted to a format with alpha, a colour-keyed pixel has alpha 0 (build_atlas relies
         // on the same), so one test covers both sources of transparency.
         const auto rgba = img.convert(pixel_format::RGBA32);
