@@ -400,7 +400,8 @@ kind (`canvas<image_kind>`), with index tables on indexed canvases.
   simplex ("overcomplicated") and stay in lib_sdlpp.
 - **The engine's GPU drawing is refused in a simplex program.** Inside the program's class the
   members hide the engine's drawing functions of the same names; a qualified call
-  (`neutrino::draw_line`, `draw_texture`, `draw_text`) fails, saying to use the members.
+  (`neutrino::draw_line`, `draw_texture`, `draw_text`) fails at run time inside the program's
+  callbacks, saying to use the members.
 - **The pixel modes** apply to the shapes, the text and the pictures drawn in a colour. A
   palette entry on a 256-colour screen is written as it is; `clear()` fills as it is.
 - **Pictures** are drawn as olcPixelGameEngine's `DrawSprite` (2026-12-26, the user), through
@@ -410,10 +411,11 @@ kind (`canvas<image_kind>`), with index tables on indexed canvases.
   indexed picture whose palette begins the screen's, as it was at startup or as it is now
   (2026-12-26, the user), keeps its entries through lib_sdlpp's `blend_surface_indices` (only
   the alpha test and the draw function apply to them, the function given the alpha as
-  `set_draw_alpha()` scales it), so palette-cycling art keeps cycling
-  when it is drawn after a cycle or a `set_palette_color()`; other pictures take the nearest
-  entry. SDL's own blit is not used: SDL 3.4.22 writes raw RGB332 codes for blended
-  direct-colour blits onto INDEX8 (fixed on SDL main, db8e80f6).
+  `set_draw_alpha()` scales it), so palette-cycling art keeps cycling when it is drawn after a
+  cycle or a `set_palette_color()`; other pictures take the nearest entry. Palettes are
+  compared colour and alpha, as SDL's blit compares them. SDL's own blit is not used: SDL
+  3.4.22 writes raw RGB332 codes for blended direct-colour blits onto INDEX8 (fixed on SDL
+  main, db8e80f6).
 - **Geometry:** coordinates are whole pixels (`int`, `point`, `rect`), and a rectangle spans its
   two corners as the engine's `draw_rect` does; a shape's fill covers its outline; drawing
   outside the screen is clipped, and a read outside gives transparent black (`get_pixel`) or
@@ -431,7 +433,21 @@ kind (`canvas<image_kind>`), with index tables on indexed canvases.
 4. The pixel modes. Done and pushed 2026-12-26 (lib_sdlpp `55dd579`).
 5. Palette textures in lib_sdlpp. Done and pushed 2026-12-26 (lib_sdlpp `f70391e`, `20c4c3b`).
 6. The screen and the member calls in simplex, the GPU drawing refused, the starfield on them.
-7. The other programs of section 6, and sampling and blits with flips.
+   Done and pushed 2026-12-26 (neutrino `aca0205`; lib_sdlpp `67fdefc`, `7cc2a1a`, `65eaaff`
+   for the pictures): two independent reviews, their findings fixed, every mutant killed but
+   two equivalent ones, the full Debug suite green.
+7. The other programs of section 6, and sampling and blits with flips (`draw_image` draws at
+   scale 1, unflipped).
+
+**Open** (to put to the user):
+
+- `fade_palette()` refuses a true colour screen (a choice made in the build, by analogy with
+  `get_index()`; not decided). It could instead fade the colours a true colour screen shows.
+- An indexed picture whose palette is the screen's but for a transparent entry 0, a common
+  DOS layout, goes by colour, so it does not cycle. Whether such art should keep its entries
+  is not decided.
+- The simplex pop/replace policy: popping the simplex scene ends the program, and replacing it
+  runs the replacement (`test/simplex/test_entry_point.cc`). Confirm or change.
 
 #### 3.1.1 Optional Scaler presentation stage
 

@@ -194,7 +194,8 @@ painter's result — not only an atlas picture (the Doom melt, §6.1); `draw_tex
   sdlpp's renderer wrapper, R36); they become painter state (R4). Each scene owns its
   state and its save stack, current during every call the scene manager makes into it,
   and painter calls with no scene current fail (R48): a colour set by one scene no longer
-  leaks into another, and simplex keeps relying on its draw colour persisting. The blend
+  leaks into another. (Simplex relied on its draw colour persisting; since 2026-12-26 it
+  draws on CPU pixels with a draw state of its own, and uses no painter state.) The blend
   applies to every draw, textures included; a texture's alpha mode picks SDL's form (R49).
 - `push_layer(id)` selects the layer and `pop_layer()` the previous one; neither touches
   the painter state (R39): the state says how to draw, a layer where. A helper that wants
@@ -258,7 +259,7 @@ Agreed 2026-11-10 (R27), two rules:
 | `texture::bind()`, `renderer_target_scope` (was `target_scope`), `compose()`, `draw_texture*` | unchanged but for the scope's name; inside a layer, `bind()` redirects drawing into the texture and the layer is current again when the scope ends |
 | `render_size()`, `pixel_snap`, `draw_failure_count()` | unchanged; `capture_frame()` is replaced by `screenshot()` (R46) |
 | `base_scene::render()` | draws onto the scene's canvas, which is drawn into the window |
-| simplex | unchanged; its picture stays its own texture, copied onto the simplex scene's canvas (R47) |
+| simplex | its picture stays its own (R47): since 2026-12-26 the screen, CPU pixels uploaded to a streaming texture when they change, copied onto the simplex scene's canvas |
 
 The defaults that make it true:
 
@@ -268,7 +269,7 @@ The defaults that make it true:
 | layers | none: draw calls go onto the canvas | one picture per scene |
 | canvas | the render size, cleared each frame; blend `none` with `hides_below`, `blend` without | a full-screen scene is a plain copy, pixel-identical; an overlay shows the scenes below |
 | compositor | `default_compositor` | — |
-| state | opaque black, blend `blend`, solid lines, no clip; each scene's own (R48, R49) | simplex relies on the colour persisting |
+| state | opaque black, blend `blend`, solid lines, no clip; each scene's own (R48, R49) | simplex's screen keeps a draw state of its own (2026-12-26) |
 | view | identity (screen space) | — |
 | filtering | nearest | pixel art |
 
@@ -746,8 +747,10 @@ nothing else is needed.
   scenes draw unchanged.
 - **Simplex is not a special case.** `application_adapter::create_initial_scene()` already
   installs a `simplex_scene`: a scene with no layers whose `render()` copies the adapter's
-  persistent picture, an opaque texture, onto the scene's canvas. The picture stays the
-  adapter's, and simplex programs have no layers (R47); the simplex API does not change.
+  persistent picture onto the scene's canvas. The picture stays the adapter's, and simplex
+  programs have no layers (R47). Since 2026-12-26 the picture is the simplex screen: CPU
+  pixels the program draws with the application's members, uploaded to an opaque streaming
+  texture when they change (`NEUTRINO_SIMPLEX_DESIGN.md` §3.1).
 
 **Effects on the scenes below.** A scene's compositor cannot reach the layers of other
 scenes; they are private. It can read their results: `below()` returns the canvases of the
@@ -1078,15 +1081,18 @@ this section are from SDL 3.4.22.
   index 0, so either the engine keeps a copy of the palette in step, or that layout breaks.
   SDL's palette change counter is internal (`SDL_pixels.h:1145`), so neutrino cannot see a
   change made around it.
-- **lib_sdlpp, first:**
-  - a texture from an indexed surface that shares the surface's palette (narrower indices
-    widened to INDEX8);
-  - creating a texture with a palette;
-  - `texture::set_palette` taking the palette it shares: today it takes a const view and casts
-    the const away;
-  - palette operations: cycle a range, copy from another palette, mix two palettes for fades;
-  - tests of the spike's checks, on the software renderer and headless OpenGL/GLES2;
-  - perhaps a query of a renderer's native texture formats.
+- **lib_sdlpp, first. Done 2026-12-26** (`f70391e`, `20c4c3b`):
+  - `texture::create_indexed(renderer, surface[, palette], access)`: an INDEX8 texture of an
+    indexed surface's indices sharing its palette, narrower indices widened to INDEX8;
+  - `texture::create(renderer, format, access, w, h, palette)`: a texture with a palette; the
+    palette-less forms refuse indexed formats and indexed surfaces without a palette;
+  - `texture::set_palette(palette_ref)` shares the palette given;
+  - palette operations: `cycle(first, last, steps)`, `copy_from`, and `mix` of two palettes or
+    of a palette and a colour, for fades;
+  - `renderer::get_texture_formats()`;
+  - 24 tests (`test_texture_palette.cc`) of the spike's checks, on the software renderer and,
+    with a window, on the window's renderer (headless OpenGL with the offscreen driver).
+  The simplex screen is the first user (`NEUTRINO_SIMPLEX_DESIGN.md` §3.1).
 - **neutrino, then. The open questions:**
   - how an indexed image's colour key reaches the GPU: palette copies the engine keeps in
     step, the key written into the shared palette, or palette alpha only;
@@ -1096,8 +1102,8 @@ this section are from SDL 3.4.22.
     colours, a hit flash): now or later. SDL allows it; a palette changed between two draws
     flushes the draws queued before it;
   - palettes attached again after a device reset;
-  - 8-bit rows for streaming textures (`pixel_lock` is 32-bit today), for `vga_canvas` and
-    `canvas<indexed>`.
+  - 8-bit rows for streaming textures (`pixel_lock` is 32-bit today), for `vga_canvas`. The
+    simplex screen needs none: it uploads its INDEX8 surface whole with `update()`.
 - **Pixel tests on the software renderer:**
   - the same picture drawn before and after a palette change shows both colours;
   - the transparent index shows the layer below.
@@ -1180,7 +1186,7 @@ Drawing stays immediate, so the audit of the deferred draft shrinks to readback 
 |---|---|---|
 | `texture::to_image()` (`src/neutrino/video/texture/texture.cc`), `screenshot()` | GPU → CPU readback | `to_image()` unchanged; `screenshot()` replaces `capture_frame()` (R46) |
 | `texture::compose()` / `bind()` (KE `assets/backdrop.cc`, tutorial `04_render_textures`) | bake into a target | unchanged (R37: no explicit painters) |
-| simplex adapter (`application_adapter.cc`, `canvas.bind()`) | persistent canvas target | unchanged (R47) |
+| simplex screen (`simplex/detail/screen.cc`) | CPU pixels, uploaded to a streaming texture when they change | replaced the adapter's canvas target 2026-12-26 (R47 stands) |
 | brix `view.cc:177` `SDL_RenderReadPixels`, `game_board_painter.cc` `SDL_SetRenderTarget` | raw SDL, outside neutrino | a layer or a `compose()`d texture, and a mesh (§7.1) |
 
 No game in this repository calls the SDL renderer directly for drawing.
@@ -2006,6 +2012,12 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   After a device reset the picture is lost like any game texture (RM6), as it would be on
   a layer, which simplex could not redraw either. Considered: an internal on-demand layer
   at the program's size, so a later fade would be its `layer_style`.
+
+  *Amended 2026-12-26* (the user, `NEUTRINO_SIMPLEX_DESIGN.md` §3.1): the picture is now the
+  simplex screen, CPU pixels drawn with the application's member calls; the engine's GPU
+  drawing is refused in the program's callbacks. A device reset no longer loses it: the
+  pixels are on the CPU, and the next frame makes the texture again and uploads them. The
+  rest stands: the screen is the adapter's, and simplex programs have no layers.
 
 - **R48 — Each scene owns its painter state; painter calls need a scene** (2026-11-23;
   amends R24, R37 and §3.3). Each scene's context holds its `painter_state` and its save
