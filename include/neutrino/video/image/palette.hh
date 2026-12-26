@@ -44,4 +44,50 @@ namespace neutrino {
      *         256 entries, or if a @c vga6 channel exceeds 63.
      */
     [[nodiscard]] NEUTRINO_EXPORT palette load_palette(std::span <const std::uint8_t> bytes, palette_encoding enc);
+
+    /**
+     * @brief The EGA's 16 default colours, which are also CGA's 16 text colours: black, blue,
+     *        green, cyan, red, magenta, brown, light gray, then the bright eight from dark gray
+     *        to white.
+     *
+     * A new palette each call; every entry is opaque.
+     *
+     * @throws std::runtime_error if SDL cannot make the palette.
+     */
+    [[nodiscard]] NEUTRINO_EXPORT palette ega_palette();
+
+    /**
+     * @brief The three colour sets of CGA's 4-colour graphics mode, named by their colours.
+     */
+    enum class cga_set {
+        green_red_brown,    ///< Green, red, brown; bright: light green, light red, yellow.
+        cyan_magenta_white, ///< Cyan, magenta, light gray; bright: light cyan, light magenta, white.
+        cyan_red_white      ///< Mode 5's set. Cyan, red, light gray; bright: light cyan, light red, white.
+    };
+
+    /**
+     * @brief A palette of CGA's 4-colour graphics mode: entry 0 is the background, entries 1 to
+     *        3 the colours of @p set.
+     *
+     * A new palette each call; every entry is opaque.
+     *
+     * @param set Which three colours.
+     * @param bright The set's bright colours: the CGA's intensity bit.
+     * @param background The background, an index into @ref ega_palette's 16 colours.
+     * @throws std::runtime_error when @p background is 16 or more, or if SDL cannot make the
+     *         palette.
+     */
+    [[nodiscard]] NEUTRINO_EXPORT palette cga_palette(cga_set set, bool bright = false, std::uint8_t background = 0);
+
+    /**
+     * @brief The 256 colours the VGA BIOS sets for mode 13h.
+     *
+     * Entries 0 to 15 are @ref ega_palette's colours, 16 to 31 a gray ramp from black to white,
+     * 32 to 247 nine runs of 24 hues (high, medium and low intensity, each at high, medium and
+     * low saturation, going round from blue through red, yellow, green and cyan), and 248 to 255
+     * black. A new palette each call; every entry is opaque.
+     *
+     * @throws std::runtime_error if SDL cannot make the palette.
+     */
+    [[nodiscard]] NEUTRINO_EXPORT palette vga_palette();
 }

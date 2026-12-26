@@ -306,6 +306,7 @@ neutrino_subsystem(video_image DIR video/image
         image_loader.hh
         image_slicer.hh
         palette.hh
+        palette_builder.hh
     PRIVATE
         bitmask.cc
         exact_copy.cc
@@ -316,6 +317,7 @@ neutrino_subsystem(video_image DIR video/image
         image_loader.cc
         image_slicer.cc
         palette.cc
+        palette_builder.cc
 )
 
 neutrino_subsystem(video_atlas DIR video/atlas

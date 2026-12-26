@@ -16,4 +16,5 @@
 #include <neutrino/video/image/image_loader.hh>
 #include <neutrino/video/image/image_slicer.hh>
 #include <neutrino/video/image/palette.hh>
+#include <neutrino/video/image/palette_builder.hh>
 #include <neutrino/video/image/bitmask.hh>
