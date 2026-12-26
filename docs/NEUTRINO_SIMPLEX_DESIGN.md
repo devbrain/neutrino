@@ -4,11 +4,11 @@ Design proposal for small interactive programs inspired by olcPixelGameEngine.
 
 **Status:** the runtime facade is implemented as `neutrino::simplex::application`,
 with `SIMPLEX_MAIN` as its entry point. Sections 2 and 3.5 describe that runtime
-and its input contract. Programs draw with the engine's free drawing functions and
-the facade's built-in font (section 3.4, decided 2026-12-25). The CPU canvas and
-the example programs remain proposed work; the current canvas is a persistent
-render-target texture. The CPU canvas's decisions and the state of its work are in
-section 3.1.
+and its input contract. Simplex is for rapid prototyping and is meant to be dead simple, like
+BGI or the old DOS VGA libraries: a program draws on one screen of CPU pixels with the
+application's own calls, 256 colours with the VGA palette unless it asks for true colour
+(sections 3.1 and 3.4, decided 2026-12-26). The example programs other than the starfield
+remain proposed work.
 This document called the facade Playground until 2026-12-20, when the user named it
 Simplex. "SDL++ Simplex" below is the older SDL++ module of that name, now retired
 (section 5.3).
@@ -21,9 +21,9 @@ pixel art, cellular automata, raycasting, procedural graphics, and educational
 visualizations. A first program should need one source file and no external assets.
 
 The useful lessons from the inspected olcPixelGameEngine checkout are its small
-lifecycle, persistent CPU pixel canvas, accessible input, embedded font, and images
-drawn over the canvas. Simplex implements that composition with Neutrino's
-existing sprite subsystem.
+lifecycle, persistent CPU pixel screen, accessible input, embedded font, and images
+drawn on the screen. Simplex keeps that model and adds a 256-colour screen with a live
+palette, as the DOS VGA libraries had.
 It does not promise OLC source compatibility or identical rasterization.
 
 Simplex is also the successor to SDL++'s Simplex module, whose name it took. Migrate its distinct
@@ -35,13 +35,13 @@ The first version includes:
 
 - One window with a fixed logical resolution, uniform integer scaling, and resize support.
 - One `on_create()` callback, one `on_update(dt, input)` per frame with the frame's elapsed time (as olcPixelGameEngine's `OnUserUpdate`), and one shutdown hook.
-- A persistent CPU canvas, clipped primitives, CPU image blits, and embedded text.
-- Existing Neutrino sprites and text overlays with explicit composition order.
+- A persistent CPU screen, 256 colours or true colour, clipped primitives, CPU image blits,
+  and embedded text.
 - Keyboard and mouse polling in logical canvas coordinates.
 - Image loading through the existing Neutrino image loader.
 
 Mesh effects, motion sequencing, and the optional WGT asset loader follow the
-initial canvas work as part of the SDL++ Simplex migration. Audio conveniences,
+initial screen work as part of the SDL++ Simplex migration. Audio conveniences,
 fixed-step callbacks, render targets, layers, and richer text can follow concrete
 examples. These additions should not delay the four small programs in section 6;
 finishing those programs alone does not complete SDL++ Simplex's retirement.
@@ -81,8 +81,7 @@ does not remove that dependency.
 
 The fire example proves that a CPU buffer plus texture upload already has a local
 precedent. It is implemented inside the demo, however, rather than exposed as a
-reusable persistent canvas. Generalizing that path, adding the embedded text API,
-and integrating sprite batching and ownership remain Simplex work. Review the demo's
+reusable persistent canvas. Simplex's screen generalizes that path (section 3.1). Review the demo's
 failure paths before reuse: texture creation can return early while subsequent
 updates still assume an initialized CPU buffer. It also selects linear sampling,
 which must change to nearest-neighbor for the proposed pixel-art presentation.
@@ -184,12 +183,13 @@ settings come through setters, which
 The adapter is made from them at startup, and `SIMPLEX_MAIN` drives startup and shutdown.
 
 Like every Neutrino application, the adapter runs a scene: its `create_initial_scene()`
-installs one built-in `simplex_scene`, whose `render` draws the canvas. The user's
+installs one built-in `simplex_scene`, whose `render` draws the screen. The user's
 `on_update` runs once per frame from the engine's frame hook, an engine-internal call
 (`detail::application_internals`) that the adapter installs: the scene's `fixed_update`
-does nothing. The adapter keeps the canvas and the user lifecycle (`on_create` in
-`ready()`, `on_update` in `run_update()`, `on_destroy` in `teardown()`); both
-`on_create` and `on_update` run with the scene's painter state current (R48).
+does nothing. The adapter keeps the screen and the user lifecycle (`on_create` in
+`ready()`, `on_update` in `run_update()`, `on_destroy` in `teardown()`). The user's
+callbacks run with no scene current and the engine's drawing refused (section 3.1); an
+engine render inside one, such as `screenshot()`, makes its own scene current.
 
 ```mermaid
 classDiagram
@@ -204,7 +204,11 @@ classDiagram
         +set_canvas_size(width, height)
         +set_title(title)
         +set_scale(scale)
+        +set_palette(pal)
+        +set_true_color(on)
         +arguments()
+        +draw_point(x, y, c)
+        +draw_text(x, y, text, c)
         +on_create() bool
         +on_update(dt, input) bool
         +on_destroy() void
@@ -247,10 +251,10 @@ the adapter's `rethrow_failure()` and reports a recorded failure as `SDL_APP_FAI
 
 Events and resizes reach the simplex scene through the default hooks and are
 ignored there: input comes from the frame snapshot, and SDL presentation scales
-its fixed canvas.
+its fixed screen. A render device reset loses no pixels: the screen is uploaded again.
 
-The adapter does not resample input. The engine captures it before the adapter
-binds its canvas, so pointer mapping uses the window's presentation settings.
+The adapter does not resample input: pointer mapping uses the window's presentation
+settings.
 Cleanup runs in `teardown()` while engine services are alive.
 
 ### 2.2 Configuration and lifecycle
@@ -264,8 +268,9 @@ void set_title(std::string title);                 // default: empty
 void set_scale(float scale);                       // default: 1
 void set_fullscreen(bool fullscreen);              // default: windowed
 void set_vsync(bool vsync);                        // default: on
+void set_palette(const palette& pal);              // default: the VGA palette
+void set_true_color(bool on = true);               // default: 256 colours
 neutrino::dim canvas_size() const noexcept;        // {0, 0} until set
-neutrino::font_id builtin_font() const;            // from on_create() until on_destroy() returns
 const std::vector<std::string>& arguments() const noexcept;
 virtual bool on_create(); // default: true
 virtual bool on_update(float dt, const neutrino::input_snapshot& input) = 0;
@@ -302,15 +307,15 @@ while SDL is still available. There is no separate `construct()` / `start()` API
 
 | Engine hook | Adapter responsibility |
 | --- | --- |
-| `ready()` | Allocate and initialize the persistent canvas, then enter `on_create()`. Planned CPU drawing and font resources join this stage. |
-| `create_initial_scene()` | Install the `simplex_scene`, which draws the canvas in its `render`. |
-| frame hook | Once per frame, after the global actions and before the scene stack's fixed steps, while the simplex scene is on the stack: bind the canvas, make the scene's painter state current, forward the frame's `dt` and snapshot to `on_update(dt, input)`, restore the previous target, and stop if the callback returns false. Planned sprite batching also begins here. |
-| scene `render` | Draw the canvas; the planned CPU path uploads dirty pixels first and flushes the sprite batch afterward. A failure is recorded for `rethrow_failure()`, like an `on_update` failure. |
-| `teardown()` | Stop callbacks, invoke the user's shutdown hook when applicable, and release owned device resources while services are alive. Discard any future queued draws before releasing their owners. |
+| `ready()` | Make the screen (its pixels, palette and texture), then enter `on_create()`. |
+| `create_initial_scene()` | Install the `simplex_scene`, which draws the screen in its `render`. |
+| frame hook | Once per frame, after the global actions and before the scene stack's fixed steps, while the simplex scene is on the stack: forward the frame's `dt` and snapshot to `on_update(dt, input)` with the engine's drawing refused, and stop if the callback returns false. |
+| scene `render` | Upload the screen if it changed, then draw it. A failure is recorded for `rethrow_failure()`, like an `on_update` failure. |
+| `teardown()` | Stop callbacks, invoke the user's shutdown hook when applicable, and release the screen while services are alive. |
 
 Returning false from `on_create()` means initialization failed and produces
 `SDL_APP_FAILURE`. Returning false from `on_update()` requests a normal exit;
-do not promise presentation of that frame's canvas changes. Closing the window
+do not promise presentation of that frame's screen changes. Closing the window
 is also a normal exit, unless `on_close_requested()` returns false: it is asked when
 the window's close button or the system (SIGINT, SIGTERM) asks the program to quit,
 between `on_create()` and the end, as olcPixelGameEngine's `OnUserDestroy` is, and false
@@ -327,8 +332,8 @@ failed before entering `on_create()`. Internal cleanup must run in both cases.
 Uncaught creation or frame-callback failures reach the entry point and become
 `SDL_APP_FAILURE`. The adapter catches them itself, stops the application and
 records the exception; the entry point rethrows it after the iteration, or after the
-event for `on_close_requested()`, and reports it. A push of painter state that `on_create` or `on_update` leaves behind fails the
-same way. Exceptions from `on_destroy()` are logged and
+event for `on_close_requested()`, and reports it. A call of the engine's drawing from a
+callback fails the same way. Exceptions from `on_destroy()` are logged and
 contained so resource cleanup completes; cleanup is never retried. User virtual
 callbacks are not invoked from the facade's destructor.
 
@@ -350,113 +355,89 @@ integrates with `dt` is unaffected; code that relied on a constant `dt` must not
 The frame sequence is:
 
 1. The engine captures one immutable input snapshot and fires the global actions, which
-   take their presses out of it. The planned overlay path starts an empty frame batch here.
-2. The frame hook runs `on_update(dt, input)` into the canvas, as the simplex scene:
-   CPU drawing changes persistent pixels; sprite and overlay text calls add entries
-   to the batch. The scene stack's fixed steps follow; the simplex scene's do nothing.
+   take their presses out of it.
+2. The frame hook runs `on_update(dt, input)`: its drawing changes the screen's persistent
+   pixels. The scene stack's fixed steps follow; the simplex scene's do nothing.
 3. Let [`application::on_render()`](../src/neutrino/application.cc) clear the backbuffer.
-4. In the simplex scene's `render()`, update the canvas presentation texture and
-   draw it. The default path uploads the dirty CPU canvas once; optional Scaler
-   filtering uses the cached presentation stage in section 3.1.1.
-5. Flush the frame batch within the same hook; its entries draw in call order.
-   The engine then presents the frame and clears transient input state.
+4. In the simplex scene's `render()`, upload the screen if it changed, and draw it; optional
+   Scaler filtering uses the cached presentation stage in section 3.1.1. The engine then
+   presents the frame and clears transient input state.
 
-In the planned CPU path, do not submit immediate hardware drawing from `on_update()`: the engine clears it
-before the render hook. Draw into the persistent canvas or queue existing sprite
-visuals for rendering there.
+## 3. The screen, pictures, and input
 
-## 3. Canvas, resources, and input
+### 3.1 The screen
 
-### 3.1 Persistent CPU pixels and sprite overlays
+**Decided with the user 2026-12-26** (Trello P3.15, items 2 to 4). The user's aim: "the
+reason for the simplex existence is rapid prototyping. It should be dead simple, like BGI or
+old DOS VGA libs." This replaces the decisions of 2026-12-25 and the morning of 2026-12-26
+that made the CPU canvas an engine type the program creates and draws itself, a template by
+kind (`canvas<image_kind>`), with index tables on indexed canvases.
 
-**Decided with the user 2026-12-25 and 2026-12-26** (Trello P3.15, items 2 to 4). Where the
-proposal below differs, these win.
+- **One screen, no canvas object.** A simplex program draws on the screen, the size
+  `set_canvas_size()` gives, with the application's member calls (section 3.4). Simplex shows
+  the screen every frame by itself. Its pixels persist between frames until the program changes
+  them; `clear()` is explicit.
+- **The screen is CPU pixels.** It is drawn by lib_sdlpp's `surface_renderer`, which is fast
+  for the common formats (a writer for each format, one lock for each call, integer blending,
+  row fills). Each frame simplex uploads it if it changed and draws it over the window at
+  integer scale, nearest sampled. Pixels can be read back (`get_pixel`, `get_index`).
+- **256 colours with the VGA palette by default,** as mode 13h: the screen holds palette
+  entries, and the palette is the standard VGA one "like in old good days" unless
+  `set_palette()` sets another before startup. `set_true_color()` before startup makes an RGBA
+  screen instead.
+- **A colour is a `color` or a number 0–255,** an entry of the palette. On a 256-colour
+  screen a number is written as it is and a `color` as the nearest palette entry; on a true
+  colour screen a number draws the palette's colour, so a program runs the same on both, as
+  BGI's `setcolor(4)` is red.
+- **The palette changes at runtime** (`set_palette_color`, `cycle_palette`, `fade_palette`).
+  On a 256-colour screen the screen's texture shares the palette, so a change recolours the
+  screen without uploading its pixels (`render_model.md` §6.2, lib_sdlpp `f70391e`). A fade is
+  shown, not stored: the palette as set stays what colours are matched against, what
+  `get_palette_color` and `get_pixel` give, and what numbers mean on a true colour screen.
+- **The pixel modes are olc's, as plain calls:** `set_blend_mode` (olc's `NORMAL` / `ALPHA`),
+  `set_alpha_test` (`MASK`), `set_draw_alpha` (`SetPixelBlend`) and `set_draw_function`
+  (`CUSTOM`). Index tables, a palette-entry type and state scopes were judged too much for
+  simplex ("overcomplicated") and stay in lib_sdlpp.
+- **The engine's GPU drawing is refused in a simplex program.** Inside the program's class the
+  members hide the engine's drawing functions of the same names; a qualified call
+  (`neutrino::draw_line`, `draw_texture`, `draw_text`) fails, saying to use the members.
+- **The pixel modes** apply to the shapes, the text and the pictures drawn in a colour. A
+  palette entry on a 256-colour screen is written as it is; `clear()` fills as it is.
+- **Pictures** are drawn as olcPixelGameEngine's `DrawSprite` (2026-12-26, the user), through
+  lib_sdlpp's `blend_surface`: each pixel in its colour under the pixel modes, so a picture's
+  alpha shows under the alpha test (olc's MASK) or blend (olc's ALPHA), and under the default
+  mode a translucent pixel is written as it is. Its colour key is left out. On 256 colours an
+  indexed picture whose palette begins the screen's, as it was at startup or as it is now
+  (2026-12-26, the user), keeps its entries through lib_sdlpp's `blend_surface_indices` (only
+  the alpha test and the draw function apply to them, the function given the alpha as
+  `set_draw_alpha()` scales it), so palette-cycling art keeps cycling
+  when it is drawn after a cycle or a `set_palette_color()`; other pictures take the nearest
+  entry. SDL's own blit is not used: SDL 3.4.22 writes raw RGB332 codes for blended
+  direct-colour blits onto INDEX8 (fixed on SDL main, db8e80f6).
+- **Geometry:** coordinates are whole pixels (`int`, `point`, `rect`), and a rectangle spans its
+  two corners as the engine's `draw_rect` does; a shape's fill covers its outline; drawing
+  outside the screen is clipped, and a read outside gives transparent black (`get_pixel`) or
+  entry 0 (`get_index`). Coordinates far outside any realistic screen only have to draw without
+  hanging or crashing.
+- **The engine canvas type** (a CPU picture games could create and draw) is postponed until a
+  game needs it.
 
-- **The canvas is an engine type**, shaped like `texture` (move-only, static `create`), and
-  games can use it too; simplex uses it. It is a picture the program draws onto the screen
-  itself, in call order. There is no automatic composition (R47 stands).
-- **A kind, not one format:** `canvas<image_kind>`, indexed or RGBA, as `image_builder<K>` is.
-  Index calls do not compile on an RGBA canvas. This replaces "a fixed RGBA format" below.
-  16-colour art is indexed, with a 16-entry palette and a byte for each pixel. An indexed
-  canvas reaches the screen as an INDEX8 texture with a live palette on the GPU
-  (`render_model.md` §6.2).
-- **The drawing comes from lib_sdlpp's `surface_renderer`**, not from a rasterizer of
-  neutrino's own, and it must be fast for the common formats: a writer for each format, one
-  lock for each call, integer blending, row fills, benchmarks before and after. The canvas
-  also gives direct row access for tight loops. A single `draw_point` call costs about 34 ns,
-  and that stays: there is no separate single-pixel path.
-- **Pixel modes are state on the canvas**, as olc's `SetPixelMode` / `SetPixelBlend` are.
-  They live in `surface_renderer`, beside its blend mode:
-  - `set_alpha_test(bool)` skips source pixels whose alpha is below 255, with every blend
-    mode;
-  - `set_draw_alpha_mod(uint8_t)` scales the alpha drawn. The existing `set_alpha_mod` is the
-    surface's own modulation, for when the surface is blitted;
-  - `set_draw_function` makes each pixel's colour from (x, y, source colour, destination
-    colour), in place of blending; an empty function turns it off;
-  - on indexed surfaces, `set_draw_index(uint8_t)` writes an exact index, and one 256×256
-    `index_table[source][destination]` gives the index written. Its makers work from the
-    palette: translucency, shading what lies underneath, recolouring.
-- **Colours on indexed surfaces:** a blended colour is stored as the nearest palette colour.
-- **Geometry:** float coordinates round to nearest; a shape's fill covers its outline; the dots
-  of a thick dotted line are round. Coordinates far outside any realistic canvas only have to
-  draw without hanging or crashing.
-
-**The plan and its state** (lib_sdlpp first, each step a commit of its own):
+**The work and its state** (lib_sdlpp first, each step a commit of its own):
 
 1. Defect fixes in `surface_renderer` and in euler's circle and ellipse rasterizers. Done and
    pushed.
 2. The performance core. Done and pushed.
 3. Every shape blends, and writes each pixel once. Done and pushed (lib_sdlpp `e05a17c`).
 4. The pixel modes. Done and pushed 2026-12-26 (lib_sdlpp `55dd579`).
-5. The neutrino canvas, sampling and blits (with an sdlpp flip wrapper), simplex on it, the
-   docs, and the four programs of section 6. Its API is still to be proposed. An indexed
-   canvas needs the texture palette work first (`render_model.md` §6.2).
-
-The default draw target is a CPU surface initialized to opaque black. Pixels
-persist between frames until changed; `clear()` is an explicit operation. Drawing
-marks the canvas dirty. The first implementation may conservatively mark an entire
-canvas dirty after a valid write; dirty rectangles can follow profiling.
-
-Start with a fixed RGBA format and respect row pitch. In the default presentation
-path, upload at most once per rendered frame when the canvas is dirty; a clean
-frame still draws the existing canvas texture.
-Use nearest-neighbor sampling by default. Optional Scaler filtering is specified
-in section 3.1.1. Reuse SDL++'s `surface_renderer` for
-CPU primitives where its clipping and blending satisfy the contract, and SDL++'s
-streaming texture update/lock facilities for presentation. Measure before adding
-new rasterizers or optimizing individual dirty regions.
-
-Composition has two explicit stages:
-
-| Operation | Storage and lifetime | Ordering |
-| --- | --- | --- |
-| `clear`, `draw`, primitives, `draw_image`, `draw_string` | Persistent CPU canvas | Applied immediately, in call order. |
-| Facade `draw_sprite`, `draw_overlay_string` | The facade's frame batch | Drawn after the complete canvas, in call order. |
-
-A CPU `draw_string()` called after queuing a sprite still appears underneath that
-sprite. Queue `draw_overlay_string()` last for a HUD that must appear on top.
-Batch entries do not persist and must be submitted again each frame. Enqueue them
-only during `on_update()`; canvas initialization and resource creation are also
-allowed in `on_create()`. `clear()` changes CPU pixels; it does not remove queued
-sprites. Both composition stages run inside the simplex scene's single `render()`.
-
-CPU primitives, image blits, and glyphs use straight-alpha source-over blending.
-`clear()` and direct pixel replacement store the supplied RGBA values. CPU images
-use `sdlpp::surface`; convenience pixel access must define out-of-bounds reads as
-transparent black and ignore out-of-bounds writes. Drawing is clipped. Nonpositive
-rectangle sizes and negative radii draw nothing. Clip before iteration and avoid
-signed overflow for extreme coordinates. The canvas texture is alpha-composited
-onto the engine's black backbuffer; sprite overlays use the shared sprite
-renderer's alpha-blending path. Document these choices as Simplex behavior,
-rather than assuming they match OLC's selectable pixel modes.
+5. Palette textures in lib_sdlpp. Done and pushed 2026-12-26 (lib_sdlpp `f70391e`, `20c4c3b`).
+6. The screen and the member calls in simplex, the GPU drawing refused, the starfield on them.
+7. The other programs of section 6, and sampling and blits with flips.
 
 #### 3.1.1 Optional Scaler presentation stage
 
 Filtering changes presentation while preserving the logical canvas dimensions,
-simulation coordinates, and mouse mapping. The initial integration filters the
-CPU canvas and then draws the queued GPU sprites and HUD. CPU-rendered text is
-part of the filtered canvas; GPU text remains outside the filter. Filtering the
-fully composed scene would require a separate render-target design and is deferred.
+simulation coordinates, and mouse mapping. It filters the screen, text included, before it is
+drawn over the window.
 
 For the first CPU integration, composite canvas pixels over the same black
 background used by normal presentation into an opaque scratch surface before
@@ -476,15 +457,13 @@ The presentation path should:
    a new image every frame.
 3. Recompute when the canvas revision, filter parameters, selected backend, or
    intermediate output dimensions change. A window resize only requires rescaling
-   if it changes those dimensions. GPU-overlay movement alone must not dirty the
-   CPU canvas or rerun its filter.
+   if it changes those dimensions.
 4. Upload the CPU-filtered result once after recomputation and reuse its texture
    on unchanged frames. The default path needs only the original canvas upload;
    the CPU-filtered path needs only the filtered result upload. A future GPU path
    uploads changed source pixels and generates the result on the GPU.
-5. Flush the sprite batch after drawing the canvas and before presenting the
-   frame. Release scratch textures and GPU filter resources while the
-   renderer/context is still valid.
+5. Release scratch textures and GPU filter resources while the renderer/context is still
+   valid.
 
 Expose the requested and active algorithm/backend/factor in the comparison demo.
 Unsupported requests must yield a clear diagnostic. Use a CPU implementation of
@@ -492,54 +471,18 @@ the same filter when available and fallback is allowed; switching to another
 filter or ordinary nearest presentation must be an explicit, reported fallback.
 Default Simplex startup must not require an OpenGL renderer or any filter.
 
-### 3.2 Reuse Neutrino sprites and ownership
+### 3.2 Pictures
 
-Simplex is a convenience layer over Neutrino's sprite subsystem. Use its
-existing assets, identifiers, registries, animation clocks, and resource owners.
-
-| Responsibility | Existing component |
-| --- | --- |
-| Editable CPU image | `sdlpp::surface`, loaded through [`load_image()`](../include/neutrino/video/image/image_loader.hh) or generated in memory; [`image_atlas`](../include/neutrino/video/atlas/image_atlas.hh) adds frame metadata when needed. |
-| Define a single image, sheet, or animation | [`build_atlas`](../include/neutrino/video/atlas/image_atlas.hh) from one `image`, generated ones included, or from an `image_bank` (a sheet cut by `slice_grid` / `slice_image`); [`sprite_builder`](../include/neutrino/video/sprite/sprite.hh) for an animation. |
-| Upload and resolve pictures | [`atlas::create`](../include/neutrino/video/atlas/atlas.hh), which keeps the pictures under the atlas's id; `address(i)` or `find_by_id` names one. |
-| Refer to what should be drawn | an `atlas_address` for a picture; a `sprite_id` at a frame index, or a `sprite_instance` playing it. |
-| Apply scale, flips, rotation, tint, and crop | [`quad_params`](../include/neutrino/video/painter/draw_picture.hh), taken by `draw_picture()` and [`draw_sprite()`](../include/neutrino/video/sprite/draw_sprite.hh). |
-| Own uploaded resources | `atlas` and `sprite` objects, which free their pictures when they go. |
-
-A generated image is an atlas of one picture, and a still is a sprite of one frame.
-Facade helpers should hide repetitive setup while returning existing Neutrino
-types. CPU surfaces remain independently editable; changing one does not change
-an already-uploaded sprite. Source pixels need only remain available for the
-build/upload operation, unless the caller also wants to edit or sample them later.
-
-The frame batch stores borrowed identifiers. Keep the owning `atlas` and `sprite`
-objects alive until the batch is flushed or discarded. Helpers that promise
-to retain queued assets must hold their owners explicitly. Raw-ID overloads
-retain the caller's ownership obligation.
-
-Discard the batch before releasing its owners during shutdown. The adapter
-releases its font assets, atlases, sprites, and other device resources from
-[`application::teardown()`](../include/neutrino/application.hh), while the shared
-services are still available. User-owned resources follow the existing Neutrino
-ownership rules; the facade must not imply that batching an ID transfers ownership.
-
-Extend shared components only where the examples need missing behavior:
-
-- The public atlas API currently has registration/removal but no pixel-update
-  operation. Add an explicit update there if needed, with format and dimensions
-  rules. Keep uploaded assets immutable; rebuild a changed atlas, or use a
-  separately owned mutable resource. Never silently edit an atlas whose pictures
-  other owners draw.
-- `quad_params` carries uniform scale, flips, rotation, tint, and crop. Add further
-  transforms to the shared renderer when required. The initial overlay API inherits
-  existing transform and pixel-rounding behavior.
-- Any stronger retention or stale-handle guarantees belong in the shared resource
-  facilities, with tests. Existing raw identifiers alone do not establish those
-  guarantees.
-
-Explicit resource creation and image decoding failures use the existing engine
-error conventions. Adapter failures propagate to the entry point. Expected
-clipping remains a normal drawing operation.
+A picture on the screen is an `image` (`sdlpp::surface`): loaded with
+[`load_image()`](../include/neutrino/video/image/image_loader.hh), built with an
+[`image_builder`](../include/neutrino/video/image/image_builder.hh), or cut from a sheet with
+`slice_image` / `slice_grid`. `draw_image()` puts it on the screen pixel by pixel, as
+olcPixelGameEngine's `DrawSprite` does, under the pixel modes: its colour key is left out, its
+alpha shows under the alpha test or blend, an indexed picture made for the screen's palette
+(at startup or now) keeps its entries, and others are matched to the nearest palette entry on
+a 256-colour screen (section 3.1). Atlases, sprites and textures are the GPU's, and a
+simplex program does not draw them; a prototype that grows into a full application takes them
+up then (section 7).
 
 ### 3.3 Reuse existing types
 
@@ -564,70 +507,52 @@ point does not replace the engine's distinct `world_pos`, `world_delta`, and oth
 
 ### 3.4 Drawing and text API
 
-**Decided with the user 2026-12-25:** a simplex program draws with the engine's free
-functions, as any scene does: `clear`, `draw_point` (olc's `Draw`), `draw_line`,
-`draw_rect` and `draw_rect_fill`, `draw_circle` and `draw_circle_fill`, and the new
-`draw_triangle` and `draw_triangle_fill` (painter.md, the triangles). The facade adds
-only what is its own: `canvas_size()` (olc's `ScreenWidth`/`ScreenHeight`) and
-`builtin_font()`, the CGA 8x8 font, for `draw_text`:
+**Decided with the user 2026-12-26:** the drawing calls are members of
+`simplex::application`, as olcPixelGameEngine's `Draw` is, with neutrino's names. This
+replaces the decision of 2026-12-25 that a simplex program draws with the engine's free
+functions: a member hides the free function of its name inside the program's class, which
+was the reason against members then and is what is wanted now, as `draw_line` in a simplex
+program means the screen. Like olc's, a helper outside the class needs the application to
+draw.
 
 ```cpp
-draw_text({16, 140}, "Hello, Simplex!", builtin_font());
-draw_text({16, 150}, "big", builtin_font(), text_params{.color = colors::yellow, .scale = 2});
+// Before startup, beside set_canvas_size(), set_title(), set_scale() ...
+void set_palette(const palette& pal);          // the 256 colours; the rest black past its end
+void set_true_color(bool on = true);           // an RGBA screen
+
+// The screen. c is a color, or a number 0-255: an entry of the palette.
+void clear(c = 0);
+void draw_point(int x, int y, c);
+color get_pixel(int x, int y) const;           // transparent black outside the screen
+std::uint8_t get_index(int x, int y) const;    // a 256-colour screen; 0 outside it
+void draw_line(int x1, int y1, int x2, int y2, c);
+void draw_rect(int x1, int y1, int x2, int y2, c);       // corners, as the painter's
+void draw_rect_fill(int x1, int y1, int x2, int y2, c);
+void draw_circle(int x, int y, int radius, c);
+void draw_circle_fill(int x, int y, int radius, c);
+void draw_triangle(int x1, int y1, int x2, int y2, int x3, int y3, c);
+void draw_triangle_fill(int x1, int y1, int x2, int y2, int x3, int y3, c);
+void draw_text(int x, int y, std::string_view text, c, int scale = 1);   // the CGA 8x8 font
+void draw_image(int x, int y, const image& img);
+
+// The palette at runtime
+void set_palette_color(int index, const color& c);
+color get_palette_color(int index) const;
+void cycle_palette(int first, int last, int steps = 1);
+void fade_palette(const color& to, std::uint8_t amount);  // 0: the palette as set; 255: all to
+
+// olc's pixel modes
+void set_blend_mode(blend_mode mode);          // NORMAL (none, the default) / ALPHA (blend)
+void set_alpha_test(bool on);                  // MASK
+void set_draw_alpha(std::uint8_t alpha);       // SetPixelBlend
+void set_draw_function(draw_function f);       // CUSTOM: (x, y, drawn, under) -> colour
 ```
 
-*Why free functions:* a facade member hides every free function of its name inside the
-program's class (a `clear(color)` member hides `neutrino::clear()`), and the free ones
-already exist. *Why `builtin_font`:* a member `font()` would hide the `neutrino::font`
-type in every program. The window's focus and the frame rate are the engine's
-`is_window_focused()` and `frame_rate()` (window.hh); a program that wants the frame rate
-in the title puts it there with `set_window_title()`.
-
-The member sketch below is superseded by that decision, kept for the CPU canvas's
-`draw_sprite` and overlay ideas, which are still open:
-
-```cpp
-int screen_width() const noexcept;
-int screen_height() const noexcept;
-void clear(simplex::color color = simplex::colors::black);
-void draw(int x, int y, simplex::color color);
-void draw_line(simplex::point from, simplex::point to, simplex::color color);
-void draw_rect(simplex::rect bounds, simplex::color color);
-void fill_rect(simplex::rect bounds, simplex::color color);
-void draw_circle(simplex::point center, int radius, simplex::color color);
-void fill_circle(simplex::point center, int radius, simplex::color color);
-void draw_triangle(simplex::point a, simplex::point b, simplex::point c, simplex::color color);
-void fill_triangle(simplex::point a, simplex::point b, simplex::point c, simplex::color color);
-void draw_image(simplex::point pos, const sdlpp::surface& image);
-void draw_string(simplex::point pos, std::string_view text,
-                 simplex::color color = simplex::colors::white, int scale = 1);
-
-// Queue existing Neutrino sprites for this frame; owners must survive the flush.
-void draw_sprite(simplex::pointf pos, neutrino::sprite_id sprite, std::size_t frame,
-                 const neutrino::quad_params& params = {});
-void draw_sprite(simplex::pointf pos, const neutrino::sprite_instance& instance,
-                 const neutrino::quad_params& params = {});
-void draw_overlay_string(simplex::point pos, std::string_view text,
-                         simplex::color color = simplex::colors::white, int scale = 1);
-```
-
-The facade's `draw_sprite()` overloads enqueue into its frame batch; the existing
-free `neutrino::draw_sprite()` functions submit immediately to the active renderer.
-Use the free functions within a render pass. CPU `draw_image()` blits pixels into
-the persistent canvas and does not register a sprite.
-
-Use existing sprite-transform validation and require positive text scales.
-Pictures come from atlases, and animation from sprites and their instances.
-Mesh effects and additional transforms extend the shared video layer as
-described in section 1.2. The proposed overlay text color parameter is `quad_params`'
-tint.
-
-Both text paths use `onyx_font::bios_font_8x8()`. The CPU path blits glyph masks;
-the overlay path builds a normal sprite sheet for the glyph atlas once and queues
-its visuals into the same sprite batch. Expand text into glyph entries before the
-call returns, so a temporary `string_view` is never retained. Support ASCII and
-newlines first, replacing unsupported bytes with `?`; CP437 and UTF-8 decoding
-need an explicit later API. No font file is required.
+Each shape also takes `point` and `rect` forms, as the painter's do. There is no draw colour
+state: each call takes its colour. The drawing calls serve from `on_create()` on, until
+`on_destroy()` returns. On a 256-colour screen a number is written exactly, whatever the pixel
+modes; the modes apply to colours. `draw_text` decodes UTF-8, shows a code point the CGA font
+does not have as `?`, and starts a new line at `\n`.
 
 ### 3.5 Input and logical coordinates
 
@@ -653,9 +578,8 @@ completion, after drawing, so press/release and wheel events remain visible for
 the whole frame.
 
 The engine maps the live window pointer through
-[`to_render_coords()`](../src/neutrino/video/device.cc) before the adapter binds
-the canvas. Use `input.pointer().render` directly, then floor when integer pixel
-indices are needed. Mapping does not clamp. To determine whether the mouse is
+[`to_render_coords()`](../src/neutrino/video/device.cc). Use `input.pointer().render`
+directly, then floor when integer pixel indices are needed. Mapping does not clamp. To determine whether the mouse is
 inside the canvas, require `pointer().on_screen` and logical coordinates within
 `[0, width)` and `[0, height)`. Window presence alone includes letterbox bars.
 Coordinates may be negative or exceed the canvas dimensions; examples must check
@@ -667,27 +591,22 @@ allow the canvas to fit at 1x rather than assume an integer scale always exists.
 
 ## 4. Smallest useful program
 
-This uses the implemented lifecycle, input and drawing (section 3.4). The full starfield
-is specified in section 6.1.
+The full starfield is specified in section 6.1.
 
 ```cpp
 #include <neutrino/simplex/entry_point.hh>
-#include <neutrino/video/painter/layer_ops.hh>
-#include <neutrino/video/painter/primitives.hh>
-#include <neutrino/video/text/draw_text.hh>
 
-class Hello final : public neutrino::simplex::application {
+class hello final : public neutrino::simplex::application {
 public:
     bool on_update(float, const neutrino::input_snapshot& input) override {
-        using namespace neutrino;
-        clear(colors::black);
-        draw_circle_fill(160, 100, 20, colors::cyan);
-        draw_text({16, 140}, "Hello, Simplex!", builtin_font());
-        return !input.key(key::escape).pressed;
+        clear(1);                                  // VGA entry 1: blue
+        draw_circle_fill(160, 100, 20, 14);        // yellow
+        draw_text(16, 140, "Hello, Simplex!", 15); // white
+        return !input.key(neutrino::key::escape).pressed;
     }
 };
 
-SIMPLEX_MAIN(Hello, 320, 240, "Hello, Simplex!", 3.0f)
+SIMPLEX_MAIN(hello, 320, 200, "Hello, Simplex!", 3.0f)
 ```
 
 ## 5. Implementation and retirement sequence
@@ -705,10 +624,8 @@ src/neutrino/simplex/
     application.cc                         # the facade
     entry_point.cc                         # SIMPLEX_MAIN's callbacks, on the engine's side
     detail/application_adapter.cc          # lifecycle and the engine application
-    detail/simplex_scene.cc                # the one scene: draws the canvas
-    canvas.cc                              # (proposed) CPU drawing and dirty upload
-    sprite_draw.cc                         # (proposed) the frame batch of sprites and overlay text
-    font_render.cc                         # (proposed) CPU glyphs and shared sprite-sheet atlas
+    detail/simplex_scene.cc                # the one scene: draws the screen
+    detail/screen.cc                       # the CPU screen: drawing, palette, upload
 tutorials/simplex/
     CMakeLists.txt
     01_stars/                              # the starfield (a first version)
@@ -721,12 +638,10 @@ tutorials/simplex/
    record each destination from section 1.1. Start the canvas upload work from the
    fire demo's approach, with explicit error handling and no SDL++ Simplex linkage.
 2. Implement the adapter, startup/exit contract, logical resolution, and input.
-3. Add the persistent canvas, primitives, CPU font, and starfield.
-4. Add CPU image blits and Game of Life; verify pixel persistence and clipping.
+3. Add the screen, its member calls, the CPU font, and the starfield.
+4. Add Game of Life; verify pixel persistence and clipping.
 5. Add the raycaster and measure the per-pixel path before optimizing it.
-6. Integrate existing atlases, sprites and instances, and
-   screen-space batching; add overlay text and the sprite/HUD program. Put any
-   needed pixel-update or tint support in the shared sprite subsystem.
+6. Add the pictures and palette program.
 
 Compile the implementation into the existing `neutrino::neutrino` target. Add the
 four executables under the existing `NEUTRINO_NEUTRINO_BUILD_EXAMPLES` option,
@@ -742,8 +657,8 @@ targets: selected implementation code and tests moved to their Neutrino owners, 
 existing Neutrino facilities cover the overlapping capabilities (section 5.3).
 
 Implementation checks should target behavior: pixel persistence and alpha blending,
-clipping, a single callback per frame, CPU/GPU ordering, input edges, upload counts,
-queued-resource lifetime, and failure cleanup. Exercise normal close, callback
+clipping, a single callback per frame, input edges, upload counts, palette changes without
+uploads, the refusal of GPU drawing, and failure cleanup. Exercise normal close, callback
 return-false paths, exceptions during creation/rendering, and failure before
 `on_create()`. Use a software renderer or dummy video setup for deterministic
 checks where supported, plus interactive checks for resizing and HiDPI.
@@ -927,7 +842,7 @@ optimization, without assuming that an API labeled hardware-accelerated is faste
    away from zero, and derive the projected wall height. Clip the visible span
    before rasterization while retaining the original projection for texture lookup.
 4. Sample the CPU wall image along the span, darken one wall orientation, and
-   fill ceiling and floor with simple colors. Start with `draw()` for pixels; add
+   fill ceiling and floor with simple colors. Start with `draw_point()` for pixels; add
    bulk access only if measurement justifies it and its dirty tracking is defined.
 5. Use WASD for movement and arrows for turning. Clamp elapsed simulation time
    and split displacement into sufficiently small collision steps so a stall cannot
@@ -942,72 +857,28 @@ valid near a wall, collision prevents leaving the map, and resizing changes only
 presentation. Confirm at most one canvas upload per frame. Report measurements
 on the tested machine without imposing an unsupported universal FPS target.
 
-### 6.4 Sprite and HUD: CPU/GPU ordering and resource lifetime
+### 6.4 Pictures and palette effects: what a 256-colour screen does well
 
-**Rationale.** This validates the composition of persistent pixels with Neutrino's
-existing sprite rendering. It exercises generated assets, atlas and sprite lifetime,
-alpha blending, batching, and text without introducing another resource system.
+**Rationale.** This shows pictures with transparency on the screen, and the palette tricks of
+256-colour games: colour cycling and fades, which recolour the screen without redrawing it.
 
 **Implementation direction:**
 
-1. Use a 320x240 canvas at 3x scale. Generate a small RGBA image with transparent
-   corners and a partially transparent border. In `on_create()`, build an atlas of
-   it with `build_atlas()` and upload it with `atlas::create`. Keep the CPU image
-   for editing and the `atlas` for drawing; the atlas copies the pixels onto its own
-   page, so later pixel edits cannot change it.
-2. Draw a CPU background and one image copy with `draw_image()`. Queue the
-   picture twice into the frame batch, overlapping, using
-   adjustable positions and uniform scale; the overlap makes call order
-   visible. Rotation and flips can use `quad_params`.
-3. Draw one CPU label even after queuing a sprite to demonstrate that it still
-   belongs to the canvas stage. Queue `draw_overlay_string()` last for the HUD.
-   Pass a locally formatted string to verify that glyph submission never borrows
-   expired text storage.
-4. E edits the CPU image and redraws its canvas copy; U builds a new atlas
-   from the edited pixels and refreshes the stored addresses.
-   Before U, the uploaded picture must remain unchanged. Keep the old atlas alive
-   through any pending draws that reference it. A later variant may exercise the
-   shared mutable-atlas update API after it exists. Arrow keys move the sprite;
-   plus/minus changes its scale within positive limits. Show a cursor marker only
-   while the snapshot reports the pointer over the window and inside the canvas.
-5. Let a toggle omit one sprite's batch entry: it must vanish immediately while
-   the CPU background remains. Keep owners alive through submission and flush;
-   discard pending entries before releasing resources on shutdown. Use the
-   lifetime rules described in section 3.2.
-6. Keep generated assets as the default. Optionally accept an image path through
-   the existing image loaders. An invalid path should produce a readable
-   error and clean shutdown, without making assets necessary to run.
+1. Use a 320x200 screen at 3x scale, 256 colours. Generate a small picture with an
+   `indexed_image_builder` sharing the VGA palette, index 0 its colour key, and a backdrop
+   with a band of water in entries the program cycles.
+2. Draw the backdrop once in `on_create()`; each frame draw the picture with `draw_image()`
+   where the arrow keys move it, after restoring the backdrop under its last place.
+3. Cycle the water's entries with `cycle_palette()` at a fixed rate from elapsed time; F fades
+   the screen to black and back with `fade_palette()`.
+4. Show the controls and the cycling rate with `draw_text()`.
+5. Optionally accept an image path through the existing image loaders. An invalid path
+   should produce a readable error and clean shutdown, without making assets necessary to
+   run.
 
-Use SDL++ Simplex's `example_animation.cc` and its atlas/mesh tests as migration
-inputs. Animation variants use Neutrino sprites and
-[`sprite_instance`](../include/neutrino/video/sprite/sprite_instance.hh) playheads,
-which the program advances in its update. Mesh deformation uses the
-shared components from sections 1.1 and 1.2. Preserve generated default assets
-when porting demos with machine-specific WGT paths. Complete ordinary sprite
-composition first, then migrate mesh effects before retiring SDL++ Simplex.
-
-**Optional Scaler comparison mode.** After the ordinary sprite/HUD checks pass,
-add an integration mode that generates diagonal edges, a checkerboard, and small
-CPU text in the canvas. Cycle only through supported algorithm/factor combinations,
-including normal nearest presentation, and display the active backend and filter
-cost with GPU text. Keep overlays moving while the canvas is static to verify that
-filtering is cached. Edit the canvas, change filter settings, and resize the window
-to exercise invalidation. Confirm that logical mouse coordinates remain unchanged
-and unsupported combinations report a diagnostic or an explicitly enabled fallback.
-Keep the partially transparent GPU sprite in the demo to verify that filtering
-the opaque background does not alter overlay alpha. Add separate transparent
-sprite-resizing checks only after Scaler supports that contract. This mode stays
-optional and does not add an external-asset requirement.
-
-**Acceptance:** the HUD overlays both sprites; CPU labels stay below them; alpha
-edges blend correctly; editing CPU pixels changes the uploaded image only after
-an explicit rebuild/upload. Window resizing and letterbox input remain correct.
-Lifetime checks should release source pixels after building a set, replace a set
-while keeping the old one alive through pending draws, discard a frame before
-releasing its owners, and fail `on_create()` after acquiring sprite resources.
-Exercise any helper's explicit owner retention separately; a bare batch ID does
-not extend resource lifetime. No path may leave a dangling resource or touch the
-renderer after teardown.
+**Acceptance:** the picture's keyed pixels show the backdrop; the water moves while the rest
+of the screen keeps its colours; a fade changes no stored pixel (`get_index` before and after
+agree); the screen is uploaded only in frames that drew on it.
 
 ## 7. Moving a prototype into a full Neutrino application
 
@@ -1020,9 +891,9 @@ not a one-to-one translation of the frame callback into a scene callback.
 - Reuse CPU surfaces, atlases, existing sprite APIs, colors, and
   geometric types. Use explicit conversions where gameplay adopts strong
   world-space types.
-- Preserve a pixel-based effect by keeping its CPU canvas and upload path, or
-  deliberately replace it with the engine's GPU drawing/sprite APIs. CPU canvas
-  calls are not direct wrappers over [`neutrino::draw_*`](../include/neutrino/video/painter.hh).
+- Preserve a pixel-based effect by keeping a CPU picture and uploading it, or
+  deliberately replace it with the engine's GPU drawing/sprite APIs. The screen's member
+  calls are not wrappers over [`neutrino::draw_*`](../include/neutrino/video/painter.hh).
 - Keep the same Neutrino atlases, sprites and instances.
   Within one running application they use the same services. When moving to a new
   application lifetime, upload the resources again; identifiers and owners from

@@ -268,9 +268,9 @@ flowchart TD
   ```
 * Meant to work whether rendering to the window, an offscreen `render_texture`, or a `simplex::application` canvas.
 * **Status** (2026-12-21):
-  * `clear()` and `clear(const color&)` exist: `<neutrino/video/painter/layer_ops.hh>` (`clear(c)` done 2026-12-21). Both clear what the scene's draws land on now — a texture bound in `render()`, else the current layer, else the scene's picture — `clear()` to that target's clear colour (transparent; opaque white for a `mod` layer; black straight into the target), `clear(c)` to `c`: every pixel, alpha too, with no blending or layer effect (`painter.md` §2.5). Outside a scene's `render()` (simplex's `on_update`) they clear the target bound now, as draws land there. There is no default argument: `clear()` is the colourless call. Whether simplex gives olcPixelGameEngine's `Clear` a black default is P3.15's.
+  * `clear()` and `clear(const color&)` exist: `<neutrino/video/painter/layer_ops.hh>` (`clear(c)` done 2026-12-21). Both clear what the scene's draws land on now — a texture bound in `render()`, else the current layer, else the scene's picture — `clear()` to that target's clear colour (transparent; opaque white for a `mod` layer; black straight into the target), `clear(c)` to `c`: every pixel, alpha too, with no blending or layer effect (`painter.md` §2.5). Outside a scene's `render()` they clear the target bound now, as draws land there. There is no default argument: `clear()` is the colourless call. Simplex refuses the engine's drawing in its callbacks (2026-12-26): its programs draw on their screen with the application's members, whose `clear(c = 0)` fills it with palette entry 0, black in the VGA palette (`NEUTRINO_SIMPLEX_DESIGN.md` §3.1).
   * `clear_screen` is dropped: the engine owns and clears the back buffer, and painter calls draw only into a scene being rendered (`render_model.md` R48). `render_texture` is gone too (P3.4).
-  * `tutorials/simplex/01_stars/starfield.cc` clears with `clear(colors::black)`.
+  * `tutorials/simplex/01_stars/starfield.cc` clears its screen with the application's `clear()` (palette entry 0).
 
 #### 3.2 Physics Debug Rendering
 * **Location**: `<neutrino/physics/debug_draw.hh>`.

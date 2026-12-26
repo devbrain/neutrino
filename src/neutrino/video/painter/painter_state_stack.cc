@@ -38,6 +38,11 @@ namespace neutrino::detail {
 
     painter_state_stack& painter_state_stack::instance() {
         painter_state_stack* current = maybe();
+        if (current == nullptr) {
+            if (const painter_context* c = painter_context::maybe(); c != nullptr && c->no_scene_reason != nullptr) {
+                THROW_RUNTIME(c->no_scene_reason);
+            }
+        }
         ENFORCE(current != nullptr, "a painter call with no scene current: draw and set the painter "
                 "state from a scene's on_enter, update, events or render (R48)");
         return *current;

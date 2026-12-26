@@ -50,6 +50,17 @@ namespace neutrino::detail {
         }
     }
 
+    no_scene_reason_scope::no_scene_reason_scope(const char* reason)
+        : m_previous(std::exchange(painter_context::instance().no_scene_reason, reason)) {
+    }
+
+    no_scene_reason_scope::~no_scene_reason_scope() {
+        // The application may have quit inside the scope, taking its context.
+        if (painter_context* c = painter_context::maybe()) {
+            c->no_scene_reason = m_previous;
+        }
+    }
+
     painter_context& painter_context::instance() {
         return application_scoped <painter_context>::instance();
     }

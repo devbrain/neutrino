@@ -78,9 +78,9 @@ namespace neutrino {
      *
      * For an on-demand layer, the way to start again; an every-frame layer is cleared at its
      * first push anyway. A layer or a canvas whose texture could not be made has nothing to
-     * clear. Outside a scene's render(), where draws land too — simplex's on_update — it
-     * clears the target bound now, to transparent. ENFORCE: a scene is current, as for any
-     * painter call.
+     * clear. Outside a scene's render(), where draws land too, it clears the target bound
+     * now, to transparent. ENFORCE: a scene is current, as for any painter call; a simplex
+     * program clears its screen with the application's clear().
      */
     NEUTRINO_EXPORT void clear();
 
@@ -90,8 +90,8 @@ namespace neutrino {
      *
      * Just a clear: no blending, no tint, no clip, and no layer effect, so a @c mod layer
      * holds @p c too. A target texture holds it premultiplied, as it holds any colour.
-     * olcPixelGameEngine's Clear(): in simplex's on_update it clears the canvas. ENFORCE: a
-     * scene is current, as for any painter call.
+     * ENFORCE: a scene is current, as for any painter call; a simplex program clears its
+     * screen with the application's clear().
      */
     NEUTRINO_EXPORT void clear(const color& c);
 

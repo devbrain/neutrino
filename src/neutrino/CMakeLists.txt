@@ -425,6 +425,8 @@ neutrino_subsystem(simplex
         detail/application_access.hh
         detail/application_adapter.cc
         detail/application_adapter.hh
+        detail/screen.cc
+        detail/screen.hh
         detail/simplex_scene.cc
         detail/simplex_scene.hh
 )

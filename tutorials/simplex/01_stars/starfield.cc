@@ -8,10 +8,6 @@
 #include <neutrino/simplex/entry_point.hh>
 #include <neutrino/simplex/application.hh>
 #include <neutrino/random.hh>
-#include <neutrino/video/painter/layer_ops.hh>
-#include <neutrino/video/painter/primitives.hh>
-#include <neutrino/video/painter/painter_state.hh>
-#include <neutrino/video/device.hh>
 #include <euler/vector/vector.hh>
 
 using namespace neutrino;
@@ -40,9 +36,9 @@ namespace {
                     return false;
                 }
 
-                const auto [w, h] = render_size();
-                // The canvas persists between frames: clear it, or the stars leave trails.
-                clear(colors::black);
+                const auto [w, h] = canvas_size();
+                // The screen persists between frames: clear it, or the stars leave trails.
+                clear();
                 const auto center_x = static_cast <float>(w) / 2.0f;
                 const auto center_y = static_cast <float>(h) / 2.0f;
                 constexpr float focal_length = 400.0f;
@@ -59,11 +55,10 @@ namespace {
                         const float inv_z = focal_length / s.pos.z();
                         const float x = center_x + s.pos.x() * inv_z;
                         const float y = center_y + s.pos.y() * inv_z;
-                        if (x <= 0 || x >= w || y <=0 || y >= h) {
+                        if (x <= 0 || x >= static_cast <float>(w) || y <= 0 || y >= static_cast <float>(h)) {
                             reinit_star(s, false);
                         } else {
-                            set_draw_color(neutrino::colors::red);
-                            draw_point(render_pos{x, y});
+                            draw_point(static_cast <int>(x), static_cast <int>(y), colors::red);
                         }
                     }
                 }
@@ -76,8 +71,8 @@ namespace {
         private:
             // A star somewhere in front of the camera, around the line of sight. At the start it
             // can be at any depth; one that flew past or off the screen comes back at the far end.
-            static void reinit_star(star& s, bool random_z) {
-                const auto [w, h] = render_size();
+            void reinit_star(star& s, bool random_z) const {
+                const auto [w, h] = canvas_size();
                 const float half_w = static_cast <float>(w) / 2.0f;
                 const float half_h = static_cast <float>(h) / 2.0f;
                 const float rx = random::between(-half_w, half_w);

@@ -157,7 +157,7 @@ nuts and bolts — full state, inspection, rendering into a texture (§2.4, §2.
 | `capture_frame()` | replaced by `screenshot()`: every visible scene, drawn again into a texture of the window's size, read back opaque (R46) |
 | `render_size()`, `pixel_snap`, `draw_failure_count()` | unchanged |
 | `base_scene::render()` | draws onto the scene's canvas, which is drawn into the window |
-| simplex | unchanged: its picture stays its own texture, which the simplex scene copies onto its canvas; simplex programs have no layers (R47) |
+| simplex | its screen is CPU pixels (2026-12-26), uploaded to a texture of its own that the simplex scene copies onto its canvas; simplex programs have no layers (R47) and the painter refuses their calls (`NEUTRINO_SIMPLEX_DESIGN.md` §3.1) |
 
 ### 2.3 Defaults
 
@@ -168,7 +168,7 @@ nuts and bolts — full state, inspection, rendering into a texture (§2.4, §2.
 | canvas | the pixel size and logical presentation of the target it is drawn into (R42), cleared every frame | drawing onto it lands on the same pixels as drawing into the window |
 | canvas blend | `none` for a scene with `hides_below`, `blend` otherwise — and `blend` for every scene in a transparent window; set when the scene is pushed, before `on_enter()` | a full-screen scene is a plain copy, pixel-identical; an overlay shows the scenes below; a transparent window stays opaque where nothing was drawn |
 | compositor | `default_compositor` | — |
-| painter state | opaque black, blend `blend`, solid lines, no clip; each scene's own, kept from its creation on (R48, R49) | simplex relies on its draw colour persisting |
+| painter state | opaque black, blend `blend`, solid lines, no clip; each scene's own, kept from its creation on (R48, R49) | — |
 | view | identity: screen space | — |
 | filtering | nearest | pixel art |
 
@@ -177,8 +177,9 @@ Six things change underneath, all intended:
 - **Each scene has its own draw state** (R48). A colour set by one scene no longer leaks
   into another, from its `render()` or from anywhere else.
 - **Drawing outside a scene fails** (R48): in `ready()`, `teardown()` or a scene's
-  constructor. Nothing in the games, demos or tutorials draws there; simplex runs
-  `on_create` as its scene.
+  constructor. Nothing in the games, demos or tutorials draws there. A simplex program's
+  callbacks run with no scene current, and a painter call there fails saying the program
+  draws on its screen with the application's members (2026-12-26).
 - **The default blend is `blend`, and it applies to textures too** (R49). Translucent
   primitives drawn with the default now blend instead of overwriting, and a texture made
   with `compose()` keeps light translucent edges when it is drawn again. Opaque drawing is
@@ -423,8 +424,9 @@ to clear. **`clear(c)`** clears the same target to `c` (P3.1, 2026-12-21): just 
 every pixel takes `c`, its alpha too, with no blending, tint, clip or layer effect, so a
 `mod` layer holds `c` too. A target texture holds `c` premultiplied, as it holds any colour
 (R49); `WITH_TARGET(tex, c)` and `texture::bind(c)` clear so too. Like every painter call
-they need a scene current (R48); outside a scene's `render()` — simplex's `on_update`, where
-olcPixelGameEngine calls `Clear` — they clear the target bound now, `clear()` to transparent.
+they need a scene current (R48); outside a scene's `render()` they clear the target bound
+now, `clear()` to transparent. A simplex program clears its screen with the application's
+`clear()`.
 
 **`size`** gives a layer its own resolution; it is scaled to the canvas when combined.
 
@@ -2538,7 +2540,7 @@ not (five 1080p layers ≈ 30 ms); the tests use small sizes.
 
 | SDL event | Meaning | Response |
 |---|---|---|
-| `SDL_EVENT_RENDER_TARGETS_RESET` | render targets lost their contents | `on_targets_reset()` (§3.3): every layer and canvas cleared and marked for redraw, so on-demand layers and on-demand canvases report it; layers drawn every frame are redrawn anyway. Every other target texture is refilled by its restorer; the simplex canvas is cleared |
+| `SDL_EVENT_RENDER_TARGETS_RESET` | render targets lost their contents | `on_targets_reset()` (§3.3): every layer and canvas cleared and marked for redraw, so on-demand layers and on-demand canvases report it; layers drawn every frame are redrawn anyway. Every other target texture is refilled by its restorer; the simplex screen keeps its pixels |
 | `SDL_EVENT_RENDER_DEVICE_RESET` | every texture must be recreated | `on_device_reset()` (§3.3): the pool destroyed, every layer and canvas texture recreated in place, cleared and marked for redraw. Every registered atlas rebuilt and uploaded again in place. Every other texture recreated in place, empty, then refilled (below) |
 | `SDL_EVENT_RENDER_DEVICE_LOST` | the device is gone | the application ends with an error |
 
@@ -2558,7 +2560,7 @@ to rebuild it, when it is made:
 | a `fixed` texture | its producer, `std::function<image()>` given to `from_image`; under `cpu_images`, the image it was made from; an adopted one (`adopt`) is lost: there is no image |
 | a `target` texture | its restorer, `on_lost(std::function<void(texture&)>)`, called with the texture recreated empty |
 | a `streaming` texture | its restorer if it has one; without one it stays empty: its owner refills it every frame |
-| the simplex canvas | cleared |
+| the simplex screen | its texture made again and its pixels, which live on the CPU, uploaded again |
 
 - **A producer gives back the same thing.** An atlas producer returns the same pages and
   placements, so every address into the atlas stays valid; a fixed texture's producer an
@@ -2606,7 +2608,7 @@ to rebuild it, when it is made:
 | `painter.hh` / `painter/*.cc`: immediate drawing; colour and blend are global SDL_Renderer state | the same calls on the one painter, with the current scene's state; none outside scenes (R48) |
 | `application::on_render`: clear → `render_scene()` → present | each scene's context in use during its `render()`, its compositor after it, canvases into the window |
 | `scenes_manager`: one stack, the pinned scene, `passes_input`, fixed flags and pausing by change of state (RM10) | a scene context per scene |
-| simplex adapter: a persistent canvas texture bound around callbacks | unchanged (R47) |
+| simplex adapter: a persistent CPU screen, uploaded when it changed (2026-12-26) | unchanged (R47) |
 | `texture` (`target` access), `bind()` / `compose()`, `renderer_target_scope` | unchanged; `bind()` cooperates with the layer stack |
 | render targets created wherever they are needed; nothing reuses them | layer targets and canvases from the internal `texture_allocator` (§3.3) |
 | `blend_mode`: neutrino's own enum, mapped to SDL's internally (R34); the presets; each texture its own blend | the painter's blend for every draw, five operations, SDL's form from the source's alpha mode (R49); `custom_blend` deferred (R48) |

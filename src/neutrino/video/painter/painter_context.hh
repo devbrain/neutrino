@@ -46,6 +46,10 @@ namespace neutrino::detail {
         /// so the scene's layers are out of its reach (push_layer, pop_layer, needs_redraw and
         /// clear() fail).
         bool layers_closed{false};
+        /// Why a painter call with no scene current fails, in place of the usual reason; null
+        /// for the usual one. A simplex program's callbacks run with no scene current and this
+        /// set, as such a program draws on its own screen (no_scene_reason_scope).
+        const char* no_scene_reason{nullptr};
 
         /// The application's, made now if there is none. ENFORCE: the application is
         /// running (between on_ready() and on_quit()).
@@ -65,6 +69,24 @@ namespace neutrino::detail {
      * update, the test harness's — and only the engine's scopes set it. Never throws.
      */
     void check_idle(const char* when) noexcept;
+
+    /**
+     * @brief While alive, a painter call with no scene current fails saying @p reason, which
+     *        must outlive the scope. Ending it puts back the reason from before.
+     *
+     * A scene made current inside the scope (an engine render, a texture restorer) draws as
+     * usual: the reason only replaces the failure of a call with none current.
+     */
+    class no_scene_reason_scope {
+        public:
+            explicit no_scene_reason_scope(const char* reason);
+            ~no_scene_reason_scope();
+            no_scene_reason_scope(const no_scene_reason_scope&) = delete;
+            no_scene_reason_scope& operator=(const no_scene_reason_scope&) = delete;
+        private:
+            /// The reason before this scope set it.
+            const char* m_previous;
+    };
 
     // ---- the bound target -----------------------------------------------------------------------
 

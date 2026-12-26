@@ -2,17 +2,32 @@
 // Created by igor on 18/10/2026.
 //
 
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <optional>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include <failsafe/enforce.hh>
 #include <neutrino/simplex/application.hh>
 #include "simplex/detail/application_access.hh"
 #include "simplex/detail/application_adapter.hh"
+#include "simplex/detail/screen.hh"
 
 namespace neutrino::simplex {
+    screen_color::screen_color(const color& c) noexcept
+        : m_color(c) {
+    }
+
+    screen_color::screen_color(int index)
+        : m_index(index) {
+        if (index < 0 || index > 255) {
+            throw std::invalid_argument("a palette entry is 0-255, not " + std::to_string(index));
+        }
+    }
+
     struct application::impl {
         // The settings, until startup makes the engine application from them.
         std::optional <dim> m_canvas_size;
@@ -20,11 +35,19 @@ namespace neutrino::simplex {
         float m_scale = 1.0f;
         bool m_fullscreen = false;
         bool m_vsync = true;
+        bool m_true_color = false;
+        std::vector <color> m_palette;            // empty: the VGA palette
         std::unique_ptr <detail::application_adapter> m_app;
 
         void check_not_started(const char* setter) const {
             ENFORCE(!m_app, std::string(setter)
                             + " is for before startup: call it in the constructor, or let SIMPLEX_MAIN call it");
+        }
+
+        [[nodiscard]] detail::screen& screen() const {
+            detail::screen* s = m_app ? m_app->screen() : nullptr;
+            ENFORCE(s != nullptr, "the screen is drawn on from on_create() on, until on_destroy() returns");
+            return *s;
         }
     };
 
@@ -65,19 +88,169 @@ namespace neutrino::simplex {
         m_pimpl->m_vsync = vsync;
     }
 
-    dim application::canvas_size() const noexcept {
-        return m_pimpl->m_canvas_size.value_or(dim{0, 0});
+    void application::set_palette(const palette& pal) {
+        m_pimpl->check_not_started("set_palette()");
+        if (!pal.is_valid() || pal.size() == 0) {
+            throw std::invalid_argument("a Simplex palette must be a palette with colours");
+        }
+        if (pal.size() > 256) {
+            throw std::invalid_argument("a Simplex palette has at most 256 colours, not " + std::to_string(pal.size()));
+        }
+        m_pimpl->m_palette = pal.to_vector();
     }
 
-    font_id application::builtin_font() const {
-        const neutrino::font* font = m_pimpl->m_app ? m_pimpl->m_app->builtin_font() : nullptr;
-        ENFORCE(font != nullptr, "builtin_font() is for from on_create() on, until on_destroy() returns");
-        return *font;
+    void application::set_true_color(bool on) {
+        m_pimpl->check_not_started("set_true_color()");
+        m_pimpl->m_true_color = on;
+    }
+
+    dim application::canvas_size() const noexcept {
+        return m_pimpl->m_canvas_size.value_or(dim{0, 0});
     }
 
     const std::vector <std::string>& application::arguments() const noexcept {
         static const std::vector <std::string> none;
         return m_pimpl->m_app ? m_pimpl->m_app->arguments() : none;
+    }
+
+    void application::clear(screen_color c) {
+        m_pimpl->screen().clear(c);
+    }
+
+    void application::draw_point(int x, int y, screen_color c) {
+        m_pimpl->screen().draw_point(point{x, y}, c);
+    }
+
+    void application::draw_point(const point& p, screen_color c) {
+        m_pimpl->screen().draw_point(p, c);
+    }
+
+    color application::get_pixel(int x, int y) const {
+        return m_pimpl->screen().get_pixel(point{x, y});
+    }
+
+    color application::get_pixel(const point& p) const {
+        return m_pimpl->screen().get_pixel(p);
+    }
+
+    std::uint8_t application::get_index(int x, int y) const {
+        return m_pimpl->screen().get_index(point{x, y});
+    }
+
+    std::uint8_t application::get_index(const point& p) const {
+        return m_pimpl->screen().get_index(p);
+    }
+
+    void application::draw_line(int x1, int y1, int x2, int y2, screen_color c) {
+        m_pimpl->screen().draw_line(point{x1, y1}, point{x2, y2}, c);
+    }
+
+    void application::draw_line(const point& a, const point& b, screen_color c) {
+        m_pimpl->screen().draw_line(a, b, c);
+    }
+
+    namespace {
+        // The rectangle the corners (x1, y1) and (x2, y2) span, either diagonal, as the
+        // engine's draw_rect takes them.
+        [[nodiscard]] rect from_corners(int x1, int y1, int x2, int y2) noexcept {
+            return rect{std::min(x1, x2), std::min(y1, y2), std::abs(x2 - x1), std::abs(y2 - y1)};
+        }
+    }
+
+    void application::draw_rect(int x1, int y1, int x2, int y2, screen_color c) {
+        m_pimpl->screen().draw_rect(from_corners(x1, y1, x2, y2), c);
+    }
+
+    void application::draw_rect(const rect& r, screen_color c) {
+        m_pimpl->screen().draw_rect(r, c);
+    }
+
+    void application::draw_rect_fill(int x1, int y1, int x2, int y2, screen_color c) {
+        m_pimpl->screen().draw_rect_fill(from_corners(x1, y1, x2, y2), c);
+    }
+
+    void application::draw_rect_fill(const rect& r, screen_color c) {
+        m_pimpl->screen().draw_rect_fill(r, c);
+    }
+
+    void application::draw_circle(int x, int y, int radius, screen_color c) {
+        m_pimpl->screen().draw_circle(point{x, y}, radius, c);
+    }
+
+    void application::draw_circle(const point& centre, int radius, screen_color c) {
+        m_pimpl->screen().draw_circle(centre, radius, c);
+    }
+
+    void application::draw_circle_fill(int x, int y, int radius, screen_color c) {
+        m_pimpl->screen().draw_circle_fill(point{x, y}, radius, c);
+    }
+
+    void application::draw_circle_fill(const point& centre, int radius, screen_color c) {
+        m_pimpl->screen().draw_circle_fill(centre, radius, c);
+    }
+
+    void application::draw_triangle(int x1, int y1, int x2, int y2, int x3, int y3, screen_color c) {
+        m_pimpl->screen().draw_triangle(point{x1, y1}, point{x2, y2}, point{x3, y3}, c);
+    }
+
+    void application::draw_triangle(const point& a, const point& b, const point& c, screen_color col) {
+        m_pimpl->screen().draw_triangle(a, b, c, col);
+    }
+
+    void application::draw_triangle_fill(int x1, int y1, int x2, int y2, int x3, int y3, screen_color c) {
+        m_pimpl->screen().draw_triangle_fill(point{x1, y1}, point{x2, y2}, point{x3, y3}, c);
+    }
+
+    void application::draw_triangle_fill(const point& a, const point& b, const point& c, screen_color col) {
+        m_pimpl->screen().draw_triangle_fill(a, b, c, col);
+    }
+
+    void application::draw_text(int x, int y, std::string_view text, screen_color c, int scale) {
+        m_pimpl->screen().draw_text(point{x, y}, text, c, scale);
+    }
+
+    void application::draw_text(const point& p, std::string_view text, screen_color c, int scale) {
+        m_pimpl->screen().draw_text(p, text, c, scale);
+    }
+
+    void application::draw_image(int x, int y, const image& img) {
+        m_pimpl->screen().draw_image(point{x, y}, img);
+    }
+
+    void application::draw_image(const point& p, const image& img) {
+        m_pimpl->screen().draw_image(p, img);
+    }
+
+    void application::set_palette_color(int index, const color& c) {
+        m_pimpl->screen().set_palette_color(index, c);
+    }
+
+    color application::get_palette_color(int index) const {
+        return m_pimpl->screen().get_palette_color(index);
+    }
+
+    void application::cycle_palette(int first, int last, int steps) {
+        m_pimpl->screen().cycle_palette(first, last, steps);
+    }
+
+    void application::fade_palette(const color& to, std::uint8_t amount) {
+        m_pimpl->screen().fade_palette(to, amount);
+    }
+
+    void application::set_blend_mode(blend_mode mode) {
+        m_pimpl->screen().set_blend_mode(mode);
+    }
+
+    void application::set_alpha_test(bool on) {
+        m_pimpl->screen().set_alpha_test(on);
+    }
+
+    void application::set_draw_alpha(std::uint8_t alpha) {
+        m_pimpl->screen().set_draw_alpha(alpha);
+    }
+
+    void application::set_draw_function(draw_function f) {
+        m_pimpl->screen().set_draw_function(std::move(f));
     }
 
     bool application::on_create() {
@@ -99,7 +272,8 @@ namespace neutrino::simplex {
         settings.m_app = std::make_unique <application_adapter>(
             &app, startup_settings{.canvas_size = *settings.m_canvas_size, .title = settings.m_title,
                                    .scale = settings.m_scale, .fullscreen = settings.m_fullscreen,
-                                   .vsync = settings.m_vsync});
+                                   .vsync = settings.m_vsync, .true_color = settings.m_true_color,
+                                   .palette = settings.m_palette});
     }
 
     detail::application_adapter& detail::application_access::adapter(application& app) noexcept {
