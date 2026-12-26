@@ -200,6 +200,7 @@ neutrino_subsystem(video
         alpha_mode.hh
         anchor.hh
         blend_mode.hh
+        canvas.hh
         color.hh
         flip_mode.hh
         line_style.hh
@@ -210,6 +211,7 @@ neutrino_subsystem(video
         sprite.hh
         text.hh
         texture.hh
+        with_blocks.hh
         world.hh
     PRIVATE
         device.cc
@@ -221,6 +223,17 @@ neutrino_subsystem(video
         sdl/blend_mode_sdl.hh
         sdl/flip_mode_sdl.hh
         sdl/line_style_sdl.hh
+)
+
+neutrino_subsystem(video_canvas DIR video/canvas
+    PUBLIC
+        canvas.hh
+        pixel_color.hh
+    PRIVATE
+        canvas.cc
+        canvas_core.cc
+        canvas_core.hh
+        pixel_color.cc
 )
 
 neutrino_subsystem(video_texture DIR video/texture

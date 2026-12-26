@@ -9,6 +9,7 @@
 
 #include <neutrino/video/texture/texture.hh>
 #include <neutrino/video/texture/texture_loss_policy.hh>
+#include <sdlpp/video/palette.hh>
 
 #include <cstdint>
 #include <functional>
@@ -49,6 +50,9 @@ namespace neutrino::detail {
         bool managed{false};
         /// Made by texture::adopt(): a fixed one has no image to be made again from.
         bool adopted{false};
+        /// The palette an INDEX8 texture shares (create_indexed()), to make it again sharing it:
+        /// owned by the texture's maker, which keeps it alive as long as the texture.
+        sdlpp::palette* palette{nullptr}; // sdlpp-ok: internal
 
         /// Its place in the order textures were made: unique, so a record made at the address
         /// of one destroyed during a reset is not taken for it.
@@ -65,6 +69,14 @@ namespace neutrino::detail {
         /// every texture the engine makes from an image is made here.
         [[nodiscard]] static sdlpp::expected <sdlpp::texture, std::string> upload( // sdlpp-ok
             const sdlpp::renderer& renderer, const image& img); // sdlpp-ok
+
+        /// A streaming INDEX8 texture of @p size that shares @p shared, its palette: a change to
+        /// the palette recolours it with no upload. Nearest-filtered, straight. After a device
+        /// reset it is made again sharing @p shared, which must outlive the texture; its
+        /// restorer then refills it. Written through native(): lock() and update() are 32-bit.
+        /// @return nullopt where the renderer cannot make one.
+        [[nodiscard]] static std::optional <texture> create_indexed(
+            dim size, sdlpp::palette& shared, std::source_location where); // sdlpp-ok
 
         /// Its restoring belongs to a manager (the allocator, the texture registry), so the
         /// reset steps below skip it.

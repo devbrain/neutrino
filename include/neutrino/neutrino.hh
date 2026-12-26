@@ -51,6 +51,7 @@
 #include <neutrino/video/device.hh>
 #include <neutrino/video/image.hh>
 #include <neutrino/video/texture.hh>
+#include <neutrino/video/canvas.hh>
 #include <neutrino/video/atlas.hh>
 #include <neutrino/video/painter.hh>
 #include <neutrino/video/text.hh>

@@ -5,7 +5,6 @@
 #pragma once
 
 #include <cstdint>
-#include <functional>
 #include <string>
 #include <string_view>
 #include <memory>
@@ -14,6 +13,7 @@
 #include <neutrino/geometry_types.hh>
 #include <neutrino/input/input_snapshot.hh>
 #include <neutrino/video/blend_mode.hh>
+#include <neutrino/video/canvas/pixel_color.hh>
 #include <neutrino/video/color.hh>
 #include <neutrino/video/image/image.hh>
 #include <neutrino/video/image/palette.hh>
@@ -30,28 +30,11 @@ namespace neutrino::simplex {
      * On a 256-colour screen a number is written as it is and a colour as the nearest palette
      * entry; on a true colour screen a number draws the palette's colour.
      */
-    class NEUTRINO_EXPORT screen_color {
-        public:
-            /// A colour.
-            screen_color(const color& c) noexcept; // NOLINT(google-explicit-constructor)
-            /// A palette entry. Throws std::invalid_argument outside 0-255.
-            screen_color(int index); // NOLINT(google-explicit-constructor)
-
-            /// True for a palette entry.
-            [[nodiscard]] bool is_index() const noexcept { return m_index >= 0; }
-            /// The palette entry; for a colour, meaningless.
-            [[nodiscard]] std::uint8_t index() const noexcept { return static_cast <std::uint8_t>(m_index); }
-            /// The colour; for a palette entry, meaningless.
-            [[nodiscard]] const color& rgba() const noexcept { return m_color; }
-
-        private:
-            color m_color{};
-            int m_index = -1;
-    };
+    using screen_color = pixel_color;
 
     /// The colour a pixel takes under set_draw_function(): from its place, the colour drawn
     /// there and the colour under it.
-    using draw_function = std::function <color(int x, int y, const color& drawn, const color& under)>;
+    using draw_function = neutrino::draw_function;
 
     /// Include <neutrino/simplex/entry_point.hh> in the main source file and use
     /// SIMPLEX_MAIN(DerivedApplication, width_px, height_px, title[, scale]) to run the app:

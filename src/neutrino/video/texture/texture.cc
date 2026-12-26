@@ -297,8 +297,11 @@ namespace neutrino {
                 } else {
                     auto* r = e.record;
                     texture& t = *r->owner;
-                    auto tex = sdlpp::texture::create(renderer, r->format, to_sdl(t.m_access), t.m_size.width,
-                                                      t.m_size.height);
+                    auto tex = r->palette != nullptr
+                                   ? sdlpp::texture::create(renderer, r->format, to_sdl(t.m_access), t.m_size.width,
+                                                            t.m_size.height, *r->palette)
+                                   : sdlpp::texture::create(renderer, r->format, to_sdl(t.m_access), t.m_size.width,
+                                                            t.m_size.height);
                     if (!tex) {
                         lost.push_back(describe(*r) + " could not be made again: " + tex.error());
                         continue;
@@ -405,6 +408,24 @@ namespace neutrino {
         }
         apply_defaults(*tex);
         return texture(std::move(*tex), size, access, std::make_unique <detail::texture_record>(format, where));
+    }
+
+    namespace detail {
+        std::optional <texture> texture_internal::create_indexed(dim size, sdlpp::palette& shared,
+                                                                 std::source_location where) {
+            if (size.width <= 0 || size.height <= 0) {
+                return std::nullopt;
+            }
+            auto tex = sdlpp::texture::create(get_renderer(), sdlpp::pixel_format_enum::INDEX8,
+                                              sdlpp::texture_access::streaming, size.width, size.height, shared);
+            if (!tex) {
+                return std::nullopt;
+            }
+            apply_defaults(*tex);
+            auto record = std::make_unique <texture_record>(pixel_format::INDEX8, where);
+            record->palette = &shared;
+            return texture(std::move(*tex), size, texture_access::streaming, std::move(record));
+        }
     }
 
     texture texture::adopt(sdlpp::texture raw, std::source_location where) {

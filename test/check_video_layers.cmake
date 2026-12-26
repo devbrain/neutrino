@@ -11,7 +11,8 @@
 #   atlas     pictures packed into pages, and their upload
 #   painter   the painter state, the draw calls, layers and the compositor
 #   text, sprite   side by side: neither includes the other
-#   world     tile-world rendering, and the old sprite layer it draws with (until the world's refactor)
+#   world, canvas   side by side: tile-world rendering and the old sprite layer it draws with (until
+#             the world's refactor); CPU pixels drawn by the program and shown through the painter
 #
 # A file may include its own directory and the ones below it. The umbrella headers at the root
 # (video/<dir>.hh) and their definitions (video/<dir>.cc) belong to the directory they are
@@ -34,7 +35,8 @@ set(rank_painter 4)
 set(rank_text 5)
 set(rank_sprite 5)
 set(rank_world 6)
-set(dirs image texture atlas painter text sprite world)
+set(rank_canvas 6)
+set(dirs image texture atlas painter text sprite world canvas)
 
 # Known exceptions, "<file relative to ROOT> -> <included path>", each with its reason.
 set(allowed

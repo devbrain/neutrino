@@ -17,17 +17,6 @@
 #include "simplex/detail/screen.hh"
 
 namespace neutrino::simplex {
-    screen_color::screen_color(const color& c) noexcept
-        : m_color(c) {
-    }
-
-    screen_color::screen_color(int index)
-        : m_index(index) {
-        if (index < 0 || index > 255) {
-            throw std::invalid_argument("a palette entry is 0-255, not " + std::to_string(index));
-        }
-    }
-
     struct application::impl {
         // The settings, until startup makes the engine application from them.
         std::optional <dim> m_canvas_size;

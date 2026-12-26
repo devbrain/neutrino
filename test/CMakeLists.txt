@@ -86,6 +86,7 @@ add_executable(neutrino_tests
         video/test_font.cc
         video/test_text_layout.cc
         video/test_draw_text.cc
+        video/test_canvas.cc
         video/test_texture.cc
         video/test_texture_allocator.cc
         video/test_texture_loss.cc
@@ -212,7 +213,7 @@ add_test(NAME onyx_font_seal
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/check_onyx_font_seal.cmake)
 
 # Guard: the video module's directories depend only downward (check_video_layers.cmake lists the
-# order: root, image, texture, atlas, painter, text / sprite, world).
+# order: root, image, texture, atlas, painter, text / sprite, world / canvas).
 add_test(NAME video_layers
          COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DMODE=fail
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/check_video_layers.cmake)
