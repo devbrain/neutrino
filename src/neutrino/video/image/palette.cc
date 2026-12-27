@@ -5,6 +5,7 @@
 #include <neutrino/video/image/palette.hh>
 #include <neutrino/video/image/palette_builder.hh>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <utility>
@@ -78,6 +79,14 @@ namespace neutrino {
         palette_builder b(static_cast <int>(n));
         b.load(0, bytes, enc);
         return std::move(b).build();
+    }
+
+    color from_vga6(std::uint8_t r, std::uint8_t g, std::uint8_t b) {
+        ENFORCE(r <= 63 && g <= 63 && b <= 63, "A VGA6 channel holds 0 to 63, not",
+                static_cast <int>(std::max({r, g, b})));
+        // The top bits repeated into the bottom, so 63 becomes 255.
+        const auto expand = [](std::uint8_t v) { return static_cast <std::uint8_t>((v << 2) | (v >> 4)); };
+        return color{expand(r), expand(g), expand(b), 255};
     }
 
     palette ega_palette() {

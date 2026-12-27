@@ -15,12 +15,6 @@ namespace neutrino {
     namespace {
         constexpr int max_entries = 256;
 
-        // A 6-bit VGA DAC channel (0..63) as 8 bits: the top bits repeated into the bottom,
-        // so 63 becomes 255.
-        [[nodiscard]] std::uint8_t expand_vga6(std::uint8_t v) noexcept {
-            return static_cast <std::uint8_t>((v << 2) | (v >> 4));
-        }
-
         // Channel @p a at step @p k of @p n toward @p b, rounded to nearest (halves up).
         [[nodiscard]] std::uint8_t step_toward(std::uint8_t a, std::uint8_t b, int k, int n) noexcept {
             const int sum = a * (n - k) + b * k;
@@ -88,11 +82,12 @@ namespace neutrino {
             const auto bad = std::find_if(bytes.begin(), bytes.end(), [](std::uint8_t v) { return v > 63; });
             ENFORCE(bad == bytes.end(), "A VGA6 channel holds 0 to 63, not", bad == bytes.end() ? 0 : *bad);
         }
-        const auto channel = [enc](std::uint8_t v) { return enc == palette_encoding::vga6 ? expand_vga6(v) : v; };
         for (std::size_t i = 0; i < count; ++i) {
-            m_colors[static_cast <std::size_t>(first) + i] = color{
-                channel(bytes[3 * i]), channel(bytes[3 * i + 1]), channel(bytes[3 * i + 2]), 255
-            };
+            const std::uint8_t r = bytes[3 * i];
+            const std::uint8_t g = bytes[3 * i + 1];
+            const std::uint8_t b = bytes[3 * i + 2];
+            m_colors[static_cast <std::size_t>(first) + i] =
+                enc == palette_encoding::vga6 ? from_vga6(r, g, b) : color{r, g, b, 255};
         }
     }
 

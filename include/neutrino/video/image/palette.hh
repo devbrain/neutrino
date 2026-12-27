@@ -46,6 +46,19 @@ namespace neutrino {
     [[nodiscard]] NEUTRINO_EXPORT palette load_palette(std::span <const std::uint8_t> bytes, palette_encoding enc);
 
     /**
+     * @brief The colour of a VGA DAC register's three 6-bit channels (0..63), as @c vga6
+     *        stores them: each scaled to 0..255 as @ref load_palette scales it, so 63 is 255.
+     *
+     * Opaque. For a palette entry written as a DOS program wrote the DAC:
+     * @code
+     * c.set_palette_color(i, from_vga6(i, 0, 0));   // black to red over entries 0..63
+     * @endcode
+     *
+     * @throws std::runtime_error if a channel exceeds 63.
+     */
+    [[nodiscard]] NEUTRINO_EXPORT color from_vga6(std::uint8_t r, std::uint8_t g, std::uint8_t b);
+
+    /**
      * @brief The EGA's 16 default colours, which are also CGA's 16 text colours: black, blue,
      *        green, cyan, red, magenta, brown, light gray, then the bright eight from dark gray
      *        to white.
