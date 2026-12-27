@@ -301,6 +301,7 @@ neutrino_subsystem(video_painter DIR video/painter
         painter_state.cc
         painter_state_stack.cc
         painter_state_stack.hh
+        polygon_fill.hh
         primitives.cc
         scene_canvas.cc
         scene_canvas.hh

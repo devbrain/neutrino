@@ -13,6 +13,7 @@
 
 #include "video/painter/draw_common.hh"
 #include "video/painter/line_mesh.hh"
+#include "video/painter/polygon_fill.hh"
 
 namespace neutrino {
     using namespace detail::drawing;
@@ -120,16 +121,28 @@ namespace neutrino {
             }
             return true;
         }
+    }
 
-        // The polygon with corners @p points in @p c: one draw.
-        void fill(std::span <const render_pos> points, const color& c) {
-            require_scene();
+    namespace detail::drawing {
+        std::span <const euler::point2f> polygon_to_fill(std::span <const render_pos> points) {
             const std::span <const euler::point2f> polygon(corners(points));
             if (polygon.size() < 3 || on_one_line(polygon)) {
-                return;
+                return {};
             }
             ENFORCE(euler::geometry::is_convex(polygon) || euler::geometry::is_simple(polygon),
                     "fill_polygon: the polygon is not simple: an edge crosses or touches another");
+            return polygon;
+        }
+    }
+
+    namespace {
+        // The polygon with corners @p points in @p c: one draw.
+        void fill(std::span <const render_pos> points, const color& c) {
+            require_scene();
+            const std::span <const euler::point2f> polygon = polygon_to_fill(points);
+            if (polygon.empty()) {
+                return;
+            }
             if (!target_draws()) {
                 return;
             }

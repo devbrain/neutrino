@@ -20,10 +20,16 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <concepts>
 #include <cstdint>
+#include <exception>
 #include <initializer_list>
+#include <numbers>
+#include <random>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -292,11 +298,46 @@ TEST_SUITE("canvas") {
         c.fill_polygon(corners, 2);
         CHECK(c.get_index(6, 6) == 2);
         CHECK(c.get_index(28, 28) == 0);
-        // A pixel's centre at its whole coordinates, the outline's pixels in: 5 x 5 for (0, 0) to (4, 4).
+        // As the painter fills: the pixels whose centres lie inside, so the corners (0, 0) and
+        // (4, 4) fill 4 x 4, as draw_rect_fill fills that rectangle.
         c.clear();
         const std::array <point, 4> square{{{0, 0}, {4, 0}, {4, 4}, {0, 4}}};
         c.fill_polygon(square, 1);
-        CHECK(count_of(c, 1) == 25);
+        CHECK(count_of(c, 1) == 16);
+        CHECK(c.get_index(3, 3) == 1);
+        CHECK(c.get_index(4, 0) == 0);
+        CHECK(c.get_index(0, 4) == 0);
+        // Centres on the long edge, the polygon to its left, are outside; at render
+        // positions the corners are where they are.
+        c.clear();
+        const std::array <point, 3> half{{{0, 0}, {4, 0}, {0, 4}}};
+        c.fill_polygon(half, 1);
+        CHECK(count_of(c, 1) == 6);
+        CHECK(c.get_index(2, 0) == 1);
+        CHECK(c.get_index(3, 0) == 0);
+        c.clear();
+        const std::array <render_pos, 4> shifted{{{0.5f, 0.5f}, {4.5f, 0.5f}, {4.5f, 4.5f}, {0.5f, 4.5f}}};
+        c.fill_polygon(shifted, 1);
+        CHECK(count_of(c, 1) == 16);
+        CHECK(c.get_index(0, 0) == 1);
+        CHECK(c.get_index(4, 4) == 0);
+        // Polygons that share an edge share no pixel.
+        c.clear();
+        c.fill_polygon(half, 1);
+        const std::array <point, 3> other_half{{{4, 0}, {4, 4}, {0, 4}}};
+        c.fill_polygon(other_half, 2);
+        CHECK(count_of(c, 1) == 6);
+        CHECK(count_of(c, 2) == 10);
+        // As the painter refuses: a point not finite, or a polygon that is not simple; corners all
+        // on one line draw nothing.
+        c.clear();
+        const std::array <point, 4> bowtie{{{0, 0}, {8, 8}, {8, 0}, {0, 8}}};
+        CHECK_THROWS((void) c.fill_polygon(bowtie, 1));
+        const std::array <render_pos, 3> not_finite{{{0.0f, 0.0f}, {8.0f, 0.0f}, {std::nanf(""), 8.0f}}};
+        CHECK_THROWS((void) c.fill_polygon(not_finite, 1));
+        const std::array <point, 3> in_line{{{0, 0}, {4, 4}, {8, 8}}};
+        c.fill_polygon(in_line, 1);
+        CHECK(count_of(c, 1) == 0);
         // A curve and an ellipse, drawn through the painter's points.
         c.clear();
         c.draw_polyline(cubic_bezier(render_pos{2.0f, 20.0f}, render_pos{12.0f, 2.0f}, render_pos{28.0f, 38.0f},
@@ -313,6 +354,68 @@ TEST_SUITE("canvas") {
         c.draw_polyline(std::span <const point>(corners.data(), 1), 1);
         c.fill_polygon(std::span <const point>(corners.data(), 2), 1);
         CHECK(count_of(c, 1) == 0);
+    }
+
+    TEST_CASE("fill_polygon fills the pixels the painter's fill_polygon fills") {
+        test::test_application app("canvas polygon parity");
+        constexpr int w = 48;
+        constexpr int h = 40;
+        std::vector <std::vector <point>> polygons{
+            {{0, 0}, {4, 0}, {0, 4}},
+            {{3, 2}, {40, 7}, {22, 37}},
+            {{2, 2}, {30, 2}, {30, 20}, {16, 8}, {2, 20}},
+            {{5, 30}, {12, 4}, {20, 30}, {28, 4}, {36, 30}, {44, 38}, {1, 38}},
+            {{-5, -5}, {60, 10}, {10, 60}},
+        };
+        // Star-shaped polygons about the middle, so simple, from random corners.
+        std::mt19937 gen(31);
+        std::uniform_real_distribution <float> turn(0.0f, 2.0f * std::numbers::pi_v <float>);
+        std::uniform_int_distribution <int> reach(3, 22);
+        for (int i = 0; i < 12; ++i) {
+            std::vector <std::pair <float, point>> around;
+            for (int k = 0; k < 7; ++k) {
+                const float a = turn(gen);
+                const float r = static_cast <float>(reach(gen));
+                around.emplace_back(a, point{24 + static_cast <int>(std::lround(r * std::cos(a))),
+                                             20 + static_cast <int>(std::lround(r * std::sin(a)))});
+            }
+            std::sort(around.begin(), around.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+            std::vector <point> corners;
+            for (const auto& [a, p] : around) {
+                if (corners.empty() || !(corners.back() == p)) {
+                    corners.push_back(p);
+                }
+            }
+            polygons.push_back(corners);
+        }
+        texture target = make_target(w, h);
+        for (std::size_t i = 0; i < polygons.size(); ++i) {
+            CAPTURE(i);
+            const std::span <const point> corners(polygons[i]);
+            rgba_canvas c = rgba_canvas::create(dim{w, h});
+            try {
+                c.fill_polygon(corners, colors::white);
+            } catch (const std::exception&) {
+                // Not simple after all: the painter refuses it too.
+                WITH_TARGET(target, colors::black) {
+                    CHECK_THROWS(fill_polygon(corners, colors::white));
+                }
+                continue;
+            }
+            WITH_TARGET(target, colors::black) {
+                fill_polygon(corners, colors::white);
+            }
+            const image painted = target.to_image();
+            int differ = 0;
+            for (int y = 0; y < h; ++y) {
+                for (int x = 0; x < w; ++x) {
+                    const bool by_painter = same_rgb(pixel_at(painted, x, y), colors::white);
+                    const bool by_canvas = c.get_pixel(x, y) == colors::white;
+                    differ += by_painter != by_canvas ? 1 : 0;
+                }
+            }
+            CHECK(differ == 0);
+        }
     }
 
     TEST_CASE("draw_text: the CGA 8x8 font, scaled; a scale under 1 is refused") {

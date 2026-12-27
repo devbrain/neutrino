@@ -97,6 +97,8 @@ namespace neutrino {
      * The members draw at any time, clipped to the canvas, under its pixel modes (as
      * olcPixelGameEngine's). A rectangle spans its two corners, as the engine's draw_rect
      * does; float positions round to the nearest pixel; a shape's fill covers its outline.
+     * fill_polygon() is the painter's continuous fill instead: its corners are positions, not
+     * pixels, and its outline is not part of it.
      * The pixels reach the GPU at present(), when they were drawn on, cleared or locked since
      * the last present(); after a render device reset they are uploaded again. Move-only;
      * main thread only. Every call throws what SDL refuses.
@@ -209,11 +211,22 @@ namespace neutrino {
             void draw_polyline(std::span <const point> points, color_type c, closed shape = closed::no);
             /// draw_polyline() through render positions, each rounded to the nearest pixel.
             void draw_polyline(std::span <const render_pos> points, color_type c, closed shape = closed::no);
-            /// The polygon @p points, filled: the pixels inside it by the even-odd rule, a pixel's
-            /// centre at its whole coordinates, and its outline's, so the square with corners
-            /// (0, 0) and (4, 4) fills 5 x 5 pixels. Fewer than three points draw nothing.
+            /// The polygon @p points, filled as the painter's fill_polygon() fills it with pixel
+            /// snapping off, the default (pixel_snap::logical rounds the painter's corners, not
+            /// these): a point is a position, not a pixel, and the pixels whose centres lie inside
+            /// are drawn, so a rectangle's corners fill what draw_rect_fill() fills; a centre on an
+            /// edge is inside where the polygon lies to the right of the edge, or below it on a
+            /// level edge, so polygons that share an edge share no pixel. Either winding. Points in
+            /// a row closer than a thousandth of a pixel count once, as does a last point that
+            /// close to the first; fewer than three points, or all on one line, draw nothing. An
+            /// ellipse or a closed curve is filled through the painter's points:
+            /// `fill_polygon(ellipse(...), c)`. Throws when a point is not finite, or when the
+            /// polygon is not simple: an edge crosses or touches another.
             void fill_polygon(std::span <const point> points, color_type c);
-            /// fill_polygon() through render positions, each rounded to the nearest pixel.
+            /// fill_polygon() at render positions, where they are: (0.5, 0.5) is pixel (0, 0)'s
+            /// centre. A GPU first rounds the corners to its own fine grid, commonly a 256th of a
+            /// pixel, so a centre that near an edge may come out either way there; corners on
+            /// whole, half or quarter pixels fill the same pixels on both.
             void fill_polygon(std::span <const render_pos> points, color_type c);
 
             /// The outline of the rectangle with corners (@p x1, @p y1) and (@p x2, @p y2).

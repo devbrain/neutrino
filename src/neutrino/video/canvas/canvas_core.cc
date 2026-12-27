@@ -20,6 +20,7 @@
 #include <onyx_font/text/utf8.hh>
 
 #include "video/painter/draw_common.hh"
+#include "video/painter/polygon_fill.hh"
 #include "video/text/onyx_bitmap_font.hh"
 #include "video/texture/target_geometry.hh"
 #include "video/texture/texture_record.hh"
@@ -245,19 +246,28 @@ namespace neutrino::detail {
     }
 
     void canvas_core::fill_polygon(std::span <const point> points, const pixel_color& c) {
-        if (points.size() < 3) {
-            return;
+        static std::vector <render_pos> positions;
+        positions.clear();
+        for (const point& p : points) {
+            positions.push_back({static_cast <float>(p.x), static_cast <float>(p.y)});
         }
-        use(c);
-        checked(m_draw.fill_polygon(points));
+        fill_polygon(std::span <const render_pos>(positions), c);
     }
 
     void canvas_core::fill_polygon(std::span <const render_pos> points, const pixel_color& c) {
-        if (points.size() < 3) {
+        // The painter's polygon, checked as the painter checks it. Its positions put a pixel's
+        // centre half a pixel past its corner; the surface's, at its corner.
+        const std::span <const euler::point2f> polygon = drawing::polygon_to_fill(points);
+        if (polygon.empty()) {
             return;
         }
+        static std::vector <sdlpp::point <double>> corners;
+        corners.clear();
+        for (const euler::point2f& p : polygon) {
+            corners.push_back({static_cast <double>(p.x) - 0.5, static_cast <double>(p.y) - 0.5});
+        }
         use(c);
-        checked(m_draw.fill_polygon(as_sdl(points)));
+        checked(m_draw.fill_polygon_area(corners));
     }
 
     void canvas_core::draw_rect(const rect& r, const pixel_color& c) {
