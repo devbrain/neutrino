@@ -2,9 +2,7 @@
 // Created by igor on 18/10/2026.
 //
 
-#include <algorithm>
 #include <cmath>
-#include <cstdlib>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -103,23 +101,23 @@ namespace neutrino::simplex {
     }
 
     void application::clear(screen_color c) {
-        m_pimpl->screen().clear(c);
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.clear(col); });
     }
 
     void application::draw_point(int x, int y, screen_color c) {
-        m_pimpl->screen().draw_point(point{x, y}, c);
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_point(x, y, col); });
     }
 
     void application::draw_point(const point& p, screen_color c) {
-        m_pimpl->screen().draw_point(p, c);
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_point(p, col); });
     }
 
     color application::get_pixel(int x, int y) const {
-        return m_pimpl->screen().get_pixel(point{x, y});
+        return m_pimpl->screen().visit([&](auto& s) { return s.get_pixel(x, y); });
     }
 
     color application::get_pixel(const point& p) const {
-        return m_pimpl->screen().get_pixel(p);
+        return m_pimpl->screen().visit([&](auto& s) { return s.get_pixel(p); });
     }
 
     std::uint8_t application::get_index(int x, int y) const {
@@ -131,83 +129,174 @@ namespace neutrino::simplex {
     }
 
     void application::draw_line(int x1, int y1, int x2, int y2, screen_color c) {
-        m_pimpl->screen().draw_line(point{x1, y1}, point{x2, y2}, c);
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_line(x1, y1, x2, y2, col); });
     }
 
     void application::draw_line(const point& a, const point& b, screen_color c) {
-        m_pimpl->screen().draw_line(a, b, c);
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_line(a, b, col); });
     }
 
-    namespace {
-        // The rectangle the corners (x1, y1) and (x2, y2) span, either diagonal, as the
-        // engine's draw_rect takes them.
-        [[nodiscard]] rect from_corners(int x1, int y1, int x2, int y2) noexcept {
-            return rect{std::min(x1, x2), std::min(y1, y2), std::abs(x2 - x1), std::abs(y2 - y1)};
-        }
+    void application::draw_line(const line& l, screen_color c) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_line(l, col); });
+    }
+
+    void application::draw_line_aa(int x1, int y1, int x2, int y2, screen_color c) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_line_aa(x1, y1, x2, y2, col); });
+    }
+
+    void application::draw_line_aa(const point& a, const point& b, screen_color c) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_line_aa(a, b, col); });
+    }
+
+    void application::draw_line_aa(const line& l, screen_color c) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_line_aa(l, col); });
+    }
+
+    void application::draw_line_thick(int x1, int y1, int x2, int y2, float w, screen_color c) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_line_thick(x1, y1, x2, y2, w, col); });
+    }
+
+    void application::draw_line_thick(const point& a, const point& b, float w, screen_color c) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_line_thick(a, b, w, col); });
+    }
+
+    void application::draw_line_thick(const line& l, float w, screen_color c) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_line_thick(l, w, col); });
+    }
+
+    void application::draw_line_dashed(const point& a, const point& b, int dash, int gap, screen_color c) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_line_dashed(a, b, dash, gap, col); });
+    }
+
+    void application::draw_line_dashed(const line& l, int dash, int gap, screen_color c) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_line_dashed(l, dash, gap, col); });
+    }
+
+    void application::draw_line_dotted(const point& a, const point& b, int spacing, screen_color c) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_line_dotted(a, b, spacing, col); });
+    }
+
+    void application::draw_line_dotted(const line& l, int spacing, screen_color c) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_line_dotted(l, spacing, col); });
+    }
+
+    void application::draw_arrow(const point& from, const point& to, int head_size, float head_angle, screen_color c) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) {
+            s.draw_arrow(from, to, head_size, head_angle, col);
+        });
+    }
+
+    void application::draw_arrow(const point& from, const point& to, int head_size, float head_angle,
+                                 float thickness, screen_color c) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) {
+            s.draw_arrow(from, to, head_size, head_angle, thickness, col);
+        });
+    }
+
+    void application::draw_arrow(const line& l, int head_size, float head_angle, screen_color c) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_arrow(l, head_size, head_angle, col); });
+    }
+
+    void application::draw_arrow(const line& l, int head_size, float head_angle, float thickness, screen_color c) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) {
+            s.draw_arrow(l, head_size, head_angle, thickness, col);
+        });
+    }
+
+    void application::draw_cross(const point& centre, int size, screen_color c) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_cross(centre, size, col); });
+    }
+
+    void application::draw_cross(const point& centre, int size, float thickness, screen_color c) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_cross(centre, size, thickness, col); });
+    }
+
+    void application::draw_polyline(std::span <const point> points, screen_color c, closed shape) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_polyline(points, col, shape); });
+    }
+
+    void application::draw_polyline(std::span <const render_pos> points, screen_color c, closed shape) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_polyline(points, col, shape); });
+    }
+
+    void application::fill_polygon(std::span <const point> points, screen_color c) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.fill_polygon(points, col); });
+    }
+
+    void application::fill_polygon(std::span <const render_pos> points, screen_color c) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.fill_polygon(points, col); });
     }
 
     void application::draw_rect(int x1, int y1, int x2, int y2, screen_color c) {
-        m_pimpl->screen().draw_rect(from_corners(x1, y1, x2, y2), c);
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_rect(x1, y1, x2, y2, col); });
     }
 
     void application::draw_rect(const rect& r, screen_color c) {
-        m_pimpl->screen().draw_rect(r, c);
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_rect(r, col); });
     }
 
     void application::draw_rect_fill(int x1, int y1, int x2, int y2, screen_color c) {
-        m_pimpl->screen().draw_rect_fill(from_corners(x1, y1, x2, y2), c);
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_rect_fill(x1, y1, x2, y2, col); });
     }
 
     void application::draw_rect_fill(const rect& r, screen_color c) {
-        m_pimpl->screen().draw_rect_fill(r, c);
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_rect_fill(r, col); });
     }
 
     void application::draw_circle(int x, int y, int radius, screen_color c) {
-        m_pimpl->screen().draw_circle(point{x, y}, radius, c);
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_circle(x, y, radius, col); });
     }
 
     void application::draw_circle(const point& centre, int radius, screen_color c) {
-        m_pimpl->screen().draw_circle(centre, radius, c);
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_circle(centre, radius, col); });
+    }
+
+    void application::draw_circle(const circle& shape, screen_color c) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_circle(shape, col); });
     }
 
     void application::draw_circle_fill(int x, int y, int radius, screen_color c) {
-        m_pimpl->screen().draw_circle_fill(point{x, y}, radius, c);
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_circle_fill(x, y, radius, col); });
     }
 
     void application::draw_circle_fill(const point& centre, int radius, screen_color c) {
-        m_pimpl->screen().draw_circle_fill(centre, radius, c);
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_circle_fill(centre, radius, col); });
+    }
+
+    void application::draw_circle_fill(const circle& shape, screen_color c) {
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_circle_fill(shape, col); });
     }
 
     void application::draw_triangle(int x1, int y1, int x2, int y2, int x3, int y3, screen_color c) {
-        m_pimpl->screen().draw_triangle(point{x1, y1}, point{x2, y2}, point{x3, y3}, c);
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_triangle(x1, y1, x2, y2, x3, y3, col); });
     }
 
     void application::draw_triangle(const point& a, const point& b, const point& c, screen_color col) {
-        m_pimpl->screen().draw_triangle(a, b, c, col);
+        m_pimpl->screen().draw(col, [&](auto& s, const auto& colour) { s.draw_triangle(a, b, c, colour); });
     }
 
     void application::draw_triangle_fill(int x1, int y1, int x2, int y2, int x3, int y3, screen_color c) {
-        m_pimpl->screen().draw_triangle_fill(point{x1, y1}, point{x2, y2}, point{x3, y3}, c);
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_triangle_fill(x1, y1, x2, y2, x3, y3, col); });
     }
 
     void application::draw_triangle_fill(const point& a, const point& b, const point& c, screen_color col) {
-        m_pimpl->screen().draw_triangle_fill(a, b, c, col);
+        m_pimpl->screen().draw(col, [&](auto& s, const auto& colour) { s.draw_triangle_fill(a, b, c, colour); });
     }
 
     void application::draw_text(int x, int y, std::string_view text, screen_color c, int scale) {
-        m_pimpl->screen().draw_text(point{x, y}, text, c, scale);
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_text(x, y, text, col, scale); });
     }
 
     void application::draw_text(const point& p, std::string_view text, screen_color c, int scale) {
-        m_pimpl->screen().draw_text(p, text, c, scale);
+        m_pimpl->screen().draw(c, [&](auto& s, const auto& col) { s.draw_text(p, text, col, scale); });
     }
 
     void application::draw_image(int x, int y, const image& img) {
-        m_pimpl->screen().draw_image(point{x, y}, img);
+        m_pimpl->screen().visit([&](auto& s) { s.draw_image(x, y, img); });
     }
 
     void application::draw_image(const point& p, const image& img) {
-        m_pimpl->screen().draw_image(p, img);
+        m_pimpl->screen().visit([&](auto& s) { s.draw_image(p, img); });
     }
 
     void application::set_palette_color(int index, const color& c) {
@@ -227,19 +316,19 @@ namespace neutrino::simplex {
     }
 
     void application::set_blend_mode(blend_mode mode) {
-        m_pimpl->screen().set_blend_mode(mode);
+        m_pimpl->screen().visit([&](auto& s) { s.set_blend_mode(mode); });
     }
 
     void application::set_alpha_test(bool on) {
-        m_pimpl->screen().set_alpha_test(on);
+        m_pimpl->screen().visit([&](auto& s) { s.set_alpha_test(on); });
     }
 
     void application::set_draw_alpha(std::uint8_t alpha) {
-        m_pimpl->screen().set_draw_alpha(alpha);
+        m_pimpl->screen().visit([&](auto& s) { s.set_draw_alpha(alpha); });
     }
 
     void application::set_draw_function(draw_function f) {
-        m_pimpl->screen().set_draw_function(std::move(f));
+        m_pimpl->screen().visit([&](auto& s) { s.set_draw_function(std::move(f)); });
     }
 
     bool application::on_create() {

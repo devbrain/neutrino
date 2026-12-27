@@ -5,11 +5,13 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <memory>
 #include <vector>
 #include <neutrino/neutrino_export.h>
+#include <neutrino/coordinates.hh>
 #include <neutrino/geometry_types.hh>
 #include <neutrino/input/input_snapshot.hh>
 #include <neutrino/video/blend_mode.hh>
@@ -17,6 +19,7 @@
 #include <neutrino/video/color.hh>
 #include <neutrino/video/image/image.hh>
 #include <neutrino/video/image/palette.hh>
+#include <neutrino/video/painter/draw_lines.hh>
 
 namespace neutrino::simplex {
     namespace detail {
@@ -87,7 +90,10 @@ namespace neutrino::simplex {
 
             /// The drawing calls, the palette and the pixel modes serve from on_create() on,
             /// until on_destroy() returns; ENFORCE outside that. Drawing is clipped to the
-            /// screen. A rectangle spans its two corners, as the engine's draw_rect does.
+            /// screen. A rectangle spans its two corners, as the engine's draw_rect does; float
+            /// positions round to the nearest pixel; a shape's fill covers its outline.
+            /// fill_polygon() is the painter's continuous fill instead: its corners are
+            /// positions, not pixels, and its outline is not part of it.
 
             /// Every pixel @p c, as it is: the pixel modes do not apply. Default: palette entry 0
             /// (black in the VGA palette).
@@ -111,6 +117,67 @@ namespace neutrino::simplex {
             void draw_line(int x1, int y1, int x2, int y2, screen_color c);
             /// A line from @p a to @p b.
             void draw_line(const point& a, const point& b, screen_color c);
+            /// The line @p l.
+            void draw_line(const line& l, screen_color c);
+            /// An anti-aliased line from (@p x1, @p y1) to (@p x2, @p y2): each step along it
+            /// covers the two pixels nearest it by how near each is. A colour's pixels are
+            /// blended with what is under them by that cover (on a 256-colour screen, stored as
+            /// the nearest entries); a palette entry is written where a pixel is covered at
+            /// least half.
+            void draw_line_aa(int x1, int y1, int x2, int y2, screen_color c);
+            /// An anti-aliased line from @p a to @p b.
+            void draw_line_aa(const point& a, const point& b, screen_color c);
+            /// The anti-aliased line @p l.
+            void draw_line_aa(const line& l, screen_color c);
+            /// A line @p w pixels wide from (@p x1, @p y1) to (@p x2, @p y2), with round ends.
+            void draw_line_thick(int x1, int y1, int x2, int y2, float w, screen_color c);
+            /// A line @p w pixels wide from @p a to @p b, with round ends.
+            void draw_line_thick(const point& a, const point& b, float w, screen_color c);
+            /// The line @p l, @p w pixels wide, with round ends.
+            void draw_line_thick(const line& l, float w, screen_color c);
+            /// A line from @p a to @p b in dashes @p dash pixels long, @p gap pixels apart.
+            void draw_line_dashed(const point& a, const point& b, int dash, int gap, screen_color c);
+            /// The line @p l in dashes @p dash pixels long, @p gap pixels apart.
+            void draw_line_dashed(const line& l, int dash, int gap, screen_color c);
+            /// A line from @p a to @p b of dots @p spacing pixels apart.
+            void draw_line_dotted(const point& a, const point& b, int spacing, screen_color c);
+            /// The line @p l of dots @p spacing pixels apart.
+            void draw_line_dotted(const line& l, int spacing, screen_color c);
+            /// A line from @p from to @p to with an arrowhead at @p to, its sides @p head_size
+            /// pixels long at @p head_angle degrees to the line.
+            void draw_arrow(const point& from, const point& to, int head_size, float head_angle, screen_color c);
+            /// As above, its lines @p thickness pixels wide.
+            void draw_arrow(const point& from, const point& to, int head_size, float head_angle, float thickness,
+                            screen_color c);
+            /// The line @p l with an arrowhead at its end.
+            void draw_arrow(const line& l, int head_size, float head_angle, screen_color c);
+            /// As above, its lines @p thickness pixels wide.
+            void draw_arrow(const line& l, int head_size, float head_angle, float thickness, screen_color c);
+            /// An X of two lines @p size pixels across, centred on @p centre.
+            void draw_cross(const point& centre, int size, screen_color c);
+            /// As above, its lines @p thickness pixels wide.
+            void draw_cross(const point& centre, int size, float thickness, screen_color c);
+            /// The lines from each of @p points to the next, and from the last to the first when
+            /// @p shape is closed::yes. Fewer than two points draw nothing. A curve or an
+            /// ellipse is drawn through the painter's points (draw_curves.hh):
+            /// `draw_polyline(cubic_bezier(...), c)`.
+            void draw_polyline(std::span <const point> points, screen_color c, closed shape = closed::no);
+            /// draw_polyline() through render positions, each rounded to the nearest pixel.
+            void draw_polyline(std::span <const render_pos> points, screen_color c, closed shape = closed::no);
+            /// The polygon @p points, filled as the painter's fill_polygon() fills it: a point is
+            /// a position, not a pixel, and the pixels whose centres lie inside are drawn, so a
+            /// rectangle's corners fill what draw_rect_fill() fills; a centre on an edge is
+            /// inside where the polygon lies to the right of the edge, or below it on a level
+            /// edge, so polygons that share an edge share no pixel. Either winding. Points in a
+            /// row closer than a thousandth of a pixel count once, as does a last point that
+            /// close to the first; fewer than three points, or all on one line, draw nothing. An
+            /// ellipse or a closed curve is filled through the painter's points:
+            /// `fill_polygon(ellipse(...), c)`. Throws when a point is not finite, or when the
+            /// polygon is not simple: an edge crosses or touches another.
+            void fill_polygon(std::span <const point> points, screen_color c);
+            /// fill_polygon() at render positions, where they are: (0.5, 0.5) is pixel (0, 0)'s
+            /// centre.
+            void fill_polygon(std::span <const render_pos> points, screen_color c);
             /// The outline of the rectangle with corners (@p x1, @p y1) and (@p x2, @p y2).
             void draw_rect(int x1, int y1, int x2, int y2, screen_color c);
             /// The outline of @p r.
@@ -123,10 +190,14 @@ namespace neutrino::simplex {
             void draw_circle(int x, int y, int radius, screen_color c);
             /// The outline of the circle at @p centre of @p radius.
             void draw_circle(const point& centre, int radius, screen_color c);
+            /// The outline of @p shape.
+            void draw_circle(const circle& shape, screen_color c);
             /// The circle at (@p x, @p y) of @p radius, filled: the fill covers its outline.
             void draw_circle_fill(int x, int y, int radius, screen_color c);
             /// The circle at @p centre of @p radius, filled.
             void draw_circle_fill(const point& centre, int radius, screen_color c);
+            /// @p shape, filled.
+            void draw_circle_fill(const circle& shape, screen_color c);
             /// The outline of the triangle with corners (@p x1, @p y1), (@p x2, @p y2) and
             /// (@p x3, @p y3).
             void draw_triangle(int x1, int y1, int x2, int y2, int x3, int y3, screen_color c);

@@ -64,8 +64,6 @@ namespace neutrino::simplex {
                 // The program's on_close_requested while it runs; a failure stops it and is kept
                 // for rethrow_failure().
                 bool on_close_requested() override;
-                // A render device reset makes the screen's texture again; the pixels are kept.
-                void event(const neutrino::event& e) override;
                 std::unique_ptr <base_scene> create_initial_scene() override;
 
             private:

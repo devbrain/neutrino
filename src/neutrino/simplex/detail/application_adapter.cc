@@ -5,11 +5,9 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
-#include <type_traits>
 #include <utility>
 #include <sdlpp/core/log.hh>
 #include <neutrino/simplex/application.hh>
-#include <neutrino/video/device.hh>
 
 #include "application_internals.hh"
 #include "simplex/detail/application_adapter.hh"
@@ -69,7 +67,7 @@ namespace neutrino::simplex::detail {
     }
 
     void application_adapter::ready() {
-        m_screen.emplace(get_renderer(), m_screen_settings);
+        m_screen.emplace(m_screen_settings);
         // The scene the user's callbacks run beside: on_create here, on_update in run_update().
         m_scene = std::make_unique <simplex_scene>(*this);
 
@@ -139,16 +137,9 @@ namespace neutrino::simplex::detail {
         // Presenting the screen is the whole frame: a rejected upload or copy stops the app (the
         // entry point reports it) rather than being logged and skipped like an ordinary draw.
         try {
-            m_screen->present(get_renderer());
+            m_screen->present();
         } catch (...) {
             fail(std::current_exception());
-        }
-    }
-
-    void application_adapter::event(const neutrino::event& e) {
-        neutrino::application::event(e);
-        if (e.type() == sdlpp::event_type::render_device_reset && m_screen) {
-            m_screen->device_reset();
         }
     }
 

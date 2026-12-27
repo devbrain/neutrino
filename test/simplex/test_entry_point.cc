@@ -5,6 +5,8 @@
 
 #include <doctest/doctest.h>
 #include <neutrino/video/device.hh>
+#include <neutrino/video/canvas/canvas.hh>
+#include <neutrino/video/painter/draw_curves.hh>
 #include <neutrino/video/painter/layer_ops.hh>
 #include <neutrino/video/painter/primitives.hh>
 #include <neutrino/video/painter/painter_state.hh>
@@ -755,21 +757,25 @@ TEST_SUITE("neutrino::simplex frames") {
     }
 
     TEST_CASE("a render reset keeps the screen's pixels; a lost device ends the program") {
-        for (const SDL_EventType reset : {SDL_EVENT_RENDER_TARGETS_RESET, SDL_EVENT_RENDER_DEVICE_RESET}) {
-            CAPTURE(static_cast <int>(reset));
-            app_session session;
-            probe.create = [] { probe.self->draw_point(1, 1, 2); };
-            REQUIRE(session.init() == SDL_APP_CONTINUE);
-            session.frame(frame_dt);
-            check_pixel(1, 1, vga(2));
-            const std::uint64_t before = uploads(session);
-            SDL_Event event{};
-            event.type = reset;
-            REQUIRE(SDL_AppEvent(session.state, &event) == SDL_APP_CONTINUE);
-            session.frame(frame_dt); // the update draws nothing: the screen as it was
-            check_pixel(1, 1, vga(2));
-            // A device reset loses the texture: the pixels go up again. Targets keep it.
-            CHECK(uploads(session) == before + (reset == SDL_EVENT_RENDER_DEVICE_RESET ? 1 : 0));
+        for (const bool true_color : {false, true}) {
+            for (const SDL_EventType reset : {SDL_EVENT_RENDER_TARGETS_RESET, SDL_EVENT_RENDER_DEVICE_RESET}) {
+                CAPTURE(true_color);
+                CAPTURE(static_cast <int>(reset));
+                app_session session;
+                probe.true_color = true_color;
+                probe.create = [] { probe.self->draw_point(1, 1, 2); };
+                REQUIRE(session.init() == SDL_APP_CONTINUE);
+                session.frame(frame_dt);
+                check_pixel(1, 1, vga(2));
+                const std::uint64_t before = uploads(session);
+                SDL_Event event{};
+                event.type = reset;
+                REQUIRE(SDL_AppEvent(session.state, &event) == SDL_APP_CONTINUE);
+                session.frame(frame_dt); // the update draws nothing: the screen as it was
+                check_pixel(1, 1, vga(2));
+                // A device reset loses the texture: the pixels go up again. Targets keep it.
+                CHECK(uploads(session) == before + (reset == SDL_EVENT_RENDER_DEVICE_RESET ? 1 : 0));
+            }
         }
 
         app_session session;
@@ -991,6 +997,52 @@ namespace {
         CHECK(std::abs(got.r - r) <= 2);
         CHECK(std::abs(got.g - g) <= 2);
         CHECK(std::abs(got.b - b) <= 2);
+    }
+}
+
+namespace {
+    // How many of the painter's set draw_painter_shape() draws.
+    constexpr int painter_shapes = 22;
+
+    // The painter's set, shape @p shape of it, on @p target in @p c: a simplex program and an
+    // engine canvas take the same calls.
+    template <typename Target, typename Colour>
+    void draw_painter_shape(Target& target, int shape, const Colour& c) {
+        using neutrino::point;
+        using neutrino::render_pos;
+        const std::vector <point> zigzag{{3, 40}, {12, 30}, {20, 44}, {30, 28}, {40, 42}};
+        const std::vector <point> notch{{3, 40}, {12, 30}, {20, 36}, {30, 28}, {40, 42}};
+        const std::vector <render_pos> fan{{4.5f, 4.5f}, {30.25f, 8.0f}, {22.0f, 30.5f}, {6.0f, 20.0f}};
+        switch (shape) {
+            case 0: target.draw_line(neutrino::line{2, 3, 50, 20}, c); break;
+            case 1: target.draw_line_aa(2, 3, 50, 20, c); break;
+            case 2: target.draw_line_aa(point{60, 2}, point{4, 44}, c); break;
+            case 3: target.draw_line_aa(neutrino::line{10, 40, 30, 2}, c); break;
+            case 4: target.draw_line_thick(2, 3, 50, 20, 5.0f, c); break;
+            case 5: target.draw_line_thick(point{60, 2}, point{4, 44}, 3.5f, c); break;
+            case 6: target.draw_line_thick(neutrino::line{10, 40, 30, 2}, 2.0f, c); break;
+            case 7: target.draw_line_dashed(point{2, 3}, point{60, 40}, 5, 3, c); break;
+            case 8: target.draw_line_dashed(neutrino::line{60, 2, 4, 44}, 4, 2, c); break;
+            case 9: target.draw_line_dotted(point{2, 3}, point{60, 40}, 3, c); break;
+            case 10: target.draw_line_dotted(neutrino::line{60, 2, 4, 44}, 4, c); break;
+            case 11: target.draw_arrow(point{4, 40}, point{50, 8}, 10, 30.0f, c); break;
+            case 12: target.draw_arrow(point{4, 40}, point{50, 8}, 10, 30.0f, 3.0f, c); break;
+            case 13: target.draw_arrow(neutrino::line{60, 44, 10, 4}, 8, 25.0f, c); break;
+            case 14: target.draw_arrow(neutrino::line{60, 44, 10, 4}, 8, 25.0f, 2.5f, c); break;
+            case 15: target.draw_cross(point{30, 24}, 20, c); break;
+            case 16: target.draw_cross(point{30, 24}, 20, 4.0f, c); break;
+            case 17: target.draw_polyline(zigzag, c); break;
+            case 18: target.draw_polyline(neutrino::cubic_bezier({2, 46}, {10, -20}, {50, 60}, {62, 2}), c,
+                                          neutrino::closed::yes); break;
+            case 19: target.fill_polygon(notch, c); break;
+            case 20: target.fill_polygon(fan, c); break;
+            case 21:
+                target.fill_polygon(neutrino::ellipse({40.0f, 24.0f}, 18.0f, 11.0f), c);
+                target.draw_circle(neutrino::circle{{16, 16}, 9}, c);
+                target.draw_circle_fill(neutrino::circle{{16, 36}, 7}, c);
+                break;
+            default: FAIL("no painter shape ", shape);
+        }
     }
 }
 
@@ -1609,5 +1661,100 @@ TEST_SUITE("neutrino::simplex screen") {
             app.draw_point(1, 1, 4);
         });
         CHECK(app.get_index(1, 1) == 4);
+    }
+
+    TEST_CASE("the painter's set draws on 256 colours what an indexed canvas draws") {
+        app_session session;
+        REQUIRE(session.init() == SDL_APP_CONTINUE);
+        auto& app = *probe.self;
+        auto canvas = neutrino::indexed_canvas::create(neutrino::dim{probe.width, probe.height});
+        const neutrino::color orange{230, 120, 20, 255};
+        for (int shape = 0; shape < painter_shapes; ++shape) {
+            CAPTURE(shape);
+            // A number as it is, and a colour as its nearest entry.
+            for (const neutrino::simplex::screen_color c : {neutrino::simplex::screen_color(4),
+                                                             neutrino::simplex::screen_color(orange)}) {
+                CAPTURE(c.is_index());
+                draw_frame(session, [&] {
+                    app.clear(1);
+                    draw_painter_shape(app, shape, c);
+                });
+                canvas.clear(1);
+                draw_painter_shape(canvas, shape, c);
+                int drawn = 0;
+                for (int y = 0; y < probe.height; ++y) {
+                    for (int x = 0; x < probe.width; ++x) {
+                        CHECK(app.get_index(x, y) == canvas.get_index(x, y));
+                        drawn += app.get_index(x, y) != 1 ? 1 : 0;
+                    }
+                }
+                CHECK(drawn > 10);
+            }
+        }
+    }
+
+    TEST_CASE("the painter's set draws on true colour what an RGBA canvas draws; a number in its palette colour") {
+        app_session session;
+        probe.true_color = true;
+        REQUIRE(session.init() == SDL_APP_CONTINUE);
+        auto& app = *probe.self;
+        auto canvas = neutrino::rgba_canvas::create(neutrino::dim{probe.width, probe.height});
+        const neutrino::color translucent{230, 120, 20, 140};
+        app.set_blend_mode(neutrino::blend_mode::blend);
+        canvas.set_blend_mode(neutrino::blend_mode::blend);
+        for (int shape = 0; shape < painter_shapes; ++shape) {
+            CAPTURE(shape);
+            for (const neutrino::simplex::screen_color c : {neutrino::simplex::screen_color(4),
+                                                             neutrino::simplex::screen_color(translucent)}) {
+                CAPTURE(c.is_index());
+                const neutrino::color as_colour = c.is_index() ? vga(4) : translucent;
+                draw_frame(session, [&] {
+                    app.clear(1);
+                    draw_painter_shape(app, shape, c);
+                });
+                canvas.clear(vga(1));
+                draw_painter_shape(canvas, shape, as_colour);
+                int drawn = 0;
+                for (int y = 0; y < probe.height; ++y) {
+                    for (int x = 0; x < probe.width; ++x) {
+                        CHECK(app.get_pixel(x, y) == canvas.get_pixel(x, y));
+                        drawn += app.get_pixel(x, y) != vga(1) ? 1 : 0;
+                    }
+                }
+                CHECK(drawn > 10);
+            }
+        }
+    }
+
+    TEST_CASE("on true colour cycle_palette turns what the numbers draw") {
+        app_session session;
+        probe.true_color = true;
+        probe.palette = palette_of({sdlpp::colors::black, sdlpp::colors::red, sdlpp::colors::green,
+                                    sdlpp::colors::blue, sdlpp::colors::white});
+        REQUIRE(session.init() == SDL_APP_CONTINUE);
+        auto& app = *probe.self;
+        draw_frame(session, [] {
+            probe.self->draw_point(0, 0, 2);
+            probe.self->cycle_palette(1, 3);
+            probe.self->draw_point(1, 0, 2);
+            probe.self->draw_point(2, 0, 1);
+        });
+        CHECK(app.get_pixel(0, 0) == sdlpp::colors::green);   // drawn before: true colour keeps it
+        CHECK(app.get_pixel(1, 0) == sdlpp::colors::red);
+        CHECK(app.get_pixel(2, 0) == sdlpp::colors::blue);
+        CHECK(app.get_palette_color(4) == sdlpp::colors::white);
+        draw_frame(session, [] {
+            probe.self->cycle_palette(1, 3, -1);
+            probe.self->draw_point(3, 0, 2);
+        });
+        CHECK(app.get_pixel(3, 0) == sdlpp::colors::green);
+    }
+
+    TEST_CASE("the screen is shown as it is: a translucent pixel is not blended with the window") {
+        app_session session;
+        probe.true_color = true;
+        REQUIRE(session.init() == SDL_APP_CONTINUE);
+        draw_frame(session, [] { probe.self->draw_point(0, 0, neutrino::color{200, 100, 50, 60}); });
+        check_pixel(0, 0, 200, 100, 50);
     }
 }
