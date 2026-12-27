@@ -76,6 +76,9 @@ namespace neutrino {
      *        base layer) to the layer's — transparent, or opaque white for a @c mod layer — or,
      *        in a scene without layers, the scene's picture.
      *
+     * Inside WITH_TARGET(canvas), in a scene's render() or not, it clears the canvas: an RGBA
+     * one to transparent, an indexed one to entry 0.
+     *
      * For an on-demand layer, the way to start again; an every-frame layer is cleared at its
      * first push anyway. A layer or a scene canvas whose texture could not be made has nothing to
      * clear. Outside a scene's render(), where draws land too, it clears the target bound
@@ -89,7 +92,8 @@ namespace neutrino {
      *        to @p c: every pixel takes @p c, its alpha too.
      *
      * Just a clear: no blending, no tint, no clip, and no layer effect, so a @c mod layer
-     * holds @p c too. A target texture holds it premultiplied, as it holds any colour.
+     * holds @p c too. A target texture holds it premultiplied, as it holds any colour; an
+     * indexed canvas the entry nearest it.
      * ENFORCE: a scene is current, as for any painter call; a simplex program clears its
      * screen with the application's clear().
      */

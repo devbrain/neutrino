@@ -26,7 +26,6 @@
 #include "video/painter/draw_common.hh"
 #include "video/painter/line_mesh.hh"
 #include "video/painter/triangle_raster.hh"
-#include "video/texture/target_geometry.hh"
 
 namespace neutrino {
     using namespace detail::drawing;
@@ -245,7 +244,7 @@ namespace neutrino {
             // target's size in world pixels about the target, which is within half a world pixel
             // of the origin. Far out, where the coordinates lose their low bits, the clamp keeps
             // the target an int; the rows stay the target's.
-            const dim units = detail::bound_target_geometry().units();
+            const dim units = target_units();
             const double half_w = static_cast <double>(units.width) / (2.0 * z);
             const double half_h = static_cast <double>(units.height) / (2.0 * z);
             const int cx = static_cast <int>(std::clamp(std::round(view.target.x - origin_x), -1.0e9, 1.0e9));
@@ -268,7 +267,7 @@ namespace neutrino {
                                                        static_cast <float>(origin_y + (r.y + 1))});
                 squares.push_back({lo.x, lo.y, hi.x - lo.x, hi.y - lo.y});
             }
-            DRAW_CHECK(paint(c).fill_rects(squares));
+            DRAW_CHECK(draw_on_target(c, reads_line::no, [&](auto& r) { return fill_rects(r, squares); }));
         }
     }
 
@@ -294,7 +293,9 @@ namespace neutrino {
                 const bool snap = snapping();
                 na = snap_pos(na, snap);
                 nb = snap_pos(nb, snap);
-                DRAW_CHECK(paint(c, style).draw_line(na.x, na.y, nb.x, nb.y));
+                DRAW_CHECK(draw_on_target(c, style, [&](auto& r) {
+                    return r.draw_line(sdlpp::point <float>{na.x, na.y}, sdlpp::point <float>{nb.x, nb.y});
+                }));
             });
         }
 
@@ -375,7 +376,10 @@ namespace neutrino {
             const bool snap = snapping();
             const render_pos f = snap_pos(named(from, z), snap);
             const render_pos t = snap_pos(named(to, z), snap);
-            DRAW_CHECK(paint(c, style).draw_arrow(f.x, f.y, t.x, t.y, head_size * z, head_angle, 1.0f));
+            DRAW_CHECK(draw_on_target(c, style, [&](auto& r) {
+                return r.draw_arrow(sdlpp::point <float>{f.x, f.y}, sdlpp::point <float>{t.x, t.y}, head_size * z,
+                                    head_angle, 1.0f);
+            }));
         }
 
         void draw_cross(world_pos centre_at, float size, float thickness) {
@@ -401,7 +405,9 @@ namespace neutrino {
                 return;
             }
             const render_pos m = snap_pos(named(centre_at, z), snapping());
-            DRAW_CHECK(paint(c, style).draw_cross(m.x, m.y, size * z, 1.0f));
+            DRAW_CHECK(draw_on_target(c, style, [&](auto& r) {
+                return r.draw_cross(sdlpp::point <float>{m.x, m.y}, size * z, 1.0f);
+            }));
         }
 
         void draw_rect(const world_bounds& b) {

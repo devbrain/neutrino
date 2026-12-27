@@ -10,7 +10,6 @@
 
 #include "video/painter/camera_projection.hh"
 #include "video/painter/draw_common.hh"
-#include "video/texture/target_geometry.hh"
 
 namespace neutrino {
     namespace {
@@ -25,7 +24,7 @@ namespace neutrino {
 
         // Half the bound target's render size, in world pixels at @p zoom.
         [[nodiscard]] world_delta half_view(float zoom) {
-            return half_of(detail::bound_target_geometry().units(), zoom);
+            return half_of(detail::drawing::target_units(), zoom);
         }
     }
 
@@ -58,7 +57,7 @@ namespace neutrino {
 
     world_pos to_world_coords(render_pos p, const camera& c) {
         detail::check_camera(c);
-        return detail::world_at(p, c, detail::bound_target_geometry().units(), "to_world_coords:");
+        return detail::world_at(p, c, detail::drawing::target_units(), "to_world_coords:");
     }
 
     namespace detail {

@@ -21,10 +21,12 @@
 #include <neutrino/detail/unique_name.hh>
 
 /**
- * @brief Runs the block that follows with texture @p tex as the render target, and binds the
- *        previous target again when the block ends: texture::bind() as a block.
- *        `WITH_TARGET(tex)` keeps the texture's contents; `WITH_TARGET(tex, colour)` clears it
- *        to @p colour first.
+ * @brief Runs the block that follows with @p target taking the painter's calls, and binds the
+ *        previous target again when the block ends: the bind() of @p target as a block.
+ *        @p target is a target texture (texture::bind()), drawn into by the GPU, or a canvas
+ *        (canvas::bind()), whose pixels the painter's shapes, lines and fills draw on, on the
+ *        CPU. `WITH_TARGET(target)` keeps the contents; `WITH_TARGET(target, colour)` clears
+ *        them to @p colour first.
  *
  * @code
  * WITH_TARGET(m_board, colors::black) {
@@ -32,10 +34,10 @@
  * }
  * @endcode
  *
- * ENFORCE: as texture::bind().
+ * ENFORCE: as the bind() of @p target.
  */
-#define WITH_TARGET(tex, ...) \
-    if (auto NEUTRINO_UNIQUE_NAME(neutrino_target_scope_) = (tex).bind(__VA_ARGS__); false) { \
+#define WITH_TARGET(target, ...) \
+    if (auto NEUTRINO_UNIQUE_NAME(neutrino_target_scope_) = (target).bind(__VA_ARGS__); false) { \
     } else
 
 /**

@@ -107,7 +107,7 @@ namespace neutrino {
         void draw_untextured(const triangles& t) {
             require_scene();
             check_triangles(t);
-            if (t.none() || !target_draws()) {
+            if (!gpu_target_draws("draw_geometry") || t.none()) {
                 return;
             }
             const auto sdl_vertices = converted(t.vertices, alpha_mode::straight,
@@ -126,11 +126,12 @@ namespace neutrino {
                         "draw_geometry: a picture's uv must be within 0..1, outside it shows its neighbours:", v.uv.u,
                         v.uv.v);
             }
+            const bool draws = gpu_target_draws("draw_geometry");
             if (!picture.atlas.valid()) {
                 return; // no picture
             }
             const auto found = require_texture_registry().picture(picture.atlas, picture.picture_idx);
-            if (!found.page || t.none() || !target_draws()) {
+            if (!found.page || t.none() || !draws) {
                 return; // an empty picture, or nothing to draw it with
             }
             const texture& page = *found.page;
@@ -152,7 +153,7 @@ namespace neutrino {
             ENFORCE(wrap == uv_wrap::clamp || wrap == uv_wrap::repeat, "unknown uv_wrap", static_cast <int>(wrap));
             check_triangles(t);
             require_not_target(source, "draw_geometry");
-            if (t.none() || !target_draws()) {
+            if (!gpu_target_draws("draw_geometry") || t.none()) {
                 return;
             }
             const auto sdl_vertices = converted(t.vertices, source.alpha_mode(), [](uv_pos uv) {

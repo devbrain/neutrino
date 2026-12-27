@@ -9,8 +9,9 @@
  * @brief Immediate-mode 2D primitives on the bound target: points, lines, rectangles,
  *        circles, triangles, arrows and crosses.
  *
- * Free functions that submit straight to @ref get_renderer() in call order -- no retained
- * scene, no batching. Coordinates are render-space pixels: integer @c point / @c rect
+ * Free functions that draw in call order on the bound target -- the GPU renderer, or a
+ * canvas inside WITH_TARGET(canvas) -- with no retained scene and no batching. Coordinates
+ * are render-space pixels: integer @c point / @c rect
  * overloads, and float @c render_pos / @c render_rect overloads (see the section at the
  * end). Both reach SDL3 as floats; the pixel_snap policy (device.hh) decides whether
  * fractions are rounded to whole logical pixels first. Textures, atlas pictures and sprites
@@ -67,7 +68,9 @@ namespace neutrino {
     NEUTRINO_EXPORT void draw_rect(int x1, int y1, int x2, int y2);
     /// @brief Draw a rectangle outline between corners (@p x1,@p y1) and (@p x2,@p y2) in colour @p c.
     NEUTRINO_EXPORT void draw_rect(int x1, int y1, int x2, int y2, const color& c);
-    /// @brief Draw the outline of rectangle @p r (x, y, w, h) in the current draw colour.
+    /// @brief Draw the outline of rectangle @p r (x, y, w, h) in the current draw colour: the
+    ///        border of the pixels draw_rect_fill() fills, each pixel once; nothing when that
+    ///        fill is empty. A negative size reaches left or up, as the fill's does.
     NEUTRINO_EXPORT void draw_rect(const rect& r);
     /// @brief Draw the outline of rectangle @p r (x, y, w, h) in colour @p c.
     NEUTRINO_EXPORT void draw_rect(const rect& r, const color& c);

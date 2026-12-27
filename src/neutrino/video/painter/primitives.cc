@@ -14,7 +14,6 @@
 #include "video/painter/draw_common.hh"
 #include "video/painter/line_mesh.hh"
 #include "video/painter/triangle_raster.hh"
-#include "video/texture/target_geometry.hh"
 
 namespace neutrino {
     using namespace detail::drawing;
@@ -31,6 +30,47 @@ namespace neutrino {
             return static_cast <int>(std::lround(v));
         }
 
+        // A render position as both renderers take one.
+        [[nodiscard]] sdlpp::point <float> at(render_pos p) noexcept {
+            return {p.x, p.y};
+        }
+
+        // A rectangle's outline: the border of the pixels its fill covers (pixel_area()), each
+        // pixel once, as whole-pixel rows and columns that both targets fill alike. None when
+        // the fill covers no pixel.
+        [[nodiscard]] std::vector <sdlpp::rect <float>> border(const sdlpp::rect <float>& box) {
+            const sdlpp::rect <double> area = pixel_area(box);
+            std::vector <sdlpp::rect <float>> sides;
+            if (!(area.w > 0.0) || !(area.h > 0.0)) {
+                return sides;
+            }
+            const auto x = static_cast <float>(area.x);
+            const auto y = static_cast <float>(area.y);
+            const auto w = static_cast <float>(area.w);
+            const auto h = static_cast <float>(area.h);
+            sides.push_back({x, y, w, 1.0f});
+            if (h > 1.0f) {
+                sides.push_back({x, y + h - 1.0f, w, 1.0f});
+            }
+            if (h > 2.0f) {
+                sides.push_back({x, y + 1.0f, 1.0f, h - 2.0f});
+                if (w > 1.0f) {
+                    sides.push_back({x + w - 1.0f, y + 1.0f, 1.0f, h - 2.0f});
+                }
+            }
+            return sides;
+        }
+
+        // A rectangle's fill: SDL's on the GPU; on a canvas, the pixels the GPU fills.
+        [[nodiscard]] sdlpp::expected <void, std::string> fill(sdlpp::renderer& r, const sdlpp::rect <float>& box) {
+            return r.fill_rect(box);
+        }
+
+        [[nodiscard]] sdlpp::expected <void, std::string> fill(sdlpp::surface_renderer& r,
+                                                              const sdlpp::rect <float>& box) {
+            return r.fill_rect(pixel_area(box));
+        }
+
         // The pixel a triangle's corner names. The triangle rasterizer is integer-only too, so
         // a render position rounds as a circle's centre does. ENFORCE: finite.
         [[nodiscard]] corner_pixel corner_of(render_pos p) {
@@ -43,13 +83,14 @@ namespace neutrino {
         }
 
         // The pixels of @p part of the triangle with corner pixels @p corners on the bound
-        // target, in @p c: a rectangle one pixel high for each run of a row, all in one draw.
+        // target, in @p c: a rectangle one pixel high for each run of a row, all in one draw on
+        // the GPU.
         void draw_triangle_part(const std::array <corner_pixel, 3>& corners, triangle_part part,
                                 const sdlpp::color& c) {
             if (!target_draws()) {
                 return;
             }
-            const dim units = detail::bound_target_geometry().units();
+            const dim units = target_units();
             static std::vector <pixel_run> runs;
             static std::vector <sdlpp::rect <float>> rows;
             triangle_runs(corners, part, rect{0, 0, units.width, units.height}, runs);
@@ -61,7 +102,7 @@ namespace neutrino {
                 rows.push_back({static_cast <float>(r.first), static_cast <float>(r.y),
                                 static_cast <float>(r.last - r.first + 1), 1.0f});
             }
-            DRAW_CHECK(paint(c).fill_rects(rows));
+            DRAW_CHECK(draw_on_target(c, reads_line::no, [&](auto& r) { return fill_rects(r, rows); }));
         }
     }
 
@@ -81,7 +122,7 @@ namespace neutrino {
                 return;
             }
             p = snap_pos(p, snapping());
-            DRAW_CHECK(paint(c).draw_point(p.x, p.y));
+            DRAW_CHECK(draw_on_target(c, reads_line::no, [&](auto& r) { return r.draw_point(at(p)); }));
         }
 
         void draw_line(render_pos a, render_pos b) {
@@ -95,7 +136,7 @@ namespace neutrino {
             const bool snap = snapping();
             a = snap_pos(a, snap);
             b = snap_pos(b, snap);
-            DRAW_CHECK(paint(c, reads_line::yes).draw_line(a.x, a.y, b.x, b.y));
+            DRAW_CHECK(draw_on_target(c, reads_line::yes, [&](auto& r) { return r.draw_line(at(a), at(b)); }));
         }
 
         void draw_line_aa(render_pos a, render_pos b) {
@@ -109,7 +150,7 @@ namespace neutrino {
             const bool snap = snapping();
             a = snap_pos(a, snap);
             b = snap_pos(b, snap);
-            DRAW_CHECK(paint(c).draw_line_aa(a.x, a.y, b.x, b.y));
+            DRAW_CHECK(draw_on_target(c, reads_line::no, [&](auto& r) { return r.draw_line_aa(at(a), at(b)); }));
         }
 
         void draw_line_thick(render_pos a, render_pos b, float w) {
@@ -132,7 +173,9 @@ namespace neutrino {
             const bool snap = snapping();
             a = snap_pos(a, snap);
             b = snap_pos(b, snap);
-            DRAW_CHECK(paint(c).draw_line_dashed(a.x, a.y, b.x, b.y, dash, gap));
+            DRAW_CHECK(draw_on_target(c, reads_line::no, [&](auto& r) {
+                return r.draw_line_dashed(at(a), at(b), dash, gap);
+            }));
         }
 
         void draw_line_dotted(render_pos a, render_pos b, float spacing) {
@@ -146,7 +189,9 @@ namespace neutrino {
             const bool snap = snapping();
             a = snap_pos(a, snap);
             b = snap_pos(b, snap);
-            DRAW_CHECK(paint(c).draw_line_dotted(a.x, a.y, b.x, b.y, spacing));
+            DRAW_CHECK(draw_on_target(c, reads_line::no, [&](auto& r) {
+                return r.draw_line_dotted(at(a), at(b), spacing);
+            }));
         }
 
         void draw_arrow(render_pos from, render_pos to, float head_size, float head_angle, float thickness) {
@@ -173,8 +218,9 @@ namespace neutrino {
             const bool snap = snapping();
             from = snap_pos(from, snap);
             to = snap_pos(to, snap);
-            DRAW_CHECK(paint(c, reads_line::yes).draw_arrow(from.x, from.y, to.x, to.y, head_size, head_angle,
-                                                            thickness));
+            DRAW_CHECK(draw_on_target(c, reads_line::yes, [&](auto& r) {
+                return r.draw_arrow(at(from), at(to), head_size, head_angle, thickness);
+            }));
         }
 
         void draw_cross(render_pos centre, float size, float thickness) {
@@ -194,7 +240,9 @@ namespace neutrino {
                 return;
             }
             centre = snap_pos(centre, snapping());
-            DRAW_CHECK(paint(c, reads_line::yes).draw_cross(centre.x, centre.y, size, thickness));
+            DRAW_CHECK(draw_on_target(c, reads_line::yes, [&](auto& r) {
+                return r.draw_cross(at(centre), size, thickness);
+            }));
         }
 
         void draw_rect(const render_rect& r) {
@@ -205,7 +253,11 @@ namespace neutrino {
             if (!target_draws()) {
                 return;
             }
-            DRAW_CHECK(paint(c).draw_rect(to_sdl(r, snapping())));
+            const std::vector <sdlpp::rect <float>> sides = border(to_sdl(r, snapping()));
+            if (sides.empty()) {
+                return;
+            }
+            DRAW_CHECK(draw_on_target(c, reads_line::no, [&](auto& on) { return fill_rects(on, sides); }));
         }
 
         void draw_rect_fill(const render_rect& r) {
@@ -216,7 +268,7 @@ namespace neutrino {
             if (!target_draws()) {
                 return;
             }
-            DRAW_CHECK(paint(c).fill_rect(to_sdl(r, snapping())));
+            DRAW_CHECK(draw_on_target(c, reads_line::no, [&](auto& on) { return fill(on, to_sdl(r, snapping())); }));
         }
 
         void draw_circle(render_pos centre, float radius) {
@@ -227,7 +279,9 @@ namespace neutrino {
             if (!target_draws()) {
                 return;
             }
-            DRAW_CHECK(paint(c).draw_circle(whole(centre.x), whole(centre.y), whole(radius)));
+            DRAW_CHECK(draw_on_target(c, reads_line::no, [&](auto& r) {
+                return r.draw_circle(point{whole(centre.x), whole(centre.y)}, whole(radius));
+            }));
         }
 
         void draw_circle_fill(render_pos centre, float radius) {
@@ -238,7 +292,9 @@ namespace neutrino {
             if (!target_draws()) {
                 return;
             }
-            DRAW_CHECK(paint(c).fill_circle(whole(centre.x), whole(centre.y), whole(radius)));
+            DRAW_CHECK(draw_on_target(c, reads_line::no, [&](auto& r) {
+                return r.fill_circle(point{whole(centre.x), whole(centre.y)}, whole(radius));
+            }));
         }
 
         void draw_triangle(render_pos p1, render_pos p2, render_pos p3) {

@@ -139,7 +139,9 @@ namespace neutrino::detail {
           m_given(make_palette(entries)),
           m_shown(make_palette(entries)),
           m_pixels(make_pixels(m_size, m_indexed ? &m_palette : nullptr)),
-          m_draw(m_pixels) {
+          m_draw(m_pixels),
+          m_paint(m_pixels),
+          m_binding(m_paint, m_size, m_indexed, m_changed) {
     }
 
     void canvas_core::require_indexed(const char* call) const {
@@ -453,7 +455,7 @@ namespace neutrino::detail {
     }
 
     void canvas_core::present(const std::optional <rect>& dst) {
-        drawing::require_scene();
+        (void) drawing::gpu_target_draws("present()");
         ENFORCE(m_locks == 0, "present(): the canvas's pixels are locked");
         if (!m_texture) {
             make_texture();

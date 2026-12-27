@@ -70,9 +70,10 @@ namespace neutrino {
     namespace detail {
         struct texture_record;
         struct texture_internal;
+        class canvas_binding;
 
-        /// @brief Internal: what a renderer_target_scope saves of the target bound when it
-        ///        begins, and puts back when it ends.
+        /// @brief Internal: what a renderer_target_scope or a canvas_target_scope saves of the
+        ///        target bound when it begins, and puts back when it ends.
         struct target_state {
             /// The painter had a clip, so the target held it: if the painter has none when the
             /// scope ends, the target's clip is cleared; otherwise it keeps its own.
@@ -82,6 +83,9 @@ namespace neutrino {
             bool discards{false};
             /// The texture texture::bind() had bound; null for a target bound otherwise.
             const texture* bound{nullptr};
+            /// The canvas canvas::bind() had bound, which the painter drew into; null while a GPU
+            /// target was.
+            const canvas_binding* canvas{nullptr};
         };
     }
 

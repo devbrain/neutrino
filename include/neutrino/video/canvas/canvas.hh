@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <source_location>
 #include <span>
 #include <string_view>
@@ -27,6 +28,7 @@
 #include <neutrino/video/image/image_builder.hh>
 #include <neutrino/video/image/palette.hh>
 #include <neutrino/video/painter/draw_lines.hh>
+#include <neutrino/video/texture/texture.hh>
 #include <neutrino/video/with_blocks.hh>
 
 namespace neutrino {
@@ -84,6 +86,38 @@ namespace neutrino {
     };
 
     /**
+     * @brief While alive, the painter's calls draw into a canvas, on the CPU; when it ends, the
+     *        target bound before takes them again. Returned by canvas::bind(), or held by
+     *        WITH_TARGET.
+     *
+     * Movable, so a binding can span separate calls, as a renderer_target_scope can. Scopes end
+     * in the reverse order of their creation, and before the application quits. It keeps the
+     * pixels it draws into alive, as a lock does.
+     */
+    class NEUTRINO_EXPORT canvas_target_scope {
+        public:
+            canvas_target_scope(canvas_target_scope&& other) noexcept;
+            canvas_target_scope& operator=(canvas_target_scope&& other) noexcept;
+            canvas_target_scope(const canvas_target_scope&) = delete;
+            canvas_target_scope& operator=(const canvas_target_scope&) = delete;
+            ~canvas_target_scope();
+
+            /// @brief Bind the previous target again now (idempotent).
+            void end() noexcept;
+
+        private:
+            template <image_kind>
+            friend class canvas;
+
+            explicit canvas_target_scope(std::shared_ptr <detail::canvas_core> core);
+
+            /// Null once the scope ended or was moved from.
+            std::shared_ptr <detail::canvas_core> m_core;
+            /// The target bound before: put back when the scope ends.
+            detail::target_state m_before;
+    };
+
+    /**
      * @brief A picture of pixels on the CPU: the program draws on it with its members, in call
      *        order, and the pixels stay until it changes them. present() shows it on the GPU
      *        target bound now.
@@ -99,6 +133,7 @@ namespace neutrino {
      * does; float positions round to the nearest pixel; a shape's fill covers its outline.
      * fill_polygon() is the painter's continuous fill instead: its corners are positions, not
      * pixels, and its outline is not part of it.
+     * The painter's own calls draw on it too, inside WITH_TARGET(canvas) (bind()).
      * The pixels reach the GPU at present(), when they were drawn on, cleared or locked since
      * the last present(); after a render device reset they are uploaded again. Move-only;
      * main thread only. Every call throws what SDL refuses.
@@ -326,6 +361,30 @@ namespace neutrino {
             [[nodiscard]] canvas_lock <K> lock() &;
             /// A temporary canvas's pixels would be gone before they were shown.
             canvas_lock <K> lock() && = delete;
+
+            // ---- the painter's target --------------------------------------------------------
+
+            /**
+             * @brief The painter's calls draw into the canvas, on the CPU, until the scope ends:
+             *        WITH_TARGET(canvas) as a call. Cleared to @p clear first, if given, as
+             *        clear() fills.
+             *
+             * Inside, render space is the canvas's pixels, the camera's view too. The painter's
+             * shapes (primitives.hh), its lines and fills (draw_lines.hh) and clear() draw on the
+             * canvas under the painter state: its colours (an indexed canvas takes the nearest
+             * entry; entries are the members'), blend, line style, clip and pixel snapping, not
+             * the canvas's pixel modes, which stay the members'. Rectangles, triangles, polygons
+             * and wide lines cover the pixels they cover on a texture of the canvas's size;
+             * points, one-pixel lines and circles are sdlpp's CPU forms of the same shapes.
+             * Refused there: a line whose colour changes (a gradient), and what only a GPU target
+             * takes: textures, pictures, text, sprites, geometry, meshes, layers and present().
+             * clear() with no colour makes an RGBA canvas transparent and an indexed one entry
+             * 0. A WITH_TARGET(texture) inside draws on the texture. The members draw as ever;
+             * what is drawn shows at the next present(). ENFORCE: the application is running.
+             */
+            [[nodiscard]] canvas_target_scope bind(std::optional <color_type> clear = std::nullopt) &;
+            /// A temporary canvas's pixels would be gone before they were shown.
+            canvas_target_scope bind(std::optional <color_type> clear = std::nullopt) && = delete;
 
             // ---- presenting ------------------------------------------------------------------
 

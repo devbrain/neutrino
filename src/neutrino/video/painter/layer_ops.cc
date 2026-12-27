@@ -25,6 +25,12 @@ namespace neutrino {
                     "inside draw_in(): a cell is drawn with painter calls only");
         }
 
+        // ENFORCE: no canvas is bound (canvas::bind(), WITH_TARGET): a layer is a GPU target.
+        void require_no_canvas(const char* what) {
+            ENFORCE(detail::bound_canvas() == nullptr, what,
+                    "inside WITH_TARGET(canvas): a layer is drawn on the GPU, a canvas on the CPU");
+        }
+
         // The layers of the scene being rendered. ENFORCE: there is one, and it has layers.
         [[nodiscard]] detail::layer_stack& current_layers(const char* what) {
             require_layers_open(what);
@@ -36,10 +42,12 @@ namespace neutrino {
     }
 
     void push_layer(layer_id lid) {
+        require_no_canvas("push_layer");
         current_layers("push_layer").push(lid);
     }
 
     void pop_layer() {
+        require_no_canvas("pop_layer");
         current_layers("pop_layer").pop();
     }
 
@@ -71,11 +79,16 @@ namespace neutrino {
     }
 
     namespace {
-        // clear() and clear(c): in a scene's render(), what its frame draws on now; outside it,
-        // where draws land too — a scene current, as in its update or events — the target
-        // bound now, to @p c or to transparent.
+        // clear() and clear(c): a canvas bound, the canvas; in a scene's render(), what its frame
+        // draws on now; outside it, where draws land too — a scene current, as in its update or
+        // events — the target bound now, to @p c or to transparent.
         void clear_drawn_on(const std::optional <color>& c) {
             require_layers_open("clear");
+            if (const detail::canvas_binding* canvas = detail::bound_canvas()) {
+                (void) detail::painter_state_stack::instance(); // ENFORCE: a scene is current
+                detail::clear_bound_canvas(*canvas, c);
+                return;
+            }
             if (detail::scene_frame::rendering()) {
                 detail::scene_frame::clear_current(c);
                 return;

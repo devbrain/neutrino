@@ -13,6 +13,7 @@
 #include "services/application_scoped.hh"
 #include "services/service_locator.hh"
 #include "video/draw_failures.hh"
+#include "video/painter/canvas_binding.hh"
 #include "video/painter/painter_state_stack.hh"
 
 namespace neutrino::detail {
@@ -112,13 +113,39 @@ namespace neutrino::detail {
     }
 
     void texture_bound(const texture& t) {
-        painter_context::instance().bound = &t;
+        painter_context& context = painter_context::instance();
+        context.bound = &t;
+        context.canvas = nullptr;             // drawn into on the GPU, inside a canvas block too
         (void) set_target_discards(false);    // a real target, inside a failed layer too
         if (const auto clip = current_clip()) {
             apply_clip(clip);                 // the clip follows the painter
         } else if (have_renderer()) {
             apply_clip(std::nullopt);         // not the clip a pooled texture's last owner left
         }
+    }
+
+    void canvas_bound(const canvas_binding& c) {
+        painter_context::instance().canvas = &c;
+        (void) set_target_discards(false);    // a real target, inside a failed layer too
+    }
+
+    const canvas_binding* bound_canvas() noexcept {
+        const painter_context* c = painter_context::maybe();
+        return c != nullptr ? c->canvas : nullptr;
+    }
+
+    void clear_bound_canvas(const canvas_binding& c, const std::optional <color>& colour) {
+        sdlpp::surface_renderer& r = c.renderer();
+        auto cleared = colour || !c.indexed() ? r.set_draw_color(colour.value_or(colors::transparent))
+                                              : r.set_draw_index(0);
+        if (cleared) {
+            cleared = r.clear();
+        }
+        if (!cleared) {
+            LOG_ERROR("cannot clear the bound canvas:", cleared.error());
+            count_draw_failure();
+        }
+        c.drawn();
     }
 
     void clear_bound_target(const color& c) {
@@ -141,13 +168,15 @@ namespace neutrino::detail {
 
     target_state save_target() noexcept {
         const painter_context* c = painter_context::maybe();
-        return {current_clip().has_value(), target_discards(), c != nullptr ? c->bound : nullptr};
+        return {current_clip().has_value(), target_discards(), c != nullptr ? c->bound : nullptr,
+                c != nullptr ? c->canvas : nullptr};
     }
 
     void restore_target(const target_state& saved) noexcept {
         if (painter_context* c = painter_context::maybe()) {
             c->discards = saved.discards;     // the target bound again draws as it did
             c->bound = saved.bound;
+            c->canvas = saved.canvas;
         }
         if (const auto clip = current_clip()) {
             try_apply_clip(clip);             // the clip follows the painter

@@ -26,13 +26,18 @@
 #include <sdlpp/video/surface.hh>
 #include <sdlpp/video/surface_renderer.hh>
 
+#include "video/painter/canvas_binding.hh"
+
 namespace neutrino::detail {
     // What a canvas is, for either kind: pixels on the CPU, 256 colours (INDEX8) or RGBA8888,
     // drawn by sdlpp's surface_renderer, and a streaming texture they are uploaded to at
     // present() when they changed. An indexed canvas's texture shares a palette of its own, the
     // palette as set mixed by the fade: a palette change recolours the canvas with no upload,
-    // and the pixels keep being matched against the palette as set. The public canvas<K>
-    // checks what its kind allows; here the kind is a flag. Every call throws what SDL refuses.
+    // and the pixels keep being matched against the palette as set. The members draw with one
+    // surface_renderer, under the canvas's pixel modes; the painter's calls in a WITH_TARGET
+    // block with another, lent to the painter (binding()), under the painter state. The public
+    // canvas<K> checks what its kind allows; here the kind is a flag. Every call throws what SDL
+    // refuses.
     class canvas_core {
         public:
             // An indexed canvas with @p pal's colours as entries 0 up, black past them; an RGBA
@@ -92,7 +97,10 @@ namespace neutrino::detail {
 
             // Uploads the pixels if they changed since the last upload, then draws the canvas
             // over @p dst, or the whole target bound now, as draw_texture() draws a texture.
+            // ENFORCE: no canvas is bound.
             void present(const std::optional <rect>& dst);
+            // What canvas::bind() lends the painter.
+            [[nodiscard]] const canvas_binding& binding() const noexcept { return m_binding; }
             // How many uploads present() made: for the tests.
             [[nodiscard]] std::uint64_t upload_count() const noexcept { return m_uploads; }
 
@@ -126,12 +134,17 @@ namespace neutrino::detail {
             color m_fade_to{0, 0, 0, 255};
             std::uint8_t m_fade = 0;
             sdlpp::surface m_pixels;
+            // The members' renderer, whose state is the pixel modes.
             sdlpp::surface_renderer m_draw;
+            // The painter's, whose state every painter call sets.
+            sdlpp::surface_renderer m_paint;
             // After m_shown, which it shares on an indexed canvas: destroyed before it.
             std::optional <texture> m_texture;
             bool m_changed = true;
             int m_locks = 0;
             std::uint64_t m_uploads = 0;
+            // m_paint, the size and m_changed, for the painter.
+            canvas_binding m_binding;
     };
 
     // The engine's and the tests' way in: a canvas's core.

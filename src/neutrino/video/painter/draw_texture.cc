@@ -24,7 +24,7 @@ namespace neutrino {
                                                      "use draw_texture_quad");
             ENFORCE(std::isfinite(params.rotation_degrees), "texture rotation must be finite");
             require_not_target(t, "draw_texture");
-            if (!target_draws()) {
+            if (!gpu_target_draws("draw_texture")) {
                 return;
             }
 
@@ -58,7 +58,7 @@ namespace neutrino {
                            const color& tint) {
         require_scene();
         require_not_target(t, "draw_texture_quad");
-        if (!target_draws()) {
+        if (!gpu_target_draws("draw_texture_quad")) {
             return;
         }
         const dim size = t.size();

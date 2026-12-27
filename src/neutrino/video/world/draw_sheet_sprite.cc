@@ -43,7 +43,7 @@ namespace neutrino {
 
             const auto& visual = sheet.visual(visual_id);
             const auto resolved = resolve_visual(registry, sheet, visual);
-            if (!target_draws()) {
+            if (!gpu_target_draws("draw_sprite")) {
                 return {};
             }
             blend_source(resolved.page);
@@ -107,13 +107,14 @@ namespace neutrino {
         sprite_visual_ref visual,
         flip_mode flip) {
         require_scene();
+        const bool draws = gpu_target_draws("draw_sprite");
         if (!visual.valid() || dst.w <= 0 || dst.h <= 0) {
             return; // nothing to draw
         }
         const auto& manager = require_sprites_manager();
         const auto& sheet = manager.get(visual.sheet);
         const auto resolved = resolve_visual(require_texture_registry(), sheet, sheet.visual(visual.visual));
-        if (!target_draws()) {
+        if (!draws) {
             return;
         }
         // Straight blit into the explicit destination: the caller has already rounded

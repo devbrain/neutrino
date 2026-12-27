@@ -393,6 +393,7 @@ namespace neutrino {
         void draw_mesh(const render_rect& dst, atlas_address picture, std::span <const mesh_effect> effects,
                        const mesh_params& params) {
             check_args(dst, effects, params);
+            (void) gpu_target_draws("draw_mesh");
             if (!picture.atlas.valid() || !has_area(dst)) {
                 return; // no picture, or nowhere to draw it
             }
@@ -421,6 +422,7 @@ namespace neutrino {
             ENFORCE(params.wrap == uv_wrap::clamp || params.wrap == uv_wrap::repeat, "draw_mesh: unknown uv_wrap",
                     static_cast <int>(params.wrap));
             require_not_target(source, "draw_mesh");
+            (void) gpu_target_draws("draw_mesh");
             if (!has_area(dst)) {
                 return; // nowhere to draw it
             }

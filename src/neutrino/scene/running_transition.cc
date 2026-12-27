@@ -232,7 +232,7 @@ namespace neutrino::detail {
     }
 
     void fill_whole_pixels(const render_rect& r, const color& c) {
-        if (!drawing::target_draws()) {
+        if (!drawing::gpu_target_draws("a transition's fill")) {
             return;
         }
         const std::optional <rect> clip = drawing::painter().clip;
@@ -353,7 +353,7 @@ namespace neutrino {
                 "draw_old: the part", part.x, part.y, part.w, part.h, "is not inside the area",
                 m_area.w, "x", m_area.h);
         detail::drawing::require_not_target(picture, "draw_old");
-        if (!detail::drawing::target_draws()) {
+        if (!detail::drawing::gpu_target_draws("draw_old")) {
             return;
         }
         // In whole pixels of the target, its presentation off: the picture lies on the

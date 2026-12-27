@@ -11,6 +11,7 @@
 #include <failsafe/enforce.hh>
 
 #include "video/canvas/canvas_core.hh"
+#include "video/painter/painter_context.hh"
 
 namespace neutrino {
     // ---- canvas_lock ----------------------------------------------------------------------------
@@ -32,6 +33,38 @@ namespace neutrino {
     canvas_lock <K>::~canvas_lock() {
         if (m_core != nullptr) {
             m_core->unlocked();
+        }
+    }
+
+    // ---- canvas_target_scope --------------------------------------------------------------------
+
+    // The target bound before is saved first, so the canvas binding is what ending puts back over.
+    canvas_target_scope::canvas_target_scope(std::shared_ptr <detail::canvas_core> core)
+        : m_core(std::move(core)), m_before(detail::save_target()) {
+        detail::canvas_bound(m_core->binding());
+    }
+
+    canvas_target_scope::canvas_target_scope(canvas_target_scope&& other) noexcept
+        : m_core(std::move(other.m_core)), m_before(other.m_before) {
+    }
+
+    canvas_target_scope& canvas_target_scope::operator=(canvas_target_scope&& other) noexcept {
+        if (this != &other) {
+            end();
+            m_core = std::move(other.m_core);
+            m_before = other.m_before;
+        }
+        return *this;
+    }
+
+    canvas_target_scope::~canvas_target_scope() {
+        end();
+    }
+
+    void canvas_target_scope::end() noexcept {
+        if (m_core != nullptr) {
+            detail::restore_target(m_before); // before the canvas can go: the painter points at it
+            m_core.reset();
         }
     }
 
@@ -387,7 +420,17 @@ namespace neutrino {
         core().set_draw_function(std::move(f));
     }
 
-    // ---- the pixels and presenting --------------------------------------------------------------
+    // ---- the painter's target, the pixels and presenting ----------------------------------------
+
+    template <image_kind K>
+    canvas_target_scope canvas <K>::bind(std::optional <color_type> clear) & {
+        detail::canvas_core& c = core();      // ENFORCE: not moved from
+        canvas_target_scope scope(m_core);
+        if (clear) {
+            c.clear(*clear);
+        }
+        return scope;
+    }
 
     template <image_kind K>
     canvas_lock <K> canvas <K>::lock() & {

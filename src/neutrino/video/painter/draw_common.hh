@@ -18,6 +18,7 @@
 #include <failsafe/exception.hh>
 #include <failsafe/logger.hh>
 #include <sdlpp/video/renderer.hh>
+#include <sdlpp/video/surface_renderer.hh>
 
 #include <algorithm>
 #include <array>
@@ -27,8 +28,11 @@
 #include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "video/draw_failures.hh"
+#include "video/painter/canvas_binding.hh"
+#include "video/painter/painter_context.hh"
 
 namespace neutrino::detail::drawing {
     namespace {
@@ -74,10 +78,19 @@ namespace neutrino::detail::drawing {
     void require_scene();
 
     // Whether a draw call submits anything: false while the bound target discards drawing,
-    // a layer's or a scene canvas's whose texture could not be made. A draw
-    // checks its arguments first, so a wrong one fails there too. ENFORCE: a scene is
+    // a layer's or a scene canvas's whose texture could not be made; a bound canvas draws. A
+    // draw checks its arguments first, so a wrong one fails there too. ENFORCE: a scene is
     // current, whatever the answer.
     [[nodiscard]] bool target_draws();
+
+    // target_draws() for a call that draws only on a GPU target: a texture, a picture (text and
+    // sprites too) or geometry. ENFORCE: no canvas is bound (canvas::bind(), WITH_TARGET); @p call
+    // names the call in the refusal.
+    [[nodiscard]] bool gpu_target_draws(const char* call);
+
+    // The size of render space on the target bound now: a bound canvas's pixels, or the GPU
+    // target's render size (its logical size where it has a logical presentation).
+    [[nodiscard]] dim target_units();
 
     // A textured draw's blend: the painter's, in the form @p source's alpha mode
     // needs, set on the texture at the call -- a texture keeps no blend of its own.
@@ -96,6 +109,50 @@ namespace neutrino::detail::drawing {
     // paint() for a call that reads the line style, with @p line instead of the painter
     // state's: a line at a world_pos, whose pattern the camera's zoom scales.
     sdlpp::renderer& paint(const sdlpp::color& c, const line_style& line);
+
+    // paint() on the bound canvas @p canvas: its renderer, with colour @p c, the blend, the clip
+    // and the line style set from the painter state — solid where @p line says the call does
+    // not read it — and the canvas marked drawn. An indexed canvas draws @p c's nearest entry.
+    sdlpp::surface_renderer& paint(const canvas_binding& canvas, const sdlpp::color& c, reads_line line);
+
+    // paint() on the bound canvas @p canvas with @p line instead of the painter state's.
+    sdlpp::surface_renderer& paint(const canvas_binding& canvas, const sdlpp::color& c, const line_style& line);
+
+    // Draws a shape on the target bound now: @p draw gets the renderer paint() set up — a bound
+    // canvas's, or the GPU's — and returns its result, which DRAW_CHECK takes. Both renderers
+    // draw a shape the same way, so one @p draw serves both.
+    template <typename Draw>
+    sdlpp::expected <void, std::string> draw_on_target(const sdlpp::color& c, reads_line line, Draw&& draw) {
+        if (const canvas_binding* canvas = bound_canvas()) {
+            return draw(paint(*canvas, c, line));
+        }
+        return draw(paint(c, line));
+    }
+
+    // draw_on_target() for a call that reads the line style, with @p line instead of the
+    // painter state's.
+    template <typename Draw>
+    sdlpp::expected <void, std::string> draw_on_target(const sdlpp::color& c, const line_style& line, Draw&& draw) {
+        if (const canvas_binding* canvas = bound_canvas()) {
+            return draw(paint(*canvas, c, line));
+        }
+        return draw(paint(c, line));
+    }
+
+    // The pixels a GPU fills for @p r, as a rect of whole pixels in a canvas's coordinates: those
+    // whose centres lie inside it, a centre on its left or top edge in, on its right or bottom
+    // edge out. A negative size reaches left or up from the corner.
+    [[nodiscard]] sdlpp::rect <double> pixel_area(const sdlpp::rect <float>& r) noexcept;
+
+    // Fills @p rects: one draw on the GPU.
+    [[nodiscard]] inline sdlpp::expected <void, std::string> fill_rects(sdlpp::renderer& r,
+                                                                       const std::vector <sdlpp::rect <float>>& rects) {
+        return r.fill_rects(rects);
+    }
+
+    // Fills @p rects on a canvas, one after another, each over its pixel_area().
+    [[nodiscard]] sdlpp::expected <void, std::string> fill_rects(sdlpp::surface_renderer& r,
+                                                                const std::vector <sdlpp::rect <float>>& rects);
 
     // Metrics are computed in float. Snapped (pixel_snap::logical) every value is rounded to a
     // whole pixel -- held exactly in a float, so integer coordinates reach SDL unchanged.

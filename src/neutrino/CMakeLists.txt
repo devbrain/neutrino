@@ -274,6 +274,7 @@ neutrino_subsystem(video_painter DIR video/painter
     PRIVATE
         camera.cc
         camera_projection.hh
+        canvas_binding.hh
         composite_draw.cc
         composite_draw.hh
         composition.cc

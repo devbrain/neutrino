@@ -13,6 +13,7 @@
 #include "neutrino/video/device.hh"
 #include "services/service_access.hh"
 #include "video/painter/composite_draw.hh"
+#include "video/painter/draw_common.hh"
 #include "video/texture/texture_allocator.hh"
 
 namespace neutrino::detail {
@@ -306,6 +307,7 @@ namespace neutrino::detail {
     void layer_stack::draw_layer(layer_id lid, const layer_style& settings) {
         ENFORCE(is_valid(lid), "layer", lid, "is not one of this stack's");
         ENFORCE(m_combining, "draw_layer outside a compositor");
+        (void) drawing::gpu_target_draws("draw_layer");
         draw_index(lid.m_index, settings);
     }
 
@@ -314,6 +316,7 @@ namespace neutrino::detail {
         ENFORCE(is_valid(last), "layer", last, "is not one of this stack's");
         ENFORCE(first.m_index <= last.m_index, "draw_layers: layer", first, "comes after", last);
         ENFORCE(m_combining, "draw_layers outside a compositor");
+        (void) drawing::gpu_target_draws("draw_layers");
         for (std::size_t idx = first.m_index; idx <= last.m_index; ++idx) {
             draw_index(idx, m_layers[idx].settings.style);
         }

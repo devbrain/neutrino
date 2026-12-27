@@ -87,6 +87,7 @@ add_executable(neutrino_tests
         video/test_text_layout.cc
         video/test_draw_text.cc
         video/test_canvas.cc
+        video/test_canvas_target.cc
         video/test_texture.cc
         video/test_texture_allocator.cc
         video/test_texture_loss.cc

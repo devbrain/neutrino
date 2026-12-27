@@ -4,6 +4,7 @@
 //
 #include <doctest/doctest.h>
 
+#include <neutrino/video/canvas.hh>
 #include <neutrino/video/painter/primitives.hh>
 #include <neutrino/video/painter/draw_texture.hh>
 #include <neutrino/video/painter/painter_state.hh>
@@ -178,6 +179,22 @@ TEST_SUITE("neutrino::detail::layer_stack") {
         s.pop();
         CHECK(pixel_is(*t, 1, 1, colors::red));
         CHECK(pixel_is(*t, 0, 0, colors::blue));
+    }
+
+    TEST_CASE("a canvas bound inside a failed layer is drawn into; the layer discards again after") {
+        test::test_application app("layer stack failed canvas");
+        rgba_canvas c = rgba_canvas::create(dim{2, 2});
+        layer_stack s(dim{4, 4});
+        const layer_id failed = s.declare(sized(dim{0, 8}));
+        s.push(failed);
+        {
+            const canvas_target_scope binding = c.bind(colors::transparent);
+            CHECK_FALSE(detail::target_discards());
+            draw_rect_fill(rect{0, 0, 2, 2}, colors::red);
+        }
+        CHECK(detail::target_discards());
+        s.pop();
+        CHECK(c.get_pixel(1, 1) == colors::red);
     }
 
     TEST_CASE("a draw into a failed layer still checks its arguments and the scene") {

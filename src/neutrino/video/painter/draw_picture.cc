@@ -260,6 +260,7 @@ namespace neutrino {
         void draw_picture(render_pos position, atlas_address picture, const quad_params& params) {
             require_scene();
             check_picture_args(params);
+            const bool draws = gpu_target_draws("draw_picture");
             if (!picture.atlas.valid()) {
                 return; // no picture
             }
@@ -268,7 +269,7 @@ namespace neutrino {
                 return; // an empty picture
             }
             const auto part = cropped(resolved->whole.src, params.crop);
-            if (!part || !target_draws()) {
+            if (!part || !draws) {
                 return;
             }
             blend_source(resolved->whole.page);
@@ -293,6 +294,7 @@ namespace neutrino {
             ENFORCE(how == fit_mode::stretch || how == fit_mode::aspect || how == fit_mode::centre,
                     "unknown fit_mode", static_cast <int>(how));
             check_picture_args(params);
+            const bool draws = gpu_target_draws("draw_picture");
             if (!picture.atlas.valid() || !(dst.w > 0.0f) || !(dst.h > 0.0f)) {
                 return; // no picture, or nowhere to draw it
             }
@@ -301,7 +303,7 @@ namespace neutrino {
                 return; // an empty picture
             }
             const auto part = cropped(resolved->whole.src, params.crop);
-            if (!part || !target_draws()) {
+            if (!part || !draws) {
                 return;
             }
             blend_source(resolved->whole.page);

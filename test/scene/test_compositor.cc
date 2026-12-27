@@ -17,6 +17,7 @@
 #include <sdlpp/events/events.hh>
 #include <neutrino/scene/scene_stack.hh>
 #include <neutrino/scene/base_scene.hh>
+#include <neutrino/video/canvas.hh>
 #include <neutrino/video/painter/composition.hh>
 #include <neutrino/video/painter/primitives.hh>
 #include <neutrino/video/painter/painter_state.hh>
@@ -261,6 +262,28 @@ TEST_SUITE("neutrino::compositor") {
         CHECK(f.at(1, 1) == RED);
         CHECK(f.at(5, 5) == RED);
         CHECK(f.at(3, 3) == BLACK);                // the blue layer is not drawn
+    }
+
+    TEST_CASE("a compositor draws no layer inside WITH_TARGET(canvas): a layer is drawn on the GPU") {
+        fixture f;
+        const layer_id a = f.scene->add();
+        f.scene->draw = [&] { paint(a, rect{0, 0, 2, 2}, RED); };
+        rgba_canvas pixels = rgba_canvas::create(dim{4, 4});
+        int refused = 0;
+        f.scene->set_compositor([&](composition& c) {
+            WITH_TARGET(pixels) {
+                CHECK_THROWS_WITH(c.draw_layer(a), doctest::Contains("draw_layer"));
+                CHECK_THROWS_WITH(c.draw_layer(a, {.offset = {4, 4}}), doctest::Contains("WITH_TARGET(canvas)"));
+                CHECK_THROWS_WITH(c.draw_layers(a, a), doctest::Contains("draw_layers"));
+                ++refused;
+            }
+            c.draw_layer(a);
+        });
+        f.frame();
+        CHECK(refused == 1);
+        CHECK(f.at(1, 1) == RED);
+        CHECK(f.at(5, 5) == BLACK);
+        CHECK(pixels.get_pixel(0, 0) == colors::black);
     }
 
     TEST_CASE("composition lists the base layer, then the declared ones; draw_layers takes a range") {

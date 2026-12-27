@@ -8,9 +8,11 @@
 #include <utility>
 
 #include <neutrino/geometry_types.hh>
+#include <neutrino/video/color.hh>
 #include <neutrino/video/texture/texture.hh>
 
 namespace neutrino::detail {
+    class canvas_binding;
     class painter_state_stack;
     class scene_frame;
 
@@ -23,7 +25,8 @@ namespace neutrino::detail {
      *   - the frame open now, one scene's render() and its compositor: scene_frame;
      *   - the bound target, which may discard what is drawn into it and which holds
      *     the painter's clip: discard_scope, texture::bind() and the
-     *     renderer_target_scope it returns.
+     *     renderer_target_scope it returns; or a canvas, canvas::bind() and the
+     *     canvas_target_scope it returns, which the painter draws into on the CPU.
      * A layer push changes the target but not the state, so no scope sets more than one
      * axis.
      *
@@ -42,6 +45,9 @@ namespace neutrino::detail {
         /// scene canvases go through it too; null while the target bound is one set otherwise (the
         /// window). clear() compares it with the frame's own target.
         const texture* bound{nullptr};
+        /// The canvas bound now by canvas::bind(), which the painter's calls draw into in place
+        /// of the GPU target; null while that target is bound. The GPU target is left as it was.
+        const canvas_binding* canvas{nullptr};
         /// A function given to ui_frame::draw_in() is running: it draws into a cell's target,
         /// so the scene's layers are out of its reach (push_layer, pop_layer, needs_redraw and
         /// clear() fail).
@@ -105,22 +111,37 @@ namespace neutrino::detail {
     void try_apply_clip(const std::optional <rect>& clip) noexcept;
 
     /// The state of texture @p t just bound (texture::bind(), so layer pushes too): it is the
-    /// bound texture, drawn into, inside a failed layer too, and it gets the painter's clip if
-    /// it has one; otherwise none, so a pooled texture does not keep its last owner's.
+    /// bound texture, drawn into, inside a failed layer too, and in place of a bound canvas,
+    /// and it gets the painter's clip if it has one; otherwise none, so a pooled texture does
+    /// not keep its last owner's.
     void texture_bound(const texture& t);
+
+    /// The canvas of @p c bound (canvas::bind()): the painter's calls draw into it, inside a
+    /// failed layer too. The GPU target and its clip stay as they are.
+    void canvas_bound(const canvas_binding& c);
+
+    /// The canvas bound now; null while a GPU target is.
+    [[nodiscard]] const canvas_binding* bound_canvas() noexcept;
+
+    /// Every pixel of the bound canvas @p c takes @p colour, as clear() fills: no blending or
+    /// clip; an indexed canvas the nearest entry. With no colour, an RGBA canvas is transparent
+    /// and an indexed one entry 0, as a bound texture is cleared to transparent. A failure is
+    /// logged and counted, like a draw's.
+    void clear_bound_canvas(const canvas_binding& c, const std::optional <color>& colour);
 
     /// Every pixel of the target bound now takes @p c, its alpha too, as SDL clears: no
     /// blending, clip or viewport. A premultiplied texture holds @p c premultiplied; the
     /// window, or a target bound otherwise, holds @p c as it is. A failure is logged and
     /// counted, like a draw's.
     void clear_bound_target(const color& c);
-    /// What a renderer_target_scope saves of the target bound when it begins.
+    /// What a renderer_target_scope or a canvas_target_scope saves of the target bound when it
+    /// begins.
     [[nodiscard]] target_state save_target() noexcept;
 
     /// Puts back what save_target() saved, when the target bound before is bound again:
-    /// which texture it is, whether it discards, and its clip — the painter's if it has one; none if it had one
-    /// when the scope began, since the target held that clip and it is gone; otherwise the
-    /// target keeps its own. Never throws: a failure is counted.
+    /// which texture or canvas it is, whether it discards, and its clip — the painter's if it
+    /// has one; none if it had one when the scope began, since the target held that clip and it
+    /// is gone; otherwise the target keeps its own. Never throws: a failure is counted.
     void restore_target(const target_state& saved) noexcept;
 
     /**

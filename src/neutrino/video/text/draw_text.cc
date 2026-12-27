@@ -74,7 +74,7 @@ namespace neutrino {
     }
 
     rect draw_text(const point& position, std::string_view text, font_id font, const text_params& params) {
-        detail::drawing::require_scene();
+        (void) detail::drawing::gpu_target_draws("draw_text");
         const loaded_font& f = require_fonts_manager().get(font);
         const auto layout = detail::layout_text(text, f, params, std::nullopt);
         return draw_laid_out(f, layout, {block_left(position.x, layout.size.width, params.align), position.y},
@@ -82,7 +82,7 @@ namespace neutrino {
     }
 
     rect draw_text(const rect& box, std::string_view text, font_id font, const text_params& params) {
-        detail::drawing::require_scene();
+        (void) detail::drawing::gpu_target_draws("draw_text");
         const loaded_font& f = require_fonts_manager().get(font);
         const auto layout = detail::layout_text(text, f, params, box.w);
         return draw_laid_out(f, layout, {box.x, box.y}, params);

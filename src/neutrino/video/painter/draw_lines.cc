@@ -7,7 +7,10 @@
 #include <euler/geometry/polygon.hh>
 #include <failsafe/enforce.hh>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdint>
 #include <numbers>
 #include <vector>
 
@@ -33,6 +36,53 @@ namespace neutrino {
     }
 
     namespace {
+        [[nodiscard]] std::uint8_t channel(float f) noexcept {
+            return static_cast <std::uint8_t>(std::lround(std::clamp(f, 0.0f, 1.0f) * 255.0f));
+        }
+
+        // @p mesh on the bound canvas @p canvas: each triangle filled on the CPU as a GPU fills
+        // it, the pixels whose centres lie inside by the top-left rule, in the vertices' colour,
+        // under the painter's blend and clip. ENFORCE: every vertex has one colour.
+        [[nodiscard]] sdlpp::expected <void, std::string> fill_mesh(const detail::canvas_binding& canvas,
+                                                                   const line_mesh& mesh) {
+            if (mesh.vertices.empty()) {
+                return {};
+            }
+            const sdlpp::fcolor& first = mesh.vertices.front().color;
+            for (const sdlpp::vertex& v : mesh.vertices) {
+                ENFORCE(v.color.r == first.r && v.color.g == first.g && v.color.b == first.b && v.color.a == first.a,
+                        "a line whose colour changes along or across it (a gradient) draws only on a GPU target, "
+                        "not inside WITH_TARGET(canvas)");
+            }
+            sdlpp::surface_renderer& r = paint(canvas, color{channel(first.r), channel(first.g), channel(first.b),
+                                                            channel(first.a)}, reads_line::no);
+            // A canvas puts pixel centres on whole coordinates, half a pixel from a GPU's.
+            std::array <sdlpp::point <double>, 3> corners{};
+            for (std::size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+                for (std::size_t k = 0; k < 3; ++k) {
+                    const auto index = static_cast <std::size_t>(mesh.indices[i + k]);
+                    const sdlpp::render_pos& at = mesh.vertices[index].position;
+                    corners[k] = {static_cast <double>(at.x) - 0.5, static_cast <double>(at.y) - 0.5};
+                }
+                if (auto filled = r.fill_polygon_area(corners); !filled) {
+                    return filled;
+                }
+            }
+            return {};
+        }
+
+        // Draws @p mesh on the target bound now: one geometry draw on the GPU, or its triangles
+        // filled on a bound canvas.
+        void draw_mesh_on_target(const line_mesh& mesh) {
+            if (const detail::canvas_binding* canvas = detail::bound_canvas()) {
+                DRAW_CHECK(fill_mesh(*canvas, mesh));
+                return;
+            }
+            // The draw colour is set too, from the painter state, so nothing is left from an
+            // earlier call; the vertices' colours are what is drawn.
+            (void) paint(painter().draw_color);
+            DRAW_CHECK(get_renderer().render_geometry(mesh.vertices, mesh.indices));
+        }
 
         // Whether @p a and @p b are one point of a line (line_same_point).
         [[nodiscard]] bool same_point(render_pos a, render_pos b) noexcept {
@@ -81,10 +131,7 @@ namespace neutrino {
             if (mesh.indices.empty()) {
                 return;
             }
-            // The draw colour is set too, from the painter state, so nothing is left from an
-            // earlier call; the vertices' colours are what is drawn.
-            (void) paint(painter().draw_color);
-            DRAW_CHECK(get_renderer().render_geometry(mesh.vertices, mesh.indices));
+            draw_mesh_on_target(mesh);
         }
 
         // The corners of a polygon to fill as given, rebuilt at each call in a scratch buffer that
@@ -167,10 +214,7 @@ namespace neutrino {
             for (std::size_t i = 0; i < triangles.size(); i += 3) {
                 append_triangle(mesh, triangles[i], triangles[i + 1], triangles[i + 2]);
             }
-            // The draw colour is set too, from the painter state, so nothing is left from an
-            // earlier call; the vertices' colours are what is drawn.
-            (void) paint(painter().draw_color);
-            DRAW_CHECK(get_renderer().render_geometry(mesh.vertices, mesh.indices));
+            draw_mesh_on_target(mesh);
         }
 
         [[nodiscard]] std::vector <render_pos>& converted(std::span <const point> points) {

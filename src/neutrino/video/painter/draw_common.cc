@@ -14,6 +14,7 @@
 #include "video/sdl/line_style_sdl.hh"
 #include "video/painter/painter_state_stack.hh"
 #include "video/painter/painter_context.hh"
+#include "video/texture/target_geometry.hh"
 
 namespace neutrino::detail::drawing {
     const painter_state& painter() {
@@ -29,6 +30,20 @@ namespace neutrino::detail::drawing {
         return !target_discards();
     }
 
+    bool gpu_target_draws(const char* call) {
+        const bool draws = target_draws();
+        ENFORCE(bound_canvas() == nullptr, call, "inside WITH_TARGET(canvas): a canvas takes the painter's "
+                "shapes, lines and fills, not textures, pictures, text, sprites, geometry or layers");
+        return draws;
+    }
+
+    dim target_units() {
+        if (const canvas_binding* canvas = bound_canvas()) {
+            return canvas->size();
+        }
+        return bound_target_geometry().units();
+    }
+
     void blend_source(const texture& source) {
         const painter_state& s = painter();
         auto& native = const_cast <sdlpp::texture&>(source.native()); // sdlpp-ok: internal
@@ -40,6 +55,7 @@ namespace neutrino::detail::drawing {
         if (line == reads_line::yes) {
             return paint(c, s.line);
         }
+        ENFORCE(bound_canvas() == nullptr, "a draw on the GPU target while a canvas is bound");
         auto& r = get_renderer();
         DRAW_CHECK(r.set_draw_color(c));
         DRAW_CHECK(r.set_draw_blend_mode(to_sdl_blend(s.blend)));
@@ -48,11 +64,55 @@ namespace neutrino::detail::drawing {
 
     sdlpp::renderer& paint(const sdlpp::color& c, const line_style& line) {
         const painter_state& s = painter();
+        ENFORCE(bound_canvas() == nullptr, "a draw on the GPU target while a canvas is bound");
         auto& r = get_renderer();
         DRAW_CHECK(r.set_draw_color(c));
         DRAW_CHECK(r.set_draw_blend_mode(to_sdl_blend(s.blend)));
         DRAW_CHECK(r.set_line_style(to_sdl_line(line)));
         return r;
+    }
+
+    sdlpp::surface_renderer& paint(const canvas_binding& canvas, const sdlpp::color& c, reads_line line) {
+        return paint(canvas, c, line == reads_line::yes ? painter().line : line_style::solid());
+    }
+
+    sdlpp::surface_renderer& paint(const canvas_binding& canvas, const sdlpp::color& c, const line_style& line) {
+        const painter_state& s = painter();
+        sdlpp::surface_renderer& r = canvas.renderer();
+        DRAW_CHECK(r.set_draw_color(c));
+        DRAW_CHECK(r.set_draw_blend_mode(to_sdl_blend(s.blend)));
+        DRAW_CHECK(r.set_line_style(to_sdl_line(line)));
+        DRAW_CHECK(r.set_clip_rect(s.clip));
+        canvas.drawn();
+        return r;
+    }
+
+    sdlpp::rect <double> pixel_area(const sdlpp::rect <float>& r) noexcept {
+        double x = static_cast <double>(r.x);
+        double y = static_cast <double>(r.y);
+        double w = static_cast <double>(r.w);
+        double h = static_cast <double>(r.h);
+        if (w < 0.0) {
+            x += w;
+            w = -w;
+        }
+        if (h < 0.0) {
+            y += h;
+            h = -h;
+        }
+        const double x0 = std::ceil(x - 0.5);
+        const double y0 = std::ceil(y - 0.5);
+        return {x0, y0, std::ceil(x + w - 0.5) - x0, std::ceil(y + h - 0.5) - y0};
+    }
+
+    sdlpp::expected <void, std::string> fill_rects(sdlpp::surface_renderer& r,
+                                                  const std::vector <sdlpp::rect <float>>& rects) {
+        for (const sdlpp::rect <float>& each : rects) {
+            if (auto filled = r.fill_rect(pixel_area(each)); !filled) {
+                return filled;
+            }
+        }
+        return {};
     }
 
     bool snapping() noexcept {
