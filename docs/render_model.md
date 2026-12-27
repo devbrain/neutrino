@@ -2689,9 +2689,10 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
     own is any movable type with `update(sim_duration)`, `draw(const transition_frame&)
     const` and `finished() const`, held type-erased and move-only in `transition`.
   - **The old picture is the window's last frame**, the pinned scene excepted: at the
-    change, before it is made, the visible scenes are drawn again as `screenshot()` draws
-    them (R46), and the window pixels whose centres are in the render area are kept, on the
-    window's pixel grid. Where the render area reaches past the window, the picture holds
+    change, before it is made, the visible scenes are drawn again into a texture of the
+    window's size, as `screenshot()` draws them (R46) but premultiplied, so a bottom scene's
+    translucent clear comes out darker there (left as it is, 2026-12-27), and the window
+    pixels whose centres are in the render area are kept, on the window's pixel grid. Where the render area reaches past the window, the picture holds
     nothing there and none of it is drawn: a slide or a melt shows the new scene where it
     moves that part (amended 2026-12-16, RM5 step 4, decided with the user). It is freed
     when the transition ends. This amends R22: the scene canvas of the old scene alone would melt an

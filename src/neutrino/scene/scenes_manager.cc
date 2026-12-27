@@ -458,8 +458,9 @@ namespace neutrino {
                 "a scene change with a transition while a texture is bound: the window must be the target");
         // The window: its size, its mapping of render space and where that puts the render area.
         const detail::pixel_mapping window = detail::pixel_mapping::of_bound_target();
-        // The scenes, the pinned one excepted, drawn again as screenshot() draws them: into a
-        // texture like the window, on the same pixels.
+        // The scenes, the pinned one excepted, drawn again into a texture of the window's size,
+        // on the same pixels. It is premultiplied, unlike the window: a bottom scene's
+        // translucent clear is stored times its alpha, so it shows darker than on the window.
         detail::texture_handle shot;
         {
             auto into_shot = detail::bind_pooled(shot, {window.target.size, colors::black}, true, window.target);

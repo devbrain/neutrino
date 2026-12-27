@@ -691,8 +691,7 @@ class play_scene : public neutrino::base_scene {
   layers. A pause menu that wants the game blurred or warped draws those scene canvases itself,
   as its own bottom content.
 - **Transitions** (§2.19, R61) draw over the new scene with the window's last frame before
-  the change, drawn again into a texture of its own as `screenshot()` draws the scenes.
-  The old scene exits at once.
+  the change, drawn again into a texture of its own. The old scene exits at once.
 - **Simplex is a scene.** `application_adapter::create_initial_scene()` installs a
   `simplex_scene`. Its persistent picture is an engine canvas (indexed, or RGBA for true
   colour), drawn on in `on_create` and in every frame's `on_update`; the scene's `render()`
@@ -1481,10 +1480,11 @@ struct iris {                                  // a game's own: any movable type
   move-only in `transition`. `pin_scene` and `unpin_scene` take none; the pinned scene
   takes no part and is drawn above any transition.
 - **The old picture is the window's last frame,** the pinned scene excepted. At the
-  change, before it is made, the visible scenes are drawn again as `screenshot()` draws
-  them (§2.10), and the window pixels whose centres are in the render area are kept, 1:1,
-  on the window's pixel grid: a render area that starts inside a pixel (an overscan, an
-  integer scale larger than the window) lands where it was on every renderer. The texture
+  change, before it is made, the visible scenes are drawn again into a pooled texture of
+  the window's size, on the same pixels, and the window pixels whose centres are in the
+  render area are kept, 1:1, on the window's pixel grid: a render area that starts inside
+  a pixel (an overscan, an integer scale larger than the window) lands where it was on
+  every renderer. The texture
   comes from the pool and goes back when the transition ends (§3.3). It is the stack as it
   is at the change: of several changes in one event pump, a later one shows the stack the
   earlier ones left (decided with the user in the step-2 review). Where the render area
@@ -1492,6 +1492,12 @@ struct iris {                                  // a game's own: any movable type
   covers it all but holds nothing there: `draw_old` draws only the pixels the window
   showed, and what is below shows where a slide or a melt moves the rest (decided with the
   user in step 4: black there, the slide showed a black band and the melt black chunks).
+- **Known limit: a translucent clear is darker in the old picture.** The texture the
+  scenes are drawn again into is premultiplied, as every target is (§2.8), while the
+  window holds colour as it is drawn. A bottom scene that clears to a translucent colour
+  is stored there times its alpha, so wherever that clear shows, the transition's first
+  frame is darker than the window was. `screenshot()` shows it as the window does: its
+  texture is straight. Left as it is by the user (2026-12-27).
 - **The change is made at once.** A replaced or popped scene gets `on_exit` as without a
   transition; only its picture stays. The new scene (pushed, replacing, or uncovered by the
   pop) is entered and drawn every frame, but held until the transition ends: no
@@ -3202,10 +3208,10 @@ and committed on its own:
    *Done (2026-12-16):* `transition` and `transition_frame` (`scene/transition.hh`), the
    three stack calls with one (`scene_stack.hh`), run by the scene manager
    (`running_transition.hh`, `scenes_manager.cc`) and drawn at the end of the new scene's
-   frame (`scene_frame.cc`). The old picture is drawn as `screenshot()` draws, into a pooled
-   texture like the window; the pixels whose centres are in its render area are then copied
-   1:1 over black onto a second pooled texture, opaque, with no modulation of its own, and
-   the first goes back at once. While a transition runs, the base
+   frame (`scene_frame.cc`). The old picture is drawn again into a pooled texture of the
+   window's size, on the same pixels; the pixels whose centres are in its render area are
+   then copied 1:1 over black onto a second pooled texture, opaque, with no modulation of
+   its own, and the first goes back at once. While a transition runs, the base
    layer's texture never serves as its scene canvas (R41): the transition would draw on
    the base layer. The user decided three things the design left open: `draw_old`'s parts
    (no area: nothing; not inside the picture: refused, judged in its pixels), an old picture
