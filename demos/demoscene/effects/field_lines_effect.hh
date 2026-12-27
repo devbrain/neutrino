@@ -1,7 +1,7 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../vga_canvas.hh"
+#include "../screen.hh"
 
 #include <array>
 #include <vector>
@@ -24,32 +24,12 @@ class field_lines_effect final : public effect_base {
 public:
     field_lines_effect();
 
-    void on_enter() override;
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
 
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "Electric Field Lines";
-    }
-    [[nodiscard]] std::string_view original_file() const noexcept override {
-        return "FIELD.PAS (1994)";
-    }
-    [[nodiscard]] std::string_view author() const noexcept override {
-        return "Bas van Gaalen";
-    }
-    [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "E(r) = Σ q_i · (r - r_i) / |r - r_i|³; r_{k+1} = r_k + Δs · E / |E|";
-    }
-    [[nodiscard]] std::string_view description() const noexcept override {
-        return "High-performance electrostatic field line simulation with SIMD equipotential contours and retro grid.";
-    }
-    [[nodiscard]] std::string_view controls_hint() const noexcept override {
-        return "Space: Randomize | M: Mode (Heatmap / Retro Grid / Lines Only) | C: Theme | R: Reset";
-    }
-
-    [[nodiscard]] const vga_canvas& canvas() const noexcept { return m_canvas; }
-
 private:
+    void reset();
+
     struct charge {
         euler::vec2<float> pos;
         float q; // Positive (+1) or Negative (-1)
@@ -66,7 +46,7 @@ private:
     void render_field_lines();
     void render_charges();
 
-    vga_canvas m_canvas;
+    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     std::vector<charge> m_charges;
     std::array<float, 1024> m_sin_lut{};

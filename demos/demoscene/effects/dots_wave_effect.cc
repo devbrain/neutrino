@@ -1,16 +1,18 @@
 #include "dots_wave_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 
 namespace demoscene {
 
 dots_wave_effect::dots_wave_effect() {
-    on_enter();
+    reset();
 }
 
 void dots_wave_effect::init_palette() {
-    m_canvas.set_rgb(0, 6, 8, 16); // Deep space background
+    m_canvas.set_palette_color(0, neutrino::color(6, 8, 16)); // Deep space background
 
     switch (m_color_theme) {
     case 0: {
@@ -29,7 +31,7 @@ void dots_wave_effect::init_palette() {
                 g = static_cast<uint8_t>(200 + u * 55);
                 b = 255;
             }
-            m_canvas.set_rgb(static_cast<uint8_t>(i), r, g, b);
+            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -49,7 +51,7 @@ void dots_wave_effect::init_palette() {
                 g = static_cast<uint8_t>(20 + u * 235);
                 b = static_cast<uint8_t>(200 + u * 55);
             }
-            m_canvas.set_rgb(static_cast<uint8_t>(i), r, g, b);
+            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -69,7 +71,7 @@ void dots_wave_effect::init_palette() {
                 g = 255;
                 b = static_cast<uint8_t>(40 + u * 215);
             }
-            m_canvas.set_rgb(static_cast<uint8_t>(i), r, g, b);
+            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -78,7 +80,7 @@ void dots_wave_effect::init_palette() {
     }
 }
 
-void dots_wave_effect::on_enter() {
+void dots_wave_effect::reset() {
     init_palette();
     m_canvas.clear(0);
     m_orientation = euler::quaternion<float>::identity();
@@ -184,10 +186,13 @@ void dots_wave_effect::render(const neutrino::rect& viewport) {
     constexpr float camera_z = 200.0f;
 
     // 1. Phosphor decay across existing canvas buffer
-    uint8_t* raw = m_canvas.raw_pixels();
-    for (int i = 0; i < vga_canvas::pixel_count; ++i) {
-        if (raw[i] > 0) {
-            raw[i] = (raw[i] > 4) ? (raw[i] - 4) : 0;
+    WITH_PIXELS(m_canvas, px) {
+        for (int y = 0; y < px.height(); ++y) {
+            for (uint8_t& v : px.row(y)) {
+                if (v > 0) {
+                    v = (v > 4) ? (v - 4) : 0;
+                }
+            }
         }
     }
 
@@ -207,16 +212,30 @@ void dots_wave_effect::render(const neutrino::rect& viewport) {
         const int color_val = std::clamp(static_cast<int>(180.0f + (rot_pos.z() * 1.1f)), 40, 255);
         const uint8_t color_idx = static_cast<uint8_t>(color_val);
 
-        m_canvas.put_pixel(sx, sy, color_idx);
+        m_canvas.draw_point(sx, sy, color_idx);
 
         if (pz < 170.0f) {
             // Near plane magnification: two dimmer neighbour pixels as a soft halo
-            m_canvas.put_pixel(sx + 1, sy, static_cast<uint8_t>(color_idx * 0.75f));
-            m_canvas.put_pixel(sx, sy + 1, static_cast<uint8_t>(color_idx * 0.75f));
+            m_canvas.draw_point(sx + 1, sy, static_cast<uint8_t>(color_idx * 0.75f));
+            m_canvas.draw_point(sx, sy + 1, static_cast<uint8_t>(color_idx * 0.75f));
         }
     }
 
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 16,
+    .name = "Sine Wave Dot Matrix",
+    .original_file = "DOTS1.PAS & DOTS2.PAS (1994)",
+    .author = "Bas van Gaalen",
+    .math_formula = "P_i(t) = q · (x(i,t), y(i,t), z(i,t)) · q⁻¹; x,y,z = Σ A_k · sin(ω_k i ± t)",
+    .description = "Classic 3D undulating vector dot matrix with multi-harmonic waves and phosphor trails.",
+    .controls_hint = "Arrows: Rotate | W/S: Zoom | Space: Pattern (Ribbon, Torus, Cube Matrix) | C: Theme | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<dots_wave_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

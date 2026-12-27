@@ -1,5 +1,7 @@
 #include "fire_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -7,11 +9,18 @@
 namespace demoscene {
 
 fire_effect::fire_effect() {
-    on_enter();
+    reset();
 }
 
-void fire_effect::on_enter() {
-    m_canvas.set_default_fire_palette();
+void fire_effect::reset() {
+    // The fire ramp in 6-bit DAC values: black to red, red to yellow, yellow to white, white.
+    for (int i = 0; i < 64; ++i) {
+        const auto v = static_cast<uint8_t>(i);
+        m_canvas.set_palette_color(i, neutrino::from_vga6(v, 0, 0));
+        m_canvas.set_palette_color(64 + i, neutrino::from_vga6(63, v, 0));
+        m_canvas.set_palette_color(128 + i, neutrino::from_vga6(63, 63, v));
+        m_canvas.set_palette_color(192 + i, neutrino::from_vga6(63, 63, 63));
+    }
     m_fire_buffer.fill(0);
     m_wind = 0;
     m_cooling = 2;
@@ -22,17 +31,15 @@ void fire_effect::on_enter() {
 }
 
 void fire_effect::seed_fuel() {
-    std::uniform_int_distribution<int> spark_dist(0, 100);
-    std::uniform_int_distribution<int> heat_dist(190, 255);
-
-    constexpr int last_row = vga_canvas::height - 1;
-    constexpr int prev_row = vga_canvas::height - 2;
+    constexpr int last_row = screen_height - 1;
+    constexpr int prev_row = screen_height - 2;
 
     if (m_burst_active) {
         // Full ignition blast across entire bottom 4 rows
-        for (int y = vga_canvas::height - 4; y < vga_canvas::height; ++y) {
-            for (int x = 0; x < vga_canvas::width; ++x) {
-                m_fire_buffer[static_cast<size_t>(y * vga_canvas::width + x)] = static_cast<uint8_t>(heat_dist(m_rng));
+        for (int y = screen_height - 4; y < screen_height; ++y) {
+            for (int x = 0; x < screen_width; ++x) {
+                m_fire_buffer[static_cast<size_t>(y * screen_width + x)] =
+                    static_cast<uint8_t>(m_rng.between(190, 255));
             }
         }
         return;
@@ -41,30 +48,30 @@ void fire_effect::seed_fuel() {
     switch (m_emitter_mode) {
     case 0: {
         // Full floor inferno: continuous turbulent spark line
-        for (int x = 0; x < vga_canvas::width; ++x) {
-            const uint8_t heat = (spark_dist(m_rng) < 78) ? static_cast<uint8_t>(heat_dist(m_rng)) : 0;
-            m_fire_buffer[static_cast<size_t>(last_row * vga_canvas::width + x)] = heat;
-            m_fire_buffer[static_cast<size_t>(prev_row * vga_canvas::width + x)] = heat;
+        for (int x = 0; x < screen_width; ++x) {
+            const uint8_t heat = (m_rng.between(0, 100) < 78) ? static_cast<uint8_t>(m_rng.between(190, 255)) : 0;
+            m_fire_buffer[static_cast<size_t>(last_row * screen_width + x)] = heat;
+            m_fire_buffer[static_cast<size_t>(prev_row * screen_width + x)] = heat;
         }
         break;
     }
     case 1: {
         // Center Campfire / Pyre: bell-shaped heat distribution
-        for (int x = 0; x < vga_canvas::width; ++x) {
+        for (int x = 0; x < screen_width; ++x) {
             const float dx = static_cast<float>(x - 160) / 45.0f;
             const float bell = std::exp(-dx * dx);
             uint8_t heat = 0;
-            if (spark_dist(m_rng) < static_cast<int>(bell * 95.0f)) {
+            if (m_rng.between(0, 100) < static_cast<int>(bell * 95.0f)) {
                 heat = static_cast<uint8_t>(180.0f + bell * 75.0f);
             }
-            m_fire_buffer[static_cast<size_t>(last_row * vga_canvas::width + x)] = heat;
-            m_fire_buffer[static_cast<size_t>(prev_row * vga_canvas::width + x)] = heat;
+            m_fire_buffer[static_cast<size_t>(last_row * screen_width + x)] = heat;
+            m_fire_buffer[static_cast<size_t>(prev_row * screen_width + x)] = heat;
         }
         break;
     }
     case 2: {
         // Dancing Torches: 3 oscillating fire emitters
-        std::fill(m_fire_buffer.begin() + static_cast<size_t>(prev_row * vga_canvas::width), m_fire_buffer.end(), 0);
+        std::fill(m_fire_buffer.begin() + static_cast<size_t>(prev_row * screen_width), m_fire_buffer.end(), 0);
 
         const int t1 = static_cast<int>(160.0f + 110.0f * std::sin(m_time * 1.5f));
         const int t2 = static_cast<int>(160.0f + 85.0f * std::cos(m_time * 2.2f));
@@ -74,12 +81,12 @@ void fire_effect::seed_fuel() {
         for (int center_x : torches) {
             for (int dx = -14; dx <= 14; ++dx) {
                 const int px = center_x + dx;
-                if (px < 0 || px >= vga_canvas::width) continue;
+                if (px < 0 || px >= screen_width) continue;
                 const float intensity = 1.0f - std::abs(static_cast<float>(dx)) / 15.0f;
-                if (spark_dist(m_rng) < static_cast<int>(intensity * 90.0f)) {
+                if (m_rng.between(0, 100) < static_cast<int>(intensity * 90.0f)) {
                     const uint8_t heat = static_cast<uint8_t>(180.0f + intensity * 75.0f);
-                    m_fire_buffer[static_cast<size_t>(last_row * vga_canvas::width + px)] = heat;
-                    m_fire_buffer[static_cast<size_t>(prev_row * vga_canvas::width + px)] = heat;
+                    m_fire_buffer[static_cast<size_t>(last_row * screen_width + px)] = heat;
+                    m_fire_buffer[static_cast<size_t>(prev_row * screen_width + px)] = heat;
                 }
             }
         }
@@ -94,16 +101,16 @@ void fire_effect::step_simulation() {
     // Upward convection propagation:
     // Pixel (x, y) samples a weighted 4-pixel neighborhood from rows (y + 1) and (y + 2),
     // displaced horizontally by wind, and cooled by decay.
-    for (int y = 0; y < vga_canvas::height - 2; ++y) {
-        const int row_y = y * vga_canvas::width;
-        const int row_next1 = (y + 1) * vga_canvas::width;
-        const int row_next2 = (y + 2) * vga_canvas::width;
+    for (int y = 0; y < screen_height - 2; ++y) {
+        const int row_y = y * screen_width;
+        const int row_next1 = (y + 1) * screen_width;
+        const int row_next2 = (y + 2) * screen_width;
 
-        for (int x = 0; x < vga_canvas::width; ++x) {
+        for (int x = 0; x < screen_width; ++x) {
             // Apply wind deflection to sampling coordinates
-            const int sample_center = (x + m_wind + vga_canvas::width) % vga_canvas::width;
-            const int sample_left = (sample_center - 1 + vga_canvas::width) % vga_canvas::width;
-            const int sample_right = (sample_center + 1) % vga_canvas::width;
+            const int sample_center = (x + m_wind + screen_width) % screen_width;
+            const int sample_left = (sample_center - 1 + screen_width) % screen_width;
+            const int sample_right = (sample_center + 1) % screen_width;
 
             const int p0 = m_fire_buffer[static_cast<size_t>(row_next1 + sample_left)];
             const int p1 = m_fire_buffer[static_cast<size_t>(row_next1 + sample_center)];
@@ -114,7 +121,7 @@ void fire_effect::step_simulation() {
             const int avg = (p0 + p1 + p2 + p3) >> 2;
 
             // Stochastic flicker decay
-            const int decay = m_cooling + (static_cast<int>(m_rng() & 1));
+            const int decay = m_cooling + m_rng.between(0, 1);
             const int new_heat = std::max(0, avg - decay);
 
             m_fire_buffer[static_cast<size_t>(row_y + x)] = static_cast<uint8_t>(new_heat);
@@ -168,9 +175,27 @@ void fire_effect::update(neutrino::sim_duration dt, const neutrino::input_snapsh
 }
 
 void fire_effect::render(const neutrino::rect& viewport) {
-    // Copy the simulated 8-bit heat buffer directly to the VGA indexed canvas
-    std::memcpy(m_canvas.raw_pixels(), m_fire_buffer.data(), vga_canvas::pixel_count);
-    m_canvas.render_to_screen(viewport);
+    // Copy the simulated 8-bit heat buffer, row by row, to the indexed canvas
+    WITH_PIXELS(m_canvas, px) {
+        for (int y = 0; y < screen_height; ++y) {
+            std::memcpy(px.row(y).data(), m_fire_buffer.data() + static_cast<size_t>(y) * screen_width, screen_width);
+        }
+    }
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 8,
+    .name = "Convection Fire",
+    .original_file = "3D_FCUBE.PAS (1994)",
+    .author = "Bas van Gaalen & Jare",
+    .math_formula = "heat(x, y) = max(0, avg(heat(x±wind, y+1..2)) - decay)",
+    .description = "Real-time thermal convection fire simulation with interactive wind, cooling, and spark bursts.",
+    .controls_hint = "Left/Right: Wind | Up/Down: Cooling | Space: Ignition Burst | 1..3: Emitter Mode",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<fire_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

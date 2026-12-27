@@ -1,7 +1,7 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../vga_canvas.hh"
+#include "../screen.hh"
 
 #include <array>
 #include <vector>
@@ -27,32 +27,12 @@ class texture_cube_effect final : public effect_base {
 public:
     texture_cube_effect();
 
-    void on_enter() override;
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
 
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "3D Texture-Mapped Cube";
-    }
-    [[nodiscard]] std::string_view original_file() const noexcept override {
-        return "3D_TMAP2.PAS (Jeroen Bouwens & Bas van Gaalen, 1994)";
-    }
-    [[nodiscard]] std::string_view author() const noexcept override {
-        return "Jeroen Bouwens & Bas van Gaalen";
-    }
-    [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "u(x) = u_L + (x - x_L)·du;  v(x) = v_L + (x - x_L)·dv;  c = tex[u & 63, v & 63]";
-    }
-    [[nodiscard]] std::string_view description() const noexcept override {
-        return "Solid 3D cube with affine texture-mapped triangular faces, backface culling, and Lambertian lighting.";
-    }
-    [[nodiscard]] std::string_view controls_hint() const noexcept override {
-        return "Space: Texture Theme | L: Toggle Lighting | Arrows: Rotate 3D | W/S: Zoom | R: Reset";
-    }
-
-    [[nodiscard]] const vga_canvas& canvas() const noexcept { return m_canvas; }
-
 private:
+    void reset();
+
     struct VertexUV {
         euler::vec3<float> pos;
         float u;
@@ -72,9 +52,9 @@ private:
         float x0, float y0, float u0, float v0,
         float x1, float y1, float u1, float v1,
         float x2, float y2, float u2, float v2,
-        float light_intensity, uint8_t* raw);
+        float light_intensity, const neutrino::canvas_lock<neutrino::image_kind::indexed>& px);
 
-    vga_canvas m_canvas;
+    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     std::vector<VertexUV> m_vertices;
     std::vector<Triangle> m_triangles;

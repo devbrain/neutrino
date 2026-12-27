@@ -1,5 +1,7 @@
 #include "fractal_landscape_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -10,7 +12,7 @@ namespace demoscene {
 fractal_landscape_effect::fractal_landscape_effect() {
     init_palette();
     generate_terrain();
-    on_enter();
+    reset();
 }
 
 uint32_t fractal_landscape_effect::rand_u32() {
@@ -31,7 +33,7 @@ void fractal_landscape_effect::init_palette() {
         const uint8_t r = static_cast<uint8_t>(20.0f + t * 90.0f);
         const uint8_t g = static_cast<uint8_t>(35.0f + t * 110.0f);
         const uint8_t b = static_cast<uint8_t>(80.0f + t * 140.0f);
-        m_canvas.set_rgb(static_cast<uint8_t>(i), r, g, b);
+        m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
     }
 
     // 32..63: Ocean / Water (Deep Azure to Turquoise)
@@ -40,7 +42,7 @@ void fractal_landscape_effect::init_palette() {
         const uint8_t r = static_cast<uint8_t>(t * 30.0f);
         const uint8_t g = static_cast<uint8_t>(40.0f + t * 120.0f);
         const uint8_t b = static_cast<uint8_t>(100.0f + t * 140.0f);
-        m_canvas.set_rgb(static_cast<uint8_t>(32 + i), r, g, b);
+        m_canvas.set_palette_color(static_cast<uint8_t>(32 + i), neutrino::color(r, g, b));
     }
 
     // 64..79: Sandy Shoreline Beach
@@ -49,7 +51,7 @@ void fractal_landscape_effect::init_palette() {
         const uint8_t r = static_cast<uint8_t>(190.0f + t * 50.0f);
         const uint8_t g = static_cast<uint8_t>(170.0f + t * 40.0f);
         const uint8_t b = static_cast<uint8_t>(90.0f + t * 30.0f);
-        m_canvas.set_rgb(static_cast<uint8_t>(64 + i), r, g, b);
+        m_canvas.set_palette_color(static_cast<uint8_t>(64 + i), neutrino::color(r, g, b));
     }
 
     // 80..143: Green Valleys & Forests (64 colors)
@@ -58,7 +60,7 @@ void fractal_landscape_effect::init_palette() {
         const uint8_t r = static_cast<uint8_t>(20.0f + t * 60.0f);
         const uint8_t g = static_cast<uint8_t>(80.0f + t * 140.0f);
         const uint8_t b = static_cast<uint8_t>(25.0f + t * 40.0f);
-        m_canvas.set_rgb(static_cast<uint8_t>(80 + i), r, g, b);
+        m_canvas.set_palette_color(static_cast<uint8_t>(80 + i), neutrino::color(r, g, b));
     }
 
     // 144..191: Rocky Mountain Crags (48 colors)
@@ -67,14 +69,14 @@ void fractal_landscape_effect::init_palette() {
         const uint8_t r = static_cast<uint8_t>(80.0f + t * 85.0f);
         const uint8_t g = static_cast<uint8_t>(75.0f + t * 75.0f);
         const uint8_t b = static_cast<uint8_t>(70.0f + t * 70.0f);
-        m_canvas.set_rgb(static_cast<uint8_t>(144 + i), r, g, b);
+        m_canvas.set_palette_color(static_cast<uint8_t>(144 + i), neutrino::color(r, g, b));
     }
 
     // 192..255: Snow-Capped Glaciers (64 colors)
     for (int i = 0; i < 64; ++i) {
         const float t = static_cast<float>(i) / 63.0f;
         const uint8_t val = static_cast<uint8_t>(190.0f + t * 65.0f);
-        m_canvas.set_rgb(static_cast<uint8_t>(192 + i), val, val, val);
+        m_canvas.set_palette_color(static_cast<uint8_t>(192 + i), neutrino::color(val, val, val));
     }
 }
 
@@ -123,7 +125,7 @@ void fractal_landscape_effect::generate_terrain() {
     }
 }
 
-void fractal_landscape_effect::on_enter() {
+void fractal_landscape_effect::reset() {
     m_cam_x = 0.0f;
     m_cam_y = 0.0f;
     m_cam_z = 95.0f;
@@ -143,7 +145,7 @@ void fractal_landscape_effect::update(neutrino::sim_duration dt, const neutrino:
     }
 
     if (in.pressed(neutrino::key::r)) {
-        on_enter();
+        reset();
     }
 
     if (in.held(neutrino::key::left))  m_cam_yaw -= 1.4f * dt_sec;
@@ -175,78 +177,92 @@ void fractal_landscape_effect::update(neutrino::sim_duration dt, const neutrino:
 }
 
 void fractal_landscape_effect::render(const neutrino::rect& viewport) {
-    uint8_t* raw = m_canvas.raw_pixels();
-
-    constexpr int w = vga_canvas::width;
-    constexpr int h = vga_canvas::height;
+    constexpr int w = screen_width;
+    constexpr int h = screen_height;
     constexpr float fov = 1.15f; // Field of view in radians (~66 degrees)
     const float fov_step = fov / static_cast<float>(w);
 
     const int horizon_y = 100 + static_cast<int>(m_cam_pitch);
 
-    // Raymarch column projection
-    for (int x = 0; x < w; ++x) {
-        const float ray_angle = m_cam_yaw + (static_cast<float>(x) - 160.0f) * fov_step;
-        const float sin_a = std::sin(ray_angle);
-        const float cos_a = std::cos(ray_angle);
+    WITH_PIXELS(m_canvas, pixels) {
+        // Raymarch column projection
+        for (int x = 0; x < w; ++x) {
+            const float ray_angle = m_cam_yaw + (static_cast<float>(x) - 160.0f) * fov_step;
+            const float sin_a = std::sin(ray_angle);
+            const float cos_a = std::cos(ray_angle);
 
-        int old_y = h;
-        float d = 8.0f;
+            int old_y = h;
+            float d = 8.0f;
 
-        while (d < 260.0f) {
-            const float px = m_cam_x + sin_a * d;
-            const float py = m_cam_y + cos_a * d;
+            while (d < 260.0f) {
+                const float px = m_cam_x + sin_a * d;
+                const float py = m_cam_y + cos_a * d;
 
-            const int u = static_cast<int>(px) & map_mask;
-            const int v = static_cast<int>(py) & map_mask;
-            const uint8_t height = m_heightmap[v * map_size + u];
+                const int u = static_cast<int>(px) & map_mask;
+                const int v = static_cast<int>(py) & map_mask;
+                const uint8_t height = m_heightmap[v * map_size + u];
 
-            // Perspective height projection
-            const int screen_y = horizon_y - static_cast<int>((static_cast<float>(height) - m_cam_z) * 115.0f / d);
+                // Perspective height projection
+                const int screen_y = horizon_y - static_cast<int>((static_cast<float>(height) - m_cam_z) * 115.0f / d);
 
-            if (screen_y < old_y) {
-                const int draw_top = std::max(0, screen_y);
-                const int draw_bot = std::min(h, old_y);
+                if (screen_y < old_y) {
+                    const int draw_top = std::max(0, screen_y);
+                    const int draw_bot = std::min(h, old_y);
 
-                // Determine altitude color with distance fog
-                uint8_t col = 80;
-                if (height < 35) {
-                    col = static_cast<uint8_t>(32 + (height % 32)); // Water
-                } else if (height < 50) {
-                    col = static_cast<uint8_t>(64 + ((height - 35) % 16)); // Sand
-                } else if (height < 115) {
-                    col = static_cast<uint8_t>(80 + ((height - 50) % 64)); // Grass
-                } else if (height < 165) {
-                    col = static_cast<uint8_t>(144 + ((height - 115) % 48)); // Rock
-                } else {
-                    col = static_cast<uint8_t>(192 + ((height - 165) % 64)); // Snow
+                    // Determine altitude color with distance fog
+                    uint8_t col = 80;
+                    if (height < 35) {
+                        col = static_cast<uint8_t>(32 + (height % 32)); // Water
+                    } else if (height < 50) {
+                        col = static_cast<uint8_t>(64 + ((height - 35) % 16)); // Sand
+                    } else if (height < 115) {
+                        col = static_cast<uint8_t>(80 + ((height - 50) % 64)); // Grass
+                    } else if (height < 165) {
+                        col = static_cast<uint8_t>(144 + ((height - 115) % 48)); // Rock
+                    } else {
+                        col = static_cast<uint8_t>(192 + ((height - 165) % 64)); // Snow
+                    }
+
+                    // Fog fade for distant terrain
+                    if (d > 140.0f) {
+                        const float fog = (d - 140.0f) / 120.0f;
+                        col = static_cast<uint8_t>(col * (1.0f - fog * 0.6f) + 15.0f * fog);
+                    }
+
+                    for (int y = draw_top; y < draw_bot; ++y) {
+                        pixels.row(y)[static_cast<size_t>(x)] = col;
+                    }
+
+                    old_y = screen_y;
+                    if (old_y <= 0) break; // Column fully occluded
                 }
 
-                // Fog fade for distant terrain
-                if (d > 140.0f) {
-                    const float fog = (d - 140.0f) / 120.0f;
-                    col = static_cast<uint8_t>(col * (1.0f - fog * 0.6f) + 15.0f * fog);
-                }
-
-                for (int y = draw_top; y < draw_bot; ++y) {
-                    raw[y * w + x] = col;
-                }
-
-                old_y = screen_y;
-                if (old_y <= 0) break; // Column fully occluded
+                d += 1.0f + d * 0.016f; // Progressive distance step
             }
 
-            d += 1.0f + d * 0.016f; // Progressive distance step
-        }
-
-        // Draw sky above the highest terrain peak
-        for (int y = 0; y < old_y && y < h; ++y) {
-            const int sky_idx = std::clamp((y * 31) / std::max(1, horizon_y), 0, 31);
-            raw[y * w + x] = static_cast<uint8_t>(sky_idx);
+            // Draw sky above the highest terrain peak
+            for (int y = 0; y < old_y && y < h; ++y) {
+                const int sky_idx = std::clamp((y * 31) / std::max(1, horizon_y), 0, 31);
+                pixels.row(y)[static_cast<size_t>(x)] = static_cast<uint8_t>(sky_idx);
+            }
         }
     }
 
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 43,
+    .name = "Fractal Landscape Flight",
+    .original_file = "SCAPE.PAS & SCAPE2.PAS (Bas van Gaalen, 1994)",
+    .author = "Bas van Gaalen",
+    .math_formula = "y_s = y_h - (H(u,v) - z_cam)·S_z / d; draw_col(y_s, old_y, col)",
+    .description = "Diamond-square fractal terrain flyover with column projection, altitude zoning, and flight camera.",
+    .controls_hint = "Space: New Terrain | Arrows: Pitch/Turn | W/S: Altitude | +/-: Speed | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<fractal_landscape_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

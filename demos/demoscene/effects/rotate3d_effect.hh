@@ -24,30 +24,12 @@ class rotate3d_effect final : public effect_base {
 public:
     rotate3d_effect();
 
-    void on_enter() override;
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
 
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "3D Quaternion Polyhedra";
-    }
-    [[nodiscard]] std::string_view original_file() const noexcept override {
-        return "ROTATE1.PAS & ROT3.PAS (1994)";
-    }
-    [[nodiscard]] std::string_view author() const noexcept override {
-        return "Bas van Gaalen";
-    }
-    [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "v' = q · v · q⁻¹; x' = xc + x·D / (z + z0)";
-    }
-    [[nodiscard]] std::string_view description() const noexcept override {
-        return "Multi-axis 3D solid rotation using unit quaternions and anti-aliased vector rasterization.";
-    }
-    [[nodiscard]] std::string_view controls_hint() const noexcept override {
-        return "Arrows: Rotate | W/S: Zoom | M: Toggle Mesh Model | R: Reset";
-    }
-
 private:
+    void reset();
+
     struct edge {
         size_t a;
         size_t b;

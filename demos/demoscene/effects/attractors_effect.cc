@@ -1,5 +1,7 @@
 #include "attractors_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 #if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
@@ -11,7 +13,7 @@ namespace demoscene {
 attractors_effect::attractors_effect()
     : m_points(max_points, euler::vec3<float>{0.0f, 0.0f, 0.0f})
 {
-    on_enter();
+    reset();
 }
 
 std::string_view attractors_effect::math_formula() const noexcept {
@@ -34,14 +36,14 @@ std::string_view attractors_effect::description() const noexcept {
     }
 }
 
-void attractors_effect::on_enter() {
+void attractors_effect::reset() {
     m_canvas.clear(0);
     init_palette();
     reset_simulation();
 }
 
 void attractors_effect::init_palette() {
-    m_canvas.set_rgb(0, 0, 0, 0); // Background black
+    m_canvas.set_palette_color(0, neutrino::color(0, 0, 0)); // Background black
 
     switch (m_palette_theme) {
     case 0: { // Electric Neon Blue / Cyan CRT
@@ -49,16 +51,16 @@ void attractors_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.6f) {
                 const float u = t / 0.6f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(u * 30.0f),
-                    static_cast<uint8_t>(40.0f + u * 180.0f),
-                    static_cast<uint8_t>(80.0f + u * 175.0f));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(u * 30.0f),
+                                                           static_cast<uint8_t>(40.0f + u * 180.0f),
+                                                           static_cast<uint8_t>(80.0f + u * 175.0f)));
             } else {
                 const float u = (t - 0.6f) / 0.4f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(30.0f + u * 225.0f),
-                    static_cast<uint8_t>(220.0f + u * 35.0f),
-                    255);
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(30.0f + u * 225.0f),
+                                                           static_cast<uint8_t>(220.0f + u * 35.0f),
+                                                           255));
             }
         }
         break;
@@ -68,16 +70,16 @@ void attractors_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.7f) {
                 const float u = t / 0.7f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(u * 20.0f),
-                    static_cast<uint8_t>(30.0f + u * 225.0f),
-                    static_cast<uint8_t>(u * 40.0f));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(u * 20.0f),
+                                                           static_cast<uint8_t>(30.0f + u * 225.0f),
+                                                           static_cast<uint8_t>(u * 40.0f)));
             } else {
                 const float u = (t - 0.7f) / 0.3f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(20.0f + u * 235.0f),
-                    255,
-                    static_cast<uint8_t>(40.0f + u * 215.0f));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(20.0f + u * 235.0f),
+                                                           255,
+                                                           static_cast<uint8_t>(40.0f + u * 215.0f)));
             }
         }
         break;
@@ -87,22 +89,20 @@ void attractors_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.4f) {
                 const float u = t / 0.4f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(u * 180.0f),
-                    0,
-                    0);
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(u * 180.0f), 0, 0));
             } else if (t < 0.8f) {
                 const float u = (t - 0.4f) / 0.4f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(180.0f + u * 75.0f),
-                    static_cast<uint8_t>(u * 190.0f),
-                    0);
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(180.0f + u * 75.0f),
+                                                           static_cast<uint8_t>(u * 190.0f),
+                                                           0));
             } else {
                 const float u = (t - 0.8f) / 0.2f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    255,
-                    static_cast<uint8_t>(190.0f + u * 65.0f),
-                    static_cast<uint8_t>(u * 255.0f));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(255,
+                                                           static_cast<uint8_t>(190.0f + u * 65.0f),
+                                                           static_cast<uint8_t>(u * 255.0f)));
             }
         }
         break;
@@ -112,16 +112,16 @@ void attractors_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.5f) {
                 const float u = t / 0.5f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(u * 230.0f),
-                    static_cast<uint8_t>(u * 30.0f),
-                    static_cast<uint8_t>(60.0f + u * 180.0f));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(u * 230.0f),
+                                                           static_cast<uint8_t>(u * 30.0f),
+                                                           static_cast<uint8_t>(60.0f + u * 180.0f)));
             } else {
                 const float u = (t - 0.5f) / 0.5f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(230.0f + u * 25.0f),
-                    static_cast<uint8_t>(30.0f + u * 225.0f),
-                    255);
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(230.0f + u * 25.0f),
+                                                           static_cast<uint8_t>(30.0f + u * 225.0f),
+                                                           255));
             }
         }
         break;
@@ -247,7 +247,7 @@ void attractors_effect::update(neutrino::sim_duration dt, const neutrino::input_
     }
 
     if (in.pressed(neutrino::key::r)) {
-        on_enter();
+        reset();
     }
 
     if (in.pressed(neutrino::key::equals) || in.pressed(neutrino::key::kp_plus)) {
@@ -279,36 +279,41 @@ void attractors_effect::update(neutrino::sim_duration dt, const neutrino::input_
 }
 
 void attractors_effect::render(const neutrino::rect& viewport) {
-    uint8_t* raw = m_canvas.raw_pixels();
-
     // 1. CRT Phosphor Decay Attenuation or Clear Screen
     if (m_attenuate) {
+        WITH_PIXELS(m_canvas, px) {
 #if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
-        // Vectorized SIMD decay (~82% per frame) for all 64,000 pixels in 4,000 16-byte steps
-        const __m128i factor = _mm_set1_epi16(210);
-        const __m128i zero = _mm_setzero_si128();
-        __m128i* ptr = reinterpret_cast<__m128i*>(raw);
-        constexpr size_t count16 = vga_canvas::pixel_count / 16;
-        for (size_t i = 0; i < count16; ++i) {
-            const __m128i chunk = _mm_loadu_si128(ptr + i);
-            __m128i lo = _mm_unpacklo_epi8(chunk, zero);
-            __m128i hi = _mm_unpackhi_epi8(chunk, zero);
-            lo = _mm_srli_epi16(_mm_mullo_epi16(lo, factor), 8);
-            hi = _mm_srli_epi16(_mm_mullo_epi16(hi, factor), 8);
-            _mm_storeu_si128(ptr + i, _mm_packus_epi16(lo, hi));
-        }
-#else
-        static const auto decay_lut = [] {
-            std::array<uint8_t, 256> lut{};
-            for (int i = 0; i < 256; ++i) {
-                lut[i] = static_cast<uint8_t>((i * 210) >> 8);
+            // Vectorized SIMD decay (~82% per frame), each row of 320 pixels in 20 16-byte steps
+            static_assert(screen_width % 16 == 0);
+            const __m128i factor = _mm_set1_epi16(210);
+            const __m128i zero = _mm_setzero_si128();
+            constexpr size_t count16 = screen_width / 16;
+            for (int y = 0; y < px.height(); ++y) {
+                __m128i* ptr = reinterpret_cast<__m128i*>(px.row(y).data());
+                for (size_t i = 0; i < count16; ++i) {
+                    const __m128i chunk = _mm_loadu_si128(ptr + i);
+                    __m128i lo = _mm_unpacklo_epi8(chunk, zero);
+                    __m128i hi = _mm_unpackhi_epi8(chunk, zero);
+                    lo = _mm_srli_epi16(_mm_mullo_epi16(lo, factor), 8);
+                    hi = _mm_srli_epi16(_mm_mullo_epi16(hi, factor), 8);
+                    _mm_storeu_si128(ptr + i, _mm_packus_epi16(lo, hi));
+                }
             }
-            return lut;
-        }();
-        for (int i = 0; i < vga_canvas::pixel_count; ++i) {
-            raw[i] = decay_lut[raw[i]];
-        }
+#else
+            static const auto decay_lut = [] {
+                std::array<uint8_t, 256> lut{};
+                for (int i = 0; i < 256; ++i) {
+                    lut[i] = static_cast<uint8_t>((i * 210) >> 8);
+                }
+                return lut;
+            }();
+            for (int y = 0; y < px.height(); ++y) {
+                for (uint8_t& v : px.row(y)) {
+                    v = decay_lut[v];
+                }
+            }
 #endif
+        }
     } else {
         m_canvas.clear(0);
     }
@@ -358,39 +363,55 @@ void attractors_effect::render(const neutrino::rect& viewport) {
 
     // 4. Render particle trajectory with fast direct pointer splatting
     const size_t total = std::min(m_valid_points, m_active_points);
-    for (size_t k = 0; k < total; ++k) {
-        const auto& pt = m_points[k];
-        const float px = pt.x();
-        const float py = pt.y();
-        const float pz_raw = pt.z();
+    WITH_PIXELS(m_canvas, pixels) {
+        for (size_t k = 0; k < total; ++k) {
+            const auto& pt = m_points[k];
+            const float px = pt.x();
+            const float py = pt.y();
+            const float pz_raw = pt.z();
 
-        const float pz = r20 * px + r21 * py + r22 * pz_raw + tz;
-        if (pz < 10.0f) continue;
+            const float pz = r20 * px + r21 * py + r22 * pz_raw + tz;
+            if (pz < 10.0f) continue;
 
-        const float inv_z = m_zoom / pz;
-        const int sx = 160 + static_cast<int>((r00 * px + r01 * py + r02 * pz_raw + tx) * inv_z);
-        const int sy = 100 + static_cast<int>((r10 * px + r11 * py + r12 * pz_raw + ty) * inv_z);
+            const float inv_z = m_zoom / pz;
+            const int sx = 160 + static_cast<int>((r00 * px + r01 * py + r02 * pz_raw + tx) * inv_z);
+            const int sy = 100 + static_cast<int>((r10 * px + r11 * py + r12 * pz_raw + ty) * inv_z);
 
-        if (sx >= 1 && sx < vga_canvas::width - 1 && sy >= 1 && sy < vga_canvas::height - 1) {
-            uint8_t* const p_mid = raw + sy * vga_canvas::width + sx;
-            uint8_t* const p_top = p_mid - vga_canvas::width;
-            uint8_t* const p_bot = p_mid + vga_canvas::width;
+            if (sx >= 1 && sx < screen_width - 1 && sy >= 1 && sy < screen_height - 1) {
+                uint8_t* const p_top = pixels.row(sy - 1).data() + sx;
+                uint8_t* const p_mid = pixels.row(sy).data() + sx;
+                uint8_t* const p_bot = pixels.row(sy + 1).data() + sx;
 
-            add_sat(p_top - 1, 8);
-            add_sat(p_top,     16);
-            add_sat(p_top + 1, 8);
+                add_sat(p_top - 1, 8);
+                add_sat(p_top,     16);
+                add_sat(p_top + 1, 8);
 
-            add_sat(p_mid - 1, 16);
-            add_sat(p_mid,     32);
-            add_sat(p_mid + 1, 16);
+                add_sat(p_mid - 1, 16);
+                add_sat(p_mid,     32);
+                add_sat(p_mid + 1, 16);
 
-            add_sat(p_bot - 1, 8);
-            add_sat(p_bot,     16);
-            add_sat(p_bot + 1, 8);
+                add_sat(p_bot - 1, 8);
+                add_sat(p_bot,     16);
+                add_sat(p_bot + 1, 8);
+            }
         }
     }
 
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 28,
+    .name = "3D Strange Attractors",
+    .original_file = "attractors.c (oldskewlish / Turpeau 2020)",
+    .author = "Pierre-Jean Turpeau & E. Lorenz",
+    .math_formula = "dx/dt = f(x, y, z): the Lorenz, Pickover, Rössler and Aizawa systems",
+    .description = "Four 3D strange attractors traced point by point with phosphor decay; Space switches between them.",
+    .controls_hint = "Space: Attractor Type | +/-: Density | Arrows: Rotate 3D | W/S: Zoom | A: Phosphor | C: Theme",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<attractors_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

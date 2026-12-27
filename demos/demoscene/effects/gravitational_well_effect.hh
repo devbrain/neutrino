@@ -1,7 +1,7 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../vga_canvas.hh"
+#include "../screen.hh"
 
 #include <vector>
 #include <array>
@@ -27,37 +27,16 @@ class gravitational_well_effect final : public effect_base {
 public:
     gravitational_well_effect();
 
-    void on_enter() override;
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
 
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "3D Gravitational Well";
-    }
-    [[nodiscard]] std::string_view original_file() const noexcept override {
-        return "ROT7.PAS (Bas van Gaalen, 1994)";
-    }
-    [[nodiscard]] std::string_view author() const noexcept override {
-        return "Bas van Gaalen";
-    }
-    [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "z = -M / √(x²+y²);  Xp = (Xc·Z - X·Zc) / (Z - Zc)";
-    }
-    [[nodiscard]] std::string_view description() const noexcept override {
-        return "3D warped gravitational potential well and orbiting accretion disk with perspective transformation.";
-    }
-    [[nodiscard]] std::string_view controls_hint() const noexcept override {
-        return "Space: Display Mode | Arrows: Orbit/Pitch | W/S: Zoom | Up/Down: Depth | C: Theme | R: Reset";
-    }
-
-    [[nodiscard]] const vga_canvas& canvas() const noexcept { return m_canvas; }
-
 private:
+    void reset();
     void init_palette();
     void init_grid();
     void init_particles();
 
-    vga_canvas m_canvas;
+    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     static constexpr int grid_size = 13;
     static constexpr int total_grid_points = grid_size * grid_size; // 169 points

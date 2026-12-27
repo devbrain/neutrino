@@ -1,7 +1,7 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../vga_canvas.hh"
+#include "../screen.hh"
 
 #include <vector>
 #include <euler/vector/vector.hh>
@@ -32,36 +32,15 @@ public:
 
     dotmorph_effect();
 
-    void on_enter() override;
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
 
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "3D Particle Morphing";
-    }
-    [[nodiscard]] std::string_view original_file() const noexcept override {
-        return "dotmorph.cpp (Johan Gardhage, 1990s Demoresearch)";
-    }
-    [[nodiscard]] std::string_view author() const noexcept override {
-        return "Johan Gardhage";
-    }
-    [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "P_i(t) = (1 - alpha(t))·A_i + alpha(t)·B_i;  alpha(t) = 1/2(1 - cos(pi·t))";
-    }
-    [[nodiscard]] std::string_view description() const noexcept override {
-        return "3D points morphing smoothly between Sphere, Torus, Cube, Double Helix, and Trefoil Knot.";
-    }
-    [[nodiscard]] std::string_view controls_hint() const noexcept override {
-        return "Space: Morph Next | +/-: Points (1k..4k) | [/]: Speed | Arrows: Rotate | W/S: Zoom | A: Phosphor Trails";
-    }
-
-    [[nodiscard]] const vga_canvas& canvas() const noexcept { return m_canvas; }
-
 private:
+    void reset();
     void init_palette();
     void generate_shapes();
 
-    vga_canvas m_canvas;
+    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     static constexpr size_t max_particles = 4096;
     enum shape_type { SHAPE_SPHERE = 0, SHAPE_TORUS, SHAPE_CUBE, SHAPE_HELIX, SHAPE_TREFOIL, SHAPE_COUNT };

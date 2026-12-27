@@ -1,7 +1,8 @@
 #include "stars_effect.hh"
 
+#include "../effects.hh"
+
 #include <cmath>
-#include <cstdlib>
 #include <algorithm>
 #include <neutrino/video/painter/primitives.hh>
 
@@ -10,23 +11,23 @@ namespace demoscene {
 stars_effect::stars_effect()
     : m_stars(star_count)
 {
-    on_enter();
+    reset();
 }
 
 void stars_effect::respawn_star(star& s, bool random_z) {
-    const float rx = static_cast<float>(rand() % 800 - 400);
-    const float ry = static_cast<float>(rand() % 600 - 300);
-    const float rz = random_z ? static_cast<float>(rand() % 900 + 100) : 1000.0f;
+    const float rx = static_cast<float>(m_rng.between(-400, 399));
+    const float ry = static_cast<float>(m_rng.between(-300, 299));
+    const float rz = random_z ? static_cast<float>(m_rng.between(100, 999)) : 1000.0f;
 
     s.pos = euler::vec3<float>{rx, ry, rz};
-    s.speed_scale = 0.8f + static_cast<float>(rand() % 40) * 0.01f;
+    s.speed_scale = 0.8f + static_cast<float>(m_rng.between(0, 39)) * 0.01f;
 
     constexpr float focal_length = 250.0f;
     s.prev_proj_x = 320.0f + (rx * focal_length) / rz;
     s.prev_proj_y = 200.0f + (ry * focal_length) / rz;
 }
 
-void stars_effect::on_enter() {
+void stars_effect::reset() {
     for (auto& s : m_stars) {
         respawn_star(s, true);
     }
@@ -43,7 +44,7 @@ void stars_effect::update(neutrino::sim_duration dt, const neutrino::input_snaps
 
     if (in.pressed(neutrino::key::r)) {
         m_warp_speed = 350.0f;
-        on_enter();
+        reset();
     }
 
     const float effective_speed = m_warp_speed * (m_hyperdrive ? 3.5f : 1.0f);
@@ -106,5 +107,19 @@ void stars_effect::render(const neutrino::rect& viewport) {
         s.prev_proj_y = curr_y;
     }
 }
+
+namespace {
+const registration card{{
+    .number = 6,
+    .name = "3D Warp Starfield",
+    .original_file = "STARS.PAS (1994)",
+    .author = "Bas van Gaalen",
+    .math_formula = "x' = xc + x·D / z; y' = yc + y·D / z; z ← z - v·dt",
+    .description = "Perspective-correct starfield with anti-aliased velocity streaks and warp acceleration.",
+    .controls_hint = "Up/Down: Warp Speed | Space: Hyperdrive Burst | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<stars_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

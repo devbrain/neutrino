@@ -1,5 +1,7 @@
 #include "dotmorph_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -14,13 +16,13 @@ dotmorph_effect::dotmorph_effect()
     : m_shapes(SHAPE_COUNT, std::vector<point3f>(max_particles))
 {
     generate_shapes();
-    on_enter();
+    reset();
 }
 
 void dotmorph_effect::generate_shapes() {
     constexpr float pi = static_cast<float>(std::numbers::pi);
     constexpr float pi2 = pi * 2.0f;
-    constexpr float golden_angle = pi * (3.0f - std::sqrt(5.0f));
+    const float golden_angle = pi * (3.0f - std::sqrt(5.0f));
 
     // 1. Sphere (Fibonacci Spiral)
     constexpr float sphere_radius = 65.0f;
@@ -86,7 +88,7 @@ void dotmorph_effect::generate_shapes() {
     }
 }
 
-void dotmorph_effect::on_enter() {
+void dotmorph_effect::reset() {
     m_canvas.clear(0);
     init_palette();
     m_source_shape = 0;
@@ -99,7 +101,7 @@ void dotmorph_effect::on_enter() {
 }
 
 void dotmorph_effect::init_palette() {
-    m_canvas.set_rgb_6bit(0, 0, 0, 0); // Cosmic void
+    m_canvas.set_palette_color(0, neutrino::from_vga6(0, 0, 0)); // Cosmic void
 
     switch (m_theme) {
     case 0: { // Liquid Chrome Cyan
@@ -107,16 +109,16 @@ void dotmorph_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.6f) {
                 const float u = t / 0.6f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(u * 40.0f),
-                    static_cast<uint8_t>(60.0f + u * 160.0f),
-                    static_cast<uint8_t>(100.0f + u * 155.0f));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(u * 40.0f),
+                                                           static_cast<uint8_t>(60.0f + u * 160.0f),
+                                                           static_cast<uint8_t>(100.0f + u * 155.0f)));
             } else {
                 const float u = (t - 0.6f) / 0.4f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(40.0f + u * 215.0f),
-                    static_cast<uint8_t>(220.0f + u * 35.0f),
-                    255);
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(40.0f + u * 215.0f),
+                                                           static_cast<uint8_t>(220.0f + u * 35.0f),
+                                                           255));
             }
         }
         break;
@@ -124,30 +126,30 @@ void dotmorph_effect::init_palette() {
     case 1: { // Solar Gold Flame
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(std::min(255.0f, t * 300.0f)),
-                static_cast<uint8_t>(t * t * 220.0f),
-                static_cast<uint8_t>(t * t * t * 100.0f));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(static_cast<uint8_t>(std::min(255.0f, t * 300.0f)),
+                                                       static_cast<uint8_t>(t * t * 220.0f),
+                                                       static_cast<uint8_t>(t * t * t * 100.0f)));
         }
         break;
     }
     case 2: { // Cyberpunk Magenta Neon
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(t * 255.0f),
-                static_cast<uint8_t>(t * t * 80.0f),
-                static_cast<uint8_t>(80.0f + t * 175.0f));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(static_cast<uint8_t>(t * 255.0f),
+                                                       static_cast<uint8_t>(t * t * 80.0f),
+                                                       static_cast<uint8_t>(80.0f + t * 175.0f)));
         }
         break;
     }
     case 3: { // Matrix Phosphor Emerald
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(t * t * 120.0f),
-                static_cast<uint8_t>(40.0f + t * 215.0f),
-                static_cast<uint8_t>(t * t * 60.0f));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(static_cast<uint8_t>(t * t * 120.0f),
+                                                       static_cast<uint8_t>(40.0f + t * 215.0f),
+                                                       static_cast<uint8_t>(t * t * 60.0f)));
         }
         break;
     }
@@ -188,7 +190,7 @@ void dotmorph_effect::update(neutrino::sim_duration dt, const neutrino::input_sn
     }
 
     if (in.pressed(neutrino::key::r)) {
-        on_enter();
+        reset();
     }
 
     if (in.held(neutrino::key::w)) m_zoom = std::min(300.0f, m_zoom + 80.0f * dt_sec);
@@ -220,27 +222,32 @@ void dotmorph_effect::update(neutrino::sim_duration dt, const neutrino::input_sn
 }
 
 void dotmorph_effect::render(const neutrino::rect& viewport) {
-    uint8_t* raw = m_canvas.raw_pixels();
-
     if (m_phosphor_trails) {
+        WITH_PIXELS(m_canvas, pixels) {
 #if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
-        const __m128i factor = _mm_set1_epi16(210);
-        const __m128i zero = _mm_setzero_si128();
-        __m128i* ptr = reinterpret_cast<__m128i*>(raw);
-        constexpr size_t count16 = vga_canvas::pixel_count / 16;
-        for (size_t i = 0; i < count16; ++i) {
-            __m128i px = _mm_loadu_si128(ptr + i);
-            __m128i lo = _mm_unpacklo_epi8(px, zero);
-            __m128i hi = _mm_unpackhi_epi8(px, zero);
-            lo = _mm_srli_epi16(_mm_mullo_epi16(lo, factor), 8);
-            hi = _mm_srli_epi16(_mm_mullo_epi16(hi, factor), 8);
-            _mm_storeu_si128(ptr + i, _mm_packus_epi16(lo, hi));
-        }
+            static_assert(screen_width % 16 == 0);
+            const __m128i factor = _mm_set1_epi16(210);
+            const __m128i zero = _mm_setzero_si128();
+            constexpr size_t count16 = screen_width / 16;
+            for (int y = 0; y < pixels.height(); ++y) {
+                __m128i* ptr = reinterpret_cast<__m128i*>(pixels.row(y).data());
+                for (size_t i = 0; i < count16; ++i) {
+                    __m128i px = _mm_loadu_si128(ptr + i);
+                    __m128i lo = _mm_unpacklo_epi8(px, zero);
+                    __m128i hi = _mm_unpackhi_epi8(px, zero);
+                    lo = _mm_srli_epi16(_mm_mullo_epi16(lo, factor), 8);
+                    hi = _mm_srli_epi16(_mm_mullo_epi16(hi, factor), 8);
+                    _mm_storeu_si128(ptr + i, _mm_packus_epi16(lo, hi));
+                }
+            }
 #else
-        for (int i = 0; i < vga_canvas::pixel_count; ++i) {
-            raw[i] = static_cast<uint8_t>((static_cast<uint32_t>(raw[i]) * 210) >> 8);
-        }
+            for (int y = 0; y < pixels.height(); ++y) {
+                for (uint8_t& v : pixels.row(y)) {
+                    v = static_cast<uint8_t>((static_cast<uint32_t>(v) * 210) >> 8);
+                }
+            }
 #endif
+        }
     } else {
         m_canvas.clear(0);
     }
@@ -261,39 +268,56 @@ void dotmorph_effect::render(const neutrino::rect& viewport) {
     const auto* dst = m_shapes[m_target_shape].data();
     const size_t total_pts = m_active_particles;
 
-    for (size_t i = 0; i < total_pts; ++i) {
-        float x = src[i].x;
-        float y = src[i].y;
-        float z = src[i].z;
+    WITH_PIXELS(m_canvas, pixels) {
+        for (size_t i = 0; i < total_pts; ++i) {
+            float x = src[i].x;
+            float y = src[i].y;
+            float z = src[i].z;
 
-        if (is_morphing) {
-            x += (dst[i].x - x) * smooth_alpha;
-            y += (dst[i].y - y) * smooth_alpha;
-            z += (dst[i].z - z) * smooth_alpha;
-        }
+            if (is_morphing) {
+                x += (dst[i].x - x) * smooth_alpha;
+                y += (dst[i].y - y) * smooth_alpha;
+                z += (dst[i].z - z) * smooth_alpha;
+            }
 
-        const float pz = r20 * x + r21 * y + r22 * z + camera_z;
-        if (pz < 10.0f) continue;
+            const float pz = r20 * x + r21 * y + r22 * z + camera_z;
+            if (pz < 10.0f) continue;
 
-        const float inv_z = m_zoom / pz;
-        const int sx = 160 + static_cast<int>((r00 * x + r01 * y + r02 * z) * inv_z);
-        const int sy = 100 + static_cast<int>((r10 * x + r11 * y + r12 * z) * inv_z);
+            const float inv_z = m_zoom / pz;
+            const int sx = 160 + static_cast<int>((r00 * x + r01 * y + r02 * z) * inv_z);
+            const int sy = 100 + static_cast<int>((r10 * x + r11 * y + r12 * z) * inv_z);
 
-        if (sx >= 0 && sx < vga_canvas::width && sy >= 0 && sy < vga_canvas::height) {
-            const int depth_col = static_cast<int>((280.0f - pz) * 1.6f);
-            const uint8_t col = static_cast<uint8_t>(std::clamp(depth_col, 20, 255));
+            if (sx >= 0 && sx < screen_width && sy >= 0 && sy < screen_height) {
+                const int depth_col = static_cast<int>((280.0f - pz) * 1.6f);
+                const uint8_t col = static_cast<uint8_t>(std::clamp(depth_col, 20, 255));
 
-            raw[sy * vga_canvas::width + sx] = col;
+                pixels.row(sy)[static_cast<size_t>(sx)] = col;
 
-            // Highlight specular foreground point
-            if (col > 220 && sx + 1 < vga_canvas::width && sy + 1 < vga_canvas::height) {
-                raw[sy * vga_canvas::width + sx + 1] = static_cast<uint8_t>(col / 2);
-                raw[(sy + 1) * vga_canvas::width + sx] = static_cast<uint8_t>(col / 2);
+                // Highlight specular foreground point
+                if (col > 220 && sx + 1 < screen_width && sy + 1 < screen_height) {
+                    pixels.row(sy)[static_cast<size_t>(sx + 1)] = static_cast<uint8_t>(col / 2);
+                    pixels.row(sy + 1)[static_cast<size_t>(sx)] = static_cast<uint8_t>(col / 2);
+                }
             }
         }
     }
 
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 33,
+    .name = "3D Particle Morphing",
+    .original_file = "dotmorph.cpp (Johan Gardhage, 1990s Demoresearch)",
+    .author = "Johan Gardhage",
+    .math_formula = "P_i(t) = (1 - alpha(t))·A_i + alpha(t)·B_i; alpha(t) = 1/2(1 - cos(pi·t))",
+    .description = "3D points morphing smoothly between Sphere, Torus, Cube, Double Helix, and Trefoil Knot.",
+    .controls_hint = "Space: Morph Next | +/-: Points (1k..4k) | [/]: Speed | Arrows: Rotate | W/S: Zoom | A: "
+                     "Phosphor Trails",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<dotmorph_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

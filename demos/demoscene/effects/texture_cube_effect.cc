@@ -1,5 +1,7 @@
 #include "texture_cube_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -41,11 +43,11 @@ texture_cube_effect::texture_cube_effect() {
     // Bottom (-Y)
     add_face({-s, -s, -s}, { s, -s, -s}, { s, -s,  s}, {-s, -s,  s}, { 0, -1,  0});
 
-    on_enter();
+    reset();
 }
 
 void texture_cube_effect::init_palette() {
-    m_canvas.set_rgb(0, 0, 0, 0); // Black
+    m_canvas.set_palette_color(0, neutrino::color(0, 0, 0)); // Black
 
     // Palette ramp partitioned into 4 lighting banks of 64 colors
     // Bank 0 (1..63): Gold / Amber Gradient for Texture 0
@@ -54,7 +56,7 @@ void texture_cube_effect::init_palette() {
         const uint8_t r = static_cast<uint8_t>(std::min(255.0f, t * 290.0f));
         const uint8_t g = static_cast<uint8_t>(t * 220.0f);
         const uint8_t b = static_cast<uint8_t>(t * t * 120.0f);
-        m_canvas.set_rgb(static_cast<uint8_t>(i), r, g, b);
+        m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
     }
 
     // Bank 1 (64..127): Cyber Cyan Neon Gradient for Texture 1
@@ -63,7 +65,7 @@ void texture_cube_effect::init_palette() {
         const uint8_t r = static_cast<uint8_t>(t * t * 80.0f);
         const uint8_t g = static_cast<uint8_t>(40.0f + t * 215.0f);
         const uint8_t b = static_cast<uint8_t>(100.0f + t * 155.0f);
-        m_canvas.set_rgb(static_cast<uint8_t>(64 + i), r, g, b);
+        m_canvas.set_palette_color(static_cast<uint8_t>(64 + i), neutrino::color(r, g, b));
     }
 
     // Bank 2 (128..191): Ruby / Magenta Gradient for Texture 2
@@ -72,14 +74,14 @@ void texture_cube_effect::init_palette() {
         const uint8_t r = static_cast<uint8_t>(60.0f + t * 195.0f);
         const uint8_t g = static_cast<uint8_t>(t * t * 90.0f);
         const uint8_t b = static_cast<uint8_t>(t * 180.0f);
-        m_canvas.set_rgb(static_cast<uint8_t>(128 + i), r, g, b);
+        m_canvas.set_palette_color(static_cast<uint8_t>(128 + i), neutrino::color(r, g, b));
     }
 
     // Bank 3 (192..255): Monochrome Chrome Gradient
     for (int i = 0; i < 64; ++i) {
         const float t = static_cast<float>(i) / 63.0f;
         const uint8_t val = static_cast<uint8_t>(t * 255.0f);
-        m_canvas.set_rgb(static_cast<uint8_t>(192 + i), val, val, val);
+        m_canvas.set_palette_color(static_cast<uint8_t>(192 + i), neutrino::color(val, val, val));
     }
 }
 
@@ -125,7 +127,7 @@ void texture_cube_effect::generate_textures() {
     }
 }
 
-void texture_cube_effect::on_enter() {
+void texture_cube_effect::reset() {
     m_canvas.clear(0);
     m_orientation = euler::quaternion<float>::identity();
     m_angular_velocity = {0.7f, 1.1f, 0.45f};
@@ -146,7 +148,7 @@ void texture_cube_effect::update(neutrino::sim_duration dt, const neutrino::inpu
     }
 
     if (in.pressed(neutrino::key::r)) {
-        on_enter();
+        reset();
     }
 
     if (in.held(neutrino::key::w)) m_zoom = std::min(300.0f, m_zoom + 80.0f * dt_sec);
@@ -171,7 +173,7 @@ void texture_cube_effect::draw_textured_triangle(
     float x0, float y0, float u0, float v0,
     float x1, float y1, float u1, float v1,
     float x2, float y2, float u2, float v2,
-    float light_intensity, uint8_t* raw)
+    float light_intensity, const neutrino::canvas_lock<neutrino::image_kind::indexed>& px)
 {
     // Sort vertices by Y: p0.y <= p1.y <= p2.y
     if (y0 > y1) { std::swap(x0, x1); std::swap(y0, y1); std::swap(u0, u1); std::swap(v0, v1); }
@@ -188,7 +190,7 @@ void texture_cube_effect::draw_textured_triangle(
     const uint8_t* tex = m_textures[m_texture_idx].data();
     const float light_mult = m_enable_lighting ? light_intensity : 1.0f;
 
-    for (int y = std::max(0, iy0); y <= std::min(vga_canvas::height - 1, iy2); ++y) {
+    for (int y = std::max(0, iy0); y <= std::min(screen_height - 1, iy2); ++y) {
         const bool second_half = (static_cast<float>(y) > y1) || (y1 == y0);
         const float segment_height = second_half ? (y2 - y1) : (y1 - y0);
 
@@ -218,14 +220,15 @@ void texture_cube_effect::draw_textured_triangle(
         const float span_width = xb - xa;
 
         if (span_width > 0.001f) {
-            for (int x = std::max(0, ixa); x <= std::min(vga_canvas::width - 1, ixb); ++x) {
+            const auto row = px.row(y);
+            for (int x = std::max(0, ixa); x <= std::min(screen_width - 1, ixb); ++x) {
                 const float t = (static_cast<float>(x) - xa) / span_width;
                 const int u = static_cast<int>(ua + (ub - ua) * t) & 63;
                 const int v = static_cast<int>(va + (vb - va) * t) & 63;
 
                 const uint8_t tex_col = tex[v * tex_size + u];
                 const uint8_t shaded_col = static_cast<uint8_t>(std::clamp(static_cast<int>(static_cast<float>(tex_col) * light_mult), 1, 255));
-                raw[y * vga_canvas::width + x] = shaded_col;
+                row[static_cast<size_t>(x)] = shaded_col;
             }
         }
     }
@@ -233,7 +236,6 @@ void texture_cube_effect::draw_textured_triangle(
 
 void texture_cube_effect::render(const neutrino::rect& viewport) {
     m_canvas.clear(0);
-    uint8_t* raw = m_canvas.raw_pixels();
 
     constexpr float camera_z = 210.0f;
 
@@ -270,33 +272,50 @@ void texture_cube_effect::render(const neutrino::rect& viewport) {
     constexpr float lz = 0.577f;
 
     // Render triangles with backface culling
-    for (const auto& tri : m_triangles) {
-        const auto& p0 = tv[static_cast<size_t>(tri.v0)];
-        const auto& p1 = tv[static_cast<size_t>(tri.v1)];
-        const auto& p2 = tv[static_cast<size_t>(tri.v2)];
+    WITH_PIXELS(m_canvas, px) {
+        for (const auto& tri : m_triangles) {
+            const auto& p0 = tv[static_cast<size_t>(tri.v0)];
+            const auto& p1 = tv[static_cast<size_t>(tri.v1)];
+            const auto& p2 = tv[static_cast<size_t>(tri.v2)];
 
-        // Backface culling: 2D screen cross product
-        const float cross = (p1.sx - p0.sx) * (p2.sy - p0.sy) - (p1.sy - p0.sy) * (p2.sx - p0.sx);
-        if (cross <= 0.0f) continue; // Face points away from viewer
+            // Backface culling: 2D screen cross product
+            const float cross = (p1.sx - p0.sx) * (p2.sy - p0.sy) - (p1.sy - p0.sy) * (p2.sx - p0.sx);
+            if (cross <= 0.0f) continue; // Face points away from viewer
 
-        // Rotated face normal
-        const auto& norm = tri.normal;
-        const float nx = r00 * norm.x() + r01 * norm.y() + r02 * norm.z();
-        const float ny = r10 * norm.x() + r11 * norm.y() + r12 * norm.z();
-        const float nz = r20 * norm.x() + r21 * norm.y() + r22 * norm.z();
+            // Rotated face normal
+            const auto& norm = tri.normal;
+            const float nx = r00 * norm.x() + r01 * norm.y() + r02 * norm.z();
+            const float ny = r10 * norm.x() + r11 * norm.y() + r12 * norm.z();
+            const float nz = r20 * norm.x() + r21 * norm.y() + r22 * norm.z();
 
-        // Lambertian lighting: ambient 0.35 + diffuse 0.65
-        const float dot = std::max(0.0f, nx * lx + ny * ly + nz * lz);
-        const float light_intensity = 0.35f + 0.65f * dot;
+            // Lambertian lighting: ambient 0.35 + diffuse 0.65
+            const float dot = std::max(0.0f, nx * lx + ny * ly + nz * lz);
+            const float light_intensity = 0.35f + 0.65f * dot;
 
-        draw_textured_triangle(
-            p0.sx, p0.sy, p0.u, p0.v,
-            p1.sx, p1.sy, p1.u, p1.v,
-            p2.sx, p2.sy, p2.u, p2.v,
-            light_intensity, raw);
+            draw_textured_triangle(
+                p0.sx, p0.sy, p0.u, p0.v,
+                p1.sx, p1.sy, p1.u, p1.v,
+                p2.sx, p2.sy, p2.u, p2.v,
+                light_intensity, px);
+        }
     }
 
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 42,
+    .name = "3D Texture-Mapped Cube",
+    .original_file = "3D_TMAP2.PAS (Jeroen Bouwens & Bas van Gaalen, 1994)",
+    .author = "Jeroen Bouwens & Bas van Gaalen",
+    .math_formula = "u(x) = u_L + (x - x_L)·du; v(x) = v_L + (x - x_L)·dv; c = tex[u & 63, v & 63]",
+    .description = "Solid 3D cube with affine texture-mapped triangular faces, backface culling, and Lambertian "
+                   "lighting.",
+    .controls_hint = "Space: Texture Theme | L: Toggle Lighting | Arrows: Rotate 3D | W/S: Zoom | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<texture_cube_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

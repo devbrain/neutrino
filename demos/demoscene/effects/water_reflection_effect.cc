@@ -1,20 +1,22 @@
 #include "water_reflection_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 
 namespace demoscene {
 
 water_reflection_effect::water_reflection_effect()
-    : m_skyline_buffer(vga_canvas::width * horizon_y, 0)
+    : m_skyline_buffer(screen_width * horizon_y, 0)
 {
     generate_skyline();
-    on_enter();
+    reset();
 }
 
 void water_reflection_effect::generate_skyline() {
     std::fill(m_skyline_buffer.begin(), m_skyline_buffer.end(), 0);
-    constexpr int w = vga_canvas::width;
+    constexpr int w = screen_width;
     constexpr int h = horizon_y;
 
     if (m_skyline_type == 0) { // Cyberpunk Metropolis
@@ -123,7 +125,7 @@ void water_reflection_effect::generate_skyline() {
     }
 }
 
-void water_reflection_effect::on_enter() {
+void water_reflection_effect::reset() {
     m_canvas.clear(0);
     init_palette();
     m_wave_amp = 1.0f;
@@ -132,7 +134,7 @@ void water_reflection_effect::on_enter() {
 }
 
 void water_reflection_effect::init_palette() {
-    m_canvas.set_rgb_6bit(0, 0, 0, 0);
+    m_canvas.set_palette_color(0, neutrino::from_vga6(0, 0, 0));
 
     // 0..127: Skyline colors
     if (m_theme == 0) { // Twilight Indigo
@@ -140,49 +142,49 @@ void water_reflection_effect::init_palette() {
             const float t = static_cast<float>(i) / 127.0f;
             if (t < 0.4f) {
                 const float u = t / 0.4f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(u * 30.0f),
-                    static_cast<uint8_t>(10.0f + u * 40.0f),
-                    static_cast<uint8_t>(30.0f + u * 90.0f));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(u * 30.0f),
+                                                           static_cast<uint8_t>(10.0f + u * 40.0f),
+                                                           static_cast<uint8_t>(30.0f + u * 90.0f)));
             } else if (t < 0.8f) {
                 const float u = (t - 0.4f) / 0.4f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(30.0f + u * 180.0f),
-                    static_cast<uint8_t>(50.0f + u * 60.0f),
-                    static_cast<uint8_t>(120.0f + u * 40.0f));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(30.0f + u * 180.0f),
+                                                           static_cast<uint8_t>(50.0f + u * 60.0f),
+                                                           static_cast<uint8_t>(120.0f + u * 40.0f)));
             } else {
                 const float u = (t - 0.8f) / 0.2f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(210.0f + u * 45.0f),
-                    static_cast<uint8_t>(110.0f + u * 135.0f),
-                    static_cast<uint8_t>(160.0f + u * 95.0f));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(210.0f + u * 45.0f),
+                                                           static_cast<uint8_t>(110.0f + u * 135.0f),
+                                                           static_cast<uint8_t>(160.0f + u * 95.0f)));
             }
         }
     } else if (m_theme == 1) { // Golden Amber Sunset
         for (int i = 1; i < 128; ++i) {
             const float t = static_cast<float>(i) / 127.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(std::min(255.0f, t * 290.0f)),
-                static_cast<uint8_t>(t * t * 210.0f),
-                static_cast<uint8_t>(t * t * t * 70.0f));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(static_cast<uint8_t>(std::min(255.0f, t * 290.0f)),
+                                                       static_cast<uint8_t>(t * t * 210.0f),
+                                                       static_cast<uint8_t>(t * t * t * 70.0f)));
         }
     } else { // Emerald Aurora
         for (int i = 1; i < 128; ++i) {
             const float t = static_cast<float>(i) / 127.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(t * t * 60.0f),
-                static_cast<uint8_t>(40.0f + t * 215.0f),
-                static_cast<uint8_t>(60.0f + t * 140.0f));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(static_cast<uint8_t>(t * t * 60.0f),
+                                                       static_cast<uint8_t>(40.0f + t * 215.0f),
+                                                       static_cast<uint8_t>(60.0f + t * 140.0f)));
         }
     }
 
     // 128..255: Tinted Water Surface Reflection bank (reflet.c style: R / 3, G / 2, B / 2 + water cyan tint)
     for (int k = 0; k < 128; ++k) {
-        const auto& col = m_canvas.get_color(static_cast<uint8_t>(k));
+        const neutrino::color col = m_canvas.get_palette_color(k);
         const uint8_t wr = col.r / 3;
         const uint8_t wg = col.g / 2 + 10;
         const uint8_t wb = col.b / 2 + 35;
-        m_canvas.set_rgb(static_cast<uint8_t>(k + 128), wr, wg, wb);
+        m_canvas.set_palette_color(static_cast<uint8_t>(k + 128), neutrino::color(wr, wg, wb));
     }
 }
 
@@ -201,7 +203,7 @@ void water_reflection_effect::update(neutrino::sim_duration dt, const neutrino::
     }
 
     if (in.pressed(neutrino::key::r)) {
-        on_enter();
+        reset();
     }
 
     if (in.held(neutrino::key::up))   m_wave_amp = std::min(2.5f, m_wave_amp + 1.2f * dt_sec);
@@ -212,47 +214,66 @@ void water_reflection_effect::update(neutrino::sim_duration dt, const neutrino::
 }
 
 void water_reflection_effect::render(const neutrino::rect& viewport) {
-    uint8_t* raw = m_canvas.raw_pixels();
-    constexpr int w = vga_canvas::width;
-    constexpr int h = vga_canvas::height;
+    constexpr int w = screen_width;
+    constexpr int h = screen_height;
     constexpr int water_h = h - horizon_y;
 
-    // 1. Copy skyline onto top half
-    std::copy_n(m_skyline_buffer.data(), w * horizon_y, raw);
+    WITH_PIXELS(m_canvas, px) {
+        // 1. Copy skyline onto top half
+        for (int y = 0; y < horizon_y; ++y) {
+            std::copy_n(m_skyline_buffer.data() + y * w, w, px.row(y).data());
+        }
 
-    // 2. Render rippling water mirror reflection (reflet.c compound waves)
-    const float vt = m_time * 2.8f * m_wind_speed;
-    const float ht = m_time * 3.5f * m_wind_speed;
-    const float amp = m_wave_amp;
+        // 2. Render rippling water mirror reflection (reflet.c compound waves)
+        const float vt = m_time * 2.8f * m_wind_speed;
+        const float ht = m_time * 3.5f * m_wind_speed;
+        const float amp = m_wave_amp;
 
-    for (int j = 0; j < water_h; ++j) {
-        const float fj = static_cast<float>(j);
+        for (int j = 0; j < water_h; ++j) {
+            const float fj = static_cast<float>(j);
 
-        // Vertical wave movement with distance perspective factor (j / 18.0f)
-        const int sample_y = std::clamp(
-            horizon_y - 1 - j + static_cast<int>(std::sin(fj / 3.0f + vt) * (fj / 18.0f) * amp),
-            0, horizon_y - 1
-        );
+            // Vertical wave movement with distance perspective factor (j / 18.0f)
+            const int sample_y = std::clamp(
+                horizon_y - 1 - j + static_cast<int>(std::sin(fj / 3.0f + vt) * (fj / 18.0f) * amp),
+                0, horizon_y - 1
+            );
 
-        // Horizontal ripple oscillation
-        const int offset_x = static_cast<int>(std::cos(fj / 4.0f + ht) * (fj / 22.0f) * amp);
+            // Horizontal ripple oscillation
+            const int offset_x = static_cast<int>(std::cos(fj / 4.0f + ht) * (fj / 22.0f) * amp);
 
-        const uint8_t* src_row = m_skyline_buffer.data() + sample_y * w;
-        uint8_t* dst_row = raw + (horizon_y + j) * w;
+            const uint8_t* src_row = m_skyline_buffer.data() + sample_y * w;
+            uint8_t* dst_row = px.row(horizon_y + j).data();
 
+            for (int x = 0; x < w; ++x) {
+                const int src_x = std::clamp(x + offset_x, 0, w - 1);
+                // reflet.c palette mapping: bit 7 (128) maps into tinted watery reflection palette bank
+                dst_row[x] = static_cast<uint8_t>(src_row[src_x] | 0x80);
+            }
+        }
+
+        // Waterline demarcation / specular highlight
+        const auto waterline = px.row(horizon_y);
         for (int x = 0; x < w; ++x) {
-            const int src_x = std::clamp(x + offset_x, 0, w - 1);
-            // reflet.c palette mapping: bit 7 (128) maps into tinted watery reflection palette bank
-            dst_row[x] = static_cast<uint8_t>(src_row[src_x] | 0x80);
+            waterline[static_cast<size_t>(x)] = 220;
         }
     }
 
-    // Waterline demarcation / specular highlight
-    for (int x = 0; x < w; ++x) {
-        raw[horizon_y * w + x] = 220;
-    }
-
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 37,
+    .name = "Water Surface Reflection",
+    .original_file = "reflet.c (Pierre-Jean Turpeau, 2020)",
+    .author = "Pierre-Jean Turpeau",
+    .math_formula = "y' = H_sky - j + A·sin(j/3 + ω t)·j/20; x' = A·cos(j/4 + ω t)·j/25",
+    .description = "City skyline & horizon reflected across an undulating perspective water plane with wave "
+                   "refraction.",
+    .controls_hint = "Space: Skyline Theme | Up/Down: Wave Amplitude | Left/Right: Wind Speed | C: Palette | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<water_reflection_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

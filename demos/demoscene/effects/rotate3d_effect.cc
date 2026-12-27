@@ -1,5 +1,7 @@
 #include "rotate3d_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 #include <neutrino/video/painter/primitives.hh>
@@ -9,7 +11,7 @@ namespace demoscene {
 rotate3d_effect::rotate3d_effect()
     : m_orientation(euler::quaternion<float>::identity())
 {
-    on_enter();
+    reset();
 }
 
 void rotate3d_effect::build_mesh(int model_index) {
@@ -87,7 +89,7 @@ void rotate3d_effect::build_mesh(int model_index) {
     }
 }
 
-void rotate3d_effect::on_enter() {
+void rotate3d_effect::reset() {
     build_mesh(m_current_model);
     m_orientation = euler::quaternion<float>::identity();
 }
@@ -175,5 +177,19 @@ void rotate3d_effect::render(const neutrino::rect& viewport) {
         neutrino::draw_line_aa(projected[e.a], projected[e.b], neutrino::color{r, g, b, a});
     }
 }
+
+namespace {
+const registration card{{
+    .number = 3,
+    .name = "3D Quaternion Polyhedra",
+    .original_file = "ROTATE1.PAS & ROT3.PAS (1994)",
+    .author = "Bas van Gaalen",
+    .math_formula = "v' = q · v · q⁻¹; x' = xc + x·D / (z + z0)",
+    .description = "Multi-axis 3D solid rotation using unit quaternions and anti-aliased vector rasterization.",
+    .controls_hint = "Arrows: Rotate | W/S: Zoom | M: Toggle Mesh Model | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<rotate3d_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

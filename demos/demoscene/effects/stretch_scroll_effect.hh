@@ -1,7 +1,7 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../vga_canvas.hh"
+#include "../screen.hh"
 
 #include <neutrino/video/image/bitmask.hh>
 #include <neutrino/video/text/font.hh>
@@ -29,30 +29,8 @@ class stretch_scroll_effect final : public effect_base {
 public:
     stretch_scroll_effect();
 
-    void on_enter() override;
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
-
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "Stretch & Wobble Scroller";
-    }
-    [[nodiscard]] std::string_view original_file() const noexcept override {
-        return "STRSCR.PAS & EFFECT4.PAS (Bas van Gaalen, 1994)";
-    }
-    [[nodiscard]] std::string_view author() const noexcept override {
-        return "Bas van Gaalen";
-    }
-    [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "offset = diffsin[(y+i1+i2)&63];  pos = (add + repy + stab[(i2+add+x)&255])·320";
-    }
-    [[nodiscard]] std::string_view description() const noexcept override {
-        return "Non-linear scanline stretching and horizontal sine wobble scroller with rubber-band accordion distortion.";
-    }
-    [[nodiscard]] std::string_view controls_hint() const noexcept override {
-        return "Space: Mode | B: Copper Backdrop | W: Wobble Amp | Up/Down: Stretch | Left/Right: Speed";
-    }
-
-    [[nodiscard]] const vga_canvas& canvas() const noexcept { return m_canvas; }
 
     enum class Mode {
         StretchAndWobble = 0,   // Authentic STRSCR.PAS
@@ -63,6 +41,7 @@ public:
     };
 
 private:
+    void reset();
     void init_palette();
     void init_tables();
     void render_copper_backdrop(float time);
@@ -70,7 +49,7 @@ private:
     void render_stretch_scroll();
     void render_accordion_stretcher();
 
-    vga_canvas m_canvas;
+    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
     neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8); // the logo, the scroll text and the HUD
 
     // Authentic tables from STRSCR.PAS

@@ -1,7 +1,10 @@
 #include "bouncing_sphere3d_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace demoscene {
 
@@ -47,7 +50,7 @@ constexpr std::array<std::array<int, 3>, 100> k_ctab = {{
 
 bouncing_sphere3d_effect::bouncing_sphere3d_effect() {
     init_points();
-    on_enter();
+    reset();
 }
 
 void bouncing_sphere3d_effect::init_points() {
@@ -60,7 +63,7 @@ void bouncing_sphere3d_effect::init_points() {
     }
 }
 
-void bouncing_sphere3d_effect::on_enter() {
+void bouncing_sphere3d_effect::reset() {
     m_canvas.clear(0);
     init_palette();
     m_obj_x = 160.0f;
@@ -73,43 +76,44 @@ void bouncing_sphere3d_effect::on_enter() {
 }
 
 void bouncing_sphere3d_effect::init_palette() {
-    m_canvas.set_rgb_6bit(0, 0, 0, 0); // Void black
+    m_canvas.set_palette_color(0, neutrino::from_vga6(0, 0, 0)); // Void black
 
     switch (m_theme) {
     case 0: { // Authentic ROT10.PAS Palette
         // for i := 1 to 64 do setpal(i, 10+i div 3, 10+i div 2, i);
+        // The DAC keeps a channel's low 6 bits: entry 64's blue of 64 shows as 0, as on a VGA.
         for (int i = 1; i <= 64; ++i) {
-            m_canvas.set_rgb_6bit(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(10 + i / 3),
-                static_cast<uint8_t>(10 + i / 2),
-                static_cast<uint8_t>(i));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::from_vga6(static_cast<uint8_t>(10 + i / 3),
+                                                           static_cast<uint8_t>(10 + i / 2),
+                                                           static_cast<uint8_t>(i & 63)));
         }
         for (int i = 65; i <= 255; ++i) {
             const float t = static_cast<float>(i - 65) / 190.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(120.0f + t * 135.0f),
-                static_cast<uint8_t>(180.0f + t * 75.0f),
-                255);
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(static_cast<uint8_t>(120.0f + t * 135.0f),
+                                                       static_cast<uint8_t>(180.0f + t * 75.0f),
+                                                       255));
         }
         break;
     }
     case 1: { // Emerald Matrix Neon
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(t * t * 60.0f),
-                static_cast<uint8_t>(30.0f + t * 225.0f),
-                static_cast<uint8_t>(t * 80.0f));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(static_cast<uint8_t>(t * t * 60.0f),
+                                                       static_cast<uint8_t>(30.0f + t * 225.0f),
+                                                       static_cast<uint8_t>(t * 80.0f)));
         }
         break;
     }
     case 2: { // Magma Amber Fire
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(std::min(255.0f, t * 300.0f)),
-                static_cast<uint8_t>(t * t * 210.0f),
-                static_cast<uint8_t>(t * t * t * 70.0f));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(static_cast<uint8_t>(std::min(255.0f, t * 300.0f)),
+                                                       static_cast<uint8_t>(t * t * 210.0f),
+                                                       static_cast<uint8_t>(t * t * t * 70.0f)));
         }
         break;
     }
@@ -130,7 +134,7 @@ void bouncing_sphere3d_effect::update(neutrino::sim_duration dt, const neutrino:
     }
 
     if (in.pressed(neutrino::key::r)) {
-        on_enter();
+        reset();
     }
 
     if (in.held(neutrino::key::equals) || in.held(neutrino::key::kp_plus)) {
@@ -173,8 +177,6 @@ void bouncing_sphere3d_effect::update(neutrino::sim_duration dt, const neutrino:
 
 void bouncing_sphere3d_effect::render(const neutrino::rect& viewport) {
     m_canvas.clear(0);
-    uint8_t* raw = m_canvas.raw_pixels();
-
     constexpr float dist = 100.0f;
 
     // Hoist 3D rotation matrix
@@ -186,75 +188,90 @@ void bouncing_sphere3d_effect::render(const neutrino::rect& viewport) {
     const int bounce_y = 35 + k_ptab[static_cast<size_t>(m_pc) & 255];
     const float center_x = m_obj_x;
 
-    // Render floor shadow
-    const int shadow_y = 175;
-    const int shadow_x = static_cast<int>(center_x);
-    const int shadow_r = std::max(6, 32 - (175 - bounce_y) / 4);
+    WITH_PIXELS(m_canvas, pixels) {
+        // Render floor shadow
+        const int shadow_y = 175;
+        const int shadow_x = static_cast<int>(center_x);
+        const int shadow_r = std::max(6, 32 - (175 - bounce_y) / 4);
 
-    for (int dy = -4; dy <= 4; ++dy) {
-        for (int dx = -shadow_r; dx <= shadow_r; ++dx) {
-            if ((dx * dx) / static_cast<float>(shadow_r * shadow_r) + (dy * dy) / 16.0f <= 1.0f) {
-                const int py = shadow_y + dy;
-                const int px = shadow_x + dx;
-                if (px >= 0 && px < vga_canvas::width && py >= 0 && py < vga_canvas::height) {
-                    raw[py * vga_canvas::width + px] = 12; // Subtle shadow
+        for (int dy = -4; dy <= 4; ++dy) {
+            for (int dx = -shadow_r; dx <= shadow_r; ++dx) {
+                if ((dx * dx) / static_cast<float>(shadow_r * shadow_r) + (dy * dy) / 16.0f <= 1.0f) {
+                    const int py = shadow_y + dy;
+                    const int px = shadow_x + dx;
+                    if (px >= 0 && px < screen_width && py >= 0 && py < screen_height) {
+                        pixels.row(py)[static_cast<size_t>(px)] = 12; // Subtle shadow
+                    }
                 }
             }
         }
-    }
 
-    // Mode 0: Authentic 1994 Point Cloud
-    if (m_mode == 0) {
-        for (size_t n = 0; n < dots_count; ++n) {
-            const auto& pt = m_dots[n];
-            const float x = pt.x();
-            const float y = pt.y();
-            const float z = pt.z();
+        // Mode 0: Authentic 1994 Point Cloud
+        if (m_mode == 0) {
+            for (size_t n = 0; n < dots_count; ++n) {
+                const auto& pt = m_dots[n];
+                const float x = pt.x();
+                const float y = pt.y();
+                const float z = pt.z();
 
-            const float rx = r00 * x + r01 * y + r02 * z;
-            const float ry = r10 * x + r11 * y + r12 * z;
-            const float rz = r20 * x + r21 * y + r22 * z;
+                const float rx = r00 * x + r01 * y + r02 * z;
+                const float ry = r10 * x + r11 * y + r12 * z;
+                const float rz = r20 * x + r21 * y + r22 * z;
 
-            const float denom = rz - dist;
-            if (std::abs(denom) > 1.0f) {
-                // ROT10.PAS perspective formula:
-                // xp := objx + (-x*dist) div (z-dist)
-                // yp := 50 + ptab[pc] + (-y*dist) div (z-dist)
-                const int sx = static_cast<int>(center_x + (-rx * dist) / denom);
-                const int sy = static_cast<int>(static_cast<float>(bounce_y) + (-ry * dist) / denom);
+                const float denom = rz - dist;
+                if (std::abs(denom) > 1.0f) {
+                    // ROT10.PAS perspective formula:
+                    // xp := objx + (-x*dist) div (z-dist)
+                    // yp := 50 + ptab[pc] + (-y*dist) div (z-dist)
+                    const int sx = static_cast<int>(center_x + (-rx * dist) / denom);
+                    const int sy = static_cast<int>(static_cast<float>(bounce_y) + (-ry * dist) / denom);
 
-                if (sx >= 0 && sx < vga_canvas::width && sy >= 0 && sy < vga_canvas::height) {
-                    // ROT10 color: z div 2 + 32 (clamped to 1..64)
-                    const int col_val = std::clamp(static_cast<int>(rz * 0.5f) + 32, 1, 64);
-                    raw[sy * vga_canvas::width + sx] = static_cast<uint8_t>(col_val);
+                    if (sx >= 0 && sx < screen_width && sy >= 0 && sy < screen_height) {
+                        // ROT10 color: z div 2 + 32 (clamped to 1..64)
+                        const int col_val = std::clamp(static_cast<int>(rz * 0.5f) + 32, 1, 64);
+                        pixels.row(sy)[static_cast<size_t>(sx)] = static_cast<uint8_t>(col_val);
 
-                    if (col_val > 45 && sx + 1 < vga_canvas::width) {
-                        raw[sy * vga_canvas::width + sx + 1] = static_cast<uint8_t>(col_val / 2);
+                        if (col_val > 45 && sx + 1 < screen_width) {
+                            pixels.row(sy)[static_cast<size_t>(sx + 1)] = static_cast<uint8_t>(col_val / 2);
+                        }
+                    }
+                }
+            }
+        }
+        // Mode 2: Multi-Sphere Cascade
+        else if (m_mode != 1) {
+            constexpr std::array<float, 3> x_offsets = {-45.0f, 0.0f, 45.0f};
+            constexpr std::array<int, 3> pc_offsets = {0, 64, 128};
+
+            for (size_t s = 0; s < 3; ++s) {
+                const int s_bounce_y = 35 + k_ptab[(static_cast<size_t>(m_pc) + pc_offsets[s]) & 255];
+                const float s_center_x = std::clamp(center_x + x_offsets[s], 35.0f, 285.0f);
+
+                for (size_t n = 0; n < dots_count; n += 2) {
+                    const auto& pt = m_dots[n];
+                    const float x = pt.x() * 0.75f;
+                    const float y = pt.y() * 0.75f;
+                    const float z = pt.z() * 0.75f;
+
+                    const float rx = r00 * x + r01 * y + r02 * z;
+                    const float ry = r10 * x + r11 * y + r12 * z;
+                    const float rz = r20 * x + r21 * y + r22 * z;
+
+                    const float denom = rz - dist;
+                    const int sx = static_cast<int>(s_center_x + (-rx * dist) / denom);
+                    const int sy = static_cast<int>(static_cast<float>(s_bounce_y) + (-ry * dist) / denom);
+
+                    if (sx >= 0 && sx < screen_width && sy >= 0 && sy < screen_height) {
+                        const int col = std::clamp(static_cast<int>(rz * 0.5f) + 32, 1, 64);
+                        pixels.row(sy)[static_cast<size_t>(sx)] = static_cast<uint8_t>(col);
                     }
                 }
             }
         }
     }
-    // Mode 1: Wireframe Rings (Latitude)
-    else if (m_mode == 1) {
-        auto draw_line = [raw](int x0, int y0, int x1, int y1, uint8_t col) {
-            int dx = std::abs(x1 - x0);
-            int sx = x0 < x1 ? 1 : -1;
-            int dy = -std::abs(y1 - y0);
-            int sy = y0 < y1 ? 1 : -1;
-            int err = dx + dy;
 
-            while (true) {
-                if (x0 >= 0 && x0 < vga_canvas::width && y0 >= 0 && y0 < vga_canvas::height) {
-                    raw[y0 * vga_canvas::width + x0] = col;
-                }
-                if (x0 == x1 && y0 == y1) break;
-                int e2 = 2 * err;
-                if (e2 >= dy) { err += dy; x0 += sx; }
-                if (e2 <= dx) { err += dx; y0 += sy; }
-            }
-        };
-
+    // Mode 1: Wireframe Rings (Latitude), over the shadow
+    if (m_mode == 1) {
         // Draw 5 latitude rings
         constexpr int ring_steps = 24;
         constexpr float radius = 30.0f;
@@ -265,7 +282,8 @@ void bouncing_sphere3d_effect::render(const neutrino::rect& viewport) {
 
             int prev_sx = -1, prev_sy = -1;
             for (int s = 0; s <= ring_steps; ++s) {
-                const float angle = (static_cast<float>(s) / static_cast<float>(ring_steps)) * 6.283f;
+                const float angle = (static_cast<float>(s) / static_cast<float>(ring_steps)) * 2.0f
+                                    * std::numbers::pi_v<float>;
                 const float x = lat_r * std::cos(angle);
                 const float z = lat_r * std::sin(angle);
                 const float y = lat_y;
@@ -280,44 +298,28 @@ void bouncing_sphere3d_effect::render(const neutrino::rect& viewport) {
 
                 if (prev_sx >= 0) {
                     const uint8_t col = static_cast<uint8_t>(std::clamp(static_cast<int>(rz * 0.5f) + 36, 10, 64));
-                    draw_line(prev_sx, prev_sy, sx, sy, col);
+                    m_canvas.draw_line(prev_sx, prev_sy, sx, sy, col);
                 }
                 prev_sx = sx; prev_sy = sy;
             }
         }
     }
-    // Mode 2: Multi-Sphere Cascade
-    else {
-        constexpr std::array<float, 3> x_offsets = {-45.0f, 0.0f, 45.0f};
-        constexpr std::array<int, 3> pc_offsets = {0, 64, 128};
 
-        for (size_t s = 0; s < 3; ++s) {
-            const int s_bounce_y = 35 + k_ptab[(static_cast<size_t>(m_pc) + pc_offsets[s]) & 255];
-            const float s_center_x = std::clamp(center_x + x_offsets[s], 35.0f, 285.0f);
-
-            for (size_t n = 0; n < dots_count; n += 2) {
-                const auto& pt = m_dots[n];
-                const float x = pt.x() * 0.75f;
-                const float y = pt.y() * 0.75f;
-                const float z = pt.z() * 0.75f;
-
-                const float rx = r00 * x + r01 * y + r02 * z;
-                const float ry = r10 * x + r11 * y + r12 * z;
-                const float rz = r20 * x + r21 * y + r22 * z;
-
-                const float denom = rz - dist;
-                const int sx = static_cast<int>(s_center_x + (-rx * dist) / denom);
-                const int sy = static_cast<int>(static_cast<float>(s_bounce_y) + (-ry * dist) / denom);
-
-                if (sx >= 0 && sx < vga_canvas::width && sy >= 0 && sy < vga_canvas::height) {
-                    const int col = std::clamp(static_cast<int>(rz * 0.5f) + 32, 1, 64);
-                    raw[sy * vga_canvas::width + sx] = static_cast<uint8_t>(col);
-                }
-            }
-        }
-    }
-
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 38,
+    .name = "3D Bouncing & Rotating Sphere",
+    .original_file = "ROT10.PAS (Bas van Gaalen, 1994)",
+    .author = "Bas van Gaalen",
+    .math_formula = "Xp = obj_x + (-x·D)/(z-D); Yp = 50 + ptab[pc] + (-y·D)/(z-D)",
+    .description = "3D sphere bouncing off walls and floor along a parabolic gravity trajectory with 3-axis rotation.",
+    .controls_hint = "Space: Sphere Mode | Arrows: Pitch/Yaw | +/-: Bounce Speed | C: Theme | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<bouncing_sphere3d_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

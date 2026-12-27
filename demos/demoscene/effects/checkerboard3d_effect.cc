@@ -1,5 +1,7 @@
 #include "checkerboard3d_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 
@@ -7,7 +9,7 @@ namespace demoscene {
 
 checkerboard3d_effect::checkerboard3d_effect() {
     build_mesh();
-    on_enter();
+    reset();
 }
 
 void checkerboard3d_effect::build_mesh() {
@@ -42,64 +44,64 @@ void checkerboard3d_effect::build_mesh() {
 
 void checkerboard3d_effect::init_palette() {
     // 0: Deep space backdrop
-    m_canvas.set_rgb(0, 8, 10, 20);
+    m_canvas.set_palette_color(0, neutrino::color(8, 10, 20));
 
     // 1..40: Dark tile ramp (Theme 0)
     for (int i = 1; i <= 40; ++i) {
         const float t = static_cast<float>(i) / 40.0f;
-        m_canvas.set_rgb(static_cast<uint8_t>(i),
-            static_cast<uint8_t>(20 + t * 40),
-            static_cast<uint8_t>(25 + t * 45),
-            static_cast<uint8_t>(35 + t * 55));
+        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                   neutrino::color(static_cast<uint8_t>(20 + t * 40),
+                                                   static_cast<uint8_t>(25 + t * 45),
+                                                   static_cast<uint8_t>(35 + t * 55)));
     }
 
     // 41..80: Light tile ramp (Theme 0: Ivory / Cream)
     for (int i = 41; i <= 80; ++i) {
         const float t = static_cast<float>(i - 41) / 39.0f;
-        m_canvas.set_rgb(static_cast<uint8_t>(i),
-            static_cast<uint8_t>(140 + t * 115),
-            static_cast<uint8_t>(140 + t * 115),
-            static_cast<uint8_t>(125 + t * 110));
+        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                   neutrino::color(static_cast<uint8_t>(140 + t * 115),
+                                                   static_cast<uint8_t>(140 + t * 115),
+                                                   static_cast<uint8_t>(125 + t * 110)));
     }
 
     // 81..120: Cyberpunk Neon Cyan ramp (Theme 1)
     for (int i = 81; i <= 120; ++i) {
         const float t = static_cast<float>(i - 81) / 39.0f;
-        m_canvas.set_rgb(static_cast<uint8_t>(i),
-            static_cast<uint8_t>(t * 40),
-            static_cast<uint8_t>(120 + t * 135),
-            static_cast<uint8_t>(160 + t * 95));
+        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                   neutrino::color(static_cast<uint8_t>(t * 40),
+                                                   static_cast<uint8_t>(120 + t * 135),
+                                                   static_cast<uint8_t>(160 + t * 95)));
     }
 
     // 121..160: Cyberpunk Hot Magenta ramp (Theme 1)
     for (int i = 121; i <= 160; ++i) {
         const float t = static_cast<float>(i - 121) / 39.0f;
-        m_canvas.set_rgb(static_cast<uint8_t>(i),
-            static_cast<uint8_t>(160 + t * 95),
-            static_cast<uint8_t>(t * 30),
-            static_cast<uint8_t>(120 + t * 100));
+        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                   neutrino::color(static_cast<uint8_t>(160 + t * 95),
+                                                   static_cast<uint8_t>(t * 30),
+                                                   static_cast<uint8_t>(120 + t * 100)));
     }
 
     // 161..200: Emerald Green ramp (Theme 2)
     for (int i = 161; i <= 200; ++i) {
         const float t = static_cast<float>(i - 161) / 39.0f;
-        m_canvas.set_rgb(static_cast<uint8_t>(i),
-            static_cast<uint8_t>(t * 30),
-            static_cast<uint8_t>(140 + t * 115),
-            static_cast<uint8_t>(70 + t * 80));
+        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                   neutrino::color(static_cast<uint8_t>(t * 30),
+                                                   static_cast<uint8_t>(140 + t * 115),
+                                                   static_cast<uint8_t>(70 + t * 80)));
     }
 
     // 201..240: Brilliant Gold ramp (Theme 2)
     for (int i = 201; i <= 240; ++i) {
         const float t = static_cast<float>(i - 201) / 39.0f;
-        m_canvas.set_rgb(static_cast<uint8_t>(i),
-            static_cast<uint8_t>(180 + t * 75),
-            static_cast<uint8_t>(140 + t * 100),
-            static_cast<uint8_t>(20 + t * 40));
+        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                   neutrino::color(static_cast<uint8_t>(180 + t * 75),
+                                                   static_cast<uint8_t>(140 + t * 100),
+                                                   static_cast<uint8_t>(20 + t * 40)));
     }
 }
 
-void checkerboard3d_effect::on_enter() {
+void checkerboard3d_effect::reset() {
     init_palette();
     m_orientation = euler::quaternion<float>::identity();
     m_angular_velocity = euler::vec3<float>{0.6f, 0.9f, 0.4f};
@@ -157,32 +159,35 @@ void checkerboard3d_effect::rasterize_triangle(int x0, int y0, int x1, int y1, i
     if (y0 > y2) { std::swap(x0, x2); std::swap(y0, y2); }
     if (y1 > y2) { std::swap(x1, x2); std::swap(y1, y2); }
 
-    if (y0 == y2 || y2 < 0 || y0 >= vga_canvas::height) return;
+    if (y0 == y2 || y2 < 0 || y0 >= screen_height) return;
 
     const int total_height = y2 - y0;
 
-    for (int y = y0; y <= y2; ++y) {
-        if (y < 0 || y >= vga_canvas::height) continue;
+    WITH_PIXELS(m_canvas, px) {
+        for (int y = y0; y <= y2; ++y) {
+            if (y < 0 || y >= screen_height) continue;
 
-        const bool second_half = (y > y1) || (y1 == y0);
-        const int segment_height = second_half ? (y2 - y1) : (y1 - y0);
-        if (segment_height == 0) continue;
+            const bool second_half = (y > y1) || (y1 == y0);
+            const int segment_height = second_half ? (y2 - y1) : (y1 - y0);
+            if (segment_height == 0) continue;
 
-        const float alpha = static_cast<float>(y - y0) / static_cast<float>(total_height);
-        const float beta = static_cast<float>(y - (second_half ? y1 : y0)) / static_cast<float>(segment_height);
+            const float alpha = static_cast<float>(y - y0) / static_cast<float>(total_height);
+            const float beta = static_cast<float>(y - (second_half ? y1 : y0)) / static_cast<float>(segment_height);
 
-        int xa = static_cast<int>(static_cast<float>(x0) + static_cast<float>(x2 - x0) * alpha);
-        int xb = second_half
-            ? static_cast<int>(static_cast<float>(x1) + static_cast<float>(x2 - x1) * beta)
-            : static_cast<int>(static_cast<float>(x0) + static_cast<float>(x1 - x0) * beta);
+            int xa = static_cast<int>(static_cast<float>(x0) + static_cast<float>(x2 - x0) * alpha);
+            int xb = second_half
+                ? static_cast<int>(static_cast<float>(x1) + static_cast<float>(x2 - x1) * beta)
+                : static_cast<int>(static_cast<float>(x0) + static_cast<float>(x1 - x0) * beta);
 
-        if (xa > xb) std::swap(xa, xb);
+            if (xa > xb) std::swap(xa, xb);
 
-        const int cl_start = std::max(0, xa);
-        const int cl_end = std::min(vga_canvas::width - 1, xb);
+            const int cl_start = std::max(0, xa);
+            const int cl_end = std::min(screen_width - 1, xb);
 
-        for (int x = cl_start; x <= cl_end; ++x) {
-            m_canvas.put_pixel_fast(x, y, color);
+            const auto row = px.row(y);
+            for (int x = cl_start; x <= cl_end; ++x) {
+                row[static_cast<size_t>(x)] = color;
+            }
         }
     }
 }
@@ -295,7 +300,21 @@ void checkerboard3d_effect::render(const neutrino::rect& viewport) {
         rasterize_triangle(sx0, sy0, sx2, sy2, sx3, sy3, color_idx);
     }
 
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 13,
+    .name = "3D Checkerboard Plane",
+    .original_file = "3DCHKBRD.PAS (1994)",
+    .author = "Bas van Gaalen & Sean Palmer",
+    .math_formula = "v' = q · (u, v, z) · q⁻¹; z = A · sin(ω₁u + t) · cos(ω₂v + t)",
+    .description = "Tumbling 3D checkerboard surface with dynamic undulating ripples and diffuse lighting.",
+    .controls_hint = "Arrows: Rotate | W/S: Zoom | Space: Wave Mode | C: Color Theme | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<checkerboard3d_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

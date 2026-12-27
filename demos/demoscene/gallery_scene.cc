@@ -1,150 +1,38 @@
 #include "gallery_scene.hh"
 
-#include <cmath>
 #include <format>
+#include <string>
+#include <string_view>
 #include <neutrino/video/painter/primitives.hh>
 #include <neutrino/video/text/draw_text.hh>
+#include <neutrino/window.hh>
 
-#include "effects/wormhole_effect.hh"
-#include "effects/voxel_effect.hh"
-#include "effects/rotate3d_effect.hh"
-#include "effects/bobs_effect.hh"
-#include "effects/plasma_effect.hh"
-#include "effects/stars_effect.hh"
-#include "effects/lens_effect.hh"
-#include "effects/fire_effect.hh"
-#include "effects/copper_effect.hh"
-#include "effects/dypp_effect.hh"
-#include "effects/julia_effect.hh"
-#include "effects/sinmap_effect.hh"
-#include "effects/checkerboard3d_effect.hh"
-#include "effects/fadeplot_effect.hh"
-#include "effects/trans_glass3d_effect.hh"
-#include "effects/dots_wave_effect.hh"
-#include "effects/bounce_effect.hh"
-#include "effects/field_lines_effect.hh"
-#include "effects/spiral_twister_effect.hh"
-#include "effects/radar_sweep_effect.hh"
-#include "effects/vectorballs_effect.hh"
-#include "effects/water_effect.hh"
-#include "effects/metaballs_effect.hh"
-#include "effects/bump_effect.hh"
-#include "effects/rotozoom_effect.hh"
-#include "effects/rototunnel_effect.hh"
-#include "effects/environcube_effect.hh"
-#include "effects/attractors_effect.hh"
-#include "effects/gravitational_well_effect.hh"
-#include "effects/wavy_ribbon_effect.hh"
-#include "effects/multi_sprites_effect.hh"
-#include "effects/blinking_stars_effect.hh"
-#include "effects/dotmorph_effect.hh"
-#include "effects/moire_effect.hh"
-#include "effects/linedance_effect.hh"
-#include "effects/xor_patterns_effect.hh"
-#include "effects/water_reflection_effect.hh"
-#include "effects/bouncing_sphere3d_effect.hh"
-#include "effects/pixelate_effect.hh"
-#include "effects/stretch_scroll_effect.hh"
-#include "effects/glenz_vector_effect.hh"
-#include "effects/texture_cube_effect.hh"
-#include "effects/fractal_landscape_effect.hh"
-#include "effects/waving_flag_effect.hh"
-#include "effects/dot_tunnel_effect.hh"
-#include "effects/mesh_distort_effect.hh"
-#include "effects/uv_deformations_effect.hh"
+#include "effects.hh"
 
 namespace demoscene {
 
 gallery_scene::gallery_scene() {
-    m_effects.push_back(std::make_unique<wormhole_effect>());
-    m_effects.push_back(std::make_unique<voxel_effect>());
-    m_effects.push_back(std::make_unique<rotate3d_effect>());
-    m_effects.push_back(std::make_unique<bobs_effect>());
-    m_effects.push_back(std::make_unique<plasma_effect>());
-    m_effects.push_back(std::make_unique<stars_effect>());
-    m_effects.push_back(std::make_unique<lens_effect>());
-    m_effects.push_back(std::make_unique<fire_effect>());
-    m_effects.push_back(std::make_unique<copper_effect>());
-    m_effects.push_back(std::make_unique<dypp_effect>());
-    m_effects.push_back(std::make_unique<julia_effect>());
-    m_effects.push_back(std::make_unique<sinmap_effect>());
-    m_effects.push_back(std::make_unique<checkerboard3d_effect>());
-    m_effects.push_back(std::make_unique<fadeplot_effect>());
-    m_effects.push_back(std::make_unique<trans_glass3d_effect>());
-    m_effects.push_back(std::make_unique<dots_wave_effect>());
-    m_effects.push_back(std::make_unique<bounce_effect>());
-    m_effects.push_back(std::make_unique<field_lines_effect>());
-    m_effects.push_back(std::make_unique<spiral_twister_effect>());
-    m_effects.push_back(std::make_unique<radar_sweep_effect>());
-    m_effects.push_back(std::make_unique<vectorballs_effect>());
-    m_effects.push_back(std::make_unique<water_effect>());
-    m_effects.push_back(std::make_unique<metaballs_effect>());
-    m_effects.push_back(std::make_unique<bump_effect>());
-    m_effects.push_back(std::make_unique<rotozoom_effect>());
-    m_effects.push_back(std::make_unique<rototunnel_effect>());
-    m_effects.push_back(std::make_unique<environcube_effect>());
-    m_effects.push_back(std::make_unique<attractors_effect>());
-    m_effects.push_back(std::make_unique<gravitational_well_effect>());
-    m_effects.push_back(std::make_unique<wavy_ribbon_effect>());
-    m_effects.push_back(std::make_unique<multi_sprites_effect>());
-    m_effects.push_back(std::make_unique<blinking_stars_effect>());
-    m_effects.push_back(std::make_unique<dotmorph_effect>());
-    m_effects.push_back(std::make_unique<moire_effect>());
-    m_effects.push_back(std::make_unique<linedance_effect>());
-    m_effects.push_back(std::make_unique<xor_patterns_effect>());
-    m_effects.push_back(std::make_unique<water_reflection_effect>());
-    m_effects.push_back(std::make_unique<bouncing_sphere3d_effect>());
-    m_effects.push_back(std::make_unique<pixelate_effect>());
-    m_effects.push_back(std::make_unique<stretch_scroll_effect>());
-    m_effects.push_back(std::make_unique<glenz_vector_effect>());
-    m_effects.push_back(std::make_unique<texture_cube_effect>());
-    m_effects.push_back(std::make_unique<fractal_landscape_effect>());
-    m_effects.push_back(std::make_unique<waving_flag_effect>());
-    m_effects.push_back(std::make_unique<dot_tunnel_effect>());
-    m_effects.push_back(std::make_unique<mesh_distort_effect>());
-    m_effects.push_back(std::make_unique<uv_deformations_effect>());
-}
-
-void gallery_scene::on_enter() {
-    if (!m_effects.empty() && m_active_index < m_effects.size()) {
-        m_effects[m_active_index]->on_enter();
-    }
-}
-
-void gallery_scene::on_exit() {
-    if (!m_effects.empty() && m_active_index < m_effects.size()) {
-        m_effects[m_active_index]->on_exit();
-    }
+    switch_effect(0);
 }
 
 void gallery_scene::switch_effect(size_t index) {
-    if (index >= m_effects.size() || index == m_active_index) return;
+    const auto effects = all();
+    if (index >= effects.size() || (m_effect && index == m_active_index)) return;
 
-    m_effects[m_active_index]->on_exit();
+    m_effect.reset(); // the one shown goes first: one effect at a time
     m_active_index = index;
-    m_effects[m_active_index]->on_enter();
+    m_effect = effects[index]->make_effect();
 }
 
 void gallery_scene::next_effect() {
-    switch_effect((m_active_index + 1) % m_effects.size());
+    switch_effect((m_active_index + 1) % all().size());
 }
 
 void gallery_scene::prev_effect() {
-    switch_effect((m_active_index + m_effects.size() - 1) % m_effects.size());
+    switch_effect((m_active_index + all().size() - 1) % all().size());
 }
 
 void gallery_scene::fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-
-    // FPS counter calculation
-    m_frame_count++;
-    m_fps_timer += dt_sec;
-    if (m_fps_timer >= 0.5f) {
-        m_fps = static_cast<float>(m_frame_count) / m_fps_timer;
-        m_frame_count = 0;
-        m_fps_timer = 0.0f;
-    }
-
     // Gallery navigation keys
     if (in.pressed(neutrino::key::tab) || in.pressed(neutrino::key::pagedown)) next_effect();
     if (in.pressed(neutrino::key::backspace) || in.pressed(neutrino::key::pageup)) prev_effect();
@@ -172,9 +60,9 @@ void gallery_scene::fixed_update(neutrino::sim_duration dt, const neutrino::inpu
     if (in.pressed(neutrino::key::period)) switch_effect(18);
     if (in.pressed(neutrino::key::slash)) switch_effect(19);
 
-    // Dispatch update to active effect
-    if (!m_effects.empty() && m_active_index < m_effects.size()) {
-        m_effects[m_active_index]->update(dt, in);
+    // Dispatch update to the effect shown
+    if (m_effect) {
+        m_effect->update(dt, in);
     }
 }
 
@@ -183,19 +71,21 @@ void gallery_scene::render() {
     constexpr int target_height = 400; // Mode 13h doubled (320x200 -> 640x400)
     const neutrino::rect viewport{0, 0, target_width, target_height};
 
-    // 1. Render active demoscene effect
-    if (!m_effects.empty() && m_active_index < m_effects.size()) {
-        m_effects[m_active_index]->render(viewport);
+    // 1. Render the effect shown
+    if (m_effect) {
+        m_effect->render(viewport);
     }
 
     // 2. Render educational HUD overlay
-    if (m_show_hud) {
+    if (m_show_hud && m_effect) {
         render_hud(viewport);
     }
 }
 
 void gallery_scene::render_hud(const neutrino::rect& viewport) {
-    const auto& current = m_effects[m_active_index];
+    const effect_info& info = *all()[m_active_index];
+    // The effect's own formula when it changes with what is shown, else its card's
+    const std::string_view formula = m_effect->math_formula().empty() ? info.math_formula : m_effect->math_formula();
 
     // Header Panel: Effect Title & Provenance
     const neutrino::rect header_rect{10, 8, viewport.w - 20, 48};
@@ -203,12 +93,12 @@ void gallery_scene::render_hud(const neutrino::rect& viewport) {
     neutrino::draw_rect(header_rect, neutrino::color{60, 90, 140, 255});
 
     const std::string title_line = std::format("[{}/{}] {}  ({})",
-        m_active_index + 1, m_effects.size(), current->name(), current->original_file());
+        info.number, all().size(), info.name, info.original_file);
     neutrino::draw_text(neutrino::point{header_rect.x + 8, header_rect.y + 8}, title_line, m_font,
                         {.color = neutrino::colors::yellow});
 
     const std::string author_line = std::format("Author: {} | Formula: {}",
-        current->author(), current->math_formula());
+        info.author, formula);
     neutrino::draw_text(neutrino::point{header_rect.x + 8, header_rect.y + 26}, author_line, m_font,
                         {.color = neutrino::color{140, 200, 255, 255}});
 
@@ -217,12 +107,12 @@ void gallery_scene::render_hud(const neutrino::rect& viewport) {
     neutrino::draw_rect_fill(footer_rect, neutrino::color{10, 15, 25, 210});
     neutrino::draw_rect(footer_rect, neutrino::color{60, 90, 140, 255});
 
-    const std::string controls_line = std::format("Controls: {}", current->controls_hint());
+    const std::string controls_line = std::format("Controls: {}", info.controls_hint);
     neutrino::draw_text(neutrino::point{footer_rect.x + 8, footer_rect.y + 6}, controls_line, m_font,
                         {.color = neutrino::color{230, 230, 230, 255}});
 
     const std::string nav_line = std::format("Tab/PgDn: Next | Bksp/PgUp: Prev (1..{}) | F1: Toggle HUD | FPS: {:.1f}",
-        m_effects.size(), m_fps);
+        all().size(), neutrino::frame_rate());
     neutrino::draw_text(neutrino::point{footer_rect.x + 8, footer_rect.y + 20}, nav_line, m_font,
                         {.color = neutrino::color{120, 240, 160, 255}});
 }

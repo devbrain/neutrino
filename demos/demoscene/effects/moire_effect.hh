@@ -1,7 +1,7 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../vga_canvas.hh"
+#include "../screen.hh"
 
 namespace demoscene {
 
@@ -20,35 +20,14 @@ class moire_effect final : public effect_base {
 public:
     moire_effect();
 
-    void on_enter() override;
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
 
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "Moiré Optical Interference";
-    }
-    [[nodiscard]] std::string_view original_file() const noexcept override {
-        return "moire.c (Pierre-Jean Turpeau, 2019)";
-    }
-    [[nodiscard]] std::string_view author() const noexcept override {
-        return "Pierre-Jean Turpeau";
-    }
-    [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "r_k = √((x-x_k)² + (y-y_k)²);  val = (r₁ ⊕ r₂) or Σ sin(ω_k r_k)";
-    }
-    [[nodiscard]] std::string_view description() const noexcept override {
-        return "Analytical concentric wave centers generating animated hyperbolic and elliptical moiré fringes.";
-    }
-    [[nodiscard]] std::string_view controls_hint() const noexcept override {
-        return "Space: Interference Mode | Arrows: Move Center 1 | +/-: Density | C: Theme | R: Reset";
-    }
-
-    [[nodiscard]] const vga_canvas& canvas() const noexcept { return m_canvas; }
-
 private:
+    void reset();
     void init_palette();
 
-    vga_canvas m_canvas;
+    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     float m_cx1 = 160.0f;
     float m_cy1 = 100.0f;

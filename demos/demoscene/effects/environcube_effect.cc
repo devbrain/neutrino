@@ -1,7 +1,10 @@
 #include "environcube_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <array>
 
 namespace demoscene {
@@ -11,7 +14,7 @@ environcube_effect::environcube_effect()
 {
     build_shape(0);
     generate_envmap(0);
-    on_enter();
+    reset();
 }
 
 void environcube_effect::build_shape(int shape_idx) {
@@ -101,7 +104,7 @@ void environcube_effect::generate_envmap(int theme_idx) {
                     break;
                 }
                 case 1: { // Sunset Horizon
-                    const float horizon = std::sin(ny * 3.14159f * 0.5f);
+                    const float horizon = std::sin(ny * std::numbers::pi_v<float> * 0.5f);
                     const float sun = std::pow(std::max(0.0f, nx * 0.2f + ny * 0.2f + nz * 0.95f), 16.0f);
                     const float val = std::abs(horizon) * 0.5f + sun * 0.5f;
                     col = static_cast<uint8_t>(std::clamp(val * 254.0f + 1.0f, 1.0f, 255.0f));
@@ -125,7 +128,7 @@ void environcube_effect::generate_envmap(int theme_idx) {
 }
 
 void environcube_effect::init_palette() {
-    m_canvas.set_rgb(0, 8, 10, 16); // Deep space backdrop
+    m_canvas.set_palette_color(0, neutrino::color(8, 10, 16)); // Deep space backdrop
 
     switch (m_theme_idx) {
     case 0: { // Liquid Chrome: Deep metallic steel -> Bright silver -> Blinding specular white
@@ -133,16 +136,16 @@ void environcube_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.6f) {
                 const float u = t / 0.6f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(30 + u * 150),
-                    static_cast<uint8_t>(40 + u * 165),
-                    static_cast<uint8_t>(60 + u * 195));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(30 + u * 150),
+                                                           static_cast<uint8_t>(40 + u * 165),
+                                                           static_cast<uint8_t>(60 + u * 195)));
             } else {
                 const float u = (t - 0.6f) / 0.4f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(180 + u * 75),
-                    static_cast<uint8_t>(205 + u * 50),
-                    255);
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(180 + u * 75),
+                                                           static_cast<uint8_t>(205 + u * 50),
+                                                           255));
             }
         }
         break;
@@ -152,16 +155,16 @@ void environcube_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.5f) {
                 const float u = t / 0.5f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(60 + u * 180),
-                    static_cast<uint8_t>(10 + u * 60),
-                    static_cast<uint8_t>(80 - u * 60));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(60 + u * 180),
+                                                           static_cast<uint8_t>(10 + u * 60),
+                                                           static_cast<uint8_t>(80 - u * 60)));
             } else {
                 const float u = (t - 0.5f) / 0.5f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    240,
-                    static_cast<uint8_t>(70 + u * 180),
-                    static_cast<uint8_t>(20 + u * 180));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(240,
+                                                           static_cast<uint8_t>(70 + u * 180),
+                                                           static_cast<uint8_t>(20 + u * 180)));
             }
         }
         break;
@@ -171,16 +174,16 @@ void environcube_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.6f) {
                 const float u = t / 0.6f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(u * 30),
-                    static_cast<uint8_t>(30 + u * 200),
-                    static_cast<uint8_t>(20 + u * 40));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(u * 30),
+                                                           static_cast<uint8_t>(30 + u * 200),
+                                                           static_cast<uint8_t>(20 + u * 40)));
             } else {
                 const float u = (t - 0.6f) / 0.4f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(30 + u * 180),
-                    230 + static_cast<uint8_t>(u * 25),
-                    static_cast<uint8_t>(60 + u * 195));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(30 + u * 180),
+                                                           230 + static_cast<uint8_t>(u * 25),
+                                                           static_cast<uint8_t>(60 + u * 195)));
             }
         }
         break;
@@ -190,7 +193,7 @@ void environcube_effect::init_palette() {
     }
 }
 
-void environcube_effect::on_enter() {
+void environcube_effect::reset() {
     init_palette();
     m_canvas.clear(0);
     m_orientation = euler::quaternion<float>::identity();
@@ -227,7 +230,7 @@ void environcube_effect::update(neutrino::sim_duration dt, const neutrino::input
     if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * dt_sec;
 
     if (in.pressed(neutrino::key::r)) {
-        on_enter();
+        reset();
     }
 
     const float speed = m_angular_velocity.length();
@@ -246,53 +249,54 @@ void environcube_effect::rasterize_env_triangle(int x0, int y0, float u0, float 
     if (y0 > y2) { std::swap(x0, x2); std::swap(y0, y2); std::swap(u0, u2); std::swap(v0, v2); }
     if (y1 > y2) { std::swap(x1, x2); std::swap(y1, y2); std::swap(u1, u2); std::swap(v1, v2); }
 
-    if (y0 == y2 || y2 < 0 || y0 >= vga_canvas::height) return;
+    if (y0 == y2 || y2 < 0 || y0 >= screen_height) return;
 
     const int total_height = y2 - y0;
-    uint8_t* raw = m_canvas.raw_pixels();
     const uint8_t* env = m_envmap.data();
 
-    for (int y = y0; y <= y2; ++y) {
-        if (y < 0 || y >= vga_canvas::height) continue;
+    WITH_PIXELS(m_canvas, px) {
+        for (int y = y0; y <= y2; ++y) {
+            if (y < 0 || y >= screen_height) continue;
 
-        const bool second_half = (y > y1) || (y1 == y0);
-        const int segment_height = second_half ? (y2 - y1) : (y1 - y0);
-        if (segment_height == 0) continue;
+            const bool second_half = (y > y1) || (y1 == y0);
+            const int segment_height = second_half ? (y2 - y1) : (y1 - y0);
+            if (segment_height == 0) continue;
 
-        const float alpha = static_cast<float>(y - y0) / static_cast<float>(total_height);
-        const float beta = static_cast<float>(y - (second_half ? y1 : y0)) / static_cast<float>(segment_height);
+            const float alpha = static_cast<float>(y - y0) / static_cast<float>(total_height);
+            const float beta = static_cast<float>(y - (second_half ? y1 : y0)) / static_cast<float>(segment_height);
 
-        int xa = static_cast<int>(static_cast<float>(x0) + static_cast<float>(x2 - x0) * alpha);
-        int xb = second_half
-            ? static_cast<int>(static_cast<float>(x1) + static_cast<float>(x2 - x1) * beta)
-            : static_cast<int>(static_cast<float>(x0) + static_cast<float>(x1 - x0) * beta);
+            int xa = static_cast<int>(static_cast<float>(x0) + static_cast<float>(x2 - x0) * alpha);
+            int xb = second_half
+                ? static_cast<int>(static_cast<float>(x1) + static_cast<float>(x2 - x1) * beta)
+                : static_cast<int>(static_cast<float>(x0) + static_cast<float>(x1 - x0) * beta);
 
-        float ua = u0 + (u2 - u0) * alpha;
-        float va = v0 + (v2 - v0) * alpha;
-        float ub = second_half ? (u1 + (u2 - u1) * beta) : (u0 + (u1 - u0) * beta);
-        float vb = second_half ? (v1 + (v2 - v1) * beta) : (v0 + (v1 - v0) * beta);
+            float ua = u0 + (u2 - u0) * alpha;
+            float va = v0 + (v2 - v0) * alpha;
+            float ub = second_half ? (u1 + (u2 - u1) * beta) : (u0 + (u1 - u0) * beta);
+            float vb = second_half ? (v1 + (v2 - v1) * beta) : (v0 + (v1 - v0) * beta);
 
-        if (xa > xb) {
-            std::swap(xa, xb);
-            std::swap(ua, ub);
-            std::swap(va, vb);
-        }
+            if (xa > xb) {
+                std::swap(xa, xb);
+                std::swap(ua, ub);
+                std::swap(va, vb);
+            }
 
-        const int cl_start = std::max(0, xa);
-        const int cl_end = std::min(vga_canvas::width - 1, xb);
-        const float span = static_cast<float>(xb - xa);
+            const int cl_start = std::max(0, xa);
+            const int cl_end = std::min(screen_width - 1, xb);
+            const float span = static_cast<float>(xb - xa);
 
-        uint8_t* row = raw + y * vga_canvas::width;
+            const auto row = px.row(y);
 
-        for (int x = cl_start; x <= cl_end; ++x) {
-            const float t = (span > 0.0f) ? (static_cast<float>(x - xa) / span) : 0.0f;
-            const float cur_u = ua + (ub - ua) * t;
-            const float cur_v = va + (vb - va) * t;
+            for (int x = cl_start; x <= cl_end; ++x) {
+                const float t = (span > 0.0f) ? (static_cast<float>(x - xa) / span) : 0.0f;
+                const float cur_u = ua + (ub - ua) * t;
+                const float cur_v = va + (vb - va) * t;
 
-            const int iu = std::clamp(static_cast<int>(cur_u), 0, 255);
-            const int iv = std::clamp(static_cast<int>(cur_v), 0, 255);
+                const int iu = std::clamp(static_cast<int>(cur_u), 0, 255);
+                const int iv = std::clamp(static_cast<int>(cur_v), 0, 255);
 
-            row[x] = env[(iv << 8) | iu];
+                row[static_cast<size_t>(x)] = env[(iv << 8) | iu];
+            }
         }
     }
 }
@@ -368,7 +372,22 @@ void environcube_effect::render(const neutrino::rect& viewport) {
         );
     }
 
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 27,
+    .name = "Environment-Mapped 3D Cube",
+    .original_file = "environcube.cpp (retro-demoeffects)",
+    .author = "Johan Gardhage",
+    .math_formula = "R = 2(N·V)N - V; u = R_x/2 + ½, v = R_y/2 + ½",
+    .description = "3D polyhedra rotating with quaternions, texture-mapped with real-time spherical chrome "
+                   "environment reflections.",
+    .controls_hint = "Space: Shape (Cube, Octahedron, Torus) | C: EnvMap | Arrows: Rotate | W/S: Zoom | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<environcube_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

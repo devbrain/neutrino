@@ -1,26 +1,28 @@
 #include "wormhole_effect.hh"
 
+#include "../effects.hh"
+
 #include <cmath>
 #include <euler/angles/degree.hh>
 
 namespace demoscene {
 
 wormhole_effect::wormhole_effect() {
-    on_enter();
+    reset();
 }
 
-void wormhole_effect::on_enter() {
+void wormhole_effect::reset() {
     // Reconstruct the deep twilight-to-electric-blue demoscene gradient
     m_canvas.clear(0);
 
     // Color ramp: 0 = black, 1..31 = deep blue to cyan-white highlight
-    m_canvas.set_rgb(0, 0, 0, 0);
+    m_canvas.set_palette_color(0, neutrino::color(0, 0, 0));
     for (int i = 1; i <= 31; ++i) {
         const float t = static_cast<float>(i) / 31.0f;
         const uint8_t r = static_cast<uint8_t>(std::pow(t, 2.5f) * 200.0f);
         const uint8_t g = static_cast<uint8_t>(std::pow(t, 1.5f) * 230.0f);
         const uint8_t b = static_cast<uint8_t>(t * 255.0f);
-        m_canvas.set_rgb(static_cast<uint8_t>(i), r, g, b);
+        m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
     }
 }
 
@@ -77,7 +79,7 @@ void wormhole_effect::render(const neutrino::rect& viewport) {
             const int px = static_cast<int>(ring_center_x + r * aspect_scale_x * std::cos(theta.value()));
             const int py = static_cast<int>(ring_center_y + r * std::sin(theta.value()));
 
-            m_canvas.put_pixel(px, py, color_idx);
+            m_canvas.draw_point(px, py, color_idx);
         }
 
         r += r_step;
@@ -87,7 +89,21 @@ void wormhole_effect::render(const neutrino::rect& viewport) {
         }
     }
 
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 1,
+    .name = "Second Reality Wormhole",
+    .original_file = "WORMHOLE.PAS (1994)",
+    .author = "Bas van Gaalen (homage to Future Crew)",
+    .math_formula = "Polar rings: P(r, θ) = Center(t, r) + (r·cos θ, r·sin θ)",
+    .description = "Concentric rings swept along a dual-frequency Lissajous curve creating a tunnel illusion.",
+    .controls_hint = "Arrow Keys: Adjust wormhole sway & speed | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<wormhole_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

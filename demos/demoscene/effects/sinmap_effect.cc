@@ -1,5 +1,7 @@
 #include "sinmap_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 
@@ -8,63 +10,63 @@ namespace demoscene {
 sinmap_effect::sinmap_effect()
     : m_texture(tex_w * tex_h, 0)
 {
-    on_enter();
+    reset();
 }
 
 void sinmap_effect::init_palette() {
     // 0: Deep backdrop
-    m_canvas.set_rgb(0, 10, 12, 22);
+    m_canvas.set_palette_color(0, neutrino::color(10, 12, 22));
 
     // 1..32: Red ramp for Dutch Flag (shadow to specular)
     for (int i = 1; i <= 32; ++i) {
         const float t = static_cast<float>(i) / 32.0f;
-        m_canvas.set_rgb(static_cast<uint8_t>(i),
-            static_cast<uint8_t>(100 + t * 155),
-            static_cast<uint8_t>(t * 40),
-            static_cast<uint8_t>(t * 40));
+        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                   neutrino::color(static_cast<uint8_t>(100 + t * 155),
+                                                   static_cast<uint8_t>(t * 40),
+                                                   static_cast<uint8_t>(t * 40)));
     }
 
     // 33..64: White / Pearl ramp for Dutch Flag
     for (int i = 33; i <= 64; ++i) {
         const float t = static_cast<float>(i - 33) / 31.0f;
         const uint8_t v = static_cast<uint8_t>(130 + t * 125);
-        m_canvas.set_rgb(static_cast<uint8_t>(i), v, v, v);
+        m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(v, v, v));
     }
 
     // 65..96: Cobalt Blue ramp for Dutch Flag
     for (int i = 65; i <= 96; ++i) {
         const float t = static_cast<float>(i - 65) / 31.0f;
-        m_canvas.set_rgb(static_cast<uint8_t>(i),
-            static_cast<uint8_t>(t * 40),
-            static_cast<uint8_t>(40 + t * 100),
-            static_cast<uint8_t>(120 + t * 135));
+        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                   neutrino::color(static_cast<uint8_t>(t * 40),
+                                                   static_cast<uint8_t>(40 + t * 100),
+                                                   static_cast<uint8_t>(120 + t * 135)));
     }
 
     // 97..128: Cyan / Violet ramp for Checkerboard
     for (int i = 97; i <= 128; ++i) {
         const float t = static_cast<float>(i - 97) / 31.0f;
-        m_canvas.set_rgb(static_cast<uint8_t>(i),
-            static_cast<uint8_t>(40 + t * 80),
-            static_cast<uint8_t>(160 + t * 95),
-            static_cast<uint8_t>(200 + t * 55));
+        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                   neutrino::color(static_cast<uint8_t>(40 + t * 80),
+                                                   static_cast<uint8_t>(160 + t * 95),
+                                                   static_cast<uint8_t>(200 + t * 55)));
     }
 
     // 129..160: Magenta / Purple ramp for Checkerboard
     for (int i = 129; i <= 160; ++i) {
         const float t = static_cast<float>(i - 129) / 31.0f;
-        m_canvas.set_rgb(static_cast<uint8_t>(i),
-            static_cast<uint8_t>(180 + t * 75),
-            static_cast<uint8_t>(20 + t * 40),
-            static_cast<uint8_t>(140 + t * 100));
+        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                   neutrino::color(static_cast<uint8_t>(180 + t * 75),
+                                                   static_cast<uint8_t>(20 + t * 40),
+                                                   static_cast<uint8_t>(140 + t * 100)));
     }
 
     // 161..192: Golden Sunburst ramp
     for (int i = 161; i <= 192; ++i) {
         const float t = static_cast<float>(i - 161) / 31.0f;
-        m_canvas.set_rgb(static_cast<uint8_t>(i),
-            static_cast<uint8_t>(200 + t * 55),
-            static_cast<uint8_t>(140 + t * 100),
-            static_cast<uint8_t>(20 + t * 40));
+        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                   neutrino::color(static_cast<uint8_t>(200 + t * 55),
+                                                   static_cast<uint8_t>(140 + t * 100),
+                                                   static_cast<uint8_t>(20 + t * 40)));
     }
 }
 
@@ -107,7 +109,7 @@ void sinmap_effect::generate_texture_pattern() {
     }
 }
 
-void sinmap_effect::on_enter() {
+void sinmap_effect::reset() {
     init_palette();
     generate_texture_pattern();
     m_time = 0.0f;
@@ -147,49 +149,66 @@ void sinmap_effect::update(neutrino::sim_duration dt, const neutrino::input_snap
 void sinmap_effect::render(const neutrino::rect& viewport) {
     m_canvas.clear(0);
 
-    constexpr int screen_center_x = vga_canvas::width / 2;
-    constexpr int screen_center_y = vga_canvas::height / 2;
+    constexpr int screen_center_x = screen_width / 2;
+    constexpr int screen_center_y = screen_height / 2;
 
     const int offset_x = screen_center_x - tex_w / 2;
     const int offset_y = screen_center_y - tex_h / 2;
 
     // Inverse mapping: For each screen pixel inside bounding area,
     // evaluate the sinusoidal displacement field and sample the texture.
-    for (int sy = 0; sy < vga_canvas::height; ++sy) {
-        const float fsy = static_cast<float>(sy);
+    WITH_PIXELS(m_canvas, px) {
+        for (int sy = 0; sy < screen_height; ++sy) {
+            const auto row = px.row(sy);
+            const float fsy = static_cast<float>(sy);
 
-        for (int sx = 0; sx < vga_canvas::width; ++sx) {
-            const float fsx = static_cast<float>(sx);
+            for (int sx = 0; sx < screen_width; ++sx) {
+                const float fsx = static_cast<float>(sx);
 
-            // Compound sinusoidal 2D displacement
-            const float wave1 = std::sin(fsy * 0.045f * m_freq + m_time * 2.8f);
-            const float wave2 = std::cos(fsx * 0.040f * m_freq - m_time * 2.2f);
-            const float wave3 = std::sin((fsx + fsy) * 0.025f * m_freq + m_time * 1.5f);
+                // Compound sinusoidal 2D displacement
+                const float wave1 = std::sin(fsy * 0.045f * m_freq + m_time * 2.8f);
+                const float wave2 = std::cos(fsx * 0.040f * m_freq - m_time * 2.2f);
+                const float wave3 = std::sin((fsx + fsy) * 0.025f * m_freq + m_time * 1.5f);
 
-            const float dx = m_amp_x * wave1 + (m_amp_x * 0.35f) * wave2;
-            const float dy = m_amp_y * wave2 + (m_amp_y * 0.30f) * wave3;
+                const float dx = m_amp_x * wave1 + (m_amp_x * 0.35f) * wave2;
+                const float dy = m_amp_y * wave2 + (m_amp_y * 0.30f) * wave3;
 
-            // Map screen coords back to texture coords (u, v)
-            const int u = static_cast<int>(fsx - static_cast<float>(offset_x) - dx);
-            const int v = static_cast<int>(fsy - static_cast<float>(offset_y) - dy);
+                // Map screen coords back to texture coords (u, v)
+                const int u = static_cast<int>(fsx - static_cast<float>(offset_x) - dx);
+                const int v = static_cast<int>(fsy - static_cast<float>(offset_y) - dy);
 
-            if (u >= 0 && u < tex_w && v >= 0 && v < tex_h) {
-                const uint8_t base_color = m_texture[static_cast<size_t>(v * tex_w + u)];
+                if (u >= 0 && u < tex_w && v >= 0 && v < tex_h) {
+                    const uint8_t base_color = m_texture[static_cast<size_t>(v * tex_w + u)];
 
-                // Calculate surface normal / silk specular highlight from wave derivative
-                const float slope = std::cos(fsy * 0.045f * m_freq + m_time * 2.8f);
-                const int shade_offset = static_cast<int>(slope * 12.0f);
+                    // Calculate surface normal / silk specular highlight from wave derivative
+                    const float slope = std::cos(fsy * 0.045f * m_freq + m_time * 2.8f);
+                    const int shade_offset = static_cast<int>(slope * 12.0f);
 
-                const uint8_t final_color = static_cast<uint8_t>(
-                    std::clamp(static_cast<int>(base_color) + shade_offset, 1, 255)
-                );
+                    const uint8_t final_color = static_cast<uint8_t>(
+                        std::clamp(static_cast<int>(base_color) + shade_offset, 1, 255)
+                    );
 
-                m_canvas.put_pixel_fast(sx, sy, final_color);
+                    row[static_cast<size_t>(sx)] = final_color;
+                }
             }
         }
     }
 
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 12,
+    .name = "Sinusoidal Mesh Warp",
+    .original_file = "SINMAP.PAS (1994)",
+    .author = "Bas van Gaalen",
+    .math_formula = "x' = x + Ax · sin(ky·y + ωt); y' = y + Ay · cos(kx·x - ωt)",
+    .description = "Real-time 2D procedural texture mesh deformation with compound sinusoidal ripples.",
+    .controls_hint = "Up/Down: Amplitude | Left/Right: Frequency | Space: Pattern | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<sinmap_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

@@ -1,5 +1,7 @@
 #include "wavy_ribbon_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -8,7 +10,7 @@ namespace demoscene {
 
 wavy_ribbon_effect::wavy_ribbon_effect() {
     init_tables();
-    on_enter();
+    reset();
 }
 
 void wavy_ribbon_effect::init_tables() {
@@ -21,7 +23,7 @@ void wavy_ribbon_effect::init_tables() {
     }
 }
 
-void wavy_ribbon_effect::on_enter() {
+void wavy_ribbon_effect::reset() {
     m_canvas.clear(0);
     init_palette();
     m_ctab.fill(99);
@@ -34,7 +36,7 @@ void wavy_ribbon_effect::on_enter() {
 }
 
 void wavy_ribbon_effect::init_palette() {
-    m_canvas.set_rgb(0, 4, 6, 12); // Midnight slate background
+    m_canvas.set_palette_color(0, neutrino::color(4, 6, 12)); // Midnight slate background
 
     switch (m_theme) {
     case 0: { // Authentic 1995 WAVY.PAS Seafoam / Pastel Copper
@@ -43,7 +45,7 @@ void wavy_ribbon_effect::init_palette() {
             const uint8_t r6 = static_cast<uint8_t>(std::min(63, i / 4));
             const uint8_t g6 = static_cast<uint8_t>(std::min(63, 20 + i / 5));
             const uint8_t b6 = static_cast<uint8_t>(std::min(63, 10 + i / 6));
-            m_canvas.set_rgb_6bit(static_cast<uint8_t>(i), r6, g6, b6);
+            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::from_vga6(r6, g6, b6));
         }
         break;
     }
@@ -52,37 +54,38 @@ void wavy_ribbon_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.5f) {
                 const float u = t / 0.5f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(255 - u * 60.0f),
-                    static_cast<uint8_t>(20.0f + u * 20.0f),
-                    static_cast<uint8_t>(120.0f + u * 135.0f));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(255 - u * 60.0f),
+                                                           static_cast<uint8_t>(20.0f + u * 20.0f),
+                                                           static_cast<uint8_t>(120.0f + u * 135.0f)));
             } else {
                 const float u = (t - 0.5f) / 0.5f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(195.0f - u * 195.0f),
-                    static_cast<uint8_t>(40.0f + u * 215.0f),
-                    255);
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(195.0f - u * 195.0f),
+                                                           static_cast<uint8_t>(40.0f + u * 215.0f),
+                                                           255));
             }
         }
         break;
     }
     case 2: { // Aurora Borealis (Ethereal Emerald & Indigo)
+        constexpr float pi = std::numbers::pi_v<float>;
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(std::sin(t * 3.14159f) * 120.0f),
-                static_cast<uint8_t>(40.0f + t * 215.0f),
-                static_cast<uint8_t>(120.0f + (1.0f - t) * 135.0f));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(static_cast<uint8_t>(std::sin(t * pi) * 120.0f),
+                                                       static_cast<uint8_t>(40.0f + t * 215.0f),
+                                                       static_cast<uint8_t>(120.0f + (1.0f - t) * 135.0f)));
         }
         break;
     }
     case 3: { // Golden Sunset (Deep Crimson -> Tangerine -> Radiant Gold)
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(std::min(255.0f, t * 300.0f)),
-                static_cast<uint8_t>(t * t * 210.0f),
-                static_cast<uint8_t>(t * t * t * 80.0f));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(static_cast<uint8_t>(std::min(255.0f, t * 300.0f)),
+                                                       static_cast<uint8_t>(t * t * 210.0f),
+                                                       static_cast<uint8_t>(t * t * t * 80.0f)));
         }
         break;
     }
@@ -104,7 +107,7 @@ void wavy_ribbon_effect::update(neutrino::sim_duration dt, const neutrino::input
     }
 
     if (in.pressed(neutrino::key::r)) {
-        on_enter();
+        reset();
     }
 
     if (in.held(neutrino::key::up))   m_amplitude = std::min(1.8f, m_amplitude + 0.8f * dt_sec);
@@ -121,8 +124,6 @@ void wavy_ribbon_effect::update(neutrino::sim_duration dt, const neutrino::input
 }
 
 void wavy_ribbon_effect::render(const neutrino::rect& viewport) {
-    uint8_t* raw = m_canvas.raw_pixels();
-
     // Mode 0: Authentic 1995 WAVY.PAS Single Wave
     if (m_mode == 0) {
         // Save previous wave positions for clean erasure
@@ -139,8 +140,8 @@ void wavy_ribbon_effect::render(const neutrino::rect& viewport) {
             m_ctab[x] = static_cast<uint8_t>(y);
 
             // Erase previous point, plot current point
-            m_canvas.put_pixel(x, m_ptab[x], 0);
-            m_canvas.put_pixel(x, m_ctab[x], m_ctab[x]);
+            m_canvas.draw_point(x, m_ptab[x], 0);
+            m_canvas.draw_point(x, m_ctab[x], m_ctab[x]);
         }
     }
     // Mode 1: 3D Undulating Silk Ribbon with Height Spans & Shading
@@ -166,22 +167,26 @@ void wavy_ribbon_effect::render(const neutrino::rect& viewport) {
                 for (int y = y_top; y <= y_bot; ++y) {
                     const float factor = static_cast<float>(y - y_top) / static_cast<float>(span);
                     // Specular highlight in the middle, dark edges
-                    const float intensity = std::sin(factor * 3.14159f);
+                    const float intensity = std::sin(factor * std::numbers::pi_v<float>);
                     const int col = std::clamp(static_cast<int>(intensity * 220.0f) + 30, 1, 255);
-                    m_canvas.put_pixel(x, y, static_cast<uint8_t>(col));
+                    m_canvas.draw_point(x, y, static_cast<uint8_t>(col));
                 }
             }
 
             // Crisp ribbon borders
-            m_canvas.put_pixel(x, y_top, 255);
-            m_canvas.put_pixel(x, y_bot, 220);
+            m_canvas.draw_point(x, y_top, 255);
+            m_canvas.draw_point(x, y_bot, 220);
         }
     }
     // Mode 2: Phosphor Wave Trail / CRT Decay
     else if (m_mode == 2) {
         // Decay to ~85% each frame
-        for (int i = 0; i < vga_canvas::pixel_count; ++i) {
-            raw[i] = static_cast<uint8_t>((static_cast<uint32_t>(raw[i]) * 218) >> 8);
+        WITH_PIXELS(m_canvas, px) {
+            for (int y = 0; y < px.height(); ++y) {
+                for (uint8_t& p : px.row(y)) {
+                    p = static_cast<uint8_t>((static_cast<uint32_t>(p) * 218) >> 8);
+                }
+            }
         }
 
         for (int x = 0; x < 320; ++x) {
@@ -191,9 +196,9 @@ void wavy_ribbon_effect::render(const neutrino::rect& viewport) {
             const int y = std::clamp(99 + static_cast<int>(std::round((raw_val - 99) * m_amplitude)), 1, 198);
 
             // Glowing anti-aliased wave head
-            m_canvas.put_pixel(x, y, 255);
-            m_canvas.put_pixel(x, y - 1, 180);
-            m_canvas.put_pixel(x, y + 1, 180);
+            m_canvas.draw_point(x, y, 255);
+            m_canvas.draw_point(x, y - 1, 180);
+            m_canvas.draw_point(x, y + 1, 180);
         }
     }
     // Mode 3: Fourier Harmonic Decomposition
@@ -202,34 +207,49 @@ void wavy_ribbon_effect::render(const neutrino::rect& viewport) {
 
         // Draw centerline
         for (int x = 0; x < 320; x += 4) {
-            m_canvas.put_pixel(x, 99, 40);
+            m_canvas.draw_point(x, 99, 40);
         }
 
         for (int x = 0; x < 320; ++x) {
             // Harmonic 1 (Fundamental Sine, ω=1)
             const int y1 = std::clamp(m_stab1[(x + m_i1) % 255], 0, 199);
-            m_canvas.put_pixel(x, y1, 60);
+            m_canvas.draw_point(x, y1, 60);
 
             // Harmonic 2 (Cosine, ω=2)
             const int y2 = std::clamp(99 + m_stab2[(x + m_i2) % 255], 0, 199);
-            m_canvas.put_pixel(x, y2, 100);
+            m_canvas.draw_point(x, y2, 100);
 
             // Harmonic 3 (Sine, ω=2)
             const int y3 = std::clamp(99 + m_stab3[(x + m_i3) % 255], 0, 199);
-            m_canvas.put_pixel(x, y3, 140);
+            m_canvas.draw_point(x, y3, 140);
 
             // Compound Interference Sum
             const int raw_val = m_stab1[(x + m_i1) % 255]
                               + m_stab2[(x + m_i2) % 255]
                               + m_stab3[(x + m_i3) % 255];
             const int y_sum = std::clamp(99 + static_cast<int>(std::round((raw_val - 99) * m_amplitude)), 0, 199);
-            m_canvas.put_pixel(x, y_sum, 255);
-            if (y_sum > 0) m_canvas.put_pixel(x, y_sum - 1, 230);
-            if (y_sum < 199) m_canvas.put_pixel(x, y_sum + 1, 230);
+            m_canvas.draw_point(x, y_sum, 255);
+            if (y_sum > 0) m_canvas.draw_point(x, y_sum - 1, 230);
+            if (y_sum < 199) m_canvas.draw_point(x, y_sum + 1, 230);
         }
     }
 
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 30,
+    .name = "Compound Sine Wavy Ribbon",
+    .original_file = "WAVY.PAS (Bas van Gaalen, 1995)",
+    .author = "Bas van Gaalen",
+    .math_formula = "y(x) = 50·sin(x+φ₁) + 25·cos(2x+φ₂) + 25·sin(2x+φ₃) + 99",
+    .description = "Multi-harmonic sine wave interference synthesis, 3D undulating silk ribbons, and Fourier "
+                   "decomposition.",
+    .controls_hint = "Space: Ribbon Mode | Up/Down: Amplitude | Left/Right: Speed | C: Palette | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<wavy_ribbon_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

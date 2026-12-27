@@ -1,7 +1,7 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../vga_canvas.hh"
+#include "../screen.hh"
 
 #include <vector>
 #include <euler/vector/vector.hh>
@@ -24,36 +24,15 @@ class rotozoom_effect final : public effect_base {
 public:
     rotozoom_effect();
 
-    void on_enter() override;
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
 
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "Texture Rotozoomer";
-    }
-    [[nodiscard]] std::string_view original_file() const noexcept override {
-        return "rotozoom.cpp (retro-demoeffects & oldskewlish)";
-    }
-    [[nodiscard]] std::string_view author() const noexcept override {
-        return "Johan Gardhage & Pierre-Jean Turpeau";
-    }
-    [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "[u, v]ᵀ = (1/z)·R(θ)·[x - x_c, y - y_c]ᵀ + [u₀, v₀]ᵀ";
-    }
-    [[nodiscard]] std::string_view description() const noexcept override {
-        return "Infinite plane affine texture rotozoomer with constant-differential scanline stepping and procedural textures.";
-    }
-    [[nodiscard]] std::string_view controls_hint() const noexcept override {
-        return "Left/Right: Spin | Up/Down: Zoom | Space: Texture | C: Theme | R: Reset";
-    }
-
-    [[nodiscard]] const vga_canvas& canvas() const noexcept { return m_canvas; }
-
 private:
+    void reset();
     void init_palette();
     void generate_texture(int pattern_idx);
 
-    vga_canvas m_canvas;
+    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     std::vector<uint8_t> m_texture;
 

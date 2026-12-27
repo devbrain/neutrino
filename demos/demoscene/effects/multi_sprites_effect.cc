@@ -1,5 +1,7 @@
 #include "multi_sprites_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -24,12 +26,12 @@ constexpr std::array<uint8_t, 64> k_bob_template = {{
 } // namespace
 
 multi_sprites_effect::multi_sprites_effect()
-    : m_background(vga_canvas::pixel_count, 0)
+    : m_background(screen_pixel_count, 0)
 {
     init_tables();
     init_bobs();
     init_background();
-    on_enter();
+    reset();
 }
 
 void multi_sprites_effect::init_tables() {
@@ -53,7 +55,7 @@ void multi_sprites_effect::init_bobs() {
 
 void multi_sprites_effect::init_palette() {
     // 0 = Void black
-    m_canvas.set_rgb_6bit(0, 0, 0, 0);
+    m_canvas.set_palette_color(0, neutrino::from_vga6(0, 0, 0));
 
     struct rgb6 { uint8_t r, g, b; };
     std::array<rgb6, 256> pal6{};
@@ -106,11 +108,11 @@ void multi_sprites_effect::init_palette() {
 
     // Set DAC registers
     for (int i = 0; i < 256; ++i) {
-        m_canvas.set_rgb_6bit(static_cast<uint8_t>(i), pal6[i].r, pal6[i].g, pal6[i].b);
+        m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::from_vga6(pal6[i].r, pal6[i].g, pal6[i].b));
     }
 
     // Highlight text color (255)
-    m_canvas.set_rgb_6bit(255, 63, 63, 63);
+    m_canvas.set_palette_color(255, neutrino::from_vga6(63, 63, 63));
 }
 
 void multi_sprites_effect::init_background() {
@@ -151,7 +153,7 @@ void multi_sprites_effect::init_background() {
     }
 }
 
-void multi_sprites_effect::on_enter() {
+void multi_sprites_effect::reset() {
     init_palette();
     init_background();
 
@@ -187,7 +189,7 @@ void multi_sprites_effect::update(neutrino::sim_duration dt, const neutrino::inp
     }
 
     if (in.pressed(neutrino::key::r)) {
-        on_enter();
+        reset();
     }
 
     if (in.pressed(neutrino::key::equals) || in.pressed(neutrino::key::kp_plus)) {
@@ -221,43 +223,61 @@ void multi_sprites_effect::update(neutrino::sim_duration dt, const neutrino::inp
 }
 
 void multi_sprites_effect::render(const neutrino::rect& viewport) {
-    uint8_t* raw = m_canvas.raw_pixels();
+    WITH_PIXELS(m_canvas, pixels) {
+        // 1. Copy backdrop onto canvas
+        for (int y = 0; y < screen_height; ++y) {
+            const uint8_t* src = m_background.data() + static_cast<size_t>(y) * screen_width;
+            std::memcpy(pixels.row(y).data(), src, screen_width);
+        }
 
-    // 1. Copy backdrop onto canvas
-    std::memcpy(raw, m_background.data(), vga_canvas::pixel_count);
+        // 2. Draw the active transparent sprites (100 by default) with bitwise OR
+        for (size_t i = 0; i < m_active_sprites; ++i) {
+            const auto& s = m_sprites[i];
+            const int sx = s.x;
+            const int sy = s.y;
+            const auto& bob = m_bobs[s.bob_type];
 
-    // 2. Draw the active transparent sprites (100 by default) with bitwise OR
-    for (size_t i = 0; i < m_active_sprites; ++i) {
-        const auto& s = m_sprites[i];
-        const int sx = s.x;
-        const int sy = s.y;
-        const auto& bob = m_bobs[s.bob_type];
+            // Bounds clipping
+            if (sx <= -8 || sx >= 320 || sy <= -8 || sy >= 200) continue;
 
-        // Bounds clipping
-        if (sx <= -8 || sx >= 320 || sy <= -8 || sy >= 200) continue;
+            const int x_start = std::max(0, -sx);
+            const int x_end   = std::min(8, 320 - sx);
+            const int y_start = std::max(0, -sy);
+            const int y_end   = std::min(8, 200 - sy);
 
-        const int x_start = std::max(0, -sx);
-        const int x_end   = std::min(8, 320 - sx);
-        const int y_start = std::max(0, -sy);
-        const int y_end   = std::min(8, 200 - sy);
+            for (int py = y_start; py < y_end; ++py) {
+                const int dst_y = sy + py;
+                uint8_t* dst_row = pixels.row(dst_y).data();
+                const uint8_t* src_row = bob.data() + py * 8;
 
-        for (int py = y_start; py < y_end; ++py) {
-            const int dst_y = sy + py;
-            uint8_t* dst_row = raw + dst_y * 320;
-            const uint8_t* src_row = bob.data() + py * 8;
-
-            for (int px = x_start; px < x_end; ++px) {
-                const uint8_t pixel = src_row[px];
-                if (pixel > 0) {
-                    // Bitwise additive transparent combination:
-                    // Pixels OR together across channels (8 | 16 | 32 | 128)
-                    dst_row[sx + px] |= pixel;
+                for (int px = x_start; px < x_end; ++px) {
+                    const uint8_t pixel = src_row[px];
+                    if (pixel > 0) {
+                        // Bitwise additive transparent combination:
+                        // Pixels OR together across channels (8 | 16 | 32 | 128)
+                        dst_row[sx + px] |= pixel;
+                    }
                 }
             }
         }
     }
 
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 31,
+    .name = "100 Additive Transparent Sprites",
+    .original_file = "SPRITES2.PAS (Bas van Gaalen, 1995)",
+    .author = "Bas van Gaalen & David Dahl",
+    .math_formula = "P = P_bg | S_rgb; R|G=Yellow, R|B=Magenta, G|B=Cyan, R|G|B=White",
+    .description = "100 bouncing translucent RGB sprites using bitwise additive palette combining over textured "
+                   "backdrop.",
+    .controls_hint = "Space: Swarm Formation | +/-: Sprite Count | B: Backdrop Mode | C: Palette | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<multi_sprites_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

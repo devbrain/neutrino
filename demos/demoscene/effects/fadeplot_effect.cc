@@ -1,16 +1,18 @@
 #include "fadeplot_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 
 namespace demoscene {
 
 fadeplot_effect::fadeplot_effect() {
-    on_enter();
+    reset();
 }
 
 void fadeplot_effect::init_palette() {
-    m_canvas.set_rgb(0, 4, 6, 12); // CRT screen glass dark background
+    m_canvas.set_palette_color(0, neutrino::color(4, 6, 12)); // CRT screen glass dark background
 
     switch (m_phosphor_theme) {
     case 0: {
@@ -30,7 +32,7 @@ void fadeplot_effect::init_palette() {
                 g = 255;
                 b = static_cast<uint8_t>(30 + u * 225);
             }
-            m_canvas.set_rgb(static_cast<uint8_t>(i), r, g, b);
+            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -51,7 +53,7 @@ void fadeplot_effect::init_palette() {
                 g = static_cast<uint8_t>(160 + u * 95);
                 b = static_cast<uint8_t>(15 + u * 240);
             }
-            m_canvas.set_rgb(static_cast<uint8_t>(i), r, g, b);
+            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -72,7 +74,7 @@ void fadeplot_effect::init_palette() {
                 g = static_cast<uint8_t>(220 + u * 35);
                 b = 255;
             }
-            m_canvas.set_rgb(static_cast<uint8_t>(i), r, g, b);
+            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -81,7 +83,7 @@ void fadeplot_effect::init_palette() {
     }
 }
 
-void fadeplot_effect::on_enter() {
+void fadeplot_effect::reset() {
     init_palette();
     m_canvas.clear(0);
     m_orientation = euler::quaternion<float>::identity();
@@ -180,12 +182,15 @@ void fadeplot_effect::render(const neutrino::rect& viewport) {
     constexpr float camera_z = 200.0f;
 
     // 1. Simulate CRT phosphor decay across existing pixels
-    uint8_t* raw = m_canvas.raw_pixels();
     const uint8_t decay = static_cast<uint8_t>(m_decay_rate);
 
-    for (int i = 0; i < vga_canvas::pixel_count; ++i) {
-        if (raw[i] > 0) {
-            raw[i] = (raw[i] > decay) ? (raw[i] - decay) : 0;
+    WITH_PIXELS(m_canvas, px) {
+        for (int y = 0; y < px.height(); ++y) {
+            for (uint8_t& p : px.row(y)) {
+                if (p > 0) {
+                    p = (p > decay) ? (p - decay) : 0;
+                }
+            }
         }
     }
 
@@ -209,14 +214,28 @@ void fadeplot_effect::render(const neutrino::rect& viewport) {
         const int sy = 100 + static_cast<int>(rot_pos.y() * inv_z);
 
         // Plot glowing core and soft halo
-        m_canvas.put_pixel(sx, sy, 255); // Blinding specular tip
-        m_canvas.put_pixel(sx + 1, sy, 230);
-        m_canvas.put_pixel(sx - 1, sy, 230);
-        m_canvas.put_pixel(sx, sy + 1, 230);
-        m_canvas.put_pixel(sx, sy - 1, 230);
+        m_canvas.draw_point(sx, sy, 255); // Blinding specular tip
+        m_canvas.draw_point(sx + 1, sy, 230);
+        m_canvas.draw_point(sx - 1, sy, 230);
+        m_canvas.draw_point(sx, sy + 1, 230);
+        m_canvas.draw_point(sx, sy - 1, 230);
     }
 
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 14,
+    .name = "Phosphor Lissajous Trails",
+    .original_file = "FADEPLOT.PAS (1994)",
+    .author = "Bas van Gaalen",
+    .math_formula = "x(t)=Ax·sin(ωx·t+φ); y(t)=Ay·sin(ωy·t); z(t)=Az·cos(ωz·t); P(t) ← P(t) - decay",
+    .description = "3D Lissajous curves and topological knots with decaying CRT phosphor persistence trails.",
+    .controls_hint = "Arrows: Rotate | W/S: Zoom | Space: Knot Curve | C: Phosphor CRT | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<fadeplot_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

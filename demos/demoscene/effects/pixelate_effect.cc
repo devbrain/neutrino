@@ -1,4 +1,6 @@
 #include "pixelate_effect.hh"
+
+#include "../effects.hh"
 #include <neutrino/video/text/draw_text.hh>
 
 #include <cmath>
@@ -8,37 +10,30 @@
 
 namespace demoscene {
 
-namespace {
-
-inline uint8_t clamp_u8(int v) noexcept {
-    return static_cast<uint8_t>(std::clamp(v, 0, 255));
-}
-
-} // namespace
-
 pixelate_effect::pixelate_effect()
     : m_title(neutrino::text_mask("NEUTRINO", m_font)) {
     init_palette();
+    reset();
 }
 
 void pixelate_effect::init_palette() {
     // 0..15: Standard VGA system colors & dark backgrounds
-    m_canvas.set_rgb(0, 0, 0, 0);          // Black
-    m_canvas.set_rgb(1, 0, 0, 168);        // Blue
-    m_canvas.set_rgb(2, 0, 168, 0);        // Green
-    m_canvas.set_rgb(3, 0, 168, 168);      // Cyan
-    m_canvas.set_rgb(4, 168, 0, 0);        // Red
-    m_canvas.set_rgb(5, 168, 0, 168);      // Magenta
-    m_canvas.set_rgb(6, 168, 84, 0);       // Brown
-    m_canvas.set_rgb(7, 168, 168, 168);    // Light Gray
-    m_canvas.set_rgb(8, 84, 84, 84);       // Dark Gray
-    m_canvas.set_rgb(9, 84, 84, 252);      // Bright Blue
-    m_canvas.set_rgb(10, 84, 252, 84);     // Bright Green
-    m_canvas.set_rgb(11, 84, 252, 252);    // Bright Cyan
-    m_canvas.set_rgb(12, 252, 84, 84);     // Bright Red
-    m_canvas.set_rgb(13, 252, 84, 252);    // Bright Magenta
-    m_canvas.set_rgb(14, 252, 252, 84);    // Yellow
-    m_canvas.set_rgb(15, 252, 252, 252);   // White
+    m_canvas.set_palette_color(0, neutrino::color(0, 0, 0));          // Black
+    m_canvas.set_palette_color(1, neutrino::color(0, 0, 168));        // Blue
+    m_canvas.set_palette_color(2, neutrino::color(0, 168, 0));        // Green
+    m_canvas.set_palette_color(3, neutrino::color(0, 168, 168));      // Cyan
+    m_canvas.set_palette_color(4, neutrino::color(168, 0, 0));        // Red
+    m_canvas.set_palette_color(5, neutrino::color(168, 0, 168));      // Magenta
+    m_canvas.set_palette_color(6, neutrino::color(168, 84, 0));       // Brown
+    m_canvas.set_palette_color(7, neutrino::color(168, 168, 168));    // Light Gray
+    m_canvas.set_palette_color(8, neutrino::color(84, 84, 84));       // Dark Gray
+    m_canvas.set_palette_color(9, neutrino::color(84, 84, 252));      // Bright Blue
+    m_canvas.set_palette_color(10, neutrino::color(84, 252, 84));     // Bright Green
+    m_canvas.set_palette_color(11, neutrino::color(84, 252, 252));    // Bright Cyan
+    m_canvas.set_palette_color(12, neutrino::color(252, 84, 84));     // Bright Red
+    m_canvas.set_palette_color(13, neutrino::color(252, 84, 252));    // Bright Magenta
+    m_canvas.set_palette_color(14, neutrino::color(252, 252, 84));    // Yellow
+    m_canvas.set_palette_color(15, neutrino::color(252, 252, 252));   // White
 
     // 16..79: Copper / Fiery Red-Orange-Gold Ramp (64 colors)
     for (int i = 0; i < 64; ++i) {
@@ -60,7 +55,7 @@ void pixelate_effect::init_palette() {
             g = static_cast<uint8_t>(210.0f + k * 45.0f);
             b = static_cast<uint8_t>(40.0f + k * 215.0f);
         }
-        m_canvas.set_rgb(static_cast<uint8_t>(16 + i), r, g, b);
+        m_canvas.set_palette_color(static_cast<uint8_t>(16 + i), neutrino::color(r, g, b));
     }
 
     // 80..143: Electric Blue-Cyan-White Cosmic Ramp (64 colors)
@@ -78,7 +73,7 @@ void pixelate_effect::init_palette() {
             g = static_cast<uint8_t>(180.0f + k * 75.0f);
             b = 255;
         }
-        m_canvas.set_rgb(static_cast<uint8_t>(80 + i), r, g, b);
+        m_canvas.set_palette_color(static_cast<uint8_t>(80 + i), neutrino::color(r, g, b));
     }
 
     // 144..207: Emerald Neon Ramp (64 colors)
@@ -87,18 +82,18 @@ void pixelate_effect::init_palette() {
         const uint8_t r = static_cast<uint8_t>(t * t * 160.0f);
         const uint8_t g = static_cast<uint8_t>(t * 255.0f);
         const uint8_t b = static_cast<uint8_t>(t * 200.0f);
-        m_canvas.set_rgb(static_cast<uint8_t>(144 + i), r, g, b);
+        m_canvas.set_palette_color(static_cast<uint8_t>(144 + i), neutrino::color(r, g, b));
     }
 
     // 208..255: Metallic Chrome / Grayscale Ramp (48 colors)
     for (int i = 0; i < 48; ++i) {
         const float t = static_cast<float>(i) / 47.0f;
         const uint8_t val = static_cast<uint8_t>(t * 255.0f);
-        m_canvas.set_rgb(static_cast<uint8_t>(208 + i), val, val, val);
+        m_canvas.set_palette_color(static_cast<uint8_t>(208 + i), neutrino::color(val, val, val));
     }
 }
 
-void pixelate_effect::on_enter() {
+void pixelate_effect::reset() {
     m_time = 0.0f;
     m_transition_timer = 0.0f;
     m_transitioning = false;
@@ -212,8 +207,8 @@ void pixelate_effect::update(neutrino::sim_duration dt, const neutrino::input_sn
 }
 
 void pixelate_effect::render_scene(int scene_id, float time, uint8_t* dst) {
-    const int w = vga_canvas::width;
-    const int h = vga_canvas::height;
+    constexpr int w = screen_width;
+    constexpr int h = screen_height;
 
     switch (scene_id) {
     // ------------------------------------------------------------------------
@@ -257,7 +252,7 @@ void pixelate_effect::render_scene(int scene_id, float time, uint8_t* dst) {
         constexpr int scale = 3;
         const int title_px = (w - m_title.width() * scale) / 2;
         constexpr int title_py = 88;
-        auto put_block = [dst, w, h](int bx, int by, uint8_t color) {
+        auto put_block = [dst](int bx, int by, uint8_t color) {
             for (int sy = 0; sy < scale; ++sy) {
                 for (int sx = 0; sx < scale; ++sx) {
                     const int px = bx + sx;
@@ -423,13 +418,17 @@ void pixelate_effect::render_scene(int scene_id, float time, uint8_t* dst) {
     }
 }
 
-void pixelate_effect::apply_pixelation(const uint8_t* src, uint8_t* dst, float block_size_x, float block_size_y) {
-    constexpr int w = vga_canvas::width;
-    constexpr int h = vga_canvas::height;
+void pixelate_effect::apply_pixelation(const uint8_t* src,
+                                       const neutrino::canvas_lock<neutrino::image_kind::indexed>& dst,
+                                       float block_size_x, float block_size_y) {
+    constexpr int w = screen_width;
+    constexpr int h = screen_height;
 
-    // Fast-path: 1:1 crisp source copy
+    // Fast-path: 1:1 crisp source copy, row by row
     if (block_size_x <= 1.05f && block_size_y <= 1.05f) {
-        std::memcpy(dst, src, vga_canvas::pixel_count);
+        for (int y = 0; y < h; ++y) {
+            std::memcpy(dst.row(y).data(), src + static_cast<size_t>(y) * w, w);
+        }
         return;
     }
 
@@ -475,7 +474,7 @@ void pixelate_effect::apply_pixelation(const uint8_t* src, uint8_t* dst, float b
 
             // Fill macroblock
             for (int py = y0; py < y1; ++py) {
-                std::memset(dst + (py * w + x0), col, static_cast<size_t>(x1 - x0));
+                std::memset(dst.row(py).data() + x0, col, static_cast<size_t>(x1 - x0));
             }
         }
     }
@@ -486,7 +485,9 @@ void pixelate_effect::render(const neutrino::rect& viewport) {
     render_scene(m_current_scene, m_time, m_scene_buffer.data());
 
     // 2. Apply mosaic macroblock decimation to the VGA canvas
-    apply_pixelation(m_scene_buffer.data(), m_canvas.raw_pixels(), m_block_size, m_block_size_y);
+    WITH_PIXELS(m_canvas, px) {
+        apply_pixelation(m_scene_buffer.data(), px, m_block_size, m_block_size_y);
+    }
 
     // 3. Render HUD overlay on canvas
     auto put_text = [this](std::string_view txt, int px, int py, uint8_t color) {
@@ -494,7 +495,7 @@ void pixelate_effect::render(const neutrino::rect& viewport) {
         for (int y = 0; y < text.height(); ++y) {
             for (int x = 0; x < text.width(); ++x) {
                 if (text.get(x, y)) {
-                    m_canvas.put_pixel(px + x, py + y, color);
+                    m_canvas.draw_point(px + x, py + y, color);
                 }
             }
         }
@@ -516,7 +517,22 @@ void pixelate_effect::render(const neutrino::rect& viewport) {
     put_text(buf, 4, 188, 15);
 
     // Present VGA Canvas to viewport
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 39,
+    .name = "Mosaic Pixelation & Decimation",
+    .original_file = "PIXELATE.PAS (Bas van Gaalen, 1994)",
+    .author = "Bas van Gaalen & Pierre-Jean Turpeau",
+    .math_formula = "c = scene[(j·z)·W + i·z]; block[y, x] = c (z = 1..64)",
+    .description = "Macroblock mosaic decimation dissolving between 4 procedural demoscene scenes with authentic 1994 "
+                   "VGA sampling.",
+    .controls_hint = "Space: Trigger Transition | M: Mode | S: Sample Method | Left/Right: Scene | Up/Down: Block Size",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<pixelate_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

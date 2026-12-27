@@ -1,5 +1,7 @@
 #include "copper_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 
@@ -20,11 +22,11 @@ copper_effect::copper_effect() {
         {0.8f, 50.0f, 1.5f,  24, neutrino::color{180,  80, 255, 255}}, // Violet
     };
 
-    on_enter();
+    reset();
 }
 
 void copper_effect::init_palette() {
-    m_canvas.set_rgb(0, 5, 5, 15); // Deep twilight background
+    m_canvas.set_palette_color(0, neutrino::color(5, 5, 15)); // Deep twilight background
 
     switch (m_palette_theme) {
     case 0: {
@@ -34,24 +36,24 @@ void copper_effect::init_palette() {
         // 181..255: Golden shine to blinding white specular highlight
         for (int i = 1; i <= 60; ++i) {
             const float t = static_cast<float>(i) / 60.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(30 + t * 90),
-                static_cast<uint8_t>(10 + t * 30),
-                static_cast<uint8_t>(5  + t * 15));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(static_cast<uint8_t>(30 + t * 90),
+                                                       static_cast<uint8_t>(10 + t * 30),
+                                                       static_cast<uint8_t>(5  + t * 15)));
         }
         for (int i = 61; i <= 180; ++i) {
             const float t = static_cast<float>(i - 61) / 119.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(120 + t * 135),
-                static_cast<uint8_t>(40  + t * 140),
-                static_cast<uint8_t>(20  + t * 40));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(static_cast<uint8_t>(120 + t * 135),
+                                                       static_cast<uint8_t>(40  + t * 140),
+                                                       static_cast<uint8_t>(20  + t * 40)));
         }
         for (int i = 181; i <= 255; ++i) {
             const float t = static_cast<float>(i - 181) / 74.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                255,
-                static_cast<uint8_t>(180 + t * 75),
-                static_cast<uint8_t>(60  + t * 195));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(255,
+                                                       static_cast<uint8_t>(180 + t * 75),
+                                                       static_cast<uint8_t>(60  + t * 195)));
         }
         break;
     }
@@ -62,24 +64,24 @@ void copper_effect::init_palette() {
         // 171..255: Royal Purple to Blinding White
         for (int i = 1; i <= 85; ++i) {
             const float t = static_cast<float>(i) / 85.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(t * 40),
-                static_cast<uint8_t>(60 + t * 190),
-                static_cast<uint8_t>(120 + t * 135));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(static_cast<uint8_t>(t * 40),
+                                                       static_cast<uint8_t>(60 + t * 190),
+                                                       static_cast<uint8_t>(120 + t * 135)));
         }
         for (int i = 86; i <= 170; ++i) {
             const float t = static_cast<float>(i - 86) / 84.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(180 + t * 75),
-                static_cast<uint8_t>(t * 40),
-                static_cast<uint8_t>(140 + t * 100));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(static_cast<uint8_t>(180 + t * 75),
+                                                       static_cast<uint8_t>(t * 40),
+                                                       static_cast<uint8_t>(140 + t * 100)));
         }
         for (int i = 171; i <= 255; ++i) {
             const float t = static_cast<float>(i - 171) / 84.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(120 + t * 135),
-                static_cast<uint8_t>(80 + t * 175),
-                255);
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(static_cast<uint8_t>(120 + t * 135),
+                                                       static_cast<uint8_t>(80 + t * 175),
+                                                       255));
         }
         break;
     }
@@ -97,10 +99,10 @@ void copper_effect::init_palette() {
             else if (hue < 5.0f) { r = x; b = c; }
             else                 { r = c; b = x; }
 
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(r * 255.0f),
-                static_cast<uint8_t>(g * 255.0f),
-                static_cast<uint8_t>(b * 255.0f));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(static_cast<uint8_t>(r * 255.0f),
+                                                       static_cast<uint8_t>(g * 255.0f),
+                                                       static_cast<uint8_t>(b * 255.0f)));
         }
         break;
     }
@@ -109,7 +111,7 @@ void copper_effect::init_palette() {
     }
 }
 
-void copper_effect::on_enter() {
+void copper_effect::reset() {
     init_palette();
     m_time = 0.0f;
     m_speed = 1.0f;
@@ -183,62 +185,81 @@ void copper_effect::render(const neutrino::rect& viewport) {
         }
     }
 
-    // 2. Render Copper Bars (above the horizon) with 3D horizontal cylindrical bulge
-    for (int y = 0; y < horizon_y; ++y) {
-        const float intensity = scanline_intensity[static_cast<size_t>(y)];
-        if (intensity <= 0.001f) continue;
+    WITH_PIXELS(m_canvas, px) {
+        // 2. Render Copper Bars (above the horizon) with 3D horizontal cylindrical bulge
+        for (int y = 0; y < horizon_y; ++y) {
+            const float intensity = scanline_intensity[static_cast<size_t>(y)];
+            if (intensity <= 0.001f) continue;
+            const auto row = px.row(y);
 
-        for (int x = 0; x < vga_canvas::width; ++x) {
-            // Horizontal curvature shading (darker at screen edges, brighter in center)
-            const float nx = static_cast<float>(x - 160) / 160.0f;
-            const float horiz_shade = 1.0f - 0.35f * (nx * nx);
-            const float total = intensity * horiz_shade;
+            for (int x = 0; x < screen_width; ++x) {
+                // Horizontal curvature shading (darker at screen edges, brighter in center)
+                const float nx = static_cast<float>(x - 160) / 160.0f;
+                const float horiz_shade = 1.0f - 0.35f * (nx * nx);
+                const float total = intensity * horiz_shade;
 
-            const uint8_t color_idx = static_cast<uint8_t>(
-                std::clamp(total * 254.0f + 1.0f, 1.0f, 255.0f)
-            );
-            m_canvas.put_pixel_fast(x, y, color_idx);
+                const uint8_t color_idx = static_cast<uint8_t>(
+                    std::clamp(total * 254.0f + 1.0f, 1.0f, 255.0f)
+                );
+                row[static_cast<size_t>(x)] = color_idx;
+            }
+        }
+
+        // 3. Render Perspective Reflective Mirror Floor (below the horizon)
+        if (m_mirror_floor) {
+            for (int y = horizon_y; y < screen_height; ++y) {
+                // Mirror source Y with perspective compression
+                const float depth = static_cast<float>(y - horizon_y + 1);
+                const int src_y = horizon_y - static_cast<int>(depth * 0.95f);
+
+                float reflect_intensity = 0.0f;
+                if (src_y >= 0 && src_y < horizon_y) {
+                    // Dim reflection with distance from the horizon
+                    const float floor_height = static_cast<float>(screen_height - horizon_y);
+                    const float damping = std::max(0.0f, 0.55f - (depth / floor_height) * 0.35f);
+                    reflect_intensity = scanline_intensity[static_cast<size_t>(src_y)] * damping;
+                }
+
+                // Retro perspective grid lines on the floor
+                const bool is_grid_h = ((y - horizon_y) % 8 == 0);
+                const auto row = px.row(y);
+
+                for (int x = 0; x < screen_width; ++x) {
+                    const float nx = static_cast<float>(x - 160);
+                    const float perspective_x = nx / (depth * 0.08f + 0.5f);
+                    const bool is_grid_v = (std::abs(std::fmod(perspective_x, 30.0f)) < 1.0f);
+
+                    float final_intensity = reflect_intensity;
+                    if (is_grid_h || is_grid_v) {
+                        final_intensity = std::min(1.0f, final_intensity + 0.15f);
+                    }
+
+                    if (final_intensity > 0.005f) {
+                        const uint8_t color_idx = static_cast<uint8_t>(
+                            std::clamp(final_intensity * 254.0f + 1.0f, 1.0f, 255.0f)
+                        );
+                        row[static_cast<size_t>(x)] = color_idx;
+                    }
+                }
+            }
         }
     }
 
-    // 3. Render Perspective Reflective Mirror Floor (below the horizon)
-    if (m_mirror_floor) {
-        for (int y = horizon_y; y < vga_canvas::height; ++y) {
-            // Mirror source Y with perspective compression
-            const float depth = static_cast<float>(y - horizon_y + 1);
-            const int src_y = horizon_y - static_cast<int>(depth * 0.95f);
-
-            float reflect_intensity = 0.0f;
-            if (src_y >= 0 && src_y < horizon_y) {
-                // Dim reflection with distance from the horizon
-                const float damping = std::max(0.0f, 0.55f - (depth / static_cast<float>(vga_canvas::height - horizon_y)) * 0.35f);
-                reflect_intensity = scanline_intensity[static_cast<size_t>(src_y)] * damping;
-            }
-
-            // Retro perspective grid lines on the floor
-            const bool is_grid_h = ((y - horizon_y) % 8 == 0);
-
-            for (int x = 0; x < vga_canvas::width; ++x) {
-                const float nx = static_cast<float>(x - 160);
-                const float perspective_x = nx / (depth * 0.08f + 0.5f);
-                const bool is_grid_v = (std::abs(std::fmod(perspective_x, 30.0f)) < 1.0f);
-
-                float final_intensity = reflect_intensity;
-                if (is_grid_h || is_grid_v) {
-                    final_intensity = std::min(1.0f, final_intensity + 0.15f);
-                }
-
-                if (final_intensity > 0.005f) {
-                    const uint8_t color_idx = static_cast<uint8_t>(
-                        std::clamp(final_intensity * 254.0f + 1.0f, 1.0f, 255.0f)
-                    );
-                    m_canvas.put_pixel_fast(x, y, color_idx);
-                }
-            }
-        }
-    }
-
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 9,
+    .name = "Rainbow Copper Bars",
+    .original_file = "COPPER5.PAS (1994)",
+    .author = "Bas van Gaalen",
+    .math_formula = "y_i(t) = mid_y + A_i · sin(ω_i t + φ_i); RGB(y) = Σ bar_i(y)",
+    .description = "Floating metallic copper bars with additive sinusoidal interference and perspective reflection.",
+    .controls_hint = "Up/Down: Bar count | Left/Right: Speed | Space: Palette | M: Floor Mirror",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<copper_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

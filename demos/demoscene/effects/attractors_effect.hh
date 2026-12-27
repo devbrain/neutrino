@@ -1,7 +1,7 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../vga_canvas.hh"
+#include "../screen.hh"
 
 #include <vector>
 #include <euler/vector/vector.hh>
@@ -25,33 +25,20 @@ class attractors_effect final : public effect_base {
 public:
     attractors_effect();
 
-    void on_enter() override;
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
 
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "3D Strange Attractors";
-    }
-    [[nodiscard]] std::string_view original_file() const noexcept override {
-        return "attractors.c (oldskewlish / Turpeau 2020)";
-    }
-    [[nodiscard]] std::string_view author() const noexcept override {
-        return "Pierre-Jean Turpeau & E. Lorenz";
-    }
+    // The formula and description of the attractor shown: Space switches them
     [[nodiscard]] std::string_view math_formula() const noexcept override;
     [[nodiscard]] std::string_view description() const noexcept override;
-    [[nodiscard]] std::string_view controls_hint() const noexcept override {
-        return "Space: Attractor Type | +/-: Density | Arrows: Rotate 3D | W/S: Zoom | A: Phosphor | C: Theme";
-    }
-
-    [[nodiscard]] const vga_canvas& canvas() const noexcept { return m_canvas; }
 
 private:
+    void reset();
     void init_palette();
     void reset_simulation();
     void step_simulation(int steps);
 
-    vga_canvas m_canvas;
+    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     static constexpr size_t max_points = 8192;
     std::vector<euler::vec3<float>> m_points;

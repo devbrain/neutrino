@@ -1,7 +1,7 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../vga_canvas.hh"
+#include "../screen.hh"
 
 #include <array>
 #include <vector>
@@ -26,36 +26,15 @@ class dots_wave_effect final : public effect_base {
 public:
     dots_wave_effect();
 
-    void on_enter() override;
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
 
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "Sine Wave Dot Matrix";
-    }
-    [[nodiscard]] std::string_view original_file() const noexcept override {
-        return "DOTS1.PAS & DOTS2.PAS (1994)";
-    }
-    [[nodiscard]] std::string_view author() const noexcept override {
-        return "Bas van Gaalen";
-    }
-    [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "P_i(t) = q · (x(i,t), y(i,t), z(i,t)) · q⁻¹; x,y,z = Σ A_k · sin(ω_k i ± t)";
-    }
-    [[nodiscard]] std::string_view description() const noexcept override {
-        return "Classic 3D undulating vector dot matrix with multi-harmonic waves and phosphor trails.";
-    }
-    [[nodiscard]] std::string_view controls_hint() const noexcept override {
-        return "Arrows: Rotate | W/S: Zoom | Space: Pattern (Ribbon, Torus, Cube Matrix) | C: Theme | R: Reset";
-    }
-
-    [[nodiscard]] const vga_canvas& canvas() const noexcept { return m_canvas; }
-
 private:
+    void reset();
     void init_palette();
     [[nodiscard]] euler::vec3<float> compute_dot_position(int index, float t) const;
 
-    vga_canvas m_canvas;
+    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     static constexpr int num_dots = 850;
 

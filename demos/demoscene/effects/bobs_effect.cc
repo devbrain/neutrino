@@ -1,20 +1,22 @@
 #include "bobs_effect.hh"
 
+#include "../effects.hh"
+
 #include <cmath>
 #include <algorithm>
 
 namespace demoscene {
 
 bobs_effect::bobs_effect() {
-    on_enter();
+    reset();
 }
 
-void bobs_effect::on_enter() {
+void bobs_effect::reset() {
     m_canvas.clear(0);
 
     // Setup 64-color smooth translucent ramp (indices 0..63)
     // 0 = Void black
-    m_canvas.set_rgb(0, 0, 0, 0);
+    m_canvas.set_palette_color(0, neutrino::color(0, 0, 0));
 
     for (int i = 1; i <= 63; ++i) {
         const float t = static_cast<float>(i) / 63.0f;
@@ -39,26 +41,30 @@ void bobs_effect::on_enter() {
             g = static_cast<uint8_t>(160 + k * 95);
             b = static_cast<uint8_t>(k * 230);
         }
-        m_canvas.set_rgb(static_cast<uint8_t>(i), r, g, b);
+        m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
     }
 }
 
 void bobs_effect::stamp_bob(int center_x, int center_y) {
     // 17x17 circular kernel (radius 8) with soft additive falloff
     constexpr int radius = 8;
-    for (int dy = -radius; dy <= radius; ++dy) {
-        const int py = center_y + dy;
-        if (py < 0 || py >= vga_canvas::height) continue;
+    WITH_PIXELS(m_canvas, pixels) {
+        for (int dy = -radius; dy <= radius; ++dy) {
+            const int py = center_y + dy;
+            if (py < 0 || py >= screen_height) continue;
+            const auto row = pixels.row(py);
 
-        for (int dx = -radius; dx <= radius; ++dx) {
-            const int px = center_x + dx;
-            if (px < 0 || px >= vga_canvas::width) continue;
+            for (int dx = -radius; dx <= radius; ++dx) {
+                const int px = center_x + dx;
+                if (px < 0 || px >= screen_width) continue;
 
-            const int dist_sq = dx * dx + dy * dy;
-            if (dist_sq <= radius * radius) {
-                // Additive stamp value: 2 in center, 1 near boundary
-                const uint8_t delta = (dist_sq < 16) ? 2 : 1;
-                m_canvas.add_pixel(px, py, delta, 63);
+                const int dist_sq = dx * dx + dy * dy;
+                if (dist_sq <= radius * radius) {
+                    // Additive stamp value: 2 in center, 1 near boundary, wrapping at 64
+                    const uint8_t delta = (dist_sq < 16) ? 2 : 1;
+                    uint8_t& v = row[static_cast<size_t>(px)];
+                    v = static_cast<uint8_t>((v + delta) & 63);
+                }
             }
         }
     }
@@ -82,10 +88,13 @@ void bobs_effect::update(neutrino::sim_duration dt, const neutrino::input_snapsh
 
     // Optional decay simulation: gently diminish pixel values
     if (m_decay_enabled) {
-        auto pixels = m_canvas.pixels();
-        for (auto& px : pixels) {
-            if (px > 0 && (rand() % 6 == 0)) {
-                px--;
+        WITH_PIXELS(m_canvas, pixels) {
+            for (int y = 0; y < pixels.height(); ++y) {
+                for (auto& px : pixels.row(y)) {
+                    if (px > 0 && m_rng.between(0, 5) == 0) {
+                        px--;
+                    }
+                }
             }
         }
     }
@@ -112,7 +121,21 @@ void bobs_effect::update(neutrino::sim_duration dt, const neutrino::input_snapsh
 }
 
 void bobs_effect::render(const neutrino::rect& viewport) {
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 4,
+    .name = "Translucent Shaded Bobs",
+    .original_file = "SHADEBOB.PAS (1994)",
+    .author = "Bas van Gaalen",
+    .math_formula = "P(x, y) ← (P(x, y) + Stamp(u, v)) mod 64; Lissajous: (A·cos(ω₁t), B·sin(ω₂t))",
+    .description = "Additive translucent pixel accumulation weaving self-intersecting glowing ribbons.",
+    .controls_hint = "C: Clear Canvas | D: Toggle Decay | Arrows: Adjust Speed | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<bobs_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../vga_canvas.hh"
+#include "../screen.hh"
 
 #include <neutrino/video/text/font.hh>
 
@@ -26,38 +26,17 @@ class multi_sprites_effect final : public effect_base {
 public:
     multi_sprites_effect();
 
-    void on_enter() override;
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
 
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "100 Additive Transparent Sprites";
-    }
-    [[nodiscard]] std::string_view original_file() const noexcept override {
-        return "SPRITES2.PAS (Bas van Gaalen, 1995)";
-    }
-    [[nodiscard]] std::string_view author() const noexcept override {
-        return "Bas van Gaalen & David Dahl";
-    }
-    [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "P = P_bg | S_rgb;  R|G=Yellow, R|B=Magenta, G|B=Cyan, R|G|B=White";
-    }
-    [[nodiscard]] std::string_view description() const noexcept override {
-        return "100 bouncing translucent RGB sprites using bitwise additive palette combining over textured backdrop.";
-    }
-    [[nodiscard]] std::string_view controls_hint() const noexcept override {
-        return "Space: Swarm Formation | +/-: Sprite Count | B: Backdrop Mode | C: Palette | R: Reset";
-    }
-
-    [[nodiscard]] const vga_canvas& canvas() const noexcept { return m_canvas; }
-
 private:
+    void reset();
     void init_palette();
     void init_bobs();
     void init_background();
     void init_tables();
 
-    vga_canvas m_canvas;
+    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
     neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8); // the split screen's text
 
     using bob_template = std::array<uint8_t, 64>;

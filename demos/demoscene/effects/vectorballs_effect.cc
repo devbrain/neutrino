@@ -1,5 +1,7 @@
 #include "vectorballs_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -8,7 +10,7 @@ namespace demoscene {
 
 vectorballs_effect::vectorballs_effect() {
     build_shape(0);
-    on_enter();
+    reset();
 }
 
 void vectorballs_effect::build_shape(int shape_idx) {
@@ -82,7 +84,7 @@ void vectorballs_effect::build_shape(int shape_idx) {
 }
 
 void vectorballs_effect::init_palette() {
-    m_canvas.set_rgb(0, 6, 8, 16); // Deep space background
+    m_canvas.set_palette_color(0, neutrino::color(6, 8, 16)); // Deep space background
 
     switch (m_color_theme) {
     case 0: {
@@ -102,7 +104,7 @@ void vectorballs_effect::init_palette() {
                 g = static_cast<uint8_t>(205 + u * 50);
                 b = 255;
             }
-            m_canvas.set_rgb(static_cast<uint8_t>(i), r, g, b);
+            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -123,7 +125,7 @@ void vectorballs_effect::init_palette() {
                 g = static_cast<uint8_t>(40 + u * 215);
                 b = static_cast<uint8_t>(210 + u * 45);
             }
-            m_canvas.set_rgb(static_cast<uint8_t>(i), r, g, b);
+            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -144,7 +146,7 @@ void vectorballs_effect::init_palette() {
                 g = 255;
                 b = static_cast<uint8_t>(80 + u * 175);
             }
-            m_canvas.set_rgb(static_cast<uint8_t>(i), r, g, b);
+            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -153,7 +155,7 @@ void vectorballs_effect::init_palette() {
     }
 }
 
-void vectorballs_effect::on_enter() {
+void vectorballs_effect::reset() {
     init_palette();
     m_canvas.clear(0);
     m_orientation = euler::quaternion<float>::identity();
@@ -211,7 +213,8 @@ void vectorballs_effect::update(neutrino::sim_duration dt, const neutrino::input
     }
 }
 
-void vectorballs_effect::draw_shaded_ball(int cx, int cy, float radius, uint8_t base_col) {
+void vectorballs_effect::draw_shaded_ball(int cx, int cy, float radius, uint8_t base_col,
+                                          const neutrino::canvas_lock<neutrino::image_kind::indexed>& pixels) {
     const int ir = static_cast<int>(radius);
     if (ir <= 0) return;
 
@@ -223,14 +226,15 @@ void vectorballs_effect::draw_shaded_ball(int cx, int cy, float radius, uint8_t 
 
     for (int dy = -ir; dy <= ir; ++dy) {
         const int py = cy + dy;
-        if (py < 0 || py >= vga_canvas::height) continue;
+        if (py < 0 || py >= screen_height) continue;
 
+        const auto row = pixels.row(py);
         const float ny = static_cast<float>(dy) * inv_r;
         const float ny2 = ny * ny;
 
         for (int dx = -ir; dx <= ir; ++dx) {
             const int px = cx + dx;
-            if (px < 0 || px >= vga_canvas::width) continue;
+            if (px < 0 || px >= screen_width) continue;
 
             const float nx = static_cast<float>(dx) * inv_r;
             const float r2 = nx * nx + ny2;
@@ -252,7 +256,7 @@ void vectorballs_effect::draw_shaded_ball(int cx, int cy, float radius, uint8_t 
                 const float intensity = std::clamp(0.20f + 0.60f * diffuse + 0.45f * specular, 0.0f, 1.0f);
                 const uint8_t color = static_cast<uint8_t>(base_col + static_cast<int>(intensity * 230.0f));
 
-                m_canvas.put_pixel_fast(px, py, color);
+                row[static_cast<size_t>(px)] = color;
             }
         }
     }
@@ -293,11 +297,28 @@ void vectorballs_effect::render(const neutrino::rect& viewport) {
     });
 
     // 3. Rasterize shaded 3D spheres
-    for (const auto& pb : proj_balls) {
-        draw_shaded_ball(pb.sx, pb.sy, pb.screen_radius, 20);
+    WITH_PIXELS(m_canvas, pixels) {
+        for (const auto& pb : proj_balls) {
+            draw_shaded_ball(pb.sx, pb.sy, pb.screen_radius, 20, pixels);
+        }
     }
 
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 21,
+    .name = "3D Vectorballs",
+    .original_file = "BOPS.PAS (1994)",
+    .author = "Bas van Gaalen",
+    .math_formula = "P'_i = q · P_i · q⁻¹; x_s = x·D/z, r_s = R·D/z",
+    .description = "Classic 3D vectorballs rotating with quaternions, depth sorting, dynamic radius scaling, and "
+                   "specular highlights.",
+    .controls_hint = "Space: Shape (Cube, Double Helix, Torus) | C: Theme | Arrows: Rotate | W/S: Zoom | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<vectorballs_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

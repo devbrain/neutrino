@@ -1,5 +1,7 @@
 #include "moire_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -26,10 +28,10 @@ const auto& get_sine_lut() {
 } // namespace
 
 moire_effect::moire_effect() {
-    on_enter();
+    reset();
 }
 
-void moire_effect::on_enter() {
+void moire_effect::reset() {
     m_canvas.clear(0);
     init_palette();
     m_frequency = 1.0f;
@@ -38,16 +40,17 @@ void moire_effect::on_enter() {
 }
 
 void moire_effect::init_palette() {
-    m_canvas.set_rgb_6bit(0, 0, 0, 0);
+    m_canvas.set_palette_color(0, neutrino::from_vga6(0, 0, 0));
 
     switch (m_theme) {
     case 0: { // Monochrome High-Contrast Opal / Silver
-        m_canvas.set_rgb(0, 5, 8, 15);
-        m_canvas.set_rgb(1, 240, 245, 255);
+        m_canvas.set_palette_color(0, neutrino::color(5, 8, 15));
+        m_canvas.set_palette_color(1, neutrino::color(240, 245, 255));
         for (int i = 2; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
             const uint8_t c = static_cast<uint8_t>(t * 255.0f);
-            m_canvas.set_rgb(static_cast<uint8_t>(i), c, c, static_cast<uint8_t>(std::min(255, c + 20)));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(c, c, static_cast<uint8_t>(std::min(255, c + 20))));
         }
         break;
     }
@@ -60,12 +63,12 @@ void moire_effect::init_palette() {
             const uint8_t p = 255 - q;
 
             switch (seg % 6) {
-            case 0: m_canvas.set_rgb(static_cast<uint8_t>(i), 255, q, 0); break;
-            case 1: m_canvas.set_rgb(static_cast<uint8_t>(i), p, 255, 0); break;
-            case 2: m_canvas.set_rgb(static_cast<uint8_t>(i), 0, 255, q); break;
-            case 3: m_canvas.set_rgb(static_cast<uint8_t>(i), 0, p, 255); break;
-            case 4: m_canvas.set_rgb(static_cast<uint8_t>(i), q, 0, 255); break;
-            default:m_canvas.set_rgb(static_cast<uint8_t>(i), 255, 0, p); break;
+            case 0: m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, q, 0)); break;
+            case 1: m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(p, 255, 0)); break;
+            case 2: m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(0, 255, q)); break;
+            case 3: m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(0, p, 255)); break;
+            case 4: m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(q, 0, 255)); break;
+            default:m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, 0, p)); break;
             }
         }
         break;
@@ -75,16 +78,16 @@ void moire_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.5f) {
                 const float u = t / 0.5f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(u * 240.0f),
-                    static_cast<uint8_t>(u * 20.0f),
-                    static_cast<uint8_t>(100.0f + u * 155.0f));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(u * 240.0f),
+                                                           static_cast<uint8_t>(u * 20.0f),
+                                                           static_cast<uint8_t>(100.0f + u * 155.0f)));
             } else {
                 const float u = (t - 0.5f) / 0.5f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(240.0f - u * 240.0f),
-                    static_cast<uint8_t>(20.0f + u * 225.0f),
-                    255);
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(240.0f - u * 240.0f),
+                                                           static_cast<uint8_t>(20.0f + u * 225.0f),
+                                                           255));
             }
         }
         break;
@@ -92,10 +95,12 @@ void moire_effect::init_palette() {
     case 3: { // Thermal Infrared FLIR
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(std::clamp(t * 3.0f, 0.0f, 1.0f) * 255.0f),
-                static_cast<uint8_t>(std::clamp(t * 3.0f - 1.0f, 0.0f, 1.0f) * 255.0f),
-                static_cast<uint8_t>(std::clamp(t * 3.0f - 2.0f, 0.0f, 1.0f) * 255.0f));
+            // Red, then green, then blue rise in turn, each over a third of the entries
+            const auto channel = [t](float third) {
+                return static_cast<uint8_t>(std::clamp(t * 3.0f - third, 0.0f, 1.0f) * 255.0f);
+            };
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(channel(0.0f), channel(1.0f), channel(2.0f)));
         }
         break;
     }
@@ -116,7 +121,7 @@ void moire_effect::update(neutrino::sim_duration dt, const neutrino::input_snaps
     }
 
     if (in.pressed(neutrino::key::r)) {
-        on_enter();
+        reset();
     }
 
     if (in.held(neutrino::key::equals) || in.held(neutrino::key::kp_plus)) {
@@ -147,7 +152,6 @@ void moire_effect::update(neutrino::sim_duration dt, const neutrino::input_snaps
 }
 
 void moire_effect::render(const neutrino::rect& viewport) {
-    uint8_t* raw = m_canvas.raw_pixels();
     const auto& sin_lut = get_sine_lut();
 
     const float cx1 = m_cx1, cy1 = m_cy1;
@@ -155,81 +159,97 @@ void moire_effect::render(const neutrino::rect& viewport) {
     const float cx3 = m_cx3, cy3 = m_cy3;
     const float freq = m_frequency;
 
-    // Mode 0: High-Contrast Flat XOR Moiré Fringes
-    if (m_mode == 0) {
-        for (int y = 0; y < vga_canvas::height; ++y) {
-            const float dy1 = static_cast<float>(y) - cy1;
-            const float dy2 = static_cast<float>(y) - cy2;
-            const float dy1_sq = dy1 * dy1;
-            const float dy2_sq = dy2 * dy2;
-            uint8_t* row = raw + y * vga_canvas::width;
+    WITH_PIXELS(m_canvas, px) {
+        // Mode 0: High-Contrast Flat XOR Moiré Fringes
+        if (m_mode == 0) {
+            for (int y = 0; y < screen_height; ++y) {
+                const float dy1 = static_cast<float>(y) - cy1;
+                const float dy2 = static_cast<float>(y) - cy2;
+                const float dy1_sq = dy1 * dy1;
+                const float dy2_sq = dy2 * dy2;
+                uint8_t* row = px.row(y).data();
 
-            for (int x = 0; x < vga_canvas::width; ++x) {
-                const float dx1 = static_cast<float>(x) - cx1;
-                const float dx2 = static_cast<float>(x) - cx2;
+                for (int x = 0; x < screen_width; ++x) {
+                    const float dx1 = static_cast<float>(x) - cx1;
+                    const float dx2 = static_cast<float>(x) - cx2;
 
-                const int r1 = static_cast<int>(std::sqrt(dx1 * dx1 + dy1_sq) * freq);
-                const int r2 = static_cast<int>(std::sqrt(dx2 * dx2 + dy2_sq) * freq);
+                    const int r1 = static_cast<int>(std::sqrt(dx1 * dx1 + dy1_sq) * freq);
+                    const int r2 = static_cast<int>(std::sqrt(dx2 * dx2 + dy2_sq) * freq);
 
-                const uint8_t val = ((r1 ^ r2) >> 4) & 1 ? 1 : 0;
-                row[x] = val;
+                    const uint8_t val = ((r1 ^ r2) >> 4) & 1 ? 1 : 0;
+                    row[x] = val;
+                }
+            }
+        }
+        // Mode 1: Continuous Multi-Frequency Wave Interference
+        else if (m_mode == 1) {
+            constexpr float lut_scale = static_cast<float>(k_lut_size) / 28.0f;
+
+            for (int y = 0; y < screen_height; ++y) {
+                const float dy1 = static_cast<float>(y) - cy1;
+                const float dy2 = static_cast<float>(y) - cy2;
+                const float dy1_sq = dy1 * dy1;
+                const float dy2_sq = dy2 * dy2;
+                uint8_t* row = px.row(y).data();
+
+                for (int x = 0; x < screen_width; ++x) {
+                    const float dx1 = static_cast<float>(x) - cx1;
+                    const float dx2 = static_cast<float>(x) - cx2;
+
+                    const float r1 = std::sqrt(dx1 * dx1 + dy1_sq) * freq;
+                    const float r2 = std::sqrt(dx2 * dx2 + dy2_sq) * freq;
+
+                    const int idx1 = static_cast<int>(r1 * lut_scale) & k_lut_mask;
+                    const int idx2 = static_cast<int>(r2 * (lut_scale * 1.33f)) & k_lut_mask;
+
+                    const float wave = (sin_lut[idx1] + sin_lut[idx2]) * 0.5f;
+                    const int col = static_cast<int>((wave + 1.0f) * 125.0f) + 4;
+                    row[x] = static_cast<uint8_t>(std::clamp(col, 1, 255));
+                }
+            }
+        }
+        // Mode 2: 3-Center Sierpinski Radial Lattice
+        else {
+            for (int y = 0; y < screen_height; ++y) {
+                const float dy1 = static_cast<float>(y) - cy1;
+                const float dy2 = static_cast<float>(y) - cy2;
+                const float dy3 = static_cast<float>(y) - cy3;
+                const float dy1_sq = dy1 * dy1;
+                const float dy2_sq = dy2 * dy2;
+                const float dy3_sq = dy3 * dy3;
+                uint8_t* row = px.row(y).data();
+
+                for (int x = 0; x < screen_width; ++x) {
+                    const float dx1 = static_cast<float>(x) - cx1;
+                    const float dx2 = static_cast<float>(x) - cx2;
+                    const float dx3 = static_cast<float>(x) - cx3;
+
+                    const int r1 = static_cast<int>(std::sqrt(dx1 * dx1 + dy1_sq) * freq);
+                    const int r2 = static_cast<int>(std::sqrt(dx2 * dx2 + dy2_sq) * freq);
+                    const int r3 = static_cast<int>(std::sqrt(dx3 * dx3 + dy3_sq) * freq);
+
+                    const int xor_val = ((r1 ^ r2 ^ r3) >> 3) & 0x1F;
+                    row[x] = static_cast<uint8_t>(xor_val * 8 + 4);
+                }
             }
         }
     }
-    // Mode 1: Continuous Multi-Frequency Wave Interference
-    else if (m_mode == 1) {
-        constexpr float lut_scale = static_cast<float>(k_lut_size) / 28.0f;
 
-        for (int y = 0; y < vga_canvas::height; ++y) {
-            const float dy1 = static_cast<float>(y) - cy1;
-            const float dy2 = static_cast<float>(y) - cy2;
-            const float dy1_sq = dy1 * dy1;
-            const float dy2_sq = dy2 * dy2;
-            uint8_t* row = raw + y * vga_canvas::width;
-
-            for (int x = 0; x < vga_canvas::width; ++x) {
-                const float dx1 = static_cast<float>(x) - cx1;
-                const float dx2 = static_cast<float>(x) - cx2;
-
-                const float r1 = std::sqrt(dx1 * dx1 + dy1_sq) * freq;
-                const float r2 = std::sqrt(dx2 * dx2 + dy2_sq) * freq;
-
-                const int idx1 = static_cast<int>(r1 * lut_scale) & k_lut_mask;
-                const int idx2 = static_cast<int>(r2 * (lut_scale * 1.33f)) & k_lut_mask;
-
-                const float wave = (sin_lut[idx1] + sin_lut[idx2]) * 0.5f;
-                const int col = static_cast<int>((wave + 1.0f) * 125.0f) + 4;
-                row[x] = static_cast<uint8_t>(std::clamp(col, 1, 255));
-            }
-        }
-    }
-    // Mode 2: 3-Center Sierpinski Radial Lattice
-    else {
-        for (int y = 0; y < vga_canvas::height; ++y) {
-            const float dy1 = static_cast<float>(y) - cy1;
-            const float dy2 = static_cast<float>(y) - cy2;
-            const float dy3 = static_cast<float>(y) - cy3;
-            const float dy1_sq = dy1 * dy1;
-            const float dy2_sq = dy2 * dy2;
-            const float dy3_sq = dy3 * dy3;
-            uint8_t* row = raw + y * vga_canvas::width;
-
-            for (int x = 0; x < vga_canvas::width; ++x) {
-                const float dx1 = static_cast<float>(x) - cx1;
-                const float dx2 = static_cast<float>(x) - cx2;
-                const float dx3 = static_cast<float>(x) - cx3;
-
-                const int r1 = static_cast<int>(std::sqrt(dx1 * dx1 + dy1_sq) * freq);
-                const int r2 = static_cast<int>(std::sqrt(dx2 * dx2 + dy2_sq) * freq);
-                const int r3 = static_cast<int>(std::sqrt(dx3 * dx3 + dy3_sq) * freq);
-
-                const int xor_val = ((r1 ^ r2 ^ r3) >> 3) & 0x1F;
-                row[x] = static_cast<uint8_t>(xor_val * 8 + 4);
-            }
-        }
-    }
-
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 34,
+    .name = "Moiré Optical Interference",
+    .original_file = "moire.c (Pierre-Jean Turpeau, 2019)",
+    .author = "Pierre-Jean Turpeau",
+    .math_formula = "r_k = √((x-x_k)² + (y-y_k)²); val = (r₁ ⊕ r₂) or Σ sin(ω_k r_k)",
+    .description = "Analytical concentric wave centers generating animated hyperbolic and elliptical moiré fringes.",
+    .controls_hint = "Space: Interference Mode | Arrows: Move Center 1 | +/-: Density | C: Theme | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<moire_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

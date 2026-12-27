@@ -9,13 +9,14 @@ namespace demoscene {
 
 /**
  * @brief Base interface for educational demoscene effects.
+ *
+ * An effect lives while it is shown: the gallery makes it when it is opened (its constructor
+ * starts it) and destroys it when it is left. What the HUD tells of it is its registration's
+ * effect_info (effects.hh).
  */
 class effect_base {
 public:
     virtual ~effect_base() = default;
-
-    virtual void on_enter() {}
-    virtual void on_exit() {}
 
     /**
      * @brief Update simulation and handle effect-specific input.
@@ -27,17 +28,12 @@ public:
      */
     virtual void render(const neutrino::rect& viewport) = 0;
 
-    // ------------------------------------------------------------------------
-    // Educational Metadata
-    // ------------------------------------------------------------------------
-    [[nodiscard]] virtual std::string_view name() const noexcept = 0;
-    [[nodiscard]] virtual std::string_view original_file() const noexcept = 0;
-    [[nodiscard]] virtual std::string_view author() const noexcept = 0;
-    [[nodiscard]] virtual std::string_view math_formula() const noexcept = 0;
-    [[nodiscard]] virtual std::string_view description() const noexcept = 0;
-    [[nodiscard]] virtual std::string_view controls_hint() const noexcept {
-        return "None";
-    }
+    /// The formula of what is shown now, for an effect whose formula changes with it; empty,
+    /// the default, for the one in its effect_info.
+    [[nodiscard]] virtual std::string_view math_formula() const noexcept { return {}; }
+    /// What is shown now, for an effect whose description changes with it; empty, the default,
+    /// for the one in its effect_info.
+    [[nodiscard]] virtual std::string_view description() const noexcept { return {}; }
 };
 
 } // namespace demoscene

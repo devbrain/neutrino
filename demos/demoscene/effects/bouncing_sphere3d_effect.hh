@@ -1,7 +1,7 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../vga_canvas.hh"
+#include "../screen.hh"
 
 #include <array>
 #include <vector>
@@ -27,36 +27,15 @@ class bouncing_sphere3d_effect final : public effect_base {
 public:
     bouncing_sphere3d_effect();
 
-    void on_enter() override;
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
 
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "3D Bouncing & Rotating Sphere";
-    }
-    [[nodiscard]] std::string_view original_file() const noexcept override {
-        return "ROT10.PAS (Bas van Gaalen, 1994)";
-    }
-    [[nodiscard]] std::string_view author() const noexcept override {
-        return "Bas van Gaalen";
-    }
-    [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "Xp = obj_x + (-x·D)/(z-D);  Yp = 50 + ptab[pc] + (-y·D)/(z-D)";
-    }
-    [[nodiscard]] std::string_view description() const noexcept override {
-        return "3D sphere bouncing off walls and floor along a parabolic gravity trajectory with 3-axis rotation.";
-    }
-    [[nodiscard]] std::string_view controls_hint() const noexcept override {
-        return "Space: Sphere Mode | Arrows: Pitch/Yaw | +/-: Bounce Speed | C: Theme | R: Reset";
-    }
-
-    [[nodiscard]] const vga_canvas& canvas() const noexcept { return m_canvas; }
-
 private:
+    void reset();
     void init_palette();
     void init_points();
 
-    vga_canvas m_canvas;
+    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     static constexpr size_t dots_count = 100;
     std::array<euler::vec3<float>, dots_count> m_dots{};

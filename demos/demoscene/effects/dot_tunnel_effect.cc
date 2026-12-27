@@ -1,5 +1,7 @@
 #include "dot_tunnel_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -10,7 +12,7 @@ namespace demoscene {
 dot_tunnel_effect::dot_tunnel_effect() {
     init_palette();
     init_ring_coords();
-    on_enter();
+    reset();
 }
 
 void dot_tunnel_effect::init_ring_coords() {
@@ -23,7 +25,7 @@ void dot_tunnel_effect::init_ring_coords() {
 }
 
 void dot_tunnel_effect::init_palette() {
-    m_canvas.set_rgb(0, 0, 0, 0); // Black
+    m_canvas.set_palette_color(0, neutrino::color(0, 0, 0)); // Black
 
     switch (m_theme) {
     case 0: { // Cyber Neon (Navy -> Cyan -> Magenta -> White)
@@ -31,16 +33,16 @@ void dot_tunnel_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.5f) {
                 const float u = t / 0.5f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(u * 40.0f),
-                    static_cast<uint8_t>(40.0f + u * 180.0f),
-                    static_cast<uint8_t>(120.0f + u * 135.0f));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(u * 40.0f),
+                                                           static_cast<uint8_t>(40.0f + u * 180.0f),
+                                                           static_cast<uint8_t>(120.0f + u * 135.0f)));
             } else {
                 const float u = (t - 0.5f) / 0.5f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(40.0f + u * 215.0f),
-                    static_cast<uint8_t>(220.0f + u * 35.0f),
-                    255);
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(40.0f + u * 215.0f),
+                                                           static_cast<uint8_t>(220.0f + u * 35.0f),
+                                                           255));
             }
         }
         break;
@@ -48,37 +50,37 @@ void dot_tunnel_effect::init_palette() {
     case 1: { // Emerald Matrix (Deep forest to neon mint green)
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(t * t * 140.0f),
-                static_cast<uint8_t>(30.0f + t * 225.0f),
-                static_cast<uint8_t>(t * 120.0f));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(static_cast<uint8_t>(t * t * 140.0f),
+                                                       static_cast<uint8_t>(30.0f + t * 225.0f),
+                                                       static_cast<uint8_t>(t * 120.0f)));
         }
         break;
     }
     case 2: { // Solar Amber / Magma Core
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(std::min(255.0f, t * 300.0f)),
-                static_cast<uint8_t>(t * t * 220.0f),
-                static_cast<uint8_t>(t * t * t * 100.0f));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(static_cast<uint8_t>(std::min(255.0f, t * 300.0f)),
+                                                       static_cast<uint8_t>(t * t * 220.0f),
+                                                       static_cast<uint8_t>(t * t * t * 100.0f)));
         }
         break;
     }
     case 3: { // Deep Space Ice (Pale Blue to Diamond White)
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(80.0f + t * 175.0f),
-                static_cast<uint8_t>(120.0f + t * 135.0f),
-                static_cast<uint8_t>(std::min(255.0f, 160.0f + t * 100.0f)));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(static_cast<uint8_t>(80.0f + t * 175.0f),
+                                                       static_cast<uint8_t>(120.0f + t * 135.0f),
+                                                       static_cast<uint8_t>(std::min(255.0f, 160.0f + t * 100.0f))));
         }
         break;
     }
     }
 }
 
-void dot_tunnel_effect::on_enter() {
+void dot_tunnel_effect::reset() {
     m_canvas.clear(0);
     init_palette();
     m_flight_z = 0.0f;
@@ -101,7 +103,7 @@ void dot_tunnel_effect::update(neutrino::sim_duration dt, const neutrino::input_
     }
 
     if (in.pressed(neutrino::key::r)) {
-        on_enter();
+        reset();
     }
 
     if (in.held(neutrino::key::equals) || in.held(neutrino::key::kp_plus)) {
@@ -119,63 +121,78 @@ void dot_tunnel_effect::update(neutrino::sim_duration dt, const neutrino::input_
 
 void dot_tunnel_effect::render(const neutrino::rect& viewport) {
     m_canvas.clear(0);
-    uint8_t* raw = m_canvas.raw_pixels();
+    WITH_PIXELS(m_canvas, px) {
+        constexpr float ring_spacing = 6.0f;
+        constexpr float total_depth = static_cast<float>(num_rings) * ring_spacing;
+        constexpr float tunnel_radius = 85.0f;
+        constexpr float fov_scale = 165.0f;
 
-    constexpr float ring_spacing = 6.0f;
-    constexpr float total_depth = static_cast<float>(num_rings) * ring_spacing;
-    constexpr float tunnel_radius = 85.0f;
-    constexpr float fov_scale = 165.0f;
+        // Render rings from back to front (Painter's algorithm)
+        for (int ring_idx = num_rings - 1; ring_idx >= 0; --ring_idx) {
+            const float base_z = static_cast<float>(ring_idx) * ring_spacing;
+            float z = std::fmod(base_z - m_flight_z, total_depth);
+            if (z < 0.0f) z += total_depth;
 
-    // Render rings from back to front (Painter's algorithm)
-    for (int ring_idx = num_rings - 1; ring_idx >= 0; --ring_idx) {
-        const float base_z = static_cast<float>(ring_idx) * ring_spacing;
-        float z = std::fmod(base_z - m_flight_z, total_depth);
-        if (z < 0.0f) z += total_depth;
+            if (z < 3.5f) continue; // Skip rings behind or clipping camera
 
-        if (z < 3.5f) continue; // Skip rings behind or clipping camera
+            // Compound Lissajous camera sway along tunnel depth
+            const float sway_x = std::sin(z * 0.022f + m_time * 2.2f) * 48.0f * m_sway_amp;
+            const float sway_y = std::cos(z * 0.018f - m_time * 1.8f) * 36.0f * m_sway_amp;
 
-        // Compound Lissajous camera sway along tunnel depth
-        const float sway_x = std::sin(z * 0.022f + m_time * 2.2f) * 48.0f * m_sway_amp;
-        const float sway_y = std::cos(z * 0.018f - m_time * 1.8f) * 36.0f * m_sway_amp;
+            // Spiral rotation angle per ring
+            const float twist = m_spiral_twist ? (z * 0.035f + m_time * 1.5f) : 0.0f;
+            const float cos_twist = std::cos(twist);
+            const float sin_twist = std::sin(twist);
 
-        // Spiral rotation angle per ring
-        const float twist = m_spiral_twist ? (z * 0.035f + m_time * 1.5f) : 0.0f;
-        const float cos_twist = std::cos(twist);
-        const float sin_twist = std::sin(twist);
+            const float inv_z = fov_scale / z;
+            const float depth_ratio = std::clamp((total_depth - z) / total_depth, 0.0f, 1.0f);
+            const uint8_t dot_color = static_cast<uint8_t>(20.0f + depth_ratio * 235.0f);
 
-        const float inv_z = fov_scale / z;
-        const float depth_ratio = std::clamp((total_depth - z) / total_depth, 0.0f, 1.0f);
-        const uint8_t dot_color = static_cast<uint8_t>(20.0f + depth_ratio * 235.0f);
+            for (int j = 0; j < dots_per_ring; ++j) {
+                const float unrot_x = m_cos_table[static_cast<size_t>(j)];
+                const float unrot_y = m_sin_table[static_cast<size_t>(j)];
 
-        for (int j = 0; j < dots_per_ring; ++j) {
-            const float unrot_x = m_cos_table[static_cast<size_t>(j)];
-            const float unrot_y = m_sin_table[static_cast<size_t>(j)];
+                const float rot_x = unrot_x * cos_twist - unrot_y * sin_twist;
+                const float rot_y = unrot_x * sin_twist + unrot_y * cos_twist;
 
-            const float rot_x = unrot_x * cos_twist - unrot_y * sin_twist;
-            const float rot_y = unrot_x * sin_twist + unrot_y * cos_twist;
+                const float world_x = rot_x * tunnel_radius + sway_x;
+                const float world_y = rot_y * tunnel_radius + sway_y;
 
-            const float world_x = rot_x * tunnel_radius + sway_x;
-            const float world_y = rot_y * tunnel_radius + sway_y;
+                const int sx = 160 + static_cast<int>(world_x * inv_z);
+                const int sy = 100 + static_cast<int>(world_y * inv_z);
 
-            const int sx = 160 + static_cast<int>(world_x * inv_z);
-            const int sy = 100 + static_cast<int>(world_y * inv_z);
+                if (sx >= 0 && sx < screen_width && sy >= 0 && sy < screen_height) {
+                    px.row(sy)[static_cast<size_t>(sx)] = dot_color;
 
-            if (sx >= 0 && sx < vga_canvas::width && sy >= 0 && sy < vga_canvas::height) {
-                raw[sy * vga_canvas::width + sx] = dot_color;
-
-                // Close particles get drawn larger (2x2)
-                if (z < 32.0f) {
-                    if (sx + 1 < vga_canvas::width) raw[sy * vga_canvas::width + sx + 1] = dot_color;
-                    if (sy + 1 < vga_canvas::height) raw[(sy + 1) * vga_canvas::width + sx] = dot_color;
-                    if (sx + 1 < vga_canvas::width && sy + 1 < vga_canvas::height) {
-                        raw[(sy + 1) * vga_canvas::width + sx + 1] = dot_color;
+                    // Close particles get drawn larger (2x2)
+                    if (z < 32.0f) {
+                        if (sx + 1 < screen_width) px.row(sy)[static_cast<size_t>(sx + 1)] = dot_color;
+                        if (sy + 1 < screen_height) px.row(sy + 1)[static_cast<size_t>(sx)] = dot_color;
+                        if (sx + 1 < screen_width && sy + 1 < screen_height) {
+                            px.row(sy + 1)[static_cast<size_t>(sx + 1)] = dot_color;
+                        }
                     }
                 }
             }
         }
     }
 
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 45,
+    .name = "3D Concentric Ring Dot Tunnel",
+    .original_file = "dottunnel.cpp (Johan Gardhage)",
+    .author = "Johan Gardhage",
+    .math_formula = "x_s = x_c + (R·cos θ + x_sway) / z_i; y_s = y_c + (R·sin θ + y_sway) / z_i",
+    .description = "Endless perspective flight through 48 glowing concentric particle rings with Lissajous tunnel "
+                   "sway.",
+    .controls_hint = "Space: Color Theme | T: Spiral Twist | Arrows: Sway Sway | +/-: Flight Speed | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<dot_tunnel_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

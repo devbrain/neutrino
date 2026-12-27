@@ -1,5 +1,7 @@
 #include "gravitational_well_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 
@@ -50,7 +52,7 @@ constexpr std::array<std::array<int, 3>, 169> k_coor_tab = {{
 gravitational_well_effect::gravitational_well_effect() {
     init_grid();
     init_particles();
-    on_enter();
+    reset();
 }
 
 void gravitational_well_effect::init_grid() {
@@ -79,7 +81,7 @@ void gravitational_well_effect::init_particles() {
     }
 }
 
-void gravitational_well_effect::on_enter() {
+void gravitational_well_effect::reset() {
     m_canvas.clear(0);
     init_palette();
     m_orientation = euler::quaternion<float>::identity();
@@ -89,43 +91,43 @@ void gravitational_well_effect::on_enter() {
 }
 
 void gravitational_well_effect::init_palette() {
-    m_canvas.set_rgb(0, 0, 0, 0); // Cosmic void
+    m_canvas.set_palette_color(0, neutrino::color(0, 0, 0)); // Cosmic void
 
     switch (m_theme) {
     case 0: { // Authentic 1994 ROT7.PAS Emerald / Cyan Gradient
         for (int i = 0; i < 64; ++i) {
             // port[$3C9] := I div 3; I; I div 2;
-            m_canvas.set_rgb_6bit(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(i / 3),
-                static_cast<uint8_t>(i),
-                static_cast<uint8_t>(i / 2));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::from_vga6(static_cast<uint8_t>(i / 3),
+                                                           static_cast<uint8_t>(i),
+                                                           static_cast<uint8_t>(i / 2)));
         }
         for (int i = 64; i < 256; ++i) {
             const float t = static_cast<float>(i - 64) / 191.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(t * 180.0f),
-                static_cast<uint8_t>(180.0f + t * 75.0f),
-                static_cast<uint8_t>(120.0f + t * 135.0f));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(static_cast<uint8_t>(t * 180.0f),
+                                                       static_cast<uint8_t>(180.0f + t * 75.0f),
+                                                       static_cast<uint8_t>(120.0f + t * 135.0f)));
         }
         break;
     }
     case 1: { // Event Horizon Ultraviolet / Violet Flare
         for (int i = 0; i < 256; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(t * 220.0f),
-                static_cast<uint8_t>(t * t * 140.0f),
-                static_cast<uint8_t>(40.0f + t * 215.0f));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(static_cast<uint8_t>(t * 220.0f),
+                                                       static_cast<uint8_t>(t * t * 140.0f),
+                                                       static_cast<uint8_t>(40.0f + t * 215.0f)));
         }
         break;
     }
     case 2: { // Solar Flare / Accretion Plasma Amber
         for (int i = 0; i < 256; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_rgb(static_cast<uint8_t>(i),
-                static_cast<uint8_t>(std::min(255.0f, t * 320.0f)),
-                static_cast<uint8_t>(t * t * 230.0f),
-                static_cast<uint8_t>(t * t * t * 180.0f));
+            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                       neutrino::color(static_cast<uint8_t>(std::min(255.0f, t * 320.0f)),
+                                                       static_cast<uint8_t>(t * t * 230.0f),
+                                                       static_cast<uint8_t>(t * t * t * 180.0f)));
         }
         break;
     }
@@ -146,7 +148,7 @@ void gravitational_well_effect::update(neutrino::sim_duration dt, const neutrino
     }
 
     if (in.pressed(neutrino::key::r)) {
-        on_enter();
+        reset();
     }
 
     if (in.held(neutrino::key::w)) m_zoom = std::min(280.0f, m_zoom + 80.0f * dt_sec);
@@ -175,29 +177,8 @@ void gravitational_well_effect::update(neutrino::sim_duration dt, const neutrino
 
 void gravitational_well_effect::render(const neutrino::rect& viewport) {
     m_canvas.clear(0);
-    uint8_t* raw = m_canvas.raw_pixels();
 
-    constexpr float camera_z = 280.0f;
     constexpr int zc = 300; // ROT7.PAS camera distance
-
-    // Bresenham line helper for wireframe funnel grid
-    auto draw_line = [raw](int x0, int y0, int x1, int y1, uint8_t col) {
-        int dx = std::abs(x1 - x0);
-        int sx = x0 < x1 ? 1 : -1;
-        int dy = -std::abs(y1 - y0);
-        int sy = y0 < y1 ? 1 : -1;
-        int err = dx + dy;
-
-        while (true) {
-            if (x0 >= 0 && x0 < vga_canvas::width && y0 >= 0 && y0 < vga_canvas::height) {
-                raw[y0 * vga_canvas::width + x0] = col;
-            }
-            if (x0 == x1 && y0 == y1) break;
-            int e2 = 2 * err;
-            if (e2 >= dy) { err += dy; x0 += sx; }
-            if (e2 <= dx) { err += dx; y0 += sy; }
-        }
-    };
 
     // Transform and project grid points
     std::array<int, total_grid_points> px{};
@@ -226,7 +207,7 @@ void gravitational_well_effect::render(const neutrino::rect& viewport) {
             const int base_c = 30 + static_cast<int>(z * 0.125f);
             col[i] = static_cast<uint8_t>(std::clamp(base_c, 4, 62));
 
-            visible[i] = (sx >= 0 && sx < vga_canvas::width && sy >= 0 && sy < vga_canvas::height);
+            visible[i] = (sx >= 0 && sx < screen_width && sy >= 0 && sy < screen_height);
         } else {
             visible[i] = false;
         }
@@ -238,11 +219,11 @@ void gravitational_well_effect::render(const neutrino::rect& viewport) {
             if (visible[i]) {
                 const int sx = px[i];
                 const int sy = py[i];
-                m_canvas.put_pixel(sx, sy, col[i]);
+                m_canvas.draw_point(sx, sy, col[i]);
                 // Highlight vortex throat
                 if (k_coor_tab[i][2] > 70) {
-                    m_canvas.put_pixel(sx + 1, sy, static_cast<uint8_t>(col[i] + 1));
-                    m_canvas.put_pixel(sx, sy + 1, static_cast<uint8_t>(col[i] + 1));
+                    m_canvas.draw_point(sx + 1, sy, static_cast<uint8_t>(col[i] + 1));
+                    m_canvas.draw_point(sx, sy + 1, static_cast<uint8_t>(col[i] + 1));
                 }
             }
         }
@@ -258,19 +239,19 @@ void gravitational_well_effect::render(const neutrino::rect& viewport) {
                 if (c + 1 < grid_size) {
                     const int next_c = r * grid_size + (c + 1);
                     if (visible[next_c]) {
-                        draw_line(px[idx], py[idx], px[next_c], py[next_c], col[idx]);
+                        m_canvas.draw_line(px[idx], py[idx], px[next_c], py[next_c], col[idx]);
                     }
                 }
                 // Vertical grid lines
                 if (r + 1 < grid_size) {
                     const int next_r = (r + 1) * grid_size + c;
                     if (visible[next_r]) {
-                        draw_line(px[idx], py[idx], px[next_r], py[next_r], col[idx]);
+                        m_canvas.draw_line(px[idx], py[idx], px[next_r], py[next_r], col[idx]);
                     }
                 }
 
                 // Grid nodes
-                m_canvas.put_pixel(px[idx], py[idx], static_cast<uint8_t>(col[idx] + 2));
+                m_canvas.draw_point(px[idx], py[idx], static_cast<uint8_t>(col[idx] + 2));
             }
         }
     }
@@ -281,7 +262,7 @@ void gravitational_well_effect::render(const neutrino::rect& viewport) {
             for (int c = 0; c < grid_size; ++c) {
                 const int idx = r * grid_size + c;
                 if (c + 1 < grid_size && visible[idx] && visible[idx + 1]) {
-                    draw_line(px[idx], py[idx], px[idx + 1], py[idx + 1], static_cast<uint8_t>(col[idx] / 2));
+                    m_canvas.draw_line(px[idx], py[idx], px[idx + 1], py[idx + 1], static_cast<uint8_t>(col[idx] / 2));
                 }
             }
         }
@@ -290,7 +271,7 @@ void gravitational_well_effect::render(const neutrino::rect& viewport) {
                 const int idx = r * grid_size + c;
                 const int next_r = (r + 1) * grid_size + c;
                 if (r + 1 < grid_size && visible[idx] && visible[next_r]) {
-                    draw_line(px[idx], py[idx], px[next_r], py[next_r], static_cast<uint8_t>(col[idx] / 2));
+                    m_canvas.draw_line(px[idx], py[idx], px[next_r], py[next_r], static_cast<uint8_t>(col[idx] / 2));
                 }
             }
         }
@@ -311,17 +292,32 @@ void gravitational_well_effect::render(const neutrino::rect& viewport) {
                 const int sx = 160 + static_cast<int>((-rot.x() * static_cast<float>(zc) * (m_zoom / 140.0f)) / denom);
                 const int sy = 100 + static_cast<int>((-rot.y() * static_cast<float>(zc) * (m_zoom / 140.0f)) / denom);
 
-                if (sx >= 1 && sx < vga_canvas::width - 1 && sy >= 1 && sy < vga_canvas::height - 1) {
+                if (sx >= 1 && sx < screen_width - 1 && sy >= 1 && sy < screen_height - 1) {
                     const uint8_t c = static_cast<uint8_t>(std::clamp(35 + static_cast<int>(z * 0.15f), 10, 63));
-                    m_canvas.put_pixel(sx, sy, c);
-                    m_canvas.put_pixel(sx + 1, sy, static_cast<uint8_t>(c / 2));
-                    m_canvas.put_pixel(sx, sy + 1, static_cast<uint8_t>(c / 2));
+                    m_canvas.draw_point(sx, sy, c);
+                    m_canvas.draw_point(sx + 1, sy, static_cast<uint8_t>(c / 2));
+                    m_canvas.draw_point(sx, sy + 1, static_cast<uint8_t>(c / 2));
                 }
             }
         }
     }
 
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 29,
+    .name = "3D Gravitational Well",
+    .original_file = "ROT7.PAS (Bas van Gaalen, 1994)",
+    .author = "Bas van Gaalen",
+    .math_formula = "z = -M / √(x²+y²); Xp = (Xc·Z - X·Zc) / (Z - Zc)",
+    .description = "3D warped gravitational potential well and orbiting accretion disk with perspective "
+                   "transformation.",
+    .controls_hint = "Space: Display Mode | Arrows: Orbit/Pitch | W/S: Zoom | Up/Down: Depth | C: Theme | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<gravitational_well_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

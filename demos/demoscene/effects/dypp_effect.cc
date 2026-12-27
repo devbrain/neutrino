@@ -1,5 +1,7 @@
 #include "dypp_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 #include <neutrino/video/text/draw_text.hh>
@@ -18,29 +20,29 @@ dypp_effect::dypp_effect() {
 
     // Initialize 60 starry backdrop particles
     for (int i = 0; i < 60; ++i) {
-        const float sx = static_cast<float>((i * 73 + 19) % vga_canvas::width);
-        const float sy = static_cast<float>((i * 47 + 11) % vga_canvas::height);
+        const float sx = static_cast<float>((i * 73 + 19) % screen_width);
+        const float sy = static_cast<float>((i * 47 + 11) % screen_height);
         const float spd = 20.0f + static_cast<float>((i % 3) * 25);
         const uint8_t col = static_cast<uint8_t>(1 + (i % 5));
         m_stars.push_back({sx, sy, spd, col});
     }
 
-    on_enter();
+    reset();
 }
 
 void dypp_effect::init_palette() {
     // 0: Deep space background
-    m_canvas.set_rgb(0, 4, 4, 12);
+    m_canvas.set_palette_color(0, neutrino::color(4, 4, 12));
 
     // 1..5: Star brightness levels
-    m_canvas.set_rgb(1, 40,  40,  70);
-    m_canvas.set_rgb(2, 80,  90, 130);
-    m_canvas.set_rgb(3, 140, 150, 190);
-    m_canvas.set_rgb(4, 200, 210, 240);
-    m_canvas.set_rgb(5, 255, 255, 255);
+    m_canvas.set_palette_color(1, neutrino::color(40, 40, 70));
+    m_canvas.set_palette_color(2, neutrino::color(80, 90, 130));
+    m_canvas.set_palette_color(3, neutrino::color(140, 150, 190));
+    m_canvas.set_palette_color(4, neutrino::color(200, 210, 240));
+    m_canvas.set_palette_color(5, neutrino::color(255, 255, 255));
 
     // 6: Ribbon shadow
-    m_canvas.set_rgb(6, 12, 10, 25);
+    m_canvas.set_palette_color(6, neutrino::color(12, 10, 25));
 
     // 10..33: 24-level vertical ribbon gradient (Crest specular to deep violet base)
     for (int i = 0; i < 24; ++i) {
@@ -65,11 +67,11 @@ void dypp_effect::init_palette() {
             g = static_cast<uint8_t>(20 * (1.0f - u));
             b = static_cast<uint8_t>(160 + u * 95);
         }
-        m_canvas.set_rgb(static_cast<uint8_t>(10 + i), r, g, b);
+        m_canvas.set_palette_color(static_cast<uint8_t>(10 + i), neutrino::color(r, g, b));
     }
 }
 
-void dypp_effect::on_enter() {
+void dypp_effect::reset() {
     init_palette();
     m_scroll_pos = 0.0f;
     m_scroll_speed = 90.0f;
@@ -88,7 +90,7 @@ void dypp_effect::update(neutrino::sim_duration dt, const neutrino::input_snapsh
     // Starfield drift
     for (auto& s : m_stars) {
         s.x -= s.speed * dt_sec;
-        if (s.x < 0.0f) s.x += static_cast<float>(vga_canvas::width);
+        if (s.x < 0.0f) s.x += static_cast<float>(screen_width);
     }
 
     // Interactive controls
@@ -116,7 +118,7 @@ void dypp_effect::render(const neutrino::rect& viewport) {
     m_canvas.clear(0);
 
     for (const auto& s : m_stars) {
-        m_canvas.put_pixel(static_cast<int>(s.x), static_cast<int>(s.y), s.color);
+        m_canvas.draw_point(static_cast<int>(s.x), static_cast<int>(s.y), s.color);
     }
 
     const auto& msg = m_messages[m_current_text_idx];
@@ -128,7 +130,7 @@ void dypp_effect::render(const neutrino::rect& viewport) {
     constexpr float mid_y = 100.0f;
 
     // 2. Render DYPP Sine Wave Ribbon per column
-    for (int x = 0; x < vga_canvas::width; ++x) {
+    for (int x = 0; x < screen_width; ++x) {
         // Compound harmonic vertical sine displacement
         const float fx = static_cast<float>(x);
         const float wave_y = mid_y
@@ -146,7 +148,7 @@ void dypp_effect::render(const neutrino::rect& viewport) {
         for (int gy = 0; gy < 8; ++gy) {
             if (mask.get(text_x, gy)) {
                 for (int sy = 0; sy < glyph_scale_y; ++sy) {
-                    m_canvas.put_pixel(x + 5, col_y + gy * glyph_scale_y + sy + 5, 6);
+                    m_canvas.draw_point(x + 5, col_y + gy * glyph_scale_y + sy + 5, 6);
                 }
             }
         }
@@ -157,13 +159,27 @@ void dypp_effect::render(const neutrino::rect& viewport) {
                 for (int sy = 0; sy < glyph_scale_y; ++sy) {
                     const int ribbon_y_idx = gy * glyph_scale_y + sy;
                     const uint8_t color_idx = static_cast<uint8_t>(10 + ribbon_y_idx);
-                    m_canvas.put_pixel(x, col_y + ribbon_y_idx, color_idx);
+                    m_canvas.draw_point(x, col_y + ribbon_y_idx, color_idx);
                 }
             }
         }
     }
 
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 10,
+    .name = "DYPP Sinus Scroller",
+    .original_file = "SCR_DYPP.PAS (1994)",
+    .author = "Bas van Gaalen",
+    .math_formula = "y(x, t) = y_0 + A_1 · sin(k_1 x + ω_1 t) + A_2 · cos(k_2 x + ω_2 t)",
+    .description = "Classic 90s sine wave text scroller with per-column vertical displacement and ribbon extrusion.",
+    .controls_hint = "Up/Down: Amplitude | Left/Right: Scroll Speed | Space: Change Text | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<dypp_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

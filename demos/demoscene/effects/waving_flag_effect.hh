@@ -1,7 +1,7 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../vga_canvas.hh"
+#include "../screen.hh"
 
 #include <array>
 #include <vector>
@@ -23,32 +23,12 @@ class waving_flag_effect final : public effect_base {
 public:
     waving_flag_effect();
 
-    void on_enter() override;
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
 
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "3D Waving Cloth & Dot Flag";
-    }
-    [[nodiscard]] std::string_view original_file() const noexcept override {
-        return "dotflag.cpp (Johan Gardhage)";
-    }
-    [[nodiscard]] std::string_view author() const noexcept override {
-        return "Johan Gardhage";
-    }
-    [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "z = A·sin(k1·u - ω·t) + B·cos(k2·v + φ);  I_col = col_base + crest_specular";
-    }
-    [[nodiscard]] std::string_view description() const noexcept override {
-        return "4,000-node particle cloth lattice billowing in turbulent wind with specular wave crests.";
-    }
-    [[nodiscard]] std::string_view controls_hint() const noexcept override {
-        return "Space: Flag Pattern | Arrows: Wind Speed/Angle | +/-: Wave Amplitude | R: Reset";
-    }
-
-    [[nodiscard]] const vga_canvas& canvas() const noexcept { return m_canvas; }
-
 private:
+    void reset();
+
     static constexpr int flag_cols = 80;
     static constexpr int flag_rows = 50;
     static constexpr int num_particles = flag_cols * flag_rows;
@@ -62,7 +42,7 @@ private:
     void init_palette();
     void build_flag();
 
-    vga_canvas m_canvas;
+    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
     std::vector<Particle> m_particles;
 
     int m_flag_theme = 0; // 0=Swedish Flag, 1=Jolly Roger, 2=Demoscene, 3=Holographic

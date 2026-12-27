@@ -1,7 +1,7 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../vga_canvas.hh"
+#include "../screen.hh"
 
 #include <array>
 #include <vector>
@@ -24,39 +24,19 @@ class fractal_landscape_effect final : public effect_base {
 public:
     fractal_landscape_effect();
 
-    void on_enter() override;
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
 
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "Fractal Landscape Flight";
-    }
-    [[nodiscard]] std::string_view original_file() const noexcept override {
-        return "SCAPE.PAS & SCAPE2.PAS (Bas van Gaalen, 1994)";
-    }
-    [[nodiscard]] std::string_view author() const noexcept override {
-        return "Bas van Gaalen";
-    }
-    [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "y_s = y_h - (H(u,v) - z_cam)·S_z / d;  draw_col(y_s, old_y, col)";
-    }
-    [[nodiscard]] std::string_view description() const noexcept override {
-        return "Diamond-square fractal terrain flyover with column projection, altitude zoning, and flight camera.";
-    }
-    [[nodiscard]] std::string_view controls_hint() const noexcept override {
-        return "Space: New Terrain | Arrows: Pitch/Turn | W/S: Altitude | +/-: Speed | R: Reset";
-    }
-
-    [[nodiscard]] const vga_canvas& canvas() const noexcept { return m_canvas; }
-
 private:
+    void reset();
+
     static constexpr int map_size = 256;
     static constexpr int map_mask = map_size - 1;
 
     void init_palette();
     void generate_terrain();
 
-    vga_canvas m_canvas;
+    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     std::array<uint8_t, map_size * map_size> m_heightmap{};
 

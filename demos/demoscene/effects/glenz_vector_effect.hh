@@ -1,7 +1,7 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../vga_canvas.hh"
+#include "../screen.hh"
 
 #include <array>
 #include <vector>
@@ -27,30 +27,8 @@ class glenz_vector_effect final : public effect_base {
 public:
     glenz_vector_effect();
 
-    void on_enter() override;
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
-
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "3D Glenz Vector Polyhedron";
-    }
-    [[nodiscard]] std::string_view original_file() const noexcept override {
-        return "glenzcube.cpp (Johan Gardhage & Red Sector Amiga)";
-    }
-    [[nodiscard]] std::string_view author() const noexcept override {
-        return "Red Sector & Johan Gardhage";
-    }
-    [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "P' = M·P;  fb[y, x] = min(255, fb[y, x] + facet_intensity)";
-    }
-    [[nodiscard]] std::string_view description() const noexcept override {
-        return "Translucent 3D crystal polyhedron with additive blending revealing internal geometry and overlapping facet seams.";
-    }
-    [[nodiscard]] std::string_view controls_hint() const noexcept override {
-        return "Space: Polyhedron Type | C: Palette Theme | Arrows: Rotate 3D | W/S: Zoom | R: Reset";
-    }
-
-    [[nodiscard]] const vga_canvas& canvas() const noexcept { return m_canvas; }
 
     enum class PolyType {
         Cube = 0,
@@ -60,6 +38,8 @@ public:
     };
 
 private:
+    void reset();
+
     struct Face {
         std::vector<int> vertex_indices;
         uint8_t base_color;
@@ -72,9 +52,10 @@ private:
 
     void init_palette();
     void build_models();
-    void draw_glenz_polygon(const std::vector<std::pair<int, int>>& pts, uint8_t color, uint8_t* raw);
+    void draw_glenz_polygon(const std::vector<std::pair<int, int>>& pts, uint8_t color,
+                            const neutrino::canvas_lock<neutrino::image_kind::indexed>& px);
 
-    vga_canvas m_canvas;
+    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     std::vector<Model> m_models;
     PolyType m_poly_type = PolyType::Cube;

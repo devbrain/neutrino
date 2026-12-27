@@ -1,5 +1,7 @@
 #include "rotozoom_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -10,7 +12,7 @@ rotozoom_effect::rotozoom_effect()
     : m_texture(256 * 256, 0)
 {
     generate_texture(0);
-    on_enter();
+    reset();
 }
 
 void rotozoom_effect::generate_texture(int pattern_idx) {
@@ -70,7 +72,7 @@ void rotozoom_effect::generate_texture(int pattern_idx) {
 }
 
 void rotozoom_effect::init_palette() {
-    m_canvas.set_rgb(0, 8, 8, 14);
+    m_canvas.set_palette_color(0, neutrino::color(8, 8, 14));
 
     switch (m_color_theme) {
     case 0: { // Copper Rainbow Spectrum: Deep mahogany -> Amber gold -> Cyan highlight
@@ -78,16 +80,16 @@ void rotozoom_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.5f) {
                 const float u = t / 0.5f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(60 + u * 195),
-                    static_cast<uint8_t>(20 + u * 120),
-                    static_cast<uint8_t>(u * 30));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(60 + u * 195),
+                                                           static_cast<uint8_t>(20 + u * 120),
+                                                           static_cast<uint8_t>(u * 30)));
             } else {
                 const float u = (t - 0.5f) / 0.5f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(255 - u * 120),
-                    static_cast<uint8_t>(140 + u * 100),
-                    static_cast<uint8_t>(30 + u * 225));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(255 - u * 120),
+                                                           static_cast<uint8_t>(140 + u * 100),
+                                                           static_cast<uint8_t>(30 + u * 225)));
             }
         }
         break;
@@ -97,16 +99,16 @@ void rotozoom_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.5f) {
                 const float u = t / 0.5f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(50 + u * 190),
-                    static_cast<uint8_t>(u * 20),
-                    static_cast<uint8_t>(80 + u * 120));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(50 + u * 190),
+                                                           static_cast<uint8_t>(u * 20),
+                                                           static_cast<uint8_t>(80 + u * 120)));
             } else {
                 const float u = (t - 0.5f) / 0.5f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(240 - u * 200),
-                    static_cast<uint8_t>(20 + u * 220),
-                    255);
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(240 - u * 200),
+                                                           static_cast<uint8_t>(20 + u * 220),
+                                                           255));
             }
         }
         break;
@@ -116,16 +118,16 @@ void rotozoom_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.6f) {
                 const float u = t / 0.6f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(u * 30),
-                    static_cast<uint8_t>(40 + u * 190),
-                    static_cast<uint8_t>(20 + u * 40));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(u * 30),
+                                                           static_cast<uint8_t>(40 + u * 190),
+                                                           static_cast<uint8_t>(20 + u * 40)));
             } else {
                 const float u = (t - 0.6f) / 0.4f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(30 + u * 225),
-                    255,
-                    static_cast<uint8_t>(60 + u * 180));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(30 + u * 225),
+                                                           255,
+                                                           static_cast<uint8_t>(60 + u * 180)));
             }
         }
         break;
@@ -135,7 +137,7 @@ void rotozoom_effect::init_palette() {
     }
 }
 
-void rotozoom_effect::on_enter() {
+void rotozoom_effect::reset() {
     init_palette();
     m_canvas.clear(0);
     m_angle = 0.0f;
@@ -153,9 +155,8 @@ void rotozoom_effect::update(neutrino::sim_duration dt, const neutrino::input_sn
     const float dt_sec = static_cast<float>(dt.count());
     m_time += dt_sec;
 
-    // Continuous rotation and sinusoidal zoom oscillation
+    // Continuous rotation; the zoom oscillates with m_time in render()
     m_angle += m_rot_speed * dt_sec;
-    const float dyn_zoom = m_zoom * (1.2f + 0.5f * std::sin(m_time * 1.5f));
 
     // Pan across texture
     m_pos_u += 45.0f * dt_sec * std::cos(m_angle * 0.5f);
@@ -178,15 +179,14 @@ void rotozoom_effect::update(neutrino::sim_duration dt, const neutrino::input_sn
     }
 
     if (in.pressed(neutrino::key::r)) {
-        on_enter();
+        reset();
     }
 }
 
 void rotozoom_effect::render(const neutrino::rect& viewport) {
-    constexpr int w = vga_canvas::width;
-    constexpr int h = vga_canvas::height;
+    constexpr int w = screen_width;
+    constexpr int h = screen_height;
 
-    uint8_t* raw = m_canvas.raw_pixels();
     const uint8_t* tex = m_texture.data();
 
     const float dyn_zoom = m_zoom * (1.2f + 0.5f * std::sin(m_time * 1.5f));
@@ -204,25 +204,42 @@ void rotozoom_effect::render(const neutrino::rect& viewport) {
     constexpr float half_w = static_cast<float>(w) * 0.5f;
     constexpr float half_h = static_cast<float>(h) * 0.5f;
 
-    for (int y = 0; y < h; ++y) {
-        const float dy = static_cast<float>(y) - half_h;
-        float u = m_pos_u + (-half_w * du_x + dy * du_y);
-        float v = m_pos_v + (-half_w * dv_x + dy * dv_y);
+    WITH_PIXELS(m_canvas, px) {
+        for (int y = 0; y < h; ++y) {
+            const float dy = static_cast<float>(y) - half_h;
+            float u = m_pos_u + (-half_w * du_x + dy * du_y);
+            float v = m_pos_v + (-half_w * dv_x + dy * dv_y);
 
-        uint8_t* row = raw + y * w;
+            uint8_t* row = px.row(y).data();
 
-        for (int x = 0; x < w; ++x) {
-            const int iu = static_cast<int>(u) & 255;
-            const int iv = static_cast<int>(v) & 255;
+            for (int x = 0; x < w; ++x) {
+                const int iu = static_cast<int>(u) & 255;
+                const int iv = static_cast<int>(v) & 255;
 
-            row[x] = tex[(iv << 8) | iu];
+                row[x] = tex[(iv << 8) | iu];
 
-            u += du_x;
-            v += dv_x;
+                u += du_x;
+                v += dv_x;
+            }
         }
     }
 
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 25,
+    .name = "Texture Rotozoomer",
+    .original_file = "rotozoom.cpp (retro-demoeffects & oldskewlish)",
+    .author = "Johan Gardhage & Pierre-Jean Turpeau",
+    .math_formula = "[u, v]ᵀ = (1/z)·R(θ)·[x - x_c, y - y_c]ᵀ + [u₀, v₀]ᵀ",
+    .description = "Infinite plane affine texture rotozoomer with constant-differential scanline stepping and "
+                   "procedural textures.",
+    .controls_hint = "Left/Right: Spin | Up/Down: Zoom | Space: Texture | C: Theme | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<rotozoom_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

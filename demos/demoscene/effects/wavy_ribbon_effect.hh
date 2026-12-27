@@ -1,7 +1,7 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../vga_canvas.hh"
+#include "../screen.hh"
 
 #include <array>
 #include <vector>
@@ -24,36 +24,15 @@ class wavy_ribbon_effect final : public effect_base {
 public:
     wavy_ribbon_effect();
 
-    void on_enter() override;
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
 
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "Compound Sine Wavy Ribbon";
-    }
-    [[nodiscard]] std::string_view original_file() const noexcept override {
-        return "WAVY.PAS (Bas van Gaalen, 1995)";
-    }
-    [[nodiscard]] std::string_view author() const noexcept override {
-        return "Bas van Gaalen";
-    }
-    [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "y(x) = 50·sin(x+φ₁) + 25·cos(2x+φ₂) + 25·sin(2x+φ₃) + 99";
-    }
-    [[nodiscard]] std::string_view description() const noexcept override {
-        return "Multi-harmonic sine wave interference synthesis, 3D undulating silk ribbons, and Fourier decomposition.";
-    }
-    [[nodiscard]] std::string_view controls_hint() const noexcept override {
-        return "Space: Ribbon Mode | Up/Down: Amplitude | Left/Right: Speed | C: Palette | R: Reset";
-    }
-
-    [[nodiscard]] const vga_canvas& canvas() const noexcept { return m_canvas; }
-
 private:
+    void reset();
     void init_tables();
     void init_palette();
 
-    vga_canvas m_canvas;
+    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     std::array<int, 256> m_stab1{};
     std::array<int, 256> m_stab2{};

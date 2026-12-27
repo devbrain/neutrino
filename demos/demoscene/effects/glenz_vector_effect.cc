@@ -1,5 +1,7 @@
 #include "glenz_vector_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -9,7 +11,7 @@ namespace demoscene {
 glenz_vector_effect::glenz_vector_effect() {
     build_models();
     init_palette();
-    on_enter();
+    reset();
 }
 
 void glenz_vector_effect::build_models() {
@@ -81,7 +83,7 @@ void glenz_vector_effect::build_models() {
 }
 
 void glenz_vector_effect::init_palette() {
-    m_canvas.set_rgb(0, 0, 0, 0); // Black
+    m_canvas.set_palette_color(0, neutrino::color(0, 0, 0)); // Black
 
     switch (m_theme) {
     case 0: { // Ruby Crystal Flame
@@ -90,7 +92,7 @@ void glenz_vector_effect::init_palette() {
             const uint8_t r = static_cast<uint8_t>(std::min(255.0f, t * 300.0f));
             const uint8_t g = static_cast<uint8_t>(t * t * 180.0f);
             const uint8_t b = static_cast<uint8_t>(t * t * t * 240.0f);
-            m_canvas.set_rgb(static_cast<uint8_t>(i), r, g, b);
+            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -100,7 +102,7 @@ void glenz_vector_effect::init_palette() {
             const uint8_t r = static_cast<uint8_t>(t * t * 140.0f);
             const uint8_t g = static_cast<uint8_t>(std::min(255.0f, t * 290.0f));
             const uint8_t b = static_cast<uint8_t>(t * 190.0f);
-            m_canvas.set_rgb(static_cast<uint8_t>(i), r, g, b);
+            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -110,7 +112,7 @@ void glenz_vector_effect::init_palette() {
             const uint8_t r = static_cast<uint8_t>(t * t * 180.0f);
             const uint8_t g = static_cast<uint8_t>(t * 220.0f);
             const uint8_t b = static_cast<uint8_t>(std::min(255.0f, 60.0f + t * 240.0f));
-            m_canvas.set_rgb(static_cast<uint8_t>(i), r, g, b);
+            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -120,14 +122,14 @@ void glenz_vector_effect::init_palette() {
             const uint8_t r = static_cast<uint8_t>(t * 255.0f);
             const uint8_t g = static_cast<uint8_t>(t * t * 110.0f);
             const uint8_t b = static_cast<uint8_t>(std::min(255.0f, t * 280.0f));
-            m_canvas.set_rgb(static_cast<uint8_t>(i), r, g, b);
+            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
     }
 }
 
-void glenz_vector_effect::on_enter() {
+void glenz_vector_effect::reset() {
     m_canvas.clear(0);
     init_palette();
     m_orientation = euler::quaternion<float>::identity();
@@ -150,7 +152,7 @@ void glenz_vector_effect::update(neutrino::sim_duration dt, const neutrino::inpu
     }
 
     if (in.pressed(neutrino::key::r)) {
-        on_enter();
+        reset();
     }
 
     if (in.held(neutrino::key::w)) m_zoom = std::min(300.0f, m_zoom + 80.0f * dt_sec);
@@ -171,10 +173,11 @@ void glenz_vector_effect::update(neutrino::sim_duration dt, const neutrino::inpu
     }
 }
 
-void glenz_vector_effect::draw_glenz_polygon(const std::vector<std::pair<int, int>>& pts, uint8_t color, uint8_t* raw) {
+void glenz_vector_effect::draw_glenz_polygon(const std::vector<std::pair<int, int>>& pts, uint8_t color,
+                                             const neutrino::canvas_lock<neutrino::image_kind::indexed>& px) {
     if (pts.size() < 3) return;
 
-    int min_y = vga_canvas::height;
+    int min_y = screen_height;
     int max_y = -1;
     for (const auto& [x, y] : pts) {
         if (y < min_y) min_y = y;
@@ -182,7 +185,7 @@ void glenz_vector_effect::draw_glenz_polygon(const std::vector<std::pair<int, in
     }
 
     min_y = std::max(0, min_y);
-    max_y = std::min(vga_canvas::height - 1, max_y);
+    max_y = std::min(screen_height - 1, max_y);
     if (min_y > max_y) return;
 
     std::vector<int> x_intersects;
@@ -205,20 +208,21 @@ void glenz_vector_effect::draw_glenz_polygon(const std::vector<std::pair<int, in
 
         std::sort(x_intersects.begin(), x_intersects.end());
 
+        const auto row = px.row(y);
         for (size_t i = 0; i + 1 < x_intersects.size(); i += 2) {
             int x1 = std::max(0, x_intersects[i]);
-            int x2 = std::min(vga_canvas::width - 1, x_intersects[i + 1]);
+            int x2 = std::min(screen_width - 1, x_intersects[i + 1]);
 
             for (int x = x1; x <= x2; ++x) {
-                const int idx = y * vga_canvas::width + x;
-                const uint32_t val = static_cast<uint32_t>(raw[idx]) + color;
-                raw[idx] = static_cast<uint8_t>(val > 255 ? 255 : val);
+                uint8_t& pixel = row[static_cast<size_t>(x)];
+                const uint32_t val = static_cast<uint32_t>(pixel) + color;
+                pixel = static_cast<uint8_t>(val > 255 ? 255 : val);
             }
         }
     }
 
     // Draw bright Glenz wireframe facet borders
-    auto draw_line = [raw](int x0, int y0, int x1, int y1, uint8_t border_col) {
+    auto draw_line = [&px](int x0, int y0, int x1, int y1, uint8_t border_col) {
         int dx = std::abs(x1 - x0);
         int dy = -std::abs(y1 - y0);
         int sx = x0 < x1 ? 1 : -1;
@@ -226,10 +230,10 @@ void glenz_vector_effect::draw_glenz_polygon(const std::vector<std::pair<int, in
         int err = dx + dy;
 
         while (true) {
-            if (x0 >= 0 && x0 < vga_canvas::width && y0 >= 0 && y0 < vga_canvas::height) {
-                const int idx = y0 * vga_canvas::width + x0;
-                const uint32_t val = static_cast<uint32_t>(raw[idx]) + border_col;
-                raw[idx] = static_cast<uint8_t>(val > 255 ? 255 : val);
+            if (x0 >= 0 && x0 < screen_width && y0 >= 0 && y0 < screen_height) {
+                uint8_t& pixel = px.row(y0)[static_cast<size_t>(x0)];
+                const uint32_t val = static_cast<uint32_t>(pixel) + border_col;
+                pixel = static_cast<uint8_t>(val > 255 ? 255 : val);
             }
             if (x0 == x1 && y0 == y1) break;
             int e2 = 2 * err;
@@ -247,7 +251,6 @@ void glenz_vector_effect::draw_glenz_polygon(const std::vector<std::pair<int, in
 
 void glenz_vector_effect::render(const neutrino::rect& viewport) {
     m_canvas.clear(0);
-    uint8_t* raw = m_canvas.raw_pixels();
 
     const auto& model = m_models[static_cast<size_t>(m_poly_type)];
     constexpr float camera_z = 220.0f;
@@ -296,17 +299,34 @@ void glenz_vector_effect::render(const neutrino::rect& viewport) {
     });
 
     // Render each translucent face with additive blending!
-    std::vector<std::pair<int, int>> poly_pts;
-    for (const auto& fz : sorted_faces) {
-        const auto& face = model.faces[fz.face_index];
-        poly_pts.clear();
-        for (int vi : face.vertex_indices) {
-            poly_pts.push_back(screen_pts[static_cast<size_t>(vi)]);
+    WITH_PIXELS(m_canvas, px) {
+        std::vector<std::pair<int, int>> poly_pts;
+        for (const auto& fz : sorted_faces) {
+            const auto& face = model.faces[fz.face_index];
+            poly_pts.clear();
+            for (int vi : face.vertex_indices) {
+                poly_pts.push_back(screen_pts[static_cast<size_t>(vi)]);
+            }
+            draw_glenz_polygon(poly_pts, face.base_color, px);
         }
-        draw_glenz_polygon(poly_pts, face.base_color, raw);
     }
 
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 41,
+    .name = "3D Glenz Vector Polyhedron",
+    .original_file = "glenzcube.cpp (Johan Gardhage & Red Sector Amiga)",
+    .author = "Red Sector & Johan Gardhage",
+    .math_formula = "P' = M·P; fb[y, x] = min(255, fb[y, x] + facet_intensity)",
+    .description = "Translucent 3D crystal polyhedron with additive blending revealing internal geometry and "
+                   "overlapping facet seams.",
+    .controls_hint = "Space: Polyhedron Type | C: Palette Theme | Arrows: Rotate 3D | W/S: Zoom | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<glenz_vector_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

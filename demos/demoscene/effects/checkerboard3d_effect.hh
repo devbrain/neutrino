@@ -1,7 +1,7 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../vga_canvas.hh"
+#include "../screen.hh"
 
 #include <array>
 #include <vector>
@@ -26,32 +26,12 @@ class checkerboard3d_effect final : public effect_base {
 public:
     checkerboard3d_effect();
 
-    void on_enter() override;
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
 
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "3D Checkerboard Plane";
-    }
-    [[nodiscard]] std::string_view original_file() const noexcept override {
-        return "3DCHKBRD.PAS (1994)";
-    }
-    [[nodiscard]] std::string_view author() const noexcept override {
-        return "Bas van Gaalen & Sean Palmer";
-    }
-    [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "v' = q · (u, v, z) · q⁻¹; z = A · sin(ω₁u + t) · cos(ω₂v + t)";
-    }
-    [[nodiscard]] std::string_view description() const noexcept override {
-        return "Tumbling 3D checkerboard surface with dynamic undulating ripples and diffuse lighting.";
-    }
-    [[nodiscard]] std::string_view controls_hint() const noexcept override {
-        return "Arrows: Rotate | W/S: Zoom | Space: Wave Mode | C: Color Theme | R: Reset";
-    }
-
-    [[nodiscard]] const vga_canvas& canvas() const noexcept { return m_canvas; }
-
 private:
+    void reset();
+
     struct quad_face {
         size_t v0, v1, v2, v3;
         bool is_white;
@@ -62,7 +42,7 @@ private:
     void build_mesh();
     void rasterize_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint8_t color);
 
-    vga_canvas m_canvas;
+    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     static constexpr int grid_size = 7; // 7x7 vertices = 6x6 = 36 quad tiles
     static constexpr int vertex_count = grid_size * grid_size;

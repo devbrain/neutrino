@@ -1,7 +1,7 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../vga_canvas.hh"
+#include "../screen.hh"
 
 #include <vector>
 #include <euler/angles/radian.hh>
@@ -27,32 +27,12 @@ class environcube_effect final : public effect_base {
 public:
     environcube_effect();
 
-    void on_enter() override;
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
 
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "Environment-Mapped 3D Cube";
-    }
-    [[nodiscard]] std::string_view original_file() const noexcept override {
-        return "environcube.cpp (retro-demoeffects)";
-    }
-    [[nodiscard]] std::string_view author() const noexcept override {
-        return "Johan Gardhage";
-    }
-    [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "R = 2(N·V)N - V; u = R_x/2 + ½, v = R_y/2 + ½";
-    }
-    [[nodiscard]] std::string_view description() const noexcept override {
-        return "3D polyhedra rotating with quaternions, texture-mapped with real-time spherical chrome environment reflections.";
-    }
-    [[nodiscard]] std::string_view controls_hint() const noexcept override {
-        return "Space: Shape (Cube, Octahedron, Torus) | C: EnvMap | Arrows: Rotate | W/S: Zoom | R: Reset";
-    }
-
-    [[nodiscard]] const vga_canvas& canvas() const noexcept { return m_canvas; }
-
 private:
+    void reset();
+
     struct tri_face {
         size_t v0, v1, v2;
         float depth = 0.0f;
@@ -65,7 +45,7 @@ private:
                                 int x1, int y1, float u1, float v1,
                                 int x2, int y2, float u2, float v2);
 
-    vga_canvas m_canvas;
+    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     std::vector<euler::vec3<float>> m_vertices;
     std::vector<tri_face> m_faces;

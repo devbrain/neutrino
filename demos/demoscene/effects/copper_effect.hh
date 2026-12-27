@@ -1,7 +1,7 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../vga_canvas.hh"
+#include "../screen.hh"
 
 #include <array>
 #include <vector>
@@ -21,32 +21,12 @@ class copper_effect final : public effect_base {
 public:
     copper_effect();
 
-    void on_enter() override;
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
 
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "Rainbow Copper Bars";
-    }
-    [[nodiscard]] std::string_view original_file() const noexcept override {
-        return "COPPER5.PAS (1994)";
-    }
-    [[nodiscard]] std::string_view author() const noexcept override {
-        return "Bas van Gaalen";
-    }
-    [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "y_i(t) = mid_y + A_i · sin(ω_i t + φ_i); RGB(y) = Σ bar_i(y)";
-    }
-    [[nodiscard]] std::string_view description() const noexcept override {
-        return "Floating metallic copper bars with additive sinusoidal interference and perspective reflection.";
-    }
-    [[nodiscard]] std::string_view controls_hint() const noexcept override {
-        return "Up/Down: Bar count | Left/Right: Speed | Space: Palette | M: Floor Mirror";
-    }
-
-    [[nodiscard]] const vga_canvas& canvas() const noexcept { return m_canvas; }
-
 private:
+    void reset();
+
     struct bar_desc {
         float freq;
         float amp;
@@ -57,7 +37,7 @@ private:
 
     void init_palette();
 
-    vga_canvas m_canvas;
+    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
     std::vector<bar_desc> m_bars;
 
     float m_time = 0.0f;

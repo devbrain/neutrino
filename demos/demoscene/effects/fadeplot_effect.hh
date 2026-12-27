@@ -1,7 +1,7 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../vga_canvas.hh"
+#include "../screen.hh"
 
 #include <array>
 #include <vector>
@@ -26,36 +26,15 @@ class fadeplot_effect final : public effect_base {
 public:
     fadeplot_effect();
 
-    void on_enter() override;
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
 
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "Phosphor Lissajous Trails";
-    }
-    [[nodiscard]] std::string_view original_file() const noexcept override {
-        return "FADEPLOT.PAS (1994)";
-    }
-    [[nodiscard]] std::string_view author() const noexcept override {
-        return "Bas van Gaalen";
-    }
-    [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "x(t)=Ax·sin(ωx·t+φ); y(t)=Ay·sin(ωy·t); z(t)=Az·cos(ωz·t); P(t) ← P(t) - decay";
-    }
-    [[nodiscard]] std::string_view description() const noexcept override {
-        return "3D Lissajous curves and topological knots with decaying CRT phosphor persistence trails.";
-    }
-    [[nodiscard]] std::string_view controls_hint() const noexcept override {
-        return "Arrows: Rotate | W/S: Zoom | Space: Knot Curve | C: Phosphor CRT | R: Reset";
-    }
-
-    [[nodiscard]] const vga_canvas& canvas() const noexcept { return m_canvas; }
-
 private:
+    void reset();
     void init_palette();
     [[nodiscard]] euler::vec3<float> evaluate_curve(float t) const;
 
-    vga_canvas m_canvas;
+    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     euler::quaternion<float> m_orientation;
     euler::vec3<float> m_angular_velocity{0.4f, 0.7f, 0.2f};

@@ -1,5 +1,7 @@
 #include "trans_glass3d_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 
@@ -7,7 +9,7 @@ namespace demoscene {
 
 trans_glass3d_effect::trans_glass3d_effect() {
     build_shape(0);
-    on_enter();
+    reset();
 }
 
 void trans_glass3d_effect::build_shape(int shape_idx) {
@@ -79,7 +81,7 @@ void trans_glass3d_effect::build_shape(int shape_idx) {
 }
 
 void trans_glass3d_effect::init_palette() {
-    m_canvas.set_rgb(0, 6, 8, 16); // Dark space background
+    m_canvas.set_palette_color(0, neutrino::color(6, 8, 16)); // Dark space background
 
     switch (m_tint_theme) {
     case 0: {
@@ -99,7 +101,7 @@ void trans_glass3d_effect::init_palette() {
                 g = static_cast<uint8_t>(215 + u * 40);
                 b = 255;
             }
-            m_canvas.set_rgb(static_cast<uint8_t>(i), r, g, b);
+            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -120,7 +122,7 @@ void trans_glass3d_effect::init_palette() {
                 g = static_cast<uint8_t>(30 + u * 225);
                 b = static_cast<uint8_t>(170 + u * 85);
             }
-            m_canvas.set_rgb(static_cast<uint8_t>(i), r, g, b);
+            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -141,7 +143,7 @@ void trans_glass3d_effect::init_palette() {
                 g = static_cast<uint8_t>(170 + u * 85);
                 b = static_cast<uint8_t>(20 + u * 235);
             }
-            m_canvas.set_rgb(static_cast<uint8_t>(i), r, g, b);
+            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -150,7 +152,7 @@ void trans_glass3d_effect::init_palette() {
     }
 }
 
-void trans_glass3d_effect::on_enter() {
+void trans_glass3d_effect::reset() {
     init_palette();
     m_orientation = euler::quaternion<float>::identity();
     m_angular_velocity = euler::vec3<float>{0.5f, 0.8f, 0.3f};
@@ -207,17 +209,18 @@ void trans_glass3d_effect::update(neutrino::sim_duration dt, const neutrino::inp
     }
 }
 
-void trans_glass3d_effect::rasterize_glass_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint8_t tint_val) {
+void trans_glass3d_effect::rasterize_glass_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint8_t tint_val,
+                                                    const neutrino::canvas_lock<neutrino::image_kind::indexed>& px) {
     if (y0 > y1) { std::swap(x0, x1); std::swap(y0, y1); }
     if (y0 > y2) { std::swap(x0, x2); std::swap(y0, y2); }
     if (y1 > y2) { std::swap(x1, x2); std::swap(y1, y2); }
 
-    if (y0 == y2 || y2 < 0 || y0 >= vga_canvas::height) return;
+    if (y0 == y2 || y2 < 0 || y0 >= screen_height) return;
 
     const int total_height = y2 - y0;
 
     for (int y = y0; y <= y2; ++y) {
-        if (y < 0 || y >= vga_canvas::height) continue;
+        if (y < 0 || y >= screen_height) continue;
 
         const bool second_half = (y > y1) || (y1 == y0);
         const int segment_height = second_half ? (y2 - y1) : (y1 - y0);
@@ -234,13 +237,14 @@ void trans_glass3d_effect::rasterize_glass_triangle(int x0, int y0, int x1, int 
         if (xa > xb) std::swap(xa, xb);
 
         const int cl_start = std::max(0, xa);
-        const int cl_end = std::min(vga_canvas::width - 1, xb);
+        const int cl_end = std::min(screen_width - 1, xb);
 
         // Additive translucent blending: mem[es:di] += tint_val
+        const auto row = px.row(y);
         for (int x = cl_start; x <= cl_end; ++x) {
-            const uint8_t cur = m_canvas.get_pixel(x, y);
+            const uint8_t cur = row[static_cast<size_t>(x)];
             const uint8_t add_val = static_cast<uint8_t>(std::min(255, static_cast<int>(cur) + static_cast<int>(tint_val)));
-            m_canvas.put_pixel_fast(x, y, add_val);
+            row[static_cast<size_t>(x)] = add_val;
         }
     }
 }
@@ -283,38 +287,55 @@ void trans_glass3d_effect::render(const neutrino::rect& viewport) {
     });
 
     // 3. Rasterize translucent faces with additive glass blending
-    for (size_t face_idx : sorted_indices) {
-        const auto& face = m_faces[face_idx];
+    WITH_PIXELS(m_canvas, px) {
+        for (size_t face_idx : sorted_indices) {
+            const auto& face = m_faces[face_idx];
 
-        const auto& p0 = rotated_v[face.v0];
-        const auto& p1 = rotated_v[face.v1];
-        const auto& p2 = rotated_v[face.v2];
+            const auto& p0 = rotated_v[face.v0];
+            const auto& p1 = rotated_v[face.v1];
+            const auto& p2 = rotated_v[face.v2];
 
-        // Face normal via cross product
-        const euler::vec3<float> e1 = p1 - p0;
-        const euler::vec3<float> e2 = p2 - p0;
-        const euler::vec3<float> cross_prod = euler::cross(e1, e2);
-        const euler::vec3<float> normal = cross_prod.normalized();
+            // Face normal via cross product
+            const euler::vec3<float> e1 = p1 - p0;
+            const euler::vec3<float> e2 = p2 - p0;
+            const euler::vec3<float> cross_prod = euler::cross(e1, e2);
+            const euler::vec3<float> normal = cross_prod.normalized();
 
-        // Two-sided Fresnel / diffuse reflection for glass
-        const float diffuse = std::abs(euler::dot(normal, light_dir));
-        const float fresnel = 1.0f - std::abs(normal.z()); // Edge brightening (Fresnel effect)
-        const float intensity = std::clamp(0.25f * diffuse + 0.75f * fresnel, 0.0f, 1.0f);
+            // Two-sided Fresnel / diffuse reflection for glass
+            const float diffuse = std::abs(euler::dot(normal, light_dir));
+            const float fresnel = 1.0f - std::abs(normal.z()); // Edge brightening (Fresnel effect)
+            const float intensity = std::clamp(0.25f * diffuse + 0.75f * fresnel, 0.0f, 1.0f);
 
-        // Glass tint intensity (45..90 per face) so multiple overlapping faces add to full saturation!
-        const uint8_t tint = static_cast<uint8_t>(45.0f + intensity * 45.0f);
+            // Glass tint intensity (45..90 per face) so multiple overlapping faces add to full saturation!
+            const uint8_t tint = static_cast<uint8_t>(45.0f + intensity * 45.0f);
 
-        const int sx0 = screen_x[face.v0];
-        const int sy0 = screen_y[face.v0];
-        const int sx1 = screen_x[face.v1];
-        const int sy1 = screen_y[face.v1];
-        const int sx2 = screen_x[face.v2];
-        const int sy2 = screen_y[face.v2];
+            const int sx0 = screen_x[face.v0];
+            const int sy0 = screen_y[face.v0];
+            const int sx1 = screen_x[face.v1];
+            const int sy1 = screen_y[face.v1];
+            const int sx2 = screen_x[face.v2];
+            const int sy2 = screen_y[face.v2];
 
-        rasterize_glass_triangle(sx0, sy0, sx1, sy1, sx2, sy2, tint);
+            rasterize_glass_triangle(sx0, sy0, sx1, sy1, sx2, sy2, tint, px);
+        }
     }
 
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 15,
+    .name = "3D Translucent Glass",
+    .original_file = "3D_TRANS.PAS & 3D_HOLE.PAS (1994)",
+    .author = "Bas van Gaalen",
+    .math_formula = "I(x, y) = min(255, I + I_poly); v' = q · v · q⁻¹",
+    .description = "Additive translucent glass polyhedra with depth sorting, glowing edge highlights, and specular "
+                   "shine.",
+    .controls_hint = "Arrows: Rotate | W/S: Zoom | Space: Shape (Cube, Octahedron, Torus) | C: Tint | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<trans_glass3d_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

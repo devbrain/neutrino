@@ -1,31 +1,33 @@
 #include "water_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
-#include <random>
+#include <numbers>
 
 namespace demoscene {
 
 water_effect::water_effect()
-    : m_height1(vga_canvas::pixel_count, 0.0f)
-    , m_height2(vga_canvas::pixel_count, 0.0f)
-    , m_background(vga_canvas::pixel_count, 0)
+    : m_height1(screen_pixel_count, 0.0f)
+    , m_height2(screen_pixel_count, 0.0f)
+    , m_background(screen_pixel_count, 0)
 {
     generate_background();
-    on_enter();
+    reset();
 }
 
 void water_effect::generate_background() {
     // Generate procedural pool tile floor mosaic
-    for (int y = 0; y < vga_canvas::height; ++y) {
-        for (int x = 0; x < vga_canvas::width; ++x) {
+    for (int y = 0; y < screen_height; ++y) {
+        for (int x = 0; x < screen_width; ++x) {
             const int tx = x / 16;
             const int ty = y / 16;
             const bool border = (x % 16 == 0) || (y % 16 == 0);
 
             // Grout line
             if (border) {
-                m_background[y * vga_canvas::width + x] = 10;
+                m_background[y * screen_width + x] = 10;
                 continue;
             }
 
@@ -36,13 +38,13 @@ void water_effect::generate_background() {
             const int tile_var = ((tx ^ ty) & 1) ? 20 : 35;
             const int pattern = static_cast<int>(std::sin(r * 0.12f) * 12.0f);
 
-            m_background[y * vga_canvas::width + x] = static_cast<uint8_t>(std::clamp(tile_var + pattern + 40, 20, 180));
+            m_background[y * screen_width + x] = static_cast<uint8_t>(std::clamp(tile_var + pattern + 40, 20, 180));
         }
     }
 }
 
 void water_effect::init_palette() {
-    m_canvas.set_rgb(0, 4, 8, 16);
+    m_canvas.set_palette_color(0, neutrino::color(4, 8, 16));
 
     switch (m_theme) {
     case 0: { // Caribbean Azure Pool: Deep indigo -> Vibrant cyan -> Sparkling white
@@ -50,16 +52,16 @@ void water_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.65f) {
                 const float u = t / 0.65f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(u * 40),
-                    static_cast<uint8_t>(30 + u * 170),
-                    static_cast<uint8_t>(70 + u * 185));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(u * 40),
+                                                           static_cast<uint8_t>(30 + u * 170),
+                                                           static_cast<uint8_t>(70 + u * 185)));
             } else {
                 const float u = (t - 0.65f) / 0.35f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(40 + u * 215),
-                    static_cast<uint8_t>(200 + u * 55),
-                    255);
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(40 + u * 215),
+                                                           static_cast<uint8_t>(200 + u * 55),
+                                                           255));
             }
         }
         break;
@@ -69,16 +71,16 @@ void water_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.65f) {
                 const float u = t / 0.65f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(u * 50),
-                    static_cast<uint8_t>(40 + u * 180),
-                    static_cast<uint8_t>(30 + u * 90));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(u * 50),
+                                                           static_cast<uint8_t>(40 + u * 180),
+                                                           static_cast<uint8_t>(30 + u * 90)));
             } else {
                 const float u = (t - 0.65f) / 0.35f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(50 + u * 205),
-                    static_cast<uint8_t>(220 + u * 35),
-                    static_cast<uint8_t>(120 + u * 135));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(50 + u * 205),
+                                                           static_cast<uint8_t>(220 + u * 35),
+                                                           static_cast<uint8_t>(120 + u * 135)));
             }
         }
         break;
@@ -88,16 +90,16 @@ void water_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.55f) {
                 const float u = t / 0.55f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(60 + u * 195),
-                    static_cast<uint8_t>(u * 50),
-                    static_cast<uint8_t>(u * 15));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(60 + u * 195),
+                                                           static_cast<uint8_t>(u * 50),
+                                                           static_cast<uint8_t>(u * 15)));
             } else {
                 const float u = (t - 0.55f) / 0.45f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    255,
-                    static_cast<uint8_t>(50 + u * 205),
-                    static_cast<uint8_t>(15 + u * 180));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(255,
+                                                           static_cast<uint8_t>(50 + u * 205),
+                                                           static_cast<uint8_t>(15 + u * 180)));
             }
         }
         break;
@@ -110,22 +112,23 @@ void water_effect::init_palette() {
 void water_effect::drop_splash(int cx, int cy, float depth, int radius) {
     for (int dy = -radius; dy <= radius; ++dy) {
         const int py = cy + dy;
-        if (py < 1 || py >= vga_canvas::height - 1) continue;
+        if (py < 1 || py >= screen_height - 1) continue;
         for (int dx = -radius; dx <= radius; ++dx) {
             const int px = cx + dx;
-            if (px < 1 || px >= vga_canvas::width - 1) continue;
+            if (px < 1 || px >= screen_width - 1) continue;
 
             const float dist2 = static_cast<float>(dx * dx + dy * dy);
             const float r2 = static_cast<float>(radius * radius);
             if (dist2 <= r2) {
-                const float falloff = std::cos(std::sqrt(dist2) / static_cast<float>(radius) * 1.570796f);
-                m_height1[py * vga_canvas::width + px] -= depth * falloff;
+                const float falloff =
+                    std::cos(std::sqrt(dist2) / static_cast<float>(radius) * (std::numbers::pi_v<float> / 2.0f));
+                m_height1[py * screen_width + px] -= depth * falloff;
             }
         }
     }
 }
 
-void water_effect::on_enter() {
+void water_effect::reset() {
     init_palette();
     std::fill(m_height1.begin(), m_height1.end(), 0.0f);
     std::fill(m_height2.begin(), m_height2.end(), 0.0f);
@@ -149,8 +152,8 @@ void water_effect::update(neutrino::sim_duration dt, const neutrino::input_snaps
     rain_timer += dt_sec;
     if (rain_timer >= 0.25f) {
         rain_timer = 0.0f;
-        const int rx = 20 + (rand() % (vga_canvas::width - 40));
-        const int ry = 20 + (rand() % (vga_canvas::height - 40));
+        const int rx = m_rng.between(20, screen_width - 21);
+        const int ry = m_rng.between(20, screen_height - 21);
         drop_splash(rx, ry, 280.0f, 4);
     }
 
@@ -180,13 +183,13 @@ void water_effect::update(neutrino::sim_duration dt, const neutrino::input_snaps
     if (in.held(neutrino::key::s)) m_damping = std::max(0.920f, m_damping - 0.01f * dt_sec);
 
     if (in.pressed(neutrino::key::r)) {
-        on_enter();
+        reset();
     }
 }
 
 void water_effect::render(const neutrino::rect& viewport) {
-    constexpr int w = vga_canvas::width;
-    constexpr int h = vga_canvas::height;
+    constexpr int w = screen_width;
+    constexpr int h = screen_height;
 
     // 1. 2D Wave equation simulation pass:
     // h2 = ((h1[x-1] + h1[x+1] + h1[y-1] + h1[y+1]) * 0.5 - h2) * damping
@@ -202,41 +205,58 @@ void water_effect::render(const neutrino::rect& viewport) {
     }
 
     // 2. Optical refraction & caustic rendering pass:
-    uint8_t* raw = m_canvas.raw_pixels();
     const uint8_t* bg = m_background.data();
 
-    for (int y = 1; y < h - 1; ++y) {
-        const int row = y * w;
-        for (int x = 1; x < w - 1; ++x) {
-            const int idx = row + x;
+    WITH_PIXELS(m_canvas, px) {
+        for (int y = 1; y < h - 1; ++y) {
+            const int row = y * w;
+            const auto dst = px.row(y);
+            for (int x = 1; x < w - 1; ++x) {
+                const int idx = row + x;
 
-            // Surface gradient normal components
-            const float nx = h2[idx + 1] - h2[idx - 1];
-            const float ny = h2[idx + w] - h2[idx - w];
+                // Surface gradient normal components
+                const float nx = h2[idx + 1] - h2[idx - 1];
+                const float ny = h2[idx + w] - h2[idx - w];
 
-            // Snell's law refractive displacement
-            int rx = x - static_cast<int>(nx * m_refraction);
-            int ry = y - static_cast<int>(ny * m_refraction);
+                // Snell's law refractive displacement
+                int rx = x - static_cast<int>(nx * m_refraction);
+                int ry = y - static_cast<int>(ny * m_refraction);
 
-            rx = std::clamp(rx, 0, w - 1);
-            ry = std::clamp(ry, 0, h - 1);
+                rx = std::clamp(rx, 0, w - 1);
+                ry = std::clamp(ry, 0, h - 1);
 
-            uint8_t col = bg[ry * w + rx];
+                uint8_t col = bg[ry * w + rx];
 
-            // Specular caustic crest glint
-            const float crest = (nx * nx + ny * ny);
-            if (crest > 0.08f) {
-                col = static_cast<uint8_t>(std::min(255, col + static_cast<int>(crest * 90.0f)));
+                // Specular caustic crest glint
+                const float crest = (nx * nx + ny * ny);
+                if (crest > 0.08f) {
+                    col = static_cast<uint8_t>(std::min(255, col + static_cast<int>(crest * 90.0f)));
+                }
+
+                dst[static_cast<size_t>(x)] = col;
             }
-
-            raw[idx] = col;
         }
     }
 
     // 3. Swap height buffers
     std::swap(m_height1, m_height2);
 
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 22,
+    .name = "2D Wave Equation Water",
+    .original_file = "water.cpp / symwater (1990s Demoresearch)",
+    .author = "Johan Gardhage & Tran",
+    .math_formula = "h_{t+1} = (½∇²h_t - h_{t-1})·d; (x', y') = (x, y) - r·∇h",
+    .description = "Real-time discrete wave equation fluid simulation with caustics, wave propagation, and refractive "
+                   "ray-bending.",
+    .controls_hint = "Space: Splash Drops | Arrows: Move Ripple | Up/Down: Viscosity | C: Pool Theme | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<water_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

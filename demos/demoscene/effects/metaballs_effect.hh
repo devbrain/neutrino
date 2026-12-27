@@ -1,7 +1,7 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../vga_canvas.hh"
+#include "../screen.hh"
 
 #include <vector>
 #include <euler/vector/vector.hh>
@@ -24,32 +24,12 @@ class metaballs_effect final : public effect_base {
 public:
     metaballs_effect();
 
-    void on_enter() override;
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
 
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "Isosurface Metaballs";
-    }
-    [[nodiscard]] std::string_view original_file() const noexcept override {
-        return "metaballs.cpp & blobs.cpp (retro-demoeffects)";
-    }
-    [[nodiscard]] std::string_view author() const noexcept override {
-        return "Johan Gardhage";
-    }
-    [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "V(x,y) = Σ R_i² / ((x-x_i)² + (y-y_i)² + ε); V ≥ V_iso";
-    }
-    [[nodiscard]] std::string_view description() const noexcept override {
-        return "Organic scalar potential field metaballs merging and dividing in real-time with iridescent shading.";
-    }
-    [[nodiscard]] std::string_view controls_hint() const noexcept override {
-        return "Space: Mode (Smooth, Solid Blob, Contours) | C: Theme | Up/Down: Size | W/S: Speed | R: Reset";
-    }
-
-    [[nodiscard]] const vga_canvas& canvas() const noexcept { return m_canvas; }
-
 private:
+    void reset();
+
     struct metaball {
         euler::vec2<float> pos;
         euler::vec2<float> vel;
@@ -59,7 +39,7 @@ private:
     void init_palette();
     void reset_balls();
 
-    vga_canvas m_canvas;
+    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     std::vector<metaball> m_balls;
 

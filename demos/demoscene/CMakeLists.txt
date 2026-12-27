@@ -1,7 +1,8 @@
 add_executable(neutrino_demo_demoscene
     main.cc
-    vga_canvas.hh
-    vga_canvas.cc
+    screen.hh
+    effects.hh
+    effects.cc
     gallery_scene.hh
     gallery_scene.cc
     effects/effect_base.hh

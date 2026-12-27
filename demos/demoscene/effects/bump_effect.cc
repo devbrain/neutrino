@@ -1,17 +1,19 @@
 #include "bump_effect.hh"
 
+#include "../effects.hh"
+
 #include <algorithm>
 #include <cmath>
 
 namespace demoscene {
 
 bump_effect::bump_effect()
-    : m_heightmap(vga_canvas::pixel_count, 0)
+    : m_heightmap(screen_pixel_count, 0)
     , m_lightmap(256 * 256, 0)
 {
     generate_lightmap();
     generate_heightmap(0);
-    on_enter();
+    reset();
 }
 
 void bump_effect::generate_lightmap() {
@@ -43,8 +45,8 @@ void bump_effect::generate_lightmap() {
 void bump_effect::generate_heightmap(int map_idx) {
     std::fill(m_heightmap.begin(), m_heightmap.end(), 0);
 
-    constexpr int w = vga_canvas::width;
-    constexpr int h = vga_canvas::height;
+    constexpr int w = screen_width;
+    constexpr int h = screen_height;
 
     switch (map_idx) {
     case 0: { // Demoscene Emblem: Concentric beveled rings & radial spokes
@@ -117,7 +119,7 @@ void bump_effect::generate_heightmap(int map_idx) {
 }
 
 void bump_effect::init_palette() {
-    m_canvas.set_rgb(0, 10, 8, 14);
+    m_canvas.set_palette_color(0, neutrino::color(10, 8, 14));
 
     switch (m_color_theme) {
     case 0: { // Polished Copper & Gold: Deep mahogany -> Radiant copper -> Blinding gold highlight
@@ -125,16 +127,16 @@ void bump_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.6f) {
                 const float u = t / 0.6f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(60 + u * 175),
-                    static_cast<uint8_t>(20 + u * 110),
-                    static_cast<uint8_t>(10 + u * 40));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(60 + u * 175),
+                                                           static_cast<uint8_t>(20 + u * 110),
+                                                           static_cast<uint8_t>(10 + u * 40)));
             } else {
                 const float u = (t - 0.6f) / 0.4f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    255,
-                    static_cast<uint8_t>(130 + u * 125),
-                    static_cast<uint8_t>(50 + u * 205));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(255,
+                                                           static_cast<uint8_t>(130 + u * 125),
+                                                           static_cast<uint8_t>(50 + u * 205)));
             }
         }
         break;
@@ -144,16 +146,16 @@ void bump_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.6f) {
                 const float u = t / 0.6f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(40 + u * 190),
-                    static_cast<uint8_t>(u * 30),
-                    static_cast<uint8_t>(70 + u * 150));
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(40 + u * 190),
+                                                           static_cast<uint8_t>(u * 30),
+                                                           static_cast<uint8_t>(70 + u * 150)));
             } else {
                 const float u = (t - 0.6f) / 0.4f;
-                m_canvas.set_rgb(static_cast<uint8_t>(i),
-                    static_cast<uint8_t>(230 - u * 180),
-                    static_cast<uint8_t>(30 + u * 225),
-                    255);
+                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                                           neutrino::color(static_cast<uint8_t>(230 - u * 180),
+                                                           static_cast<uint8_t>(30 + u * 225),
+                                                           255));
             }
         }
         break;
@@ -162,7 +164,7 @@ void bump_effect::init_palette() {
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
             const uint8_t v = static_cast<uint8_t>(30 + t * 225);
-            m_canvas.set_rgb(static_cast<uint8_t>(i), v, v, v);
+            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(v, v, v));
         }
         break;
     }
@@ -171,7 +173,7 @@ void bump_effect::init_palette() {
     }
 }
 
-void bump_effect::on_enter() {
+void bump_effect::reset() {
     init_palette();
     m_canvas.clear(0);
     m_light_x = 160.0f;
@@ -217,15 +219,14 @@ void bump_effect::update(neutrino::sim_duration dt, const neutrino::input_snapsh
     }
 
     if (in.pressed(neutrino::key::r)) {
-        on_enter();
+        reset();
     }
 }
 
 void bump_effect::render(const neutrino::rect& viewport) {
-    constexpr int w = vga_canvas::width;
-    constexpr int h = vga_canvas::height;
+    constexpr int w = screen_width;
+    constexpr int h = screen_height;
 
-    uint8_t* raw = m_canvas.raw_pixels();
     const uint8_t* hmap = m_heightmap.data();
     const uint8_t* lmap = m_lightmap.data();
 
@@ -234,29 +235,46 @@ void bump_effect::render(const neutrino::rect& viewport) {
 
     constexpr int bump_depth = 1;
 
-    for (int y = 1; y < h - 1; ++y) {
-        const int row = y * w;
-        const int dy = ily - y + 128;
+    WITH_PIXELS(m_canvas, px) {
+        for (int y = 1; y < h - 1; ++y) {
+            const int row = y * w;
+            const int dy = ily - y + 128;
+            const auto dst = px.row(y);
 
-        for (int x = 1; x < w - 1; ++x) {
-            const int idx = row + x;
+            for (int x = 1; x < w - 1; ++x) {
+                const int idx = row + x;
 
-            // Surface gradient: (H[x+1] - H[x-1], H[y+1] - H[y-1])
-            const int nx = static_cast<int>(hmap[idx + 1]) - static_cast<int>(hmap[idx - 1]);
-            const int ny = static_cast<int>(hmap[idx + w]) - static_cast<int>(hmap[idx - w]);
+                // Surface gradient: (H[x+1] - H[x-1], H[y+1] - H[y-1])
+                const int nx = static_cast<int>(hmap[idx + 1]) - static_cast<int>(hmap[idx - 1]);
+                const int ny = static_cast<int>(hmap[idx + w]) - static_cast<int>(hmap[idx - w]);
 
-            // Lightmap coordinate lookup
-            int lx = (ilx - x + 128) - nx * bump_depth;
-            int ly = dy - ny * bump_depth;
+                // Lightmap coordinate lookup
+                int lx = (ilx - x + 128) - nx * bump_depth;
+                int ly = dy - ny * bump_depth;
 
-            lx = std::clamp(lx, 0, 255);
-            ly = std::clamp(ly, 0, 255);
+                lx = std::clamp(lx, 0, 255);
+                ly = std::clamp(ly, 0, 255);
 
-            raw[idx] = lmap[ly * 256 + lx];
+                dst[static_cast<size_t>(x)] = lmap[ly * 256 + lx];
+            }
         }
     }
 
-    m_canvas.render_to_screen(viewport);
+    m_canvas.present(viewport);
 }
+
+namespace {
+const registration card{{
+    .number = 24,
+    .name = "2D Phong Bump Mapping",
+    .original_file = "bump.cpp & bump2d (retro-demoeffects)",
+    .author = "Johan Gardhage",
+    .math_formula = "I(x,y) = LightMap(L_x - x + k·∇H_x, L_y - y + k·∇H_y)",
+    .description = "Real-time 2D Phong bump mapping with normal gradient displacement and dynamic specular spotlight.",
+    .controls_hint = "Arrows: Move Light | Space: Heightmap (Emblem, Circuit, Maze) | C: Theme | R: Reset",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<bump_effect>();
+    }}};
+} // namespace
 
 } // namespace demoscene

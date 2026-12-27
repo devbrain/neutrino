@@ -1,7 +1,7 @@
 #pragma once
 
 #include "effect_base.hh"
-#include "../vga_canvas.hh"
+#include "../screen.hh"
 
 #include <vector>
 #include <euler/vector/vector.hh>
@@ -23,36 +23,15 @@ class rototunnel_effect final : public effect_base {
 public:
     rototunnel_effect();
 
-    void on_enter() override;
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
 
-    [[nodiscard]] std::string_view name() const noexcept override {
-        return "Textured 3D Cylinder Tunnel";
-    }
-    [[nodiscard]] std::string_view original_file() const noexcept override {
-        return "rototunnel.cpp (retro-demoeffects)";
-    }
-    [[nodiscard]] std::string_view author() const noexcept override {
-        return "Johan Gardhage";
-    }
-    [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "u = (atan2(dy, dx)/π)·W + roll·t; v = (D / √(dx²+dy²)) + spd·t";
-    }
-    [[nodiscard]] std::string_view description() const noexcept override {
-        return "Polar coordinate textured 3D cylinder tunnel with Lissajous camera sway and depth fog.";
-    }
-    [[nodiscard]] std::string_view controls_hint() const noexcept override {
-        return "Space: Pattern (Stone, Hex, Organic) | C: Theme | Up/Down: Speed | Left/Right: Roll | R: Reset";
-    }
-
-    [[nodiscard]] const vga_canvas& canvas() const noexcept { return m_canvas; }
-
 private:
+    void reset();
     void init_palette();
     void generate_texture(int pattern_idx);
 
-    vga_canvas m_canvas;
+    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     std::vector<uint8_t> m_texture;
 
