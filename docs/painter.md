@@ -569,8 +569,9 @@ keeps no blend of its own. What a texture holds is the texture's own business: i
 - **Primitives are straight:** their colour is the one given.
 - **`to_image()` returns straight colour.** A premultiplied texture's pixels are divided by
   their alpha, so every `image` is straight and `from_image(t.to_image())` draws as `t`
-  does, within rounding at very low alpha. `screenshot()` reads opaque pixels and is
-  unaffected.
+  does, within rounding at very low alpha. `screenshot()` is unaffected: its texture stands
+  in for the window, which holds colour as it is drawn, so it is straight, and a translucent
+  colour copied with `none` comes back as the window shows it, not divided by its alpha.
 - **Tint on a premultiplied source scales colour as well as alpha** (§2.13), as layer
   opacity does above.
 - **`mod` ignores alpha in both forms**, so a transparent pixel acts on what is below; a

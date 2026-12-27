@@ -5,6 +5,7 @@
 //
 #include <doctest/doctest.h>
 
+#include <array>
 #include <functional>
 #include <limits>
 #include <memory>
@@ -1494,6 +1495,45 @@ TEST_SUITE("neutrino::screenshot") {
         CHECK(pixel_of(shot, 50, 50) == RED);      // the full-screen scene under it
         CHECK(pixel_of(shot, 50, 50).a == 255);
         CHECK(bound() == nullptr);                 // the window is bound again
+        mgr.finish();
+    }
+
+    TEST_CASE("screenshot() shows a translucent colour as the window does: as it is held") {
+        test::test_application app("screenshot translucent");
+        scenes_manager& mgr = empty_manager();
+        auto owned = std::make_unique <layer_scene>(scene_flags::hides_below);
+        layer_scene* scene = owned.get();
+        scene->draw = [&] {
+            clear(color{200, 100, 50, 60});
+            set_draw_blend_mode(blend_mode::none);
+            draw_rect_fill(rect{0, 0, 10, 10}, color{20, 140, 230, 90});
+        };
+        mgr.push_scene_sync(std::move(owned));
+        // The scene draws straight into the window, or into its scene canvas, which is copied
+        // into the window with none, premultiplied colour and translucent alpha alike.
+        std::optional <shortcuts_set> through_canvas;
+        SUBCASE("straight into the window") {}
+        SUBCASE("through its scene canvas") { through_canvas.emplace(false, true); }
+        const bool into_window = !through_canvas.has_value();
+        CAPTURE(into_window);
+
+        // The window itself, read between drawing and present; it has no alpha.
+        REQUIRE(get_renderer().set_draw_color(colors::black));
+        REQUIRE(get_renderer().clear());
+        mgr.render();
+        auto window = get_renderer().read_pixels();
+        REQUIRE(window.has_value());
+        const image shot = screenshot();
+        for (const auto [x, y] : {std::array <int, 2>{5, 5}, std::array <int, 2>{50, 50}}) {
+            CAPTURE(x);
+            const color seen = pixel_of(*window, x, y);
+            CHECK(pixel_of(shot, x, y) == color{seen.r, seen.g, seen.b, 255});
+        }
+        if (into_window) {
+            // What was drawn, as it was drawn: not divided by its alpha.
+            CHECK(pixel_of(shot, 5, 5) == color{20, 140, 230, 255});
+            CHECK(pixel_of(shot, 50, 50) == color{200, 100, 50, 255});
+        }
         mgr.finish();
     }
 

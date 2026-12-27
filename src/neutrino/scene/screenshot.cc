@@ -39,6 +39,10 @@ namespace neutrino {
         const detail::target_geometry window = detail::bound_target_geometry();
         auto shot = texture::create(window.size, texture_access::target);
         ENFORCE(shot.has_value(), "screenshot(): a texture of the window's size could not be made");
+        // It stands in for the window, which holds colour as it is drawn: a clear stores its
+        // colour straight, and a translucent colour or texture copied with none shows its colour
+        // as it is, not divided by its alpha.
+        shot->set_alpha_mode(alpha_mode::straight);
         {
             auto into_shot = shot->bind(colors::black);
             detail::apply_presentation(window);
