@@ -96,11 +96,16 @@ namespace neutrino {
      * Moveable, so a binding can span separate calls (begin()/end() flows: hold it in a
      * @c std::optional member and reset() it). Scopes must end in reverse order of creation,
      * and before the application quits: ending one binds the previous target again, which
-     * needs the renderer.
+     * needs the renderer. A scope assigned one begun inside it takes over that one's target:
+     * after `s = other.bind()` the draws land in @c other, and ending @c s binds what was
+     * bound before @c s began.
      */
     class NEUTRINO_EXPORT renderer_target_scope {
         public:
             renderer_target_scope(renderer_target_scope&& other) noexcept;
+            /// Ends this scope, then takes @p other's place; when @p other began inside this
+            /// scope, takes over its target instead, still to bind what was bound before this
+            /// scope began.
             renderer_target_scope& operator=(renderer_target_scope&& other) noexcept;
             renderer_target_scope(const renderer_target_scope&) = delete;
             renderer_target_scope& operator=(const renderer_target_scope&) = delete;
@@ -117,6 +122,8 @@ namespace neutrino {
             std::optional <sdlpp::renderer::target_guard> m_guard; // sdlpp-ok: private
             /// The target bound before: put back when the scope ends.
             detail::target_state m_before;
+            /// The texture texture::bind() bound; null for a scope that only restores.
+            const texture* m_target{nullptr};
     };
 
     /**

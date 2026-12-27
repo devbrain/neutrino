@@ -651,6 +651,12 @@ TEST_SUITE("canvas") {
             draw_point(point{2, 0}, colors::white);      // on c
             inner.end();
             draw_point(point{3, 0}, colors::white);      // on t
+            // Assigned one begun inside it: handed over, and ending it goes back to t.
+            canvas_target_scope first = c.bind();
+            first = d.bind();
+            draw_point(point{3, 1}, colors::green);      // on d
+            first.end();
+            draw_point(point{3, 2}, colors::green);      // on t
         }
         const image painted = t.to_image();
         CHECK(c.get_pixel(1, 1) == colors::red);
@@ -666,6 +672,21 @@ TEST_SUITE("canvas") {
         CHECK(d.get_pixel(2, 0) == colors::black);
         CHECK(pixel_at(painted, 3, 0) == colors::white);
         CHECK(pixel_at(painted, 2, 0) == colors::black);
+        CHECK(d.get_pixel(3, 1) == colors::green);
+        CHECK(c.get_pixel(3, 1) == colors::black);
+        CHECK(pixel_at(painted, 3, 2) == colors::green);
+        CHECK(pixel_at(painted, 3, 1) == colors::black);
+        CHECK(c.get_pixel(3, 2) == colors::black);
+
+        // Handed over, the first canvas may go: nothing points at it any more.
+        {
+            rgba_canvas gone = rgba_canvas::create(dim{4, 4});
+            canvas_target_scope s = gone.bind();
+            s = d.bind();
+            gone = rgba_canvas::create(dim{4, 4});
+            draw_point(point{0, 1}, colors::red);    // on d
+        }
+        CHECK(d.get_pixel(0, 1) == colors::red);
 
         // The scope keeps the pixels it draws into: the canvas assigned meanwhile is not drawn on.
         {

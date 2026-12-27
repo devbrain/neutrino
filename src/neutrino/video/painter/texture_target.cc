@@ -126,17 +126,28 @@ namespace neutrino {
     }
 
     renderer_target_scope::renderer_target_scope(renderer_target_scope&& other) noexcept
-        : m_guard(std::move(other.m_guard)), m_before(other.m_before) {
+        : m_guard(std::move(other.m_guard)), m_before(other.m_before), m_target(other.m_target) {
         other.m_guard.reset();
     }
 
     renderer_target_scope& renderer_target_scope::operator=(renderer_target_scope&& other) noexcept {
-        if (this != &other) {
-            end();
-            m_guard = std::move(other.m_guard);
-            m_before = other.m_before;
-            other.m_guard.reset();
+        if (this == &other) {
+            return *this;
         }
+        if (m_guard && other.m_guard && m_target != nullptr && other.m_before.bound == m_target
+            && other.m_before.canvas == nullptr) {
+            // Begun inside this scope: its texture stays bound, and this scope's guard and
+            // saved state still put back what was bound before this one began.
+            other.m_guard->release();
+            other.m_guard.reset();
+            m_target = other.m_target;
+            return *this;
+        }
+        end();
+        m_guard = std::move(other.m_guard);
+        m_before = other.m_before;
+        m_target = other.m_target;
+        other.m_guard.reset();
         return *this;
     }
 
@@ -160,6 +171,7 @@ namespace neutrino {
         renderer_target_scope scope(r);
         set_render_target(m_texture);
         detail::texture_bound(*this);             // drawn into; the painter's clip, or none
+        scope.m_target = this;
         if (clear) {
             detail::clear_bound_target(*clear);
         }

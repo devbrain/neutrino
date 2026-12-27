@@ -49,11 +49,18 @@ namespace neutrino {
     }
 
     canvas_target_scope& canvas_target_scope::operator=(canvas_target_scope&& other) noexcept {
-        if (this != &other) {
-            end();
-            m_core = std::move(other.m_core);
-            m_before = other.m_before;
+        if (this == &other) {
+            return *this;
         }
+        if (m_core != nullptr && other.m_core != nullptr && other.m_before.canvas == &m_core->binding()) {
+            // Begun inside this scope: its canvas stays bound, and this scope's saved state
+            // still puts back what was bound before this one began.
+            m_core = std::move(other.m_core);
+            return *this;
+        }
+        end();
+        m_core = std::move(other.m_core);
+        m_before = other.m_before;
         return *this;
     }
 

@@ -176,6 +176,33 @@ TEST_SUITE("neutrino::video::texture") {
         CHECK(same_rgb(pixel_at(t.to_image(), 1, 1), colors::red));
     }
 
+    TEST_CASE("a scope assigned the one begun inside it takes over its target") {
+        test::test_application app("texture scope hand over");
+        auto below = make_target(2, 2);
+        auto first = make_target(2, 2);
+        auto second = make_target(2, 2);
+        first.fill(colors::black);
+        second.fill(colors::black);
+        {
+            const renderer_target_scope outer = below.bind(colors::black);
+            renderer_target_scope s = first.bind();
+            s = second.bind();
+            draw_point(0, 0, colors::red);                      // on second
+            s.end();
+            draw_point(1, 1, colors::blue);                     // on below: what was bound before s
+            renderer_target_scope again = first.bind();
+            renderer_target_scope inside = second.bind();
+            inside = std::move(again);                          // begun before it: inside ends first
+            draw_point(1, 0, colors::green);                    // on first
+        }
+        CHECK(same_rgb(pixel_at(second.to_image(), 0, 0), colors::red));
+        CHECK(same_rgb(pixel_at(first.to_image(), 0, 0), colors::black));
+        CHECK(same_rgb(pixel_at(below.to_image(), 1, 1), colors::blue));
+        CHECK(same_rgb(pixel_at(below.to_image(), 0, 0), colors::black));
+        CHECK(same_rgb(pixel_at(first.to_image(), 1, 0), colors::green));
+        CHECK(same_rgb(pixel_at(second.to_image(), 1, 0), colors::black));
+    }
+
     TEST_CASE("streaming textures upload through update() and lock()") {
         test::test_application app("texture streaming");
         auto src = make_red_blue();

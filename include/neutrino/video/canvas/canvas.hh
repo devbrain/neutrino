@@ -91,12 +91,17 @@ namespace neutrino {
      *        WITH_TARGET.
      *
      * Movable, so a binding can span separate calls, as a renderer_target_scope can. Scopes end
-     * in the reverse order of their creation, and before the application quits. It keeps the
-     * pixels it draws into alive, as a lock does.
+     * in the reverse order of their creation, and before the application quits. A scope
+     * assigned one begun inside it takes over that one's canvas: after `s = other.bind()` the
+     * draws land in @c other, and ending @c s binds what was bound before @c s began. It keeps
+     * the pixels it draws into alive, as a lock does.
      */
     class NEUTRINO_EXPORT canvas_target_scope {
         public:
             canvas_target_scope(canvas_target_scope&& other) noexcept;
+            /// Ends this scope, then takes @p other's place; when @p other began inside this
+            /// scope, takes over its canvas instead, still to bind what was bound before this
+            /// scope began.
             canvas_target_scope& operator=(canvas_target_scope&& other) noexcept;
             canvas_target_scope(const canvas_target_scope&) = delete;
             canvas_target_scope& operator=(const canvas_target_scope&) = delete;
