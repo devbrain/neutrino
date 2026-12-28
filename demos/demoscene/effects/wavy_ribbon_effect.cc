@@ -1,12 +1,62 @@
-#include "wavy_ribbon_effect.hh"
-
+#include "effect_base.hh"
+#include "../screen.hh"
 #include "../effects.hh"
 
+#include <array>
+#include <vector>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 
 namespace demoscene {
+
+namespace {
+
+/**
+ * @brief Compound Sine Wave Interference & Undulating 3D Silk Ribbon.
+ *
+ * Origin: WAVY.PAS by Bas van Gaalen (Feb 14, 1995).
+ *
+ * Demonstrates:
+ * - 3-frequency trigonometric Fourier synthesis: y(x) = Σ A_k · sin(ω_k x + φ_k).
+ * - Multi-phase accumulator stepping (add1=+1, add2=-1, add3=-1).
+ * - Multi-strand 3D silk ribbon rendering with vertical scanline gradient rasterization.
+ * - Real-time Fourier harmonic decomposition (displaying individual wave components).
+ * - Authentic 1995 pastel seafoam/copper palette and CRT phosphor trails.
+ */
+class wavy_ribbon_effect final : public effect_base {
+public:
+    wavy_ribbon_effect();
+
+    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
+    void render(const neutrino::rect& viewport) override;
+
+private:
+    void reset();
+    void init_tables();
+    void init_palette();
+
+    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
+
+    std::array<int, 256> m_stab1{};
+    std::array<int, 256> m_stab2{};
+    std::array<int, 256> m_stab3{};
+
+    std::array<uint8_t, 320> m_ctab{};
+    std::array<uint8_t, 320> m_ptab{};
+
+    int m_i1 = 0;
+    int m_i2 = 25;
+    int m_i3 = 100;
+
+    int m_mode = 1;          // 0=Authentic 1995, 1=3D Silk Ribbon, 2=Phosphor Wave, 3=Fourier Spectrum
+    int m_theme = 0;         // 0=Seafoam/Copper, 1=Cyberpunk Neon, 2=Aurora Borealis, 3=Golden Sunset
+    float m_amplitude = 1.0f;
+    float m_speed = 1.0f;
+    float m_time = 0.0f;
+};
+
+} // namespace
 
 wavy_ribbon_effect::wavy_ribbon_effect() {
     init_tables();

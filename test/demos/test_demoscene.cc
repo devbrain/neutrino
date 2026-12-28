@@ -5,6 +5,8 @@
 //
 #include <doctest/doctest.h>
 
+#include <algorithm>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -13,7 +15,6 @@
 
 #include <SDL3/SDL.h>
 #include <effects.hh>
-#include <effects/attractors_effect.hh>
 #include <gallery_scene.hh>
 #include <launcher.hh>
 #include <neutrino/application.hh>
@@ -177,14 +178,19 @@ TEST_SUITE("demoscene::launcher") {
         }
         // The attractors' own text, which changes with the attractor shown: Space shows the next
         std::set <std::string> formulas;
-        demoscene::attractors_effect attractors;
+        const auto effects = demoscene::all();
+        const auto card = std::find_if(effects.begin(), effects.end(), [](const demoscene::effect_info* e) {
+            return e->name == "3D Strange Attractors";
+        });
+        REQUIRE(card != effects.end());
+        const std::unique_ptr <demoscene::effect_base> attractors = (*card)->make_effect();
         neutrino::input_snapshot space;
         space.set_key(neutrino::key::space, neutrino::button_state{.pressed = true, .released = false, .held = true});
         for (int i = 0; i < 4; ++i) {
-            check_glyphs(hud, attractors.math_formula());
-            check_glyphs(hud, attractors.description());
-            formulas.emplace(attractors.math_formula());
-            attractors.update(neutrino::sim_duration(1.0f / 60.0f), space);
+            check_glyphs(hud, attractors->math_formula());
+            check_glyphs(hud, attractors->description());
+            formulas.emplace(attractors->math_formula());
+            attractors->update(neutrino::sim_duration(1.0f / 60.0f), space);
         }
         CHECK(formulas.size() == 4);
     }
