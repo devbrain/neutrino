@@ -5,7 +5,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
     # registers itself (effects.hh), and an object library's objects all go into the programs
     # that link it, neutrino_demo_demoscene and its smoke test (test/demos), where a static
     # library's would be dropped, as nothing names them. A new effect is its file and its line
-    # here.
+    # here; a card showing several programs' effects is a directory of them, a source each.
     add_library(neutrino_demoscene_launcher OBJECT
         launcher.hh
         launcher.cc
@@ -64,7 +64,17 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/dot_tunnel_effect.cc
         effects/mesh_distort_effect.cc
         effects/uv_deformations_effect.cc
-        effects/text_mode_scrollers_effect.cc
+        effects/variants_effect.hh
+        effects/variants_effect.cc
+        effects/text_mode/retrace_scroller.hh
+        effects/text_mode/retrace_scroller.cc
+        effects/text_mode/scrollers.hh
+        effects/text_mode/thedraw_scroller.cc
+        effects/text_mode/huge_scroller.cc
+        effects/text_mode/smooth_scroller.cc
+        effects/text_mode/glyph_sine_scroller.cc
+        effects/text_mode/oldy_scroller.cc
+        effects/text_mode/text_mode_scrollers.cc
     )
 
     target_include_directories(neutrino_demoscene_launcher PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

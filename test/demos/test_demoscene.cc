@@ -2,26 +2,34 @@
 // The demoscene gallery's launcher, run headless through its real SDL lifecycle: every effect
 // opens, runs, and goes back to the cards on Escape; Tab and Backspace step between effects;
 // every card's text has glyphs in the fonts that draw it. Also the emulated VGA text screen the
-// text-mode scrollers draw on, and the scrollers' keys.
+// text-mode scrollers draw on, the variants a card cycles, and the scrollers' keys.
 //
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include <SDL3/SDL.h>
 #include <effects.hh>
+#include <effects/variants_effect.hh>
+#include <effects/text_mode/retrace_scroller.hh>
 #include <gallery_scene.hh>
 #include <launcher.hh>
 #include <text_mode_canvas.hh>
 #include <neutrino/application.hh>
 #include <neutrino/input/input_snapshot.hh>
+#include <neutrino/video/image/image.hh>
 #include <neutrino/video/image/palette.hh>
+#include <neutrino/video/texture/screenshot.hh>
 #include <neutrino/video/text/font.hh>
 #include <sdlpp/events/events.hh>
 
@@ -751,8 +759,268 @@ TEST_SUITE("demoscene::text_mode_canvas") {
     }
 }
 
+namespace {
+
+// A variant that tells what is done to it, for variants_effect.
+struct probe_log {
+    int alive = 0;
+    int most_alive = 0;
+    std::vector <std::string> calls;
+};
+probe_log g_probes;
+
+constexpr std::array <std::string_view, 3> probe_formulas = {"f0", "f1", "f2"};
+constexpr std::array <std::string_view, 3> probe_descriptions = {"d0", "d1", "d2"};
+
+class probe_effect final : public demoscene::effect_base {
+public:
+    explicit probe_effect(int id) : m_id(id) {
+        ++g_probes.alive;
+        g_probes.most_alive = std::max(g_probes.most_alive, g_probes.alive);
+        g_probes.calls.push_back("make " + std::to_string(m_id));
+    }
+    ~probe_effect() override {
+        --g_probes.alive;
+        g_probes.calls.push_back("destroy " + std::to_string(m_id));
+    }
+    probe_effect(const probe_effect&) = delete;
+    probe_effect& operator=(const probe_effect&) = delete;
+
+    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+        g_probes.calls.push_back("update " + std::to_string(m_id) + " " + std::to_string(dt.count()) +
+                                 (in.pressed(neutrino::key::space) || in.held(neutrino::key::space) ||
+                                          in.released(neutrino::key::space) ? " space" : "") +
+                                 (in.pressed(neutrino::key::c) ? " c" : ""));
+    }
+    void render(const neutrino::rect& viewport) override {
+        g_probes.calls.push_back("render " + std::to_string(m_id) + " " + std::to_string(viewport.w));
+    }
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return probe_formulas[static_cast <std::size_t>(m_id)];
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return probe_descriptions[static_cast <std::size_t>(m_id)];
+    }
+
+private:
+    int m_id;
+};
+
+template <int Id>
+std::unique_ptr <demoscene::effect_base> make_probe() {
+    return std::make_unique <probe_effect>(Id);
+}
+
+std::unique_ptr <demoscene::effect_base> make_failing() {
+    throw std::runtime_error("no such variant");
+}
+
+std::unique_ptr <demoscene::effect_base> make_nothing() {
+    return nullptr;
+}
+
+void press_on(demoscene::effect_base& effect, neutrino::key k) {
+    neutrino::input_snapshot in;
+    in.set_key(k, neutrino::button_state{.pressed = true, .released = false, .held = true});
+    effect.update(neutrino::sim_duration(0.5f), in);
+}
+
+} // namespace
+
+TEST_SUITE("demoscene::variants_effect") {
+    TEST_CASE("it shows the first variant and passes update, render, formula and description to it") {
+        g_probes = {};
+        demoscene::variants_effect variants({make_probe <0>, make_probe <1>, make_probe <2>});
+        CHECK(variants.shown() == 0);
+        CHECK(g_probes.calls == std::vector <std::string>{"make 0"});
+        variants.update(neutrino::sim_duration(0.25f), neutrino::input_snapshot{});
+        variants.render(neutrino::rect{0, 0, 640, 400});
+        CHECK(g_probes.calls == std::vector <std::string>{"make 0", "update 0 0.250000", "render 0 640"});
+        CHECK(variants.math_formula() == "f0");
+        CHECK(variants.description() == "d0");
+        press_on(variants, neutrino::key::c);   // another key is the variant's
+        CHECK(variants.shown() == 0);
+        CHECK(g_probes.calls.back() == "update 0 0.500000 c");
+    }
+
+    TEST_CASE("Space shows the next variant, around the end; the one left goes before the next is made") {
+        g_probes = {};
+        {
+            demoscene::variants_effect variants({make_probe <0>, make_probe <1>, make_probe <2>});
+            press_on(variants, neutrino::key::space);
+            CHECK(variants.shown() == 1);
+            CHECK(g_probes.calls == std::vector <std::string>{"make 0", "destroy 0", "make 1", "update 1 0.500000"});
+            variants.render(neutrino::rect{0, 0, 320, 200});
+            CHECK(g_probes.calls.back() == "render 1 320");
+            CHECK(variants.math_formula() == "f1");
+            CHECK(variants.description() == "d1");
+            press_on(variants, neutrino::key::space);
+            CHECK(variants.shown() == 2);
+            CHECK(variants.math_formula() == "f2");
+            press_on(variants, neutrino::key::space);
+            CHECK(variants.shown() == 0);
+            CHECK(variants.description() == "d0");
+            CHECK(g_probes.alive == 1);
+        }
+        CHECK(g_probes.alive == 0);
+        CHECK(g_probes.most_alive == 1);
+    }
+
+    TEST_CASE("one variant: Space makes it again") {
+        g_probes = {};
+        demoscene::variants_effect variants({make_probe <1>});
+        press_on(variants, neutrino::key::space);
+        CHECK(variants.shown() == 0);
+        CHECK(g_probes.calls == std::vector <std::string>{"make 1", "destroy 1", "make 1", "update 1 0.500000"});
+    }
+
+    TEST_CASE("a variant never sees Space, held, pressed or let go: it is the card's") {
+        g_probes = {};
+        demoscene::variants_effect variants({make_probe <0>, make_probe <1>});
+        for (const neutrino::button_state space : {neutrino::button_state{.held = true},
+                                                   neutrino::button_state{.released = true}}) {
+            neutrino::input_snapshot in;
+            in.set_key(neutrino::key::space, space);
+            variants.update(neutrino::sim_duration(0.5f), in);
+            CHECK(variants.shown() == 0);
+            CHECK(g_probes.calls.back() == "update 0 0.500000");
+        }
+    }
+
+    TEST_CASE("what a maker throws passes through") {
+        demoscene::variants_effect variants({make_probe <0>, make_failing});
+        CHECK_THROWS_AS(press_on(variants, neutrino::key::space), std::runtime_error);
+    }
+
+    TEST_CASE("no variants, an empty maker, or a maker that makes no effect is an error") {
+        CHECK_THROWS_AS(demoscene::variants_effect({}), std::invalid_argument);
+        CHECK_THROWS_AS(demoscene::variants_effect({make_probe <0>, nullptr}), std::invalid_argument);
+        CHECK_THROWS_AS(demoscene::variants_effect({make_nothing}), std::logic_error);
+        demoscene::variants_effect variants({make_probe <0>, make_nothing});
+        CHECK_THROWS_AS(press_on(variants, neutrino::key::space), std::logic_error);
+    }
+}
+
+namespace {
+
+// A scroller that tells what its base does with it.
+class probe_scroller final : public demoscene::retrace_scroller {
+public:
+    probe_scroller() { start(); }
+
+    using retrace_scroller::new_screen;
+    using retrace_scroller::next_char;
+    using retrace_scroller::screen;
+    using retrace_scroller::shift_left;
+
+    std::vector <std::string> log;
+
+    [[nodiscard]] std::ptrdiff_t retraces() const { return std::count(log.begin(), log.end(), "retrace"); }
+
+private:
+    void start() override {
+        new_screen(text_mode::vga_80x25);
+        log.emplace_back("start");
+    }
+    void retrace() override { log.emplace_back("retrace"); }
+    void keys(const neutrino::input_snapshot& in) override {
+        log.emplace_back(in.pressed(neutrino::key::c) ? "keys c" : "keys");
+    }
+};
+
+void step(demoscene::effect_base& effect, float seconds, std::optional <neutrino::key> k = {}) {
+    neutrino::input_snapshot in;
+    if (k) {
+        in.set_key(*k, neutrino::button_state{.pressed = true, .released = false, .held = true});
+    }
+    effect.update(neutrino::sim_duration(seconds), in);
+}
+
+} // namespace
+
+TEST_SUITE("demoscene::retrace_scroller") {
+    TEST_CASE("70 retraces a second, the fraction kept for the next frame; a long frame catches up 8 at most") {
+        launcher_run run({});                   // the screen needs the fonts
+        probe_scroller scroller;
+        step(scroller, 0.1f);                   // 0.1 s: 7 retraces exactly
+        CHECK(scroller.retraces() == 7);
+        step(scroller, 0.05f);                  // 3.5: 3, and half a retrace owed
+        CHECK(scroller.retraces() == 10);
+        step(scroller, 0.05f);                  // 4
+        CHECK(scroller.retraces() == 14);
+        step(scroller, 1.0f);                   // 70 owed: 8
+        CHECK(scroller.retraces() == 22);
+        step(scroller, 0.0f);                   // the rest is not owed later
+        CHECK(scroller.retraces() == 22);
+    }
+
+    TEST_CASE("R starts the scroller again; then its keys; then the frame's retraces") {
+        launcher_run run({});
+        probe_scroller scroller;
+        scroller.log.clear();
+        step(scroller, 0.1f, neutrino::key::r);
+        const std::vector <std::string> retraces(7, "retrace");
+        std::vector <std::string> expected{"start", "keys"};
+        expected.insert(expected.end(), retraces.begin(), retraces.end());
+        CHECK(scroller.log == expected);
+        scroller.log.clear();
+        step(scroller, 0.1f, neutrino::key::c);
+        expected = {"keys c"};
+        expected.insert(expected.end(), retraces.begin(), retraces.end());
+        CHECK(scroller.log == expected);
+    }
+
+    TEST_CASE("each retrace is a vertical retrace of the screen: the cursor blinks 8 on, 8 off") {
+        launcher_run run({});
+        probe_scroller scroller;                // 80x25: the cursor on rows 13-14 of cell 0, light grey
+        const auto cursor_lit = [&scroller] {
+            scroller.screen().scan_out();
+            return shows(scroller.screen(), 0, 13, ega(7));
+        };
+        CHECK(cursor_lit());
+        step(scroller, 0.1f);                   // 7 retraces: on
+        CHECK(cursor_lit());
+        step(scroller, 0.05f);                  // 10: off
+        CHECK_FALSE(cursor_lit());
+        step(scroller, 0.05f);                  // 14: off
+        CHECK_FALSE(cursor_lit());
+        step(scroller, 0.05f);                  // 17: on
+        CHECK(cursor_lit());
+    }
+
+    TEST_CASE("next_char goes around the text; a new screen reads it from its start") {
+        launcher_run run({});
+        probe_scroller scroller;
+        std::string read;
+        for (int i = 0; i < 5; ++i) {
+            read += static_cast <char>(scroller.next_char("abc"));
+        }
+        CHECK(read == "abcab");
+        scroller.new_screen(text_mode::vga_80x50);
+        CHECK(scroller.next_char("abc") == 'a');
+    }
+
+    TEST_CASE("shift_left moves one row's cells left; its last cells keep theirs") {
+        launcher_run run({});
+        probe_scroller scroller;
+        text_mode_canvas& screen = scroller.screen();
+        for (int row = 2; row <= 4; ++row) {
+            for (int column = 0; column < text_mode_canvas::columns; ++column) {
+                screen.cell(column, row).character = static_cast <std::uint8_t>(column);
+            }
+        }
+        scroller.shift_left(3, 2);
+        for (int column = 0; column < text_mode_canvas::columns; ++column) {
+            CAPTURE(column);
+            CHECK(screen.cell(column, 3).character == (column < 78 ? column + 2 : column));
+            CHECK(screen.cell(column, 2).character == column);
+            CHECK(screen.cell(column, 4).character == column);
+        }
+    }
+}
+
 TEST_SUITE("demoscene::text-mode scrollers") {
-    TEST_CASE("Space cycles four scrollers; C switches TheDraw's raster bars, S the giant blocks' size") {
+    TEST_CASE("Space cycles five scrollers in their programs' order; C switches TheDraw's raster bars") {
         launcher_run run({});                   // the screen needs the fonts
         const auto effects = demoscene::all();
         const auto card = std::find_if(effects.begin(), effects.end(), [](const demoscene::effect_info* e) {
@@ -762,56 +1030,106 @@ TEST_SUITE("demoscene::text-mode scrollers") {
         const neutrino::font hud = demoscene::make_hud_font();
         const std::unique_ptr <demoscene::effect_base> scrollers = (*card)->make_effect();
         const auto press = [&scrollers](neutrino::key k) {
-            neutrino::input_snapshot in;
-            in.set_key(k, neutrino::button_state{.pressed = true, .released = false, .held = true});
-            scrollers->update(neutrino::sim_duration(1.0f / 60.0f), in);
+            step(*scrollers, 1.0f / 60.0f, k);
         };
         std::set <std::string> formulas;
         std::set <std::string> descriptions;
-        const auto note = [&] {
+        const auto note = [&](std::string_view program) {
+            CHECK(scrollers->description().starts_with(program));
             check_glyphs(hud, scrollers->math_formula());
             check_glyphs(hud, scrollers->description());
             formulas.emplace(scrollers->math_formula());
             descriptions.emplace(scrollers->description());
         };
         const std::string thedraw(scrollers->math_formula());
-        note();
+        note("SCR_TXT2:");
         press(neutrino::key::c);                // raster bars
-        note();
-        press(neutrino::key::c);
-        CHECK(scrollers->math_formula() == thedraw);
-        press(neutrino::key::s);                // only the giant blocks have sizes
-        CHECK(scrollers->math_formula() == thedraw);
-        press(neutrino::key::space);            // giant blocks, smooth
-        note();
-        press(neutrino::key::s);                // huge
-        note();
-        press(neutrino::key::space);            // the glyph sine
-        note();
-        press(neutrino::key::space);            // Oldy
-        note();
+        note("TXTSCR2:");
+        const std::string raster(scrollers->math_formula());
+        press(neutrino::key::r);                // a restart keeps them
+        CHECK(scrollers->math_formula() == raster);
+        press(neutrino::key::space);
+        note("SCR_HUGE:");
+        press(neutrino::key::space);
+        note("SCR_SMTH:");
+        press(neutrino::key::space);
+        note("SCR_TXT1:");
+        press(neutrino::key::space);
+        note("SCROLL:");
         CHECK(formulas.size() == 6);
         CHECK(descriptions.size() == 6);
-        press(neutrino::key::space);
+        press(neutrino::key::space);            // TheDraw made again: no raster bars
         CHECK(scrollers->math_formula() == thedraw);
     }
 
-    TEST_CASE("Space shows each scroller in turn; C, S and R work in theirs") {
+    TEST_CASE("TheDraw's raster bars replace its light cyan, and stay on through R") {
+        launcher_run run({"48"});
+        REQUIRE(run.shown() == 48);
+        run.press(SDL_SCANCODE_F1);             // the HUD hides
+        const neutrino::color light_cyan = neutrino::from_vga6(21, 63, 63);
+        struct band {
+            int light_cyan = 0;                 // pixels of DAC entry 59 as the BIOS sets it
+            int raster = 0;                     // pixels of a raster colour: red and blue only
+        };
+        // The letters' rows 1-5 of 80x50, scanlines 8 to 47, as the window shows them.
+        const auto look = [&light_cyan] {
+            band b;
+            const neutrino::image shot = neutrino::screenshot();
+            const auto rgb = shot.convert(neutrino::pixel_format::RGB24);
+            REQUIRE(rgb);
+            const auto px = rgb->pixels();
+            for (int y = rgb->height() * 8 / 400; y < rgb->height() * 48 / 400; ++y) {
+                for (int x = 0; x < rgb->width(); ++x) {
+                    const std::uint8_t* p =
+                        &px[static_cast <std::size_t>(y) * rgb->pitch() + 3u * static_cast <std::size_t>(x)];
+                    if (p[0] == light_cyan.r && p[1] == light_cyan.g && p[2] == light_cyan.b) {
+                        ++b.light_cyan;
+                    } else if (p[1] == 0 && (p[0] != 0 || p[2] != 0)) {
+                        ++b.raster;
+                    }
+                }
+            }
+            return b;
+        };
+        // Frames until the letters come in.
+        const auto letters = [&] {
+            for (int i = 0; i < 600; ++i) {
+                run.frames(1);
+                const band b = look();
+                if (b.light_cyan > 0 || b.raster > 0) {
+                    return b;
+                }
+            }
+            FAIL("no letters");
+            return band{};
+        };
+        band b = letters();
+        CHECK(b.light_cyan > 0);
+        CHECK(b.raster == 0);
+        run.press(SDL_SCANCODE_C);
+        b = look();
+        CHECK(b.light_cyan == 0);
+        CHECK(b.raster > 0);
+        run.press(SDL_SCANCODE_R);              // a blank band, the letters coming in again
+        b = letters();
+        CHECK(b.light_cyan == 0);
+        CHECK(b.raster > 0);
+        run.press(SDL_SCANCODE_C);
+        b = look();
+        CHECK(b.light_cyan > 0);
+        CHECK(b.raster == 0);
+    }
+
+    TEST_CASE("Space shows each scroller in turn; C and R work in theirs") {
         launcher_run run({"48"});
         run.frames(10);
         REQUIRE(run.shown() == 48);
         run.press(SDL_SCANCODE_C);              // TheDraw: raster bars on, then off
         run.frames(5);
         run.press(SDL_SCANCODE_C);
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < 5; ++i) {
             run.press(SDL_SCANCODE_SPACE);
-            run.frames(10);
-            if (i == 0) {                       // giant blocks: huge, then smooth again
-                run.press(SDL_SCANCODE_S);
-                run.frames(40);
-                run.press(SDL_SCANCODE_S);
-                run.frames(10);
-            }
+            run.frames(i == 0 ? 40 : 10);       // SCR_HUGE: a whole character in
             run.press(SDL_SCANCODE_R);
             run.frames(5);
             CHECK(run.running());

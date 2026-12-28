@@ -1,0 +1,285 @@
+# Demoscene gallery: completeness plan
+
+Status: **agreed**, 2026-12-28. The user answered every question (§11).
+
+The gallery (`demos/demoscene`) has 48 cards. This plan covers every source in the three
+collections it ports, and says for each one whether it becomes a new card, a mode of an existing
+card, or nothing (and why). "Complete" means: every source that shows something visually distinct
+is on a card, credited honestly, and every skipped source has a stated reason.
+
+## 1. What is decided and what is open
+
+**Decided by the user, 2026-12-28:**
+- **Card 48.** The text-mode scrollers draw on `demoscene::text_mode_canvas` (demos only, 640x400,
+  VGA register names), with End Horizontal Blanking, the text cursor and the hardware split
+  screen (d46d13b, d1f7741, 04730a7).
+- **Pleasant duplicates are kept.** A variant of an effect already in the gallery (another
+  starfield, plasma, fire, ...) joins that card as a mode, not skipped. Only tools, tests, broken
+  sources and unfinished games are skipped.
+- **Original bugs** are written as intended, and listed as deviations in the port.
+- **One source program, one source file.** When a card shows effects from several programs (plasma1,
+  plasma2, plasma3, ...), it gets a directory, `effects/plasma/`, with each program's effect in a
+  source of its own. One file holding them all is hard to follow (§3).
+- **Answers to the first round** (§11 has them in full):
+  - Bas's public-domain pictures are embedded.
+  - The MIT notices get a file.
+  - The Gouraud fill stays in the demo.
+  - Hidden-line removal goes on Shaded Solids.
+  - TSTSCR is skipped.
+  - The dwitter one-liners are ported, with a note.
+  - New cards continue from 49.
+  - The mask model and its texture maps are used, with a note.
+  - MINIGAME is not needed.
+  - A card with several programs' effects holds them in a shared `variants_effect` (§3).
+
+## 2. Sources and where they stand
+
+| Collection | Path | Licence | Sources | Ported before card 48 | Not ported |
+|---|---|---|---|---|---|
+| Bas van Gaalen, GFXFX2 | `/home/igor/games/bas` | public domain | 173 `.PAS` | 36 | 137 |
+| Johan Gardhage, retro-demoeffects | `/home/igor/proj/ares/demos/retro-demoeffects` | MIT, © 2018 Johan Gardhage | 60 programs in `src/` | 13 | 47 |
+| Pierre-Jean Turpeau, oldskewlish | `/home/igor/proj/ares/demos/oldskewlish/samples` | MIT (X11), © 2017-2024 P-J Turpeau | 31 samples | 8 | 23 |
+
+Card 48 ported six more Bas sources: SCR_TXT2 (with CHARS.INC), TXTSCR2's raster bars, SCR_HUGE,
+SCR_SMTH, SCR_TXT1 and SCROLL.
+
+Of the 137 unported Bas files, 41 are tools or hardware tests by name and header (viewers,
+converters, mouse, math and SVGA tests, MIDI player, list programs); the other 96 were read one by
+one in the triage.
+
+**Rules that hold for every item below**:
+- **Bas's pictures are embedded** through `neutrino_embed_files`, as the HUD font is today:
+  BOTS.PCX, EXPLORER.INC, the 102x32 logo in EFFECT*.PAS, GFXFX2.PCX and GFXFX2.CEL. They are
+  public domain.
+- **Gardhage's mask model and its five maps are used**, with a note in the notices that their
+  origin is not stated.
+- **Every other image is built in code.** Gardhage's other pictures, oldskewlish's textures and
+  Bomberman pictures are of unknown origin, and the voxel maps are probably NovaLogic's Comanche
+  maps: none of them ships.
+- **Bas's TPU-only units** (u_vga, u_3d, u_pal, ...) have no source, so their routines (polygon
+  fill, gouraud, fades, scalepic) are rewritten from how they are called.
+
+## 3. Code layout: one program's effect per source
+
+A card that shows effects from several source programs gets a directory under `effects/`, named
+after the card. Its pieces:
+- **One source per program's effect,** named after it: `effects/plasma/table_plasma.cc` for PLASMA1.
+- **The card's own source** (`effects/plasma/plasma_effect.cc`): the registration and the key that
+  moves between the effects.
+- **What the effects share** (palettes, sine tables), in a source of its own.
+
+**Inside**, each program's effect is a plain `effect_base`. The card's effect is a shared
+`variants_effect` (`demos/demoscene/effects/variants_effect.hh`, decided as Q10) with these jobs:
+- It makes the variant shown, one at a time, as the gallery makes one effect at a time.
+- It passes update, render, formula and description through to that variant.
+- It moves between the variants on Space. A variant's own keys are letters other than Space.
+
+Options of one program's effect stay in that effect's source. Examples are #8's three fire
+emitters, #15's meshes and #23's threshold styles.
+
+**Existing cards that break the rule:**
+- **#48** put four scrollers from five programs in one 631-line file. **Done in M0:**
+  `effects/text_mode/` has a source each for SCR_TXT2 (with TXTSCR2's raster bars on C),
+  SCR_HUGE, SCR_SMTH, SCR_TXT1 and SCROLL. What they share (the screen, 70 retraces a second,
+  R) is `retrace_scroller`. Space now cycles all five in their programs' order (SCR_HUGE
+  before SCR_SMTH), so S is gone, and each scroller starts fresh: TheDraw's raster bars are
+  off whenever it comes round again. Otherwise the split is pixel-identical to the old file.
+- **#19** is not a layout case. Its twister column, polar spiral and sine ribbon are modes of one
+  effect of its own. Neither program it credits is shown: SPIRAL and SCR_SPRL are both sine text
+  scrollers (an 8x8 font on a sine, coloured by the sign of the cosine). It moves to M1 (§5).
+- **#40** mixes programs. "STRSCR Wobble" and "Harmonic Wobble" are STRSCR's stretch scroller
+  (the second with an added sine), "EFFECT4 Accordion" is EFFECT4, and "Dual Stretcher" draws
+  both at once. It splits into `effects/stretch_scroll/`, and the dual mode is dropped (§11
+  Q11).
+
+## 4. Milestone 0: housekeeping (small)
+
+1. **Licence notices**: `demos/demoscene/THIRD_PARTY_NOTICES.md`, with:
+   - the MIT texts of Gardhage (© 2018) and Turpeau (© 2017-2024), whose code 18 cards port
+     (#22–#28, #33–#37, #39, #41, #44–#47).
+
+   The notes on the mask model's assets and on the dwitter one-liners (§10) join it with those
+   cards.
+
+   The README's Credits section names both authors. The notice lists the effects whose credits
+   name a collection's programs. Three cards' credits look wrong and are checked against the
+   code they port, then corrected:
+   - #22 names `symwater`, which is Turpeau's sample, yet credits "Johan Gardhage & Tran"
+     (Demoresearch).
+   - #26 says it comes from oldskewlish too, which has no rototunnel sample.
+   - #42's comment names Gardhage's `texturecube.cpp`, but its card credits only Bas and Jeroen
+     Bouwens.
+2. **Dead field.** `rotate3d_effect.cc` declares `m_faces` and never fills it; it is deleted.
+   Hidden-line removal goes to Shaded Solids, not #3.
+3. **`variants_effect`** (§3) is built, and the layout rule is applied with it to #48 (done)
+   and #40. #19 goes to M1.
+4. **This plan** stays in `docs/` as the backlog; each milestone ticks its items off here.
+
+## 5. Milestone 1: honest cards (small to medium)
+
+Five cards credit a source they do not show. Each gets the source's real effect, in a source of
+its own (§3), and its existing look keeps its own credit:
+
+| Card | Credits | Shows today | Adds | From |
+|---|---|---|---|---|
+| #5 Multi-Wave Sine Plasma | PLASMA1.PAS | four sines plus a radial wave | Bas's nested table plasma `c = S1[x + S1[y+i1]] + S2[y + S1[j1]]`, with its chunky cells | PLASMA1/BIGSCREE, PLASMA, PLASMA2 |
+| #8 Convection Fire | 3D_FCUBE.PAS | a floor fire with three emitters, no cube | the burning wireframe cube | Gardhage `firecube` (= 3D_FCUBE) |
+| #9 Rainbow Copper Bars | COPPER5.PAS | metallic bars with a mirror floor | three single-channel R/G/B bars on sines that mix where they overlap | COPPER6 (= COPPER5) |
+| #19 Spiral & Twister | SPIRAL.PAS & SCR_SPRL.PAS | a twister column, a polar spiral, a sine ribbon; no text | the two sine text scrollers: SPIRAL's 8x8 font on a 2.5-period sine, cyan/light cyan by the cosine's sign; SCR_SPRL's Amiga-style one on a 2-period sine | SPIRAL, SCR_SPRL |
+| #23 Isosurface Metaballs | metaballs.cpp & blobs.cpp | the metaball field | blobs' 160 additive radial sprites wandering at random | Gardhage `blobs` |
+
+The burning cube needs the 3D mesh helper (I1, §7); the rest need nothing new.
+
+## 6. Milestones 2–5: new cards, top tier
+
+Each fills a gap: nothing in the gallery shows it.
+
+| # | Card | Sources | What it adds | Needs | Size |
+|---|---|---|---|---|---|
+| 49 | **Shaded Solids** | Bas 3D_13H (base; absorbs 3DCUBE, 3DCUBESH, 3DHEXASH, 3DHOLESH, 3DL4A), 3D_TMAP1, 3D_LINE; Gardhage flatcube, flatshadedcube, gouraudcube, phongcube, hiddenlinecube | the gallery's first opaque filled solid. One key steps the shading: hidden-line, face colours, depth ramp, Lambert, Gouraud, per-pixel Phong. A second key steps the mesh: cube, bar, frustum, hex, holed hex over 3DHOLESH's ring background, and the BAS / SVEN / L4A / LOES logos. Each mesh drifts on 3D_13H's Lissajous path. Each shading is its own source (§3) | I1, I2, Phong spans in the effect | L |
+| 50 | **Particles** | Gardhage `particles`, Turpeau `particle` | particle physics: 6000-particle explosions with gravity, bounces and blur glow; a fountain with wind, mass, lifespan and three brushes | additive brush into the indexed canvas | M |
+| 51 | **Raycast Tunnel** | Turpeau `raycast-tunnel` | a free camera inside a tunnel: rays meet the cylinder under pitch, yaw and roll, UVs solved on an 8x8 grid and interpolated. #26 and #47 are fixed-view lookups | procedural texture (#26's generator) | M |
+| 52 | **Chaos Zoom** | Turpeau `chaoszm` | the first feedback effect: each frame rotated and zoomed back into itself, noise injected at the centre, cosine palettes | reading the indexed canvas back | M |
+| 53 | **Palette Fades** | Bas PALTEST, XFADE, COPPER7; Gardhage `fade` | fades on BOTS.PCX: up from black, to a blue scale, cycling, to white, back through the original; XFADE's three-colour crossfade of credits; COPPER7's text lines fading in | the engine canvas's `fade_palette`; BOTS.PCX | M |
+
+## 7. Milestone 6: new cards, second tier, and shared parts
+
+| # | Card | Sources | What it adds | Needs | Size |
+|---|---|---|---|---|---|
+| 54 | **Picture Scale & Mirror** | Bas SCALE, EFFECT3, EFFECT5 | BOTS.PCX bounced and squashed, flipped about each axis, mirrored four ways, zoomed; EFFECT3/EFFECT5's logo zooms | a nearest-neighbour scaler that mirrors; BOTS.PCX, the 102x32 logo | M |
+| 55 | **Mode-7 Floor** | Turpeau `floor` | a perspective floor under a turning, bobbing camera, with fog done in the palette (16 colours × 16 darkness levels) | procedural floor texture | M |
+| 56 | **Layered Checkerboards** | Turpeau `checkbrd` | four nested checker layers in parallax; a per-scanline sine mode; four rotozoomed layers | nothing | S–M |
+
+**Shared parts** (demo-local, built with the first card that needs them):
+- **I1, 3D mesh helper.** Vertices, faces, rotation with euler quaternions, projection, backface
+  culling and depth sort. Used by #49, the burning cube on #8, and maskdemo.
+- **I2, Gouraud triangle fill** in the demo (`demos/demoscene/`, beside `text_mode_canvas`).
+  Per-vertex palette indices or colours are interpolated across a triangle on the canvas. Used by
+  #49, #42's Gouraud texture mode and maskdemo. Phong's per-pixel normals stay in #49.
+- **I3, embedded pictures**: BOTS.PCX, EXPLORER.INC, the 102x32 logo, GFXFX2.PCX/.CEL, and the
+  mask model with its maps, through `neutrino_embed_files`.
+
+## 8. Milestone 7: modes on existing cards (the merge pass)
+
+These are the variants the user wants kept. Each line is one mode, or a key's worth of options,
+on the card named. A mode from another program goes into a source of its own (§3). Value says how
+different it looks from what the card already shows.
+
+| Card | Mode | Sources | Value |
+|---|---|---|---|
+| #1 Wormhole | index-map wormhole: a log-polar map over a scrolling 15x15 tile, moved by palette rotation | Gardhage `wormhole`, Bas WORMHOL1 | high |
+| #4 Shaded Bobs | 100 bobs on a 3D torus path with blur feedback: a glowing torus | Gardhage `dottorus2` | medium |
+| #5 Plasma | PLASMA3's checker of c and c+16; PLASMAT's rainbow palette | PLASMA3, PLASMAT | medium |
+| #5 Plasma | a plasma computed once and moved by palette cycling | Gardhage `plasma2` | medium |
+| #5 Plasma | four plasma versions crossfading across four palettes | Turpeau `plasma` | medium |
+| #6 Starfield | three-layer horizontal parallax | Gardhage `stars` | high |
+| #6 Starfield | the star volume tumbling on three axes while it streams | Bas ROT2 with ROTATE2, Gardhage `stars3` | medium |
+| #6 Starfield | streaks with fade or blur trails | Turpeau `starfld` | medium |
+| #6 Starfield | 300 stars flying at the viewer around the GFXFX2 logo in a corner | Bas 3D_STARS (GFXFX2.CEL) | low |
+| #8 Fire | a fire seeded by a logo or by text drawn in a font | Gardhage `firelogo` | high |
+| #8 Fire | the 8-neighbour blur, and the extra "taller" convection pass | Gardhage `fire`, Turpeau `fire` | low |
+| #9 Copper | the growing-bands raster as a still backdrop; COPPER4's dithered ramp with a shadowed title | COPPER/COPPER2/COPPER3, COPPER4 | low |
+| #10 DYPP | DYCP: whole characters on a sine, the C64 classic | Bas DYCP | high |
+| #10 DYPP | the Unreal-style dot-matrix scroll: unfilled dots moving in x and y, slanted | Bas SCR_SIN (SINSCR2 is its copy) | high |
+| #10 DYPP | the plain scroll with row stripes or gradients | Bas GRAPHSCR, VGASCROL, SCR_VGA | low |
+| #11 Julia | the Mandelbrot set with a panning zoom | Gardhage `mandelbrot` | high |
+| #11 Julia | FRACZOOM's precomputed zoom played back and forth; FRACT3A's c = 0.3−0.5i as a preset | Bas FRACZOOM, FRACT3A | low |
+| #14 Lissajous | seven 3D knots as additive splats with phosphor fade | Turpeau `lissajou` | high |
+| #14 Lissajous | a two-sine dot chain with 10 delayed shades | Bas PLOT | medium |
+| #14 Lissajous | random integer-ratio figures in striped ramps, re-rolled on a key | Bas SCRSAVER, DOTS3 | medium |
+| #14 Lissajous | a 360-point parametric sine curve of dots | Gardhage `linedance2` | low |
+| #17 Bounce | the jelly ball's damped spring wobble `exp(-6t)·cos(16πt)` | Turpeau `bball` | low |
+| #19 Twister | the twist scroller: text wrapped on the twisting bar | Gardhage `twister2` (text from a font replaces its PCX) | high |
+| #19 Twister | outline and drop shadow | Turpeau `twister` | low |
+| #23 Metaballs | outline, terraced, black-core and contour styles, plus a shininess key | Turpeau `metaball` | medium |
+| #23 Metaballs | a lit palette with a specular term | Gardhage `metaballs2` | low |
+| #26 Tunnel | the bent, off-centre wormhole map with palette fades between textures | Turpeau `wormhole` | medium |
+| #31 Sprites | the opaque Phong "bob snake", the count growing over time | Turpeau `bobs` | medium |
+| #31 Sprites | ring sprites over a scrolling pattern; 100 balls; 200 solid sprites | Bas SPRITES, SPRITES1, SPRITES3 | low |
+| #40 Stretch Scroller | the logo melt: columns dripping off at staggered times | Bas EFFECT2 | medium |
+| #40 Stretch Scroller | a plain centred credits roll in rainbow colours | Bas SCR_UP | low |
+| #40 Stretch Scroller | the real EXPLORER logo, and the 102x32 logo instead of today's made-up badge | Bas STRETCH (EXPLORER.INC), EFFECT*.PAS | medium |
+| #41 Glenz | flat light, the back faces at half | Gardhage `glenzshadedcube` | low |
+| #42 Texture Cube | textures redrawn every frame: a live plasma, scrolling text | Gardhage `plasmacube`, `scrollercube` | medium |
+| #42 Texture Cube | Gouraud-shaded GFXFX2.PCX with breathing UVs | Bas 3D_TMAP3 | medium |
+| #44 Dot Flag | the 102x32 logo as dots smeared by row and column sines, never cleared | Bas EFFECT | low |
+| #48 Text-Mode | other block sizes and speeds: 5x3 grey blocks, the 8x8 font at 1x2, smooth 8x8, the 2-px dash sine, one column a retrace | Bas BIGSCROL, CHARTEST, SMTSCR, SCRBUMP, SCROLL2 | low |
+
+**Not merged: identical copies.** These show the same picture as a card, so a mode would add
+nothing. Override any line if you see a difference worth a mode:
+- Bas:
+  - 3DXHEX, 3DXHEXLS, 3D_MDX1, CUBE: all among #49's meshes.
+  - ROT4, ROT5, ROT8, ROT9: #38, #16, #3.
+  - DYPP (#10), WORMHOL2 (#45).
+  - FRACTAL, FRACTAL1, FRACTAL2: #11 at ET4000 resolutions.
+  - PLOT3, PLOT4: PLOT at 640x480; SVGA256.INC is missing.
+  - COPPER1 (= COPPER2), RASTER (#9).
+- Gardhage: distortlogo (#46), dotball, dottorus (#33), dottunnel2 (#45), julia (#11), lens (#7),
+  plane (#47), plasma (#5), ripples (#37), scroller (#10), shadebobs (#4), stars2 (#6),
+  texturecube (#42), twister (#19), wirecube (#3), voxel (#2; its maps must not ship).
+- Turpeau: dotunnel (#45).
+
+## 9. Skipped, with the reason
+
+| Reason | Sources |
+|---|---|
+| tools, viewers, converters | Bas: CHARSET, MAKESET, CONV, CONVERT, DECODE, ENCODE, UUDECODE, PAKPIC, PCXVIEW, VIEWPCX, VIEWGIF, VIEWSCI1, VIEWSCI2, PV, PICLOAD, PICLOAD2, PUTPIC, PUTINC, SAVEPCX, DATLOAD, MAKEARR, MAKEARRY, MAKEINC, MAKETAB, L, LIST, MP2. Turpeau: ansi-viewer, font, mod-player. Gardhage: font |
+| tests and benchmarks | Bas: POLYGONS, HORLINE, CHECKSIN, TESTTXT, TESTBLNK, FILLTEST, MOUSE, MOUSETST, MOUSTEST, TXTMOUSE, CHECKEYS, MATH, TSTMATH, FASTMATH, POWERS, REFRESH, SWITCH, 640X480, MODEX, SVGA, WALLPAPR, PUTPIXEL, OVERSCAN, RASTER2, GAMESPR, CANNON. Gardhage: conio, paint, whitenoise, template_main, template_retromain. Turpeau: basic, triangle, wnoise |
+| broken or unfinished | Bas: DYPPPP ("failed"), HSCROLL (broken wrap), SCROLLUP (never draws its text), SCR_HRES (needs a text file). Turpeau: breakout |
+| the user's choice | Bas: TSTSCR (typing into #48's TheDraw scroller); MINIGAME and its older copy MINIGAM2 (a mouse shoot'em-up) |
+| covered by other cards | Gardhage: linedance (#40, #30) |
+
+## 10. Milestone 8: the larger cards
+
+| # | Card | Sources | What it adds | Needs | Size |
+|---|---|---|---|---|---|
+| 57 | **Mask** | Gardhage `maskdemo` | the gallery's only real model, a 1612-triangle mask. Keys switch dots, wireframe, texture, texture with flat / Gouraud / Phong-environment shading, metal environment map and Phong environment map; a bump-map toggle. Its palette is built by median cut, with a 32-level shade table | an OBJ loader for v/vt/vn/f triangles, the median-cut palette and shade table, texture / environment / bump spans; mask.obj and five 256² maps embedded, with the note | L |
+| 58 | **Dwitter One-Liners** | Turpeau `dwitter` (27 dweets by dwitter.net users) | size-coding: 27 effects of at most 140 characters of JavaScript each, through a `fillRect` shim on a virtual 1920x1080 canvas, Space to cycle. Each dweet is credited by author and dweet, in its own source (§3) | the shim; per-dweet credits; the note in the notices that dwitter.net states no licence | M |
+
+## 11. Questions
+
+**Answered by the user, 2026-12-28:**
+1. Embed Bas's public-domain pictures? **Yes.**
+2. Add `THIRD_PARTY_NOTICES.md` with both MIT texts, and both names in the README credits? **Yes.**
+3. Gouraud fill in the engine canvas or in the demo? **In the demo.**
+4. Hidden-line removal on #49 or on #3? **#49, Shaded Solids.**
+5. TSTSCR's typed-in scroller on #48? **Skip it.**
+6. dwitter? **Port the one-liners, with a note.**
+7. New cards continue from 49? **Yes.**
+8. MINIGAME? **Not needed.**
+9. maskdemo? **Port it with its 3D model and texture maps, with a note.**
+10. The shape of a card with several programs' effects? **A shared `variants_effect`** (§3).
+11. #40's "Dual Stretcher", EFFECT4's accordion and STRSCR's scroller on one screen, which fits
+    neither program's source? **Drop it.**
+
+## 12. How each item is done
+
+- **Card.** `.original_file` names every source the card shows; `.author` names every author;
+  description and controls hint fit the card (CP437) and HUD (DejaVu Sans Mono) fonts.
+- **Port.** Faithful to the source. Deviations, including original bugs written as intended, are
+  listed in the effect's header and README section. One program's effect per source (§3).
+- **Tests** in `test/demos/test_demoscene.cc`:
+  - the card count;
+  - each mode reachable by its key, with distinct, glyph-checked formulas and descriptions;
+  - unit tests for shared parts (I1, I2, the OBJ loader), killed mutations for them.
+- **Review.** A reviewer pass, then fixes; clang-18 `-Wall -Wextra -Wshadow` clean; lines of at
+  most 120 characters; screenshots checked.
+- **README.** An effect section for a new card, a line in the card's section for a new mode.
+- **Website: not part of this plan;** it gets its own cycle.
+
+## 13. Order and size
+
+| Order | Milestone | Size | Waits on |
+|---|---|---|---|
+| 1 | M0 housekeeping: notices, dead field, `variants_effect`, layout split of #48 (done) and #40 | S–M | — |
+| 2 | M1 honest cards (#5, #9, #19, #23 first; #8 with I1) | S–M | — |
+| 3 | M2 Shaded Solids (#49) with I1, I2 | L | — |
+| 4 | M3 Particles (#50) | M | — |
+| 5 | M4 Raycast Tunnel (#51), Chaos Zoom (#52) | M + M | — |
+| 6 | M5 Palette Fades (#53) | M | — |
+| 7 | M6 Picture Scale & Mirror (#54), Mode-7 Floor (#55), Layered Checkerboards (#56) | M + M + S | — |
+| 8 | M7 merge pass, high-value rows first | many S | — |
+| 9 | M8 Mask (#57), Dwitter One-Liners (#58) | L + M | — |
+
+When M8 is done the gallery has 58 cards, and every non-skipped source in the three collections
+is credited on one of them.

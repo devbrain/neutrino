@@ -39,16 +39,10 @@ private:
         size_t b;
     };
 
-    struct face {
-        size_t v0, v1, v2;
-        neutrino::color base_color;
-    };
-
     void build_mesh(int model_index);
 
     std::vector<euler::vec3<float>> m_base_vertices;
     std::vector<edge> m_edges;
-    std::vector<face> m_faces;
 
     euler::quaternion<float> m_orientation;
     euler::vec3<float> m_angular_velocity{0.5f, 0.8f, 0.3f};
@@ -67,7 +61,6 @@ rotate3d_effect::rotate3d_effect()
 void rotate3d_effect::build_mesh(int model_index) {
     m_base_vertices.clear();
     m_edges.clear();
-    m_faces.clear();
 
     if (model_index == 0) {
         // --------------------------------------------------------------------

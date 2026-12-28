@@ -1,0 +1,137 @@
+#include "retrace_scroller.hh"
+#include "scrollers.hh"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <string_view>
+
+namespace demoscene {
+
+namespace {
+
+/**
+ * @brief SCROLL ("Oldy") by Bas van Gaalen (1994): a C64-style proportional font drawn with
+ *        block characters, three rows tall, each font column two cells wide, scrolled two cells
+ *        a retrace in 80x25.
+ */
+class oldy_scroller final : public retrace_scroller {
+public:
+    oldy_scroller();
+
+    [[nodiscard]] std::string_view math_formula() const noexcept override;
+    [[nodiscard]] std::string_view description() const noexcept override;
+
+private:
+    void start() override;
+    void retrace() override;
+
+    std::array <std::string, 3> m_font;     // the font's three lines, CP437
+    int m_char = 0;                         // where the character coming in starts, from 1
+    int m_step = 0;                         // its columns done
+    int m_steps = 0;                        // its width
+};
+
+// SCROLL's font: three lines of block characters, each character some columns of them.
+constexpr std::string_view oldy_upper =
+        "   ▄███▄ ████▄ ▄████ ████▄ █████ █████ ▄███▄ ██ █"
+        "█ ██ █████ ██ ██ ██    ██▄ ▄██ ████▄ ▄███▄ ████▄ "
+        "▄███▄ ████▄ ▄████ ████▄ ██ ██ ██ ██ ██   ██ ██ ██"
+        " ██ ██ █████ ▄███▄ ███  ████▄ ████▄ ██ ██ █████ ▄"
+        "████ █████ ▄███▄ ▄███▄        ▄█▀ ▄█▀▄█▀ ██ ▄███▄";
+constexpr std::string_view oldy_middle =
+        "   ██▄██ ██▄█▀ ██    ██ ██ ██▄▄  ██▄▄  ██ ▄▄ ██▄█"
+        "█ ██    ██ ██▄█▀ ██    ██▀█▀██ ██ ██ ██ ██ ██▄█▀ "
+        "██ ██ ██▄█▀ ▀█▄▄     ██ ██ ██ ██ ██ ██▄█▄██ ▀█▄█▀"
+        " ▀█▄██  ▄▄█▀ ██ ██  ██   ▄▄█▀  ▄▄█▀ ██▄██ ██▄▄  █"
+        "█▄▄     ██ ▀█▄█▀ ▀█▄██                   ██  ▄▄█▀";
+constexpr std::string_view oldy_lower =
+        "   ██ ██ ██▄██ ▀█▄▄▄ ██▄█▀ ██▄▄▄ ██    ▀█▄█▀ ██ █"
+        "█ ██ ▄▄▄█▀ ██ ██ ██▄▄▄ ██   ██ ██ ██ ▀█▄█▀ ██    "
+        "▀█▄██ ██ ██ ▄▄▄█▀    ██ ▀█▄█▀  ▀█▀  ██▀ ▀██ ██ ██"
+        " ▄▄▄█▀ ██▄▄▄ ▀█▄█▀ ▄██▄ ██▄▄▄ ▄▄▄█▀    ██ ▄▄▄█▀ ▀"
+        "█▄█▀    ██ ▀█▄█▀ ▄▄▄█▀ ██ ▄█▀            ▄▄  ▄▄  ";
+
+// Where each of ASCII 32 (' ') to 90 ('Z') starts in SCROLL's font lines, counted from 1 (0:
+// the font has no such character), and its width.
+constexpr std::array <int, 59> oldy_start = {
+    1, 238, 231, 0, 0, 0, 0, 227, 0, 0, 0, 0, 223, 0, 220, 0, 161, 167, 172, 178,
+    184, 190, 196, 202, 208, 214, 0, 0, 0, 0, 0, 241, 0, 4, 10, 16, 22, 28, 34, 40,
+    46, 52, 55, 61, 67, 73, 81, 87, 93, 99, 105, 111, 117, 123, 129, 135, 143, 149, 155,
+};
+constexpr std::array <int, 59> oldy_width = {
+    3, 3, 7, 0, 0, 0, 0, 4, 0, 0, 0, 0, 4, 0, 3, 0, 6, 5, 6, 6,
+    6, 6, 6, 6, 6, 6, 0, 0, 0, 0, 0, 6, 0, 6, 6, 6, 6, 6, 6, 6,
+    6, 3, 6, 6, 6, 8, 6, 6, 6, 6, 6, 6, 6, 6, 6, 8, 6, 6, 6,
+};
+
+constexpr std::string_view oldy_text =
+    "   brain made productions proudly presents...   caller maintenance v1.3...   hi to the beta and "
+    "supportteam, sven van heel, mischa van schaijk and other people who know me...   now, press a key to "
+    "enter the world of users...    ";
+
+oldy_scroller::oldy_scroller()
+    : m_font{to_cp437(oldy_upper), to_cp437(oldy_middle), to_cp437(oldy_lower)} {
+    start();
+}
+
+void oldy_scroller::start() {
+    text_mode_canvas& screen = new_screen(text_mode::vga_80x25);
+    m_char = 0;
+    m_step = 0;
+    m_steps = 0;
+    screen.set_cursor_visible(false);
+    for (int row = 9; row <= 13; ++row) {
+        for (int column = 0; column < text_mode_canvas::columns; ++column) {
+            screen.cell(column, row) = text_cell{' ', 0x00};
+        }
+    }
+}
+
+void oldy_scroller::retrace() {
+    if (m_step == m_steps) {
+        // Lower case is the font's upper case; a character it lacks is passed over.
+        int start = 0;
+        int width = 0;
+        while (width == 0) {
+            unsigned char c = next_char(oldy_text);
+            if (c > 'Z') {
+                c = static_cast <unsigned char>(c - 32);
+            }
+            if (c >= ' ' && c <= 'Z') {
+                start = oldy_start[static_cast <std::size_t>(c - ' ')];
+                width = oldy_width[static_cast <std::size_t>(c - ' ')];
+            }
+        }
+        m_char = start;
+        m_step = 0;
+        m_steps = width;
+    }
+    // Two cells a retrace, the font column written into both: each is two cells wide.
+    for (int line = 0; line < 3; ++line) {
+        shift_left(10 + line, 2);
+        const char c = m_font[static_cast <std::size_t>(line)][static_cast <std::size_t>(m_char - 1 + m_step)];
+        const text_cell cell{static_cast <std::uint8_t>(c), 0x0B};
+        screen().cell(text_mode_canvas::columns - 2, 10 + line) = cell;
+        screen().cell(text_mode_canvas::columns - 1, 10 + line) = cell;
+    }
+    ++m_step;
+}
+
+std::string_view oldy_scroller::math_formula() const noexcept {
+    return "cells(78..79, r) = line[r][start(c) + i]; shift 2 cells a retrace";
+}
+
+std::string_view oldy_scroller::description() const noexcept {
+    return "SCROLL: a C64-style proportional font drawn with block characters, three rows tall, each font "
+           "column two cells wide, two cells a retrace.";
+}
+
+} // namespace
+
+std::unique_ptr <effect_base> make_oldy_scroller() {
+    return std::make_unique <oldy_scroller>();
+}
+
+} // namespace demoscene
