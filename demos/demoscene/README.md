@@ -399,13 +399,22 @@ The [`euler`](https://github.com/devbrain/euler) mathematics library is deeply i
 - **Math Principle:** Feedback: each frame every pixel takes the one it turns to under $R(\pi + 0.1 \sin 0.6t \cos 0.9t)$ scaled by $s = 0.98 + 0.02 \sin 0.75t + 0.01 \cos 1.5t$ about the middle, read in place, so what was drawn spirals and streams; 4x4 noise from the next of 64 colour segments feeds the middle, over a cosine palette $c = 255(a + b \cos 2\pi(f t + \varphi))$
 - **Modern Twist:** <kbd>Space</kbd> swaps the sample's two cosine palettes; the port draws its frames pixel for pixel at 70 frames a second.
 
+### 53. Palette Fades (`PALTEST.PAS`, `XFADE.PAS`, `COPPER7.PAS` & `fade.cpp`)
+- **Author:** Bas van Gaalen (1994–1995) & Johan Gardhage
+- **Math Principle:** The pixels stay where they are; only the DAC's colours move:
+  - Fades (`PALTEST`, through Bas's palette unit): 64 retraces from one palette to another, each component $c \cdot k / 64$ up from black, $c + (63 - c) \cdot k / 64$ to white and $c_1 + (c_0 - c_1) \cdot k / 64$ between two, $k$ counting the steps; cycling turns the entries round by one a retrace
+  - Cross-fade (`XFADE`): each line of text drawn in entry $a$ over the line before, kept in entry $b$, their shared pixels in $a + b$; $a$ rises to green as $b$ falls, so the shared pixels hold their colour
+  - Copper fade-in (`COPPER7`): DAC entry 1, the text's colour, rewritten each text row from a table of 20 colours whose first byte rises by one a retrace as every byte moves on one place, so the brightness runs down the rows
+  - Fade (`fade.cpp`): each component $c \cdot s / 500$ in and $c \cdot (500 - s) / 500$ out, the step $s$ moving on 200 a second
+- **Modern Twist:** Four programs, a source each, that <kbd>Space</kbd> cycles; <kbd>Enter</kbd> is the key Bas's programs wait for, and one that ends starts again. Bas's draw their originals' frames pixel for pixel at 70 retraces a second, with the routines of his units decoded from their compiled code (the collection ships them compiled); COPPER7's text rows take the colours its original's scanlines did. Gardhage's draws its original's frames at 60 a second, fading BOTS.PCX in place of his picture of unknown origin.
+
 ---
 
 ## 4. Controls & Interactive HUD
 
 | Key | Action |
 | :--- | :--- |
-| <kbd>Tab</kbd> / <kbd>PageDown</kbd> | Cycle next demoscene effect (1 to 52) |
+| <kbd>Tab</kbd> / <kbd>PageDown</kbd> | Cycle next demoscene effect (1 to 53) |
 | <kbd>Backspace</kbd> / <kbd>PageUp</kbd> | Cycle previous demoscene effect |
 | <kbd>1</kbd> – <kbd>9</kbd>, <kbd>0</kbd>, <kbd>-</kbd>, <kbd>=</kbd>, <kbd>[</kbd>, <kbd>]</kbd>, <kbd>\</kbd>, <kbd>;</kbd>, <kbd>'</kbd>, <kbd>,</kbd>, <kbd>.</kbd>, <kbd>/</kbd> | Direct jump to effect 1 through 20 |
 | <kbd>F1</kbd> | Toggle educational HUD (shows math formulas, 1994 notes, live FPS) |

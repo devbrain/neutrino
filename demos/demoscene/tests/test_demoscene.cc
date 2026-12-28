@@ -28,9 +28,12 @@
 
 #include <SDL3/SDL.h>
 #include <bas_3d.hh>
+#include <bas_pictures.hh>
+#include <bas_program.hh>
 #include <effects.hh>
 #include <effects/variants_effect.hh>
 #include <effects/fire/fires.hh>
+#include <effects/palette_fades/palette_fades.hh>
 #include <effects/particles/particles.hh>
 #include <effects/shaded_solids/solid_fills.hh>
 #include <effects/shaded_solids/solids.hh>
@@ -185,13 +188,13 @@ namespace {
 }
 
 TEST_SUITE("demoscene::launcher") {
-    TEST_CASE("every effect's card is registered, numbered 1 to 52 in order") {
+    TEST_CASE("every effect's card is registered, numbered 1 to 53 in order") {
         std::vector <int> numbers;
         for (const demoscene::effect_info* e : demoscene::all()) {
             numbers.push_back(e->number);
         }
         std::vector <int> expected;
-        for (int n = 1; n <= 52; ++n) {
+        for (int n = 1; n <= 53; ++n) {
             expected.push_back(n);
         }
         CHECK(numbers == expected);
@@ -254,7 +257,7 @@ TEST_SUITE("demoscene::launcher") {
         run.frames(5);
         REQUIRE(run.shown() == 1);
         run.press(SDL_SCANCODE_BACKSPACE);
-        CHECK(run.shown() == 52);
+        CHECK(run.shown() == 53);
         run.press(SDL_SCANCODE_TAB);
         CHECK(run.shown() == 1);
         run.press(SDL_SCANCODE_TAB);
@@ -3307,5 +3310,444 @@ TEST_SUITE("demoscene::tunnels and zooms") {
         REQUIRE(effect != nullptr);
         check_frames(run, *effect, 70, {320, 200}, {{300, neutrino::key::space}},
                      {{70, 0xd94eda3f}, {140, 0xe992d6e2}, {299, 0x54530c46}, {350, 0x15a5cfd3}});
+    }
+}
+
+namespace bas_units_test {
+
+/// A Bas program whose run() is a test's, its routines opened to the test.
+class program final : public demoscene::bas_program {
+public:
+    using script = std::function <demoscene::retrace_task(program&)>;
+
+    explicit program(script s) : m_script(std::move(s)) {}
+
+    using bas_program::clearkeybuf;
+    using bas_program::clearpal;
+    using bas_program::cyclepal;
+    using bas_program::displaypic;
+    using bas_program::fadedown;
+    using bas_program::fademax;
+    using bas_program::fadepal;
+    using bas_program::fadeup;
+    using bas_program::getpal;
+    using bas_program::keypressed;
+    using bas_program::retraces;
+    using bas_program::setpal;
+    using bas_program::setrgb;
+    using bas_program::setvideo;
+    using bas_program::virtual_screen;
+    using bas_program::vretrace;
+    using bas_program::waitkey;
+
+    std::vector <std::uint64_t> marks;      // retraces() where the script marked them
+    int runs = 0;
+
+private:
+    demoscene::retrace_task run() override {
+        ++runs;
+        return m_script(*this);
+    }
+
+    script m_script;
+};
+
+/// Runs @p p for @p frames retraces, a frame each, pressing Enter before those in @p enter.
+void retraces(program& p, int frames, std::vector <int> enter = {}) {
+    for (int f = 0; f < frames; ++f) {
+        const bool press = std::ranges::find(enter, f) != enter.end();
+        step(p, (f == 0 ? 1.5f : 1.0f) / 70, press ? std::optional <neutrino::key>(neutrino::key::return_key)
+                                                  : std::nullopt);
+    }
+}
+
+} // namespace bas_units_test
+
+TEST_SUITE("demoscene::bas units") {
+    using bas_units_test::program;
+    using pal_type = demoscene::bas_program::pal_type;
+
+    TEST_CASE("a run goes on from each vretrace at the next frame and starts again when it ends") {
+        launcher_run run({});
+        program p([](program& self) -> demoscene::retrace_task {
+            self.marks.push_back(self.retraces());
+            co_await self.vretrace();
+            self.marks.push_back(self.retraces());
+            co_await self.vretrace();
+            co_await self.vretrace();
+            self.marks.push_back(self.retraces());
+        });
+        bas_units_test::retraces(p, 5);
+        // run 1: frames 0, 1 and 3, where it ends; run 2 starts in frame 3 and waits in 4
+        CHECK(p.marks == std::vector <std::uint64_t>{0, 1, 3, 0, 1});
+        CHECK(p.runs == 2);
+    }
+
+    TEST_CASE("a run's time of day starts again with it") {
+        launcher_run run({});
+        // each run waits a second from its start, so till frame 140 of its own, then ends in
+        // its frame 150: the second's waitkey counts from its own 0, not from frame 149
+        program p([](program& self) -> demoscene::retrace_task {
+            self.marks.push_back(self.retraces());
+            co_await self.waitkey(1);
+            self.marks.push_back(self.retraces());
+            for (int i = 0; i < 10; ++i) {
+                co_await self.vretrace();
+            }
+        });
+        bas_units_test::retraces(p, 300);
+        CHECK(p.marks == std::vector <std::uint64_t>{0, 140, 0, 140});
+    }
+
+    TEST_CASE("the work after retrace j - 1 sees the time of day of retrace j - 1") {
+        launcher_run run({});
+        // after 70 retraces the time is still in second 0, so waitkey(1) goes on at 140
+        program p([](program& self) -> demoscene::retrace_task {
+            for (int i = 0; i < 70; ++i) {
+                co_await self.vretrace();
+            }
+            self.marks.push_back(self.retraces());
+            co_await self.waitkey(1);
+            self.marks.push_back(self.retraces());
+            for (;;) {
+                co_await self.vretrace();
+            }
+        });
+        bas_units_test::retraces(p, 200);
+        CHECK(p.marks == std::vector <std::uint64_t>{70, 140});
+    }
+
+    TEST_CASE("each fade takes 64 retraces") {
+        launcher_run run({});
+        program p([](program& self) -> demoscene::retrace_task {
+            self.marks.push_back(self.retraces());
+            co_await self.fadeup(pal_type{});
+            self.marks.push_back(self.retraces());
+            co_await self.fadedown();
+            self.marks.push_back(self.retraces());
+            co_await self.fademax();
+            self.marks.push_back(self.retraces());
+            co_await self.fadepal(pal_type{});
+            self.marks.push_back(self.retraces());
+            for (;;) {
+                co_await self.vretrace();
+            }
+        });
+        bas_units_test::retraces(p, 300);
+        CHECK(p.marks == std::vector <std::uint64_t>{0, 64, 128, 192, 256});
+    }
+
+    TEST_CASE("an exception in a task the run awaits comes out of the frame") {
+        launcher_run run({});
+        program p([](program& self) -> demoscene::retrace_task {
+            const auto fail = [](program& owner) -> demoscene::retrace_task {
+                co_await owner.vretrace();
+                throw std::logic_error("the routine's own");
+            };
+            co_await fail(self);
+            self.marks.push_back(1);
+        });
+        step(p, 1.5f / 70);
+        CHECK_THROWS_AS(step(p, 1.0f / 70), std::logic_error);
+        CHECK(p.marks.empty());
+    }
+
+    TEST_CASE("what a run throws comes out of the frame") {
+        launcher_run run({});
+        program p([](program& self) -> demoscene::retrace_task {
+            co_await self.vretrace();
+            throw std::logic_error("the program's own");
+        });
+        step(p, 1.5f / 70);
+        CHECK_THROWS_AS(step(p, 1.0f / 70), std::logic_error);
+    }
+
+    TEST_CASE("waitkey(n) goes on as the time of day passes its second by n, or at Enter, emptying the buffer") {
+        launcher_run run({});
+        // Enter twice before the first waitkey: it goes on at once and empties the buffer, so the
+        // next, called in frame 65 (second 0), goes on in frame 70·(0 + 1 + 1) = 140; the next,
+        // called in 141 (second 2), in 70·(2 + 2 + 1) = 350
+        program p([](program& self) -> demoscene::retrace_task {
+            for (int i = 0; i < 64; ++i) {
+                co_await self.vretrace();
+            }
+            co_await self.waitkey(1);
+            self.marks.push_back(self.retraces());
+            co_await self.vretrace();
+            co_await self.waitkey(1);
+            self.marks.push_back(self.retraces());
+            co_await self.vretrace();
+            co_await self.waitkey(2);
+            self.marks.push_back(self.retraces());
+            co_await self.waitkey(5);
+            self.marks.push_back(self.retraces());
+            self.marks.push_back(self.keypressed() ? 1 : 0);
+            co_await self.waitkey(0);
+            self.marks.push_back(self.retraces());
+            for (;;) {
+                co_await self.vretrace();
+            }
+        });
+        bas_units_test::retraces(p, 600, {10, 11, 400, 500});
+        // waitkey(5) from 350 ends at Enter in 400; waitkey(0) waits for a key only, to 500
+        CHECK(p.marks == std::vector <std::uint64_t>{64, 140, 350, 400, 0, 500});
+    }
+
+    TEST_CASE("Enter waits in the buffer until the program takes it; a run's end empties it") {
+        launcher_run run({});
+        program p([](program& self) -> demoscene::retrace_task {
+            self.marks.push_back(self.keypressed() ? 1 : 0);
+            co_await self.vretrace();
+            self.marks.push_back(self.keypressed() ? 1 : 0);
+            co_await self.vretrace();
+        });
+        // Enter before frame 1: the run sees it there and ends in frame 2, where the next
+        // starts with the buffer empty
+        bas_units_test::retraces(p, 4, {1});
+        CHECK(p.marks == std::vector <std::uint64_t>{0, 1, 0, 0});
+    }
+
+    TEST_CASE("a waitkey called as another went on counts from the second that turned") {
+        launcher_run run({});
+        program p([](program& self) -> demoscene::retrace_task {
+            co_await self.waitkey(1);           // called in second 0: on in frame 140, at 2 s
+            self.marks.push_back(self.retraces());
+            co_await self.waitkey(1);           // called at 2 s: on in frame 280
+            self.marks.push_back(self.retraces());
+            co_await self.waitkey(-2);          // its second already passed: on at once
+            self.marks.push_back(self.retraces());
+            co_await self.waitkey(1);           // still at 4 s: on in frame 420
+            self.marks.push_back(self.retraces());
+            for (;;) {
+                co_await self.vretrace();
+            }
+        });
+        bas_units_test::retraces(p, 500);
+        CHECK(p.marks == std::vector <std::uint64_t>{140, 280, 280, 420});
+    }
+
+    TEST_CASE("u_pal's fades are its integer steps, set a retrace after each was worked out") {
+        launcher_run run({});
+        pal_type to{};
+        to[1] = {63, 10, 1};
+        to[2] = {0, 63, 0};
+        std::vector <pal_type> seen;
+        program p([&](program& self) -> demoscene::retrace_task {
+            self.clearpal();
+            co_await self.fadeup(to);
+            co_await self.vretrace();
+            co_await self.fademax();
+            pal_type mid{};
+            mid[1] = {0, 63, 31};
+            co_await self.fadepal(mid);
+            co_await self.fadedown();
+            for (;;) {
+                co_await self.vretrace();
+            }
+        });
+        for (int f = 0; f < 4 * 64 + 4; ++f) {
+            step(p, (f == 0 ? 1.5f : 1.0f) / 70);
+            seen.push_back(p.getpal());
+        }
+        using entry = std::array <std::uint8_t, 3>;
+        CHECK(seen[0][1] == entry{0, 0, 0});           // fadeup's k = 1 not yet set
+        CHECK(seen[1][1] == entry{0, 0, 0});           // 63·1 div 64
+        CHECK(seen[2][1] == entry{1, 0, 0});           // 63·2 div 64
+        CHECK(seen[33][1] == entry{32, 5, 0});         // k = 33
+        CHECK(seen[64][1] == entry{63, 10, 1});
+        CHECK(seen[64][2] == entry{0, 63, 0});
+        CHECK(seen[65][1] == entry{63, 10, 1});        // the vretrace between
+        // fademax from frame 66: (63 - c)·k div 64 + c, k = 1 to 64
+        CHECK(seen[66][1] == entry{63, 10, 1});
+        CHECK(seen[97][1] == entry{63, 36, 32});       // k = 32: 53·32/64 + 10, 62·32/64 + 1
+        CHECK(seen[129][1] == entry{63, 63, 63});
+        CHECK(seen[129][0] == entry{63, 63, 63});
+        // fadepal to mid from frame 130, k = 63 to 0: mid + (63 - mid)·k / 64, truncated
+        CHECK(seen[130][1] == entry{62, 63, 62});      // 63·63/64 = 62, 0; 32·63/64 = 31 + 31
+        CHECK(seen[130][2] == entry{62, 62, 62});
+        CHECK(seen[193][1] == entry{0, 63, 31});
+        CHECK(seen[193][2] == entry{0, 0, 0});
+        // fadedown from frame 194: c·k div 64, k = 63 to 0
+        CHECK(seen[194][1] == entry{0, 62, 30});
+        CHECK(seen[257][1] == entry{0, 0, 0});
+    }
+
+    TEST_CASE("fadepal truncates a falling step towards zero, as idiv did") {
+        launcher_run run({});
+        pal_type from{};
+        from[5] = {10, 0, 63};
+        pal_type to{};
+        to[5] = {0, 10, 0};
+        std::vector <pal_type> seen;
+        program p([&](program& self) -> demoscene::retrace_task {
+            self.setpal(from);
+            co_await self.fadepal(to);
+            for (;;) {
+                co_await self.vretrace();
+            }
+        });
+        for (int f = 0; f < 40; ++f) {
+            step(p, (f == 0 ? 1.5f : 1.0f) / 70);
+            seen.push_back(p.getpal());
+        }
+        using entry = std::array <std::uint8_t, 3>;
+        // k = 63 in frame 1: 10·63/64 = 9; -10·63/64 = -9 (not -10) + 10 = 1; 63·63/64 = 62
+        CHECK(seen[1][5] == entry{9, 1, 62});
+        // k = 33 in frame 31: 330/64 = 5; -330/64 = -5 + 10 = 5; 2079/64 = 32
+        CHECK(seen[31][5] == entry{5, 5, 32});
+    }
+
+    TEST_CASE("cyclepal turns its entries round by one, up or down, and setrgb keeps 6 bits") {
+        launcher_run run({});
+        program p([](program& self) -> demoscene::retrace_task {
+            for (;;) {
+                co_await self.vretrace();
+            }
+        });
+        step(p, 1.5f / 70);
+        pal_type pal{};
+        for (std::size_t i = 0; i < pal.size(); ++i) {
+            pal[i] = {static_cast <std::uint8_t>(i % 64), 0, 0};
+        }
+        p.setpal(pal);
+        p.cyclepal(1, 4, 1);
+        using entry = std::array <std::uint8_t, 3>;
+        CHECK(p.getpal()[1] == entry{4, 0, 0});
+        CHECK(p.getpal()[2] == entry{1, 0, 0});
+        CHECK(p.getpal()[4] == entry{3, 0, 0});
+        CHECK(p.getpal()[5] == entry{5, 0, 0});
+        p.setpal(pal);
+        p.cyclepal(0, 255, -1);
+        CHECK(p.getpal()[0] == entry{1, 0, 0});
+        CHECK(p.getpal()[254] == entry{255 % 64, 0, 0});
+        CHECK(p.getpal()[255] == entry{0, 0, 0});
+        p.setpal(pal);
+        p.cyclepal(0, 255, 0);                         // 0 turns them down, as -1 does
+        CHECK(p.getpal()[0] == entry{1, 0, 0});
+        CHECK(p.getpal()[255] == entry{0, 0, 0});
+        p.setpal(pal);
+        p.cyclepal(9, 3, 1);                           // the loop never runs: entry 9 takes 3's
+        CHECK(p.getpal()[9] == entry{3, 0, 0});
+        CHECK(p.getpal()[8] == entry{8, 0, 0});
+        p.setpal(pal);
+        p.cyclepal(9, 3, -1);                          // and entry 3 takes 9's
+        CHECK(p.getpal()[3] == entry{9, 0, 0});
+        CHECK(p.getpal()[4] == entry{4, 0, 0});
+        p.setrgb(7, 64 + 5, 128 + 6, 255);
+        CHECK(p.getpal()[7] == entry{5, 6, 63});
+    }
+
+    TEST_CASE("setvideo clears the screen to the BIOS's DAC; displaypic places a picture, on the screen only") {
+        launcher_run run({});
+        program p([](program& self) -> demoscene::retrace_task {
+            for (;;) {
+                co_await self.vretrace();
+            }
+        });
+        step(p, 1.5f / 70);
+        const std::vector <std::uint8_t> pic{1, 2, 3, 4, 5, 6};
+        p.displaypic(318, 198, pic, 2, 2);
+        CHECK(p.virtual_screen()[198 * 320 + 318] == 1);
+        CHECK(p.virtual_screen()[199 * 320 + 319] == 4);
+        CHECK_THROWS_AS(p.displaypic(319, 0, pic, 2, 1), std::out_of_range);
+        CHECK_THROWS_AS(p.displaypic(0, 199, pic, 1, 2), std::out_of_range);
+        CHECK_THROWS_AS(p.displaypic(-1, 0, pic, 1, 1), std::out_of_range);
+        CHECK_THROWS_AS(p.displaypic(0, 0, pic, 4, 2), std::out_of_range);
+        CHECK_THROWS_AS(p.displaypic(0, 0, pic, 7, 1), std::out_of_range);  // one pixel short
+        p.displaypic(0, 0, pic, 3, 2);
+        CHECK(p.virtual_screen()[320 + 2] == 6);
+        p.setrgb(1, 1, 2, 3);
+        p.setvideo();
+        CHECK(std::ranges::count(p.virtual_screen(), std::uint8_t{0}) == 320 * 200);
+        const neutrino::palette bios = neutrino::vga_palette();
+        for (std::size_t i = 0; i < 256; ++i) {
+            const neutrino::color c = bios.get_color(i);
+            CAPTURE(i);
+            REQUIRE(neutrino::from_vga6(p.getpal()[i][0], p.getpal()[i][1], p.getpal()[i][2]) == c);
+        }
+    }
+
+    TEST_CASE("BOTS.PCX decodes to its 320x200 indices and palette") {
+        launcher_run run({});
+        const demoscene::indexed_picture& bots = demoscene::bots_picture();
+        CHECK(bots.width == 320);
+        CHECK(bots.height == 200);
+        REQUIRE(bots.pixels.size() == 64000u);
+        CHECK(bots.palette[0] == neutrino::color(0, 0, 0));
+        CHECK_THROWS_AS((void) demoscene::decode_indexed_picture(std::vector <std::uint8_t>{1, 2, 3, 4}),
+                        std::runtime_error);
+    }
+
+    TEST_CASE("a picture's rows are read whatever its rows' padding") {
+        launcher_run run({});
+        // a 3x2 PCX, 8 bits a pixel: its rows are 4 bytes, the last a pad
+        std::vector <std::uint8_t> pcx(128, 0);
+        pcx[0] = 10;
+        pcx[1] = 5;
+        pcx[2] = 1;
+        pcx[3] = 8;
+        pcx[8] = 2;                                     // xmax
+        pcx[10] = 1;                                    // ymax
+        pcx[65] = 1;                                    // planes
+        pcx[66] = 4;                                    // bytes a row
+        pcx[68] = 1;
+        for (const std::uint8_t v : {1, 2, 3, 0, 4, 5, 6, 0}) {
+            pcx.push_back(v);
+        }
+        pcx.push_back(12);
+        for (int i = 0; i < 768; ++i) {
+            pcx.push_back(static_cast <std::uint8_t>(i % 256));
+        }
+        const demoscene::indexed_picture picture = demoscene::decode_indexed_picture(pcx);
+        CHECK(picture.width == 3);
+        CHECK(picture.height == 2);
+        CHECK(picture.pixels == std::vector <std::uint8_t>{1, 2, 3, 4, 5, 6});
+        CHECK(picture.palette[1] == neutrino::color(3, 4, 5));
+    }
+}
+
+TEST_SUITE("demoscene::palette fades") {
+    using frames_card::check_frames;
+    using frames_card::make_card;
+
+    // The hashes are of the programs' frames in a reference run: Bas's built with BP7 and his
+    // units, run in an emulated PC; Gardhage's built from his source on a fixed clock.
+    TEST_CASE("PALTEST fades BOTS.PCX up, to a blue scale, cycles it until Enter, to white, back and down") {
+        launcher_run run({});
+        const std::unique_ptr <demoscene::effect_base> effect = make_card(53);
+        REQUIRE(effect != nullptr);
+        check_frames(run, *effect, 70, {320, 200}, {{1000, neutrino::key::return_key}},
+                     {{64, 0x3678538c}, {160, 0x382832c4}, {600, 0xd2821b06}, {1000, 0xba69fd87},
+                      {1100, 0x644773c5}, {1220, 0x7587ad05}, {1317, 0xf5caf5c5}});
+    }
+
+    TEST_CASE("XFADE cross-fades its credits, the shared pixels holding their colour") {
+        launcher_run run({});
+        const std::unique_ptr <demoscene::effect_base> effect = make_card(53);
+        REQUIRE(effect != nullptr);
+        step(*effect, 0.0f, neutrino::key::space);
+        check_frames(run, *effect, 70, {320, 200}, {},
+                     {{70, 0xbe1a14f3}, {500, 0x95dd2442}, {1000, 0x3b2ba1de}, {1999, 0x11154927}});
+    }
+
+    TEST_CASE("COPPER7's text rows fade in by the colour each row's scanlines take") {
+        launcher_run run({});
+        const std::unique_ptr <demoscene::effect_base> effect = make_card(53);
+        REQUIRE(effect != nullptr);
+        step(*effect, 0.0f, neutrino::key::space);
+        step(*effect, 0.0f, neutrino::key::space);
+        check_frames(run, *effect, 70, {640, 400}, {},
+                     {{10, 0x219005c1}, {100, 0x429d0fba}, {300, 0xe74ec082}, {480, 0xee37bda2}});
+    }
+
+    TEST_CASE("Gardhage's fade brings BOTS.PCX in from black and out again") {
+        launcher_run run({});
+        const std::unique_ptr <demoscene::effect_base> effect = make_card(53);
+        REQUIRE(effect != nullptr);
+        for (int i = 0; i < 3; ++i) {
+            step(*effect, 0.0f, neutrino::key::space);
+        }
+        check_frames(run, *effect, 60, {320, 240}, {},
+                     {{100, 0x8a83a0b1}, {300, 0xb4e12917}, {700, 0x53397999}, {1499, 0x53965196}});
     }
 }

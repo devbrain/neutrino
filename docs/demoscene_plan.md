@@ -2,7 +2,7 @@
 
 Status: **agreed**, 2026-12-28. The user answered every question (§11).
 
-The gallery (`demos/demoscene`) had 48 cards when this plan was written; it has 52 now. This
+The gallery (`demos/demoscene`) had 48 cards when this plan was written; it has 53 now. This
 plan covers every source in the three collections it ports, and says for each one whether it
 becomes a new card, a mode of an existing card, or nothing (and why). "Complete" means: every
 source that shows something visually distinct is on a card, credited honestly, and every skipped
@@ -239,6 +239,31 @@ milestone without questions, so the choices below are mine, each open to the use
   sample's ints overflow after some 7 minutes.
 - **#52** (`effects/chaos_zoom_effect.cc`): Space swaps the palettes, as in the sample.
 
+**Status.** #53 is done (M5, `effects/palette_fades/`). My choices, each open to the user's
+override:
+- **Bas's programs that run from start to end are coroutines** (`retrace_task`, awaited at each
+  `vretrace`) on `bas_program`, a `mode13h_program` with the routines of his u_vga, u_pal and
+  u_kb units they call. The collection ships the units compiled, so their routines are decoded
+  from the code BP7 linked into the programs: fades over 64 retraces of `c·k div 64` (signed and
+  truncated between two palettes), cycling by one entry, `waitkey(n)` polling DOS's time of day,
+  in whole seconds of the day, until it passes the caller's by n (any n but 0), then emptying the
+  key buffer.
+- **Enter is "a key"** for Bas's programs (PALTEST's cycling, its and XFADE's waits, COPPER7's
+  end); a program that ends starts again in the same frame, and what it left in the key buffer
+  goes with it, as DOS's shell would read it; XFADE runs until the card is left (Esc ended it).
+  The time of day starts at 12:00:00.00 with the run and moves 1/70 s a retrace: a retrace's
+  work happens as the one before it ends, or, after a waitkey that went on as a second turned,
+  at that second.
+- **References:** each program compiled with Borland Pascal 7 and Bas's units in DOSBox, then
+  run in a small emulator of a DOS PC (unicorn): its beam moves with the program's reads of the
+  VGA status port, a DAC entry changes at its third write, and a frame is the screen and DAC at
+  each retrace's start. PALTEST (1318 frames, Enter at 1000) and XFADE (2000) match on every
+  frame; COPPER7's 491 frames match row by row in DAC entry 1, its text and cursor cell as the
+  program left them. crt's Delay calibration, 9 frames before COPPER7's first, is not ported.
+- **Gardhage's `fade`** fades BOTS.PCX centred on his 320x240 screen (20 black rows above and
+  below) in place of his picture of unknown origin, and matches its 1500-frame reference.
+- **BOTS.PCX ships** (embedded, `assets/`): GFXFX2's READ.ME says "this is all public domain".
+
 ## 7. Milestone 6: new cards, second tier, and shared parts
 
 | # | Card | Sources | What it adds | Needs | Size |
@@ -378,7 +403,7 @@ nothing. Override any line if you see a difference worth a mode:
 | 3 | M2 Shaded Solids (#49), growing I1, with I2 (done) | L | — |
 | 4 | M3 Particles (#50) (done) | M | — |
 | 5 | M4 Raycast Tunnel (#51), Chaos Zoom (#52) (done) | M + M | — |
-| 6 | M5 Palette Fades (#53) | M | — |
+| 6 | M5 Palette Fades (#53) (done) | M | — |
 | 7 | M6 Picture Scale & Mirror (#54), Mode-7 Floor (#55), Layered Checkerboards (#56) | M + M + S | — |
 | 8 | M7 merge pass, high-value rows first | many S | — |
 | 9 | M8 Mask (#57), Dwitter One-Liners (#58) | L + M | — |

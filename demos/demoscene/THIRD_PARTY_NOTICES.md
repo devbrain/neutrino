@@ -1,14 +1,14 @@
 # Third-party notices
 
 The demoscene gallery ports effects from three collections. Bas van Gaalen's GFXFX2 routines
-(with Jeroen Bouwens and Sven van Heel) are public domain. The two collections below are under
-the MIT licence (oldskewlish's copy is titled "X11 License"; its text is the same). Each lists
-the gallery's effects whose credits name it or its programs, and its licence text follows, as
-the licences require.
+(with Jeroen Bouwens and Sven van Heel) and its picture BOTS.PCX are public domain. The two
+collections below are under the MIT licence (oldskewlish's copy is titled "X11 License"; its
+text is the same). Each lists the gallery's effects whose credits name it or its programs, and
+its licence text follows, as the licences require.
 
 ## retro-demoeffects, by Johan Gardhage
 
-Effects 8, 22, 23, 24, 25, 26, 27, 33, 35, 36, 41, 42, 44, 45, 46, 49 and 50.
+Effects 8, 22, 23, 24, 25, 26, 27, 33, 35, 36, 41, 42, 44, 45, 46, 49, 50 and 53.
 
 ```
 MIT License

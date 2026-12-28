@@ -10,3 +10,13 @@ licence; DejaVu's changes are in the public domain).
 The demoscene gallery embeds it in the program and draws its HUD with it: the effects'
 formulas use Greek letters and mathematical signs (omega, theta, nabla, subscripts, ...)
 that the BIOS fonts' code page 437 does not have.
+
+BOTS.PCX
+
+The 320x200 picture of robots from Bas van Gaalen's GFXFX2 collection (1994-1995), the file
+its programs load (sha256 fd00d12990e9925871d990dab7acddbea7da20e54b0245ee804fd33ccbdf7272).
+GFXFX2's READ.ME: "As you might have guessed: this is all public domain. Use and learn from
+it at will, but a credit to the right person might be nice..."
+
+Card 53 shows it: PALTEST loads it, and Johan Gardhage's fade shows it in place of his
+picture of unknown origin.

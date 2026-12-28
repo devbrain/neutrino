@@ -1,0 +1,26 @@
+#include "palette_fades.hh"
+#include "../variants_effect.hh"
+#include "../../effects.hh"
+
+#include <memory>
+#include <vector>
+
+namespace demoscene {
+
+namespace {
+const registration card{{
+    .number = 53,
+    .name = "Palette Fades",
+    .original_file = "PALTEST.PAS, XFADE.PAS, COPPER7.PAS & fade.cpp (retro-demoeffects)",
+    .author = "Bas van Gaalen & Johan Gardhage",
+    .math_formula = "c_k = c·k / 64",
+    .description = "The picture stays and the palette moves: Bas van Gaalen's fades, cycling and cross-fades "
+                   "and a copper fade-in, then Johan Gardhage's fade.",
+    .controls_hint = "Space: Next Program | Enter: a Key (PALTEST, XFADE, COPPER7)",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{
+            make_paltest, make_xfade, make_copper_fade_in, make_picture_fade});
+    }}};
+} // namespace
+
+} // namespace demoscene

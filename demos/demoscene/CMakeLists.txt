@@ -25,6 +25,11 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         retro_assets.hh
         mode13h_program.hh
         mode13h_program.cc
+        retrace_task.hh
+        bas_program.hh
+        bas_program.cc
+        bas_pictures.hh
+        bas_pictures.cc
         oldskewlish_program.hh
         oldskewlish_program.cc
         oldskewlish_gfx.hh
@@ -146,6 +151,12 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/particles/particles_effect.cc
         effects/raycast_tunnel_effect.cc
         effects/chaos_zoom_effect.cc
+        effects/palette_fades/palette_fades.hh
+        effects/palette_fades/paltest.cc
+        effects/palette_fades/xfade.cc
+        effects/palette_fades/copper_fade_in.cc
+        effects/palette_fades/picture_fade.cc
+        effects/palette_fades/palette_fades_effect.cc
     )
 
     target_include_directories(neutrino_demoscene_launcher PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -156,9 +167,11 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
     )
     target_compile_features(neutrino_demoscene_launcher PRIVATE cxx_std_20)
 
-    # The HUD's font (assets/ASSET_SOURCE.txt), in the program.
+    # The HUD's font and the pictures the ported programs load (assets/ASSET_SOURCE.txt), in
+    # the program.
     neutrino_embed_files(neutrino_demoscene_launcher
         FILES     assets/DejaVuSansMono.ttf
+                  assets/BOTS.PCX
         NAMESPACE demoscene::assets
     )
 
