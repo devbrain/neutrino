@@ -2,7 +2,8 @@
 // The demoscene gallery's launcher, run headless through its real SDL lifecycle: every effect
 // opens, runs, and goes back to the cards on Escape; Tab and Backspace step between effects;
 // every card's text has glyphs in the fonts that draw it. Also the emulated VGA text screen the
-// text-mode scrollers draw on, the variants a card cycles, and the scrollers' keys.
+// text-mode scrollers draw on, the variants a card cycles, the scrollers' and the stretchers'
+// keys.
 //
 #include <doctest/doctest.h>
 
@@ -1078,10 +1079,9 @@ TEST_SUITE("demoscene::text-mode scrollers") {
             const auto rgb = shot.convert(neutrino::pixel_format::RGB24);
             REQUIRE(rgb);
             const auto px = rgb->pixels();
-            for (int y = rgb->height() * 8 / 400; y < rgb->height() * 48 / 400; ++y) {
-                for (int x = 0; x < rgb->width(); ++x) {
-                    const std::uint8_t* p =
-                        &px[static_cast <std::size_t>(y) * rgb->pitch() + 3u * static_cast <std::size_t>(x)];
+            for (std::size_t y = rgb->height() * 8 / 400; y < rgb->height() * 48 / 400; ++y) {
+                for (std::size_t x = 0; x < rgb->width(); ++x) {
+                    const std::uint8_t* p = &px[y * rgb->pitch() + 3u * x];
                     if (p[0] == light_cyan.r && p[1] == light_cyan.g && p[2] == light_cyan.b) {
                         ++b.light_cyan;
                     } else if (p[1] == 0 && (p[0] != 0 || p[2] != 0)) {
@@ -1135,5 +1135,78 @@ TEST_SUITE("demoscene::text-mode scrollers") {
             CHECK(run.running());
             CHECK(run.shown() == 48);
         }
+    }
+}
+
+TEST_SUITE("demoscene::stretchers") {
+    TEST_CASE("Space cycles STRSCR, EFFECT4 and the harmonic STRSCR; B switches the copper backdrop") {
+        launcher_run run({"40"});
+        run.frames(5);
+        REQUIRE(run.shown() == 40);
+        run.press(SDL_SCANCODE_F1);             // the HUD hides
+        const auto pixels = [] {
+            const neutrino::image shot = neutrino::screenshot();
+            auto rgb = shot.convert(neutrino::pixel_format::RGB24);
+            REQUIRE(rgb);
+            return std::move(*rgb);
+        };
+        // EFFECT4's logo border is palette entry 255, which only it and the status line use.
+        const auto logo_shown = [&pixels] {
+            const auto rgb = pixels();
+            const auto px = rgb.pixels();
+            for (std::size_t y = 0; y < rgb.height() * 188 / 200; ++y) {
+                for (std::size_t x = 0; x < rgb.width(); ++x) {
+                    const std::uint8_t* p = &px[y * rgb.pitch() + 3u * x];
+                    if (p[0] == 255 && p[1] == 240 && p[2] == 160) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
+        // The status line's text pixels, palette entry 255 too: which stretcher it names.
+        const auto status_line = [&pixels] {
+            const auto rgb = pixels();
+            const auto px = rgb.pixels();
+            std::vector <bool> text;
+            for (std::size_t y = rgb.height() * 188 / 200; y < rgb.height(); ++y) {
+                for (std::size_t x = 0; x < rgb.width(); ++x) {
+                    const std::uint8_t* p = &px[y * rgb.pitch() + 3u * x];
+                    text.push_back(p[0] == 255 && p[1] == 240 && p[2] == 160);
+                }
+            }
+            return text;
+        };
+        // The top left pixel: a copper bar, or black without the backdrop.
+        const auto backdrop_shown = [&pixels] {
+            const auto rgb = pixels();
+            const auto px = rgb.pixels();
+            return px[0] != 0 || px[1] != 0 || px[2] != 0;
+        };
+        const bool logo[] = {false, true, false, false, true};
+        std::vector <std::vector <bool>> status;
+        for (int i = 0; i < 5; ++i) {
+            CAPTURE(i);
+            if (i > 0) {
+                run.press(SDL_SCANCODE_SPACE);
+            }
+            run.frames(3);
+            CHECK(logo_shown() == logo[i]);
+            status.push_back(status_line());     // a fresh stretcher's: its name, the default values
+            CHECK(backdrop_shown());
+            run.press(SDL_SCANCODE_B);
+            CHECK_FALSE(backdrop_shown());
+            run.press(SDL_SCANCODE_W);
+            run.press(SDL_SCANCODE_UP);
+            run.press(SDL_SCANCODE_RIGHT);
+            run.frames(3);
+            CHECK(run.running());
+            CHECK(run.shown() == 40);
+        }
+        CHECK(status[0] != status[1]);          // STRSCR, EFFECT4
+        CHECK(status[0] != status[2]);          // STRSCR, harmonic
+        CHECK(status[1] != status[2]);
+        CHECK(status[3] == status[0]);          // around to STRSCR
+        CHECK(status[4] == status[1]);
     }
 }

@@ -312,7 +312,7 @@ The [`euler`](https://github.com/devbrain/euler) mathematics library is deeply i
 - **Math Principle:** Non-linear scanline expansion using trigonometric differential table `diffsin[64]` and horizontal sine wobble wave displacement `stab[256]`:
   $$\text{offset} = \text{diffsin}[(y + \text{idx}_1 + \text{idx}_2) \ \& \ 63], \quad \text{pos} = \left(\text{add} + \text{repy} + \text{stab}[(\text{idx}_2 + \text{add} + x) \ \& \ 255]\right) \cdot 320$$
   Rubber-band accordion scanline pulling down the screen from `EFFECT4.PAS`.
-- **Modern Twist:** Vertical continuous text feed using 8x8 BIOS font glyph rasterization, horizontal pixel doubling ($160 \to 320$ Mode 13h width), copper bar background with CRT phosphor persistence, accordion rubber-band stretcher, and interactive wobble amplitude controls.
+- **Modern Twist:** Vertical continuous text feed using 8x8 BIOS font glyph rasterization, horizontal pixel doubling ($160 \to 320$ Mode 13h width), copper bar background, accordion rubber-band stretcher, and interactive wobble amplitude controls. <kbd>Space</kbd> cycles three stretchers, each made fresh: `STRSCR`, `EFFECT4`'s accordion, and `STRSCR` with a second, harmonic sine on its wobble — a source for each program.
 
 ### 41. 3D Glenz Vector Polyhedron (`glenzcube.cpp` / Red Sector)
 - **Author:** Classic Amiga Megademo (Red Sector) & Johan Gardhage

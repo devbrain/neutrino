@@ -89,8 +89,12 @@ emitters, #15's meshes and #23's threshold styles.
   scrollers (an 8x8 font on a sine, coloured by the sign of the cosine). It moves to M1 (§5).
 - **#40** mixes programs. "STRSCR Wobble" and "Harmonic Wobble" are STRSCR's stretch scroller
   (the second with an added sine), "EFFECT4 Accordion" is EFFECT4, and "Dual Stretcher" draws
-  both at once. It splits into `effects/stretch_scroll/`, and the dual mode is dropped (§11
-  Q11).
+  both at once. **Done in M0:** `effects/stretch_scroll/` has STRSCR (with the harmonic wobble
+  as a second maker in its source) and EFFECT4, over a `copper_stretcher` base for the canvas,
+  the backdrop and the status line. The dual mode is dropped (§11 Q11). Each stretcher starts
+  fresh on Space (time, scroll, stretch, wobble, backdrop); from a fresh start each draws the
+  old code's pixels. EFFECT4's status line no longer shows the stretch and wobble that only
+  STRSCR's keys change.
 
 ## 4. Milestone 0: housekeeping (small)
 
@@ -112,7 +116,8 @@ emitters, #15's meshes and #23's threshold styles.
 2. **Dead field.** `rotate3d_effect.cc` declares `m_faces` and never fills it; it is deleted.
    Hidden-line removal goes to Shaded Solids, not #3.
 3. **`variants_effect`** (§3) is built, and the layout rule is applied with it to #48 (done)
-   and #40. #19 goes to M1.
+   and #40 (both done). #19 goes to M1. The gallery's tests moved out of neutrino's `test/`
+   into `demos/demoscene/tests/`.
 4. **This plan** stays in `docs/` as the backlog; each milestone ticks its items off here.
 
 ## 5. Milestone 1: honest cards (small to medium)
@@ -258,7 +263,7 @@ nothing. Override any line if you see a difference worth a mode:
   description and controls hint fit the card (CP437) and HUD (DejaVu Sans Mono) fonts.
 - **Port.** Faithful to the source. Deviations, including original bugs written as intended, are
   listed in the effect's header and README section. One program's effect per source (§3).
-- **Tests** in `test/demos/test_demoscene.cc`:
+- **Tests** in `demos/demoscene/tests/test_demoscene.cc`:
   - the card count;
   - each mode reachable by its key, with distinct, glyph-checked formulas and descriptions;
   - unit tests for shared parts (I1, I2, the OBJ loader), killed mutations for them.

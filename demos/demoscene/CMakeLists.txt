@@ -3,7 +3,7 @@
 if(NEUTRINO_NEUTRINO_ENABLE_UI)
     # The launcher, the gallery and the effects, one object library: each effect's card
     # registers itself (effects.hh), and an object library's objects all go into the programs
-    # that link it, neutrino_demo_demoscene and its smoke test (test/demos), where a static
+    # that link it, neutrino_demo_demoscene and its tests (tests/), where a static
     # library's would be dropped, as nothing names them. A new effect is its file and its line
     # here; a card showing several programs' effects is a directory of them, a source each.
     add_library(neutrino_demoscene_launcher OBJECT
@@ -56,7 +56,12 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/water_reflection_effect.cc
         effects/bouncing_sphere3d_effect.cc
         effects/pixelate_effect.cc
-        effects/stretch_scroll_effect.cc
+        effects/stretch_scroll/copper_stretcher.hh
+        effects/stretch_scroll/copper_stretcher.cc
+        effects/stretch_scroll/stretchers.hh
+        effects/stretch_scroll/strscr_stretcher.cc
+        effects/stretch_scroll/effect4_stretcher.cc
+        effects/stretch_scroll/stretch_scroll.cc
         effects/glenz_vector_effect.cc
         effects/texture_cube_effect.cc
         effects/fractal_landscape_effect.cc
@@ -94,4 +99,8 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
     add_executable(neutrino_demo_demoscene main.cc)
     target_link_libraries(neutrino_demo_demoscene PRIVATE neutrino_demoscene_launcher)
     target_compile_features(neutrino_demo_demoscene PRIVATE cxx_std_20)
+
+    if(NEUTRINO_NEUTRINO_BUILD_TESTS)
+        add_subdirectory(tests)
+    endif()
 endif()
