@@ -84,11 +84,12 @@ void gallery_scene::render() {
 
 void gallery_scene::render_hud(const neutrino::rect& viewport) {
     const effect_info& info = *all()[m_active_index];
-    // The effect's own formula when it changes with what is shown, else its card's
+    // The effect's own text when it changes with what is shown, else its card's
     const std::string_view formula = m_effect->math_formula().empty() ? info.math_formula : m_effect->math_formula();
+    const std::string_view description = m_effect->description().empty() ? info.description : m_effect->description();
 
-    // Header Panel: Effect Title & Provenance
-    const neutrino::rect header_rect{10, 8, viewport.w - 20, 48};
+    // Header Panel: Effect Title, Provenance & Description
+    const neutrino::rect header_rect{10, 8, viewport.w - 20, 56};
     neutrino::draw_rect_fill(header_rect, neutrino::color{10, 15, 25, 210});
     neutrino::draw_rect(header_rect, neutrino::color{60, 90, 140, 255});
 
@@ -99,8 +100,11 @@ void gallery_scene::render_hud(const neutrino::rect& viewport) {
 
     const std::string author_line = std::format("Author: {} | Formula: {}",
         info.author, formula);
-    neutrino::draw_text(neutrino::point{header_rect.x + 8, header_rect.y + 26}, author_line, m_font,
+    neutrino::draw_text(neutrino::point{header_rect.x + 8, header_rect.y + 24}, author_line, m_font,
                         {.color = neutrino::color{140, 200, 255, 255}});
+
+    neutrino::draw_text(neutrino::point{header_rect.x + 8, header_rect.y + 40}, description, m_font,
+                        {.color = neutrino::color{200, 200, 200, 255}});
 
     // Footer Panel: Controls & Telemetry
     const neutrino::rect footer_rect{10, viewport.h - 44, viewport.w - 20, 36};
