@@ -193,6 +193,15 @@ if(NEUTRINO_NEUTRINO_BUILD_TUTORIALS AND NEUTRINO_NEUTRINO_ENABLE_UI)
     set_tests_properties(neutrino_tutorials_tests PROPERTIES TIMEOUT 300)
 endif()
 
+# The demoscene gallery's launcher, run headless: every effect opens, runs and goes back on
+# Escape, and every card's text has glyphs. It links the public library, as the demo does.
+if(NEUTRINO_NEUTRINO_ENABLE_UI)
+    add_executable(neutrino_demoscene_tests test_main.cc demos/test_demoscene.cc)
+    target_link_libraries(neutrino_demoscene_tests PRIVATE neutrino_demoscene_launcher doctest::doctest)
+    add_test(NAME neutrino_demoscene_tests COMMAND neutrino_demoscene_tests)
+    set_tests_properties(neutrino_demoscene_tests PROPERTIES TIMEOUT 300)
+endif()
+
 # This target uses SDL's generated main, including the normal platform bootstrap.
 add_executable(simplex_entry_smoke simplex/entry_point_smoke.cc)
 target_link_libraries(simplex_entry_smoke PRIVATE neutrino)

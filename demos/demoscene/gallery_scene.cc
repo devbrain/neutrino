@@ -1,27 +1,96 @@
 #include "gallery_scene.hh"
 
 #include <format>
+#include <initializer_list>
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
+#include <neutrino/scene/scene_stack.hh>
 #include <neutrino/video/painter/primitives.hh>
 #include <neutrino/video/text/draw_text.hh>
+#include <neutrino/video/text/text_layout.hh>
 #include <neutrino/window.hh>
 
 #include "effects.hh"
+#include "DejaVuSansMono_ttf.hh"
 
 namespace demoscene {
 
-gallery_scene::gallery_scene() {
-    switch_effect(0);
+namespace {
+
+constexpr float hud_font_size = 11.0f;
+constexpr int panel_margin = 10;  // from the screen's edges
+constexpr int panel_padding = 6;  // inside a panel
+constexpr int text_gap = 2;       // between a panel's texts
+constexpr neutrino::color panel_fill{10, 15, 25, 210};
+constexpr neutrino::color panel_edge{60, 90, 140, 255};
+
+struct hud_text {
+    std::string text;
+    neutrino::color color;
+};
+
+/// A panel across the screen holding @p texts one under the other, each wrapped to its width,
+/// and as tall as they are: its top at @p y, or its bottom when @p from_bottom.
+void draw_panel(const neutrino::rect& viewport, int y, bool from_bottom, std::span<const hud_text> texts,
+                const neutrino::font& font) {
+    const int width = viewport.w - 2 * panel_margin;
+    const int text_width = width - 2 * panel_padding;
+    std::vector<int> heights;
+    int height = 2 * panel_padding;
+    for (const hud_text& t : texts) {
+        heights.push_back(neutrino::measure(t.text, font, {}, text_width).height);
+        height += heights.back();
+    }
+    height += text_gap * (static_cast<int>(texts.size()) - 1);
+
+    const neutrino::rect panel{viewport.x + panel_margin, from_bottom ? y - height : y, width, height};
+    neutrino::draw_rect_fill(panel, panel_fill);
+    neutrino::draw_rect(panel, panel_edge);
+    int text_y = panel.y + panel_padding;
+    for (std::size_t i = 0; i < texts.size(); ++i) {
+        neutrino::draw_text(neutrino::rect{panel.x + panel_padding, text_y, text_width, heights[i]}, texts[i].text,
+                            font, {.color = texts[i].color});
+        text_y += heights[i] + text_gap;
+    }
 }
 
-void gallery_scene::switch_effect(size_t index) {
+} // namespace
+
+neutrino::font make_hud_font() {
+    // Whole Unicode blocks, so a formula may use any of their signs: Greek, the modifier
+    // letters (a superscript T), super- and subscripts, letterlike symbols (a double-struck
+    // C), arrows and mathematical operators. Latin-1 comes with every font.
+    static const std::u32string extra = [] {
+        std::u32string s;
+        for (const auto& [first, last] : {std::pair{U'\u0370', U'\u03FF'}, std::pair{U'\u1D00', U'\u1D7F'},
+                                          std::pair{U'\u2070', U'\u209F'}, std::pair{U'\u2100', U'\u214F'},
+                                          std::pair{U'\u2190', U'\u21FF'}, std::pair{U'\u2200', U'\u22FF'}}) {
+            for (char32_t c = first; c <= last; ++c) {
+                s += c;
+            }
+        }
+        return s;
+    }();
+    return neutrino::font::create(assets::DejaVuSansMono_ttf_data(), 0,
+                                  {.pixel_size = hud_font_size, .extra_glyphs = extra});
+}
+
+gallery_scene::gallery_scene(std::size_t first, std::optional<std::size_t>& shown)
+    : m_shown(shown) {
+    switch_effect(first);
+}
+
+void gallery_scene::switch_effect(std::size_t index) {
     const auto effects = all();
     if (index >= effects.size() || (m_effect && index == m_active_index)) return;
 
     m_effect.reset(); // the one shown goes first: one effect at a time
     m_active_index = index;
     m_effect = effects[index]->make_effect();
+    m_shown = index;
 }
 
 void gallery_scene::next_effect() {
@@ -33,32 +102,13 @@ void gallery_scene::prev_effect() {
 }
 
 void gallery_scene::fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    // Gallery navigation keys
+    if (in.pressed(neutrino::key::escape)) {
+        neutrino::pop_scene(); // back to the cards
+        return;
+    }
     if (in.pressed(neutrino::key::tab) || in.pressed(neutrino::key::pagedown)) next_effect();
     if (in.pressed(neutrino::key::backspace) || in.pressed(neutrino::key::pageup)) prev_effect();
     if (in.pressed(neutrino::key::f1)) m_show_hud = !m_show_hud;
-
-    // Direct jump keys
-    if (in.pressed(neutrino::key::num_1)) switch_effect(0);
-    if (in.pressed(neutrino::key::num_2)) switch_effect(1);
-    if (in.pressed(neutrino::key::num_3)) switch_effect(2);
-    if (in.pressed(neutrino::key::num_4)) switch_effect(3);
-    if (in.pressed(neutrino::key::num_5)) switch_effect(4);
-    if (in.pressed(neutrino::key::num_6)) switch_effect(5);
-    if (in.pressed(neutrino::key::num_7)) switch_effect(6);
-    if (in.pressed(neutrino::key::num_8)) switch_effect(7);
-    if (in.pressed(neutrino::key::num_9)) switch_effect(8);
-    if (in.pressed(neutrino::key::num_0)) switch_effect(9);
-    if (in.pressed(neutrino::key::minus)) switch_effect(10);
-    if (in.pressed(neutrino::key::equals)) switch_effect(11);
-    if (in.pressed(neutrino::key::leftbracket)) switch_effect(12);
-    if (in.pressed(neutrino::key::rightbracket)) switch_effect(13);
-    if (in.pressed(neutrino::key::backslash)) switch_effect(14);
-    if (in.pressed(neutrino::key::semicolon)) switch_effect(15);
-    if (in.pressed(neutrino::key::apostrophe)) switch_effect(16);
-    if (in.pressed(neutrino::key::comma)) switch_effect(17);
-    if (in.pressed(neutrino::key::period)) switch_effect(18);
-    if (in.pressed(neutrino::key::slash)) switch_effect(19);
 
     // Dispatch update to the effect shown
     if (m_effect) {
@@ -88,37 +138,24 @@ void gallery_scene::render_hud(const neutrino::rect& viewport) {
     const std::string_view formula = m_effect->math_formula().empty() ? info.math_formula : m_effect->math_formula();
     const std::string_view description = m_effect->description().empty() ? info.description : m_effect->description();
 
-    // Header Panel: Effect Title, Provenance & Description
-    const neutrino::rect header_rect{10, 8, viewport.w - 20, 56};
-    neutrino::draw_rect_fill(header_rect, neutrino::color{10, 15, 25, 210});
-    neutrino::draw_rect(header_rect, neutrino::color{60, 90, 140, 255});
+    // Header: the effect's title, provenance, formula and description
+    const hud_text header[] = {
+        {std::format("[{}/{}] {}  ({})", info.number, all().size(), info.name, info.original_file),
+         neutrino::colors::yellow},
+        {std::format("Author: {}", info.author), neutrino::color{140, 200, 255, 255}},
+        {std::format("Formula: {}", formula), neutrino::color{190, 225, 255, 255}},
+        {std::string(description), neutrino::color{200, 200, 200, 255}},
+    };
+    draw_panel(viewport, viewport.y + 8, false, header, m_font);
 
-    const std::string title_line = std::format("[{}/{}] {}  ({})",
-        info.number, all().size(), info.name, info.original_file);
-    neutrino::draw_text(neutrino::point{header_rect.x + 8, header_rect.y + 8}, title_line, m_font,
-                        {.color = neutrino::colors::yellow});
-
-    const std::string author_line = std::format("Author: {} | Formula: {}",
-        info.author, formula);
-    neutrino::draw_text(neutrino::point{header_rect.x + 8, header_rect.y + 24}, author_line, m_font,
-                        {.color = neutrino::color{140, 200, 255, 255}});
-
-    neutrino::draw_text(neutrino::point{header_rect.x + 8, header_rect.y + 40}, description, m_font,
-                        {.color = neutrino::color{200, 200, 200, 255}});
-
-    // Footer Panel: Controls & Telemetry
-    const neutrino::rect footer_rect{10, viewport.h - 44, viewport.w - 20, 36};
-    neutrino::draw_rect_fill(footer_rect, neutrino::color{10, 15, 25, 210});
-    neutrino::draw_rect(footer_rect, neutrino::color{60, 90, 140, 255});
-
-    const std::string controls_line = std::format("Controls: {}", info.controls_hint);
-    neutrino::draw_text(neutrino::point{footer_rect.x + 8, footer_rect.y + 6}, controls_line, m_font,
-                        {.color = neutrino::color{230, 230, 230, 255}});
-
-    const std::string nav_line = std::format("Tab/PgDn: Next | Bksp/PgUp: Prev (1..{}) | F1: Toggle HUD | FPS: {:.1f}",
-        all().size(), neutrino::frame_rate());
-    neutrino::draw_text(neutrino::point{footer_rect.x + 8, footer_rect.y + 20}, nav_line, m_font,
-                        {.color = neutrino::color{120, 240, 160, 255}});
+    // Footer: the effect's keys and the gallery's
+    const hud_text footer[] = {
+        {std::format("Controls: {}", info.controls_hint), neutrino::color{230, 230, 230, 255}},
+        {std::format("Tab/PgDn: Next | Bksp/PgUp: Previous | F1: HUD | Esc: Cards | FPS: {:.1f}",
+                     neutrino::frame_rate()),
+         neutrino::color{120, 240, 160, 255}},
+    };
+    draw_panel(viewport, viewport.y + viewport.h - 8, true, footer, m_font);
 }
 
 } // namespace demoscene

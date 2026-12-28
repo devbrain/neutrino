@@ -1,6 +1,6 @@
 #pragma once
 
-// The effects the gallery shows: each one's card, and how an effect puts its card there.
+// The effects the launcher and the gallery show: each one's card, and how an effect puts its card there.
 
 #include <memory>
 #include <span>
@@ -10,17 +10,22 @@
 
 namespace demoscene {
 
-/// @brief An effect as the gallery shows it: what the HUD tells of it, and how it is made.
+/// @brief An effect as the launcher and the gallery show it: its card, what the HUD tells of
+///        it, and how it is made.
 ///
-/// The effect is made when it is opened and destroyed when it is left: one at a time.
+/// The effect is made when it is opened and destroyed when it is left: one at a time. The
+/// card shows its number, program, name and description in a BIOS font; the HUD shows every
+/// text in DejaVu Sans Mono, which has the Greek letters and mathematical signs the formulas
+/// use.
 struct effect_info {
-    int number;                           ///< Its place among the effects: "[5/47]" in the HUD.
+    int number;                           ///< Its place: "EFFECT 5" on its card, "[5/47]" in the HUD,
+                                          ///< and `neutrino_demo_demoscene 5`.
     std::string_view name;                ///< Its title.
     std::string_view original_file;       ///< The program it reconstructs, and its year.
     std::string_view author;              ///< Who wrote the original.
-    std::string_view math_formula;        ///< The formula it draws, in a line.
-    std::string_view description;         ///< What it shows, in a line.
-    std::string_view controls_hint = "None"; ///< Its own keys.
+    std::string_view math_formula;        ///< The formula it draws: the HUD only.
+    std::string_view description;         ///< What it shows, in a sentence.
+    std::string_view controls_hint = "None"; ///< Its own keys: the HUD only.
     std::unique_ptr<effect_base> (*make_effect)(); ///< Makes it.
 };
 
@@ -35,8 +40,9 @@ struct effect_info {
 ///     .make_effect = []() -> std::unique_ptr<demoscene::effect_base> { return std::make_unique<plasma_effect>(); }}};
 /// @endcode
 ///
-/// The gallery shows the effects in the order of their numbers (all()); two effects with one
-/// number stop it at start, with an error that names them.
+/// The launcher shows the cards in the order of their numbers (all()); two effects with one
+/// number stop it at start, with an error that names them. The effects are sources of the
+/// launcher's object library, so each registration reaches the programs that link it.
 class registration {
 public:
     /// Registers @p e; it stays registered while the program runs.
