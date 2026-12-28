@@ -22,6 +22,7 @@ namespace neutrino::detail {
         std::size_t index = 0;        ///< byte offset in the text
         char32_t code_point = 0;
         int caret_x = 0;              ///< caret before the character (line alignment included)
+        float pen_x = 0.0f;           ///< caret_x before it was rounded to a whole pixel
         int advance = 0;              ///< pixels to the next caret
         std::optional <std::size_t> glyph; ///< glyph index drawn; none for tabs, '\n', '\r', missing glyphs
         point picture{};              ///< top-left of the glyph's picture, when there is a glyph

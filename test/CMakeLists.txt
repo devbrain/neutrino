@@ -101,6 +101,7 @@ add_executable(neutrino_tests
         video/test_glyph_mapping.cc
         video/test_glyph_bank_fonts.cc
         video/test_scalable_font.cc
+        video/test_scaled_text.cc
         video/world/test_tileset_bundle.cc
         video/world/test_sprite_sheet.cc
         video/world/test_sprite_animation.cc

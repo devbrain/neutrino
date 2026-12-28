@@ -93,7 +93,9 @@ namespace neutrino {
         glyph_set glyphs = glyph_set::latin1;
         /// TrueType / OpenType: more code points to rasterise. Read during registration only.
         std::u32string_view extra_glyphs{};
-        /// TrueType / OpenType: hinted for 1-bit pixels, without antialiasing.
+        /// TrueType / OpenType: hinted for 1-bit pixels, without antialiasing. Scaled, a
+        /// monochrome font's glyphs keep their pixels; an antialiased font's are drawn at the
+        /// scaled size (draw_text.hh).
         bool monochrome = false;
         /// Scalable fonts; bitmap fonts draw unstyled.
         font_style style{};

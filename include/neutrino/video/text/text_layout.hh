@@ -39,7 +39,8 @@ namespace neutrino {
         neutrino::color color{255, 255, 255, 255};
         /// Each line within the wrap width, or within the widest line when not wrapping.
         text_align align = text_align::left;
-        /// Multiplies every metric; keep it whole for pixel fonts. Must be > 0.
+        /// Multiplies every metric; keep it whole for pixel fonts. Must be > 0. An antialiased
+        /// scalable font's scaled glyphs are drawn at the scaled size (draw_text.hh).
         float scale = 1.0f;
         /// Extra pixels between neighbouring characters, on top of the font's letter spacing.
         int letter_spacing = 0;

@@ -16,111 +16,19 @@
 #include <onyx_font/font_registry.hh>
 
 #include "services/service_access.hh"
-#include "video/atlas/image_atlas_access.hh"
 #include "video/atlas/texture_registry.hh"
 #include "video/text/fonts_manager.hh"
 #include "video/text/glyph_atlas_access.hh"
 #include "video/text/onyx_bitmap_font.hh"
 #include "video/text/onyx_scalable_font.hh"
 #include "video/atlas/atlas_registration.hh"
-#include "video/image/exact_copy.hh"
 
 namespace neutrino {
     namespace {
-        // RGBA8888 copies of the atlas's pages and its placements, for render_text. A page with
-        // a colour key gets its key as alpha 0, as the texture made from it does.
-        glyph_pixels copy_glyph_pixels(const image_atlas& atlas) {
-            using access = detail::image_atlas_access;
-            glyph_pixels out;
-            out.pages.reserve(access::page_count(atlas));
-            for (std::size_t p = 0; p < access::page_count(atlas); p++) {
-                const image& page = access::page(atlas, p);
-                auto copy = page.format() == pixel_format::RGBA8888 ? page.duplicate()
-                                                                    : page.convert(pixel_format::RGBA8888);
-                if (!copy) {
-                    THROW_RUNTIME(copy.error());
-                }
-                out.pages.push_back(std::move(*copy));
-            }
-            out.places.reserve(atlas.picture_count());
-            for (std::size_t i = 0; i < atlas.picture_count(); i++) {
-                const auto where = access::place(atlas, i);
-                out.places.push_back({where.page, where.dest});
-            }
-            return out;
-        }
-
-        [[nodiscard]] bool is_indexed(pixel_format format) noexcept {
-            switch (format) {
-                case pixel_format::INDEX1LSB:
-                case pixel_format::INDEX1MSB:
-                case pixel_format::INDEX2LSB:
-                case pixel_format::INDEX2MSB:
-                case pixel_format::INDEX4LSB:
-                case pixel_format::INDEX4MSB:
-                case pixel_format::INDEX8:
-                    return true;
-                default:
-                    return false;
-            }
-        }
-
-        // What a font's glyph atlas is made again from after a device reset:
-        // the RGBA8888 copies of its pages the font keeps for render_text, each converted back to
-        // its page's format. That round trip is exact for a direct-colour page; an indexed page
-        // cannot come back from its copy (the indices and the palette are gone), so it is kept as
-        // it was.
-        struct glyph_atlas_source {
-            atlas_id id;
-            std::shared_ptr <const glyph_pixels> pixels;
-            std::vector <pixel_format> formats;
-            std::vector <std::optional <image>> kept; // the indexed pages
-        };
-
-        atlas_producer glyph_atlas_producer(const image_atlas& atlas, std::shared_ptr <const glyph_pixels> pixels) {
-            using access = detail::image_atlas_access;
-            auto source = std::make_shared <glyph_atlas_source>();
-            source->id = atlas.id();
-            source->pixels = std::move(pixels);
-            for (std::size_t p = 0; p < access::page_count(atlas); p++) {
-                const image& page = access::page(atlas, p);
-                source->formats.push_back(page.format());
-                if (is_indexed(page.format())) {
-                    // Exact: image::duplicate() is a conversion, which refuses a palette of only white.
-                    auto copy = detail::exact_copy(page);
-                    if (!copy) {
-                        THROW_RUNTIME(copy.error());
-                    }
-                    source->kept.emplace_back(std::move(*copy));
-                } else {
-                    source->kept.emplace_back();
-                }
-            }
-            return [source = std::shared_ptr <const glyph_atlas_source>(std::move(source))] {
-                using access = detail::image_atlas_access;
-                std::vector <image> pages;
-                pages.reserve(source->formats.size());
-                for (std::size_t p = 0; p < source->formats.size(); p++) {
-                    const image& from = source->kept[p] ? *source->kept[p] : source->pixels->pages[p];
-                    auto page = from.format() == source->formats[p] ? detail::exact_copy(from)
-                                                                    : from.convert(source->formats[p]);
-                    if (!page) {
-                        THROW_RUNTIME(page.error());
-                    }
-                    pages.push_back(std::move(*page));
-                }
-                std::vector <access::placement> places;
-                places.reserve(source->pixels->places.size());
-                for (const auto& place : source->pixels->places) {
-                    places.push_back({place.page, place.picture});
-                }
-                return access::make(source->id, places, std::move(pages));
-            };
-        }
-
-        // Uploads the glyphs and keeps the font; @p face is the scalable face it was drawn from, if any.
+        // Uploads the glyphs and keeps the font; @p face is the scalable face it was drawn from, if
+        // any, at @p pixel_size.
         font_id add_font(glyph_atlas&& glyphs, const glyph_mapping& mapping, atlas_texture_format format,
-                         texture_filter filter, std::shared_ptr <const scalable_face> face) {
+                         texture_filter filter, std::shared_ptr <const scalable_face> face, float pixel_size) {
             // Both services first: a missing one must not leave an uploaded atlas behind.
             auto& fonts = require_fonts_manager();
             auto& textures = require_texture_registry();
@@ -133,8 +41,10 @@ namespace neutrino {
             const atlas_id atlas = textures.add(service_locator::instance().get_renderer(), std::move(pictures),
                                                 format, filter, std::move(producer));
             try {
-                return fonts.add({atlas, props, detail::glyph_atlas_access::extract_glyphs(std::move(glyphs)),
-                                  mapping, std::move(pixels), std::move(face)});
+                loaded_font loaded(atlas, props, detail::glyph_atlas_access::extract_glyphs(std::move(glyphs)),
+                                   mapping, std::move(pixels), std::move(face));
+                loaded.pixel_size = pixel_size;
+                return fonts.add(std::move(loaded));
             } catch (...) {
                 unregister_atlas(atlas);
                 throw;
@@ -144,14 +54,14 @@ namespace neutrino {
         font_id register_bitmap_font(const onyx_font::bitmap_font& font, atlas_texture_format format,
                                      texture_filter filter) {
             auto converted = convert_bitmap_font(font);
-            return add_font(std::move(converted.glyphs), converted.mapping, format, filter, nullptr);
+            return add_font(std::move(converted.glyphs), converted.mapping, format, filter, nullptr, 0.0f);
         }
 
         font_id register_scalable_font(std::shared_ptr <const scalable_face> face, float pixel_size) {
             auto converted = convert_scalable_font(*face, pixel_size);
             const auto& options = face->options();
             return add_font(std::move(converted.glyphs), converted.mapping, options.format, options.filter,
-                            std::move(face));
+                            std::move(face), pixel_size);
         }
 
 #if !defined(ONYX_FONT_HAS_LOADER_TTF)
@@ -170,7 +80,7 @@ namespace neutrino {
 
     font font::create(glyph_atlas&& glyphs, const glyph_mapping& mapping, atlas_texture_format format,
                       texture_filter filter) {
-        return font(add_font(std::move(glyphs), mapping, format, filter, nullptr));
+        return font(add_font(std::move(glyphs), mapping, format, filter, nullptr, 0.0f));
     }
 
     font font::create(glyph_atlas&& glyphs, atlas_texture_format format, texture_filter filter) {

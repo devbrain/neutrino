@@ -41,7 +41,9 @@
 #include <cstdint>
 #include <exception>
 #include <filesystem>
+#include <fstream>
 #include <functional>
+#include <iterator>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -783,6 +785,23 @@ TEST_SUITE("neutrino::video texture loss") {
         CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
         CHECK(same_pixels(drawn(write), before));
     }
+
+#if defined(ONYX_FONT_HAS_LOADER_TTF)
+    TEST_CASE("magnified text draws the same after a device reset: its size's atlas comes back") {
+        test::test_application app("magnified font after reset");
+        const auto path = std::filesystem::path(NEUTRINO_FONT_TEST_DATA_DIR) / "NotoSans-Regular-Latin1.ttf";
+        std::ifstream in(path, std::ios::binary);
+        REQUIRE(in.good());
+        const std::vector <std::uint8_t> data{std::istreambuf_iterator <char>(in), std::istreambuf_iterator <char>()};
+        const font f = font::create(data, 0, {.pixel_size = 7.0f});
+        // Drawn at 14 pixels: the font's size, not the font, is what the reset makes again.
+        const auto write = [&] { draw_text(point{0, 1}, "Ag", f, {.scale = 2.0f}); };
+        const image before = drawn(write);
+
+        CHECK(failure_of(app, SDL_EVENT_RENDER_DEVICE_RESET).empty());
+        CHECK(same_pixels(drawn(write), before));
+    }
+#endif
 
     TEST_CASE("an indexed glyph bank font comes back from its own pages, not the RGBA copies") {
         test::test_application app("indexed font after reset");

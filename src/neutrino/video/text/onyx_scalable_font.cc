@@ -92,6 +92,10 @@ namespace neutrino {
         return m_vector.get();
     }
 
+    bool scalable_face::antialiased() const noexcept {
+        return m_vector != nullptr || !m_options.monochrome;
+    }
+
     namespace {
         using alpha_builder = glyph_atlas_builder <glyph_atlas_format::alpha>;
 

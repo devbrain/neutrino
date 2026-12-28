@@ -64,6 +64,9 @@ namespace neutrino {
             [[nodiscard]] const scalable_options& options() const noexcept;
             /// The vector font, or null for an outline font.
             [[nodiscard]] const onyx_font::vector_font* vector() const noexcept;
+            /// Whether its glyphs are drawn antialiased: a vector font's always, an outline
+            /// font's unless it was asked for as monochrome.
+            [[nodiscard]] bool antialiased() const noexcept;
 
         private:
             explicit scalable_face(const font_options& options);

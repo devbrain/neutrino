@@ -89,6 +89,11 @@ namespace neutrino::detail {
                     return static_cast <int>(std::lround(static_cast <double>(sixty_fourths) * m_scale / 64.0));
                 }
 
+                // px() before the rounding.
+                [[nodiscard]] float exact_px(std::int64_t sixty_fourths) const {
+                    return static_cast <float>(static_cast <double>(sixty_fourths) * m_scale / 64.0);
+                }
+
                 [[nodiscard]] int scaled(int pixels) const {
                     return static_cast <int>(std::lround(static_cast <double>(pixels) * m_scale));
                 }
@@ -229,6 +234,7 @@ namespace neutrino::detail {
                 c.index = chars[i].index;
                 c.code_point = cp;
                 c.caret_x = line.x + m.px(start);
+                c.pen_x = static_cast <float>(line.x) + m.exact_px(start);
                 c.advance = m.px(start + a.advance) - m.px(start);
                 if (a.glyph) {
                     const auto& g = font.glyph_props[*a.glyph];

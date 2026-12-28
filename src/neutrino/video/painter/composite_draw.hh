@@ -63,6 +63,9 @@ namespace neutrino::detail {
 
         /// @brief The mapping of the target bound now.
         [[nodiscard]] static pixel_mapping of_bound_target();
+        /// @brief The pixel render space's (0, 0) lands on while the presentation is on: SDL
+        ///        puts it on the whole pixel at or above-left of the render area's corner.
+        [[nodiscard]] fpoint origin() const noexcept;
         /// @brief A rectangle in render units, in pixels.
         [[nodiscard]] sdlpp::rect <float> to_pixels(const rect& r) const noexcept; // sdlpp-ok: internal
         /// @copydoc to_pixels(const rect&) const

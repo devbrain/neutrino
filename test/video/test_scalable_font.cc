@@ -343,6 +343,32 @@ TEST_SUITE("neutrino::video::scalable_font") {
         }
     }
 
+    TEST_CASE("a magnified BGI label is its face drawn at the magnified size") {
+        neutrino::test::test_application app("bgi magnified");
+        const auto data = make_bgi_font();
+        const font small = font::create(data, 0, {.pixel_size = 13.0f});
+        const font big = font::create(data, 0, {.pixel_size = 26.0f});
+        // The alpha render_text leaves, added up: the glyphs apart, so each pixel is one glyph's.
+        const auto coverage = [](font_id f, float scale) {
+            auto img = image::create_rgb(canvas_w, canvas_h, pixel_format::RGBA8888);
+            REQUIRE(img.has_value());
+            REQUIRE(img->fill(color{0, 0, 0, 0}).has_value());
+            render_text(*img, text_at, "H  A  V  g", f, {.scale = scale});
+            long sum = 0;
+            for (int y = 0; y < canvas_h; y++) {
+                for (int x = 0; x < canvas_w; x++) {
+                    sum += img->get_pixel(x, y)->a;
+                }
+            }
+            return sum;
+        };
+        const long magnified = coverage(small, 2.0f);
+        CHECK(magnified > 0);
+        CHECK(magnified == coverage(big, 1.0f));
+        REQUIRE(loaded(small).sizes.size() == 1);
+        CHECK(loaded(small).sizes.front().pixel_size == 26);
+    }
+
     TEST_CASE("styled BGI glyphs keep every pixel onyx draws") {
         neutrino::test::test_application app("bgi styles");
         const auto data = make_bgi_font();

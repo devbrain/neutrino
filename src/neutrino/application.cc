@@ -515,6 +515,10 @@ namespace neutrino {
         if (auto* allocator = maybe_texture_allocator()) {
             allocator->begin_frame();
         }
+        // The sizes scaled text no longer uses are dropped here.
+        if (auto* fonts = maybe_fonts_manager()) {
+            fonts->begin_frame();
+        }
         // Read while the window is bound: the size the scene canvases and layers mirror this frame.
         const dim window_pixels = detail::bound_target_geometry().size;
         r.set_draw_color(sdlpp::colors::black);

@@ -15,6 +15,17 @@
  * @c text_params::scale as the scale and @c text_params::color as the tint; positions are
  * whole pixels.
  *
+ * Scaled text of an antialiased scalable font (TrueType / OpenType not made monochrome, vector
+ * fonts) is drawn sharp instead: when @c text_params::scale or the target's logical presentation
+ * magnifies or shrinks it, its glyphs come from the font's face drawn again at the scaled size --
+ * the font's size times the scale times the target's pixels per render unit (the more magnified
+ * axis of a stretched presentation, the other drawn smaller), rounded to a whole pixel. Past 512
+ * pixels, the glyphs of 512 pixels, or the font's own when they are larger, are magnified the
+ * rest. Each glyph lies on whole pixels of the target, at the layout's pen and baseline times the
+ * scale, whatever the pixel_snap policy. The layout, and the layout box, are the font's own. A
+ * size is made the first time it is drawn and dropped after 120 frames without being drawn.
+ * Bitmap and 1-bit glyphs keep their pixels, scaled.
+ *
  * At a point, the point holds the text: y is the top of the first line's cell; x is the left
  * edge of the text for text_align::left, its centre for center, its right edge for right.
  * Lines are aligned within the widest one, so each centred line is centred on x. In a box,
@@ -42,7 +53,8 @@ namespace neutrino {
      * @brief Draw @p text held by @p position (see the file comment).
      * @return The layout box.
      * @throws std::runtime_error for an unknown font, a scale that is not positive, or no
-     *         current scene.
+     *         current scene; for an antialiased scalable font, a scale that is not finite, or a
+     *         size its face cannot be drawn at.
      */
     NEUTRINO_EXPORT rect draw_text(const point& position, std::string_view text, font_id font,
                                    const text_params& params = {});
@@ -70,7 +82,8 @@ namespace neutrino {
      *        within the box.
      * @return The layout box.
      * @throws std::runtime_error for an unknown font, a scale that is not positive, or no
-     *         current scene.
+     *         current scene; for an antialiased scalable font, a scale that is not finite, or a
+     *         size its face cannot be drawn at.
      */
     NEUTRINO_EXPORT rect draw_text(const rect& box, std::string_view text, font_id font,
                                    const text_params& params = {});
@@ -80,12 +93,18 @@ namespace neutrino {
      *        @p target's pixels.
      *
      * Each glyph's picture is copied from the font's pages in system memory (kept since
-     * font::create() or font::at_size() made it), scaled by nearest neighbour, tinted by @c text_params::color and
-     * alpha-blended over @p target -- the formula draw_text's quads are blended with, so on a
-     * target cleared alike both give the same pixels. Pixels outside @p target are skipped.
+     * font::create() or font::at_size() made it) -- for an antialiased scalable font that
+     * @c text_params::scale scales, from its face drawn at the scaled size, as draw_text draws
+     * it -- otherwise scaled by nearest neighbour, then tinted by @c text_params::color and
+     * alpha-blended over @p target: the formula draw_text's quads are blended with, so on a
+     * target without a logical presentation, cleared alike, both give the same pixels (where
+     * antialiased glyphs are translucent, but for rounding; past 512 pixels, both magnify the
+     * rest with the font's filter, which a GPU computes a little differently). Pixels outside
+     * @p target are skipped.
      *
      * @throws std::runtime_error for an unknown font, a scale that is not positive, an empty
-     *         target, or a blit that fails.
+     *         target, or a blit that fails; for an antialiased scalable font, a scale that is
+     *         not finite, or a size its face cannot be drawn at.
      */
     NEUTRINO_EXPORT void render_text(image& target, const point& position, std::string_view text, font_id font,
                                      const text_params& params = {});
@@ -106,7 +125,8 @@ namespace neutrino {
      * do.
      *
      * @throws std::runtime_error for an unknown font, a scale that is not positive, or a blit
-     *         that fails.
+     *         that fails; for an antialiased scalable font, a scale that is not finite, or a size
+     *         its face cannot be drawn at.
      */
     [[nodiscard]] NEUTRINO_EXPORT bitmask text_mask(std::string_view text, font_id font,
                                                     const text_params& params = {});

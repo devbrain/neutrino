@@ -16,6 +16,7 @@
 #include "video/painter/camera_projection.hh"
 #include "video/atlas/texture_registry.hh"
 #include "video/painter/draw_common.hh"
+#include "video/painter/draw_picture_exact.hh"
 #include "video/sdl/flip_mode_sdl.hh"
 
 namespace neutrino {
@@ -257,6 +258,23 @@ namespace neutrino {
     }
 
     namespace detail {
+        void draw_picture_exact(const render_rect& dst, atlas_address picture, const color& tint, const char* call) {
+            require_scene();
+            const bool draws = gpu_target_draws(call);
+            if (!picture.atlas.valid()) {
+                return; // no picture
+            }
+            const auto resolved = resolve_picture(picture);
+            if (!resolved || !draws) {
+                return; // an empty picture, or a target that discards drawing
+            }
+            const resolved_visual& whole = resolved->whole;
+            blend_source(whole.page);
+            const tint_scope tinted(whole.page, tint);
+            DRAW_CHECK(get_renderer().copy(whole.page.native(), std::optional <rect>{whole.src},
+                                           std::optional <sdlpp::rect <float>>{to_sdl(dst, false)}));
+        }
+
         void draw_picture(render_pos position, atlas_address picture, const quad_params& params) {
             require_scene();
             check_picture_args(params);

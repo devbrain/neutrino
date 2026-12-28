@@ -1215,7 +1215,7 @@ changes the drawing API:
 
 | Need | Cases | Mechanism |
 |---|---|---|
-| **replace in place** | glyph atlases re-rasterised for a new size (DPI change, UI scale, window resize with scaled text); graphics settings switching the art set (classic / upscaled); hot reload (`atlas_cache::reload`) | rebuild the pages under the **same** `atlas_id`; addresses stay valid as long as picture indices keep their meaning (or the producer, e.g. text, re-resolves them) |
+| **replace in place** | glyph atlases re-rasterised for a new size (DPI change, UI scale, window resize with scaled text) -- *met otherwise since 2026-12-28 (`font_plan.md` P13): each scaled size is an atlas of its own, made when first drawn and dropped when unused, so nothing is replaced*; graphics settings switching the art set (classic / upscaled); hot reload (`atlas_cache::reload`) | rebuild the pages under the **same** `atlas_id`; addresses stay valid as long as picture indices keep their meaning (or the producer, e.g. text, re-resolves them) |
 | **group release** | content generated per game session (warlords player-colour armies, per-scenario minimap / terrain) in a "new game" loop; long-running tools (map viewer, editor) opening map after map; large HD art on memory-limited platforms | atlases registered into a group; an internal `release(group)` at a point where nothing uses it (between games, on scene switch); stale use is caught by §8.1's never-reused ids |
 
 Drawing is immediate, so nothing on our side outlives a draw call and no deferred-release

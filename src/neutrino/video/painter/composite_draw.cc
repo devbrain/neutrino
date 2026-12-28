@@ -224,6 +224,10 @@ namespace neutrino::detail {
         return m;
     }
 
+    fpoint pixel_mapping::origin() const noexcept {
+        return {std::floor(area.x), std::floor(area.y)};
+    }
+
     sdlpp::rect <float> pixel_mapping::to_pixels(const rect& r) const noexcept { // sdlpp-ok: internal
         return {area.x + static_cast <float>(r.x) * scale_x, area.y + static_cast <float>(r.y) * scale_y,
                 static_cast <float>(r.w) * scale_x, static_cast <float>(r.h) * scale_y};
