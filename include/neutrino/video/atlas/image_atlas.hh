@@ -83,11 +83,6 @@ namespace neutrino {
         private:
 
             struct atlas_placement {
-                atlas_placement(unsigned page, const rect& picture, anchor pivot)
-                    : page(page),
-                      picture(picture),
-                      pivot(pivot) {
-                }
                 unsigned page;
                 rect picture;
                 anchor pivot; // where the picture is held when drawn (image_bank::entry::pivot)

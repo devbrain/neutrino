@@ -88,22 +88,22 @@ namespace neutrino {
     class NEUTRINO_EXPORT hotkey {
     public:
         /// @brief Match a physical key by scancode (layout-independent position), only while no
-        ///        modifier is held. To ignore modifiers, query the snapshot: @c in.pressed(key).
-        hotkey(neutrino::key key)
-            : m_mods(modifier::none), m_key(key) {}
+        ///        modifier is held. To ignore modifiers, query the snapshot: @c in.pressed(scan).
+        hotkey(neutrino::key scan)
+            : m_mods(modifier::none), m_key(scan) {}
 
         /// @brief Match a scancode only while @p mods is held.
-        hotkey(modifier mods, neutrino::key key)
-            : m_mods(mods), m_key(key) {}
+        hotkey(modifier mods, neutrino::key scan)
+            : m_mods(mods), m_key(scan) {}
 
         /// @brief Match a logical key by keycode (current layout), only while no modifier is held;
         ///        resolved to a scancode at query time.
-        hotkey(neutrino::keycode key)
-            : m_mods(modifier::none), m_key(key) {}
+        hotkey(neutrino::keycode code)
+            : m_mods(modifier::none), m_key(code) {}
 
         /// @brief Match a keycode only while @p mods is held.
-        hotkey(modifier mods, neutrino::keycode key)
-            : m_mods(mods), m_key(key) {}
+        hotkey(modifier mods, neutrino::keycode code)
+            : m_mods(mods), m_key(code) {}
 
         /// @brief True on the frame the key transitions to down (edge) with the modifier set matching.
         [[nodiscard]] bool pressed(const input_snapshot& in) const noexcept;
@@ -133,22 +133,22 @@ namespace neutrino {
     ///        with `+`: `mods::ctrl + mods::shift + key::s`. (`+` binds tighter than `|`, so
     ///        with `|` they go in parentheses: `(mods::ctrl | mods::shift) + key::s`.)
     inline
-    hotkey operator + (modifier mods, neutrino::keycode key) {
-        return {mods, key};
+    hotkey operator + (modifier mods, neutrino::keycode code) {
+        return {mods, code};
     }
 
     inline
-    hotkey operator + (neutrino::keycode key, modifier mods) {
-        return {mods, key};
+    hotkey operator + (neutrino::keycode code, modifier mods) {
+        return {mods, code};
     }
 
     inline
-    hotkey operator + (modifier mods, neutrino::key key) {
-        return {mods, key};
+    hotkey operator + (modifier mods, neutrino::key scan) {
+        return {mods, scan};
     }
 
     inline
-    hotkey operator + (neutrino::key key, modifier mods) {
-        return {mods, key};
+    hotkey operator + (neutrino::key scan, modifier mods) {
+        return {mods, scan};
     }
 } // namespace neutrino

@@ -279,7 +279,7 @@ namespace neutrino {
             pages.push_back(make_page(size, format, indexed_like));
         }
         for (std::size_t i = 0; i < layout.placements.size(); ++i) {
-            placements.emplace_back(layout.placements[i].page, layout.placements[i].dest, bank.entries[i].pivot);
+            placements.push_back({layout.placements[i].page, layout.placements[i].dest, bank.entries[i].pivot});
         }
 
         std::vector <uint32_t> ids;
@@ -342,7 +342,7 @@ namespace neutrino {
             .dest = rect{point{0, 0}, img.dimensions <dim>()}
         };
 
-        picture_rects.emplace_back(0, placement.dest, anchor::top_left);
+        picture_rects.push_back({0, placement.dest, anchor::top_left});
 
         if (indexed_like) {
             // Same palette: a straight index copy; colour-keyed pixels are skipped and
