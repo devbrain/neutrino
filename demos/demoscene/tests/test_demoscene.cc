@@ -3,15 +3,20 @@
 // opens, runs, and goes back to the cards on Escape; Tab and Backspace step between effects;
 // every card's text has glyphs in the fonts that draw it. Also the emulated VGA text screen the
 // text-mode scrollers draw on, the variants a card cycles, the scrollers' and the stretchers'
-// keys.
+// keys, and the ports on the plasma, copper, spiral and metaballs cards against their programs
+// written again here.
 //
 #include <doctest/doctest.h>
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
+#include <cstdlib>
 #include <cstdint>
+#include <cstring>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <set>
 #include <stdexcept>
@@ -22,9 +27,13 @@
 #include <SDL3/SDL.h>
 #include <effects.hh>
 #include <effects/variants_effect.hh>
+#include <effects/plasma/table_plasma.hh>
 #include <effects/text_mode/retrace_scroller.hh>
 #include <gallery_scene.hh>
 #include <launcher.hh>
+#include <retrace_clock.hh>
+#include <retro_program.hh>
+#include <retro_random.hh>
 #include <text_mode_canvas.hh>
 #include <neutrino/application.hh>
 #include <neutrino/input/input_snapshot.hh>
@@ -1208,5 +1217,816 @@ TEST_SUITE("demoscene::stretchers") {
         CHECK(status[1] != status[2]);
         CHECK(status[3] == status[0]);          // around to STRSCR
         CHECK(status[4] == status[1]);
+    }
+}
+
+namespace {
+
+/// Pascal's round: halves away from zero.
+int pascal_round(double v) {
+    return static_cast <int>(v < 0 ? -std::floor(-v + 0.5) : std::floor(v + 0.5));
+}
+
+/// A table plasma made to look at: its retraces counted, its tables and memory in reach.
+class probe_plasma final : public demoscene::table_plasma {
+public:
+    explicit probe_plasma(int row_scanlines) : table_plasma(row_scanlines) {}
+
+    using table_plasma::memory;
+    using table_plasma::stab1;
+    using table_plasma::stab2;
+    int retraces = 0;
+
+private:
+    void retrace() override { ++retraces; }
+};
+
+/// Bas van Gaalen's table plasmas, written again from his Pascal and assembler.
+struct plasma_program {
+    int row_scanlines;                  // the CRTC's maximum scan line, plus one
+    int first_column, last_column, first_row, last_row;
+    std::uint8_t i1, j1;                // at the start
+    int j1_step;
+    bool blue_rising;                   // the first ramp's blue x, not x / 2
+    bool assembler;                     // PLASMA2's: S2[j] for the row, the bytes wrap at 256
+};
+
+/// The program's video memory after @p k retraces: 80 cells a row, the rows the 400 scanlines show.
+std::vector <std::uint8_t> plasma_memory(const plasma_program& p, int k) {
+    const auto table = [](bool cosine) {
+        std::array <int, 256> t{};
+        for (int x = 0; x < 256; ++x) {
+            const double v = 128.0 * (cosine ? std::cos(2.0 * std::numbers::pi * x / 255.0)
+                                             : std::sin(2.0 * std::numbers::pi * x / 255.0));
+            t[static_cast <std::size_t>(x)] = (pascal_round(v) + 128) & 0xff;
+        }
+        return t;
+    };
+    static const std::array <int, 256> s1 = table(false);
+    static const std::array <int, 256> s2 = table(true);
+    const auto at = [](const std::array <int, 256>& t, int i) { return t[static_cast <std::size_t>(i)]; };
+    const int rows = (400 + p.row_scanlines - 1) / p.row_scanlines;
+    std::vector <std::uint8_t> memory(static_cast <std::size_t>(80 * rows), 0);
+    const int i1 = (p.i1 - k) & 0xff;
+    const int j1 = (p.j1 + p.j1_step * k) & 0xff;
+    for (int y = p.first_row; y <= p.last_row; ++y) {
+        const int i2 = p.assembler ? at(s1, (y + i1) & 0xff) : at(s1, (y + i1) % 255);
+        const int j2 = p.assembler ? at(s2, j1) : at(s1, j1 % 255);
+        for (int x = p.first_column; x <= p.last_column; ++x) {
+            const int c = p.assembler ? (at(s1, (x + i2) & 0xff) + at(s2, (y + j2) & 0xff)) & 0xff
+                                      : ((at(s1, (x + i2) % 255) + at(s2, (y + j2) % 255)) & 0xff) % 255;
+            memory[static_cast <std::size_t>(y * 80 + x)] = static_cast <std::uint8_t>(c);
+        }
+    }
+    return memory;
+}
+
+/// The program's DAC entry @p c.
+neutrino::color plasma_color(const plasma_program& p, int c) {
+    if (c == 255) {
+        return neutrino::from_vga6(0, 0, 0);    // the BIOS's, which no program sets
+    }
+    // Ramps up and down: 0-63 and 127-64 the first, 127-190 and 254-191 the second
+    const bool second = c >= 127;
+    const int x = second ? (c <= 190 ? c - 127 : 254 - c) : (c <= 63 ? c : 127 - c);
+    const auto v = [](int n) { return static_cast <std::uint8_t>(n); };
+    return second ? neutrino::from_vga6(v(x), v(x / 4), v(x / 2))
+                  : neutrino::from_vga6(v(x / 4), v(x / 2), v(p.blue_rising ? x : x / 2));
+}
+
+} // namespace
+
+TEST_SUITE("demoscene::plasmas") {
+    TEST_CASE("Space cycles PLASMA1, PLASMA, PLASMA2 and the gallery's own, each with its formula and description") {
+        launcher_run run({});                   // the canvases need the application
+        const auto effects = demoscene::all();
+        const auto card = std::find_if(effects.begin(), effects.end(), [](const demoscene::effect_info* e) {
+            return e->number == 5;
+        });
+        REQUIRE(card != effects.end());
+        const neutrino::font hud = demoscene::make_hud_font();
+        const std::unique_ptr <demoscene::effect_base> plasmas = (*card)->make_effect();
+        std::set <std::string> formulas;
+        std::set <std::string> descriptions;
+        for (const std::string_view program : {"PLASMA1:", "PLASMA:", "PLASMA2:", "The gallery's own"}) {
+            CAPTURE(program);
+            CHECK(plasmas->description().starts_with(program));
+            check_glyphs(hud, plasmas->math_formula());
+            check_glyphs(hud, plasmas->description());
+            formulas.emplace(plasmas->math_formula());
+            descriptions.emplace(plasmas->description());
+            step(*plasmas, 1.0f / 60.0f, neutrino::key::space);
+        }
+        CHECK(formulas.size() == 4);
+        CHECK(descriptions.size() == 4);
+        CHECK(plasmas->description().starts_with("PLASMA1:"));
+    }
+
+    TEST_CASE("the tables are Bas's as Pascal stores them: what rounds to 256 wraps to 0") {
+        CHECK(probe_plasma::stab1[0] == 128);
+        CHECK(probe_plasma::stab1[32] == 219);
+        CHECK(probe_plasma::stab1[60] == 255);
+        for (const std::size_t x : {61u, 64u, 67u, 191u}) {
+            CAPTURE(x);
+            CHECK(probe_plasma::stab1[x] == 0);
+        }
+        CHECK(probe_plasma::stab1[68] == 255);
+        CHECK(probe_plasma::stab1[128] == 126);
+        CHECK(probe_plasma::stab1[255] == 128);
+        for (const std::size_t x : {0u, 3u, 128u, 252u, 255u}) {
+            CAPTURE(x);
+            CHECK(probe_plasma::stab2[x] == 0);
+        }
+        CHECK(probe_plasma::stab2[64] == 127);
+        CHECK(probe_plasma::stab2[200] == 155);
+    }
+
+    TEST_CASE("70 retraces a second, a long frame catching up 8 at most; memory is the rows 400 scanlines show") {
+        launcher_run run({});                   // the canvas needs the application
+        probe_plasma plasma(7);
+        step(plasma, 0.1f);
+        CHECK(plasma.retraces == 7);
+        step(plasma, 1.0f);
+        CHECK(plasma.retraces == 15);
+        plasma.memory(79, 57) = 1;              // 57 rows of 7 scanlines, and the one the last shows
+        CHECK_THROWS_AS(static_cast <void>(plasma.memory(0, 58)), std::out_of_range);
+        CHECK_THROWS_AS(static_cast <void>(plasma.memory(80, 0)), std::out_of_range);
+        CHECK_THROWS_AS(static_cast <void>(plasma.memory(-1, 0)), std::out_of_range);
+        CHECK_THROWS_AS(static_cast <void>(plasma.memory(0, -1)), std::out_of_range);
+        probe_plasma tall(2);
+        tall.memory(79, 199) = 1;
+        CHECK_THROWS_AS(static_cast <void>(tall.memory(0, 200)), std::out_of_range);
+    }
+
+    TEST_CASE("each table plasma shows its program's cells, palette and window, as at one of its retraces") {
+        const std::array <plasma_program, 3> programs{{
+            {7, 0, 79, 0, 56, 50, 90, 2, true, false},      // PLASMA1
+            {5, 5, 74, 20, 50, 50, 90, 1, false, false},    // PLASMA
+            {2, 5, 74, 25, 174, 0, 90, 1, false, true},     // PLASMA2
+        }};
+        launcher_run run({"5"});
+        REQUIRE(run.shown() == 5);
+        run.press(SDL_SCANCODE_F1);             // the HUD hides
+        for (std::size_t n = 0; n < programs.size(); ++n) {
+            CAPTURE(n);
+            const plasma_program& p = programs[n];
+            if (n > 0) {
+                run.press(SDL_SCANCODE_SPACE);
+            }
+            run.frames(3);
+            const neutrino::image shot = neutrino::screenshot();
+            const auto rgb = shot.convert(neutrino::pixel_format::RGB24);
+            REQUIRE(rgb);
+            const auto px = rgb->pixels();
+            // The middle of each cell, four pixels wide; the last row's one scanline if cut off
+            const int rows = (400 + p.row_scanlines - 1) / p.row_scanlines;
+            const auto shown = [&](int x, int y) {
+                const int line = std::min(y * p.row_scanlines + p.row_scanlines / 2, 399);
+                const std::size_t sx = static_cast <std::size_t>(x * 4 + 2) * rgb->width() / 320;
+                const std::size_t sy = (static_cast <std::size_t>(line) * 2 + 1) * rgb->height() / 800;
+                const std::uint8_t* c = &px[sy * rgb->pitch() + 3u * sx];
+                return neutrino::color{c[0], c[1], c[2], 255};
+            };
+            // The retrace pair (i, j) comes round every 256 retraces
+            std::optional <int> found;
+            for (int k = 0; k < 256 && !found; ++k) {
+                const std::vector <std::uint8_t> memory = plasma_memory(p, k);
+                bool same = true;
+                for (int y = 0; y < rows && same; ++y) {
+                    for (int x = 0; x < 80 && same; ++x) {
+                        const neutrino::color want = plasma_color(p, memory[static_cast <std::size_t>(y * 80 + x)]);
+                        const neutrino::color got = shown(x, y);
+                        same = want.r == got.r && want.g == got.g && want.b == got.b;
+                    }
+                }
+                if (same) {
+                    found = k;
+                }
+            }
+            CHECK(found.has_value());
+            // Each cell is one colour, four pixels by its rows' scanlines
+            std::size_t mixed = 0;
+            for (std::size_t y = 0; y < rgb->height(); ++y) {
+                const std::size_t line = y * 400 / rgb->height();
+                const std::size_t cell_top = line / static_cast <std::size_t>(p.row_scanlines) *
+                                             static_cast <std::size_t>(p.row_scanlines) * rgb->height() / 400;
+                for (std::size_t x = 0; x < rgb->width(); ++x) {
+                    const std::size_t cell_left = x * 80 / rgb->width() * rgb->width() / 80;
+                    const std::uint8_t* here = &px[y * rgb->pitch() + 3u * x];
+                    const std::uint8_t* corner = &px[cell_top * rgb->pitch() + 3u * cell_left];
+                    if (std::memcmp(here, corner, 3) != 0) {
+                        ++mixed;
+                    }
+                }
+            }
+            CHECK(mixed == 0);
+        }
+    }
+}
+
+namespace {
+
+/// COPPER5's DAC entry 0 for each of the 400 scanlines after @p k retraces, written again from
+/// Bas van Gaalen's Pascal.
+std::vector <neutrino::color> copper5_scanlines(int k) {
+    constexpr int size = 350;
+    std::array <int, 256> stab{};
+    for (int i = 0; i < 256; ++i) {
+        const double v = 105.0 * std::sin(2.0 * std::numbers::pi * i / 255.0);
+        stab[static_cast <std::size_t>(i)] = pascal_round(v) + 112;
+    }
+    std::vector <int> pal(3 * size, 0);
+    std::array <int, 3> bartab{0, 25, 50};
+    pal[3 * size - 6] = pal[3 * size - 5] = pal[3 * size - 4] = 50;
+    pal[3] = pal[4] = pal[5] = 50;
+    for (int frame = 0; frame < k; ++frame) {
+        std::fill(pal.begin() + 6, pal.begin() + 6 + 3 * size - 13, 0);
+        for (std::size_t n = 0; n < 3; ++n) {
+            const int line = stab[static_cast <std::size_t>(bartab[n])];
+            const auto top = static_cast <std::size_t>(static_cast <int>(n % 3) + 3 * line);
+            for (std::size_t i = 0; i < 64; ++i) {
+                pal[top + 3 * i] = static_cast <int>(i);
+                pal[top + 3 * 64 + 3 * i] = 63 - static_cast <int>(i);
+            }
+            bartab[n] = 1 + bartab[n] % 255;
+        }
+    }
+    std::vector <neutrino::color> out;
+    for (int scanline = 0; scanline < 400; ++scanline) {
+        // A line's blue reaches the DAC in the horizontal retrace after it
+        const int line = scanline == 0 || scanline > size ? size - 1 : scanline - 1;
+        const auto c = [&pal, line](int channel) {
+            return static_cast <std::uint8_t>(pal[static_cast <std::size_t>(3 * line + channel)]);
+        };
+        out.push_back(neutrino::from_vga6(c(0), c(1), c(2)));
+    }
+    return out;
+}
+
+/// The colours down the middle column of the window, a scanline of 400 each.
+std::vector <neutrino::color> middle_column() {
+    const neutrino::image shot = neutrino::screenshot();
+    const auto rgb = shot.convert(neutrino::pixel_format::RGB24);
+    REQUIRE(rgb);
+    std::vector <neutrino::color> out;
+    for (std::size_t scanline = 0; scanline < 400; ++scanline) {
+        const std::size_t y = (scanline * 2 + 1) * rgb->height() / 800;
+        const std::uint8_t* c = &rgb->pixels()[y * rgb->pitch() + 3u * (rgb->width() / 2)];
+        out.push_back(neutrino::color{c[0], c[1], c[2], 255});
+    }
+    return out;
+}
+
+} // namespace
+
+TEST_SUITE("demoscene::coppers") {
+    TEST_CASE("Space cycles COPPER5 and the gallery's own, each with its formula and description") {
+        launcher_run run({});                   // the screens need the application
+        const auto effects = demoscene::all();
+        const auto card = std::find_if(effects.begin(), effects.end(), [](const demoscene::effect_info* e) {
+            return e->number == 9;
+        });
+        REQUIRE(card != effects.end());
+        const neutrino::font hud = demoscene::make_hud_font();
+        const std::unique_ptr <demoscene::effect_base> coppers = (*card)->make_effect();
+        std::set <std::string> formulas;
+        std::set <std::string> descriptions;
+        for (const std::string_view program : {"COPPER5:", "The gallery's own"}) {
+            CAPTURE(program);
+            CHECK(coppers->description().starts_with(program));
+            check_glyphs(hud, coppers->math_formula());
+            check_glyphs(hud, coppers->description());
+            formulas.emplace(coppers->math_formula());
+            descriptions.emplace(coppers->description());
+            step(*coppers, 1.0f / 60.0f, neutrino::key::space);
+        }
+        CHECK(formulas.size() == 2);
+        CHECK(descriptions.size() == 2);
+        CHECK(coppers->description().starts_with("COPPER5:"));
+    }
+
+    TEST_CASE("COPPER5 sets DAC entry 0 on each scanline as the program does at one of its retraces") {
+        launcher_run run({"9"});
+        REQUIRE(run.shown() == 9);
+        run.press(SDL_SCANCODE_F1);             // the HUD hides
+        run.frames(3);
+        const std::vector <neutrino::color> shown = middle_column();
+        const auto same = [](const neutrino::color& a, const neutrino::color& b) {
+            return a.r == b.r && a.g == b.g && a.b == b.b;
+        };
+        // The bars come round every 255 retraces
+        std::optional <int> found;
+        for (int k = 1; k <= 255 && !found; ++k) {
+            const std::vector <neutrino::color> want = copper5_scanlines(k);
+            if (std::equal(want.begin(), want.end(), shown.begin(), same)) {
+                found = k;
+            }
+        }
+        CHECK(found.has_value());
+        // The grey lines above and below the bars, on scanlines 2 and 349
+        const neutrino::color grey = neutrino::from_vga6(50, 50, 50);
+        CHECK(same(shown[2], grey));
+        CHECK(same(shown[349], grey));
+    }
+
+    TEST_CASE("P, not Space, changes the gallery's own palette: Space is the card's") {
+        launcher_run run({"9"});
+        REQUIRE(run.shown() == 9);
+        run.press(SDL_SCANCODE_F1);             // the HUD hides
+        run.press(SDL_SCANCODE_SPACE);          // the gallery's own
+        // The metallic copper theme has no blue bars; the neon theme that P shows has
+        const auto blue = [] {
+            const neutrino::image shot = neutrino::screenshot();
+            const auto rgb = shot.convert(neutrino::pixel_format::RGB24);
+            REQUIRE(rgb);
+            std::size_t n = 0;
+            for (std::size_t y = 0; y < rgb->height(); ++y) {
+                for (std::size_t x = 0; x < rgb->width(); ++x) {
+                    const std::uint8_t* c = &rgb->pixels()[y * rgb->pitch() + 3u * x];
+                    n += c[2] > c[0] + 60 && c[2] > 100;
+                }
+            }
+            return n;
+        };
+        run.frames(3);
+        CHECK(blue() == 0);
+        run.press(SDL_SCANCODE_P);
+        run.frames(3);
+        CHECK(blue() > 0);
+        CHECK(run.shown() == 9);
+    }
+}
+
+namespace {
+
+/// Mode 13h's video memory, a byte a pixel, 320 to a row.
+using mode13h_memory = std::vector <std::uint8_t>;
+
+/// SPIRAL, written again from Bas van Gaalen's Pascal: what one retrace of the program does.
+class spiral_program {
+public:
+    spiral_program() : m_font(demoscene::rom_font(demoscene::text_mode::vga_80x50)) {
+        for (int i = 0; i <= 320; ++i) {
+            const double a = i * 5.0 * std::numbers::pi / 320.0;
+            m_sin[static_cast <std::size_t>(i)] = pascal_round(std::sin(a) * 22) + 22;
+            m_col[static_cast <std::size_t>(i)] = std::cos(a) <= 1e-9 ? 3 : 11;    // 0 at the quarter periods
+        }
+    }
+    void retrace(mode13h_memory& mem) {
+        constexpr std::string_view txt = "HOWDY FOLKS, THIS SEEMS TO WORK...         ";
+        std::rotate(m_chr.begin(), m_chr.begin() + 1, m_chr.end());
+        m_chr[320] = m_font[8 * static_cast <std::size_t>(txt[m_pos - 1]) + m_row];
+        for (std::size_t j = 1; j <= 312; ++j) {
+            for (std::size_t k = 0; k < 8; ++k) {
+                mem[static_cast <std::size_t>(146 + m_sin[j]) * 320 + j + k] =
+                    (m_chr[j] & (128u >> k)) ? m_col[j] : std::uint8_t{0};
+            }
+        }
+        if (++m_row == 8) {
+            m_row = 0;
+            m_pos = m_pos + 1 == txt.size() ? 1 : m_pos + 1;
+        }
+    }
+
+private:
+    std::vector <std::uint8_t> m_font;
+    std::array <int, 321> m_sin{};
+    std::array <std::uint8_t, 321> m_col{};
+    std::array <std::uint8_t, 321> m_chr{};
+    std::size_t m_pos = 1;
+    std::size_t m_row = 0;
+};
+
+/// SCR_SPRL, written again from Bas van Gaalen's Pascal: what one retrace of the program does.
+class scr_sprl_program {
+public:
+    scr_sprl_program() : m_font(demoscene::rom_font(demoscene::text_mode::vga_80x50)) {
+        for (int i = 0; i < 256; ++i) {
+            const double a = i * 4.0 * std::numbers::pi / 255.0;
+            m_stab[static_cast <std::size_t>(i)] = pascal_round(std::sin(a) * 20) + 50;
+            m_ctab[static_cast <std::size_t>(i)] = std::cos(a) > 0 ? 11 : 3;
+        }
+    }
+    void retrace(mode13h_memory& mem) {
+        constexpr std::string_view txt = " Howdy folks, this is a scroll like in the Amiga days...   ";
+        if (m_line == 0) {
+            m_ch = m_idx == 0 ? txt.size() : static_cast <unsigned char>(txt[m_idx - 1]);   // txt[0]: its length
+            m_idx = 1 + m_idx % txt.size();
+        }
+        std::rotate(m_bitmap.begin(), m_bitmap.begin() + 1, m_bitmap.end());
+        m_bitmap[319] = m_font[m_ch * 8 + m_line];
+        const auto at = [this](std::size_t x) { return (x + m_j) % 255; };
+        for (std::size_t x = 0; x <= 311; ++x) {
+            for (std::size_t i = 0; i < 8; ++i) {
+                mem[static_cast <std::size_t>(m_stab[at(x)]) * 320 + x + i] = 0;
+            }
+        }
+        m_j = (m_j + 255) % 256;
+        for (std::size_t x = 0; x <= 311; ++x) {
+            for (std::size_t i = 0; i < 8; ++i) {
+                mem[static_cast <std::size_t>(m_stab[at(x)]) * 320 + x + i] =
+                    ((m_bitmap[x] << i) & 128) ? m_ctab[at(x)] : std::uint8_t{0};
+            }
+        }
+        m_line = (m_line + 1) % 8;
+    }
+
+private:
+    std::vector <std::uint8_t> m_font;
+    std::array <int, 256> m_stab{};
+    std::array <std::uint8_t, 256> m_ctab{};
+    std::array <std::uint8_t, 320> m_bitmap{};
+    std::size_t m_idx = 0;
+    std::size_t m_j = 0;
+    std::size_t m_ch = 0;
+    std::size_t m_line = 0;
+};
+
+/// The window's picture at mode 13h's 320x200: a pixel's colour from the middle of its block.
+std::vector <neutrino::color> mode13h_shot() {
+    const neutrino::image shot = neutrino::screenshot();
+    const auto rgb = shot.convert(neutrino::pixel_format::RGB24);
+    REQUIRE(rgb);
+    std::vector <neutrino::color> out;
+    for (std::size_t y = 0; y < 200; ++y) {
+        for (std::size_t x = 0; x < 320; ++x) {
+            const std::size_t sy = (2 * y + 1) * rgb->height() / 400;
+            const std::size_t sx = (2 * x + 1) * rgb->width() / 640;
+            const std::uint8_t* c = &rgb->pixels()[sy * rgb->pitch() + 3u * sx];
+            out.push_back(neutrino::color{c[0], c[1], c[2], 255});
+        }
+    }
+    return out;
+}
+
+/// The retraces after which @p program's memory shows as @p shown, in the BIOS's palette; none
+/// within @p most.
+template <typename Program>
+std::optional <int> retraces_shown(const std::vector <neutrino::color>& shown, int most) {
+    Program program;
+    mode13h_memory mem(320 * 200, 0);
+    const neutrino::color colours[] = {neutrino::from_vga6(0, 0, 0), neutrino::from_vga6(0, 42, 42),
+                                       neutrino::from_vga6(21, 63, 63)};
+    const auto colour = [&colours](std::uint8_t index) { return colours[index == 0 ? 0 : index == 3 ? 1 : 2]; };
+    for (int k = 1; k <= most; ++k) {
+        program.retrace(mem);
+        bool same = true;
+        for (std::size_t i = 0; i < mem.size() && same; ++i) {
+            const neutrino::color want = colour(mem[i]);
+            same = want.r == shown[i].r && want.g == shown[i].g && want.b == shown[i].b;
+        }
+        if (same) {
+            return k;
+        }
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+TEST_SUITE("demoscene::spirals") {
+    TEST_CASE("Space cycles SPIRAL, SCR_SPRL and the gallery's own, each with its formula and description") {
+        launcher_run run({});                   // the fonts need the application
+        const auto effects = demoscene::all();
+        const auto card = std::find_if(effects.begin(), effects.end(), [](const demoscene::effect_info* e) {
+            return e->number == 19;
+        });
+        REQUIRE(card != effects.end());
+        const neutrino::font hud = demoscene::make_hud_font();
+        const std::unique_ptr <demoscene::effect_base> spirals = (*card)->make_effect();
+        std::set <std::string> formulas;
+        std::set <std::string> descriptions;
+        for (const std::string_view program : {"SPIRAL:", "SCR_SPRL:", "The gallery's own"}) {
+            CAPTURE(program);
+            CHECK(spirals->description().starts_with(program));
+            check_glyphs(hud, spirals->math_formula());
+            check_glyphs(hud, spirals->description());
+            formulas.emplace(spirals->math_formula());
+            descriptions.emplace(spirals->description());
+            step(*spirals, 1.0f / 60.0f, neutrino::key::space);
+        }
+        CHECK(formulas.size() == 3);
+        CHECK(descriptions.size() == 3);
+        CHECK(spirals->description().starts_with("SPIRAL:"));
+    }
+
+    TEST_CASE("SPIRAL and SCR_SPRL draw what their programs draw, as at one of their retraces") {
+        launcher_run run({"19"});
+        REQUIRE(run.shown() == 19);
+        run.press(SDL_SCANCODE_F1);             // the HUD hides
+        // The text comes in. The launcher runs at most 5 steps of 1/120 s a frame, so 92 frames are
+        // at most 268 retraces: the searches below reach far past them.
+        run.frames(90);
+        const std::optional <int> spiral = retraces_shown <spiral_program>(mode13h_shot(), 1000);
+        CHECK(spiral.has_value());
+        run.press(SDL_SCANCODE_SPACE);
+        run.frames(90);
+        const std::optional <int> scr_sprl = retraces_shown <scr_sprl_program>(mode13h_shot(), 1000);
+        CHECK(scr_sprl.has_value());
+        // Late enough for the text to show: more than the 8 retraces a glyph takes to come in
+        CHECK(spiral.value_or(0) > 40);
+        CHECK(scr_sprl.value_or(0) > 40);
+    }
+
+    TEST_CASE("M, not Space, changes the gallery's own mode: Space is the card's") {
+        launcher_run run({"19"});
+        REQUIRE(run.shown() == 19);
+        run.press(SDL_SCANCODE_F1);             // the HUD hides
+        run.press(SDL_SCANCODE_SPACE);
+        run.press(SDL_SCANCODE_SPACE);          // the gallery's own
+        // The twisting column leaves the screen's left and right sixths black; the polar spiral does not
+        const auto lit_at_sides = [] {
+            const std::vector <neutrino::color> shot = mode13h_shot();
+            std::size_t n = 0;
+            for (std::size_t y = 0; y < 200; ++y) {
+                for (std::size_t x = 0; x < 320; ++x) {
+                    const neutrino::color& c = shot[y * 320 + x];
+                    n += (x < 53 || x >= 267) && c.r + c.g + c.b > 96;
+                }
+            }
+            return n;
+        };
+        run.frames(3);
+        CHECK(lit_at_sides() == 0);
+        run.press(SDL_SCANCODE_M);
+        run.frames(3);
+        CHECK(lit_at_sides() > 1000);
+        CHECK(run.shown() == 19);
+    }
+}
+
+namespace {
+
+/// A RETRO program made to look at: its frames counted, each finding the screen cleared.
+class probe_retro final : public demoscene::retro_program {
+public:
+    int frames = 0;
+    bool cleared = true;
+
+private:
+    void frame() override {
+        WITH_PIXELS(screen(), px) {
+            cleared = cleared && px.row(0)[0] == 0 && px.row(239)[319] == 0;
+            px.row(0)[0] = 7;
+            px.row(239)[319] = 7;
+        }
+        ++frames;
+    }
+};
+
+/// The RETRO screen's 320x240 pixels as the window shows them, at 4:3 in its middle.
+std::vector <neutrino::color> retro_shot() {
+    const neutrino::image shot = neutrino::screenshot();
+    const auto rgb = shot.convert(neutrino::pixel_format::RGB24);
+    REQUIRE(rgb);
+    const std::size_t w = rgb->height() * 4 / 3;
+    const std::size_t left = (rgb->width() - w) / 2;
+    std::vector <neutrino::color> out;
+    for (std::size_t y = 0; y < 240; ++y) {
+        for (std::size_t x = 0; x < 320; ++x) {
+            const std::size_t sy = (2 * y + 1) * rgb->height() / 480;
+            const std::size_t sx = left + (2 * x + 1) * w / 640;
+            const std::uint8_t* c = &rgb->pixels()[sy * rgb->pitch() + 3u * sx];
+            out.push_back(neutrino::color{c[0], c[1], c[2], 255});
+        }
+    }
+    return out;
+}
+
+bool same_rgb(const neutrino::color& a, const neutrino::color& b) {
+    return a.r == b.r && a.g == b.g && a.b == b.b;
+}
+
+/// metaballs.cpp, written again from Johan Gardhage's source: whether pixel (x, y) is white in
+/// the frame drawn after @p moves moves.
+class metaballs_program {
+public:
+    metaballs_program() {
+        for (ball& b : m_balls) {
+            b.x = static_cast <float>(m_random.below(320));
+            b.y = static_cast <float>(m_random.below(240));
+            b.vx = m_random.below(2.0f);
+            b.vy = m_random.below(2.0f);
+            b.r = static_cast <float>(m_random.below(10) + 10);
+        }
+    }
+    [[nodiscard]] bool white(int x, int y) const {
+        float sum = 0;
+        for (const ball& b : m_balls) {
+            const float a = static_cast <float>(x) - b.x;
+            const float c = static_cast <float>(y) - b.y;
+            sum += 50 * b.r / std::sqrt(a * a + c * c);
+        }
+        return sum >= 50;
+    }
+    void move() {
+        for (ball& b : m_balls) {
+            b.vx = b.x < 0 || b.x > 320 ? -b.vx : b.vx;
+            b.vy = b.y < 0 || b.y > 240 ? -b.vy : b.vy;
+            b.x += b.vx;
+            b.y += b.vy;
+        }
+    }
+
+private:
+    struct ball {
+        float x, y, vx, vy, r;
+    };
+    demoscene::retro_random m_random;
+    std::array <ball, 5> m_balls{};
+};
+
+/// blobs.cpp, written again from Johan Gardhage's source: its screen after each frame.
+class blobs_program {
+public:
+    blobs_program() {
+        for (int y = 0; y < 40; ++y) {
+            for (int x = 0; x < 40; ++x) {
+                const auto d = static_cast <float>((y - 20) * (y - 20) + (x - 20) * (x - 20));
+                const float f = d / 400;
+                const double base = 0.7 - static_cast <double>(f * f);
+                // pow of a negative number is NaN, which x86 casts to 0
+                m_blob[static_cast <std::size_t>(y * 40 + x)] =
+                    d <= 400 && base >= 0 ? static_cast <int>(std::pow(base, 3.3) * 255.0) : 0;
+            }
+        }
+        m_pos.fill({140, 100});
+    }
+    const std::vector <int>& frame() {
+        for (auto& p : m_pos) {
+            p[0] += m_random.below(5) - 2;
+            p[1] += m_random.below(5) - 2;
+        }
+        std::fill(m_screen.begin(), m_screen.end(), 0);
+        for (auto& p : m_pos) {
+            if (p[0] > 0 && p[0] < 280 && p[1] > 0 && p[1] < 200) {
+                for (int y = 0; y < 40; ++y) {
+                    for (int x = 0; x < 40; ++x) {
+                        int& c = m_screen[static_cast <std::size_t>((p[1] + y) * 320 + p[0] + x)];
+                        c = std::min(c + m_blob[static_cast <std::size_t>(y * 40 + x)], 255);
+                    }
+                }
+            } else {
+                p = {140, 100};
+            }
+        }
+        return m_screen;
+    }
+
+private:
+    demoscene::retro_random m_random;
+    std::array <int, 1600> m_blob{};
+    std::array <std::array <int, 2>, 160> m_pos{};
+    std::vector <int> m_screen = std::vector <int>(320 * 240, 0);
+};
+
+} // namespace
+
+TEST_SUITE("demoscene::metaballs") {
+    TEST_CASE("the RETRO library's random numbers: glibc's rand(), here from seed 1; RAND, its fraction of the max") {
+        demoscene::retro_random random;
+        for (const int want : {1804289383, 846930886, 1681692777, 1714636915, 1957747793, 424238335, 719885386,
+                               1649760492, 596516649, 1189641421}) {
+            CHECK(random.rand() == want);
+        }
+        demoscene::retro_random fives;
+        for (const int want : {4, 1, 3, 3, 4, 0, 1, 3, 1, 2, 2, 3}) {
+            CHECK(fives.below(5) == want);
+        }
+        demoscene::retro_random unit;
+        CHECK(unit.unit() == doctest::Approx(1804289383.0 / 2147483647.0).epsilon(1e-6));
+#ifdef __GLIBC__
+        demoscene::retro_random ours;
+        std::srand(1);
+        bool same = true;
+        for (int i = 0; i < 100000 && same; ++i) {
+            same = ours.rand() == std::rand();
+        }
+        CHECK(same);
+#endif
+    }
+
+    TEST_CASE("a 60 Hz display's retraces: 6 in a tenth of a second") {
+        demoscene::retrace_clock clock(60);
+        CHECK(clock.advance(neutrino::sim_duration(0.1f)) == 6);
+        CHECK(clock.advance(neutrino::sim_duration(1.0f)) == 8);
+    }
+
+    TEST_CASE("a RETRO program draws 60 frames a second, on a screen cleared before each") {
+        launcher_run run({});                   // the screen needs the application
+        probe_retro program;
+        step(program, 0.1f);
+        CHECK(program.frames == 6);
+        step(program, 1.0f);
+        CHECK(program.frames == 14);
+        CHECK(program.cleared);
+    }
+
+    TEST_CASE("Space cycles metaballs.cpp, blobs.cpp and the gallery's own, each with its formula and description") {
+        launcher_run run({});                   // the canvases need the application
+        const auto effects = demoscene::all();
+        const auto card = std::find_if(effects.begin(), effects.end(), [](const demoscene::effect_info* e) {
+            return e->number == 23;
+        });
+        REQUIRE(card != effects.end());
+        const neutrino::font hud = demoscene::make_hud_font();
+        const std::unique_ptr <demoscene::effect_base> balls = (*card)->make_effect();
+        std::set <std::string> formulas;
+        std::set <std::string> descriptions;
+        for (const std::string_view program : {"metaballs.cpp:", "blobs.cpp:", "The gallery's own"}) {
+            CAPTURE(program);
+            CHECK(balls->description().starts_with(program));
+            check_glyphs(hud, balls->math_formula());
+            check_glyphs(hud, balls->description());
+            formulas.emplace(balls->math_formula());
+            descriptions.emplace(balls->description());
+            step(*balls, 1.0f / 60.0f, neutrino::key::space);
+        }
+        CHECK(formulas.size() == 3);
+        CHECK(descriptions.size() == 3);
+        CHECK(balls->description().starts_with("metaballs.cpp:"));
+    }
+
+    TEST_CASE("metaballs.cpp and blobs.cpp draw what their programs draw, as at one of their frames, at 4:3") {
+        launcher_run run({"23"});
+        REQUIRE(run.shown() == 23);
+        run.press(SDL_SCANCODE_F1);             // the HUD hides
+        // At most 5 steps of 1/120 s a frame: 32 frames are at most 80 of the program's frames,
+        // far inside the searches below
+        run.frames(30);
+        // metaballs.cpp: sample pixels until a frame matches them, then every pixel
+        {
+            const std::vector <neutrino::color> shown = retro_shot();
+            const neutrino::color white = neutrino::color(255, 255, 255);
+            const auto lit = [&shown, &white](int x, int y) {
+                return same_rgb(shown[static_cast <std::size_t>(y * 320 + x)], white);
+            };
+            metaballs_program program;
+            std::optional <int> found;
+            for (int k = 1; k <= 300 && !found; ++k) {
+                bool same = true;
+                for (int i = 0; i < 97 && same; ++i) {
+                    const int x = i * 37 % 320;
+                    const int y = i * 53 % 240;
+                    same = program.white(x, y) == lit(x, y);
+                }
+                for (int y = 0; y < 240 && same; ++y) {
+                    for (int x = 0; x < 320 && same; ++x) {
+                        same = program.white(x, y) == lit(x, y) &&
+                               (lit(x, y) || same_rgb(shown[static_cast <std::size_t>(y * 320 + x)], {}));
+                    }
+                }
+                if (same) {
+                    found = k;
+                }
+                program.move();
+            }
+            CHECK(found.has_value());
+        }
+        run.press(SDL_SCANCODE_SPACE);
+        run.frames(30);
+        {
+            const std::vector <neutrino::color> shown = retro_shot();
+            blobs_program program;
+            std::optional <int> found;
+            for (int k = 1; k <= 300 && !found; ++k) {
+                const std::vector <int>& screen = program.frame();
+                bool same = true;
+                for (std::size_t i = 0; i < screen.size() && same; ++i) {
+                    const int c = screen[i];
+                    const neutrino::color want(static_cast <std::uint8_t>(c / 2.5), static_cast <std::uint8_t>(c / 1.5),
+                                               static_cast <std::uint8_t>(c));
+                    same = same_rgb(want, shown[i]);
+                }
+                if (same) {
+                    found = k;
+                }
+            }
+            CHECK(found.has_value());
+        }
+    }
+
+    TEST_CASE("M, not Space, changes the gallery's own style: Space is the card's") {
+        launcher_run run({"23"});
+        REQUIRE(run.shown() == 23);
+        run.press(SDL_SCANCODE_F1);             // the HUD hides
+        run.press(SDL_SCANCODE_SPACE);
+        run.press(SDL_SCANCODE_SPACE);          // the gallery's own
+        // The smooth style colours the field's halo too; the solid blob only its inside
+        const auto lit = [] {
+            const std::vector <neutrino::color> shot = mode13h_shot();
+            return static_cast <std::size_t>(std::count_if(shot.begin(), shot.end(), [](const neutrino::color& c) {
+                return c.r + c.g + c.b > 60;
+            }));
+        };
+        run.frames(3);
+        const std::size_t smooth = lit();
+        run.press(SDL_SCANCODE_M);
+        run.frames(3);
+        const std::size_t solid = lit();
+        CAPTURE(smooth);
+        CAPTURE(solid);
+        CHECK(solid * 3 < smooth * 2);
+        CHECK(run.shown() == 23);
     }
 }

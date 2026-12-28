@@ -1,22 +1,21 @@
-#include "effect_base.hh"
-#include "../screen.hh"
-#include "../effects.hh"
+#include "metaballs.hh"
+#include "../../screen.hh"
 
-#include <vector>
 #include <euler/vector/vector.hh>
 #include <euler/vector/vector_ops.hh>
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <numbers>
+#include <string_view>
+#include <vector>
 
 namespace demoscene {
 
 namespace {
 
 /**
- * @brief 2D Scalar Field Isosurface Metaballs and Liquid Blobs.
- *
- * Origin: Classic demoscene effect (retro-demoeffects / oldskewlish).
+ * @brief The gallery's own metaballs, not a port: a scalar potential field in three styles.
  *
  * Demonstrates:
  * - Real-time potential summation: V(x, y) = Σ R_i² / (||p - p_i||² + ε).
@@ -24,12 +23,19 @@ namespace {
  * - Continuous iridescent equipotential mapping, thresholding, and contour bands.
  * - Multi-harmonic Lissajous orbits and liquid metal chrome shading.
  */
-class metaballs_effect final : public effect_base {
+class liquid_metaballs final : public effect_base {
 public:
-    metaballs_effect();
+    liquid_metaballs();
 
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return "V(x,y) = Σ R_i² / ((x-x_i)² + (y-y_i)² + ε); V ≥ V_iso";
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return "The gallery's own: organic scalar potential field metaballs merging and dividing in real-time "
+               "with iridescent shading.";
+    }
 
 private:
     void reset();
@@ -56,11 +62,11 @@ private:
 
 } // namespace
 
-metaballs_effect::metaballs_effect() {
+liquid_metaballs::liquid_metaballs() {
     reset();
 }
 
-void metaballs_effect::init_palette() {
+void liquid_metaballs::init_palette() {
     m_canvas.set_palette_color(0, neutrino::color(6, 8, 16)); // Deep space background
 
     switch (m_color_theme) {
@@ -126,7 +132,7 @@ void metaballs_effect::init_palette() {
     }
 }
 
-void metaballs_effect::reset_balls() {
+void liquid_metaballs::reset_balls() {
     m_balls.clear();
     // 5 dynamic metaballs with varied radii and orbital frequencies
     m_balls.push_back({{160.0f, 100.0f}, { 65.0f,  45.0f}, 36.0f});
@@ -136,7 +142,7 @@ void metaballs_effect::reset_balls() {
     m_balls.push_back({{160.0f, 100.0f}, { 40.0f,  60.0f}, 26.0f});
 }
 
-void metaballs_effect::reset() {
+void liquid_metaballs::reset() {
     init_palette();
     reset_balls();
     m_canvas.clear(0);
@@ -147,7 +153,7 @@ void metaballs_effect::reset() {
     m_color_theme = 0;
 }
 
-void metaballs_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+void liquid_metaballs::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
     const float dt_sec = static_cast<float>(dt.count());
     m_time += dt_sec * m_speed;
 
@@ -159,7 +165,7 @@ void metaballs_effect::update(neutrino::sim_duration dt, const neutrino::input_s
     m_balls[3].pos = euler::vec2<float>{160.0f + 85.0f * std::cos(t * 1.5f - 0.5f), 100.0f + 35.0f * std::sin(t * 2.1f + 1.4f)};
     m_balls[4].pos = euler::vec2<float>{160.0f + 55.0f * std::sin(t * 2.3f - 1.0f), 100.0f + 55.0f * std::cos(t * 0.8f - 0.4f)};
 
-    if (in.pressed(neutrino::key::space)) {
+    if (in.pressed(neutrino::key::m)) {
         m_mode = (m_mode + 1) % 3;
     }
 
@@ -179,7 +185,7 @@ void metaballs_effect::update(neutrino::sim_duration dt, const neutrino::input_s
     }
 }
 
-void metaballs_effect::render(const neutrino::rect& viewport) {
+void liquid_metaballs::render(const neutrino::rect& viewport) {
     m_canvas.clear(0);
 
     // Cache ball positions and radius squared
@@ -262,19 +268,8 @@ void metaballs_effect::render(const neutrino::rect& viewport) {
     m_canvas.present(viewport);
 }
 
-namespace {
-const registration card{{
-    .number = 23,
-    .name = "Isosurface Metaballs",
-    .original_file = "metaballs.cpp & blobs.cpp (retro-demoeffects)",
-    .author = "Johan Gardhage",
-    .math_formula = "V(x,y) = Σ R_i² / ((x-x_i)² + (y-y_i)² + ε); V ≥ V_iso",
-    .description = "Organic scalar potential field metaballs merging and dividing in real-time with iridescent "
-                   "shading.",
-    .controls_hint = "Space: Mode (Smooth, Solid Blob, Contours) | C: Theme | Up/Down: Size | W/S: Speed | R: Reset",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<metaballs_effect>();
-    }}};
-} // namespace
+std::unique_ptr <effect_base> make_liquid_metaballs() {
+    return std::make_unique <liquid_metaballs>();
+}
 
 } // namespace demoscene

@@ -10,6 +10,10 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         launcher.hh
         launcher.cc
         screen.hh
+        retrace_clock.hh
+        retro_random.hh
+        retro_program.hh
+        retro_program.cc
         text_mode_canvas.hh
         text_mode_canvas.cc
         effects.hh
@@ -21,11 +25,21 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/voxel_effect.cc
         effects/rotate3d_effect.cc
         effects/bobs_effect.cc
-        effects/plasma_effect.cc
+        effects/plasma/plasmas.hh
+        effects/plasma/table_plasma.hh
+        effects/plasma/table_plasma.cc
+        effects/plasma/full_screen_plasma.cc
+        effects/plasma/window_plasma.cc
+        effects/plasma/assembler_plasma.cc
+        effects/plasma/multi_wave_plasma.cc
+        effects/plasma/plasma_effect.cc
         effects/stars_effect.cc
         effects/lens_effect.cc
         effects/fire_effect.cc
-        effects/copper_effect.cc
+        effects/copper/coppers.hh
+        effects/copper/color_mix_copper.cc
+        effects/copper/metallic_copper.cc
+        effects/copper/copper_effect.cc
         effects/dypp_effect.cc
         effects/julia_effect.cc
         effects/sinmap_effect.cc
@@ -35,11 +49,19 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/dots_wave_effect.cc
         effects/bounce_effect.cc
         effects/field_lines_effect.cc
-        effects/spiral_twister_effect.cc
+        effects/spiral_twister/spirals.hh
+        effects/spiral_twister/spiral_scroller.cc
+        effects/spiral_twister/amiga_spiral_scroller.cc
+        effects/spiral_twister/spiral_twister.cc
+        effects/spiral_twister/spiral_twister_effect.cc
         effects/radar_sweep_effect.cc
         effects/vectorballs_effect.cc
         effects/water_effect.cc
-        effects/metaballs_effect.cc
+        effects/metaballs/metaballs.hh
+        effects/metaballs/threshold_metaballs.cc
+        effects/metaballs/additive_blobs.cc
+        effects/metaballs/liquid_metaballs.cc
+        effects/metaballs/metaballs_effect.cc
         effects/bump_effect.cc
         effects/rotozoom_effect.cc
         effects/rototunnel_effect.cc

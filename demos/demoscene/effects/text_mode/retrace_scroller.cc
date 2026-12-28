@@ -4,21 +4,14 @@
 
 namespace demoscene {
 
-namespace {
-constexpr int retraces_per_second = 70;  // the VGA's text modes refresh at 70 Hz
-constexpr double most_retraces_owed = 8.0;
-}
-
 void retrace_scroller::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::r)) {
         start();
     }
     keys(in);
-    m_retraces_owed = std::min(m_retraces_owed + dt.count() * retraces_per_second, most_retraces_owed);
-    while (m_retraces_owed >= 1.0) {
+    for (int i = m_clock.advance(dt); i > 0; --i) {
         m_screen->vertical_retrace();
         retrace();
-        m_retraces_owed -= 1.0;
     }
 }
 

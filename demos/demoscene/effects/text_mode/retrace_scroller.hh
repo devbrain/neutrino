@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../effect_base.hh"
+#include "../../retrace_clock.hh"
 #include "../../text_mode_canvas.hh"
 
 #include <cstddef>
@@ -43,7 +44,7 @@ protected:
 private:
     std::optional <text_mode_canvas> m_screen;
     std::size_t m_text = 0;                     // the next character of the scroll text
-    double m_retraces_owed = 0.0;
+    retrace_clock m_clock;
 };
 
 } // namespace demoscene

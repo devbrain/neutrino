@@ -1,18 +1,19 @@
-#include "effect_base.hh"
-#include "../screen.hh"
-#include "../effects.hh"
+#include "coppers.hh"
+#include "../../screen.hh"
 
-#include <array>
-#include <vector>
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <memory>
+#include <string_view>
+#include <vector>
 
 namespace demoscene {
 
 namespace {
 
 /**
- * @brief Reconstruction of the classic Amiga/DOS Copper & Raster Bars (COPPER5.PAS).
+ * @brief The gallery's own copper bars, not a port: metallic bars on sines over a mirror floor.
  *
  * Demonstrates:
  * - Real-time additive raster bar intensity interference.
@@ -20,12 +21,19 @@ namespace {
  * - Dynamic perspective mirror reflection floor.
  * - Multiple iconic color themes (Metallic Copper, Synthwave Neon, Rainbow Spectrum).
  */
-class copper_effect final : public effect_base {
+class metallic_copper final : public effect_base {
 public:
-    copper_effect();
+    metallic_copper();
 
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return "y_i(t) = mid_y + A_i · sin(ω_i t + φ_i); RGB(y) = Σ bar_i(y)";
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return "The gallery's own: floating metallic copper bars with additive sinusoidal interference and "
+               "perspective reflection.";
+    }
 
 private:
     void reset();
@@ -52,7 +60,7 @@ private:
 
 } // namespace
 
-copper_effect::copper_effect() {
+metallic_copper::metallic_copper() {
     // Define 10 distinct harmonic oscillating bars with varied frequencies and phase offsets
     m_bars = {
         {1.2f, 48.0f, 0.0f,  20, neutrino::color{255, 140,  40, 255}}, // Copper orange
@@ -70,7 +78,7 @@ copper_effect::copper_effect() {
     reset();
 }
 
-void copper_effect::init_palette() {
+void metallic_copper::init_palette() {
     m_canvas.set_palette_color(0, neutrino::color(5, 5, 15)); // Deep twilight background
 
     switch (m_palette_theme) {
@@ -156,7 +164,7 @@ void copper_effect::init_palette() {
     }
 }
 
-void copper_effect::reset() {
+void metallic_copper::reset() {
     init_palette();
     m_time = 0.0f;
     m_speed = 1.0f;
@@ -164,7 +172,7 @@ void copper_effect::reset() {
     m_mirror_floor = true;
 }
 
-void copper_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+void metallic_copper::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
     const float dt_sec = static_cast<float>(dt.count());
     m_time += dt_sec * m_speed;
 
@@ -174,7 +182,7 @@ void copper_effect::update(neutrino::sim_duration dt, const neutrino::input_snap
     if (in.held(neutrino::key::left))  m_speed = std::max(0.2f, m_speed - 0.8f * dt_sec);
     if (in.held(neutrino::key::right)) m_speed = std::min(3.0f, m_speed + 0.8f * dt_sec);
 
-    if (in.pressed(neutrino::key::space)) {
+    if (in.pressed(neutrino::key::p)) {
         m_palette_theme = (m_palette_theme + 1) % 3;
         init_palette();
     }
@@ -192,7 +200,7 @@ void copper_effect::update(neutrino::sim_duration dt, const neutrino::input_snap
     }
 }
 
-void copper_effect::render(const neutrino::rect& viewport) {
+void metallic_copper::render(const neutrino::rect& viewport) {
     // Clear canvas
     m_canvas.clear(0);
 
@@ -293,18 +301,8 @@ void copper_effect::render(const neutrino::rect& viewport) {
     m_canvas.present(viewport);
 }
 
-namespace {
-const registration card{{
-    .number = 9,
-    .name = "Rainbow Copper Bars",
-    .original_file = "COPPER5.PAS (1994)",
-    .author = "Bas van Gaalen",
-    .math_formula = "y_i(t) = mid_y + A_i · sin(ω_i t + φ_i); RGB(y) = Σ bar_i(y)",
-    .description = "Floating metallic copper bars with additive sinusoidal interference and perspective reflection.",
-    .controls_hint = "Up/Down: Bar count | Left/Right: Speed | Space: Palette | M: Floor Mirror",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<copper_effect>();
-    }}};
-} // namespace
+std::unique_ptr <effect_base> make_metallic_copper() {
+    return std::make_unique <metallic_copper>();
+}
 
 } // namespace demoscene

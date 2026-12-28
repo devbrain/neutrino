@@ -80,12 +80,12 @@ The [`euler`](https://github.com/devbrain/euler) mathematics library is deeply i
   $$x' = x_c + \frac{x \cdot D}{z + z_0}, \quad y' = y_c + \frac{y \cdot D}{z + z_0}$$
 - **Modern Twist:** Rotated using `euler::quaternion<float>::from_axis_angle()`, avoiding Euler angle gimbal lock, and rasterized with crisp anti-aliased lines (`draw_line_aa`).
 
-### 5. Multi-Frequency Sine Plasma (`PLASMA1.PAS`)
-- **Author:** Bas van Gaalen (1994)
-- **Math Principle:** 2D wave superposition of independent sinusoidal frequency fields:
-  $$C(x, y) = \sin(k_1 x + \phi_1) + \sin(k_2 y + \phi_2) + \sin(k_3(x + y) + \phi_3)$$
-  Coupled with a continuous rotating color palette to produce psychedelic motion with zero pixel redraws.
-- **Modern Twist:** High-precision evaluation combined with real-time palette DAC rotation.
+### 5. Sine Plasma (`PLASMA1.PAS`, `PLASMA.PAS` & `PLASMA2.PAS`)
+- **Author:** Bas van Gaalen (1994–1995); the four-wave plasma is the gallery's own
+- **Math Principle:** Bas's table plasma looks a sine table up by a sine table: a row is a sine table shifted by $S_1[y + i]$, a column is a cosine table shifted by $S_1[j]$, and the cell is their sum:
+  $$c(x, y) = \left(S_1\left[x + S_1[y + i]\right] + S_2\left[y + S_1[j]\right]\right) \bmod 255, \quad S_1[n] = \operatorname{round}\left(128 \sin\tfrac{2\pi n}{255}\right) + 128$$
+  with $i$ falling by 1 a retrace and $j$ rising by 2 (`PLASMA1`) or 1. A table entry is a byte, so the peaks that round to 256 wrap to 0, as in the programs. Each byte written lights four pixels, the VGA unchained with all four planes on, and the CRTC's maximum scan line makes a row of cells 7, 5 or 2 scanlines tall.
+- **Modern Twist:** <kbd>Space</kbd> cycles four plasmas, a source each, the first three at the original's 70 retraces a second: `PLASMA1` over the whole screen in 80×57 cells, `PLASMA` in a 70×31 window, `PLASMA2`'s assembler in a 70×150 window (it shifts the cosine column by $S_2[j]$, not $S_1[j]$, and its sums wrap at 256), and the gallery's own: four sine fields $\sin(k_1 x + \phi_1) + \sin(k_2 y + \phi_2) + \sin(k_3(x + y) + \phi_3) + \sin(k_4 r - \phi_4)$ through a rotating palette (<kbd>P</kbd>, <kbd>←</kbd>/<kbd>→</kbd>, <kbd>R</kbd>). The raster time the programs show in the border is not shown.
 
 ### 6. Spherical Refraction Lens (`LENS.PAS`)
 - **Author:** Bas van Gaalen (1994)
@@ -106,10 +106,11 @@ The [`euler`](https://github.com/devbrain/euler) mathematics library is deeply i
 - **Modern Twist:** Real-time parameterization of wind deflection, cooling rates, ignition bursts, and multiple emitter modes (floor inferno, center pyre, oscillating torches).
 
 ### 9. Rainbow Copper Bars (`COPPER5.PAS`)
-- **Author:** Bas van Gaalen (1994)
-- **Math Principle:** Multi-harmonic oscillating raster bars with additive color blending. Multiple bars oscillate according to independent sinusoidal trajectories:
-  $$y_i(t) = y_{\text{mid}} + A_i \sin(\omega_i t + \phi_i)$$
-- **Modern Twist:** Cylindrical 3D specular highlight profiles, perspective floor mirror reflection with distance damping, and 3 selectable color themes (Metallic Copper, Synthwave Neon, Rainbow Spectrum).
+- **Author:** Bas van Gaalen (1994); the metallic bars are the gallery's own
+- **Math Principle:** A copper in text mode: DAC entry 0, the background and the border, rewritten on each of 350 scanlines. Bar $n$ is a ramp of one channel ($n \bmod 3$: red, green, blue), 64 lines up and 64 down, from a line on one sine, the bars 25 steps apart on it:
+  $$\text{line}\left(s[t + 25n] + i\right)_n = i, \quad \text{line}\left(s[t + 25n] + 64 + i\right)_n = 63 - i, \quad s[t] = 112 + \operatorname{round}\left(105 \sin\tfrac{2\pi t}{255}\right)$$
+  Where bars cross, their channels add up to the colours between: red and green to yellow, red and blue to magenta.
+- **Modern Twist:** <kbd>Space</kbd> cycles two coppers, a source each: `COPPER5` on an emulated VGA text screen at the original's 70 retraces a second, a line's colour showing from the scanline after it as its blue reaches the DAC in the line's horizontal retrace, and the gallery's own metallic bars on independent sines $y_i(t) = y_{\text{mid}} + A_i \sin(\omega_i t + \phi_i)$ with cylindrical highlights, a perspective mirror floor (<kbd>M</kbd>) and three colour themes (<kbd>P</kbd>). The text DOS left on the screen behind `COPPER5` is not known: the screen shows clear, as after `CLS`, the cursor blinking at its top left.
 
 ### 10. DYPP Sinus Scroller (`SCR_DYPP.PAS`)
 - **Author:** Bas van Gaalen (1994)
@@ -171,10 +172,11 @@ The [`euler`](https://github.com/devbrain/euler) mathematics library is deeply i
 - **Modern Twist:** Real-time Runge-Kutta/Euler field line integration emerging from positive charges and terminating on negative charges, animated orbital charge dynamics, and scalar equipotential contour heatmap overlay.
 
 ### 19. Spiral & Twister (`SPIRAL.PAS` & `SCR_SPRL.PAS`)
-- **Author:** Bas van Gaalen (1994–1995)
-- **Math Principle:** 3D Gouraud-shaded twisting column, multi-arm logarithmic polar spiral vortex ($r = |z|, \theta = \arg(z)$ via `euler::complex<float>`), and Amiga-style sine spiral ribbon scroller:
-  $$\theta(y, t) = \omega t + y \cdot k_t + A \sin(k_w y)$$
-- **Modern Twist:** Scanline-by-scanline 3D twister with cylindrical lighting, multi-frequency sine wobbles, polar spiral vortex, and authentic Amiga 4-face copper color palette.
+- **Author:** Bas van Gaalen (1994–1995); the twister, polar spiral and ribbon are the gallery's own
+- **Math Principle:** A scroll text turned on its side and strung along a sine: each column $x$ holds a row of the 8x8 ROM font, the rows moving a column left a retrace, and the row's 8 bits are drawn as 8 pixels from $x$ on, on the sine's scanline, so where the sine is flat the next columns cover most of them:
+  $$\text{pixel}\left(x + k,\ s[x]\right) = \text{row}[x] \text{ bit } (7 - k) \ ?\ \text{colour} : 0$$
+  `SPIRAL` keeps the sine still, $s[x] = 168 + \operatorname{round}\left(22 \sin\tfrac{5\pi x}{320}\right)$ over 2.5 periods; `SCR_SPRL` ("an oldy a-la Amiga") moves it a step a retrace, $s = 50 + \operatorname{round}\left(20 \sin\tfrac{4\pi (x + j)}{255}\right)$, clearing the last retrace's pixels first. Both colour a column light cyan where the sine's cosine is positive and cyan elsewhere.
+- **Modern Twist:** <kbd>Space</kbd> cycles three spirals, a source each: `SPIRAL` and `SCR_SPRL` in mode 13h at the original's 70 retraces a second, quirks kept (`SPIRAL` never shows its text's last character; `SCR_SPRL` starts with its text's length byte, `;`), and the gallery's own (<kbd>M</kbd>: mode) — a Gouraud-shaded twisting column $\theta(y, t) = \omega t + y \cdot k_t + A \sin(k_w y)$, a logarithmic polar spiral vortex ($r = |z|, \theta = \arg(z)$ via `euler::complex<float>`) and a sine ribbon.
 
 ### 20. Radar Scope Sweep (`SWEEP.PAS`)
 - **Author:** Bas van Gaalen (1994)
@@ -196,10 +198,11 @@ The [`euler`](https://github.com/devbrain/euler) mathematics library is deeply i
 - **Modern Twist:** Procedural mosaic pool tiles with dynamic caustic refraction, interactive rain droplets, viscosity damping controls, and multiple fluid themes (Azure Pool, Emerald Lagoon, Molten Lava).
 
 ### 23. 2D Scalar Potential Field Metaballs (`metaballs.cpp` / `blobs.cpp`)
-- **Author:** Classic demoscene effect (Johan Gardhage & Jeroen Bouwens)
-- **Math Principle:** Inverse-square scalar potential field summation:
-  $$V(x, y) = \sum_{i=1}^N \frac{R_i^2}{(x - x_i)^2 + (y - y_i)^2 + \epsilon}$$
-- **Modern Twist:** Continuous iridescent chrome gradients, solid threshold blobs with specular cores, equipotential contour rings, and multi-frequency harmonic orbital trajectories.
+- **Author:** Johan Gardhage (retro-demoeffects); the iridescent field is the gallery's own
+- **Math Principle:** `metaballs.cpp` sums, at every pixel, each ball's radius over its distance, and lights the pixel white where the sum reaches the threshold:
+  $$\sum_{i=1}^{5} \frac{50\, r_i}{\left\| p - p_i \right\|} \ge 50$$
+  `blobs.cpp` adds a radial blob, $255\,(0.7 - f^2)^{3.3}$ with $f = d^2 / R^2$, to the screen for each of 160 blobs, clamped at 255, so the overlaps glow; each blob steps $-2$ to $2$ a frame at random, and one that reaches an edge starts again from the middle.
+- **Modern Twist:** <kbd>Space</kbd> cycles three fields, a source each: `metaballs.cpp` and `blobs.cpp` on the RETRO library's 320×240 screen at 4:3, a frame a retrace of a 60 Hz display, with glibc's `rand()`, the originals' generator on Linux, from seed 1 (the library seeds it with the time, so the originals start differently each run; the ports start the same), and the gallery's own inverse-square field $V(x, y) = \sum_i R_i^2 / \left((x - x_i)^2 + (y - y_i)^2 + \epsilon\right)$ in three styles (<kbd>M</kbd>): iridescent chrome, solid blobs with a specular rim, and contour rings.
 
 ### 24. Realtime Phong Bump Mapping (`bump.cpp` / `bump2d`)
 - **Author:** Classic demoscene effect (Gardhage / Turpeau)

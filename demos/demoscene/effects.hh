@@ -30,14 +30,14 @@ struct effect_info {
 };
 
 /// @brief Puts an effect among the gallery's. An effect's file
-///        (effects/plasma_effect.cc) ends with one, in its anonymous namespace:
+///        (effects/lens_effect.cc) ends with one, in its anonymous namespace:
 ///
 /// @code
 /// const demoscene::registration card{{
-///     .number = 5,
-///     .name = "Multi-Wave Sine Plasma",
+///     .number = 7,
+///     .name = "Spherical Refraction Lens",
 ///     ...
-///     .make_effect = []() -> std::unique_ptr<demoscene::effect_base> { return std::make_unique<plasma_effect>(); }}};
+///     .make_effect = []() -> std::unique_ptr<demoscene::effect_base> { return std::make_unique<lens_effect>(); }}};
 /// @endcode
 ///
 /// The launcher shows the cards in the order of their numbers (all()); two effects with one

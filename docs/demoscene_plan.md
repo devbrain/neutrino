@@ -135,6 +135,34 @@ its own (§3), and its existing look keeps its own credit:
 
 The burning cube needs the 3D mesh helper (I1, §7); the rest need nothing new.
 
+**Status.** #5, #9, #19 and #23 are done; #8 is next. Each card is a directory of
+sources cycled by Space, the ports first and the card's old effect last as "the gallery's own"
+(its Space key moved: #9 palette on P, #19 mode on M, #23 style on M). Each port matches a
+re-implementation of its original, pixel for pixel, at one retrace or frame count, in the tests.
+- **#5** (`effects/plasma/`): PLASMA1 (= BIGSCREE), PLASMA and PLASMA2 are three variants, a
+  source each: they differ in window, cell height (7, 5 and 2 scanlines) and palette, and
+  PLASMA2's assembler shifts the cosine column by S2[j], not S1[j], and wraps at 256. A 320x400
+  canvas shows the cells at scanline precision.
+- **#9** (`effects/copper/`): COPPER5 on the emulated text screen, DAC entry 0 per scanline.
+  COPPER6 is the same loop on 300 scanlines with a smaller sine and no grey lines, so it is no
+  variant.
+- **#19** (`effects/spiral_twister/`): SPIRAL and SCR_SPRL in mode 13h, quirks kept (SPIRAL
+  skips its text's last character; SCR_SPRL starts with the length byte).
+- **#23** (`effects/metaballs/`): blobs.cpp, and metaballs.cpp as well: the card's field was not
+  its port. Both run on `retro_program` (the RETRO library's 320x240 screen at 4:3, cleared
+  each frame, 60 frames a second) with `retro_random` (glibc's `rand()`, from seed 1: the
+  library seeds it with the time, so the originals start differently each run). Seed 1 stays
+  (decided 2026-12-28): runs repeat and the tests check them pixel for pixel.
+- **#5** is renamed "Sine Plasma" (decided 2026-12-28): the old name fitted only its last variant.
+- **#8, decided 2026-12-28:** both burning cubes, as variants. Bas's 3D_FCUBE first: a filled,
+  depth-sorted, shaded cube on a path, burning through an upward fade filter, its `u_3d`
+  routines (rotation, projection, polygon fill, sort) rebuilt from his self-contained 3D
+  programs. Gardhage's `firecube` second: a blurred wireframe cube from his RETRO renderer, which
+  needs I1, designed with it. The plan's "firecube (= 3D_FCUBE)" was wrong: they are two
+  programs.
+- **Shared:** `retrace_clock.hh` (the retrace accumulator, out of `retrace_scroller`, with a
+  rate), `retro_program`, `retro_random`.
+
 ## 6. Milestones 2–5: new cards, top tier
 
 Each fills a gap: nothing in the gallery shows it.

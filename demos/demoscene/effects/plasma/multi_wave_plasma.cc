@@ -1,30 +1,39 @@
-#include "effect_base.hh"
-#include "../screen.hh"
-#include "../effects.hh"
+#include "plasmas.hh"
+#include "../../screen.hh"
 
 #include <euler/angles/radian.hh>
-#include <cmath>
-#include <numbers>
 #include <algorithm>
+#include <cmath>
+#include <memory>
+#include <numbers>
+#include <string_view>
 
 namespace demoscene {
 
 namespace {
 
 /**
- * @brief Reconstruction of Bas van Gaalen's multi-wave Plasma (PLASMA1.PAS).
+ * @brief The gallery's own plasma, not a port: four sine fields summed and shown through a
+ *        rotating palette.
  *
  * Demonstrates:
  * - 2D wave superposition combining Cartesian and circular trigonometric fields.
  * - Genuine 1990s hardware palette cycling: rotating palette entries 1..255 in the DAC registers.
  * - euler::radian phase animation.
  */
-class plasma_effect final : public effect_base {
+class multi_wave_plasma final : public effect_base {
 public:
-    plasma_effect();
+    multi_wave_plasma();
 
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return "C(x, y) = sin(k₁x + φ₁) + sin(k₂y + φ₂) + sin(k₃·dist(x,y) + φ₃); Palette Cycle";
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return "The gallery's own plasma: an interference pattern of harmonic sine waves combined with "
+               "continuous palette DAC rotation.";
+    }
 
 private:
     void reset();
@@ -42,11 +51,11 @@ private:
 
 } // namespace
 
-plasma_effect::plasma_effect() {
+multi_wave_plasma::multi_wave_plasma() {
     reset();
 }
 
-void plasma_effect::rebuild_palette() {
+void multi_wave_plasma::rebuild_palette() {
     // Reconstruct the classic psychedelic 4-phase demoscene cycle palette:
     // Red -> Gold -> Cyan/Aquamarine -> Electric Violet -> Red
     m_canvas.set_palette_color(0, neutrino::color(0, 0, 0));
@@ -65,12 +74,12 @@ void plasma_effect::rebuild_palette() {
     }
 }
 
-void plasma_effect::reset() {
+void multi_wave_plasma::reset() {
     rebuild_palette();
     m_canvas.clear(0);
 }
 
-void plasma_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+void multi_wave_plasma::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
     const float dt_sec = static_cast<float>(dt.count());
 
     // Interactive controls
@@ -96,7 +105,7 @@ void plasma_effect::update(neutrino::sim_duration dt, const neutrino::input_snap
     }
 }
 
-void plasma_effect::render(const neutrino::rect& viewport) {
+void multi_wave_plasma::render(const neutrino::rect& viewport) {
     // 2D Trigonometric Superposition Field
     constexpr float center_x = 160.0f;
     constexpr float center_y = 100.0f;
@@ -136,18 +145,8 @@ void plasma_effect::render(const neutrino::rect& viewport) {
     m_canvas.present(viewport);
 }
 
-namespace {
-const registration card{{
-    .number = 5,
-    .name = "Multi-Wave Sine Plasma",
-    .original_file = "PLASMA1.PAS (1994)",
-    .author = "Bas van Gaalen",
-    .math_formula = "C(x, y) = sin(k₁x + φ₁) + sin(k₂y + φ₂) + sin(k₃·dist(x,y) + φ₃); Palette Cycle",
-    .description = "Interference pattern of harmonic sine waves combined with continuous palette DAC rotation.",
-    .controls_hint = "P: Toggle Palette Cycling | Arrows: Cycle Speed | R: Reset",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<plasma_effect>();
-    }}};
-} // namespace
+std::unique_ptr <effect_base> make_multi_wave_plasma() {
+    return std::make_unique <multi_wave_plasma>();
+}
 
 } // namespace demoscene

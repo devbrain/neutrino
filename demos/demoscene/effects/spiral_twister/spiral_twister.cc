@@ -1,20 +1,21 @@
-#include "effect_base.hh"
-#include "../screen.hh"
-#include "../effects.hh"
+#include "spirals.hh"
+#include "../../screen.hh"
 
-#include <vector>
 #include <euler/angles/radian.hh>
 #include <euler/complex/complex.hh>
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <numbers>
+#include <string_view>
+#include <vector>
 
 namespace demoscene {
 
 namespace {
 
 /**
- * @brief Reconstruction and expansion of Bas van Gaalen's Spiral effects (SPIRAL.PAS / SCR_SPRL.PAS).
+ * @brief The gallery's own twister, spiral and ribbon, not ports of SPIRAL or SCR_SPRL.
  *
  * Demonstrates:
  * - 3D Gouraud-shaded twisting column (classic demoscene twister) with harmonic wobbles.
@@ -22,12 +23,18 @@ namespace {
  * - Amiga-style sine ribbon with a cylindrical shading profile.
  * - Switchable palette themes and real-time shading.
  */
-class spiral_twister_effect final : public effect_base {
+class spiral_twister final : public effect_base {
 public:
-    spiral_twister_effect();
+    spiral_twister();
 
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return "θ(y,t) = ω·t + y·k_t + A·sin(k_w·y); r = |z|, θ = arg(z)";
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return "The gallery's own: a 3D twisting column, a logarithmic polar spiral vortex and a sine ribbon.";
+    }
 
 private:
     void reset();
@@ -48,11 +55,11 @@ private:
 
 } // namespace
 
-spiral_twister_effect::spiral_twister_effect() {
+spiral_twister::spiral_twister() {
     reset();
 }
 
-void spiral_twister_effect::init_palette() {
+void spiral_twister::init_palette() {
     m_canvas.set_palette_color(0, neutrino::color(4, 6, 12)); // Deep midnight backdrop
 
     switch (m_palette_theme) {
@@ -137,7 +144,7 @@ void spiral_twister_effect::init_palette() {
     }
 }
 
-void spiral_twister_effect::reset() {
+void spiral_twister::reset() {
     init_palette();
     m_canvas.clear(0);
     m_time = 0.0f;
@@ -147,12 +154,12 @@ void spiral_twister_effect::reset() {
     m_palette_theme = 0;
 }
 
-void spiral_twister_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+void spiral_twister::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
     const float dt_sec = static_cast<float>(dt.count());
     m_time += dt_sec;
 
     // Cycle Display Mode
-    if (in.pressed(neutrino::key::space)) {
+    if (in.pressed(neutrino::key::m)) {
         m_mode = (m_mode + 1) % 3;
         m_canvas.clear(0);
     }
@@ -182,7 +189,7 @@ void spiral_twister_effect::update(neutrino::sim_duration dt, const neutrino::in
     }
 }
 
-void spiral_twister_effect::render_twister_column() {
+void spiral_twister::render_twister_column() {
     m_canvas.clear(0);
 
     constexpr float pi = std::numbers::pi_v<float>;
@@ -248,7 +255,7 @@ void spiral_twister_effect::render_twister_column() {
     }
 }
 
-void spiral_twister_effect::render_polar_spiral() {
+void spiral_twister::render_polar_spiral() {
     constexpr float pi = std::numbers::pi_v<float>;
 
     WITH_PIXELS(m_canvas, px) {
@@ -274,7 +281,7 @@ void spiral_twister_effect::render_polar_spiral() {
     }
 }
 
-void spiral_twister_effect::render_sine_ribbon() {
+void spiral_twister::render_sine_ribbon() {
     m_canvas.clear(0);
 
     // Amiga Sine Ribbon Scroller (SPIRAL.PAS / SCR_SPRL.PAS)
@@ -313,7 +320,7 @@ void spiral_twister_effect::render_sine_ribbon() {
     }
 }
 
-void spiral_twister_effect::render(const neutrino::rect& viewport) {
+void spiral_twister::render(const neutrino::rect& viewport) {
     switch (m_mode) {
     case 0:
         render_twister_column();
@@ -331,19 +338,8 @@ void spiral_twister_effect::render(const neutrino::rect& viewport) {
     m_canvas.present(viewport);
 }
 
-namespace {
-const registration card{{
-    .number = 19,
-    .name = "Spiral & Twister",
-    .original_file = "SPIRAL.PAS & SCR_SPRL.PAS (1994-1995)",
-    .author = "Bas van Gaalen",
-    .math_formula = "θ(y,t) = ω·t + y·k_t + A·sin(k_w·y); r = |z|, θ = arg(z)",
-    .description = "Classic demoscene 3D twisting column, logarithmic polar spiral vortex, and Amiga sine ribbon.",
-    .controls_hint = "Space: Mode (3D Twister, Polar Spiral, Sine Ribbon) | C: Palette | Up/Down: Twist | Left/Right: "
-                     "Speed | R: Reset",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<spiral_twister_effect>();
-    }}};
-} // namespace
+std::unique_ptr <effect_base> make_spiral_twister() {
+    return std::make_unique <spiral_twister>();
+}
 
 } // namespace demoscene
