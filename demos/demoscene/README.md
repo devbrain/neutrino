@@ -44,6 +44,8 @@ The [`euler`](https://github.com/devbrain/euler) mathematics library is deeply i
 
 - **`vga_canvas` (Faithful Software Framebuffer):**
   A modern, high-performance C++ implementation of the Mode 13h display model. It maintains a $320 \times 200$ 8-bit index buffer alongside a 256-color DAC palette. It supports genuine palette cycling and color arithmetic (`add`, `blend`, `dim`), then uploads the buffer to a streaming texture for single-draw-call presentation with crisp pixel scaling.
+- **`text_mode_canvas` (Emulated VGA Text Screen):**
+  The text modes behind the 1994 scrollers: 80x25 or 80x50 character cells scanned out to $640 \times 400$ pixels, with video memory, a redefinable character generator built from the BIOS fonts, and the registers the scrollers programmed — start address, pel panning, line compare, the attribute palette and a DAC a horizontal-retrace hook can rewrite between scanlines.
 - **Modern Vector Primitives:**
   For 3D wireframe scenes, stars, and UI gizmos, the gallery uses Neutrino's sub-pixel anti-aliased primitives (`draw_line_aa`, `draw_circle_fill`), elevating vintage demoscene visuals to silky smooth modern displays.
 - **Deterministic Fixed-Timestep Loop:**
@@ -358,13 +360,21 @@ The [`euler`](https://github.com/devbrain/euler) mathematics library is deeply i
   - TV CRT Barrel Warp: $x(1 + 0.32 y^2), y(1 + 0.42 x^2)$
 - **Modern Twist:** Procedural stone brick, checkerboard, and cyber circuit textures, distance fog attenuation, and flight panning controls.
 
+### 48. Text-Mode Scrollers (`SCR_TXT2.PAS`, `SCR_HUGE.PAS`, `SCR_SMTH.PAS`, `SCR_TXT1.PAS` & `SCROLL.PAS`)
+- **Author:** Bas van Gaalen (`SCR_SMTH.PAS` with Sven van Heel)
+- **Math Principle:** Scrolling in character cells, with the VGA's registers doing what text mode cannot:
+  - Redefined-glyph sine (`SCR_TXT1`): characters 128–135 become dashes on glyph rows 0–7, so a font pixel lands on its exact scanline: $s(x) = 250 + 75 \sin\left(\frac{4\pi (x + t)}{255}\right)$, cell row $\lfloor s / 8 \rfloor + y$, character $128 + (s \bmod 8)$
+  - Hardware smooth scroll (`SCR_SMTH`): pel panning $p = 3t \bmod 8$ moves the band pixel by pixel, a line-compare split at scanline 256 keeps the caption still, and the CRTC shows 79 columns to hide the incoming one
+  - Raster bars (`TXTSCR2`): DAC entry 59 rewritten every scanline, $\text{DAC}_{59}(y) = (k \mathbin{\&} 35,\ 0,\ k \mathbin{\&} 10)$, $k = 200 - y$
+- **Modern Twist:** An emulated VGA text screen (`text_mode_canvas`: video memory, character generator, start address, pel panning, line compare, per-scanline DAC) shows five scrollers on <kbd>Space</kbd> — the TheDraw multicolour font (<kbd>C</kbd>: raster bars), giant ROM-font blocks coarse or smooth (<kbd>S</kbd>), the redefined-glyph sine and the C64-style “Oldy” font — each at the original's 70 retraces a second.
+
 ---
 
 ## 4. Controls & Interactive HUD
 
 | Key | Action |
 | :--- | :--- |
-| <kbd>Tab</kbd> / <kbd>PageDown</kbd> | Cycle next demoscene effect (1 to 47) |
+| <kbd>Tab</kbd> / <kbd>PageDown</kbd> | Cycle next demoscene effect (1 to 48) |
 | <kbd>Backspace</kbd> / <kbd>PageUp</kbd> | Cycle previous demoscene effect |
 | <kbd>1</kbd> – <kbd>9</kbd>, <kbd>0</kbd>, <kbd>-</kbd>, <kbd>=</kbd>, <kbd>[</kbd>, <kbd>]</kbd>, <kbd>\</kbd>, <kbd>;</kbd>, <kbd>'</kbd>, <kbd>,</kbd>, <kbd>.</kbd>, <kbd>/</kbd> | Direct jump to effect 1 through 20 |
 | <kbd>F1</kbd> | Toggle educational HUD (shows math formulas, 1994 notes, live FPS) |

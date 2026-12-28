@@ -10,6 +10,8 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         launcher.hh
         launcher.cc
         screen.hh
+        text_mode_canvas.hh
+        text_mode_canvas.cc
         effects.hh
         effects.cc
         gallery_scene.hh
@@ -62,6 +64,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/dot_tunnel_effect.cc
         effects/mesh_distort_effect.cc
         effects/uv_deformations_effect.cc
+        effects/text_mode_scrollers_effect.cc
     )
 
     target_include_directories(neutrino_demoscene_launcher PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

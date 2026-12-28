@@ -17,8 +17,10 @@
 #include <effects.hh>
 #include <gallery_scene.hh>
 #include <launcher.hh>
+#include <text_mode_canvas.hh>
 #include <neutrino/application.hh>
 #include <neutrino/input/input_snapshot.hh>
+#include <neutrino/video/image/palette.hh>
 #include <neutrino/video/text/font.hh>
 #include <sdlpp/events/events.hh>
 
@@ -148,13 +150,13 @@ namespace {
 }
 
 TEST_SUITE("demoscene::launcher") {
-    TEST_CASE("every effect's card is registered, numbered 1 to 47 in order") {
+    TEST_CASE("every effect's card is registered, numbered 1 to 48 in order") {
         std::vector <int> numbers;
         for (const demoscene::effect_info* e : demoscene::all()) {
             numbers.push_back(e->number);
         }
         std::vector <int> expected;
-        for (int n = 1; n <= 47; ++n) {
+        for (int n = 1; n <= 48; ++n) {
             expected.push_back(n);
         }
         CHECK(numbers == expected);
@@ -217,7 +219,7 @@ TEST_SUITE("demoscene::launcher") {
         run.frames(5);
         REQUIRE(run.shown() == 1);
         run.press(SDL_SCANCODE_BACKSPACE);
-        CHECK(run.shown() == 47);
+        CHECK(run.shown() == 48);
         run.press(SDL_SCANCODE_TAB);
         CHECK(run.shown() == 1);
         run.press(SDL_SCANCODE_TAB);
@@ -320,6 +322,201 @@ TEST_SUITE("demoscene::launcher") {
             run.press(SDL_SCANCODE_ESCAPE);     // the cards were on top: the stack is empty
             run.frames(2);
             CHECK_FALSE(run.running());
+        }
+    }
+}
+
+namespace {
+    using demoscene::text_cell;
+    using demoscene::text_mode;
+    using demoscene::text_mode_canvas;
+
+    /// The colour of DAC entry @p i as the BIOS loads it: one of the EGA's 64.
+    [[nodiscard]] neutrino::color ega(int i) {
+        const auto channel = [i](int high, int low) {
+            return static_cast <std::uint8_t>(((i >> high) & 1) * 42 + ((i >> low) & 1) * 21);
+        };
+        return neutrino::from_vga6(channel(2, 5), channel(1, 4), channel(0, 3));
+    }
+
+    /// Whether the pixel at (@p x, @p y) of @p screen, as last scanned out, is @p c.
+    [[nodiscard]] bool shows(const text_mode_canvas& screen, int x, int y, const neutrino::color& c) {
+        const neutrino::color p = screen.get_pixel(x, y);
+        return p.r == c.r && p.g == c.g && p.b == c.b;
+    }
+
+    constexpr std::uint8_t full_block = 0xDB;
+}
+
+TEST_SUITE("demoscene::text_mode_canvas") {
+    TEST_CASE("a cell shows its glyph from the ROM font, in its attribute's colours") {
+        launcher_run run({});                   // the fonts need the application
+        for (const text_mode mode : {text_mode::vga_80x25, text_mode::vga_80x50}) {
+            CAPTURE(static_cast <int>(mode));
+            text_mode_canvas screen = text_mode_canvas::create(mode);
+            const int height = screen.glyph_height();
+            CHECK(screen.rows() * height == text_mode_canvas::scanlines);
+            const std::vector <std::uint8_t> rom = demoscene::rom_font(mode);
+            REQUIRE(rom.size() == static_cast <std::size_t>(256 * height));
+            const std::span <const std::uint8_t> a = screen.glyph('A');
+            CHECK(std::equal(a.begin(), a.end(), rom.begin() + 'A' * height));
+            CHECK(std::any_of(a.begin(), a.end(), [](std::uint8_t row) { return row != 0; }));
+            // Yellow on blue: attribute colours 14 and 1, DAC entries 62 and 1.
+            screen.write(2, 1, "A", 0x1E);
+            screen.scan_out();
+            int lit = 0;
+            for (int y = 0; y < height; ++y) {
+                for (int x = 0; x < 8; ++x) {
+                    const bool on = (a[static_cast <std::size_t>(y)] << x) & 0x80;
+                    CHECK(shows(screen, 16 + x, height + y, on ? ega(62) : ega(1)));
+                    lit += on ? 1 : 0;
+                }
+            }
+            CHECK(lit > 0);
+            CHECK(shows(screen, 0, 0, ega(0)));    // a grey space: black
+        }
+    }
+
+    TEST_CASE("UTF-8 becomes CP437, '?' for what it lacks") {
+        CHECK(demoscene::to_cp437("A \u2588\u2580\u2584\u00e9\u263a") == std::string("A \xDB\xDF\xDC\x82\x01"));
+        CHECK(demoscene::to_cp437("\u20ac") == "?");
+    }
+
+    TEST_CASE("the start address picks the memory row the screen starts at") {
+        launcher_run run({});
+        text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x25);
+        screen.cell(0, 3) = text_cell{full_block, 0x0F};
+        screen.set_start_address(3 * text_mode_canvas::columns);
+        screen.scan_out();
+        CHECK(shows(screen, 0, 0, ega(63)));
+        CHECK(shows(screen, 0, 3 * 16, ega(0)));
+    }
+
+    TEST_CASE("pel panning moves the screen left, the pixels coming in from the next cell of memory") {
+        launcher_run run({});
+        text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x25);
+        screen.cell(1, 0) = text_cell{full_block, 0x0F};
+        screen.cell(0, 1) = text_cell{full_block, 0x0F};    // the cell after row 0's last
+        screen.set_pel_panning(3);
+        screen.scan_out();
+        CHECK(shows(screen, 4, 0, ega(0)));
+        CHECK(shows(screen, 5, 0, ega(63)));
+        CHECK(shows(screen, 12, 0, ega(63)));
+        CHECK(shows(screen, 13, 0, ega(0)));
+        CHECK(shows(screen, 636, 0, ega(0)));
+        CHECK(shows(screen, 637, 0, ega(63)));
+        CHECK(shows(screen, 639, 0, ega(63)));
+    }
+
+    TEST_CASE("from the line compare scanline on, the screen shows memory from address 0, not panned") {
+        launcher_run run({});
+        text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x25);
+        screen.cell(0, 0) = text_cell{full_block, 0x0F};    // shown below the split
+        screen.cell(1, 5) = text_cell{full_block, 0x0E};    // the top's first row
+        screen.set_start_address(5 * text_mode_canvas::columns);
+        screen.set_line_compare(200);
+        screen.set_pel_panning(2);
+        screen.scan_out();
+        CHECK(shows(screen, 6, 0, ega(62)));      // panned by 2
+        CHECK(shows(screen, 5, 0, ega(0)));
+        CHECK(shows(screen, 0, 199, ega(0)));
+        CHECK(shows(screen, 0, 200, ega(63)));    // address 0, from its glyph's first row
+        CHECK(shows(screen, 7, 215, ega(63)));
+        CHECK(shows(screen, 8, 200, ega(0)));     // not panned
+        CHECK(shows(screen, 0, 216, ega(0)));
+    }
+
+    TEST_CASE("past the columns shown is border, the colour of DAC entry 0") {
+        launcher_run run({});
+        text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x50);
+        screen.clear(text_cell{full_block, 0x0F});
+        screen.set_columns_shown(79);
+        screen.set_dac_color(0, neutrino::color(200, 0, 0));
+        screen.scan_out();
+        CHECK(shows(screen, 631, 0, ega(63)));
+        CHECK(shows(screen, 632, 0, neutrino::color(200, 0, 0)));
+        CHECK(shows(screen, 639, 399, neutrino::color(200, 0, 0)));
+    }
+
+    TEST_CASE("what the horizontal retrace hook sets shows from its scanline on") {
+        launcher_run run({});
+        text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x50);
+        screen.clear(text_cell{full_block, 0x0B});          // light cyan: DAC entry 59
+        const neutrino::color red(255, 0, 0);
+        std::vector <int> called;
+        screen.on_horizontal_retrace([&](text_mode_canvas& s, int scanline) {
+            called.push_back(scanline);
+            s.set_dac_color(59, scanline < 100 ? ega(59) : red);
+        });
+        screen.scan_out();
+        CHECK(called.size() == 400);
+        CHECK(called.front() == 0);
+        CHECK(called.back() == 399);
+        CHECK(shows(screen, 0, 99, ega(59)));
+        CHECK(shows(screen, 0, 100, red));
+        screen.on_horizontal_retrace({});
+        screen.set_dac_color(59, ega(59));
+        screen.scan_out();
+        CHECK(shows(screen, 0, 100, ega(59)));
+    }
+
+    TEST_CASE("a redefined character shows its new rows; the rest of its glyph is blank") {
+        launcher_run run({});
+        text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x50);
+        const std::array <std::uint8_t, 2> rows = {0x00, 0x07};
+        screen.set_glyph(128, rows);
+        screen.cell(0, 0) = text_cell{128, 0x0F};
+        screen.scan_out();
+        CHECK(shows(screen, 4, 1, ega(0)));
+        CHECK(shows(screen, 5, 1, ega(63)));
+        CHECK(shows(screen, 7, 1, ega(63)));
+        CHECK(shows(screen, 7, 0, ega(0)));
+        CHECK(shows(screen, 7, 2, ega(0)));
+        const std::array <std::uint8_t, 9> too_many{};
+        CHECK_THROWS_AS(screen.set_glyph(129, too_many), std::out_of_range);
+    }
+
+    TEST_CASE("a register, cell or pixel out of range throws") {
+        launcher_run run({});
+        text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x25);
+        CHECK_THROWS_AS(screen.set_pel_panning(8), std::out_of_range);
+        CHECK_THROWS_AS(screen.set_pel_panning(-1), std::out_of_range);
+        CHECK_THROWS_AS(screen.set_columns_shown(81), std::out_of_range);
+        CHECK_THROWS_AS(screen.set_start_address(text_mode_canvas::memory_size), std::out_of_range);
+        CHECK_THROWS_AS(screen.set_line_compare(-1), std::out_of_range);
+        CHECK_THROWS_AS(screen.set_attribute_palette(16, 0), std::out_of_range);
+        CHECK_THROWS_AS(screen.set_dac_color(256, neutrino::color(0, 0, 0)), std::out_of_range);
+        CHECK_THROWS_AS((void) screen.cell(80, 0), std::out_of_range);
+        // 16384 cells: row 204 ends at column 63.
+        CHECK_NOTHROW((void) screen.cell(63, 204));
+        CHECK_THROWS_AS((void) screen.cell(64, 204), std::out_of_range);
+        CHECK_THROWS_AS((void) screen.cell(0, 205), std::out_of_range);
+        CHECK_THROWS_AS((void) screen.get_pixel(640, 0), std::out_of_range);
+        CHECK_NOTHROW(screen.set_line_compare(1023));
+    }
+}
+
+TEST_SUITE("demoscene::text-mode scrollers") {
+    TEST_CASE("Space shows each scroller in turn; C, S and R work in theirs") {
+        launcher_run run({"48"});
+        run.frames(10);
+        REQUIRE(run.shown() == 48);
+        run.press(SDL_SCANCODE_C);              // TheDraw: raster bars on, then off
+        run.frames(5);
+        run.press(SDL_SCANCODE_C);
+        for (int i = 0; i < 4; ++i) {
+            run.press(SDL_SCANCODE_SPACE);
+            run.frames(10);
+            if (i == 0) {                       // giant blocks: huge, then smooth again
+                run.press(SDL_SCANCODE_S);
+                run.frames(40);
+                run.press(SDL_SCANCODE_S);
+                run.frames(10);
+            }
+            run.press(SDL_SCANCODE_R);
+            run.frames(5);
+            CHECK(run.running());
+            CHECK(run.shown() == 48);
         }
     }
 }
