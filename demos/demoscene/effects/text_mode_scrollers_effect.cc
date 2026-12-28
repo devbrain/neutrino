@@ -21,7 +21,7 @@ namespace {
  *
  * Space cycles four scrollers, each run at the original's 70 vertical retraces a second:
  * - SCR_TXT2: a TheDraw multicolour proportional font (CHARS.INC) scrolled a cell a retrace
- *   in 80x50; C toggles TXTSCR2's raster bars, DAC entry 59 rewritten every scanline.
+ *   in 80x50; C toggles TXTSCR2's raster bars, DAC entry 59 rewritten on the first 200 scanlines.
  * - SCR_HUGE / SCR_SMTH (S switches): the 8x16 ROM font blown up to 4x3 cells a pixel in
  *   80x50, or to a cell a pixel in 80x25, there scrolled pixel by pixel with pel panning
  *   under a line-compare split that keeps the caption still.
@@ -52,7 +52,7 @@ private:
     void retrace_glyph_sine();
     void retrace_oldy();
     void set_raster(bool on);
-    // Moves @p cells of memory row @p row @p cells to the left; the last ones keep theirs.
+    // Moves memory row @p row @p cells to the left; its last @p cells cells keep theirs.
     void shift_left(int row, int cells);
     // The next character of @p text, from m_text on.
     [[nodiscard]] unsigned char next_char(std::string_view text);
@@ -278,7 +278,7 @@ constexpr std::string_view oldy_lower =
         " ▄▄▄█▀ ██▄▄▄ ▀█▄█▀ ▄██▄ ██▄▄▄ ▄▄▄█▀    ██ ▄▄▄█▀ ▀"
         "█▄█▀    ██ ▀█▄█▀ ▄▄▄█▀ ██ ▄█▀            ▄▄  ▄▄  ";
 
-// Where each of ASCII 32 ('  ') to 90 ('Z') starts in SCROLL's font lines, counted from 1 (0:
+// Where each of ASCII 32 (' ') to 90 ('Z') starts in SCROLL's font lines, counted from 1 (0:
 // the font has no such character), and its width.
 constexpr std::array <int, 59> oldy_start = {
     1, 238, 231, 0, 0, 0, 0, 227, 0, 0, 0, 0, 223, 0, 220, 0, 161, 167, 172, 178,
@@ -376,14 +376,13 @@ void text_mode_scrollers_effect::set_raster(bool on) {
     }
     text_mode_canvas& screen = *m_screen;
     if (on) {
-        // TXTSCR2: for the first 200 scanlines, DAC entry 59 -- what light cyan, attribute
-        // colour 11, shows -- gets red k & 35 and blue k & 10, k counting down from 200.
+        // TXTSCR2: DAC entry 59 -- what light cyan, attribute colour 11, shows -- gets red k & 35
+        // and blue k & 10. Its loop writes each k's blue in the horizontal retrace after a
+        // scanline, so scanlines 1 to 200 show k = 200 down to 1, and the others keep k = 1.
         screen.on_horizontal_retrace([](text_mode_canvas& s, int scanline) {
-            if (scanline < 200) {
-                const int k = 200 - scanline;
-                s.set_dac_color(59, neutrino::from_vga6(static_cast <std::uint8_t>(k & 35), 0,
-                                                        static_cast <std::uint8_t>(k & 10)));
-            }
+            const int k = scanline >= 1 && scanline <= 200 ? 201 - scanline : 1;
+            s.set_dac_color(59, neutrino::from_vga6(static_cast <std::uint8_t>(k & 35), 0,
+                                                    static_cast <std::uint8_t>(k & 10)));
         });
     } else {
         screen.on_horizontal_retrace({});
@@ -563,13 +562,14 @@ void text_mode_scrollers_effect::retrace_oldy() {
 std::string_view text_mode_scrollers_effect::math_formula() const noexcept {
     switch (m_scroller) {
         case scroller::thedraw:
-            return m_raster ? "cell(79, 1+r) = font[r][start(c) + i]; DAC59(y) = (k & 35, 0, k & 10), k = 200 - y"
+            return m_raster ? "cell(79, 1+r) = font[r][start(c) + i]; DAC59(y) = (k & 35, 0, k & 10), "
+                              "k = 201 - y on scanlines 1-200, else 1"
                             : "cell(79, 1+r) = font[r][start(c) + i]: a cell a retrace, width(c) retraces a character";
         case scroller::giant_blocks:
             return m_smooth ? "pel = 3t mod 8; start address = 9·80; line compare = 256; 79 columns shown"
                             : "cell(79, 3y+j) = rom16[c][y] bit (7 - i/4) ? 219 : 32";
         case scroller::glyph_sine:
-            return "s(x) = 250 + 75·sin(4π(x + t)/255); cell(x, y + s/8) = 128 + s mod 8";
+            return "s(x) = 250 + 75·sin(4π(x - t)/255); cell(x, y + s/8) = 128 + s mod 8";
         case scroller::oldy:
             return "cells(78..79, r) = line[r][start(c) + i]; shift 2 cells a retrace";
     }
@@ -579,8 +579,8 @@ std::string_view text_mode_scrollers_effect::math_formula() const noexcept {
 std::string_view text_mode_scrollers_effect::description() const noexcept {
     switch (m_scroller) {
         case scroller::thedraw:
-            return m_raster ? "TXTSCR2: DAC entry 59 rewritten each scanline paints raster bars inside the light cyan "
-                              "letters, as the horizontal retrace interrupt did."
+            return m_raster ? "TXTSCR2: DAC entry 59, rewritten in each horizontal retrace of the first 200 "
+                              "scanlines, paints raster bars inside the light cyan letters."
                             : "SCR_TXT2: a TheDraw multicolour font of half blocks, five rows tall, scrolled a cell a "
                               "retrace in 80x50 text mode while the caption stays.";
         case scroller::giant_blocks:

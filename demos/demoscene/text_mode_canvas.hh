@@ -54,7 +54,8 @@ struct text_cell {
  * the next cell of memory. Only the first columns_shown columns of the screen show; the rest is
  * border, the colour of DAC entry 0. A cell's colours go through the attribute controller's 16
  * registers to the DAC's 256 colours. A horizontal retrace hook runs before each scanline, as a
- * raster program's interrupt did: what it sets there applies from that scanline on.
+ * raster program's loop waiting for each horizontal retrace did: what it sets there applies from
+ * that scanline on.
  *
  * Everything starts as the BIOS sets the mode: memory of grey spaces, the mode's ROM font (the
  * engine's BIOS fonts), the EGA-compatible attribute palette and DAC, start address 0, no
@@ -96,7 +97,8 @@ public:
     /// Every cell of memory @p c.
     void clear(text_cell c = {});
     /// @p text (UTF-8) from @p column of memory row @p row on, in @p attribute, as to_cp437()
-    /// gives it; the row's end cuts it. @throws std::out_of_range for a first cell outside memory.
+    /// gives it; the row's end, or memory's, cuts it.
+    /// @throws std::out_of_range for a first cell outside memory.
     void write(int column, int row, std::string_view text, std::uint8_t attribute);
 
     /// The glyph of @p character: glyph_height() rows, a byte each, the leftmost pixel in bit 7.
@@ -121,14 +123,15 @@ public:
     /// Sets DAC entry @p index. @throws std::out_of_range unless 0 to 255.
     void set_dac_color(int index, const neutrino::color& c);
     /// DAC entry @p index. @throws std::out_of_range unless 0 to 255.
-    [[nodiscard]] neutrino::color dac_color(int index) const;
-    /// Runs @p hook before each scanline is scanned out; an empty one: none.
+    [[nodiscard]] neutrino::color get_dac_color(int index) const;
+    /// Runs @p hook before each scanline is scanned out; an empty one: none. A hook may replace
+    /// or remove itself: the new one runs from the next scanline.
     void on_horizontal_retrace(retrace_hook hook);
 
     /// Scans memory out to the pixels, as the VGA does for a frame.
     void scan_out();
-    /// The colour of the pixel at (@p x, @p y), as last scanned out.
-    /// @throws std::out_of_range for a pixel off the screen.
+    /// The colour of the pixel at (@p x, @p y), as last scanned out. Transparent black off the
+    /// screen, as canvas::get_pixel().
     [[nodiscard]] neutrino::color get_pixel(int x, int y) const;
     /// scan_out(), then shows the pixels stretched over @p dst, as canvas::present(dst).
     void present(const neutrino::rect& dst);

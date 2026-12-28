@@ -95,17 +95,22 @@ std::string to_cp437(std::string_view utf8_text) {
     std::string out;
     for (std::size_t i = 0; i < utf8_text.size();) {
         const auto lead = static_cast <unsigned char>(utf8_text[i]);
-        const std::size_t n = lead < 0x80 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4;
-        if (i + n > utf8_text.size()) {
-            out += '?';
-            break;
+        // The bytes of the sequence @c lead starts; 0 for a byte no sequence starts with.
+        const std::size_t n = lead < 0x80 ? 1 : lead < 0xC2 ? 0 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3
+                            : lead < 0xF5 ? 4 : 0;
+        char32_t cp = n <= 1 ? lead : lead & (0x7Fu >> n);
+        std::size_t k = 1;
+        while (k < n && i + k < utf8_text.size()) {
+            const auto next = static_cast <unsigned char>(utf8_text[i + k]);
+            if ((next & 0xC0u) != 0x80u) {
+                break;
+            }
+            cp = (cp << 6) | (next & 0x3Fu);
+            ++k;
         }
-        char32_t cp = n == 1 ? lead : lead & (0x7Fu >> n);
-        for (std::size_t k = 1; k < n; ++k) {
-            cp = (cp << 6) | (static_cast <unsigned char>(utf8_text[i + k]) & 0x3Fu);
-        }
-        out += static_cast <char>(cp437_byte(cp));
-        i += n;
+        // A broken sequence is one '?'; the byte that broke it starts the next.
+        out += n != 0 && k == n ? static_cast <char>(cp437_byte(cp)) : '?';
+        i += k;
     }
     return out;
 }
@@ -117,7 +122,7 @@ std::vector <std::uint8_t> rom_font(text_mode mode) {
     std::vector <std::uint8_t> bytes(cp437.size() * static_cast <std::size_t>(height));
     for (std::size_t c = 1; c < cp437.size(); ++c) {
         if (!neutrino::has_glyph(rom, cp437[c])) {
-            continue;
+            throw std::logic_error("rom_font: the BIOS font has no glyph for CP437 byte " + std::to_string(c));
         }
         const neutrino::bitmask mask = neutrino::text_mask(utf8(cp437[c]), rom);
         if (mask.width() == 0) {
@@ -184,7 +189,8 @@ void text_mode_canvas::clear(text_cell c) {
 void text_mode_canvas::write(int column, int row, std::string_view text, std::uint8_t attribute) {
     text_cell* first = &cell(column, row);
     const std::string bytes = to_cp437(text);
-    const std::size_t room = static_cast <std::size_t>(columns - column);
+    const auto address = static_cast <std::size_t>(first - m_memory.data());
+    const std::size_t room = std::min(static_cast <std::size_t>(columns - column), m_memory.size() - address);
     for (std::size_t i = 0; i < bytes.size() && i < room; ++i) {
         first[i] = text_cell{static_cast <std::uint8_t>(bytes[i]), attribute};
     }
@@ -246,7 +252,7 @@ void text_mode_canvas::set_dac_color(int index, const neutrino::color& c) {
     m_dac[static_cast <std::size_t>(index)] = c;
 }
 
-neutrino::color text_mode_canvas::dac_color(int index) const {
+neutrino::color text_mode_canvas::get_dac_color(int index) const {
     if (index < 0 || index > 255) {
         out_of_range("DAC entry " + std::to_string(index));
     }
@@ -263,7 +269,8 @@ void text_mode_canvas::scan_out() {
     WITH_PIXELS(m_pixels, px) {
         for (int y = 0; y < scanlines; ++y) {
             if (m_retrace) {
-                m_retrace(*this, y);
+                const retrace_hook hook = m_retrace;    // the hook may replace or remove itself
+                hook(*this, y);
             }
             const bool split = y >= m_line_compare;
             const int line = split ? y - m_line_compare : y;
@@ -292,9 +299,6 @@ void text_mode_canvas::scan_out() {
 }
 
 neutrino::color text_mode_canvas::get_pixel(int x, int y) const {
-    if (x < 0 || x >= pixel_size.width || y < 0 || y >= pixel_size.height) {
-        out_of_range("no pixel at (" + std::to_string(x) + ", " + std::to_string(y) + ")");
-    }
     return m_pixels.get_pixel(x, y);
 }
 

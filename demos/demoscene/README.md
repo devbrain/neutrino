@@ -363,10 +363,10 @@ The [`euler`](https://github.com/devbrain/euler) mathematics library is deeply i
 ### 48. Text-Mode Scrollers (`SCR_TXT2.PAS`, `SCR_HUGE.PAS`, `SCR_SMTH.PAS`, `SCR_TXT1.PAS` & `SCROLL.PAS`)
 - **Author:** Bas van Gaalen (`SCR_SMTH.PAS` with Sven van Heel)
 - **Math Principle:** Scrolling in character cells, with the VGA's registers doing what text mode cannot:
-  - Redefined-glyph sine (`SCR_TXT1`): characters 128–135 become dashes on glyph rows 0–7, so a font pixel lands on its exact scanline: $s(x) = 250 + 75 \sin\left(\frac{4\pi (x + t)}{255}\right)$, cell row $\lfloor s / 8 \rfloor + y$, character $128 + (s \bmod 8)$
+  - Redefined-glyph sine (`SCR_TXT1`): characters 128–135 become dashes on glyph rows 0–7, so a font pixel lands on its exact scanline: $s(x) = 250 + 75 \sin\left(\frac{4\pi (x - t)}{255}\right)$, cell row $\lfloor s / 8 \rfloor + y$, character $128 + (s \bmod 8)$
   - Hardware smooth scroll (`SCR_SMTH`): pel panning $p = 3t \bmod 8$ moves the band pixel by pixel, a line-compare split at scanline 256 keeps the caption still, and the CRTC shows 79 columns to hide the incoming one
-  - Raster bars (`TXTSCR2`): DAC entry 59 rewritten every scanline, $\text{DAC}_{59}(y) = (k \mathbin{\&} 35,\ 0,\ k \mathbin{\&} 10)$, $k = 200 - y$
-- **Modern Twist:** An emulated VGA text screen (`text_mode_canvas`: video memory, character generator, start address, pel panning, line compare, per-scanline DAC) shows five scrollers on <kbd>Space</kbd> — the TheDraw multicolour font (<kbd>C</kbd>: raster bars), giant ROM-font blocks coarse or smooth (<kbd>S</kbd>), the redefined-glyph sine and the C64-style “Oldy” font — each at the original's 70 retraces a second.
+  - Raster bars (`TXTSCR2`): DAC entry 59 rewritten in each horizontal retrace, $\text{DAC}_{59}(y) = (k \mathbin{\&} 35,\ 0,\ k \mathbin{\&} 10)$, $k = 201 - y$ on scanlines 1–200 and $k = 1$ on the rest
+- **Modern Twist:** An emulated VGA text screen (`text_mode_canvas`: video memory, character generator, start address, pel panning, line compare, per-scanline DAC) shows five scrollers, four modes that <kbd>Space</kbd> cycles — the TheDraw multicolour font (<kbd>C</kbd>: raster bars), giant ROM-font blocks coarse or smooth (<kbd>S</kbd>), the redefined-glyph sine and the C64-style “Oldy” font — each at the original's 70 retraces a second.
 
 ---
 

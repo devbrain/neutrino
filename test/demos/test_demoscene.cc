@@ -1,7 +1,8 @@
 //
 // The demoscene gallery's launcher, run headless through its real SDL lifecycle: every effect
 // opens, runs, and goes back to the cards on Escape; Tab and Backspace step between effects;
-// every card's text has glyphs in the fonts that draw it.
+// every card's text has glyphs in the fonts that draw it. Also the emulated VGA text screen the
+// text-mode scrollers draw on, and the scrollers' keys.
 //
 #include <doctest/doctest.h>
 
@@ -339,10 +340,14 @@ namespace {
         return neutrino::from_vga6(channel(2, 5), channel(1, 4), channel(0, 3));
     }
 
+    /// Whether @p a and @p b are the same colour.
+    [[nodiscard]] bool same(const neutrino::color& a, const neutrino::color& b) {
+        return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
+    }
+
     /// Whether the pixel at (@p x, @p y) of @p screen, as last scanned out, is @p c.
     [[nodiscard]] bool shows(const text_mode_canvas& screen, int x, int y, const neutrino::color& c) {
-        const neutrino::color p = screen.get_pixel(x, y);
-        return p.r == c.r && p.g == c.g && p.b == c.b;
+        return same(screen.get_pixel(x, y), c);
     }
 
     constexpr std::uint8_t full_block = 0xDB;
@@ -377,9 +382,45 @@ TEST_SUITE("demoscene::text_mode_canvas") {
         }
     }
 
-    TEST_CASE("UTF-8 becomes CP437, '?' for what it lacks") {
+    TEST_CASE("the ROM fonts are the IBM BIOS's, the leftmost pixel in bit 7, a glyph for every byte") {
+        launcher_run run({});
+        const std::vector <std::uint8_t> cga = demoscene::rom_font(text_mode::vga_80x50);
+        const std::vector <std::uint8_t> vga = demoscene::rom_font(text_mode::vga_80x25);
+        const auto glyph_of = [](const std::vector <std::uint8_t>& font, int height, int c) {
+            const auto first = font.begin() + c * height;
+            return std::vector <std::uint8_t>(first, first + height);
+        };
+        using bytes = std::vector <std::uint8_t>;
+        CHECK(glyph_of(cga, 8, 'A') == bytes{0x30, 0x78, 0xCC, 0xCC, 0xFC, 0xCC, 0xCC, 0x00});
+        CHECK(glyph_of(cga, 8, 0x01) == bytes{0x7E, 0x81, 0xA5, 0x81, 0xBD, 0x99, 0x81, 0x7E});
+        CHECK(glyph_of(cga, 8, 0x80) == bytes{0x78, 0xCC, 0xC0, 0xCC, 0x78, 0x18, 0x0C, 0x78});
+        CHECK(glyph_of(cga, 8, 0xB0) == bytes{0x11, 0x44, 0x11, 0x44, 0x11, 0x44, 0x11, 0x44});
+        CHECK(glyph_of(vga, 16, 'A') == bytes{0x00, 0x00, 0x10, 0x38, 0x6C, 0xC6, 0xC6, 0xFE,
+                                              0xC6, 0xC6, 0xC6, 0xC6, 0x00, 0x00, 0x00, 0x00});
+        CHECK(glyph_of(vga, 16, 0x80) == bytes{0x00, 0x00, 0x3C, 0x66, 0xC2, 0xC0, 0xC0, 0xC0,
+                                               0xC0, 0xC2, 0x66, 0x3C, 0x18, 0x0C, 0x38, 0x00});
+        // Every byte but the blank ones (NUL, space, non-breaking space) draws something.
+        for (int c = 1; c < 255; ++c) {
+            if (c == ' ') {
+                continue;
+            }
+            CAPTURE(c);
+            for (const auto& [font, height] : {std::pair{&cga, 8}, std::pair{&vga, 16}}) {
+                const bytes g = glyph_of(*font, height, c);
+                CHECK(std::any_of(g.begin(), g.end(), [](std::uint8_t row) { return row != 0; }));
+            }
+        }
+    }
+
+    TEST_CASE("UTF-8 becomes CP437, '?' for what it lacks and for each broken sequence") {
         CHECK(demoscene::to_cp437("A \u2588\u2580\u2584\u00e9\u263a") == std::string("A \xDB\xDF\xDC\x82\x01"));
         CHECK(demoscene::to_cp437("\u20ac") == "?");
+        CHECK(demoscene::to_cp437("\x80" "A") == "?A");             // a stray continuation byte
+        CHECK(demoscene::to_cp437("\x80\x80") == "??");
+        CHECK(demoscene::to_cp437("\xC1\xBF") == "??");             // never a lead: an overlong 0x7F
+        CHECK(demoscene::to_cp437("\xC3" "A") == "?A");             // a sequence cut short
+        CHECK(demoscene::to_cp437("\xE2\x96" "A\xE2\x96") == "?A?");
+        CHECK(demoscene::to_cp437("\xC0\xFF" "A") == "??A");        // bytes no sequence starts with
     }
 
     TEST_CASE("the start address picks the memory row the screen starts at") {
@@ -390,6 +431,48 @@ TEST_SUITE("demoscene::text_mode_canvas") {
         screen.scan_out();
         CHECK(shows(screen, 0, 0, ega(63)));
         CHECK(shows(screen, 0, 3 * 16, ega(0)));
+    }
+
+    TEST_CASE("the start address is taken once a frame: set during the scan-out, it shows from the next") {
+        launcher_run run({});
+        text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x25);
+        screen.cell(0, 3) = text_cell{full_block, 0x0F};
+        screen.cell(0, 9) = text_cell{full_block, 0x0F};
+        screen.on_horizontal_retrace([](text_mode_canvas& s, int scanline) {
+            if (scanline == 100) {
+                s.set_start_address(3 * text_mode_canvas::columns);
+            }
+        });
+        screen.scan_out();
+        CHECK(shows(screen, 0, 3 * 16, ega(63)));      // rows 3 and 9 where they are: address 0 all frame
+        CHECK(shows(screen, 0, 0, ega(0)));
+        CHECK(shows(screen, 0, 9 * 16, ega(63)));      // below scanline 100 too
+        screen.scan_out();
+        CHECK(shows(screen, 0, 0, ega(63)));           // the new start address
+        CHECK(shows(screen, 0, 6 * 16, ega(63)));
+    }
+
+    TEST_CASE("a hook that removes itself runs to its end; none runs after it") {
+        launcher_run run({});
+        text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x50);
+        screen.clear(text_cell{full_block, 0x0B});
+        std::vector <int> called;
+        // What the hook keeps lives on the heap with it: read after it removed itself.
+        const std::vector <std::uint8_t> red = {255, 0, 0};
+        screen.on_horizontal_retrace([&called, red](text_mode_canvas& s, int scanline) {
+            if (scanline == 100) {
+                s.on_horizontal_retrace({});
+            }
+            s.set_dac_color(59, neutrino::color(red[0], red[1], red[2]));
+            called.push_back(scanline);
+        });
+        screen.scan_out();
+        REQUIRE(called.size() == 101);
+        CHECK(called.back() == 100);
+        CHECK(shows(screen, 0, 399, neutrino::color(255, 0, 0)));
+        called.clear();
+        screen.scan_out();
+        CHECK(called.empty());
     }
 
     TEST_CASE("pel panning moves the screen left, the pixels coming in from the next cell of memory") {
@@ -411,19 +494,29 @@ TEST_SUITE("demoscene::text_mode_canvas") {
     TEST_CASE("from the line compare scanline on, the screen shows memory from address 0, not panned") {
         launcher_run run({});
         text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x25);
-        screen.cell(0, 0) = text_cell{full_block, 0x0F};    // shown below the split
-        screen.cell(1, 5) = text_cell{full_block, 0x0E};    // the top's first row
+        // A diagonal: glyph row r lights pixel r mod 8, so a scanline tells which row it shows.
+        std::array <std::uint8_t, 16> diagonal{};
+        for (std::size_t r = 0; r < diagonal.size(); ++r) {
+            diagonal[r] = static_cast <std::uint8_t>(0x80u >> (r % 8));
+        }
+        screen.set_glyph(1, diagonal);
+        screen.cell(0, 0) = text_cell{1, 0x0F};              // shown below the split
+        screen.cell(1, 5) = text_cell{full_block, 0x0E};     // the top's first row
         screen.set_start_address(5 * text_mode_canvas::columns);
-        screen.set_line_compare(200);
+        screen.set_line_compare(196);                         // 196 = row 12, glyph row 4
         screen.set_pel_panning(2);
         screen.scan_out();
         CHECK(shows(screen, 6, 0, ega(62)));      // panned by 2
         CHECK(shows(screen, 5, 0, ega(0)));
-        CHECK(shows(screen, 0, 199, ega(0)));
-        CHECK(shows(screen, 0, 200, ega(63)));    // address 0, from its glyph's first row
-        CHECK(shows(screen, 7, 215, ega(63)));
-        CHECK(shows(screen, 8, 200, ega(0)));     // not panned
-        CHECK(shows(screen, 0, 216, ega(0)));
+        CHECK(shows(screen, 13, 0, ega(62)));
+        CHECK(shows(screen, 14, 0, ega(0)));
+        for (int r = 0; r < 16; ++r) {            // address 0 from its glyph's first row, not panned
+            for (int x = 0; x < 16; ++x) {
+                CAPTURE(r);
+                CAPTURE(x);
+                CHECK(shows(screen, x, 196 + r, x == r % 8 ? ega(63) : ega(0)));
+            }
+        }
     }
 
     TEST_CASE("past the columns shown is border, the colour of DAC entry 0") {
@@ -471,7 +564,9 @@ TEST_SUITE("demoscene::text_mode_canvas") {
         CHECK(shows(screen, 5, 1, ega(63)));
         CHECK(shows(screen, 7, 1, ega(63)));
         CHECK(shows(screen, 7, 0, ega(0)));
-        CHECK(shows(screen, 7, 2, ega(0)));
+        CHECK(shows(screen, 0, 2, ega(0)));       // the ROM's Ç lights these
+        CHECK(shows(screen, 1, 2, ega(0)));
+        CHECK(shows(screen, 1, 0, ega(0)));
         const std::array <std::uint8_t, 9> too_many{};
         CHECK_THROWS_AS(screen.set_glyph(129, too_many), std::out_of_range);
     }
@@ -491,12 +586,86 @@ TEST_SUITE("demoscene::text_mode_canvas") {
         CHECK_NOTHROW((void) screen.cell(63, 204));
         CHECK_THROWS_AS((void) screen.cell(64, 204), std::out_of_range);
         CHECK_THROWS_AS((void) screen.cell(0, 205), std::out_of_range);
-        CHECK_THROWS_AS((void) screen.get_pixel(640, 0), std::out_of_range);
+        CHECK_THROWS_AS((void) screen.get_dac_color(256), std::out_of_range);
+        CHECK_THROWS_AS((void) screen.get_dac_color(-1), std::out_of_range);
         CHECK_NOTHROW(screen.set_line_compare(1023));
+        // Off the screen is transparent black, as on a canvas.
+        screen.scan_out();
+        CHECK(same(screen.get_pixel(640, 0), neutrino::color(0, 0, 0, 0)));
+        CHECK(same(screen.get_pixel(0, -1), neutrino::color(0, 0, 0, 0)));
+        // Text written on the last row stops where memory does.
+        screen.write(0, 204, std::string(80, 'x'), 0x07);
+        CHECK(screen.cell(63, 204).character == 'x');
+        CHECK(screen.cell(0, 0).character == ' ');
+    }
+
+    TEST_CASE("the DAC and attribute palette start as the BIOS loads them") {
+        launcher_run run({});
+        text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x25);
+        for (int i = 0; i < 64; ++i) {
+            CAPTURE(i);
+            CHECK(same(screen.get_dac_color(i), ega(i)));
+        }
+        CHECK(same(screen.get_dac_color(64), neutrino::color(0, 0, 0)));
+        screen.set_dac_color(200, neutrino::color(1, 2, 3));
+        CHECK(same(screen.get_dac_color(200), neutrino::color(1, 2, 3)));
+        // Attribute colour 6 is brown: DAC entry 20; 8 to 15 are entries 56 to 63.
+        screen.clear(text_cell{full_block, 0x06});
+        screen.cell(0, 0) = text_cell{full_block, 0x08};
+        screen.scan_out();
+        CHECK(shows(screen, 8, 0, ega(20)));
+        CHECK(shows(screen, 0, 0, ega(56)));
+        screen.set_attribute_palette(6, 200);
+        screen.scan_out();
+        CHECK(shows(screen, 8, 0, neutrino::color(1, 2, 3)));
     }
 }
 
 TEST_SUITE("demoscene::text-mode scrollers") {
+    TEST_CASE("Space cycles four scrollers; C switches TheDraw's raster bars, S the giant blocks' size") {
+        launcher_run run({});                   // the screen needs the fonts
+        const auto effects = demoscene::all();
+        const auto card = std::find_if(effects.begin(), effects.end(), [](const demoscene::effect_info* e) {
+            return e->number == 48;
+        });
+        REQUIRE(card != effects.end());
+        const neutrino::font hud = demoscene::make_hud_font();
+        const std::unique_ptr <demoscene::effect_base> scrollers = (*card)->make_effect();
+        const auto press = [&scrollers](neutrino::key k) {
+            neutrino::input_snapshot in;
+            in.set_key(k, neutrino::button_state{.pressed = true, .released = false, .held = true});
+            scrollers->update(neutrino::sim_duration(1.0f / 60.0f), in);
+        };
+        std::set <std::string> formulas;
+        std::set <std::string> descriptions;
+        const auto note = [&] {
+            check_glyphs(hud, scrollers->math_formula());
+            check_glyphs(hud, scrollers->description());
+            formulas.emplace(scrollers->math_formula());
+            descriptions.emplace(scrollers->description());
+        };
+        const std::string thedraw(scrollers->math_formula());
+        note();
+        press(neutrino::key::c);                // raster bars
+        note();
+        press(neutrino::key::c);
+        CHECK(scrollers->math_formula() == thedraw);
+        press(neutrino::key::s);                // only the giant blocks have sizes
+        CHECK(scrollers->math_formula() == thedraw);
+        press(neutrino::key::space);            // giant blocks, smooth
+        note();
+        press(neutrino::key::s);                // huge
+        note();
+        press(neutrino::key::space);            // the glyph sine
+        note();
+        press(neutrino::key::space);            // Oldy
+        note();
+        CHECK(formulas.size() == 6);
+        CHECK(descriptions.size() == 6);
+        press(neutrino::key::space);
+        CHECK(scrollers->math_formula() == thedraw);
+    }
+
     TEST_CASE("Space shows each scroller in turn; C, S and R work in theirs") {
         launcher_run run({"48"});
         run.frames(10);
