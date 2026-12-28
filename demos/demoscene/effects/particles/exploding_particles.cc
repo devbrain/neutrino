@@ -1,0 +1,142 @@
+#include "particles.hh"
+#include "../../retro_gfx.hh"
+#include "../../retro_program.hh"
+
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string_view>
+
+namespace demoscene {
+
+namespace {
+
+/**
+ * @brief particles.cpp by Johan Gardhage (retro-demoeffects): explosions of 6000 particles,
+ *        falling and bouncing off the screen's edges, blurred so their trails glow.
+ *
+ * An explosion puts every particle at one random point, each moving at up to 5 pixels a frame
+ * in a random direction. Each frame each particle is put at its place, moves, and falls by
+ * 0.13 more; at the bottom or the top it bounces, half its vertical speed turned back and a
+ * quarter of its sideways one left, and at a side it turns back at half speed, a quarter of the
+ * other left. Near the bottom it turns a random yellow to white. The screen is then blurred by
+ * the mean of the 4 pixels about each, less 3, and kept for the next frame.
+ *
+ * Explosions start when a count of tenths of seconds is a multiple of 15: a 1.5-second count,
+ * true over 6 frames in a row at 60 frames a second (7 for the first, with its 0-second frame),
+ * so each explosion starts that many times, all its particles put back at a new point each
+ * time, and the last stands. A pixel the program would
+ * put past the screen's last row, from an explosion at RANDOM(240) = 240, is not put.
+ */
+class exploding_particles final : public retro_program {
+public:
+    exploding_particles();
+
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return "v.y += 0.13; at an edge v ← (-v/2 across, v/4 along); pixel ← mean of 4 - 3";
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return "particles.cpp: 6000 particles burst from a point every 1.5 s, fall, bounce off the edges and "
+               "glow through a 4-pixel blur.";
+    }
+
+private:
+    struct particle {
+        float x, y, xdir, ydir;
+        int col;
+    };
+
+    void frame(double deltatime) override;
+    void create_explosion();
+    void draw_particles();
+
+    static constexpr int count = 6000;
+    static constexpr double gravity = 0.13;
+    std::array <particle, count> m_particles{};
+    double m_frame_counter = 0;
+};
+
+exploding_particles::exploding_particles()
+    : retro_program(before_frame::keep) {
+    for (int i = 0; i < 64; ++i) {
+        set_color(i, static_cast <std::uint8_t>(i * 4), 0, 0);
+    }
+    for (int i = 64; i < 128; ++i) {
+        set_color(i, 63 * 4, static_cast <std::uint8_t>((i - 64) * 4), 0);
+    }
+    for (int i = 128; i < 256; ++i) {
+        set_color(i, 63 * 4, 63 * 4, static_cast <std::uint8_t>(((i - 128) >> 1) * 4));
+    }
+}
+
+void exploding_particles::create_explosion() {
+    const int x = random().below(width);
+    const int y = random().below(height);
+    for (particle& p : m_particles) {
+        p.x = static_cast <float>(x);
+        p.y = static_cast <float>(y);
+        p.xdir = static_cast <float>(static_cast <double>(random().below(5.0f)) - 1.5);
+        p.ydir = static_cast <float>(static_cast <double>(random().below(5.0f)) - 1.5);
+        const float dist = random().below(5.0f);
+        auto len = static_cast <float>(std::sqrt(static_cast <double>(p.xdir * p.xdir + p.ydir * p.ydir)));
+        len = len == 0.0f ? 0.0f : static_cast <float>(1.0 / static_cast <double>(len));
+        p.xdir *= len * dist;
+        p.ydir *= len * dist;
+        p.col = 255;
+    }
+}
+
+void exploding_particles::draw_particles() {
+    const auto fb = framebuffer();
+    for (particle& p : m_particles) {
+        const int index = static_cast <int>(p.y) * width + static_cast <int>(p.x);
+        if (index >= 0 && index < width * height) {
+            fb[static_cast <std::size_t>(index)] = static_cast <std::uint8_t>(p.col);
+        }
+        p.x += p.xdir;
+        p.y += p.ydir;
+        if (p.y > height - 1) {
+            p.y = height - 1;
+            p.xdir /= 4;
+            p.ydir = -p.ydir / 2;
+        } else if (p.y < 1) {
+            p.y = 1;
+            p.xdir /= 4;
+            p.ydir = -p.ydir / 2;
+        } else {
+            p.ydir = static_cast <float>(static_cast <double>(p.ydir) + gravity);
+        }
+        if (p.x < 0) {
+            p.x = 1;
+            p.xdir = -p.xdir / 2;
+            p.ydir /= 4;
+        } else if (p.x > width - 1) {
+            p.x = width - 1;
+            p.xdir = -p.xdir / 2;
+            p.ydir /= 4;
+        }
+        if (p.y >= 219) {
+            p.col = random().below(128) + 128;
+        }
+    }
+}
+
+void exploding_particles::frame(double deltatime) {
+    m_frame_counter += deltatime * 10;
+    const auto tenths = static_cast <int>(m_frame_counter);
+    if (tenths % 15 == 0) {
+        create_explosion();
+    }
+    draw_particles();
+    retro_gfx::blur_4(framebuffer(), 3);
+}
+
+} // namespace
+
+std::unique_ptr <effect_base> make_exploding_particles() {
+    return std::make_unique <exploding_particles>();
+}
+
+} // namespace demoscene

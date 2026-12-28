@@ -8,7 +8,7 @@ the licences require.
 
 ## retro-demoeffects, by Johan Gardhage
 
-Effects 8, 22, 23, 24, 25, 26, 27, 33, 35, 36, 41, 42, 44, 45, 46 and 49.
+Effects 8, 22, 23, 24, 25, 26, 27, 33, 35, 36, 41, 42, 44, 45, 46, 49 and 50.
 
 ```
 MIT License
@@ -36,7 +36,7 @@ SOFTWARE.
 
 ## oldskewlish, by Pierre-Jean Turpeau
 
-Effects 22, 23, 24, 25, 26, 28, 34, 37, 39 and 47.
+Effects 22, 23, 24, 25, 26, 28, 34, 37, 39, 47, 50, 51 and 52.
 
 ```
 X11 License

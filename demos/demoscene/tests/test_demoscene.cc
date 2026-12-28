@@ -31,6 +31,7 @@
 #include <effects.hh>
 #include <effects/variants_effect.hh>
 #include <effects/fire/fires.hh>
+#include <effects/particles/particles.hh>
 #include <effects/shaded_solids/solid_fills.hh>
 #include <effects/shaded_solids/solids.hh>
 #include <effects/plasma/table_plasma.hh>
@@ -38,6 +39,8 @@
 #include <gallery_scene.hh>
 #include <launcher.hh>
 #include <mode13h_program.hh>
+#include <oldskewlish_gfx.hh>
+#include <tunnel_texture.hh>
 #include <retrace_clock.hh>
 #include <retro_gfx.hh>
 #include <retro_model.hh>
@@ -182,13 +185,13 @@ namespace {
 }
 
 TEST_SUITE("demoscene::launcher") {
-    TEST_CASE("every effect's card is registered, numbered 1 to 49 in order") {
+    TEST_CASE("every effect's card is registered, numbered 1 to 52 in order") {
         std::vector <int> numbers;
         for (const demoscene::effect_info* e : demoscene::all()) {
             numbers.push_back(e->number);
         }
         std::vector <int> expected;
-        for (int n = 1; n <= 49; ++n) {
+        for (int n = 1; n <= 52; ++n) {
             expected.push_back(n);
         }
         CHECK(numbers == expected);
@@ -251,7 +254,7 @@ TEST_SUITE("demoscene::launcher") {
         run.frames(5);
         REQUIRE(run.shown() == 1);
         run.press(SDL_SCANCODE_BACKSPACE);
-        CHECK(run.shown() == 49);
+        CHECK(run.shown() == 52);
         run.press(SDL_SCANCODE_TAB);
         CHECK(run.shown() == 1);
         run.press(SDL_SCANCODE_TAB);
@@ -3071,5 +3074,238 @@ TEST_SUITE("demoscene::shaded solids") {
         CHECK_THROWS_AS(polygon.fill(screen, {10, 50, 50, 10}, {10, -1, 20, 20}, 1), std::out_of_range);
         CHECK_THROWS_AS(polygon.fill(screen, {10, 50, 50, 10}, {10, 10, 20, 200}, 1), std::out_of_range);
         CHECK(std::ranges::count(screen, 0) == 64000);
+    }
+}
+
+namespace frames_card {
+
+/// The effect card @p number makes.
+std::unique_ptr <demoscene::effect_base> make_card(int number) {
+    for (const demoscene::effect_info* e : demoscene::all()) {
+        if (e->number == number) {
+            return e->make_effect();
+        }
+    }
+    return nullptr;
+}
+
+/// A frame of a reference run, counted from 0, and FNV-1a over the red, green and blue of its
+/// pixels, row by row.
+struct frame_hash {
+    int frame;
+    std::uint32_t hash;
+};
+
+/// A key pressed for a frame, counted from 0.
+struct frame_key {
+    int frame;
+    neutrino::key key;
+};
+
+/// Runs @p effect a frame a step at @p rate frames a second, the first step a frame and a half,
+/// pressing @p keys before their frames, and checks what it draws after each of @p frames.
+void check_frames(launcher_run& run, demoscene::effect_base& effect, int rate, neutrino::dim size,
+                  std::vector <frame_key> keys, std::vector <frame_hash> frames) {
+    int frame = 0;
+    for (const frame_hash& f : frames) {
+        for (; frame <= f.frame; ++frame) {
+            std::optional <neutrino::key> key;
+            for (const frame_key& k : keys) {
+                if (k.frame == frame) {
+                    key = k.key;
+                }
+            }
+            step(effect, (frame == 0 ? 1.5f : 1.0f) / static_cast <float>(rate), key);
+        }
+        CAPTURE(f.frame);
+        CHECK(fnv1a(drawn(run, effect, size)) == f.hash);
+    }
+}
+
+/// What @p screen lights: x, y and index, row by row.
+std::vector <std::array <int, 3>> lit_pixels(std::span <const std::uint8_t> screen, int width) {
+    std::vector <std::array <int, 3>> lit;
+    for (std::size_t i = 0; i < screen.size(); ++i) {
+        if (screen[i] != 0) {
+            lit.push_back({static_cast <int>(i) % width, static_cast <int>(i) / width, screen[i]});
+        }
+    }
+    return lit;
+}
+
+} // namespace frames_card
+
+TEST_SUITE("demoscene::oldskewlish") {
+    using frames_card::lit_pixels;
+    namespace gfx = demoscene::oldskewlish_gfx;
+
+    // The expected pixels are what the framework's own functions drew on the same calls
+    TEST_CASE("Turpeau's discs and outlines draw what his framework draws, clipped to the screen") {
+        std::vector <std::uint8_t> screen(320 * 200, 0);
+        gfx::draw_circle(screen, 3, 0, 3, 5);       // the middle row is not drawn on row 0
+        CHECK(lit_pixels(screen, 320) == std::vector <std::array <int, 3>>{
+            {0, 1, 5}, {1, 1, 5}, {2, 1, 5}, {3, 1, 5}, {4, 1, 5}, {5, 1, 5}, {6, 1, 5}, {2, 2, 5}, {3, 2, 5},
+            {4, 2, 5}});
+        std::ranges::fill(screen, std::uint8_t{0});
+        gfx::draw_circle(screen, 318, 198, 3, 6);
+        CHECK(lit_pixels(screen, 320) == std::vector <std::array <int, 3>>{
+            {317, 196, 6}, {318, 196, 6}, {319, 196, 6}, {315, 197, 6}, {316, 197, 6}, {317, 197, 6},
+            {318, 197, 6}, {319, 197, 6}, {315, 198, 6}, {316, 198, 6}, {317, 198, 6}, {318, 198, 6},
+            {319, 198, 6}, {315, 199, 6}, {316, 199, 6}, {317, 199, 6}, {318, 199, 6}, {319, 199, 6}});
+        std::ranges::fill(screen, std::uint8_t{0});
+        std::fill_n(screen.begin() + 50 * 320 + 40, 10, std::uint8_t{250});
+        gfx::add_circle(screen, 45, 50, 2, 9, 252);
+        CHECK(lit_pixels(screen, 320) == std::vector <std::array <int, 3>>{
+            {43, 49, 9}, {44, 49, 9}, {45, 49, 9}, {46, 49, 9}, {47, 49, 9}, {40, 50, 250}, {41, 50, 250},
+            {42, 50, 250}, {43, 50, 252}, {44, 50, 252}, {45, 50, 252}, {46, 50, 252}, {47, 50, 252},
+            {48, 50, 250}, {49, 50, 250}, {43, 51, 9}, {44, 51, 9}, {45, 51, 9}, {46, 51, 9}, {47, 51, 9}});
+        std::ranges::fill(screen, std::uint8_t{0});
+        gfx::draw_circle_outline(screen, 1, 2, 4, 7);
+        CHECK(lit_pixels(screen, 320) == std::vector <std::array <int, 3>>{
+            {4, 0, 7}, {5, 1, 7}, {5, 2, 7}, {5, 3, 7}, {4, 4, 7}, {3, 5, 7}, {0, 6, 7}, {1, 6, 7}, {2, 6, 7}});
+        std::ranges::fill(screen, std::uint8_t{0});
+        gfx::draw_circle(screen, 100, 201, 3, 4);   // centred below the screen: its top rows only
+        gfx::add_circle(screen, 10, 202, 4, 9, 255);
+        CHECK(lit_pixels(screen, 320) == std::vector <std::array <int, 3>>{
+            {9, 199, 9}, {10, 199, 9}, {11, 199, 9}, {99, 199, 4}, {100, 199, 4}, {101, 199, 4}});
+        std::ranges::fill(screen, std::uint8_t{0});
+        gfx::draw_circle(screen, -10, 50, 3, 1);
+        gfx::draw_circle(screen, 330, 50, 3, 1);
+        gfx::add_circle(screen, 160, -10, 3, 1, 255);
+        CHECK(std::ranges::count(screen, std::uint8_t{0}) == 320 * 200);
+    }
+
+    TEST_CASE("Turpeau's sprites, images and palettes are his framework's") {
+        const gfx::image brush = gfx::quadratic_sprite(24, 24, 32, 0, 0);
+        REQUIRE(brush.pixels.size() == 24u * 24u);
+        CHECK(brush.pixels[12 * 24 + 12] == 32);
+        CHECK(std::vector <std::uint8_t>(brush.pixels.begin() + 12 * 24, brush.pixels.begin() + 13 * 24) ==
+              std::vector <std::uint8_t>{0, 2, 5, 8, 10, 13, 16, 18, 21, 24, 26, 29, 32, 29, 26, 24, 21, 18, 16, 13,
+                                         10, 8, 5, 2});
+        CHECK(std::vector <std::uint8_t>(brush.pixels.begin() + 5 * 24, brush.pixels.begin() + 6 * 24) ==
+              std::vector <std::uint8_t>{0, 0, 0, 1, 3, 5, 7, 9, 10, 11, 12, 13, 13, 13, 12, 11, 10, 9, 7, 5, 3, 1, 0,
+                                         0});
+        int sum = 0;
+        for (const std::uint8_t p : brush.pixels) {
+            sum += p;
+        }
+        CHECK(sum == 4632);
+        const gfx::image smoothed = gfx::quadratic_sprite(6, 4, 40, 1, 1);
+        CHECK(smoothed.pixels == std::vector <std::uint8_t>{0, 0, 0, 0, 0, 0, 0, 0, 40, 40, 40, 0,
+                                                            0, 0, 40, 40, 40, 0, 0, 0, 40, 40, 40, 0});
+
+        std::vector <std::uint8_t> screen(320 * 200, 0);
+        std::fill_n(screen.begin() + 315, 5, std::uint8_t{200});
+        std::fill_n(screen.begin() + 320 + 315, 5, std::uint8_t{200});
+        gfx::add_image(screen, smoothed, 316, -2, 230);
+        CHECK(lit_pixels(screen, 320) == std::vector <std::array <int, 3>>{
+            {315, 0, 200}, {316, 0, 200}, {317, 0, 200}, {318, 0, 230}, {319, 0, 230}, {315, 1, 200},
+            {316, 1, 200}, {317, 1, 200}, {318, 1, 230}, {319, 1, 230}});
+        std::ranges::fill(screen, std::uint8_t{0});
+        gfx::draw_image(screen, smoothed, -3, 197);
+        CHECK(lit_pixels(screen, 320) == std::vector <std::array <int, 3>>{
+            {0, 198, 40}, {1, 198, 40}, {0, 199, 40}, {1, 199, 40}});
+
+        const auto f = [](double v) { return static_cast <float>(v); };
+        const auto lighting = gfx::lighting_gradient(0, 255, {f(0.05), f(0.05), f(0.05)}, {f(0.8), f(0.2), f(0.2)},
+                                                     {f(0.9), f(0.9), f(0.9)}, 20);
+        const auto trig = gfx::trigonometric_gradient(0, 255, {{{f(0.5), f(0.5), f(0.5)}, {f(0.5), f(0.5), f(0.5)},
+                                                                {f(1.0), f(1.0), f(0.5)}, {f(0.0), f(0.9), f(0.3)}}});
+        REQUIRE(lighting.size() == 256u);
+        REQUIRE(trig.size() == 256u);
+        std::vector <std::uint32_t> lit_every_17;
+        std::vector <std::uint32_t> trig_every_17;
+        for (std::size_t i = 0; i < 256; i += 17) {
+            lit_every_17.push_back(lighting[i]);
+            trig_every_17.push_back(trig[i]);
+        }
+        CHECK(lit_every_17 == std::vector <std::uint32_t>{
+            0x0c0c0c, 0x221212, 0x371717, 0x4b1c1c, 0x5f2121, 0x722626, 0x842a2a, 0x952e2e, 0xa43333, 0xb53939,
+            0xca4545, 0xec6060, 0xff9191, 0xffd2d2, 0xffffff, 0xffffff});
+        CHECK(trig_every_17 == std::vector <std::uint32_t>{
+            0xffe658, 0xf3fc3f, 0xd4fc2a, 0xa6e618, 0x72bf0b, 0x3f8c02, 0x185800, 0x022a02, 0x020b0b, 0x180018,
+            0x3f0b2a, 0x722a3f, 0xa65858, 0xd48c72, 0xf3bf8c, 0xffe6a6});
+    }
+
+    TEST_CASE("a one-entry gradient takes its start, and components past a byte wrap as on x86") {
+        const auto f = [](double v) { return static_cast <float>(v); };
+        // t = 0: d = 0, so only the ambient light: 0.2·255 = 51, 0.4·255 = 102, 0.6·255 = 153
+        CHECK(gfx::lighting_gradient(7, 7, {f(0.2), f(0.4), f(0.6)}, {1, 1, 1}, {1, 1, 1}, 4) ==
+              std::vector <std::uint32_t>{0x336699});
+        // -0.5·255 = -127.5 → -127 → 0x81; cos 0 = 1: 1.5·255 = 382.5 → 382 → 0x7e; 0.25·255 → 63
+        CHECK(gfx::trigonometric_gradient(3, 3, {{{f(-0.5), f(0.5), f(0.25)}, {0, 1, 0}, {0, 0, 0}, {0, 0, 0}}}) ==
+              std::vector <std::uint32_t>{0x817e3f});
+    }
+}
+
+// Each reference run: the original built and run with its frames timed as the port times them
+// (Gardhage's with his library, rand() from seed 1, 0 s then 1/60 s a frame; Turpeau's on his
+// framework with its clock at 70 frames a second, or the older one's at 60), every frame of it
+// matched by the port in a run of 300 to 500 frames.
+TEST_SUITE("demoscene::particles") {
+    using frames_card::check_frames;
+
+    TEST_CASE("Gardhage's explosions draw what particles.cpp drew, a frame a retrace of 60 Hz") {
+        launcher_run run({});
+        const std::unique_ptr <demoscene::effect_base> effect = demoscene::make_exploding_particles();
+        check_frames(run, *effect, 60, {320, 240}, {},
+                     {{0, 0x6c85b8ad}, {60, 0x83f686dd}, {120, 0xa554a049}, {399, 0xb8cbcb75}});
+    }
+
+    TEST_CASE("Turpeau's flows draw what particle drew; D changes the drawing and M the flow") {
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = demoscene::make_particle_flows();
+            check_frames(run, *effect, 70, {320, 200}, {}, {{70, 0x44a5504a}, {140, 0x0e46a1a2}, {399, 0xa6b8e334}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = demoscene::make_particle_flows();
+            check_frames(run, *effect, 70, {320, 200}, {{0, neutrino::key::d}}, {{200, 0x08433da1}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = demoscene::make_particle_flows();
+            check_frames(run, *effect, 70, {320, 200},
+                         {{0, neutrino::key::d}, {1, neutrino::key::d}, {2, neutrino::key::m}},
+                         {{100, 0xdf197282}, {399, 0x001f7023}});
+        }
+    }
+}
+
+TEST_SUITE("demoscene::tunnels and zooms") {
+    using frames_card::check_frames;
+
+    TEST_CASE("the raycast tunnel draws what raycast-tunnel drew on the port's texture; Space changes the algorithm") {
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = frames_card::make_card(51);
+            REQUIRE(effect != nullptr);
+            check_frames(run, *effect, 60, {320, 200}, {}, {{0, 0x121da2cf}, {60, 0x8ad6fb85}, {120, 0xa4a20a6d}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = frames_card::make_card(51);
+            check_frames(run, *effect, 60, {320, 200}, {{150, neutrino::key::space}, {300, neutrino::key::space}},
+                         {{200, 0x24d5e8b9}, {399, 0x0efd795c}});
+        }
+    }
+
+    TEST_CASE("the raycast tunnel's ray along the axis, cast on the first frame, reads texel 0") {
+        launcher_run run({});
+        const std::unique_ptr <demoscene::effect_base> effect = frames_card::make_card(51);
+        REQUIRE(effect != nullptr);
+        step(*effect, 0, neutrino::key::space);  // every pixel, from the first frame on
+        step(*effect, 1.5f / 60);                // the first: no time yet, the camera rolled only
+        const std::vector <neutrino::color> pixels = drawn(run, *effect, {320, 200});
+        const std::uint32_t c = demoscene::tunnel_texture::palette(0)[demoscene::tunnel_texture::make(2)[0]];
+        CHECK(pixels[100 * 320 + 160] == neutrino::color(static_cast <std::uint8_t>(c >> 16),
+                                                         static_cast <std::uint8_t>(c >> 8),
+                                                         static_cast <std::uint8_t>(c)));
+    }
+
+    TEST_CASE("the chaos zoom draws what chaoszm drew; Space swaps the palette") {
+        launcher_run run({});
+        const std::unique_ptr <demoscene::effect_base> effect = frames_card::make_card(52);
+        REQUIRE(effect != nullptr);
+        check_frames(run, *effect, 70, {320, 200}, {{300, neutrino::key::space}},
+                     {{70, 0xd94eda3f}, {140, 0xe992d6e2}, {299, 0x54530c46}, {350, 0x15a5cfd3}});
     }
 }

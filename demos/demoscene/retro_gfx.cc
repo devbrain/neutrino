@@ -47,6 +47,27 @@ void walk_line(int x1, int y1, int x2, int y2, Plot plot) {
     return x >= 0 && x < width && y >= 0 && y < height;
 }
 
+// RETRO_Blur with the edges clamped: each pixel, in place and row by row, the mean of the
+// pixels at the pattern's offsets from it, less decay where the mean is above it
+template <std::size_t N>
+void blur(std::span <std::uint8_t> buffer, const std::array <std::array <int, 2>, N>& pattern, int decay) {
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            int color = 0;
+            for (const auto& [ox, oy] : pattern) {
+                const int sx = std::clamp(x + ox, 0, width - 1);
+                const int sy = std::clamp(y + oy, 0, height - 1);
+                color += buffer[static_cast <std::size_t>(sy * width + sx)];
+            }
+            color /= static_cast <int>(N);
+            if (color > decay) {
+                color -= decay;
+            }
+            buffer[static_cast <std::size_t>(y * width + x)] = static_cast <std::uint8_t>(color);
+        }
+    }
+}
+
 } // namespace
 
 void draw_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int y2, std::uint8_t color) {
@@ -67,24 +88,15 @@ void draw_fire_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int
     });
 }
 
+void blur_4(std::span <std::uint8_t> buffer, int decay) {
+    static constexpr std::array <std::array <int, 2>, 4> pattern{{{0, -1}, {-1, 0}, {1, 0}, {0, 1}}};
+    blur(buffer, pattern, decay);
+}
+
 void blur_8(std::span <std::uint8_t> buffer, int decay) {
     static constexpr std::array <std::array <int, 2>, 8> pattern{{
         {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}, {-1, 2}, {0, 2}, {1, 2}}};
-    for (int y = 0; y < height; ++y) {
-        for (int x = 0; x < width; ++x) {
-            int color = 0;
-            for (const auto& [ox, oy] : pattern) {
-                const int sx = std::clamp(x + ox, 0, width - 1);
-                const int sy = std::clamp(y + oy, 0, height - 1);
-                color += buffer[static_cast <std::size_t>(sy * width + sx)];
-            }
-            color /= static_cast <int>(pattern.size());
-            if (color > decay) {
-                color -= decay;
-            }
-            buffer[static_cast <std::size_t>(y * width + x)] = static_cast <std::uint8_t>(color);
-        }
-    }
+    blur(buffer, pattern, decay);
 }
 
 } // namespace demoscene::retro_gfx

@@ -1,0 +1,217 @@
+#include "particles.hh"
+#include "../../oldskewlish_gfx.hh"
+#include "../../oldskewlish_program.hh"
+
+#include <neutrino/input/input_snapshot.hh>
+
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <numbers>
+#include <string_view>
+
+namespace demoscene {
+
+namespace {
+
+/**
+ * @brief particle by Pierre-Jean Turpeau (oldskewlish): a fountain of particles, each with its
+ *        mass and life, under a steady acceleration: a liquid flow falling back, or a spray
+ *        blown sideways by a wind.
+ *
+ * The sample's time is its milliseconds over 20; each frame takes the time since the last,
+ * emits that times the emitter's rate in new particles, rounded up (from the bottom's middle,
+ * or a quarter from the left, up into a cone of ±22.5°), ages each by its death rate, and moves
+ * the living by their velocity, the acceleration added to it. A particle is drawn as a 24x24
+ * quadratic brush added in, or by the life it has left: a disc of its mass times that share
+ * with an outline, or such a disc added in a brightness of it. M changes the flow and D the
+ * drawing, as Space and Enter did.
+ *
+ * A particle dead is replaced by the last, as the sample's list does.
+ */
+class particle_flows final : public oldskewlish_program {
+public:
+    particle_flows();
+
+    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
+
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return "v += a·dt, p += v·dt; life -= rate·dt; radius = mass·life / 255";
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return m_wind ? "particle: a spray blown sideways by a steady wind, each particle aging two and a half "
+                        "times as fast as in the flow."
+                      : "particle: a liquid flow rising from the bottom and falling back.";
+    }
+
+private:
+    struct vec2 {
+        float x, y;
+    };
+    struct particle {
+        vec2 position, velocity, acceleration;
+        float speed, angle, lifespan, remaining_life, mass;
+    };
+    struct particles {
+        float angle_min, angle_max, speed_min, speed_max, mass_min, mass_max;
+        float deathrate, emitter_rate;
+        vec2 acceleration;
+        int pos_min_x, pos_min_y, pos_max_x, pos_max_y;
+    };
+
+    void frame() override;
+    void configure_liquid_flow();
+    void configure_steady_wind();
+    void push_particle();
+    void update_particles(float dt);
+    void draw_particle(const particle& p);
+
+    static constexpr std::size_t max_particles = 256 * 8;
+    static constexpr int brush_size = 24;
+    oldskewlish_gfx::image m_brush = oldskewlish_gfx::quadratic_sprite(brush_size, brush_size, 32, 0, 0);
+    particles m_fx{};
+    std::array <particle, max_particles> m_particles{};
+    std::size_t m_count = 0;
+    bool m_wind = false;
+    int m_rendering_mode = 0;
+    float m_last_time = 0;
+};
+
+particle_flows::particle_flows() {
+    const auto colors = oldskewlish_gfx::lighting_gradient(0, 255, {0.05f, 0.05f, 0.05f}, {0.8f, 0.2f, 0.2f},
+                                                           {0.9f, 0.9f, 0.9f}, 20);
+    for (std::size_t i = 0; i < colors.size(); ++i) {
+        set_color(static_cast <int>(i), colors[i]);
+    }
+    configure_liquid_flow();
+}
+
+void particle_flows::configure_liquid_flow() {
+    m_count = 0;
+    m_fx.angle_min = static_cast <float>(std::numbers::pi / 2 - std::numbers::pi / 8);
+    m_fx.angle_max = static_cast <float>(std::numbers::pi / 2 + std::numbers::pi / 8);
+    m_fx.speed_min = 2;
+    m_fx.speed_max = 4;
+    m_fx.mass_min = 4;
+    m_fx.mass_max = 12;
+    m_fx.acceleration = {0, static_cast <float>(0.03)};
+    m_fx.pos_min_x = m_fx.pos_max_x = width / 2;
+    m_fx.pos_min_y = m_fx.pos_max_y = height - 10;
+    m_fx.deathrate = 1.2f;
+    m_fx.emitter_rate = 5.f;
+}
+
+void particle_flows::configure_steady_wind() {
+    m_count = 0;
+    m_fx.angle_min = static_cast <float>(std::numbers::pi / 2 - std::numbers::pi / 8);
+    m_fx.angle_max = static_cast <float>(std::numbers::pi / 2 + std::numbers::pi / 8);
+    m_fx.speed_min = 3;
+    m_fx.speed_max = 5;
+    m_fx.mass_min = 4;
+    m_fx.mass_max = 12;
+    m_fx.acceleration = {.2f, 0};
+    m_fx.pos_min_x = m_fx.pos_max_x = width / 4;
+    m_fx.pos_min_y = m_fx.pos_max_y = height - 10;
+    m_fx.deathrate = 3.0f;
+    m_fx.emitter_rate = 10.0f;
+}
+
+void particle_flows::push_particle() {
+    if (m_count >= max_particles) {
+        return;
+    }
+    const float angle = float_random(m_fx.angle_min, m_fx.angle_max);
+    const float speed = float_random(m_fx.speed_min, m_fx.speed_max);
+    const float mass = float_random(m_fx.mass_min, m_fx.mass_max);
+    const int x = int_random(m_fx.pos_min_x, m_fx.pos_max_x);
+    const int y = int_random(m_fx.pos_min_y, m_fx.pos_max_y);
+    particle& p = m_particles[m_count++];
+    p.position = {static_cast <float>(x), static_cast <float>(y)};
+    p.acceleration = m_fx.acceleration;
+    p.angle = angle;
+    p.speed = speed;
+    p.mass = mass;
+    p.lifespan = 255;
+    p.remaining_life = 255;
+    p.velocity = {static_cast <float>(static_cast <double>(speed) * std::cos(static_cast <double>(angle))),
+                  static_cast <float>(static_cast <double>(-speed) * std::sin(static_cast <double>(angle)))};
+}
+
+void particle_flows::update_particles(float dt) {
+    for (int i = 0; static_cast <float>(i) < dt * m_fx.emitter_rate; ++i) {
+        push_particle();
+    }
+    for (std::size_t i = 0; i < m_count; ++i) {
+        particle& p = m_particles[i];
+        p.remaining_life -= m_fx.deathrate * dt;
+        if (p.remaining_life > 0) {
+            p.velocity.x += p.acceleration.x * dt;
+            p.velocity.y += p.acceleration.y * dt;
+            p.position.x += p.velocity.x * dt;
+            p.position.y += p.velocity.y * dt;
+        } else {
+            --m_count;
+            if (i < m_count) {
+                p = m_particles[m_count];
+                --i;                        // the one moved here is updated next
+            }
+        }
+    }
+}
+
+void particle_flows::draw_particle(const particle& p) {
+    const auto buffer = backbuffer();
+    const float life_ratio = p.remaining_life / p.lifespan;
+    const float radius = p.mass * life_ratio;
+    const auto color = static_cast <std::uint8_t>(32 * life_ratio);
+    const auto x = static_cast <int>(p.position.x);
+    const auto y = static_cast <int>(p.position.y);
+    switch (m_rendering_mode) {
+        case 0:
+            oldskewlish_gfx::add_image(buffer, m_brush, static_cast <int>(p.position.x - brush_size / 2),
+                                       static_cast <int>(p.position.y - brush_size / 2), 255);
+            break;
+        case 1:
+            oldskewlish_gfx::draw_circle(buffer, x, y, static_cast <int>(radius), 64);
+            oldskewlish_gfx::draw_circle_outline(buffer, x, y, static_cast <int>(radius), 255);
+            break;
+        default:
+            oldskewlish_gfx::add_circle(buffer, x, y, static_cast <int>(radius), color, 255);
+            break;
+    }
+}
+
+void particle_flows::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+    if (in.pressed(neutrino::key::m)) {
+        m_wind = !m_wind;
+        if (m_wind) {
+            configure_steady_wind();
+        } else {
+            configure_liquid_flow();
+        }
+    }
+    if (in.pressed(neutrino::key::d)) {
+        m_rendering_mode = (m_rendering_mode + 1) % 3;
+    }
+    oldskewlish_program::update(dt, in);
+}
+
+void particle_flows::frame() {
+    const float elapsed_time = static_cast <float>(time()) * 0.05f;
+    std::ranges::fill(backbuffer(), std::uint8_t{0});
+    update_particles(elapsed_time - m_last_time);
+    for (std::size_t i = 0; i < m_count; ++i) {
+        draw_particle(m_particles[i]);
+    }
+    m_last_time = elapsed_time;
+}
+
+} // namespace
+
+std::unique_ptr <effect_base> make_particle_flows() {
+    return std::make_unique <particle_flows>();
+}
+
+} // namespace demoscene

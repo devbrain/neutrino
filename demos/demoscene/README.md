@@ -382,13 +382,30 @@ The [`euler`](https://github.com/devbrain/euler) mathematics library is deeply i
   - Phong shading (`phongcube`): the normal interpolated instead and lit at each pixel, from a palette of $d \cos\theta + s \cos^{12}\theta$
 - **Modern Twist:** Thirteen programs, a source each, that <kbd>Space</kbd> cycles (<kbd>M</kbd>: the next object of `3D_13H` and `3D_LINE`), each drawing its original's frames pixel for pixel — Bas's at 70 retraces a second on his units' ports, Gardhage's at 60 on his RETRO library's — with one Gouraud fill, RETRO's, for every Gouraud program: `3D_TMAP1` has it in place of `u_vga`'s.
 
+### 50. Particles (`particles.cpp` & `particle`)
+- **Author:** Johan Gardhage & Pierre-Jean Turpeau
+- **Math Principle:** Particles integrated a frame at a time, $\vec v \mathrel{+}= \vec a\,\Delta t$, $\vec p \mathrel{+}= \vec v\,\Delta t$:
+  - Explosions (`particles.cpp`): 6000 particles from one point under gravity, $v_y \mathrel{+}= 0.13$; at an edge the speed across it turns back at half, the speed along it keeps a quarter; the screen is then the mean of the 4 pixels about each, less 3, so the trails glow and fade
+  - Fountains (`particle`): each particle has its mass and a life spent at a death rate; a cone of ±22.5° emits $\lceil \Delta t \cdot rate \rceil$ a frame, drawn as a quadratic brush added in, or by the life it has left: a disc of radius $m \cdot \frac{life}{255}$, or a disc added in that brightness
+- **Modern Twist:** Two programs, a source each, that <kbd>Space</kbd> cycles (<kbd>M</kbd>: liquid flow or steady wind, <kbd>D</kbd>: the drawing, in `particle`), each drawing its original's frames pixel for pixel: Gardhage's at 60 frames a second on his RETRO library's port, Turpeau's at 70 on his framework's.
+
+### 51. Raycast Tunnel (`raycast-tunnel`)
+- **Author:** Pierre-Jean Turpeau, after BlackAxe / KoLOr's free-direction tunnel
+- **Math Principle:** A ray $\vec o + t\vec d$ from a camera wandering inside a cylinder meets $x^2 + y^2 = r^2$ at the smaller root of $t^2(d_x^2 + d_y^2) + 2t(o_x d_x + o_y d_y) + o_x^2 + o_y^2 - r^2 = 0$ (the camera being inside, a negative one: the wall behind it); the texture is read at $u = 0.15|z|$ along the tunnel and $v = 256|\theta|/\pi$ round it. The camera turns by pitch, yaw and roll ($R_y R_x R_z$), its rays normalised by the fast inverse square root
+- **Modern Twist:** <kbd>Space</kbd> moves between the sample's two algorithms: rays cast on an 8x8 grid with $u, v$ interpolated in 16.16 fixed point, or a ray a pixel. The sample's texture is a picture of unknown origin, so the port maps card 26's organic ribs in its amber palette; on that texture each algorithm draws the sample's frames pixel for pixel, at 60 frames a second.
+
+### 52. Chaos Zoom (`chaoszm`)
+- **Author:** Pierre-Jean Turpeau
+- **Math Principle:** Feedback: each frame every pixel takes the one it turns to under $R(\pi + 0.1 \sin 0.6t \cos 0.9t)$ scaled by $s = 0.98 + 0.02 \sin 0.75t + 0.01 \cos 1.5t$ about the middle, read in place, so what was drawn spirals and streams; 4x4 noise from the next of 64 colour segments feeds the middle, over a cosine palette $c = 255(a + b \cos 2\pi(f t + \varphi))$
+- **Modern Twist:** <kbd>Space</kbd> swaps the sample's two cosine palettes; the port draws its frames pixel for pixel at 70 frames a second.
+
 ---
 
 ## 4. Controls & Interactive HUD
 
 | Key | Action |
 | :--- | :--- |
-| <kbd>Tab</kbd> / <kbd>PageDown</kbd> | Cycle next demoscene effect (1 to 49) |
+| <kbd>Tab</kbd> / <kbd>PageDown</kbd> | Cycle next demoscene effect (1 to 52) |
 | <kbd>Backspace</kbd> / <kbd>PageUp</kbd> | Cycle previous demoscene effect |
 | <kbd>1</kbd> – <kbd>9</kbd>, <kbd>0</kbd>, <kbd>-</kbd>, <kbd>=</kbd>, <kbd>[</kbd>, <kbd>]</kbd>, <kbd>\</kbd>, <kbd>;</kbd>, <kbd>'</kbd>, <kbd>,</kbd>, <kbd>.</kbd>, <kbd>/</kbd> | Direct jump to effect 1 through 20 |
 | <kbd>F1</kbd> | Toggle educational HUD (shows math formulas, 1994 notes, live FPS) |

@@ -2,10 +2,11 @@
 
 Status: **agreed**, 2026-12-28. The user answered every question (§11).
 
-The gallery (`demos/demoscene`) has 48 cards. This plan covers every source in the three
-collections it ports, and says for each one whether it becomes a new card, a mode of an existing
-card, or nothing (and why). "Complete" means: every source that shows something visually distinct
-is on a card, credited honestly, and every skipped source has a stated reason.
+The gallery (`demos/demoscene`) had 48 cards when this plan was written; it has 52 now. This
+plan covers every source in the three collections it ports, and says for each one whether it
+becomes a new card, a mode of an existing card, or nothing (and why). "Complete" means: every
+source that shows something visually distinct is on a card, credited honestly, and every skipped
+source has a stated reason.
 
 ## 1. What is decided and what is open
 
@@ -215,6 +216,29 @@ three frames in the tests:
   renderers; `retro_poly` holds RETRO's edge scanner and its flat, Gouraud (I2) and Phong
   fills; `retro_assets` the OBJ files.
 
+**Status.** #50, #51 and #52 are done (M3, M4). The user asked on 2026-12-28 to finish every
+milestone without questions, so the choices below are mine, each open to the user's override:
+- **Turpeau's samples run on `oldskewlish_program`**: his framework's 320x200 backbuffer, its
+  VGA palette table, GetTime()'s milliseconds and rand() (glibc's, seed 1: no sample seeds it).
+  Samples of the x86 framework run at 70 frames a second, as it waits for the VGA's retrace
+  under MS-DOS; the raycast tunnel, on the older SDL-only x framework, at 60 with its main loop's
+  time step. The console text and two-second pause before the screen opens are not ported.
+  `oldskewlish_gfx` holds his discs, outlines, images, quadratic sprite and two palettes.
+- **References:** each sample built on a stand-in for his platform layer (a fixed clock, scripted
+  keys, every frame written out) and each port matched on every frame of 300 to 500, keys
+  included; Gardhage's `particles` likewise with his library. The raycast tunnel no longer builds
+  in his repository (its `x/math` headers moved to x86), so its reference is built from commit
+  95becd9, its last. Where a sample's C is undefined (0 divided by 0, a NaN or an out-of-range
+  float made an integer), the port gives what its x86 build gave, without the undefined step.
+- **#50** (`effects/particles/`): `particles.cpp`, then `particle` with Space → M (flow) and
+  Enter → D (drawing). `retro_gfx` gained the 4-pixel blur.
+- **#51** (`effects/raycast_tunnel_effect.cc`): both algorithms on Space, each keeping its own
+  camera as the sample's two sources do. Its texture is a picture of unknown origin, so the port
+  maps card 26's organic ribs in amber: #26's generator moved into `tunnel_texture`, #26's
+  pixels unchanged. The reference ran on that texture. The 16.16 values are 64-bit, where the
+  sample's ints overflow after some 7 minutes.
+- **#52** (`effects/chaos_zoom_effect.cc`): Space swaps the palettes, as in the sample.
+
 ## 7. Milestone 6: new cards, second tier, and shared parts
 
 | # | Card | Sources | What it adds | Needs | Size |
@@ -352,8 +376,8 @@ nothing. Override any line if you see a difference worth a mode:
 | 1 | M0 housekeeping: notices, dead field, `variants_effect`, layout split of #48 (done) and #40 | S–M | — |
 | 2 | M1 honest cards (#5, #9, #19, #23 first; #8 with I1) (done) | S–M | — |
 | 3 | M2 Shaded Solids (#49), growing I1, with I2 (done) | L | — |
-| 4 | M3 Particles (#50) | M | — |
-| 5 | M4 Raycast Tunnel (#51), Chaos Zoom (#52) | M + M | — |
+| 4 | M3 Particles (#50) (done) | M | — |
+| 5 | M4 Raycast Tunnel (#51), Chaos Zoom (#52) (done) | M + M | — |
 | 6 | M5 Palette Fades (#53) | M | — |
 | 7 | M6 Picture Scale & Mirror (#54), Mode-7 Floor (#55), Layered Checkerboards (#56) | M + M + S | — |
 | 8 | M7 merge pass, high-value rows first | many S | — |

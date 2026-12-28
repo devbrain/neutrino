@@ -25,6 +25,13 @@ void draw_fire_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int
                     std::uint8_t intensity, retro_random& random);
 
 /**
+ * RETRO_Blur with RETRO_BLUR_4 and the edges clamped: each pixel, in place and row by row,
+ * becomes the mean of 4: the one above it, the 2 beside it and the one under it, less @p decay
+ * where the mean is above it. Pixels off the screen are its nearest edge's.
+ */
+void blur_4(std::span <std::uint8_t> buffer, int decay);
+
+/**
  * RETRO_Blur with RETRO_BLUR_8 and the edges clamped: each pixel, in place and row by row,
  * becomes the mean of 8: the 2 beside it on its row and the 3 under it on each of the next 2
  * rows, less @p decay where the mean is above it, so the colours rise and a mean of 1 to

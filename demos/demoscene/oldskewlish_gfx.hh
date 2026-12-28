@@ -1,0 +1,78 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+/**
+ * The drawing of Pierre-Jean Turpeau's oldskewlish framework (x86/draw.h, image.h and extras.h)
+ * that the ported samples use, on its backbuffer: 320x200 palette indices, row by row.
+ */
+namespace demoscene::oldskewlish_gfx {
+
+inline constexpr int width = 320;
+inline constexpr int height = 200;
+
+/// An image_t: @p w by @p h palette indices, row by row.
+struct image {
+    int w = 0;
+    int h = 0;
+    std::vector <std::uint8_t> pixels;
+};
+
+/// A v3f colour, each component 0 to 1.
+struct color3 {
+    float r = 0, g = 0, b = 0;
+};
+
+/// DrawImage_c: @p img copied to the backbuffer with its top left corner at (x, y), clipped
+/// to the screen.
+void draw_image(std::span <std::uint8_t> buffer, const image& img, int x, int y);
+
+/// AdditiveDrawImage_c: @p sprite added to the backbuffer with its top left corner at (x, y),
+/// each sum held to @p clamp_color, clipped to the screen.
+void add_image(std::span <std::uint8_t> buffer, const image& sprite, int x, int y, std::uint8_t clamp_color);
+
+/// DrawCircle: a disc of @p radius about (xc, yc) in @p color, its rows clipped to the screen,
+/// by Bresenham's steps. Its middle row is drawn only on rows 1 to 199, as the framework draws it.
+void draw_circle(std::span <std::uint8_t> buffer, int xc, int yc, int radius, std::uint8_t color);
+
+/// AddCircle: draw_circle's rows with @p color added to each pixel, each sum held to
+/// @p clamp_color.
+void add_circle(std::span <std::uint8_t> buffer, int xc, int yc, int radius, std::uint8_t color,
+                std::uint8_t clamp_color);
+
+/// DrawCircleOutline: the pixels of a circle of @p radius about (xc, yc) in @p color, those on
+/// the screen, by Bresenham's steps.
+void draw_circle_outline(std::span <std::uint8_t> buffer, int xc, int yc, int radius, std::uint8_t color);
+
+/**
+ * GenerateQuadraticSprite: a @p w by @p h sprite, @p color_range at its middle falling as the
+ * distance r from it to 0 at the nearer edge: color_range·(1 - r / min(w, h)·2), held to 0 to
+ * @p color_range. Within @p spot_radius it is @p color_range; over the @p smoothing_size after
+ * it, the fall starts from the framework's lerp.
+ */
+[[nodiscard]] image quadratic_sprite(int w, int h, std::uint8_t color_range, int spot_radius, int smoothing_size);
+
+/**
+ * LightingGradientPalette: entries @p from_index to @p to_index lit as by a light: at t, 0 to 1
+ * over them (0 for one entry), d = sin(t·π/2), and the colour is ambient + diffuse·d +
+ * specular·d^shininess, each component held to 1, scaled to 255 and its fraction dropped; one
+ * below 0 wraps to the top, as the original's conversion did on x86. The colours, 0xRRGGBB, from
+ * @p from_index on.
+ */
+[[nodiscard]] std::vector <std::uint32_t> lighting_gradient(int from_index, int to_index, color3 ambient,
+                                                            color3 diffuse, color3 specular, float shininess);
+
+/**
+ * TrigonometricGradientPalette: entries @p from_index to @p to_index from cosines: at t, 0 to 1
+ * over them (0 for one entry), each component is 255·(bias + scale·cos(2π·(oscillations·t +
+ * phase))), from @p params' bias, scale, oscillations and phase, its fraction dropped; one
+ * outside 0 to 255 wraps, as the original's conversion did on x86. The colours, 0xRRGGBB, from
+ * @p from_index on.
+ */
+[[nodiscard]] std::vector <std::uint32_t> trigonometric_gradient(int from_index, int to_index,
+                                                                 const std::array <color3, 4>& params);
+
+} // namespace demoscene::oldskewlish_gfx

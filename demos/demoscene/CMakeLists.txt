@@ -25,6 +25,12 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         retro_assets.hh
         mode13h_program.hh
         mode13h_program.cc
+        oldskewlish_program.hh
+        oldskewlish_program.cc
+        oldskewlish_gfx.hh
+        oldskewlish_gfx.cc
+        tunnel_texture.hh
+        tunnel_texture.cc
         text_mode_canvas.hh
         text_mode_canvas.cc
         effects.hh
@@ -134,6 +140,12 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/shaded_solids/gouraudcube.cc
         effects/shaded_solids/phongcube.cc
         effects/shaded_solids/shaded_solids_effect.cc
+        effects/particles/particles.hh
+        effects/particles/exploding_particles.cc
+        effects/particles/particle_flows.cc
+        effects/particles/particles_effect.cc
+        effects/raycast_tunnel_effect.cc
+        effects/chaos_zoom_effect.cc
     )
 
     target_include_directories(neutrino_demoscene_launcher PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

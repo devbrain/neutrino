@@ -1,6 +1,7 @@
 #include "effect_base.hh"
 #include "../screen.hh"
 #include "../effects.hh"
+#include "../tunnel_texture.hh"
 
 #include <vector>
 #include <euler/vector/vector.hh>
@@ -54,124 +55,22 @@ private:
 } // namespace
 
 rototunnel_effect::rototunnel_effect()
-    : m_texture(256 * 256, 0)
 {
     generate_texture(0);
     reset();
 }
 
 void rototunnel_effect::generate_texture(int pattern_idx) {
-    constexpr int size = 256;
-
-    switch (pattern_idx) {
-    case 0: { // Classic Demoscene Stone Checkerboard
-        for (int y = 0; y < size; ++y) {
-            const int ty = y / 16;
-            for (int x = 0; x < size; ++x) {
-                const int tx = x / 16;
-                const bool check = ((tx ^ ty) & 1) == 0;
-                const int grain = (x * 13 + y * 17) % 25;
-                const int val = check ? (190 + grain) : (60 + grain);
-                m_texture[y * size + x] = static_cast<uint8_t>(std::clamp(val, 10, 250));
-            }
-        }
-        break;
-    }
-    case 1: { // Cyber Hexagon Grid
-        for (int y = 0; y < size; ++y) {
-            for (int x = 0; x < size; ++x) {
-                int val = 20;
-                // Hexagonal grid approximation
-                if (x % 32 < 2 || y % 32 < 2 || ((x + y) % 32 < 2) || ((x - y + 256) % 32 < 2)) {
-                    val = 220;
-                } else if ((x % 32 == 16) && (y % 32 == 16)) {
-                    val = 180;
-                }
-                m_texture[y * size + x] = static_cast<uint8_t>(val);
-            }
-        }
-        break;
-    }
-    case 2: { // Bio-Organic Ribbed Tunnel
-        for (int y = 0; y < size; ++y) {
-            const float fy = static_cast<float>(y);
-            for (int x = 0; x < size; ++x) {
-                const float fx = static_cast<float>(x);
-                const float rib = std::sin(fy * 0.15f) + 0.5f * std::cos(fx * 0.18f);
-                const int val = static_cast<int>(130.0f + rib * 90.0f);
-                m_texture[y * size + x] = static_cast<uint8_t>(std::clamp(val, 15, 245));
-            }
-        }
-        break;
-    }
-    default:
-        break;
-    }
+    m_texture = tunnel_texture::make(pattern_idx);
 }
 
 void rototunnel_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::color(4, 4, 8)); // Tunnel vanishing depth black
-
-    switch (m_color_theme) {
-    case 0: { // Amber Gold / Solar Flame: Deep mahogany -> Fiery gold -> Blinding white
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.6f) {
-                const float u = t / 0.6f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(60 + u * 185),
-                                                           static_cast<uint8_t>(20 + u * 120),
-                                                           static_cast<uint8_t>(u * 20)));
-            } else {
-                const float u = (t - 0.6f) / 0.4f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(255,
-                                                           static_cast<uint8_t>(140 + u * 115),
-                                                           static_cast<uint8_t>(20 + u * 235)));
-            }
-        }
-        break;
-    }
-    case 1: { // Electric Azure / Ice Cyan: Deep navy -> Vibrant turquoise -> Arctic white
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.6f) {
-                const float u = t / 0.6f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(u * 30),
-                                                           static_cast<uint8_t>(40 + u * 170),
-                                                           static_cast<uint8_t>(70 + u * 185)));
-            } else {
-                const float u = (t - 0.6f) / 0.4f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(30 + u * 225),
-                                                           static_cast<uint8_t>(210 + u * 45),
-                                                           255));
-            }
-        }
-        break;
-    }
-    case 2: { // Toxic Neon / Matrix Green: Dark moss -> Electric green -> Solar yellow
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.6f) {
-                const float u = t / 0.6f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(u * 40),
-                                                           static_cast<uint8_t>(40 + u * 190),
-                                                           static_cast<uint8_t>(10 + u * 40)));
-            } else {
-                const float u = (t - 0.6f) / 0.4f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(40 + u * 215),
-                                                           255,
-                                                           static_cast<uint8_t>(50 + u * 190)));
-            }
-        }
-        break;
-    }
-    default:
-        break;
+    const auto colors = tunnel_texture::palette(m_color_theme);
+    for (std::size_t i = 0; i < colors.size(); ++i) {
+        m_canvas.set_palette_color(static_cast <int>(i),
+                                   neutrino::color(static_cast <std::uint8_t>(colors[i] >> 16),
+                                                   static_cast <std::uint8_t>(colors[i] >> 8),
+                                                   static_cast <std::uint8_t>(colors[i])));
     }
 }
 
