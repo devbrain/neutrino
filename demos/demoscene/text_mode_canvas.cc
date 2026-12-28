@@ -60,6 +60,10 @@ constexpr std::array <std::uint8_t, 16> bios_attribute_palette = {
     throw std::out_of_range("text_mode_canvas: " + what);
 }
 
+// The character clocks a line takes in the BIOS's text modes, and the one blanking starts at.
+constexpr int horizontal_total = 100;
+constexpr int start_horizontal_blanking = 80;
+
 // @p cp as UTF-8.
 [[nodiscard]] std::string utf8(char32_t cp) {
     std::string out;
@@ -172,6 +176,9 @@ text_mode_canvas::text_mode_canvas(text_mode mode, neutrino::rgba_canvas pixels)
     for (std::size_t i = 64; i < m_dac.size(); ++i) {
         m_dac[i] = neutrino::color(0, 0, 0);
     }
+    // The underline cursor: the glyph's next-to-last two rows.
+    m_cursor_start = glyph_height() == 16 ? 13 : 6;
+    m_cursor_end = glyph_height() == 16 ? 14 : 7;
 }
 
 text_cell& text_mode_canvas::cell(int column, int row) {
@@ -218,7 +225,7 @@ void text_mode_canvas::set_start_address(int address) {
 }
 
 void text_mode_canvas::set_line_compare(int scanline) {
-    if (scanline < 0) {
+    if (scanline < 0 || scanline > 1023) {
         out_of_range("line compare " + std::to_string(scanline));
     }
     m_line_compare = scanline;
@@ -231,11 +238,55 @@ void text_mode_canvas::set_pel_panning(int pixels) {
     m_pel_panning = pixels;
 }
 
+void text_mode_canvas::set_pixel_panning_mode(pixel_panning_mode mode) noexcept {
+    m_pixel_panning_mode = mode;
+}
+
 void text_mode_canvas::set_columns_shown(int count) {
     if (count < 0 || count > columns) {
         out_of_range(std::to_string(count) + " columns shown");
     }
     m_columns_shown = count;
+}
+
+void text_mode_canvas::set_end_horizontal_blanking(int value) {
+    if (value < 0 || value > 63) {
+        out_of_range("end horizontal blanking " + std::to_string(value));
+    }
+    // The first character after blanking starts whose count's low 6 bits are the value ends it.
+    m_blanked_columns = 0;
+    for (int k = 1; k < horizontal_total; ++k) {
+        const int character = (start_horizontal_blanking + k) % horizontal_total;
+        if (character % 64 == value) {
+            m_blanked_columns = start_horizontal_blanking + k >= horizontal_total ? character : 0;
+            break;
+        }
+    }
+}
+
+void text_mode_canvas::set_cursor_location(int address) {
+    if (address < 0 || address >= memory_size) {
+        out_of_range("cursor location " + std::to_string(address) + " outside memory");
+    }
+    m_cursor_location = address;
+}
+
+void text_mode_canvas::set_cursor_start(int scanline) {
+    if (scanline < 0 || scanline > 31) {
+        out_of_range("cursor start " + std::to_string(scanline));
+    }
+    m_cursor_start = scanline;
+}
+
+void text_mode_canvas::set_cursor_end(int scanline) {
+    if (scanline < 0 || scanline > 31) {
+        out_of_range("cursor end " + std::to_string(scanline));
+    }
+    m_cursor_end = scanline;
+}
+
+void text_mode_canvas::set_cursor_visible(bool visible) noexcept {
+    m_cursor_visible = visible;
 }
 
 void text_mode_canvas::set_attribute_palette(int index, std::uint8_t dac_index) {
@@ -263,35 +314,49 @@ void text_mode_canvas::on_horizontal_retrace(retrace_hook hook) {
     m_retrace = std::move(hook);
 }
 
+void text_mode_canvas::vertical_retrace() noexcept {
+    ++m_vertical_retraces;
+}
+
 void text_mode_canvas::scan_out() {
     const int height = glyph_height();
     const int start = m_start_address;
+    const bool cursor_on = m_cursor_visible && m_vertical_retraces % 16 < 8;
+    const std::uint32_t blank = neutrino::to_rgba32(neutrino::color(0, 0, 0));
+    int split_start = -1;   // the scanline the split screen began on; none yet
     WITH_PIXELS(m_pixels, px) {
         for (int y = 0; y < scanlines; ++y) {
             if (m_retrace) {
                 const retrace_hook hook = m_retrace;    // the hook may replace or remove itself
                 hook(*this, y);
             }
-            const bool split = y >= m_line_compare;
-            const int line = split ? y - m_line_compare : y;
+            if (y == m_line_compare + 1) {
+                split_start = y;
+            }
+            const bool split = split_start >= 0;
+            const int line = split ? y - split_start : y;
             const int row_address = (split ? 0 : start) + line / height * columns;
-            const auto glyph_row = static_cast <std::size_t>(line % height);
-            const int pan = split ? 0 : m_pel_panning;
+            const int glyph_row = line % height;
+            const int pan = split && m_pixel_panning_mode == pixel_panning_mode::above_split ? 0 : m_pel_panning;
+            const bool cursor_row = cursor_on && glyph_row >= m_cursor_start && glyph_row <= m_cursor_end;
             std::array <std::uint32_t, 16> ink{};
             for (std::size_t i = 0; i < ink.size(); ++i) {
                 ink[i] = neutrino::to_rgba32(m_dac[m_attribute_palette[i]]);
             }
             const std::uint32_t border = neutrino::to_rgba32(m_dac[0]);
+            const int blanked = m_blanked_columns * 8;
             const int shown = m_columns_shown * 8;
             const auto out = px.row(y);
             for (int x = 0; x < pixel_size.width; ++x) {
-                if (x >= shown) {
-                    out[static_cast <std::size_t>(x)] = border;
+                if (x < blanked || x >= shown) {
+                    out[static_cast <std::size_t>(x)] = x < blanked ? blank : border;
                     continue;
                 }
                 const int sx = x + pan;
-                const text_cell& c = m_memory[static_cast <std::size_t>((row_address + sx / 8) % memory_size)];
-                const bool lit = ((m_glyphs[c.character][glyph_row] << (sx % 8)) & 0x80) != 0;
+                const int address = (row_address + sx / 8) % memory_size;
+                const text_cell& c = m_memory[static_cast <std::size_t>(address)];
+                const bool lit = ((m_glyphs[c.character][static_cast <std::size_t>(glyph_row)] << (sx % 8)) & 0x80) != 0
+                                 || (cursor_row && address == m_cursor_location);
                 out[static_cast <std::size_t>(x)] = ink[lit ? (c.attribute & 0x0Fu) : (c.attribute >> 4)];
             }
         }

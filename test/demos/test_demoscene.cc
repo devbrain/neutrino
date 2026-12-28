@@ -491,7 +491,7 @@ TEST_SUITE("demoscene::text_mode_canvas") {
         CHECK(shows(screen, 639, 0, ega(63)));
     }
 
-    TEST_CASE("from the line compare scanline on, the screen shows memory from address 0, not panned") {
+    TEST_CASE("after the line compare scanline the screen starts over from address 0, to the frame's end") {
         launcher_run run({});
         text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x25);
         // A diagonal: glyph row r lights pixel r mod 8, so a scanline tells which row it shows.
@@ -501,15 +501,26 @@ TEST_SUITE("demoscene::text_mode_canvas") {
         }
         screen.set_glyph(1, diagonal);
         screen.cell(0, 0) = text_cell{1, 0x0F};              // shown below the split
+        screen.cell(0, 4) = text_cell{full_block, 0x0F};     // the split's fifth row
         screen.cell(1, 5) = text_cell{full_block, 0x0E};     // the top's first row
+        screen.cell(0, 17) = text_cell{full_block, 0x0E};    // the top's row 12, cut by the split
         screen.set_start_address(5 * text_mode_canvas::columns);
-        screen.set_line_compare(196);                         // 196 = row 12, glyph row 4
+        screen.set_line_compare(195);                         // the split from 196: row 12, glyph row 4
         screen.set_pel_panning(2);
+        screen.set_pixel_panning_mode(demoscene::pixel_panning_mode::above_split);
+        screen.set_cursor_visible(false);                     // it would light address 0's rows 13-14
+        // Raising the line compare once the split has begun does not end it.
+        screen.on_horizontal_retrace([](text_mode_canvas& s, int scanline) {
+            if (scanline == 250) {
+                s.set_line_compare(1023);
+            }
+        });
         screen.scan_out();
         CHECK(shows(screen, 6, 0, ega(62)));      // panned by 2
         CHECK(shows(screen, 5, 0, ega(0)));
         CHECK(shows(screen, 13, 0, ega(62)));
         CHECK(shows(screen, 14, 0, ega(0)));
+        CHECK(shows(screen, 0, 195, ega(62)));    // the line compare scanline is still the top's
         for (int r = 0; r < 16; ++r) {            // address 0 from its glyph's first row, not panned
             for (int x = 0; x < 16; ++x) {
                 CAPTURE(r);
@@ -517,6 +528,119 @@ TEST_SUITE("demoscene::text_mode_canvas") {
                 CHECK(shows(screen, x, 196 + r, x == r % 8 ? ega(63) : ega(0)));
             }
         }
+        CHECK(shows(screen, 0, 196 + 4 * 16, ega(63)));   // past scanline 250, still the split
+        CHECK(shows(screen, 7, 196 + 5 * 16 - 1, ega(63)));
+        CHECK(shows(screen, 0, 196 + 5 * 16, ega(0)));
+    }
+
+    TEST_CASE("the split screen pans with the rest unless the pixel panning mode keeps it still") {
+        launcher_run run({});
+        text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x25);
+        screen.cell(1, 0) = text_cell{full_block, 0x0F};
+        screen.set_line_compare(199);
+        screen.set_pel_panning(3);
+        screen.scan_out();                        // as the BIOS leaves it: the whole screen pans
+        CHECK(shows(screen, 4, 200, ega(0)));
+        CHECK(shows(screen, 5, 200, ega(63)));
+        CHECK(shows(screen, 12, 200, ega(63)));
+        CHECK(shows(screen, 13, 200, ega(0)));
+        screen.set_pixel_panning_mode(demoscene::pixel_panning_mode::above_split);
+        screen.scan_out();
+        CHECK(shows(screen, 7, 200, ega(0)));
+        CHECK(shows(screen, 8, 200, ega(63)));
+        CHECK(shows(screen, 15, 200, ega(63)));
+        CHECK(shows(screen, 16, 200, ega(0)));
+        CHECK(shows(screen, 5, 0, ega(63)));      // the top still pans
+    }
+
+    TEST_CASE("horizontal blanking run past the line's end blanks the next line's first columns, black") {
+        launcher_run run({});
+        text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x50);
+        screen.clear(text_cell{full_block, 0x0F});
+        screen.set_dac_color(0, neutrino::color(200, 0, 0));    // the border: not what blanking shows
+        screen.set_columns_shown(79);
+        screen.scan_out();                        // the BIOS's 34 ends it in the same line
+        CHECK(shows(screen, 0, 0, ega(63)));
+        const auto blanked = [&screen](int value) {
+            screen.set_end_horizontal_blanking(value);
+            screen.scan_out();
+            int columns = 0;
+            while (columns < 80 && shows(screen, columns * 8, 399, neutrino::color(0, 0, 0))) {
+                ++columns;
+            }
+            return columns;
+        };
+        CHECK(blanked(2) == 2);
+        CHECK(shows(screen, 15, 0, neutrino::color(0, 0, 0)));
+        CHECK(shows(screen, 16, 0, ega(63)));
+        CHECK(shows(screen, 632, 0, neutrino::color(200, 0, 0)));
+        CHECK(blanked(0) == 0);
+        CHECK(blanked(16) == 16);
+        CHECK(blanked(17) == 0);
+        CHECK(blanked(35) == 0);
+        CHECK(blanked(36) == 36);
+        CHECK(blanked(63) == 63);
+        screen.set_pel_panning(5);                // blanking is timing, not memory: panning keeps it
+        CHECK(blanked(2) == 2);
+    }
+
+    TEST_CASE("the cursor lights its rows of the cell at its location in the foreground, blinking") {
+        launcher_run run({});
+        text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x25);
+        screen.cell(10, 2) = text_cell{' ', 0x1E};           // yellow on blue
+        screen.set_cursor_location(2 * text_mode_canvas::columns + 10);
+        const int x = 10 * 8;
+        const int y = 2 * 16;
+        const auto lit_rows = [&] {
+            screen.scan_out();
+            std::vector <int> rows;
+            for (int r = 0; r < 16; ++r) {
+                if (shows(screen, x, y + r, ega(62))) {
+                    CHECK(shows(screen, x + 7, y + r, ega(62)));
+                    rows.push_back(r);
+                } else {
+                    CHECK(shows(screen, x, y + r, ega(1)));
+                }
+            }
+            return rows;
+        };
+        CHECK(lit_rows() == std::vector <int>{13, 14});       // the mode's underline
+        CHECK(shows(screen, x - 1, y + 13, ega(0)));
+        CHECK(shows(screen, x + 8, y + 13, ega(0)));
+        for (int i = 0; i < 8; ++i) {
+            screen.vertical_retrace();
+        }
+        CHECK(lit_rows().empty());                            // hidden for 8 retraces
+        for (int i = 0; i < 7; ++i) {
+            screen.vertical_retrace();
+        }
+        CHECK(lit_rows().empty());
+        screen.vertical_retrace();
+        CHECK(lit_rows() == std::vector <int>{13, 14});       // shown for the next 8
+        screen.set_cursor_start(0);
+        screen.set_cursor_end(15);
+        CHECK(lit_rows().size() == 16);
+        screen.set_cursor_start(9);
+        screen.set_cursor_end(8);
+        CHECK(lit_rows().empty());                            // start past end: none
+        screen.set_cursor_start(4);
+        screen.set_cursor_visible(false);
+        CHECK(lit_rows().empty());
+        screen.set_cursor_visible(true);
+        CHECK(lit_rows() == std::vector <int>{4, 5, 6, 7, 8});
+        // It moves with its cell's pixels.
+        screen.set_pel_panning(3);
+        screen.scan_out();
+        CHECK(shows(screen, x - 4, y + 4, ega(0)));          // the cells beside it: grey on black
+        CHECK(shows(screen, x - 3, y + 4, ega(62)));
+        CHECK(shows(screen, x + 4, y + 4, ega(62)));
+        CHECK(shows(screen, x + 5, y + 4, ega(0)));
+        text_mode_canvas fifty = text_mode_canvas::create(text_mode::vga_80x50);
+        fifty.scan_out();
+        CHECK(shows(fifty, 0, 5, ega(0)));
+        CHECK(shows(fifty, 0, 6, ega(7)));                    // grey: a fresh cell's foreground
+        CHECK(shows(fifty, 7, 7, ega(7)));
+        CHECK(shows(fifty, 8, 6, ega(0)));
     }
 
     TEST_CASE("past the columns shown is border, the colour of DAC entry 0") {
@@ -579,6 +703,12 @@ TEST_SUITE("demoscene::text_mode_canvas") {
         CHECK_THROWS_AS(screen.set_columns_shown(81), std::out_of_range);
         CHECK_THROWS_AS(screen.set_start_address(text_mode_canvas::memory_size), std::out_of_range);
         CHECK_THROWS_AS(screen.set_line_compare(-1), std::out_of_range);
+        CHECK_THROWS_AS(screen.set_line_compare(1024), std::out_of_range);
+        CHECK_THROWS_AS(screen.set_end_horizontal_blanking(64), std::out_of_range);
+        CHECK_THROWS_AS(screen.set_end_horizontal_blanking(-1), std::out_of_range);
+        CHECK_THROWS_AS(screen.set_cursor_location(text_mode_canvas::memory_size), std::out_of_range);
+        CHECK_THROWS_AS(screen.set_cursor_start(32), std::out_of_range);
+        CHECK_THROWS_AS(screen.set_cursor_end(-1), std::out_of_range);
         CHECK_THROWS_AS(screen.set_attribute_palette(16, 0), std::out_of_range);
         CHECK_THROWS_AS(screen.set_dac_color(256, neutrino::color(0, 0, 0)), std::out_of_range);
         CHECK_THROWS_AS((void) screen.cell(80, 0), std::out_of_range);

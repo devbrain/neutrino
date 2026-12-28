@@ -26,7 +26,7 @@ namespace {
  *   80x50, or to a cell a pixel in 80x25, there scrolled pixel by pixel with pel panning
  *   under a line-compare split that keeps the caption still.
  * - SCR_TXT1: characters 128-135 redefined as dashes on glyph rows 0-7, so a sine places
- *   every font pixel on its exact scanline.
+ *   every font pixel on its exact scanline; the cursor blinks after the caption.
  * - SCROLL ("Oldy"): a C64-style proportional font drawn with block characters, two cells a
  *   retrace in 80x25.
  */
@@ -329,24 +329,33 @@ void text_mode_scrollers_effect::start() {
         case scroller::thedraw: {
             constexpr std::string_view caption = "As you can see, not the complete screen is scrolling...";
             screen.write((text_mode_canvas::columns - static_cast <int>(caption.size())) / 2, 6, caption, 0x07);
+            screen.set_cursor_visible(false);
             set_raster(m_raster);
             break;
         }
         case scroller::giant_blocks:
             m_rom = rom_font(text_mode::vga_80x25);  // both read the 8x16 font
             if (m_smooth) {
-                // The band of rows 9-24 shows at the top; from scanline 256 the split shows
+                // The band of rows 9-24 shows at the top; after scanline 256 the split shows
                 // memory from address 0, where the caption is, unpanned. The CRTC shows 79
-                // columns, hiding the one coming in.
+                // columns, hiding the one coming in, and its end horizontal blanking of 2 blanks
+                // columns 0 and 1 -- the cursor, left at address 0, among them.
                 screen.set_start_address((screen.rows() - smooth_band_rows) * text_mode_canvas::columns);
                 screen.set_line_compare(smooth_band_rows * screen.glyph_height());
+                screen.set_pixel_panning_mode(pixel_panning_mode::above_split);
                 screen.set_columns_shown(text_mode_canvas::columns - 1);
+                screen.set_end_horizontal_blanking(2);
                 screen.write(3, 0, "Hey, a REAL smooth textscroll!", 0x07);
+            } else {
+                // SCR_HUGE copies a screen cleared to zeros over memory every retrace: the
+                // cursor, left at address 0, lights black there, or green on a green block.
+                screen.clear(text_cell{0, 0x00});
             }
             break;
         case scroller::glyph_sine: {
             m_rom = rom_font(text_mode::vga_80x50);
             screen.write(1, 0, "In case you don't believe it: this is textmode...", 0x0F);
+            screen.set_cursor_location(50);    // right after the caption, blinking
             // Character 128 + i: a three-pixel dash on glyph row i.
             for (int i = 0; i < 8; ++i) {
                 std::array <std::uint8_t, 8> rows{};
@@ -360,6 +369,7 @@ void text_mode_scrollers_effect::start() {
             break;
         }
         case scroller::oldy:
+            screen.set_cursor_visible(false);
             for (int row = 9; row <= 13; ++row) {
                 for (int column = 0; column < text_mode_canvas::columns; ++column) {
                     screen.cell(column, row) = text_cell{' ', 0x00};
@@ -418,6 +428,7 @@ void text_mode_scrollers_effect::render(const neutrino::rect& viewport) {
 }
 
 void text_mode_scrollers_effect::retrace() {
+    m_screen->vertical_retrace();
     switch (m_scroller) {
         case scroller::thedraw: retrace_thedraw(); break;
         case scroller::giant_blocks: m_smooth ? retrace_smooth() : retrace_huge(); break;
@@ -566,7 +577,8 @@ std::string_view text_mode_scrollers_effect::math_formula() const noexcept {
                               "k = 201 - y on scanlines 1-200, else 1"
                             : "cell(79, 1+r) = font[r][start(c) + i]: a cell a retrace, width(c) retraces a character";
         case scroller::giant_blocks:
-            return m_smooth ? "pel = 3t mod 8; start address = 9·80; line compare = 256; 79 columns shown"
+            return m_smooth ? "pel = 3t mod 8; start address = 9·80; line compare = 256; 79 columns shown; "
+                              "end horizontal blanking = 2"
                             : "cell(79, 3y+j) = rom16[c][y] bit (7 - i/4) ? 219 : 32";
         case scroller::glyph_sine:
             return "s(x) = 250 + 75·sin(4π(x - t)/255); cell(x, y + s/8) = 128 + s mod 8";
@@ -585,7 +597,8 @@ std::string_view text_mode_scrollers_effect::description() const noexcept {
                               "retrace in 80x50 text mode while the caption stays.";
         case scroller::giant_blocks:
             return m_smooth ? "SCR_SMTH: pel panning moves the band pixel by pixel, a line-compare split keeps the "
-                              "caption still, and the CRTC shows 79 columns to hide the one coming in."
+                              "caption still, and the CRTC shows 79 columns to hide the one coming in and blanks "
+                              "the first two."
                             : "SCR_HUGE: the 8x16 ROM font blown up to 4x3 full-block cells a pixel, 48 rows tall, "
                               "coarse scrolled a cell a retrace in 80x50.";
         case scroller::glyph_sine:

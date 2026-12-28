@@ -24,6 +24,13 @@ enum class text_mode : std::uint8_t {
     vga_80x50, ///< 50 rows of 8x8 glyphs: mode 3 with the 8x8 font loaded.
 };
 
+/// What the pel panning moves when the screen is split: the attribute controller's pixel
+/// panning mode bit.
+enum class pixel_panning_mode : std::uint8_t {
+    whole_screen, ///< The split moves with the rest, as the BIOS leaves it.
+    above_split,  ///< Only the part above the split; below it, nothing is panned.
+};
+
 /// A cell of video memory: a CP437 character and its attribute -- the foreground colour in the
 /// low four bits, the background in the high four (bit 7 brightens it, as with blinking off).
 struct text_cell {
@@ -48,18 +55,22 @@ struct text_cell {
  *        640x400 pixels by present().
  *
  * Memory holds 16384 cells (the VGA's 32 KB at B800:0000), 80 to a row. The display shows
- * rows() rows of it from the start address, latched when the scan-out begins. From the line
- * compare scanline on, it shows memory from address 0 again, not panned: a split screen. Pel
- * panning moves the part above it left by up to 7 pixels, taking the pixels that come in from
- * the next cell of memory. Only the first columns_shown columns of the screen show; the rest is
- * border, the colour of DAC entry 0. A cell's colours go through the attribute controller's 16
- * registers to the DAC's 256 colours. A horizontal retrace hook runs before each scanline, as a
- * raster program's loop waiting for each horizontal retrace did: what it sets there applies from
- * that scanline on.
+ * rows() rows of it from the start address, latched when the scan-out begins. On the scanline
+ * after the line compare value it starts over from address 0 and the glyphs' first row, to the
+ * frame's end: a split screen. Pel panning moves the screen left by up to 7 pixels, taking the
+ * pixels that come in from the next cell of memory; the pixel panning mode says whether the
+ * split moves too. Only the first columns_shown columns of the screen show; the rest is border,
+ * the colour of DAC entry 0. Horizontal blanking that runs past a line's end blanks the first
+ * columns of the next, black. A cell's colours go through the attribute controller's 16
+ * registers to the DAC's 256 colours. The cursor lights scanlines of the cell at its location in
+ * the cell's foreground colour, blinking with the vertical retraces. A horizontal retrace hook
+ * runs before each scanline, as a raster program's loop waiting for each horizontal retrace did:
+ * what it sets there applies from that scanline on.
  *
  * Everything starts as the BIOS sets the mode: memory of grey spaces, the mode's ROM font (the
  * engine's BIOS fonts), the EGA-compatible attribute palette and DAC, start address 0, no
- * split, no panning, 80 columns.
+ * split, no panning, 80 columns, no blanking past the line's end, and the mode's underline
+ * cursor at address 0.
  *
  * Move-only, as the canvas it scans out to is.
  */
@@ -110,13 +121,30 @@ public:
 
     /// The memory cell the display starts at. @throws std::out_of_range outside memory.
     void set_start_address(int address);
-    /// The scanline the split screen starts at; scanlines or more: no split.
-    /// @throws std::out_of_range for a negative one.
+    /// The split screen starts on the scanline after @p scanline; 399 or more: no split.
+    /// @throws std::out_of_range unless 0 to 1023, the register's 10 bits.
     void set_line_compare(int scanline);
-    /// Pixels the display above the split moves left. @throws std::out_of_range unless 0 to 7.
+    /// Pixels the display moves left. @throws std::out_of_range unless 0 to 7.
     void set_pel_panning(int pixels);
+    /// Whether the pel panning moves the split screen too.
+    void set_pixel_panning_mode(pixel_panning_mode mode) noexcept;
     /// Columns of the screen that show, from the left. @throws std::out_of_range unless 0 to 80.
     void set_columns_shown(int count);
+    /// The CRTC's 6-bit end horizontal blanking value. Blanking starts at character 80 of the 100
+    /// a line takes and ends at the first character whose count's low 6 bits are @p value: 17 to
+    /// 35 end it in the same line (the BIOS sets 34); any other value runs it into the next line,
+    /// blanking that many of its first columns (2: columns 0 and 1).
+    /// @throws std::out_of_range unless 0 to 63.
+    void set_end_horizontal_blanking(int value);
+    /// The memory cell the cursor is on. @throws std::out_of_range outside memory.
+    void set_cursor_location(int address);
+    /// The first glyph row the cursor lights; none when it is past the end one.
+    /// @throws std::out_of_range unless 0 to 31.
+    void set_cursor_start(int scanline);
+    /// The last glyph row the cursor lights. @throws std::out_of_range unless 0 to 31.
+    void set_cursor_end(int scanline);
+    /// Shows or hides the cursor: the cursor start register's disable bit.
+    void set_cursor_visible(bool visible) noexcept;
     /// The DAC entry attribute colour @p index shows. @throws std::out_of_range unless @p index
     /// is 0 to 15.
     void set_attribute_palette(int index, std::uint8_t dac_index);
@@ -127,6 +155,9 @@ public:
     /// Runs @p hook before each scanline is scanned out; an empty one: none. A hook may replace
     /// or remove itself: the new one runs from the next scanline.
     void on_horizontal_retrace(retrace_hook hook);
+    /// A vertical retrace passes, as at the end of each frame the VGA shows (70 a second): the
+    /// cursor blinks with them, shown for 8, hidden for 8.
+    void vertical_retrace() noexcept;
 
     /// Scans memory out to the pixels, as the VGA does for a frame.
     void scan_out();
@@ -147,7 +178,14 @@ private:
     int m_start_address = 0;
     int m_line_compare = 1023;
     int m_pel_panning = 0;
+    pixel_panning_mode m_pixel_panning_mode = pixel_panning_mode::whole_screen;
     int m_columns_shown = columns;
+    int m_blanked_columns = 0;              // of a line's first, by the end horizontal blanking
+    int m_cursor_location = 0;
+    int m_cursor_start = 0;
+    int m_cursor_end = 0;
+    bool m_cursor_visible = true;
+    unsigned m_vertical_retraces = 0;
     retrace_hook m_retrace;
     neutrino::rgba_canvas m_pixels;
 };
