@@ -29,23 +29,23 @@ namespace {
     constexpr int screen_h = 200;
 
     // How the 256 palette entries are shared out.
-    constexpr int letters_first = 1;   // 1-7: the scroller's letters
-    constexpr int white = 8;           // 8: the strips' text
-    constexpr int copper_first = 16;   // 16-63: one entry for each row of the two strips
-    constexpr int plasma_first = 64;   // 64-255: the plasma, turned round every frame
+    constexpr int letters_first = 1; // 1-7: the scroller's letters
+    constexpr int white = 8; // 8: the strips' text
+    constexpr int copper_first = 16; // 16-63: one entry for each row of the two strips
+    constexpr int plasma_first = 64; // 64-255: the plasma, turned round every frame
     constexpr int plasma_last = 255;
     constexpr int plasma_colours = plasma_last - plasma_first + 1;
 
-    constexpr int strip_h = 24;        // the copper strips at the top and the bottom
-    constexpr int letter = 16;         // the 8x8 font at scale 2
-    constexpr int wave_middle = 100;   // the line the scroller waves about
+    constexpr int strip_h = 24; // the copper strips at the top and the bottom
+    constexpr int letter = 16; // the 8x8 font at scale 2
+    constexpr int wave_middle = 100; // the line the scroller waves about
     constexpr int wave_height = 28;
     // The rows the scroller can reach, shadow included: put back from the plasma every frame.
     constexpr int band_top = wave_middle - letter / 2 - wave_height;
     constexpr int band_bottom = wave_middle + letter / 2 + wave_height + 2;
 
-    constexpr float scroll_speed = 90.0f;   // pixels a second
-    constexpr float cycle_speed = 60.0f;    // plasma entries a second
+    constexpr float scroll_speed = 90.0f; // pixels a second
+    constexpr float cycle_speed = 60.0f; // plasma entries a second
     constexpr float fade_seconds = 1.0f;
     constexpr float tau = 2.0f * std::numbers::pi_v <float>;
 
@@ -59,9 +59,17 @@ namespace {
     // start black: on_update() gives them their colours.
     palette make_palette() {
         palette_builder b(256);
-        b.set(letters_first, std::array <color, 7>{{
-            {255, 90, 90, 255}, {255, 180, 70, 255}, {255, 245, 90, 255}, {110, 255, 120, 255},
-            {100, 235, 255, 255}, {140, 160, 255, 255}, {245, 130, 255, 255}}});
+        b.set(letters_first, std::array <color, 7>{
+                  {
+                      {255, 90, 90, 255},
+                      {255, 180, 70, 255},
+                      {255, 245, 90, 255},
+                      {110, 255, 120, 255},
+                      {100, 235, 255, 255},
+                      {140, 160, 255, 255},
+                      {245, 130, 255, 255}
+                  }
+              });
         b.set(white, colors::white);
         // The plasma: dark, cool colours that end where they start, so turning them round
         // shows no seam, and the bright letters stand out on them.
@@ -71,8 +79,10 @@ namespace {
                 const float wave = 0.5f + 0.5f * std::sin(a + phase);
                 return static_cast <std::uint8_t>(std::lround(low + (high - low) * wave));
             };
-            b.set(plasma_first + i, color{channel(0.0f, 20.0f, 150.0f), channel(tau / 3.0f, 10.0f, 100.0f),
-                                          channel(2.0f * tau / 3.0f, 60.0f, 190.0f), 255});
+            b.set(plasma_first + i, color{
+                      channel(0.0f, 20.0f, 150.0f), channel(tau / 3.0f, 10.0f, 100.0f),
+                      channel(2.0f * tau / 3.0f, 60.0f, 190.0f), 255
+                  });
         }
         return std::move(b).build();
     }
@@ -204,7 +214,7 @@ namespace {
                     const float wave = std::sin(static_cast <float>(x) * 0.035f + m_time * 3.0f);
                     const int y = wave_middle - letter / 2 + static_cast <int>(std::lround(wave * wave_height));
                     const std::string_view one = message.substr(i, 1);
-                    draw_text(x + 2, y + 2, one, 0, 2);   // the shadow, in black
+                    draw_text(x + 2, y + 2, one, 0, 2); // the shadow, in black
                     draw_text(x, y, one, letters_first + static_cast <int>(i % 7), 2);
                 }
             }
@@ -219,7 +229,7 @@ namespace {
             image m_band;
             float m_time = 0.0f;
             float m_cycle = 0.0f;
-            float m_leaving = -1.0f;   // seconds since Escape; negative before it
+            float m_leaving = -1.0f; // seconds since Escape; negative before it
     };
 }
 
