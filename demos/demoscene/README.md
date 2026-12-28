@@ -99,11 +99,12 @@ The [`euler`](https://github.com/devbrain/euler) mathematics library is deeply i
 - **Math Principle:** 3D star coordinates with exponential speed acceleration, perspective projection, and depth-cued brightness based on $1 / z$.
 - **Modern Twist:** Rendered using `euler::vec3<float>` with velocity vector streaks.
 
-### 8. Convection Fire (`3D_FCUBE.PAS`)
-- **Author:** Bas van Gaalen & Jare (1994)
-- **Math Principle:** Upward thermal cellular automata convection. Pixel heat at $(x, y)$ samples a weighted 4-neighborhood from rows $(y+1)$ and $(y+2)$ displaced by wind, decayed by cooling:
-  $$\text{heat}(x, y) = \max\left(0, \frac{h(x-1, y+1) + h(x, y+1) + h(x+1, y+1) + h(x, y+2)}{4} - \text{decay}\right)$$
-- **Modern Twist:** Real-time parameterization of wind deflection, cooling rates, ignition bursts, and multiple emitter modes (floor inferno, center pyre, oscillating torches).
+### 8. Convection Fire (`3D_FCUBE.PAS` & `firecube.cpp`)
+- **Author:** Bas van Gaalen (1994) and Johan Gardhage (retro-demoeffects); the convection fire is the gallery's own
+- **Math Principle:** Two cubes set on fire, each burning through a filter that carries colours up a screen never cleared. Bas's `3D_FCUBE` fills its faces: his `u_3d` unit turns the corners in integer steps of $\tfrac{1}{256}$ turn, projects them through an eye 200 units away, sorts the faces by the mean depth $\bar z$ of their corners and fills them far to near in colour $200 + 2\bar z$, then fades
+  $$c(x, y) \leftarrow \frac{c(x, y) + c(x - 2, y + 1) + c(x + 1, y + 1) + c(x, y + 2)}{4} - 1$$
+  over columns 65 to 269 of rows 0 to 174, the palette running from yellow and orange through purple and blue to black. Gardhage's `firecube` draws a wireframe: his RETRO library turns the model 2 radians a second about each axis in float, draws each edge with every pixel in colour $80 + \text{RANDOM}(100)$, then blurs each pixel, in place, to the mean of the 2 beside it and the 3 under it on each of the next 2 rows, less 3 where the mean is above 3.
+- **Modern Twist:** <kbd>Space</kbd> cycles three fires, a source each. `3D_FCUBE` in mode 13h, its `u_3d` and `u_vga` polygon read from the units the program links, drawn a frame a retrace (the program runs as fast as the machine does). `firecube` on the RETRO library's model pipeline, ported in its float arithmetic, at 60 frames a second (the first told 0 s, as the library's clock starts then), its random numbers glibc's from seed 1. Both are checked frame for frame against their programs, `3D_FCUBE` run in DOSBox and `firecube` built with the library. Then the gallery's own: a convection automaton $\text{heat}(x, y) = \max\left(0, \frac{h(x-1, y+1) + h(x, y+1) + h(x+1, y+1) + h(x, y+2)}{4} - \text{decay}\right)$ with wind (<kbd>Left</kbd>/<kbd>Right</kbd>), cooling (<kbd>Up</kbd>/<kbd>Down</kbd>), ignition bursts (<kbd>B</kbd>) and three emitters (<kbd>1</kbd>..<kbd>3</kbd>).
 
 ### 9. Rainbow Copper Bars (`COPPER5.PAS`)
 - **Author:** Bas van Gaalen (1994); the metallic bars are the gallery's own

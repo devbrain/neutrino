@@ -39,7 +39,7 @@ private:
         int x, y;
     };
 
-    void frame() override;
+    void frame(double deltatime) override;
 
     static constexpr int count = 160;
     static constexpr int radius = 20;
@@ -50,9 +50,8 @@ private:
 
 additive_blobs::additive_blobs() {
     for (int i = 0; i < 256; ++i) {
-        screen().set_palette_color(i, neutrino::color(static_cast <std::uint8_t>(i / 2.5),
-                                                      static_cast <std::uint8_t>(i / 1.5),
-                                                      static_cast <std::uint8_t>(i)));
+        set_color(i, static_cast <std::uint8_t>(i / 2.5), static_cast <std::uint8_t>(i / 1.5),
+                  static_cast <std::uint8_t>(i));
     }
     m_blobs.fill(point{width / 2 - radius, height / 2 - radius});
     for (int y = 0; y < diameter; ++y) {
@@ -71,25 +70,24 @@ additive_blobs::additive_blobs() {
     }
 }
 
-void additive_blobs::frame() {
+void additive_blobs::frame(double) {
     for (point& b : m_blobs) {
         b.x += random().below(5) - 2;
         b.y += random().below(5) - 2;
     }
-    WITH_PIXELS(screen(), px) {
-        for (point& b : m_blobs) {
-            if (b.x > 0 && b.x < width - diameter && b.y > 0 && b.y < height - diameter) {
-                for (int y = 0; y < diameter; ++y) {
-                    const auto row = px.row(b.y + y);
-                    for (int x = 0; x < diameter; ++x) {
-                        auto& pixel = row[static_cast <std::size_t>(b.x + x)];
-                        pixel = static_cast <std::uint8_t>(
-                            std::min(pixel + m_blob[static_cast <std::size_t>(y * diameter + x)], 255));
-                    }
+    const auto fb = framebuffer();
+    for (point& b : m_blobs) {
+        if (b.x > 0 && b.x < width - diameter && b.y > 0 && b.y < height - diameter) {
+            for (int y = 0; y < diameter; ++y) {
+                const auto row = fb.subspan(static_cast <std::size_t>((b.y + y) * width));
+                for (int x = 0; x < diameter; ++x) {
+                    auto& pixel = row[static_cast <std::size_t>(b.x + x)];
+                    pixel = static_cast <std::uint8_t>(
+                        std::min(pixel + m_blob[static_cast <std::size_t>(y * diameter + x)], 255));
                 }
-            } else {
-                b = point{width / 2 - radius, height / 2 - radius};
             }
+        } else {
+            b = point{width / 2 - radius, height / 2 - radius};
         }
     }
 }

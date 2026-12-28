@@ -39,14 +39,14 @@ private:
         float radius;
     };
 
-    void frame() override;
+    void frame(double deltatime) override;
 
     static constexpr float threshold = 50;
     std::array <ball, 5> m_balls{};
 };
 
 threshold_metaballs::threshold_metaballs() {
-    screen().set_palette_color(255, neutrino::color(255, 255, 255));
+    set_color(255, 255, 255, 255);
     for (ball& b : m_balls) {
         b.x = static_cast <float>(random().below(width));
         b.y = static_cast <float>(random().below(height));
@@ -56,20 +56,19 @@ threshold_metaballs::threshold_metaballs() {
     }
 }
 
-void threshold_metaballs::frame() {
-    WITH_PIXELS(screen(), px) {
-        for (int y = 0; y < height; ++y) {
-            const auto row = px.row(y);
-            for (int x = 0; x < width; ++x) {
-                float sum = 0;
-                for (const ball& b : m_balls) {
-                    const float a = static_cast <float>(x) - b.x;
-                    const float c = static_cast <float>(y) - b.y;
-                    sum += 50 * b.radius / std::sqrt(a * a + c * c);
-                }
-                if (sum >= threshold) {
-                    row[static_cast <std::size_t>(x)] = 255;
-                }
+void threshold_metaballs::frame(double) {
+    const auto fb = framebuffer();
+    for (int y = 0; y < height; ++y) {
+        const auto row = fb.subspan(static_cast <std::size_t>(y * width), static_cast <std::size_t>(width));
+        for (int x = 0; x < width; ++x) {
+            float sum = 0;
+            for (const ball& b : m_balls) {
+                const float a = static_cast <float>(x) - b.x;
+                const float c = static_cast <float>(y) - b.y;
+                sum += 50 * b.radius / std::sqrt(a * a + c * c);
+            }
+            if (sum >= threshold) {
+                row[static_cast <std::size_t>(x)] = 255;
             }
         }
     }

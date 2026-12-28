@@ -1,6 +1,5 @@
-#include "effect_base.hh"
-#include "../screen.hh"
-#include "../effects.hh"
+#include "fires.hh"
+#include "../../screen.hh"
 
 #include <array>
 #include <vector>
@@ -8,13 +7,16 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <memory>
+#include <string_view>
 
 namespace demoscene {
 
 namespace {
 
 /**
- * @brief Reconstruction of classic DOS/Demoscene Fire cellular automata (3D_FCUBE.PAS / Fast Fire).
+ * @brief The gallery's own fire, not a port: a convection automaton with wind, cooling and
+ *        bursts.
  *
  * Demonstrates:
  * - Upward thermal convection simulation with 4-neighborhood dissipation averaging.
@@ -22,12 +24,19 @@ namespace {
  * - Classic 256-color heat palette (Black -> Red -> Yellow -> White).
  * - Interactive spark ignition and combustion emitters.
  */
-class fire_effect final : public effect_base {
+class convection_fire final : public effect_base {
 public:
-    fire_effect();
+    convection_fire();
 
     void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     void render(const neutrino::rect& viewport) override;
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return "heat(x, y) = max(0, avg(heat(x±wind, y+1..2)) - decay)";
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return "The gallery's own: a thermal convection fire with wind, cooling, spark bursts and three "
+               "emitters.";
+    }
 
 private:
     void reset();
@@ -50,11 +59,11 @@ private:
 
 } // namespace
 
-fire_effect::fire_effect() {
+convection_fire::convection_fire() {
     reset();
 }
 
-void fire_effect::reset() {
+void convection_fire::reset() {
     // The fire ramp in 6-bit DAC values: black to red, red to yellow, yellow to white, white.
     for (int i = 0; i < 64; ++i) {
         const auto v = static_cast<uint8_t>(i);
@@ -72,7 +81,7 @@ void fire_effect::reset() {
     m_burst_timer = 0.0f;
 }
 
-void fire_effect::seed_fuel() {
+void convection_fire::seed_fuel() {
     constexpr int last_row = screen_height - 1;
     constexpr int prev_row = screen_height - 2;
 
@@ -139,7 +148,7 @@ void fire_effect::seed_fuel() {
     }
 }
 
-void fire_effect::step_simulation() {
+void convection_fire::step_simulation() {
     // Upward convection propagation:
     // Pixel (x, y) samples a weighted 4-pixel neighborhood from rows (y + 1) and (y + 2),
     // displaced horizontally by wind, and cooled by decay.
@@ -171,7 +180,7 @@ void fire_effect::step_simulation() {
     }
 }
 
-void fire_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+void convection_fire::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
     const float dt_sec = static_cast<float>(dt.count());
     m_time += dt_sec;
 
@@ -190,7 +199,7 @@ void fire_effect::update(neutrino::sim_duration dt, const neutrino::input_snapsh
     if (in.pressed(neutrino::key::up)) m_cooling = std::max(1, m_cooling - 1);     // Hotter, taller flames
     if (in.pressed(neutrino::key::down)) m_cooling = std::min(5, m_cooling + 1);   // Colder, shorter flames
 
-    if (in.pressed(neutrino::key::space)) {
+    if (in.pressed(neutrino::key::b)) {
         m_burst_active = true;
         m_burst_timer = 0.45f;
     }
@@ -216,7 +225,7 @@ void fire_effect::update(neutrino::sim_duration dt, const neutrino::input_snapsh
     }
 }
 
-void fire_effect::render(const neutrino::rect& viewport) {
+void convection_fire::render(const neutrino::rect& viewport) {
     // Copy the simulated 8-bit heat buffer, row by row, to the indexed canvas
     WITH_PIXELS(m_canvas, px) {
         for (int y = 0; y < screen_height; ++y) {
@@ -226,18 +235,8 @@ void fire_effect::render(const neutrino::rect& viewport) {
     m_canvas.present(viewport);
 }
 
-namespace {
-const registration card{{
-    .number = 8,
-    .name = "Convection Fire",
-    .original_file = "3D_FCUBE.PAS (1994)",
-    .author = "Bas van Gaalen & Jare",
-    .math_formula = "heat(x, y) = max(0, avg(heat(x±wind, y+1..2)) - decay)",
-    .description = "Real-time thermal convection fire simulation with interactive wind, cooling, and spark bursts.",
-    .controls_hint = "Left/Right: Wind | Up/Down: Cooling | Space: Ignition Burst | 1..3: Emitter Mode",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<fire_effect>();
-    }}};
-} // namespace
+std::unique_ptr <effect_base> make_convection_fire() {
+    return std::make_unique <convection_fire>();
+}
 
 } // namespace demoscene

@@ -3,8 +3,8 @@
 // opens, runs, and goes back to the cards on Escape; Tab and Backspace step between effects;
 // every card's text has glyphs in the fonts that draw it. Also the emulated VGA text screen the
 // text-mode scrollers draw on, the variants a card cycles, the scrollers' and the stretchers'
-// keys, and the ports on the plasma, copper, spiral and metaballs cards against their programs
-// written again here.
+// keys, the ports on the plasma, copper, spiral and metaballs cards against their programs
+// written again here, and the burning cubes against what their programs showed.
 //
 #include <doctest/doctest.h>
 
@@ -15,6 +15,7 @@
 #include <cstdlib>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <memory>
 #include <numbers>
 #include <optional>
@@ -22,24 +23,32 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <SDL3/SDL.h>
+#include <bas_3d.hh>
 #include <effects.hh>
 #include <effects/variants_effect.hh>
+#include <effects/fire/fires.hh>
 #include <effects/plasma/table_plasma.hh>
 #include <effects/text_mode/retrace_scroller.hh>
 #include <gallery_scene.hh>
 #include <launcher.hh>
 #include <retrace_clock.hh>
+#include <retro_gfx.hh>
+#include <retro_model.hh>
 #include <retro_program.hh>
 #include <retro_random.hh>
 #include <text_mode_canvas.hh>
 #include <neutrino/application.hh>
+#include <neutrino/scene/base_scene.hh>
+#include <neutrino/scene/scene_stack.hh>
 #include <neutrino/input/input_snapshot.hh>
 #include <neutrino/video/image/image.hh>
 #include <neutrino/video/image/palette.hh>
 #include <neutrino/video/texture/screenshot.hh>
+#include <neutrino/video/texture/texture.hh>
 #include <neutrino/video/text/font.hh>
 #include <sdlpp/events/events.hh>
 
@@ -1757,20 +1766,28 @@ TEST_SUITE("demoscene::spirals") {
 
 namespace {
 
-/// A RETRO program made to look at: its frames counted, each finding the screen cleared.
+/// A RETRO program made to look at: its frames counted and their times added up, each finding
+/// the framebuffer cleared, or as the last frame left it where @p kept.
 class probe_retro final : public demoscene::retro_program {
 public:
+    explicit probe_retro(bool kept = false)
+        : retro_program(kept ? before_frame::keep : before_frame::clear) {}
+
     int frames = 0;
+    double first = -1;                      ///< the first frame's time
+    double time = 0;
     bool cleared = true;
 
 private:
-    void frame() override {
-        WITH_PIXELS(screen(), px) {
-            cleared = cleared && px.row(0)[0] == 0 && px.row(239)[319] == 0;
-            px.row(0)[0] = 7;
-            px.row(239)[319] = 7;
+    void frame(double deltatime) override {
+        const auto fb = framebuffer();
+        cleared = cleared && fb.front() == 0 && fb.back() == 0;
+        fb.front() = 7;
+        fb.back() = 7;
+        if (frames++ == 0) {
+            first = deltatime;
         }
-        ++frames;
+        time += deltatime;
     }
 };
 
@@ -1912,14 +1929,20 @@ TEST_SUITE("demoscene::metaballs") {
         CHECK(clock.advance(neutrino::sim_duration(1.0f)) == 8);
     }
 
-    TEST_CASE("a RETRO program draws 60 frames a second, on a screen cleared before each") {
+    TEST_CASE("a RETRO program draws 60 frames a second, told 0 s then 1/60 s, its screen cleared before each") {
         launcher_run run({});                   // the screen needs the application
         probe_retro program;
         step(program, 0.1f);
         CHECK(program.frames == 6);
         step(program, 1.0f);
         CHECK(program.frames == 14);
+        CHECK(program.first == 0.0);
+        CHECK(program.time == doctest::Approx(13.0 / 60.0));
         CHECK(program.cleared);
+        probe_retro kept(true);                 // a DEMO_Render2 program: the screen as it left it
+        step(kept, 0.1f);
+        CHECK(kept.frames == 6);
+        CHECK_FALSE(kept.cleared);
     }
 
     TEST_CASE("Space cycles metaballs.cpp, blobs.cpp and the gallery's own, each with its formula and description") {
@@ -2028,5 +2051,517 @@ TEST_SUITE("demoscene::metaballs") {
         CAPTURE(solid);
         CHECK(solid * 3 < smooth * 2);
         CHECK(run.shown() == 23);
+    }
+}
+
+namespace fire_card {
+
+/// What 3D_FCUBE showed after each of its first 300 frames, its program built with Bas's units and
+/// run in DOSBox: FNV-1a over the red, green and blue of its 320x200 pixels, row by row.
+constexpr std::array <std::uint32_t, 300> fcube_frames{
+    0xa2cad353, 0x5ace04c2, 0x3acdb619, 0x5a150573, 0xc3a3636f, 0xae5f4729, 0x86991f97, 0xdb9b3736,
+    0xa350e98b, 0xceb47948, 0x350962d2, 0x1ad544db, 0x2434e79d, 0x922f611a, 0x4423f0af, 0x77888d45,
+    0x8f79f5ad, 0x15fe4219, 0xef501a5e, 0x8f4a526c, 0xd20e1200, 0x73242edd, 0xb8c2947f, 0xccb28259,
+    0x8272a07c, 0x65de178d, 0x3c639879, 0x27bc1835, 0xd182f791, 0x9f832a60, 0x9d3b6872, 0x70d6cb31,
+    0xfc2e76ac, 0xa8d3f46a, 0xf285cabd, 0xc6d5c8e6, 0x8663dc8d, 0xa7a990a9, 0x153e2657, 0xce01e2d9,
+    0x1ed58320, 0xda23e656, 0xc2b1406d, 0x00d052c4, 0xdb2602c9, 0x9851f64f, 0x10262c81, 0xd0851faf,
+    0x0e8bd8f8, 0xc8ac4c66, 0x98b117b5, 0x0597a1fd, 0x5581dc28, 0xd28df960, 0x637aebe7, 0xc6f343d1,
+    0xe64ccadb, 0x88891425, 0xfbd82aa3, 0xbf33dbd7, 0x76d8caed, 0x07ad2888, 0xd4e693b1, 0xb49bcc85,
+    0x7eeb58de, 0x8aa318f4, 0xa110d5e7, 0xedeab7e9, 0xf0ae2e01, 0x8d0481cd, 0x6e509434, 0xca65f405,
+    0x6df31286, 0x2c513c02, 0x09bde439, 0x0c345a5f, 0xff913b96, 0x0e5a62ec, 0x010a8806, 0x3a2eda33,
+    0x15418800, 0x9483b642, 0x564a6b20, 0xaf78e656, 0x898a4193, 0xc4d3e4c3, 0x1345fb4b, 0x18df61fc,
+    0x6101bab7, 0x2dc8f6e5, 0xf57c79a7, 0xfd719142, 0xadcd6d73, 0xd27e0d61, 0x2bc60789, 0x16910264,
+    0xb9ccdbcb, 0x08b68987, 0x6c7687af, 0x113bffcb, 0x79831c04, 0xfd2ec58c, 0x7dd36b74, 0x6cd9dff4,
+    0x609653e7, 0xd857abb3, 0x9892f7c1, 0xbc063bb2, 0x4888e430, 0xf205f569, 0x3bcf4d12, 0x0b49d25c,
+    0x96317e59, 0x745efb33, 0xcc23ed0a, 0xe1f206ab, 0x7555fff0, 0xb46d2d60, 0x7b2d141d, 0x04888360,
+    0x01b396c0, 0x1ec182db, 0x74804233, 0xf03a1bdd, 0x831071e6, 0xa41f2ecd, 0x2221e719, 0x972340e0,
+    0x11b4e965, 0xa0ab7ecc, 0x19f323c9, 0x19c7a5a1, 0xd83dc81b, 0xcc812ed2, 0xe73ebf23, 0xfa5452cd,
+    0x20eb7f2b, 0xe0a935df, 0xb93632b9, 0xff5fc783, 0x93bdf54b, 0xd3e19bc7, 0x0d03ef80, 0xf8f314c4,
+    0xd96b8bd8, 0x90a977b6, 0xf1fef12f, 0x0e67f4cf, 0x3b3c226c, 0x9d224bae, 0x1544db01, 0x1c10c910,
+    0x315d3029, 0x3e73aee6, 0x7b8e1b93, 0xbaa2defb, 0x2546236b, 0xa07b2d7d, 0xc32fc5f4, 0x102248a1,
+    0xa43b7cef, 0x49c33fc1, 0x914722b9, 0x12f29141, 0x762bf964, 0x7c4cb255, 0x1af19294, 0x0ee5686f,
+    0x84001e46, 0x9fa8d518, 0x5233dbee, 0xf759787f, 0x45cbe6e4, 0xd217c5ba, 0x3d2ecc5a, 0x0a559529,
+    0x71d5c802, 0x8ab86679, 0x5ae9007b, 0x33d33f16, 0x606ed60d, 0x40292cd9, 0xce408099, 0x84e3e18c,
+    0x82286417, 0x1d0ff6ba, 0xa4c33cfd, 0xa7fde26c, 0xb5c36395, 0x0b79183d, 0x4737be9f, 0xd489ab98,
+    0xe2075d89, 0x24241292, 0x19bdf924, 0x7a9a3bc2, 0xae33a2ee, 0x3c96b7c1, 0x45e1d597, 0xa9ae8068,
+    0x058408d2, 0x2b5137fd, 0x99995522, 0xf6158dad, 0x7a477c5f, 0xd0b19a7e, 0x53f0f949, 0xd23563a3,
+    0x97643243, 0x256bcdef, 0xb5fd5428, 0xe4d0cee9, 0x923fc544, 0xecf2dad3, 0xaae73026, 0x62927c02,
+    0xb75fe82c, 0x319dc4fe, 0x9f00a975, 0x4bd5e62d, 0x7d89ed17, 0xfd9d8d83, 0xc4f82904, 0x40c0f710,
+    0x620fd806, 0x7868d329, 0x59429377, 0x4294714d, 0x9c796c26, 0x50560d91, 0x72d55ee7, 0x0c75b0ae,
+    0x21082d6d, 0xe6630af5, 0x9d4a182d, 0x091b8ff9, 0x9b0b1524, 0xb5f22bfd, 0x3b7c10f0, 0x8a7c3973,
+    0x8565d032, 0xb7a53dee, 0xa253fa47, 0x0bc10ab5, 0xc15a8216, 0xaba08996, 0x8bb9aa40, 0x96eaa5b1,
+    0x46d98836, 0xefb57aa9, 0xa09aeff1, 0x6ff2cc59, 0xe70a13e2, 0xd4856d17, 0x1534a646, 0x13141a6e,
+    0x019898df, 0x4122e509, 0x618502a4, 0x77390fd4, 0xec628b54, 0x4122b24e, 0x6021cc34, 0x659cb9d0,
+    0xaa1242dd, 0x84ad1289, 0xdd8129d7, 0xb67ca7d6, 0x2e933f3f, 0x537b5e99, 0x50484967, 0x27dd7de8,
+    0xd9c2c46f, 0x95fdfdb0, 0x70ba7b39, 0xbce71d9f, 0x6521c5e9, 0x45f9870a, 0xf69041bc, 0x9299e1d4,
+    0x61ab7587, 0x0dc18244, 0x582c28d8, 0xc800f589, 0x1b234324, 0x374bef31, 0xd94104c1, 0xf5b90f16,
+    0x4a624f1a, 0x82c592ac, 0xfc3bb111, 0x0b7166cd, 0xa333d478, 0xc6ebb67e, 0x5de8c621, 0x5b4693cf,
+    0x1ec1aa4b, 0x459b25ca, 0x3ba2bbe0, 0xf106d6b4,
+};
+
+std::uint32_t fnv1a(const std::vector <neutrino::color>& pixels) {
+    std::uint32_t h = 2166136261u;
+    for (const neutrino::color& c : pixels) {
+        for (const std::uint8_t b : {c.r, c.g, c.b}) {
+            h = (h ^ b) * 16777619u;
+        }
+    }
+    return h;
+}
+
+/// The frame of 3D_FCUBE the window shows, counted from 1; none of the first 300.
+std::optional <int> fcube_frame_shown() {
+    const std::uint32_t h = fnv1a(mode13h_shot());
+    const auto at = std::find(fcube_frames.begin(), fcube_frames.end(), h);
+    if (at == fcube_frames.end()) {
+        return std::nullopt;
+    }
+    return static_cast <int>(at - fcube_frames.begin()) + 1;
+}
+
+/// What firecube.cpp showed after each of its first 300 frames, its program built with the RETRO
+/// library and run with rand() from seed 1, the first frame told 0 s and the others 1/60 s:
+/// FNV-1a over the red, green and blue of its 320x240 pixels, row by row.
+constexpr std::array <std::uint32_t, 300> firecube_frames{
+    0x97bc59ad, 0x2899cf61, 0xa8379405, 0x7f9a24fd, 0x3a5c5585, 0x14d131c9, 0xb8f75ddd, 0xcb9af58d,
+    0xccc0bbd5, 0x5b2b17fd, 0x3bb68a61, 0xba2a7aad, 0x76f2365d, 0x53e7daed, 0x1c0864e5, 0x8f64bc61,
+    0xc610c36d, 0x132fff6d, 0xdb9b014d, 0x5330a741, 0x5fd98961, 0xbfdee3bd, 0xf9d3eb19, 0xe658b089,
+    0x5f98d751, 0x7ddae981, 0xa6e7d705, 0xfdfc98f5, 0x5c7b6fb9, 0x3194cb81, 0x8dc78315, 0x39d899a5,
+    0xd74855b9, 0x91f9c351, 0xc44f33ad, 0x28d5dbb9, 0x4a9a3771, 0x1870d41d, 0x4ade7da5, 0xe76caffd,
+    0x57f9c3f9, 0x6e9d513d, 0x5dfa7255, 0x6c3b9141, 0x211887ed, 0xbbaf9ae5, 0x572c49cd, 0x5ce6fd6d,
+    0xaa745421, 0x0a4bce69, 0x2f370f39, 0x8f9dc1a1, 0x4bab5e3d, 0x38d1c655, 0x999e4f79, 0xd8b2225d,
+    0x9504fa09, 0xce5ddc59, 0x73619891, 0xec6a7cdd, 0x8671c099, 0xbbe0e9c1, 0xffd481a1, 0xbd633365,
+    0xdd3e56c1, 0xf8357361, 0x37694595, 0xb81522cd, 0xb07fa415, 0xb019c839, 0xf2e77b31, 0xca451989,
+    0x7f4250b1, 0xfdfca571, 0xd8599bb1, 0xe1125c59, 0x0a0604f1, 0xe8499e91, 0xdfdafe51, 0xb6468065,
+    0x0f6d6aad, 0xc8311fc5, 0xb91a2e89, 0x859c30d9, 0xa67172dd, 0x243c7d7d, 0xed7de7e5, 0x2893fbf5,
+    0x6ed4c101, 0x6e55ae29, 0x5ce5a421, 0xe2e5e881, 0xb93f3f59, 0xe0cace1d, 0x1b68b2d5, 0x5e7dc76d,
+    0x757afc49, 0x468be04d, 0xb48db5f1, 0x190426b5, 0xe864bf09, 0x07b726ed, 0x9b9cb325, 0xdb51fc39,
+    0xc8f8fa35, 0xdf04bc6d, 0xea72bac5, 0x69d54379, 0x75bac831, 0xe4e3b579, 0x74c000a5, 0x5febea8d,
+    0xb8661a71, 0xf106ed91, 0x6a124e95, 0x73a58d0d, 0x08682891, 0x79f6161d, 0x81c20dc9, 0x2e2521b9,
+    0x7d5983c5, 0xf73ff54d, 0xb90d8815, 0x1323c761, 0x3c1766c5, 0x4a066291, 0x58b1092d, 0x43ac1e3d,
+    0x912a266d, 0x26fdbf6d, 0x9e902b99, 0xb561c4a9, 0x22d259ad, 0x4b3c54c5, 0x389526d5, 0x41ee8f6d,
+    0x4a0fa619, 0xea8f6ebd, 0x79b7e52d, 0x5a1b5631, 0xb8240889, 0x589fa53d, 0xc427319d, 0xbcf84431,
+    0x6e71db51, 0x217eb099, 0xd8f2dfd9, 0x1fd48095, 0xe514ea9d, 0x113e9255, 0xeef900c5, 0xa262286d,
+    0xc94db379, 0x2533be81, 0xd23f524d, 0x0542e9e1, 0xc4c2bf71, 0x48b7e075, 0xd28ed819, 0xe409ed65,
+    0xebd66cad, 0x6a9ea9e9, 0xb4c34195, 0x0cda5cdd, 0xe39055e9, 0x0c113e25, 0x8e2b76fd, 0x6a9d1f51,
+    0x2d472ee5, 0xf38977a5, 0xbfede68d, 0x3184941d, 0x9d7e2f8d, 0x93723d15, 0x2c665351, 0xcdb4e449,
+    0x2fe8d125, 0xd80f60f1, 0x574d5e95, 0xf3080d91, 0x2c1bc4ed, 0xd8b2c899, 0x0f32d065, 0x37f639b9,
+    0x2f325db5, 0xc90d4a35, 0x77698865, 0xbefcaf29, 0x03936639, 0xb498bfd5, 0xef231ffd, 0x10cb7ffd,
+    0x0fc84c01, 0x0142c055, 0xac4d8829, 0x031fa585, 0x48edf199, 0x5ddc7d55, 0x5bd974b9, 0x8236b109,
+    0x7127b109, 0x7ca4e359, 0xe54b5509, 0x40e7ec45, 0x92441ba1, 0x9c4bf799, 0x4e2c4389, 0x315a1271,
+    0xf102b245, 0x770dce9d, 0xa4f4c4c1, 0x05055f5d, 0xebbf62bd, 0xb98c593d, 0xdb0070c9, 0x61697c71,
+    0xdb4ef629, 0x6c1dd5ed, 0x1c8d2e6d, 0xb63c5fd5, 0x8eb4284d, 0x2666fb3d, 0x8b8d3205, 0x36f243dd,
+    0xb8ba1575, 0xd8a788d5, 0x31b80fd9, 0xacfd4fa5, 0xb1fbba99, 0xd9083d59, 0x076c8419, 0x56fc3891,
+    0x43cf1649, 0xe8336be5, 0x6675a1f1, 0x09bc76f9, 0xf69fb8ad, 0xdbd1fec9, 0xfc531af1, 0x3c88f1b5,
+    0x53437ead, 0x186d0a65, 0x45b37829, 0xff5489f1, 0x23c1645d, 0xeb50bf51, 0x23aaedfd, 0x99a457cd,
+    0x1d8587f9, 0x1e89df2d, 0x02a9660d, 0xa319869d, 0xb00bfd65, 0x08f74c91, 0x2d420bd9, 0x88f2c06d,
+    0xcb02174d, 0x78d69161, 0xc1e0290d, 0x9e44d38d, 0xa2cceb81, 0x863f0d45, 0x16577aa5, 0x1f1155cd,
+    0x1e3e8609, 0x58f0f2d9, 0xbff91d2d, 0xf19356c9, 0x5f7260a9, 0x8e6b04ed, 0x9b3c40e9, 0x0e15b795,
+    0x8d451979, 0x736336ed, 0x59e793bd, 0x189a5d81, 0x5f15f3d1, 0x4480f16d, 0x6e597ee1, 0x650547d9,
+    0x90a63415, 0xe8e4d9bd, 0x4bdf3449, 0x1dc3696d, 0xd84fbc75, 0x599551c9, 0xa47d1fad, 0xca33a1dd,
+    0x68fd7c35, 0x768e6e11, 0xaa1937c1, 0xedc633b1, 0x3ee17a81, 0xf7a376cd, 0x60571b09, 0x414e7bd5,
+    0x70a1ac69, 0xcd6d069d, 0x9c0bc5a5, 0xe772c599,
+};
+
+/// The frame of firecube.cpp the window shows, counted from 1; none of the first 300.
+std::optional <int> firecube_frame_shown() {
+    const std::uint32_t h = fnv1a(retro_shot());
+    const auto at = std::find(firecube_frames.begin(), firecube_frames.end(), h);
+    if (at == firecube_frames.end()) {
+        return std::nullopt;
+    }
+    return static_cast <int>(at - firecube_frames.begin()) + 1;
+}
+
+/// A scene that runs @p draw as it enters, and leaves: painter calls need a scene current.
+class drawing_scene final : public neutrino::base_scene {
+public:
+    explicit drawing_scene(std::function <void()> draw)
+        : m_draw(std::move(draw)) {}
+
+    void on_enter() override {
+        m_draw();
+        neutrino::pop_scene();
+    }
+    void fixed_update(neutrino::sim_duration, const neutrino::input_snapshot&) override {}
+    void render() override {}
+
+private:
+    std::function <void()> m_draw;
+};
+
+/// What @p effect draws on a target texture of @p size, filling it: its pixels row by row.
+std::vector <neutrino::color> drawn(launcher_run& run, demoscene::effect_base& effect, neutrino::dim size) {
+    std::vector <neutrino::color> out;
+    neutrino::push_scene(std::make_unique <drawing_scene>([&] {
+        std::optional <neutrino::texture> target = neutrino::texture::create(size, neutrino::texture_access::target);
+        if (!target) {
+            return;
+        }
+        target->compose([&] { effect.render(neutrino::rect{0, 0, size.width, size.height}); }, neutrino::colors::black);
+        const auto rgb = target->to_image().convert(neutrino::pixel_format::RGB24);
+        if (!rgb) {
+            return;
+        }
+        for (std::size_t y = 0; y < static_cast <std::size_t>(size.height); ++y) {
+            for (std::size_t x = 0; x < static_cast <std::size_t>(size.width); ++x) {
+                const std::uint8_t* c = &rgb->pixels()[y * rgb->pitch() + 3u * x];
+                out.push_back(neutrino::color{c[0], c[1], c[2], 255});
+            }
+        }
+    }));
+    run.frames(3);
+    REQUIRE(out.size() == static_cast <std::size_t>(size.width * size.height));
+    return out;
+}
+
+/// A frame's corners and sorted faces as 3D_FCUBE had them: its x, y and z angles, the corners on
+/// the screen with their depths, and the faces' depths and numbers far to near, from 0.
+struct fcube_geometry {
+    std::uint8_t phix, phiy, phiz;
+    std::array <int, 8> xp, yp, z;
+    std::array <int, 6> polyz, pind;
+};
+
+// Frames 1, 77 and 200 of the DOSBox run
+constexpr std::array <fcube_geometry, 3> fcube_geometries{{
+    {0, 0, 0, {178, 182, 138, 142, 178, 182, 138, 142}, {118, 122, 122, 118, 82, 78, 78, 82},
+     {-20, 20, 20, -20, -20, 20, 20, -20}, {-20, 0, 0, 0, 0, 20}, {1, 3, 4, 0, 2, 5}},
+    {152, 228, 104, {126, 149, 173, 150, 149, 167, 193, 172}, {100, 125, 129, 99, 75, 100, 100, 71},
+     {2, -14, 16, 32, -16, -32, -2, 14}, {-15, -9, -8, 8, 9, 15}, {0, 3, 5, 1, 2, 4}},
+    {142, 85, 114, {179, 145, 129, 160, 192, 160, 144, 171}, {124, 107, 109, 125, 90, 70, 79, 95},
+     {15, 30, -3, -18, 3, 18, -15, -30}, {-16, -7, -6, 6, 7, 16}, {4, 1, 3, 2, 5, 0}},
+}};
+
+/// The pixels of @p screen in colour @p c, and the box they fill: x0, y0, x1, y1 inclusive.
+struct painted {
+    std::size_t count = 0;
+    int x0 = 320, y0 = 200, x1 = -1, y1 = -1;
+};
+
+painted paint(const std::vector <std::uint8_t>& screen, std::uint8_t c) {
+    painted p;
+    for (int y = 0; y < 200; ++y) {
+        for (int x = 0; x < 320; ++x) {
+            if (screen[static_cast <std::size_t>(y * 320 + x)] == c) {
+                ++p.count;
+                p.x0 = std::min(p.x0, x);
+                p.y0 = std::min(p.y0, y);
+                p.x1 = std::max(p.x1, x);
+                p.y1 = std::max(p.y1, y);
+            }
+        }
+    }
+    return p;
+}
+
+} // namespace fire_card
+
+TEST_SUITE("demoscene::fires") {
+    using namespace fire_card;
+
+    TEST_CASE("Space cycles 3D_FCUBE, firecube.cpp and the gallery's own, each with its formula and description") {
+        launcher_run run({});                   // the fonts need the application
+        const auto effects = demoscene::all();
+        const auto card = std::find_if(effects.begin(), effects.end(), [](const demoscene::effect_info* e) {
+            return e->number == 8;
+        });
+        REQUIRE(card != effects.end());
+        CHECK((*card)->author == "Bas van Gaalen & Johan Gardhage");
+        const neutrino::font hud = demoscene::make_hud_font();
+        const std::unique_ptr <demoscene::effect_base> fires = (*card)->make_effect();
+        std::set <std::string> formulas;
+        for (const std::string_view program : {"3D_FCUBE:", "firecube.cpp:", "The gallery's own"}) {
+            CAPTURE(program);
+            CHECK(fires->description().starts_with(program));
+            check_glyphs(hud, fires->math_formula());
+            check_glyphs(hud, fires->description());
+            formulas.emplace(fires->math_formula());
+            step(*fires, 1.0f / 60.0f, neutrino::key::space);
+        }
+        CHECK(formulas.size() == 3);
+        CHECK(fires->description().starts_with("3D_FCUBE:"));
+    }
+
+    TEST_CASE("the u_3d unit's tables are its negated cosine and sine") {
+        constexpr std::array <std::size_t, 8> at{0, 1, 32, 64, 96, 128, 192, 255};
+        constexpr std::array <int, 8> cosines{-128, -128, -91, 0, 91, 128, 0, -128};
+        constexpr std::array <int, 8> sines{0, -3, -91, -128, -91, 0, 128, 3};
+        for (std::size_t i = 0; i < at.size(); ++i) {
+            CAPTURE(at[i]);
+            CHECK(demoscene::bas_3d::ctab()[at[i]] == cosines[i]);
+            CHECK(demoscene::bas_3d::stab()[at[i]] == sines[i]);
+        }
+    }
+
+    TEST_CASE("the u_3d unit turns, projects and sorts 3D_FCUBE's corners and faces as the unit did") {
+        constexpr std::array <std::array <int, 3>, 8> points{{
+            {-20, -20, -20}, {-20, -20, 20}, {20, -20, 20}, {20, -20, -20},
+            {-20, 20, -20}, {-20, 20, 20}, {20, 20, 20}, {20, 20, -20}}};
+        constexpr std::array <std::array <std::size_t, 4>, 6> planes{{
+            {0, 4, 5, 1}, {0, 3, 7, 4}, {0, 1, 2, 3}, {4, 5, 6, 7}, {7, 6, 2, 3}, {1, 2, 6, 5}}};
+        for (const fcube_geometry& g : fcube_geometries) {
+            CAPTURE(static_cast <int>(g.phix));
+            std::array <int, 8> z{};
+            for (std::size_t n = 0; n < points.size(); ++n) {
+                CAPTURE(n);
+                int x = points[n][0];
+                int y = points[n][1];
+                z[n] = points[n][2];
+                demoscene::bas_3d::rotate(x, y, z[n], g.phix, g.phiy, g.phiz);
+                int xp = 0;
+                int yp = 0;
+                demoscene::bas_3d::conv3dto2d(xp, yp, x, y, z[n]);
+                CHECK(xp + 160 == g.xp[n]);
+                CHECK(yp + 100 == g.yp[n]);
+                CHECK(z[n] == g.z[n]);
+            }
+            std::array <int, 6> polyz{};
+            std::array <int, 6> pind{};
+            for (std::size_t n = 0; n < planes.size(); ++n) {
+                polyz[n] = (z[planes[n][0]] + z[planes[n][1]] + z[planes[n][2]] + z[planes[n][3]]) / 4;
+                pind[n] = static_cast <int>(n);
+            }
+            demoscene::bas_3d::quicksort(polyz, pind);
+            CHECK(polyz == g.polyz);
+            CHECK(pind == g.pind);
+        }
+        // Equal depths, in the order the unit's quicksort leaves them (run in DOSBox): the middle pivot's
+        constexpr std::array <std::array <int, 6>, 3> tied{{
+            {1, 1, 2, 1, 1, 2}, {2, 1, 1, 2, 1, 1}, {1, 2, 1, 1, 2, 1}}};
+        constexpr std::array <std::array <int, 6>, 3> tied_order{{
+            {4, 3, 0, 1, 5, 2}, {4, 5, 2, 1, 0, 3}, {3, 5, 2, 0, 4, 1}}};
+        for (std::size_t t = 0; t < tied.size(); ++t) {
+            CAPTURE(t);
+            std::array <int, 6> polyz = tied[t];
+            std::array <int, 6> pind{0, 1, 2, 3, 4, 5};
+            demoscene::bas_3d::quicksort(polyz, pind);
+            CHECK(pind == tied_order[t]);
+        }
+        int x = 0;
+        int y = 0;
+        demoscene::bas_3d::conv3dto2d(x, y, 5, 5, demoscene::bas_3d::dist);
+        CHECK(x == -1);
+        CHECK(y == -1);
+    }
+
+    TEST_CASE("u_vga's polygon fills from one left of a row's ends, rows 1 to 199 and ends 1 to 319") {
+        std::vector <std::uint8_t> screen(320 * 200, 0);
+        demoscene::bas_3d::polygon(screen, 10, 10, 20, 10, 20, 20, 10, 20, 0, 0, 5);
+        const painted square = paint(screen, 5);
+        CHECK(square.count == 11 * 12);
+        CHECK(square.x0 == 9);
+        CHECK(square.x1 == 20);
+        CHECK(square.y0 == 10);
+        CHECK(square.y1 == 20);
+        demoscene::bas_3d::polygon(screen, 10, 10, 20, 10, 20, 20, 10, 20, 100, 50, 6);
+        const painted moved = paint(screen, 6);
+        CHECK(moved.count == 11 * 12);
+        CHECK(moved.x0 == 109);
+        CHECK(moved.y0 == 60);
+        demoscene::bas_3d::polygon(screen, -10, -10, 5, -10, 5, 5, -10, 5, 0, 0, 7);
+        const painted top_left = paint(screen, 7);
+        CHECK(top_left.count == 5 * 6);         // rows 1 to 5, columns 0 to 5
+        CHECK(top_left.x0 == 0);
+        CHECK(top_left.y0 == 1);
+        demoscene::bas_3d::polygon(screen, 310, 190, 330, 190, 330, 210, 310, 210, 0, 0, 8);
+        const painted bottom_right = paint(screen, 8);
+        CHECK(bottom_right.count == 10 * 11);   // rows 190 to 199, columns 309 to 319
+        CHECK(bottom_right.x1 == 319);
+        CHECK(bottom_right.y1 == 199);
+        demoscene::bas_3d::polygon(screen, 10, 200, 20, 200, 20, 220, 10, 220, 0, 0, 9);
+        demoscene::bas_3d::polygon(screen, 10, -20, 20, -20, 20, 0, 10, 0, 0, 0, 9);
+        CHECK(paint(screen, 9).count == 0);     // below the screen, and on row 0 at most
+        // Edges across a row set its first end only: a quadrilateral flat on one row leaves it unfilled
+        demoscene::bas_3d::polygon(screen, 10, 50, 20, 50, 30, 50, 40, 50, 0, 0, 10);
+        CHECK(paint(screen, 10).count == 0);
+    }
+
+    TEST_CASE("3D_FCUBE draws what its program drew, frame for frame") {
+        launcher_run run({"8"});
+        REQUIRE(run.shown() == 8);
+        run.press(SDL_SCANCODE_F1);             // the HUD hides
+        // At most 5 steps of 1/120 s a frame at 70 frames a second: 62 frames are at most 181 of
+        // the program's, and 92 at most 269, inside the 300 the table holds
+        run.frames(60);
+        const std::optional <int> first = fcube_frame_shown();
+        run.frames(30);
+        const std::optional <int> later = fcube_frame_shown();
+        REQUIRE(first.has_value());
+        REQUIRE(later.has_value());
+        CAPTURE(*first);
+        // Each frame runs at least 1/60 s: 70 a second are at least 70 in the 61 since the card came
+        CHECK(*first >= 70);
+        CHECK(*later > *first);
+    }
+
+    TEST_CASE("firecube.cpp draws what its program drew, frame for frame") {
+        launcher_run run({"8"});
+        REQUIRE(run.shown() == 8);
+        run.press(SDL_SCANCODE_F1);             // the HUD hides
+        run.press(SDL_SCANCODE_SPACE);
+        // At most 5 steps of 1/120 s a frame at 60 frames a second: 92 frames are at most 230 of the
+        // program's, inside the 300 the table holds
+        run.frames(60);
+        const std::optional <int> first = firecube_frame_shown();
+        run.frames(30);
+        const std::optional <int> later = firecube_frame_shown();
+        REQUIRE(first.has_value());
+        REQUIRE(later.has_value());
+        CAPTURE(*first);
+        CHECK(*first >= 59);                    // 60 a second in the 61 frames since Space
+        CHECK(*later > *first);
+    }
+
+    TEST_CASE("3D_FCUBE draws a frame a retrace, 70 a second, and firecube.cpp 60, each its program's frame") {
+        launcher_run run({});                   // the renderer needs the application
+        const std::unique_ptr <demoscene::effect_base> fcube = demoscene::make_fired_cube();
+        const std::unique_ptr <demoscene::effect_base> firecube = demoscene::make_firecube();
+        for (const int second : {1, 2}) {
+            CAPTURE(second);
+            for (int i = 0; i < 120; ++i) {
+                step(*fcube, 1.0f / 120.0f);
+                step(*firecube, 1.0f / 120.0f);
+            }
+            CHECK(fnv1a(drawn(run, *fcube, {320, 200})) == fcube_frames[static_cast <std::size_t>(70 * second - 1)]);
+            CHECK(fnv1a(drawn(run, *firecube, {320, 240})) ==
+                  firecube_frames[static_cast <std::size_t>(60 * second - 1)]);
+        }
+    }
+
+    TEST_CASE("RETRO's OBJ loader reads vertices and faces of v/vt/vn corners, and skips the rest") {
+        const demoscene::retro_model model = demoscene::retro_model::load(
+            "o a cube\n# a comment, and a line the loader does not read\nvn 1 1 1\n"
+            "v 1 2 3\nv -1.5 0.25 4\nv 0 0 -2\nv 7 8 9\n"
+            "f 1/1/1 2/1/1 3/1/1 4/1/1\nf 4/1/1 3/1/1 2/1/1\nf 1/1/1 2//1 3/1/1\n");
+        REQUIRE(model.vertices().size() == 4);
+        CHECK(model.vertices()[1].x == -1.5f);
+        CHECK(model.vertices()[1].y == 0.25f);
+        CHECK(model.vertices()[3].z == 9.0f);
+        REQUIRE(model.faces().size() == 3);
+        CHECK(model.faces()[0].vertices == 4);
+        CHECK(model.faces()[0].vertex[3] == 3);
+        CHECK(model.faces()[1].vertices == 3);
+        CHECK(model.faces()[1].vertex[0] == 3);
+        CHECK(model.faces()[2].vertices == 1);  // a corner not v/vt/vn ends the face
+        CHECK(model.faces()[0].c == 0);
+    }
+
+    TEST_CASE("RETRO's OBJ loader reads as the library's fscanf and fgets do, and throws on what it cannot use") {
+        // What the library loads from this text: 3 vertices, faces [0 1] and [2 0 1 2]
+        const demoscene::retro_model model = demoscene::retro_model::load(
+            "f 1/ 1/ 2 2/1/1x 3/1/1\nf 3/1/1 1/1/1 2/1/1 3/1/1 1/1/1\nv +1 2 3\nv 4 5\n6\n#" +
+            std::string(127, ' ') + "v 7 8 9\n#" + std::string(126, ' ') + "v 1 1 1\n");
+        REQUIRE(model.vertices().size() == 3);
+        CHECK(model.vertices()[0].x == 1.0f);  // a number may start with +
+        CHECK(model.vertices()[1].z == 6.0f);  // a vertex's numbers may go on to the next line
+        CHECK(model.vertices()[2].x == 7.0f);  // 127 characters of a line skipped, the rest read on
+        REQUIRE(model.faces().size() == 2);
+        CHECK(model.faces()[0].vertices == 2); // a corner's numbers may have space after a /
+        CHECK(model.faces()[0].vertex[1] == 1);
+        CHECK(model.faces()[1].vertices == 4); // four corners at most
+        CHECK(model.faces()[1].vertex[0] == 2);
+        CHECK(model.faces()[1].vertex[3] == 2);
+
+        // What the library loads from this text: 4 vertices, faces [], [] and [0 1 2]: the numbers of
+        // vt and vn lines read, not their lines skipped; a space before a / ends a face; a sign with
+        // no number after it taken
+        const demoscene::retro_model numbers = demoscene::retro_model::load(
+            "vn\tv 1 2 3\nvt 0.5\nf 1 /2/3\nv 1 2 3\nf +v 4 5 6\nf 1/1/1 2/1/1 3/1/1\nvn 1 2 -v 7 8 9\n");
+        REQUIRE(numbers.vertices().size() == 4);
+        CHECK(numbers.vertices()[0].x == 1.0f);
+        CHECK(numbers.vertices()[2].x == 4.0f);
+        CHECK(numbers.vertices()[3].z == 9.0f);
+        REQUIRE(numbers.faces().size() == 3);
+        CHECK(numbers.faces()[0].vertices == 0);
+        CHECK(numbers.faces()[1].vertices == 0);
+        CHECK(numbers.faces()[2].vertices == 3);
+        // A vt line's two numbers read, the rest of its line read on: the library loads vertex (3, 4, 5)
+        const demoscene::retro_model after_vt = demoscene::retro_model::load("vt 1 2 v 3 4 5\n");
+        REQUIRE(after_vt.vertices().size() == 1);
+        CHECK(after_vt.vertices()[0].x == 3.0f);
+
+        // A model with no faces draws nothing
+        demoscene::retro_model bare = demoscene::retro_model::load("v 0 0 0\n");
+        std::vector <std::uint8_t> screen(320 * 240, 0);
+        demoscene::retro_random random;
+        bare.rotate(0, 0, 0);
+        bare.project();
+        bare.render_fire_wireframe(screen, random);
+        CHECK(std::all_of(screen.begin(), screen.end(), [](std::uint8_t c) { return c == 0; }));
+
+        for (const std::string_view bad : {"v 1 x 3\n", "v 1 2\n", "v nan 0 0\n", "v 1e40 0 0\n", "v 1e 2 3\n",
+                                           "v 1 2 3e\n", "v 1 2 0x10\n", "v 0 0 0\nf 2/1/1 1/1/1 1/1/1\n",
+                                           "v 0 0 0\nf 0/1/1 1/1/1 1/1/1\n", "v 0 0 0\nf -1/1/1 1/1/1 1/1/1\n",
+                                           "v 0 0 0\nf -2147483648/1/1\n", "v 0 0 0\nf 99999999999/1/1\n"}) {
+            CAPTURE(bad);
+            CHECK_THROWS_AS(static_cast <void>(demoscene::retro_model::load(bad)), std::invalid_argument);
+        }
+    }
+
+    TEST_CASE("RETRO's 8-pixel blur clamps at the edges, and its fire line draws a random number a pixel shown") {
+        // What the library's RETRO_Blur(RETRO_BLUR_8, 3) and RETRO_DrawFireLine made of these screens
+        std::vector <std::uint8_t> screen(320 * 240, 0);
+        const auto at = [&screen](int x, int y) -> std::uint8_t& {
+            return screen[static_cast <std::size_t>(y * 320 + x)];
+        };
+        const auto lit = [&screen] {
+            std::vector <std::array <int, 3>> out;
+            for (std::size_t i = 0; i < screen.size(); ++i) {
+                if (screen[i] != 0) {
+                    out.push_back({static_cast <int>(i % 320), static_cast <int>(i / 320), screen[i]});
+                }
+            }
+            return out;
+        };
+        at(0, 0) = 80;
+        at(319, 0) = 160;
+        at(0, 239) = 200;
+        at(319, 239) = 240;
+        at(100, 238) = 96;
+        demoscene::retro_gfx::blur_8(screen, 3);
+        const std::vector <std::array <int, 3>> blurred{
+            {0, 0, 7}, {318, 0, 17}, {319, 0, 19}, {99, 236, 9}, {100, 236, 10}, {101, 236, 10}, {102, 236, 1},
+            {0, 237, 47}, {1, 237, 27}, {2, 237, 3}, {99, 237, 9}, {100, 237, 10}, {101, 237, 10}, {102, 237, 1},
+            {318, 237, 27}, {319, 237, 60}, {0, 238, 97}, {1, 238, 59}, {2, 238, 4}, {99, 238, 9}, {100, 238, 1},
+            {318, 238, 57}, {319, 238, 124}, {0, 239, 122}, {1, 239, 42}, {2, 239, 12}, {3, 239, 1}, {318, 239, 87},
+            {319, 239, 179}};
+        CHECK(lit() == blurred);
+
+        std::fill(screen.begin(), screen.end(), std::uint8_t{0});
+        demoscene::retro_random random;
+        demoscene::retro_gfx::draw_fire_line(screen, -5, 10, 5, 10, 10, 50, random);
+        demoscene::retro_gfx::draw_fire_line(screen, 316, 236, 324, 244, 100, 20, random);
+        demoscene::retro_gfx::draw_fire_line(screen, 3, 2, 1, -4, 30, 9, random);
+        const std::vector <std::array <int, 3>> lines{
+            {3, 0, 33}, {3, 1, 35}, {3, 2, 34}, {0, 10, 52}, {1, 10, 29}, {2, 10, 49}, {3, 10, 49}, {4, 10, 55},
+            {5, 10, 19}, {316, 236, 106}, {317, 237, 115}, {318, 238, 105}, {319, 239, 111}};
+        CHECK(lit() == lines);
+        CHECK(random.below(1000) == 513);       // the library's next random number: none drawn off the screen
+    }
+
+    TEST_CASE("B, not Space, bursts the gallery's own fire: Space is the card's") {
+        launcher_run run({"8"});
+        REQUIRE(run.shown() == 8);
+        run.press(SDL_SCANCODE_F1);             // the HUD hides
+        run.press(SDL_SCANCODE_SPACE);
+        run.press(SDL_SCANCODE_SPACE);          // the gallery's own
+        // The floor's sparks leave about a fifth of the bottom two rows black; a burst fills them
+        const auto black_at_floor = [] {
+            const std::vector <neutrino::color> shot = mode13h_shot();
+            return static_cast <std::size_t>(std::count_if(shot.begin() + 198 * 320, shot.end(),
+                                                           [](const neutrino::color& c) {
+                                                               return c.r + c.g + c.b < 30;
+                                                           }));
+        };
+        run.frames(30);
+        const std::size_t steady = black_at_floor();
+        run.press(SDL_SCANCODE_B);
+        run.frames(5);
+        const std::size_t burst = black_at_floor();
+        CAPTURE(steady);
+        CHECK(steady > 40);
+        CHECK(burst == 0);
+        CHECK(run.shown() == 8);
     }
 }

@@ -14,6 +14,12 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         retro_random.hh
         retro_program.hh
         retro_program.cc
+        bas_3d.hh
+        bas_3d.cc
+        retro_gfx.hh
+        retro_gfx.cc
+        retro_model.hh
+        retro_model.cc
         text_mode_canvas.hh
         text_mode_canvas.cc
         effects.hh
@@ -35,7 +41,11 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/plasma/plasma_effect.cc
         effects/stars_effect.cc
         effects/lens_effect.cc
-        effects/fire_effect.cc
+        effects/fire/fires.hh
+        effects/fire/fired_cube.cc
+        effects/fire/firecube.cc
+        effects/fire/convection_fire.cc
+        effects/fire/fire_effect.cc
         effects/copper/coppers.hh
         effects/copper/color_mix_copper.cc
         effects/copper/metallic_copper.cc

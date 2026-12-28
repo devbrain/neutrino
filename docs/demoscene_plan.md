@@ -128,17 +128,18 @@ its own (§3), and its existing look keeps its own credit:
 | Card | Credits | Shows today | Adds | From |
 |---|---|---|---|---|
 | #5 Multi-Wave Sine Plasma | PLASMA1.PAS | four sines plus a radial wave | Bas's nested table plasma `c = S1[x + S1[y+i1]] + S2[y + S1[j1]]`, with its chunky cells | PLASMA1/BIGSCREE, PLASMA, PLASMA2 |
-| #8 Convection Fire | 3D_FCUBE.PAS | a floor fire with three emitters, no cube | the burning wireframe cube | Gardhage `firecube` (= 3D_FCUBE) |
+| #8 Convection Fire | 3D_FCUBE.PAS | a floor fire with three emitters, no cube | the burning cube | 3D_FCUBE itself; Gardhage `firecube` |
 | #9 Rainbow Copper Bars | COPPER5.PAS | metallic bars with a mirror floor | three single-channel R/G/B bars on sines that mix where they overlap | COPPER6 (= COPPER5) |
 | #19 Spiral & Twister | SPIRAL.PAS & SCR_SPRL.PAS | a twister column, a polar spiral, a sine ribbon; no text | the two sine text scrollers: SPIRAL's 8x8 font on a 2.5-period sine, cyan/light cyan by the cosine's sign; SCR_SPRL's Amiga-style one on a 2-period sine | SPIRAL, SCR_SPRL |
 | #23 Isosurface Metaballs | metaballs.cpp & blobs.cpp | the metaball field | blobs' 160 additive radial sprites wandering at random | Gardhage `blobs` |
 
-The burning cube needs the 3D mesh helper (I1, §7); the rest need nothing new.
+Gardhage's burning cube brings the 3D mesh helper (I1, §7); the rest need nothing new.
 
-**Status.** #5, #9, #19 and #23 are done; #8 is next. Each card is a directory of
-sources cycled by Space, the ports first and the card's old effect last as "the gallery's own"
-(its Space key moved: #9 palette on P, #19 mode on M, #23 style on M). Each port matches a
-re-implementation of its original, pixel for pixel, at one retrace or frame count, in the tests.
+**Status.** #5, #8, #9, #19 and #23 are done. Each card is a directory of sources cycled by
+Space, the ports first and the card's old effect last as "the gallery's own" (its Space key
+moved: #8 burst on B, #9 palette on P, #19 mode on M, #23 style on M). Each port matches a
+re-implementation of its original, pixel for pixel, at one retrace or frame count, in the tests;
+the burning cubes match their programs themselves.
 - **#5** (`effects/plasma/`): PLASMA1 (= BIGSCREE), PLASMA and PLASMA2 are three variants, a
   source each: they differ in window, cell height (7, 5 and 2 scanlines) and palette, and
   PLASMA2's assembler shifts the cosine column by S2[j], not S1[j], and wraps at 256. A 320x400
@@ -149,19 +150,32 @@ re-implementation of its original, pixel for pixel, at one retrace or frame coun
 - **#19** (`effects/spiral_twister/`): SPIRAL and SCR_SPRL in mode 13h, quirks kept (SPIRAL
   skips its text's last character; SCR_SPRL starts with the length byte).
 - **#23** (`effects/metaballs/`): blobs.cpp, and metaballs.cpp as well: the card's field was not
-  its port. Both run on `retro_program` (the RETRO library's 320x240 screen at 4:3, cleared
-  each frame, 60 frames a second) with `retro_random` (glibc's `rand()`, from seed 1: the
-  library seeds it with the time, so the originals start differently each run). Seed 1 stays
-  (decided 2026-12-28): runs repeat and the tests check them pixel for pixel.
+  its port. Both run on `retro_program` (the RETRO library's 320x240 screen at 4:3, cleared each
+  frame for DEMO_Render's programs, 60 frames a second) with `retro_random` (glibc's `rand()`,
+  from seed 1: the library seeds it with the time, so the originals start differently each run).
+  Seed 1 stays (decided 2026-12-28): runs repeat and the tests check them pixel for pixel.
 - **#5** is renamed "Sine Plasma" (decided 2026-12-28): the old name fitted only its last variant.
 - **#8, decided 2026-12-28:** both burning cubes, as variants. Bas's 3D_FCUBE first: a filled,
-  depth-sorted, shaded cube on a path, burning through an upward fade filter, its `u_3d`
-  routines (rotation, projection, polygon fill, sort) rebuilt from his self-contained 3D
-  programs. Gardhage's `firecube` second: a blurred wireframe cube from his RETRO renderer, which
-  needs I1, designed with it. The plan's "firecube (= 3D_FCUBE)" was wrong: they are two
-  programs.
+  depth-sorted, shaded cube on a path, burning through an upward fade filter. Gardhage's
+  `firecube` second: a blurred wireframe cube from his RETRO renderer, on I1. The plan's
+  "firecube (= 3D_FCUBE)" was wrong: they are two programs.
+- **#8, 3D_FCUBE done** (`effects/fire/`): `u_3d` ships compiled only, so its routines and
+  `u_vga`'s polygon were read from the disassembly of the program built with BP 7.0 and Bas's
+  BP70UNIT units, and the program, run in headless DOSBox, wrote its first 300 frames; the tests
+  hold their hashes and find the frame the window shows. The program has no retrace wait; the
+  port draws 70 frames a second. Jare is dropped from the credit: nothing in the collection is
+  his.
+- **#8, firecube done**, on I1 as decided 2026-12-28: RETRO's own pipeline ported faithfully
+  (`retro_model`: the OBJ loader, rotation matrix, projection, face sort and fire wireframe;
+  `retro_gfx`: fire lines and the 8-pixel blur), in its float arithmetic and order, grown with
+  each card that needs more (the shaded cubes of #49, maskdemo). The original, built with the
+  library and a reference main (software renderer, `rand()` from seed 1, 1/60 s a frame),
+  wrote its first 300 frames; the tests hold their hashes. `retro_program` now has the
+  library's framebuffer and both kinds of frame (DEMO_Render's cleared, DEMO_Render2's kept),
+  each told its time.
 - **Shared:** `retrace_clock.hh` (the retrace accumulator, out of `retrace_scroller`, with a
-  rate), `retro_program`, `retro_random`.
+  rate), `retro_program`, `retro_random`, `retro_model`, `retro_gfx`, and `bas_3d` (`u_3d` and
+  `u_vga`'s polygon, for the Bas 3D programs of #49 too).
 
 ## 6. Milestones 2–5: new cards, top tier
 
@@ -184,8 +198,11 @@ Each fills a gap: nothing in the gallery shows it.
 | 56 | **Layered Checkerboards** | Turpeau `checkbrd` | four nested checker layers in parallax; a per-scanline sine mode; four rotozoomed layers | nothing | S–M |
 
 **Shared parts** (demo-local, built with the first card that needs them):
-- **I1, 3D mesh helper.** Vertices, faces, rotation with euler quaternions, projection, backface
-  culling and depth sort. Used by #49, the burning cube on #8, and maskdemo.
+- **I1, 3D mesh helper: RETRO's pipeline** (decided 2026-12-28), ported faithfully as
+  `retro_model` and `retro_gfx` beside `retro_program`, not a general helper: the programs'
+  float math in their order, so the ports match them. Built with `firecube` on #8; #49's
+  Gardhage cubes add normals, back-face culling and the flat, Gouraud and Phong fills, and
+  maskdemo the textures. Bas's 3D programs use `bas_3d` instead.
 - **I2, Gouraud triangle fill** in the demo (`demos/demoscene/`, beside `text_mode_canvas`).
   Per-vertex palette indices or colours are interpolated across a triangle on the canvas. Used by
   #49, #42's Gouraud texture mode and maskdemo. Phong's per-pixel normals stay in #49.
@@ -305,8 +322,8 @@ nothing. Override any line if you see a difference worth a mode:
 | Order | Milestone | Size | Waits on |
 |---|---|---|---|
 | 1 | M0 housekeeping: notices, dead field, `variants_effect`, layout split of #48 (done) and #40 | S–M | — |
-| 2 | M1 honest cards (#5, #9, #19, #23 first; #8 with I1) | S–M | — |
-| 3 | M2 Shaded Solids (#49) with I1, I2 | L | — |
+| 2 | M1 honest cards (#5, #9, #19, #23 first; #8 with I1) (done) | S–M | — |
+| 3 | M2 Shaded Solids (#49), growing I1, with I2 | L | — |
 | 4 | M3 Particles (#50) | M | — |
 | 5 | M4 Raycast Tunnel (#51), Chaos Zoom (#52) | M + M | — |
 | 6 | M5 Palette Fades (#53) | M | — |
