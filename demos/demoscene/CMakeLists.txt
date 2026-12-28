@@ -20,6 +20,11 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         retro_gfx.cc
         retro_model.hh
         retro_model.cc
+        retro_poly.hh
+        retro_poly.cc
+        retro_assets.hh
+        mode13h_program.hh
+        mode13h_program.cc
         text_mode_canvas.hh
         text_mode_canvas.cc
         effects.hh
@@ -112,6 +117,23 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/text_mode/glyph_sine_scroller.cc
         effects/text_mode/oldy_scroller.cc
         effects/text_mode/text_mode_scrollers.cc
+        effects/shaded_solids/solids.hh
+        effects/shaded_solids/solid_fills.hh
+        effects/shaded_solids/solid_fills.cc
+        effects/shaded_solids/polygoned_cube.cc
+        effects/shaded_solids/shaded_cube.cc
+        effects/shaded_solids/shaded_hexagon.cc
+        effects/shaded_solids/holed_hexagon.cc
+        effects/shaded_solids/polygoned_l4a.cc
+        effects/shaded_solids/polygoned_objects.cc
+        effects/shaded_solids/hidden_lines.cc
+        effects/shaded_solids/gouraud_shaded_cube.cc
+        effects/shaded_solids/hiddenlinecube.cc
+        effects/shaded_solids/flatcube.cc
+        effects/shaded_solids/flatshadedcube.cc
+        effects/shaded_solids/gouraudcube.cc
+        effects/shaded_solids/phongcube.cc
+        effects/shaded_solids/shaded_solids_effect.cc
     )
 
     target_include_directories(neutrino_demoscene_launcher PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

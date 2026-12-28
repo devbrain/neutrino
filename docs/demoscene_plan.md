@@ -31,6 +31,17 @@ is on a card, credited honestly, and every skipped source has a stated reason.
   - The mask model and its texture maps are used, with a note.
   - MINIGAME is not needed.
   - A card with several programs' effects holds them in a shared `variants_effect` (§3).
+- **#49, decided 2026-12-28:** its 13 programs are 13 variants on Space, each a faithful port in
+  a source of its own, Bas's first, then Gardhage's; a program's own options (3D_13H's nine
+  meshes, 3D_LINE's two) on another key. The shading-by-mesh grid sketched first is dropped.
+  I2 stays one shared Gouraud fill in the demo, used by every Gouraud program; a port matches
+  its original only where the fills agree.
+- **I2 follows RETRO's fill, decided 2026-12-28:** `RETRO_DrawGouraudPolygon` (any polygon, float
+  edges through RETRO's edge scanner, half-open rows and spans, the colour truncated per pixel),
+  over u_vga's `gouraud` (integer Bresenham triangles, inclusive spans, a row past the lowest
+  corner). gouraudcube and maskdemo match their originals; 3D_TMAP1 does not, and its test checks
+  the port's own frames. u_vga's routine was decoded and matched all 256 of 3D_TMAP1's frames
+  before the choice.
 
 ## 2. Sources and where they stand
 
@@ -183,11 +194,26 @@ Each fills a gap: nothing in the gallery shows it.
 
 | # | Card | Sources | What it adds | Needs | Size |
 |---|---|---|---|---|---|
-| 49 | **Shaded Solids** | Bas 3D_13H (base; absorbs 3DCUBE, 3DCUBESH, 3DHEXASH, 3DHOLESH, 3DL4A), 3D_TMAP1, 3D_LINE; Gardhage flatcube, flatshadedcube, gouraudcube, phongcube, hiddenlinecube | the gallery's first opaque filled solid. One key steps the shading: hidden-line, face colours, depth ramp, Lambert, Gouraud, per-pixel Phong. A second key steps the mesh: cube, bar, frustum, hex, holed hex over 3DHOLESH's ring background, and the BAS / SVEN / L4A / LOES logos. Each mesh drifts on 3D_13H's Lissajous path. Each shading is its own source (§3) | I1, I2, Phong spans in the effect | L |
+| 49 | **Shaded Solids** | Bas 3D_13H, 3DCUBE, 3DCUBESH, 3DHEXASH, 3DHOLESH, 3DL4A, 3D_LINE, 3D_TMAP1 (by Jeroen Bouwens); Gardhage flatcube, flatshadedcube, gouraudcube, phongcube, hiddenlinecube | the gallery's first opaque filled solids: 13 programs on Space (decided 2026-12-28), from face colours, depth ramps and hidden lines to Lambert, Gouraud and per-pixel Phong; 3D_13H's nine meshes (cube, bar, deca, the BAS / SVEN / L4A / LOES logos, ...) on a key of its own. A source per program (§3) | I1, I2, Phong spans in the effect; u_3d's `rrotate` and `checkfront`, u_vga's `vga_line` and `gouraud` from the disassembly | L |
 | 50 | **Particles** | Gardhage `particles`, Turpeau `particle` | particle physics: 6000-particle explosions with gravity, bounces and blur glow; a fountain with wind, mass, lifespan and three brushes | additive brush into the indexed canvas | M |
 | 51 | **Raycast Tunnel** | Turpeau `raycast-tunnel` | a free camera inside a tunnel: rays meet the cylinder under pitch, yaw and roll, UVs solved on an 8x8 grid and interpolated. #26 and #47 are fixed-view lookups | procedural texture (#26's generator) | M |
 | 52 | **Chaos Zoom** | Turpeau `chaoszm` | the first feedback effect: each frame rotated and zoomed back into itself, noise injected at the centre, cosine palettes | reading the indexed canvas back | M |
 | 53 | **Palette Fades** | Bas PALTEST, XFADE, COPPER7; Gardhage `fade` | fades on BOTS.PCX: up from black, to a blue scale, cycling, to white, back through the original; XFADE's three-colour crossfade of credits; COPPER7's text lines fading in | the engine canvas's `fade_palette`; BOTS.PCX | M |
+
+**Status.** #49 is done (`effects/shaded_solids/`, a source per program, M2). Each port draws
+its original's frames pixel for pixel, checked on every frame of a full turn in scratch and on
+three frames in the tests:
+- **Bas's seven** (`mode13h_program`: the virtual screen, the 6-bit DAC, 70 retraces a second)
+  against the programs built with his units and run in DOSBox, their DAC read back from the
+  ports. `bas_3d` gained u_3d's `rrotate` and `checkfront` and u_vga's `vga_line`;
+  `solid_fills` holds the two polygon fills the programs carry (Marius Ellen's clipped one, which
+  keeps its row ends between calls as the stack did, and the unclipped one).
+- **3D_TMAP1** turns and projects as its program did in DOSBox; its triangles go through I2.
+- **Gardhage's five** against his programs built from his source with a reference main.
+  `retro_model` gained the normals (kept from vn lines, or each vertex's own), face normals,
+  the light, back-face culling and the hidden-line, flat, flat-shaded, Gouraud and Phong
+  renderers; `retro_poly` holds RETRO's edge scanner and its flat, Gouraud (I2) and Phong
+  fills; `retro_assets` the OBJ files.
 
 ## 7. Milestone 6: new cards, second tier, and shared parts
 
@@ -201,11 +227,13 @@ Each fills a gap: nothing in the gallery shows it.
 - **I1, 3D mesh helper: RETRO's pipeline** (decided 2026-12-28), ported faithfully as
   `retro_model` and `retro_gfx` beside `retro_program`, not a general helper: the programs'
   float math in their order, so the ports match them. Built with `firecube` on #8; #49's
-  Gardhage cubes add normals, back-face culling and the flat, Gouraud and Phong fills, and
-  maskdemo the textures. Bas's 3D programs use `bas_3d` instead.
-- **I2, Gouraud triangle fill** in the demo (`demos/demoscene/`, beside `text_mode_canvas`).
-  Per-vertex palette indices or colours are interpolated across a triangle on the canvas. Used by
-  #49, #42's Gouraud texture mode and maskdemo. Phong's per-pixel normals stay in #49.
+  Gardhage cubes added normals, back-face culling and the flat, Gouraud and Phong fills
+  (`retro_poly`); maskdemo adds the textures. Bas's 3D programs use `bas_3d` instead.
+- **I2, Gouraud fill** in the demo (`demos/demoscene/`, beside `text_mode_canvas`), one shared
+  fill (decided 2026-12-28) for every Gouraud program: #49's gouraudcube and 3D_TMAP1, #42's
+  Gouraud texture mode and maskdemo. It is RETRO's (decided 2026-12-28, §1): per-vertex palette
+  indices interpolated across a polygon; a port matches its original only where the fills agree.
+  Built on #49 as `retro_poly::draw_gouraud_polygon`, beside RETRO's flat and Phong fills.
 - **I3, embedded pictures**: BOTS.PCX, EXPLORER.INC, the 102x32 logo, GFXFX2.PCX/.CEL, and the
   mask model with its maps, through `neutrino_embed_files`.
 
@@ -323,7 +351,7 @@ nothing. Override any line if you see a difference worth a mode:
 |---|---|---|---|
 | 1 | M0 housekeeping: notices, dead field, `variants_effect`, layout split of #48 (done) and #40 | S–M | — |
 | 2 | M1 honest cards (#5, #9, #19, #23 first; #8 with I1) (done) | S–M | — |
-| 3 | M2 Shaded Solids (#49), growing I1, with I2 | L | — |
+| 3 | M2 Shaded Solids (#49), growing I1, with I2 (done) | L | — |
 | 4 | M3 Particles (#50) | M | — |
 | 5 | M4 Raycast Tunnel (#51), Chaos Zoom (#52) | M + M | — |
 | 6 | M5 Palette Fades (#53) | M | — |

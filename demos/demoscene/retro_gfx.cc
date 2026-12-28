@@ -6,24 +6,22 @@
 
 namespace demoscene::retro_gfx {
 
-void draw_fire_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int y2, std::uint8_t color,
-                    std::uint8_t intensity, retro_random& random) {
+namespace {
+
+/// The library's line stepping, shared by its lines: @p plot is called at each step from
+/// (x1, y1) to (x2, y2), both ends included, on the screen or off it.
+template <typename Plot>
+void walk_line(int x1, int y1, int x2, int y2, Plot plot) {
     const int sdx = x2 - x1 < 0 ? -1 : 1;
     const int sdy = y2 - y1 < 0 ? -1 : 1;
     const int dx = sdx * (x2 - x1) + 1;
     const int dy = sdy * (y2 - y1) + 1;
     int px = x1;
     int py = y1;
-    const auto plot = [&] {
-        if (px >= 0 && px < width && py >= 0 && py < height) {
-            buffer[static_cast <std::size_t>(py * width + px)] =
-                static_cast <std::uint8_t>(color + random.below(intensity));
-        }
-    };
     if (dx >= dy) {
         int y = 0;
         for (int x = 0; x < dx; ++x) {
-            plot();
+            plot(px, py);
             y += dy;
             if (y >= dx) {
                 y -= dx;
@@ -34,7 +32,7 @@ void draw_fire_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int
     } else {
         int x = 0;
         for (int y = 0; y < dy; ++y) {
-            plot();
+            plot(px, py);
             x += dx;
             if (x >= dy) {
                 x -= dy;
@@ -43,6 +41,30 @@ void draw_fire_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int
             py += sdy;
         }
     }
+}
+
+[[nodiscard]] bool on_screen(int x, int y) {
+    return x >= 0 && x < width && y >= 0 && y < height;
+}
+
+} // namespace
+
+void draw_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int y2, std::uint8_t color) {
+    walk_line(x1, y1, x2, y2, [buffer, color](int x, int y) {
+        if (on_screen(x, y)) {
+            buffer[static_cast <std::size_t>(y * width + x)] = color;
+        }
+    });
+}
+
+void draw_fire_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int y2, std::uint8_t color,
+                    std::uint8_t intensity, retro_random& random) {
+    walk_line(x1, y1, x2, y2, [buffer, color, intensity, &random](int x, int y) {
+        if (on_screen(x, y)) {
+            const int pixel = color + random.below(intensity);
+            buffer[static_cast <std::size_t>(y * width + x)] = static_cast <std::uint8_t>(pixel);
+        }
+    });
 }
 
 void blur_8(std::span <std::uint8_t> buffer, int decay) {

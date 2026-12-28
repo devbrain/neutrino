@@ -8,7 +8,7 @@ the licences require.
 
 ## retro-demoeffects, by Johan Gardhage
 
-Effects 22, 23, 24, 25, 26, 27, 33, 35, 36, 41, 42, 44, 45 and 46.
+Effects 8, 22, 23, 24, 25, 26, 27, 33, 35, 36, 41, 42, 44, 45, 46 and 49.
 
 ```
 MIT License

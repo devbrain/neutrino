@@ -372,13 +372,23 @@ The [`euler`](https://github.com/devbrain/euler) mathematics library is deeply i
   - Raster bars (`TXTSCR2`): DAC entry 59 rewritten in each horizontal retrace, $\text{DAC}_{59}(y) = (k \mathbin{\&} 35,\ 0,\ k \mathbin{\&} 10)$, $k = 201 - y$ on scanlines 1–200 and $k = 1$ on the rest
 - **Modern Twist:** An emulated VGA text screen (`text_mode_canvas`: video memory, character generator, start address, pel panning, line compare, per-scanline DAC) shows five scrollers, a source each, that <kbd>Space</kbd> cycles — the TheDraw multicolour font (<kbd>C</kbd>: raster bars), giant ROM-font blocks coarse (`SCR_HUGE`) and smooth (`SCR_SMTH`), the redefined-glyph sine and the C64-style “Oldy” font — each at the original's 70 retraces a second.
 
+### 49. Shaded Solids (`3DCUBE.PAS` … `3D_TMAP1.PAS` & `hiddenlinecube.cpp` … `phongcube.cpp`)
+- **Author:** Bas van Gaalen (1994–1995), Jeroen Bouwens (`3D_TMAP1.PAS`) & Johan Gardhage
+- **Math Principle:** Solids turned in 3D and filled far to near, shaded more finely from program to program:
+  - Bas's integer pipeline (`u_3d`): $x' = 160 + \frac{d \cdot x}{d - z}$, faces sorted by their mean depth $\bar z$ and filled far to near (`3DCUBE`, `3DL4A`), in colour $\bar z + k$ (`3DCUBESH`, `3DHEXASH`, `3DHOLESH`, `3D_13H`)
+  - Hidden lines (`3D_LINE`, `hiddenlinecube`): a face is drawn where its corners turn one way on the screen, $(x_1 - x_0)(y_0 - y_2) - (y_1 - y_0)(x_0 - x_2) > 0$
+  - Flat shading (`flatshadedcube`): one colour a face, $c = 64 \cos(\vec N, \vec L)$, the light from the viewer
+  - Gouraud shading (`3D_TMAP1`, `gouraudcube`): a colour at each corner, $c = c_0 + k \cos(\vec N_i, \vec L)$ or its depth, interpolated along the edges and across each row
+  - Phong shading (`phongcube`): the normal interpolated instead and lit at each pixel, from a palette of $d \cos\theta + s \cos^{12}\theta$
+- **Modern Twist:** Thirteen programs, a source each, that <kbd>Space</kbd> cycles (<kbd>M</kbd>: the next object of `3D_13H` and `3D_LINE`), each drawing its original's frames pixel for pixel — Bas's at 70 retraces a second on his units' ports, Gardhage's at 60 on his RETRO library's — with one Gouraud fill, RETRO's, for every Gouraud program: `3D_TMAP1` has it in place of `u_vga`'s.
+
 ---
 
 ## 4. Controls & Interactive HUD
 
 | Key | Action |
 | :--- | :--- |
-| <kbd>Tab</kbd> / <kbd>PageDown</kbd> | Cycle next demoscene effect (1 to 48) |
+| <kbd>Tab</kbd> / <kbd>PageDown</kbd> | Cycle next demoscene effect (1 to 49) |
 | <kbd>Backspace</kbd> / <kbd>PageUp</kbd> | Cycle previous demoscene effect |
 | <kbd>1</kbd> – <kbd>9</kbd>, <kbd>0</kbd>, <kbd>-</kbd>, <kbd>=</kbd>, <kbd>[</kbd>, <kbd>]</kbd>, <kbd>\</kbd>, <kbd>;</kbd>, <kbd>'</kbd>, <kbd>,</kbd>, <kbd>.</kbd>, <kbd>/</kbd> | Direct jump to effect 1 through 20 |
 | <kbd>F1</kbd> | Toggle educational HUD (shows math formulas, 1994 notes, live FPS) |

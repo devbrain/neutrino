@@ -3,6 +3,7 @@
 #include "retro_random.hh"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -17,7 +18,7 @@ namespace demoscene {
  *
  * Its arithmetic is the library's, in float and in the library's order, so the ports draw
  * the pixels the programs do: a face's depth, for one, is an int that each corner's depth is
- * added to and truncated. Normals and texture coordinates come with the programs that shade.
+ * added to and truncated. Texture coordinates come with the programs that map textures.
  */
 class retro_model {
 public:
@@ -26,35 +27,50 @@ public:
         float rx = 0, ry = 0, rz = 0;       ///< turned
         float sx = 0, sy = 0;               ///< on the screen
     };
+    /// Normal: a direction a face or a corner faces, for the shading.
+    struct normal_vector {
+        float nx = 0, ny = 0, nz = 0;       ///< as loaded or worked out
+        float nn = 0;                       ///< its length
+        float rnx = 0, rny = 0, rnz = 0;    ///< turned
+    };
     struct face {
         int vertices = 0;                   ///< corners: the loader reads up to 4
         std::array <int, 5> vertex{};       ///< their vertices, from 0; 5 as the library's face holds
+        std::array <int, 5> normal{};       ///< their normals, from 0
         int c = 0;                          ///< colour added to the model's
+        normal_vector facenormal;           ///< across its first three corners
         int z = 0;                          ///< the sum of the corners' depths, for the sort
     };
 
     /**
      * RETRO_Load3DModel from an OBJ file's text, read as the library's fscanf and fgets read it:
-     * its "v x y z" vertices, and its "f" faces of up to four v/vt/vn corners, counted from 1, as
-     * many as are written whole. The numbers of its vt and vn lines are read past as the library
-     * reads them, and not kept: they come with the programs that shade. Other lines are skipped,
-     * 127 characters of each at most, as the library's row holds; what follows on a longer line is
-     * read as words. The library leaves each face's colour as its allocation left it, which is 0.
+     * its "v x y z" vertices, its "vn x y z" normals, and its "f" faces of up to four v/vt/vn
+     * corners, counted from 1, as many as are written whole. A vn line is a normal however many
+     * of its three numbers it has, those it lacks 0; the numbers of a vt line are read past as the
+     * library reads them, and not kept. Other lines are skipped, 127 characters of each at most,
+     * as the library's row holds; what follows on a longer line is read as words. The library
+     * leaves what it does not read as its allocation left it, which is 0: each face's colour, the
+     * model's c and cintensity, and the corners a face lacks, vertex 0's.
+     *
+     * A model with no vn line gets a normal for each vertex, from the model's origin to it, and
+     * each face's corners have their vertices' normals, whatever normals they name. Each face's
+     * normal is the cross product of the edges from its first corner to its second and third.
      *
      * Numbers are read as decimal. On text no OBJ writer writes -- a number broken off after its
      * start, such as a lone point -- glibc's scanf can take a character or two more before it
      * fails than this does.
      *
      * @throws std::invalid_argument where a vertex has not three numbers, or one that is no
-     *         finite float; where glibc would read a number on past its decimal part (a
-     *         hexadecimal one, an exponent with no digits); where a number is out of range; and
-     *         where a corner names no vertex of the model.
+     *         finite float; where a normal has a number that is no finite float; where glibc
+     *         would read a number on past its decimal part (a hexadecimal one, an exponent with no
+     *         digits); where a number is out of range; where a corner names no vertex of the
+     *         model; and, in a model with vn lines, where a corner names none of its normals.
      */
     [[nodiscard]] static retro_model load(std::string_view obj);
 
-    /// RETRO_RotateModel for the vertices: turns them by -@p az about z, then -@p ay about y,
-    /// then -@p ax about x, in radians, by the transpose of the matrix that turns by @p ax about x,
-    /// then @p ay about y, then @p az about z.
+    /// RETRO_RotateModel: turns the vertices, the normals and the faces' normals by -@p az about
+    /// z, then -@p ay about y, then -@p ax about x, in radians, by the transpose of the matrix
+    /// that turns by @p ax about x, then @p ay about y, then @p az about z.
     void rotate(float ax, float ay, float az);
     /// RETRO_ProjectModel: puts each turned vertex on the screen, @p scale times its size,
     /// around (@p x, @p y), seen from @p eye away.
@@ -64,18 +80,54 @@ public:
     /// cintensity. A model with no faces draws nothing.
     void render_fire_wireframe(std::span <std::uint8_t> buffer, retro_random& random);
 
+    /// RETRO_InitializeLightSource: the light the shading renders by, from the direction
+    /// (@p x, @p y, @p z), turned by 0 about each axis as the library turns it once.
+    void set_light_source(float x, float y, float z);
+
+    /// RETRO_RenderModel(RETRO_POLY_HIDDENLINE): sorts the faces facing the screen far to near
+    /// and draws each one's edges as lines in colour c + its own. A face faces the screen where
+    /// its first three corners go round anticlockwise on it, y going down.
+    void render_hidden_lines(std::span <std::uint8_t> buffer);
+    /// RETRO_RenderModel(RETRO_POLY_FLAT): sorts the faces facing the screen far to near and
+    /// fills each one in colour c + its own.
+    void render_flat(std::span <std::uint8_t> buffer);
+    /// RETRO_RenderModel(RETRO_POLY_FLAT, RETRO_SHADE_FLAT): render_flat, each face's colour its
+    /// own plus cintensity times the cosine between its normal and the light, held to c .. c +
+    /// its own + cintensity - 1.
+    void render_flat_shaded(std::span <std::uint8_t> buffer);
+    /// RETRO_RenderModel(RETRO_POLY_GOURAUD): sorts the faces facing the screen far to near and
+    /// fills each one with its corners' colours blended across it, each corner's c + the face's
+    /// own + cintensity times the cosine between its normal and the light, held to c .. c + the
+    /// face's own + cintensity - 1.
+    void render_gouraud(std::span <std::uint8_t> buffer);
+    /// RETRO_RenderModel(RETRO_POLY_PHONG): sorts the faces facing the screen far to near and
+    /// fills each one with its corners' normals blended across it, each pixel c + cintensity
+    /// times the cosine between its normal and the light, held to c .. c + cintensity - 1.
+    void render_phong(std::span <std::uint8_t> buffer);
+
     [[nodiscard]] const std::vector <vertex>& vertices() const noexcept { return m_vertices; }
+    [[nodiscard]] const std::vector <normal_vector>& normals() const noexcept { return m_normals; }
     [[nodiscard]] const std::vector <face>& faces() const noexcept { return m_faces; }
+    /// Face @p index's colour, added to the model's, as a program sets model->face[index].c.
+    void set_face_color(std::size_t index, int color) { m_faces.at(index).c = color; }
 
     int c = 0;                              ///< base colour
     int cintensity = 0;                     ///< colour intensity
 
 private:
-    void sort_all_faces();
+    /// Face @p f's corner @p k, as the library reads it for every face: one the face lacks is
+    /// vertex 0, or the allocation's zeros where the model has no vertex.
+    [[nodiscard]] const vertex& corner(const face& f, std::size_t k) const noexcept;
+    /// RETRO_SortVisibleFaces: the faces facing the screen, or @p all of them, far to near.
+    void sort_faces(bool all);
     void quicksort(int lo, int hi);
+    /// RETRO_DotProduct of @p n and the light: the cosine between them.
+    [[nodiscard]] float lit(const normal_vector& n) const noexcept;
 
     std::vector <vertex> m_vertices;
+    std::vector <normal_vector> m_normals;
     std::vector <face> m_faces;
+    normal_vector m_light;
     std::vector <int> m_visible;            ///< the faces in drawing order
     std::array <std::array <float, 3>, 3> m_matrix{};
 };

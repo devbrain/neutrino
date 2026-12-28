@@ -1,4 +1,5 @@
 #include "fires.hh"
+#include "../../retro_assets.hh"
 #include "../../retro_gfx.hh"
 #include "../../retro_model.hh"
 #include "../../retro_program.hh"
@@ -10,32 +11,6 @@
 namespace demoscene {
 
 namespace {
-
-/// assets/cube4.obj of retro-demoeffects, the model the program loads.
-constexpr std::string_view cube4_obj = R"(o assets/cube4.obj
-v 1.000000 1.000000 1.000000
-v 1.000000 1.000000 -1.000000
-v 1.000000 -1.000000 1.000000
-v 1.000000 -1.000000 -1.000000
-v -1.000000 1.000000 1.000000
-v -1.000000 1.000000 -1.000000
-v -1.000000 -1.000000 1.000000
-v -1.000000 -1.000000 -1.000000
-vn 1.000000 1.000000 1.000000
-vn 1.000000 1.000000 -1.000000
-vn 1.000000 -1.000000 1.000000
-vn 1.000000 -1.000000 -1.000000
-vn -1.000000 1.000000 1.000000
-vn -1.000000 1.000000 -1.000000
-vn -1.000000 -1.000000 1.000000
-vn -1.000000 -1.000000 -1.000000
-f 5/1/1 1/1/1 2/1/1 6/1/1
-f 2/1/1 1/1/1 3/1/1 4/1/1
-f 6/1/1 2/1/1 4/1/1 8/1/1
-f 5/1/1 6/1/1 8/1/1 7/1/1
-f 1/1/1 5/1/1 7/1/1 3/1/1
-f 4/1/1 3/1/1 7/1/1 8/1/1
-)";
 
 /**
  * @brief firecube.cpp by Johan Gardhage (retro-demoeffects): a burning wireframe cube, turning
@@ -62,7 +37,7 @@ public:
 private:
     void frame(double deltatime) override;
 
-    retro_model m_model = retro_model::load(cube4_obj);
+    retro_model m_model = retro_model::load(retro_assets::cube4_obj);
     float m_ax = 0;
     float m_ay = 0;
     float m_az = 0;
@@ -85,9 +60,9 @@ firecube::firecube()
 }
 
 void firecube::frame(double deltatime) {
-    m_ax = static_cast <float>(m_ax + deltatime * 2);
-    m_ay = static_cast <float>(m_ay + deltatime * 2);
-    m_az = static_cast <float>(m_az + deltatime * 2);
+    m_ax = static_cast <float>(static_cast <double>(m_ax) + deltatime * 2);
+    m_ay = static_cast <float>(static_cast <double>(m_ay) + deltatime * 2);
+    m_az = static_cast <float>(static_cast <double>(m_az) + deltatime * 2);
     m_model.rotate(m_ax, m_ay, m_az);
     m_model.project();
     m_model.render_fire_wireframe(framebuffer(), random());

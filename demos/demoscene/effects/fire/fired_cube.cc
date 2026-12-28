@@ -1,12 +1,10 @@
 #include "fires.hh"
 #include "../../bas_3d.hh"
-#include "../../retrace_clock.hh"
-#include "../../screen.hh"
+#include "../../mode13h_program.hh"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <memory>
 #include <string_view>
 
@@ -28,12 +26,10 @@ namespace {
  * path keeps it inside the columns and rows the fade goes over. The program draws as fast as the
  * machine runs; the port draws a frame a retrace.
  */
-class fired_cube final : public effect_base {
+class fired_cube final : public mode13h_program {
 public:
     fired_cube();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "c(x, y) ← (c(x, y) + c(x-2, y+1) + c(x+1, y+1) + c(x, y+2)) / 4 - 1; faces 200 + 2·mean z";
     }
@@ -43,7 +39,7 @@ public:
     }
 
 private:
-    void frame();
+    void frame() override;
     void fadeout();
 
     // The corners, and the faces by their corners, from 0 where the program counts from 1
@@ -53,21 +49,19 @@ private:
     static constexpr std::array <std::array <std::size_t, 4>, 6> planes{{
         {0, 4, 5, 1}, {0, 3, 7, 4}, {0, 1, 2, 3}, {4, 5, 6, 7}, {7, 6, 2, 3}, {1, 2, 6, 5}}};
 
-    std::array <std::uint8_t, screen_pixel_count> m_virscr{};
     std::uint8_t m_phix = 0;
     std::uint8_t m_phiy = 0;
     std::uint8_t m_phiz = 0;
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
-    retrace_clock m_clock;
 };
 
-fired_cube::fired_cube() {
-    for (std::uint8_t i = 0; i < 64; ++i) {
-        const auto half = static_cast <std::uint8_t>(i >> 1);
-        m_canvas.set_palette_color(i, neutrino::from_vga6(0, 0, 0));
-        m_canvas.set_palette_color(64 + i, neutrino::from_vga6(0, 0, half));
-        m_canvas.set_palette_color(128 + i, neutrino::from_vga6(i, half, static_cast <std::uint8_t>(31 - half)));
-        m_canvas.set_palette_color(192 + i, neutrino::from_vga6(63, static_cast <std::uint8_t>(32 + half), 0));
+fired_cube::fired_cube()
+    : mode13h_program(before_frame::keep) {
+    for (int i = 0; i < 64; ++i) {
+        const int half = i >> 1;
+        set_dac(i, 0, 0, 0);
+        set_dac(64 + i, 0, 0, half);
+        set_dac(128 + i, i, half, 31 - half);
+        set_dac(192 + i, 63, 32 + half, 0);
     }
 }
 
@@ -96,8 +90,8 @@ void fired_cube::frame() {
     const int yo = bas_3d::stab()[m_phix] / 3;
     for (std::size_t n = 0; n < planes.size(); ++n) {
         const auto& p = planes[static_cast <std::size_t>(pind[n])];
-        bas_3d::polygon(m_virscr, xp[p[0]], yp[p[0]], xp[p[1]], yp[p[1]], xp[p[2]], yp[p[2]], xp[p[3]], yp[p[3]],
-                        xo, yo, static_cast <std::uint8_t>(2 * polyz[n] + 200));
+        bas_3d::polygon(virtual_screen(), xp[p[0]], yp[p[0]], xp[p[1]], yp[p[1]], xp[p[2]], yp[p[2]], xp[p[3]],
+                        yp[p[3]], xo, yo, static_cast <std::uint8_t>(2 * polyz[n] + 200));
     }
     m_phix = static_cast <std::uint8_t>(m_phix + 2);
     m_phiy = static_cast <std::uint8_t>(m_phiy + 3);
@@ -106,33 +100,18 @@ void fired_cube::frame() {
 }
 
 void fired_cube::fadeout() {
+    const auto virscr = virtual_screen();
     for (std::size_t y = 0; y < 175; ++y) {
         for (std::size_t x = 65; x < 270; ++x) {
             const std::size_t i = y * screen_width + x;
-            int sum = m_virscr[i] + m_virscr[i + 318] + m_virscr[i + 640] + m_virscr[i + 321];
+            int sum = virscr[i] + virscr[i + 318] + virscr[i + 640] + virscr[i + 321];
             sum /= 4;
             if (sum != 0) {
                 --sum;
             }
-            m_virscr[i] = static_cast <std::uint8_t>(sum);
+            virscr[i] = static_cast <std::uint8_t>(sum);
         }
     }
-}
-
-void fired_cube::update(neutrino::sim_duration dt, const neutrino::input_snapshot&) {
-    for (int i = m_clock.advance(dt); i > 0; --i) {
-        frame();
-    }
-}
-
-void fired_cube::render(const neutrino::rect& viewport) {
-    WITH_PIXELS(m_canvas, px) {
-        for (int y = 0; y < screen_height; ++y) {
-            std::memcpy(px.row(y).data(), m_virscr.data() + static_cast <std::size_t>(y) * screen_width,
-                        screen_width);
-        }
-    }
-    m_canvas.present(viewport);
 }
 
 } // namespace

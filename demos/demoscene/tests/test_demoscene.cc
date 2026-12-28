@@ -31,13 +31,17 @@
 #include <effects.hh>
 #include <effects/variants_effect.hh>
 #include <effects/fire/fires.hh>
+#include <effects/shaded_solids/solid_fills.hh>
+#include <effects/shaded_solids/solids.hh>
 #include <effects/plasma/table_plasma.hh>
 #include <effects/text_mode/retrace_scroller.hh>
 #include <gallery_scene.hh>
 #include <launcher.hh>
+#include <mode13h_program.hh>
 #include <retrace_clock.hh>
 #include <retro_gfx.hh>
 #include <retro_model.hh>
+#include <retro_poly.hh>
 #include <retro_program.hh>
 #include <retro_random.hh>
 #include <text_mode_canvas.hh>
@@ -178,13 +182,13 @@ namespace {
 }
 
 TEST_SUITE("demoscene::launcher") {
-    TEST_CASE("every effect's card is registered, numbered 1 to 48 in order") {
+    TEST_CASE("every effect's card is registered, numbered 1 to 49 in order") {
         std::vector <int> numbers;
         for (const demoscene::effect_info* e : demoscene::all()) {
             numbers.push_back(e->number);
         }
         std::vector <int> expected;
-        for (int n = 1; n <= 48; ++n) {
+        for (int n = 1; n <= 49; ++n) {
             expected.push_back(n);
         }
         CHECK(numbers == expected);
@@ -247,7 +251,7 @@ TEST_SUITE("demoscene::launcher") {
         run.frames(5);
         REQUIRE(run.shown() == 1);
         run.press(SDL_SCANCODE_BACKSPACE);
-        CHECK(run.shown() == 48);
+        CHECK(run.shown() == 49);
         run.press(SDL_SCANCODE_TAB);
         CHECK(run.shown() == 1);
         run.press(SDL_SCANCODE_TAB);
@@ -334,7 +338,8 @@ TEST_SUITE("demoscene::launcher") {
             run.frames(5);
             run.click(100, 300);
             run.frames(2);                  // the click lands on the release; the gallery opens next
-            CHECK(run.shown() == 46);
+            const auto cards = static_cast <int>(demoscene::all().size());
+            CHECK(run.shown() == (cards - 1) / 3 * 3 + 1);  // three cards a row
         }
     }
 
@@ -2054,6 +2059,63 @@ TEST_SUITE("demoscene::metaballs") {
     }
 }
 
+namespace {
+
+/// FNV-1a over the red, green and blue of @p pixels, in order.
+std::uint32_t fnv1a(const std::vector <neutrino::color>& pixels) {
+    std::uint32_t h = 2166136261u;
+    for (const neutrino::color& c : pixels) {
+        for (const std::uint8_t b : {c.r, c.g, c.b}) {
+            h = (h ^ b) * 16777619u;
+        }
+    }
+    return h;
+}
+
+/// A scene that runs @p draw as it enters, and leaves: painter calls need a scene current.
+class drawing_scene final : public neutrino::base_scene {
+public:
+    explicit drawing_scene(std::function <void()> draw)
+        : m_draw(std::move(draw)) {}
+
+    void on_enter() override {
+        m_draw();
+        neutrino::pop_scene();
+    }
+    void fixed_update(neutrino::sim_duration, const neutrino::input_snapshot&) override {}
+    void render() override {}
+
+private:
+    std::function <void()> m_draw;
+};
+
+/// What @p effect draws on a target texture of @p size, filling it: its pixels row by row.
+std::vector <neutrino::color> drawn(launcher_run& run, demoscene::effect_base& effect, neutrino::dim size) {
+    std::vector <neutrino::color> out;
+    neutrino::push_scene(std::make_unique <drawing_scene>([&] {
+        std::optional <neutrino::texture> target = neutrino::texture::create(size, neutrino::texture_access::target);
+        if (!target) {
+            return;
+        }
+        target->compose([&] { effect.render(neutrino::rect{0, 0, size.width, size.height}); }, neutrino::colors::black);
+        const auto rgb = target->to_image().convert(neutrino::pixel_format::RGB24);
+        if (!rgb) {
+            return;
+        }
+        for (std::size_t y = 0; y < static_cast <std::size_t>(size.height); ++y) {
+            for (std::size_t x = 0; x < static_cast <std::size_t>(size.width); ++x) {
+                const std::uint8_t* c = &rgb->pixels()[y * rgb->pitch() + 3u * x];
+                out.push_back(neutrino::color{c[0], c[1], c[2], 255});
+            }
+        }
+    }));
+    run.frames(3);
+    REQUIRE(out.size() == static_cast <std::size_t>(size.width * size.height));
+    return out;
+}
+
+} // namespace
+
 namespace fire_card {
 
 /// What 3D_FCUBE showed after each of its first 300 frames, its program built with Bas's units and
@@ -2098,16 +2160,6 @@ constexpr std::array <std::uint32_t, 300> fcube_frames{
     0x4a624f1a, 0x82c592ac, 0xfc3bb111, 0x0b7166cd, 0xa333d478, 0xc6ebb67e, 0x5de8c621, 0x5b4693cf,
     0x1ec1aa4b, 0x459b25ca, 0x3ba2bbe0, 0xf106d6b4,
 };
-
-std::uint32_t fnv1a(const std::vector <neutrino::color>& pixels) {
-    std::uint32_t h = 2166136261u;
-    for (const neutrino::color& c : pixels) {
-        for (const std::uint8_t b : {c.r, c.g, c.b}) {
-            h = (h ^ b) * 16777619u;
-        }
-    }
-    return h;
-}
 
 /// The frame of 3D_FCUBE the window shows, counted from 1; none of the first 300.
 std::optional <int> fcube_frame_shown() {
@@ -2171,48 +2223,6 @@ std::optional <int> firecube_frame_shown() {
         return std::nullopt;
     }
     return static_cast <int>(at - firecube_frames.begin()) + 1;
-}
-
-/// A scene that runs @p draw as it enters, and leaves: painter calls need a scene current.
-class drawing_scene final : public neutrino::base_scene {
-public:
-    explicit drawing_scene(std::function <void()> draw)
-        : m_draw(std::move(draw)) {}
-
-    void on_enter() override {
-        m_draw();
-        neutrino::pop_scene();
-    }
-    void fixed_update(neutrino::sim_duration, const neutrino::input_snapshot&) override {}
-    void render() override {}
-
-private:
-    std::function <void()> m_draw;
-};
-
-/// What @p effect draws on a target texture of @p size, filling it: its pixels row by row.
-std::vector <neutrino::color> drawn(launcher_run& run, demoscene::effect_base& effect, neutrino::dim size) {
-    std::vector <neutrino::color> out;
-    neutrino::push_scene(std::make_unique <drawing_scene>([&] {
-        std::optional <neutrino::texture> target = neutrino::texture::create(size, neutrino::texture_access::target);
-        if (!target) {
-            return;
-        }
-        target->compose([&] { effect.render(neutrino::rect{0, 0, size.width, size.height}); }, neutrino::colors::black);
-        const auto rgb = target->to_image().convert(neutrino::pixel_format::RGB24);
-        if (!rgb) {
-            return;
-        }
-        for (std::size_t y = 0; y < static_cast <std::size_t>(size.height); ++y) {
-            for (std::size_t x = 0; x < static_cast <std::size_t>(size.width); ++x) {
-                const std::uint8_t* c = &rgb->pixels()[y * rgb->pitch() + 3u * x];
-                out.push_back(neutrino::color{c[0], c[1], c[2], 255});
-            }
-        }
-    }));
-    run.frames(3);
-    REQUIRE(out.size() == static_cast <std::size_t>(size.width * size.height));
-    return out;
 }
 
 /// A frame's corners and sorted faces as 3D_FCUBE had them: its x, y and z angles, the corners on
@@ -2563,5 +2573,503 @@ TEST_SUITE("demoscene::fires") {
         CHECK(steady > 40);
         CHECK(burst == 0);
         CHECK(run.shown() == 8);
+    }
+}
+
+namespace solids_card {
+
+/// A program of the card, and what it showed after three of its frames: FNV-1a over the red,
+/// green and blue of its pixels, row by row.
+struct solid_frames {
+    std::string_view program;
+    std::unique_ptr <demoscene::effect_base> (*make)();
+    std::array <std::uint32_t, 3> frames;
+};
+
+/// Bas's programs of the card, and what each showed after its frames 1, 71 and 141, built with his
+/// units and run in DOSBox.
+const std::array <solid_frames, 5> solids{{
+    {"3DCUBE", demoscene::make_polygoned_cube, {0x2df3a68d, 0xad2be49e, 0x537eab3b}},
+    {"3DCUBESH", demoscene::make_shaded_cube, {0xbf282a4d, 0x7541d1c5, 0xff82f0fe}},
+    {"3DHEXASH", demoscene::make_shaded_hexagon, {0x182d1712, 0xfb9eaecf, 0xe94569d3}},
+    {"3DHOLESH", demoscene::make_holed_hexagon, {0xf28030c6, 0x769f1038, 0x9377d9c8}},
+    {"3DL4A", demoscene::make_polygoned_l4a, {0x9117393d, 0xa422e550, 0x2fa69015}},
+}};
+
+/// 3D_TMAP1 on RETRO's Gouraud fill in place of u_vga's, and what it shows after its frames 1, 71
+/// and 141: its corners as its program turned and projected them in DOSBox, filled by the
+/// library's own RETRO_DrawGouraudPolygon.
+const solid_frames gouraud_tmap1{"3D_TMAP1", demoscene::make_gouraud_shaded_cube,
+                                 {0x1fc61805, 0x8aa64449, 0xb1084171}};
+
+/// Johan Gardhage's programs of the card, and what each showed after its frames 1, 61 and 121,
+/// built from his source and run from seed 1, its frames cleared as his library clears them.
+const std::array <solid_frames, 5> retro_solids{{
+    {"hiddenlinecube", demoscene::make_hiddenlinecube, {0xd2e487c9, 0x704ec006, 0xb2e5c904}},
+    {"flatcube", demoscene::make_flatcube, {0x610004b6, 0x51a37ca7, 0x60195d90}},
+    {"flatshadedcube", demoscene::make_flatshadedcube, {0x3d1aa610, 0x9e15c0ca, 0x5f07e045}},
+    {"gouraudcube", demoscene::make_gouraudcube, {0xb4681adb, 0x0c8a3e06, 0xfb352229}},
+    {"phongcube", demoscene::make_phongcube, {0xd4605789, 0x36fbbee1, 0xc4897e9d}},
+}};
+
+/// Checks that @p solid's port shows its frames 1, @p rate + 1 and 2·@p rate + 1 on its screen of
+/// @p size, a frame a retrace at @p rate retraces a second.
+void check_solid(launcher_run& run, const solid_frames& solid, int rate, neutrino::dim size) {
+    CAPTURE(solid.program);
+    const std::unique_ptr <demoscene::effect_base> effect = solid.make();
+    step(*effect, 1.5f / static_cast <float>(rate));    // one retrace, and half the next
+    CHECK(fnv1a(drawn(run, *effect, size)) == solid.frames[0]);
+    for (std::size_t second = 1; second <= 2; ++second) {
+        for (int i = 0; i < 120; ++i) {
+            step(*effect, 1.0f / 120.0f);
+        }
+        CHECK(fnv1a(drawn(run, *effect, size)) == solid.frames[second]);
+    }
+}
+
+/// 3D_13H built with each of its objects, in the order M goes through them, and what each
+/// showed after its frames 1, 71 and 141.
+struct object_frames {
+    std::string_view object;
+    std::array <std::uint32_t, 3> frames;
+};
+
+const std::array <object_frames, 9> objects_13h{{
+    {"deca", {0x82cb915f, 0x5c34db5a, 0x3c9bdc8f}},
+    {"cube", {0x2619b26d, 0x9f7bb998, 0x2f0ae4a5}},
+    {"l4a", {0x2f89294d, 0x1f313add, 0x4feb773e}},
+    {"loes", {0x58a7a2a5, 0x805f1bc3, 0x18318a38}},
+    {"bar", {0xf05c2413, 0x17b7cfe1, 0x2d91c42f}},
+    {"tri", {0x1dc8bd3f, 0x804e892f, 0x69f14c46}},
+    {"bas", {0x78a68117, 0x44686ca1, 0x72d2b38a}},
+    {"check", {0x47088919, 0x2b5f72bc, 0x65ef8740}},
+    {"sven", {0x12cb103c, 0x3c6dfa77, 0x549d3f8b}},
+}};
+
+/// 3D_LINE built with each of its objects, in the order M goes through them, and what each showed
+/// after its frames 1, 71 and 141, read from the VGA's memory.
+const std::array <object_frames, 2> objects_line{{
+    {"cube", {0x31a5c465, 0x2b1c5315, 0x309db531}},
+    {"deca", {0xe8f863b5, 0x88c13cb9, 0xaeced635}},
+}};
+
+/// Checks that @p make's program draws each of @p objects as the program built with it drew it,
+/// pressing M before the first frame as often as the object's place.
+void check_built_objects(launcher_run& run, std::unique_ptr <demoscene::effect_base> (*make)(),
+                         std::span <const object_frames> objects) {
+    for (std::size_t k = 0; k < objects.size(); ++k) {
+        CAPTURE(objects[k].object);
+        const std::unique_ptr <demoscene::effect_base> effect = make();
+        for (std::size_t i = 0; i < k; ++i) {
+            step(*effect, 0.0f, neutrino::key::m);
+        }
+        step(*effect, 1.5f / 70.0f);
+        CHECK(fnv1a(drawn(run, *effect, {320, 200})) == objects[k].frames[0]);
+        for (std::size_t second = 1; second <= 2; ++second) {
+            for (int i = 0; i < 120; ++i) {
+                step(*effect, 1.0f / 120.0f);
+            }
+            CHECK(fnv1a(drawn(run, *effect, {320, 200})) == objects[k].frames[second]);
+        }
+    }
+}
+
+/// The pixels of @p screen in colour @p c, as (x, y), row by row, each row left to right.
+std::vector <std::pair <int, int>> pixels_of(const std::vector <std::uint8_t>& screen, std::uint8_t c) {
+    std::vector <std::pair <int, int>> found;
+    for (int y = 0; y < 200; ++y) {
+        for (int x = 0; x < 320; ++x) {
+            if (screen[static_cast <std::size_t>(y * 320 + x)] == c) {
+                found.emplace_back(x, y);
+            }
+        }
+    }
+    return found;
+}
+
+/// What 3D_13H built with deca showed after its frame 211.
+constexpr std::uint32_t deca_frame_211 = 0x0e180e80;
+
+/// What 3DL4A showed after its frame 32, where the L seen edge-on reaches across the screen.
+constexpr std::uint32_t l4a_frame_32 = 0x0bbe9348;
+
+/// What 3DHEXASH showed after its frame 27, where its sixth face, which it does not draw, would
+/// show past the five it does.
+constexpr std::uint32_t hexash_frame_27 = 0x7325690b;
+
+/// A program that sets DAC entry 128 from bytes past 6 bits and fills its screen with the entry.
+class dac_probe final : public demoscene::mode13h_program {
+public:
+    dac_probe() { set_dac(128, 64, 75, 127); }
+
+private:
+    void frame() override { std::ranges::fill(virtual_screen(), std::uint8_t{128}); }
+};
+
+/// The columns of row @p y holding colour @p c, first and last, or -1 and -1 for none; they must
+/// run unbroken.
+std::pair <int, int> run_of(const std::vector <std::uint8_t>& screen, int y, std::uint8_t c) {
+    int first = -1;
+    int last = -1;
+    int count = 0;
+    for (int x = 0; x < 320; ++x) {
+        if (screen[static_cast <std::size_t>(y * 320 + x)] == c) {
+            first = first < 0 ? x : first;
+            last = x;
+            ++count;
+        }
+    }
+    CHECK(count == (first < 0 ? 0 : last - first + 1));
+    return {first, last};
+}
+
+/// The pixels of @p screen, 320 a row, that are not 0, as (x, y, colour), row by row.
+std::vector <std::array <int, 3>> lit_of(const std::vector <std::uint8_t>& screen) {
+    std::vector <std::array <int, 3>> out;
+    for (std::size_t i = 0; i < screen.size(); ++i) {
+        if (screen[i] != 0) {
+            out.push_back({static_cast <int>(i % 320), static_cast <int>(i / 320), screen[i]});
+        }
+    }
+    return out;
+}
+
+} // namespace solids_card
+
+TEST_SUITE("demoscene::shaded solids") {
+    using namespace solids_card;
+
+    TEST_CASE("each of Bas's solids draws what its program drew, a frame a retrace") {
+        launcher_run run({});                   // the renderer needs the application
+        for (const solid_frames& solid : solids) {
+            check_solid(run, solid, 70, {320, 200});
+        }
+    }
+
+    TEST_CASE("3D_TMAP1 draws its program's cube with RETRO's Gouraud fill, a frame a retrace") {
+        launcher_run run({});
+        check_solid(run, gouraud_tmap1, 70, {320, 200});
+    }
+
+    TEST_CASE("each of Gardhage's solids draws what his program drew, a frame a retrace of 60 Hz") {
+        launcher_run run({});
+        for (const solid_frames& solid : retro_solids) {
+            check_solid(run, solid, 60, {320, 240});
+        }
+    }
+
+    TEST_CASE("3D_13H draws each object as the program built with it drew it; M moves to the next") {
+        launcher_run run({});
+        check_built_objects(run, demoscene::make_polygoned_objects, objects_13h);
+    }
+
+    TEST_CASE("3D_LINE draws each object as the program built with it drew it; M moves to the next") {
+        launcher_run run({});
+        check_built_objects(run, demoscene::make_hidden_lines, objects_line);
+    }
+
+    TEST_CASE("RETRO's fills and line draw what the library's draw, clipped to the screen") {
+        using demoscene::retro_poly::polygon_point;
+        // What the library's RETRO_DrawFlatPolygon made of a quadrilateral off the top left and a
+        // triangle off the bottom right
+        std::vector <std::uint8_t> screen(320 * 240, 0);
+        const std::array <polygon_point, 4> quad{{{.x = -6.5f, .y = -3.2f}, {.x = 8.7f, .y = -1.1f},
+                                                  {.x = 6.2f, .y = 5.8f}, {.x = -4.1f, .y = 4.4f}}};
+        const std::array <polygon_point, 3> corner{{{.x = 315.5f, .y = 235.3f}, {.x = 325.2f, .y = 238.9f},
+                                                    {.x = 318.1f, .y = 245.7f}}};
+        demoscene::retro_poly::draw_flat_polygon(screen, quad, 3);
+        demoscene::retro_poly::draw_flat_polygon(screen, corner, 4);
+        const std::vector <std::array <int, 3>> flat{
+            {0, 0, 3}, {1, 0, 3}, {2, 0, 3}, {3, 0, 3}, {4, 0, 3}, {5, 0, 3}, {6, 0, 3}, {7, 0, 3}, {0, 1, 3},
+            {1, 1, 3}, {2, 1, 3}, {3, 1, 3}, {4, 1, 3}, {5, 1, 3}, {6, 1, 3}, {0, 2, 3}, {1, 2, 3}, {2, 2, 3},
+            {3, 2, 3}, {4, 2, 3}, {5, 2, 3}, {6, 2, 3}, {0, 3, 3}, {1, 3, 3}, {2, 3, 3}, {3, 3, 3}, {4, 3, 3},
+            {5, 3, 3}, {6, 3, 3}, {0, 4, 3}, {1, 4, 3}, {2, 4, 3}, {3, 4, 3}, {4, 4, 3}, {5, 4, 3}, {315, 236, 4},
+            {316, 236, 4}, {317, 236, 4}, {316, 237, 4}, {317, 237, 4}, {318, 237, 4}, {319, 237, 4},
+            {316, 238, 4}, {317, 238, 4}, {318, 238, 4}, {319, 238, 4}, {316, 239, 4}, {317, 239, 4},
+            {318, 239, 4}, {319, 239, 4}};
+        CHECK(lit_of(screen) == flat);
+
+        // RETRO_DrawGouraudPolygon's colours stepped along the edges and the rows
+        std::ranges::fill(screen, std::uint8_t{0});
+        const std::array <polygon_point, 3> blended{{{.x = 100.2f, .y = 50.5f, .c = 10},
+                                                     {.x = 108.7f, .y = 53.1f, .c = 30},
+                                                     {.x = 102.4f, .y = 56.9f, .c = 20}}};
+        demoscene::retro_poly::draw_gouraud_polygon(screen, blended);
+        const std::vector <std::array <int, 3>> gouraud{
+            {100, 51, 11}, {101, 51, 13}, {102, 51, 15}, {100, 52, 13}, {101, 52, 15}, {102, 52, 17},
+            {103, 52, 19}, {104, 52, 21}, {105, 52, 23}, {101, 53, 14}, {102, 53, 16}, {103, 53, 18},
+            {104, 53, 20}, {105, 53, 22}, {106, 53, 24}, {107, 53, 26}, {101, 54, 16}, {102, 54, 18},
+            {103, 54, 20}, {104, 54, 22}, {105, 54, 24}, {106, 54, 26}, {101, 55, 17}, {102, 55, 19},
+            {103, 55, 21}, {104, 55, 23}};
+        CHECK(lit_of(screen) == gouraud);
+
+        // Off the left edge: the colours step across the pixels not drawn too
+        std::ranges::fill(screen, std::uint8_t{0});
+        const std::array <polygon_point, 3> left{{{.x = -4.3f, .y = 30.2f, .c = 10},
+                                                  {.x = 5.6f, .y = 31.1f, .c = 30},
+                                                  {.x = -1.2f, .y = 36.8f, .c = 20}}};
+        demoscene::retro_poly::draw_gouraud_polygon(screen, left);
+        const std::vector <std::array <int, 3>> gouraud_left{
+            {0, 31, 17}, {1, 31, 19}, {2, 31, 21}, {3, 31, 23}, {4, 31, 25}, {0, 32, 18}, {1, 32, 20},
+            {2, 32, 22}, {3, 32, 24}, {0, 33, 18}, {1, 33, 20}, {2, 33, 22}, {0, 34, 19}, {1, 34, 21}};
+        CHECK(lit_of(screen) == gouraud_left);
+
+        // RETRO_DrawPhongPolygon's normals from facing the light to facing away, its colours held to
+        // 5 to 14
+        std::ranges::fill(screen, std::uint8_t{0});
+        const std::array <polygon_point, 3> shone{{{.x = 60.5f, .y = 20.2f, .nz = -1},
+                                                   {.x = 68.9f, .y = 22.4f, .nz = 1},
+                                                   {.x = 61.3f, .y = 26.8f, .nx = 1}}};
+        demoscene::retro_poly::draw_phong_polygon(screen, shone, {.nz = -1, .nn = 1, .c = 5, .cintensity = 10});
+        const std::vector <std::array <int, 3>> phong{
+            {60, 21, 14}, {61, 21, 14}, {62, 21, 14}, {63, 21, 14}, {60, 22, 14}, {61, 22, 13}, {62, 22, 12},
+            {63, 22, 8}, {64, 22, 5}, {65, 22, 5}, {66, 22, 5}, {67, 22, 5}, {60, 23, 12}, {61, 23, 11},
+            {62, 23, 8}, {63, 23, 5}, {64, 23, 5}, {65, 23, 5}, {66, 23, 5}, {60, 24, 10}, {61, 24, 8},
+            {62, 24, 5}, {63, 24, 5}, {64, 24, 5}, {61, 25, 8}, {62, 25, 5}};
+        CHECK(lit_of(screen) == phong);
+
+        // Every normal facing the light: c + cintensity, held to the colour below it
+        std::ranges::fill(screen, std::uint8_t{0});
+        const std::array <polygon_point, 3> facing{{{.x = 80.2f, .y = 30.1f, .nz = -1},
+                                                    {.x = 86.7f, .y = 31.4f, .nz = -1},
+                                                    {.x = 81.3f, .y = 35.9f, .nz = -1}}};
+        demoscene::retro_poly::draw_phong_polygon(screen, facing, {.nz = -1, .nn = 1, .c = 5, .cintensity = 10});
+        CHECK(std::ranges::count(screen, std::uint8_t{14}) == 18);
+        CHECK(std::ranges::count(screen, std::uint8_t{0}) == 320 * 240 - 18);
+
+        // On the VGA's 200 rows: what the library drew on its 240, less the rows past 199
+        std::vector <std::uint8_t> vga(320 * 200, 0);
+        const std::array <polygon_point, 3> low{{{.x = 10.5f, .y = 196.2f, .c = 7},
+                                                 {.x = 14.8f, .y = 197.1f, .c = 9},
+                                                 {.x = 11.2f, .y = 203.9f, .c = 8}}};
+        demoscene::retro_poly::draw_gouraud_polygon(vga, low);
+        const std::vector <std::array <int, 3>> clipped{
+            {10, 197, 7}, {11, 197, 7}, {12, 197, 8}, {13, 197, 8}, {10, 198, 7}, {11, 198, 7}, {12, 198, 8},
+            {13, 198, 8}, {10, 199, 7}, {11, 199, 7}, {12, 199, 8}};
+        CHECK(lit_of(vga) == clipped);
+
+        // RETRO_DrawLine on the top row, off the left, off the bottom right, a point, and drawn backwards
+        std::ranges::fill(screen, std::uint8_t{0});
+        demoscene::retro_gfx::draw_line(screen, 100, 0, 104, 1, 6);
+        demoscene::retro_gfx::draw_line(screen, -3, 5, 4, 7, 2);
+        demoscene::retro_gfx::draw_line(screen, 318, 230, 322, 245, 3);
+        demoscene::retro_gfx::draw_line(screen, 50, 50, 50, 50, 4);
+        demoscene::retro_gfx::draw_line(screen, 30, 12, 26, 10, 5);
+        const std::vector <std::array <int, 3>> lines{
+            {100, 0, 6}, {101, 0, 6}, {102, 0, 6}, {103, 1, 6}, {104, 1, 6}, {0, 6, 2}, {1, 6, 2}, {2, 6, 2},
+            {3, 7, 2}, {4, 7, 2}, {26, 10, 5}, {27, 11, 5}, {28, 11, 5}, {29, 12, 5}, {30, 12, 5}, {50, 50, 4},
+            {318, 230, 3}, {318, 231, 3}, {318, 232, 3}, {318, 233, 3}, {319, 234, 3}, {319, 235, 3},
+            {319, 236, 3}};
+        CHECK(lit_of(screen) == lines);
+    }
+
+    TEST_CASE("RETRO's flat shading lights a face by its cosine to a light of any length, above the model's c") {
+        // What the library drew of this triangle with c 10, its own colour 5, cintensity 20 and the
+        // light (0, 0, -2): 4344 pixels in CLAMP(15 + 20·0.873 - 10, 10, 35)
+        demoscene::retro_model model =
+            demoscene::retro_model::load("v -1 -1 0\nv 1 -1 1\nv 0 1 0\nf 1/1/1 3/1/1 2/1/1\n");
+        model.c = 10;
+        model.cintensity = 20;
+        model.set_face_color(0, 5);
+        model.set_light_source(0, 0, -2);
+        model.rotate(0, 0, 0);
+        model.project();
+        std::vector <std::uint8_t> screen(320 * 240, 0);
+        model.render_flat_shaded(screen);
+        CHECK(std::ranges::count(screen, std::uint8_t{22}) == 4344);
+        CHECK(std::ranges::count(screen, std::uint8_t{0}) == 320 * 240 - 4344);
+    }
+
+    TEST_CASE("RETRO's OBJ loader keeps the normals, or gives each vertex its own, and works out the faces'") {
+        // A vn line short of a number has 0 for it
+        const demoscene::retro_model model = demoscene::retro_model::load(
+            "v 0 0 0\nv 2 0 0\nv 0 3 0\nvn 0 0 2\nvn 1 2\nf 1/1/1 2/1/2 3/1/1\n");
+        REQUIRE(model.normals().size() == 2);
+        CHECK(model.normals()[0].nz == 2.0f);
+        CHECK(model.normals()[0].nn == 2.0f);
+        CHECK(model.normals()[1].ny == 2.0f);
+        CHECK(model.normals()[1].nz == 0.0f);
+        CHECK(model.normals()[1].nn == std::sqrt(5.0f));
+        REQUIRE(model.faces().size() == 1);
+        CHECK(model.faces()[0].normal == std::array <int, 5>{0, 1, 0, 0, 0});
+        // (v0 - v1) × (v0 - v2)
+        CHECK(model.faces()[0].facenormal.nx == 0.0f);
+        CHECK(model.faces()[0].facenormal.ny == 0.0f);
+        CHECK(model.faces()[0].facenormal.nz == 6.0f);
+        CHECK(model.faces()[0].facenormal.nn == 6.0f);
+
+        // No vn line: each vertex's own normal, from the origin, and the corners' vertices' normals,
+        // whatever the face's lines name
+        const demoscene::retro_model own = demoscene::retro_model::load(
+            "v 3 4 0\nv 0 0 0\nv 1 0 0\nf 3/1/9 1/1/9 2/1/9\n");
+        REQUIRE(own.normals().size() == 3);
+        CHECK(own.normals()[0].nx == 3.0f);
+        CHECK(own.normals()[0].ny == 4.0f);
+        CHECK(own.normals()[0].nn == 5.0f);
+        CHECK(own.normals()[2].nn == 1.0f);
+        CHECK(own.faces()[0].normal == std::array <int, 5>{2, 0, 1, 0, 0});
+        CHECK(own.faces()[0].facenormal.nz == 4.0f);
+
+        // A face short of corners has vertex 0 for them: (0, 1, 0), (0, 0, 1) and (1, 0, 0) here; or
+        // zeros where there is no vertex
+        const demoscene::retro_model short_face = demoscene::retro_model::load(
+            "v 1 0 0\nv 0 1 0\nv 0 0 1\nf 2/1/1 3/1/1\n");
+        CHECK(short_face.faces()[0].facenormal.nx == 1.0f);
+        CHECK(short_face.faces()[0].facenormal.ny == 1.0f);
+        CHECK(short_face.faces()[0].facenormal.nz == 1.0f);
+        CHECK(demoscene::retro_model::load("f\n").faces()[0].facenormal.nn == 0.0f);
+
+        // With no vn line the corners' normals are not used: 0 names none, and is no error
+        const demoscene::retro_model unnamed = demoscene::retro_model::load("v 0 0 0\nv 1 0 0\nf 2/1/0 1/1/0\n");
+        CHECK(unnamed.faces()[0].normal == std::array <int, 5>{1, 0, 0, 0, 0});
+
+        for (const std::string_view bad : {"vn 0 0 1\nv 0 0 0\nf 1/1/2\n", "vn 0 0 1\nv 0 0 0\nf 1/1/0\n",
+                                           "vn nan 0 0\n", "vn 1 inf 0\n", "vn 1 2 1e40\n",
+                                           "v 0 0 0\nf 1/1/-2147483648\nvn 0 0 1\n"}) {
+            CAPTURE(bad);
+            CHECK_THROWS_AS(static_cast <void>(demoscene::retro_model::load(bad)), std::invalid_argument);
+        }
+    }
+
+    TEST_CASE("u_3d's checkfront is the sign of the turn in Pascal's 16 bits") {
+        CHECK(demoscene::bas_3d::checkfront(0, 0, 0, 10, 10, 0));
+        CHECK_FALSE(demoscene::bas_3d::checkfront(0, 0, 10, 0, 0, 10));
+        CHECK_FALSE(demoscene::bas_3d::checkfront(0, 0, 10, 10, 20, 20));      // a line: 0
+        CHECK(demoscene::bas_3d::checkfront(0, 0, 200, 0, 0, 200));            // -40000, 25536 in 16 bits
+    }
+
+    TEST_CASE("u_vga's vga_line steps as the unit does: a steep line one row past its end") {
+        using pixels = std::vector <std::pair <int, int>>;
+        const auto line = [](int x1, int y1, int x2, int y2) {
+            std::vector <std::uint8_t> screen(64000, 0);
+            demoscene::bas_3d::vga_line(screen, x1, y1, x2, y2, 5);
+            return pixels_of(screen, 5);
+        };
+        CHECK(line(10, 10, 12, 14) == pixels{{10, 10}, {10, 11}, {10, 12}, {11, 13}, {12, 14}, {12, 15}});
+        CHECK(line(12, 14, 10, 10) == pixels{{10, 10}, {10, 11}, {10, 12}, {11, 13}, {12, 14}, {12, 15}});
+        CHECK(line(10, 10, 14, 12) == pixels{{10, 10}, {11, 10}, {12, 11}, {13, 12}, {14, 12}});
+        CHECK(line(14, 10, 10, 12) == pixels{{13, 10}, {14, 10}, {12, 11}, {10, 12}, {11, 12}});
+        CHECK(line(20, 30, 16, 30) == pixels{{16, 30}, {17, 30}, {18, 30}, {19, 30}, {20, 30}});
+        CHECK(line(7, 50, 7, 47) == pixels{{7, 47}, {7, 48}, {7, 49}, {7, 50}});
+        CHECK(line(318, 5, 322, 5) == pixels{{318, 5}, {319, 5}, {0, 6}, {1, 6}, {2, 6}});    // past the edge
+        CHECK(line(10, 199, 10, 203) == pixels{{10, 199}});                                  // past the end
+    }
+
+    TEST_CASE("3D_13H's next object goes on with the angles, and the last object's next is the first") {
+        launcher_run run({});
+        const std::unique_ptr <demoscene::effect_base> effect = demoscene::make_polygoned_objects();
+        const auto second = [&effect] {
+            for (int i = 0; i < 120; ++i) {
+                step(*effect, 1.0f / 120.0f);
+            }
+        };
+        step(*effect, 1.5f / 70.0f);
+        second();
+        CHECK(fnv1a(drawn(run, *effect, {320, 200})) == objects_13h[0].frames[1]);
+        step(*effect, 0.0f, neutrino::key::m);
+        second();
+        CHECK(fnv1a(drawn(run, *effect, {320, 200})) == objects_13h[1].frames[2]);   // cube, frame 141
+        for (std::size_t i = 1; i < objects_13h.size(); ++i) {
+            step(*effect, 0.0f, neutrino::key::m);
+        }
+        second();
+        CHECK(fnv1a(drawn(run, *effect, {320, 200})) == deca_frame_211);
+    }
+
+    TEST_CASE("the DAC keeps the low 6 bits of each byte a program writes to it") {
+        launcher_run run({});
+        dac_probe probe;
+        step(probe, 1.5f / 70.0f);
+        const std::vector <neutrino::color> shot = drawn(run, probe, {320, 200});
+        CHECK(std::ranges::count(shot, neutrino::color(0, 44, 255)) == 64000);   // 0, 11 and 63 of 63
+    }
+
+    TEST_CASE("3DL4A fills a letter seen edge-on, its corners on one row, to the end the polygon before left") {
+        launcher_run run({});
+        const std::unique_ptr <demoscene::effect_base> effect = demoscene::make_polygoned_l4a();
+        step(*effect, 1.5f / 70.0f);
+        for (int i = 0; i < 31; ++i) {
+            step(*effect, 1.0f / 70.0f);
+        }
+        CHECK(fnv1a(drawn(run, *effect, {320, 200})) == l4a_frame_32);
+    }
+
+    TEST_CASE("3DHEXASH draws its five nearest faces only") {
+        launcher_run run({});
+        const std::unique_ptr <demoscene::effect_base> effect = demoscene::make_shaded_hexagon();
+        step(*effect, 1.5f / 70.0f);
+        for (int i = 0; i < 26; ++i) {
+            step(*effect, 1.0f / 70.0f);
+        }
+        CHECK(fnv1a(drawn(run, *effect, {320, 200})) == hexash_frame_27);
+    }
+
+    TEST_CASE("clipped_polygon fills each row from its smaller end to its larger, clipped to the screen") {
+        std::vector <std::uint8_t> screen(64000, 0);
+        demoscene::clipped_polygon polygon;
+        polygon.fill(screen, {10, 50, 50, 10}, {10, 10, 20, 20}, 1);
+        CHECK(run_of(screen, 9, 1) == std::pair{-1, -1});
+        for (const int y : {10, 15, 20}) {
+            CAPTURE(y);
+            CHECK(run_of(screen, y, 1) == std::pair{10, 50});
+        }
+        CHECK(run_of(screen, 21, 1) == std::pair{-1, -1});
+        CHECK(std::ranges::count(screen, 1) == 11 * 41);
+
+        std::vector <std::uint8_t> covered(64000, 0);
+        demoscene::clipped_polygon{}.fill(covered, {-30, 400, 400, -30}, {-5, -5, 250, 250}, 2);
+        CHECK(std::ranges::count(covered, 2) == 64000);
+
+        std::vector <std::uint8_t> off(64000, 0);
+        demoscene::clipped_polygon{}.fill(off, {10, 50, 50, 10}, {200, 200, 210, 210}, 3);
+        demoscene::clipped_polygon{}.fill(off, {10, 50, 50, 10}, {-20, -20, -1, -1}, 3);
+        CHECK(std::ranges::count(off, 3) == 0);
+    }
+
+    TEST_CASE("clipped_polygon keeps its row ends between fills, as the programs' stack does") {
+        std::vector <std::uint8_t> fresh(64000, 0);
+        demoscene::clipped_polygon{}.fill(fresh, {20, 30, 30, 20}, {15, 15, 15, 15}, 2);
+        CHECK(run_of(fresh, 15, 2) == std::pair{0, 20});        // the other end from the table of 0s
+
+        std::vector <std::uint8_t> screen(64000, 0);
+        demoscene::clipped_polygon polygon;
+        polygon.fill(screen, {10, 50, 50, 10}, {10, 10, 20, 20}, 1);
+        polygon.fill(screen, {20, 30, 30, 20}, {15, 15, 15, 15}, 2);
+        CHECK(run_of(screen, 15, 2) == std::pair{20, 50});      // the other end the square left
+        CHECK(std::ranges::count(screen, 2) == 31);
+    }
+
+    TEST_CASE("unclipped_polygon fills from one pixel left of a row's smaller end, not where an end is 0") {
+        std::vector <std::uint8_t> screen(64000, 0);
+        demoscene::unclipped_polygon polygon;
+        polygon.fill(screen, {10, 50, 50, 10}, {10, 10, 20, 20}, 1);
+        CHECK(run_of(screen, 9, 1) == std::pair{-1, -1});
+        for (const int y : {10, 15, 20}) {
+            CAPTURE(y);
+            CHECK(run_of(screen, y, 1) == std::pair{9, 50});
+        }
+        CHECK(run_of(screen, 21, 1) == std::pair{-1, -1});
+        polygon.fill(screen, {0, 40, 40, 0}, {30, 30, 40, 40}, 2);
+        CHECK(std::ranges::count(screen, 2) == 0);
+
+        polygon.fill(screen, {20, 30, 30, 20}, {15, 15, 15, 15}, 3);
+        CHECK(run_of(screen, 15, 3) == std::pair{19, 50});      // the other end the square left
+        std::vector <std::uint8_t> fresh(64000, 0);
+        demoscene::unclipped_polygon{}.fill(fresh, {20, 30, 30, 20}, {15, 15, 15, 15}, 3);
+        CHECK(std::ranges::count(fresh, 3) == 0);               // the other end 0, from the table
+
+        std::vector <std::uint8_t> edges(64000, 0);
+        demoscene::unclipped_polygon{}.fill(edges, {1, 319, 319, 1}, {0, 0, 199, 199}, 4);
+        CHECK(std::ranges::count(edges, 4) == 64000);
+    }
+
+    TEST_CASE("unclipped_polygon throws for a corner off the screen, drawing nothing") {
+        std::vector <std::uint8_t> screen(64000, 0);
+        demoscene::unclipped_polygon polygon;
+        CHECK_THROWS_AS(polygon.fill(screen, {-1, 50, 50, 10}, {10, 10, 20, 20}, 1), std::out_of_range);
+        CHECK_THROWS_AS(polygon.fill(screen, {10, 320, 50, 10}, {10, 10, 20, 20}, 1), std::out_of_range);
+        CHECK_THROWS_AS(polygon.fill(screen, {10, 50, 50, 10}, {10, -1, 20, 20}, 1), std::out_of_range);
+        CHECK_THROWS_AS(polygon.fill(screen, {10, 50, 50, 10}, {10, 10, 20, 200}, 1), std::out_of_range);
+        CHECK(std::ranges::count(screen, 0) == 64000);
     }
 }

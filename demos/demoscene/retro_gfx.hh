@@ -14,7 +14,12 @@ namespace demoscene::retro_gfx {
 inline constexpr int width = 320;
 inline constexpr int height = 240;
 
-/// RETRO_DrawFireLine: a line from (x1, y1) to (x2, y2), both ends drawn, each of its pixels on
+/// RETRO_DrawLine: a line from (x1, y1) to (x2, y2), both ends drawn, each of its pixels on the
+/// screen in @p color. It steps along its longer axis, the other stepping where an error term,
+/// grown by the shorter's length plus 1 each step, reaches the longer's length plus 1.
+void draw_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int y2, std::uint8_t color);
+
+/// RETRO_DrawFireLine: draw_line's steps from (x1, y1) to (x2, y2), each of its pixels on
 /// the screen @p color plus RANDOM(@p intensity); one random number a pixel drawn.
 void draw_fire_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int y2, std::uint8_t color,
                     std::uint8_t intensity, retro_random& random);
