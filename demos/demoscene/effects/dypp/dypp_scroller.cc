@@ -19,7 +19,7 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Reconstruction of the classic DOS/Amiga DYPP Sinus Scroller (SCR_DYPP.PAS).
+ * @brief The gallery's own, not a port: a reconstruction of the classic DOS/Amiga DYPP Sinus Scroller (SCR_DYPP.PAS).
  *
  * Demonstrates:
  * - Different-Y-Pixel-Position (DYPP) column displacement along compound sine waves.

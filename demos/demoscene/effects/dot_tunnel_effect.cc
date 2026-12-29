@@ -236,7 +236,7 @@ const registration card{{
     .math_formula = "x_s = x_c + (R·cos θ + x_sway) / z_i; y_s = y_c + (R·sin θ + y_sway) / z_i",
     .description = "Endless perspective flight through 48 glowing concentric particle rings with Lissajous tunnel "
                    "sway.",
-    .controls_hint = "Space: Color Theme | T: Spiral Twist | Arrows: Sway Sway | +/-: Flight Speed | R: Reset",
+    .controls_hint = "Space: Color Theme | T: Spiral Twist | Up/Down: Sway | +/-: Flight Speed | R: Reset",
     .make_effect = []() -> std::unique_ptr<effect_base> {
         return std::make_unique<dot_tunnel_effect>();
     }}};

@@ -17,7 +17,7 @@ namespace {
 /**
  * @brief 3D Rotating Gravitational Potential Well & Accretion Vortex.
  *
- * Origin: ROT7.PAS by Bas van Gaalen (Holland, June 22, 1994).
+ * Origin: the gallery's own, not a port, after ROT7.PAS by Bas van Gaalen (Holland, June 22, 1994).
  *
  * Demonstrates:
  * - 3D warped gravitational spacetime funnel mesh and discrete potential well.
@@ -59,7 +59,6 @@ private:
     int m_theme = 0;         // 0 = Emerald Cyan (Authentic 1994), 1 = Event Horizon Violet, 2 = Solar Flare
     float m_well_depth = 1.0f;
     float m_zoom = 140.0f;
-    float m_time = 0.0f;
 
     euler::quaternion<float> m_orientation{euler::quaternion<float>::identity()};
     euler::vec3<float> m_angular_velocity{-0.25f, 0.5f, 0.25f};
@@ -196,7 +195,6 @@ void gravitational_well_effect::init_palette() {
 
 void gravitational_well_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
     const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
 
     if (in.pressed(neutrino::key::space)) {
         m_mode = (m_mode + 1) % 3;
@@ -263,7 +261,7 @@ void gravitational_well_effect::render(const neutrino::rect& viewport) {
             px[i] = sx;
             py[i] = sy;
 
-            // Authentic ROT7 depth coloring: 30 + round(Z / 8)
+            // Depth colouring after ROT7's 30 + round(Z / 8), here truncated
             const int base_c = 30 + static_cast<int>(z * 0.125f);
             col[i] = static_cast<uint8_t>(std::clamp(base_c, 4, 62));
 
@@ -374,7 +372,7 @@ const registration card{{
     .math_formula = "z = -M / √(x²+y²); Xp = (Xc·Z - X·Zc) / (Z - Zc)",
     .description = "3D warped gravitational potential well and orbiting accretion disk with perspective "
                    "transformation.",
-    .controls_hint = "Space: Display Mode | Arrows: Orbit/Pitch | W/S: Zoom | Up/Down: Depth | C: Theme | R: Reset",
+    .controls_hint = "Space: Display Mode | Left/Right: Orbit | W/S: Zoom | Up/Down: Depth | C: Theme | R: Reset",
     .make_effect = []() -> std::unique_ptr<effect_base> {
         return std::make_unique<gravitational_well_effect>();
     }}};

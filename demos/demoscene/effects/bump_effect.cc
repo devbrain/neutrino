@@ -218,6 +218,7 @@ void bump_effect::init_palette() {
 }
 
 void bump_effect::reset() {
+    m_color_theme = 0;
     init_palette();
     m_canvas.clear(0);
     m_light_x = 160.0f;
@@ -225,7 +226,6 @@ void bump_effect::reset() {
     m_time = 0.0f;
     m_manual_control = false;
     m_map_idx = 0;
-    m_color_theme = 0;
     generate_heightmap(0);
 }
 

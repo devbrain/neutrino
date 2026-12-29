@@ -17,8 +17,8 @@ namespace {
  *
  * Demonstrates:
  * - Dynamic water mirror reflection with compound trigonometric wave displacement:
- *   y_refl(j) = H_sky - j + A_v · sin(j/λ_v + ω_v t) · (j / d);
- *   x_refl(j) = A_h · cos(j/λ_h + ω_h t) · (j / d).
+ *   y_refl(j) = H_sky - j + A_v · sin(j/λ_v + ω_v t) · (j / 18);
+ *   x_refl(j) = A_h · cos(j/λ_h + ω_h t) · (j / 22).
  * - Multi-bank VGA palette partitioning (0..127 skyline / 128..255 tinted watery reflection).
  * - Procedural demoscene skylines (Cyberpunk Metropolis, Alpine Sunset, Cosmic Citadel).
  * - Interactive wind agitation, wave amplitude, and palette themes.
@@ -309,7 +309,7 @@ const registration card{{
     .name = "Water Surface Reflection",
     .original_file = "reflet.c (Pierre-Jean Turpeau, 2020)",
     .author = "Pierre-Jean Turpeau",
-    .math_formula = "y' = H_sky - j + A·sin(j/3 + ω t)·j/20; x' = A·cos(j/4 + ω t)·j/25",
+    .math_formula = "y' = H_sky - j + A·sin(j/3 + ω t)·j/18; x' = A·cos(j/4 + ω t)·j/22",
     .description = "City skyline & horizon reflected across an undulating perspective water plane with wave "
                    "refraction.",
     .controls_hint = "Space: Skyline Theme | Up/Down: Wave Amplitude | Left/Right: Wind Speed | C: Palette | R: Reset",

@@ -60,14 +60,12 @@ private:
     int m_target_shape = 1;
     float m_morph_progress = 0.0f; // 0.0 -> 2.0 (0..1 morphing, 1..2 holding)
     float m_morph_speed = 1.2f;
-    bool m_auto_morph = true;
     bool m_phosphor_trails = false;
 
     int m_theme = 0; // 0=Chrome Cyan, 1=Gold Amber, 2=Neon Magenta, 3=Emerald Matrix
     euler::quaternion<float> m_orientation{euler::quaternion<float>::identity()};
     euler::vec3<float> m_angular_velocity{0.5f, 1.1f, 0.35f};
     float m_zoom = 150.0f;
-    float m_time = 0.0f;
 };
 
 } // namespace
@@ -154,7 +152,6 @@ void dotmorph_effect::reset() {
     m_source_shape = 0;
     m_target_shape = 1;
     m_morph_progress = 0.0f;
-    m_auto_morph = true;
     m_orientation = euler::quaternion<float>::identity();
     m_angular_velocity = {0.5f, 1.1f, 0.35f};
     m_zoom = 150.0f;
@@ -218,7 +215,6 @@ void dotmorph_effect::init_palette() {
 
 void dotmorph_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
     const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
 
     if (in.pressed(neutrino::key::space)) {
         m_source_shape = m_target_shape;
@@ -262,13 +258,11 @@ void dotmorph_effect::update(neutrino::sim_duration dt, const neutrino::input_sn
     if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * dt_sec;
 
     // Automatic morph cycle: morph (0..1) -> hold shape (1..2) -> next
-    if (m_auto_morph) {
-        m_morph_progress += dt_sec * m_morph_speed;
-        if (m_morph_progress >= 2.0f) {
-            m_source_shape = m_target_shape;
-            m_target_shape = (m_target_shape + 1) % SHAPE_COUNT;
-            m_morph_progress = 0.0f;
-        }
+    m_morph_progress += dt_sec * m_morph_speed;
+    if (m_morph_progress >= 2.0f) {
+        m_source_shape = m_target_shape;
+        m_target_shape = (m_target_shape + 1) % SHAPE_COUNT;
+        m_morph_progress = 0.0f;
     }
 
     // Quaternion auto-tumble
@@ -374,7 +368,7 @@ const registration card{{
     .math_formula = "P_i(t) = (1 - alpha(t))·A_i + alpha(t)·B_i; alpha(t) = 1/2(1 - cos(pi·t))",
     .description = "3D points morphing smoothly between Sphere, Torus, Cube, Double Helix, and Trefoil Knot.",
     .controls_hint = "Space: Morph Next | +/-: Points (1k..4k) | [/]: Speed | Arrows: Rotate | W/S: Zoom | A: "
-                     "Phosphor Trails",
+                     "Phosphor Trails | C: Theme | R: Reset",
     .make_effect = []() -> std::unique_ptr<effect_base> {
         return std::make_unique<dotmorph_effect>();
     }}};

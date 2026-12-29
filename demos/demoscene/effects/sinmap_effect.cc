@@ -12,7 +12,7 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Reconstruction of Bas van Gaalen's 2D Sine Texture Mapper (SINMAP.PAS).
+ * @brief The gallery's own, not a port: a reconstruction of Bas van Gaalen's 2D Sine Texture Mapper (SINMAP.PAS).
  *
  * Demonstrates:
  * - Real-time 2D grid deformation using compound sinusoidal displacement fields.

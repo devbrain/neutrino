@@ -17,7 +17,8 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Reconstruction of Bas van Gaalen's 3D Dot Matrix Fields (DOTS1.PAS / DOTS2.PAS).
+ * @brief The gallery's own, not a port: a reconstruction of Bas van Gaalen's 3D Dot Matrix Fields (DOTS1.PAS /
+ *        DOTS2.PAS).
  *
  * Demonstrates:
  * - 800+ particle mathematical vector field evaluated with multi-harmonic sine waves.
@@ -40,6 +41,7 @@ private:
     neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     static constexpr int num_dots = 850;
+    static constexpr int grid_dots = 9 * 9 * 9;   // the cube grid's points
 
     euler::quaternion<float> m_orientation;
     euler::vec3<float> m_angular_velocity{0.4f, 0.7f, 0.2f};
@@ -126,6 +128,7 @@ void dots_wave_effect::init_palette() {
 }
 
 void dots_wave_effect::reset() {
+    m_color_theme = 0;
     init_palette();
     m_canvas.clear(0);
     m_orientation = euler::quaternion<float>::identity();
@@ -133,7 +136,6 @@ void dots_wave_effect::reset() {
     m_zoom = 220.0f;
     m_time = 0.0f;
     m_pattern_mode = 0;
-    m_color_theme = 0;
 }
 
 euler::vec3<float> dots_wave_effect::compute_dot_position(int index, float t) const {
@@ -158,10 +160,9 @@ euler::vec3<float> dots_wave_effect::compute_dot_position(int index, float t) co
     }
     case 2: {
         // 3D Cube Matrix Grid (9x9x9 = 729 points with spherical wave ripple)
-        const int idx = index % 729;
-        const int ix = (idx % 9) - 4;
-        const int iy = ((idx / 9) % 9) - 4;
-        const int iz = (idx / 81) - 4;
+        const int ix = (index % 9) - 4;
+        const int iy = ((index / 9) % 9) - 4;
+        const int iz = (index / 81) - 4;
 
         const float dx = static_cast<float>(ix) * 14.0f;
         const float dy = static_cast<float>(iy) * 14.0f;
@@ -209,12 +210,7 @@ void dots_wave_effect::update(neutrino::sim_duration dt, const neutrino::input_s
     if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * dt_sec;
 
     if (in.pressed(neutrino::key::r)) {
-        m_orientation = euler::quaternion<float>::identity();
-        m_angular_velocity = euler::vec3<float>{0.4f, 0.7f, 0.2f};
-        m_zoom = 220.0f;
-        m_pattern_mode = 0;
-        m_color_theme = 0;
-        m_canvas.clear(0);
+        reset();
     }
 
     // Increment 3D rotation using euler::quaternion
@@ -241,8 +237,9 @@ void dots_wave_effect::render(const neutrino::rect& viewport) {
         }
     }
 
-    // 2. Evaluate and plot 850 dots with depth-cued color and perspective scaling
-    for (int i = 0; i < num_dots; ++i) {
+    // 2. Evaluate and plot the dots with depth-cued color and perspective scaling
+    const int dots = m_pattern_mode == 2 ? grid_dots : num_dots;
+    for (int i = 0; i < dots; ++i) {
         const euler::vec3<float> local_pos = compute_dot_position(i, m_time);
         const euler::vec3<float> rot_pos = m_orientation.rotate(local_pos);
 

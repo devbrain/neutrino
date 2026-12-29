@@ -40,8 +40,8 @@ public:
         return "P = P_bg | S_rgb; R|G=Yellow, R|B=Magenta, G|B=Cyan, R|G|B=White";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
-        return "SPRITES2: 100 bouncing translucent RGB sprites using bitwise additive palette combining over textured "
-               "backdrop.";
+        return "SPRITES2: 100 translucent RGB sprites in moving formations using bitwise additive palette "
+               "combining over textured backdrop.";
     }
 
 private:

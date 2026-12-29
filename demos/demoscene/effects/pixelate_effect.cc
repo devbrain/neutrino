@@ -19,7 +19,7 @@ namespace {
 /**
  * @brief Macroblock Pixelation & Decimation Dissolve Transitions.
  *
- * Origin: PIXELATE.PAS by Bas van Gaalen (Holland, 1994) & Pierre-Jean Turpeau.
+ * Origin: the gallery's own, not a port, after PIXELATE.PAS by Bas van Gaalen (Holland, 1994) & Pierre-Jean Turpeau.
  *
  * Demonstrates:
  * - Macroblock decimation from fine 1x1 pixels to coarse 64x64 mosaic blocks.
@@ -80,7 +80,6 @@ private:
     bool m_transition_swap_done = false;
 
     float m_time = 0.0f;
-    float m_manual_size = 8.0f;
 };
 
 } // namespace
@@ -203,13 +202,6 @@ void pixelate_effect::update(neutrino::sim_duration dt, const neutrino::input_sn
     }
     if (in.pressed(neutrino::key::right)) {
         m_current_scene = (m_current_scene + 1) % 4;
-    }
-
-    if (in.held(neutrino::key::up)) {
-        m_manual_size = std::min(64.0f, m_manual_size + 20.0f * delta);
-    }
-    if (in.held(neutrino::key::down)) {
-        m_manual_size = std::max(1.0f, m_manual_size - 20.0f * delta);
     }
 
     // Update Pixelation State based on active Mode
@@ -538,7 +530,7 @@ void pixelate_effect::apply_pixelation(const uint8_t* src,
                         ++count;
                     }
                 }
-                col = (count > 0) ? static_cast<uint8_t>(sum / count) : src[y0 * w + x0];
+                col = static_cast<uint8_t>(sum / count);   // a block holds a pixel at least
                 break;
             }
 
@@ -604,7 +596,7 @@ const registration card{{
     .math_formula = "c = scene[(j·z)·W + i·z]; block[y, x] = c (z = 1..64)",
     .description = "Macroblock mosaic decimation dissolving between 4 procedural demoscene scenes with authentic 1994 "
                    "VGA sampling.",
-    .controls_hint = "Space: Trigger Transition | M: Mode | S: Sample Method | Left/Right: Scene | Up/Down: Block Size",
+    .controls_hint = "Space: Trigger Transition | M: Mode | S: Sample Method | Left/Right: Scene",
     .make_effect = []() -> std::unique_ptr<effect_base> {
         return std::make_unique<pixelate_effect>();
     }}};

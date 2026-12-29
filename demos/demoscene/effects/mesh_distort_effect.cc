@@ -75,6 +75,7 @@ mesh_distort_effect::mesh_distort_effect()
       m_subtitle(neutrino::text_mask("DEMOSCENE", m_font, {.scale = 3.0f})) {
     init_palette();
     reset();
+    render_source_scene(m_scene_id, m_source_buffer.data());
 }
 
 void mesh_distort_effect::init_palette() {
@@ -132,6 +133,7 @@ void mesh_distort_effect::update(neutrino::sim_duration dt, const neutrino::inpu
 
     if (in.pressed(neutrino::key::m)) {
         m_scene_id = (m_scene_id + 1) % 3;
+        render_source_scene(m_scene_id, m_source_buffer.data());
     }
 
     if (in.pressed(neutrino::key::r)) {
@@ -233,13 +235,10 @@ void mesh_distort_effect::render_source_scene(int scene_id, uint8_t* dst) {
 }
 
 void mesh_distort_effect::render(const neutrino::rect& viewport) {
-    // 1. Render pristine source scene to buffer
-    render_source_scene(m_scene_id, m_source_buffer.data());
-
     constexpr int w = screen_width;
     constexpr int h = screen_height;
 
-    // 2. Apply 2D non-linear displacement distortion
+    // The source scene, displaced by a 2D non-linear distortion
     WITH_PIXELS(m_canvas, pixels) {
         for (int y = 0; y < h; ++y) {
             const float fy = static_cast<float>(y);
@@ -309,7 +308,7 @@ const registration card{{
     .author = "Johan Gardhage",
     .math_formula = "x' = x + Δx(x,y,t); y' = y + Δy(x,y,t); fb[y, x] = src[y', x']",
     .description = "Full-screen non-linear 2D coordinate displacement warping procedural scenes like liquid rubber.",
-    .controls_hint = "Space: Distort Engine | M: Scene Image | +/-: Amplitude | Arrows: Frequency | R: Reset",
+    .controls_hint = "Space: Distort Engine | M: Scene Image | +/-: Amplitude | Up/Down: Frequency | R: Reset",
     .make_effect = []() -> std::unique_ptr<effect_base> {
         return std::make_unique<mesh_distort_effect>();
     }}};

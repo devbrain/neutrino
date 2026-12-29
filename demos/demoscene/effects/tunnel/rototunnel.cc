@@ -19,7 +19,7 @@ namespace {
 /**
  * @brief Textured 3D Cylinder Tunnel with Lissajous Flight and Depth Fog.
  *
- * Origin: Classic 1990s demoscene effect (retro-demoeffects & oldskewlish).
+ * Origin: the gallery's own, not a port, after Johan Gardhage's rototunnel.cpp (retro-demoeffects).
  *
  * Demonstrates:
  * - Cylindrical polar texture mapping: u = (θ / π) · W_tex, v = (D / r) + speed·t.
@@ -65,7 +65,6 @@ private:
 
 rototunnel::rototunnel()
 {
-    generate_texture(0);
     reset();
 }
 
@@ -84,6 +83,7 @@ void rototunnel::init_palette() {
 }
 
 void rototunnel::reset() {
+    m_color_theme = 0;
     init_palette();
     m_canvas.clear(0);
     m_cam_x = 160.0f;
@@ -94,7 +94,6 @@ void rototunnel::reset() {
     m_tunnel_rot = 0.0f;
     m_time = 0.0f;
     m_pattern_idx = 0;
-    m_color_theme = 0;
     generate_texture(0);
 }
 

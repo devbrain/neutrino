@@ -43,7 +43,6 @@ private:
         float amp;
         float phase;
         int height;
-        neutrino::color base_color;
     };
 
     void init_palette();
@@ -63,16 +62,16 @@ private:
 metallic_copper::metallic_copper() {
     // Define 10 distinct harmonic oscillating bars with varied frequencies and phase offsets
     m_bars = {
-        {1.2f, 48.0f, 0.0f,  20, neutrino::color{255, 140,  40, 255}}, // Copper orange
-        {1.7f, 42.0f, 1.2f,  24, neutrino::color{255,  60,  60, 255}}, // Crimson red
-        {0.9f, 52.0f, 2.5f,  18, neutrino::color{255, 210,  60, 255}}, // Gold
-        {2.1f, 36.0f, 4.0f,  22, neutrino::color{ 40, 180, 255, 255}}, // Cyan
-        {1.4f, 45.0f, 5.1f,  20, neutrino::color{220,  50, 240, 255}}, // Magenta
-        {0.7f, 55.0f, 3.2f,  26, neutrino::color{ 60, 255, 120, 255}}, // Lime green
-        {1.9f, 38.0f, 0.8f,  16, neutrino::color{255, 100, 180, 255}}, // Hot pink
-        {1.1f, 46.0f, 2.1f,  22, neutrino::color{100, 140, 255, 255}}, // Royal blue
-        {2.4f, 32.0f, 4.7f,  18, neutrino::color{255, 170,  50, 255}}, // Amber
-        {0.8f, 50.0f, 1.5f,  24, neutrino::color{180,  80, 255, 255}}, // Violet
+        {1.2f, 48.0f, 0.0f,  20},
+        {1.7f, 42.0f, 1.2f,  24},
+        {0.9f, 52.0f, 2.5f,  18},
+        {2.1f, 36.0f, 4.0f,  22},
+        {1.4f, 45.0f, 5.1f,  20},
+        {0.7f, 55.0f, 3.2f,  26},
+        {1.9f, 38.0f, 0.8f,  16},
+        {1.1f, 46.0f, 2.1f,  22},
+        {2.4f, 32.0f, 4.7f,  18},
+        {0.8f, 50.0f, 1.5f,  24},
     };
 
     reset();

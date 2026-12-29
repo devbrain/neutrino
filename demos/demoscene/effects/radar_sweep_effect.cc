@@ -14,7 +14,7 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Reconstruction and expansion of Bas van Gaalen's Screen Sweep (SWEEP.PAS).
+ * @brief The gallery's own, not a port: a reconstruction and expansion of Bas van Gaalen's Screen Sweep (SWEEP.PAS).
  *
  * Demonstrates:
  * - 360-degree rotating polar beam with Bresenham line sweep.
@@ -157,6 +157,7 @@ void radar_sweep_effect::reset_targets() {
 }
 
 void radar_sweep_effect::reset() {
+    m_color_theme = 0;
     init_palette();
     m_canvas.clear(0);
     reset_targets();
@@ -164,7 +165,6 @@ void radar_sweep_effect::reset() {
     m_sweep_speed = 2.0f;
     m_time = 0.0f;
     m_show_grid = true;
-    m_color_theme = 0;
 }
 
 void radar_sweep_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
@@ -338,7 +338,7 @@ const registration card{{
     .math_formula = "x = x_0 + R·cos(ω·t), y = y_0 + R·sin(ω·t); I_{k+1} = max(0, I_k - δ)",
     .description = "Rotating radar beam sweep with CRT phosphor persistence decay, range rings, and dynamic target "
                    "blips.",
-    .controls_hint = "Space: Add Blips | C: Phosphor Theme | Up/Down: Sweep Speed | M: Grid Toggle | R: Reset",
+    .controls_hint = "Space: Reset Contacts | C: Phosphor Theme | Up/Down: Sweep Speed | M: Grid Toggle | R: Reset",
     .make_effect = []() -> std::unique_ptr<effect_base> {
         return std::make_unique<radar_sweep_effect>();
     }}};

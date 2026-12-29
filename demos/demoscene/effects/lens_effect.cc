@@ -13,7 +13,7 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Reconstruction of Bas van Gaalen's Spherical Refraction Lens (LENS.PAS).
+ * @brief The gallery's own, not a port: a reconstruction of Bas van Gaalen's Spherical Refraction Lens (LENS.PAS).
  *
  * Demonstrates:
  * - 2.5D optical refraction simulation via hemispherical displacement fields.

@@ -17,7 +17,7 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Reconstruction and expansion of Bas van Gaalen's Vectorballs (BOPS.PAS).
+ * @brief The gallery's own, not a port: a reconstruction and expansion of Bas van Gaalen's Vectorballs (BOPS.PAS).
  *
  * Demonstrates:
  * - 3D vectorball structures (rotating cube, double helix, torus knot) rotated via euler::quaternion<float>.
@@ -208,6 +208,7 @@ void vectorballs_effect::init_palette() {
 }
 
 void vectorballs_effect::reset() {
+    m_color_theme = 0;
     init_palette();
     m_canvas.clear(0);
     m_orientation = euler::quaternion<float>::identity();
@@ -215,7 +216,6 @@ void vectorballs_effect::reset() {
     m_zoom = 220.0f;
     m_time = 0.0f;
     m_shape_idx = 0;
-    m_color_theme = 0;
     build_shape(0);
 }
 
@@ -273,6 +273,9 @@ void vectorballs_effect::draw_shaded_ball(int cx, int cy, float radius, uint8_t 
     constexpr float lx = -0.45f;
     constexpr float ly = -0.55f;
     constexpr float lz = 0.70f;
+    // Blinn-Phong's half vector, between the light and the viewer on +z
+    constexpr float hz = lz + 1.0f;
+    const float h_len = std::sqrt(lx * lx + ly * ly + hz * hz);
 
     const float inv_r = 1.0f / radius;
 
@@ -298,11 +301,7 @@ void vectorballs_effect::draw_shaded_ball(int cx, int cy, float radius, uint8_t 
                 const float diffuse = std::max(0.0f, nx * lx + ny * ly + nz * lz);
 
                 // Blinn-Phong specular highlight
-                const float hx = lx;
-                const float hy = ly;
-                const float hz = lz + 1.0f;
-                const float h_len = std::sqrt(hx * hx + hy * hy + hz * hz);
-                const float spec_dot = std::max(0.0f, (nx * hx + ny * hy + nz * hz) / h_len);
+                const float spec_dot = std::max(0.0f, (nx * lx + ny * ly + nz * hz) / h_len);
                 const float specular = std::pow(spec_dot, 14.0f);
 
                 const float intensity = std::clamp(0.20f + 0.60f * diffuse + 0.45f * specular, 0.0f, 1.0f);

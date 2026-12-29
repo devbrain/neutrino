@@ -17,7 +17,8 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Reconstruction of Bas van Gaalen's 3D Rotation routines (ROTATE1.PAS, ROT3.PAS).
+ * @brief The gallery's own, not a port: a reconstruction of Bas van Gaalen's 3D Rotation routines (ROTATE1.PAS,
+ *        ROT3.PAS).
  *
  * Demonstrates:
  * - 3D orientation tracking using euler::quaternion<float> (eliminating gimbal lock).

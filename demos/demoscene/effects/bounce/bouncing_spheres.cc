@@ -60,8 +60,7 @@ private:
 
     float m_gravity = 480.0f;
     float m_restitution = 0.82f;
-    float m_floor_y = 175.0f;
-    int m_theme = 0; // 0 = Multi-Colored Rubber, 1 = Polished Chrome, 2 = Fiery Magma
+    float m_floor_y = 168.0f;
 };
 
 } // namespace
@@ -161,7 +160,6 @@ void bouncing_spheres::reset() {
     m_gravity = 480.0f;
     m_restitution = 0.82f;
     m_floor_y = 168.0f;
-    m_theme = 0;
 }
 
 void bouncing_spheres::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
@@ -232,6 +230,9 @@ void bouncing_spheres::render_shaded_sphere(const neutrino::canvas_lock<neutrino
     constexpr float lx = -0.45f;
     constexpr float ly = -0.55f;
     constexpr float lz = 0.70f;
+    // Blinn-Phong's half vector, between the light and the viewer on +z
+    constexpr float hz = lz + 1.0f;
+    const float h_len = std::sqrt(lx * lx + ly * ly + hz * hz);
 
     for (int dy = -iry; dy <= iry; ++dy) {
         const int py = cy + dy;
@@ -255,11 +256,7 @@ void bouncing_spheres::render_shaded_sphere(const neutrino::canvas_lock<neutrino
                 const float diffuse = std::max(0.0f, nx * lx + ny * ly + nz * lz);
 
                 // Specular highlight: (N · H)^14
-                const float hx = lx;
-                const float hy = ly;
-                const float hz = lz + 1.0f;
-                const float h_len = std::sqrt(hx * hx + hy * hy + hz * hz);
-                const float spec_dot = std::max(0.0f, (nx * hx + ny * hy + nz * hz) / h_len);
+                const float spec_dot = std::max(0.0f, (nx * lx + ny * ly + nz * hz) / h_len);
                 const float specular = std::pow(spec_dot, 14.0f);
 
                 const float total = std::clamp(0.20f + 0.65f * diffuse + 0.40f * specular, 0.0f, 1.0f);

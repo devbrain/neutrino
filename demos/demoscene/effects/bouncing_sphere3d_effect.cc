@@ -18,7 +18,7 @@ namespace {
 /**
  * @brief 3D Bouncing & Rotating Wireframe Sphere with Parabolic Trajectory.
  *
- * Origin: ROT10.PAS by Bas van Gaalen (Holland, 1994).
+ * Origin: the gallery's own, not a port, after ROT10.PAS by Bas van Gaalen (Holland, 1994).
  *
  * Demonstrates:
  * - 3D rotating spherical point cloud & latitude wireframe rings.
@@ -54,7 +54,6 @@ private:
 
     euler::quaternion<float> m_orientation{euler::quaternion<float>::identity()};
     euler::vec3<float> m_angular_velocity{0.8f, 1.2f, -0.6f};
-    float m_time = 0.0f;
 };
 
 } // namespace
@@ -123,7 +122,6 @@ void bouncing_sphere3d_effect::reset() {
     m_bounce_speed = 1.0f;
     m_orientation = euler::quaternion<float>::identity();
     m_angular_velocity = {0.8f, 1.2f, -0.6f};
-    m_time = 0.0f;
 }
 
 void bouncing_sphere3d_effect::init_palette() {
@@ -173,7 +171,6 @@ void bouncing_sphere3d_effect::init_palette() {
 
 void bouncing_sphere3d_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
     const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
 
     if (in.pressed(neutrino::key::space)) {
         m_mode = (m_mode + 1) % 3;

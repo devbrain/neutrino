@@ -16,7 +16,7 @@ namespace {
 /**
  * @brief 3D Fractal Landscape Flight Simulator.
  *
- * Origin: SCAPE.PAS & SCAPE2.PAS by Bas van Gaalen (Holland, 1994).
+ * Origin: the gallery's own, not a port, after SCAPE.PAS & SCAPE2.PAS by Bas van Gaalen (Holland, 1994).
  *
  * Demonstrates:
  * - Iterative diamond-square midpoint displacement 2D fractal heightmap generation.
@@ -52,7 +52,6 @@ private:
     float m_cam_yaw = 0.0f;
     float m_cam_pitch = 0.0f;
     float m_speed = 35.0f;
-    float m_time = 0.0f;
 
     uint32_t m_rng_state = 123456789;
     uint32_t rand_u32();
@@ -184,12 +183,10 @@ void fractal_landscape_effect::reset() {
     m_cam_yaw = 0.0f;
     m_cam_pitch = 0.0f;
     m_speed = 35.0f;
-    m_time = 0.0f;
 }
 
 void fractal_landscape_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
     const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
 
     if (in.pressed(neutrino::key::space)) {
         m_rng_state += 99991;

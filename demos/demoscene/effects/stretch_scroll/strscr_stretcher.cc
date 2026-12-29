@@ -19,7 +19,8 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief STRSCR by Bas van Gaalen (Holland, 1994): a stretching, wobbling scanline scroller.
+ * @brief The gallery's own, not a port, after STRSCR by Bas van Gaalen (Holland, 1994): a stretching, wobbling
+ *        scanline scroller.
  *
  * - Non-linear scanline expansion from the differential sine table diffsin[64].
  * - A sine wobble stab[256] moving each column up and down.
@@ -63,6 +64,7 @@ private:
     // 41 rows x 160 columns bitmap buffer from STRSCR.PAS
     static constexpr int bitmap_rows = 41;
     static constexpr int bitmap_cols = 160;
+    static_assert(bitmap_cols * 2 <= screen_width, "a doubled column fits the screen");
     std::array<std::array<uint8_t, bitmap_cols>, bitmap_rows> m_bitmap{};
 
     bool m_harmonic;
@@ -91,7 +93,7 @@ strscr_stretcher::strscr_stretcher(bool harmonic)
 
     m_messages = {
         "  NEUTRINO DEMOS   ",
-        " EFFECT 40 OF 40   ",
+        " EFFECT 40 OF 58   ",
         "  STRETCH & WOBBLE ",
         " BY BAS VAN GAALEN ",
         "  HOLLAND - 1994   ",
@@ -177,7 +179,6 @@ void strscr_stretcher::scroll_text(float delta) {
 }
 
 void strscr_stretcher::draw() {
-    constexpr int w = screen_width;
     constexpr int h = screen_height;
 
     // Authentic STRSCR.PAS scanline repetition and wobble algorithm
@@ -207,12 +208,10 @@ void strscr_stretcher::draw() {
 
                         if (pos_y >= 0 && pos_y < h) {
                             // Horizontal pixel doubling (160 columns -> 320 canvas pixels)
-                            const int px = x * 2;
-                            if (px + 1 < w) {
-                                const auto row = pixels.row(pos_y);
-                                row[static_cast<size_t>(px)] = col;
-                                row[static_cast<size_t>(px + 1)] = col;
-                            }
+                            const auto px = static_cast<size_t>(x * 2);
+                            const auto row = pixels.row(pos_y);
+                            row[px] = col;
+                            row[px + 1] = col;
                         }
                     }
                     ++repy;

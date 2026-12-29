@@ -42,7 +42,6 @@ private:
 
     struct metaball {
         euler::vec2<float> pos;
-        euler::vec2<float> vel;
         float radius = 28.0f;
     };
 
@@ -134,15 +133,16 @@ void liquid_metaballs::init_palette() {
 
 void liquid_metaballs::reset_balls() {
     m_balls.clear();
-    // 5 dynamic metaballs with varied radii and orbital frequencies
-    m_balls.push_back({{160.0f, 100.0f}, { 65.0f,  45.0f}, 36.0f});
-    m_balls.push_back({{160.0f, 100.0f}, {-50.0f,  55.0f}, 32.0f});
-    m_balls.push_back({{160.0f, 100.0f}, { 75.0f, -35.0f}, 28.0f});
-    m_balls.push_back({{160.0f, 100.0f}, {-60.0f, -40.0f}, 34.0f});
-    m_balls.push_back({{160.0f, 100.0f}, { 40.0f,  60.0f}, 26.0f});
+    // 5 metaballs of varied radii; update() moves each on its own orbit
+    m_balls.push_back({{160.0f, 100.0f}, 36.0f});
+    m_balls.push_back({{160.0f, 100.0f}, 32.0f});
+    m_balls.push_back({{160.0f, 100.0f}, 28.0f});
+    m_balls.push_back({{160.0f, 100.0f}, 34.0f});
+    m_balls.push_back({{160.0f, 100.0f}, 26.0f});
 }
 
 void liquid_metaballs::reset() {
+    m_color_theme = 0;
     init_palette();
     reset_balls();
     m_canvas.clear(0);
@@ -150,7 +150,6 @@ void liquid_metaballs::reset() {
     m_speed = 1.0f;
     m_threshold = 1.0f;
     m_mode = 0;
-    m_color_theme = 0;
 }
 
 void liquid_metaballs::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {

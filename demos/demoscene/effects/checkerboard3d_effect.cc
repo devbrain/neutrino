@@ -17,7 +17,7 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Reconstruction of Bas van Gaalen's 3D Rotating Checkerboard (3DCHKBRD.PAS).
+ * @brief The gallery's own, not a port: a reconstruction of Bas van Gaalen's 3D Rotating Checkerboard (3DCHKBRD.PAS).
  *
  * Demonstrates:
  * - 3D parametric surface mesh (49 vertices, 36 quads, alternating checked tiles).

@@ -218,7 +218,7 @@ const registration card{{
     .math_formula = "C(x, y) = r₁(x, y) ⊕ r₂(x, y); Sierpinski: (x ⊕ y) mod 256",
     .description = "Bitwise coordinate superposition and orbital concentric circle XOR generating infinite Sierpinski "
                    "fractals.",
-    .controls_hint = "Space: Pattern Mode | +/-: Scale / Zoom | Arrows: Pan | C: Theme | R: Reset",
+    .controls_hint = "Space: Pattern Mode | +/-: Scale / Zoom | Arrows: Pan (Carpet, Mandala) | C: Theme | R: Reset",
     .make_effect = []() -> std::unique_ptr<effect_base> {
         return std::make_unique<xor_patterns_effect>();
     }}};

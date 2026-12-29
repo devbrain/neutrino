@@ -76,7 +76,6 @@ private:
     euler::quaternion<float> m_orientation{euler::quaternion<float>::identity()};
     euler::vec3<float> m_angular_velocity{0.6f, 0.9f, 0.4f};
     float m_zoom = 160.0f;
-    float m_time = 0.0f;
 };
 
 } // namespace
@@ -208,12 +207,10 @@ void glenz_vector_effect::reset() {
     m_orientation = euler::quaternion<float>::identity();
     m_angular_velocity = {0.6f, 0.9f, 0.4f};
     m_zoom = 160.0f;
-    m_time = 0.0f;
 }
 
 void glenz_vector_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
     const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
 
     if (in.pressed(neutrino::key::p)) {
         m_poly_type = static_cast<PolyType>((static_cast<int>(m_poly_type) + 1) % static_cast<int>(PolyType::Count));

@@ -6,6 +6,7 @@
 #include <neutrino/random.hh>
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <memory>
 #include <string_view>
@@ -54,7 +55,8 @@ private:
     bool m_burst_active = false;
     float m_burst_timer = 0.0f;
 
-    neutrino::random_generator m_rng{1337};
+    static constexpr std::uint64_t fuel_seed = 1337;
+    neutrino::random_generator m_rng{fuel_seed};
 };
 
 } // namespace
@@ -79,6 +81,8 @@ void convection_fire::reset() {
     m_time = 0.0f;
     m_burst_active = false;
     m_burst_timer = 0.0f;
+    m_sim_timer = 0.0f;
+    m_rng.seed(fuel_seed);
 }
 
 void convection_fire::seed_fuel() {
@@ -209,10 +213,7 @@ void convection_fire::update(neutrino::sim_duration dt, const neutrino::input_sn
     if (in.pressed(neutrino::key::num_3)) m_emitter_mode = 2;
 
     if (in.pressed(neutrino::key::r)) {
-        m_wind = 0;
-        m_cooling = 2;
-        m_emitter_mode = 0;
-        m_burst_active = false;
+        reset();
     }
 
     // Step cellular automata simulation

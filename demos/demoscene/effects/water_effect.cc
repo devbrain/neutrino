@@ -7,6 +7,7 @@
 #include <neutrino/random.hh>
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <numbers>
 
 namespace demoscene {
@@ -49,7 +50,9 @@ private:
     float m_ripple_y = 100.0f;
     float m_time = 0.0f;
     int m_theme = 0; // 0 = Azure Pool, 1 = Emerald Lagoon, 2 = Molten Lava
-    neutrino::random_generator m_rng{1994}; // the same raindrops every run
+    static constexpr std::uint64_t rain_seed = 1994;
+    neutrino::random_generator m_rng{rain_seed}; // the same raindrops every run, and after R
+    float m_rain_timer = 0.0f;
 };
 
 } // namespace
@@ -175,6 +178,7 @@ void water_effect::drop_splash(int cx, int cy, float depth, int radius) {
 }
 
 void water_effect::reset() {
+    m_theme = 0;
     init_palette();
     std::fill(m_height1.begin(), m_height1.end(), 0.0f);
     std::fill(m_height2.begin(), m_height2.end(), 0.0f);
@@ -183,7 +187,8 @@ void water_effect::reset() {
     m_ripple_x = 160.0f;
     m_ripple_y = 100.0f;
     m_time = 0.0f;
-    m_theme = 0;
+    m_rain_timer = 0.0f;
+    m_rng.seed(rain_seed);
 
     // Initial splash
     drop_splash(160, 100, 350.0f, 6);
@@ -194,10 +199,9 @@ void water_effect::update(neutrino::sim_duration dt, const neutrino::input_snaps
     m_time += dt_sec;
 
     // Auto-rain droplets
-    static float rain_timer = 0.0f;
-    rain_timer += dt_sec;
-    if (rain_timer >= 0.25f) {
-        rain_timer = 0.0f;
+    m_rain_timer += dt_sec;
+    if (m_rain_timer >= 0.25f) {
+        m_rain_timer = 0.0f;
         const int rx = m_rng.between(20, screen_width - 21);
         const int ry = m_rng.between(20, screen_height - 21);
         drop_splash(rx, ry, 280.0f, 4);
@@ -299,7 +303,7 @@ const registration card{{
     .math_formula = "h_{t+1} = (½∇²h_t - h_{t-1})·d; (x', y') = (x, y) - r·∇h",
     .description = "Real-time discrete wave equation fluid simulation with caustics, wave propagation, and refractive "
                    "ray-bending.",
-    .controls_hint = "Space: Splash Drops | Arrows: Move Ripple | Up/Down: Viscosity | C: Pool Theme | R: Reset",
+    .controls_hint = "Space: Splash Drops | Arrows: Move Ripple | W/S: Viscosity | C: Pool Theme | R: Reset",
     .make_effect = []() -> std::unique_ptr<effect_base> {
         return std::make_unique<water_effect>();
     }}};

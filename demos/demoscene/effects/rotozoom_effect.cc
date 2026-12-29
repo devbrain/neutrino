@@ -183,6 +183,7 @@ void rotozoom_effect::init_palette() {
 }
 
 void rotozoom_effect::reset() {
+    m_color_theme = 0;
     init_palette();
     m_canvas.clear(0);
     m_angle = 0.0f;
@@ -192,7 +193,6 @@ void rotozoom_effect::reset() {
     m_pos_v = 128.0f;
     m_time = 0.0f;
     m_pattern_idx = 0;
-    m_color_theme = 0;
     generate_texture(0);
 }
 

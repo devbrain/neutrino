@@ -33,7 +33,7 @@ public:
         return "θ(y,t) = ω·t + y·k_t + A·sin(k_w·y); r = |z|, θ = arg(z)";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
-        return "The gallery's own: a 3D twisting column, a logarithmic polar spiral vortex and a sine ribbon.";
+        return "The gallery's own: a 3D twisting column, an Archimedean polar spiral vortex and a sine ribbon.";
     }
 
 private:

@@ -15,7 +15,7 @@ namespace {
 /**
  * @brief Asynchronous Twinkling & Blinking Stars with Diffraction Flare Bitmasks.
  *
- * Origin: STARS2.PAS by Bas van Gaalen (1995).
+ * Origin: the gallery's own, not a port, after STARS2.PAS by Bas van Gaalen (1995).
  *
  * Demonstrates:
  * - Asynchronous stellar twinkling with 20-phase luminance envelopes.
@@ -63,10 +63,9 @@ private:
 
     std::vector<meteor> m_meteors;
 
-    int m_sky_mode = 0;      // 0 = Authentic 1995 Stars, 1 = Constellation Graph, 2 = Galactic Cluster
+    int m_sky_mode = 0;      // 0 = Authentic 1995 Stars, 1 = Constellation Graph
     int m_theme = 0;         // 0 = Authentic Spectral Rainbow, 1 = Diamond White, 2 = Cyberpunk Neon
     float m_meteor_timer = 0.0f;
-    float m_nebula_time = 0.0f;
 
     neutrino::random_generator m_rng{1995};
 };
@@ -194,9 +193,8 @@ void blinking_stars_effect::init_palette() {
         }
     }
 
-    // Constellation lines colors (index 200..201)
+    // The constellation lines' colour (index 200)
     m_canvas.set_palette_color(200, neutrino::from_vga6(10, 15, 25));
-    m_canvas.set_palette_color(201, neutrino::from_vga6(15, 22, 35));
 
     // Meteor trail colors (index 210..220)
     for (int i = 0; i <= 10; ++i) {
@@ -236,10 +234,9 @@ void blinking_stars_effect::spawn_meteor() {
 
 void blinking_stars_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
     const float dt_sec = static_cast<float>(dt.count());
-    m_nebula_time += dt_sec;
 
     if (in.pressed(neutrino::key::space)) {
-        m_sky_mode = (m_sky_mode + 1) % 3;
+        m_sky_mode = (m_sky_mode + 1) % 2;
     }
 
     if (in.pressed(neutrino::key::c)) {

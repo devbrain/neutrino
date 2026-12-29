@@ -16,7 +16,7 @@ const registration card{{
     .math_formula = "y(t) = y₀ + v·t - ½g·t²; v' = -e·v; Squash: rx·ry = R²",
     .description = "Bouncing spheres with restitution, squash and stretch, shadows and shine after Bas van "
                    "Gaalen, then Pierre-Jean Turpeau's jelly ball wobbling as a damped spring.",
-    .controls_hint = "Space: Next Ball | D: Drop Ball, Up/Down: Gravity, Left/Right: Restitution, C: Color Theme, "
+    .controls_hint = "Space: Next Ball | D: Drop Ball, Up/Down: Gravity, Left/Right: Restitution, "
                      "R: Reset (BOUNCE)",
     .make_effect = []() -> std::unique_ptr<effect_base> {
         return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{

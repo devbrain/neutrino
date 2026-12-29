@@ -15,7 +15,7 @@ namespace {
 /**
  * @brief Compound Sine Wave Interference & Undulating 3D Silk Ribbon.
  *
- * Origin: WAVY.PAS by Bas van Gaalen (Feb 14, 1995).
+ * Origin: the gallery's own, not a port, after WAVY.PAS by Bas van Gaalen (Feb 14, 1995).
  *
  * Demonstrates:
  * - 3-frequency trigonometric Fourier synthesis: y(x) = Σ A_k · sin(ω_k x + φ_k).

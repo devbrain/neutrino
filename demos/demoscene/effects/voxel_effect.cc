@@ -13,7 +13,7 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Reconstruction of the Comanche-style Voxel Space engine (VOXEL.PAS).
+ * @brief The gallery's own, not a port: a reconstruction of the Comanche-style Voxel Space engine (VOXEL.PAS).
  *
  * Demonstrates:
  * - Procedural heightfield (multi-octave sinusoidal synthesis).

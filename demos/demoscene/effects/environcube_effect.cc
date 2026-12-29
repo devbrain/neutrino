@@ -59,7 +59,6 @@ private:
     euler::quaternion<float> m_orientation;
     euler::vec3<float> m_angular_velocity{0.5f, 0.8f, 0.3f};
     float m_zoom = 240.0f;
-    float m_time = 0.0f;
 
     int m_shape_idx = 0;   // 0 = Chrome Cube, 1 = Diamond Octahedron, 2 = Hex Torus
     int m_theme_idx = 0;   // 0 = Studio Chrome, 1 = Sunset Horizon, 2 = Cyber Neon
@@ -257,7 +256,6 @@ void environcube_effect::reset() {
     m_orientation = euler::quaternion<float>::identity();
     m_angular_velocity = euler::vec3<float>{0.5f, 0.8f, 0.3f};
     m_zoom = 240.0f;
-    m_time = 0.0f;
     m_shape_idx = 0;
     m_theme_idx = 0;
     build_shape(0);
@@ -266,7 +264,6 @@ void environcube_effect::reset() {
 
 void environcube_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
     const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
 
     if (in.pressed(neutrino::key::space)) {
         m_shape_idx = (m_shape_idx + 1) % 3;

@@ -17,7 +17,8 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Reconstruction of Bas van Gaalen's 3D Translucent Glass Polyhedra (3D_TRANS.PAS / 3D_HOLE.PAS).
+ * @brief The gallery's own, not a port: a reconstruction of Bas van Gaalen's 3D Translucent Glass Polyhedra
+ *        (3D_TRANS.PAS / 3D_HOLE.PAS).
  *
  * Demonstrates:
  * - Additive translucent polygon rasterization (mem[es:di] += color) simulating tinted glass.

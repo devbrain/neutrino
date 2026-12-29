@@ -61,7 +61,6 @@ private:
     euler::quaternion<float> m_orientation{euler::quaternion<float>::identity()};
     euler::vec3<float> m_angular_velocity{0.15f, 0.45f, 0.1f};
     float m_zoom = 180.0f;
-    float m_sim_time = 0.0f;
 };
 
 } // namespace
@@ -285,7 +284,6 @@ void attractors_effect::step_simulation(int steps) {
 
 void attractors_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
     const float dt_sec = static_cast<float>(dt.count());
-    m_sim_time += dt_sec;
 
     if (in.pressed(neutrino::key::space)) {
         m_attractor_type = (m_attractor_type + 1) % 4;

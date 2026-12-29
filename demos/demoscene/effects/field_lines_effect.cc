@@ -19,7 +19,7 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief High-performance reconstruction of Bas van Gaalen's Electric Field Lines (FIELD.PAS).
+ * @brief The gallery's own, not a port: a reconstruction of Bas van Gaalen's Electric Field Lines (FIELD.PAS).
  *
  * Demonstrates:
  * - Coulomb's Law vector field integration: E(r) = Σ qi · (r - ri) / |r - ri|³.
@@ -152,11 +152,11 @@ void field_lines_effect::reset_charges() {
 }
 
 void field_lines_effect::reset() {
+    m_color_theme = 0;
     init_palette();
     reset_charges();
     m_time = 0.0f;
     m_display_mode = 0;
-    m_color_theme = 0;
 }
 
 void field_lines_effect::compute_field_fast(float px, float py, float& ex, float& ey) const noexcept {
@@ -419,10 +419,6 @@ void field_lines_effect::update(neutrino::sim_duration dt, const neutrino::input
     m_charges[2].pos = euler::vec2<float>{160.0f + 50.0f * std::sin(m_time * 1.4f), 100.0f + 40.0f * std::cos(m_time * 1.1f)};
     m_charges[3].pos = euler::vec2<float>{160.0f - 50.0f * std::sin(m_time * 1.4f), 100.0f - 40.0f * std::cos(m_time * 1.1f)};
 
-    if (in.pressed(neutrino::key::space)) {
-        reset_charges();
-    }
-
     // Toggle display modes: 0 = Heatmap + Lines, 1 = Retro Grid + Lines, 2 = Lines Only
     if (in.pressed(neutrino::key::m)) {
         m_display_mode = (m_display_mode + 1) % 3;
@@ -470,7 +466,7 @@ const registration card{{
     .math_formula = "E(r) = Σ q_i · (r - r_i) / |r - r_i|³; r_{k+1} = r_k + Δs · E / |E|",
     .description = "High-performance electrostatic field line simulation with SIMD equipotential contours and retro "
                    "grid.",
-    .controls_hint = "Space: Randomize | M: Mode (Heatmap / Retro Grid / Lines Only) | C: Theme | R: Reset",
+    .controls_hint = "M: Mode (Heatmap / Retro Grid / Lines Only) | C: Theme | R: Reset",
     .make_effect = []() -> std::unique_ptr<effect_base> {
         return std::make_unique<field_lines_effect>();
     }}};
