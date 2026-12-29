@@ -5,8 +5,14 @@ exact, one `screen_effect` over display presets, neutrino names for the ported A
 gallery's own effects may change frames after the user has looked. U6–U8 take my recommendation
 unless the user says otherwise. U9 and U10 were decided as recommended the same day: a CEL
 codec goes into onyx_image, and the ports' rules become iterators with euler's interface in
-`raster/`. Nothing is implemented yet. Paths are relative to
-`demos/demoscene/`.
+`raster/`. A second review the same day had one aim: every demo calls the same function for
+the same concept, and euler is used wherever it fits. Its findings are §2.8, the catalogue of
+shared functions (§3.9), the list of euler's uses (§3.10) and the new defects in §6. The user
+decided U12–U14 as recommended the same day: a `canvas_effect` base for the own effects, the
+engine's gradient and font rows (not `uniform`), and euler's additions with both `lerp`
+formulas documented. For U11 the user chose one name for both scales: `set_palette_color`,
+overloaded on `color` (8 bits) and `dac_color` (6 bits). Nothing is implemented yet. Paths are
+relative to `demos/demoscene/`.
 
 The gallery works: 58 cards and 169 effect classes, all 174 test cases passing. The code, though,
 is still a pile of ports, each written the way its own framework was. There are nine base
@@ -39,7 +45,8 @@ code read as one program written for neutrino, step by step, without changing th
 ## 2. What the review found
 
 Three read-only surveys covered the gallery's own effects, the bases and libraries, and the
-copies inside the ports. The key findings were spot-checked against the code.
+copies inside the ports. The key findings were spot-checked against the code. §2.1–2.7 are
+their findings. §2.8 is the second review, which read every source in full.
 
 ### 2.1 Nine bases, one frame loop written five times
 
@@ -169,6 +176,51 @@ way the engine intends, but each one copies the same helpers:
     in `include/` and `src/`).
   - The 50 files of the gallery's own effects write `static_cast<uint8_t>`.
 
+### 2.8 The second review: one function per concept, and euler
+
+Six reviewers read all 277 sources (36,000 lines) in full. Each had euler's API and the
+engine's at hand, and named one shared function, or one euler function, for every repeated
+concept. Each finding has a class:
+
+- **exact:** the same arithmetic in the same order, so the port's hashes cannot change;
+- **hash:** probably the same pixels, but only the hashes can tell;
+- **own:** a gallery-own effect, whose frames may change (U5);
+- **no:** it would change a port's frames.
+
+| Findings | Rows | exact | hash | own | no |
+|---|---|---|---|---|---|
+| A concept that another file, a shared header, the engine or euler already has | 515 | 335 | 3 | 166 | 11 |
+| A place for euler's types or functions | 465 | 98 | 36 | 263 | 64 |
+
+The reviewers listed 60 defects as well, 6 of them already in §6. §6 now lists them all.
+
+What the review found:
+
+- **Most copies in the ports can merge with their frames unchanged.** Two thirds of the findings
+  are exact. Among them:
+  - the u_3d tables, the meshes and the mean-depth sort;
+  - Bas's four fades, which are one formula, `a + (b − a)·k / 64`;
+  - the glyph bit test (20 files) and the font-column feeds;
+  - 14 hand-written loops that copy a 0xRRGGBB table into the palette;
+  - the RETRO-cube boilerplate.
+- **One sine-table builder serves the ports.** Every order in which the ports write
+  `2kπ·i / n` gives the doubles of `double(2·k·i)·π / n`: seven orders were checked, over
+  131,072 angles each. The one order that differs, `i·π·2k`, appears in no port. §3.9 lists
+  the four tables whose angles are other doubles.
+- **euler fits the ports mostly as types.** The 98 exact sites are storage (`vec2`, `vec3`,
+  points, matrices) and plain arithmetic (`length`, `dot`, `cross`, `clamp`).
+  - RETRO's rotation matrix and raycast_tunnel's camera are euler's rotation products, term for
+    term, so they are worth a hash check.
+  - Bas's integer pipeline, the Pascal `mod`, lerps that round differently from euler's `mix`,
+    and the ports' rasterisers cannot move.
+- **The gallery's own effects take most of the rest:** 263 of the euler sites and 166 helpers.
+  All 46 repeat the same base class's worth of members, keys and theme switches.
+- **Gaps.** euler lacks three things the demos need, and the engine has three gaps (§3.10,
+  U13, U14).
+- **§3.1 was wrong twice.** `text_mode_canvas::set_dac_color` takes an 8-bit colour, not 6
+  bits, and the letterbox is `retro_program`'s, not `text_mode_canvas`'s. Both are corrected
+  there.
+
 ## 3. Target shape
 
 ### 3.1 One screen type
@@ -181,10 +233,16 @@ the palette and the indexed canvas that presents it.
   and `set_palette_color(i, color)`.
 - It adds `pixels()` for the programs whose code indexes the screen as one array. `fired_cube`'s
   `i + 318`, `i + 640` taps and u_vga's 16-bit offsets depend on that.
-- `set_dac_color(i, r, g, b)` takes 6 bits, scaled as the display scales them. The name is
-  `text_mode_canvas`'s.
-- `present(viewport)` stretches, or letterboxes for a 4:3 display, as `text_mode_canvas::present`
-  does.
+- `set_palette_color` has two overloads, and the argument's type gives the scale (U11):
+  - `set_palette_color(i, color)` takes 8 bits, as the canvas's does;
+  - `set_palette_color(i, dac_color)` takes 6 bits. It keeps their low 6, as the VGA does, and
+    scales them as the display scales them.
+  - A bare `{r, g, b}` matches both, so it does not compile, and no call gets the other scale
+    by accident.
+  - `text_mode_canvas::set_dac_color(i, color)` becomes `set_palette_color`, with the same two
+    overloads.
+- `present(viewport)` stretches, or letterboxes for a 4:3 display as `retro_program::render`
+  does today. That code assumes a viewport wider than 4:3 (§6).
 - A `display` preset makes it: mode 13h, RETRO's 320x240, Mode Q 256x256, 640x480, and the
   plasma's 320x400. A preset gives the size, the retrace rate, the starting palette, the 6-bit
   scaling, and whether a frame starts clear or keeps the last one.
@@ -227,9 +285,9 @@ What happens to each of today's bases:
 
 ### 3.3 One palette API
 
-- Two setters cover every port: `set_palette_color(i, neutrino::color)` and
-  `set_dac_color(i, r6, g6, b6)`. `setrgb`, `set_dac`, `set_color(r, g, b)` and
-  `set_color(0xRRGGBB)` go away.
+- One setter covers every port: `set_palette_color(i, neutrino::color)` for 8 bits and
+  `set_palette_color(i, dac_color)` for 6 bits (U11). `setrgb`, `set_dac`,
+  `set_color(r, g, b)`, `set_color(0xRRGGBB)` and `text_mode_canvas::set_dac_color` go away.
 - 0xRRGGBB tables become `neutrino::color` tables or `palette_builder` calls.
 - The repeated ramps are written once each, where their bytes match: the fire gradient, the
   plasma's four-way mirror, the grey ramps, the `bas_logo` install, the 8-to-6-bit picture shift
@@ -351,9 +409,154 @@ that are off the screen, carrying the error term across them, so lines whose end
 the screen near RETRO's eye plane still end. Clipping the endpoints and walking again from
 there would draw other pixels.
 
+### 3.9 One function per concept
+
+Each row is the one function every demo calls for its concept. Names follow neutrino's, the
+canvas's wherever the operation is the same (`draw_point`, `draw_rect_fill`, `set_palette`,
+`fade_palette`), and are settled at their step's review. "Replaces" gives what the review found;
+the class says whether a port's frames stay (§2.8).
+
+**screen/:** the screen, its palette and its time.
+
+| Concept | The one function | Replaces | Class |
+|---|---|---|---|
+| Screen memory and size | `screen`: `size()`, `width()`, `height()`, `centre()`, `row(y)`, `pixels()` | 6 buffer names; magic sizes and centres in about 40 ports | exact |
+| One pixel | `draw_point(x, y, c)`, clipped; `get_index(x, y)` | the named plotters, and about 45 hand-written clip tests | exact |
+| Boxes and spans | `clear(c)`, `draw_rect_fill(r, c)`, `draw_span(y, x0, x1, c)` | `cls`, `vga_fill`, row `memset`s, the fills' span loops | exact |
+| The frame loop | `screen_effect` with `keys(in)` and `frame()`, over a display preset | 9 bases, 14 hand-written loops, about 20 `update()` overrides that read keys | exact |
+| One palette entry | `set_palette_color(i, color)` for 8 bits; `set_palette_color(i, dac_color)` for 6 (U11) | `setrgb`, `set_dac` (twice, once unmasked), `set_color` (twice) | exact |
+| Palette runs | `set_palette(first, span<const color>)` and `set_palette(first, span<const dac_color>)`; a 6-bit read-back, named at step 2 | 14 loops over 0xRRGGBB tables; 6-bit triple loops; `getpal`'s shadow copy | exact |
+| A picture's palette | `dac_palette(const picture&)`: 8 bits to 6 by `>> 2` | 6 copies | exact |
+| Integer ramps | `set_palette_ramp(first, count, dac_color from, dac_color to)`: entry first + k is from + (to − from)·k / count, unlike `palette_builder::ramp`, which rounds | 28 sites in 13 files; byte-exact on the 5 programs checked | exact |
+| Bas's fades | `fade_step(a, b, k)` = a + (b − a)·k / 64, and `fade(from, to, k_first, k_last)` | `fadeup`, `fadedown`, `fademax`, `fadepal` | exact |
+| oldskewlish's fades and time line | `int_lerp`, `fade_palette_lerp`, `fade_palette_time`, `timeline` | the IntLerp fade; the copies in `tunnel/bent_wormhole` and `plasma/palette_fade_plasma` | exact |
+| Named ramps | `retro_gradient` (Gardhage's fire), `set_mirrored_ramps` (the plasmas), `make_shaded_palette` (RETRO's); grey ramps through `palette_builder::ramp` | 2, 4, 1 and 11 copies | exact |
+| Copper lists | `show_copper_list(rows)`, `growing_band_colour(line)`, their tables in assets/ | 4 lists; `dithered_copper`'s two tables, which are `growing_bands_copper`'s | exact |
+| Each family's time | `retro_deltatime(ft)`, `retro_counter`, `oldskewlish_milliseconds(ft)`, `oldskewlish_time_step(ft)`, `oldskewlish_seconds` | the bases' time code; 5 `+= deltatime·k`; 8 seconds taken from `time()` | exact |
+
+**raster/:** pixels in bulk.
+
+| Concept | The one function | Replaces | Class |
+|---|---|---|---|
+| Lines (U10) | `walk_line_pixels(a, b)` (RETRO's; `draw_line` and `draw_fire_line` on it), `wrapped_line_offsets(a, b)` (u_vga's), `zingl_line_pixels(a, b)` (oldskewlish's) | `walk_line`, `vga_line`, `trail_stars`' line | exact |
+| Circles | `oldskewlish_circle_steps(r)` with `fill_mirrored_rows` and `plot_mirrored` | `draw_circle`, `add_circle`, `draw_circle_outline`, `jelly_ball`'s `plot4` and `fill4` | exact |
+| Polygon fills | `quad_filler`: Marius Ellen's integer rule, three presets. `polygon_filler`: RETRO's float rule, its 11 fills become shades of one row loop. `check_map_256` | `bas_3d::polygon`, both `solid_fills`, `retro_poly`'s 11 fills, `check_map` (3 copies) | exact |
+| Pictures onto the screen | `draw_picture(x, y, pic, picture_op)`, with `copy`, `keyed`, `or_keyed` and `add_saturated`, clipped to the screen's size; `copy_rect` | `displaypic`, `putsprite`, `putback`, `draw_image`, `draw_sprite`, `add_image`, and the copies in 6 ports | exact |
+| Blurs | `mean_blur(screen, taps, decay, edges)` (RETRO's); `mean4_in_place(...)` (the fires' four-tap mean) | `blur_4`, `blur_8`; 3 loops in `taller_fire`, `fired_cube`'s `fadeout` and 3 more | exact |
+| Passes over indices | `remap_indices(pixels, table)`, with `attenuate_table(num, den)` and `decay_table(...)` | `knot_splats`' 0.7 attenuate, which is `trail_stars`'; the own effects' 8 decay passes | exact / own |
+| Map lookups | `gather(dst, offsets, source)` | `lut[map[i]]` in `bent_wormhole` and `index_wormhole` | exact |
+| Scrolls | `scroll_left(row, by)`, `scroll_up(pixels, row_width)` | 13 row shifts, `retrace_scroller::shift_left` among them; 2 scroll-ups | exact |
+| Stretches | `stretch_rows(...)` | STRSCR's differential sine, in one port and one own effect | exact / own |
+| Fire | `flare_bottom`, `copy_rows` | 4 copies | exact |
+| RETRO's pixel | `draw_point_wrapped`: clips rows only, so an x off the row lands in the next | `retro_gfx::put_pixel` | exact |
+
+**geometry/:** tables, 3D and shapes.
+
+| Concept | The one function | Replaces | Class |
+|---|---|---|---|
+| Sine tables | `fill_sine_table(table, sine_table_params)`: entry i is the rounding of amplitude · wave(double(2·turns·i)·π / size), plus the offset | about 35 tables in the ports and 10 in the own effects; `mode_q_plasma`'s `tables : table_plasma` | exact |
+| u_3d tables | `u3d_sine_table()`, which is `lround(sin·128)`; `threedee_cos(i)` | 15 tables; ROT2's literal table equals the computed one in all 256 entries | exact |
+| Bas's 3D | `u3d_rotate(p, angles, tables)`: integer yzx, `/ 128` at each stage. `u3d_rotate_real`, `u3d_project(p, dist, centre)`, `u3d_faces_front` | 6 inline rotations (3 of them at negated angles), 9 projections, `bas_3d`'s | exact |
+| Depth order | `hoare_sort(first, last, less)`; `sort_faces(faces, depth)` by mean depth | 8 mean-depth quicksorts, `bas_3d::quicksort`, `retro_model::quicksort` | exact |
+| RETRO's 3D | `retro_model` on euler types; `retro_angles::advance(deltatime)`; `rotate_vertex`, `project_vertex`; `retro_cosine` on `euler::dot` | the boilerplate of 11 RETRO cubes and `tumbling_stars`; 4 vertex turns written inline | exact |
+| Meshes | `meshes.hh`: Bas's cube, deca, hexagon, L4A and TMAP cube as `quad_mesh`; the own effects' `triangle_mesh` cube, octahedron, icosahedron and hex ring | 12 copies in the ports; the 3 meshes `environcube` copies from `trans_glass3d` | exact / own |
+| 3D in the own effects | `spin` (an orientation, its angular velocity, its keys); `perspective` over `euler::projective3`; `back_to_front(depths)`; `face_normal`, `faces_viewer`; `depth_shade` | 13 spin blocks; about 23 projections; 5 painter's sorts; 3 normal and cull pairs; 5 depth-to-index maps | own |
+| Surfaces in the own effects | `for_each_sphere_normal`, `blinn_phong`, `height_map`, `floor_uv`, `orbit(t, centre, amplitude, rate, phase)`, `ring_index` | 5 sphere and normal maps; 3 height maps; 2 floors; 9 Lissajous centres; 5 ring patterns | own |
+
+The sine-table builder covers every port that writes its angle as `2kπ·i / n`, in whatever
+order. Four tables keep their own loops, because their angles are other doubles:
+`metaballs/lit_metaballs` (`i / 180·π`), `plasma/cycled_plasma` (a `float` π),
+`spiral_twister/spiral_scroller` (a stepped angle) and `lissajous/dot_chain` (Turbo Pascal's
+Real).
+
+**text/:** glyphs and scrollers.
+
+| Concept | The one function | Replaces | Class |
+|---|---|---|---|
+| A glyph's pixel | `rom_glyphs::of(mode)`; `rom_glyphs::lit(c, row, column)` | the bit test in 20 files; 20 copies of the ROM font made per effect | exact |
+| Text on the screen | `for_each_text_pixel(glyphs, text, origin, f)` | Bas's `writetxt` (in `dot_figures`, `dithered_copper` and `xfade`), `credits_roll`'s, `retro_font::put_string` | exact |
+| Scroll text | `scroll_text` (it wraps, or stops one short); `glyph_cursor::advance`; `feed_column`, `feed_cells` | 6 text cursors and `next_char`; 9 column cursors; 7 edge feeds | exact |
+| Text screens | `set_split_band`, `define_row_glyphs`, `centred`, `bios_dac_color` | 9 setups | exact |
+| RETRO's font | the 8x8 ROM rows: RETRO's table is IBM's, bit-reversed, with 93 of its 96 glyphs equal | `retro_font`'s table | exact for `mask_effect`, which draws none of `!`, `"` and DEL |
+| Text in the own effects | the canvas's `draw_text` | 5 writers built from `text_mask` and `draw_point` | own |
+
+**runtime/, assets/:**
+
+| Concept | The one function | Replaces | Class |
+|---|---|---|---|
+| Turbo Pascal | `software_real`, `turbo_pascal_random`, the clock, `key_buffer`, `delay`, `wait_retrace`, `page` and `flip` | `bas_program`'s; 5 second-page copies | exact |
+| C runtimes | `glibc_random`; `oldskewlish_int_random`, `oldskewlish_float_random` | `retro_random`; oldskewlish's | exact |
+| x86 results | `x86_int`, `x86_sum`, `x86_unsigned(double)`, `x86_clamp` (on `euler::clamp`), `float_to_fp16`, `fixed16` | 3 casts through `long long`; 6 clamps and 2 `CLAMP256`s; 5 16.16 sites | exact |
+| Pictures | one `picture` (indices and a palette); `decode_picture` through onyx_image (§3.6) | `indexed_picture`, `retro_image`, `oldskewlish_gfx::image`, `bas_logo`'s data, 9 offscreen buffers in the own effects | exact / own |
+| Bas's logo | `bas_logo::install_palette`, `bas_logo::put` | 5 installs (every one in the gallery) and 2 puts | exact |
+
+**gallery/:** the own effects' helpers.
+
+| Concept | The one function | Replaces | Class |
+|---|---|---|---|
+| The base (U12) | `canvas_effect`: the canvas, `present`, `seconds(dt)`, `time()` | the same members and `render()` in all 46 | own |
+| Keys | `held_axis(in, minus, plus)`, `held_arrows(in)`, `cycle(value, count)`; clamps by `euler::clamp`; R calls `reset()` | 16 held adjusts, 5 steerings, the mode cycles, 4 R handlers that copy `reset()` | own |
+| Themes | `palette_theme` tables built with `palette_builder` (a gradient through stops, U13), `power_ramp`, `sine_rainbow`, `cycle_theme` | a theme `switch` in nearly every own effect; the "Solar" ramp 11 times, 3 of them byte-identical | own |
+| Per-pixel loops | `shade_pixels(lock, f(x, y))`, `fill_rows(lock, y0, y1, f(y))`, `checker(x, y, cell)`, `hash2`, `stamp` | 7 shader loops, 8 row gradients, 7 checker tests, 2 hashes, 8 splats | own |
+| Drawing | the canvas's `draw_circle_fill`, `fill_polygon`, `draw_triangle_fill` and `draw_line`; euler's iterators where the effect works per pixel (§3.10) | 7 discs, 5 triangle fills and 2 blended lines written by hand | own |
+
+**Alike, but kept apart.** Merging these would change a port's frames:
+
+- Bas's `u_pal` fades and oldskewlish's IntLerp fade round differently.
+- `trail_stars`' blur, `(sum >> 2) − 1` with rows that wrap, is not RETRO's mean blur.
+- `hoare_sort` cannot become `std::sort`, which orders equal depths differently.
+- The three port line rules stay three (§3.8).
+- `raycast_tunnel` wraps the whole 16-bit texel offset, so u carries into v. Its lookup is
+  `texture256::at_offset(o)`; the own effects' per-axis wrap is `at(u, v)`.
+- `mask_effect`'s angle update adds a double to a float vector, which rounds the double first.
+- `chaos_zoom` adds the centre before it rotates.
+- The dweets' idioms (U7), the metaball fields and the wormhole map generators keep their
+  programs' arithmetic.
+
+### 3.10 Every use for euler
+
+The review found 465 places where euler's types or functions could replace demo code. 98 are
+exact and 36 need a hash check; 263 are in the gallery's own effects, and 64 would change a
+port's frames. The counts below are of files.
+
+| euler | Ports, exact | Ports, hash check | Own | Cannot, and why |
+|---|---|---|---|---|
+| Types as storage: `vec2`, `vec3`, `point2`, `point3`, `matrix<float, 3, 3>`, `radian` | 36: the 3D and star structs, RETRO's vertex and matrix, `color3`, `bas_3d`'s points, the metaball and particle structs | 12, where arithmetic moves with them: particle steps, Gardhage's fire gradient by `point2::lerp` | 39 | 7: `dot_matrix_scroll`, `mask_effect`'s angles, `chaos_zoom`, 3 dweets |
+| Rotations: products of `rotation_matrix3_x/y/z`, `matrix * vector`, `quaternion` and `to_matrix3` | `raycast_tunnel`'s matrix storage | RETRO's `rotate` (Rz·Ry·Rx, the same products term for term), `raycast_tunnel`'s camera (Ry·Rx·Rz), `tumbling_stars`, 3 dweets | 6 hoisted matrices go back to `matrix * vector`; the 13 spin blocks | Bas's integer turns; `checkerboards`' rows; `glowing_torus`, whose 0.7·sin is no rotation; `rotating_starfield`; one dweet |
+| Projection: `projective3`, through the shared `perspective` | — | — | 12 | the integer projections, RETRO's, `trail_stars`', one dweet |
+| `dot`, `cross`, `length`, `normalize`, `distance` | `retro_model`'s `length` and lighting; the back-face tests | `lit_metaballs`, `threshold_metaballs`, 2 dweets | 14 | `exploding_particles`, `hidden_lines`, one dweet: int16 wraps or another order |
+| `clamp`, `saturate`, `min`, `max` | 8: `x86_clamp`, `CLAMP256`, `retro_color`, `mandelbrot`, `scale` | — | 35 | `oldskewlish_gfx`, `retro_gfx`: they truncate before they clamp |
+| `mix`, `lerp`, `smoothstep`, `step` | — | — | 13 | 7: `mix` is a(1 − t) + bt, and the ports' a + t(b − a), IntLerp and `floor`'s integer lerp round otherwise |
+| `fract`, `mod`, `fmod` | 4 | — | 10 | 4: euler's `mod` is floored where Pascal's truncates; `fmod` throws on 0 when `EULER_DEBUG` is set, so the dweets' `M` stays |
+| Angles: `radian`, `degree`, `to_radians`, `two_pi`, `half_pi` | 13: euler's constants equal the ports' 2π and π/2 bit for bit | 3: `a·π / 180` against euler's `a·(π / 180)` | 18 | `bas_3d.hh` |
+| `sin`, `cos`, `sincos`, `atan2` | 7, every dweet's `S`, `C` and `T` among them: euler's scalar forms call `std::` | — | 3 | the Turbo Pascal sines of `mode_q_plasma` and `palette_fade_plasma` |
+| `complex`, `polar` | — | 7: `mandelbrot`, 3 dweets, `twist_scroller`, `bent_wormhole`; `julia_zoom` stays x87 (§3.7) | 4 | — |
+| The DDA iterators | — | — | 5: `waving_flag`'s disc and ellipse, `field_lines`' disc, `glenz_vector`'s line, `vectorballs`, `water_reflection` | the ports' rules (§3.8), 6 files |
+| `random_vec`, `random_angle` | — | — | 4, if U13 allows | the programs' own sequences (glibc's, Turbo Pascal's) |
+
+euler lacks three things the demos need (U14), and has one trap:
+
+- **Scalar `lerp` and `smoothstep`.** Both take only vectors. For scalars euler has only `mix`.
+- **One `lerp` formula.** `point2` and `point3` interpolate as a + t(b − a), vectors as
+  (1 − t)a + tb.
+- **Compound assignment on vectors and points.** There is no `+=`, `-=`, `*=` or `/=`, although
+  quaternions and angles have them. The ports' steps read `p = p + d`.
+- **The trap: 3x3 rotations.** `rotation_matrix3_x/y/z` return 4x4 matrices, so 3D code without
+  translation takes `submatrix<3, 3>` or works in `vec4`. This one needs no change; it is noted
+  so that step 4 does not mistake it for a 3x3 matrix.
+
+The engine has three gaps (U13):
+
+- euler's random helpers call `g.uniform(min, max)`, while `neutrino::random_generator` has
+  `between(min, max)`.
+- `palette_builder::ramp` runs between two entries; there is no gradient through several stops,
+  and 16 or more theme palettes build one by hand.
+- `text_mode_canvas`'s `rom_font` rebuilds the BIOS rows by rendering each glyph through
+  `text_mask`, although onyx_font holds the rows and a CP437 table.
+
 ## 4. Decisions for the user
 
-| # | Question | Options | Recommendation (U1–U5, U9, U10: decided as recommended) |
+| # | Question | Options | Recommendation (U1–U5, U9, U10, U12–U14: decided as recommended; U11: the user's own choice) |
 |---|---|---|---|
 | U1 | May the ports' frames change? | (a) no: every port hash stays as it is, so the whole plan is a refactor the tests prove; (b) yes, where an engine primitive comes close, checked by eye | **(a)**: the references cannot be repeated (§1), and the hashes are the only proof the ports are still the programs |
 | U2 | The base's shape | (a) one base over display presets; (b) no base: each effect owns a screen and a clock as members; (c) keep a base per origin and share their insides | **(a)**: it removes the five loops and the eight hand-written ones; (b) repeats the update/render boilerplate in about 120 classes |
@@ -365,6 +568,10 @@ there would draw other pixels.
 | U8 | The defects below | (a) fix them first, in their own commit; (b) fold them into the steps | **(a)** |
 | U9 | GFXFX2.CEL | (a) add an Autodesk Animator CEL/PIC codec to onyx_image, tested there, its 6-bit palette bit-replicated; (b) keep `decode_cel` in the demos | **(a)**: a picture format belongs in the image library, beside the C64, Atari and Amiga ones |
 | U10 | The ports' line and circle rules (§3.8) | (a) iterators with euler's interface in `raster/`; (b) options in euler's DDA, u_vga's quirk in the demos | **(a)**: one rule per shape keeps euler general; the ports' rules are what their programs did, not better lines |
+| U11 | `set_dac_color` means 6 bits on the screen and 8 bits on `text_mode_canvas` (§3.1) | (a) `text_mode_canvas`'s 8-bit setter becomes `set_palette_color(i, color)`, and a 6-bit `dac_color` goes to `set_dac_color`; (b) one name overloaded on the type: `set_palette_color(i, color)` and `set_palette_color(i, dac_color)`. A check of the value inside cannot tell the scales apart, since 0–63 is valid in both; an overload on three plain ints would let one pair of braces change the scale | **Decided: (b)**, the user's choice. The type gives the scale, and a bare `{r, g, b}` does not compile |
+| U12 | The boilerplate of the 46 own effects | (a) a `canvas_effect` base in `gallery/` that owns the canvas, the time and `present()`; (b) free helpers, and each effect keeps its members | **(a)**: all 46 repeat the same members and `render()`, and the base mirrors `screen_effect` for the ports |
+| U13 | The engine's gaps (§3.10) | (a) all three: a `palette_builder` gradient through stops, the BIOS rows by CP437 byte from onyx_font, and euler's `uniform(min, max)` on `random_generator`; (b) the first two, and the own effects keep `between`; (c) none: helpers in the demos | **(b)**: the gradient and the font rows are general and each removes hand-built copies; `uniform` would be a second name for `between`, for 4 one-line sites |
+| U14 | euler's gaps (§3.10) | (a) add scalar `lerp` and `smoothstep` and compound assignment on vectors and points, upstream with tests, and document the two `lerp` formulas; (b) as (a), and make the two formulas one; (c) none: the demos use `std::lerp` and `p = p + d` | **(a)**: additions change no result; one formula would change the numbers of code that uses euler today |
 
 ## 5. Steps
 
@@ -374,17 +581,23 @@ release suite runs when a step touches optimised arithmetic, such as the SSE2 de
 time helpers. There is one commit per step. The tests' probe classes follow the API; the hashes
 do not change.
 
+0. **Upstream first.** euler's additions (U14) go into euler with their tests, built in GCC
+   Debug and clang-18 Release, and are pushed. The engine's (U13) go into neutrino with theirs,
+   each in its own commit.
 1. **Screen and base.**
    - Add `screen`, the display presets and `screen_effect`.
+   - Rename `text_mode_canvas::set_dac_color` to `set_palette_color`, and give it the
+     `dac_color` overload (U11).
    - Move the children of `mode13h_program` (10), `retro_program` (27), `oldskewlish_program`
      (14) and `table_plasma` (3), the 9 scrollers, the 3 text-mode coppers and the 8
      hand-written loops onto it.
    - Rebase the Turbo Pascal and dweet layers on it.
    - Delete the old bases. About 80 files, mostly mechanical.
 2. **Palettes.**
-   - Reduce to the two setters.
+   - Reduce to `set_palette_color` with its two overloads (U11), and `set_palette` with its two.
+     A test checks that a bare `{r, g, b}` does not compile.
    - Turn 0xRRGGBB tables into colours.
-   - Write the shared ramps and fades once each.
+   - Write the shared ramps and fades once each: the `screen/` rows of §3.9.
 3. **The Turbo Pascal layer.**
    - Give the Bas API neutrino names and turn `sprite_rec` into `sprite`.
    - Move the runtime to `runtime/`.
@@ -392,40 +605,54 @@ do not change.
      rename the Pascal-style locals. 24 ports plus the layer.
 4. **Libraries by concept.**
    - Create the directories.
-   - Merge the identical copies and name the remaining variants by their rule.
+   - Add the `raster/`, `geometry/`, `text/`, `runtime/` and `assets/` rows of §3.9, merge the
+     identical copies into them, and name the remaining variants by their rule.
    - Point the ports at the shared functions. About 60 port files.
    - Load every picture through `load_image` into one picture type (§3.6). The CEL codec, if
      U9 (a), lands in onyx_image first, tested and pushed there.
-   - Move the ports' vector structs and float math to euler where the hashes stay (§3.7).
+   - Move the ports to euler (§3.10): first the exact rows, then the hash rows one at a time,
+     each kept only if its hashes stay.
 5. **The ports' own code.**
    - Replace magic sizes and centres with the screen's size.
    - Turn hand-written clip-and-plot into `draw_point`.
    - Move the keys onto the `keys()` hook.
    - Replace the RETRO-cube and mode-13h-3D boilerplate with the shared helpers.
 6. **The gallery's own effects.**
-   - Add the shared helpers.
-   - Replace hand-written loops with engine primitives (U5).
+   - Add `canvas_effect` (U12) and the `gallery/` rows of §3.9, and move the 46 effects onto
+     them.
+   - Replace hand-written loops with engine primitives, and hand-written math with euler's own
+     rows of §3.10 (U5).
    - Do the style pass.
 7. **Docs.**
    - Add a "how a port is written" section to `demos/demoscene/README.md`.
    - Point `docs/demoscene_plan.md` at the new layout. The website is left for its own cycle.
 
-## 6. Defects found by the review
+## 6. Defects found by the reviews
 
-These are fixed on their own, before step 1 (U8). Only the last one changes frames, and only the
-gallery's own.
+These are fixed before step 1 (U8), in commits of their own. A fix to a port leaves its frames
+as they are. A fix that changes how an own effect looks is recorded after the user has looked
+at it (U5).
 
-- **`water_effect.cc`:**
-  - The rain timer is a function-local `static` (`:197`), shared by every instance and not reset
-    by R.
-  - The hint says "Up/Down: Viscosity" (`:302`), but the code reads W/S (`:228-229`).
-- **`pixelate_effect.cc`:** "Up/Down: Block Size" (`:607`) sets `m_manual_size`
-  (`:209`, `:212`), which nothing reads.
-- **`stars/warp_starfield.cc`:** a respawned star's first streak starts from a point projected at
-  focal length 250 about a fixed (320, 200) (`:74-76`). Drawing uses 260 about the viewport's
-  centre (`:116-118`).
-- **`julia/realtime_julia.cc:152-155`:** the palette timer is reset to 0 instead of having 0.02
-  subtracted. On the 120 Hz tick the palette cycles 40 times a second, not 50.
+### 6.1 Libraries and ports
+
+- **`retro_gfx.cc`:** `draw_fire_line` (`:123-131`), `blur_4` and `blur_8` (`:133-140`) never
+  check the buffer's size, so a span shorter than 320x240 is read or written out of bounds.
+  `draw_line` throws in the same case. Every caller passes 320x240 today.
+- **`plasma/table_plasma.cc:62-66`:** `set_dac` does not keep the low 6 bits, as
+  `mode13h_program` does. A component of 64 or more throws in `from_vga6`, where the VGA wraps
+  it, and the doc comment promises the DAC's behaviour.
+- **`plasma/palette_fade_plasma.cc:61`:** `int32(t / 100·65536)` overflows after the card has
+  run 55 minutes, which is undefined. `x86_int` gives what the x86 build gave.
+- **`retro_program.cc:39-40`:** the letterbox assumes a viewport wider than 4:3. On a narrower
+  one the picture is wider than the viewport, and x goes negative.
+- **Dead or misleading code in the bases:**
+  - `mode13h_program.cc:15` sets the VGA palette, which `indexed_canvas::create` has already set.
+  - `oldskewlish_program.cc:13` calls its table `vga_palette`, but it is not the BIOS palette.
+  - `retro_model.cc:548-550` copies `check_map` with another error text.
+  - Six of `retro_poly`'s fills index the buffer by hand, beside its `pixel()` helper.
+  - `retro_gfx::blur_edges::clamp` is passed by no caller.
+  - `text_mode_canvas::set_cursor_start`, `set_cursor_end` and `set_attribute_palette` are
+    called only by tests.
 - **euler (upstream):** `dda::rectangle<T>::clip_line`, the Cohen–Sutherland clip its comment
   names and `dda.hh`'s example calls, is declared but defined nowhere. So the clipped
   `line_iterator` constructor fails to link (`undefined reference`). `line_iterator<int>` has no
@@ -433,18 +660,129 @@ gallery's own.
   06464bc (pushed): `clip_line` is defined (Liang–Barsky, edges included, ends kept inside),
   `line_iterator<int>` takes a clip rectangle, and the module's doc names what exists. It is
   tested, with mutations, in GCC Debug and clang-18 Release.
-- **Simulation in `render()`:**
-  - `water_effect`'s wave step and the decay passes of `attractors`, `dotmorph`, `linedance`,
-    `wavy_ribbon`, `dots_wave`, `phosphor_lissajous` and `radar_sweep` run once per displayed
-    frame, so their speed follows the display's rate (60 Hz, 144 Hz).
-  - Moving them into `update()` puts them on the fixed tick. It changes these effects' hashes,
-    which are their own.
+
+### 6.2 Hints and keys that do not do what they say
+
+All are in the gallery's own effects.
+
+- **`water_effect.cc`:** the hint says "Up/Down: Viscosity" (`:302`), but the code reads W/S
+  (`:228-229`).
+- **`pixelate_effect.cc`:** "Up/Down: Block Size" (`:607`) sets `m_manual_size` (`:209`,
+  `:212`), which nothing reads.
+- **`field_lines_effect.cc:422-424`:** "Space: Randomize" calls `reset_charges()`, which writes
+  four fixed positions; `update()` overwrites them from the time on the next tick. Space does
+  nothing visible.
+- **`radar_sweep_effect.cc:341`:** "Space: Add Blips" puts back the initial seven contacts.
+- **`bounce/bounce_effect.cc:36`:** "C: Color Theme": `bouncing_spheres` reads no C key, and
+  `m_theme` is never read. Its `m_floor_y` initialiser is dead as well.
+- **Arrows that are only Up and Down:** `bobs/bobs_effect.cc:36` ("Adjust Speed"),
+  `mesh_distort_effect.cc:312` ("Frequency"), `dot_tunnel_effect.cc:239` ("Sway Sway", with the
+  word doubled) and `gravitational_well_effect.cc:377` ("Orbit/Pitch": there is no pitch).
+- **`xor_patterns_effect.cc:221`:** "Arrows: Pan" does nothing in mode 0, which never reads the
+  pan.
+- **`dotmorph_effect.cc:376-377`:** the hint leaves out C and R, which both work.
+- **`plasma/multi_wave_plasma.cc:87-88`:** a held Left or Right steps the cycle speed every
+  120 Hz tick, so it runs from 2 to 10 in 67 ms. The other effects scale held keys by the time.
+- **`blinking_stars_effect.cc:242`:** Space cycles three sky modes, but mode 2, "Galactic
+  Cluster", has no code and draws mode 0.
+
+### 6.3 Reset that does not reset
+
+- **The palette before the theme:** `reset()` repaints the palette with the old theme, then sets
+  the theme to 0, in `water_effect.cc:177-186`, `rotozoom_effect.cc:185-196` and
+  `bump_effect.cc:220-229`. After R the old palette shows, and the next C skips a theme.
+- **`dots_wave_effect.cc:211-218`:** R sets theme 0 without repainting, and copies `reset()`.
+- **`fire/convection_fire.cc:211-216`:** R sets four parameters, but not the time or the heat
+  buffer; `reset()` exists.
+- **`water_effect.cc`:** the rain timer is a function-local `static` (`:197`), shared by every
+  instance and not reset by R; R leaves the generator where it is as well.
+
+### 6.4 Simulation in `render()`
+
+- `water_effect`'s wave step and the decay passes of `attractors`, `dotmorph`, `linedance`,
+  `wavy_ribbon`, `dots_wave`, `phosphor_lissajous` and `radar_sweep` run once per displayed
+  frame, so their speed follows the display's rate (60 Hz, 144 Hz).
+- `stars/warp_starfield.cc:155-156` stores each star's last projected point in `render()`, so a
+  streak spans one displayed frame. After a viewport change the first streak starts from the old
+  viewport.
+- `wavy_ribbon_effect.cc:180` copies the table it erases by in `render()`.
+- Moving them into `update()` puts them on the fixed tick. It changes these effects' hashes,
+  which are their own.
+
+### 6.5 Pictures that come out wrong
+
+All are in the gallery's own effects, so their fixes change frames and wait for a look (U5).
+
+- **Shading by multiplying a palette index.** The palette is split into banks or zones, so a
+  scaled index lands in another bank's colours instead of a darker one:
+  - `texture_cube/texture_cube.cc:309-310`: dim faces of the cyan and ruby textures turn gold.
+  - `uv_deformations_effect.cc:283-284`: distant cyan checks turn gold.
+  - `fractal_landscape_effect.cc:279-282`: distant grass turns into water and snow into rock.
+  - `dot_flag/waving_flag.cc:266-269`: the crest highlight crosses into the next ramp.
+  The fix shades inside the index's own bank. `fractal_landscape`'s zones are not ramps from
+  dark to bright, so its fog takes the nearest palette entry to the fogged colour instead.
+- **`environcube_effect.cc`:**
+  - It is not environment-mapped. All three corners of a face get the same (u, v), from the
+    face's normal, so each triangle is one flat colour (`:417-430`).
+  - The octahedron's 8 triangles and 13 of the hex ring's 16 are wound inward, so the cull keeps
+    their far faces (`:110-131`).
+  - The hex ring's caps have 2 of the 4 triangles a hexagon needs, which leaves holes.
+- **`dot_tunnel_effect.cc:177-183`:** the rings are drawn by index, not by depth, so after the
+  first wrap the far rings are drawn over the near ones.
+- **`pixelate_effect.cc:299`:** the star twinkle adds the time to a hash near 1.6·10⁷, where a
+  float steps by 0.5 to 1, so the stars jump instead of fading.
+- **`field_lines_effect.cc`:**
+  - Its SIMD guard (`:13`) differs from `attractors`' and `dotmorph`'s.
+  - Its SSE path uses `_mm_rsqrt_ps` and its scalar path 1/√, so its frames depend on the build.
+  - `trace_line` (`:186-189`) ends lines only at charges 1 and 3, by index.
+- **`trans_glass3d_effect.cc:330-341`:** the painter's sort cannot change a pixel. The blend,
+  `min(255, cur + tint)`, gives the same result in any order.
+
+### 6.6 Words that are wrong
+
+- `water_reflection_effect.cc:312`: the card's formula says `j / 20` and `j / 25`; the code
+  uses 18 and 22.
+- `spiral_twister/spiral_twister.cc:36`: "logarithmic" spiral; it is Archimedean.
+- `sprites/multi_sprites.cc:43`: "bouncing" sprites; none bounce.
+- `stretch_scroll/strscr_stretcher.cc:94`: "EFFECT 40 OF 40"; the gallery has 58 cards.
+- `copper/metallic_copper.cc:46, 66-75`: ten bars are given a `base_color`, each named in a
+  comment, and nothing reads it.
+- `gravitational_well_effect.cc:266-267`: the comment says ROT7 rounds; the code truncates.
+- `tunnel/rototunnel.cc:22`: still names oldskewlish as an origin.
+- `README.md:62`: "anti-aliased" for `second_reality_wormhole`, which draws aliased points.
+- **Own effects that read as ports.** `dypp/dypp_scroller`, `stretch_scroll/strscr_stretcher`
+  and 16 top-level own effects name a Pascal program, 7 of them as "Reconstruction of …".
+  They run on dt with the gallery's palettes and keys, and no reference run exists for them.
+  Their docs should say "the gallery's own, after …".
+
+### 6.7 Dead code and includes
+
+- Written and never read: `m_time` in 7 effects, `m_sim_time` (`attractors`), `m_nebula_time`
+  and palette entry 201 (`blinking_stars`), `m_auto_morph` (`dotmorph`, never set false),
+  `metaball::vel` (`metaballs/liquid_metaballs`).
+- Wasted work:
+  - `dots_wave` evaluates 850 dots for a 729-point grid.
+  - `mesh_distort` rebuilds a static scene every frame.
+  - `vectorballs` and `bounce/bouncing_spheres` compute a constant per pixel.
+  - `tunnel/rototunnel` builds texture 0 twice.
+- Dead tests: `strscr_stretcher.cc:211` (`px + 1 < w`) and `pixelate_effect.cc:541`
+  (`count > 0`).
+- 20 unused includes in 15 files. Three are missing: `<array>` in `moire_effect` and
+  `water_reflection_effect`, `<cstdio>` in `pixelate_effect`.
+
+### 6.8 The defects found before
+
+- `stars/warp_starfield.cc`: a respawned star's first streak starts from a point projected at
+  focal length 250 about a fixed (320, 200) (`:74-76`). Drawing uses 260 about the viewport's
+  centre (`:116-118`).
+- `julia/realtime_julia.cc:152-155`: the palette timer is reset to 0 instead of having 0.02
+  subtracted. On the 120 Hz tick the palette cycles 40 times a second, not 50.
 
 ## 7. Not in this plan
 
 - **Cards stay as they are.** None are merged, dropped or added.
-- **The engine is unchanged.** Nothing new is needed; onyx_image gets a codec only under U9
-  (a). `retrace_clock` would be the one candidate for neutrino, but after step 1 it has a
-  single user.
+- **The engine changes only for its gaps.** neutrino gets what U13 picks, and onyx_image a
+  codec (U9). `retrace_clock` would be another candidate for neutrino, but after step 1 it
+  has a single user.
 - **The `make_*` factories stay.** Each of the 84 is a one-line function that lets a class stay
   in its source's anonymous namespace.
