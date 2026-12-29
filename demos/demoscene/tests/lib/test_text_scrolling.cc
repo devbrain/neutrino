@@ -10,7 +10,7 @@
 #include <string>
 
 #include <effects/text_mode/text_scrolling.hh>
-#include <text_mode_canvas.hh>
+#include <text/text_mode_canvas.hh>
 
 #include "../harness.hh"
 

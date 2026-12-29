@@ -6,7 +6,7 @@
 
 #include <memory>
 
-#include <effects/effect_base.hh>
+#include <gallery/effect_base.hh>
 
 #include "../harness.hh"
 

@@ -1,7 +1,7 @@
 #include "retro_model.hh"
-#include "retro_gfx.hh"
-#include "retro_poly.hh"
-#include "x86_conversion.hh"
+#include "../raster/retro_gfx.hh"
+#include "../raster/retro_poly.hh"
+#include "../runtime/x86_conversion.hh"
 
 #include <charconv>
 #include <cmath>

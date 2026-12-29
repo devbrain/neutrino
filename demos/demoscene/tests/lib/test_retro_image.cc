@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include <retro_image.hh>
+#include <assets/retro_image.hh>
 
 TEST_SUITE("demoscene::lib::retro_image") {
     TEST_CASE("RETRO's PCX loader reads the pixels right after the header and the palette from the file's end") {

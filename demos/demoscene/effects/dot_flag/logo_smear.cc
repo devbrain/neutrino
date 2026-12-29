@@ -1,5 +1,5 @@
 #include "flags.hh"
-#include "../../bas_logo.hh"
+#include "../../assets/bas_logo.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <array>

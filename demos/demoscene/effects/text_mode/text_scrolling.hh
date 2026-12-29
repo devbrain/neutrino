@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../text_mode_canvas.hh"
+#include "../../text/text_mode_canvas.hh"
 
 #include <cstddef>
 #include <string_view>

@@ -6,7 +6,7 @@
 
 #include <neutrino/neutrino.hh>
 #include <neutrino/video/text/font.hh>
-#include "effects/effect_base.hh"
+#include "effect_base.hh"
 
 namespace demoscene {
 

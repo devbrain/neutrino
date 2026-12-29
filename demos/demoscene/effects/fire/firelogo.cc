@@ -1,9 +1,9 @@
 #include "fires.hh"
-#include "../../retro_gfx.hh"
+#include "../../raster/retro_gfx.hh"
 #include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 #include "../../runtime/glibc_random.hh"
-#include "../../text_mode_canvas.hh"
+#include "../../text/text_mode_canvas.hh"
 
 #include <algorithm>
 #include <cstddef>

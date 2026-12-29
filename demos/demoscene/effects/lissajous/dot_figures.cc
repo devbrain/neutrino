@@ -1,6 +1,6 @@
 #include "lissajous.hh"
-#include "../../bas_program.hh"
-#include "../../text_mode_canvas.hh"
+#include "../../runtime/bas_program.hh"
+#include "../../text/text_mode_canvas.hh"
 
 #include <array>
 #include <cstddef>

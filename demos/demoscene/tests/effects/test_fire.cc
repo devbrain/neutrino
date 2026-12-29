@@ -14,8 +14,8 @@
 #include <vector>
 
 #include <SDL3/SDL.h>
-#include <effects.hh>
-#include <effects/effect_base.hh>
+#include <gallery/effects.hh>
+#include <gallery/effect_base.hh>
 #include <effects/fire/fires.hh>
 #include <neutrino/input/keys.hh>
 #include <neutrino/video/color.hh>

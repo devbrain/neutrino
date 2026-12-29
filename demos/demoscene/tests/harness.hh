@@ -17,9 +17,9 @@
 #include <vector>
 
 #include <SDL3/SDL.h>
-#include <effects.hh>
-#include <effects/effect_base.hh>
-#include <launcher.hh>
+#include <gallery/effects.hh>
+#include <gallery/effect_base.hh>
+#include <gallery/launcher.hh>
 #include <neutrino/application.hh>
 #include <neutrino/geometry_types.hh>
 #include <neutrino/input/keys.hh>
@@ -27,7 +27,7 @@
 #include <neutrino/video/image/image.hh>
 #include <neutrino/video/text/font.hh>
 #include <sdlpp/events/events.hh>
-#include <text_mode_canvas.hh>
+#include <text/text_mode_canvas.hh>
 
 namespace demoscene::test {
     /// The launcher started as `neutrino_demo_demoscene <arguments>` on the dummy drivers.

@@ -1,6 +1,6 @@
 #include "palette_fades.hh"
-#include "../../bas_pictures.hh"
-#include "../../bas_program.hh"
+#include "../../assets/bas_pictures.hh"
+#include "../../runtime/bas_program.hh"
 
 #include <cstddef>
 #include <memory>

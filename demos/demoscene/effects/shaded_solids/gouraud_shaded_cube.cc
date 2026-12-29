@@ -1,7 +1,7 @@
 #include "solids.hh"
 #include "../../bas_3d.hh"
 #include "../../screen/screen_effect.hh"
-#include "../../retro_poly.hh"
+#include "../../raster/retro_poly.hh"
 
 #include <array>
 #include <cmath>

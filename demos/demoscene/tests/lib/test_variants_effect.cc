@@ -13,8 +13,8 @@
 #include <string_view>
 #include <vector>
 
-#include <effects/effect_base.hh>
-#include <effects/variants_effect.hh>
+#include <gallery/effect_base.hh>
+#include <gallery/variants_effect.hh>
 #include <neutrino/durations.hh>
 #include <neutrino/geometry_types.hh>
 #include <neutrino/input/input_snapshot.hh>

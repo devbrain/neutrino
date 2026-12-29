@@ -17,7 +17,7 @@
 #include <neutrino/video/image/palette.hh>
 #include <screen/frame_time.hh>
 #include <screen/screen_effect.hh>
-#include <text_mode_canvas.hh>
+#include <text/text_mode_canvas.hh>
 
 #include "../harness.hh"
 

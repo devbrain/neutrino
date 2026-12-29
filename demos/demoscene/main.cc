@@ -1,8 +1,8 @@
 //
-// neutrino_demo_demoscene: the demoscene gallery's launcher (launcher.hh).
+// neutrino_demo_demoscene: the demoscene gallery's launcher (gallery/launcher.hh).
 //
 
-#include "launcher.hh"
+#include "gallery/launcher.hh"
 
 #include <neutrino/entry_point.hh>
 

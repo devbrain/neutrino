@@ -11,8 +11,8 @@
 #include <string_view>
 
 #include <SDL3/SDL.h>
-#include <effects/effect_base.hh>
-#include <gallery_scene.hh>
+#include <gallery/effect_base.hh>
+#include <gallery/gallery_scene.hh>
 #include <neutrino/input/keys.hh>
 #include <neutrino/video/color.hh>
 #include <neutrino/video/image/image.hh>

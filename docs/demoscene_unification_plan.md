@@ -761,9 +761,10 @@ do not change.
      programs, not this code.
    - Tests: `tests/lib/test_turbo_pascal.cc`, `test_bas_program` in the new names, and a
      GRAPHSCR frame past its text's end, where the 0-based scroll position starts again (the
-     old 1-based loop drew the same frame); 213 cases, every port's hashes unchanged. The review compared all 24 ports line by line with
-     the code before and found no frame changed, nor the order of the random numbers; fixed
-     from it: an unused `seed()`, a formula line the rename had reached, a comment's column.
+     old 1-based loop drew the same frame); 213 cases, every port's hashes unchanged. The
+     review compared all 24 ports line by line with the code before and found no frame
+     changed, nor the order of the random numbers; fixed from it: an unused `seed()`, a
+     formula line the rename had reached, a comment's column.
 4. **Libraries by concept.**
    - Create the directories.
    - Add the `raster/`, `geometry/`, `text/`, `runtime/` and `assets/` rows of §3.9, merge the
@@ -773,6 +774,24 @@ do not change.
      U9 (a), lands in onyx_image first, tested and pushed there.
    - Move the ports to euler (§3.10): first the exact rows, then the hash rows one at a time,
      each kept only if its hashes stay.
+
+   Decided by the user at the step's start (2026-12-29):
+   - **Six sub-steps, a commit each**, with its review, tests and mutations: 4a moves the files
+     that are one concept into their directories, and nothing else; 4b `text/`; 4c
+     `geometry/`; 4d `raster/` and the copper lists; 4e the pictures, the CEL codec in
+     onyx_image first; 4f euler, the exact rows and then the hash rows. The files that mix
+     concepts (`bas_3d`, `oldskewlish_gfx`) are split by the sub-steps their parts belong to.
+   - **§3.9's names are decided as written.** Where a sub-step would name a function otherwise,
+     it asks first.
+
+   4a, done 2026-12-29: the files that are one concept moved, their code unchanged and every
+   include rewritten. `gallery/`: the registry (`effects`), `gallery_scene`, `launcher`,
+   `effect_base` and `variants_effect`. `text/`: `text_mode_canvas`, `retro_font`.
+   `raster/`: `retro_gfx`, `retro_poly`. `geometry/`: `retro_model`. `assets/`, beside the
+   files: `bas_pictures`, `retro_image`, `bas_logo`, `tunnel_texture`, `retro_assets`.
+   `runtime/`: `x86_conversion`, and `bas_program`, the Turbo Pascal layer, with its runtime.
+   `screen/`: `retro_color`, RETRO's palette builder. `bas_3d` and `oldskewlish_gfx` stay at
+   the root until their parts move. 213 cases, every hash unchanged.
 5. **The ports' own code.**
    - Replace magic sizes and centres with the screen's size.
    - Turn hand-written clip-and-plot into `draw_point`.

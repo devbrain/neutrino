@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-#include <effects/effect_base.hh>
+#include <gallery/effect_base.hh>
 #include <neutrino/video/color.hh>
 #include <neutrino/video/image/palette.hh>
 #include <screen/display.hh>

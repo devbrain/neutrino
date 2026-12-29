@@ -10,7 +10,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include <retro_gfx.hh>
+#include <raster/retro_gfx.hh>
 #include <runtime/glibc_random.hh>
 
 #include "../harness.hh"

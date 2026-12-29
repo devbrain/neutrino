@@ -1,6 +1,6 @@
 #include "solids.hh"
-#include "../../retro_assets.hh"
-#include "../../retro_model.hh"
+#include "../../assets/retro_assets.hh"
+#include "../../geometry/retro_model.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <cstddef>

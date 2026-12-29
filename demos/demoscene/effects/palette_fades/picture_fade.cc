@@ -1,5 +1,5 @@
 #include "palette_fades.hh"
-#include "../../bas_pictures.hh"
+#include "../../assets/bas_pictures.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <algorithm>

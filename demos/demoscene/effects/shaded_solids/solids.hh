@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../effect_base.hh"
+#include "../../gallery/effect_base.hh"
 
 #include <memory>
 

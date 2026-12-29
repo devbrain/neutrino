@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <vector>
 
-#include <bas_logo.hh>
+#include <assets/bas_logo.hh>
 
 TEST_SUITE("demoscene::lib::bas_logo") {
     TEST_CASE("the logo and its palette are the EFFECT programs' tables") {

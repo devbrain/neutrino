@@ -3,8 +3,8 @@
 #include "frame_time.hh"
 #include "retrace_clock.hh"
 #include "screen.hh"
-#include "../effects/effect_base.hh"
-#include "../text_mode_canvas.hh"
+#include "../gallery/effect_base.hh"
+#include "../text/text_mode_canvas.hh"
 
 #include <cstdint>
 

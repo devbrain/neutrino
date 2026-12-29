@@ -1,6 +1,6 @@
 #include "spirals.hh"
 #include "../../screen/screen_effect.hh"
-#include "../../text_mode_canvas.hh"
+#include "../../text/text_mode_canvas.hh"
 
 #include <algorithm>
 #include <array>

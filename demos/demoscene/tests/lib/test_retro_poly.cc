@@ -12,8 +12,8 @@
 #include <stdexcept>
 #include <vector>
 
-#include <retro_gfx.hh>
-#include <retro_poly.hh>
+#include <raster/retro_gfx.hh>
+#include <raster/retro_poly.hh>
 
 #include "../harness.hh"
 

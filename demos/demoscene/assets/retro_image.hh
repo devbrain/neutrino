@@ -1,6 +1,6 @@
 #pragma once
 
-#include "retro_color.hh"
+#include "../screen/retro_color.hh"
 
 #include <array>
 #include <cstdint>

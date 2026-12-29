@@ -1,7 +1,7 @@
 #include "bobs.hh"
-#include "../../retro_assets.hh"
-#include "../../retro_gfx.hh"
-#include "../../retro_model.hh"
+#include "../../assets/retro_assets.hh"
+#include "../../raster/retro_gfx.hh"
+#include "../../geometry/retro_model.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <array>

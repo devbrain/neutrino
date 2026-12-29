@@ -1,5 +1,5 @@
 #include "lissajous.hh"
-#include "../../bas_program.hh"
+#include "../../runtime/bas_program.hh"
 #include "../../runtime/turbo_pascal_real.hh"
 
 #include <array>

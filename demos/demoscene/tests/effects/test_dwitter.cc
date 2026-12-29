@@ -15,7 +15,7 @@
 #include <vector>
 
 #include <effects/dwitter/dwitter_program.hh>
-#include <effects/effect_base.hh>
+#include <gallery/effect_base.hh>
 #include <neutrino/video/color.hh>
 
 #include "../harness.hh"

@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-#include <effects/effect_base.hh>
+#include <gallery/effect_base.hh>
 #include <effects/shaded_solids/solid_fills.hh>
 #include <effects/shaded_solids/solids.hh>
 #include <neutrino/geometry_types.hh>

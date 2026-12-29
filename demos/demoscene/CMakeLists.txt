@@ -2,13 +2,20 @@
 # gallery is built only with NEUTRINO_NEUTRINO_ENABLE_UI.
 if(NEUTRINO_NEUTRINO_ENABLE_UI)
     # The launcher, the gallery and the effects, one object library: each effect's card
-    # registers itself (effects.hh), and an object library's objects all go into the programs
-    # that link it, neutrino_demo_demoscene and its tests (tests/), where a static
+    # registers itself (gallery/effects.hh), and an object library's objects all go into the
+    # programs that link it, neutrino_demo_demoscene and its tests (tests/), where a static
     # library's would be dropped, as nothing names them. A new effect is its file and its line
     # here; a card showing several programs' effects is a directory of them, a source each.
     add_library(neutrino_demoscene_launcher OBJECT
-        launcher.hh
-        launcher.cc
+        gallery/launcher.hh
+        gallery/launcher.cc
+        gallery/effects.hh
+        gallery/effects.cc
+        gallery/gallery_scene.hh
+        gallery/gallery_scene.cc
+        gallery/effect_base.hh
+        gallery/variants_effect.hh
+        gallery/variants_effect.cc
         screen/display.hh
         screen/frame_time.hh
         screen/palette.hh
@@ -18,45 +25,40 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         screen/screen.cc
         screen/screen_effect.hh
         screen/screen_effect.cc
+        screen/retro_color.hh
+        screen/retro_color.cc
+        raster/retro_gfx.hh
+        raster/retro_gfx.cc
+        raster/retro_poly.hh
+        raster/retro_poly.cc
+        geometry/retro_model.hh
+        geometry/retro_model.cc
+        text/retro_font.hh
+        text/retro_font.cc
+        text/text_mode_canvas.hh
+        text/text_mode_canvas.cc
         runtime/glibc_random.hh
         runtime/retrace_task.hh
         runtime/turbo_pascal.hh
         runtime/turbo_pascal.cc
         runtime/turbo_pascal_real.hh
         runtime/turbo_pascal_real.cc
+        runtime/bas_program.hh
+        runtime/bas_program.cc
+        runtime/x86_conversion.hh
+        assets/retro_image.hh
+        assets/retro_image.cc
+        assets/retro_assets.hh
+        assets/bas_pictures.hh
+        assets/bas_pictures.cc
+        assets/bas_logo.hh
+        assets/bas_logo.cc
+        assets/tunnel_texture.hh
+        assets/tunnel_texture.cc
         bas_3d.hh
         bas_3d.cc
-        retro_gfx.hh
-        retro_gfx.cc
-        retro_model.hh
-        retro_model.cc
-        retro_poly.hh
-        retro_poly.cc
-        retro_color.hh
-        retro_color.cc
-        retro_font.hh
-        retro_font.cc
-        retro_image.hh
-        retro_image.cc
-        retro_assets.hh
-        bas_program.hh
-        bas_program.cc
-        bas_pictures.hh
-        bas_pictures.cc
-        bas_logo.hh
-        bas_logo.cc
         oldskewlish_gfx.hh
         oldskewlish_gfx.cc
-        tunnel_texture.hh
-        tunnel_texture.cc
-        x86_conversion.hh
-        text_mode_canvas.hh
-        text_mode_canvas.cc
-        effects.hh
-        effects.cc
-        gallery_scene.hh
-        gallery_scene.cc
-        effects/effect_base.hh
         effects/wormhole/wormholes.hh
         effects/wormhole/second_reality_wormhole.cc
         effects/wormhole/dot_wormhole.cc
@@ -203,8 +205,6 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/dot_tunnel_effect.cc
         effects/mesh_distort_effect.cc
         effects/uv_deformations_effect.cc
-        effects/variants_effect.hh
-        effects/variants_effect.cc
         effects/text_mode/text_scrolling.hh
         effects/text_mode/text_scrolling.cc
         effects/text_mode/scrollers.hh

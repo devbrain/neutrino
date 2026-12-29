@@ -1,7 +1,7 @@
 #include "plasmas.hh"
 #include "../../oldskewlish_gfx.hh"
 #include "../../screen/screen_effect.hh"
-#include "../../x86_conversion.hh"
+#include "../../runtime/x86_conversion.hh"
 
 #include <algorithm>
 #include <array>

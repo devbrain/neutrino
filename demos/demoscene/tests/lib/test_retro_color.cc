@@ -10,7 +10,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include <retro_color.hh>
+#include <screen/retro_color.hh>
 
 #include "../harness.hh"
 

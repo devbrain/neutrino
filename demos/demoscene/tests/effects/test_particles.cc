@@ -6,7 +6,7 @@
 
 #include <memory>
 
-#include <effects/effect_base.hh>
+#include <gallery/effect_base.hh>
 #include <effects/particles/particles.hh>
 #include <neutrino/input/keys.hh>
 

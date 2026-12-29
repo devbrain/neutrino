@@ -1,6 +1,6 @@
 #include "plasmas.hh"
-#include "../variants_effect.hh"
-#include "../../effects.hh"
+#include "../../gallery/variants_effect.hh"
+#include "../../gallery/effects.hh"
 
 #include <memory>
 #include <vector>

@@ -1,7 +1,7 @@
 #include "stars.hh"
 #include "../../screen/screen_effect.hh"
 #include "../../runtime/glibc_random.hh"
-#include "../../x86_conversion.hh"
+#include "../../runtime/x86_conversion.hh"
 
 #include <array>
 #include <cmath>

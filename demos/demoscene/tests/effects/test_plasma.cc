@@ -16,7 +16,7 @@
 #include <vector>
 
 #include <SDL3/SDL.h>
-#include <effects/effect_base.hh>
+#include <gallery/effect_base.hh>
 #include <effects/plasma/table_plasma.hh>
 #include <neutrino/input/keys.hh>
 #include <neutrino/video/color.hh>

@@ -1,8 +1,8 @@
 #pragma once
 
-#include "screen/screen_effect.hh"
-#include "runtime/retrace_task.hh"
-#include "runtime/turbo_pascal.hh"
+#include "../screen/screen_effect.hh"
+#include "retrace_task.hh"
+#include "turbo_pascal.hh"
 
 #include <neutrino/input/keys.hh>
 

@@ -1,6 +1,6 @@
-#include "effect_base.hh"
+#include "../gallery/effect_base.hh"
 #include "../screen/display.hh"
-#include "../effects.hh"
+#include "../gallery/effects.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>

@@ -1,5 +1,5 @@
 #include "bas_program.hh"
-#include "runtime/turbo_pascal_real.hh"
+#include "turbo_pascal_real.hh"
 
 #include <neutrino/video/image/palette.hh>
 

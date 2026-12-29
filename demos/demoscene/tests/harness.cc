@@ -18,9 +18,9 @@
 #include <utility>
 #include <vector>
 
-#include <effects.hh>
-#include <effects/effect_base.hh>
-#include <gallery_scene.hh>
+#include <gallery/effects.hh>
+#include <gallery/effect_base.hh>
+#include <gallery/gallery_scene.hh>
 #include <neutrino/durations.hh>
 #include <neutrino/geometry_types.hh>
 #include <neutrino/input/input_snapshot.hh>
@@ -33,7 +33,7 @@
 #include <neutrino/video/text/font.hh>
 #include <neutrino/video/texture/screenshot.hh>
 #include <neutrino/video/texture/texture.hh>
-#include <text_mode_canvas.hh>
+#include <text/text_mode_canvas.hh>
 
 namespace demoscene::test {
     namespace {

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "screen/display.hh"
+#include "../screen/display.hh"
 
 #include <array>
 #include <cstdint>

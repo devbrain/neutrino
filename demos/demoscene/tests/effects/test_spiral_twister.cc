@@ -16,11 +16,11 @@
 #include <vector>
 
 #include <SDL3/SDL.h>
-#include <effects/effect_base.hh>
+#include <gallery/effect_base.hh>
 #include <neutrino/input/keys.hh>
 #include <neutrino/video/color.hh>
 #include <neutrino/video/image/palette.hh>
-#include <text_mode_canvas.hh>
+#include <text/text_mode_canvas.hh>
 
 #include "../harness.hh"
 

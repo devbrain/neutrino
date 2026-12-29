@@ -1,6 +1,6 @@
 #include "palette_fades.hh"
 #include "../../screen/screen_effect.hh"
-#include "../../text_mode_canvas.hh"
+#include "../../text/text_mode_canvas.hh"
 
 #include <array>
 #include <cstddef>

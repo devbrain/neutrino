@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../../screen/screen_effect.hh"
-#include "../../x86_conversion.hh"
+#include "../../runtime/x86_conversion.hh"
 
 #include <cmath>
 #include <cstdint>

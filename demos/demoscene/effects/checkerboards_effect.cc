@@ -1,5 +1,5 @@
-#include "effect_base.hh"
-#include "../effects.hh"
+#include "../gallery/effect_base.hh"
+#include "../gallery/effects.hh"
 #include "../screen/screen_effect.hh"
 
 #include <neutrino/input/input_snapshot.hh>

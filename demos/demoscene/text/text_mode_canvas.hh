@@ -12,7 +12,7 @@
 #include <string_view>
 #include <vector>
 
-#include "screen/display.hh"
+#include "../screen/display.hh"
 
 #include <neutrino/geometry_types.hh>
 #include <neutrino/video/canvas/canvas.hh>

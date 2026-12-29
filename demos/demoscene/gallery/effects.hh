@@ -6,7 +6,7 @@
 #include <span>
 #include <string_view>
 
-#include "effects/effect_base.hh"
+#include "effect_base.hh"
 
 namespace demoscene {
 

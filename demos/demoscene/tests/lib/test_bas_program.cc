@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-#include <bas_program.hh>
+#include <runtime/bas_program.hh>
 #include <neutrino/input/keys.hh>
 #include <neutrino/video/color.hh>
 #include <neutrino/video/image/palette.hh>

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "retro_poly.hh"
-#include "runtime/glibc_random.hh"
+#include "../raster/retro_poly.hh"
+#include "../runtime/glibc_random.hh"
 
 #include <array>
 #include <cstddef>

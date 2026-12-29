@@ -12,7 +12,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include <retro_model.hh>
+#include <geometry/retro_model.hh>
 #include <runtime/glibc_random.hh>
 
 TEST_SUITE("demoscene::lib::retro_model") {

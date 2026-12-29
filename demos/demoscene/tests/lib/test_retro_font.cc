@@ -9,8 +9,8 @@
 #include <stdexcept>
 #include <vector>
 
-#include <retro_font.hh>
-#include <retro_gfx.hh>
+#include <text/retro_font.hh>
+#include <raster/retro_gfx.hh>
 
 TEST_SUITE("demoscene::lib::retro_font") {
     TEST_CASE("RETRO's font puts its glyphs' set bits, the lowest leftmost, as RETRO_PutPixel puts a pixel") {

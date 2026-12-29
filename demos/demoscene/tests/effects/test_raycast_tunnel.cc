@@ -6,10 +6,10 @@
 #include <memory>
 #include <vector>
 
-#include <effects/effect_base.hh>
+#include <gallery/effect_base.hh>
 #include <neutrino/input/keys.hh>
 #include <neutrino/video/color.hh>
-#include <tunnel_texture.hh>
+#include <assets/tunnel_texture.hh>
 
 #include "../harness.hh"
 

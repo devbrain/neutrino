@@ -1,6 +1,6 @@
 #include "stretchers.hh"
-#include "../../bas_pictures.hh"
-#include "../../bas_program.hh"
+#include "../../assets/bas_pictures.hh"
+#include "../../runtime/bas_program.hh"
 
 #include <array>
 #include <cstddef>

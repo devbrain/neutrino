@@ -1,8 +1,8 @@
 #include "texture_cubes.hh"
 #include "../../bas_3d.hh"
-#include "../../bas_pictures.hh"
+#include "../../assets/bas_pictures.hh"
 #include "../../screen/screen_effect.hh"
-#include "../../retro_poly.hh"
+#include "../../raster/retro_poly.hh"
 
 #include <array>
 #include <cmath>

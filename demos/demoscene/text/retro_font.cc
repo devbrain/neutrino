@@ -1,6 +1,6 @@
 #include "retro_font.hh"
-#include "retro_gfx.hh"
-#include "x86_conversion.hh"
+#include "../raster/retro_gfx.hh"
+#include "../runtime/x86_conversion.hh"
 
 #include <array>
 #include <cstddef>

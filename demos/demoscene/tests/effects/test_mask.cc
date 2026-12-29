@@ -6,7 +6,7 @@
 #include <memory>
 #include <vector>
 
-#include <effects/effect_base.hh>
+#include <gallery/effect_base.hh>
 #include <neutrino/input/keys.hh>
 
 #include "../harness.hh"

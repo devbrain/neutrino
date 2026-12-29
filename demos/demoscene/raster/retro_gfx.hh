@@ -1,6 +1,6 @@
 #pragma once
 
-#include "runtime/glibc_random.hh"
+#include "../runtime/glibc_random.hh"
 
 #include <cstdint>
 #include <span>
