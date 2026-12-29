@@ -1,14 +1,13 @@
 #include "text_scrolling.hh"
+#include "../../geometry/sine_table.hh"
 #include "../../text/scroll_text.hh"
 #include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
 
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 #include <algorithm>
 #include <span>
@@ -64,11 +63,7 @@ private:
 };
 
 bump_scroller::bump_scroller() : text_screen_effect(text_mode::vga_80x50) {
-    for (std::size_t i = 0; i < m_stab.size(); ++i) {
-        // Pascal's round: halves away from 0
-        const double s = std::sin(4 * std::numbers::pi * static_cast <double>(i) / slen);
-        m_stab[i] = static_cast <int>(std::lround(s * 75)) + 250;
-    }
+    fill_sine_table(m_stab, {.amplitude = 75, .offset = 250, .turns = 2, .period = slen});
     start();
 }
 

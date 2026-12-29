@@ -1,5 +1,8 @@
 #include "solids.hh"
 #include "../../bas_3d.hh"
+#include "../../geometry/depth_sort.hh"
+#include "../../geometry/meshes.hh"
+#include "../../geometry/u3d.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <neutrino/input/input_snapshot.hh>
@@ -9,8 +12,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <span>
 #include <string_view>
+#include <vector>
 
 namespace demoscene {
 
@@ -18,25 +21,6 @@ namespace {
 
 // The program's nine objects, one chosen by a $define when it is built. It numbers the corners
 // from 1; here they count from 0.
-constexpr std::array <std::array <int, 3>, 12> deca_points{{
-    {-20, -20, 30}, {20, -20, 30}, {40, -40, 0}, {20, -20, -30}, {-20, -20, -30}, {-40, -40, 0}, {-20, 20, 30},
-    {20, 20, 30}, {40, 40, 0}, {20, 20, -30}, {-20, 20, -30}, {-40, 40, 0}}};
-constexpr std::array <std::array <std::size_t, 4>, 8> deca_planes{{
-    {1, 2, 8, 7}, {9, 8, 2, 3}, {10, 4, 5, 11}, {6, 11, 5, 0}, {0, 1, 2, 5}, {5, 2, 3, 4}, {6, 7, 8, 11},
-    {11, 8, 9, 10}}};
-constexpr std::array <std::array <int, 3>, 8> cube_points{{
-    {-30, -30, -30}, {-30, -30, 30}, {30, -30, 30}, {30, -30, -30}, {-30, 30, -30}, {-30, 30, 30}, {30, 30, 30},
-    {30, 30, -30}}};
-constexpr std::array <std::array <std::size_t, 4>, 6> cube_planes{{
-    {0, 4, 5, 1}, {0, 3, 7, 4}, {0, 1, 2, 3}, {4, 5, 6, 7}, {7, 6, 2, 3}, {1, 2, 6, 5}}};
-constexpr std::array <std::array <int, 3>, 28> l4a_points{{
-    {-50, -25, 0}, {-20, -25, 0}, {-20, -15, 0}, {-40, -15, 0}, {-40, 25, 0}, {-50, 25, 0}, {-10, -25, 0},
-    {0, -25, 0}, {0, 25, 0}, {-10, 25, 0}, {-8, 5, 0}, {-20, 5, 0}, {-20, 25, 0}, {-30, 25, 0}, {-30, -5, 0},
-    {-8, -5, 0}, {10, -25, 0}, {20, -25, 0}, {18, -5, 0}, {32, -5, 0}, {30, -25, 0}, {40, -25, 0}, {40, 25, 0},
-    {10, 25, 0}, {18, 5, 0}, {32, 5, 0}, {30, 15, 0}, {20, 15, 0}}};
-constexpr std::array <std::array <std::size_t, 4>, 9> l4a_planes{{
-    {0, 1, 2, 3}, {0, 3, 4, 5}, {6, 7, 8, 9}, {14, 15, 10, 11}, {14, 11, 12, 13}, {16, 17, 27, 23},
-    {27, 26, 22, 23}, {20, 21, 22, 26}, {18, 19, 25, 24}}};
 constexpr std::array <std::array <int, 3>, 38> loes_points{{
     {-70, -25, -15}, {-40, -25, -15}, {-40, -15, -15}, {-60, -15, -15}, {-60, 25, -15}, {-70, 25, -15},
     {-35, -25, -5}, {-5, -25, -5}, {-5, 25, -5}, {-35, 25, -5}, {-25, -15, -5}, {-15, -15, -5}, {-15, 15, -5},
@@ -51,13 +35,9 @@ constexpr std::array <std::array <std::size_t, 4>, 15> loes_planes{{
 constexpr std::array <std::array <int, 3>, 8> bar_points{{
     {-20, -40, 20}, {20, -40, 20}, {20, -40, -20}, {-20, -40, -20}, {-20, 40, 20}, {20, 40, 20}, {20, 40, -20},
     {-20, 40, -20}}};
-constexpr std::array <std::array <std::size_t, 4>, 6> bar_planes{{
-    {0, 4, 5, 1}, {0, 3, 7, 4}, {0, 1, 2, 3}, {4, 5, 6, 7}, {7, 6, 2, 3}, {1, 2, 6, 5}}};
 constexpr std::array <std::array <int, 3>, 8> tri_points{{
     {-40, -40, -20}, {-10, -10, 20}, {10, -10, 20}, {40, -40, -20}, {-40, 40, -20}, {-10, 10, 20}, {10, 10, 20},
     {40, 40, -20}}};
-constexpr std::array <std::array <std::size_t, 4>, 6> tri_planes{{
-    {0, 4, 5, 1}, {0, 3, 7, 4}, {0, 1, 2, 3}, {4, 5, 6, 7}, {7, 6, 2, 3}, {1, 2, 6, 5}}};
 constexpr std::array <std::array <int, 3>, 40> bas_points{{
     {-55, -25, 0}, {-30, -25, 0}, {-25, -20, 0}, {-25, -5, 0}, {-30, 0, 0}, {-25, 5, 0}, {-25, 20, 0},
     {-30, 25, 0}, {-55, 25, 0}, {-45, -15, 0}, {-35, -15, 0}, {-35, -5, 0}, {-47, -5, 0}, {-47, 5, 0},
@@ -94,28 +74,26 @@ constexpr std::array <std::array <std::size_t, 4>, 14> sven_planes{{
 
 /// One of the program's objects.
 struct object_mesh {
-    std::span <const std::array <int, 3>> points;
-    std::span <const std::array <std::size_t, 4>> planes;
+    quad_mesh mesh;
     std::size_t first_drawn;                ///< the first face drawn, counted from the farthest
     std::string_view description;
 };
 
 constexpr std::size_t most_points = 41;
-constexpr std::size_t most_planes = 16;
 
 constexpr std::array <object_mesh, 9> objects{{
-    {deca_points, deca_planes, 0, "3D_13H, deca: a hexagonal solid open on two sides, its faces filled far to near."},
-    {cube_points, cube_planes, 3, "3D_13H, cube: a cube, its three nearest faces filled."},
-    {l4a_points, l4a_planes, 0, "3D_13H, l4a: the letters L4A, flat polygons."},
-    {loes_points, loes_planes, 0, "3D_13H, loes: the letters LOES, each at its own depth."},
-    {bar_points, bar_planes, 2, "3D_13H, bar: a bar, its four nearest faces filled."},
-    {tri_points, tri_planes, 1, "3D_13H, tri: a truncated pyramid, its five nearest faces filled."},
-    {bas_points, bas_planes, 0, "3D_13H, bas: the letters BAS, flat polygons."},
-    {check_points, check_planes, 0, "3D_13H, check: a chequerboard of thirteen squares."},
-    {sven_points, sven_planes, 0, "3D_13H, sven: the letters SVEN, flat polygons."}}};
+    {bas_hexagon, 0, "3D_13H, deca: a hexagonal solid open on two sides, its faces filled far to near."},
+    {bas_cube, 3, "3D_13H, cube: a cube, its three nearest faces filled."},
+    {bas_l4a, 0, "3D_13H, l4a: the letters L4A, flat polygons."},
+    {{loes_points, loes_planes}, 0, "3D_13H, loes: the letters LOES, each at its own depth."},
+    {{bar_points, bas_cube_faces}, 2, "3D_13H, bar: a bar, its four nearest faces filled."},
+    {{tri_points, bas_cube_faces}, 1, "3D_13H, tri: a truncated pyramid, its five nearest faces filled."},
+    {{bas_points, bas_planes}, 0, "3D_13H, bas: the letters BAS, flat polygons."},
+    {{check_points, check_planes}, 0, "3D_13H, check: a chequerboard of thirteen squares."},
+    {{sven_points, sven_planes}, 0, "3D_13H, sven: the letters SVEN, flat polygons."}}};
 
 static_assert(std::ranges::all_of(objects, [](const object_mesh& o) {
-    return o.points.size() <= most_points && o.planes.size() <= most_planes && o.first_drawn < o.planes.size();
+    return o.mesh.points.size() <= most_points && o.first_drawn < o.mesh.faces.size();
 }));
 
 /**
@@ -169,28 +147,22 @@ void polygoned_objects::frame() {
     std::array <int, most_points> xp{};
     std::array <int, most_points> yp{};
     std::array <int, most_points> z{};
-    for (std::size_t n = 0; n < object.points.size(); ++n) {
-        int x = object.points[n][0];
-        int y = object.points[n][1];
-        z[n] = object.points[n][2];
-        bas_3d::rotate(x, y, z[n], m_phix, m_phiy, m_phiz);
-        bas_3d::conv3dto2d(xp[n], yp[n], x, y, z[n]);
+    const u3d_tables& tables = u3d_unit_tables();
+    for (std::size_t n = 0; n < object.mesh.points.size(); ++n) {
+        const auto& [px, py, pz] = object.mesh.points[n];
+        const euler::vec3i r = u3d_rotate({px, py, pz}, {m_phix, m_phiy, m_phiz}, tables);
+        const neutrino::point s = u3d_project(r);
+        xp[n] = s.x;
+        yp[n] = s.y;
+        z[n] = r.z();
     }
-    const std::size_t faces = object.planes.size();
-    std::array <int, most_planes> polyz{};
-    std::array <int, most_planes> pind{};
-    for (std::size_t n = 0; n < faces; ++n) {
-        const auto& p = object.planes[n];
-        polyz[n] = (z[p[0]] + z[p[1]] + z[p[2]] + z[p[3]]) / 4;
-        pind[n] = static_cast <int>(n);
-    }
-    bas_3d::quicksort(std::span(polyz).first(faces), std::span(pind).first(faces));
-    const int xo = 160 + bas_3d::ctab()[m_phix] / 2;
-    const int yo = 100 + bas_3d::stab()[m_phiy] / 4;
-    for (std::size_t n = object.first_drawn; n < faces; ++n) {
-        const auto& p = object.planes[static_cast <std::size_t>(pind[n])];
+    const std::vector <face_depth> order = sort_faces(object.mesh.faces, z);
+    const int xo = 160 + tables.cosine[m_phix] / 2;
+    const int yo = 100 + tables.sine[m_phiy] / 4;
+    for (std::size_t n = object.first_drawn; n < order.size(); ++n) {
+        const auto& p = object.mesh.faces[order[n].face];
         bas_3d::polygon(screen().pixels(), xp[p[0]], yp[p[0]], xp[p[1]], yp[p[1]], xp[p[2]], yp[p[2]], xp[p[3]],
-                        yp[p[3]], xo, yo, static_cast <std::uint8_t>(polyz[n] + 130));
+                        yp[p[3]], xo, yo, static_cast <std::uint8_t>(order[n].depth + 130));
     }
     m_phix = static_cast <std::uint8_t>(m_phix + 2);
     m_phiy = static_cast <std::uint8_t>(m_phiy + 2);

@@ -1,13 +1,12 @@
 #include "plasmas.hh"
+#include "../../geometry/sine_table.hh"
 #include "../../runtime/bas_program.hh"
 #include "../../screen/palette.hh"
 
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 #include <span>
 
@@ -42,11 +41,8 @@ retrace_task checker_plasma::run() {
     set_mirrored_ramps(screen(), [](int x) { return dac_color(x / 4, x / 2, x / 2); },
                        [](int x) { return dac_color(x, x / 4, x / 2); });
     std::array <std::uint8_t, 256> sine{};
-    for (std::size_t x = 0; x < sine.size(); ++x) {
-        // Pascal's Round, its 256 wrapping to 0 in the byte
-        const double angle = 2 * std::numbers::pi * static_cast <double>(x) / 255;
-        sine[x] = static_cast <std::uint8_t>(std::lround(std::sin(angle) * 128) + 128);
-    }
+    // Pascal's Round, its 256 wrapping to 0 in the byte
+    fill_sine_table(sine, {.amplitude = 128, .offset = 128, .period = 255});
     std::uint8_t i1 = 50;
     std::uint8_t j1 = 90;
     const std::span <std::uint8_t> pixels = screen().pixels();

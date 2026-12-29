@@ -1,13 +1,12 @@
 #include "text_scrolling.hh"
+#include "../../geometry/sine_table.hh"
 #include "../../text/scroll_text.hh"
 #include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstdint>
-#include <numbers>
 #include <string_view>
 #include <vector>
 #include <cstddef>
@@ -48,10 +47,7 @@ private:
 
 glyph_sine_scroller::glyph_sine_scroller()
     : text_screen_effect(text_mode::vga_80x50) {
-    for (std::size_t i = 0; i < m_sine.size(); ++i) {
-        const double a = 4.0 * std::numbers::pi * static_cast <double>(i) / 255.0;
-        m_sine[i] = static_cast <int>(std::lround(std::sin(a) * 75.0)) + 250;
-    }
+    fill_sine_table(m_sine, {.amplitude = 75, .offset = 250, .turns = 2});
     start();
 }
 

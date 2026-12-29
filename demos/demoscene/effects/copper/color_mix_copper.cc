@@ -1,14 +1,13 @@
 #include "coppers.hh"
+#include "../../geometry/sine_table.hh"
 #include "../../screen/screen_effect.hh"
 #include "../../text/text_mode_canvas.hh"
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 
 namespace demoscene {
@@ -67,10 +66,7 @@ color_mix_copper::color_mix_copper()
     m_pal[3] = 50;
     m_pal[4] = 50;
     m_pal[5] = 50;
-    for (std::size_t i = 0; i < m_stab.size(); ++i) {
-        const double angle = 2.0 * std::numbers::pi * static_cast <double>(i) / 255.0;
-        m_stab[i] = static_cast <int>(std::lround(std::sin(angle) * 105.0)) + 112;
-    }
+    fill_sine_table(m_stab, {.amplitude = 105, .offset = 112, .period = 255});
     screen().on_horizontal_retrace([this](text_mode_canvas& screen, int scanline) {
         // Scanline s shows line s - 1; the last line shows to the next frame's scanline 0.
         const int line = scanline == 0 || scanline > size ? size - 1 : scanline - 1;

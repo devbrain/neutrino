@@ -1,4 +1,5 @@
 #include "stars.hh"
+#include "../../geometry/retro_model.hh"
 #include "../../screen/screen_effect.hh"
 #include "../../runtime/glibc_random.hh"
 #include "../../runtime/x86_conversion.hh"
@@ -39,12 +40,6 @@ public:
     }
 
 private:
-    struct star {
-        float x = 0, y = 0, z = 0;
-        float rx = 0, ry = 0, rz = 0;
-        float sx = 0, sy = 0;
-    };
-
     static constexpr int count = 1000;
     static constexpr float speed = 2;
     static constexpr int zmin = -250;
@@ -53,10 +48,8 @@ private:
     void frame() override;
 
     glibc_random m_random;
-    std::array <star, count> m_stars{};          // the first is never used, as in the program
-    float m_ax = 0;
-    float m_ay = 0;
-    float m_az = 0;
+    std::array <retro_model::vertex, count> m_stars{};  // the first is never used, as in the program
+    retro_angles m_angles;
     float m_distance = 1.0;
 };
 
@@ -74,26 +67,13 @@ tumbling_stars::tumbling_stars()
 
 void tumbling_stars::frame() {
     const double deltatime = retro_deltatime(time());
-    // the library's floats, added to in double
-    m_ax = static_cast <float>(m_ax + deltatime * speed);
-    m_ay = static_cast <float>(m_ay + deltatime * speed);
-    m_az = static_cast <float>(m_az + deltatime * speed);
+    m_angles.advance(deltatime, speed);
+    const retro_turn turn = retro_turn::of(m_angles);
     const auto pixels = screen().pixels();
     for (std::size_t i = 1; i < m_stars.size(); ++i) {
-        star& v = m_stars[i];
-        // RETRO_RotateVertex by three angles; the library is C++, so its cos and sin of a float
-        // are the float ones
-        v.ry = v.y * std::cos(m_ax) - v.z * std::sin(m_ax);
-        v.rz = v.y * std::sin(m_ax) + v.z * std::cos(m_ax);
-        v.rx = v.x * std::cos(m_ay) + v.rz * std::sin(m_ay);
-        v.rz = v.x * -std::sin(m_ay) + v.rz * std::cos(m_ay);
-        const float tmpx = v.rx * std::cos(m_az) - v.ry * std::sin(m_az);
-        v.ry = v.rx * std::sin(m_az) + v.ry * std::cos(m_az);
-        v.rx = tmpx;
-        // RETRO_ProjectVertex, the eye 250 away
-        constexpr int eye = 250;
-        v.sx = static_cast <float>(width / 2) + (m_distance * v.rx * eye) / (m_distance * v.rz + eye);
-        v.sy = static_cast <float>(height / 2) + (m_distance * v.ry * eye) / (m_distance * v.rz + eye);
+        retro_model::vertex& v = m_stars[i];
+        rotate_vertex(v, turn);
+        project_vertex(v, m_distance, width / 2, height / 2, 250);
         const int x = x86_int(v.sx);
         const int y = x86_int(v.sy);
         const auto z = static_cast <int>(-std::round(v.rz));

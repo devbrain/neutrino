@@ -1,4 +1,5 @@
 #include "wormholes.hh"
+#include "../../geometry/sine_table.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <algorithm>
@@ -7,7 +8,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 #include <vector>
 
@@ -68,10 +68,8 @@ index_wormhole::index_wormhole()
 
     std::vector <float> cos_table(spokes);
     std::vector <float> sin_table(spokes);
-    for (int i = 0; i < spokes; ++i) {
-        cos_table[static_cast <std::size_t>(i)] = static_cast <float>(std::cos(2 * std::numbers::pi * i / spokes));
-        sin_table[static_cast <std::size_t>(i)] = static_cast <float>(std::sin(2 * std::numbers::pi * i / spokes));
-    }
+    fill_sine_table(cos_table, {.shape = wave::cosine});
+    fill_sine_table(sin_table, {});
     for (int d = 1; d < divs; ++d) {
         const auto xd = static_cast <float>(width * d / divs);
         const auto yd = static_cast <float>(height * d / divs);

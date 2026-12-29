@@ -1,15 +1,16 @@
 #include "solid_fills.hh"
 #include "solids.hh"
-#include "../../bas_3d.hh"
+#include "../../geometry/depth_sort.hh"
+#include "../../geometry/meshes.hh"
+#include "../../geometry/u3d.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
+#include <vector>
 
 namespace demoscene {
 
@@ -40,22 +41,12 @@ private:
     void frame() override;
     /// Fills the face @p n places from the farthest in colour @p c.
     void fill_face(std::size_t n, std::uint8_t c);
-    [[nodiscard]] int sinus(std::uint8_t i) const { return m_stab[i]; }
-    [[nodiscard]] int cosinus(std::uint8_t i) const { return m_stab[(i + 192U) % 255U]; }
 
-    static constexpr int divd = 128;
     static constexpr int dist = 150;
-    static constexpr std::array <std::array <int, 3>, 8> point{{
-        {-30, -30, -30}, {-30, -30, 30}, {30, -30, 30}, {30, -30, -30},
-        {-30, 30, -30}, {-30, 30, 30}, {30, 30, 30}, {30, 30, -30}}};
-    static constexpr std::array <std::array <std::size_t, 4>, 6> planes{{
-        {0, 4, 5, 1}, {0, 3, 7, 4}, {0, 1, 2, 3}, {4, 5, 6, 7}, {7, 6, 2, 3}, {1, 2, 6, 5}}};
 
-    std::array <int, 256> m_stab{};
     std::array <int, 8> m_xp{};
     std::array <int, 8> m_yp{};
-    std::array <int, 6> m_polyz{};
-    std::array <int, 6> m_pind{};
+    std::vector <face_depth> m_order = std::vector <face_depth>(bas_cube_faces.size());
     unclipped_polygon m_polygon;
     std::uint8_t m_phix = 0;
     std::uint8_t m_phiy = 0;
@@ -64,17 +55,13 @@ private:
 
 shaded_cube::shaded_cube()
     : screen_effect(mode_13h, frame_start::keep) {
-    for (std::size_t i = 0; i < 256; ++i) {
-        const double angle = static_cast <double>(i) * std::numbers::pi / 128;
-        m_stab[i] = static_cast <int>(std::lround(std::sin(angle) * divd));
-    }
     for (int i = 1; i <= 63; ++i) {
         screen().set_palette_color(i, dac_color(i / 4, i / 2, i));
     }
 }
 
 void shaded_cube::fill_face(std::size_t n, std::uint8_t c) {
-    const auto& p = planes[static_cast <std::size_t>(m_pind[n])];
+    const auto& p = bas_cube_faces[m_order[n].face];
     m_polygon.fill(screen().pixels(), {m_xp[p[0]], m_xp[p[1]], m_xp[p[2]], m_xp[p[3]]},
                    {m_yp[p[0]], m_yp[p[1]], m_yp[p[2]], m_yp[p[3]]}, c);
 }
@@ -84,25 +71,17 @@ void shaded_cube::frame() {
         fill_face(n, 0);
     }
     std::array <int, 8> zp{};
-    for (std::size_t n = 0; n < point.size(); ++n) {
-        const auto [px, py, pz] = point[n];
-        const int i = (cosinus(m_phiy) * px - sinus(m_phiy) * pz) / divd;
-        const int j = (cosinus(m_phiz) * py - sinus(m_phiz) * i) / divd;
-        const int k = (cosinus(m_phiy) * pz + sinus(m_phiy) * px) / divd;
-        const int x = (cosinus(m_phiz) * i + sinus(m_phiz) * py) / divd;
-        const int y = (cosinus(m_phix) * j + sinus(m_phix) * k) / divd;
-        zp[n] = (cosinus(m_phix) * k - sinus(m_phix) * j) / divd;
-        m_xp[n] = 160 + (-x * dist) / (zp[n] - dist);
-        m_yp[n] = 100 + (-y * dist) / (zp[n] - dist);
+    for (std::size_t n = 0; n < bas_cube_points.size(); ++n) {
+        const auto& [px, py, pz] = bas_cube_points[n];
+        const euler::vec3i r = u3d_rotate({px, py, pz}, {m_phix, m_phiy, m_phiz}, wrapped_cos_tables());
+        const neutrino::point s = u3d_project(r, dist);
+        m_xp[n] = 160 - s.x;
+        m_yp[n] = 100 - s.y;
+        zp[n] = r.z();
     }
-    for (std::size_t n = 0; n < planes.size(); ++n) {
-        const auto& p = planes[n];
-        m_polyz[n] = (zp[p[0]] + zp[p[1]] + zp[p[2]] + zp[p[3]]) / 4;
-        m_pind[n] = static_cast <int>(n);
-    }
-    bas_3d::quicksort(m_polyz, m_pind);
+    m_order = sort_faces(bas_cube_faces, zp);
     for (std::size_t n = 3; n < 6; ++n) {
-        fill_face(n, static_cast <std::uint8_t>(m_polyz[n] + 25));
+        fill_face(n, static_cast <std::uint8_t>(m_order[n].depth + 25));
     }
     ++m_phix;
     ++m_phiy;

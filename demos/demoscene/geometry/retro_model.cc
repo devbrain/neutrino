@@ -1,4 +1,5 @@
 #include "retro_model.hh"
+#include "depth_sort.hh"
 #include "../raster/retro_gfx.hh"
 #include "../raster/retro_poly.hh"
 #include "../runtime/x86_conversion.hh"
@@ -9,7 +10,6 @@
 #include <stdexcept>
 #include <string>
 #include <system_error>
-#include <utility>
 #include <array>
 #include <cstdint>
 #include <span>
@@ -334,7 +334,10 @@ retro_model retro_model::load(std::string_view obj, int scale) {
     return model;
 }
 
-void retro_model::rotate(float ax, float ay, float az) {
+void retro_model::rotate(const retro_angles& a) {
+    const float ax = a.x;
+    const float ay = a.y;
+    const float az = a.z;
     auto& m = m_matrix;
     m[0][0] = std::cos(az) * std::cos(ay);
     m[1][0] = std::sin(az) * std::cos(ay);
@@ -359,10 +362,8 @@ void retro_model::rotate(float ax, float ay, float az) {
 }
 
 void retro_model::project(float scale, int x, int y, int eye) {
-    const auto e = static_cast <float>(eye);
     for (vertex& v : m_vertices) {
-        v.sx = static_cast <float>(x) + (scale * v.rx * e) / (scale * v.rz + e);
-        v.sy = static_cast <float>(y) + (scale * v.ry * e) / (scale * v.rz + e);
+        project_vertex(v, scale, x, y, eye);
     }
 }
 
@@ -390,37 +391,9 @@ void retro_model::sort_faces(bool all) {
         }
         m_visible.push_back(static_cast <int>(i));
     }
-    if (!m_visible.empty()) {
-        quicksort(0, static_cast <int>(m_visible.size()) - 1);
-    }
-}
-
-void retro_model::quicksort(int lo, int hi) {
-    const auto depth = [this](int i) {
-        return m_faces[static_cast <std::size_t>(m_visible[static_cast <std::size_t>(i)])].z;
-    };
-    int i = lo;
-    int j = hi;
-    const int z = depth((lo + hi) / 2);
-    while (i <= j) {
-        while (depth(i) > z) {
-            ++i;
-        }
-        while (depth(j) < z) {
-            --j;
-        }
-        if (i <= j) {
-            std::swap(m_visible[static_cast <std::size_t>(i)], m_visible[static_cast <std::size_t>(j)]);
-            ++i;
-            --j;
-        }
-    }
-    if (i < hi) {
-        quicksort(i, hi);
-    }
-    if (lo < j) {
-        quicksort(lo, j);
-    }
+    hoare_sort(m_visible.begin(), m_visible.end(), [this](int a, int b) {
+        return m_faces[static_cast <std::size_t>(a)].z > m_faces[static_cast <std::size_t>(b)].z;
+    });
 }
 
 void retro_model::render_fire_wireframe(std::span <std::uint8_t> buffer, glibc_random& random) {
@@ -664,6 +637,32 @@ void retro_model::render_environment(std::span <std::uint8_t> buffer, std::span 
 
 float retro_model::lit(const normal_vector& n) const noexcept {
     return (n.rnx * m_light.rnx + n.rny * m_light.rny + n.rnz * m_light.rnz) / (n.nn * m_light.nn);
+}
+
+void retro_angles::advance(double deltatime, double rate) noexcept {
+    x = static_cast <float>(static_cast <double>(x) + deltatime * rate);
+    y = static_cast <float>(static_cast <double>(y) + deltatime * rate);
+    z = static_cast <float>(static_cast <double>(z) + deltatime * rate);
+}
+
+retro_turn retro_turn::of(const retro_angles& a) noexcept {
+    return {std::cos(a.x), std::sin(a.x), std::cos(a.y), std::sin(a.y), std::cos(a.z), std::sin(a.z)};
+}
+
+void rotate_vertex(retro_model::vertex& v, const retro_turn& t) noexcept {
+    v.ry = v.y * t.cos_x - v.z * t.sin_x;
+    v.rz = v.y * t.sin_x + v.z * t.cos_x;
+    v.rx = v.x * t.cos_y + v.rz * t.sin_y;
+    v.rz = v.x * -t.sin_y + v.rz * t.cos_y;
+    const float rx = v.rx * t.cos_z - v.ry * t.sin_z;
+    v.ry = v.rx * t.sin_z + v.ry * t.cos_z;
+    v.rx = rx;
+}
+
+void project_vertex(retro_model::vertex& v, float scale, int x, int y, int eye) noexcept {
+    const auto e = static_cast <float>(eye);
+    v.sx = static_cast <float>(x) + (scale * v.rx * e) / (scale * v.rz + e);
+    v.sy = static_cast <float>(y) + (scale * v.ry * e) / (scale * v.rz + e);
 }
 
 } // namespace demoscene

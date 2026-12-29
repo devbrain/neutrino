@@ -13,6 +13,7 @@ add_executable(neutrino_demoscene_tests
         lib/test_bas_logo.cc
         lib/test_bas_pictures.cc
         lib/test_bas_program.cc
+        lib/test_depth_sort.cc
         lib/test_glibc_random.cc
         lib/test_oldskewlish_gfx.cc
         lib/test_palette.cc
@@ -26,10 +27,12 @@ add_executable(neutrino_demoscene_tests
         lib/test_screen.cc
         lib/test_screen_effect.cc
         lib/test_scroll_text.cc
+        lib/test_sine_table.cc
         lib/test_text_mode_canvas.cc
         lib/test_text_scrolling.cc
         lib/test_turbo_pascal.cc
         lib/test_turbo_pascal_real.cc
+        lib/test_u3d.cc
         lib/test_variants_effect.cc
         effects/test_bobs.cc
         effects/test_bounce.cc

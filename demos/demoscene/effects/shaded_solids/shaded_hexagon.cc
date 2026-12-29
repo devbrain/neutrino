@@ -1,15 +1,16 @@
 #include "solid_fills.hh"
 #include "solids.hh"
-#include "../../bas_3d.hh"
+#include "../../geometry/depth_sort.hh"
+#include "../../geometry/meshes.hh"
+#include "../../geometry/u3d.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
+#include <vector>
 
 namespace demoscene {
 
@@ -41,17 +42,11 @@ public:
 private:
     void frame() override;
 
-    static constexpr int divd = 128;
     static constexpr int dist = 200;
-    static constexpr std::array <std::array <int, 3>, 12> point{{
-        {-20, -20, 30}, {20, -20, 30}, {40, -40, 0}, {20, -20, -30}, {-20, -20, -30}, {-40, -40, 0},
-        {-20, 20, 30}, {20, 20, 30}, {40, 40, 0}, {20, 20, -30}, {-20, 20, -30}, {-40, 40, 0}}};
     static constexpr std::array <std::array <std::size_t, 4>, 10> planes{{
         {0, 1, 7, 6}, {1, 2, 8, 7}, {9, 8, 2, 3}, {10, 9, 3, 4}, {10, 4, 5, 11},
         {6, 11, 5, 0}, {0, 1, 2, 5}, {5, 2, 3, 4}, {6, 7, 8, 11}, {11, 8, 9, 10}}};
 
-    std::array <int, 256> m_ctab{};
-    std::array <int, 256> m_stab{};
     clipped_polygon m_polygon;
     std::uint8_t m_phix = 0;
     std::uint8_t m_phiy = 0;
@@ -60,43 +55,29 @@ private:
 
 shaded_hexagon::shaded_hexagon()
     : screen_effect(mode_13h, frame_start::clear) {
-    for (std::size_t i = 0; i < 256; ++i) {
-        const double angle = static_cast <double>(i) * std::numbers::pi / 128;
-        m_ctab[i] = static_cast <int>(std::lround(-std::cos(angle) * divd));
-        m_stab[i] = static_cast <int>(std::lround(std::sin(angle) * divd));
-    }
     for (int i = 1; i <= 150; ++i) {
         screen().set_palette_color(i, dac_color(i / 4, i / 2, i / 4));
     }
 }
 
 void shaded_hexagon::frame() {
+    const u3d_tables& tables = threedee_tables();
     std::array <int, 12> xp{};
     std::array <int, 12> yp{};
     std::array <int, 12> z{};
-    for (std::size_t n = 0; n < point.size(); ++n) {
-        const auto [px, py, pz] = point[n];
-        const int i = (m_ctab[m_phiy] * px - m_stab[m_phiy] * pz) / divd;
-        const int j = (m_ctab[m_phiz] * py - m_stab[m_phiz] * i) / divd;
-        const int k = (m_ctab[m_phiy] * pz + m_stab[m_phiy] * px) / divd;
-        const int x = (m_ctab[m_phiz] * i + m_stab[m_phiz] * py) / divd;
-        const int y = (m_ctab[m_phix] * j + m_stab[m_phix] * k) / divd;
-        z[n] = (m_ctab[m_phix] * k - m_stab[m_phix] * j) / divd + m_ctab[m_phix] / 3;
-        xp[n] = 160 + m_stab[m_phix] + (-x * dist) / (z[n] - dist);
-        yp[n] = 100 + m_ctab[m_phix] / 2 + (-y * dist) / (z[n] - dist);
+    for (std::size_t n = 0; n < bas_hexagon_points.size(); ++n) {
+        const auto& [px, py, pz] = bas_hexagon_points[n];
+        const euler::vec3i r = u3d_rotate({px, py, pz}, {m_phix, m_phiy, m_phiz}, tables);
+        z[n] = r.z() + tables.cosine[m_phix] / 3;
+        const neutrino::point s = u3d_project({r.x(), r.y(), z[n]}, dist);
+        xp[n] = 160 + tables.sine[m_phix] - s.x;
+        yp[n] = 100 + tables.cosine[m_phix] / 2 - s.y;
     }
-    std::array <int, 10> polyz{};
-    std::array <int, 10> pind{};
-    for (std::size_t n = 0; n < planes.size(); ++n) {
-        const auto& p = planes[n];
-        polyz[n] = (z[p[0]] + z[p[1]] + z[p[2]] + z[p[3]]) / 4;
-        pind[n] = static_cast <int>(n);
-    }
-    bas_3d::quicksort(polyz, pind);
-    for (std::size_t n = 5; n < 10; ++n) {
-        const auto& p = planes[static_cast <std::size_t>(pind[n])];
+    const std::vector <face_depth> order = sort_faces(planes, z);
+    for (std::size_t n = 5; n < order.size(); ++n) {
+        const auto& p = planes[order[n].face];
         m_polygon.fill(screen().pixels(), {xp[p[0]], xp[p[1]], xp[p[2]], xp[p[3]]},
-                       {yp[p[0]], yp[p[1]], yp[p[2]], yp[p[3]]}, static_cast <std::uint8_t>(polyz[n] + 55));
+                       {yp[p[0]], yp[p[1]], yp[p[2]], yp[p[3]]}, static_cast <std::uint8_t>(order[n].depth + 55));
     }
     m_phix = static_cast <std::uint8_t>(m_phix + 1);
     m_phiy = static_cast <std::uint8_t>(m_phiy + 2);

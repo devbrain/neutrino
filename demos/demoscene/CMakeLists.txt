@@ -31,8 +31,13 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         raster/retro_gfx.cc
         raster/retro_poly.hh
         raster/retro_poly.cc
+        geometry/depth_sort.hh
+        geometry/meshes.hh
         geometry/retro_model.hh
         geometry/retro_model.cc
+        geometry/sine_table.hh
+        geometry/u3d.hh
+        geometry/u3d.cc
         text/rom_glyphs.hh
         text/rom_glyphs.cc
         text/scroll_text.hh

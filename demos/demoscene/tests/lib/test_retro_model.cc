@@ -72,7 +72,7 @@ TEST_SUITE("demoscene::lib::retro_model") {
         demoscene::retro_model bare = demoscene::retro_model::load("v 0 0 0\n");
         std::vector <std::uint8_t> screen(320 * 240, 0);
         demoscene::glibc_random random;
-        bare.rotate(0, 0, 0);
+        bare.rotate({});
         bare.project();
         bare.render_fire_wireframe(screen, random);
         CHECK(std::all_of(screen.begin(), screen.end(), [](std::uint8_t c) { return c == 0; }));
@@ -95,7 +95,7 @@ TEST_SUITE("demoscene::lib::retro_model") {
         model.cintensity = 20;
         model.set_face_color(0, 5);
         model.set_light_source(0, 0, -2);
-        model.rotate(0, 0, 0);
+        model.rotate({});
         model.project();
         std::vector <std::uint8_t> screen(320 * 240, 0);
         model.render_flat_shaded(screen);
@@ -167,7 +167,7 @@ TEST_SUITE("demoscene::lib::retro_model") {
         // lines; its vertices as dots in colour c
         demoscene::retro_model model = demoscene::retro_model::load("v 0 0 0\nv 0 1 0\nv 1 0 0\nf 1/1/1 3/1/1 2/1/1\n");
         model.c = 7;
-        model.rotate(0, 0, 0);
+        model.rotate({});
         model.project(50, 160, 120, 250);
         std::vector <std::uint8_t> screen(320 * 240, 0);
         model.render_hidden_lines(screen);
@@ -187,7 +187,7 @@ TEST_SUITE("demoscene::lib::retro_model") {
             "v 0 0 0\nv 0 1 0\nv 1 0 0\nvt 0 0\nvn 0 0 0\nf 1/1/1 2/1/1 3/1/1\n");
         flat.c = 128;
         flat.cintensity = 90;
-        flat.rotate(0, 0, 0);
+        flat.rotate({});
         flat.project(50, 160, 120, 250);
         const std::vector <std::uint8_t> map(256 * 256, 9);
         std::ranges::fill(screen, std::uint8_t{4});
@@ -201,7 +201,7 @@ TEST_SUITE("demoscene::lib::retro_model") {
             "v 0 0 0\nv 0 1 0\nv 1 0 0\nvt 0 0\nvn 0 0 -1\nf 1/1/1 2/1/1 3/1/1\n");
         facing.c = 0;
         facing.set_light_source(0, 0, -1);
-        facing.rotate(0, 0, 0);
+        facing.rotate({});
         facing.project(50, 160, 120, 250);
         const std::vector <std::uint8_t> threes(256 * 256, 3);
         std::vector <std::uint8_t> shades(256 * 128);
@@ -244,5 +244,78 @@ TEST_SUITE("demoscene::lib::retro_model") {
         std::vector <std::uint8_t> screen(320 * 240, 0);
         const std::vector <std::uint8_t> texture(256 * 255, 1);
         CHECK_THROWS_AS(empty.render_texture(screen, texture), std::invalid_argument);
+    }
+
+    TEST_CASE("RETRO's angles turn on in double, and its vertex turn goes about x, then y, then z") {
+        demoscene::retro_angles a{0.25f, -1, 3};
+        a.advance(0.016);
+        CHECK(a.x == static_cast <float>(static_cast <double>(0.25f) + 0.016 * 2));
+        CHECK(a.y == static_cast <float>(-1.0 + 0.016 * 2));
+        CHECK(a.z == static_cast <float>(3.0 + 0.016 * 2));
+        a.advance(0.5, 1);
+        CHECK(a.x == static_cast <float>(static_cast <double>(static_cast <float>(0.25 + 0.032)) + 0.5));
+        // From here the sum in float would end a step away
+        constexpr float start = -0.04741308465600014f;
+        demoscene::retro_angles b{start, 0, 0};
+        b.advance(0.016);
+        CHECK(b.x == static_cast <float>(static_cast <double>(start) + 0.016 * 2));
+        CHECK(b.x != start + static_cast <float>(0.016 * 2));
+
+        const demoscene::retro_turn t = demoscene::retro_turn::of({0.5f, 1, 2});
+        CHECK(t.cos_x == std::cos(0.5f));
+        CHECK(t.sin_x == std::sin(0.5f));
+        CHECK(t.cos_y == std::cos(1.0f));
+        CHECK(t.sin_y == std::sin(1.0f));
+        CHECK(t.cos_z == std::cos(2.0f));
+        CHECK(t.sin_z == std::sin(2.0f));
+        // An angle whose float cosine and sine are a step from the double ones rounded to float
+        constexpr float odd = 0.501378357f;
+        const demoscene::retro_turn u = demoscene::retro_turn::of({odd, odd, odd});
+        CHECK(u.cos_x == std::cos(odd));
+        CHECK(u.sin_x == std::sin(odd));
+        CHECK(u.cos_y == std::cos(odd));
+        CHECK(u.sin_y == std::sin(odd));
+        CHECK(u.cos_z == std::cos(odd));
+        CHECK(u.sin_z == std::sin(odd));
+
+        const auto turned = [](const demoscene::retro_turn& by) {
+            demoscene::retro_model::vertex v{.x = 1, .y = 2, .z = 3};
+            demoscene::rotate_vertex(v, by);
+            return std::array <float, 3>{v.rx, v.ry, v.rz};
+        };
+        CHECK(turned({}) == std::array <float, 3>{1, 2, 3});
+        CHECK(turned({.cos_x = 0, .sin_x = 1}) == std::array <float, 3>{1, -3, 2});
+        CHECK(turned({.cos_y = 0, .sin_y = 1}) == std::array <float, 3>{3, 2, -1});
+        CHECK(turned({.cos_z = 0, .sin_z = 1}) == std::array <float, 3>{-2, 1, 3});
+        // x first, then y: (1, -3, 2), then about y to (2, -3, -1)
+        CHECK(turned({.cos_x = 0, .sin_x = 1, .cos_y = 0, .sin_y = 1}) == std::array <float, 3>{2, -3, -1});
+    }
+
+    TEST_CASE("RETRO's sort draws the far faces first, so a nearer one's edge is drawn over theirs") {
+        // Two triangles sharing the edge from (0, 0, 0) to (1, 0, 0), the second's third corner
+        // nearer the eye than the first's
+        demoscene::retro_model model = demoscene::retro_model::load(
+            "v 0 0 0\nv 1 0 0\nv 0 1 2\nv 0 -1 -2\nf 1/1/1 2/1/1 3/1/1\nf 1/1/1 2/1/1 4/1/1\n");
+        model.set_face_color(0, 1);
+        model.set_face_color(1, 2);
+        model.rotate({});
+        model.project(50, 160, 120, 250);
+        std::vector <std::uint8_t> screen(320 * 240, 0);
+        model.render_wireframe(screen);
+        CHECK(screen[120 * 320 + 185] == 2);
+        model.set_face_color(0, 2);
+        model.set_face_color(1, 1);
+        model.render_wireframe(screen);
+        CHECK(screen[120 * 320 + 185] == 1);
+    }
+
+    TEST_CASE("RETRO's vertex projection: the centre plus scale·eye·r / (scale·z + eye)") {
+        demoscene::retro_model::vertex v{.rx = 10, .ry = -20, .rz = 50};
+        demoscene::project_vertex(v, 2, 160, 120, 250);
+        CHECK(v.sx == 160.0f + (2.0f * 10.0f * 250.0f) / (2.0f * 50.0f + 250.0f));
+        CHECK(v.sy == 120.0f + (2.0f * -20.0f * 250.0f) / (2.0f * 50.0f + 250.0f));
+        demoscene::retro_model::vertex near{.rx = 1, .ry = 1, .rz = -125};
+        demoscene::project_vertex(near, 2, 0, 0, 250);
+        CHECK(std::isinf(near.sx));                     // by the eye's plane
     }
 }

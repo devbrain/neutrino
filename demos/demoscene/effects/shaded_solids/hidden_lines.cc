@@ -1,5 +1,8 @@
 #include "solids.hh"
 #include "../../bas_3d.hh"
+#include "../../geometry/depth_sort.hh"
+#include "../../geometry/u3d.hh"
+#include "../../geometry/meshes.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <neutrino/input/input_snapshot.hh>
@@ -9,7 +12,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <span>
 #include <string_view>
 
 namespace demoscene {
@@ -32,20 +34,18 @@ constexpr std::array <std::array <std::size_t, 4>, 10> deca_planes{{
 
 /// One of the program's objects.
 struct object_mesh {
-    std::span <const std::array <int, 3>> points;
-    std::span <const std::array <std::size_t, 4>> planes;
+    quad_mesh mesh;
     std::string_view description;
 };
 
 constexpr std::size_t most_points = 12;
-constexpr std::size_t most_planes = 10;
 
 constexpr std::array <object_mesh, 2> objects{{
-    {cube_points, cube_planes, "3D_LINE, cube: a cube's edges, the faces turned away left out."},
-    {deca_points, deca_planes, "3D_LINE, deca: a ten-faced solid's edges, the faces turned away left out."}}};
+    {{cube_points, cube_planes}, "3D_LINE, cube: a cube's edges, the faces turned away left out."},
+    {{deca_points, deca_planes}, "3D_LINE, deca: a ten-faced solid's edges, the faces turned away left out."}}};
 
 static_assert(std::ranges::all_of(objects, [](const object_mesh& o) {
-    return o.points.size() <= most_points && o.planes.size() <= most_planes;
+    return o.mesh.points.size() <= most_points;
 }));
 
 /**
@@ -97,28 +97,18 @@ void hidden_lines::frame() {
     std::array <int, most_points> xp{};
     std::array <int, most_points> yp{};
     std::array <int, most_points> z{};
-    for (std::size_t n = 0; n < object.points.size(); ++n) {
-        int x = object.points[n][0];
-        int y = object.points[n][1];
-        z[n] = object.points[n][2];
-        bas_3d::rotate(x, y, z[n], m_phix, m_phiy, m_phiz);
-        bas_3d::conv3dto2d(xp[n], yp[n], x, y, z[n]);
-        xp[n] += 160;
-        yp[n] += 100;
+    for (std::size_t n = 0; n < object.mesh.points.size(); ++n) {
+        const auto& [px, py, pz] = object.mesh.points[n];
+        const euler::vec3i r = u3d_rotate({px, py, pz}, {m_phix, m_phiy, m_phiz}, u3d_unit_tables());
+        const neutrino::point s = u3d_project(r, u3d_eye_distance, {160, 100});
+        xp[n] = s.x;
+        yp[n] = s.y;
+        z[n] = r.z();
     }
-    const std::size_t faces = object.planes.size();
-    std::array <int, most_planes> polyz{};
-    std::array <int, most_planes> pind{};
-    for (std::size_t n = 0; n < faces; ++n) {
-        const auto& p = object.planes[n];
-        polyz[n] = (z[p[0]] + z[p[1]] + z[p[2]] + z[p[3]]) / 4;
-        pind[n] = static_cast <int>(n);
-    }
-    bas_3d::quicksort(std::span(polyz).first(faces), std::span(pind).first(faces));
     const auto pixels = screen().pixels();
-    for (std::size_t n = 0; n < faces; ++n) {
-        const auto& p = object.planes[static_cast <std::size_t>(pind[n])];
-        if (!bas_3d::checkfront(xp[p[0]], yp[p[0]], xp[p[1]], yp[p[1]], xp[p[2]], yp[p[2]])) {
+    for (const face_depth& f : sort_faces(object.mesh.faces, z)) {
+        const auto& p = object.mesh.faces[f.face];
+        if (u3d_faces_front({xp[p[0]], yp[p[0]]}, {xp[p[1]], yp[p[1]]}, {xp[p[2]], yp[p[2]]})) {
             for (std::size_t e = 0; e < 4; ++e) {
                 const std::size_t from = p[e];
                 const std::size_t to = p[(e + 1) % 4];

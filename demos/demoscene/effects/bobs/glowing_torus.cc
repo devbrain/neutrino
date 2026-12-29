@@ -2,6 +2,7 @@
 #include "../../assets/retro_assets.hh"
 #include "../../raster/retro_gfx.hh"
 #include "../../geometry/retro_model.hh"
+#include "../../geometry/sine_table.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <array>
@@ -9,7 +10,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 #include <vector>
 
@@ -65,11 +65,8 @@ private:
 glowing_torus::glowing_torus()
     : screen_effect(retro_320x240, frame_start::keep),
       m_vertices(retro_model::load(retro_assets::torus_obj).vertices()) {
-    for (int i = 0; i < sine_values; ++i) {
-        const double angle = i * 2 * std::numbers::pi / sine_values;
-        m_sin[static_cast <std::size_t>(i)] = static_cast <float>(std::sin(angle) * 0.7);
-        m_cos[static_cast <std::size_t>(i)] = static_cast <float>(std::cos(i * 2 * std::numbers::pi / sine_values));
-    }
+    fill_sine_table(m_sin, {.amplitude = 0.7});
+    fill_sine_table(m_cos, {.shape = wave::cosine});
     for (int i = 0; i < colors; ++i) {
         const double t = static_cast <double>(i) / (colors - 10);
         const auto r = static_cast <std::uint8_t>(colors * std::exp(2 * std::log(t)));
@@ -86,20 +83,11 @@ void glowing_torus::frame() {
     for (int b = 0; b < blur; ++b) {
         const float cosa = m_cos[static_cast <std::size_t>((step + b) % sine_values)];
         const float sina = m_sin[static_cast <std::size_t>((step + b) % sine_values)];
+        // the one angle about all three axes
+        const retro_turn turn{cosa, sina, cosa, sina, cosa, sina};
         for (retro_model::vertex& v : m_vertices) {
-            // RETRO_RotateVertex: about x, then y, then z, by the one angle
-            v.ry = v.y * cosa - v.z * sina;
-            v.rz = v.y * sina + v.z * cosa;
-            v.rx = v.x * cosa + v.rz * sina;
-            v.rz = v.x * -sina + v.rz * cosa;
-            const float tmpx = v.rx * cosa - v.ry * sina;
-            v.ry = v.rx * sina + v.ry * cosa;
-            v.rx = tmpx;
-            // RETRO_ProjectVertex at scale 1, the eye 250 away
-            constexpr float scale = 1;
-            constexpr int eye = 250;
-            v.sx = static_cast <float>(width / 2) + (scale * v.rx * eye) / (scale * v.rz + eye);
-            v.sy = static_cast <float>(height / 2) + (scale * v.ry * eye) / (scale * v.rz + eye);
+            rotate_vertex(v, turn);
+            project_vertex(v, 1, width / 2, height / 2, 250);
             for (int y = 0; y < torus; ++y) {
                 for (int x = 0; x < torus; ++x) {
                     const auto px = static_cast <int>(v.sx + static_cast <float>(x));

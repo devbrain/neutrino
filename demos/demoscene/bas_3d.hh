@@ -1,49 +1,14 @@
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <span>
 
 /**
- * Bas van Gaalen's u_3d unit (1994-1995) and the polygon and line of his u_vga unit: the 3D his
- * mode 13h programs share, read from the units the programs link. Its coordinates are Pascal
- * integers and every division truncates, as Pascal's div does; the products of the programs'
- * coordinates and the tables stay far inside Pascal's 16 bits, so they are ints here. Only
- * rrotate works in reals.
+ * The polygon and line of Bas van Gaalen's u_vga unit (1994-1995), which his mode 13h 3D programs
+ * draw with, read from the unit the programs link. Its coordinates are Pascal integers and every
+ * division truncates, as Pascal's div does.
  */
 namespace demoscene::bas_3d {
-
-inline constexpr int divd = 128;            ///< the tables' 1
-inline constexpr int dist = 200;            ///< the eye's distance from the screen's plane
-
-/// The unit's cosine over 256 steps of a turn, negated: round(-cos(i·π/128)·divd).
-[[nodiscard]] const std::array <int, 256>& ctab();
-/// The unit's sine over 256 steps of a turn, negated: round(-sin(i·π/128)·divd).
-[[nodiscard]] const std::array <int, 256>& stab();
-
-/// Turns (x, y, z) by dy about the y axis, then by dz about z, then by dx about x, in 256ths of
-/// a turn. The tables' signs cancel in pairs: angle 0 leaves the point where it is.
-void rotate(int& x, int& y, int& z, std::uint8_t dx, std::uint8_t dy, std::uint8_t dz);
-
-/// The unit's rrotate: rotate's turns in reals, by the unit's tables of the cosine and the sine
-/// over 255 steps of a turn, neither negated nor scaled, so with no division. The tables hold 256
-/// entries: step 255 is a whole turn, as step 0 is. The unit's reals are Pascal's 6-byte ones;
-/// in double, 3D_TMAP1's corners round to the same pixels as in them.
-void rrotate(double& x, double& y, double& z, std::uint8_t dx, std::uint8_t dy, std::uint8_t dz);
-
-/// Projects (ox, oy, oz) through the eye: x = ox·dist / (oz - dist), and y likewise, so a point
-/// with a larger z is nearer and the screen's axes come out mirrored; (-1, -1) where oz is dist.
-void conv3dto2d(int& x, int& y, int ox, int oy, int oz);
-
-/// Sorts @p polyz ascending, moving @p pind's entries with it: the unit's quicksort, its pivot
-/// the middle entry, so equal depths come out in the order the programs draw them. Bas's
-/// programs that sort their faces themselves carry it word for word.
-void quicksort(std::span <int> polyz, std::span <int> pind);
-
-/// Whether the triangle (x1, y1), (x2, y2), (x3, y3) turns one way on the screen, the unit's
-/// checkfront: (x3 - x1)·(y2 - y1) - (x2 - x1)·(y3 - y1) > 0, in Pascal's 16 bits. The programs
-/// draw a face where it is false.
-[[nodiscard]] bool checkfront(int x1, int y1, int x2, int y2, int x3, int y3);
 
 /**
  * u_vga's polygon: fills the quadrilateral (x1, y1) .. (x4, y4), each corner moved by (xo, yo),

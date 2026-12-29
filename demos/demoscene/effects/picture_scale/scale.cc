@@ -1,14 +1,13 @@
 #include "picture_scale.hh"
 #include "../../assets/bas_pictures.hh"
+#include "../../geometry/sine_table.hh"
 #include "../../runtime/bas_program.hh"
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 #include <span>
 
@@ -105,9 +104,7 @@ retrace_task scale_program::run() {
     clear(m_page);
     clear(video);
     std::array <int, 256> cosine{};
-    for (std::size_t j = 0; j < cosine.size(); ++j) {
-        cosine[j] = static_cast <int>(std::lround(std::cos(2 * std::numbers::pi * static_cast <double>(j) / 255) * 50));
-    }
+    fill_sine_table(cosine, {.amplitude = 50, .period = 255, .shape = wave::cosine});
     std::uint8_t vertical = 255;                // the table loop's variable, where the loop left it
     std::uint8_t horizontal = 128;
     constexpr std::size_t band = 50 * screen_width;

@@ -1,14 +1,13 @@
 #include "dypps.hh"
+#include "../../geometry/sine_table.hh"
 #include "../../runtime/bas_program.hh"
 #include "../../text/scroll_text.hh"
 
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <memory>
-#include <numbers>
 #include <string_view>
 
 namespace demoscene {
@@ -64,10 +63,7 @@ private:
 };
 
 dot_matrix_scroll::dot_matrix_scroll() {
-    for (int i = 0; i < sine_length; ++i) {
-        const double v = std::sin(i * 4 * std::numbers::pi / sine_length) * sine_amplitude;
-        m_sine[static_cast <std::size_t>(i)] = static_cast <std::uint16_t>(std::lround(v) + sine_offset);
-    }
+    fill_sine_table(m_sine, {.amplitude = sine_amplitude, .offset = sine_offset, .turns = 2});
 }
 
 retrace_task dot_matrix_scroll::run() {

@@ -1,13 +1,12 @@
 #include "dypps.hh"
+#include "../../geometry/sine_table.hh"
 #include "../../runtime/bas_program.hh"
 #include "../../text/rom_glyphs.hh"
 
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 
 namespace demoscene {
@@ -47,10 +46,7 @@ private:
 };
 
 dycp::dycp() {
-    for (std::size_t i = 0; i < m_sine.size(); ++i) {
-        const double v = std::sin(6 * static_cast <double>(i) * std::numbers::pi / 255) * 25;
-        m_sine[i] = static_cast <std::uint8_t>(std::lround(v) + 150);
-    }
+    fill_sine_table(m_sine, {.amplitude = 25, .offset = 150, .turns = 3, .period = 255});
 }
 
 void dycp::write_char(char c, int x, int y, std::uint8_t color) {

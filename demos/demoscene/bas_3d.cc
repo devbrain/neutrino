@@ -1,13 +1,11 @@
 #include "bas_3d.hh"
 
 #include <algorithm>
-#include <cmath>
+#include <array>
 #include <cstddef>
 #include <cstdint>
-#include <numbers>
-#include <utility>
-#include <array>
 #include <span>
+#include <utility>
 
 namespace demoscene::bas_3d {
 
@@ -19,106 +17,7 @@ constexpr int maxx = 319;
 constexpr int miny = 1;
 constexpr int maxy = 199;
 
-template <typename F>
-std::array <int, 256> negated_table(F f) {
-    std::array <int, 256> table{};
-    for (std::size_t i = 0; i < table.size(); ++i) {
-        const double angle = static_cast <double>(i) * std::numbers::pi / 128.0;
-        table[i] = static_cast <int>(std::lround(-f(angle) * divd));    // Pascal's round: halves away from 0
-    }
-    return table;
-}
-
-/// The unit's real table of @p f over 255 steps of a turn, 256 entries: entry 255 is a whole turn.
-template <typename F>
-std::array <double, 256> real_table(F f) {
-    std::array <double, 256> table{};
-    for (std::size_t i = 0; i < table.size(); ++i) {
-        table[i] = f(static_cast <double>(i) * 2 * std::numbers::pi / 255.0);
-    }
-    return table;
-}
-
-void sort(std::span <int> polyz, std::span <int> pind, int l, int r) {
-    const auto at = [](std::span <int> v, int i) -> int& { return v[static_cast <std::size_t>(i)]; };
-    int i = l;
-    int j = r;
-    const int x = at(polyz, (l + r) / 2);
-    do {
-        while (at(polyz, i) < x) {
-            ++i;
-        }
-        while (x < at(polyz, j)) {
-            --j;
-        }
-        if (i <= j) {
-            std::swap(at(polyz, i), at(polyz, j));
-            std::swap(at(pind, i), at(pind, j));
-            ++i;
-            --j;
-        }
-    } while (i <= j);
-    if (l < j) {
-        sort(polyz, pind, l, j);
-    }
-    if (i < r) {
-        sort(polyz, pind, i, r);
-    }
-}
-
 } // namespace
-
-const std::array <int, 256>& ctab() {
-    static const std::array <int, 256> table = negated_table([](double a) { return std::cos(a); });
-    return table;
-}
-
-const std::array <int, 256>& stab() {
-    static const std::array <int, 256> table = negated_table([](double a) { return std::sin(a); });
-    return table;
-}
-
-void rotate(int& x, int& y, int& z, std::uint8_t dx, std::uint8_t dy, std::uint8_t dz) {
-    const auto& c = ctab();
-    const auto& s = stab();
-    const int i = (c[dy] * x - s[dy] * z) / divd;
-    const int j = (c[dz] * y - s[dz] * i) / divd;
-    const int k = (c[dy] * z + s[dy] * x) / divd;
-    x = (c[dz] * i + s[dz] * y) / divd;
-    y = (c[dx] * j + s[dx] * k) / divd;
-    z = (c[dx] * k - s[dx] * j) / divd;
-}
-
-void rrotate(double& x, double& y, double& z, std::uint8_t dx, std::uint8_t dy, std::uint8_t dz) {
-    static const std::array <double, 256> c = real_table([](double a) { return std::cos(a); });
-    static const std::array <double, 256> s = real_table([](double a) { return std::sin(a); });
-    const double i = c[dy] * x - s[dy] * z;
-    const double j = c[dz] * y - s[dz] * i;
-    const double k = c[dy] * z + s[dy] * x;
-    x = c[dz] * i + s[dz] * y;
-    y = c[dx] * j + s[dx] * k;
-    z = c[dx] * k - s[dx] * j;
-}
-
-void conv3dto2d(int& x, int& y, int ox, int oy, int oz) {
-    if (oz == dist) {
-        x = -1;
-        y = -1;
-        return;
-    }
-    x = ox * dist / (oz - dist);
-    y = oy * dist / (oz - dist);
-}
-
-void quicksort(std::span <int> polyz, std::span <int> pind) {
-    if (!polyz.empty()) {
-        sort(polyz, pind, 0, static_cast <int>(polyz.size()) - 1);
-    }
-}
-
-bool checkfront(int x1, int y1, int x2, int y2, int x3, int y3) {
-    return static_cast <std::int16_t>((x3 - x1) * (y2 - y1) - (x2 - x1) * (y3 - y1)) > 0;
-}
 
 void polygon(std::span <std::uint8_t> dst, int x1, int y1, int x2, int y2, int x3, int y3, int x4, int y4,
              int xo, int yo, std::uint8_t c) {

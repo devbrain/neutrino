@@ -12,6 +12,26 @@
 
 namespace demoscene {
 
+/// The angles a RETRO program turns by, in radians, floats as the library keeps them.
+struct retro_angles {
+    float x = 0;
+    float y = 0;
+    float z = 0;
+
+    /// Turns each angle on by @p deltatime · @p rate, added in double as the programs add.
+    void advance(double deltatime, double rate = 2) noexcept;
+};
+
+/// The cosines and sines RETRO_RotateVertex turns by, floats.
+struct retro_turn {
+    float cos_x = 1, sin_x = 0;
+    float cos_y = 1, sin_y = 0;
+    float cos_z = 1, sin_z = 0;
+
+    /// The float cosines and sines of @p a, as the library, which is C++, takes them.
+    [[nodiscard]] static retro_turn of(const retro_angles& a) noexcept;
+};
+
 /**
  * @brief The 3D model of Johan Gardhage's RETRO library (retro-demoeffects: Model3D in
  *        retromodel.h, its turning and projection in retromath.h, its drawing in
@@ -79,10 +99,10 @@ public:
      */
     [[nodiscard]] static retro_model load(std::string_view obj, int scale = 256);
 
-    /// RETRO_RotateModel: turns the vertices, the normals and the faces' normals by -@p az about
-    /// z, then -@p ay about y, then -@p ax about x, in radians, by the transpose of the matrix
-    /// that turns by @p ax about x, then @p ay about y, then @p az about z.
-    void rotate(float ax, float ay, float az);
+    /// RETRO_RotateModel: turns the vertices, the normals and the faces' normals by -@p a.z about
+    /// z, then -@p a.y about y, then -@p a.x about x, by the transpose of the matrix that turns
+    /// by a.x about x, then a.y about y, then a.z about z.
+    void rotate(const retro_angles& a);
     /// RETRO_ProjectModel: puts each turned vertex on the screen, @p scale times its size,
     /// around (@p x, @p y), seen from @p eye away.
     void project(float scale = 50, int x = 160, int y = 120, int eye = 250);
@@ -184,7 +204,6 @@ private:
     [[nodiscard]] const vertex& corner(const face& f, std::size_t k) const noexcept;
     /// RETRO_SortVisibleFaces: the faces facing the screen, or @p all of them, far to near.
     void sort_faces(bool all);
-    void quicksort(int lo, int hi);
     /// RETRO_DotProduct of @p n and the light: the cosine between them.
     [[nodiscard]] float lit(const normal_vector& n) const noexcept;
     /// The points of face @p f as the texture and environment modes set them: on the screen, the
@@ -199,5 +218,12 @@ private:
     std::vector <int> m_visible;            ///< the faces in drawing order
     std::array <std::array <float, 3>, 3> m_matrix{};
 };
+
+/// RETRO_RotateVertex: turns @p v by @p t about x, then y, then z, into its rx, ry and rz.
+void rotate_vertex(retro_model::vertex& v, const retro_turn& t) noexcept;
+
+/// RETRO_ProjectVertex: puts @p v's turned position on the screen, @p scale times its size,
+/// around (@p x, @p y), seen from @p eye away.
+void project_vertex(retro_model::vertex& v, float scale, int x, int y, int eye) noexcept;
 
 } // namespace demoscene

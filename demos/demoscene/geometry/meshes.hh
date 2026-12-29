@@ -1,0 +1,73 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <span>
+
+/**
+ * The meshes several of the ported programs share, Bas van Gaalen's and Jeroen Bouwens's on Bas's
+ * units, their corners counted from 0 where the programs count from 1, and the shape of a mesh:
+ * its points, and its faces by their points.
+ */
+namespace demoscene {
+
+/// A mesh's point: integer x, y and z.
+using mesh_point = std::array <int, 3>;
+
+/// A face: its corners' indices into the mesh's points.
+template <std::size_t Corners>
+using mesh_face = std::array <std::size_t, Corners>;
+
+/// A mesh: its points, and its faces by their points.
+template <std::size_t Corners>
+struct mesh {
+    std::span <const mesh_point> points;
+    std::span <const mesh_face <Corners>> faces;
+};
+
+using quad_mesh = mesh <4>;
+using triangle_mesh = mesh <3>;
+
+/// The cube of 3DCUBE, 3DCUBESH and 3D_13H: 60 units a side, about the origin.
+inline constexpr std::array <mesh_point, 8> bas_cube_points{{
+    {-30, -30, -30}, {-30, -30, 30}, {30, -30, 30}, {30, -30, -30}, {-30, 30, -30}, {-30, 30, 30},
+    {30, 30, 30}, {30, 30, -30}}};
+/// Its six faces, which 3D_FCUBE's smaller cube and 3D_13H's bar and triangle share.
+inline constexpr std::array <mesh_face <4>, 6> bas_cube_faces{{
+    {0, 4, 5, 1}, {0, 3, 7, 4}, {0, 1, 2, 3}, {4, 5, 6, 7}, {7, 6, 2, 3}, {1, 2, 6, 5}}};
+inline constexpr quad_mesh bas_cube{bas_cube_points, bas_cube_faces};
+
+/// The hexagonal ring of 3DHEXASH, 3DHOLESH and 3D_13H's deca: twelve points.
+inline constexpr std::array <mesh_point, 12> bas_hexagon_points{{
+    {-20, -20, 30}, {20, -20, 30}, {40, -40, 0}, {20, -20, -30}, {-20, -20, -30}, {-40, -40, 0},
+    {-20, 20, 30}, {20, 20, 30}, {40, 40, 0}, {20, 20, -30}, {-20, 20, -30}, {-40, 40, 0}}};
+/// Its eight faces, those of 3DHOLESH and 3D_13H; 3DHEXASH closes it with ten of its own.
+inline constexpr std::array <mesh_face <4>, 8> bas_hexagon_faces{{
+    {1, 2, 8, 7}, {9, 8, 2, 3}, {10, 4, 5, 11}, {6, 11, 5, 0}, {0, 1, 2, 5}, {5, 2, 3, 4},
+    {6, 7, 8, 11}, {11, 8, 9, 10}}};
+inline constexpr quad_mesh bas_hexagon{bas_hexagon_points, bas_hexagon_faces};
+
+/// The letters L, 4 and A of 3DL4A and 3D_13H, flat on z = 0.
+inline constexpr std::array <mesh_point, 28> bas_l4a_points{{
+    {-50, -25, 0}, {-20, -25, 0}, {-20, -15, 0}, {-40, -15, 0}, {-40, 25, 0}, {-50, 25, 0},
+    {-10, -25, 0}, {0, -25, 0}, {0, 25, 0}, {-10, 25, 0}, {-8, 5, 0}, {-20, 5, 0}, {-20, 25, 0},
+    {-30, 25, 0}, {-30, -5, 0}, {-8, -5, 0}, {10, -25, 0}, {20, -25, 0}, {18, -5, 0}, {32, -5, 0},
+    {30, -25, 0}, {40, -25, 0}, {40, 25, 0}, {10, 25, 0}, {18, 5, 0}, {32, 5, 0}, {30, 15, 0},
+    {20, 15, 0}}};
+/// Their nine faces.
+inline constexpr std::array <mesh_face <4>, 9> bas_l4a_faces{{
+    {0, 1, 2, 3}, {0, 3, 4, 5}, {6, 7, 8, 9}, {14, 15, 10, 11}, {14, 11, 12, 13}, {16, 17, 27, 23},
+    {27, 26, 22, 23}, {20, 21, 22, 26}, {18, 19, 25, 24}}};
+inline constexpr quad_mesh bas_l4a{bas_l4a_points, bas_l4a_faces};
+
+/// The cube of Jeroen Bouwens's 3D_TMAP1 and 3D_TMAP3: 20 units a side, about the origin.
+inline constexpr std::array <mesh_point, 8> bas_tmap_cube_points{{
+    {10, 10, 10}, {-10, 10, 10}, {-10, -10, 10}, {10, -10, 10}, {10, 10, -10}, {-10, 10, -10},
+    {-10, -10, -10}, {10, -10, -10}}};
+/// Two triangles a face.
+inline constexpr std::array <mesh_face <3>, 12> bas_tmap_cube_faces{{
+    {0, 1, 5}, {0, 5, 4}, {1, 2, 6}, {1, 6, 5}, {2, 3, 7}, {2, 7, 6}, {3, 0, 4}, {3, 4, 7},
+    {2, 1, 0}, {2, 0, 3}, {4, 5, 6}, {4, 6, 7}}};
+inline constexpr triangle_mesh bas_tmap_cube{bas_tmap_cube_points, bas_tmap_cube_faces};
+
+} // namespace demoscene

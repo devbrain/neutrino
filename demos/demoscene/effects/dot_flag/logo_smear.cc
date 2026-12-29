@@ -1,13 +1,12 @@
 #include "flags.hh"
 #include "../../assets/bas_logo.hh"
+#include "../../geometry/sine_table.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 
 namespace demoscene {
@@ -59,11 +58,7 @@ private:
 
 logo_smear::logo_smear()
     : screen_effect(vga_640x480, frame_start::keep) {
-    for (int i = len; i >= 0; --i) {
-        // Pascal's round: halves away from 0
-        const double s = std::sin(i * (2 * std::numbers::pi) / len);
-        m_tab[static_cast <std::size_t>(i)] = static_cast <int>(std::lround(s * amp)) + ofs;
-    }
+    fill_sine_table(m_tab, {.amplitude = amp, .offset = ofs, .period = len});
     screen().set_palette(0, bas_logo::palette());
     start();
 }

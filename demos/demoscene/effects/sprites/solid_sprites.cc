@@ -1,4 +1,5 @@
 #include "sprites.hh"
+#include "../../geometry/sine_table.hh"
 #include "../../runtime/bas_program.hh"
 
 #include <array>
@@ -7,7 +8,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
-#include <numbers>
 #include <string_view>
 #include <vector>
 
@@ -66,11 +66,8 @@ retrace_task solid_sprites::run() {
     }
     std::array <int, 256> s1{};
     std::array <int, 256> s2{};
-    for (std::size_t i = 0; i < s1.size(); ++i) {
-        const double a = static_cast <double>(i) * 2 * std::numbers::pi / 255;
-        s1[i] = static_cast <int>(std::lround(std::sin(a) * 100)) + 100;
-        s2[i] = static_cast <int>(std::lround(std::cos(a) * 50)) + 50;
-    }
+    fill_sine_table(s1, {.amplitude = 100, .offset = 100, .period = 255});
+    fill_sine_table(s2, {.amplitude = 50, .offset = 50, .period = 255, .shape = wave::cosine});
     std::vector <std::uint8_t> page(screen_pixel_count);
     std::vector <std::uint8_t> background(screen_pixel_count);
     for (int i = 0; i <= 319; ++i) {

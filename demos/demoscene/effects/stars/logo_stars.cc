@@ -1,5 +1,5 @@
 #include "stars.hh"
-#include "../../bas_3d.hh"
+#include "../../geometry/u3d.hh"
 #include "../../assets/bas_pictures.hh"
 #include "../../runtime/bas_program.hh"
 
@@ -94,9 +94,9 @@ retrace_task logo_stars::run() {
                 p.z = -100;
                 place(p);
             }
-            bas_3d::conv3dto2d(drawn_x[i], drawn_y[i], p.x, p.y, p.z);
-            drawn_x[i] += 160;
-            drawn_y[i] += 100;
+            const neutrino::point s = u3d_project({p.x, p.y, p.z}, u3d_eye_distance, {160, 100});
+            drawn_x[i] = s.x;
+            drawn_y[i] = s.y;
             if (std::uint8_t* c = dark_at(drawn_x[i], drawn_y[i])) {
                 *c = static_cast <std::uint8_t>((p.z + 100) / 9);
             }

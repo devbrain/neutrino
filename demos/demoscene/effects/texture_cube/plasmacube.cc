@@ -1,14 +1,13 @@
 #include "texture_cubes.hh"
 #include "../../assets/retro_assets.hh"
 #include "../../geometry/retro_model.hh"
+#include "../../geometry/sine_table.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 
 namespace demoscene {
@@ -50,9 +49,7 @@ private:
     std::array <std::uint8_t, texture_width * texture_height> m_image{};
     retro_model m_model = retro_model::load(retro_assets::cube_obj);
     float m_framecounter = 0;
-    float m_ax = 0;
-    float m_ay = 0;
-    float m_az = 0;
+    retro_angles m_angles;
 };
 
 plasmacube::plasmacube()
@@ -90,9 +87,7 @@ plasmacube::plasmacube()
         set(i);
         --b;
     }
-    for (std::size_t i = 0; i < m_sin.size(); ++i) {
-        m_sin[i] = static_cast <float>(std::sin(static_cast <double>(i) * std::numbers::pi / 180));
-    }
+    fill_sine_table(m_sin, {.period = 360});
 }
 
 void plasmacube::frame() {
@@ -107,10 +102,8 @@ void plasmacube::frame() {
             m_image[y * texture_width + x] = static_cast <std::uint8_t>(static_cast <int>(yc * xc));
         }
     }
-    m_ax = static_cast <float>(static_cast <double>(m_ax) + deltatime * 2);
-    m_ay = static_cast <float>(static_cast <double>(m_ay) + deltatime * 2);
-    m_az = static_cast <float>(static_cast <double>(m_az) + deltatime * 2);
-    m_model.rotate(m_ax, m_ay, m_az);
+    m_angles.advance(deltatime);
+    m_model.rotate(m_angles);
     m_model.project();
     m_model.render_texture(screen().pixels(), m_image);
 }

@@ -88,9 +88,7 @@ private:
     bool m_bumpmapping = false;
     bool m_rotate = true;
     bool m_usage = true;
-    float m_ax = 145;
-    float m_ay = 90;
-    float m_az = 90;
+    retro_angles m_angles{145, 90, 90};
     float m_distance = 0.5f;
 
     std::array <bool, pressed_keys> m_pressed{};     ///< pressed since the last frame
@@ -197,13 +195,11 @@ void mask_effect::frame() {
     // The angles and the distance are floats that the frame's double time is added to
     const auto turned = [](float angle, double by) { return static_cast <float>(angle + by); };
     if (m_rotate) {
-        m_ax = turned(m_ax, deltatime);
-        m_ay = turned(m_ay, deltatime);
-        m_az = turned(m_az, deltatime);
+        m_angles.advance(deltatime, 1);
     }
-    const std::array <std::pair <float*, double>, held_keys> moves{{{&m_ax, deltatime}, {&m_ax, -deltatime},
-                                                                    {&m_ay, deltatime}, {&m_ay, -deltatime},
-                                                                    {&m_az, deltatime}, {&m_az, -deltatime},
+    const std::array <std::pair <float*, double>, held_keys> moves{{{&m_angles.x, deltatime}, {&m_angles.x, -deltatime},
+                                                                    {&m_angles.y, deltatime}, {&m_angles.y, -deltatime},
+                                                                    {&m_angles.z, deltatime}, {&m_angles.z, -deltatime},
                                                                     {&m_distance, deltatime},
                                                                     {&m_distance, -deltatime}}};
     for (std::size_t n = 0; n < moves.size(); ++n) {
@@ -215,7 +211,7 @@ void mask_effect::frame() {
         }
     }
 
-    m_model.rotate(m_ax, m_ay, m_az);
+    m_model.rotate(m_angles);
     m_model.project(m_distance);
     const std::span <std::uint8_t> pixels = screen().pixels();
     const std::span <const std::uint8_t> texmap = m_texmap.data;

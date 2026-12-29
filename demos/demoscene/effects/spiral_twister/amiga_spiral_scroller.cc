@@ -1,14 +1,13 @@
 #include "spirals.hh"
+#include "../../geometry/sine_table.hh"
 #include "../../screen/screen_effect.hh"
 #include "../../text/scroll_text.hh"
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 
 namespace demoscene {
@@ -57,10 +56,11 @@ private:
 
 amiga_spiral_scroller::amiga_spiral_scroller()
     : screen_effect(mode_13h, frame_start::keep) {
-    for (std::size_t i = 0; i < 256; ++i) {
-        const double angle = static_cast <double>(i) * 4.0 * std::numbers::pi / 255.0;
-        m_stab[i] = static_cast <std::uint8_t>(std::lround(std::sin(angle) * 20.0) + 50);
-        m_ctab[i] = std::cos(angle) > 0.0 ? 11 : 3;         // light cyan, cyan
+    fill_sine_table(m_stab, {.amplitude = 20, .offset = 50, .turns = 2, .period = 255});
+    std::array <double, 256> cosine{};
+    fill_sine_table(cosine, {.turns = 2, .period = 255, .shape = wave::cosine});
+    for (std::size_t i = 0; i < m_ctab.size(); ++i) {
+        m_ctab[i] = cosine[i] > 0.0 ? 11 : 3;               // light cyan, cyan
     }
 }
 

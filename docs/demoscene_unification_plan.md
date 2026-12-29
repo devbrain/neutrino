@@ -809,11 +809,12 @@ do not change.
      its row on a `glyph_cursor`. `centred(width, size)` is the three centrings.
    - `scroll_text` (it wraps, or with `last_character::hidden` starts again one short) is the
      15 text cursors and `next_char`; `chartest_scroller` now holds CHARTEST's whole text,
-     hidden last character and all, where it had cut that character off; where Bas's 1-based index enters the arithmetic
-     (`hue_scroll`, `dot_matrix_scroll`) it is `position() + 1`. `glyph_cursor(columns,
-     repeat)` is the column cursors of 6 text-mode scrollers and the row cursors of the two
-     spirals; each takes the next character when `advance()` passes the glyph's end, where the
-     programs took it at the next frame's start, and nothing reads it in between.
+     hidden last character and all, where it had cut that character off; where Bas's 1-based
+     index enters the arithmetic (`hue_scroll`, `dot_matrix_scroll`) it is `position() + 1`.
+     `glyph_cursor(columns, repeat)` is the column cursors of 6 text-mode scrollers and the row
+     cursors of the two spirals; each takes the next character when `advance()` passes the
+     glyph's end, where the programs took it at the next frame's start, and nothing reads it
+     in between.
      `amiga_spiral_scroller` keeps Pascal's length byte as its first character, and
      `band_scroller` its own bit count, whose first column is bit 8, past the byte.
    - `feed_column` (mode 13h) and `feed_cells` (text mode) put the glyph's column at the
@@ -829,7 +830,53 @@ do not change.
      every port's hashes unchanged. The review compared each port with the code before and
      found no frame changed; fixed from it: a shadowed local, stale includes, comments that
      said the text screen needs the application for its fonts (it needs it for its canvas),
-     and the two feeds now check the whole glyph's place before they write.
+     and the two feeds now check the whole glyph's place before they write. Mutations of the
+     library (18) were all caught.
+
+   4c, done 2026-12-29: `geometry/`.
+   - `u3d.hh`: `u3d_rotate(p, angles, tables)` is u_3d's `rotate` and the five copies of it
+     that 3DCUBE, 3DCUBESH, 3DHOLESH, 3DHEXASH and 3DL4A carry; `u3d_rotate_real` is
+     `rrotate`; `u3d_project(p, distance, centre)` is `conv3dto2d`, and the copies' own
+     `(-x·d) / (z - d)` is the centre less it, since integer division truncates;
+     `u3d_faces_front` is `!checkfront`. Their tables: `u3d_unit_tables()` (u_3d's, both
+     negated), `threedee_tables()` (THREEDEE's: the sine, the cosine negated; 3DCUBE, 3DL4A
+     and 3DHEXASH) and `wrapped_cos_tables()` (3DCUBESH, 3DHOLESH).
+   - The plan's `threedee_cos(i)` was named for the wrong unit: THREEDEE's cosine is its
+     `ctab`, `round(-cos·128)`, and the read `stab[(i + 192) mod 255]` is 3DCUBESH's,
+     3DHOLESH's, BOPS's, CUBE's and the ROT programs'. It is `wrapped_cos(sine, i)`, over any
+     256-entry sine table, so the ROTs can use it in step 5.
+   - `depth_sort.hh`: `hoare_sort(first, last, less)` is u_3d's quicksort and RETRO's, its
+     ties where theirs fall; `sort_faces(faces, z)` with `face_depth{depth, face}` is the 8
+     mean-depth sorts. `bas_3d` keeps only u_vga's `polygon` and `vga_line`, for 4d.
+   - `meshes.hh`: `bas_cube` (3DCUBE, 3DCUBESH, 3D_13H; its faces also 3D_FCUBE's and 3D_13H's
+     bar and triangle), `bas_hexagon` (3DHEXASH's points, 3DHOLESH, 3D_13H's deca), `bas_l4a`
+     and `bas_tmap_cube` (3D_TMAP1, 3D_TMAP3, as a `triangle_mesh`). 3D_LINE's cube and deca,
+     3D_FCUBE's smaller cube and 3DHEXASH's ten faces are their programs' own and stay there.
+   - `sine_table.hh`: `fill_sine_table(table, sine_table_params)` over any random-access range
+     of integers or reals, with `period` apart from the table's size (most of Bas's tables
+     span 255 entries of 256), `turns`, `shape` (`wave::sine` or `cosine`) and `rounding`
+     (`nearest`, or `toward_zero` for `palette_fade_plasma`). 25 tables in 18 ports and u_3d's
+     own were checked bit for bit against their loops under GCC and clang before they went.
+     Kept: `bob_snake` (its bias inside the truncation), the float-π tables
+     (`strscr_stretcher`, `multi_sprites`, `cycled_plasma`), `lit_metaballs`, `dot_chain`,
+     `spiral_scroller`, `mode_q_plasma`'s software sine, and `twist_scroller`'s functions.
+   - RETRO: `retro_angles::advance(deltatime, rate)` is the ten cubes', `tumbling_stars`' and
+     `mask_effect`'s angle bookkeeping, and `retro_model::rotate` takes it; `retro_turn`,
+     `rotate_vertex` and `project_vertex` are RETRO_RotateVertex and RETRO_ProjectVertex,
+     written out in `tumbling_stars` and `glowing_torus`, whose stars are now model vertices.
+     Moving `retro_model` onto euler's types is 4f's.
+   - Tests: `tests/lib/test_u3d.cc`, `test_depth_sort.cc` and `test_sine_table.cc`, three new
+     cases in `test_retro_model`; `test_bas_3d` keeps u_vga's two. 237 cases, every port's
+     hashes unchanged. The review compared every inline copy with the new functions over every
+     mesh point for 524k angle triples, and both old quicksorts with `hoare_sort` over 738k
+     arrays full of ties, and found no frame changed; fixed from it: two attributions
+     (3D_TMAP1's cube is Jeroen Bouwens's, and 3D_TMAP3's too), the model's doc that the new
+     structs had parted from its class, three stale includes and a missing `<algorithm>`, and
+     a test name that promised halves the u_3d tables never hold. Of 26 mutations three
+     survived, and three sharper tests catch them: the angles add in double (a start where
+     float ends a step away), the turn takes the float sines (an angle where glibc's float and
+     double differ), and the sort draws the far faces first, which no convex, culled cube
+     shows.
 5. **The ports' own code.**
    - Replace magic sizes and centres with the screen's size.
    - Turn hand-written clip-and-plot into `draw_point`.

@@ -1,4 +1,5 @@
 #include "plasmas.hh"
+#include "../../geometry/sine_table.hh"
 #include "../../oldskewlish_gfx.hh"
 #include "../../screen/screen_effect.hh"
 #include "../../runtime/x86_conversion.hh"
@@ -104,10 +105,8 @@ palette_fade_plasma::palette_fade_plasma()
     m_p1 = make(std::array <gradient, 4>{{{0, 0xff007b, 80, 0xffc2f6}, {81, 0xffc2f6, 127, 0xfffa5a},
                                           {128, 0xfffa5a, 180, 0xffca00}, {181, 0xffca00, 255, 0xff007b}}});
     screen().set_palette(0, m_p1);
-    for (int i = 0; i < sine_period + 1; ++i) {
-        m_sine[static_cast <std::size_t>(i)] =
-            static_cast <int>(sine_value_range * std::sin(i * (2 * std::numbers::pi) / sine_period));
-    }
+    fill_sine_table(m_sine, {.amplitude = sine_value_range, .period = sine_period,
+                                        .rounding = table_rounding::toward_zero});
 }
 
 std::string_view palette_fade_plasma::math_formula() const noexcept {

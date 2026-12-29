@@ -1,5 +1,5 @@
 #include "wormholes.hh"
-#include "../../bas_3d.hh"
+#include "../../geometry/u3d.hh"
 #include "../../runtime/bas_program.hh"
 
 #include <array>
@@ -45,11 +45,11 @@ private:
 
 void dot_wormhole::draw_polar(std::uint16_t x0, std::uint16_t y0, std::uint16_t radius, std::uint16_t angle,
                               std::uint8_t color) {
-    const auto x = static_cast <std::uint16_t>(bas_3d::ctab()[angle] * radius / bas_3d::divd + x0 + 160);
+    const auto x = static_cast <std::uint16_t>(u3d_unit_tables().cosine[angle] * radius / u3d_one + x0 + 160);
     if (x > 319) {
         return;
     }
-    const auto y = static_cast <std::uint16_t>(bas_3d::stab()[angle] * radius / bas_3d::divd + y0 + 100);
+    const auto y = static_cast <std::uint16_t>(u3d_unit_tables().sine[angle] * radius / u3d_one + y0 + 100);
     if (y > 199) {
         return;
     }
@@ -71,8 +71,8 @@ retrace_task dot_wormhole::run() {
         while (radius < 220) {
             for (std::uint16_t angle = 0; angle < 255; angle = static_cast <std::uint16_t>(angle + angle_step)) {
                 const auto back = static_cast <std::uint16_t>(200 - radius);
-                const int cx = bas_3d::ctab()[static_cast <std::uint16_t>(x + back) % 255] / 3;
-                const int sy = bas_3d::stab()[static_cast <std::uint16_t>(y + back) % 255] / 3;
+                const int cx = u3d_unit_tables().cosine[static_cast <std::uint16_t>(x + back) % 255] / 3;
+                const int sy = u3d_unit_tables().sine[static_cast <std::uint16_t>(y + back) % 255] / 3;
                 draw_polar(static_cast <std::uint16_t>(cx), static_cast <std::uint16_t>(sy), radius, angle, color);
             }
             radius = static_cast <std::uint16_t>(radius + ring_step);

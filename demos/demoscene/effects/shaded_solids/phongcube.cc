@@ -43,9 +43,7 @@ private:
     void set_random_phong_palette();
 
     retro_model m_model = retro_model::load(retro_assets::cube_obj);
-    float m_ax = 0;
-    float m_ay = 0;
-    float m_az = 0;
+    retro_angles m_angles;
 };
 
 phongcube::phongcube()
@@ -89,10 +87,8 @@ void phongcube::set_random_phong_palette() {
 
 void phongcube::frame() {
     const double deltatime = retro_deltatime(time());
-    m_ax = static_cast <float>(static_cast <double>(m_ax) + deltatime * 2);
-    m_ay = static_cast <float>(static_cast <double>(m_ay) + deltatime * 2);
-    m_az = static_cast <float>(static_cast <double>(m_az) + deltatime * 2);
-    m_model.rotate(m_ax, m_ay, m_az);
+    m_angles.advance(deltatime);
+    m_model.rotate(m_angles);
     m_model.project();
     m_model.render_phong(screen().pixels());
 }

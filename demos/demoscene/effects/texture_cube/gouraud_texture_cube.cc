@@ -1,6 +1,8 @@
 #include "texture_cubes.hh"
-#include "../../bas_3d.hh"
+#include "../../geometry/meshes.hh"
+#include "../../geometry/u3d.hh"
 #include "../../assets/bas_pictures.hh"
+#include "../../geometry/sine_table.hh"
 #include "../../screen/screen_effect.hh"
 #include "../../raster/retro_poly.hh"
 
@@ -9,7 +11,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 
 namespace demoscene {
@@ -51,13 +52,6 @@ private:
     static constexpr int depth = 300;
     static constexpr int texture_width = 270;
     static constexpr int texture_height = 180;
-    static constexpr std::array <std::array <int, 3>, 8> points{{
-        {10, 10, 10}, {-10, 10, 10}, {-10, -10, 10}, {10, -10, 10},
-        {10, 10, -10}, {-10, 10, -10}, {-10, -10, -10}, {10, -10, -10}}};
-    // Two triangles a face, their corners counted from 0
-    static constexpr std::array <std::array <std::size_t, 3>, 12> planes{{
-        {0, 1, 5}, {0, 5, 4}, {1, 2, 6}, {1, 6, 5}, {2, 3, 7}, {2, 7, 6},
-        {3, 0, 4}, {3, 4, 7}, {2, 1, 0}, {2, 0, 3}, {4, 5, 6}, {4, 6, 7}}};
 
     std::array <std::uint8_t, texture_width * texture_height> m_picture{};
     std::array <std::array <int, 3>, 12> m_ut{};
@@ -79,11 +73,7 @@ gouraud_texture_cube::gouraud_texture_cube()
     }
     screen().set_palette(0, dac_palette(pcx.palette));
     set_uv(0, 88);
-    for (std::size_t i = 0; i < m_magntab.size(); ++i) {
-        // Pascal's round: halves away from 0
-        const double s = std::sin(static_cast <double>(i) * 4 * std::numbers::pi / 255);
-        m_magntab[i] = static_cast <std::uint8_t>(std::lround(s * 20) + 22);
-    }
+    fill_sine_table(m_magntab, {.amplitude = 20, .offset = 22, .turns = 2, .period = 255});
 }
 
 void gouraud_texture_cube::set_uv(int low, int high) {
@@ -104,20 +94,21 @@ void gouraud_texture_cube::frame() {
     std::array <int, 8> bx{};
     std::array <int, 8> by{};
     std::array <int, 8> bz{};
-    for (std::size_t i = 0; i < points.size(); ++i) {
-        double xt = points[i][0];
-        double yt = points[i][1];
-        double zt = points[i][2];
-        bas_3d::rrotate(xt, yt, zt, m_phix, m_phiy, m_phiz);
+    for (std::size_t i = 0; i < bas_tmap_cube_points.size(); ++i) {
+        const auto& [px, py, pz] = bas_tmap_cube_points[i];
+        const euler::vec3d r = u3d_rotate_real({double(px), double(py), double(pz)}, {m_phix, m_phiy, m_phiz});
+        const double xt = r.x();
+        const double yt = r.y();
+        double zt = r.z();
         // Pascal's round: halves away from 0
         bz[i] = 15 + static_cast <int>(std::lround(zt / 1.2));
         zt = zt + 60;
         bx[i] = 160 + static_cast <int>(std::lround((xt * depth) / zt));
         by[i] = 100 + static_cast <int>(std::lround((yt * depth * 0.8333) / zt));
     }
-    for (std::size_t i = 0; i < planes.size(); ++i) {
-        const auto& [p0, p1, p2] = planes[i];
-        if (!bas_3d::checkfront(bx[p0], by[p0], bx[p1], by[p1], bx[p2], by[p2])) {
+    for (std::size_t i = 0; i < bas_tmap_cube_faces.size(); ++i) {
+        const auto& [p0, p1, p2] = bas_tmap_cube_faces[i];
+        if (u3d_faces_front({bx[p0], by[p0]}, {bx[p1], by[p1]}, {bx[p2], by[p2]})) {
             const auto corner = [&](std::size_t p, std::size_t n) {
                 return retro_poly::polygon_point{.x = static_cast <float>(bx[p]), .y = static_cast <float>(by[p]),
                                                  .c = static_cast <float>(bz[p]),

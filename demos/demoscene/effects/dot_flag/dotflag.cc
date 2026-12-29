@@ -1,12 +1,11 @@
 #include "flags.hh"
+#include "../../geometry/sine_table.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 #include <span>
 
@@ -66,9 +65,7 @@ constexpr std::array <std::array <std::uint8_t, 16>, 10> swedish_flag{{
 
 dotflag::dotflag()
     : screen_effect(retro_320x240, frame_start::clear) {
-    for (std::size_t i = 0; i < m_sin.size(); ++i) {
-        m_sin[i] = static_cast <float>(std::sin(static_cast <double>(i) * 4 * std::numbers::pi / sine_values) * 10);
-    }
+    fill_sine_table(m_sin, {.amplitude = 10, .turns = 2});
     screen().set_palette_color(0, neutrino::color(0, 0, 0));
     screen().set_palette_color(1, neutrino::color(0, 0, 255));
     screen().set_palette_color(2, neutrino::color(255, 255, 0));
