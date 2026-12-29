@@ -113,6 +113,18 @@ namespace neutrino {
     };
 
     /**
+     * @brief The ROM table of BIOS font @p which, as the BIOS hands it to a program (int 10h,
+     *        function 1130h).
+     *
+     * 256 glyphs in CP437 order of 8, 14 or 16 rows, a byte a row with the leftmost pixel in
+     * bit 7: row y of glyph c is byte `c * rows + y`. The glyphs are the ones font::create()
+     * draws. For code that reads glyphs as DOS programs did; it needs no application.
+     *
+     * @throws std::runtime_error for a value that names no BIOS font.
+     */
+    [[nodiscard]] NEUTRINO_EXPORT std::span <const std::uint8_t> bios_font_rows(bios_font which);
+
+    /**
      * @brief A registered font: its glyph pictures, uploaded as a texture atlas, and its font and
      *        glyph properties. Move-only, as a @ref texture is: the font is unregistered when it
      *        goes, and one that goes after the application is torn down has nothing left to

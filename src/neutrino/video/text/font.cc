@@ -125,6 +125,18 @@ namespace neutrino {
         return font(register_bitmap_font(loaded, options.format, options.filter.value_or(texture_filter::nearest)));
     }
 
+    std::span <const std::uint8_t> bios_font_rows(bios_font which) {
+        switch (which) {
+            case bios_font::cga_8x8:
+                return onyx_font::bios_font_8x8_rows();
+            case bios_font::ega_8x14:
+                return onyx_font::bios_font_8x14_rows();
+            case bios_font::vga_8x16:
+                return onyx_font::bios_font_8x16_rows();
+        }
+        THROW_RUNTIME("Unknown BIOS font", static_cast <int>(which));
+    }
+
     font font::create(bios_font which, atlas_texture_format format, texture_filter filter) {
         switch (which) {
             case bios_font::cga_8x8:

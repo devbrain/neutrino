@@ -26,6 +26,7 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string_view>
 #include <type_traits>
@@ -264,6 +265,25 @@ TEST_SUITE("neutrino::font onyx bitmap fonts") {
         for (std::size_t i = 0; i < 256; i++) {
             CHECK(c.glyphs.get_glyph_properties(i).advance == 8);
         }
+    }
+
+    TEST_CASE("bios_font_rows: each BIOS font's ROM table, the one its font is made from") {
+        const struct {
+            bios_font which;
+            std::span <const std::uint8_t> rows;
+            std::size_t size;
+        } fonts[] = {{bios_font::cga_8x8, onyx_font::bios_font_8x8_rows(), 2048},
+                     {bios_font::ega_8x14, onyx_font::bios_font_8x14_rows(), 3584},
+                     {bios_font::vga_8x16, onyx_font::bios_font_8x16_rows(), 4096}};
+        for (const auto& f : fonts) {
+            CAPTURE(static_cast <int>(f.which));
+            const std::span <const std::uint8_t> rows = bios_font_rows(f.which);
+            CHECK(rows.data() == f.rows.data());
+            CHECK(rows.size() == f.size);
+        }
+        // Row 5 of the VGA 'A': its two legs
+        CHECK(bios_font_rows(bios_font::vga_8x16)[0x41 * 16 + 5] == 0xC6);
+        CHECK_THROWS_AS((void)bios_font_rows(static_cast <bios_font>(3)), std::runtime_error);
     }
 }
 
