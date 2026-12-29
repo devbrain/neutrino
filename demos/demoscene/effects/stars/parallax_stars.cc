@@ -1,5 +1,6 @@
 #include "stars.hh"
-#include "../../retro_program.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../runtime/glibc_random.hh"
 
 #include <array>
 #include <cstddef>
@@ -16,7 +17,10 @@ namespace {
  *        stars in three layers moving right one, two and three pixels a frame, the nearer the
  *        brighter, wrapping round the screen.
  */
-class parallax_stars final : public retro_program {
+class parallax_stars final : public screen_effect {
+    static constexpr int width = retro_320x240.size.width;
+    static constexpr int height = retro_320x240.size.height;
+
 public:
     parallax_stars();
 
@@ -38,31 +42,33 @@ private:
     static constexpr int z_min = 1;
     static constexpr int z_max = 3;
 
-    void frame(double deltatime) override;
+    void frame() override;
 
+    glibc_random m_random;
     std::array <star, count> m_stars{};          // the first is never used, as in the program
 };
 
-parallax_stars::parallax_stars() {
+parallax_stars::parallax_stars()
+    : screen_effect(retro_320x240, frame_start::clear) {
     for (int i = 0; i < 64; ++i) {
         const auto v = static_cast <std::uint8_t>(i * 4);
-        set_color(i, v, v, v);
+        screen().set_palette_color(i, neutrino::color(v, v, v));
     }
     for (std::size_t i = 1; i < m_stars.size(); ++i) {
-        m_stars[i].x = random().below(width);
-        m_stars[i].y = random().below(height);
-        m_stars[i].z = random().below(z_max) + z_min;
+        m_stars[i].x = retro_below(m_random, width);
+        m_stars[i].y = retro_below(m_random, height);
+        m_stars[i].z = retro_below(m_random, z_max) + z_min;
     }
 }
 
-void parallax_stars::frame(double) {
-    const auto screen = framebuffer();
+void parallax_stars::frame() {
+    const auto pixels = screen().pixels();
     for (std::size_t i = 1; i < m_stars.size(); ++i) {
         star& s = m_stars[i];
         s.x = static_cast <int>(static_cast <unsigned>(s.x + s.z) % static_cast <unsigned>(width));
         if (s.x >= 0 && s.x < width && s.y >= 0 && s.y < height) {
             const auto color = static_cast <int>(s.z * (63.0 / (z_max + z_min)));
-            screen[static_cast <std::size_t>(s.y * width + s.x)] = static_cast <std::uint8_t>(color);
+            pixels[static_cast <std::size_t>(s.y * width + s.x)] = static_cast <std::uint8_t>(color);
         }
     }
 }

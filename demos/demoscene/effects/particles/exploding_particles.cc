@@ -1,6 +1,7 @@
 #include "particles.hh"
 #include "../../retro_gfx.hh"
-#include "../../retro_program.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../runtime/glibc_random.hh"
 
 #include <array>
 #include <cmath>
@@ -30,7 +31,10 @@ namespace {
  * time, and the last stands. A pixel the program would
  * put past the screen's last row, from an explosion at RANDOM(240) = 240, is not put.
  */
-class exploding_particles final : public retro_program {
+class exploding_particles final : public screen_effect {
+    static constexpr int width = retro_320x240.size.width;
+    static constexpr int height = retro_320x240.size.height;
+
 public:
     exploding_particles();
 
@@ -48,38 +52,41 @@ private:
         int col;
     };
 
-    void frame(double deltatime) override;
+    void frame() override;
     void create_explosion();
     void draw_particles();
 
     static constexpr int count = 6000;
     static constexpr double gravity = 0.13;
+    glibc_random m_random;
     std::array <particle, count> m_particles{};
     double m_frame_counter = 0;
 };
 
 exploding_particles::exploding_particles()
-    : retro_program(before_frame::keep) {
+    : screen_effect(retro_320x240, frame_start::keep) {
     for (int i = 0; i < 64; ++i) {
-        set_color(i, static_cast <std::uint8_t>(i * 4), 0, 0);
+        screen().set_palette_color(i, neutrino::color(static_cast <std::uint8_t>(i * 4), 0, 0));
     }
     for (int i = 64; i < 128; ++i) {
-        set_color(i, 63 * 4, static_cast <std::uint8_t>((i - 64) * 4), 0);
+        screen().set_palette_color(i, neutrino::color(63 * 4, static_cast <std::uint8_t>((i - 64) * 4), 0));
     }
     for (int i = 128; i < 256; ++i) {
-        set_color(i, 63 * 4, 63 * 4, static_cast <std::uint8_t>(((i - 128) >> 1) * 4));
+        screen().set_palette_color(i, neutrino::color(63 * 4,
+                                                      63 * 4,
+                                                      static_cast <std::uint8_t>(((i - 128) >> 1) * 4)));
     }
 }
 
 void exploding_particles::create_explosion() {
-    const int x = random().below(width);
-    const int y = random().below(height);
+    const int x = retro_below(m_random, width);
+    const int y = retro_below(m_random, height);
     for (particle& p : m_particles) {
         p.x = static_cast <float>(x);
         p.y = static_cast <float>(y);
-        p.xdir = static_cast <float>(static_cast <double>(random().below(5.0f)) - 1.5);
-        p.ydir = static_cast <float>(static_cast <double>(random().below(5.0f)) - 1.5);
-        const float dist = random().below(5.0f);
+        p.xdir = static_cast <float>(static_cast <double>(retro_below(m_random, 5.0f)) - 1.5);
+        p.ydir = static_cast <float>(static_cast <double>(retro_below(m_random, 5.0f)) - 1.5);
+        const float dist = retro_below(m_random, 5.0f);
         auto len = static_cast <float>(std::sqrt(static_cast <double>(p.xdir * p.xdir + p.ydir * p.ydir)));
         len = len == 0.0f ? 0.0f : static_cast <float>(1.0 / static_cast <double>(len));
         p.xdir *= len * dist;
@@ -89,7 +96,7 @@ void exploding_particles::create_explosion() {
 }
 
 void exploding_particles::draw_particles() {
-    const auto fb = framebuffer();
+    const auto fb = screen().pixels();
     for (particle& p : m_particles) {
         const int index = static_cast <int>(p.y) * width + static_cast <int>(p.x);
         if (index >= 0 && index < width * height) {
@@ -118,19 +125,20 @@ void exploding_particles::draw_particles() {
             p.ydir /= 4;
         }
         if (p.y >= 219) {
-            p.col = random().below(128) + 128;
+            p.col = retro_below(m_random, 128) + 128;
         }
     }
 }
 
-void exploding_particles::frame(double deltatime) {
+void exploding_particles::frame() {
+    const double deltatime = retro_deltatime(time());
     m_frame_counter += deltatime * 10;
     const auto tenths = static_cast <int>(m_frame_counter);
     if (tenths % 15 == 0) {
         create_explosion();
     }
     draw_particles();
-    retro_gfx::blur_4(framebuffer(), 3);
+    retro_gfx::blur_4(screen().pixels(), 3);
 }
 
 } // namespace

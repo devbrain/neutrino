@@ -52,12 +52,12 @@ constexpr std::array <std::uint8_t, 16> colors{1, 9, 1, 9, 9, 3, 9, 3, 3, 9, 3, 
 
 retrace_task word_scroll::run() {
     setvideo();
-    const std::span <std::uint8_t> screen = virtual_screen();
+    const std::span <std::uint8_t> pixels = screen().pixels();
     const auto put_word = [&](int line, std::uint8_t c) {
         if (line < screen_height) {
             const auto at = static_cast <std::size_t>(line * screen_width + 318);
-            screen[at] = c;
-            screen[at + 1] = c;
+            pixels[at] = c;
+            pixels[at + 1] = c;
         }
     };
     std::size_t pos = 1;
@@ -71,8 +71,8 @@ retrace_task word_scroll::run() {
                 put_word(top + 1 + i, c);
             }
             co_await vretrace();
-            const auto begin = screen.begin() + top * screen_width;
-            std::copy(begin + 2, screen.end(), begin);
+            const auto begin = pixels.begin() + top * screen_width;
+            std::copy(begin + 2, pixels.end(), begin);
         }
         if (++pos == text.size()) {
             pos = 1;

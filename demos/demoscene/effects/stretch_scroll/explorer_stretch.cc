@@ -48,7 +48,7 @@ private:
 
 retrace_task explorer_stretch::run() {
     setvideo();
-    set_max_scan_line(3);
+    screen().set_max_scan_line(3);
     const indexed_picture& logo = explorer_logo();
     for (std::size_t i = 0; i < logo.palette.size(); ++i) {
         const auto c = logo.palette[i];
@@ -73,7 +73,7 @@ retrace_task explorer_stretch::run() {
             }
         }
         co_await vretrace();
-        flip(m_virscr, virtual_screen());
+        flip(m_virscr, screen().pixels());
         cls(m_virscr);
         ++idx1;
         idx2 = static_cast <std::uint16_t>(idx2 - 2);

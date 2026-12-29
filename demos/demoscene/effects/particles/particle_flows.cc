@@ -1,6 +1,7 @@
 #include "particles.hh"
 #include "../../oldskewlish_gfx.hh"
-#include "../../oldskewlish_program.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../runtime/glibc_random.hh"
 
 #include <neutrino/input/input_snapshot.hh>
 
@@ -32,11 +33,12 @@ namespace {
  *
  * A particle dead is replaced by the last, as the sample's list does.
  */
-class particle_flows final : public oldskewlish_program {
+class particle_flows final : public screen_effect {
+    static constexpr int width = oldskewlish_x86.size.width;
+    static constexpr int height = oldskewlish_x86.size.height;
+
 public:
     particle_flows();
-
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "v += a·dt, p += v·dt; life -= rate·dt; radius = mass·life / 255";
@@ -62,6 +64,7 @@ private:
         int pos_min_x, pos_min_y, pos_max_x, pos_max_y;
     };
 
+    void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
     void configure_liquid_flow();
     void configure_steady_wind();
@@ -71,6 +74,7 @@ private:
 
     static constexpr std::size_t max_particles = 256 * 8;
     static constexpr int brush_size = 24;
+    glibc_random m_random;
     oldskewlish_gfx::image m_brush = oldskewlish_gfx::quadratic_sprite(brush_size, brush_size, 32, 0, 0);
     particles m_fx{};
     std::array <particle, max_particles> m_particles{};
@@ -80,11 +84,12 @@ private:
     float m_last_time = 0;
 };
 
-particle_flows::particle_flows() {
+particle_flows::particle_flows()
+    : screen_effect(oldskewlish_x86, frame_start::keep) {
     const auto colors = oldskewlish_gfx::lighting_gradient(0, 255, {0.05f, 0.05f, 0.05f}, {0.8f, 0.2f, 0.2f},
                                                            {0.9f, 0.9f, 0.9f}, 20);
     for (std::size_t i = 0; i < colors.size(); ++i) {
-        set_color(static_cast <int>(i), colors[i]);
+        screen().set_palette_color(static_cast <int>(i), oldskewlish_gfx::to_color(colors[i]));
     }
     configure_liquid_flow();
 }
@@ -123,11 +128,11 @@ void particle_flows::push_particle() {
     if (m_count >= max_particles) {
         return;
     }
-    const float angle = float_random(m_fx.angle_min, m_fx.angle_max);
-    const float speed = float_random(m_fx.speed_min, m_fx.speed_max);
-    const float mass = float_random(m_fx.mass_min, m_fx.mass_max);
-    const int x = int_random(m_fx.pos_min_x, m_fx.pos_max_x);
-    const int y = int_random(m_fx.pos_min_y, m_fx.pos_max_y);
+    const float angle = oldskewlish_float_random(m_random, m_fx.angle_min, m_fx.angle_max);
+    const float speed = oldskewlish_float_random(m_random, m_fx.speed_min, m_fx.speed_max);
+    const float mass = oldskewlish_float_random(m_random, m_fx.mass_min, m_fx.mass_max);
+    const int x = oldskewlish_int_random(m_random, m_fx.pos_min_x, m_fx.pos_max_x);
+    const int y = oldskewlish_int_random(m_random, m_fx.pos_min_y, m_fx.pos_max_y);
     particle& p = m_particles[m_count++];
     p.position = {static_cast <float>(x), static_cast <float>(y)};
     p.acceleration = m_fx.acceleration;
@@ -163,7 +168,7 @@ void particle_flows::update_particles(float dt) {
 }
 
 void particle_flows::draw_particle(const particle& p) {
-    const auto buffer = backbuffer();
+    const auto buffer = screen().pixels();
     const float life_ratio = p.remaining_life / p.lifespan;
     const float radius = p.mass * life_ratio;
     const auto color = static_cast <std::uint8_t>(32 * life_ratio);
@@ -184,7 +189,7 @@ void particle_flows::draw_particle(const particle& p) {
     }
 }
 
-void particle_flows::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+void particle_flows::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::m)) {
         m_wind = !m_wind;
         if (m_wind) {
@@ -196,12 +201,11 @@ void particle_flows::update(neutrino::sim_duration dt, const neutrino::input_sna
     if (in.pressed(neutrino::key::d)) {
         m_rendering_mode = (m_rendering_mode + 1) % 3;
     }
-    oldskewlish_program::update(dt, in);
 }
 
 void particle_flows::frame() {
-    const float elapsed_time = static_cast <float>(time()) * 0.05f;
-    std::ranges::fill(backbuffer(), std::uint8_t{0});
+    const float elapsed_time = static_cast <float>(oldskewlish_milliseconds(time())) * 0.05f;
+    std::ranges::fill(screen().pixels(), std::uint8_t{0});
     update_particles(elapsed_time - m_last_time);
     for (std::size_t i = 0; i < m_count; ++i) {
         draw_particle(m_particles[i]);

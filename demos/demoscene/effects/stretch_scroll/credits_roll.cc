@@ -1,9 +1,6 @@
 #include "stretchers.hh"
-#include "../../retrace_clock.hh"
+#include "../../screen/screen_effect.hh"
 #include "../../text_mode_canvas.hh"
-
-#include <neutrino/video/canvas/canvas.hh>
-#include <neutrino/video/image/palette.hh>
 
 #include <algorithm>
 #include <array>
@@ -29,12 +26,10 @@ namespace {
  * display, as the mode's timing spreads it. The program ran until a key; Enter ends it, and it
  * starts again.
  */
-class credits_roll final : public effect_base {
+class credits_roll final : public screen_effect {
 public:
     credits_roll();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "pixel (x, 254) = 32 + line + row + column, then every row ← the row below it";
     }
@@ -43,7 +38,7 @@ public:
     }
 
 private:
-    static constexpr int size = 256;
+    static constexpr int size = mode_q.size.width;
     static constexpr int lines = 45;
     static constexpr std::array <std::string_view, lines> txt{
         "This is a credits-scroll", "in mode-q: 256x256x256.", "That's a chained mode, with",
@@ -59,34 +54,39 @@ private:
         "It works fine on my ET-4000.", "", "", "",
         "", "", "", "", "", "", "", "", "", ""};
 
+    void keys(const neutrino::input_snapshot& in) override;
+    void frame() override;
     void start();
-    void frame();
 
     std::vector <std::uint8_t> m_font = rom_font(text_mode::vga_80x50);
-    std::array <std::uint8_t, size * size> m_memory{};
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create({size, size});
-    retrace_clock m_clock;
     std::size_t m_txtidx = 0;
     int m_slidx = 0;
     bool m_drawn = false;      // this retrace's row is on the screen, its move up still to come
 };
 
-credits_roll::credits_roll() {
-    m_canvas.set_palette(neutrino::vga_palette());
+credits_roll::credits_roll()
+    : screen_effect(mode_q, frame_start::keep) {
     start();
 }
 
 void credits_roll::start() {
-    m_memory.fill(0);
+    screen().clear();
     m_txtidx = 0;
     m_slidx = 0;
     m_drawn = false;
 }
 
+void credits_roll::keys(const neutrino::input_snapshot& in) {
+    if (in.pressed(neutrino::key::return_key)) {
+        start();
+    }
+}
+
 // A pass of the loop: the move up after the retrace before, then the next row.
 void credits_roll::frame() {
+    const auto pixels = screen().pixels();
     if (m_drawn) {
-        std::copy(m_memory.begin() + size, m_memory.end(), m_memory.begin());
+        std::copy(pixels.begin() + size, pixels.end(), pixels.begin());
         m_slidx = (1 + m_slidx) % 8;
         if (m_slidx == 0) {
             m_txtidx = (1 + m_txtidx) % lines;
@@ -101,30 +101,11 @@ void credits_roll::frame() {
             if (((m_font[glyph * 8 + static_cast <std::size_t>(m_slidx)] << j) & 128) != 0) {
                 const int at = 0xfe00 + i * 8 + (256 - 8 * length) / 2 + j;
                 const auto hue = 32 + m_txtidx + static_cast <std::size_t>(m_slidx + j);
-                m_memory[static_cast <std::size_t>(at)] = static_cast <std::uint8_t>(hue);
+                pixels[static_cast <std::size_t>(at)] = static_cast <std::uint8_t>(hue);
             }
         }
     }
     m_drawn = true;
-}
-
-void credits_roll::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    for (int i = m_clock.advance(dt); i > 0; --i) {
-        frame();
-    }
-    if (in.pressed(neutrino::key::return_key)) {
-        start();
-    }
-}
-
-void credits_roll::render(const neutrino::rect& viewport) {
-    WITH_PIXELS(m_canvas, px) {
-        for (int y = 0; y < size; ++y) {
-            const auto row = px.row(y);
-            std::copy_n(m_memory.begin() + y * size, size, row.begin());
-        }
-    }
-    m_canvas.present(viewport);
 }
 
 } // namespace

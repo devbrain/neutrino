@@ -1,4 +1,5 @@
-#include "retrace_scroller.hh"
+#include "text_scrolling.hh"
+#include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
 
 #include <cstddef>
@@ -16,17 +17,19 @@ namespace {
  *        cell a pixel in 80x25, scrolled pixel by pixel with pel panning under a line-compare
  *        split that keeps the caption still.
  */
-class smooth_scroller final : public retrace_scroller {
+class smooth_scroller final : public text_screen_effect {
 public:
-    smooth_scroller() : m_rom(rom_font(text_mode::vga_80x25)) { start(); }
+    smooth_scroller() : text_screen_effect(text_mode::vga_80x25), m_rom(rom_font(text_mode::vga_80x25)) { start(); }
 
     [[nodiscard]] std::string_view math_formula() const noexcept override;
     [[nodiscard]] std::string_view description() const noexcept override;
 
 private:
-    void start() override;
-    void retrace() override;
+    void start();
+    void keys(const neutrino::input_snapshot& in) override;
+    void frame() override;
 
+    std::size_t m_text = 0;             // the next character of the scroll text
     std::vector <std::uint8_t> m_rom;   // the 8x16 ROM font the text is read from
     int m_char = 0;                     // the character coming in
     int m_step = 0;                     // its columns done
@@ -39,7 +42,8 @@ constexpr std::string_view smooth_text =
 constexpr int smooth_band_rows = 16;     // the rows of the scrolling band
 
 void smooth_scroller::start() {
-    text_mode_canvas& screen = new_screen(text_mode::vga_80x25);
+    text_mode_canvas& screen = new_screen();
+    m_text = 0;
     m_char = 0;
     m_step = 0;
     m_steps = 0;
@@ -56,19 +60,25 @@ void smooth_scroller::start() {
     screen.write(3, 0, "Hey, a REAL smooth textscroll!", 0x07);
 }
 
-void smooth_scroller::retrace() {
+void smooth_scroller::keys(const neutrino::input_snapshot& in) {
+    if (in.pressed(neutrino::key::r)) {
+        start();
+    }
+}
+
+void smooth_scroller::frame() {
     // Three pixels a retrace; past a cell, memory moves a cell and the panning starts over.
     m_pixel += 3;
     if (m_pixel >= 8) {
         m_pixel -= 8;
         if (m_step == m_steps) {
-            m_char = next_char(smooth_text);
+            m_char = next_char(smooth_text, m_text);
             m_step = 0;
             m_steps = 8;
         }
         const int first_row = screen().rows() - smooth_band_rows;
         for (int y = 0; y < smooth_band_rows; ++y) {
-            shift_left(first_row + y, 1);
+            shift_left(screen(), first_row + y, 1);
             const bool lit = (m_rom[static_cast <std::size_t>(m_char * 16 + y)] << m_step) & 0x80;
             screen().cell(text_mode_canvas::columns - 1, first_row + y) =
                 lit ? text_cell{0xDB, 0x1F} : text_cell{' ', 0x10};

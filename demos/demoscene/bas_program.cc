@@ -27,15 +27,14 @@ std::uint8_t six_bits(int value) {
 } // namespace
 
 bas_program::bas_program()
-    : mode13h_program(before_frame::keep) {
+    : screen_effect(mode_13h, frame_start::keep) {
     setvideo();
 }
 
-void bas_program::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+void bas_program::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::return_key)) {
         m_key = true;
     }
-    mode13h_program::update(dt, in);
 }
 
 void bas_program::frame() {
@@ -54,8 +53,8 @@ void bas_program::frame() {
 }
 
 void bas_program::setvideo() {
-    std::ranges::fill(virtual_screen(), std::uint8_t{0});
-    set_max_scan_line(1);
+    screen().clear();
+    screen().set_max_scan_line(1);
     const neutrino::palette bios = neutrino::vga_palette();
     for (std::size_t i = 0; i < m_dac.size(); ++i) {
         const auto c = bios.get_color(i);
@@ -68,9 +67,9 @@ void bas_program::displaypic(int x, int y, std::span <const std::uint8_t> pic, i
         pic.size() < static_cast <std::size_t>(w) * static_cast <std::size_t>(h)) {
         throw std::out_of_range("displaypic: the picture does not fit the screen");
     }
-    const auto screen = virtual_screen();
+    const auto pixels = screen().pixels();
     for (int row = 0; row < h; ++row) {
-        std::memcpy(screen.data() + static_cast <std::size_t>((y + row) * screen_width + x),
+        std::memcpy(pixels.data() + static_cast <std::size_t>((y + row) * screen_width + x),
                     pic.data() + static_cast <std::size_t>(row) * static_cast <std::size_t>(w),
                     static_cast <std::size_t>(w));
     }
@@ -210,7 +209,7 @@ void bas_program::clearpal() {
 
 void bas_program::setrgb(std::uint8_t index, int r, int g, int b) {
     m_dac[index] = {six_bits(r), six_bits(g), six_bits(b)};
-    set_dac(index, r, g, b);
+    screen().set_palette_color(index, dac_color(r, g, b));
 }
 
 void bas_program::cyclepal(std::uint8_t start, std::uint8_t end, int dir) {

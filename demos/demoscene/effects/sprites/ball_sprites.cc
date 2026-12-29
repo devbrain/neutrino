@@ -99,7 +99,7 @@ retrace_task ball_sprites::run() {
         for (std::size_t i = 1; i <= nofsprites; ++i) {
             putsprite(sprite[i], virscr);
         }
-        flip(virscr, virtual_screen());
+        flip(virscr, screen().pixels());
     } while (!keypressed());
 }
 

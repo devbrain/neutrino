@@ -1,7 +1,7 @@
 #pragma once
 
 #include "retro_poly.hh"
-#include "retro_random.hh"
+#include "runtime/glibc_random.hh"
 
 #include <array>
 #include <cstddef>
@@ -89,7 +89,7 @@ public:
     /// RETRO_RenderModel(RETRO_POLY_WIREFRAME, RETRO_SHADE_WIREFIRE): sorts all faces far to
     /// near and draws each one's edges as fire lines in colour c + its own, intensity
     /// cintensity. A model with no faces draws nothing.
-    void render_fire_wireframe(std::span <std::uint8_t> buffer, retro_random& random);
+    void render_fire_wireframe(std::span <std::uint8_t> buffer, glibc_random& random);
 
     /// RETRO_RenderModel(RETRO_POLY_DOT): each vertex's pixel in colour c, put as
     /// retro_gfx::put_pixel puts it, its screen coordinates truncated.

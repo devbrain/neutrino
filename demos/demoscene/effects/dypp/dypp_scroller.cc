@@ -1,5 +1,5 @@
 #include "dypps.hh"
-#include "../../screen.hh"
+#include "../../screen/display.hh"
 
 #include <neutrino/video/image/bitmask.hh>
 #include <neutrino/video/text/font.hh>
@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <neutrino/video/text/draw_text.hh>
+#include <neutrino/video/canvas/canvas.hh>
 
 #include <string_view>
 

@@ -2,7 +2,7 @@
 #include "../../retro_assets.hh"
 #include "../../retro_gfx.hh"
 #include "../../retro_model.hh"
-#include "../../retro_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <array>
 #include <cmath>
@@ -26,7 +26,10 @@ namespace {
  * The bobs are added where the screen already is, held to the palette's 163 colours; the
  * colours run from black through red to white.
  */
-class glowing_torus final : public retro_program {
+class glowing_torus final : public screen_effect {
+    static constexpr int width = retro_320x240.size.width;
+    static constexpr int height = retro_320x240.size.height;
+
 public:
     glowing_torus();
 
@@ -51,7 +54,7 @@ private:
         {k * 2, k * 4, k * 4, k * 4, k * 2},
         {k * 0, k * 3, k * 3, k * 3, k * 0}}};
 
-    void frame(double deltatime) override;
+    void frame() override;
 
     std::vector <retro_model::vertex> m_vertices;
     std::array <float, sine_values> m_sin{};
@@ -60,7 +63,7 @@ private:
 };
 
 glowing_torus::glowing_torus()
-    : retro_program(before_frame::keep),
+    : screen_effect(retro_320x240, frame_start::keep),
       m_vertices(retro_model::load(retro_assets::torus_obj).vertices()) {
     for (int i = 0; i < sine_values; ++i) {
         const double angle = i * 2 * std::numbers::pi / sine_values;
@@ -71,14 +74,15 @@ glowing_torus::glowing_torus()
         const double t = static_cast <double>(i) / (colors - 10);
         const auto r = static_cast <std::uint8_t>(colors * std::exp(2 * std::log(t)));
         const auto g = static_cast <std::uint8_t>(colors * std::exp(7 * std::log(t)));
-        set_color(i, r, g, g);
+        screen().set_palette_color(i, neutrino::color(r, g, g));
     }
 }
 
-void glowing_torus::frame(double deltatime) {
+void glowing_torus::frame() {
+    const double deltatime = retro_deltatime(time());
     m_frame_counter += deltatime * 200;
     const auto step = static_cast <int>(m_frame_counter);
-    const auto screen = framebuffer();
+    const auto pixels = screen().pixels();
     for (int b = 0; b < blur; ++b) {
         const float cosa = m_cos[static_cast <std::size_t>((step + b) % sine_values)];
         const float sina = m_sin[static_cast <std::size_t>((step + b) % sine_values)];
@@ -100,7 +104,7 @@ void glowing_torus::frame(double deltatime) {
                 for (int x = 0; x < torus; ++x) {
                     const auto px = static_cast <int>(v.sx + static_cast <float>(x));
                     const auto py = static_cast <int>(v.sy + static_cast <float>(y));
-                    std::uint8_t& pixel = screen[static_cast <std::size_t>(py * width + px)];
+                    std::uint8_t& pixel = pixels[static_cast <std::size_t>(py * width + px)];
                     const std::uint8_t shade = form[static_cast <std::size_t>(x)][static_cast <std::size_t>(y)];
                     auto color = static_cast <std::uint8_t>(pixel + shade);
                     if (color > colors) {
@@ -111,7 +115,7 @@ void glowing_torus::frame(double deltatime) {
             }
         }
     }
-    retro_gfx::blur_4(screen, 3);
+    retro_gfx::blur_4(pixels, 3);
 }
 
 } // namespace

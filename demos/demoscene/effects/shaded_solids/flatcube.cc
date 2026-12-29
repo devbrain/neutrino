@@ -1,7 +1,7 @@
 #include "solids.hh"
 #include "../../retro_assets.hh"
 #include "../../retro_model.hh"
-#include "../../retro_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <cstddef>
 #include <cstdint>
@@ -21,7 +21,7 @@ namespace {
  * are filled far to near on a screen cleared each frame: face i in colour 15 + i, six dark
  * greens of the program's 32, each a little lighter than the one before.
  */
-class flatcube final : public retro_program {
+class flatcube final : public screen_effect {
 public:
     flatcube();
 
@@ -34,7 +34,7 @@ public:
     }
 
 private:
-    void frame(double deltatime) override;
+    void frame() override;
 
     retro_model m_model = retro_model::load(retro_assets::cube4_obj);
     float m_ax = 0;
@@ -42,12 +42,13 @@ private:
     float m_az = 0;
 };
 
-flatcube::flatcube() {
+flatcube::flatcube()
+    : screen_effect(retro_320x240, frame_start::clear) {
     // 32 greens, the float truncated to a byte
     const float p = 2.8f;
     float r = 4;
     for (int i = 0; i < 32; ++i) {
-        set_color(i, 0, static_cast <std::uint8_t>(r), 0);
+        screen().set_palette_color(i, neutrino::color(0, static_cast <std::uint8_t>(r), 0));
         r = r + p;
     }
     for (std::size_t i = 0; i < m_model.faces().size(); ++i) {
@@ -55,13 +56,14 @@ flatcube::flatcube() {
     }
 }
 
-void flatcube::frame(double deltatime) {
+void flatcube::frame() {
+    const double deltatime = retro_deltatime(time());
     m_ax = static_cast <float>(static_cast <double>(m_ax) + deltatime * 2);
     m_ay = static_cast <float>(static_cast <double>(m_ay) + deltatime * 2);
     m_az = static_cast <float>(static_cast <double>(m_az) + deltatime * 2);
     m_model.rotate(m_ax, m_ay, m_az);
     m_model.project();
-    m_model.render_flat(framebuffer());
+    m_model.render_flat(screen().pixels());
 }
 
 } // namespace

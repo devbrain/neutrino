@@ -1,8 +1,10 @@
 #include "bobs.hh"
-#include "../../screen.hh"
+#include "../../screen/display.hh"
 
 #include <euler/angles/radian.hh>
 #include <neutrino/random.hh>
+#include <neutrino/video/canvas/canvas.hh>
+#include <neutrino/video/with_blocks.hh>
 #include <cmath>
 #include <algorithm>
 

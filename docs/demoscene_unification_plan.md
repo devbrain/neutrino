@@ -11,8 +11,8 @@ shared functions (§3.9), the list of euler's uses (§3.10) and the new defects 
 decided U12–U14 as recommended the same day: a `canvas_effect` base for the own effects, the
 engine's gradient and font rows (not `uniform`), and euler's additions with both `lerp`
 formulas documented. For U11 the user chose one name for both scales: `set_palette_color`,
-overloaded on `color` (8 bits) and `dac_color` (6 bits). §6 is fixed and step 0 is done (§5);
-steps 1 to 7 are not started. Paths are relative to `demos/demoscene/`.
+overloaded on `color` (8 bits) and `dac_color` (6 bits). §6 is fixed and steps 0 and 1 are done
+(§5); steps 2 to 7 are not started. Paths are relative to `demos/demoscene/`.
 
 The gallery works: 58 cards and 169 effect classes, all 174 test cases passing. The code, though,
 is still a pile of ports, each written the way its own framework was. There are nine base
@@ -614,9 +614,58 @@ do not change.
      hand-written loops onto it.
    - Rebase the Turbo Pascal and dweet layers on it.
    - Delete the old bases. About 80 files, mostly mechanical.
+
+   Decided by the user at the step's start (2026-12-29), each as recommended:
+   - **The base over the two screens** is a template, `basic_screen_effect<Screen>`, with the
+     aliases `screen_effect` (over `screen`) and `text_screen_effect` (over `text_mode_canvas`),
+     as the engine's `canvas<K>` has `indexed_canvas`. The frame loop is written once.
+   - **Presets are named `display` values**: `mode_13h`, `retro_320x240`, `mode_q`,
+     `oldskewlish_x86`, `oldskewlish_x`, `vga_640x480` and the plasma's `unchained_80x400`.
+     Whether a frame starts clear or keeps the last one is the program's:
+     `screen_effect(mode_13h, frame_start::keep)`.
+   - **The families' runtime goes to its final home now**: `glibc_random` in `runtime/`, the
+     oldskewlish random helpers beside it, and the families' time helpers in `screen/`, so step 4
+     does not rename them again.
+
+   Done 2026-12-29:
+   - `screen/`: `display.hh` (the mode 13h sizes, `dac_color`, the presets), `screen`,
+     `screen_effect` with its two aliases, `frame_time` with RETRO's `retro_deltatime` and
+     oldskewlish's `oldskewlish_milliseconds` and `oldskewlish_time_step`, and
+     `retrace_clock`, moved there. The root `screen.hh` is gone.
+   - `runtime/glibc_random.hh`: `retro_random` renamed `glibc_random`, keeping only `rand()`;
+     RETRO's `retro_unit` and `retro_below` and oldskewlish's `oldskewlish_int_random` and
+     `oldskewlish_float_random` are free functions beside it.
+   - `oldskewlish_gfx::to_color`: SetColorPalette's 0xRRGGBB to a colour. Step 2 turns the
+     tables into colours.
+   - All of these ports are moved: `mode13h_program`'s 10, `retro_program`'s 27,
+     `oldskewlish_program`'s 14, the table plasmas' 3 (on `unchained_80x400`, `table_plasma`
+     now only their sine tables), the 9 scrollers and the 3 text coppers (on
+     `text_screen_effect`), the 5 indexed hand-written loops (`mode_q`, `vga_640x480`,
+     `mode_13h`), `bas_program` and `dwitter_program`. The base reads keys before the frames,
+     so the 3 loops that read Enter after theirs now restart in the same update. No test
+     presses Enter on them, and no hash changes.
+   - The scrollers' base is gone: `shift_left` and `next_char` are free functions in
+     `effects/text_mode/text_scrolling`, each scroller keeping its own place in its text and
+     restarting on R in its `keys()`. `shift_left` now throws for row 204, which is only
+     partly in video memory (the old one read past it), and for a cell count outside 0 to 80.
+   - The old bases and `retrace_scroller` are deleted, with their tests. Their checks moved to
+     `tests/lib/test_screen.cc`, `test_screen_effect.cc` and `test_text_scrolling.cc`, together
+     with the new ones: every preset's start, both DAC scales, the unchained scan-out, a display
+     that runs out of rows, the 4:3 fit, keys before frames, `new_screen`, the families' clocks,
+     and that a bare `{r, g, b}` does not compile (planned for step 2, done here).
+   - The step's review found no frame changed. Fixed from it: a moved-from `screen` is 0x0 and
+     `present()` on it throws; `create()` refuses a display that would divide by zero, one whose
+     maximum scan line `set_max_scan_line` would refuse, and one with no retraces;
+     `oldskewlish_x86` scans out as `mode_13h` does (400 scanlines, maximum scan line 1), since
+     it is mode 13h; `shift_left` no longer copies a row onto itself for 0 cells; `screen` has
+     the canvas's `point` overloads of `draw_point` and `get_index`; two missing includes.
+     `screen::row` stays checked, throwing `std::out_of_range`, where the canvas lock's is not.
 2. **Palettes.**
    - Reduce to `set_palette_color` with its two overloads (U11), and `set_palette` with its two.
-     A test checks that a bare `{r, g, b}` does not compile.
+     A test checks that a bare `{r, g, b}` does not compile (written in step 1).
+   - The RETRO ports that scale 6-bit values by hand (`(c & 63) << 2` in `mask_effect` and
+     `phongcube`, `v * 4` in `firecube`, `sine_curve` and others) pass a `dac_color`, which
+     `retro_320x240`'s shifted scale shows the same way.
    - Turn 0xRRGGBB tables into colours.
    - Write the shared ramps and fades once each: the `screen/` rows of §3.9.
 3. **The Turbo Pascal layer.**

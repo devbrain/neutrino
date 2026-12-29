@@ -1,7 +1,7 @@
 #include "glenzes.hh"
 #include "../../retro_assets.hh"
 #include "../../retro_model.hh"
-#include "../../retro_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <array>
 #include <cstddef>
@@ -23,7 +23,7 @@ namespace {
  * own size, and all its faces are added far to near to a screen cleared each frame, so a pixel
  * comes to the sum of the faces over it.
  */
-class glenzcube final : public retro_program {
+class glenzcube final : public screen_effect {
 public:
     glenzcube();
 
@@ -36,7 +36,7 @@ public:
     }
 
 private:
-    void frame(double deltatime) override;
+    void frame() override;
 
     retro_model m_model = retro_model::load(retro_assets::glenz3_obj);
     float m_ax = 0;
@@ -44,26 +44,28 @@ private:
     float m_az = 0;
 };
 
-glenzcube::glenzcube() {
-    set_color(0, 0, 0, 0);
-    set_color(1, 0, 0, 0);
-    set_color(2, 40 * 4, 15 * 4, 15 * 4);      // dark red
-    set_color(3, 60 * 4, 24 * 4, 24 * 4);      // light red
-    set_color(4, 60 * 4, 60 * 4, 60 * 4);      // light white
-    set_color(5, 63 * 4, 63 * 4, 63 * 4);      // dark white
+glenzcube::glenzcube()
+    : screen_effect(retro_320x240, frame_start::clear) {
+    screen().set_palette_color(0, neutrino::color(0, 0, 0));
+    screen().set_palette_color(1, neutrino::color(0, 0, 0));
+    screen().set_palette_color(2, neutrino::color(40 * 4, 15 * 4, 15 * 4));      // dark red
+    screen().set_palette_color(3, neutrino::color(60 * 4, 24 * 4, 24 * 4));      // light red
+    screen().set_palette_color(4, neutrino::color(60 * 4, 60 * 4, 60 * 4));      // light white
+    screen().set_palette_color(5, neutrino::color(63 * 4, 63 * 4, 63 * 4));      // dark white
     constexpr std::array <int, 24> c = {1, 1, 2, 2, 2, 2, 1, 1, 1, 1, 2, 2, 2, 2, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2};
     for (std::size_t i = 0; i < m_model.faces().size() && i < c.size(); ++i) {
         m_model.set_face_color(i, c[i]);
     }
 }
 
-void glenzcube::frame(double deltatime) {
+void glenzcube::frame() {
+    const double deltatime = retro_deltatime(time());
     m_ax = static_cast <float>(static_cast <double>(m_ax) + deltatime * 2);
     m_ay = static_cast <float>(static_cast <double>(m_ay) + deltatime * 2);
     m_az = static_cast <float>(static_cast <double>(m_az) + deltatime * 2);
     m_model.rotate(m_ax, m_ay, m_az);
     m_model.project(1);
-    m_model.render_glenz(framebuffer());
+    m_model.render_glenz(screen().pixels());
 }
 
 } // namespace

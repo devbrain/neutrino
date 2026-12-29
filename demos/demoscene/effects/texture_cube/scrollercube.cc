@@ -2,7 +2,7 @@
 #include "../../retro_assets.hh"
 #include "../../retro_gfx.hh"
 #include "../../retro_model.hh"
-#include "../../retro_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <array>
 #include <cstddef>
@@ -27,7 +27,7 @@ namespace {
  * radians a second about x, y and z, is projected, and its faces towards the viewer are mapped
  * far to near on a screen cleared each frame. The palette is a ramp of grey.
  */
-class scrollercube final : public retro_program {
+class scrollercube final : public screen_effect {
 public:
     scrollercube();
 
@@ -48,7 +48,7 @@ private:
     static constexpr int bitmap_height = font_height * text_height;
     static constexpr int bitmap_width = font_width * text_width;
 
-    void frame(double deltatime) override;
+    void frame() override;
 
     std::array <std::uint8_t, image_width * image_height> m_image{};
     std::array <std::array <std::uint8_t, bitmap_width>, bitmap_height> m_bitmap{};
@@ -59,7 +59,8 @@ private:
     float m_az = 0;
 };
 
-scrollercube::scrollercube() {
+scrollercube::scrollercube()
+    : screen_effect(retro_320x240, frame_start::clear) {
     static constexpr std::array <std::array <int, font_width>, font_height> font{{
         {10, 30, 30, 30, 10},
         {30, 90, 70, 50, 30},
@@ -73,7 +74,9 @@ scrollercube::scrollercube() {
         "                             # #   # # # # #   #     #  #   # #  #          ",
         "                           ##   ## # #  #  ### ###   #  ### # #  #          "};
     for (int i = 0; i < 256; ++i) {
-        set_color(i, static_cast <std::uint8_t>(i), static_cast <std::uint8_t>(i), static_cast <std::uint8_t>(i));
+        screen().set_palette_color(i, neutrino::color(static_cast <std::uint8_t>(i),
+                                                      static_cast <std::uint8_t>(i),
+                                                      static_cast <std::uint8_t>(i)));
     }
     for (std::size_t ty = 0; ty < text_height; ++ty) {
         for (std::size_t tx = 0; tx < text[ty].size(); ++tx) {
@@ -89,7 +92,8 @@ scrollercube::scrollercube() {
     }
 }
 
-void scrollercube::frame(double deltatime) {
+void scrollercube::frame() {
+    const double deltatime = retro_deltatime(time());
     m_frame = static_cast <float>(static_cast <double>(m_frame) + deltatime * 100);
     // Move scroller
     for (int x = 0; x < image_width; ++x) {
@@ -115,7 +119,7 @@ void scrollercube::frame(double deltatime) {
     m_az = static_cast <float>(static_cast <double>(m_az) + deltatime * 2);
     m_model.rotate(m_ax, m_ay, m_az);
     m_model.project();
-    m_model.render_texture(framebuffer(), m_image);
+    m_model.render_texture(screen().pixels(), m_image);
 }
 
 } // namespace

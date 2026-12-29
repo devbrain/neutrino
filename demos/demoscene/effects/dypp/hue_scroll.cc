@@ -43,7 +43,7 @@ private:
 
 retrace_task hue_scroll::run() {
     setvideo();
-    const std::span <std::uint8_t> screen = virtual_screen();
+    const std::span <std::uint8_t> pixels = screen().pixels();
     std::size_t index = 1;
     do {
         const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(text[index - 1])) * 16;
@@ -51,7 +51,7 @@ retrace_task hue_scroll::run() {
         for (int bit = 7; bit >= 0; --bit) {
             co_await vretrace();
             for (int line = 0; line <= 15; ++line) {
-                const auto row = screen.begin() + (top + line) * screen_width;
+                const auto row = pixels.begin() + (top + line) * screen_width;
                 std::copy(row + 1, row + screen_width, row);
                 const int on = (m_font[glyph + static_cast <std::size_t>(line)] >> bit) & 1;
                 const int hue = 32 + (static_cast <int>(index) & 0x1f) + line + bit;

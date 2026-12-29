@@ -1,6 +1,6 @@
 #include "lissajous.hh"
 #include "../../oldskewlish_gfx.hh"
-#include "../../oldskewlish_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <neutrino/input/input_snapshot.hh>
 
@@ -109,11 +109,13 @@ constexpr std::array <equation, 7> equations{
  * turning; A turns the dimming off, the screen then cleared each frame, and on again. The
  * sample's Space and Enter: Space is the card's here.
  */
-class knot_splats final : public oldskewlish_program {
+class knot_splats final : public screen_effect {
+    static constexpr int width = oldskewlish_x86.size.width;
+    static constexpr int height = oldskewlish_x86.size.height;
+
 public:
     knot_splats();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "(u, v) = (160, 100) + 64·(x(t, θ), y(t)) / (1.7·z_min + z(t)); c ← 0.7·c + splat";
     }
@@ -126,6 +128,7 @@ private:
     static constexpr int display_count = 1024;
     static constexpr int count = display_count * resolution;
 
+    void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
     // InitLissajouZLUT: the perspective's divisions for each of the curve's points
     void init_z(std::size_t eq);
@@ -141,13 +144,14 @@ private:
     int m_advance = 0;
 };
 
-knot_splats::knot_splats() {
+knot_splats::knot_splats()
+    : screen_effect(oldskewlish_x86, frame_start::keep) {
     const std::vector <std::uint32_t> colors =
         oldskewlish_gfx::lighting_gradient(0, 255, oldskewlish_gfx::color3{0.1f, 0, 0.05f},
                                            oldskewlish_gfx::color3{0.8f, 0.2f, 0.2f},
                                            oldskewlish_gfx::color3{0.9f, 0.8f, 0.8f}, 1);
     for (std::size_t i = 0; i < colors.size(); ++i) {
-        set_color(static_cast <int>(i), colors[i]);
+        screen().set_palette_color(static_cast <int>(i), oldskewlish_gfx::to_color(colors[i]));
     }
     init_z(0);
 }
@@ -166,7 +170,7 @@ void knot_splats::init_z(std::size_t eq) {
     m_visible = 0;
 }
 
-void knot_splats::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+void knot_splats::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::k)) {
         m_equation = (m_equation + 1) % equations.size();
         init_z(m_equation);
@@ -177,16 +181,15 @@ void knot_splats::update(neutrino::sim_duration dt, const neutrino::input_snapsh
     if (in.pressed(neutrino::key::a)) {
         m_attenuate = !m_attenuate;
     }
-    oldskewlish_program::update(dt, in);
 }
 
 void knot_splats::frame() {
     if (m_attenuate) {
         attenuate();
     } else {
-        std::ranges::fill(backbuffer(), std::uint8_t{0});
+        std::ranges::fill(screen().pixels(), std::uint8_t{0});
     }
-    draw(static_cast <float>(time()));
+    draw(static_cast <float>(oldskewlish_milliseconds(time())));
 }
 
 void knot_splats::draw(float elapsed_time) {
@@ -199,7 +202,7 @@ void knot_splats::draw(float elapsed_time) {
     if (m_visible < display_count) {
         m_visible = std::min(m_visible + 10, display_count);
     }
-    const auto video = backbuffer();
+    const auto video = screen().pixels();
     const auto put = [&video](int o, int c) {
         const int sum = std::min(video[static_cast <std::size_t>(o)] + c, 255);
         video[static_cast <std::size_t>(o)] = static_cast <std::uint8_t>(sum);
@@ -227,7 +230,7 @@ void knot_splats::draw(float elapsed_time) {
 
 void knot_splats::attenuate() {
     constexpr int factor = 7 * (1 << 16) / 10;     // 0.7 in 16.16
-    for (std::uint8_t& c : backbuffer()) {
+    for (std::uint8_t& c : screen().pixels()) {
         c = static_cast <std::uint8_t>((c * factor) >> 16);
     }
 }

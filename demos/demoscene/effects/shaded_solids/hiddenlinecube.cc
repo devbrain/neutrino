@@ -1,7 +1,8 @@
 #include "solids.hh"
 #include "../../retro_assets.hh"
 #include "../../retro_model.hh"
-#include "../../retro_program.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../runtime/glibc_random.hh"
 
 #include <cstdint>
 #include <memory>
@@ -21,7 +22,7 @@ namespace {
  * program picks colour 1 at random at its start; a port starts from the same random numbers
  * every run.
  */
-class hiddenlinecube final : public retro_program {
+class hiddenlinecube final : public screen_effect {
 public:
     hiddenlinecube();
 
@@ -34,31 +35,34 @@ public:
     }
 
 private:
-    void frame(double deltatime) override;
+    void frame() override;
 
+    glibc_random m_random;
     retro_model m_model = retro_model::load(retro_assets::cube4_obj);
     float m_ax = 0;
     float m_ay = 0;
     float m_az = 0;
 };
 
-hiddenlinecube::hiddenlinecube() {
+hiddenlinecube::hiddenlinecube()
+    : screen_effect(retro_320x240, frame_start::clear) {
     // RETRO_SetColor(1, RANDOM(256), RANDOM(256), RANDOM(256)): the program's compiler works its
     // arguments out last first, and a 256 is 0 as a byte
-    const auto b = static_cast <std::uint8_t>(random().below(256));
-    const auto g = static_cast <std::uint8_t>(random().below(256));
-    const auto r = static_cast <std::uint8_t>(random().below(256));
-    set_color(1, r, g, b);
+    const auto b = static_cast <std::uint8_t>(retro_below(m_random, 256));
+    const auto g = static_cast <std::uint8_t>(retro_below(m_random, 256));
+    const auto r = static_cast <std::uint8_t>(retro_below(m_random, 256));
+    screen().set_palette_color(1, neutrino::color(r, g, b));
     m_model.c = 1;
 }
 
-void hiddenlinecube::frame(double deltatime) {
+void hiddenlinecube::frame() {
+    const double deltatime = retro_deltatime(time());
     m_ax = static_cast <float>(static_cast <double>(m_ax) + deltatime * 2);
     m_ay = static_cast <float>(static_cast <double>(m_ay) + deltatime * 2);
     m_az = static_cast <float>(static_cast <double>(m_az) + deltatime * 2);
     m_model.rotate(m_ax, m_ay, m_az);
     m_model.project();
-    m_model.render_hidden_lines(framebuffer());
+    m_model.render_hidden_lines(screen().pixels());
 }
 
 } // namespace

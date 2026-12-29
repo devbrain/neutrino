@@ -302,14 +302,18 @@ void text_mode_canvas::set_attribute_palette(int index, std::uint8_t dac_index) 
     m_attribute_palette[static_cast <std::size_t>(index)] = dac_index;
 }
 
-void text_mode_canvas::set_dac_color(int index, const neutrino::color& c) {
+void text_mode_canvas::set_palette_color(int index, const neutrino::color& c) {
     if (index < 0 || index > 255) {
         out_of_range("DAC entry " + std::to_string(index));
     }
     m_dac[static_cast <std::size_t>(index)] = c;
 }
 
-neutrino::color text_mode_canvas::get_dac_color(int index) const {
+void text_mode_canvas::set_palette_color(int index, dac_color c) {
+    set_palette_color(index, neutrino::from_vga6(c.r, c.g, c.b));
+}
+
+neutrino::color text_mode_canvas::get_palette_color(int index) const {
     if (index < 0 || index > 255) {
         out_of_range("DAC entry " + std::to_string(index));
     }

@@ -1,9 +1,10 @@
 #pragma once
 
 #include "../effect_base.hh"
-#include "../../screen.hh"
+#include "../../screen/display.hh"
 
 #include <neutrino/video/text/font.hh>
+#include <neutrino/video/canvas/canvas.hh>
 
 #include <string>
 

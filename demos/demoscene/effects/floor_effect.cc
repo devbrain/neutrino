@@ -1,6 +1,7 @@
 #include "effect_base.hh"
 #include "../effects.hh"
-#include "../oldskewlish_program.hh"
+#include "../oldskewlish_gfx.hh"
+#include "../screen/screen_effect.hh"
 
 #include <algorithm>
 #include <array>
@@ -84,7 +85,10 @@ std::array <std::uint32_t, texture_colors> texture_palette() {
  * its height on the screen: fog. The sample's texture is of unknown origin; this one is made
  * here.
  */
-class floor_effect final : public oldskewlish_program {
+class floor_effect final : public screen_effect {
+    static constexpr int width = oldskewlish_x86.size.width;
+    static constexpr int height = oldskewlish_x86.size.height;
+
 public:
     floor_effect();
 
@@ -94,7 +98,8 @@ private:
     std::array <std::uint8_t, texture_size * texture_size> m_texture = make_texture();
 };
 
-floor_effect::floor_effect() {
+floor_effect::floor_effect()
+    : screen_effect(oldskewlish_x86, frame_start::keep) {
     // RestorePalette of the texture's colours, then DarkenPaletteToBlack(0, 16, 16)
     const auto colors = texture_palette();
     for (int j = 0; j < shading_levels; ++j) {
@@ -106,13 +111,14 @@ floor_effect::floor_effect() {
                 const auto channel = static_cast <float>(c >> shift & 0xFF);
                 dark |= static_cast <std::uint32_t>(static_cast <std::uint8_t>(channel * factor)) << shift;
             }
-            set_color(i + texture_colors * j, j == 0 ? c : dark);
+            screen().set_palette_color(i + texture_colors * j, oldskewlish_gfx::to_color(j == 0 ? c : dark));
         }
     }
 }
 
 void floor_effect::frame() {
-    const auto seconds = static_cast <float>(static_cast <double>(static_cast <float>(time())) * 0.001);
+    const std::uint32_t milliseconds = oldskewlish_milliseconds(time());
+    const auto seconds = static_cast <float>(static_cast <double>(static_cast <float>(milliseconds)) * 0.001);
     const double t = static_cast <double>(seconds);
     const auto user_x = static_cast <int>(256 * std::cos(t));
     const auto user_y = static_cast <int>(256 * std::sin(t));
@@ -126,7 +132,7 @@ void floor_effect::frame() {
     // FloatToFP16, of a float
     const auto fp16 = [](double v) { return static_cast <std::int32_t>(static_cast <float>(v) * 65536.0f); };
 
-    const auto screen = backbuffer();
+    const auto pixels = screen().pixels();
     std::size_t to = static_cast <std::size_t>(sky_rows) * width;
     for (int y = sky_rows; y < height; ++y) {
         const int ray_length = 100 * camera_height / (y - sky_rows + 1);
@@ -150,12 +156,12 @@ void floor_effect::frame() {
             const int itx = static_cast <std::int32_t>(tex_x) / 65536 + user_x;
             const int ity = static_cast <std::int32_t>(tex_y) / 65536 + user_y;
             const int texel = m_texture[static_cast <std::size_t>((itx & 0xFF) + ((ity & 0xFF) << 8))];
-            screen[to++] = static_cast <std::uint8_t>(texel + shading_level);
+            pixels[to++] = static_cast <std::uint8_t>(texel + shading_level);
             tex_x += static_cast <std::uint32_t>(add_x);
             tex_y += static_cast <std::uint32_t>(add_y);
         }
     }
-    std::fill_n(screen.begin(), sky_rows * width, std::uint8_t{0});
+    std::fill_n(pixels.begin(), sky_rows * width, std::uint8_t{0});
 }
 
 const registration card{{

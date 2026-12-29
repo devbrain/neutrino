@@ -1,6 +1,7 @@
 #include "fires.hh"
 #include "../../retro_gfx.hh"
-#include "../../retro_program.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../runtime/glibc_random.hh"
 #include "../../text_mode_canvas.hh"
 
 #include <algorithm>
@@ -23,7 +24,10 @@ namespace {
  * VGA's 8x8 font, each dot 3x3 pixels, in its brightest colour, 231, where the picture's
  * letters had it.
  */
-class firelogo final : public retro_program {
+class firelogo final : public screen_effect {
+    static constexpr int width = retro_320x240.size.width;
+    static constexpr int height = retro_320x240.size.height;
+
 public:
     firelogo();
 
@@ -41,15 +45,17 @@ private:
     static constexpr int dot = 3;
     static constexpr std::uint8_t lit = 231;
 
-    void frame(double deltatime) override;
+    void frame() override;
     // Gradient: entries s to e - 1 from (r1, g1, b1) towards (r2, g2, b2), 6 bits a component
     void gradient(int s, int e, int r1, int g1, int b1, int r2, int g2, int b2);
 
+    glibc_random m_random;
     std::vector <std::uint8_t> m_logo = std::vector <std::uint8_t>(width * height);
     std::vector <std::uint8_t> m_fire = std::vector <std::uint8_t>(width * height);
 };
 
-firelogo::firelogo() {
+firelogo::firelogo()
+    : screen_effect(retro_320x240, frame_start::clear) {
     const std::vector <std::uint8_t> font = rom_font(text_mode::vga_80x50);
     const int left = (width - static_cast <int>(word.size()) * 8 * dot) / 2;
     const int top = 100 + (30 - 8 * dot) / 2;
@@ -77,22 +83,22 @@ void firelogo::gradient(int s, int e, int r1, int g1, int b1, int r2, int g2, in
         const auto part = [k](int from, int to) {
             return static_cast <std::uint8_t>((static_cast <float>(from) + static_cast <float>(to - from) * k) * 4);
         };
-        set_color(s + i, part(r1, r2), part(g1, g2), part(b1, b2));
+        screen().set_palette_color(s + i, neutrino::color(part(r1, r2), part(g1, g2), part(b1, b2)));
     }
 }
 
-void firelogo::frame(double) {
-    const auto screen = framebuffer();
+void firelogo::frame() {
+    const auto pixels = screen().pixels();
     for (int y = 100; y < 130; ++y) {
         for (int x = 0; x < width; ++x) {
             const auto offset = static_cast <std::size_t>(y * width + x);
-            if (m_logo[offset] > screen[offset]) {
-                m_fire[offset] = static_cast <std::uint8_t>(random().below(m_logo[offset]));
+            if (m_logo[offset] > pixels[offset]) {
+                m_fire[offset] = static_cast <std::uint8_t>(retro_below(m_random, m_logo[offset]));
             }
         }
     }
     for (int x = 0; x < width; ++x) {
-        if (random().below(fire_chaos) == 0) {
+        if (retro_below(m_random, fire_chaos) == 0) {
             for (int y = height - fire_height; y < height; ++y) {
                 m_fire[static_cast <std::size_t>(y * width + x)] = 255;
             }
@@ -100,7 +106,7 @@ void firelogo::frame(double) {
     }
     retro_gfx::blur_8(m_fire, 3, retro_gfx::blur_edges::wrap);
     // only the top of the flames shows: the fire's rows from the first, moved down by six
-    std::copy_n(m_fire.begin(), (height - fire_height) * width, screen.begin() + fire_height * width);
+    std::copy_n(m_fire.begin(), (height - fire_height) * width, pixels.begin() + fire_height * width);
 }
 
 } // namespace

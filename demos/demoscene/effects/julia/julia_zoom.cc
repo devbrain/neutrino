@@ -55,7 +55,7 @@ retrace_task julia_zoom::run() {
         const long blue = std::lrint(static_cast <long double>(i) / 1.306122449L);
         setrgb(static_cast <std::uint8_t>(i), 10 + i / 3, 10 + i / 3, 15 + static_cast <int>(blue));
     }
-    const std::span <std::uint8_t> screen = virtual_screen();
+    const std::span <std::uint8_t> pixels = screen().pixels();
     std::array <std::vector <std::uint8_t>, pictures> virscr;
     for (int n = 0; n < pictures; ++n) {
         const int zoom = n - 3;
@@ -78,18 +78,18 @@ retrace_task julia_zoom::run() {
                           std::abs(x1) > 2 || std::abs(y1) > 2;
                 } while (i != 64 && !out);
                 const int orb = i != 64 ? i : 0;
-                screen[static_cast <std::size_t>(b * screen_width + a)] = static_cast <std::uint8_t>(orb);
+                pixels[static_cast <std::size_t>(b * screen_width + a)] = static_cast <std::uint8_t>(orb);
             }
             co_await vretrace();
         }
-        virscr[static_cast <std::size_t>(n)].assign(screen.begin(), screen.end());
+        virscr[static_cast <std::size_t>(n)].assign(pixels.begin(), pixels.end());
     }
     // play ping pong
     int n = 0;
     int dir = 1;
     do {
         co_await vretrace();
-        std::ranges::copy(virscr[static_cast <std::size_t>(n)], screen.begin());
+        std::ranges::copy(virscr[static_cast <std::size_t>(n)], pixels.begin());
         n += dir;
         if (n == pictures - 1 || n == 0) {
             dir = -dir;

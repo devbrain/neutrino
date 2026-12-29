@@ -73,7 +73,7 @@ scale_program::scale_program() {
 
 retrace_task scale_program::run() {
     const std::span <const std::uint8_t> pic = bots_picture().pixels;
-    const std::span <std::uint8_t> vidptr = virtual_screen();
+    const std::span <std::uint8_t> vidptr = screen().pixels();
     setvideo();
     setpal(m_picture);
     cls(m_virscr);

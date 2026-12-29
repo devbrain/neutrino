@@ -1,7 +1,7 @@
 #include "solids.hh"
 #include "../../retro_assets.hh"
 #include "../../retro_model.hh"
-#include "../../retro_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <cstdint>
 #include <memory>
@@ -21,7 +21,7 @@ namespace {
  * the light, which comes from the viewer, held to 0 to 63: of the program's 64 greens, from
  * dark to mid green, a face is the brighter the more squarely it faces the viewer.
  */
-class flatshadedcube final : public retro_program {
+class flatshadedcube final : public screen_effect {
 public:
     flatshadedcube();
 
@@ -34,7 +34,7 @@ public:
     }
 
 private:
-    void frame(double deltatime) override;
+    void frame() override;
 
     retro_model m_model = retro_model::load(retro_assets::cube_obj);
     float m_ax = 0;
@@ -42,26 +42,28 @@ private:
     float m_az = 0;
 };
 
-flatshadedcube::flatshadedcube() {
+flatshadedcube::flatshadedcube()
+    : screen_effect(retro_320x240, frame_start::clear) {
     // 64 greens, the float truncated to a byte
     const float p = 1.8f;
     const float d = 4;
     float r = d;
     for (int i = 0; i < 64; ++i) {
-        set_color(i, 0, static_cast <std::uint8_t>(r), 0);
+        screen().set_palette_color(i, neutrino::color(0, static_cast <std::uint8_t>(r), 0));
         r = r + p;
     }
     m_model.cintensity = 64;
     m_model.set_light_source(0, 0, -1);
 }
 
-void flatshadedcube::frame(double deltatime) {
+void flatshadedcube::frame() {
+    const double deltatime = retro_deltatime(time());
     m_ax = static_cast <float>(static_cast <double>(m_ax) + deltatime * 2);
     m_ay = static_cast <float>(static_cast <double>(m_ay) + deltatime * 2);
     m_az = static_cast <float>(static_cast <double>(m_az) + deltatime * 2);
     m_model.rotate(m_ax, m_ay, m_az);
     m_model.project();
-    m_model.render_flat_shaded(framebuffer());
+    m_model.render_flat_shaded(screen().pixels());
 }
 
 } // namespace

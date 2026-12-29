@@ -1,6 +1,6 @@
 #include "solids.hh"
 #include "../../bas_3d.hh"
-#include "../../mode13h_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <neutrino/input/input_snapshot.hh>
 
@@ -130,11 +130,9 @@ static_assert(std::ranges::all_of(objects, [](const object_mesh& o) {
  * tables being negated. The program is built with one object; here M moves to the next, the
  * angles going on.
  */
-class polygoned_objects final : public mode13h_program {
+class polygoned_objects final : public screen_effect {
 public:
     polygoned_objects();
-
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "x' = 160 - 64·cos φx + 200·x / (z - 200), y' = 100 - 32·sin φy + 200·y / (z - 200)";
@@ -144,6 +142,7 @@ public:
     }
 
 private:
+    void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
 
     std::size_t m_object = 0;
@@ -152,17 +151,17 @@ private:
     std::uint8_t m_phiz = 0;
 };
 
-polygoned_objects::polygoned_objects() {
+polygoned_objects::polygoned_objects()
+    : screen_effect(mode_13h, frame_start::clear) {
     for (int i = 1; i <= 255; ++i) {
-        set_dac(i, i / 16, i / 8, i / 4);
+        screen().set_palette_color(i, dac_color(i / 16, i / 8, i / 4));
     }
 }
 
-void polygoned_objects::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+void polygoned_objects::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::m)) {
         m_object = (m_object + 1) % objects.size();
     }
-    mode13h_program::update(dt, in);
 }
 
 void polygoned_objects::frame() {
@@ -190,7 +189,7 @@ void polygoned_objects::frame() {
     const int yo = 100 + bas_3d::stab()[m_phiy] / 4;
     for (std::size_t n = object.first_drawn; n < faces; ++n) {
         const auto& p = object.planes[static_cast <std::size_t>(pind[n])];
-        bas_3d::polygon(virtual_screen(), xp[p[0]], yp[p[0]], xp[p[1]], yp[p[1]], xp[p[2]], yp[p[2]], xp[p[3]],
+        bas_3d::polygon(screen().pixels(), xp[p[0]], yp[p[0]], xp[p[1]], yp[p[1]], xp[p[2]], yp[p[2]], xp[p[3]],
                         yp[p[3]], xo, yo, static_cast <std::uint8_t>(polyz[n] + 130));
     }
     m_phix = static_cast <std::uint8_t>(m_phix + 2);

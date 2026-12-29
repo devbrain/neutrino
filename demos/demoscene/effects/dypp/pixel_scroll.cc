@@ -48,19 +48,19 @@ constexpr std::array <std::uint8_t, 8> colors{1, 9, 3, 11, 11, 3, 9, 1};
 
 retrace_task pixel_scroll::run() {
     setvideo();
-    const std::span <std::uint8_t> screen = virtual_screen();
+    const std::span <std::uint8_t> pixels = screen().pixels();
     std::size_t pos = 1;
     do {
         const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(text[pos - 1])) * 8;
         for (int column = 0; column <= 7; ++column) {
             for (int i = 0; i <= 7; ++i) {
                 const bool on = (m_font[glyph + static_cast <std::size_t>(i)] & (128 >> column)) != 0;
-                screen[static_cast <std::size_t>((top + i) * screen_width + 319)] =
+                pixels[static_cast <std::size_t>((top + i) * screen_width + 319)] =
                     on ? colors[static_cast <std::size_t>(i)] : std::uint8_t{0};
             }
             co_await vretrace();
             for (int j = 0; j <= 7; ++j) {
-                const auto row = screen.begin() + (top + j) * screen_width;
+                const auto row = pixels.begin() + (top + j) * screen_width;
                 std::copy(row + 1, row + screen_width, row);
             }
         }

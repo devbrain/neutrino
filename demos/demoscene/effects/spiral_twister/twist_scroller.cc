@@ -1,5 +1,5 @@
 #include "spirals.hh"
-#include "../../retro_program.hh"
+#include "../../screen/screen_effect.hh"
 #include "../../text_mode_canvas.hh"
 
 #include <array>
@@ -26,7 +26,10 @@ namespace {
  * Its angles go through an unsigned int; a negative one there is what its x86 build gives:
  * the remainder of its truncated value, as two's complement, by 256.
  */
-class twist_scroller final : public retro_program {
+class twist_scroller final : public screen_effect {
+    static constexpr int width = retro_320x240.size.width;
+    static constexpr int height = retro_320x240.size.height;
+
 public:
     twist_scroller();
 
@@ -51,7 +54,7 @@ private:
     static constexpr std::array <std::array <std::size_t, 3>, 8> visible{{
         {3, 0, 1}, {2, 3, 0}, {2, 3, 0}, {1, 2, 3}, {1, 2, 3}, {0, 1, 2}, {0, 1, 2}, {3, 0, 1}}};
 
-    void frame(double deltatime) override;
+    void frame() override;
 
     std::vector <std::uint8_t> m_image = std::vector <std::uint8_t>(image_width * image_height);
     std::array <vertex, 4> m_vertex{};
@@ -67,7 +70,8 @@ private:
     return std::cos(x * 2.0 * std::numbers::pi / 256);
 }
 
-twist_scroller::twist_scroller() {
+twist_scroller::twist_scroller()
+    : screen_effect(retro_320x240, frame_start::clear) {
     static_assert(text.size() * 8 == image_width);
     const std::vector <std::uint8_t> font = rom_font(text_mode::vga_80x25);
     for (std::size_t i = 0; i < text.size(); ++i) {
@@ -84,13 +88,15 @@ twist_scroller::twist_scroller() {
     }
     for (int i = 0; i < 64; ++i) {
         const auto v = static_cast <std::uint8_t>(i);
-        set_color(i, v, 0, v);
-        set_color(64 + i, 0, static_cast <std::uint8_t>(64 + i), static_cast <std::uint8_t>(64 + i));
+        screen().set_palette_color(i, neutrino::color(v, 0, v));
+        screen().set_palette_color(64 + i, neutrino::color(0,
+                                                           static_cast <std::uint8_t>(64 + i),
+                                                           static_cast <std::uint8_t>(64 + i)));
     }
 }
 
-void twist_scroller::frame(double) {
-    const auto screen = framebuffer();
+void twist_scroller::frame() {
+    const auto pixels = screen().pixels();
     ++m_amul;
     for (int x = 0; x < width; ++x) {
         const double turn = 100 * retro_cos(m_amul) + 80 * retro_sin(x / 4 + m_amul * 2) * retro_cos(retro_sin(m_amul));
@@ -129,7 +135,7 @@ void twist_scroller::frame(double) {
         const auto put = [&](float pm, float c) {
             const std::uint8_t color = m_image[static_cast <std::size_t>(static_cast <int>(pm) * image_width +
                                                                          static_cast <int>(om))];
-            screen[static_cast <std::size_t>(y * width + x)] = static_cast <std::uint8_t>(c + color);
+            pixels[static_cast <std::size_t>(y * width + x)] = static_cast <std::uint8_t>(c + color);
         };
         for (; py < static_cast <float>(v1.y); ++py) {
             put(pm0, c0);

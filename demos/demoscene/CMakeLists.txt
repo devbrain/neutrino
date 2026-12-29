@@ -9,11 +9,14 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
     add_library(neutrino_demoscene_launcher OBJECT
         launcher.hh
         launcher.cc
-        screen.hh
-        retrace_clock.hh
-        retro_random.hh
-        retro_program.hh
-        retro_program.cc
+        screen/display.hh
+        screen/frame_time.hh
+        screen/retrace_clock.hh
+        screen/screen.hh
+        screen/screen.cc
+        screen/screen_effect.hh
+        screen/screen_effect.cc
+        runtime/glibc_random.hh
         bas_3d.hh
         bas_3d.cc
         retro_gfx.hh
@@ -29,8 +32,6 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         retro_image.hh
         retro_image.cc
         retro_assets.hh
-        mode13h_program.hh
-        mode13h_program.cc
         retrace_task.hh
         bas_program.hh
         bas_program.cc
@@ -40,8 +41,6 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         bas_logo.cc
         turbo_pascal_real.hh
         turbo_pascal_real.cc
-        oldskewlish_program.hh
-        oldskewlish_program.cc
         oldskewlish_gfx.hh
         oldskewlish_gfx.cc
         tunnel_texture.hh
@@ -202,8 +201,8 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/uv_deformations_effect.cc
         effects/variants_effect.hh
         effects/variants_effect.cc
-        effects/text_mode/retrace_scroller.hh
-        effects/text_mode/retrace_scroller.cc
+        effects/text_mode/text_scrolling.hh
+        effects/text_mode/text_scrolling.cc
         effects/text_mode/scrollers.hh
         effects/text_mode/thedraw_scroller.cc
         effects/text_mode/huge_scroller.cc

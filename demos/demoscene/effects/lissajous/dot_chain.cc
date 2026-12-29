@@ -82,7 +82,7 @@ retrace_task dot_chain::run() {
     int yst2 = 70;
     const auto s1 = [this](int i) { return static_cast <int>(m_sintab1[static_cast <std::size_t>(i % sinlen1)]); };
     const auto s2 = [this](int i) { return static_cast <int>(m_sintab2[static_cast <std::size_t>(i % sinlen2)]); };
-    const auto screen = virtual_screen();
+    const auto pixels = screen().pixels();
     do {
         co_await vretrace();
         for (int j = 0; j <= 9; ++j) {
@@ -92,8 +92,8 @@ retrace_task dot_chain::run() {
                 const int on =
                     (s1(yst1 + yspeed1 * f * j + i * ystep1) + s2(yst2 + yspeed2 * f * j + i * ystep2)) * 320 +
                     s1(xst1 + xspeed1 * f * j + i * xstep1) + s2(xst2 + xspeed2 * f * j + i * xstep2) + 60;
-                screen[static_cast <std::size_t>(off)] = 0;
-                screen[static_cast <std::size_t>(on)] = static_cast <std::uint8_t>(18 + 5 * j);
+                pixels[static_cast <std::size_t>(off)] = 0;
+                pixels[static_cast <std::size_t>(on)] = static_cast <std::uint8_t>(18 + 5 * j);
             }
         }
         xst1 = (xst1 + xspeed1) % sinlen1;

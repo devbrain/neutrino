@@ -131,11 +131,11 @@ void draw_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int y2, 
 }
 
 void draw_fire_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int y2, std::uint8_t color,
-                    std::uint8_t intensity, retro_random& random) {
+                    std::uint8_t intensity, glibc_random& random) {
     check_buffer(buffer, width, height, "draw_fire_line");
     walk_line(x1, y1, x2, y2, width, height, [buffer, color, intensity, &random](int x, int y) {
         if (on_screen(x, y)) {
-            const int pixel = color + random.below(intensity);
+            const int pixel = color + retro_below(random, intensity);
             buffer[static_cast <std::size_t>(y * width + x)] = static_cast <std::uint8_t>(pixel);
         }
     });

@@ -1,8 +1,8 @@
 #include "solids.hh"
 #include "../../retro_assets.hh"
 #include "../../retro_model.hh"
-#include "../../retro_program.hh"
-#include "../../retro_random.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../runtime/glibc_random.hh"
 
 #include <algorithm>
 #include <cmath>
@@ -27,7 +27,7 @@ namespace {
  * to 62. The program makes its 64 colours at random: a diffuse part that grows with the cosine
  * and a highlight that grows with its 12th power, so the cube shines where it faces the viewer.
  */
-class phongcube final : public retro_program {
+class phongcube final : public screen_effect {
 public:
     phongcube();
 
@@ -40,7 +40,7 @@ public:
     }
 
 private:
-    void frame(double deltatime) override;
+    void frame() override;
     void set_random_phong_palette();
 
     retro_model m_model = retro_model::load(retro_assets::cube_obj);
@@ -49,7 +49,8 @@ private:
     float m_az = 0;
 };
 
-phongcube::phongcube() {
+phongcube::phongcube()
+    : screen_effect(retro_320x240, frame_start::clear) {
     set_random_phong_palette();
     m_model.c = 0;
     m_model.cintensity = 63 - m_model.c;
@@ -61,7 +62,7 @@ phongcube::phongcube() {
 /// seed a program starts from. The program sets the other 192 entries from memory it never
 /// wrote; the cube draws none of them, and they stay black.
 void phongcube::set_random_phong_palette() {
-    retro_random seeded;
+    glibc_random seeded;
     const auto next = [&seeded](int n) { return static_cast <float>(seeded.rand() % n); };
     const float rdiff = next(20);
     const float rspec = next(50);
@@ -83,19 +84,21 @@ void phongcube::set_random_phong_palette() {
         const int g = component(gdiff, gspec, 63);
         const int b = component(bdiff, bspec, 31);
         // 6 bits a component
-        set_color(i, static_cast <std::uint8_t>((r & 63) << 2), static_cast <std::uint8_t>((g & 63) << 2),
-                  static_cast <std::uint8_t>((b & 63) << 2));
+        screen().set_palette_color(i, neutrino::color(static_cast <std::uint8_t>((r & 63) << 2),
+                                                      static_cast <std::uint8_t>((g & 63) << 2),
+                                                      static_cast <std::uint8_t>((b & 63) << 2)));
         angle -= angledelta;
     }
 }
 
-void phongcube::frame(double deltatime) {
+void phongcube::frame() {
+    const double deltatime = retro_deltatime(time());
     m_ax = static_cast <float>(static_cast <double>(m_ax) + deltatime * 2);
     m_ay = static_cast <float>(static_cast <double>(m_ay) + deltatime * 2);
     m_az = static_cast <float>(static_cast <double>(m_az) + deltatime * 2);
     m_model.rotate(m_ax, m_ay, m_az);
     m_model.project();
-    m_model.render_phong(framebuffer());
+    m_model.render_phong(screen().pixels());
 }
 
 } // namespace

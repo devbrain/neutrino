@@ -1,6 +1,6 @@
 #include "solids.hh"
 #include "../../bas_3d.hh"
-#include "../../mode13h_program.hh"
+#include "../../screen/screen_effect.hh"
 #include "../../retro_poly.hh"
 
 #include <array>
@@ -25,7 +25,7 @@ namespace {
  * by the gallery's Gouraud fill, RETRO's, in place of u_vga's, on a screen cleared each frame.
  * The program waits for no retrace; the port draws a frame a retrace.
  */
-class gouraud_shaded_cube final : public mode13h_program {
+class gouraud_shaded_cube final : public screen_effect {
 public:
     gouraud_shaded_cube();
 
@@ -54,9 +54,10 @@ private:
     std::uint8_t m_phiz = 0;
 };
 
-gouraud_shaded_cube::gouraud_shaded_cube() {
+gouraud_shaded_cube::gouraud_shaded_cube()
+    : screen_effect(mode_13h, frame_start::clear) {
     for (int i = 1; i <= 31; ++i) {
-        set_dac(i, 8 - (i >> 2), 16 - (i >> 1), 32 - i);
+        screen().set_palette_color(i, dac_color(8 - (i >> 2), 16 - (i >> 1), 32 - i));
     }
 }
 
@@ -82,7 +83,7 @@ void gouraud_shaded_cube::frame() {
                                                  .c = static_cast <float>(bz[p])};
             };
             const std::array <retro_poly::polygon_point, 3> triangle{corner(p0), corner(p1), corner(p2)};
-            retro_poly::draw_gouraud_polygon(virtual_screen(), triangle);
+            retro_poly::draw_gouraud_polygon(screen().pixels(), triangle);
         }
     }
     m_phix = static_cast <std::uint8_t>(m_phix + 1);

@@ -1,6 +1,6 @@
 #include "solids.hh"
 #include "../../bas_3d.hh"
-#include "../../mode13h_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <neutrino/input/input_snapshot.hh>
 
@@ -58,11 +58,9 @@ static_assert(std::ranges::all_of(objects, [](const object_mesh& o) {
  * DAC entry 200, a blue-grey, where u_3d's checkfront says the face looks at the eye. The
  * program is built with one object; here M moves to the next, the angles going on.
  */
-class hidden_lines final : public mode13h_program {
+class hidden_lines final : public screen_effect {
 public:
     hidden_lines();
-
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "face drawn where (x3 - x1)·(y2 - y1) - (x2 - x1)·(y3 - y1) <= 0";
@@ -72,6 +70,7 @@ public:
     }
 
 private:
+    void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
 
     std::size_t m_object = 0;
@@ -80,17 +79,17 @@ private:
     std::uint8_t m_phiz = 0;
 };
 
-hidden_lines::hidden_lines() {
+hidden_lines::hidden_lines()
+    : screen_effect(mode_13h, frame_start::clear) {
     for (int i = 1; i <= 255; ++i) {
-        set_dac(i, i / 16, i / 8, i / 4);
+        screen().set_palette_color(i, dac_color(i / 16, i / 8, i / 4));
     }
 }
 
-void hidden_lines::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+void hidden_lines::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::m)) {
         m_object = (m_object + 1) % objects.size();
     }
-    mode13h_program::update(dt, in);
 }
 
 void hidden_lines::frame() {
@@ -116,14 +115,14 @@ void hidden_lines::frame() {
         pind[n] = static_cast <int>(n);
     }
     bas_3d::quicksort(std::span(polyz).first(faces), std::span(pind).first(faces));
-    const auto screen = virtual_screen();
+    const auto pixels = screen().pixels();
     for (std::size_t n = 0; n < faces; ++n) {
         const auto& p = object.planes[static_cast <std::size_t>(pind[n])];
         if (!bas_3d::checkfront(xp[p[0]], yp[p[0]], xp[p[1]], yp[p[1]], xp[p[2]], yp[p[2]])) {
             for (std::size_t e = 0; e < 4; ++e) {
                 const std::size_t from = p[e];
                 const std::size_t to = p[(e + 1) % 4];
-                bas_3d::vga_line(screen, xp[from], yp[from], xp[to], yp[to], 200);
+                bas_3d::vga_line(pixels, xp[from], yp[from], xp[to], yp[to], 200);
             }
         }
     }

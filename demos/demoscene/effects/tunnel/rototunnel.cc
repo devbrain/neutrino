@@ -1,6 +1,9 @@
 #include "tunnels.hh"
-#include "../../screen.hh"
+#include "../../screen/display.hh"
 #include "../../tunnel_texture.hh"
+
+#include <neutrino/video/canvas/canvas.hh>
+#include <neutrino/video/with_blocks.hh>
 
 #include <vector>
 #include <algorithm>

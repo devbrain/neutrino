@@ -1,6 +1,6 @@
 #include "palette_fades.hh"
 #include "../../bas_pictures.hh"
-#include "../../retro_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <algorithm>
 #include <cstddef>
@@ -23,7 +23,10 @@ namespace {
  * program's picture is of unknown origin, so the port fades Bas van Gaalen's BOTS.PCX, centred
  * on the 320x240 screen with 20 rows of colour 0, black, above and below.
  */
-class picture_fade final : public retro_program {
+class picture_fade final : public screen_effect {
+    static constexpr int width = retro_320x240.size.width;
+    static constexpr int height = retro_320x240.size.height;
+
 public:
     picture_fade();
 
@@ -39,7 +42,7 @@ private:
     static constexpr int fade_out_steps = 500;
     static constexpr int top = 20;                      // rows above the picture
 
-    void frame(double deltatime) override;
+    void frame() override;
     bool fade_in(int steps, int step);
     bool fade_out(int steps, int step);
 
@@ -49,7 +52,8 @@ private:
     double m_step = 0;
 };
 
-picture_fade::picture_fade() {
+picture_fade::picture_fade()
+    : screen_effect(retro_320x240, frame_start::clear) {
     const indexed_picture& bots = bots_picture();
     std::ranges::copy(bots.pixels, m_image.begin() + top * width);
 }
@@ -64,7 +68,7 @@ bool picture_fade::fade_in(int steps, int step) {
             return static_cast <std::uint8_t>(static_cast <float>(v) / static_cast <float>(steps) *
                                               static_cast <float>(step));
         };
-        set_color(i, part(c.r), part(c.g), part(c.b));
+        screen().set_palette_color(i, neutrino::color(part(c.r), part(c.g), part(c.b)));
     }
     return false;
 }
@@ -79,13 +83,14 @@ bool picture_fade::fade_out(int steps, int step) {
             return static_cast <std::uint8_t>(static_cast <float>(v) / static_cast <float>(steps) *
                                               static_cast <float>(steps - step));
         };
-        set_color(i, part(c.r), part(c.g), part(c.b));
+        screen().set_palette_color(i, neutrino::color(part(c.r), part(c.g), part(c.b)));
     }
     return false;
 }
 
-void picture_fade::frame(double deltatime) {
-    std::ranges::copy(m_image, framebuffer().begin());
+void picture_fade::frame() {
+    const double deltatime = retro_deltatime(time());
+    std::ranges::copy(m_image, screen().pixels().begin());
     if (m_fadein && m_delay == 0) {
         if (fade_in(fade_in_steps, static_cast <int>(m_step))) {
             m_fadein = false;

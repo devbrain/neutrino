@@ -423,7 +423,7 @@ void retro_model::quicksort(int lo, int hi) {
     }
 }
 
-void retro_model::render_fire_wireframe(std::span <std::uint8_t> buffer, retro_random& random) {
+void retro_model::render_fire_wireframe(std::span <std::uint8_t> buffer, glibc_random& random) {
     sort_faces(true);
     for (const int index : m_visible) {
         const face& f = m_faces[static_cast <std::size_t>(index)];

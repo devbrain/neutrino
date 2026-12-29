@@ -1,5 +1,5 @@
 #include "julias.hh"
-#include "../../retro_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <neutrino/video/image/palette.hh>
 
@@ -22,7 +22,10 @@ namespace {
  * The zoom grows by a factor each frame, so after a few thousand frames it passes what a
  * double resolves and the picture breaks into blocks, as the program's did.
  */
-class mandelbrot final : public retro_program {
+class mandelbrot final : public screen_effect {
+    static constexpr int width = retro_320x240.size.width;
+    static constexpr int height = retro_320x240.size.height;
+
 public:
     mandelbrot();
 
@@ -36,7 +39,7 @@ public:
 private:
     static constexpr int max_iterations = 255;
 
-    void frame(double deltatime) override;
+    void frame() override;
 
     double m_zoom = 1;
     double m_zoom_speed = 0.005f;           // a float constant in the program
@@ -44,16 +47,17 @@ private:
     double m_move_y = 0;
 };
 
-mandelbrot::mandelbrot() {
+mandelbrot::mandelbrot()
+    : screen_effect(retro_320x240, frame_start::clear) {
     const neutrino::palette vga = neutrino::vga_palette();
     for (int i = 0; i < 256; ++i) {
         const auto c = vga.get_color(static_cast <std::size_t>(i));
-        set_color(i, c.r, c.g, c.b);
+        screen().set_palette_color(i, neutrino::color(c.r, c.g, c.b));
     }
 }
 
-void mandelbrot::frame(double) {
-    const auto screen = framebuffer();
+void mandelbrot::frame() {
+    const auto pixels = screen().pixels();
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
             const double pr = 1.5 * (x - width / 2) / (0.5 * m_zoom * width) + m_move_x;
@@ -71,7 +75,7 @@ void mandelbrot::frame(double) {
                 }
                 ++iterations;
             }
-            screen[static_cast <std::size_t>(y * width + x)] =
+            pixels[static_cast <std::size_t>(y * width + x)] =
                 static_cast <std::uint8_t>(std::min(iterations + 32, 255));
         }
     }

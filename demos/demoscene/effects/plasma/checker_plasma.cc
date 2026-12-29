@@ -52,7 +52,7 @@ retrace_task checker_plasma::run() {
     }
     std::uint8_t i1 = 50;
     std::uint8_t j1 = 90;
-    const std::span <std::uint8_t> screen = virtual_screen();
+    const std::span <std::uint8_t> pixels = screen().pixels();
     do {
         co_await vretrace();
         ++i1;
@@ -68,8 +68,8 @@ retrace_task checker_plasma::run() {
                 const auto ax = static_cast <std::uint16_t>(c << 8 | c);
                 const auto bx = static_cast <std::uint16_t>(ax + 0x1010);
                 const auto put = [&](std::size_t at, std::uint16_t v) {
-                    screen[at] = static_cast <std::uint8_t>(v);
-                    screen[at + 1] = static_cast <std::uint8_t>(v >> 8);
+                    pixels[at] = static_cast <std::uint8_t>(v);
+                    pixels[at + 1] = static_cast <std::uint8_t>(v >> 8);
                 };
                 put(di, ax);
                 put(di + 2, bx);

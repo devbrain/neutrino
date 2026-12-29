@@ -1,6 +1,6 @@
 #include "tunnels.hh"
 #include "../../oldskewlish_gfx.hh"
-#include "../../oldskewlish_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <algorithm>
 #include <array>
@@ -106,11 +106,13 @@ texture make_texture(int kind) {
  * added to unsigned ints, a step back wrapping, as the conversion did on x86. The sample's Space
  * is the card's here, so M shows the map.
  */
-class bent_wormhole final : public oldskewlish_program {
+class bent_wormhole final : public screen_effect {
+    static constexpr int width = oldskewlish_x86.size.width;
+    static constexpr int height = oldskewlish_x86.size.height;
+
 public:
     bent_wormhole();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "c(x, y) = tex[(u/256 + 16·(v/256) + map(x, y)) mod 256], u += 30Δt·cos(t/3024)";
     }
@@ -120,6 +122,7 @@ public:
     }
 
 private:
+    void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
     void set_palette(const palette& colors);
     void switch_map_and_texture();
@@ -142,29 +145,29 @@ private:
     std::int32_t m_previous_timeline_time = 0;
 };
 
-bent_wormhole::bent_wormhole() {
+bent_wormhole::bent_wormhole()
+    : screen_effect(oldskewlish_x86, frame_start::keep) {
     set_palette(m_textures[0].colors);
 }
 
 void bent_wormhole::set_palette(const palette& colors) {
     for (std::size_t i = 0; i < colors.size(); ++i) {
-        set_color(static_cast <int>(i), colors[i]);
+        screen().set_palette_color(static_cast <int>(i), oldskewlish_gfx::to_color(colors[i]));
     }
 }
 
-void bent_wormhole::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+void bent_wormhole::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::m)) {
         m_display_map = !m_display_map;
         if (m_display_map) {
             const auto greys = oldskewlish_gfx::linear_gradient(0, 0, 255, 0xffffff);
             for (std::size_t i = 0; i < greys.size(); ++i) {
-                set_color(static_cast <int>(i), greys[i]);
+                screen().set_palette_color(static_cast <int>(i), oldskewlish_gfx::to_color(greys[i]));
             }
         } else {
             set_palette(m_textures[static_cast <std::size_t>(m_texture)].colors);
         }
     }
-    oldskewlish_program::update(dt, in);
 }
 
 void bent_wormhole::switch_map_and_texture() {
@@ -204,7 +207,7 @@ void bent_wormhole::animate_timeline(std::uint32_t system_time) {
 
 void bent_wormhole::frame() {
     // UpdateWormhole, its float time, the steps in double added to unsigned ints
-    const auto elapsed_time = static_cast <float>(static_cast <float>(time()) * 0.8);
+    const auto elapsed_time = static_cast <float>(static_cast <float>(oldskewlish_milliseconds(time())) * 0.8);
     const float dt = elapsed_time - m_previous_time;
     const auto add = [](std::uint32_t to, double step) {
         return static_cast <std::uint32_t>(static_cast <std::int64_t>(static_cast <double>(to) + step));
@@ -212,14 +215,14 @@ void bent_wormhole::frame() {
     m_startu = add(m_startu, dt * 30 * std::cos(static_cast <double>(elapsed_time / 3024)));
     m_startv = add(m_startv, texture_width * dt * 2 * std::sin(static_cast <double>(elapsed_time / 4024)));
     m_previous_time = elapsed_time;
-    const auto video = backbuffer();
+    const auto video = screen().pixels();
     if (m_display_map) {
         const std::vector <std::uint8_t>& map = m_maps[static_cast <std::size_t>(m_map)];
         std::copy(map.begin(), map.end(), video.begin());
         return;
     }
     // the timeline first: the frame it switches on draws the new map and texture
-    animate_timeline(time());
+    animate_timeline(oldskewlish_milliseconds(time()));
     const std::vector <std::uint8_t>& map = m_maps[static_cast <std::size_t>(m_map)];
     const auto& pixels = m_textures[static_cast <std::size_t>(m_texture)].pixels;
     const std::uint32_t scroll = (m_startu >> 8) + (m_startv >> 8) * texture_width;

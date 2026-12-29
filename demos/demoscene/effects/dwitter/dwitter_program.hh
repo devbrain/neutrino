@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../oldskewlish_program.hh"
+#include "../../screen/screen_effect.hh"
 #include "../../x86_conversion.hh"
 
 #include <cmath>
@@ -35,11 +35,14 @@ namespace demoscene {
  * The sample's clock runs on from dweet to dweet; here each starts at 0 when it is shown, as
  * the gallery makes each variant afresh.
  */
-class dwitter_program : public oldskewlish_program {
+class dwitter_program : public screen_effect {
     static_assert(std::numeric_limits <float>::is_iec559 && std::numeric_limits <double>::is_iec559,
                   "the dweets divide by zero, as IEEE 754 defines it");
 
 protected:
+    static constexpr int width = oldskewlish_x86.size.width;
+    static constexpr int height = oldskewlish_x86.size.height;
+
     dwitter_program();
 
     /// The canvas a dweet draws on: its width scales what it draws; its height is not read.
@@ -81,7 +84,8 @@ protected:
     float n = 0, o = 0, q = 0, r = 0, s = 0, v = 0, w = 0, X = 0, Y = 0, y = 0, z = 0;
 
 private:
-    /// ClearScreen(0), then the dweet at the time GetTime() * 0.001.
+    /// The dweet at the time GetTime() * 0.001, on the screen the base cleared, as ClearScreen(0)
+    /// clears it.
     void frame() final;
     /// The dweet's u(t), @p t seconds from its start.
     virtual void dweet(float t) = 0;

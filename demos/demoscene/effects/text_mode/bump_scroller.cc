@@ -1,4 +1,5 @@
-#include "retrace_scroller.hh"
+#include "text_scrolling.hh"
+#include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
 
 #include <array>
@@ -31,7 +32,7 @@ namespace {
  * instead, leaving the incoming one what the shift brought in past the array's end, never 1:
  * here it is 0, which draws the same nothing. The program ran until a key; R starts it again.
  */
-class bump_scroller final : public retrace_scroller {
+class bump_scroller final : public text_screen_effect {
 public:
     bump_scroller();
 
@@ -46,9 +47,11 @@ public:
 private:
     static constexpr int slen = 255;
 
-    void start() override;
-    void retrace() override;
+    void start();
+    void keys(const neutrino::input_snapshot& in) override;
+    void frame() override;
 
+    std::size_t m_text = 0;                         // the next character of the scroll text
     std::vector <std::uint8_t> m_rom;               // the 8x8 ROM font the text is read from
     std::array <int, 256> m_stab{};
     std::array <std::array <int, 8>, 80> m_postab{};    // where each dot was drawn
@@ -60,7 +63,8 @@ private:
 
 constexpr std::string_view bump_text = "Another way to scroll... :-)     ";
 
-bump_scroller::bump_scroller() : m_rom(rom_font(text_mode::vga_80x50)) {
+bump_scroller::bump_scroller() : text_screen_effect(text_mode::vga_80x50),
+      m_rom(rom_font(text_mode::vga_80x50)) {
     for (std::size_t i = 0; i < m_stab.size(); ++i) {
         // Pascal's round: halves away from 0
         const double s = std::sin(4 * std::numbers::pi * static_cast <double>(i) / slen);
@@ -70,7 +74,8 @@ bump_scroller::bump_scroller() : m_rom(rom_font(text_mode::vga_80x50)) {
 }
 
 void bump_scroller::start() {
-    text_mode_canvas& screen = new_screen(text_mode::vga_80x50);
+    text_mode_canvas& screen = new_screen();
+    m_text = 0;
     screen.clear(text_cell{' ', 0x0F});
     screen.write(0, 1, "In case you don't believe it: this is textmode...", 0x0F);
     // the cursor back at the top left, its cell black on black
@@ -91,9 +96,15 @@ void bump_scroller::start() {
     m_sctr = 0;
 }
 
-void bump_scroller::retrace() {
+void bump_scroller::keys(const neutrino::input_snapshot& in) {
+    if (in.pressed(neutrino::key::r)) {
+        start();
+    }
+}
+
+void bump_scroller::frame() {
     if (m_column == 8) {
-        m_char = next_char(bump_text);
+        m_char = next_char(bump_text, m_text);
         m_column = 0;
     }
     std::copy(m_bitmap.begin() + 1, m_bitmap.end(), m_bitmap.begin());

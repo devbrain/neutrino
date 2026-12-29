@@ -1,7 +1,8 @@
 #include "effect_base.hh"
 #include "../effects.hh"
 #include "../oldskewlish_gfx.hh"
-#include "../oldskewlish_program.hh"
+#include "../screen/screen_effect.hh"
+#include "../runtime/glibc_random.hh"
 
 #include <neutrino/input/input_snapshot.hh>
 
@@ -30,24 +31,28 @@ namespace {
  * read are partly this frame's, as the sample's are. The palette is one of two cosine
  * gradients, entry 0 black; Space swaps them.
  */
-class chaos_zoom_effect final : public oldskewlish_program {
+class chaos_zoom_effect final : public screen_effect {
+    static constexpr int width = oldskewlish_x86.size.width;
+    static constexpr int height = oldskewlish_x86.size.height;
+
 public:
     chaos_zoom_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-
 private:
+    void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
     void swap_palette();
 
     static constexpr int noise_size = 4;
+    glibc_random m_random;
     oldskewlish_gfx::image m_noise{noise_size, noise_size,
                                    std::vector <std::uint8_t>(static_cast <std::size_t>(noise_size * noise_size))};
     bool m_alternate = false;
     int m_color_segment = 0;
 };
 
-chaos_zoom_effect::chaos_zoom_effect() {
+chaos_zoom_effect::chaos_zoom_effect()
+    : screen_effect(oldskewlish_x86, frame_start::keep) {
     swap_palette();
 }
 
@@ -61,27 +66,27 @@ void chaos_zoom_effect::swap_palette() {
                                                                 {f(1.0), f(1.0), f(1.0)}, {f(0.0), f(0.1), f(0.2)}}};
     const auto colors = oldskewlish_gfx::trigonometric_gradient(0, 255, params);
     for (std::size_t i = 0; i < colors.size(); ++i) {
-        set_color(static_cast <int>(i), colors[i]);
+        screen().set_palette_color(static_cast <int>(i), oldskewlish_gfx::to_color(colors[i]));
     }
-    set_color(0, 0);
+    screen().set_palette_color(0, neutrino::color(0x00, 0x00, 0x00));
 }
 
-void chaos_zoom_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+void chaos_zoom_effect::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
         swap_palette();
     }
-    oldskewlish_program::update(dt, in);
 }
 
 void chaos_zoom_effect::frame() {
-    const auto elapsed_time = static_cast <float>(static_cast <double>(static_cast <float>(time())) * 0.001);
+    const std::uint32_t milliseconds = oldskewlish_milliseconds(time());
+    const auto elapsed_time = static_cast <float>(static_cast <double>(static_cast <float>(milliseconds)) * 0.001);
     m_color_segment = (m_color_segment + 1) % 64;
     const int color1 = 1 + m_color_segment * 4;
     const int color2 = std::min(m_color_segment * 4 + 4, 255);
     for (std::uint8_t& pixel : m_noise.pixels) {
-        pixel = static_cast <std::uint8_t>(int_random(color1, color2));
+        pixel = static_cast <std::uint8_t>(oldskewlish_int_random(m_random, color1, color2));
     }
-    const auto buffer = backbuffer();
+    const auto buffer = screen().pixels();
     oldskewlish_gfx::draw_image(buffer, m_noise, (width - m_noise.w) / 2, (height - m_noise.h) / 2);
 
     const auto d = [](float v) { return static_cast <double>(v); };

@@ -47,20 +47,20 @@ retrace_task effect4_stretcher::run() {
         setrgb(static_cast <std::uint8_t>(i), palette[3 * i], palette[3 * i + 1], palette[3 * i + 2]);
     }
     // PutPicture
-    const std::span <std::uint8_t> screen = virtual_screen();
+    const std::span <std::uint8_t> pixels = screen().pixels();
     const auto& picture = bas_logo::pixels();
     for (int x = 1; x <= bas_logo::width; ++x) {
         for (int y = 0; y < bas_logo::height; ++y) {
-            screen[static_cast <std::size_t>((y + 150) * screen_width + x + left)] =
+            pixels[static_cast <std::size_t>((y + 150) * screen_width + x + left)] =
                 picture[static_cast <std::size_t>(y * bas_logo::width + x)];
         }
     }
     for (int j = screen_height - 1; j >= 150; --j) {
         co_await delay(50);
         co_await vretrace();
-        const std::uint8_t* row = &screen[static_cast <std::size_t>(j * screen_width + left)];
+        const std::uint8_t* row = &pixels[static_cast <std::size_t>(j * screen_width + left)];
         for (int num = screen_height - 1; num >= j; --num) {
-            std::memmove(&screen[static_cast <std::size_t>(num * screen_width + left)], row, copied);
+            std::memmove(&pixels[static_cast <std::size_t>(num * screen_width + left)], row, copied);
         }
     }
 }

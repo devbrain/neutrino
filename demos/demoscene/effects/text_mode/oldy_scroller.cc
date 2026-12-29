@@ -1,4 +1,5 @@
-#include "retrace_scroller.hh"
+#include "text_scrolling.hh"
+#include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
 
 #include <array>
@@ -20,7 +21,7 @@ namespace {
  * SCROLL2, "the same as scroll.pas, but smaller", is the same program writing each font column
  * into one cell and scrolling one a retrace; T steps between the two.
  */
-class oldy_scroller final : public retrace_scroller {
+class oldy_scroller final : public text_screen_effect {
 public:
     oldy_scroller();
 
@@ -28,10 +29,11 @@ public:
     [[nodiscard]] std::string_view description() const noexcept override;
 
 private:
-    void start() override;
-    void retrace() override;
+    void start();
+    void frame() override;
     void keys(const neutrino::input_snapshot& in) override;
 
+    std::size_t m_text = 0;                 // the next character of the scroll text
     std::array <std::string, 3> m_font;     // the font's three lines, CP437
     int m_char = 0;                         // where the character coming in starts, from 1
     int m_step = 0;                         // its columns done
@@ -78,12 +80,14 @@ constexpr std::string_view oldy_text =
     "enter the world of users...    ";
 
 oldy_scroller::oldy_scroller()
-    : m_font{to_cp437(oldy_upper), to_cp437(oldy_middle), to_cp437(oldy_lower)} {
+    : text_screen_effect(text_mode::vga_80x25),
+      m_font{to_cp437(oldy_upper), to_cp437(oldy_middle), to_cp437(oldy_lower)} {
     start();
 }
 
 void oldy_scroller::start() {
-    text_mode_canvas& screen = new_screen(text_mode::vga_80x25);
+    text_mode_canvas& screen = new_screen();
+    m_text = 0;
     m_char = 0;
     m_step = 0;
     m_steps = 0;
@@ -95,13 +99,13 @@ void oldy_scroller::start() {
     }
 }
 
-void oldy_scroller::retrace() {
+void oldy_scroller::frame() {
     if (m_step == m_steps) {
         // Lower case is the font's upper case; a character it lacks is passed over.
         int start = 0;
         int width = 0;
         while (width == 0) {
-            unsigned char c = next_char(oldy_text);
+            unsigned char c = next_char(oldy_text, m_text);
             if (c > 'Z') {
                 c = static_cast <unsigned char>(c - 32);
             }
@@ -118,7 +122,7 @@ void oldy_scroller::retrace() {
     // one, into the last.
     const int cells = m_scroll2 ? 1 : 2;
     for (int line = 0; line < 3; ++line) {
-        shift_left(10 + line, cells);
+        shift_left(screen(), 10 + line, cells);
         const char c = m_font[static_cast <std::size_t>(line)][static_cast <std::size_t>(m_char - 1 + m_step)];
         const text_cell cell{static_cast <std::uint8_t>(c), 0x0B};
         for (int column = text_mode_canvas::columns - cells; column < text_mode_canvas::columns; ++column) {
@@ -129,6 +133,9 @@ void oldy_scroller::retrace() {
 }
 
 void oldy_scroller::keys(const neutrino::input_snapshot& in) {
+    if (in.pressed(neutrino::key::r)) {
+        start();
+    }
     if (in.pressed(neutrino::key::t)) {
         m_scroll2 = !m_scroll2;
         start();

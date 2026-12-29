@@ -1,6 +1,5 @@
 #include "spirals.hh"
-#include "../../retrace_clock.hh"
-#include "../../screen.hh"
+#include "../../screen/screen_effect.hh"
 #include "../../text_mode_canvas.hh"
 
 #include <algorithm>
@@ -27,12 +26,10 @@ namespace {
  * cosine is positive, cyan elsewhere. The first character is the text's length byte, 59: Pascal's
  * txt[0].
  */
-class amiga_spiral_scroller final : public effect_base {
+class amiga_spiral_scroller final : public screen_effect {
 public:
     amiga_spiral_scroller();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "(x + i, s[(x + j) mod 255]) = row[x] bit 7-i ? (cos > 0 ? 11 : 3) : 0; s = 50 + 20·sin(4πn/255), "
                "j -= 1";
@@ -43,7 +40,7 @@ public:
     }
 
 private:
-    void retrace();
+    void frame() override;
 
     static constexpr std::string_view txt = " Howdy folks, this is a scroll like in the Amiga days...   ";
 
@@ -55,11 +52,10 @@ private:
     std::uint8_t m_j = 0;
     unsigned char m_ch = 0;
     int m_chrlin = 0;                       // the glyph row coming in
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
-    retrace_clock m_clock;
 };
 
-amiga_spiral_scroller::amiga_spiral_scroller() {
+amiga_spiral_scroller::amiga_spiral_scroller()
+    : screen_effect(mode_13h, frame_start::keep) {
     for (std::size_t i = 0; i < 256; ++i) {
         const double angle = static_cast <double>(i) * 4.0 * std::numbers::pi / 255.0;
         m_stab[i] = static_cast <std::uint8_t>(std::lround(std::sin(angle) * 20.0) + 50);
@@ -67,7 +63,7 @@ amiga_spiral_scroller::amiga_spiral_scroller() {
     }
 }
 
-void amiga_spiral_scroller::retrace() {
+void amiga_spiral_scroller::frame() {
     if (m_chrlin == 0) {
         m_ch = m_txtidx == 0 ? static_cast <unsigned char>(txt.size())
                              : static_cast <unsigned char>(txt[m_txtidx - 1]);
@@ -76,32 +72,20 @@ void amiga_spiral_scroller::retrace() {
     std::copy(m_bitmap.begin() + 1, m_bitmap.end(), m_bitmap.begin());
     m_bitmap[319] = m_font[static_cast <std::size_t>(m_ch) * 8 + static_cast <std::size_t>(m_chrlin)];
     const auto at = [this](std::size_t x) { return (x + m_j) % 255; };
-    WITH_PIXELS(m_canvas, px) {
-        for (std::size_t x = 0; x <= 319 - 8; ++x) {
-            const auto row = px.row(m_stab[at(x)]);
-            for (std::size_t i = 0; i <= 7; ++i) {
-                row[x + i] = 0;
-            }
+    for (std::size_t x = 0; x <= 319 - 8; ++x) {
+        const auto row = screen().row(m_stab[at(x)]);
+        for (std::size_t i = 0; i <= 7; ++i) {
+            row[x + i] = 0;
         }
-        --m_j;
-        for (std::size_t x = 0; x <= 319 - 8; ++x) {
-            const auto row = px.row(m_stab[at(x)]);
-            for (std::size_t i = 0; i <= 7; ++i) {
-                row[x + i] = ((m_bitmap[x] << i) & 128) == 128 ? m_ctab[at(x)] : std::uint8_t{0};
-            }
+    }
+    --m_j;
+    for (std::size_t x = 0; x <= 319 - 8; ++x) {
+        const auto row = screen().row(m_stab[at(x)]);
+        for (std::size_t i = 0; i <= 7; ++i) {
+            row[x + i] = ((m_bitmap[x] << i) & 128) == 128 ? m_ctab[at(x)] : std::uint8_t{0};
         }
     }
     m_chrlin = (m_chrlin + 1) % 8;
-}
-
-void amiga_spiral_scroller::update(neutrino::sim_duration dt, const neutrino::input_snapshot&) {
-    for (int i = m_clock.advance(dt); i > 0; --i) {
-        retrace();
-    }
-}
-
-void amiga_spiral_scroller::render(const neutrino::rect& viewport) {
-    m_canvas.present(viewport);
 }
 
 } // namespace

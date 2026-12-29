@@ -1,7 +1,7 @@
 #include "solid_fills.hh"
 #include "solids.hh"
 #include "../../bas_3d.hh"
-#include "../../mode13h_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <algorithm>
 #include <array>
@@ -29,7 +29,7 @@ namespace {
  * colour depth + 75 (DAC entries 1 to 150 a ramp of brown); through the open sides the far faces
  * show. The fill is unclipped_polygon, the sort u_3d's quicksort, both copied into the program.
  */
-class holed_hexagon final : public mode13h_program {
+class holed_hexagon final : public screen_effect {
 public:
     holed_hexagon();
 
@@ -64,16 +64,16 @@ private:
 };
 
 holed_hexagon::holed_hexagon()
-    : mode13h_program(before_frame::keep) {
+    : screen_effect(mode_13h, frame_start::keep) {
     for (std::size_t i = 0; i < 256; ++i) {
         const double angle = static_cast <double>(i) * std::numbers::pi / 128;
         m_stab[i] = static_cast <int>(std::lround(std::sin(angle) * divd));
     }
     for (int i = 1; i <= 150; ++i) {
-        set_dac(i, 30 + i / 6, 20 + i / 7, 10 + i / 7);
+        screen().set_palette_color(i, dac_color(30 + i / 6, 20 + i / 7, 10 + i / 7));
     }
     for (int i = 1; i <= 104; ++i) {
-        set_dac(150 + i, 0, 20 + i / 4, 30 + i / 5);
+        screen().set_palette_color(150 + i, dac_color(0, 20 + i / 4, 30 + i / 5));
     }
     for (std::size_t y = 0; y < screen_height; ++y) {
         for (std::size_t x = 0; x < screen_width; ++x) {
@@ -84,7 +84,7 @@ holed_hexagon::holed_hexagon()
 }
 
 void holed_hexagon::frame() {
-    std::ranges::copy(m_page, virtual_screen().begin());
+    std::ranges::copy(m_page, screen().pixels().begin());
     std::array <int, 12> xp{};
     std::array <int, 12> yp{};
     std::array <int, 12> z{};
@@ -109,7 +109,7 @@ void holed_hexagon::frame() {
     bas_3d::quicksort(polyz, pind);
     for (std::size_t n = 0; n < planes.size(); ++n) {
         const auto& p = planes[static_cast <std::size_t>(pind[n])];
-        m_polygon.fill(virtual_screen(), {xp[p[0]], xp[p[1]], xp[p[2]], xp[p[3]]},
+        m_polygon.fill(screen().pixels(), {xp[p[0]], xp[p[1]], xp[p[2]], xp[p[3]]},
                        {yp[p[0]], yp[p[1]], yp[p[2]], yp[p[3]]}, static_cast <std::uint8_t>(polyz[n] + 75));
     }
     m_phix = static_cast <std::uint8_t>(m_phix + 2);

@@ -1,5 +1,6 @@
 #include "metaballs.hh"
-#include "../../retro_program.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../runtime/glibc_random.hh"
 
 #include <algorithm>
 #include <array>
@@ -22,7 +23,10 @@ namespace {
  * which the program's cast to a byte turns to 0 on x86. Each frame each blob steps -2 to 2 in x
  * and y; one that has reached an edge goes back to the middle, and is not drawn that frame.
  */
-class additive_blobs final : public retro_program {
+class additive_blobs final : public screen_effect {
+    static constexpr int width = retro_320x240.size.width;
+    static constexpr int height = retro_320x240.size.height;
+
 public:
     additive_blobs();
 
@@ -39,19 +43,22 @@ private:
         int x, y;
     };
 
-    void frame(double deltatime) override;
+    void frame() override;
 
     static constexpr int count = 160;
     static constexpr int radius = 20;
     static constexpr int diameter = radius * 2;
+    glibc_random m_random;
     std::array <std::uint8_t, diameter * diameter> m_blob{};
     std::array <point, count> m_blobs{};
 };
 
-additive_blobs::additive_blobs() {
+additive_blobs::additive_blobs()
+    : screen_effect(retro_320x240, frame_start::clear) {
     for (int i = 0; i < 256; ++i) {
-        set_color(i, static_cast <std::uint8_t>(i / 2.5), static_cast <std::uint8_t>(i / 1.5),
-                  static_cast <std::uint8_t>(i));
+        screen().set_palette_color(i, neutrino::color(static_cast <std::uint8_t>(i / 2.5),
+                                                      static_cast <std::uint8_t>(i / 1.5),
+                                                      static_cast <std::uint8_t>(i)));
     }
     m_blobs.fill(point{width / 2 - radius, height / 2 - radius});
     for (int y = 0; y < diameter; ++y) {
@@ -70,12 +77,12 @@ additive_blobs::additive_blobs() {
     }
 }
 
-void additive_blobs::frame(double) {
+void additive_blobs::frame() {
     for (point& b : m_blobs) {
-        b.x += random().below(5) - 2;
-        b.y += random().below(5) - 2;
+        b.x += retro_below(m_random, 5) - 2;
+        b.y += retro_below(m_random, 5) - 2;
     }
-    const auto fb = framebuffer();
+    const auto fb = screen().pixels();
     for (point& b : m_blobs) {
         if (b.x > 0 && b.x < width - diameter && b.y > 0 && b.y < height - diameter) {
             for (int y = 0; y < diameter; ++y) {

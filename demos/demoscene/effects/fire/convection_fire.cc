@@ -1,8 +1,11 @@
 #include "fires.hh"
-#include "../../screen.hh"
+#include "../../screen/display.hh"
 
 #include <array>
 #include <neutrino/random.hh>
+#include <neutrino/video/canvas/canvas.hh>
+#include <neutrino/video/image/palette.hh>
+#include <neutrino/video/with_blocks.hh>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>

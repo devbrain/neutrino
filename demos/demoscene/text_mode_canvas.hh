@@ -12,6 +12,8 @@
 #include <string_view>
 #include <vector>
 
+#include "screen/display.hh"
+
 #include <neutrino/geometry_types.hh>
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/color.hh>
@@ -148,10 +150,13 @@ public:
     /// The DAC entry attribute colour @p index shows. @throws std::out_of_range unless @p index
     /// is 0 to 15.
     void set_attribute_palette(int index, std::uint8_t dac_index);
-    /// Sets DAC entry @p index. @throws std::out_of_range unless 0 to 255.
-    void set_dac_color(int index, const neutrino::color& c);
-    /// DAC entry @p index. @throws std::out_of_range unless 0 to 255.
-    [[nodiscard]] neutrino::color get_dac_color(int index) const;
+    /// DAC entry @p index @p c, 8 bits a component. @throws std::out_of_range unless 0 to 255.
+    void set_palette_color(int index, const neutrino::color& c);
+    /// DAC entry @p index from the DAC's 6 bits a component, shown as the VGA shows them: 63 is
+    /// 255. @throws std::out_of_range unless 0 to 255.
+    void set_palette_color(int index, dac_color c);
+    /// The colour of DAC entry @p index. @throws std::out_of_range unless 0 to 255.
+    [[nodiscard]] neutrino::color get_palette_color(int index) const;
     /// Runs @p hook before each scanline is scanned out; an empty one: none. A hook may replace
     /// or remove itself: the new one runs from the next scanline.
     void on_horizontal_retrace(retrace_hook hook);

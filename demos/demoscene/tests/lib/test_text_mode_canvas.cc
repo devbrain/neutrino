@@ -141,7 +141,7 @@ TEST_SUITE("demoscene::lib::text_mode_canvas") {
             if (scanline == 100) {
                 s.on_horizontal_retrace({});
             }
-            s.set_dac_color(59, neutrino::color(red[0], red[1], red[2]));
+            s.set_palette_color(59, neutrino::color(red[0], red[1], red[2]));
             called.push_back(scanline);
         });
         screen.scan_out();
@@ -235,7 +235,7 @@ TEST_SUITE("demoscene::lib::text_mode_canvas") {
         launcher_run run({});
         text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x50);
         screen.clear(text_cell{full_block, 0x0F});
-        screen.set_dac_color(0, neutrino::color(200, 0, 0));    // the border: not what blanking shows
+        screen.set_palette_color(0, neutrino::color(200, 0, 0));    // the border: not what blanking shows
         screen.set_columns_shown(79);
         screen.scan_out();                        // the BIOS's 34 ends it in the same line
         CHECK(shows(screen, 0, 0, ega(63)));
@@ -326,7 +326,7 @@ TEST_SUITE("demoscene::lib::text_mode_canvas") {
         text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x50);
         screen.clear(text_cell{full_block, 0x0F});
         screen.set_columns_shown(79);
-        screen.set_dac_color(0, neutrino::color(200, 0, 0));
+        screen.set_palette_color(0, neutrino::color(200, 0, 0));
         screen.scan_out();
         CHECK(shows(screen, 631, 0, ega(63)));
         CHECK(shows(screen, 632, 0, neutrino::color(200, 0, 0)));
@@ -341,7 +341,7 @@ TEST_SUITE("demoscene::lib::text_mode_canvas") {
         std::vector <int> called;
         screen.on_horizontal_retrace([&](text_mode_canvas& s, int scanline) {
             called.push_back(scanline);
-            s.set_dac_color(59, scanline < 100 ? ega(59) : red);
+            s.set_palette_color(59, scanline < 100 ? ega(59) : red);
         });
         screen.scan_out();
         CHECK(called.size() == 400);
@@ -350,7 +350,7 @@ TEST_SUITE("demoscene::lib::text_mode_canvas") {
         CHECK(shows(screen, 0, 99, ega(59)));
         CHECK(shows(screen, 0, 100, red));
         screen.on_horizontal_retrace({});
-        screen.set_dac_color(59, ega(59));
+        screen.set_palette_color(59, ega(59));
         screen.scan_out();
         CHECK(shows(screen, 0, 100, ega(59)));
     }
@@ -388,14 +388,14 @@ TEST_SUITE("demoscene::lib::text_mode_canvas") {
         CHECK_THROWS_AS(screen.set_cursor_start(32), std::out_of_range);
         CHECK_THROWS_AS(screen.set_cursor_end(-1), std::out_of_range);
         CHECK_THROWS_AS(screen.set_attribute_palette(16, 0), std::out_of_range);
-        CHECK_THROWS_AS(screen.set_dac_color(256, neutrino::color(0, 0, 0)), std::out_of_range);
+        CHECK_THROWS_AS(screen.set_palette_color(256, neutrino::color(0, 0, 0)), std::out_of_range);
         CHECK_THROWS_AS((void) screen.cell(80, 0), std::out_of_range);
         // 16384 cells: row 204 ends at column 63.
         CHECK_NOTHROW((void) screen.cell(63, 204));
         CHECK_THROWS_AS((void) screen.cell(64, 204), std::out_of_range);
         CHECK_THROWS_AS((void) screen.cell(0, 205), std::out_of_range);
-        CHECK_THROWS_AS((void) screen.get_dac_color(256), std::out_of_range);
-        CHECK_THROWS_AS((void) screen.get_dac_color(-1), std::out_of_range);
+        CHECK_THROWS_AS((void) screen.get_palette_color(256), std::out_of_range);
+        CHECK_THROWS_AS((void) screen.get_palette_color(-1), std::out_of_range);
         CHECK_NOTHROW(screen.set_line_compare(1023));
         // Off the screen is transparent black, as on a canvas.
         screen.scan_out();
@@ -412,11 +412,11 @@ TEST_SUITE("demoscene::lib::text_mode_canvas") {
         text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x25);
         for (int i = 0; i < 64; ++i) {
             CAPTURE(i);
-            CHECK(screen.get_dac_color(i) == ega(i));
+            CHECK(screen.get_palette_color(i) == ega(i));
         }
-        CHECK(screen.get_dac_color(64) == neutrino::color(0, 0, 0));
-        screen.set_dac_color(200, neutrino::color(1, 2, 3));
-        CHECK(screen.get_dac_color(200) == neutrino::color(1, 2, 3));
+        CHECK(screen.get_palette_color(64) == neutrino::color(0, 0, 0));
+        screen.set_palette_color(200, neutrino::color(1, 2, 3));
+        CHECK(screen.get_palette_color(200) == neutrino::color(1, 2, 3));
         // Attribute colour 6 is brown: DAC entry 20; 8 to 15 are entries 56 to 63.
         screen.clear(text_cell{full_block, 0x06});
         screen.cell(0, 0) = text_cell{full_block, 0x08};

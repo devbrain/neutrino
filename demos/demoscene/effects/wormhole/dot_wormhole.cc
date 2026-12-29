@@ -83,7 +83,7 @@ retrace_task dot_wormhole::run() {
         }
         x = static_cast <std::uint16_t>(xst + x % 255);
         y = static_cast <std::uint16_t>(yst + y % 255);
-        flip(m_virscr, virtual_screen());
+        flip(m_virscr, screen().pixels());
         cls(m_virscr);
         co_await vretrace();
     } while (!keypressed());

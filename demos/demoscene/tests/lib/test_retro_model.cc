@@ -13,7 +13,7 @@
 #include <vector>
 
 #include <retro_model.hh>
-#include <retro_random.hh>
+#include <runtime/glibc_random.hh>
 
 TEST_SUITE("demoscene::lib::retro_model") {
     TEST_CASE("RETRO's OBJ loader reads vertices and faces of v/vt/vn corners, and skips the rest") {
@@ -71,7 +71,7 @@ TEST_SUITE("demoscene::lib::retro_model") {
         // A model with no faces draws nothing
         demoscene::retro_model bare = demoscene::retro_model::load("v 0 0 0\n");
         std::vector <std::uint8_t> screen(320 * 240, 0);
-        demoscene::retro_random random;
+        demoscene::glibc_random random;
         bare.rotate(0, 0, 0);
         bare.project();
         bare.render_fire_wireframe(screen, random);

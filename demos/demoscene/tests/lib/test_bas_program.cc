@@ -17,7 +17,6 @@
 #include <vector>
 
 #include <bas_program.hh>
-#include <mode13h_program.hh>
 #include <neutrino/input/keys.hh>
 #include <neutrino/video/color.hh>
 #include <neutrino/video/image/palette.hh>
@@ -60,7 +59,7 @@ public:
     using bas_program::setrgb;
     using bas_program::setvideo;
     using bas_program::vga_fill;
-    using bas_program::virtual_screen;
+    using bas_program::screen;
     using bas_program::vretrace;
     using bas_program::waitkey;
 
@@ -371,18 +370,18 @@ TEST_SUITE("demoscene::lib::bas_program") {
         step(p, 1.5f / 70);
         const std::vector <std::uint8_t> pic{1, 2, 3, 4, 5, 6};
         p.displaypic(318, 198, pic, 2, 2);
-        CHECK(p.virtual_screen()[198 * 320 + 318] == 1);
-        CHECK(p.virtual_screen()[199 * 320 + 319] == 4);
+        CHECK(p.screen().pixels()[198 * 320 + 318] == 1);
+        CHECK(p.screen().pixels()[199 * 320 + 319] == 4);
         CHECK_THROWS_AS(p.displaypic(319, 0, pic, 2, 1), std::out_of_range);
         CHECK_THROWS_AS(p.displaypic(0, 199, pic, 1, 2), std::out_of_range);
         CHECK_THROWS_AS(p.displaypic(-1, 0, pic, 1, 1), std::out_of_range);
         CHECK_THROWS_AS(p.displaypic(0, 0, pic, 4, 2), std::out_of_range);
         CHECK_THROWS_AS(p.displaypic(0, 0, pic, 7, 1), std::out_of_range);  // one pixel short
         p.displaypic(0, 0, pic, 3, 2);
-        CHECK(p.virtual_screen()[320 + 2] == 6);
+        CHECK(p.screen().pixels()[320 + 2] == 6);
         p.setrgb(1, 1, 2, 3);
         p.setvideo();
-        CHECK(std::ranges::count(p.virtual_screen(), std::uint8_t{0}) == 320 * 200);
+        CHECK(std::ranges::count(p.screen().pixels(), std::uint8_t{0}) == 320 * 200);
         const neutrino::palette bios = neutrino::vga_palette();
         for (std::size_t i = 0; i < 256; ++i) {
             const neutrino::color c = bios.get_color(i);

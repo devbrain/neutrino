@@ -1,4 +1,5 @@
-#include "retrace_scroller.hh"
+#include "text_scrolling.hh"
+#include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
 
 #include <cstddef>
@@ -29,9 +30,9 @@ namespace {
  * next character comes in, so each character after the first shows its last column first. The
  * program ran until a key; R starts it again.
  */
-class band_scroller final : public retrace_scroller {
+class band_scroller final : public text_screen_effect {
 public:
-    band_scroller() : m_rom(rom_font(text_mode::vga_80x50)) { start(); }
+    band_scroller() : text_screen_effect(text_mode::vga_80x25), m_rom(rom_font(text_mode::vga_80x50)) { start(); }
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "pel = 3t mod 9 (of 8 here); start address = 17·80; line compare = 128; 79 columns shown; "
@@ -46,9 +47,11 @@ private:
     static constexpr int lines = 8;
     static constexpr int first_row = 25 - lines;
 
-    void start() override;
-    void retrace() override;
+    void start();
+    void keys(const neutrino::input_snapshot& in) override;
+    void frame() override;
 
+    std::size_t m_text = 0;             // the next character of the scroll text
     std::vector <std::uint8_t> m_rom;   // the 8x8 ROM font the text is read from
     int m_char = 0;                     // the character coming in
     int m_bit = 8;                      // the font bit drawn next
@@ -58,7 +61,8 @@ private:
 constexpr std::string_view band_text = " Bas was here...  ";
 
 void band_scroller::start() {
-    text_mode_canvas& screen = new_screen(text_mode::vga_80x25);
+    text_mode_canvas& screen = new_screen();
+    m_text = 0;
     screen.set_line_compare(lines * screen.glyph_height());
     screen.set_pixel_panning_mode(pixel_panning_mode::above_split);
     screen.set_start_address(first_row * text_mode_canvas::columns);
@@ -66,12 +70,18 @@ void band_scroller::start() {
     screen.set_end_horizontal_blanking(2);
     screen.write(3, 0, "Hey, a smooth textscroll...", 0x07);
     screen.set_cursor_location(text_mode_canvas::columns);
-    m_char = next_char(band_text);
+    m_char = next_char(band_text, m_text);
     m_bit = 8;
     m_x = 0;
 }
 
-void band_scroller::retrace() {
+void band_scroller::keys(const neutrino::input_snapshot& in) {
+    if (in.pressed(neutrino::key::r)) {
+        start();
+    }
+}
+
+void band_scroller::frame() {
     screen().set_pel_panning(m_x);
     m_x = (3 + m_x) % 9;
     if (m_x == 3) {
@@ -85,7 +95,7 @@ void band_scroller::retrace() {
         // a word: from 0, 65535, whose remainder by 8 is 7
         m_bit = (m_bit + 7) % 8;
         if (m_bit == 0) {
-            m_char = next_char(band_text);
+            m_char = next_char(band_text, m_text);
         }
     }
 }

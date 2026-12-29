@@ -21,6 +21,9 @@ public:
     /// The retraces of a display that shows @p per_second frames a second.
     explicit retrace_clock(int per_second = vga_per_second) noexcept : m_per_second(per_second) {}
 
+    /// The display's retraces a second.
+    [[nodiscard]] int per_second() const noexcept { return m_per_second; }
+
     /// The retraces @p dt brings.
     [[nodiscard]] int advance(neutrino::sim_duration dt) noexcept {
         m_owed = std::min(m_owed + static_cast <double>(dt.count()) * m_per_second, most_owed);

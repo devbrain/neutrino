@@ -140,7 +140,7 @@ retrace_task ring_sprites::run() {
                 ysprspd[i] = -ysprspd[i];
             }
         }
-        flip(virscr, virtual_screen());
+        flip(virscr, screen().pixels());
     } while (!keypressed());
 }
 

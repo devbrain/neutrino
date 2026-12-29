@@ -2,7 +2,8 @@
 #include "../../retro_assets.hh"
 #include "../../retro_gfx.hh"
 #include "../../retro_model.hh"
-#include "../../retro_program.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../runtime/glibc_random.hh"
 
 #include <cstdint>
 #include <memory>
@@ -22,7 +23,7 @@ namespace {
  * decay 3, carries the screen up a row and dims it, so the edges leave flames rising from
  * yellow through red to black; the faintest reds, 1 to 3, which the decay leaves, stay.
  */
-class firecube final : public retro_program {
+class firecube final : public screen_effect {
 public:
     firecube();
 
@@ -35,8 +36,9 @@ public:
     }
 
 private:
-    void frame(double deltatime) override;
+    void frame() override;
 
+    glibc_random m_random;
     retro_model m_model = retro_model::load(retro_assets::cube4_obj);
     float m_ax = 0;
     float m_ay = 0;
@@ -44,29 +46,30 @@ private:
 };
 
 firecube::firecube()
-    : retro_program(before_frame::keep) {
+    : screen_effect(retro_320x240, frame_start::keep) {
     // Black to red, red to yellow, yellow to near white; the rest stays black
     for (int i = 0; i < 63; ++i) {
-        set_color(i, static_cast <std::uint8_t>(i * 4), 0, 0);
+        screen().set_palette_color(i, neutrino::color(static_cast <std::uint8_t>(i * 4), 0, 0));
     }
     for (int i = 63; i < 127; ++i) {
-        set_color(i, 63 * 4, static_cast <std::uint8_t>((i - 63) * 4), 0);
+        screen().set_palette_color(i, neutrino::color(63 * 4, static_cast <std::uint8_t>((i - 63) * 4), 0));
     }
     for (int i = 127; i < 190; ++i) {
-        set_color(i, 63 * 4, 63 * 4, static_cast <std::uint8_t>((i - 127) * 4));
+        screen().set_palette_color(i, neutrino::color(63 * 4, 63 * 4, static_cast <std::uint8_t>((i - 127) * 4)));
     }
     m_model.c = 80;
     m_model.cintensity = 100;
 }
 
-void firecube::frame(double deltatime) {
+void firecube::frame() {
+    const double deltatime = retro_deltatime(time());
     m_ax = static_cast <float>(static_cast <double>(m_ax) + deltatime * 2);
     m_ay = static_cast <float>(static_cast <double>(m_ay) + deltatime * 2);
     m_az = static_cast <float>(static_cast <double>(m_az) + deltatime * 2);
     m_model.rotate(m_ax, m_ay, m_az);
     m_model.project();
-    m_model.render_fire_wireframe(framebuffer(), random());
-    retro_gfx::blur_8(framebuffer(), 3);
+    m_model.render_fire_wireframe(screen().pixels(), m_random);
+    retro_gfx::blur_8(screen().pixels(), 3);
 }
 
 } // namespace

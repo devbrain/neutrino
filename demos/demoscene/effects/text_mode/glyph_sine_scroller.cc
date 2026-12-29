@@ -1,4 +1,5 @@
-#include "retrace_scroller.hh"
+#include "text_scrolling.hh"
+#include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
 
 #include <algorithm>
@@ -20,7 +21,7 @@ namespace {
  *        rows 0-7, so a sine places every font pixel on its exact scanline -- a pixel-smooth
  *        sine scroll in 80x50 text mode. The cursor blinks after the caption.
  */
-class glyph_sine_scroller final : public retrace_scroller {
+class glyph_sine_scroller final : public text_screen_effect {
 public:
     glyph_sine_scroller();
 
@@ -28,9 +29,11 @@ public:
     [[nodiscard]] std::string_view description() const noexcept override;
 
 private:
-    void start() override;
-    void retrace() override;
+    void start();
+    void keys(const neutrino::input_snapshot& in) override;
+    void frame() override;
 
+    std::size_t m_text = 0;                     // the next character of the scroll text
     std::vector <std::uint8_t> m_rom;           // the 8x8 ROM font the text is read from
     std::array <int, 255> m_sine{};             // the scanline of each phase
     int m_char = 0;                             // the character coming in
@@ -44,7 +47,8 @@ private:
 constexpr std::string_view glyph_sine_text = "Another way to scroll... :-)     ";
 
 glyph_sine_scroller::glyph_sine_scroller()
-    : m_rom(rom_font(text_mode::vga_80x50)) {
+    : text_screen_effect(text_mode::vga_80x50),
+      m_rom(rom_font(text_mode::vga_80x50)) {
     for (std::size_t i = 0; i < m_sine.size(); ++i) {
         const double a = 4.0 * std::numbers::pi * static_cast <double>(i) / 255.0;
         m_sine[i] = static_cast <int>(std::lround(std::sin(a) * 75.0)) + 250;
@@ -53,7 +57,8 @@ glyph_sine_scroller::glyph_sine_scroller()
 }
 
 void glyph_sine_scroller::start() {
-    text_mode_canvas& screen = new_screen(text_mode::vga_80x50);
+    text_mode_canvas& screen = new_screen();
+    m_text = 0;
     m_char = 0;
     m_step = 0;
     m_steps = 0;
@@ -70,9 +75,15 @@ void glyph_sine_scroller::start() {
     }
 }
 
-void glyph_sine_scroller::retrace() {
+void glyph_sine_scroller::keys(const neutrino::input_snapshot& in) {
+    if (in.pressed(neutrino::key::r)) {
+        start();
+    }
+}
+
+void glyph_sine_scroller::frame() {
     if (m_step == m_steps) {
-        m_char = next_char(glyph_sine_text);
+        m_char = next_char(glyph_sine_text, m_text);
         m_step = 0;
         m_steps = 8;
     }

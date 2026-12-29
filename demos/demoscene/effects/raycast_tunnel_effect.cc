@@ -1,6 +1,7 @@
 #include "effect_base.hh"
 #include "../effects.hh"
-#include "../oldskewlish_program.hh"
+#include "../oldskewlish_gfx.hh"
+#include "../screen/screen_effect.hh"
 #include "../tunnel_texture.hh"
 
 #include <neutrino/input/input_snapshot.hh>
@@ -40,11 +41,12 @@ namespace {
  * minutes; the port's are 64-bit and do not. A frame a retrace of a 60 Hz display, as the
  * sample's SDL framework waits for vsync, each told its time in milliseconds.
  */
-class raycast_tunnel_effect final : public oldskewlish_program {
+class raycast_tunnel_effect final : public screen_effect {
+    static constexpr int width = oldskewlish_x.size.width;
+    static constexpr int height = oldskewlish_x.size.height;
+
 public:
     raycast_tunnel_effect();
-
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return m_algorithm == 0 ? "t²(dx²+dy²) + 2t(o·d) + |o|² - r² = 0: u = 0.15|z|, v = 256|θ|/π, an 8x8 grid"
@@ -66,6 +68,7 @@ private:
         doubles                             ///< rt_not_optimized's sqrt and atan2
     };
 
+    void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
     static void move(camera& c, float delta_time);
     [[nodiscard]] static std::pair <int, int> uv(const camera& c, int x, int y, precision p);
@@ -84,18 +87,17 @@ private:
 };
 
 raycast_tunnel_effect::raycast_tunnel_effect()
-    : oldskewlish_program(60) {
+    : screen_effect(oldskewlish_x, frame_start::keep) {
     const auto colors = tunnel_texture::palette(0);
     for (std::size_t i = 0; i < colors.size(); ++i) {
-        set_color(static_cast <int>(i), colors[i]);
+        screen().set_palette_color(static_cast <int>(i), oldskewlish_gfx::to_color(colors[i]));
     }
 }
 
-void raycast_tunnel_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+void raycast_tunnel_effect::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
         m_algorithm = (m_algorithm + 1) % 2;
     }
-    oldskewlish_program::update(dt, in);
 }
 
 void raycast_tunnel_effect::move(camera& c, float delta_time) {
@@ -175,7 +177,7 @@ void raycast_tunnel_effect::interpolated(float delta_time) {
                 uv(m_interpolated, i * grid_size, j * grid_size, precision::floats);
         }
     }
-    const auto buffer = backbuffer();
+    const auto buffer = screen().pixels();
     const auto at = [&](int j, int i) -> const std::pair <int, int>& {
         return m_grid[static_cast <std::size_t>(j)][static_cast <std::size_t>(i)];
     };
@@ -213,7 +215,7 @@ void raycast_tunnel_effect::interpolated(float delta_time) {
 
 void raycast_tunnel_effect::per_pixel(float delta_time) {
     move(m_per_pixel, delta_time);
-    const auto buffer = backbuffer();
+    const auto buffer = screen().pixels();
     for (int j = 0; j < height; ++j) {
         for (int i = 0; i < width; ++i) {
             const auto [u, v] = uv(m_per_pixel, i, j, precision::doubles);
@@ -225,9 +227,9 @@ void raycast_tunnel_effect::per_pixel(float delta_time) {
 
 void raycast_tunnel_effect::frame() {
     if (m_algorithm == 0) {
-        interpolated(time_step());
+        interpolated(oldskewlish_time_step(time()));
     } else {
-        per_pixel(time_step());
+        per_pixel(oldskewlish_time_step(time()));
     }
 }
 

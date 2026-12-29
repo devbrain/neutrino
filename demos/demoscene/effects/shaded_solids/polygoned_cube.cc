@@ -1,7 +1,7 @@
 #include "solid_fills.hh"
 #include "solids.hh"
 #include "../../bas_3d.hh"
-#include "../../mode13h_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <array>
 #include <cmath>
@@ -26,7 +26,7 @@ namespace {
  * sort u_3d's quicksort, both copied into the program. The program shows how long a frame takes
  * as a bar in the border, which the port does not draw.
  */
-class polygoned_cube final : public mode13h_program {
+class polygoned_cube final : public screen_effect {
 public:
     polygoned_cube();
 
@@ -64,9 +64,9 @@ private:
 };
 
 polygoned_cube::polygoned_cube()
-    : mode13h_program(before_frame::keep) {
+    : screen_effect(mode_13h, frame_start::keep) {
     for (int i = 0; i < 6; ++i) {
-        set_dac(i + 1, 10 + i * 2, 20 + i * 2, 30 + i * 2);
+        screen().set_palette_color(i + 1, dac_color(10 + i * 2, 20 + i * 2, 30 + i * 2));
     }
     for (std::size_t i = 0; i < 256; ++i) {
         const double angle = static_cast <double>(i) * std::numbers::pi / 128;
@@ -77,7 +77,7 @@ polygoned_cube::polygoned_cube()
 
 void polygoned_cube::fill_face(std::size_t n, std::uint8_t c) {
     const auto& p = planes[static_cast <std::size_t>(m_pind[n])];
-    m_polygon.fill(virtual_screen(), {m_xp[p[0]], m_xp[p[1]], m_xp[p[2]], m_xp[p[3]]},
+    m_polygon.fill(screen().pixels(), {m_xp[p[0]], m_xp[p[1]], m_xp[p[2]], m_xp[p[3]]},
                    {m_yp[p[0]], m_yp[p[1]], m_yp[p[2]], m_yp[p[3]]}, c);
 }
 

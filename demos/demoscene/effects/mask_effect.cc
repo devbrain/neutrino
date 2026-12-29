@@ -4,7 +4,7 @@
 #include "../retro_font.hh"
 #include "../retro_image.hh"
 #include "../retro_model.hh"
-#include "../retro_program.hh"
+#include "../screen/screen_effect.hh"
 
 #include "mask_bumpmap_256x256_pcx.hh"
 #include "mask_envmap_256x256_pcx.hh"
@@ -47,11 +47,9 @@ std::string_view text_of(std::span <const std::uint8_t> data) {
  * held. The model's faces have no colour of their own: the library leaves them as its
  * allocation left them, which glibc's allocator gives zeroed for one so large.
  */
-class mask_effect final : public retro_program {
+class mask_effect final : public screen_effect {
 public:
     mask_effect();
-
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
 
 private:
     enum class poly_type { dot, wireframe, texture, environment };
@@ -61,7 +59,8 @@ private:
     // The keys it reads as held
     enum held_key : std::size_t { i, k, x, z, j, l, comma, period, held_keys };
 
-    void frame(double deltatime) override;
+    void keys(const neutrino::input_snapshot& in) override;
+    void frame() override;
     void set_6bit_palette(const std::array <retro_color::rgb, 256>& palette);
     /// A texture mode on the optimal palette: @p shade, the environment map @p envmap, colour
     /// @p color and intensity @p intensity.
@@ -97,12 +96,13 @@ private:
     std::array <bool, held_keys> m_held{};           ///< held at the last update
 };
 
-mask_effect::mask_effect() {
+mask_effect::mask_effect()
+    : screen_effect(retro_320x240, frame_start::clear) {
     set_6bit_palette(m_optimal.palette);
     m_model.set_light_source(0, 0, -1);
 }
 
-void mask_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+void mask_effect::keys(const neutrino::input_snapshot& in) {
     static constexpr std::array <neutrino::key, pressed_keys> pressed{
         neutrino::key::h, neutrino::key::r, neutrino::key::b, neutrino::key::t, neutrino::key::num_1,
         neutrino::key::num_2, neutrino::key::num_3, neutrino::key::d, neutrino::key::w, neutrino::key::p,
@@ -116,14 +116,15 @@ void mask_effect::update(neutrino::sim_duration dt, const neutrino::input_snapsh
     for (std::size_t n = 0; n < held.size(); ++n) {
         m_held[n] = in.held(held[n]);
     }
-    retro_program::update(dt, in);
 }
 
 void mask_effect::set_6bit_palette(const std::array <retro_color::rgb, 256>& palette) {
     for (std::size_t n = 0; n < palette.size(); ++n) {
         const retro_color::rgb& c = palette[n];
-        set_color(static_cast <int>(n), static_cast <std::uint8_t>((c.r & 63) << 2),
-                  static_cast <std::uint8_t>((c.g & 63) << 2), static_cast <std::uint8_t>((c.b & 63) << 2));
+        screen().set_palette_color(static_cast <int>(n),
+                                   neutrino::color(static_cast <std::uint8_t>((c.r & 63) << 2),
+                                                   static_cast <std::uint8_t>((c.g & 63) << 2),
+                                                   static_cast <std::uint8_t>((c.b & 63) << 2)));
     }
 }
 
@@ -146,7 +147,8 @@ void mask_effect::environment_mode(std::span <const std::uint8_t> envmap,
     set_6bit_palette(palette);
 }
 
-void mask_effect::frame(double deltatime) {
+void mask_effect::frame() {
+    const double deltatime = retro_deltatime(time());
     const std::array <bool, pressed_keys> key = m_pressed;
     m_pressed = {};
     if (key[h]) {
@@ -217,37 +219,37 @@ void mask_effect::frame(double deltatime) {
 
     m_model.rotate(m_ax, m_ay, m_az);
     m_model.project(m_distance);
-    const std::span <std::uint8_t> screen = framebuffer();
+    const std::span <std::uint8_t> pixels = screen().pixels();
     const std::span <const std::uint8_t> texmap = m_texmap.data;
     switch (m_rendertype) {
         case poly_type::dot:
-            m_model.render_dots(screen);
+            m_model.render_dots(pixels);
             break;
         case poly_type::wireframe:
-            m_model.render_wireframe(screen);
+            m_model.render_wireframe(pixels);
             break;
         case poly_type::texture:
             switch (m_shadertype) {
                 case shade_type::none:
-                    m_model.render_texture(screen, texmap);
+                    m_model.render_texture(pixels, texmap);
                     break;
                 case shade_type::table:
-                    m_model.render_texture_table(screen, texmap, m_envmap_used, m_optimal.shadetable);
+                    m_model.render_texture_table(pixels, texmap, m_envmap_used, m_optimal.shadetable);
                     break;
                 case shade_type::flat:
-                    m_model.render_texture_flat_shaded(screen, texmap, m_envmap_used, m_optimal.shadetable);
+                    m_model.render_texture_flat_shaded(pixels, texmap, m_envmap_used, m_optimal.shadetable);
                     break;
                 case shade_type::gouraud:
-                    m_model.render_texture_gouraud(screen, texmap, m_optimal.shadetable);
+                    m_model.render_texture_gouraud(pixels, texmap, m_optimal.shadetable);
                     break;
                 case shade_type::environment:
-                    m_model.render_texture_environment(screen, texmap, m_envmap_used, m_bumpmap_used,
+                    m_model.render_texture_environment(pixels, texmap, m_envmap_used, m_bumpmap_used,
                                                        m_optimal.shadetable);
                     break;
             }
             break;
         case poly_type::environment:
-            m_model.render_environment(screen, m_envmap_used, m_bumpmap_used);
+            m_model.render_environment(pixels, m_envmap_used, m_bumpmap_used);
             break;
     }
 
@@ -271,7 +273,7 @@ void mask_effect::frame(double deltatime) {
             {"h to toggle this help screen", 190},
         }};
         for (const auto& [line, y] : usage) {
-            retro_font::put_string(screen, line, 0, y, 255);
+            retro_font::put_string(pixels, line, 0, y, 255);
         }
     }
 }

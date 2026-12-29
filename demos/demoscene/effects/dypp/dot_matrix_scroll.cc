@@ -76,7 +76,7 @@ retrace_task dot_matrix_scroll::run() {
     m_postab.fill(0);
     std::uint8_t scridx = 1;
     std::uint16_t sinidx = 0;
-    const auto screen = virtual_screen();
+    const auto pixels = screen().pixels();
     do {
         const auto curchar = static_cast <std::size_t>(static_cast <unsigned char>(scrtxt[scridx - 1u]));
         scridx = static_cast <std::uint8_t>(1 + scridx % scrtxt.size());
@@ -95,13 +95,13 @@ retrace_task dot_matrix_scroll::run() {
                 for (int y = 0; y <= ymax; ++y) {
                     const auto dot = static_cast <std::size_t>(x * (ymax + 1) + y);
                     std::uint16_t& at = m_postab[dot];
-                    screen[at] = 0;
+                    pixels[at] = 0;
                     // sinidx + x, two words, wraps at 16 bits before the integer curve·y joins it
                     const int phase = static_cast <std::uint16_t>(sinidx + x) + curve * y;
                     const std::uint16_t rise = m_stab[static_cast <std::size_t>(phase % slen)];
                     const std::uint16_t slant = m_stab[static_cast <std::size_t>((x + y) % slen)];
                     at = static_cast <std::uint16_t>((size * y + rise) * 320 + size * x + slant - sofs);
-                    screen[at] = m_bitmap[dot];
+                    pixels[at] = m_bitmap[dot];
                 }
             }
             // a word less one: from 0 the Pascal sum is -1, stored as 65535

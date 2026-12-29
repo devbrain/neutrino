@@ -1,7 +1,7 @@
 #include "solids.hh"
 #include "../../retro_assets.hh"
 #include "../../retro_model.hh"
-#include "../../retro_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <cstdint>
 #include <memory>
@@ -23,7 +23,7 @@ namespace {
  * each row: the program's palette runs from dark reds to pink, so the corners nearest the
  * viewer glow.
  */
-class gouraudcube final : public retro_program {
+class gouraudcube final : public screen_effect {
 public:
     gouraudcube();
 
@@ -36,7 +36,7 @@ public:
     }
 
 private:
-    void frame(double deltatime) override;
+    void frame() override;
 
     retro_model m_model = retro_model::load(retro_assets::cube_obj);
     float m_ax = 0;
@@ -44,17 +44,18 @@ private:
     float m_az = 0;
 };
 
-gouraudcube::gouraudcube() {
+gouraudcube::gouraudcube()
+    : screen_effect(retro_320x240, frame_start::clear) {
     // 64 dark reds, then 32 redder and whiter; the bytes wrap as the program's do
     std::uint8_t r = 0;
     std::uint8_t g = 0;
     std::uint8_t b = 0;
     for (int i = 0; i < 64; ++i) {
-        set_color(i, r, 0, 0);
+        screen().set_palette_color(i, neutrino::color(r, 0, 0));
         ++r;
     }
     for (int i = 64; i < 96; ++i) {
-        set_color(i, r, g, b);
+        screen().set_palette_color(i, neutrino::color(r, g, b));
         ++r;
         g = static_cast <std::uint8_t>(g + 11);
         b = static_cast <std::uint8_t>(b + 11);
@@ -64,13 +65,14 @@ gouraudcube::gouraudcube() {
     m_model.set_light_source(0, 0, -1);
 }
 
-void gouraudcube::frame(double deltatime) {
+void gouraudcube::frame() {
+    const double deltatime = retro_deltatime(time());
     m_ax = static_cast <float>(static_cast <double>(m_ax) + deltatime * 2);
     m_ay = static_cast <float>(static_cast <double>(m_ay) + deltatime * 2);
     m_az = static_cast <float>(static_cast <double>(m_az) + deltatime * 2);
     m_model.rotate(m_ax, m_ay, m_az);
     m_model.project();
-    m_model.render_gouraud(framebuffer());
+    m_model.render_gouraud(screen().pixels());
 }
 
 } // namespace

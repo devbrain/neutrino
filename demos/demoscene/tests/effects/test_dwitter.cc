@@ -37,7 +37,7 @@ public:
         fill_style = style;
         fill_rect(x, y, w, h);
     }
-    [[nodiscard]] std::span <std::uint8_t> screen() noexcept { return backbuffer(); }
+    [[nodiscard]] std::span <std::uint8_t> pixels() noexcept { return screen().pixels(); }
     [[nodiscard]] float arf_value() const noexcept { return arf; }
 
     std::function <void(probe_dweet&)> draw;
@@ -135,7 +135,7 @@ TEST_SUITE("demoscene::effects::dwitter") {
 
         probe_dweet dweet;
         CHECK(dweet.arf_value() == doctest::Approx(10.0 / 9.0));
-        const std::span <std::uint8_t> screen = dweet.screen();
+        const std::span <std::uint8_t> screen = dweet.pixels();
         // 1920 wide: a sixth of a pixel a unit; under a pixel both ways, one pixel
         dweet.rect(60, 60, 5, 5, 7);
         CHECK(std::ranges::count(screen, std::uint8_t{7}) == 1);

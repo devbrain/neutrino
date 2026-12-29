@@ -1,5 +1,5 @@
 #include "sprites.hh"
-#include "../../screen.hh"
+#include "../../screen/display.hh"
 
 #include <neutrino/video/text/font.hh>
 #include <array>
@@ -9,6 +9,9 @@
 #include <cstring>
 #include <numbers>
 #include <neutrino/video/text/draw_text.hh>
+#include <neutrino/video/canvas/canvas.hh>
+#include <neutrino/video/image/palette.hh>
+#include <neutrino/video/with_blocks.hh>
 
 #include <string_view>
 

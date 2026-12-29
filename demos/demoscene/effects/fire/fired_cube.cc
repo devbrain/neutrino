@@ -1,6 +1,6 @@
 #include "fires.hh"
 #include "../../bas_3d.hh"
-#include "../../mode13h_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <array>
 #include <cstddef>
@@ -26,7 +26,7 @@ namespace {
  * path keeps it inside the columns and rows the fade goes over. The program draws as fast as the
  * machine runs; the port draws a frame a retrace.
  */
-class fired_cube final : public mode13h_program {
+class fired_cube final : public screen_effect {
 public:
     fired_cube();
 
@@ -55,13 +55,13 @@ private:
 };
 
 fired_cube::fired_cube()
-    : mode13h_program(before_frame::keep) {
+    : screen_effect(mode_13h, frame_start::keep) {
     for (int i = 0; i < 64; ++i) {
         const int half = i >> 1;
-        set_dac(i, 0, 0, 0);
-        set_dac(64 + i, 0, 0, half);
-        set_dac(128 + i, i, half, 31 - half);
-        set_dac(192 + i, 63, 32 + half, 0);
+        screen().set_palette_color(i, dac_color(0, 0, 0));
+        screen().set_palette_color(64 + i, dac_color(0, 0, half));
+        screen().set_palette_color(128 + i, dac_color(i, half, 31 - half));
+        screen().set_palette_color(192 + i, dac_color(63, 32 + half, 0));
     }
 }
 
@@ -90,7 +90,7 @@ void fired_cube::frame() {
     const int yo = bas_3d::stab()[m_phix] / 3;
     for (std::size_t n = 0; n < planes.size(); ++n) {
         const auto& p = planes[static_cast <std::size_t>(pind[n])];
-        bas_3d::polygon(virtual_screen(), xp[p[0]], yp[p[0]], xp[p[1]], yp[p[1]], xp[p[2]], yp[p[2]], xp[p[3]],
+        bas_3d::polygon(screen().pixels(), xp[p[0]], yp[p[0]], xp[p[1]], yp[p[1]], xp[p[2]], yp[p[2]], xp[p[3]],
                         yp[p[3]], xo, yo, static_cast <std::uint8_t>(2 * polyz[n] + 200));
     }
     m_phix = static_cast <std::uint8_t>(m_phix + 2);
@@ -100,7 +100,7 @@ void fired_cube::frame() {
 }
 
 void fired_cube::fadeout() {
-    const auto virscr = virtual_screen();
+    const auto virscr = screen().pixels();
     for (std::size_t y = 0; y < 175; ++y) {
         for (std::size_t x = 65; x < 270; ++x) {
             const std::size_t i = y * screen_width + x;

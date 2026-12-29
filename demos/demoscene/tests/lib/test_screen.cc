@@ -1,0 +1,354 @@
+//
+// The ports' screen: as each display starts it, its pixels and rows, its palette in 8 bits and in
+// the DAC's 6, the maximum scan line, and how present() scans it out and fits it.
+//
+#include <doctest/doctest.h>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <stdexcept>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include <effects/effect_base.hh>
+#include <neutrino/video/color.hh>
+#include <neutrino/video/image/palette.hh>
+#include <screen/display.hh>
+#include <screen/screen.hh>
+
+#include "../harness.hh"
+
+using namespace demoscene::test;
+
+namespace {
+
+using demoscene::dac_color;
+using demoscene::display;
+
+/// A screen shown as an effect, for drawn().
+class shown final : public demoscene::effect_base {
+public:
+    explicit shown(demoscene::screen& s) noexcept : m_screen(s) {}
+
+    void update(neutrino::sim_duration, const neutrino::input_snapshot&) override {}
+    void render(const neutrino::rect& viewport) override { m_screen.present(viewport); }
+
+private:
+    demoscene::screen& m_screen;
+};
+
+/// What @p s shows on a target of @p size.
+std::vector <neutrino::color> shot(launcher_run& run, demoscene::screen& s, neutrino::dim size) {
+    shown effect(s);
+    return drawn(run, effect, size);
+}
+
+[[nodiscard]] const neutrino::color& at(const std::vector <neutrino::color>& px, int width, int x, int y) {
+    return px[static_cast <std::size_t>(y * width + x)];
+}
+
+/// A palette entry set from a bare {r, g, b}, which names neither a colour nor a dac_color.
+template <typename S>
+concept takes_bare_components = requires(S& s) { s.set_palette_color(0, {1, 2, 3}); };
+template <typename S>
+concept takes_dac_color = requires(S& s) { s.set_palette_color(0, dac_color{1, 2, 3}); };
+template <typename S>
+concept takes_color = requires(S& s) { s.set_palette_color(0, neutrino::color{1, 2, 3}); };
+
+static_assert(!takes_bare_components <demoscene::screen>);
+static_assert(takes_dac_color <demoscene::screen>);
+static_assert(takes_color <demoscene::screen>);
+
+} // namespace
+
+TEST_SUITE("demoscene::lib::screen") {
+    TEST_CASE("a screen starts as its display: its size and centre, every pixel 0, the display's palette") {
+        launcher_run run({});                   // the canvas needs the application
+        struct start {
+            std::string_view name;
+            const display& d;
+            int width, height;
+        };
+        for (const start& s : {start{"mode_13h", demoscene::mode_13h, 320, 200},
+                               start{"unchained_80x400", demoscene::unchained_80x400, 80, 400},
+                               start{"mode_q", demoscene::mode_q, 256, 256},
+                               start{"vga_640x480", demoscene::vga_640x480, 640, 480},
+                               start{"retro_320x240", demoscene::retro_320x240, 320, 240},
+                               start{"oldskewlish_x86", demoscene::oldskewlish_x86, 320, 200},
+                               start{"oldskewlish_x", demoscene::oldskewlish_x, 320, 200}}) {
+            CAPTURE(s.name);
+            const demoscene::screen screen = demoscene::screen::create(s.d);
+            CHECK(screen.size() == neutrino::dim{s.width, s.height});
+            CHECK(screen.width() == s.width);
+            CHECK(screen.height() == s.height);
+            CHECK(screen.centre() == neutrino::point{s.width / 2, s.height / 2});
+            CHECK(screen.pixels().size() == static_cast <std::size_t>(s.width * s.height));
+            CHECK(std::ranges::all_of(screen.pixels(), [](std::uint8_t c) { return c == 0; }));
+        }
+        const neutrino::palette bios = neutrino::vga_palette();
+        for (const display* d : {&demoscene::mode_13h, &demoscene::unchained_80x400, &demoscene::mode_q,
+                                 &demoscene::vga_640x480}) {
+            const demoscene::screen screen = demoscene::screen::create(*d);
+            for (int i = 0; i < 256; ++i) {
+                CAPTURE(i);
+                REQUIRE(screen.get_palette_color(i) == bios.get_color(static_cast <std::size_t>(i)));
+            }
+        }
+        const demoscene::screen retro = demoscene::screen::create(demoscene::retro_320x240);
+        for (int i = 0; i < 256; ++i) {
+            CAPTURE(i);
+            REQUIRE(retro.get_palette_color(i) == neutrino::color(0, 0, 0));
+        }
+        // oldskewlish's own: not the BIOS's 0x0000aa, 0x00aa00 and 0xff55ff at 1, 2 and 13
+        for (const display* d : {&demoscene::oldskewlish_x86, &demoscene::oldskewlish_x}) {
+            const demoscene::screen screen = demoscene::screen::create(*d);
+            CHECK(screen.get_palette_color(0) == neutrino::color(0, 0, 0));
+            CHECK(screen.get_palette_color(1) == neutrino::color(0x00, 0x02, 0xaa));
+            CHECK(screen.get_palette_color(2) == neutrino::color(0x14, 0xaa, 0x00));
+            CHECK(screen.get_palette_color(13) == neutrino::color(0xfd, 0x55, 0xff));
+            CHECK(screen.get_palette_color(15) == neutrino::color(0xff, 0xff, 0xff));
+            CHECK(screen.get_palette_color(255) == neutrino::color(0, 0, 0));
+        }
+    }
+
+    TEST_CASE("a display not a whole number of its pixels, or that scans or ticks wrongly, makes no screen") {
+        launcher_run run({});
+        const auto refused = [](void (*change)(display&)) {
+            display d = demoscene::mode_13h;
+            change(d);
+            CHECK_THROWS_AS(static_cast <void>(demoscene::screen::create(d)), std::invalid_argument);
+        };
+        refused([](display& d) { d.shown = {300, 200}; });      // 320 pixels across 300
+        refused([](display& d) { d.scanlines = 300; });         // 1.5 scanlines a row of the picture
+        refused([](display& d) { d.scanlines = 100; });         // fewer scanlines than rows
+        refused([](display& d) { d.scanlines = 0; });
+        refused([](display& d) { d.size = {0, 200}; });
+        refused([](display& d) { d.shown = {320, 0}; });
+        refused([](display& d) { d.max_scan_line = -1; });
+        refused([](display& d) { d.max_scan_line = 0; });       // rows from partway down a picture row
+        refused([](display& d) { d.max_scan_line = 32; });
+        refused([](display& d) { d.per_second = 0; });
+        display fine = demoscene::mode_13h;
+        fine.max_scan_line = 3;
+        CHECK(demoscene::screen::create(fine).width() == 320);
+    }
+
+    TEST_CASE("pixels are row after row; row(y) is one; draw_point clips; get_index is 0 off the screen") {
+        launcher_run run({});
+        demoscene::screen screen = demoscene::screen::create(demoscene::mode_q);
+        screen.draw_point(3, 2, 7);
+        screen.draw_point(255, 255, 9);
+        CHECK(screen.pixels()[2 * 256 + 3] == 7);
+        CHECK(screen.pixels().back() == 9);
+        CHECK(screen.row(2).size() == 256);
+        CHECK(screen.row(2)[3] == 7);
+        CHECK(screen.row(2).data() == screen.pixels().data() + 2 * 256);
+        CHECK(screen.get_index(3, 2) == 7);
+        CHECK(screen.get_index(255, 255) == 9);
+        screen.draw_point(neutrino::point{4, 2}, 8);
+        CHECK(screen.get_index(4, 2) == 8);
+        CHECK(screen.get_index(neutrino::point{4, 2}) == 8);
+        screen.draw_point(neutrino::point{-1, 2}, 8);
+        CHECK(screen.get_index(neutrino::point{-1, 2}) == 0);
+        for (const auto& [x, y] : {std::pair{-1, 0}, std::pair{0, -1}, std::pair{256, 0}, std::pair{0, 256}}) {
+            CAPTURE(x);
+            CAPTURE(y);
+            screen.draw_point(x, y, 5);
+            CHECK(screen.get_index(x, y) == 0);
+        }
+        CHECK(std::ranges::count(screen.pixels(), std::uint8_t{5}) == 0);
+        CHECK(std::ranges::count(screen.pixels(), std::uint8_t{8}) == 1);
+        CHECK_THROWS_AS(static_cast <void>(screen.row(-1)), std::out_of_range);
+        CHECK_THROWS_AS(static_cast <void>(screen.row(256)), std::out_of_range);
+        const demoscene::screen& shown_screen = screen;
+        CHECK(shown_screen.row(255)[255] == 9);
+        CHECK_THROWS_AS(static_cast <void>(shown_screen.row(256)), std::out_of_range);
+        screen.clear(4);
+        CHECK(std::ranges::count(screen.pixels(), std::uint8_t{4}) == 256 * 256);
+        screen.clear();
+        CHECK(std::ranges::count(screen.pixels(), std::uint8_t{0}) == 256 * 256);
+    }
+
+    TEST_CASE("a colour sets an entry's 8 bits; a dac_color its 6, which the display shows as it scales them") {
+        launcher_run run({});
+        // the DAC keeps a byte's low 6 bits
+        CHECK(dac_color(64 + 10, 128 + 20, 255) == dac_color(10, 20, 63));
+        demoscene::screen vga = demoscene::screen::create(demoscene::mode_13h);
+        vga.set_palette_color(5, dac_color(10, 20, 63));
+        CHECK(vga.get_palette_color(5) == neutrino::color(40, 81, 255));        // 63 is 255
+        vga.set_palette_color(6, neutrino::color(1, 2, 3));
+        CHECK(vga.get_palette_color(6) == neutrino::color(1, 2, 3));
+        demoscene::screen retro = demoscene::screen::create(demoscene::retro_320x240);
+        retro.set_palette_color(5, dac_color(10, 20, 63));
+        CHECK(retro.get_palette_color(5) == neutrino::color(40, 80, 252));      // shifted: 63 is 252
+        for (const int index : {-1, 256}) {
+            CAPTURE(index);
+            CHECK_THROWS_AS(vga.set_palette_color(index, neutrino::color(1, 2, 3)), std::out_of_range);
+            CHECK_THROWS_AS(vga.set_palette_color(index, dac_color(1, 2, 3)), std::out_of_range);
+            CHECK_THROWS_AS(static_cast <void>(vga.get_palette_color(index)), std::out_of_range);
+        }
+        vga.set_palette_color(0, dac_color(63, 0, 0));
+        vga.set_palette_color(255, dac_color(0, 63, 0));
+        CHECK(vga.get_palette_color(0) == neutrino::color(255, 0, 0));
+        CHECK(vga.get_palette_color(255) == neutrino::color(0, 255, 0));
+        // what is shown is the entry
+        vga.clear(5);
+        const std::vector <neutrino::color> px = shot(run, vga, {320, 200});
+        CHECK(std::ranges::count(px, neutrino::color(40, 81, 255)) == 320 * 200);
+    }
+
+    TEST_CASE("mode 13h's maximum scan line shows each row on that many scanlines plus one, two a row shown") {
+        launcher_run run({});
+        for (const auto& [d, value] : {std::pair{&demoscene::mode_13h, 1}, std::pair{&demoscene::mode_13h, 3},
+                                       std::pair{&demoscene::mode_13h, 7}, std::pair{&demoscene::oldskewlish_x86, 1},
+                                       std::pair{&demoscene::oldskewlish_x86, 3}}) {
+            CAPTURE(value);
+            CAPTURE(d == &demoscene::mode_13h);
+            demoscene::screen screen = demoscene::screen::create(*d);
+            screen.set_palette_color(1, dac_color(63, 63, 63));
+            screen.set_palette_color(2, dac_color(63, 0, 0));
+            screen.set_max_scan_line(value);
+            for (int y = 0; y < 200; ++y) {
+                std::ranges::fill(screen.row(y), y % 2 == 0 ? 2 : 1);        // red and white by turns
+            }
+            const std::vector <neutrino::color> px = shot(run, screen, {320, 200});
+            for (int y = 0; y < 200; ++y) {
+                CAPTURE(y);
+                // picture row y: scanlines 2y and 2y + 1
+                const bool red = (2 * y / (value + 1)) % 2 == 0;
+                CHECK(at(px, 320, 5, y).g == (red ? 0 : 255));
+            }
+        }
+        demoscene::screen screen = demoscene::screen::create(demoscene::oldskewlish_x86);
+        for (const int value : {-1, 0, 2, 32, 33}) {
+            CAPTURE(value);
+            CHECK_THROWS_AS(screen.set_max_scan_line(value), std::invalid_argument);
+        }
+    }
+
+    TEST_CASE("unchained, a byte lights four pixels side by side, a row any scanlines; past memory is black") {
+        launcher_run run({});
+        demoscene::screen screen = demoscene::screen::create(demoscene::unchained_80x400);
+        screen.set_palette_color(1, dac_color(63, 63, 63));
+        screen.set_palette_color(2, dac_color(63, 0, 0));
+        // cells red and white by turns, across and down
+        for (int y = 0; y < 400; ++y) {
+            const auto row = screen.row(y);
+            for (std::size_t x = 0; x < row.size(); ++x) {
+                row[x] = (static_cast <int>(x) + y) % 2 == 0 ? 2 : 1;
+            }
+        }
+        const auto red = [](int cell_x, int cell_y) { return (cell_x + cell_y) % 2 == 0; };
+        for (const int value : {1, 6, 31}) {
+            CAPTURE(value);
+            screen.set_max_scan_line(value);
+            const std::vector <neutrino::color> px = shot(run, screen, {320, 400});
+            std::size_t wrong = 0;
+            for (int y = 0; y < 400; ++y) {
+                for (int x = 0; x < 320; ++x) {
+                    wrong += at(px, 320, x, y).g != (red(x / 4, y / (value + 1)) ? 0 : 255);
+                }
+            }
+            CHECK(wrong == 0);
+        }
+        CHECK_THROWS_AS(screen.set_max_scan_line(32), std::invalid_argument);
+        // a row a scanline, from row 0: the screen's 400 rows fill the picture exactly; a display
+        // whose rows run out before the scanlines do shows black past them
+        screen.set_max_scan_line(0);
+        CHECK(at(shot(run, screen, {320, 400}), 320, 0, 399).g == 255);
+        display shallow = demoscene::unchained_80x400;
+        shallow.size = {80, 100};
+        demoscene::screen short_screen = demoscene::screen::create(shallow);
+        short_screen.set_palette_color(1, dac_color(63, 63, 63));
+        short_screen.clear(1);
+        short_screen.set_max_scan_line(0);
+        const std::vector <neutrino::color> px = shot(run, short_screen, {320, 400});
+        CHECK(at(px, 320, 0, 99) == neutrino::color(255, 255, 255));
+        CHECK(at(px, 320, 0, 100) == neutrino::color(0, 0, 0));
+        CHECK(at(px, 320, 319, 399) == neutrino::color(0, 0, 0));
+    }
+
+    TEST_CASE("Mode Q and 640x480 show a pixel a pixel, stretched to the viewport") {
+        launcher_run run({});
+        for (const display* d : {&demoscene::mode_q, &demoscene::vga_640x480}) {
+            demoscene::screen screen = demoscene::screen::create(*d);
+            CAPTURE(screen.width());
+            screen.set_palette_color(1, dac_color(63, 63, 63));
+            screen.draw_point(1, 0, 1);
+            screen.draw_point(screen.width() - 1, screen.height() - 1, 1);
+            const std::vector <neutrino::color> px = shot(run, screen, screen.size());
+            CHECK(std::ranges::count(px, neutrino::color(255, 255, 255)) == 2);
+            CHECK(at(px, screen.width(), 1, 0) == neutrino::color(255, 255, 255));
+            CHECK(at(px, screen.width(), screen.width() - 1, screen.height() - 1) == neutrino::color(255, 255, 255));
+            // twice the size: each pixel 2x2
+            const neutrino::dim twice{2 * screen.width(), 2 * screen.height()};
+            CHECK(std::ranges::count(shot(run, screen, twice), neutrino::color(255, 255, 255)) == 8);
+        }
+    }
+
+    TEST_CASE("RETRO's screen shows at 4:3, as large as the viewport holds, with bars at its sides or ends") {
+        launcher_run run({});
+        demoscene::screen screen = demoscene::screen::create(demoscene::retro_320x240);
+        screen.set_palette_color(1, neutrino::color(255, 255, 255));
+        screen.pixels().front() = 1;
+        screen.pixels().back() = 1;
+        const auto lit = [](const std::vector <neutrino::color>& px, int width, int x, int y) {
+            const neutrino::color& c = at(px, width, x, y);
+            return c.r != 0 || c.g != 0 || c.b != 0;
+        };
+        const auto row_black = [&lit](const std::vector <neutrino::color>& px, int width, int y) {
+            for (int x = 0; x < width; ++x) {
+                if (lit(px, width, x, y)) {
+                    return false;
+                }
+            }
+            return true;
+        };
+        // Narrower than 4:3: 240x180 in the middle, bars above and below
+        const std::vector <neutrino::color> narrow = shot(run, screen, {240, 240});
+        CHECK(lit(narrow, 240, 0, 30));
+        CHECK(lit(narrow, 240, 239, 209));
+        CHECK(row_black(narrow, 240, 29));
+        CHECK(row_black(narrow, 240, 210));
+        // Wider: 320x240 in the middle, bars at the sides
+        const std::vector <neutrino::color> wide = shot(run, screen, {400, 240});
+        CHECK(lit(wide, 400, 40, 0));
+        CHECK(lit(wide, 400, 359, 239));
+        CHECK_FALSE(lit(wide, 400, 39, 0));
+        CHECK_FALSE(lit(wide, 400, 360, 239));
+        // Exactly 4:3: the whole viewport
+        const std::vector <neutrino::color> exact = shot(run, screen, {320, 240});
+        CHECK(lit(exact, 320, 0, 0));
+        CHECK(lit(exact, 320, 319, 239));
+    }
+
+    TEST_CASE("a screen moved keeps its pixels and palette; the one moved from is 0x0") {
+        launcher_run run({});
+        demoscene::screen screen = demoscene::screen::create(demoscene::mode_13h);
+        screen.draw_point(10, 10, 3);
+        screen.set_palette_color(3, dac_color(1, 2, 3));
+        demoscene::screen moved = std::move(screen);
+        CHECK(moved.get_index(10, 10) == 3);
+        CHECK(moved.get_palette_color(3) == neutrino::from_vga6(1, 2, 3));
+        const auto moved_from = [](demoscene::screen& s) {
+            CHECK(s.size() == neutrino::dim{0, 0});
+            CHECK(s.pixels().empty());
+            s.draw_point(0, 0, 1);
+            CHECK(s.get_index(0, 0) == 0);
+            s.clear(1);
+            CHECK_THROWS_AS(static_cast <void>(s.row(0)), std::out_of_range);
+            CHECK_THROWS_AS(s.present({0, 0, 320, 200}), std::logic_error);
+        };
+        moved_from(screen);                     // NOLINT(bugprone-use-after-move): what a move leaves
+        demoscene::screen assigned = demoscene::screen::create(demoscene::mode_q);
+        assigned = std::move(moved);
+        CHECK(assigned.size() == neutrino::dim{320, 200});
+        CHECK(assigned.get_index(10, 10) == 3);
+        moved_from(moved);                      // NOLINT(bugprone-use-after-move)
+        // the screen moved to shows
+        const std::vector <neutrino::color> px = shot(run, assigned, {320, 200});
+        CHECK(at(px, 320, 10, 10) == neutrino::from_vga6(1, 2, 3));
+    }
+}

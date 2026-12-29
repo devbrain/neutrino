@@ -1,4 +1,5 @@
-#include "retrace_scroller.hh"
+#include "text_scrolling.hh"
+#include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
 
 #include <cstddef>
@@ -21,9 +22,9 @@ namespace {
  * screen's last two rows with its zeros too, and the cursor, left at the top left, is black on
  * black or grey on a grey block, unseen. The program ran until a key; R starts it again.
  */
-class big_scroller final : public retrace_scroller {
+class big_scroller final : public text_screen_effect {
 public:
-    big_scroller() : m_rom(rom_font(text_mode::vga_80x25)) { start(); }
+    big_scroller() : text_screen_effect(text_mode::vga_80x50), m_rom(rom_font(text_mode::vga_80x25)) { start(); }
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "cell(79, 3y+j) = rom16[c][y] bit x ? 219 : 32, each font column 5 retraces";
@@ -36,9 +37,11 @@ private:
     static constexpr int ys = 3;        // rows a font pixel is tall
     static constexpr int xs = 5;        // retraces, and so cells, a font column stays
 
-    void start() override;
-    void retrace() override;
+    void start();
+    void keys(const neutrino::input_snapshot& in) override;
+    void frame() override;
 
+    std::size_t m_text = 0;             // the next character of the scroll text
     std::vector <std::uint8_t> m_rom;   // the 8x16 ROM font the text is read from
     int m_char = 0;                     // the character coming in
     int m_step = 0;                     // its retraces done
@@ -47,19 +50,26 @@ private:
 constexpr std::string_view big_text = " Large enough?   ";
 
 void big_scroller::start() {
-    text_mode_canvas& screen = new_screen(text_mode::vga_80x50);
+    text_mode_canvas& screen = new_screen();
+    m_text = 0;
     screen.clear(text_cell{0, 0x00});
     m_step = 8 * xs;
 }
 
-void big_scroller::retrace() {
+void big_scroller::keys(const neutrino::input_snapshot& in) {
+    if (in.pressed(neutrino::key::r)) {
+        start();
+    }
+}
+
+void big_scroller::frame() {
     if (m_step == 8 * xs) {
-        m_char = next_char(big_text);
+        m_char = next_char(big_text, m_text);
         m_step = 0;
     }
     const int bit = 7 - m_step / xs;
     for (int row = 0; row < 16 * ys; ++row) {
-        shift_left(row, 1);
+        shift_left(screen(), row, 1);
     }
     for (int y = 0; y < 16; ++y) {
         const bool lit = (m_rom[static_cast <std::size_t>(m_char * 16 + y)] >> bit) & 1;

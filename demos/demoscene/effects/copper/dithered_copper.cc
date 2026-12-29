@@ -102,12 +102,12 @@ retrace_task dithered_copper::run() {
     setvideo();
     set_ramp(pal1, 16);
     set_ramp(pal2, 50);
-    const std::span <std::uint8_t> screen = virtual_screen();
-    copperbars(screen);
-    writetxt(screen, 10, 100, "Nothing special...");
-    writetxt(screen, 10, 116, "Looks very gamish, though. ;-)");
-    writetxt(screen, 10, 132, "So-called 'copper'");
-    writetxt(screen, 10, 148, "seems to be working alright.");
+    const std::span <std::uint8_t> pixels = screen().pixels();
+    copperbars(pixels);
+    writetxt(pixels, 10, 100, "Nothing special...");
+    writetxt(pixels, 10, 116, "Looks very gamish, though. ;-)");
+    writetxt(pixels, 10, 132, "So-called 'copper'");
+    writetxt(pixels, 10, 148, "seems to be working alright.");
     while (!keypressed()) {
         co_await vretrace();
     }

@@ -1,6 +1,6 @@
 #include "effect_base.hh"
 #include "../effects.hh"
-#include "../oldskewlish_program.hh"
+#include "../screen/screen_effect.hh"
 
 #include <neutrino/input/input_snapshot.hh>
 
@@ -26,11 +26,12 @@ constexpr int texture_size = 256;           // the rotozoom's texture, square
  * checker texture turned and zoomed together from the screen's top-left corner, each 1.5 times
  * the step of the one before.
  */
-class checkerboards_effect final : public oldskewlish_program {
+class checkerboards_effect final : public screen_effect {
+    static constexpr int width = oldskewlish_x86.size.width;
+    static constexpr int height = oldskewlish_x86.size.height;
+
 public:
     checkerboards_effect();
-
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
 
 private:
     enum class mode {
@@ -39,6 +40,7 @@ private:
         rotozoom
     };
 
+    void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
     void draw_layers(float elapsed_time);
     void draw_rotozoom(float elapsed_time);
@@ -58,23 +60,23 @@ bool texture_lit(int x, int y) {
     return (y < texture_size / 2) == (x < texture_size / 2);
 }
 
-checkerboards_effect::checkerboards_effect() {
-    set_color(0, 0);
-    set_color(1, 0xFFB2A7);
-    set_color(2, 0xE6739F);
-    set_color(3, 0xCC0E74);
-    set_color(4, 0x790C5A);
+checkerboards_effect::checkerboards_effect()
+    : screen_effect(oldskewlish_x86, frame_start::keep) {
+    screen().set_palette_color(0, neutrino::color(0x00, 0x00, 0x00));
+    screen().set_palette_color(1, neutrino::color(0xff, 0xb2, 0xa7));
+    screen().set_palette_color(2, neutrino::color(0xe6, 0x73, 0x9f));
+    screen().set_palette_color(3, neutrino::color(0xcc, 0x0e, 0x74));
+    screen().set_palette_color(4, neutrino::color(0x79, 0x0c, 0x5a));
 }
 
-void checkerboards_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+void checkerboards_effect::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
         m_mode = m_mode == mode::layers ? mode::row_sines : m_mode == mode::row_sines ? mode::rotozoom : mode::layers;
     }
-    oldskewlish_program::update(dt, in);
 }
 
 void checkerboards_effect::frame() {
-    const float elapsed_time = static_cast <float>(time()) * 0.001f;
+    const float elapsed_time = static_cast <float>(oldskewlish_milliseconds(time())) * 0.001f;
     if (m_mode == mode::rotozoom) {
         draw_rotozoom(elapsed_time);
     } else {
@@ -97,7 +99,7 @@ void checkerboards_effect::draw_layers(float elapsed_time) {
         map_index[k] = static_cast <int>(120 * zoom_factor);
         pattern_size[k] = map_index[k] * 2;
     }
-    const auto screen = backbuffer();
+    const auto pixels = screen().pixels();
     for (int j = 0; j < height; ++j) {
         int dx = 0;
         if (m_mode == mode::row_sines) {
@@ -117,7 +119,7 @@ void checkerboards_effect::draw_layers(float elapsed_time) {
                     break;
                 }
             }
-            screen[static_cast <std::size_t>(j * width + i)] = color;
+            pixels[static_cast <std::size_t>(j * width + i)] = color;
         }
     }
 }
@@ -160,7 +162,7 @@ void checkerboards_effect::draw_rotozoom(float elapsed_time) {
         dy_dy[k] = bits(zoom_factor * dy_dyr);
         zoom_factor *= 1.5f;
     }
-    const auto screen = backbuffer();
+    const auto pixels = screen().pixels();
     std::size_t to = 0;
     for (int j = 0; j < height; ++j) {
         std::array <std::uint32_t, layers> x = ax;
@@ -173,7 +175,7 @@ void checkerboards_effect::draw_rotozoom(float elapsed_time) {
                     break;
                 }
             }
-            screen[to++] = c;
+            pixels[to++] = c;
             for (std::size_t k = 0; k < layers; ++k) {
                 x[k] += dx_dx[k];
                 y[k] += dy_dx[k];

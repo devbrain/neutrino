@@ -1,5 +1,5 @@
 #include "plasmas.hh"
-#include "../../retro_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <cmath>
 #include <cstddef>
@@ -18,7 +18,10 @@ namespace {
  *        once, then moved only by adding a count to its colours, 200 a second: the palette's
  *        three waves of 64, 128 and 256 entries run through it.
  */
-class cycled_plasma final : public retro_program {
+class cycled_plasma final : public screen_effect {
+    static constexpr int width = retro_320x240.size.width;
+    static constexpr int height = retro_320x240.size.height;
+
 public:
     cycled_plasma();
 
@@ -30,20 +33,21 @@ public:
     }
 
 private:
-    void frame(double deltatime) override;
+    void frame() override;
 
     std::vector <unsigned> m_plasma = std::vector <unsigned>(width * height);
     double m_frame = 0;
 };
 
-cycled_plasma::cycled_plasma() {
+cycled_plasma::cycled_plasma()
+    : screen_effect(retro_320x240, frame_start::clear) {
     constexpr double pi = std::numbers::pi;
     for (int i = 0; i < 256; ++i) {
         const auto wave = [i](double period) {
             const double wave_at = 128.0 + 128 * std::sin(static_cast <float>(pi) * i / period);
             return static_cast <std::uint8_t>(static_cast <int>(wave_at));
         };
-        set_color(i, wave(32.0), wave(64.0), wave(128.0));
+        screen().set_palette_color(i, neutrino::color(wave(32.0), wave(64.0), wave(128.0)));
     }
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
@@ -57,12 +61,13 @@ cycled_plasma::cycled_plasma() {
     }
 }
 
-void cycled_plasma::frame(double deltatime) {
+void cycled_plasma::frame() {
+    const double deltatime = retro_deltatime(time());
     m_frame += deltatime * 200;
-    const auto screen = framebuffer();
+    const auto pixels = screen().pixels();
     for (std::size_t i = 0; i < m_plasma.size(); ++i) {
         const int color = static_cast <int>((m_plasma[i] + static_cast <unsigned>(static_cast <int>(m_frame))) % 256);
-        screen[i] = static_cast <std::uint8_t>(color);
+        pixels[i] = static_cast <std::uint8_t>(color);
     }
 }
 

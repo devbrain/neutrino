@@ -1,6 +1,7 @@
 #include "metaballs.hh"
 #include "../../oldskewlish_gfx.hh"
-#include "../../oldskewlish_program.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../runtime/glibc_random.hh"
 
 #include <array>
 #include <cmath>
@@ -22,11 +23,13 @@ namespace {
  *
  * The sample's Space is the card's here, so T moves to the next style.
  */
-class styled_metaballs final : public oldskewlish_program {
+class styled_metaballs final : public screen_effect {
+    static constexpr int width = oldskewlish_x86.size.width;
+    static constexpr int height = oldskewlish_x86.size.height;
+
 public:
     styled_metaballs();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "f(x, y) = Σ (m²·2¹² / ((x - xₖ)² + (y - yₖ)²)) >> 12, xₖ = 160 + aₖ·cos(sₖt + φₖ)";
     }
@@ -43,26 +46,29 @@ private:
 
     enum style : std::uint8_t { basic, brut, black, outline, elevations, lines, last };
 
+    void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
     void init_palette();
     [[nodiscard]] static std::uint32_t potential(const metaball& m, int x, int y) noexcept;
 
+    glibc_random m_random;
     std::array <metaball, 8> m_metaballs{};
     int m_style = basic;
     float m_shininess = 100;
 };
 
-styled_metaballs::styled_metaballs() {
+styled_metaballs::styled_metaballs()
+    : screen_effect(oldskewlish_x86, frame_start::keep) {
     for (metaball& m : m_metaballs) {
-        m.mass = 150 + rand() % 450;
-        m.x = int_random(0, width);
-        m.y = int_random(0, height);
-        m.speed_x = float_random(0, 2.0f);
-        m.speed_y = float_random(0, 2.0f);
-        m.shift_x = float_random(0, static_cast <float>(std::numbers::pi));
-        m.shift_y = float_random(0, static_cast <float>(std::numbers::pi));
-        m.amplitude_x = width / 2 - int_random(0, 50);
-        m.amplitude_y = height / 2 - int_random(0, 50);
+        m.mass = 150 + m_random.rand() % 450;
+        m.x = oldskewlish_int_random(m_random, 0, width);
+        m.y = oldskewlish_int_random(m_random, 0, height);
+        m.speed_x = oldskewlish_float_random(m_random, 0, 2.0f);
+        m.speed_y = oldskewlish_float_random(m_random, 0, 2.0f);
+        m.shift_x = oldskewlish_float_random(m_random, 0, static_cast <float>(std::numbers::pi));
+        m.shift_y = oldskewlish_float_random(m_random, 0, static_cast <float>(std::numbers::pi));
+        m.amplitude_x = width / 2 - oldskewlish_int_random(m_random, 0, 50);
+        m.amplitude_y = height / 2 - oldskewlish_int_random(m_random, 0, 50);
     }
     init_palette();
 }
@@ -71,7 +77,7 @@ void styled_metaballs::init_palette() {
     const auto colors = oldskewlish_gfx::lighting_gradient(0, 255, {0, 0, 0.05f}, {0.8f, 0.2f, 0.8f},
                                                            {0.8f, 0.8f, 0.9f}, m_shininess);
     for (std::size_t i = 0; i < colors.size(); ++i) {
-        set_color(static_cast <int>(i), colors[i]);
+        screen().set_palette_color(static_cast <int>(i), oldskewlish_gfx::to_color(colors[i]));
     }
 }
 
@@ -86,7 +92,7 @@ std::string_view styled_metaballs::description() const noexcept {
     }
 }
 
-void styled_metaballs::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+void styled_metaballs::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::t)) {
         m_style = (m_style + 1) % last;
     }
@@ -94,7 +100,6 @@ void styled_metaballs::update(neutrino::sim_duration dt, const neutrino::input_s
         m_shininess = m_shininess == 100 ? 10 : m_shininess == 10 ? 1 : 100;
         init_palette();
     }
-    oldskewlish_program::update(dt, in);
 }
 
 std::uint32_t styled_metaballs::potential(const metaball& m, int x, int y) noexcept {
@@ -108,12 +113,12 @@ std::uint32_t styled_metaballs::potential(const metaball& m, int x, int y) noexc
 
 void styled_metaballs::frame() {
     // MoveMetaballs, its time in seconds as a float, the cosines in double as C has them
-    const float t = static_cast <float>(time()) * 0.001f;
+    const float t = static_cast <float>(oldskewlish_milliseconds(time())) * 0.001f;
     for (metaball& m : m_metaballs) {
         m.x = static_cast <int>(width / 2 + m.amplitude_x * std::cos(static_cast <double>(m.speed_x * t + m.shift_x)));
         m.y = static_cast <int>(height / 2 + m.amplitude_y * std::sin(static_cast <double>(m.speed_y * t + m.shift_y)));
     }
-    const auto video = backbuffer();
+    const auto video = screen().pixels();
     std::size_t at = 0;
     for (int j = 0; j < height; ++j) {
         for (int i = 0; i < width; ++i, ++at) {

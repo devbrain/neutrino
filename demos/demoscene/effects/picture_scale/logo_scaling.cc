@@ -38,12 +38,12 @@ void logo_scaling::scale(std::uint16_t scx, std::uint16_t scy, std::uint16_t max
     const tp::real stx = tp::fpu_quotient(maxx, scx);
     const tp::real sty = tp::fpu_quotient(maxy, scy);
     const auto& pic = bas_logo::pixels();
-    const auto screen = virtual_screen();
+    const auto pixels = screen().pixels();
     for (std::uint16_t x = 0; x < scx; ++x) {
         const std::int64_t column = tp::fpu_rounded_product(x, stx);
         for (std::uint16_t y = 0; y < scy; ++y) {
             const std::int64_t from = tp::fpu_rounded_product(y, sty) * maxx + column;
-            screen[static_cast <std::size_t>(y) * screen_width + x] = pic.at(static_cast <std::size_t>(from));
+            pixels[static_cast <std::size_t>(y) * screen_width + x] = pic.at(static_cast <std::size_t>(from));
         }
     }
 }

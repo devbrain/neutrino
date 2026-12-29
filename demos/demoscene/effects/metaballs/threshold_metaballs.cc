@@ -1,5 +1,6 @@
 #include "metaballs.hh"
-#include "../../retro_program.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../runtime/glibc_random.hh"
 
 #include <array>
 #include <cmath>
@@ -19,7 +20,10 @@ namespace {
  * start where the random numbers put them -- from seed 1, where the library seeds with the time
  * -- and turn back once past an edge.
  */
-class threshold_metaballs final : public retro_program {
+class threshold_metaballs final : public screen_effect {
+    static constexpr int width = retro_320x240.size.width;
+    static constexpr int height = retro_320x240.size.height;
+
 public:
     threshold_metaballs();
 
@@ -38,25 +42,27 @@ private:
         float radius;
     };
 
-    void frame(double deltatime) override;
+    void frame() override;
 
     static constexpr float threshold = 50;
+    glibc_random m_random;
     std::array <ball, 5> m_balls{};
 };
 
-threshold_metaballs::threshold_metaballs() {
-    set_color(255, 255, 255, 255);
+threshold_metaballs::threshold_metaballs()
+    : screen_effect(retro_320x240, frame_start::clear) {
+    screen().set_palette_color(255, neutrino::color(255, 255, 255));
     for (ball& b : m_balls) {
-        b.x = static_cast <float>(random().below(width));
-        b.y = static_cast <float>(random().below(height));
-        b.vx = random().below(2.0f);
-        b.vy = random().below(2.0f);
-        b.radius = static_cast <float>(random().below(10) + 10);
+        b.x = static_cast <float>(retro_below(m_random, width));
+        b.y = static_cast <float>(retro_below(m_random, height));
+        b.vx = retro_below(m_random, 2.0f);
+        b.vy = retro_below(m_random, 2.0f);
+        b.radius = static_cast <float>(retro_below(m_random, 10) + 10);
     }
 }
 
-void threshold_metaballs::frame(double) {
-    const auto fb = framebuffer();
+void threshold_metaballs::frame() {
+    const auto fb = screen().pixels();
     for (int y = 0; y < height; ++y) {
         const auto row = fb.subspan(static_cast <std::size_t>(y * width), static_cast <std::size_t>(width));
         for (int x = 0; x < width; ++x) {

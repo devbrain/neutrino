@@ -1,6 +1,6 @@
 #include "plasmas.hh"
 #include "../../oldskewlish_gfx.hh"
-#include "../../oldskewlish_program.hh"
+#include "../../screen/screen_effect.hh"
 #include "../../x86_conversion.hh"
 
 #include <array>
@@ -26,11 +26,13 @@ namespace {
  * ints, so those still positive do not move with the smaller steps, and the sums shift as
  * unsigned. The sample's Space is the card's here, so V moves to the next version.
  */
-class palette_fade_plasma final : public oldskewlish_program {
+class palette_fade_plasma final : public screen_effect {
+    static constexpr int width = oldskewlish_x86.size.width;
+    static constexpr int height = oldskewlish_x86.size.height;
+
 public:
     palette_fade_plasma();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override;
     [[nodiscard]] std::string_view description() const noexcept override;
 
@@ -47,6 +49,7 @@ private:
     static constexpr double step_2 = sine_pi / std::numbers::pi * 0.02;
     static constexpr double step_3 = sine_pi / std::numbers::pi * 0.03;
 
+    void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
     // the timeline: AnimateTimeline's fades and its jump back to the third second
     void animate_timeline(std::uint32_t system_time);
@@ -80,7 +83,8 @@ private:
     int m_version = 0;
 };
 
-palette_fade_plasma::palette_fade_plasma() {
+palette_fade_plasma::palette_fade_plasma()
+    : screen_effect(oldskewlish_x86, frame_start::keep) {
     const auto make = [](const auto& gradients) {
         palette colors{};
         for (const auto& [from_index, from_rgb, to_index, to_rgb] : gradients) {
@@ -130,16 +134,15 @@ std::string_view palette_fade_plasma::description() const noexcept {
     }
 }
 
-void palette_fade_plasma::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+void palette_fade_plasma::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::v)) {
         m_version = (m_version + 1) % 4;
     }
-    oldskewlish_program::update(dt, in);
 }
 
 void palette_fade_plasma::set_palette(const palette& colors) {
     for (std::size_t i = 0; i < colors.size(); ++i) {
-        set_color(static_cast <int>(i), colors[i]);
+        screen().set_palette_color(static_cast <int>(i), oldskewlish_gfx::to_color(colors[i]));
     }
 }
 
@@ -179,7 +182,7 @@ int palette_fade_plasma::lerp_sine(std::uint32_t angle) const noexcept {
 }
 
 void palette_fade_plasma::frame() {
-    const std::uint32_t elapsed_time = time();
+    const std::uint32_t elapsed_time = oldskewlish_milliseconds(time());
     animate_timeline(elapsed_time);
     m_elapsed_time = static_cast <float>(elapsed_time) * 0.001f;
     switch (m_version) {
@@ -191,7 +194,7 @@ void palette_fade_plasma::frame() {
 }
 
 void palette_fade_plasma::draw_fixed_point(int t1, int t2, int t3, int t4) {
-    auto video = backbuffer().begin();
+    auto video = screen().pixels().begin();
     for (int j = 0; j < height; ++j) {
         int p3 = t3;
         int p4 = t4;
@@ -234,7 +237,7 @@ void palette_fade_plasma::draw_sine_plasma() {
     auto t2 = static_cast <float>(15.f * dsin(t * .25f));
     const auto t3 = static_cast <float>(5.f * dsin(t));
     const auto t4 = static_cast <float>(1.f * dsin(t * 1.5f));
-    auto video = backbuffer().begin();
+    auto video = screen().pixels().begin();
     for (int j = 0; j < height; ++j) {
         float p3 = t3;
         float p4 = t4;
@@ -255,7 +258,7 @@ void palette_fade_plasma::draw_sine_plasma() {
 
 void palette_fade_plasma::draw_complexe_plasma() {
     const auto t = static_cast <double>(m_elapsed_time);
-    auto video = backbuffer().begin();
+    auto video = screen().pixels().begin();
     for (int j = 0; j < height; ++j) {
         const float y = -0.5f + 1.0f * static_cast <float>(j) / height;
         for (int i = 0; i < width; ++i) {

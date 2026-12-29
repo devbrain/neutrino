@@ -1,6 +1,7 @@
 #include "sprites.hh"
 #include "../../oldskewlish_gfx.hh"
-#include "../../oldskewlish_program.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../runtime/glibc_random.hh"
 
 #include <array>
 #include <cmath>
@@ -22,11 +23,13 @@ namespace {
  *
  * The sample's Space is the card's here, so R starts again.
  */
-class bob_snake final : public oldskewlish_program {
+class bob_snake final : public screen_effect {
+    static constexpr int width = oldskewlish_x86.size.width;
+    static constexpr int height = oldskewlish_x86.size.height;
+
 public:
     bob_snake();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "bob k at (sx(a·n + 57k) + sx(22n + 38k), sy(b·n + 29k) + sy(38n + 43k)), s(i) = c + c·sin(2πi/4096)";
     }
@@ -39,9 +42,11 @@ private:
     static constexpr int w4 = width / 4 - 8;
     static constexpr int h4 = height / 4 - 8;
 
+    void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
     void init_bobs();
 
+    glibc_random m_random;
     oldskewlish_gfx::image m_ball = oldskewlish_gfx::quadratic_sprite(32, 32, 128, 3, 3);
     std::array <int, nmax> m_sine_x{};
     std::array <int, nmax> m_sine_y{};
@@ -51,12 +56,13 @@ private:
     int m_y1inc = 0;
 };
 
-bob_snake::bob_snake() {
-    set_color(0, 0x008e8e);
+bob_snake::bob_snake()
+    : screen_effect(oldskewlish_x86, frame_start::keep) {
+    screen().set_palette_color(0, neutrino::color(0x00, 0x8e, 0x8e));
     const auto colors = oldskewlish_gfx::lighting_gradient(1, 128, {0.3f, 0.1f, 0.1f}, {1.f, 0, 0},
                                                            {1.f, 0.9f, 0.9f}, 10);
     for (std::size_t i = 0; i < colors.size(); ++i) {
-        set_color(static_cast <int>(1 + i), colors[i]);
+        screen().set_palette_color(static_cast <int>(1 + i), oldskewlish_gfx::to_color(colors[i]));
     }
     // ConfigureIntSineLUT: bias + amplitude·sin, the angle in double, the result truncated
     for (int i = 0; i < nmax; ++i) {
@@ -68,20 +74,19 @@ bob_snake::bob_snake() {
 }
 
 void bob_snake::init_bobs() {
-    m_x1inc = int_random(16, 32);
-    m_y1inc = int_random(16, 32);
+    m_x1inc = oldskewlish_int_random(m_random, 16, 32);
+    m_y1inc = oldskewlish_int_random(m_random, 16, 32);
     m_count = 1;
 }
 
-void bob_snake::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+void bob_snake::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::r)) {
         init_bobs();
     }
-    oldskewlish_program::update(dt, in);
 }
 
 void bob_snake::frame() {
-    const auto video = backbuffer();
+    const auto video = screen().pixels();
     std::memset(video.data(), 0, video.size());
     // a wait before the first bob
     if (m_var++ > 50) {

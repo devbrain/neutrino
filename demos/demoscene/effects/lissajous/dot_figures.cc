@@ -114,13 +114,13 @@ private:
 };
 
 void dot_figures::writetxt(std::string_view txt, int x, int y, std::uint8_t col) {
-    const auto screen = virtual_screen();
+    const auto pixels = screen().pixels();
     for (std::size_t i = 1; i <= txt.size(); ++i) {
         const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(txt[i - 1])) * 8;
         for (int j = 0; j < 8; ++j) {
             for (int k = 0; k < 8; ++k) {
                 if (((m_font[glyph + static_cast <std::size_t>(j)] << k) & 0x80) != 0) {
-                    screen[static_cast <std::size_t>((y + j) * 320 + static_cast <int>(i) * 8 + x + k)] = col;
+                    pixels[static_cast <std::size_t>((y + j) * 320 + static_cast <int>(i) * 8 + x + k)] = col;
                 }
             }
         }
@@ -142,18 +142,18 @@ retrace_task dot_figures::run() {
     int countdown = 1;
     int txtx = 0;
     int txty = 0;
-    const auto screen = virtual_screen();
+    const auto pixels = screen().pixels();
     const auto s = [](int i) { return static_cast <int>(sintab[static_cast <std::size_t>(i % 1000)]); };
     do {
         co_await vretrace();
         for (int i = 0; i <= dots; ++i) {
             const auto off = static_cast <std::size_t>(s(xst + i * xstep) + 50 + s(yst + i * ystep) * 320);
             const auto on = static_cast <std::size_t>(s(xst + xspd + i * xstep) + 50 + s(yst + yspd + i * ystep) * 320);
-            if (screen[off] != txtcol) {
-                screen[off] = 0;
+            if (pixels[off] != txtcol) {
+                pixels[off] = 0;
             }
-            if (screen[on] != txtcol) {
-                screen[on] = coltab[colstart][static_cast <std::size_t>(i % (collen + 1))];
+            if (pixels[on] != txtcol) {
+                pixels[on] = coltab[colstart][static_cast <std::size_t>(i % (collen + 1))];
             }
         }
         xst = (xst + xspd) % 1000;

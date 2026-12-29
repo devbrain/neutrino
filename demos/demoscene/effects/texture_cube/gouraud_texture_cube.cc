@@ -1,7 +1,7 @@
 #include "texture_cubes.hh"
 #include "../../bas_3d.hh"
 #include "../../bas_pictures.hh"
-#include "../../mode13h_program.hh"
+#include "../../screen/screen_effect.hh"
 #include "../../retro_poly.hh"
 
 #include <array>
@@ -31,7 +31,7 @@ namespace {
  * each tile, its step 5 of 256 a frame. The program waits for no retrace; the port draws a frame
  * a retrace.
  */
-class gouraud_texture_cube final : public mode13h_program {
+class gouraud_texture_cube final : public screen_effect {
 public:
     gouraud_texture_cube();
 
@@ -69,7 +69,8 @@ private:
     std::uint8_t m_phiz = 0;
 };
 
-gouraud_texture_cube::gouraud_texture_cube() {
+gouraud_texture_cube::gouraud_texture_cube()
+    : screen_effect(mode_13h, frame_start::clear) {
     const indexed_picture& pcx = gfxfx2_picture();
     for (std::size_t j = 0; j < texture_height; ++j) {
         for (std::size_t i = 0; i < texture_width; ++i) {
@@ -78,7 +79,7 @@ gouraud_texture_cube::gouraud_texture_cube() {
     }
     for (std::size_t i = 0; i < pcx.palette.size(); ++i) {
         const auto c = pcx.palette[i];
-        set_dac(static_cast <int>(i), c.r >> 2, c.g >> 2, c.b >> 2);
+        screen().set_palette_color(static_cast <int>(i), dac_color(c.r >> 2, c.g >> 2, c.b >> 2));
     }
     set_uv(0, 88);
     for (std::size_t i = 0; i < m_magntab.size(); ++i) {
@@ -127,7 +128,7 @@ void gouraud_texture_cube::frame() {
                                                  .v = static_cast <float>(m_vt[i][n])};
             };
             const std::array <retro_poly::polygon_point, 3> triangle{corner(p0, 0), corner(p1, 1), corner(p2, 2)};
-            retro_poly::draw_gouraud_texture_polygon(virtual_screen(), triangle, m_picture, texture_width);
+            retro_poly::draw_gouraud_texture_polygon(screen().pixels(), triangle, m_picture, texture_width);
         }
     }
     m_magidx = static_cast <std::uint8_t>(m_magidx + 5);

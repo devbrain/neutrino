@@ -1,12 +1,7 @@
 #include "flags.hh"
 #include "../../bas_logo.hh"
-#include "../../retrace_clock.hh"
+#include "../../screen/screen_effect.hh"
 
-#include <neutrino/video/canvas/canvas.hh>
-#include <neutrino/video/image/palette.hh>
-#include <neutrino/video/with_blocks.hh>
-
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -32,12 +27,10 @@ namespace {
  * its eraser left commented out. Here a pass takes a retrace of the 60 a second the VGA shows
  * 480 lines at. The program ran until a key; Enter ends it, and it starts again.
  */
-class logo_smear final : public effect_base {
+class logo_smear final : public screen_effect {
 public:
     logo_smear();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "dot (x + tab[r], y + tab[c]), tab[i] = round(150·sin(2πi / 750)) + 250, r += 5, c += 7 a pass";
     }
@@ -46,8 +39,7 @@ public:
     }
 
 private:
-    static constexpr int width = 640;
-    static constexpr int height = 480;
+    static constexpr int width = vga_640x480.size.width;
     static constexpr int len = 750;
     static constexpr int amp = 150;
     static constexpr int ofs = 250;
@@ -56,18 +48,17 @@ private:
     static constexpr int xspd = 5;
     static constexpr int yspd = 7;
 
+    void keys(const neutrino::input_snapshot& in) override;
+    void frame() override;
     void start();
-    void pass();
 
     std::array <int, len + 1> m_tab{};
-    std::array <std::uint8_t, width * height> m_screen{};
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create({width, height});
-    retrace_clock m_clock{60};
     int m_xstart = 0;
     int m_ystart = 0;
 };
 
-logo_smear::logo_smear() {
+logo_smear::logo_smear()
+    : screen_effect(vga_640x480, frame_start::keep) {
     for (int i = len; i >= 0; --i) {
         // Pascal's round: halves away from 0
         const double s = std::sin(i * (2 * std::numbers::pi) / len);
@@ -75,20 +66,27 @@ logo_smear::logo_smear() {
     }
     const auto& palette = bas_logo::palette();
     for (std::size_t i = 0; i < 256; ++i) {
-        m_canvas.set_palette_color(static_cast <int>(i),
-                                   neutrino::from_vga6(palette[3 * i], palette[3 * i + 1], palette[3 * i + 2]));
+        screen().set_palette_color(static_cast <int>(i),
+                                   dac_color(palette[3 * i], palette[3 * i + 1], palette[3 * i + 2]));
     }
     start();
 }
 
 void logo_smear::start() {
-    m_screen.fill(0);
+    screen().clear();
     m_xstart = 100;
     m_ystart = 500;
 }
 
-void logo_smear::pass() {
+void logo_smear::keys(const neutrino::input_snapshot& in) {
+    if (in.pressed(neutrino::key::return_key)) {
+        start();
+    }
+}
+
+void logo_smear::frame() {
     const auto& picture = bas_logo::pixels();
+    const auto pixels = screen().pixels();
     m_xstart = (m_xstart + xspd) % len;
     m_ystart = (m_ystart + yspd) % len;
     int xidx = m_xstart;
@@ -99,29 +97,10 @@ void logo_smear::pass() {
         for (int x = 101; x >= 0; x -= 2) {
             const int j = m_tab[static_cast <std::size_t>(yidx)];
             yidx = (yidx + ystep) % len;
-            m_screen[static_cast <std::size_t>((y + j) * width + x + i)] =
+            pixels[static_cast <std::size_t>((y + j) * width + x + i)] =
                 picture[static_cast <std::size_t>(y * bas_logo::width + x)];
         }
     }
-}
-
-void logo_smear::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    for (int i = m_clock.advance(dt); i > 0; --i) {
-        pass();
-    }
-    if (in.pressed(neutrino::key::return_key)) {
-        start();
-    }
-}
-
-void logo_smear::render(const neutrino::rect& viewport) {
-    WITH_PIXELS(m_canvas, px) {
-        for (int y = 0; y < height; ++y) {
-            const auto row = px.row(y);
-            std::copy_n(m_screen.begin() + y * width, width, row.begin());
-        }
-    }
-    m_canvas.present(viewport);
 }
 
 } // namespace

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <neutrino/video/color.hh>
+
 #include <array>
 #include <cstdint>
 #include <span>
@@ -13,6 +15,12 @@ namespace demoscene::oldskewlish_gfx {
 
 inline constexpr int width = 320;
 inline constexpr int height = 200;
+
+/// The colour 0xRRGGBB names, as SetColorPalette sets an entry from it.
+[[nodiscard]] constexpr neutrino::color to_color(std::uint32_t rgb) noexcept {
+    return {static_cast <std::uint8_t>(rgb >> 16), static_cast <std::uint8_t>(rgb >> 8),
+            static_cast <std::uint8_t>(rgb)};
+}
 
 /// An image_t: @p w by @p h palette indices, row by row.
 struct image {

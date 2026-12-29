@@ -17,7 +17,7 @@
 #include <effects/effect_base.hh>
 #include <neutrino/input/keys.hh>
 #include <neutrino/video/color.hh>
-#include <retro_random.hh>
+#include <runtime/glibc_random.hh>
 
 #include "../harness.hh"
 
@@ -31,11 +31,11 @@ class metaballs_program {
 public:
     metaballs_program() {
         for (ball& b : m_balls) {
-            b.x = static_cast <float>(m_random.below(320));
-            b.y = static_cast <float>(m_random.below(240));
-            b.vx = m_random.below(2.0f);
-            b.vy = m_random.below(2.0f);
-            b.r = static_cast <float>(m_random.below(10) + 10);
+            b.x = static_cast <float>(retro_below(m_random, 320));
+            b.y = static_cast <float>(retro_below(m_random, 240));
+            b.vx = retro_below(m_random, 2.0f);
+            b.vy = retro_below(m_random, 2.0f);
+            b.r = static_cast <float>(retro_below(m_random, 10) + 10);
         }
     }
     [[nodiscard]] bool white(int x, int y) const {
@@ -60,7 +60,7 @@ private:
     struct ball {
         float x, y, vx, vy, r;
     };
-    demoscene::retro_random m_random;
+    demoscene::glibc_random m_random;
     std::array <ball, 5> m_balls{};
 };
 
@@ -82,8 +82,8 @@ public:
     }
     const std::vector <int>& frame() {
         for (auto& p : m_pos) {
-            p[0] += m_random.below(5) - 2;
-            p[1] += m_random.below(5) - 2;
+            p[0] += retro_below(m_random, 5) - 2;
+            p[1] += retro_below(m_random, 5) - 2;
         }
         std::fill(m_screen.begin(), m_screen.end(), 0);
         for (auto& p : m_pos) {
@@ -102,7 +102,7 @@ public:
     }
 
 private:
-    demoscene::retro_random m_random;
+    demoscene::glibc_random m_random;
     std::array <int, 1600> m_blob{};
     std::array <std::array <int, 2>, 160> m_pos{};
     std::vector <int> m_screen = std::vector <int>(320 * 240, 0);

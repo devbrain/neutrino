@@ -1,6 +1,7 @@
 #include "stars.hh"
 #include "../../oldskewlish_gfx.hh"
-#include "../../oldskewlish_program.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../runtime/glibc_random.hh"
 
 #include <array>
 #include <cstddef>
@@ -24,11 +25,13 @@ namespace {
  * leaves a frame unclear before the first, as the sample's switch does. The sample's Space is
  * the card's here, so T moves to the next way.
  */
-class trail_stars final : public oldskewlish_program {
+class trail_stars final : public screen_effect {
+    static constexpr int width = oldskewlish_x86.size.width;
+    static constexpr int height = oldskewlish_x86.size.height;
+
 public:
     trail_stars();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "(x, y) = 130·(X, Y) / z, z ← z - v, v += 0.0005·Δt for 5 s; c = 256 - 256·z / 520";
     }
@@ -49,23 +52,26 @@ private:
     static constexpr float far_length = focal_length * 4;
     static constexpr float color_scale = static_cast <float>(256) / far_length;
 
+    void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
     void init_star(star& s);
     static void move_star(star& s);
-    void attenuate_backbuffer();
-    void blur_backbuffer();
+    void attenuate_screen();
+    void blur_screen();
     void draw_line(int x1, int y1, int x2, int y2, std::uint8_t color);
 
+    glibc_random m_random;
     std::array <star, count> m_stars{};
     int m_draw_type = 0;
     std::uint32_t m_start = 0;
     std::uint32_t m_prev = 0;
 };
 
-trail_stars::trail_stars() {
+trail_stars::trail_stars()
+    : screen_effect(oldskewlish_x86, frame_start::keep) {
     const auto colors = oldskewlish_gfx::linear_gradient(0, 0, 255, 0xffffff);
     for (std::size_t i = 0; i < colors.size(); ++i) {
-        set_color(static_cast <int>(i), colors[i]);
+        screen().set_palette_color(static_cast <int>(i), oldskewlish_gfx::to_color(colors[i]));
     }
     for (star& s : m_stars) {
         init_star(s);
@@ -82,17 +88,16 @@ std::string_view trail_stars::description() const noexcept {
     }
 }
 
-void trail_stars::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+void trail_stars::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::t)) {
         ++m_draw_type;
     }
-    oldskewlish_program::update(dt, in);
 }
 
 void trail_stars::init_star(star& s) {
-    s.px = float_random(-width / 2, width / 2);
-    s.py = float_random(-height / 2, height / 2);
-    s.pz = float_random(far_length, far_length * 2);
+    s.px = oldskewlish_float_random(m_random, -width / 2, width / 2);
+    s.py = oldskewlish_float_random(m_random, -height / 2, height / 2);
+    s.pz = oldskewlish_float_random(m_random, far_length, far_length * 2);
     s.z_speed = 2;
     s.proj = focal_length / s.pz;
     s.x = static_cast <int>(s.px * s.proj);
@@ -114,15 +119,15 @@ void trail_stars::move_star(star& s) {
     s.y = static_cast <int>(s.py * s.proj);
 }
 
-void trail_stars::attenuate_backbuffer() {
+void trail_stars::attenuate_screen() {
     constexpr int factor = 7 * (1 << 16) / 10;         // 0.7 in 16.16
-    for (std::uint8_t& c : backbuffer()) {
+    for (std::uint8_t& c : screen().pixels()) {
         c = static_cast <std::uint8_t>((c * factor) >> 16);
     }
 }
 
-void trail_stars::blur_backbuffer() {
-    const auto video = backbuffer();
+void trail_stars::blur_screen() {
+    const auto video = screen().pixels();
     std::memset(video.data(), 0, width);
     std::memset(video.data() + (height - 1) * width, 0, width);
     // in place, so each pixel sees its left and upper neighbours already blurred
@@ -143,7 +148,7 @@ void trail_stars::draw_line(int x1, int y1, int x2, int y2, std::uint8_t color) 
     const int dy = -std::abs(y2 - y1);
     const int sy = y1 < y2 ? 1 : -1;
     int err = dx + dy;
-    const auto video = backbuffer();
+    const auto video = screen().pixels();
     for (;;) {
         video[static_cast <std::size_t>(y1 * width + x1)] = color;
         if (x1 == x2 && y1 == y2) {
@@ -162,12 +167,12 @@ void trail_stars::draw_line(int x1, int y1, int x2, int y2, std::uint8_t color) 
 }
 
 void trail_stars::frame() {
-    const std::uint32_t elapsed = time() - m_start;
-    const std::uint32_t dt = time() - m_prev;
+    const std::uint32_t elapsed = oldskewlish_milliseconds(time()) - m_start;
+    const std::uint32_t dt = oldskewlish_milliseconds(time()) - m_prev;
     switch (m_draw_type) {
-        case 0: attenuate_backbuffer(); break;
-        case 1: blur_backbuffer(); break;
-        case 2: std::memset(backbuffer().data(), 0, backbuffer().size()); break;
+        case 0: attenuate_screen(); break;
+        case 1: blur_screen(); break;
+        case 2: std::memset(screen().pixels().data(), 0, screen().pixels().size()); break;
         default: m_draw_type = 0;
     }
     for (star& s : m_stars) {
@@ -186,7 +191,7 @@ void trail_stars::frame() {
             s.z_speed += static_cast <float>(dt) * 0.0005f;
         }
     }
-    m_prev = time();
+    m_prev = oldskewlish_milliseconds(time());
 }
 
 } // namespace

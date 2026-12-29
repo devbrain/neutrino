@@ -79,12 +79,12 @@ retrace_task logo_stars::run() {
     // dostars
     std::array <int, max_stars> xp{};
     std::array <int, max_stars> yp{};
-    const std::span <std::uint8_t> screen = virtual_screen();
+    const std::span <std::uint8_t> pixels = screen().pixels();
     const auto dark_at = [&](int x, int y) -> std::uint8_t* {
         if (x < 0 || x > 319 || y < 0 || y > 199) {
             return nullptr;
         }
-        std::uint8_t& c = screen[static_cast <std::size_t>(y * screen_width + x)];
+        std::uint8_t& c = pixels[static_cast <std::size_t>(y * screen_width + x)];
         return c < 40 ? &c : nullptr;
     };
     do {

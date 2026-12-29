@@ -55,22 +55,22 @@ dycp::dycp() {
 }
 
 void dycp::writechar(char c, int x, int y, std::uint8_t col) {
-    const auto screen = virtual_screen();
+    const auto pixels = screen().pixels();
     const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(c)) * 8;
     for (int j = 0; j < 8; ++j) {
         for (int k = 0; k < 8; ++k) {
             if (((m_font[glyph + static_cast <std::size_t>(j)] << k) & 0x80) != 0) {
-                screen[static_cast <std::size_t>((y + j) * 320 + x + k)] = col;
+                pixels[static_cast <std::size_t>((y + j) * 320 + x + k)] = col;
             }
         }
     }
 }
 
 void dycp::clear(int x, int y) {
-    const auto screen = virtual_screen();
+    const auto pixels = screen().pixels();
     for (int j = 0; j < 8; ++j) {
         for (int k = 0; k < 8; ++k) {
-            screen[static_cast <std::size_t>((y + j) * 320 + x + k)] = 0;
+            pixels[static_cast <std::size_t>((y + j) * 320 + x + k)] = 0;
         }
     }
 }

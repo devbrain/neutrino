@@ -83,12 +83,12 @@ retrace_task rotating_starfield::run() {
     std::uint8_t phi_x = 0;
     std::uint8_t phi_y = 0;
     std::uint8_t phi_z = 0;
-    const std::span <std::uint8_t> screen = virtual_screen();
+    const std::span <std::uint8_t> pixels = screen().pixels();
     do {
         co_await vretrace();
         for (std::size_t i = 0; i < star.size(); ++i) {
             if (yp[i] < 200 && xp[i] < 320) {
-                screen[static_cast <std::size_t>(yp[i] * 320 + xp[i])] = 0;
+                pixels[static_cast <std::size_t>(yp[i] * 320 + xp[i])] = 0;
             }
             point& p = star[i];
             const int x1 = (cosin(phi_y) * p.x - sinus(phi_y) * p.z) / 128;
@@ -101,7 +101,7 @@ retrace_task rotating_starfield::run() {
             xp[i] = static_cast <std::uint16_t>(160 + (0 * z - x * zc) / (z - zc));
             yp[i] = static_cast <std::uint16_t>(100 + (0 * z - y * zc) / (z - zc));
             if (yp[i] < 200 && xp[i] < 320) {
-                screen[static_cast <std::size_t>(yp[i] * 320 + xp[i])] =
+                pixels[static_cast <std::size_t>(yp[i] * 320 + xp[i])] =
                     static_cast <std::uint8_t>((static_cast <std::uint16_t>(z) >> 3) + 30);
             }
             p.z += speed;

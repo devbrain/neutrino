@@ -1,5 +1,5 @@
 #include "coppers.hh"
-#include "../../retrace_clock.hh"
+#include "../../screen/screen_effect.hh"
 #include "../../text_mode_canvas.hh"
 
 #include <neutrino/video/image/palette.hh>
@@ -31,14 +31,12 @@ namespace {
  * all its lines each frame, so it has no grey lines. The text DOS left on the screen is not
  * known: the screen shows clear, as after CLS, the cursor blinking at its top left.
  */
-class color_mix_copper final : public effect_base {
+class color_mix_copper final : public text_screen_effect {
 public:
     color_mix_copper();
     color_mix_copper(const color_mix_copper&) = delete;     // the retrace hook holds this
     color_mix_copper& operator=(const color_mix_copper&) = delete;
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "line stab[t + 25n] + i: channel n = i, then 63 - i; stab[t] = 112 + 105·sin(2πt/255)";
     }
@@ -48,6 +46,7 @@ public:
     }
 
 private:
+    void frame() override;
     static constexpr int size = 350;        // the scanlines it sets
     static constexpr int step = 25;         // the bars' distance on the sine
     static constexpr int bars = 3;
@@ -57,11 +56,10 @@ private:
     std::array <std::uint8_t, 3 * size> m_pal{};
     std::array <int, 256> m_stab{};
     std::array <int, bars> m_bartab{};
-    text_mode_canvas m_screen = text_mode_canvas::create(text_mode::vga_80x25);
-    retrace_clock m_clock;
 };
 
-color_mix_copper::color_mix_copper() {
+color_mix_copper::color_mix_copper()
+    : text_screen_effect(text_mode::vga_80x25) {
     for (int i = 0; i < bars; ++i) {
         m_bartab[static_cast <std::size_t>(i)] = step * i;
     }
@@ -75,11 +73,11 @@ color_mix_copper::color_mix_copper() {
         const double angle = 2.0 * std::numbers::pi * static_cast <double>(i) / 255.0;
         m_stab[i] = static_cast <int>(std::lround(std::sin(angle) * 105.0)) + 112;
     }
-    m_screen.on_horizontal_retrace([this](text_mode_canvas& screen, int scanline) {
+    screen().on_horizontal_retrace([this](text_mode_canvas& screen, int scanline) {
         // Scanline s shows line s - 1; the last line shows to the next frame's scanline 0.
         const int line = scanline == 0 || scanline > size ? size - 1 : scanline - 1;
         const std::size_t cc = static_cast <std::size_t>(3 * line);
-        screen.set_dac_color(0, neutrino::from_vga6(m_pal[cc], m_pal[cc + 1], m_pal[cc + 2]));
+        screen.set_palette_color(0, neutrino::from_vga6(m_pal[cc], m_pal[cc + 1], m_pal[cc + 2]));
     });
 }
 
@@ -99,15 +97,8 @@ void color_mix_copper::movebars() {
     }
 }
 
-void color_mix_copper::update(neutrino::sim_duration dt, const neutrino::input_snapshot&) {
-    for (int i = m_clock.advance(dt); i > 0; --i) {
-        m_screen.vertical_retrace();
-        movebars();
-    }
-}
-
-void color_mix_copper::render(const neutrino::rect& viewport) {
-    m_screen.present(viewport);
+void color_mix_copper::frame() {
+    movebars();
 }
 
 } // namespace

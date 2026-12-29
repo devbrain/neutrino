@@ -45,10 +45,10 @@ private:
 };
 
 void xfade::cleartxt(std::uint8_t col, std::uint8_t new_col) {
-    const auto screen = virtual_screen();
+    const auto pixels = screen().pixels();
     for (int x = 0; x <= 319; ++x) {
         for (int y = 100; y <= 107; ++y) {
-            std::uint8_t& pixel = screen[static_cast <std::size_t>(y * 320 + x)];
+            std::uint8_t& pixel = pixels[static_cast <std::size_t>(y * 320 + x)];
             if (pixel == col) {
                 pixel = 0;
             } else if (pixel != 0) {
@@ -59,7 +59,7 @@ void xfade::cleartxt(std::uint8_t col, std::uint8_t new_col) {
 }
 
 void xfade::writetxt(std::uint8_t col, std::uint8_t cur, std::string_view txt) {
-    const auto screen = virtual_screen();
+    const auto pixels = screen().pixels();
     const int x = (320 - 8 * static_cast <int>(txt.size())) / 2;
     const int y = 100;
     for (int i = 1; i <= static_cast <int>(txt.size()); ++i) {
@@ -67,7 +67,7 @@ void xfade::writetxt(std::uint8_t col, std::uint8_t cur, std::string_view txt) {
         for (int j = 0; j <= 7; ++j) {
             for (int k = 0; k <= 7; ++k) {
                 if (((m_font[ch * 8 + static_cast <std::size_t>(j)] << k) & 128) != 0) {
-                    std::uint8_t& pixel = screen[static_cast <std::size_t>((y + j) * 320 + i * 8 + x + k)];
+                    std::uint8_t& pixel = pixels[static_cast <std::size_t>((y + j) * 320 + i * 8 + x + k)];
                     pixel = pixel == cur ? static_cast <std::uint8_t>(col + cur) : col;
                 }
             }

@@ -1,7 +1,7 @@
 #include "solid_fills.hh"
 #include "solids.hh"
 #include "../../bas_3d.hh"
-#include "../../mode13h_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <array>
 #include <cmath>
@@ -25,7 +25,7 @@ namespace {
  * frame it fills the three faces of the frame before in black and never clears the screen; the
  * fill is unclipped_polygon, the sort u_3d's quicksort, both copied into the program.
  */
-class shaded_cube final : public mode13h_program {
+class shaded_cube final : public screen_effect {
 public:
     shaded_cube();
 
@@ -63,19 +63,19 @@ private:
 };
 
 shaded_cube::shaded_cube()
-    : mode13h_program(before_frame::keep) {
+    : screen_effect(mode_13h, frame_start::keep) {
     for (std::size_t i = 0; i < 256; ++i) {
         const double angle = static_cast <double>(i) * std::numbers::pi / 128;
         m_stab[i] = static_cast <int>(std::lround(std::sin(angle) * divd));
     }
     for (int i = 1; i <= 63; ++i) {
-        set_dac(i, i / 4, i / 2, i);
+        screen().set_palette_color(i, dac_color(i / 4, i / 2, i));
     }
 }
 
 void shaded_cube::fill_face(std::size_t n, std::uint8_t c) {
     const auto& p = planes[static_cast <std::size_t>(m_pind[n])];
-    m_polygon.fill(virtual_screen(), {m_xp[p[0]], m_xp[p[1]], m_xp[p[2]], m_xp[p[3]]},
+    m_polygon.fill(screen().pixels(), {m_xp[p[0]], m_xp[p[1]], m_xp[p[2]], m_xp[p[3]]},
                    {m_yp[p[0]], m_yp[p[1]], m_yp[p[2]], m_yp[p[3]]}, c);
 }
 

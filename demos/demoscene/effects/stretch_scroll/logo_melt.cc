@@ -48,12 +48,12 @@ retrace_task logo_melt::run() {
         setrgb(static_cast <std::uint8_t>(i), palette[3 * i], palette[3 * i + 1], palette[3 * i + 2]);
     }
     // PutPicture: the logo's columns from 1, as the program reads them
-    const std::span <std::uint8_t> screen = virtual_screen();
+    const std::span <std::uint8_t> pixels = screen().pixels();
     randomize();
     const auto& picture = bas_logo::pixels();
     for (int x = 1; x <= bas_logo::width; ++x) {
         for (int y = 0; y < bas_logo::height; ++y) {
-            screen[static_cast <std::size_t>((y + 150) * screen_width + x + left)] =
+            pixels[static_cast <std::size_t>((y + 150) * screen_width + x + left)] =
                 picture[static_cast <std::size_t>(y * bas_logo::width + x)];
         }
     }
@@ -69,13 +69,13 @@ retrace_task logo_melt::run() {
             top[static_cast <std::size_t>(s)] -= 5;
         }
         for (int x = left + s * strip_width; x < left + (s + 1) * strip_width; ++x) {
-            screen[static_cast <std::size_t>(top[static_cast <std::size_t>(s)] * screen_width + x)] = 0;
+            pixels[static_cast <std::size_t>(top[static_cast <std::size_t>(s)] * screen_width + x)] = 0;
         }
         for (int i = 0; i < strips; ++i) {
             for (int y = screen_height - 2; y >= top[static_cast <std::size_t>(i)]; --y) {
                 for (int x = left + i * strip_width; x < left + (i + 1) * strip_width; ++x) {
-                    screen[static_cast <std::size_t>((y + 1) * screen_width + x)] =
-                        screen[static_cast <std::size_t>(y * screen_width + x)];
+                    pixels[static_cast <std::size_t>((y + 1) * screen_width + x)] =
+                        pixels[static_cast <std::size_t>(y * screen_width + x)];
                 }
             }
         }

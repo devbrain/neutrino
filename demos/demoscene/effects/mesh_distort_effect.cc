@@ -1,11 +1,13 @@
 #include "effect_base.hh"
-#include "../screen.hh"
+#include "../screen/display.hh"
 #include "../effects.hh"
 
 #include <neutrino/video/image/bitmask.hh>
 #include <neutrino/video/text/font.hh>
 #include <array>
 #include <neutrino/video/text/draw_text.hh>
+#include <neutrino/video/canvas/canvas.hh>
+#include <neutrino/video/with_blocks.hh>
 #include <algorithm>
 #include <cmath>
 #include <cstring>

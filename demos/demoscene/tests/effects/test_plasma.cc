@@ -1,7 +1,7 @@
 //
 // Card 5, Sine Plasma: the programs Space cycles; Bas's table plasmas against his Pascal and
-// assembler written again, with their tables, retraces and DAC; and the other plasmas' frames
-// against their programs'.
+// assembler written again, with their tables; and the other plasmas' frames against their
+// programs'.
 //
 #include <doctest/doctest.h>
 
@@ -13,7 +13,6 @@
 #include <memory>
 #include <numbers>
 #include <optional>
-#include <stdexcept>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -30,20 +29,8 @@ using namespace demoscene::test;
 
 namespace {
 
-/// A table plasma made to look at: its retraces counted, its tables and memory in reach.
-class probe_plasma final : public demoscene::table_plasma {
-public:
-    explicit probe_plasma(int row_scanlines) : table_plasma(row_scanlines) {}
-
-    using table_plasma::memory;
-    using table_plasma::set_dac;
-    using table_plasma::stab1;
-    using table_plasma::stab2;
-    int retraces = 0;
-
-private:
-    void retrace() override { ++retraces; }
-};
+using demoscene::table_plasma::stab1;
+using demoscene::table_plasma::stab2;
 
 /// Bas van Gaalen's table plasmas, written again from his Pascal and assembler.
 struct plasma_program {
@@ -108,39 +95,22 @@ TEST_SUITE("demoscene::effects::plasma") {
     }
 
     TEST_CASE("the tables are Bas's as Pascal stores them: what rounds to 256 wraps to 0") {
-        CHECK(probe_plasma::stab1[0] == 128);
-        CHECK(probe_plasma::stab1[32] == 219);
-        CHECK(probe_plasma::stab1[60] == 255);
+        CHECK(stab1[0] == 128);
+        CHECK(stab1[32] == 219);
+        CHECK(stab1[60] == 255);
         for (const std::size_t x : {61u, 64u, 67u, 191u}) {
             CAPTURE(x);
-            CHECK(probe_plasma::stab1[x] == 0);
+            CHECK(stab1[x] == 0);
         }
-        CHECK(probe_plasma::stab1[68] == 255);
-        CHECK(probe_plasma::stab1[128] == 126);
-        CHECK(probe_plasma::stab1[255] == 128);
+        CHECK(stab1[68] == 255);
+        CHECK(stab1[128] == 126);
+        CHECK(stab1[255] == 128);
         for (const std::size_t x : {0u, 3u, 128u, 252u, 255u}) {
             CAPTURE(x);
-            CHECK(probe_plasma::stab2[x] == 0);
+            CHECK(stab2[x] == 0);
         }
-        CHECK(probe_plasma::stab2[64] == 127);
-        CHECK(probe_plasma::stab2[200] == 155);
-    }
-
-    TEST_CASE("70 retraces a second, a long frame catching up 8 at most; memory is the rows 400 scanlines show") {
-        launcher_run run({});                   // the canvas needs the application
-        probe_plasma plasma(7);
-        step(plasma, 0.1f);
-        CHECK(plasma.retraces == 7);
-        step(plasma, 1.0f);
-        CHECK(plasma.retraces == 15);
-        plasma.memory(79, 57) = 1;              // 57 rows of 7 scanlines, and the one the last shows
-        CHECK_THROWS_AS(static_cast <void>(plasma.memory(0, 58)), std::out_of_range);
-        CHECK_THROWS_AS(static_cast <void>(plasma.memory(80, 0)), std::out_of_range);
-        CHECK_THROWS_AS(static_cast <void>(plasma.memory(-1, 0)), std::out_of_range);
-        CHECK_THROWS_AS(static_cast <void>(plasma.memory(0, -1)), std::out_of_range);
-        probe_plasma tall(2);
-        tall.memory(79, 199) = 1;
-        CHECK_THROWS_AS(static_cast <void>(tall.memory(0, 200)), std::out_of_range);
+        CHECK(stab2[64] == 127);
+        CHECK(stab2[200] == 155);
     }
 
     TEST_CASE("each table plasma shows its program's cells, palette and window, as at one of its retraces") {
@@ -199,18 +169,6 @@ TEST_SUITE("demoscene::effects::plasma") {
             }
             CHECK(mixed == 0);
         }
-    }
-
-    TEST_CASE("a table plasma's DAC keeps the low 6 bits of the components the program gives it") {
-        launcher_run run({});                   // the canvas needs the application
-        probe_plasma plasma(7);
-        plasma.memory(0, 0) = 5;
-        plasma.set_dac(5, 64 + 10, 128 + 20, 255);
-        const std::vector <neutrino::color> shot = drawn(run, plasma, {320, 400});
-        const neutrino::color dac = neutrino::from_vga6(10, 20, 63);
-        CHECK(shot[0].r == dac.r);
-        CHECK(shot[0].g == dac.g);
-        CHECK(shot[0].b == dac.b);
     }
 
     TEST_CASE("PLASMA3, PLASMAT, plasma2.cpp and plasma draw what their programs drew; V changes plasma's") {

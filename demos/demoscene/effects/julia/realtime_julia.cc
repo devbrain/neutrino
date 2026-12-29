@@ -1,5 +1,8 @@
 #include "julias.hh"
-#include "../../screen.hh"
+#include "../../screen/display.hh"
+
+#include <neutrino/video/canvas/canvas.hh>
+#include <neutrino/video/with_blocks.hh>
 
 #include <euler/complex/complex.hh>
 #include <string_view>

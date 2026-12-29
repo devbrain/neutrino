@@ -1,6 +1,9 @@
 #include "lissajous.hh"
-#include "../../screen.hh"
-#include "../../retrace_clock.hh"
+#include "../../screen/display.hh"
+#include "../../screen/retrace_clock.hh"
+
+#include <neutrino/video/canvas/canvas.hh>
+#include <neutrino/video/with_blocks.hh>
 
 #include <euler/angles/radian.hh>
 #include <euler/quaternion/quaternion.hh>

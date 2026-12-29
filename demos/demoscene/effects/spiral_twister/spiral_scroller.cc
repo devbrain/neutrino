@@ -1,6 +1,5 @@
 #include "spirals.hh"
-#include "../../retrace_clock.hh"
-#include "../../screen.hh"
+#include "../../screen/screen_effect.hh"
 #include "../../text_mode_canvas.hh"
 
 #include <array>
@@ -26,12 +25,10 @@ namespace {
  * flat. Light cyan where the sine's cosine is positive, cyan elsewhere. The text's last
  * character is never shown: the program starts over one before it.
  */
-class spiral_scroller final : public effect_base {
+class spiral_scroller final : public screen_effect {
 public:
     spiral_scroller();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "(x + k, 146 + s[x]) = row[x] bit 7-k ? (cos ≤ 0 ? 3 : 11) : 0; s[x] = 22 + 22·sin(5πx/320)";
     }
@@ -41,7 +38,7 @@ public:
     }
 
 private:
-    void retrace();
+    void frame() override;
 
     static constexpr int amp = 22;
     static constexpr std::string_view scr_txt = "HOWDY FOLKS, THIS SEEMS TO WORK...         ";
@@ -52,11 +49,10 @@ private:
     std::array <std::uint8_t, 321> m_col_tab{};
     std::size_t m_txt_pos = 1;              // the character coming in, counted from 1
     int m_i = 0;                            // its glyph row coming in
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
-    retrace_clock m_clock;
 };
 
-spiral_scroller::spiral_scroller() {
+spiral_scroller::spiral_scroller()
+    : screen_effect(mode_13h, frame_start::keep) {
     constexpr double step = 5.0 * std::numbers::pi / 320.0;
     for (std::size_t i = 0; i <= 320; ++i) {
         const double angle = static_cast <double>(i) * step;
@@ -68,18 +64,16 @@ spiral_scroller::spiral_scroller() {
     }
 }
 
-void spiral_scroller::retrace() {
+void spiral_scroller::frame() {
     const auto character = static_cast <unsigned char>(scr_txt[m_txt_pos - 1]);
     for (std::size_t j = 0; j < 320; ++j) {
         m_chr_tab[j] = m_chr_tab[j + 1];
     }
     m_chr_tab[320] = m_font[static_cast <std::size_t>(8 * character + m_i)];
-    WITH_PIXELS(m_canvas, px) {
-        for (std::size_t j = 1; j <= 312; ++j) {
-            const auto row = px.row(190 - 2 * amp + m_sin_tab[j]);
-            for (std::size_t k = 0; k <= 7; ++k) {
-                row[j + k] = (m_chr_tab[j] & (128u >> k)) != 0 ? m_col_tab[j] : std::uint8_t{0};
-            }
+    for (std::size_t j = 1; j <= 312; ++j) {
+        const auto row = screen().row(190 - 2 * amp + m_sin_tab[j]);
+        for (std::size_t k = 0; k <= 7; ++k) {
+            row[j + k] = (m_chr_tab[j] & (128u >> k)) != 0 ? m_col_tab[j] : std::uint8_t{0};
         }
     }
     if (++m_i == 8) {
@@ -88,16 +82,6 @@ void spiral_scroller::retrace() {
             m_txt_pos = 1;
         }
     }
-}
-
-void spiral_scroller::update(neutrino::sim_duration dt, const neutrino::input_snapshot&) {
-    for (int i = m_clock.advance(dt); i > 0; --i) {
-        retrace();
-    }
-}
-
-void spiral_scroller::render(const neutrino::rect& viewport) {
-    m_canvas.present(viewport);
 }
 
 } // namespace

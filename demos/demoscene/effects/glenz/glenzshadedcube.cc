@@ -1,7 +1,7 @@
 #include "glenzes.hh"
 #include "../../retro_assets.hh"
 #include "../../retro_model.hh"
-#include "../../retro_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <cstddef>
 #include <cstdint>
@@ -25,7 +25,7 @@ namespace {
  * blue; the first seven reds, below 0, are the low bytes of their integers, as the x86 build
  * turns a negative float into a byte, which C leaves undefined.
  */
-class glenzshadedcube final : public retro_program {
+class glenzshadedcube final : public screen_effect {
 public:
     glenzshadedcube();
 
@@ -38,7 +38,7 @@ public:
     }
 
 private:
-    void frame(double deltatime) override;
+    void frame() override;
 
     retro_model m_model = retro_model::load(retro_assets::cube4_obj);
     float m_ax = 0;
@@ -46,14 +46,15 @@ private:
     float m_az = 0;
 };
 
-glenzshadedcube::glenzshadedcube() {
+glenzshadedcube::glenzshadedcube()
+    : screen_effect(retro_320x240, frame_start::clear) {
     // 8-128 purple
     const float p = 0.8f;
     const float d = 10;
     float r = d;
     for (int i = 8; i < 128; ++i) {
         const auto red = static_cast <std::uint8_t>(static_cast <int>(r - 15));
-        set_color(i, red, 0, static_cast <std::uint8_t>(r));
+        screen().set_palette_color(i, neutrino::color(red, 0, static_cast <std::uint8_t>(r)));
         r += p;
     }
     for (std::size_t i = 0; i < m_model.faces().size(); ++i) {
@@ -64,13 +65,14 @@ glenzshadedcube::glenzshadedcube() {
     m_model.set_light_source(0, 0, -1);
 }
 
-void glenzshadedcube::frame(double deltatime) {
+void glenzshadedcube::frame() {
+    const double deltatime = retro_deltatime(time());
     m_ax = static_cast <float>(static_cast <double>(m_ax) + deltatime * 2);
     m_ay = static_cast <float>(static_cast <double>(m_ay) + deltatime * 2);
     m_az = static_cast <float>(static_cast <double>(m_az) + deltatime * 2);
     m_model.rotate(m_ax, m_ay, m_az);
     m_model.project();
-    m_model.render_glenz_shaded(framebuffer());
+    m_model.render_glenz_shaded(screen().pixels());
 }
 
 } // namespace

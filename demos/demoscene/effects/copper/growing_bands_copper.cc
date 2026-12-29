@@ -1,5 +1,5 @@
 #include "coppers.hh"
-#include "../../retrace_clock.hh"
+#include "../../screen/screen_effect.hh"
 #include "../../text_mode_canvas.hh"
 
 #include <neutrino/input/input_snapshot.hh>
@@ -30,20 +30,20 @@ namespace {
  * the screen is not known: the screen shows clear, as after CLS, the cursor blinking at its top
  * left.
  */
-class growing_bands_copper final : public effect_base {
+class growing_bands_copper final : public text_screen_effect {
 public:
     growing_bands_copper();
     growing_bands_copper(const growing_bands_copper&) = delete;     // the retrace hook holds this
     growing_bands_copper& operator=(const growing_bands_copper&) = delete;
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "line l: pal[l - (1 + 2 + ... + n)], n the most with 1 + 2 + ... + n ≤ l";
     }
     [[nodiscard]] std::string_view description() const noexcept override;
 
 private:
+    void keys(const neutrino::input_snapshot& in) override;
+    void frame() override;
     static constexpr int ramp = 28;         // the colours a program's table holds
 
     struct program {
@@ -58,8 +58,6 @@ private:
     std::vector <neutrino::color> m_lines;
     neutrino::color m_first_line{0, 0, 0};      // what scanline 0 shows: the frame before's last line
     neutrino::color m_last_line{0, 0, 0};       // the last line the frame shown wrote
-    text_mode_canvas m_screen = text_mode_canvas::create(text_mode::vga_80x25);
-    retrace_clock m_clock;
 };
 
 const std::array <growing_bands_copper::program, 3> growing_bands_copper::programs{{
@@ -77,16 +75,17 @@ const std::array <growing_bands_copper::program, 3> growing_bands_copper::progra
       63, 63, 33, 63, 63, 33, 60, 60, 30, 56, 56, 28, 52, 52, 26, 48, 48, 24}, 380},
 }};
 
-growing_bands_copper::growing_bands_copper() {
+growing_bands_copper::growing_bands_copper()
+    : text_screen_effect(text_mode::vga_80x25) {
     set_program(0);
-    m_screen.on_horizontal_retrace([this](text_mode_canvas& screen, int scanline) {
+    screen().on_horizontal_retrace([this](text_mode_canvas& screen, int scanline) {
         // Scanline s shows line s - 1; the last line shows to the screen's end and the next frame's
         // scanline 0, which on the first frame keeps the black DOS left.
         const auto last = static_cast <int>(m_lines.size()) - 1;
         if (scanline == 0) {
-            screen.set_dac_color(0, m_first_line);
+            screen.set_palette_color(0, m_first_line);
         } else {
-            screen.set_dac_color(0, m_lines[static_cast <std::size_t>(std::min(scanline - 1, last))]);
+            screen.set_palette_color(0, m_lines[static_cast <std::size_t>(std::min(scanline - 1, last))]);
         }
     });
 }
@@ -112,19 +111,15 @@ std::string_view growing_bands_copper::description() const noexcept {
     }
 }
 
-void growing_bands_copper::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+void growing_bands_copper::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::t)) {
         set_program((m_program + 1) % programs.size());
     }
-    for (int i = m_clock.advance(dt); i > 0; --i) {
-        m_screen.vertical_retrace();
-        m_first_line = m_last_line;
-        m_last_line = m_lines.back();
-    }
 }
 
-void growing_bands_copper::render(const neutrino::rect& viewport) {
-    m_screen.present(viewport);
+void growing_bands_copper::frame() {
+    m_first_line = m_last_line;
+    m_last_line = m_lines.back();
 }
 
 } // namespace

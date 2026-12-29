@@ -37,7 +37,7 @@ retrace_task logo_zoom::run() {
         setrgb(static_cast <std::uint8_t>(i), palette[3 * i], palette[3 * i + 1], palette[3 * i + 2]);
     }
     const auto& picture = bas_logo::pixels();
-    const auto screen = virtual_screen();
+    const auto pixels = screen().pixels();
     int xend = 1;
     int yend = 1;
     do {
@@ -48,7 +48,7 @@ retrace_task logo_zoom::run() {
                 for (int i = 1; i <= xend; ++i) {
                     for (int j = 1; j <= yend; ++j) {
                         if (x * xend + i < screen_width && y * yend + j < screen_height) {
-                            screen[static_cast <std::size_t>((y * yend + j) * screen_width + x * xend + i)] = c;
+                            pixels[static_cast <std::size_t>((y * yend + j) * screen_width + x * xend + i)] = c;
                         }
                     }
                 }

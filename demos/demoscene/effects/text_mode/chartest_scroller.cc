@@ -1,4 +1,5 @@
-#include "retrace_scroller.hh"
+#include "text_scrolling.hh"
+#include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
 
 #include <cstddef>
@@ -22,9 +23,9 @@ namespace {
  * start again on reaching the last character, a space it so never shows; its cursor is off.
  * The program ran until a key; R starts it again.
  */
-class chartest_scroller final : public retrace_scroller {
+class chartest_scroller final : public text_screen_effect {
 public:
-    chartest_scroller() : m_rom(rom_font(text_mode::vga_80x50)) { start(); }
+    chartest_scroller() : text_screen_effect(text_mode::vga_80x25), m_rom(rom_font(text_mode::vga_80x50)) { start(); }
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "cells(79, 2y..2y+1) = rom8[c][y] bit (7 - i) ? 219 : 32, rows 0..15 a cell left a retrace";
@@ -34,10 +35,12 @@ public:
     }
 
 private:
-    void start() override;
-    void retrace() override;
+    void start();
+    void keys(const neutrino::input_snapshot& in) override;
+    void frame() override;
     void write_column();
 
+    std::size_t m_text = 0;             // the next character of the scroll text
     std::vector <std::uint8_t> m_rom;   // the 8x8 ROM font the text is read from
     int m_char = 0;                     // the character coming in
     int m_column = 0;                   // its column being written
@@ -47,10 +50,11 @@ private:
 constexpr std::string_view chartest_text = "Howdy folks, this is a scrolltext...          ";
 
 void chartest_scroller::start() {
-    text_mode_canvas& screen = new_screen(text_mode::vga_80x25);
+    text_mode_canvas& screen = new_screen();
+    m_text = 0;
     screen.clear(text_cell{' ', 0x0F});
     screen.set_cursor_visible(false);
-    m_char = next_char(chartest_text);
+    m_char = next_char(chartest_text, m_text);
     m_column = 0;
     write_column();
 }
@@ -64,12 +68,18 @@ void chartest_scroller::write_column() {
     }
 }
 
-void chartest_scroller::retrace() {
+void chartest_scroller::keys(const neutrino::input_snapshot& in) {
+    if (in.pressed(neutrino::key::r)) {
+        start();
+    }
+}
+
+void chartest_scroller::frame() {
     for (int row = 0; row < 16; ++row) {
-        shift_left(row, 1);
+        shift_left(screen(), row, 1);
     }
     if (++m_column == 8) {
-        m_char = next_char(chartest_text);
+        m_char = next_char(chartest_text, m_text);
         m_column = 0;
     }
     write_column();

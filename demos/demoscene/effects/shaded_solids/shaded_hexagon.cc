@@ -1,7 +1,7 @@
 #include "solid_fills.hh"
 #include "solids.hh"
 #include "../../bas_3d.hh"
-#include "../../mode13h_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <array>
 #include <cmath>
@@ -27,7 +27,7 @@ namespace {
  * green). The solid swings partly off the screen: the program was a test of the unit's
  * clipping fill, clipped_polygon. The sort is u_3d's quicksort, copied into the program.
  */
-class shaded_hexagon final : public mode13h_program {
+class shaded_hexagon final : public screen_effect {
 public:
     shaded_hexagon();
 
@@ -58,14 +58,15 @@ private:
     std::uint8_t m_phiz = 0;
 };
 
-shaded_hexagon::shaded_hexagon() {
+shaded_hexagon::shaded_hexagon()
+    : screen_effect(mode_13h, frame_start::clear) {
     for (std::size_t i = 0; i < 256; ++i) {
         const double angle = static_cast <double>(i) * std::numbers::pi / 128;
         m_ctab[i] = static_cast <int>(std::lround(-std::cos(angle) * divd));
         m_stab[i] = static_cast <int>(std::lround(std::sin(angle) * divd));
     }
     for (int i = 1; i <= 150; ++i) {
-        set_dac(i, i / 4, i / 2, i / 4);
+        screen().set_palette_color(i, dac_color(i / 4, i / 2, i / 4));
     }
 }
 
@@ -94,7 +95,7 @@ void shaded_hexagon::frame() {
     bas_3d::quicksort(polyz, pind);
     for (std::size_t n = 5; n < 10; ++n) {
         const auto& p = planes[static_cast <std::size_t>(pind[n])];
-        m_polygon.fill(virtual_screen(), {xp[p[0]], xp[p[1]], xp[p[2]], xp[p[3]]},
+        m_polygon.fill(screen().pixels(), {xp[p[0]], xp[p[1]], xp[p[2]], xp[p[3]]},
                        {yp[p[0]], yp[p[1]], yp[p[2]], yp[p[3]]}, static_cast <std::uint8_t>(polyz[n] + 55));
     }
     m_phix = static_cast <std::uint8_t>(m_phix + 1);

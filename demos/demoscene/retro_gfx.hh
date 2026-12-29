@@ -1,6 +1,6 @@
 #pragma once
 
-#include "retro_random.hh"
+#include "runtime/glibc_random.hh"
 
 #include <cstdint>
 #include <span>
@@ -33,7 +33,7 @@ void draw_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int y2, 
 /// the screen @p color plus RANDOM(@p intensity); one random number a pixel drawn.
 /// @throws std::invalid_argument for a buffer shorter than the library's screen.
 void draw_fire_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int y2, std::uint8_t color,
-                    std::uint8_t intensity, retro_random& random);
+                    std::uint8_t intensity, glibc_random& random);
 
 /// Where a blur reads the pixels off the screen.
 enum class blur_edges {

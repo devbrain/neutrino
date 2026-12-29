@@ -1,6 +1,7 @@
 #include "fires.hh"
 #include "../../oldskewlish_gfx.hh"
-#include "../../oldskewlish_program.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../runtime/glibc_random.hh"
 
 #include <array>
 #include <cstddef>
@@ -24,11 +25,13 @@ namespace {
  * backbuffer that held nothing of the fire; here the one reads as 0 and the other is left
  * out. The sample's Enter, which reprograms the CRT for 60 Hz or square pixels, is not ported.
  */
-class taller_fire final : public oldskewlish_program {
+class taller_fire final : public screen_effect {
+    static constexpr int width = oldskewlish_x86.size.width;
+    static constexpr int height = oldskewlish_x86.size.height;
+
 public:
     taller_fire();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "f(x, y-1) = (f(x-1, y) + f(x, y) + f(x+1, y) + f(x, y+1)) / 4, "
                "then f(x, y) = f(x, y+1) - [0 < f < 128]";
@@ -43,21 +46,24 @@ private:
     static constexpr int convection_threshold = 128;
     static constexpr std::size_t rand_lookup_size = 4096;
 
+    void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
     void draw_direct();
     void draw_by_pixels();
     void make_taller(int from_row);
     [[nodiscard]] bool seeded(int& index) const noexcept;
 
+    glibc_random m_random;
     std::array <std::uint8_t, rand_lookup_size> m_rand_lookup{};
     int m_direct_index = 0;
     int m_pixels_index = 0;
     bool m_direct = true;
 };
 
-taller_fire::taller_fire() {
+taller_fire::taller_fire()
+    : screen_effect(oldskewlish_x86, frame_start::keep) {
     for (std::uint8_t& r : m_rand_lookup) {
-        r = static_cast <std::uint8_t>(int_random(0, 15));
+        r = static_cast <std::uint8_t>(oldskewlish_int_random(m_random, 0, 15));
     }
     struct gradient {
         int from_index;
@@ -73,16 +79,15 @@ taller_fire::taller_fire() {
     for (const auto& [from_index, from_rgb, to_index, to_rgb] : gradients) {
         const auto ramp = oldskewlish_gfx::linear_gradient(from_index, from_rgb, to_index, to_rgb);
         for (std::size_t k = 0; k < ramp.size(); ++k) {
-            set_color(from_index + static_cast <int>(k), ramp[k]);
+            screen().set_palette_color(from_index + static_cast <int>(k), oldskewlish_gfx::to_color(ramp[k]));
         }
     }
 }
 
-void taller_fire::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+void taller_fire::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::a)) {
         m_direct = !m_direct;
     }
-    oldskewlish_program::update(dt, in);
 }
 
 void taller_fire::frame() {
@@ -100,23 +105,23 @@ bool taller_fire::seeded(int& index) const noexcept {
 }
 
 void taller_fire::draw_direct() {
-    const auto screen = backbuffer();
+    const auto pixels = screen().pixels();
     for (int i = 1; i < width - 1; ++i) {
-        screen[static_cast <std::size_t>((height - 1) * width + i)] = seeded(m_direct_index) ? max_color_index : 0;
+        pixels[static_cast <std::size_t>((height - 1) * width + i)] = seeded(m_direct_index) ? max_color_index : 0;
     }
     for (int j = 0; j < height; ++j) {
         for (int i = 1; i < width - 1; ++i) {
             const auto at = static_cast <std::size_t>(j * width + i);
-            unsigned value = screen[at - 1];
-            value += screen[at];
-            value += screen[at + 1];
-            value += j + 1 < height ? screen[at + width] : 0u;
+            unsigned value = pixels[at - 1];
+            value += pixels[at];
+            value += pixels[at + 1];
+            value += j + 1 < height ? pixels[at + width] : 0u;
             value >>= 2;
             if (value > 0 && value < 32) {
                 --value;
             }
             if (j > 0) {
-                screen[at - width] = static_cast <std::uint8_t>(value);
+                pixels[at - width] = static_cast <std::uint8_t>(value);
             }
         }
     }
@@ -124,16 +129,16 @@ void taller_fire::draw_direct() {
 }
 
 void taller_fire::draw_by_pixels() {
-    const auto screen = backbuffer();
+    const auto pixels = screen().pixels();
     for (int i = 1; i < width - 1; ++i) {
-        screen[static_cast <std::size_t>((height - 1) * width + i)] =
+        pixels[static_cast <std::size_t>((height - 1) * width + i)] =
             seeded(m_pixels_index) ? max_color_index : static_cast <std::uint8_t>(max_color_index / 8);
     }
     for (int j = 1; j < height - 1; ++j) {
         for (int i = 1; i < width - 1; ++i) {
             const auto at = static_cast <std::size_t>(j * width + i);
-            const int value = (screen[at - 1] + screen[at] + screen[at + 1] + screen[at + width]) >> 2;
-            screen[at - width] = static_cast <std::uint8_t>(value);
+            const int value = (pixels[at - 1] + pixels[at] + pixels[at + 1] + pixels[at + width]) >> 2;
+            pixels[at - width] = static_cast <std::uint8_t>(value);
         }
     }
     make_taller(0);
@@ -141,15 +146,15 @@ void taller_fire::draw_by_pixels() {
 
 // "To make it taller": each row from from_row down to the one above the seed takes the row below.
 void taller_fire::make_taller(int from_row) {
-    const auto screen = backbuffer();
+    const auto pixels = screen().pixels();
     for (int j = from_row; j < height - 1; ++j) {
         for (int i = 1; i < width - 1; ++i) {
             const auto at = static_cast <std::size_t>(j * width + i);
-            unsigned value = screen[at + width];
+            unsigned value = pixels[at + width];
             if (value > 0 && value < convection_threshold) {
                 --value;
             }
-            screen[at] = static_cast <std::uint8_t>(value);
+            pixels[at] = static_cast <std::uint8_t>(value);
         }
     }
 }

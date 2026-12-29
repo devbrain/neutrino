@@ -1,6 +1,6 @@
 #pragma once
 
-#include "mode13h_program.hh"
+#include "screen/screen_effect.hh"
 #include "retrace_task.hh"
 
 #include <neutrino/input/keys.hh>
@@ -17,17 +17,18 @@ namespace demoscene {
  *        his units it calls, as they did it.
  *
  * The program's run() starts with the base's first frame, and when it ends the next run starts
- * in the same frame, as if the program were started again. It runs on the mode13h_program's
- * virtual screen and DAC, and its work for a frame is what it does from the retrace before to
- * the one it waits for. Enter is the key it reads: a press waits in the buffer until the
- * program takes it; what a run leaves there goes with it, as DOS's shell would read it.
+ * in the same frame, as if the program were started again. It runs on mode 13h's screen and
+ * DAC, its frames keeping the screen as the last left it, and its work for a frame is what it
+ * does from the retrace before to the one it waits for. Enter is the key it reads: a press waits
+ * in the buffer until the program takes it; what a run leaves there goes with it, as DOS's shell
+ * would read it.
  *
  * Its time of day is 12:00:00.00 as the first run starts and moves 1/70 s a retrace, on from
  * one run to the next, as a PC's clock goes on when a program is started again: the work for
  * the j-th retrace from that start happens at the end of the one before, (j - 1)/70 s in,
  * unless a waitkey went on in it as a second turned, which it did at that second.
  */
-class bas_program : public mode13h_program {
+class bas_program : public screen_effect {
 public:
     /// u_pal's pal_type: DAC entries' red, green and blue, 6 bits each.
     using pal_type = std::array <std::array <std::uint8_t, 3>, 256>;
@@ -47,8 +48,6 @@ public:
 
     bas_program(const bas_program&) = delete;   // the run's coroutines hold this
     bas_program& operator=(const bas_program&) = delete;
-
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
 
 protected:
     bas_program();
@@ -154,6 +153,7 @@ protected:
     retrace_task waitkey(int seconds);
 
 private:
+    void keys(const neutrino::input_snapshot& in) final;
     void frame() final;
 
     pal_type m_dac{};                        // what the DAC holds, as the program reads it back

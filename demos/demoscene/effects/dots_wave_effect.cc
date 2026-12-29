@@ -1,7 +1,10 @@
 #include "effect_base.hh"
-#include "../screen.hh"
+#include "../screen/display.hh"
 #include "../effects.hh"
-#include "../retrace_clock.hh"
+#include "../screen/retrace_clock.hh"
+
+#include <neutrino/video/canvas/canvas.hh>
+#include <neutrino/video/with_blocks.hh>
 
 #include <euler/angles/radian.hh>
 #include <euler/quaternion/quaternion.hh>

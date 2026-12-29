@@ -1,5 +1,5 @@
 #include "metaballs.hh"
-#include "../../retro_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <array>
 #include <cmath>
@@ -21,7 +21,10 @@ namespace {
  * The angle moves 100 degrees a second, a whole degree at a time. A pixel on a ball's very
  * centre has an infinite field, clamped to the brightest colour, as the program's was.
  */
-class lit_metaballs final : public retro_program {
+class lit_metaballs final : public screen_effect {
+    static constexpr int width = retro_320x240.size.width;
+    static constexpr int height = retro_320x240.size.height;
+
 public:
     lit_metaballs();
 
@@ -40,7 +43,7 @@ private:
         float x, y, r;
     };
 
-    void frame(double deltatime) override;
+    void frame() override;
 
     std::array <float, sine_values> m_sin{};
     std::array <float, sine_values> m_cos{};
@@ -53,7 +56,8 @@ std::uint8_t clamp256(T n) {
     return static_cast <std::uint8_t>(n < 0 ? 0 : (n > 255 ? 255 : static_cast <int>(n)));
 }
 
-lit_metaballs::lit_metaballs() {
+lit_metaballs::lit_metaballs()
+    : screen_effect(retro_320x240, frame_start::clear) {
     for (int i = 0; i < sine_values; ++i) {
         m_sin[static_cast <std::size_t>(i)] = static_cast <float>(std::sin(i / 180.0 * std::numbers::pi));
         m_cos[static_cast <std::size_t>(i)] = static_cast <float>(std::cos(i / 180.0 * std::numbers::pi));
@@ -64,13 +68,14 @@ lit_metaballs::lit_metaballs() {
     for (int i = 0; i < 256; ++i) {
         const double intensity = std::cos((255 - i) / 512.0 * std::numbers::pi);
         const double shine = std::pow(intensity, reflect) * light;
-        set_color(i, clamp256(63 * ambient / 255.0 + 63 * intensity + shine),
-                  clamp256(72 * ambient / 255.0 + 72 * intensity + shine),
-                  clamp256(128 * ambient / 255.0 + 128 * intensity + shine));
+        screen().set_palette_color(i, neutrino::color(clamp256(63 * ambient / 255.0 + 63 * intensity + shine),
+                                                      clamp256(72 * ambient / 255.0 + 72 * intensity + shine),
+                                                      clamp256(128 * ambient / 255.0 + 128 * intensity + shine)));
     }
 }
 
-void lit_metaballs::frame(double deltatime) {
+void lit_metaballs::frame() {
+    const double deltatime = retro_deltatime(time());
     m_frame_counter += deltatime * 100;
     const auto f = static_cast <std::size_t>(static_cast <int>(m_frame_counter) % sine_values);
     const float c = m_cos[f];
@@ -81,7 +86,7 @@ void lit_metaballs::frame(double deltatime) {
         {c * -130 + (width / 2), s * -80 + (height / 2), 7000},
         {c * -80 + (width / 2), s * 70 + (height / 2), 10000},
     }};
-    const auto screen = framebuffer();
+    const auto pixels = screen().pixels();
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
             float sum = 0;
@@ -91,7 +96,7 @@ void lit_metaballs::frame(double deltatime) {
                 const float d = dx * dx + dy * dy;
                 sum += b.r / d;
             }
-            screen[static_cast <std::size_t>(y * width + x)] = clamp256(20 * sum);
+            pixels[static_cast <std::size_t>(y * width + x)] = clamp256(20 * sum);
         }
     }
 }

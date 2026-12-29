@@ -11,7 +11,7 @@
 #include <vector>
 
 #include <retro_gfx.hh>
-#include <retro_random.hh>
+#include <runtime/glibc_random.hh>
 
 #include "../harness.hh"
 
@@ -39,7 +39,7 @@ TEST_SUITE("demoscene::lib::retro_gfx") {
         CHECK(lit_pixels(screen, 320) == blurred);
 
         std::fill(screen.begin(), screen.end(), std::uint8_t{0});
-        demoscene::retro_random random;
+        demoscene::glibc_random random;
         demoscene::retro_gfx::draw_fire_line(screen, -5, 10, 5, 10, 10, 50, random);
         demoscene::retro_gfx::draw_fire_line(screen, 316, 236, 324, 244, 100, 20, random);
         demoscene::retro_gfx::draw_fire_line(screen, 3, 2, 1, -4, 30, 9, random);
@@ -47,12 +47,12 @@ TEST_SUITE("demoscene::lib::retro_gfx") {
             {3, 0, 33}, {3, 1, 35}, {3, 2, 34}, {0, 10, 52}, {1, 10, 29}, {2, 10, 49}, {3, 10, 49}, {4, 10, 55},
             {5, 10, 19}, {316, 236, 106}, {317, 237, 115}, {318, 238, 105}, {319, 239, 111}};
         CHECK(lit_pixels(screen, 320) == lines);
-        CHECK(random.below(1000) == 513);       // the library's next random number: none drawn off the screen
+        CHECK(retro_below(random, 1000) == 513);       // the library's next random number: none drawn off the screen
     }
 
     TEST_CASE("RETRO's lines and blurs throw for a buffer shorter than the library's screen") {
         std::vector <std::uint8_t> screen(320 * 239, 0);
-        demoscene::retro_random random;
+        demoscene::glibc_random random;
         CHECK_THROWS_AS(demoscene::retro_gfx::draw_line(screen, 0, 0, 10, 10, 1), std::invalid_argument);
         CHECK_THROWS_AS(demoscene::retro_gfx::draw_fire_line(screen, 0, 0, 10, 10, 1, 2, random),
                         std::invalid_argument);
@@ -61,7 +61,8 @@ TEST_SUITE("demoscene::lib::retro_gfx") {
         CHECK_THROWS_AS(demoscene::retro_gfx::blur_8(screen, 3, demoscene::retro_gfx::blur_edges::wrap),
                         std::invalid_argument);
         CHECK(std::all_of(screen.begin(), screen.end(), [](std::uint8_t v) { return v == 0; }));
-        CHECK(random.below(1000) == demoscene::retro_random{}.below(1000));   // none drawn
+        demoscene::glibc_random fresh;
+        CHECK(retro_below(random, 1000) == retro_below(fresh, 1000));   // none drawn
         CHECK_NOTHROW(demoscene::retro_gfx::draw_line(screen, 0, 0, 10, 10, 1, 320, 239));
     }
 

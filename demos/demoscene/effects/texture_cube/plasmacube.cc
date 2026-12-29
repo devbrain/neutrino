@@ -1,7 +1,7 @@
 #include "texture_cubes.hh"
 #include "../../retro_assets.hh"
 #include "../../retro_model.hh"
-#include "../../retro_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <array>
 #include <cmath>
@@ -27,7 +27,7 @@ namespace {
  * through cyan and blue. The product, some 5000, does not fit a byte, which C leaves undefined;
  * it is the low byte of its integer, as the x86 build gives.
  */
-class plasmacube final : public retro_program {
+class plasmacube final : public screen_effect {
 public:
     plasmacube();
 
@@ -44,7 +44,7 @@ private:
     static constexpr int texture_width = 256;
     static constexpr int texture_height = 256;
 
-    void frame(double deltatime) override;
+    void frame() override;
 
     std::array <float, sine_values> m_sin{};
     std::array <std::uint8_t, texture_width * texture_height> m_image{};
@@ -55,16 +55,18 @@ private:
     float m_az = 0;
 };
 
-plasmacube::plasmacube() {
+plasmacube::plasmacube()
+    : screen_effect(retro_320x240, frame_start::clear) {
     std::uint8_t r = 0;
     std::uint8_t g = 0;
     std::uint8_t b = 0;
     const auto set = [this, &r, &g, &b](int i) {
-        set_color(i, static_cast <std::uint8_t>(r * 4), static_cast <std::uint8_t>(g * 4),
-                  static_cast <std::uint8_t>(b * 4));
+        screen().set_palette_color(i, neutrino::color(static_cast <std::uint8_t>(r * 4),
+                                                      static_cast <std::uint8_t>(g * 4),
+                                                      static_cast <std::uint8_t>(b * 4)));
     };
     for (int i = 0; i < 256; ++i) {
-        set_color(i, 0, 0, 0);
+        screen().set_palette_color(i, neutrino::color(0, 0, 0));
     }
     for (int i = 0; i < 42; ++i) {
         set(i);
@@ -95,7 +97,8 @@ plasmacube::plasmacube() {
     }
 }
 
-void plasmacube::frame(double deltatime) {
+void plasmacube::frame() {
+    const double deltatime = retro_deltatime(time());
     m_framecounter = static_cast <float>(static_cast <double>(m_framecounter) + deltatime * 200);
     // WRAP: the counter as an unsigned integer, round the plasma's frames
     const auto f = static_cast <std::size_t>(static_cast <unsigned>(m_framecounter) % plasma_frames);
@@ -111,7 +114,7 @@ void plasmacube::frame(double deltatime) {
     m_az = static_cast <float>(static_cast <double>(m_az) + deltatime * 2);
     m_model.rotate(m_ax, m_ay, m_az);
     m_model.project();
-    m_model.render_texture(framebuffer(), m_image);
+    m_model.render_texture(screen().pixels(), m_image);
 }
 
 } // namespace

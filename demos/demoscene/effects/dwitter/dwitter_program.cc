@@ -9,10 +9,11 @@
 
 namespace demoscene {
 
-dwitter_program::dwitter_program() {
+dwitter_program::dwitter_program()
+    : screen_effect(oldskewlish_x86, frame_start::clear) {
     const auto greys = oldskewlish_gfx::linear_gradient(0, 0, 255, 0xFFFFFF);
     for (std::size_t index = 0; index < greys.size(); ++index) {
-        set_color(static_cast <int>(index), greys[index]);
+        screen().set_palette_color(static_cast <int>(index), oldskewlish_gfx::to_color(greys[index]));
     }
 }
 
@@ -22,13 +23,13 @@ void dwitter_program::fill_rect(float left, float top, float across, float down)
     top *= scale;
     across *= scale;
     down *= scale;
-    const std::span <std::uint8_t> screen = backbuffer();
+    const std::span <std::uint8_t> pixels = screen().pixels();
     if (across < 1 && down < 1) {
         // SetPixel_c
         const int px = to_int(left);
         const int py = to_int(top);
         if (px >= 0 && py >= 0 && px < width && py < height) {
-            screen[static_cast <std::size_t>(px + py * width)] = fill_style;
+            pixels[static_cast <std::size_t>(px + py * width)] = fill_style;
         }
         return;
     }
@@ -57,13 +58,12 @@ void dwitter_program::fill_rect(float left, float top, float across, float down)
     y1 = std::max(y1, 0);
     y2 = std::min(y2, height - 1);
     for (int row = y1; row < y2; ++row) {
-        std::memset(screen.data() + row * width + x1, fill_style, static_cast <std::size_t>(x2 - x1));
+        std::memset(pixels.data() + row * width + x1, fill_style, static_cast <std::size_t>(x2 - x1));
     }
 }
 
 void dwitter_program::frame() {
-    std::ranges::fill(backbuffer(), std::uint8_t{0});
-    dweet(static_cast <float>(time() * 0.001));
+    dweet(static_cast <float>(oldskewlish_milliseconds(time()) * 0.001));
 }
 
 } // namespace demoscene

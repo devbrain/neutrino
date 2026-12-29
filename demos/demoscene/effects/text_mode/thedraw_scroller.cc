@@ -1,5 +1,8 @@
-#include "retrace_scroller.hh"
+#include "text_scrolling.hh"
+#include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
+
+#include <neutrino/video/image/palette.hh>
 
 #include <array>
 #include <cstddef>
@@ -19,19 +22,20 @@ namespace {
  * C toggles TXTSCR2's raster bars: DAC entry 59, rewritten in each horizontal retrace of the
  * first 200 scanlines, paints bars inside the light cyan letters.
  */
-class thedraw_scroller final : public retrace_scroller {
+class thedraw_scroller final : public text_screen_effect {
 public:
-    thedraw_scroller() { start(); }
+    thedraw_scroller() : text_screen_effect(text_mode::vga_80x50) { start(); }
 
     [[nodiscard]] std::string_view math_formula() const noexcept override;
     [[nodiscard]] std::string_view description() const noexcept override;
 
 private:
-    void start() override;
-    void retrace() override;
+    void start();
+    void frame() override;
     void keys(const neutrino::input_snapshot& in) override;
     void set_raster(bool on);
 
+    std::size_t m_text = 0; // the next character of the scroll text
     bool m_raster = false;  // TXTSCR2's raster bars
     int m_char = 0;         // the character coming in: its place in thedraw_start
     int m_step = 0;         // its columns done
@@ -226,7 +230,8 @@ constexpr std::string_view thedraw_text =
     "9 :-) ( / ? ! , . etc...       ";
 
 void thedraw_scroller::start() {
-    text_mode_canvas& screen = new_screen(text_mode::vga_80x50);
+    text_mode_canvas& screen = new_screen();
+    m_text = 0;
     m_char = 0;
     m_step = 0;
     m_steps = 0;
@@ -237,6 +242,9 @@ void thedraw_scroller::start() {
 }
 
 void thedraw_scroller::keys(const neutrino::input_snapshot& in) {
+    if (in.pressed(neutrino::key::r)) {
+        start();
+    }
     if (in.pressed(neutrino::key::c)) {
         set_raster(!m_raster);
     }
@@ -250,24 +258,24 @@ void thedraw_scroller::set_raster(bool on) {
         // scanline, so scanlines 1 to 200 show k = 200 down to 1, and the others keep k = 1.
         screen().on_horizontal_retrace([](text_mode_canvas& s, int scanline) {
             const int k = scanline >= 1 && scanline <= 200 ? 201 - scanline : 1;
-            s.set_dac_color(59, neutrino::from_vga6(static_cast <std::uint8_t>(k & 35), 0,
+            s.set_palette_color(59, neutrino::from_vga6(static_cast <std::uint8_t>(k & 35), 0,
                                                     static_cast <std::uint8_t>(k & 10)));
         });
     } else {
         screen().on_horizontal_retrace({});
-        screen().set_dac_color(59, neutrino::from_vga6(21, 63, 63));
+        screen().set_palette_color(59, neutrino::from_vga6(21, 63, 63));
     }
 }
 
-void thedraw_scroller::retrace() {
+void thedraw_scroller::frame() {
     if (m_step == m_steps) {
-        m_char = thedraw_index(next_char(thedraw_text));
+        m_char = thedraw_index(next_char(thedraw_text, m_text));
         m_step = 0;
         m_steps = thedraw_width[static_cast <std::size_t>(m_char)];
     }
     // Rows 1-5 move a cell left; the character's next column comes in on the right.
     for (int line = 0; line < 5; ++line) {
-        shift_left(1 + line, 1);
+        shift_left(screen(), 1 + line, 1);
         const std::uint16_t word = thedraw_font[line][thedraw_start[static_cast <std::size_t>(m_char)] + m_step];
         screen().cell(text_mode_canvas::columns - 1, 1 + line) =
             text_cell{static_cast <std::uint8_t>(word & 0xFF), static_cast <std::uint8_t>(word >> 8)};

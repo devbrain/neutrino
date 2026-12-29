@@ -1,7 +1,7 @@
 #include "solid_fills.hh"
 #include "solids.hh"
 #include "../../bas_3d.hh"
-#include "../../mode13h_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <array>
 #include <cmath>
@@ -28,7 +28,7 @@ namespace {
  * both copied into the program. A letter seen edge-on with its corners all on one row sets only
  * the first end of that row, so the row reaches to where the polygon before left its second.
  */
-class polygoned_l4a final : public mode13h_program {
+class polygoned_l4a final : public screen_effect {
 public:
     polygoned_l4a();
 
@@ -66,8 +66,9 @@ private:
     std::uint8_t m_phiz = 0;
 };
 
-polygoned_l4a::polygoned_l4a() {
-    set_dac(1, 25, 20, 60);
+polygoned_l4a::polygoned_l4a()
+    : screen_effect(mode_13h, frame_start::clear) {
+    screen().set_palette_color(1, dac_color(25, 20, 60));
     for (std::size_t i = 0; i < 256; ++i) {
         const double angle = static_cast <double>(i) * std::numbers::pi / 128;
         m_ctab[i] = static_cast <int>(std::lround(-std::cos(angle) * divd));
@@ -100,7 +101,7 @@ void polygoned_l4a::frame() {
     bas_3d::quicksort(polyz, pind);
     for (std::size_t n = 0; n < planes.size(); ++n) {
         const auto& p = planes[static_cast <std::size_t>(pind[n])];
-        m_polygon.fill(virtual_screen(), {xp[p[0]], xp[p[1]], xp[p[2]], xp[p[3]]},
+        m_polygon.fill(screen().pixels(), {xp[p[0]], xp[p[1]], xp[p[2]], xp[p[3]]},
                        {yp[p[0]], yp[p[1]], yp[p[2]], yp[p[3]]}, 1);
     }
     m_phix = static_cast <std::uint8_t>(m_phix - 1);

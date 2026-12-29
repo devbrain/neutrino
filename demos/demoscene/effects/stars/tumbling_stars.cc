@@ -1,5 +1,6 @@
 #include "stars.hh"
-#include "../../retro_program.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../runtime/glibc_random.hh"
 #include "../../x86_conversion.hh"
 
 #include <array>
@@ -23,7 +24,10 @@ namespace {
  * integer C leaves undefined; the x86 build gives the lowest int, which puts the star off the
  * screen, and so does the port.
  */
-class tumbling_stars final : public retro_program {
+class tumbling_stars final : public screen_effect {
+    static constexpr int width = retro_320x240.size.width;
+    static constexpr int height = retro_320x240.size.height;
+
 public:
     tumbling_stars();
 
@@ -46,8 +50,9 @@ private:
     static constexpr int zmin = -250;
     static constexpr int zmax = 250;
 
-    void frame(double deltatime) override;
+    void frame() override;
 
+    glibc_random m_random;
     std::array <star, count> m_stars{};          // the first is never used, as in the program
     float m_ax = 0;
     float m_ay = 0;
@@ -55,24 +60,26 @@ private:
     float m_distance = 1.0;
 };
 
-tumbling_stars::tumbling_stars() {
+tumbling_stars::tumbling_stars()
+    : screen_effect(retro_320x240, frame_start::clear) {
     for (int i = 0; i < 64; ++i) {
         const auto v = static_cast <std::uint8_t>(i * 4);
-        set_color(i, v, v, v);
+        screen().set_palette_color(i, neutrino::color(v, v, v));
     }
     for (std::size_t i = 1; i < m_stars.size(); ++i) {
-        m_stars[i].x = static_cast <float>(random().below(width * 2) - width);
-        m_stars[i].y = static_cast <float>(random().below(height * 2) - height);
-        m_stars[i].z = static_cast <float>(random().below(zmax * 2) - zmax);
+        m_stars[i].x = static_cast <float>(retro_below(m_random, width * 2) - width);
+        m_stars[i].y = static_cast <float>(retro_below(m_random, height * 2) - height);
+        m_stars[i].z = static_cast <float>(retro_below(m_random, zmax * 2) - zmax);
     }
 }
 
-void tumbling_stars::frame(double deltatime) {
+void tumbling_stars::frame() {
+    const double deltatime = retro_deltatime(time());
     // the library's floats, added to in double
     m_ax = static_cast <float>(m_ax + deltatime * speed);
     m_ay = static_cast <float>(m_ay + deltatime * speed);
     m_az = static_cast <float>(m_az + deltatime * speed);
-    const auto screen = framebuffer();
+    const auto pixels = screen().pixels();
     for (std::size_t i = 1; i < m_stars.size(); ++i) {
         star& v = m_stars[i];
         // RETRO_RotateVertex by three angles; the library is C++, so its cos and sin of a float
@@ -93,7 +100,7 @@ void tumbling_stars::frame(double deltatime) {
         const auto z = static_cast <int>(-std::round(v.rz));
         if (x >= 0 && x < width && y >= 0 && y < height && z < 150) {
             const auto color = static_cast <int>((z + std::abs(zmin)) * (63.0 / (std::abs(zmin) + zmax)));
-            screen[static_cast <std::size_t>(y * width + x)] = static_cast <std::uint8_t>(color);
+            pixels[static_cast <std::size_t>(y * width + x)] = static_cast <std::uint8_t>(color);
         }
     }
 }

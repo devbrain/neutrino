@@ -1,6 +1,6 @@
 #include "spirals.hh"
 #include "../../oldskewlish_gfx.hh"
-#include "../../oldskewlish_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <algorithm>
 #include <array>
@@ -25,11 +25,13 @@ namespace {
  * point; one shade a face by how bright its far edge is; and the face's own colour. Its maths is
  * C's, floats with the sines in doubles; a negative step of shade is shifted as x86 shifts it.
  */
-class outlined_twister final : public oldskewlish_program {
+class outlined_twister final : public screen_effect {
+    static constexpr int width = oldskewlish_x86.size.width;
+    static constexpr int height = oldskewlish_x86.size.height;
+
 public:
     outlined_twister();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "θ(y) = 2π·sin(t + y/200)·cos(t/4), xᵢ = x₀(y) + 45·cos(θ + iπ/2), shade = 45·(½ + ½·sin(θ + iπ/2))";
     }
@@ -50,6 +52,7 @@ private:
         std::uint8_t color = 0;
     };
 
+    void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
     void draw_face_row(const vertex& v1, const vertex& v2, int y);
     void line(int x, int y, int len, std::uint8_t color);
@@ -57,26 +60,26 @@ private:
     int m_rendering_type = 0;
 };
 
-outlined_twister::outlined_twister() {
-    set_color(0, 0x888888);                 // background
-    set_color(1, 0x666666);                 // shadow
-    set_color(2, 0);                        // outline
+outlined_twister::outlined_twister()
+    : screen_effect(oldskewlish_x86, frame_start::keep) {
+    screen().set_palette_color(0, neutrino::color(0x88, 0x88, 0x88));                 // background
+    screen().set_palette_color(1, neutrino::color(0x66, 0x66, 0x66));                 // shadow
+    screen().set_palette_color(2, neutrino::color(0x00, 0x00, 0x00));                        // outline
     constexpr std::array <std::uint32_t, 4> colors{0xFF0000, 0x00FF00, 0xFF00FF, 0x0000FF};
     for (int i = 0; i < 4; ++i) {
         const int i1 = gradient_first_index + gradient_size * i;
         const int i2 = gradient_first_index + gradient_size * (i + 1) - 1;
         const auto ramp = oldskewlish_gfx::linear_gradient(i1, colors[static_cast <std::size_t>(i)], i2, 0);
         for (std::size_t k = 0; k < ramp.size(); ++k) {
-            set_color(i1 + static_cast <int>(k), ramp[k]);
+            screen().set_palette_color(i1 + static_cast <int>(k), oldskewlish_gfx::to_color(ramp[k]));
         }
     }
 }
 
-void outlined_twister::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
+void outlined_twister::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::t)) {
         m_rendering_type = (m_rendering_type + 1) % 3;
     }
-    oldskewlish_program::update(dt, in);
 }
 
 // DrawHorizontalLine: the sample keeps its lines on the screen.
@@ -84,8 +87,8 @@ void outlined_twister::line(int x, int y, int len, std::uint8_t color) {
     if (len <= 0) {
         return;
     }
-    const auto screen = backbuffer();
-    std::fill_n(screen.begin() + y * width + x, len, color);
+    const auto pixels = screen().pixels();
+    std::fill_n(pixels.begin() + y * width + x, len, color);
 }
 
 void outlined_twister::draw_face_row(const vertex& v1, const vertex& v2, int y) {
@@ -106,10 +109,10 @@ void outlined_twister::draw_face_row(const vertex& v1, const vertex& v2, int y) 
         delta_lum = static_cast <int>(static_cast <unsigned>(delta_lum) << 16);
         delta_lum /= dx;
         int color = static_cast <int>(static_cast <float>(v1.color) + gradient_size * v1.y) << 16;
-        const auto screen = backbuffer();
+        const auto pixels = screen().pixels();
         for (int i = 0; i < dx; ++i, color += delta_lum) {
             const auto x = static_cast <int>(v1.x + static_cast <float>(i));
-            screen[static_cast <std::size_t>(y * width + x)] = static_cast <std::uint8_t>(color >> 16);
+            pixels[static_cast <std::size_t>(y * width + x)] = static_cast <std::uint8_t>(color >> 16);
         }
         break;
     }
@@ -117,9 +120,10 @@ void outlined_twister::draw_face_row(const vertex& v1, const vertex& v2, int y) 
 }
 
 void outlined_twister::frame() {
-    const auto screen = backbuffer();
-    std::ranges::fill(screen, std::uint8_t{0});
-    const auto elapsed_time = static_cast <float>(static_cast <double>(static_cast <float>(time())) * 0.002);
+    const auto pixels = screen().pixels();
+    std::ranges::fill(pixels, std::uint8_t{0});
+    const std::uint32_t milliseconds = oldskewlish_milliseconds(time());
+    const auto elapsed_time = static_cast <float>(static_cast <double>(static_cast <float>(milliseconds)) * 0.002);
     std::array <vertex, 4> v{};
     for (int i = 0; i < 4; ++i) {
         v[static_cast <std::size_t>(i)].color = static_cast <std::uint8_t>(gradient_first_index + gradient_size * i);

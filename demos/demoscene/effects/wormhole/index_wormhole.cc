@@ -1,5 +1,5 @@
 #include "wormholes.hh"
-#include "../../retro_program.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <algorithm>
 #include <array>
@@ -27,7 +27,10 @@ namespace {
  * screen, so it draws nothing; here it is left out. Its scroll goes through unsigned ints, the
  * left-going one as the two's complement of its truncated count.
  */
-class index_wormhole final : public retro_program {
+class index_wormhole final : public screen_effect {
+    static constexpr int width = retro_320x240.size.width;
+    static constexpr int height = retro_320x240.size.height;
+
 public:
     index_wormhole();
 
@@ -43,24 +46,25 @@ private:
     static constexpr int divs = 2400;
     static constexpr int tile = 15;
 
-    void frame(double deltatime) override;
+    void frame() override;
 
     std::array <std::uint8_t, tile * tile> m_tile{};
     std::vector <std::uint8_t> m_map = std::vector <std::uint8_t>(width * height);
     double m_frame_counter = 0;
 };
 
-index_wormhole::index_wormhole() {
+index_wormhole::index_wormhole()
+    : screen_effect(retro_320x240, frame_start::clear) {
     for (int y = 0; y < tile; ++y) {
         for (int x = 0; x < tile; ++x) {
             const int edge = std::min({x, y, tile - 1 - x, tile - 1 - y});
             m_tile[static_cast <std::size_t>(y * tile + x)] = static_cast <std::uint8_t>(std::max(4 - edge, 0));
         }
     }
-    set_color(1, 14, 23, 41);
-    set_color(2, 37, 63, 111);
-    set_color(3, 63, 108, 189);
-    set_color(4, 75, 128, 225);
+    screen().set_palette_color(1, neutrino::color(14, 23, 41));
+    screen().set_palette_color(2, neutrino::color(37, 63, 111));
+    screen().set_palette_color(3, neutrino::color(63, 108, 189));
+    screen().set_palette_color(4, neutrino::color(75, 128, 225));
 
     std::vector <float> cos_table(spokes);
     std::vector <float> sin_table(spokes);
@@ -86,7 +90,8 @@ index_wormhole::index_wormhole() {
     }
 }
 
-void index_wormhole::frame(double deltatime) {
+void index_wormhole::frame() {
+    const double deltatime = retro_deltatime(time());
     m_frame_counter += deltatime * 100;
     // WORM_XDIR is -1 and WORM_YDIR 1
     const auto xframe = static_cast <unsigned>(static_cast <long long>(m_frame_counter * -1));
@@ -97,9 +102,9 @@ void index_wormhole::frame(double deltatime) {
             scrolled[tile * y + x] = m_tile[tile * ((y + yframe) % tile) + (x + xframe) % tile];
         }
     }
-    const auto screen = framebuffer();
+    const auto pixels = screen().pixels();
     for (std::size_t i = 0; i < m_map.size(); ++i) {
-        screen[i] = scrolled[m_map[i]];
+        pixels[i] = scrolled[m_map[i]];
     }
 }
 

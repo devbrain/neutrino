@@ -1,5 +1,6 @@
 #include "bounces.hh"
-#include "../../oldskewlish_program.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../runtime/glibc_random.hh"
 
 #include <algorithm>
 #include <cmath>
@@ -24,7 +25,10 @@ namespace {
  * a pixel at a time, all clipped to the screen. Its maths is C's: floats, with exp, cos and
  * sqrt in doubles.
  */
-class jelly_ball final : public oldskewlish_program {
+class jelly_ball final : public screen_effect {
+    static constexpr int width = oldskewlish_x86.size.width;
+    static constexpr int height = oldskewlish_x86.size.height;
+
 public:
     jelly_ball();
 
@@ -55,6 +59,7 @@ private:
     void fill4(int xc, int yc, int x, int y, std::uint8_t color);
     void plot4(int xc, int yc, int x, int y, std::uint8_t color);
 
+    glibc_random m_random;
     state m_state = state::bounce_up_and_down;
     v2f m_pos{static_cast <float>(width / 2), 80};
     v2f m_velocity{0.5f, 0};
@@ -70,20 +75,22 @@ private:
     float m_last_time = 0;
 };
 
-jelly_ball::jelly_ball() {
+jelly_ball::jelly_ball()
+    : screen_effect(oldskewlish_x86, frame_start::keep) {
     // the sample sets a grey ramp first, which none of its pixels shows
-    set_color(0, 0x206D7B);
-    set_color(1, 0x015A6B);
-    set_color(2, 0xFF7C00);
-    set_color(3, 0xFFB773);
-    set_color(4, 0x303030);
+    screen().set_palette_color(0, neutrino::color(0x20, 0x6d, 0x7b));
+    screen().set_palette_color(1, neutrino::color(0x01, 0x5a, 0x6b));
+    screen().set_palette_color(2, neutrino::color(0xff, 0x7c, 0x00));
+    screen().set_palette_color(3, neutrino::color(0xff, 0xb7, 0x73));
+    screen().set_palette_color(4, neutrino::color(0x30, 0x30, 0x30));
 }
 
 void jelly_ball::frame() {
-    const auto screen = backbuffer();
-    std::fill_n(screen.begin(), width * (height >> 1), std::uint8_t{0});
-    std::fill(screen.begin() + width * (height >> 1), screen.end(), std::uint8_t{1});
-    update_ball(static_cast <float>(static_cast <double>(static_cast <float>(time())) * 0.05));
+    const auto pixels = screen().pixels();
+    std::fill_n(pixels.begin(), width * (height >> 1), std::uint8_t{0});
+    std::fill(pixels.begin() + width * (height >> 1), pixels.end(), std::uint8_t{1});
+    const std::uint32_t milliseconds = oldskewlish_milliseconds(time());
+    update_ball(static_cast <float>(static_cast <double>(static_cast <float>(milliseconds)) * 0.05));
     draw_ellipse(static_cast <int>(m_pos.x + 10), static_cast <int>(m_pos.y - 3), static_cast <int>(m_radius.x),
                  static_cast <int>(m_radius.y), 4);
     draw_ellipse(static_cast <int>(m_pos.x), static_cast <int>(m_pos.y), static_cast <int>(m_radius.x),
@@ -118,7 +125,7 @@ void jelly_ball::update_ball(float elapsed_time) {
         m_pos.y = (height - 1) - m_radius.y;
         if (m_elapsed_time >= m_duration_time) {
             // the stretch up: a speed that keeps the bounces going for ever
-            m_velocity.y = -float_random(4.5f, 6.2f);
+            m_velocity.y = -oldskewlish_float_random(m_random, 4.5f, 6.2f);
             m_elapsed_time = 0;
             m_duration_time = 150;
             m_state = state::bounce_up_and_down;
@@ -160,19 +167,19 @@ void jelly_ball::fill4(int xc, int yc, int x, int y, std::uint8_t color) {
     if (len <= 0) {
         return;
     }
-    const auto screen = backbuffer();
+    const auto pixels = screen().pixels();
     for (const int row : {yc + y, yc - y}) {
         if (row >= 0 && row < height) {
-            std::fill_n(screen.begin() + row * width + xl, len, color);
+            std::fill_n(pixels.begin() + row * width + xl, len, color);
         }
     }
 }
 
 void jelly_ball::plot4(int xc, int yc, int x, int y, std::uint8_t color) {
-    const auto screen = backbuffer();
+    const auto pixels = screen().pixels();
     const auto plot = [&](int px, int py) {
         if (px >= 0 && py >= 0 && px < width && py < height) {
-            screen[static_cast <std::size_t>(px + py * width)] = color;
+            pixels[static_cast <std::size_t>(px + py * width)] = color;
         }
     };
     plot(xc - x, yc + y);

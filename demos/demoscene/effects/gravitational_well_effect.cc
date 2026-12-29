@@ -1,6 +1,9 @@
 #include "effect_base.hh"
-#include "../screen.hh"
+#include "../screen/display.hh"
 #include "../effects.hh"
+
+#include <neutrino/video/canvas/canvas.hh>
+#include <neutrino/video/image/palette.hh>
 
 #include <vector>
 #include <array>
