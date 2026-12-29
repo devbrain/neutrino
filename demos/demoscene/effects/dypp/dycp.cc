@@ -37,36 +37,36 @@ public:
     }
 
 private:
-    static constexpr std::string_view txt = "Howdy folks, this is a DYCP";
+    static constexpr std::string_view text = "Howdy folks, this is a DYCP";
 
     retrace_task run() override;
-    void writechar(char c, int x, int y, std::uint8_t col);
-    void clear(int x, int y);
+    void write_char(char c, int x, int y, std::uint8_t color);
+    void clear_char(int x, int y);
 
-    std::array <std::uint8_t, 256> m_stab{};
+    std::array <std::uint8_t, 256> m_sine{};
     std::vector <std::uint8_t> m_font = rom_font(text_mode::vga_80x50);
 };
 
 dycp::dycp() {
-    for (std::size_t i = 0; i < m_stab.size(); ++i) {
+    for (std::size_t i = 0; i < m_sine.size(); ++i) {
         const double v = std::sin(6 * static_cast <double>(i) * std::numbers::pi / 255) * 25;
-        m_stab[i] = static_cast <std::uint8_t>(std::lround(v) + 150);
+        m_sine[i] = static_cast <std::uint8_t>(std::lround(v) + 150);
     }
 }
 
-void dycp::writechar(char c, int x, int y, std::uint8_t col) {
+void dycp::write_char(char c, int x, int y, std::uint8_t color) {
     const auto pixels = screen().pixels();
     const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(c)) * 8;
     for (int j = 0; j < 8; ++j) {
         for (int k = 0; k < 8; ++k) {
             if (((m_font[glyph + static_cast <std::size_t>(j)] << k) & 0x80) != 0) {
-                pixels[static_cast <std::size_t>((y + j) * 320 + x + k)] = col;
+                pixels[static_cast <std::size_t>((y + j) * 320 + x + k)] = color;
             }
         }
     }
 }
 
-void dycp::clear(int x, int y) {
+void dycp::clear_char(int x, int y) {
     const auto pixels = screen().pixels();
     for (int j = 0; j < 8; ++j) {
         for (int k = 0; k < 8; ++k) {
@@ -76,19 +76,20 @@ void dycp::clear(int x, int y) {
 }
 
 retrace_task dycp::run() {
-    setvideo();
-    std::uint8_t sctr = 0;
+    set_mode_13h();
+    std::uint8_t phase = 0;
     do {
-        co_await vretrace();
-        for (int i = 1; i <= static_cast <int>(txt.size()); ++i) {
-            clear(40 + i * 8, m_stab[static_cast <std::size_t>((sctr - 1 + 2 * i) % 255)]);
+        co_await wait_retrace();
+        // the characters counted from 1: the first's column and phase are 1 on
+        for (int i = 1; i <= static_cast <int>(text.size()); ++i) {
+            clear_char(40 + i * 8, m_sine[static_cast <std::size_t>((phase - 1 + 2 * i) % 255)]);
         }
-        for (int i = 1; i <= static_cast <int>(txt.size()); ++i) {
-            writechar(txt[static_cast <std::size_t>(i - 1)], 40 + i * 8,
-                      m_stab[static_cast <std::size_t>((sctr + 2 * i) % 255)], 7);
+        for (int i = 1; i <= static_cast <int>(text.size()); ++i) {
+            write_char(text[static_cast <std::size_t>(i - 1)], 40 + i * 8,
+                       m_sine[static_cast <std::size_t>((phase + 2 * i) % 255)], 7);
         }
-        ++sctr;
-    } while (!keypressed());
+        ++phase;
+    } while (!key_pressed());
 }
 
 } // namespace

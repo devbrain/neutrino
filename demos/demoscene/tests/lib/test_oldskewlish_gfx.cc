@@ -158,10 +158,10 @@ TEST_SUITE("demoscene::lib::oldskewlish_gfx") {
         gfx::palette to{};
         from[1] = neutrino::color(10, 200, 255);
         to[1] = neutrino::color(20, 100, 0);
-        CHECK(gfx::fade_palette(from, to, 0.5f)[1] == neutrino::color(15, 150, 127));
-        CHECK(gfx::fade_palette(from, to, 0)[1] == from[1]);
-        CHECK(gfx::fade_palette(from, to, 1)[1] == to[1]);
-        CHECK(gfx::fade_palette(from, to, 0.5f)[0] == neutrino::color(0, 0, 0));
+        CHECK(gfx::fade_palette_lerp(from, to, 0.5f)[1] == neutrino::color(15, 150, 127));
+        CHECK(gfx::fade_palette_lerp(from, to, 0)[1] == from[1]);
+        CHECK(gfx::fade_palette_lerp(from, to, 1)[1] == to[1]);
+        CHECK(gfx::fade_palette_lerp(from, to, 0.5f)[0] == neutrino::color(0, 0, 0));
     }
 
     TEST_CASE("the timeline counts from its first update, reports what it reached, and jumps back") {

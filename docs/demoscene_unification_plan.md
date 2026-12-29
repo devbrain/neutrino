@@ -11,8 +11,8 @@ shared functions (§3.9), the list of euler's uses (§3.10) and the new defects 
 decided U12–U14 as recommended the same day: a `canvas_effect` base for the own effects, the
 engine's gradient and font rows (not `uniform`), and euler's additions with both `lerp`
 formulas documented. For U11 the user chose one name for both scales: `set_palette_color`,
-overloaded on `color` (8 bits) and `dac_color` (6 bits). §6 is fixed and steps 0 to 2 are done
-(§5); steps 3 to 7 are not started. Paths are relative to `demos/demoscene/`.
+overloaded on `color` (8 bits) and `dac_color` (6 bits). §6 is fixed and steps 0 to 3 are done
+(§5); steps 4 to 7 are not started. Paths are relative to `demos/demoscene/`.
 
 The gallery works: 58 cards and 169 effect classes, all 174 test cases passing. The code, though,
 is still a pile of ports, each written the way its own framework was. There are nine base
@@ -715,6 +715,51 @@ do not change.
    - Move the runtime to `runtime/`.
    - Make 1-based arrays and loops 0-based where the index is not part of the arithmetic, and
      rename the Pascal-style locals. 24 ports plus the layer.
+   - Decided by the user after step 2 (2026-12-29): the naming pass also renames
+     `oldskewlish_gfx::fade_palette`, the IntLerp fade, to §3.9's `fade_palette_lerp`, since the
+     canvas's `fade_palette` does another thing.
+
+   Decided by the user at the step's start (2026-12-29), all as recommended:
+   - **The names:** `setvideo` → `set_mode_13h`, `displaypic` → `draw_image`, `vretrace` →
+     `wait_retrace`, `cls` → `clear`, `putsprite` → `draw_sprite`, `putback` → `erase_sprite`,
+     `movesprabs` → `sprite::move_to`, `vga_fill` → `draw_rect_fill`, `scalepic` →
+     `draw_image_scaled`, `flip` stays; `setpal`, `getpal`, `clearpal`, `cyclepal` →
+     `set_palette`, `get_palette`, `clear_palette`, `cycle_palette`; `fadeup`, `fadedown`,
+     `fademax`, `fadepal` → `fade_in`, `fade_out`, `fade_to_white`, `fade_to`; `keypressed`,
+     `clearkeybuf`, `waitkey` → `key_pressed`, `clear_keys`, `wait_key`; `pal_type` →
+     `palette`. `setrgb` goes: the ports call `set_palette_color` with a `dac_color`.
+     `randomize`, `random` and `delay` keep Turbo Pascal's names.
+   - **The sprite:** `sprite_rec` → `sprite` with `last_x`, `last_y`, `x`, `y`, `width`,
+     `height`, `pixels`, `color_key` (an `int`, -1 for none, as Bas wrote it) and `or_into`.
+   - **The runtime:** `retrace_task.hh` and `turbo_pascal_real` move to `runtime/`, and a new
+     `runtime/turbo_pascal` holds `turbo_pascal_random` (System's RandSeed and Random, and
+     Randomize's seed from a time of day) and DOS's time of day counted from retraces.
+     `bas_program` keeps the waits that are coroutines (`wait_retrace`, `delay`, `wait_key`).
+
+   Done 2026-12-29:
+   - `bas_program` has the names above, each documented with the routine of Bas's unit it is
+     (`u_vga's putsprite`, `System's Random`); `sprite` carries `move_to`. Its random numbers
+     are a `turbo_pascal_random`, and `randomize` takes `randomize_seed(time_of_day_after(now))`.
+   - `runtime/`: `retrace_task.hh`, `turbo_pascal_real` and the new `turbo_pascal`
+     (`turbo_pascal_random`, `time_of_day`, `time_of_day_after`, `randomize_seed`).
+   - The 24 ports: Bas's locals named for what they hold (`nofsprites` → `sprite_count`,
+     `idxarr1` → `phase_a`, `virscr` → `page`, `bckscr` → `background`, `stab` → `sine`,
+     `sctr` → `phase`, `xp`/`yp` → `drawn_x`/`drawn_y`, `writetxt` → `write_text`, ...), loops
+     written `i < n` for `i <= n - 1`, and the sprites', rings', stars' and two scrollers'
+     arrays 0-based. Where Bas's number enters the arithmetic it stays his: the sprites'
+     phases from their number counted from 1, the text writers' first column 8 pixels in,
+     `hue_scroll`'s, `dycp`'s and `dot_matrix_scroll`'s positions, which colour the text,
+     `logo_zoom`'s 1..n blocks and the logo puts that read from column 1. The register names
+     of `checker_plasma`'s assembler stay. Three sine tables that kept an entry no index
+     reached lost it; `dot_figures`' table is Bas's data and keeps its 1001 entries.
+   - `oldskewlish_gfx::fade_palette` is `fade_palette_lerp`.
+   - The cards' formula lines keep Bas's names (`diffsin`, `ColTab`, `stab`): they describe his
+     programs, not this code.
+   - Tests: `tests/lib/test_turbo_pascal.cc`, `test_bas_program` in the new names, and a
+     GRAPHSCR frame past its text's end, where the 0-based scroll position starts again (the
+     old 1-based loop drew the same frame); 213 cases, every port's hashes unchanged. The review compared all 24 ports line by line with
+     the code before and found no frame changed, nor the order of the random numbers; fixed
+     from it: an unused `seed()`, a formula line the rename had reached, a comment's column.
 4. **Libraries by concept.**
    - Create the directories.
    - Add the `raster/`, `geometry/`, `text/`, `runtime/` and `assets/` rows of §3.9, merge the

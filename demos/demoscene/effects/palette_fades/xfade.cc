@@ -33,10 +33,10 @@ public:
 
 private:
     retrace_task run() override;
-    void cleartxt(std::uint8_t col, std::uint8_t new_col);
-    void writetxt(std::uint8_t col, std::uint8_t cur, std::string_view txt);
+    void clear_text(std::uint8_t color, std::uint8_t new_color);
+    void write_text(std::uint8_t color, std::uint8_t current, std::string_view text);
 
-    static constexpr std::array <std::string_view, 13> creds{
+    static constexpr std::array <std::string_view, 13> credits{
         "This cross-fade", "routine was made by", "Bas van Gaalen", "Code and idea", "inspired by",
         "David Proper", "This routine was", "enhanced a bit", "in comparison with", "David's one...",
         "cu later", "alligator!", ""};
@@ -44,31 +44,32 @@ private:
     std::vector <std::uint8_t> m_font = rom_font(text_mode::vga_80x50);  // getfont(font8x8)
 };
 
-void xfade::cleartxt(std::uint8_t col, std::uint8_t new_col) {
+void xfade::clear_text(std::uint8_t color, std::uint8_t new_color) {
     const auto pixels = screen().pixels();
-    for (int x = 0; x <= 319; ++x) {
+    for (int x = 0; x < 320; ++x) {
         for (int y = 100; y <= 107; ++y) {
             std::uint8_t& pixel = pixels[static_cast <std::size_t>(y * 320 + x)];
-            if (pixel == col) {
+            if (pixel == color) {
                 pixel = 0;
             } else if (pixel != 0) {
-                pixel = new_col;
+                pixel = new_color;
             }
         }
     }
 }
 
-void xfade::writetxt(std::uint8_t col, std::uint8_t cur, std::string_view txt) {
+void xfade::write_text(std::uint8_t color, std::uint8_t current, std::string_view text) {
     const auto pixels = screen().pixels();
-    const int x = (320 - 8 * static_cast <int>(txt.size())) / 2;
+    const int x = (320 - 8 * static_cast <int>(text.size())) / 2;
     const int y = 100;
-    for (int i = 1; i <= static_cast <int>(txt.size()); ++i) {
-        const auto ch = static_cast <std::size_t>(static_cast <unsigned char>(txt[static_cast <std::size_t>(i - 1)]));
-        for (int j = 0; j <= 7; ++j) {
-            for (int k = 0; k <= 7; ++k) {
-                if (((m_font[ch * 8 + static_cast <std::size_t>(j)] << k) & 128) != 0) {
-                    std::uint8_t& pixel = pixels[static_cast <std::size_t>((y + j) * 320 + i * 8 + x + k)];
-                    pixel = pixel == cur ? static_cast <std::uint8_t>(col + cur) : col;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(text[i])) * 8;
+        const int left = x + static_cast <int>(i + 1) * 8;
+        for (int j = 0; j < 8; ++j) {
+            for (int k = 0; k < 8; ++k) {
+                if (((m_font[glyph + static_cast <std::size_t>(j)] << k) & 128) != 0) {
+                    std::uint8_t& pixel = pixels[static_cast <std::size_t>((y + j) * 320 + left + k)];
+                    pixel = pixel == current ? static_cast <std::uint8_t>(color + current) : color;
                 }
             }
         }
@@ -76,24 +77,24 @@ void xfade::writetxt(std::uint8_t col, std::uint8_t cur, std::string_view txt) {
 }
 
 retrace_task xfade::run() {
-    setvideo();
-    setrgb(1, 0, 0, 0);
-    setrgb(2, 0, 0, 0);
-    setrgb(3, 63 / 2, 63, 63 / 2);
-    std::uint8_t curcol = 1;
-    std::size_t txtidx = 0;
+    set_mode_13h();
+    screen().set_palette_color(1, dac_color(0, 0, 0));
+    screen().set_palette_color(2, dac_color(0, 0, 0));
+    screen().set_palette_color(3, dac_color(63 / 2, 63, 63 / 2));
+    std::uint8_t color = 1;
+    std::size_t line = 0;
     for (;;) {
-        const auto other = static_cast <std::uint8_t>(3 - curcol);
-        cleartxt(curcol, other);
-        writetxt(curcol, other, creds[txtidx]);
-        for (int i = 0; i <= 63; ++i) {
-            co_await vretrace();
-            setrgb(curcol, i / 2, i, i / 2);
-            setrgb(other, (63 - i) / 2, 63 - i, (63 - i) / 2);
+        const auto other = static_cast <std::uint8_t>(3 - color);
+        clear_text(color, other);
+        write_text(color, other, credits[line]);
+        for (int i = 0; i < 64; ++i) {
+            co_await wait_retrace();
+            screen().set_palette_color(color, dac_color(i / 2, i, i / 2));
+            screen().set_palette_color(other, dac_color((63 - i) / 2, 63 - i, (63 - i) / 2));
         }
-        co_await waitkey(1);
-        curcol = static_cast <std::uint8_t>(curcol % 2 + 1);
-        txtidx = (txtidx + 1) % creds.size();
+        co_await wait_key(1);
+        color = static_cast <std::uint8_t>(color % 2 + 1);
+        line = (line + 1) % credits.size();
     }
 }
 

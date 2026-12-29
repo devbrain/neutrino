@@ -14,7 +14,7 @@ namespace demoscene {
 namespace {
 
 // DOTS3's sine table: 1000 steps of two turns, 16 to 184
-constexpr std::array <std::uint8_t, 1001> sintab{
+constexpr std::array <std::uint8_t, 1001> sine_table{
     100, 100, 100, 100, 100, 100, 99, 99, 99, 99, 98, 98, 98, 97, 97, 96, 96, 95, 95, 94,
     94, 93, 92, 92, 91, 90, 89, 88, 88, 87, 86, 85, 84, 83, 82, 81, 80, 79, 78, 77,
     76, 75, 74, 73, 72, 71, 69, 68, 67, 66, 65, 64, 63, 61, 60, 59, 58, 57, 55, 54,
@@ -69,7 +69,7 @@ constexpr std::array <std::uint8_t, 1001> sintab{
 };
 
 // its colour ramps, one picked at random a run
-constexpr std::array <std::array <std::uint8_t, 18>, 7> coltab{{
+constexpr std::array <std::array <std::uint8_t, 18>, 7> ramps{{
     {3, 3, 11, 3, 11, 11, 15, 11, 15, 15, 7, 15, 7, 7, 8, 7, 8, 8},
     {8, 8, 7, 8, 7, 7, 15, 7, 15, 15, 7, 15, 7, 7, 8, 7, 8, 8},
     {1, 1, 9, 1, 9, 9, 11, 9, 11, 11, 9, 11, 9, 9, 1, 9, 1, 1},
@@ -99,28 +99,29 @@ public:
     }
 
 private:
-    static constexpr int xspd = 1;
-    static constexpr int yspd = 1;
-    static constexpr std::uint8_t txtcol = 31;
-    static constexpr int collen = 17;
+    static constexpr int x_speed = 1;
+    static constexpr int y_speed = 1;
+    static constexpr std::uint8_t text_color = 31;
+    static constexpr int ramp_size = 18;
     static constexpr std::string_view prompt = " press a key ";
 
     retrace_task run() override;
     // writetxt: the text in the 8x8 font, its first character 8 pixels right of (x, y), only
     // its lit pixels drawn
-    void writetxt(std::string_view txt, int x, int y, std::uint8_t col);
+    void write_text(std::string_view text, int x, int y, std::uint8_t color);
 
     std::vector <std::uint8_t> m_font = rom_font(text_mode::vga_80x50);  // usefont := font8x8
 };
 
-void dot_figures::writetxt(std::string_view txt, int x, int y, std::uint8_t col) {
+void dot_figures::write_text(std::string_view text, int x, int y, std::uint8_t color) {
     const auto pixels = screen().pixels();
-    for (std::size_t i = 1; i <= txt.size(); ++i) {
-        const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(txt[i - 1])) * 8;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(text[i])) * 8;
+        const int left = x + static_cast <int>(i + 1) * 8;
         for (int j = 0; j < 8; ++j) {
             for (int k = 0; k < 8; ++k) {
                 if (((m_font[glyph + static_cast <std::size_t>(j)] << k) & 0x80) != 0) {
-                    pixels[static_cast <std::size_t>((y + j) * 320 + static_cast <int>(i) * 8 + x + k)] = col;
+                    pixels[static_cast <std::size_t>((y + j) * 320 + left + k)] = color;
                 }
             }
         }
@@ -128,44 +129,45 @@ void dot_figures::writetxt(std::string_view txt, int x, int y, std::uint8_t col)
 }
 
 retrace_task dot_figures::run() {
-    setvideo();
+    set_mode_13h();
     randomize();
-    const int dots = (20 + random(20)) * (collen + 1);
-    const auto colstart = static_cast <std::size_t>(random(7));
-    const int xstep = 1 + random(8);
-    int ystep = 1 + random(8);
-    if (ystep == xstep) {
-        ++ystep;
+    const int dot_count = (20 + random(20)) * ramp_size + 1;
+    const auto ramp = static_cast <std::size_t>(random(7));
+    const int x_step = 1 + random(8);
+    int y_step = 1 + random(8);
+    if (y_step == x_step) {
+        ++y_step;
     }
-    int xst = 0;
-    int yst = 0;
+    int x = 0;
+    int y = 0;
     int countdown = 1;
-    int txtx = 0;
-    int txty = 0;
+    int text_x = 0;
+    int text_y = 0;
     const auto pixels = screen().pixels();
-    const auto s = [](int i) { return static_cast <int>(sintab[static_cast <std::size_t>(i % 1000)]); };
+    const auto s = [](int i) { return static_cast <int>(sine_table[static_cast <std::size_t>(i % 1000)]); };
     do {
-        co_await vretrace();
-        for (int i = 0; i <= dots; ++i) {
-            const auto off = static_cast <std::size_t>(s(xst + i * xstep) + 50 + s(yst + i * ystep) * 320);
-            const auto on = static_cast <std::size_t>(s(xst + xspd + i * xstep) + 50 + s(yst + yspd + i * ystep) * 320);
-            if (pixels[off] != txtcol) {
-                pixels[off] = 0;
+        co_await wait_retrace();
+        for (int i = 0; i < dot_count; ++i) {
+            const auto clear_at = static_cast <std::size_t>(s(x + i * x_step) + 50 + s(y + i * y_step) * 320);
+            const auto draw_at =
+                static_cast <std::size_t>(s(x + x_speed + i * x_step) + 50 + s(y + y_speed + i * y_step) * 320);
+            if (pixels[clear_at] != text_color) {
+                pixels[clear_at] = 0;
             }
-            if (pixels[on] != txtcol) {
-                pixels[on] = coltab[colstart][static_cast <std::size_t>(i % (collen + 1))];
+            if (pixels[draw_at] != text_color) {
+                pixels[draw_at] = ramps[ramp][static_cast <std::size_t>(i % ramp_size)];
             }
         }
-        xst = (xst + xspd) % 1000;
-        yst = (yst + yspd) % 1000;
+        x = (x + x_speed) % 1000;
+        y = (y + y_speed) % 1000;
         if (--countdown == 0) {
-            writetxt(prompt, txtx, txty, 0);
-            txtx = 50 + random(132);
-            txty = 50 + random(100);
-            writetxt(prompt, txtx, txty, txtcol);
+            write_text(prompt, text_x, text_y, 0);
+            text_x = 50 + random(132);
+            text_y = 50 + random(100);
+            write_text(prompt, text_x, text_y, text_color);
             countdown = 150;
         }
-    } while (!keypressed());
+    } while (!key_pressed());
 }
 
 } // namespace

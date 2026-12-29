@@ -32,62 +32,62 @@ public:
     }
 
 private:
-    static constexpr int astep = 5;
-    static constexpr int xst = 4;
-    static constexpr int yst = 5;
+    static constexpr int angle_step = 5;
+    static constexpr int x_step = 4;
+    static constexpr int y_step = 5;
 
     retrace_task run() override;
-    // drawpolar: a dot at angle a of the ring of radius r about (xo, yo) from the middle
-    void drawpolar(std::uint16_t xo, std::uint16_t yo, std::uint16_t r, std::uint16_t a, std::uint8_t c);
+    // drawpolar: a dot at @p angle of the ring of @p radius about (@p x0, @p y0) from the middle
+    void draw_polar(std::uint16_t x0, std::uint16_t y0, std::uint16_t radius, std::uint16_t angle, std::uint8_t color);
 
-    std::array <std::uint8_t, screen_pixel_count> m_virscr{};
+    std::array <std::uint8_t, screen_pixel_count> m_page{};
 };
 
-void dot_wormhole::drawpolar(std::uint16_t xo, std::uint16_t yo, std::uint16_t r, std::uint16_t a,
-                             std::uint8_t c) {
-    const auto x = static_cast <std::uint16_t>(bas_3d::ctab()[a] * r / bas_3d::divd + xo + 160);
+void dot_wormhole::draw_polar(std::uint16_t x0, std::uint16_t y0, std::uint16_t radius, std::uint16_t angle,
+                              std::uint8_t color) {
+    const auto x = static_cast <std::uint16_t>(bas_3d::ctab()[angle] * radius / bas_3d::divd + x0 + 160);
     if (x > 319) {
         return;
     }
-    const auto y = static_cast <std::uint16_t>(bas_3d::stab()[a] * r / bas_3d::divd + yo + 100);
+    const auto y = static_cast <std::uint16_t>(bas_3d::stab()[angle] * radius / bas_3d::divd + y0 + 100);
     if (y > 199) {
         return;
     }
-    m_virscr[static_cast <std::size_t>(y) * 320 + x] = c;
+    m_page[static_cast <std::size_t>(y) * 320 + x] = color;
 }
 
 retrace_task dot_wormhole::run() {
-    setvideo();
+    set_mode_13h();
     for (int i = 1; i <= 255; ++i) {
-        setrgb(static_cast <std::uint8_t>(i), 15 + (i >> 1), 15 + (i >> 1), 20 + (i >> 1));
+        screen().set_palette_color(i, dac_color(15 + (i >> 1), 15 + (i >> 1), 20 + (i >> 1)));
     }
-    cls(m_virscr);
+    clear(m_page);
     std::uint16_t x = 30;
     std::uint16_t y = 90;
     do {
-        std::uint8_t c = 5;
-        std::uint8_t lstep = 2;
-        std::uint16_t j = 10;
-        while (j < 220) {
-            for (std::uint16_t i = 0; i < 255; i = static_cast <std::uint16_t>(i + astep)) {
-                const auto back = static_cast <std::uint16_t>(200 - j);
+        std::uint8_t color = 5;
+        std::uint8_t ring_step = 2;
+        std::uint16_t radius = 10;
+        while (radius < 220) {
+            for (std::uint16_t angle = 0; angle < 255; angle = static_cast <std::uint16_t>(angle + angle_step)) {
+                const auto back = static_cast <std::uint16_t>(200 - radius);
                 const int cx = bas_3d::ctab()[static_cast <std::uint16_t>(x + back) % 255] / 3;
                 const int sy = bas_3d::stab()[static_cast <std::uint16_t>(y + back) % 255] / 3;
-                drawpolar(static_cast <std::uint16_t>(cx), static_cast <std::uint16_t>(sy), j, i, c);
+                draw_polar(static_cast <std::uint16_t>(cx), static_cast <std::uint16_t>(sy), radius, angle, color);
             }
-            j = static_cast <std::uint16_t>(j + lstep);
-            if (j % 5 == 0) {
-                ++lstep;
-                c = static_cast <std::uint8_t>(c + 10);
+            radius = static_cast <std::uint16_t>(radius + ring_step);
+            if (radius % 5 == 0) {
+                ++ring_step;
+                color = static_cast <std::uint8_t>(color + 10);
             }
         }
-        x = static_cast <std::uint16_t>(xst + x % 255);
-        y = static_cast <std::uint16_t>(yst + y % 255);
-        flip(m_virscr, screen().pixels());
-        cls(m_virscr);
-        co_await vretrace();
-    } while (!keypressed());
-    clearkeybuf();
+        x = static_cast <std::uint16_t>(x_step + x % 255);
+        y = static_cast <std::uint16_t>(y_step + y % 255);
+        flip(m_page, screen().pixels());
+        clear(m_page);
+        co_await wait_retrace();
+    } while (!key_pressed());
+    clear_keys();
 }
 
 } // namespace

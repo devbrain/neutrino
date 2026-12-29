@@ -56,104 +56,104 @@ public:
 private:
     retrace_task run() override;
 
-    pal_type m_picture = dac_palette(bots_picture().palette);
-    std::array <std::uint8_t, screen_pixel_count> m_virscr{};
+    palette m_picture = dac_palette(bots_picture().palette);
+    std::array <std::uint8_t, screen_pixel_count> m_page{};
 };
 
 retrace_task scale_program::run() {
-    const std::span <const std::uint8_t> pic = bots_picture().pixels;
-    const std::span <std::uint8_t> vidptr = screen().pixels();
-    setvideo();
-    setpal(m_picture);
-    cls(m_virscr);
+    const std::span <const std::uint8_t> picture = bots_picture().pixels;
+    const std::span <std::uint8_t> video = screen().pixels();
+    set_mode_13h();
+    set_palette(m_picture);
+    clear(m_page);
 
     // bump'n'scale picture, on the virtual screen
     int dir = 3;
-    std::uint8_t pidx = 128;
-    int px = 0;
-    int py = 0;
-    int px2 = 0;
-    int py2 = 0;
-    int vx = 10;
+    std::uint8_t bounce_at = 128;
+    int last_x1 = 0;
+    int last_y1 = 0;
+    int last_x2 = 0;
+    int last_y2 = 0;
+    int left = 10;
     do {
-        vga_fill(m_virscr, px, py, px2, py2, 0);
-        if (vx < -50 || vx > 260) {
+        draw_rect_fill(m_page, last_x1, last_y1, last_x2, last_y2, 0);
+        if (left < -50 || left > 260) {
             dir = -dir;
         }
-        const int vy = 25 + bounce[pidx];
-        const int vy2 = vy + 100;
-        pidx = static_cast <std::uint8_t>(pidx + 4);
-        if (vy2 < 200) {
-            vx += dir;
+        const int top = 25 + bounce[bounce_at];
+        const int bottom = top + 100;
+        bounce_at = static_cast <std::uint8_t>(bounce_at + 4);
+        if (bottom < 200) {
+            left += dir;
         }
-        const int vx2 = vx + 100;
-        const int x = std::max(vx, 0);
-        const int x2 = std::min(vx2, 319);
-        const int y = vy;
-        const int y2 = std::min(vy2, 199);
-        px = x;
-        px2 = x2;
-        py = y;
-        py2 = y2;
-        co_await vretrace();
-        scalepic(pic, 320, 200, x, y, x2, y2, m_virscr);
-        flip(m_virscr, vidptr);
-    } while (!keypressed());
-    clearkeybuf();
+        const int right = left + 100;
+        const int x1 = std::max(left, 0);
+        const int x2 = std::min(right, 319);
+        const int y1 = top;
+        const int y2 = std::min(bottom, 199);
+        last_x1 = x1;
+        last_x2 = x2;
+        last_y1 = y1;
+        last_y2 = y2;
+        co_await wait_retrace();
+        draw_image_scaled(picture, 320, 200, x1, y1, x2, y2, m_page);
+        flip(m_page, video);
+    } while (!key_pressed());
+    clear_keys();
 
     // rotate pictures, vertical and horizontal
-    cls(m_virscr);
-    cls(vidptr);
-    std::array <int, 256> stab{};
-    for (std::size_t j = 0; j < stab.size(); ++j) {
-        stab[j] = static_cast <int>(std::lround(std::cos(2 * std::numbers::pi * static_cast <double>(j) / 255) * 50));
+    clear(m_page);
+    clear(video);
+    std::array <int, 256> cosine{};
+    for (std::size_t j = 0; j < cosine.size(); ++j) {
+        cosine[j] = static_cast <int>(std::lround(std::cos(2 * std::numbers::pi * static_cast <double>(j) / 255) * 50));
     }
-    std::uint8_t j = 255;                       // where the table's loop left it
-    std::uint8_t k = 128;
+    std::uint8_t vertical = 255;                // the table loop's variable, where the loop left it
+    std::uint8_t horizontal = 128;
     constexpr std::size_t band = 50 * screen_width;
     do {
-        vga_fill(m_virscr, 40, 50, 280, 150, 0);
-        scalepic(pic, 320, 200, 40, 100 - stab[j], 140, 100 + stab[j], m_virscr);
-        scalepic(pic, 320, 200, 230 - stab[k], 50, 230 + stab[k], 150, m_virscr);
-        flip(std::span <const std::uint8_t>(m_virscr).subspan(band), vidptr.subspan(band));
-        j = static_cast <std::uint8_t>(j + 3);
-        k = static_cast <std::uint8_t>(k + 4);
-        co_await vretrace();
-    } while (!keypressed());
-    clearkeybuf();
+        draw_rect_fill(m_page, 40, 50, 280, 150, 0);
+        draw_image_scaled(picture, 320, 200, 40, 100 - cosine[vertical], 140, 100 + cosine[vertical], m_page);
+        draw_image_scaled(picture, 320, 200, 230 - cosine[horizontal], 50, 230 + cosine[horizontal], 150, m_page);
+        flip(std::span <const std::uint8_t>(m_page).subspan(band), video.subspan(band));
+        vertical = static_cast <std::uint8_t>(vertical + 3);
+        horizontal = static_cast <std::uint8_t>(horizontal + 4);
+        co_await wait_retrace();
+    } while (!key_pressed());
+    clear_keys();
 
     // zoom in, with right and bottom clipping, on the screen
-    cls(vidptr);
-    int i = 1;
-    int row = 1;
+    clear(video);
+    int right = 1;
+    int bottom = 1;
     do {
-        scalepic(pic, 320, 200, 0, 0, i, row, vidptr);
-        i += 3;
-        ++row;
-        co_await vretrace();
-    } while (!keypressed() && row <= 200);
-    co_await waitkey(5);
+        draw_image_scaled(picture, 320, 200, 0, 0, right, bottom, video);
+        right += 3;
+        ++bottom;
+        co_await wait_retrace();
+    } while (!key_pressed() && bottom <= 200);
+    co_await wait_key(5);
 
     // mirror to four directions
-    cls(vidptr);
-    scalepic(pic, 320, 200, 0, 0, 150, 90, vidptr);
-    scalepic(pic, 320, 200, 310, 0, 160, 90, vidptr);
-    scalepic(pic, 320, 200, 0, 190, 150, 100, vidptr);
-    scalepic(pic, 320, 200, 310, 190, 160, 100, vidptr);
-    co_await waitkey(5);
+    clear(video);
+    draw_image_scaled(picture, 320, 200, 0, 0, 150, 90, video);
+    draw_image_scaled(picture, 320, 200, 310, 0, 160, 90, video);
+    draw_image_scaled(picture, 320, 200, 0, 190, 150, 100, video);
+    draw_image_scaled(picture, 320, 200, 310, 190, 160, 100, video);
+    co_await wait_key(5);
 
     // randomly scale'n'mirror
-    cls(vidptr);
+    clear(video);
     randomize();
     do {
         const int x1 = random(320);
         const int y1 = random(200);
         const int x2 = random(320);
         const int y2 = random(200);
-        scalepic(pic, 320, 200, x1, y1, x2, y2, vidptr);
-        co_await vretrace();
-    } while (!keypressed());
-    co_await waitkey(1);
+        draw_image_scaled(picture, 320, 200, x1, y1, x2, y2, video);
+        co_await wait_retrace();
+    } while (!key_pressed());
+    co_await wait_key(1);
 }
 
 } // namespace

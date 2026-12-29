@@ -1,7 +1,7 @@
 #include "picture_scale.hh"
 #include "../../bas_logo.hh"
 #include "../../bas_program.hh"
-#include "../../turbo_pascal_real.hh"
+#include "../../runtime/turbo_pascal_real.hh"
 
 #include <cstddef>
 #include <cstdint>
@@ -30,33 +30,34 @@ public:
 
 private:
     retrace_task run() override;
-    void scale(std::uint16_t scx, std::uint16_t scy, std::uint16_t maxx, std::uint16_t maxy);
+    void scale(std::uint16_t width, std::uint16_t height, std::uint16_t logo_width, std::uint16_t logo_height);
 };
 
-void logo_scaling::scale(std::uint16_t scx, std::uint16_t scy, std::uint16_t maxx, std::uint16_t maxy) {
+void logo_scaling::scale(std::uint16_t width, std::uint16_t height, std::uint16_t logo_width,
+                         std::uint16_t logo_height) {
     namespace tp = turbo_pascal;
-    const tp::real stx = tp::fpu_quotient(maxx, scx);
-    const tp::real sty = tp::fpu_quotient(maxy, scy);
-    const auto& pic = bas_logo::pixels();
+    const tp::real step_x = tp::fpu_quotient(logo_width, width);
+    const tp::real step_y = tp::fpu_quotient(logo_height, height);
+    const auto& logo = bas_logo::pixels();
     const auto pixels = screen().pixels();
-    for (std::uint16_t x = 0; x < scx; ++x) {
-        const std::int64_t column = tp::fpu_rounded_product(x, stx);
-        for (std::uint16_t y = 0; y < scy; ++y) {
-            const std::int64_t from = tp::fpu_rounded_product(y, sty) * maxx + column;
-            pixels[static_cast <std::size_t>(y) * screen_width + x] = pic.at(static_cast <std::size_t>(from));
+    for (std::uint16_t x = 0; x < width; ++x) {
+        const std::int64_t column = tp::fpu_rounded_product(x, step_x);
+        for (std::uint16_t y = 0; y < height; ++y) {
+            const std::int64_t from = tp::fpu_rounded_product(y, step_y) * logo_width + column;
+            pixels[static_cast <std::size_t>(y) * screen_width + x] = logo.at(static_cast <std::size_t>(from));
         }
     }
 }
 
 retrace_task logo_scaling::run() {
-    setvideo();
-    setpal(bas_logo::palette());
+    set_mode_13h();
+    set_palette(bas_logo::palette());
     for (std::uint16_t x = 1; x <= 100; ++x) {
         scale(static_cast <std::uint16_t>(2 * x), x, bas_logo::width, 31);
-        co_await vretrace();
+        co_await wait_retrace();
     }
-    while (!keypressed()) {
-        co_await vretrace();
+    while (!key_pressed()) {
+        co_await wait_retrace();
     }
 }
 

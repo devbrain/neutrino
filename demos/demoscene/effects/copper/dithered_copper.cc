@@ -33,64 +33,64 @@ public:
     }
 
 private:
-    static constexpr int size = 1;
+    static constexpr int bar_growth = 1;
     static constexpr int dither = 2;
 
     retrace_task run() override;
-    void set_ramp(std::span <const std::uint8_t> p, std::uint8_t start);
-    void copperbars(std::span <std::uint8_t> screen);
-    void writetxt(std::span <std::uint8_t> screen, int x, int y, std::string_view txt);
+    void set_ramp(std::span <const std::uint8_t> ramp, int first);
+    void draw_copper_bars(std::span <std::uint8_t> dest);
+    void write_text(std::span <std::uint8_t> dest, int x, int y, std::string_view text);
 
     std::vector <std::uint8_t> m_font = rom_font(text_mode::vga_80x25);
 };
 
-constexpr std::array <std::uint8_t, 3 * 28> pal1{
+constexpr std::array <std::uint8_t, 3 * 28> bars_ramp{
     4, 4, 2, 8, 8, 4, 12, 12, 6, 16, 16, 8, 20, 20, 10, 24, 24, 12, 28, 28, 14, 32, 32, 16,
     36, 36, 18, 40, 40, 20, 44, 44, 22, 48, 48, 24, 52, 52, 26, 52, 52, 26, 56, 56, 28,
     56, 56, 28, 60, 60, 30, 60, 60, 30, 60, 60, 30, 63, 63, 33, 63, 63, 33, 63, 63, 33,
     63, 63, 33, 63, 63, 33, 60, 60, 30, 56, 56, 28, 52, 52, 26, 48, 48, 24};
-constexpr std::array <std::uint8_t, 3 * 28> pal2{
+constexpr std::array <std::uint8_t, 3 * 28> title_ramp{
     4, 2, 2, 8, 4, 4, 12, 6, 6, 16, 8, 8, 20, 10, 10, 24, 12, 12, 28, 14, 14, 32, 16, 16,
     36, 18, 18, 40, 20, 20, 44, 22, 22, 48, 24, 24, 52, 26, 26, 52, 26, 26, 56, 28, 28,
     56, 28, 28, 60, 30, 30, 60, 30, 30, 60, 30, 30, 63, 33, 33, 63, 33, 33, 63, 33, 33,
     63, 33, 33, 63, 33, 33, 60, 30, 30, 56, 28, 28, 52, 26, 26, 48, 24, 24};
 
-// setpal: 3·28 - 1 bytes from entry start; the DAC takes an entry at its third byte.
-void dithered_copper::set_ramp(std::span <const std::uint8_t> p, std::uint8_t start) {
+// setpal: 3·28 - 1 bytes from entry first; the DAC takes an entry at its third byte.
+void dithered_copper::set_ramp(std::span <const std::uint8_t> ramp, int first) {
     constexpr std::size_t written = 3 * 28 - 1;
     for (std::size_t i = 0; i + 3 <= written; i += 3) {
-        setrgb(static_cast <std::uint8_t>(start + i / 3), p[i], p[i + 1], p[i + 2]);
+        screen().set_palette_color(first + static_cast <int>(i / 3), dac_color(ramp[i], ramp[i + 1], ramp[i + 2]));
     }
 }
 
-void dithered_copper::copperbars(std::span <std::uint8_t> screen) {
+void dithered_copper::draw_copper_bars(std::span <std::uint8_t> dest) {
     int l = 0;
-    int lo = 1;
+    int height = 1;
     while (l != 190) {
-        int lc = lo;
-        lo += size;
-        int cc = 0;
-        while (lc != 0 && l != 190) {
-            for (int x = 0; x <= 319; ++x) {
-                screen[static_cast <std::size_t>(l * screen_width + x)] =
-                    static_cast <std::uint8_t>(16 + cc + random(dither));
+        int rows_left = height;
+        height += bar_growth;
+        int shade = 0;
+        while (rows_left != 0 && l != 190) {
+            for (int x = 0; x < 320; ++x) {
+                dest[static_cast <std::size_t>(l * screen_width + x)] =
+                    static_cast <std::uint8_t>(16 + shade + random(dither));
             }
-            ++cc;
-            --lc;
+            ++shade;
+            --rows_left;
             ++l;
         }
     }
 }
 
-void dithered_copper::writetxt(std::span <std::uint8_t> screen, int x, int y, std::string_view txt) {
-    for (std::size_t i = 1; i <= txt.size(); ++i) {
-        const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(txt[i - 1])) * 16;
-        for (int j = 0; j <= 15; ++j) {
-            for (int k = 0; k <= 7; ++k) {
+void dithered_copper::write_text(std::span <std::uint8_t> dest, int x, int y, std::string_view text) {
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(text[i])) * 16;
+        for (int j = 0; j < 16; ++j) {
+            for (int k = 0; k < 8; ++k) {
                 if (((m_font[glyph + static_cast <std::size_t>(j)] << k) & 128) != 0) {
-                    const int column = static_cast <int>(i) * 8 + x + k;
-                    screen[static_cast <std::size_t>((y + j + 1) * screen_width + column + 1)] = 0;
-                    screen[static_cast <std::size_t>((y + j) * screen_width + column)] =
+                    const int column = static_cast <int>(i + 1) * 8 + x + k;
+                    dest[static_cast <std::size_t>((y + j + 1) * screen_width + column + 1)] = 0;
+                    dest[static_cast <std::size_t>((y + j) * screen_width + column)] =
                         static_cast <std::uint8_t>(70 - j - k + random(2 * dither));
                 }
             }
@@ -99,17 +99,17 @@ void dithered_copper::writetxt(std::span <std::uint8_t> screen, int x, int y, st
 }
 
 retrace_task dithered_copper::run() {
-    setvideo();
-    set_ramp(pal1, 16);
-    set_ramp(pal2, 50);
+    set_mode_13h();
+    set_ramp(bars_ramp, 16);
+    set_ramp(title_ramp, 50);
     const std::span <std::uint8_t> pixels = screen().pixels();
-    copperbars(pixels);
-    writetxt(pixels, 10, 100, "Nothing special...");
-    writetxt(pixels, 10, 116, "Looks very gamish, though. ;-)");
-    writetxt(pixels, 10, 132, "So-called 'copper'");
-    writetxt(pixels, 10, 148, "seems to be working alright.");
-    while (!keypressed()) {
-        co_await vretrace();
+    draw_copper_bars(pixels);
+    write_text(pixels, 10, 100, "Nothing special...");
+    write_text(pixels, 10, 116, "Looks very gamish, though. ;-)");
+    write_text(pixels, 10, 132, "So-called 'copper'");
+    write_text(pixels, 10, 148, "seems to be working alright.");
+    while (!key_pressed()) {
+        co_await wait_retrace();
     }
 }
 

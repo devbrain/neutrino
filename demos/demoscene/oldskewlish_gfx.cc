@@ -275,7 +275,7 @@ std::vector <neutrino::color> linear_gradient(int from_index, std::uint32_t from
     return colors;
 }
 
-palette fade_palette(const palette& from, const palette& to, float factor) {
+palette fade_palette_lerp(const palette& from, const palette& to, float factor) {
     palette colors{};
     for (std::size_t i = 0; i < colors.size(); ++i) {
         colors[i] = lerped_color(from[i], to[i], factor);
@@ -316,7 +316,7 @@ void timeline::jump(std::int32_t to, std::int32_t at) noexcept {
 void fade_palette_time(screen& s, const timeline& time, std::uint32_t start, std::uint32_t duration,
                        const palette& from, const palette& to) {
     if (const auto factor = time.progress(start, duration)) {
-        s.set_palette(0, fade_palette(from, to, *factor));
+        s.set_palette(0, fade_palette_lerp(from, to, *factor));
     }
 }
 

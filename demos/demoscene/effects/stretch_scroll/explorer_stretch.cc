@@ -36,45 +36,45 @@ public:
 private:
     static constexpr int width = 157;
     static constexpr int height = 41;
-    static constexpr std::array <std::uint8_t, 64> diffsin{
+    static constexpr std::array <std::uint8_t, 64> offsets{
         0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 5, 5, 4, 4, 3, 3,
         4, 4, 5, 5, 4, 4, 4, 3, 3, 3, 2, 2, 2, 1, 1, 1, 2, 2, 2, 3,
         3, 3, 4, 4, 3, 3, 2, 2, 1, 1, 0, 0, 0, 1, 1, 2, 3, 4, 3, 2, 1, 1, 0, 0};
 
     retrace_task run() override;
 
-    std::array <std::uint8_t, screen_pixel_count> m_virscr{};
+    std::array <std::uint8_t, screen_pixel_count> m_page{};
 };
 
 retrace_task explorer_stretch::run() {
-    setvideo();
+    set_mode_13h();
     screen().set_max_scan_line(3);
     const indexed_picture& logo = explorer_logo();
-    setpal(dac_palette(logo.palette));
-    cls(m_virscr);
-    std::uint16_t idx1 = 0;
-    std::uint16_t idx2 = 40;
+    set_palette(dac_palette(logo.palette));
+    clear(m_page);
+    std::uint16_t phase1 = 0;
+    std::uint16_t phase2 = 40;
     do {
-        int add = 0;
+        int stretch = 0;
         for (int y = 0; y < height; ++y) {
-            const int offset = diffsin[static_cast <std::size_t>((y + idx1 + idx2) & 0x3f)];
+            const int offset = offsets[static_cast <std::size_t>((y + phase1 + phase2) & 0x3f)];
             if (offset > 0) {
-                add += offset;
+                stretch += offset;
                 for (int x = 0; x < width; ++x) {
-                    const std::uint8_t col = logo.pixels[static_cast <std::size_t>(y * width + x)];
-                    const int bob = diffsin[static_cast <std::size_t>((idx1 + idx2 + x) & 0x3f)];
-                    const auto at = static_cast <std::size_t>((add + bob) * screen_width + x + x);
-                    m_virscr[at] = col;
-                    m_virscr[at + 1] = col;
+                    const std::uint8_t color = logo.pixels[static_cast <std::size_t>(y * width + x)];
+                    const int bob = offsets[static_cast <std::size_t>((phase1 + phase2 + x) & 0x3f)];
+                    const auto at = static_cast <std::size_t>((stretch + bob) * screen_width + x + x);
+                    m_page[at] = color;
+                    m_page[at + 1] = color;
                 }
             }
         }
-        co_await vretrace();
-        flip(m_virscr, screen().pixels());
-        cls(m_virscr);
-        ++idx1;
-        idx2 = static_cast <std::uint16_t>(idx2 - 2);
-    } while (!keypressed());
+        co_await wait_retrace();
+        flip(m_page, screen().pixels());
+        clear(m_page);
+        ++phase1;
+        phase2 = static_cast <std::uint16_t>(phase2 - 2);
+    } while (!key_pressed());
 }
 
 } // namespace

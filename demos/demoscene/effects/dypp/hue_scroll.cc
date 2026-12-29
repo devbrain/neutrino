@@ -42,15 +42,15 @@ private:
 };
 
 retrace_task hue_scroll::run() {
-    setvideo();
+    set_mode_13h();
     const std::span <std::uint8_t> pixels = screen().pixels();
     std::size_t index = 1;
     do {
         const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(text[index - 1])) * 16;
         index = 1 + index % text.size();
         for (int bit = 7; bit >= 0; --bit) {
-            co_await vretrace();
-            for (int line = 0; line <= 15; ++line) {
+            co_await wait_retrace();
+            for (int line = 0; line < 16; ++line) {
                 const auto row = pixels.begin() + (top + line) * screen_width;
                 std::copy(row + 1, row + screen_width, row);
                 const int on = (m_font[glyph + static_cast <std::size_t>(line)] >> bit) & 1;
@@ -58,7 +58,7 @@ retrace_task hue_scroll::run() {
                 row[screen_width - 1] = static_cast <std::uint8_t>(on * hue);
             }
         }
-    } while (!keypressed());
+    } while (!key_pressed());
 }
 
 } // namespace

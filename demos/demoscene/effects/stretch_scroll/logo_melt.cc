@@ -41,9 +41,9 @@ private:
 };
 
 retrace_task logo_melt::run() {
-    setvideo();
+    set_mode_13h();
     // InstallColors
-    setpal(bas_logo::palette());
+    set_palette(bas_logo::palette());
     // PutPicture: the logo's columns from 1, as the program reads them
     const std::span <std::uint8_t> pixels = screen().pixels();
     randomize();
@@ -60,13 +60,13 @@ retrace_task logo_melt::run() {
     bool escape = false;
     int after = 0;
     do {
-        co_await vretrace();
-        const int s = random(strips);
-        if (top[static_cast <std::size_t>(s)] > 149) {
-            top[static_cast <std::size_t>(s)] -= 5;
+        co_await wait_retrace();
+        const int strip = random(strips);
+        if (top[static_cast <std::size_t>(strip)] > 149) {
+            top[static_cast <std::size_t>(strip)] -= 5;
         }
-        for (int x = left + s * strip_width; x < left + (s + 1) * strip_width; ++x) {
-            pixels[static_cast <std::size_t>(top[static_cast <std::size_t>(s)] * screen_width + x)] = 0;
+        for (int x = left + strip * strip_width; x < left + (strip + 1) * strip_width; ++x) {
+            pixels[static_cast <std::size_t>(top[static_cast <std::size_t>(strip)] * screen_width + x)] = 0;
         }
         for (int i = 0; i < strips; ++i) {
             for (int y = screen_height - 2; y >= top[static_cast <std::size_t>(i)]; --y) {

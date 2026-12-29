@@ -27,6 +27,7 @@ add_executable(neutrino_demoscene_tests
         lib/test_screen_effect.cc
         lib/test_text_mode_canvas.cc
         lib/test_text_scrolling.cc
+        lib/test_turbo_pascal.cc
         lib/test_turbo_pascal_real.cc
         lib/test_variants_effect.cc
         effects/test_bobs.cc

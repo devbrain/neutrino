@@ -19,6 +19,11 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         screen/screen_effect.hh
         screen/screen_effect.cc
         runtime/glibc_random.hh
+        runtime/retrace_task.hh
+        runtime/turbo_pascal.hh
+        runtime/turbo_pascal.cc
+        runtime/turbo_pascal_real.hh
+        runtime/turbo_pascal_real.cc
         bas_3d.hh
         bas_3d.cc
         retro_gfx.hh
@@ -34,15 +39,12 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         retro_image.hh
         retro_image.cc
         retro_assets.hh
-        retrace_task.hh
         bas_program.hh
         bas_program.cc
         bas_pictures.hh
         bas_pictures.cc
         bas_logo.hh
         bas_logo.cc
-        turbo_pascal_real.hh
-        turbo_pascal_real.cc
         oldskewlish_gfx.hh
         oldskewlish_gfx.cc
         tunnel_texture.hh

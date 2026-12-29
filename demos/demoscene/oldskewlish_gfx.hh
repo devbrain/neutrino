@@ -111,7 +111,7 @@ using palette = std::array <neutrino::color, 256>;
  * component int_lerp(from, to, factor) kept to its low 8 bits, as the framework's conversion
  * keeps them.
  */
-[[nodiscard]] palette fade_palette(const palette& from, const palette& to, float factor);
+[[nodiscard]] palette fade_palette_lerp(const palette& from, const palette& to, float factor);
 
 /**
  * The framework's timeline: the milliseconds since it started, which a jump sets back.
@@ -145,7 +145,7 @@ private:
 };
 
 /// FadePaletteTime: while @p time is in the @p duration milliseconds from @p start, @p s's
-/// palette fade_palette() of the way from @p from to @p to that it is through them.
+/// palette fade_palette_lerp() of the way from @p from to @p to that it is through them.
 /// @throws std::invalid_argument for a @p duration of 0.
 void fade_palette_time(screen& s, const timeline& time, std::uint32_t start, std::uint32_t duration,
                        const palette& from, const palette& to);

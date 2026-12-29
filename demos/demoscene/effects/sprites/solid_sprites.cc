@@ -36,66 +36,67 @@ public:
     }
 
 private:
-    static constexpr int nofsprites = 200;
+    static constexpr std::size_t sprite_count = 200;
 
     retrace_task run() override;
 };
 
-constexpr std::array <std::uint8_t, 3 * 3> spr{1, 1, 1, 1, 3, 2, 1, 2, 2};
+constexpr std::array <std::uint8_t, 3 * 3> solid{1, 1, 1, 1, 3, 2, 1, 2, 2};
 
 retrace_task solid_sprites::run() {
-    setvideo();
-    setrgb(2, 20, 30, 20);
-    setrgb(3, 30, 40, 30);
-    setrgb(1, 40, 50, 40);
+    set_mode_13h();
+    screen().set_palette_color(2, dac_color(20, 30, 20));
+    screen().set_palette_color(3, dac_color(30, 40, 30));
+    screen().set_palette_color(1, dac_color(40, 50, 40));
     for (int i = 4; i <= 250; ++i) {
-        setrgb(static_cast <std::uint8_t>(i), 5 + i / 5, 10 + i / 6, i / 4);
+        screen().set_palette_color(i, dac_color(5 + i / 5, 10 + i / 6, i / 4));
     }
-    std::vector <sprite_rec> sprite(nofsprites + 1);
-    std::array <std::uint8_t, nofsprites + 1> idxarr1{};
-    std::array <std::uint8_t, nofsprites + 1> idxarr2{};
-    for (int i = 1; i <= nofsprites; ++i) {
-        sprite_rec& s = sprite[static_cast <std::size_t>(i)];
-        s.xsize = 3;
-        s.ysize = 3;
-        s.buf = spr;
-        s.seethru = -1;
-        idxarr1[static_cast <std::size_t>(i)] = static_cast <std::uint8_t>(i * 3);
-        idxarr2[static_cast <std::size_t>(i)] = static_cast <std::uint8_t>(60 - i * 4);
+    std::vector <sprite> sprites(sprite_count);
+    std::array <std::uint8_t, sprite_count> phase_a{};
+    std::array <std::uint8_t, sprite_count> phase_b{};
+    for (std::size_t i = 0; i < sprite_count; ++i) {
+        const int n = static_cast <int>(i) + 1;    // the sprites' phases count them from 1
+        sprite& s = sprites[i];
+        s.width = 3;
+        s.height = 3;
+        s.pixels = solid;
+        s.color_key = -1;
+        phase_a[i] = static_cast <std::uint8_t>(n * 3);
+        phase_b[i] = static_cast <std::uint8_t>(60 - n * 4);
     }
-    std::array <int, 256> stab1{};
-    std::array <int, 256> stab2{};
-    for (std::size_t i = 0; i < stab1.size(); ++i) {
+    std::array <int, 256> s1{};
+    std::array <int, 256> s2{};
+    for (std::size_t i = 0; i < s1.size(); ++i) {
         const double a = static_cast <double>(i) * 2 * std::numbers::pi / 255;
-        stab1[i] = static_cast <int>(std::lround(std::sin(a) * 100)) + 100;
-        stab2[i] = static_cast <int>(std::lround(std::cos(a) * 50)) + 50;
+        s1[i] = static_cast <int>(std::lround(std::sin(a) * 100)) + 100;
+        s2[i] = static_cast <int>(std::lround(std::cos(a) * 50)) + 50;
     }
-    std::vector <std::uint8_t> virscr(screen_pixel_count);
-    std::vector <std::uint8_t> bckscr(screen_pixel_count);
+    std::vector <std::uint8_t> page(screen_pixel_count);
+    std::vector <std::uint8_t> background(screen_pixel_count);
     for (int i = 0; i <= 319; ++i) {
         for (int j = 0; j <= 199; ++j) {
             const int band = 4 + std::abs(i - j - 60) % 250;
-            bckscr[static_cast <std::size_t>(j * 320 + i)] = static_cast <std::uint8_t>(band);
+            background[static_cast <std::size_t>(j * 320 + i)] = static_cast <std::uint8_t>(band);
         }
     }
-    flip(bckscr, virscr);
+    flip(background, page);
     do {
-        for (std::size_t i = 1; i <= nofsprites; ++i) {
-            const auto a = static_cast <std::size_t>(idxarr1[i]);
-            const auto b = static_cast <std::size_t>(idxarr2[i]);
-            movesprabs(sprite[i], 10 + stab1[a] + stab2[b], 20 + ((stab2[a] + stab1[b]) >> 1));
-            idxarr1[i] = static_cast <std::uint8_t>(idxarr1[i] + 2);
-            idxarr2[i] = static_cast <std::uint8_t>(idxarr2[i] + 1);
+        for (std::size_t i = 0; i < sprite_count; ++i) {
+            const auto a = static_cast <std::size_t>(phase_a[i]);
+            const auto b = static_cast <std::size_t>(phase_b[i]);
+            sprites[i].move_to(10 + s1[a] + s2[b], 20 + ((s2[a] + s1[b]) >> 1));
+            phase_a[i] = static_cast <std::uint8_t>(phase_a[i] + 2);
+            phase_b[i] = static_cast <std::uint8_t>(phase_b[i] + 1);
         }
-        co_await vretrace();
-        for (std::size_t i = 1; i <= nofsprites; ++i) {
-            putback(bckscr, virscr, sprite[i]);
+        co_await wait_retrace();
+        for (const sprite& s : sprites) {
+            erase_sprite(background, page, s);
         }
-        for (std::size_t i = 1; i <= nofsprites; ++i) {
-            putsprite(sprite[i], virscr);
+        for (sprite& s : sprites) {
+            draw_sprite(s, page);
         }
-        flip(virscr, screen().pixels());
-    } while (!keypressed());
+        flip(page, screen().pixels());
+    } while (!key_pressed());
 }
 
 } // namespace

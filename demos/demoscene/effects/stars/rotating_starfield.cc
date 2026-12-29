@@ -54,54 +54,54 @@ private:
         int x = 0, y = 0, z = 0;
     };
 
-    static constexpr int points = 100;              // NofPoints: the stars are 0 to 100
+    static constexpr std::size_t star_count = 101;  // NofPoints is 100: the stars are 0 to 100
     static constexpr int speed = 2;
-    static constexpr int zc = 250;
+    static constexpr int distance = 250;
 
     retrace_task run() override;
 };
 
 retrace_task rotating_starfield::run() {
-    setvideo();
+    set_mode_13h();
     // Init
     randomize();
-    std::array <point, points + 1> star{};
-    for (point& p : star) {
+    std::array <point, star_count> stars{};
+    for (point& p : stars) {
         p.x = random(250) - 125;
         p.y = random(250) - 125;
         p.z = random(250) - 125;
     }
-    for (int i = 0; i <= 63; ++i) {
-        setrgb(static_cast <std::uint8_t>(i), 0, i, i);
+    for (int i = 0; i < 64; ++i) {
+        screen().set_palette_color(i, dac_color(0, i, i));
     }
     // DoRotation
-    const auto sinus = [](std::uint8_t idx) { return sin_tab[idx]; };
-    const auto cosin = [](std::uint8_t idx) { return sin_tab[static_cast <std::size_t>((idx + 192) % 255)]; };
+    const auto sine = [](std::uint8_t angle) { return sin_tab[angle]; };
+    const auto cosine = [](std::uint8_t angle) { return sin_tab[static_cast <std::size_t>((angle + 192) % 255)]; };
     // where the stars were drawn: words, as the program's arrays are, 0 before the first
-    std::array <std::uint16_t, points + 1> xp{};
-    std::array <std::uint16_t, points + 1> yp{};
+    std::array <std::uint16_t, star_count> drawn_x{};
+    std::array <std::uint16_t, star_count> drawn_y{};
     std::uint8_t phi_x = 0;
     std::uint8_t phi_y = 0;
     std::uint8_t phi_z = 0;
     const std::span <std::uint8_t> pixels = screen().pixels();
     do {
-        co_await vretrace();
-        for (std::size_t i = 0; i < star.size(); ++i) {
-            if (yp[i] < 200 && xp[i] < 320) {
-                pixels[static_cast <std::size_t>(yp[i] * 320 + xp[i])] = 0;
+        co_await wait_retrace();
+        for (std::size_t i = 0; i < star_count; ++i) {
+            if (drawn_y[i] < 200 && drawn_x[i] < 320) {
+                pixels[static_cast <std::size_t>(drawn_y[i] * 320 + drawn_x[i])] = 0;
             }
-            point& p = star[i];
-            const int x1 = (cosin(phi_y) * p.x - sinus(phi_y) * p.z) / 128;
-            const int y1 = (cosin(phi_z) * p.y - sinus(phi_z) * x1) / 128;
-            const int z1 = (cosin(phi_y) * p.z + sinus(phi_y) * p.x) / 128;
-            const int x = (cosin(phi_z) * x1 + sinus(phi_z) * p.y) / 128;
-            const int y = (cosin(phi_x) * y1 + sinus(phi_x) * z1) / 128;
-            const int z = (cosin(phi_x) * z1 - sinus(phi_x) * y1) / 128;
+            point& p = stars[i];
+            const int x1 = (cosine(phi_y) * p.x - sine(phi_y) * p.z) / 128;
+            const int y1 = (cosine(phi_z) * p.y - sine(phi_z) * x1) / 128;
+            const int z1 = (cosine(phi_y) * p.z + sine(phi_y) * p.x) / 128;
+            const int x = (cosine(phi_z) * x1 + sine(phi_z) * p.y) / 128;
+            const int y = (cosine(phi_x) * y1 + sine(phi_x) * z1) / 128;
+            const int z = (cosine(phi_x) * z1 - sine(phi_x) * y1) / 128;
             // longint divisions, the words keeping their low 16 bits
-            xp[i] = static_cast <std::uint16_t>(160 + (0 * z - x * zc) / (z - zc));
-            yp[i] = static_cast <std::uint16_t>(100 + (0 * z - y * zc) / (z - zc));
-            if (yp[i] < 200 && xp[i] < 320) {
-                pixels[static_cast <std::size_t>(yp[i] * 320 + xp[i])] =
+            drawn_x[i] = static_cast <std::uint16_t>(160 + (0 * z - x * distance) / (z - distance));
+            drawn_y[i] = static_cast <std::uint16_t>(100 + (0 * z - y * distance) / (z - distance));
+            if (drawn_y[i] < 200 && drawn_x[i] < 320) {
+                pixels[static_cast <std::size_t>(drawn_y[i] * 320 + drawn_x[i])] =
                     static_cast <std::uint8_t>((static_cast <std::uint16_t>(z) >> 3) + 30);
             }
             p.z += speed;
@@ -112,7 +112,7 @@ retrace_task rotating_starfield::run() {
         ++phi_x;
         ++phi_y;
         ++phi_z;
-    } while (!keypressed());
+    } while (!key_pressed());
 }
 
 } // namespace

@@ -1,6 +1,6 @@
 #include "lissajous.hh"
 #include "../../bas_program.hh"
-#include "../../turbo_pascal_real.hh"
+#include "../../runtime/turbo_pascal_real.hh"
 
 #include <array>
 #include <cmath>
@@ -38,69 +38,70 @@ public:
     }
 
 private:
-    static constexpr int f = 5;
-    static constexpr int dots = 75;
-    static constexpr int sinlen1 = 600;
-    static constexpr int sinlen2 = 300;
-    static constexpr int xstep1 = 2;
-    static constexpr int xstep2 = 3;
-    static constexpr int ystep1 = 3;
-    static constexpr int ystep2 = 2;
-    static constexpr int xspeed1 = 3;
-    static constexpr int xspeed2 = 2;
-    static constexpr int yspeed1 = 2;
-    static constexpr int yspeed2 = 3;
+    static constexpr int shade_step = 5;
+    static constexpr int dot_count = 76;
+    static constexpr int sine1_length = 600;
+    static constexpr int sine2_length = 300;
+    static constexpr int x1_step = 2;
+    static constexpr int x2_step = 3;
+    static constexpr int y1_step = 3;
+    static constexpr int y2_step = 2;
+    static constexpr int x1_speed = 3;
+    static constexpr int x2_speed = 2;
+    static constexpr int y1_speed = 2;
+    static constexpr int y2_speed = 3;
 
     retrace_task run() override;
 
-    std::array <std::uint8_t, sinlen1 + 1> m_sintab1{};
-    std::array <std::uint8_t, sinlen2 + 1> m_sintab2{};
+    std::array <std::uint8_t, sine1_length> m_sine1{};
+    std::array <std::uint8_t, sine2_length> m_sine2{};
 };
 
 dot_chain::dot_chain() {
     // Reals of the software arithmetic: a sine of a half times 49 is 24.5, which rounds to 25
     using turbo_pascal::software_real;
-    for (int i = 0; i <= sinlen1; ++i) {
-        const double v = software_real(software_real(std::sin(i * (4 * std::numbers::pi) / sinlen1)) * 49);
-        m_sintab1[static_cast <std::size_t>(i)] = static_cast <std::uint8_t>(std::lround(v) + 50);
+    for (int i = 0; i < sine1_length; ++i) {
+        const double v = software_real(software_real(std::sin(i * (4 * std::numbers::pi) / sine1_length)) * 49);
+        m_sine1[static_cast <std::size_t>(i)] = static_cast <std::uint8_t>(std::lround(v) + 50);
     }
-    for (int i = 0; i <= sinlen2; ++i) {
-        const double v = software_real(software_real(std::sin(i * (4 * std::numbers::pi) / sinlen2)) * 39);
-        m_sintab2[static_cast <std::size_t>(i)] = static_cast <std::uint8_t>(std::lround(v) + 50);
+    for (int i = 0; i < sine2_length; ++i) {
+        const double v = software_real(software_real(std::sin(i * (4 * std::numbers::pi) / sine2_length)) * 39);
+        m_sine2[static_cast <std::size_t>(i)] = static_cast <std::uint8_t>(std::lround(v) + 50);
     }
 }
 
 retrace_task dot_chain::run() {
-    setvideo();
-    for (int i = 0; i <= 63; ++i) {
-        setrgb(static_cast <std::uint8_t>(i), i / 3, i / 2, i / 2);
+    set_mode_13h();
+    for (int i = 0; i < 64; ++i) {
+        screen().set_palette_color(i, dac_color(i / 3, i / 2, i / 2));
     }
     randomize();
-    int xst1 = 50;
-    int xst2 = 130;
-    int yst1 = 0;
-    int yst2 = 70;
-    const auto s1 = [this](int i) { return static_cast <int>(m_sintab1[static_cast <std::size_t>(i % sinlen1)]); };
-    const auto s2 = [this](int i) { return static_cast <int>(m_sintab2[static_cast <std::size_t>(i % sinlen2)]); };
+    int x1 = 50;
+    int x2 = 130;
+    int y1 = 0;
+    int y2 = 70;
+    const auto s1 = [this](int i) { return static_cast <int>(m_sine1[static_cast <std::size_t>(i % sine1_length)]); };
+    const auto s2 = [this](int i) { return static_cast <int>(m_sine2[static_cast <std::size_t>(i % sine2_length)]); };
     const auto pixels = screen().pixels();
     do {
-        co_await vretrace();
-        for (int j = 0; j <= 9; ++j) {
-            for (int i = 0; i <= dots; ++i) {
-                const int off = (s1(yst1 + i * ystep1) + s2(yst2 + i * ystep2)) * 320 + s1(xst1 + i * xstep1) +
-                                s2(xst2 + i * xstep2) + 60;
-                const int on =
-                    (s1(yst1 + yspeed1 * f * j + i * ystep1) + s2(yst2 + yspeed2 * f * j + i * ystep2)) * 320 +
-                    s1(xst1 + xspeed1 * f * j + i * xstep1) + s2(xst2 + xspeed2 * f * j + i * xstep2) + 60;
-                pixels[static_cast <std::size_t>(off)] = 0;
-                pixels[static_cast <std::size_t>(on)] = static_cast <std::uint8_t>(18 + 5 * j);
+        co_await wait_retrace();
+        for (int j = 0; j < 10; ++j) {
+            const int on = shade_step * j;
+            for (int i = 0; i < dot_count; ++i) {
+                const int clear_at = (s1(y1 + i * y1_step) + s2(y2 + i * y2_step)) * 320 + s1(x1 + i * x1_step) +
+                                     s2(x2 + i * x2_step) + 60;
+                const int draw_at =
+                    (s1(y1 + y1_speed * on + i * y1_step) + s2(y2 + y2_speed * on + i * y2_step)) * 320 +
+                    s1(x1 + x1_speed * on + i * x1_step) + s2(x2 + x2_speed * on + i * x2_step) + 60;
+                pixels[static_cast <std::size_t>(clear_at)] = 0;
+                pixels[static_cast <std::size_t>(draw_at)] = static_cast <std::uint8_t>(18 + 5 * j);
             }
         }
-        xst1 = (xst1 + xspeed1) % sinlen1;
-        xst2 = (xst2 + xspeed2) % sinlen2;
-        yst1 = (yst1 + yspeed1) % sinlen1;
-        yst2 = (yst2 + yspeed2) % sinlen2;
-    } while (!keypressed());
+        x1 = (x1 + x1_speed) % sine1_length;
+        x2 = (x2 + x2_speed) % sine2_length;
+        y1 = (y1 + y1_speed) % sine1_length;
+        y2 = (y2 + y2_speed) % sine2_length;
+    } while (!key_pressed());
 }
 
 } // namespace

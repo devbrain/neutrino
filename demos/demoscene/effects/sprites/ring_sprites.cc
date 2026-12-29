@@ -38,110 +38,111 @@ public:
     }
 
 private:
-    static constexpr int maxsprites = 10;
-    static constexpr int xsize = 17;
-    static constexpr int ysize = 17;
+    static constexpr int ring_count = 10;
+    static constexpr int ring_width = 17;
+    static constexpr int ring_height = 17;
 
-    struct sprrec {
+    struct ring {
         int x = 0;
         int y = 0;
-        std::size_t sprseg = 0;     // where in the heap its picture starts
+        std::size_t picture = 0;    // where in the heap its picture starts
     };
 
     retrace_task run() override;
 };
 
 retrace_task ring_sprites::run() {
-    setvideo();
+    set_mode_13h();
     randomize();
-    // The heap after the pattern: the sprites' pictures, 8-byte steps of 289 bytes
-    constexpr std::size_t granule = (xsize * ysize + 7) / 8 * 8;
-    std::vector <std::uint8_t> bgscr(screen_pixel_count + maxsprites * granule);
-    std::vector <std::uint8_t> virscr(screen_pixel_count);
-    constexpr int np = 128 / maxsprites;
-    for (int i = 0; i <= maxsprites - 1; ++i) {
-        int hx = 0;
-        int hy = 0;
-        int n = 0;
+    // The heap after the pattern: the rings' pictures, 8-byte steps of 289 bytes
+    constexpr std::size_t granule = (ring_width * ring_height + 7) / 8 * 8;
+    std::vector <std::uint8_t> background(screen_pixel_count + ring_count * granule);
+    std::vector <std::uint8_t> page(screen_pixel_count);
+    constexpr int shades = 128 / ring_count;
+    for (int i = 0; i < ring_count; ++i) {
+        int red = 0;
+        int green = 0;
+        int blue = 0;
         switch (i % 6) {
-            case 0: hx = 23; hy = i * np; n = 0; break;
-            case 1: hx = i * np; hy = 23; n = 0; break;
-            case 2: hx = i * np; hy = 0; n = 23; break;
-            case 3: hx = 23; hy = 0; n = i * np; break;
-            case 4: hx = 0; hy = 23; n = i * np; break;
-            default: hx = 0; hy = i * np; n = 23; break;
+            case 0: red = 23; green = i * shades; blue = 0; break;
+            case 1: red = i * shades; green = 23; blue = 0; break;
+            case 2: red = i * shades; green = 0; blue = 23; break;
+            case 3: red = 23; green = 0; blue = i * shades; break;
+            case 4: red = 0; green = 23; blue = i * shades; break;
+            default: red = 0; green = i * shades; blue = 23; break;
         }
-        for (int j = 0; j <= np - 1; ++j) {
+        for (int j = 0; j < shades; ++j) {
             const int k = j >> 1;
-            setrgb(static_cast <std::uint8_t>(np * i + j + 1), k + hx, k + hy, k + n);
+            screen().set_palette_color(shades * i + j + 1, dac_color(k + red, k + green, k + blue));
         }
     }
     for (int i = 1; i <= 128; ++i) {
-        setrgb(static_cast <std::uint8_t>(127 + i), i / 3, 20 + i / 5, 20 + i / 7);
+        screen().set_palette_color(127 + i, dac_color(i / 3, 20 + i / 5, 20 + i / 7));
     }
-    for (int i = 0; i <= 319; ++i) {
-        for (int j = 0; j <= 199; ++j) {
+    for (int i = 0; i < 320; ++i) {
+        for (int j = 0; j < 200; ++j) {
             // words: the difference wraps at 16 bits, and Abs of a word is the word, as Turbo
             // Pascal widens it to a Longint first
             const auto difference = static_cast <std::uint16_t>(i * i - j * j);
             const int shade = 128 + (difference & 127);
-            bgscr[static_cast <std::size_t>(j * 320 + i)] = static_cast <std::uint8_t>(shade);
+            background[static_cast <std::size_t>(j * 320 + i)] = static_cast <std::uint8_t>(shade);
         }
     }
-    constexpr int hx = xsize >> 1;
-    constexpr int hy = ysize >> 1;
-    std::array <sprrec, maxsprites + 1> sprite{};
-    std::array <int, maxsprites + 1> xsprspd{};
-    std::array <int, maxsprites + 1> ysprspd{};
-    for (int k = 1; k <= maxsprites; ++k) {
+    constexpr int centre_x = ring_width >> 1;
+    constexpr int centre_y = ring_height >> 1;
+    std::array <ring, ring_count> rings{};
+    std::array <int, ring_count> speed_x{};
+    std::array <int, ring_count> speed_y{};
+    for (int k = 0; k < ring_count; ++k) {
         const auto at = static_cast <std::size_t>(k);
-        xsprspd[at] = random(6) - 3;
-        if (xsprspd[at] == 0) {
-            xsprspd[at] = 1;
+        speed_x[at] = random(6) - 3;
+        if (speed_x[at] == 0) {
+            speed_x[at] = 1;
         }
-        ysprspd[at] = random(6) - 3;
-        if (ysprspd[at] == 0) {
-            ysprspd[at] = 1;
+        speed_y[at] = random(6) - 3;
+        if (speed_y[at] == 0) {
+            speed_y[at] = 1;
         }
-        sprrec& s = sprite[at];
-        s.x = 20 + random(280 - xsize);
-        s.y = 20 + random(160 - ysize);
-        s.sprseg = (screen_pixel_count + static_cast <std::size_t>(k - 1) * granule) / 16 * 16;
-        for (int i = 0; i <= xsize - 1; ++i) {
-            for (int j = 0; j <= ysize - 1; ++j) {
-                const int l = (i - hx) * (i - hx) + (j - hy) * (j - hy);
-                const bool ring = l < hx * hx && l > hx * hx / 8;
-                bgscr[s.sprseg + static_cast <std::size_t>(j * xsize + i)] =
-                    ring ? static_cast <std::uint8_t>(k % np + np * (k - 1)) : std::uint8_t{0};
+        ring& r = rings[at];
+        r.x = 20 + random(280 - ring_width);
+        r.y = 20 + random(160 - ring_height);
+        r.picture = (screen_pixel_count + at * granule) / 16 * 16;
+        for (int i = 0; i < ring_width; ++i) {
+            for (int j = 0; j < ring_height; ++j) {
+                const int squared_distance = (i - centre_x) * (i - centre_x) + (j - centre_y) * (j - centre_y);
+                const bool on_ring = squared_distance < centre_x * centre_x &&
+                                     squared_distance > centre_x * centre_x / 8;
+                background[r.picture + static_cast <std::size_t>(j * ring_width + i)] =
+                    on_ring ? static_cast <std::uint8_t>((k + 1) % shades + shades * k) : std::uint8_t{0};
             }
         }
     }
-    std::size_t offs = 0;
+    std::size_t scroll = 0;
     do {
-        std::copy_n(bgscr.begin() + static_cast <std::ptrdiff_t>(offs), screen_pixel_count, virscr.begin());
-        offs = (offs + 1) % 320;
-        co_await vretrace();
-        for (std::size_t i = 1; i <= maxsprites; ++i) {
-            sprrec& s = sprite[i];
-            for (int row = 0; row < ysize; ++row) {
-                for (int column = 0; column < xsize; ++column) {
-                    const std::uint8_t c = bgscr[s.sprseg + static_cast <std::size_t>(row * xsize + column)];
+        std::copy_n(background.begin() + static_cast <std::ptrdiff_t>(scroll), screen_pixel_count, page.begin());
+        scroll = (scroll + 1) % 320;
+        co_await wait_retrace();
+        for (std::size_t i = 0; i < ring_count; ++i) {
+            ring& r = rings[i];
+            for (int row = 0; row < ring_height; ++row) {
+                for (int column = 0; column < ring_width; ++column) {
+                    const std::uint8_t c = background[r.picture + static_cast <std::size_t>(row * ring_width + column)];
                     if (c != 0) {
-                        virscr[static_cast <std::size_t>((s.y + row) * 320 + s.x + column)] = c;
+                        page[static_cast <std::size_t>((r.y + row) * 320 + r.x + column)] = c;
                     }
                 }
             }
-            s.x += xsprspd[i];
-            if (s.x < 10 || s.x > 310 - xsize) {
-                xsprspd[i] = -xsprspd[i];
+            r.x += speed_x[i];
+            if (r.x < 10 || r.x > 310 - ring_width) {
+                speed_x[i] = -speed_x[i];
             }
-            s.y += ysprspd[i];
-            if (s.y < 10 || s.y > 190 - ysize) {
-                ysprspd[i] = -ysprspd[i];
+            r.y += speed_y[i];
+            if (r.y < 10 || r.y > 190 - ring_height) {
+                speed_y[i] = -speed_y[i];
             }
         }
-        flip(virscr, screen().pixels());
-    } while (!keypressed());
+        flip(page, screen().pixels());
+    } while (!key_pressed());
 }
 
 } // namespace

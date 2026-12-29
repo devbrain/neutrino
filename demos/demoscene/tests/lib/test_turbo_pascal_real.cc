@@ -7,7 +7,7 @@
 #include <numbers>
 #include <stdexcept>
 
-#include <turbo_pascal_real.hh>
+#include <runtime/turbo_pascal_real.hh>
 
 TEST_SUITE("demoscene::lib::turbo_pascal_real") {
     namespace tp = demoscene::turbo_pascal;

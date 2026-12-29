@@ -40,9 +40,9 @@ private:
 };
 
 retrace_task effect4_stretcher::run() {
-    setvideo();
+    set_mode_13h();
     // InstallColors
-    setpal(bas_logo::palette());
+    set_palette(bas_logo::palette());
     // PutPicture
     const std::span <std::uint8_t> pixels = screen().pixels();
     const auto& picture = bas_logo::pixels();
@@ -52,12 +52,12 @@ retrace_task effect4_stretcher::run() {
                 picture[static_cast <std::size_t>(y * bas_logo::width + x)];
         }
     }
-    for (int j = screen_height - 1; j >= 150; --j) {
+    for (int from_y = screen_height - 1; from_y >= 150; --from_y) {
         co_await delay(50);
-        co_await vretrace();
-        const std::uint8_t* row = &pixels[static_cast <std::size_t>(j * screen_width + left)];
-        for (int num = screen_height - 1; num >= j; --num) {
-            std::memmove(&pixels[static_cast <std::size_t>(num * screen_width + left)], row, copied);
+        co_await wait_retrace();
+        const std::uint8_t* source = &pixels[static_cast <std::size_t>(from_y * screen_width + left)];
+        for (int to_y = screen_height - 1; to_y >= from_y; --to_y) {
+            std::memmove(&pixels[static_cast <std::size_t>(to_y * screen_width + left)], source, copied);
         }
     }
 }

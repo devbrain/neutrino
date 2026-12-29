@@ -35,7 +35,7 @@ public:
 
 private:
     static constexpr int speed = 2;
-    static constexpr int max_stars = 300;
+    static constexpr std::size_t star_count = 300;
     static constexpr int logo_width = 101;
     static constexpr int logo_height = 21;
 
@@ -58,12 +58,12 @@ void logo_stars::place(point& p) {
 retrace_task logo_stars::run() {
     // init: the logo in the corner, then the stars
     const indexed_picture& logo = gfxfx2_logo();
-    setvideo();
-    setpal(dac_palette(logo.palette));
-    displaypic(319 - logo_width, 199 - logo_height, logo.pixels, logo_width, logo_height);
+    set_mode_13h();
+    set_palette(dac_palette(logo.palette));
+    draw_image(319 - logo_width, 199 - logo_height, logo.pixels, logo_width, logo_height);
     randomize();
-    std::array <point, max_stars> points{};
-    for (point& p : points) {
+    std::array <point, star_count> stars{};
+    for (point& p : stars) {
         do {
             p.x = random(200) - 100;
             p.y = random(200) - 100;
@@ -71,8 +71,8 @@ retrace_task logo_stars::run() {
         } while (p.x == 0 || p.y == 0);
     }
     // dostars
-    std::array <int, max_stars> xp{};
-    std::array <int, max_stars> yp{};
+    std::array <int, star_count> drawn_x{};
+    std::array <int, star_count> drawn_y{};
     const std::span <std::uint8_t> pixels = screen().pixels();
     const auto dark_at = [&](int x, int y) -> std::uint8_t* {
         if (x < 0 || x > 319 || y < 0 || y > 199) {
@@ -82,10 +82,10 @@ retrace_task logo_stars::run() {
         return c < 40 ? &c : nullptr;
     };
     do {
-        co_await vretrace();
-        for (std::size_t i = 0; i < points.size(); ++i) {
-            point& p = points[i];
-            if (std::uint8_t* c = dark_at(xp[i], yp[i])) {
+        co_await wait_retrace();
+        for (std::size_t i = 0; i < star_count; ++i) {
+            point& p = stars[i];
+            if (std::uint8_t* c = dark_at(drawn_x[i], drawn_y[i])) {
                 *c = 0;
             }
             if (p.z < 200 - speed) {
@@ -94,14 +94,14 @@ retrace_task logo_stars::run() {
                 p.z = -100;
                 place(p);
             }
-            bas_3d::conv3dto2d(xp[i], yp[i], p.x, p.y, p.z);
-            xp[i] += 160;
-            yp[i] += 100;
-            if (std::uint8_t* c = dark_at(xp[i], yp[i])) {
+            bas_3d::conv3dto2d(drawn_x[i], drawn_y[i], p.x, p.y, p.z);
+            drawn_x[i] += 160;
+            drawn_y[i] += 100;
+            if (std::uint8_t* c = dark_at(drawn_x[i], drawn_y[i])) {
                 *c = static_cast <std::uint8_t>((p.z + 100) / 9);
             }
         }
-    } while (!keypressed());
+    } while (!key_pressed());
 }
 
 } // namespace

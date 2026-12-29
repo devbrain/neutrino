@@ -1,5 +1,5 @@
 #include "bas_program.hh"
-#include "turbo_pascal_real.hh"
+#include "runtime/turbo_pascal_real.hh"
 
 #include <neutrino/video/image/palette.hh>
 
@@ -18,7 +18,7 @@ namespace demoscene {
 
 bas_program::bas_program()
     : screen_effect(mode_13h, frame_start::keep) {
-    setvideo();
+    set_mode_13h();
 }
 
 void bas_program::keys(const neutrino::input_snapshot& in) {
@@ -33,8 +33,8 @@ void bas_program::frame() {
     if (!m_runner.run_retrace()) {
         // The run ended in this retrace (or none has started): the next starts in it.
         m_retraces = 0;
-        m_seed = 0;
-        clearkeybuf();
+        m_random.set_seed(0);
+        clear_keys();
         m_runner.start(run());
         m_runner.run_retrace();
     }
@@ -42,26 +42,26 @@ void bas_program::frame() {
     ++m_elapsed;
 }
 
-void bas_program::setvideo() {
+void bas_program::set_mode_13h() {
     screen().clear();
     screen().set_max_scan_line(1);
     screen().set_palette(neutrino::vga_palette());
 }
 
-void bas_program::displaypic(int x, int y, std::span <const std::uint8_t> pic, int w, int h) {
-    if (x < 0 || y < 0 || w < 0 || h < 0 || x + w > screen_width || y + h > screen_height ||
-        pic.size() < static_cast <std::size_t>(w) * static_cast <std::size_t>(h)) {
-        throw std::out_of_range("displaypic: the picture does not fit the screen");
+void bas_program::draw_image(int x, int y, std::span <const std::uint8_t> pixels, int width, int height) {
+    if (x < 0 || y < 0 || width < 0 || height < 0 || x + width > screen_width || y + height > screen_height ||
+        pixels.size() < static_cast <std::size_t>(width) * static_cast <std::size_t>(height)) {
+        throw std::out_of_range("draw_image: the picture does not fit the screen");
     }
-    const auto pixels = screen().pixels();
-    for (int row = 0; row < h; ++row) {
-        std::memcpy(pixels.data() + static_cast <std::size_t>((y + row) * screen_width + x),
-                    pic.data() + static_cast <std::size_t>(row) * static_cast <std::size_t>(w),
-                    static_cast <std::size_t>(w));
+    const auto dest = screen().pixels();
+    for (int row = 0; row < height; ++row) {
+        std::memcpy(dest.data() + static_cast <std::size_t>((y + row) * screen_width + x),
+                    pixels.data() + static_cast <std::size_t>(row) * static_cast <std::size_t>(width),
+                    static_cast <std::size_t>(width));
     }
 }
 
-void bas_program::cls(std::span <std::uint8_t> dest) noexcept {
+void bas_program::clear(std::span <std::uint8_t> dest) noexcept {
     std::ranges::fill(dest, std::uint8_t{0});
 }
 
@@ -72,67 +72,61 @@ void bas_program::flip(std::span <const std::uint8_t> from, std::span <std::uint
     std::ranges::copy(from, to.begin());
 }
 
-void bas_program::movesprabs(sprite_rec& sprite, int x, int y) noexcept {
-    sprite.xpos = x;
-    sprite.ypos = y;
-}
-
 namespace {
 
-void check_sprite_place(int x, int y, const bas_program::sprite_rec& sprite, std::size_t size, const char* what) {
-    if (x < 0 || y < 0 || sprite.xsize < 0 || sprite.ysize < 0 || x + sprite.xsize > screen_width ||
-        static_cast <std::size_t>(y + sprite.ysize) * screen_width > size) {
+void check_sprite_place(int x, int y, const bas_program::sprite& s, std::size_t size, const char* what) {
+    if (x < 0 || y < 0 || s.width < 0 || s.height < 0 || x + s.width > screen_width ||
+        static_cast <std::size_t>(y + s.height) * screen_width > size) {
         throw std::out_of_range(std::string(what) + ": the sprite is not on the screen");
     }
 }
 
 } // namespace
 
-void bas_program::putback(std::span <const std::uint8_t> from, std::span <std::uint8_t> to,
-                          const sprite_rec& sprite) {
-    check_sprite_place(sprite.px, sprite.py, sprite, std::min(from.size(), to.size()), "putback");
-    for (int row = 0; row < sprite.ysize; ++row) {
-        const auto at = static_cast <std::size_t>((sprite.py + row) * screen_width + sprite.px);
-        std::copy_n(from.begin() + static_cast <std::ptrdiff_t>(at), sprite.xsize,
+void bas_program::erase_sprite(std::span <const std::uint8_t> from, std::span <std::uint8_t> to, const sprite& s) {
+    check_sprite_place(s.last_x, s.last_y, s, std::min(from.size(), to.size()), "erase_sprite");
+    for (int row = 0; row < s.height; ++row) {
+        const auto at = static_cast <std::size_t>((s.last_y + row) * screen_width + s.last_x);
+        std::copy_n(from.begin() + static_cast <std::ptrdiff_t>(at), s.width,
                     to.begin() + static_cast <std::ptrdiff_t>(at));
     }
 }
 
-void bas_program::putsprite(sprite_rec& sprite, std::span <std::uint8_t> dest) {
-    check_sprite_place(sprite.xpos, sprite.ypos, sprite, dest.size(), "putsprite");
-    if (sprite.buf.size() < static_cast <std::size_t>(sprite.xsize) * static_cast <std::size_t>(sprite.ysize)) {
-        throw std::out_of_range("putsprite: the sprite's picture is shorter than its size");
+void bas_program::draw_sprite(sprite& s, std::span <std::uint8_t> dest) {
+    check_sprite_place(s.x, s.y, s, dest.size(), "draw_sprite");
+    if (s.pixels.size() < static_cast <std::size_t>(s.width) * static_cast <std::size_t>(s.height)) {
+        throw std::out_of_range("draw_sprite: the sprite's picture is shorter than its size");
     }
-    for (int row = 0; row < sprite.ysize; ++row) {
-        for (int column = 0; column < sprite.xsize; ++column) {
-            const std::uint8_t c = sprite.buf[static_cast <std::size_t>(row * sprite.xsize + column)];
-            if (c == sprite.seethru) {
+    for (int row = 0; row < s.height; ++row) {
+        for (int column = 0; column < s.width; ++column) {
+            const std::uint8_t c = s.pixels[static_cast <std::size_t>(row * s.width + column)];
+            if (c == s.color_key) {
                 continue;
             }
-            const int at = (sprite.ypos + row) * screen_width + sprite.xpos + column;
+            const int at = (s.y + row) * screen_width + s.x + column;
             std::uint8_t& to = dest[static_cast <std::size_t>(at)];
-            to = sprite.transparant ? static_cast <std::uint8_t>(to | c) : c;
+            to = s.or_into ? static_cast <std::uint8_t>(to | c) : c;
         }
     }
-    sprite.px = sprite.xpos;
-    sprite.py = sprite.ypos;
+    s.last_x = s.x;
+    s.last_y = s.y;
 }
 
-void bas_program::vga_fill(std::span <std::uint8_t> dest, int x1, int y1, int x2, int y2, std::uint8_t color) {
+void bas_program::draw_rect_fill(std::span <std::uint8_t> dest, int x1, int y1, int x2, int y2, std::uint8_t color) {
     if (x1 < 0 || x2 < x1 || x2 >= screen_width || y1 < 0 || y2 < y1 ||
         static_cast <std::size_t>(y2 + 1) * screen_width > dest.size()) {
-        throw std::out_of_range("vga_fill: the rectangle is not on the screen");
+        throw std::out_of_range("draw_rect_fill: the rectangle is not on the screen");
     }
     for (int y = y1; y <= y2; ++y) {
         std::fill_n(dest.begin() + y * screen_width + x1, x2 - x1 + 1, color);
     }
 }
 
-void bas_program::scalepic(std::span <const std::uint8_t> pic, int w, int h, int x1, int y1, int x2, int y2,
-                           std::span <std::uint8_t> dest) {
+void bas_program::draw_image_scaled(std::span <const std::uint8_t> pixels, int width, int height,
+                                    int x1, int y1, int x2, int y2, std::span <std::uint8_t> dest) {
     namespace tp = turbo_pascal;
-    if (w <= 0 || h <= 0) {
-        throw std::out_of_range("scalepic: a picture of no pixels");
+    if (width <= 0 || height <= 0) {
+        throw std::out_of_range("draw_image_scaled: a picture of no pixels");
     }
     const int dx = std::abs(x2 - x1) + 1;
     const int dy = std::abs(y2 - y1) + 1;
@@ -144,12 +138,12 @@ void bas_program::scalepic(std::span <const std::uint8_t> pic, int w, int h, int
     const int far_y = y1 + ydir * ymax;
     if (std::min(x1, far_x) < 0 || std::max(x1, far_x) >= screen_width || std::min(y1, far_y) < 0 ||
         std::max(y1, far_y) >= screen_height || dest.size() < screen_pixel_count) {
-        throw std::out_of_range("scalepic: the rectangle is not on the screen");
+        throw std::out_of_range("draw_image_scaled: the rectangle is not on the screen");
     }
     // The steps through the picture between a column and the next, and a row and the next: a
     // row's steps add up to the picture's width, or to 320 where the rectangle is clipped.
-    const tp::real rx = tp::software_quotient(static_cast <std::uint32_t>(w), static_cast <std::uint32_t>(dx));
-    const tp::real ry = tp::software_quotient(static_cast <std::uint32_t>(h), static_cast <std::uint32_t>(dy));
+    const tp::real rx = tp::software_quotient(static_cast <std::uint32_t>(width), static_cast <std::uint32_t>(dx));
+    const tp::real ry = tp::software_quotient(static_cast <std::uint32_t>(height), static_cast <std::uint32_t>(dy));
     const auto at = [](int i, tp::real r) {
         return tp::software_rounded_product(static_cast <std::uint16_t>(i), r);
     };
@@ -160,17 +154,17 @@ void bas_program::scalepic(std::span <const std::uint8_t> pic, int w, int h, int
     const std::int64_t clipped = dx > screen_width - 1 ? screen_width - at(screen_width, rx) : 0;
     std::vector <std::int64_t> row_step(static_cast <std::size_t>(ymax) + 1);
     for (int j = 0; j <= ymax; ++j) {
-        row_step[static_cast <std::size_t>(j)] = (at(j + 1, ry) - at(j, ry) - 1) * w + clipped;
+        row_step[static_cast <std::size_t>(j)] = (at(j + 1, ry) - at(j, ry) - 1) * width + clipped;
     }
     const std::int64_t next_row = ydir * screen_width - xdir * (xmax + 1);
     std::int64_t to = static_cast <std::int64_t>(y1) * screen_width + x1;
     std::int64_t from = 0;
     for (int j = 0; j <= ymax; ++j) {
         for (int i = 0; i <= xmax; ++i) {
-            if (from < 0 || static_cast <std::size_t>(from) >= pic.size()) {
-                throw std::out_of_range("scalepic: the picture is shorter than its pixels read");
+            if (from < 0 || static_cast <std::size_t>(from) >= pixels.size()) {
+                throw std::out_of_range("draw_image_scaled: the picture is shorter than its pixels read");
             }
-            dest[static_cast <std::size_t>(to)] = pic[static_cast <std::size_t>(from)];
+            dest[static_cast <std::size_t>(to)] = pixels[static_cast <std::size_t>(from)];
             to += xdir;
             from += column_step[static_cast <std::size_t>(i)];
         }
@@ -179,108 +173,92 @@ void bas_program::scalepic(std::span <const std::uint8_t> pic, int w, int h, int
     }
 }
 
-void bas_program::setpal(const pal_type& pal) {
+void bas_program::set_palette(const palette& pal) {
     screen().set_palette(0, pal);
 }
 
-bas_program::pal_type bas_program::getpal() const {
-    pal_type pal{};
+bas_program::palette bas_program::get_palette() const {
+    palette pal{};
     for (std::size_t i = 0; i < pal.size(); ++i) {
         pal[i] = to_dac_color(screen().get_palette_color(static_cast <int>(i)));
     }
     return pal;
 }
 
-void bas_program::clearpal() {
-    setpal(pal_type{});
+void bas_program::clear_palette() {
+    set_palette(palette{});
 }
 
-void bas_program::setrgb(std::uint8_t index, int r, int g, int b) {
-    screen().set_palette_color(index, dac_color(r, g, b));
-}
-
-void bas_program::cyclepal(std::uint8_t start, std::uint8_t end, int dir) {
-    pal_type pal = getpal();
+void bas_program::cycle_palette(std::uint8_t first, std::uint8_t last, int dir) {
+    palette pal = get_palette();
     if (dir > 0) {
-        const dac_color last = pal[end];
-        for (int i = end - 1; i >= start; --i) {
+        const dac_color turned = pal[last];
+        for (int i = last - 1; i >= first; --i) {
             pal[static_cast <std::size_t>(i) + 1] = pal[static_cast <std::size_t>(i)];
         }
-        pal[start] = last;
+        pal[first] = turned;
     } else {
-        const dac_color first = pal[start];
-        for (int i = start; i < end; ++i) {
+        const dac_color turned = pal[first];
+        for (int i = first; i < last; ++i) {
             pal[static_cast <std::size_t>(i)] = pal[static_cast <std::size_t>(i) + 1];
         }
-        pal[end] = first;
+        pal[last] = turned;
     }
-    setpal(pal);
+    set_palette(pal);
 }
 
-bas_program::pal_type bas_program::fade_step(const pal_type& from, const pal_type& to, int k) noexcept {
-    pal_type out{};
+bas_program::palette bas_program::fade_step(const palette& from, const palette& to, int k) noexcept {
+    palette out{};
     for (std::size_t i = 0; i < out.size(); ++i) {
         out[i] = fade_step(from[i], to[i], k);
     }
     return out;
 }
 
-retrace_task bas_program::fade(pal_type from, pal_type to, int k_first, int k_last) {
+retrace_task bas_program::fade(palette from, palette to, int k_first, int k_last) {
     const int step = k_first <= k_last ? 1 : -1;
     for (int k = k_first;; k += step) {
-        const pal_type out = fade_step(from, to, k);
-        co_await vretrace();
-        setpal(out);
+        const palette out = fade_step(from, to, k);
+        co_await wait_retrace();
+        set_palette(out);
         if (k == k_last) {
             break;
         }
     }
 }
 
-retrace_task bas_program::fadeup(pal_type pal) {
-    co_await fade(pal_type{}, pal, 1, 64);
+retrace_task bas_program::fade_in(palette pal) {
+    co_await fade(palette{}, pal, 1, 64);
 }
 
-retrace_task bas_program::fadedown() {
-    co_await fade(pal_type{}, getpal(), 63, 0);
+retrace_task bas_program::fade_out() {
+    co_await fade(palette{}, get_palette(), 63, 0);
 }
 
-retrace_task bas_program::fademax() {
-    pal_type white{};
+retrace_task bas_program::fade_to_white() {
+    palette white{};
     white.fill(dac_color(63, 63, 63));
-    co_await fade(getpal(), white, 1, 64);
+    co_await fade(get_palette(), white, 1, 64);
 }
 
-retrace_task bas_program::fadepal(pal_type pal) {
-    co_await fade(pal, getpal(), 63, 0);
+retrace_task bas_program::fade_to(palette pal) {
+    co_await fade(pal, get_palette(), 63, 0);
 }
 
 void bas_program::randomize() noexcept {
-    constexpr std::uint64_t per_second = retrace_clock::vga_per_second;
-    const std::uint64_t seconds = m_now / per_second;
-    const std::uint64_t hundredths = m_now % per_second * 100 / per_second;
-    const std::uint64_t minutes = seconds / 60;
-    const std::uint64_t hour = (12 + minutes / 60) % 24;
-    const auto cx = static_cast <std::uint32_t>(hour << 8 | minutes % 60);
-    const auto dx = static_cast <std::uint32_t>((seconds % 60) << 8 | hundredths);
-    m_seed = dx << 16 | cx;
-}
-
-int bas_program::random(std::uint16_t range) noexcept {
-    m_seed = m_seed * 134775813u + 1u;
-    return static_cast <int>(static_cast <std::uint64_t>(m_seed) * range >> 32);
+    m_random.set_seed(randomize_seed(time_of_day_after(m_now)));
 }
 
 retrace_task bas_program::delay(int milliseconds) {
     constexpr int frame = 1000;
     const int units = m_delayed + std::max(milliseconds, 0) * static_cast <int>(retrace_clock::vga_per_second);
     for (int i = 0; i < units / frame; ++i) {
-        co_await vretrace();
+        co_await wait_retrace();
     }
     m_delayed = units % frame;
 }
 
-retrace_task bas_program::waitkey(int seconds) {
+retrace_task bas_program::wait_key(int seconds) {
     constexpr std::uint64_t per_second = retrace_clock::vga_per_second;
     const auto called_in = static_cast <std::int64_t>(m_now / per_second);
     const std::int64_t until = (called_in + seconds + 1) * static_cast <std::int64_t>(per_second);
@@ -288,14 +266,14 @@ retrace_task bas_program::waitkey(int seconds) {
         return seconds != 0 && static_cast <std::int64_t>(m_elapsed) >= until;
     };
     bool waited = false;
-    while (!keypressed() && !time_passed()) {
-        co_await vretrace();
+    while (!key_pressed() && !time_passed()) {
+        co_await wait_retrace();
         waited = true;
     }
-    if (waited && !keypressed()) {
+    if (waited && !key_pressed()) {
         m_now = static_cast <std::uint64_t>(until);   // it went on as the second turned
     }
-    clearkeybuf();
+    clear_keys();
 }
 
 } // namespace demoscene

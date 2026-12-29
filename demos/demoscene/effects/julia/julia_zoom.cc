@@ -47,54 +47,55 @@ private:
 retrace_task julia_zoom::run() {
     constexpr double cx = 0.3;
     constexpr double cy = -0.5;
-    constexpr int mx = 319;
-    constexpr int my = 199;
-    setvideo();
+    constexpr int last_x = 319;
+    constexpr int last_y = 199;
+    set_mode_13h();
     for (int i = 1; i <= 64; ++i) {
         // Round, on the 80x87: the nearest, halves to even
         const long blue = std::lrint(static_cast <long double>(i) / 1.306122449L);
-        setrgb(static_cast <std::uint8_t>(i), 10 + i / 3, 10 + i / 3, 15 + static_cast <int>(blue));
+        screen().set_palette_color(i, dac_color(10 + i / 3, 10 + i / 3, 15 + static_cast <int>(blue)));
     }
     const std::span <std::uint8_t> pixels = screen().pixels();
-    std::array <std::vector <std::uint8_t>, pictures> virscr;
+    std::array <std::vector <std::uint8_t>, pictures> frames;
     for (int n = 0; n < pictures; ++n) {
         const int zoom = n - 3;
-        for (int a = 0; a <= mx; ++a) {
-            for (int b = 0; b <= my; ++b) {
-                const long double step_x = static_cast <long double>(mx) / (4 + zoom);
-                const long double step_y = static_cast <long double>(my) / (4 + zoom);
-                auto xo = static_cast <double>(-2 - 0.5L * zoom + a / step_x);
-                auto yo = static_cast <double>(2 + 0.5L * zoom - b / step_y);
+        for (int column = 0; column <= last_x; ++column) {
+            for (int row = 0; row <= last_y; ++row) {
+                const long double step_x = static_cast <long double>(last_x) / (4 + zoom);
+                const long double step_y = static_cast <long double>(last_y) / (4 + zoom);
+                auto zx = static_cast <double>(-2 - 0.5L * zoom + column / step_x);
+                auto zy = static_cast <double>(2 + 0.5L * zoom - row / step_y);
                 int i = 0;
                 bool out = false;
                 do {
-                    const auto x1 = static_cast <double>(static_cast <long double>(xo) * xo -
-                                                         static_cast <long double>(yo) * yo + cx);
-                    const auto y1 = static_cast <double>(2 * static_cast <long double>(xo) * yo + cy);
-                    xo = x1;
-                    yo = y1;
+                    const auto next_x = static_cast <double>(static_cast <long double>(zx) * zx -
+                                                             static_cast <long double>(zy) * zy + cx);
+                    const auto next_y = static_cast <double>(2 * static_cast <long double>(zx) * zy + cy);
+                    zx = next_x;
+                    zy = next_y;
                     ++i;
-                    out = static_cast <long double>(x1) * x1 + static_cast <long double>(y1) * y1 > 4 ||
-                          std::abs(x1) > 2 || std::abs(y1) > 2;
+                    out = static_cast <long double>(next_x) * next_x +
+                          static_cast <long double>(next_y) * next_y > 4 ||
+                          std::abs(next_x) > 2 || std::abs(next_y) > 2;
                 } while (i != 64 && !out);
-                const int orb = i != 64 ? i : 0;
-                pixels[static_cast <std::size_t>(b * screen_width + a)] = static_cast <std::uint8_t>(orb);
+                const int color = i != 64 ? i : 0;
+                pixels[static_cast <std::size_t>(row * screen_width + column)] = static_cast <std::uint8_t>(color);
             }
-            co_await vretrace();
+            co_await wait_retrace();
         }
-        virscr[static_cast <std::size_t>(n)].assign(pixels.begin(), pixels.end());
+        frames[static_cast <std::size_t>(n)].assign(pixels.begin(), pixels.end());
     }
     // play ping pong
     int n = 0;
     int dir = 1;
     do {
-        co_await vretrace();
-        std::ranges::copy(virscr[static_cast <std::size_t>(n)], pixels.begin());
+        co_await wait_retrace();
+        std::ranges::copy(frames[static_cast <std::size_t>(n)], pixels.begin());
         n += dir;
         if (n == pictures - 1 || n == 0) {
             dir = -dir;
         }
-    } while (!keypressed());
+    } while (!key_pressed());
 }
 
 } // namespace

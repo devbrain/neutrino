@@ -38,29 +38,29 @@ private:
 };
 
 retrace_task checker_plasma::run() {
-    setvideo();
+    set_mode_13h();
     set_mirrored_ramps(screen(), [](int x) { return dac_color(x / 4, x / 2, x / 2); },
                        [](int x) { return dac_color(x, x / 4, x / 2); });
-    std::array <std::uint8_t, 256> stab{};
-    for (std::size_t x = 0; x < stab.size(); ++x) {
+    std::array <std::uint8_t, 256> sine{};
+    for (std::size_t x = 0; x < sine.size(); ++x) {
         // Pascal's Round, its 256 wrapping to 0 in the byte
         const double angle = 2 * std::numbers::pi * static_cast <double>(x) / 255;
-        stab[x] = static_cast <std::uint8_t>(std::lround(std::sin(angle) * 128) + 128);
+        sine[x] = static_cast <std::uint8_t>(std::lround(std::sin(angle) * 128) + 128);
     }
     std::uint8_t i1 = 50;
     std::uint8_t j1 = 90;
     const std::span <std::uint8_t> pixels = screen().pixels();
     do {
-        co_await vretrace();
+        co_await wait_retrace();
         ++i1;
         ++j1;
         std::size_t di = 5 * 64 + 5 * 64 * 16 + 20;
         for (int si = 5; si < 85; ++si) {
-            const std::uint8_t dl = stab[static_cast <std::uint8_t>(i1 + si)];
-            const std::uint8_t dh = stab[j1];
+            const std::uint8_t dl = sine[static_cast <std::uint8_t>(i1 + si)];
+            const std::uint8_t dh = sine[j1];
             for (int cx = 10; cx < 80; ++cx) {
-                const auto c = static_cast <std::uint8_t>(stab[static_cast <std::uint8_t>(dl + cx)] +
-                                                          stab[static_cast <std::uint8_t>(dh + si)]);
+                const auto c = static_cast <std::uint8_t>(sine[static_cast <std::uint8_t>(dl + cx)] +
+                                                          sine[static_cast <std::uint8_t>(dh + si)]);
                 // ax = c:c, and ax + 0x1010 for the other shade, its carry into the high byte
                 const auto ax = static_cast <std::uint16_t>(c << 8 | c);
                 const auto bx = static_cast <std::uint16_t>(ax + 0x1010);
@@ -76,7 +76,7 @@ retrace_task checker_plasma::run() {
             }
             di += 360;
         }
-    } while (!keypressed());
+    } while (!key_pressed());
 }
 
 } // namespace

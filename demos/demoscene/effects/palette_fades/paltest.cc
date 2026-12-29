@@ -31,32 +31,32 @@ public:
 private:
     retrace_task run() override;
 
-    pal_type m_picture = dac_palette(bots_picture().palette);
+    palette m_picture = dac_palette(bots_picture().palette);
 };
 
 retrace_task paltest::run() {
-    pal_type pal = m_picture;
-    const pal_type pal2 = pal;                          // the original palette
-    setvideo();
-    clearpal();
-    displaypic(0, 0, bots_picture().pixels, 320, 200);  // in black
-    co_await fadeup(pal);
-    co_await waitkey(1);
+    palette pal = m_picture;
+    const palette original = pal;
+    set_mode_13h();
+    clear_palette();
+    draw_image(0, 0, bots_picture().pixels, 320, 200);  // in black
+    co_await fade_in(pal);
+    co_await wait_key(1);
     for (std::size_t i = 0; i < pal.size(); ++i) {      // a blue scale
         const auto v = static_cast <int>(i);
         pal[i] = dac_color(v >> 4, v >> 3, v >> 2);
     }
-    co_await fadepal(pal);
-    co_await waitkey(1);
+    co_await fade_to(pal);
+    co_await wait_key(1);
     do {
-        co_await vretrace();
-        cyclepal(0, 255, -1);
-    } while (!keypressed());
-    clearkeybuf();
-    co_await fademax();
-    co_await waitkey(1);
-    co_await fadepal(pal2);
-    co_await fadedown();
+        co_await wait_retrace();
+        cycle_palette(0, 255, -1);
+    } while (!key_pressed());
+    clear_keys();
+    co_await fade_to_white();
+    co_await wait_key(1);
+    co_await fade_to(original);
+    co_await fade_out();
 }
 
 } // namespace

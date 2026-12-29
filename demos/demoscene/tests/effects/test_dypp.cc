@@ -30,7 +30,9 @@ TEST_SUITE("demoscene::effects::dypp") {
         }
         {
             const std::unique_ptr <demoscene::effect_base> effect = make_variant(10, 3);  // GRAPHSCR
-            check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0x01ea0a5d}, {300, 0x341649c5}, {592, 0x2cd8951b}});
+            // frame 1000 is past the text's end, where the scroll starts it again
+            check_frames(run, *effect, 70, {320, 200}, {},
+                         {{1, 0x01ea0a5d}, {300, 0x341649c5}, {592, 0x2cd8951b}, {1000, 0x048b2bd7}});
         }
         {
             const std::unique_ptr <demoscene::effect_base> effect = make_variant(10, 4);  // VGASCROL

@@ -51,7 +51,7 @@ private:
 constexpr std::array <std::uint8_t, 16> colors{1, 9, 1, 9, 9, 3, 9, 3, 3, 9, 3, 9, 9, 1, 9, 1};
 
 retrace_task word_scroll::run() {
-    setvideo();
+    set_mode_13h();
     const std::span <std::uint8_t> pixels = screen().pixels();
     const auto put_word = [&](int line, std::uint8_t c) {
         if (line < screen_height) {
@@ -60,24 +60,24 @@ retrace_task word_scroll::run() {
             pixels[at + 1] = c;
         }
     };
-    std::size_t pos = 1;
+    std::size_t pos = 0;
     do {
-        const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(text[pos - 1])) * 8;
-        for (int column = 0; column <= 7; ++column) {
+        const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(text[pos])) * 8;
+        for (int column = 0; column < 8; ++column) {
             for (int i = 15; i >= 0; --i) {
                 const bool on = ((m_font[glyph + static_cast <std::size_t>(i / 2)] << column) & 128) != 0;
                 const std::uint8_t c = on ? colors[static_cast <std::size_t>(i)] : std::uint8_t{0};
                 put_word(top + i, c);
                 put_word(top + 1 + i, c);
             }
-            co_await vretrace();
+            co_await wait_retrace();
             const auto begin = pixels.begin() + top * screen_width;
             std::copy(begin + 2, pixels.end(), begin);
         }
-        if (++pos == text.size()) {
-            pos = 1;
+        if (++pos == text.size() - 1) {     // the text's last character never shows
+            pos = 0;
         }
-    } while (!keypressed());
+    } while (!key_pressed());
 }
 
 } // namespace
