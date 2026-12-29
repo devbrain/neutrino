@@ -430,7 +430,9 @@ gallery's own.
   names and `dda.hh`'s example calls, is declared but defined nowhere. So the clipped
   `line_iterator` constructor fails to link (`undefined reference`). `line_iterator<int>` has no
   clipped constructor, so the generic template's integer branch is never reached. Fixed in euler
-  as documented, with tests, under the standing permission for dependency fixes.
+  06464bc (pushed): `clip_line` is defined (Liang–Barsky, edges included, ends kept inside),
+  `line_iterator<int>` takes a clip rectangle, and the module's doc names what exists. It is
+  tested, with mutations, in GCC Debug and clang-18 Release.
 - **Simulation in `render()`:**
   - `water_effect`'s wave step and the decay passes of `attractors`, `dotmorph`, `linedance`,
     `wavy_ribbon`, `dots_wave`, `phosphor_lissajous` and `radar_sweep` run once per displayed
