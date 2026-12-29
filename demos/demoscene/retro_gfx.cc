@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 namespace demoscene::retro_gfx {
@@ -65,6 +66,15 @@ void walk_line(int x1, int y1, int x2, int y2, int columns, int rows, Plot plot)
     }
 }
 
+/// @throws std::invalid_argument, naming @p what, when @p buffer holds fewer than
+/// @p buffer_height rows of @p buffer_width pixels
+void check_buffer(std::span <const std::uint8_t> buffer, int buffer_width, int buffer_height, const char* what) {
+    const auto columns = static_cast <std::size_t>(std::max(buffer_width, 1));
+    if (buffer_width < 0 || buffer_height < 0 || buffer.size() / columns < static_cast <std::size_t>(buffer_height)) {
+        throw std::invalid_argument(std::string(what) + ": a buffer shorter than its screen");
+    }
+}
+
 [[nodiscard]] bool on_screen(int x, int y) {
     return x >= 0 && x < width && y >= 0 && y < height;
 }
@@ -73,7 +83,8 @@ void walk_line(int x1, int y1, int x2, int y2, int columns, int rows, Plot plot)
 // offsets from it, read off the screen as edges says, less decay where the mean is above it
 template <std::size_t N>
 void blur(std::span <std::uint8_t> buffer, const std::array <std::array <int, 2>, N>& pattern, int decay,
-          blur_edges edges) {
+          blur_edges edges, const char* what) {
+    check_buffer(buffer, width, height, what);
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
             int color = 0;
@@ -109,10 +120,7 @@ void put_pixel(std::span <std::uint8_t> buffer, int x, int y, std::uint8_t color
 
 void draw_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int y2, std::uint8_t color,
                int buffer_width, int buffer_height) {
-    const auto columns = static_cast <std::size_t>(std::max(buffer_width, 1));
-    if (buffer_width < 0 || buffer_height < 0 || buffer.size() / columns < static_cast <std::size_t>(buffer_height)) {
-        throw std::invalid_argument("draw_line: a buffer shorter than its screen");
-    }
+    check_buffer(buffer, buffer_width, buffer_height, "draw_line");
     walk_line(x1, y1, x2, y2, buffer_width, buffer_height, [buffer, color, buffer_width, buffer_height](int x, int y) {
         if (x >= 0 && x < buffer_width && y >= 0 && y < buffer_height) {
             buffer[static_cast <std::size_t>(y * buffer_width + x)] = color;
@@ -122,6 +130,7 @@ void draw_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int y2, 
 
 void draw_fire_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int y2, std::uint8_t color,
                     std::uint8_t intensity, retro_random& random) {
+    check_buffer(buffer, width, height, "draw_fire_line");
     walk_line(x1, y1, x2, y2, width, height, [buffer, color, intensity, &random](int x, int y) {
         if (on_screen(x, y)) {
             const int pixel = color + random.below(intensity);
@@ -132,13 +141,13 @@ void draw_fire_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int
 
 void blur_4(std::span <std::uint8_t> buffer, int decay) {
     static constexpr std::array <std::array <int, 2>, 4> pattern{{{0, -1}, {-1, 0}, {1, 0}, {0, 1}}};
-    blur(buffer, pattern, decay, blur_edges::clamp);
+    blur(buffer, pattern, decay, blur_edges::clamp, "blur_4");
 }
 
 void blur_8(std::span <std::uint8_t> buffer, int decay, blur_edges edges) {
     static constexpr std::array <std::array <int, 2>, 8> pattern{{
         {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}, {-1, 2}, {0, 2}, {1, 2}}};
-    blur(buffer, pattern, decay, edges);
+    blur(buffer, pattern, decay, edges, "blur_8");
 }
 
 } // namespace demoscene::retro_gfx

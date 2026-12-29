@@ -1,6 +1,7 @@
 #include "plasmas.hh"
 #include "../../oldskewlish_gfx.hh"
 #include "../../oldskewlish_program.hh"
+#include "../../x86_conversion.hh"
 
 #include <array>
 #include <cmath>
@@ -56,9 +57,9 @@ private:
     }
     // IntLUTFixedPointLerp on the sine table, for an angle with 16 bits of fraction
     [[nodiscard]] int lerp_sine(std::uint32_t angle) const noexcept;
-    // FloatToFP16 of the time over 100
+    // FloatToFP16 of the time over 100, past an int's range after 55 minutes as x86 converts it
     [[nodiscard]] std::uint32_t fixed_point_time() const noexcept {
-        return static_cast <std::uint32_t>(static_cast <std::int32_t>(m_elapsed_time / 100 * 65536));
+        return static_cast <std::uint32_t>(x86_int(m_elapsed_time / 100 * 65536));
     }
     void draw_fixed_point_lerp_plasma();
     void draw_fixed_point_plasma();

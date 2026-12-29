@@ -36,8 +36,17 @@ void retro_program::render(const neutrino::rect& viewport) {
                         static_cast <std::size_t>(width));
         }
     }
-    const int w = viewport.h * width / height;
-    m_screen.present(neutrino::rect{viewport.x + (viewport.w - w) / 2, viewport.y, w, viewport.h});
+    // 4:3 in the middle, as large as the viewport holds: bars at the sides of a wider viewport,
+    // above and below a narrower one
+    neutrino::rect at = viewport;
+    if (viewport.w * height >= viewport.h * width) {
+        at.w = viewport.h * width / height;
+        at.x += (viewport.w - at.w) / 2;
+    } else {
+        at.h = viewport.w * height / width;
+        at.y += (viewport.h - at.h) / 2;
+    }
+    m_screen.present(at);
 }
 
 } // namespace demoscene

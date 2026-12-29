@@ -21,8 +21,8 @@ namespace demoscene {
  * A program with a DEMO_Render gets the framebuffer cleared before each frame, one with a
  * DEMO_Render2 gets it as its last frame left it. Each frame is told the time since the one
  * before, 1/60 s; the first is told 0 s, as the library's clock starts at its first reading. The
- * framebuffer shows at 4:3 in the middle of the viewport, as the library's logical size keeps
- * it, copied to the screen as RETRO_Flip copies it.
+ * framebuffer shows at 4:3 in the middle of the viewport, as large as the viewport holds, as the
+ * library's logical size keeps it, copied to the screen as RETRO_Flip copies it.
  */
 class retro_program : public effect_base {
 public:

@@ -40,7 +40,8 @@ protected:
 
     /// The cell at column @p x of row @p y.
     [[nodiscard]] std::uint8_t& memory(int x, int y);
-    /// DAC entry @p index set from the 6-bit components the program gives the DAC.
+    /// DAC entry @p index set from the components the program gives the DAC, of which the DAC
+    /// keeps the low 6 bits.
     void set_dac(int index, int r, int g, int b);
 
 private:

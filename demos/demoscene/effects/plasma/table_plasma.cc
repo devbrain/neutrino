@@ -60,9 +60,8 @@ std::uint8_t& table_plasma::memory(int x, int y) {
 }
 
 void table_plasma::set_dac(int index, int r, int g, int b) {
-    m_canvas.set_palette_color(index, neutrino::from_vga6(static_cast <std::uint8_t>(r),
-                                                          static_cast <std::uint8_t>(g),
-                                                          static_cast <std::uint8_t>(b)));
+    const auto port = [](int byte) { return static_cast <std::uint8_t>(byte & 0x3f); };
+    m_canvas.set_palette_color(index, neutrino::from_vga6(port(r), port(g), port(b)));
 }
 
 } // namespace demoscene

@@ -545,9 +545,7 @@ void retro_model::render_glenz_shaded(std::span <std::uint8_t> buffer) {
 }
 
 void retro_model::render_texture(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> texmap) {
-    if (texmap.size() != 256u * 256u) {
-        throw std::invalid_argument("retro_model::render_texture: a texture of other than 256x256 pixels");
-    }
+    check_map(texmap, "render_texture");
     sort_faces(false);
     for (const int index : m_visible) {
         const face& f = m_faces[static_cast <std::size_t>(index)];

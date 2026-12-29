@@ -1266,6 +1266,7 @@ public:
     explicit probe_plasma(int row_scanlines) : table_plasma(row_scanlines) {}
 
     using table_plasma::memory;
+    using table_plasma::set_dac;
     using table_plasma::stab1;
     using table_plasma::stab2;
     int retraces = 0;
@@ -1820,6 +1821,16 @@ private:
     }
 };
 
+/// A RETRO program that lights its framebuffer's first and last pixels white.
+class corners_retro final : public demoscene::retro_program {
+private:
+    void frame(double) override {
+        set_color(1, 255, 255, 255);
+        framebuffer().front() = 1;
+        framebuffer().back() = 1;
+    }
+};
+
 /// The RETRO screen's 320x240 pixels as the window shows them, at 4:3 in its middle.
 std::vector <neutrino::color> retro_shot() {
     const neutrino::image shot = neutrino::screenshot();
@@ -2151,6 +2162,20 @@ std::vector <neutrino::color> drawn(launcher_run& run, demoscene::effect_base& e
 
 } // namespace
 
+TEST_SUITE("demoscene::plasmas") {
+    TEST_CASE("a table plasma's DAC keeps the low 6 bits of the components the program gives it") {
+        launcher_run run({});                   // the canvas needs the application
+        probe_plasma plasma(7);
+        plasma.memory(0, 0) = 5;
+        plasma.set_dac(5, 64 + 10, 128 + 20, 255);
+        const std::vector <neutrino::color> shot = drawn(run, plasma, {320, 400});
+        const neutrino::color dac = neutrino::from_vga6(10, 20, 63);
+        CHECK(shot[0].r == dac.r);
+        CHECK(shot[0].g == dac.g);
+        CHECK(shot[0].b == dac.b);
+    }
+}
+
 namespace fire_card {
 
 /// What 3D_FCUBE showed after each of its first 300 frames, its program built with Bas's units and
@@ -2475,6 +2500,36 @@ TEST_SUITE("demoscene::fires") {
         }
     }
 
+    TEST_CASE("a RETRO screen shows at 4:3, as large as the viewport holds, with bars at its sides or ends") {
+        launcher_run run({});                   // the renderer needs the application
+        corners_retro program;
+        step(program, 0.1f);
+        const auto lit = [](const std::vector <neutrino::color>& shot, int width, int x, int y) {
+            const neutrino::color& c = shot[static_cast <std::size_t>(y * width + x)];
+            return c.r != 0 || c.g != 0 || c.b != 0;
+        };
+        const auto row_black = [&lit](const std::vector <neutrino::color>& shot, int width, int y) {
+            for (int x = 0; x < width; ++x) {
+                if (lit(shot, width, x, y)) {
+                    return false;
+                }
+            }
+            return true;
+        };
+        // Narrower than 4:3: 240x180 in the middle, bars above and below
+        const std::vector <neutrino::color> narrow = drawn(run, program, {240, 240});
+        CHECK(lit(narrow, 240, 0, 30));
+        CHECK(lit(narrow, 240, 239, 209));
+        CHECK(row_black(narrow, 240, 29));
+        CHECK(row_black(narrow, 240, 210));
+        // Wider: 320x240 in the middle, bars at the sides
+        const std::vector <neutrino::color> wide = drawn(run, program, {400, 240});
+        CHECK(lit(wide, 400, 40, 0));
+        CHECK(lit(wide, 400, 359, 239));
+        CHECK_FALSE(lit(wide, 400, 39, 0));
+        CHECK_FALSE(lit(wide, 400, 360, 239));
+    }
+
     TEST_CASE("RETRO's OBJ loader reads vertices and faces of v/vt/vn corners, and skips the rest") {
         const demoscene::retro_model model = demoscene::retro_model::load(
             "o a cube\n# a comment, and a line the loader does not read\nvn 1 1 1\n"
@@ -2584,6 +2639,21 @@ TEST_SUITE("demoscene::fires") {
             {5, 10, 19}, {316, 236, 106}, {317, 237, 115}, {318, 238, 105}, {319, 239, 111}};
         CHECK(lit() == lines);
         CHECK(random.below(1000) == 513);       // the library's next random number: none drawn off the screen
+    }
+
+    TEST_CASE("RETRO's lines and blurs throw for a buffer shorter than the library's screen") {
+        std::vector <std::uint8_t> screen(320 * 239, 0);
+        demoscene::retro_random random;
+        CHECK_THROWS_AS(demoscene::retro_gfx::draw_line(screen, 0, 0, 10, 10, 1), std::invalid_argument);
+        CHECK_THROWS_AS(demoscene::retro_gfx::draw_fire_line(screen, 0, 0, 10, 10, 1, 2, random),
+                        std::invalid_argument);
+        CHECK_THROWS_AS(demoscene::retro_gfx::blur_4(screen, 3), std::invalid_argument);
+        CHECK_THROWS_AS(demoscene::retro_gfx::blur_8(screen, 3), std::invalid_argument);
+        CHECK_THROWS_AS(demoscene::retro_gfx::blur_8(screen, 3, demoscene::retro_gfx::blur_edges::wrap),
+                        std::invalid_argument);
+        CHECK(std::all_of(screen.begin(), screen.end(), [](std::uint8_t v) { return v == 0; }));
+        CHECK(random.below(1000) == demoscene::retro_random{}.below(1000));   // none drawn
+        CHECK_NOTHROW(demoscene::retro_gfx::draw_line(screen, 0, 0, 10, 10, 1, 320, 239));
     }
 
     TEST_CASE("B, not Space, bursts the gallery's own fire: Space is the card's") {

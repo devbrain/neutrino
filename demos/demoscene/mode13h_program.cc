@@ -10,10 +10,8 @@
 namespace demoscene {
 
 mode13h_program::mode13h_program(before_frame before)
-    : m_canvas(neutrino::indexed_canvas::create(screen_size)),
-      m_before(before) {
-    m_canvas.set_palette(neutrino::vga_palette());
-}
+    : m_canvas(neutrino::indexed_canvas::create(screen_size)),   // the BIOS's palette for the mode
+      m_before(before) {}
 
 void mode13h_program::set_dac(int index, int r, int g, int b) {
     const auto port = [](int byte) { return static_cast <std::uint8_t>(byte & 0x3f); };

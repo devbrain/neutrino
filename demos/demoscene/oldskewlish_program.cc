@@ -9,8 +9,8 @@ namespace demoscene {
 
 namespace {
 
-// The palette the framework's SetVGAMode sets
-constexpr std::array <std::uint32_t, 256> vga_palette{
+// The palette the framework's SetVGAMode sets: its own, not the BIOS's (vga_palette())
+constexpr std::array <std::uint32_t, 256> set_vga_mode_palette{
     0x000000, 0x0002aa, 0x14aa00, 0x00aaaa, 0xaa0003, 0xaa00aa, 0xaa5500, 0xaaaaaa,
     0x555555, 0x5555ff, 0x55ff55, 0x55ffff, 0xff5555, 0xfd55ff, 0xffff55, 0xffffff,
     0x000000, 0x101010, 0x202020, 0x353535, 0x454545, 0x555555, 0x656565, 0x757575,
@@ -52,7 +52,7 @@ oldskewlish_program::oldskewlish_program(int per_second)
       m_per_second(per_second),
       m_clock(per_second) {
     for (int i = 0; i < 256; ++i) {
-        set_color(i, vga_palette[static_cast <std::size_t>(i)]);
+        set_color(i, set_vga_mode_palette[static_cast <std::size_t>(i)]);
     }
 }
 

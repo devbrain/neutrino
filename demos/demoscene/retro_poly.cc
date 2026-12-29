@@ -214,7 +214,7 @@ void draw_flat_polygon(std::span <std::uint8_t> buffer, std::span <const polygon
     for (std::size_t y = 0; y < span.size(); ++y) {
         walk(span[y].p1.x, span[y].p2.x, width,
              [&](int x) {
-                 buffer[y * static_cast <std::size_t>(width) + static_cast <std::size_t>(x)] = color;
+                 pixel(buffer, y, x) = color;
              },
              [](float) {});
     }
@@ -231,8 +231,7 @@ void draw_texmap_polygon(std::span <std::uint8_t> buffer, std::span <const polyg
             const float dv = row_step(row, row.p1.v, row.p2.v);
             walk(row.p1.x, row.p2.x, width,
                  [&](int x) {
-                     buffer[y * static_cast <std::size_t>(width) + static_cast <std::size_t>(x)] =
-                         texel(texmap, row.p1.u, row.p1.v);
+                     pixel(buffer, y, x) = texel(texmap, row.p1.u, row.p1.v);
                  },
                  [&](float times) {
                      row.p1.u += du * times;
@@ -265,8 +264,7 @@ void draw_gouraud_texture_polygon(std::span <std::uint8_t> buffer, std::span <co
             walk(row.p1.x, row.p2.x, width,
                  [&](int x) {
                      const std::uint8_t texel = texture[held(row.p1.v, rows) * columns + held(row.p1.u, columns)];
-                     buffer[y * static_cast <std::size_t>(width) + static_cast <std::size_t>(x)] =
-                         static_cast <std::uint8_t>(texel + x86_int(row.p1.c));
+                     pixel(buffer, y, x) = static_cast <std::uint8_t>(texel + x86_int(row.p1.c));
                  },
                  [&](float times) {
                      row.p1.u += du * times;
@@ -283,8 +281,8 @@ void draw_glenz_polygon(std::span <std::uint8_t> buffer, std::span <const polygo
     for (std::size_t y = 0; y < span.size(); ++y) {
         walk(span[y].p1.x, span[y].p2.x, width,
              [&](int x) {
-                 std::uint8_t& pixel = buffer[y * static_cast <std::size_t>(width) + static_cast <std::size_t>(x)];
-                 pixel = static_cast <std::uint8_t>(pixel + color);
+                 std::uint8_t& at = pixel(buffer, y, x);
+                 at = static_cast <std::uint8_t>(at + color);
              },
              [](float) {});
     }
@@ -298,8 +296,7 @@ void draw_gouraud_polygon(std::span <std::uint8_t> buffer, std::span <const poly
             const float dc = row_step(row, row.p1.c, row.p2.c);
             walk(row.p1.x, row.p2.x, width,
                  [&](int x) {
-                     buffer[y * static_cast <std::size_t>(width) + static_cast <std::size_t>(x)] =
-                         static_cast <std::uint8_t>(x86_int(row.p1.c));
+                     pixel(buffer, y, x) = static_cast <std::uint8_t>(x86_int(row.p1.c));
                  },
                  [&](float times) {
                      row.p1.c += dc * times;
@@ -327,8 +324,7 @@ void draw_phong_polygon(std::span <std::uint8_t> buffer, std::span <const polygo
                      const int color = x86_int(static_cast <float>(light.c) +
                                                static_cast <float>(light.cintensity) * angle);
                      const int held = color < cmin ? cmin : (color > cmax - 1 ? cmax - 1 : color);
-                     buffer[y * static_cast <std::size_t>(width) + static_cast <std::size_t>(x)] =
-                         static_cast <std::uint8_t>(held);
+                     pixel(buffer, y, x) = static_cast <std::uint8_t>(held);
                  },
                  [&](float times) {
                      n.nx += dnx * times;
