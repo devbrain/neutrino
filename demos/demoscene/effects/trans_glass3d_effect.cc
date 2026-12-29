@@ -24,7 +24,7 @@ namespace {
  * Demonstrates:
  * - Additive translucent polygon rasterization (mem[es:di] += color) simulating tinted glass.
  * - Multi-axis quaternion orientation tracking via euler::quaternion<float>.
- * - Depth sorting (Painter's Algorithm) and face normal calculation via euler::cross().
+ * - Faces in any order, since a saturating add does not depend on it; normals via euler::cross().
  * - Specular edge highlights and glowing internal refraction layers.
  */
 class trans_glass3d_effect final : public effect_base {
@@ -39,7 +39,6 @@ private:
 
     struct glass_face {
         size_t v0, v1, v2;
-        float depth = 0.0f;
     };
 
     void init_palette();
@@ -91,7 +90,7 @@ void trans_glass3d_effect::build_shape(int shape_idx) {
             {4, 5, 1}, {4, 1, 0}  // Bottom
         }};
         for (const auto& t : tris) {
-            m_faces.push_back({t[0], t[1], t[2], 0.0f});
+            m_faces.push_back({t[0], t[1], t[2]});
         }
         break;
     }
@@ -108,7 +107,7 @@ void trans_glass3d_effect::build_shape(int shape_idx) {
             {5, 2, 1}, {5, 3, 2}, {5, 4, 3}, {5, 1, 4}
         }};
         for (const auto& t : tris) {
-            m_faces.push_back({t[0], t[1], t[2], 0.0f});
+            m_faces.push_back({t[0], t[1], t[2]});
         }
         break;
     }
@@ -127,7 +126,7 @@ void trans_glass3d_effect::build_shape(int shape_idx) {
             {0, 1, 2}, {2, 3, 4}, {6, 7, 8}, {8, 9, 10}
         }};
         for (const auto& t : tris) {
-            m_faces.push_back({t[0], t[1], t[2], 0.0f});
+            m_faces.push_back({t[0], t[1], t[2]});
         }
         break;
     }
@@ -329,24 +328,9 @@ void trans_glass3d_effect::render(const neutrino::rect& viewport) {
         screen_y[i] = 100 + static_cast<int>(rot.y() * inv_z);
     }
 
-    // 2. Compute face depth for Painter's Algorithm sorting
-    for (auto& face : m_faces) {
-        face.depth = (rotated_v[face.v0].z() + rotated_v[face.v1].z() + rotated_v[face.v2].z()) / 3.0f;
-    }
-
-    // Sort back to front (largest depth first)
-    std::vector<size_t> sorted_indices(m_faces.size());
-    for (size_t i = 0; i < sorted_indices.size(); ++i) sorted_indices[i] = i;
-
-    std::sort(sorted_indices.begin(), sorted_indices.end(), [&](size_t a, size_t b) {
-        return m_faces[a].depth > m_faces[b].depth;
-    });
-
-    // 3. Rasterize translucent faces with additive glass blending
+    // 2. Rasterize translucent faces with additive glass blending: a saturating add, so no order
     WITH_PIXELS(m_canvas, px) {
-        for (size_t face_idx : sorted_indices) {
-            const auto& face = m_faces[face_idx];
-
+        for (const auto& face : m_faces) {
             const auto& p0 = rotated_v[face.v0];
             const auto& p1 = rotated_v[face.v1];
             const auto& p2 = rotated_v[face.v2];
@@ -386,8 +370,7 @@ const registration card{{
     .original_file = "3D_TRANS.PAS & 3D_HOLE.PAS (1994)",
     .author = "Bas van Gaalen",
     .math_formula = "I(x, y) = min(255, I + I_poly); v' = q · v · q⁻¹",
-    .description = "Additive translucent glass polyhedra with depth sorting, glowing edge highlights, and specular "
-                   "shine.",
+    .description = "Additive translucent glass polyhedra with glowing edge highlights and specular shine.",
     .controls_hint = "Arrows: Rotate | W/S: Zoom | Space: Shape (Cube, Octahedron, Torus) | C: Tint | R: Reset",
     .make_effect = []() -> std::unique_ptr<effect_base> {
         return std::make_unique<trans_glass3d_effect>();

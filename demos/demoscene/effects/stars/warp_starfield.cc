@@ -41,12 +41,14 @@ private:
 
     struct star {
         euler::vec3<float> pos;
-        float prev_proj_x = 0.0f;
-        float prev_proj_y = 0.0f;
         float speed_scale = 1.0f;
     };
 
     void respawn_star(star& s, bool random_z = false);
+    [[nodiscard]] float effective_speed() const noexcept { return m_warp_speed * (m_hyperdrive ? 3.5f : 1.0f); }
+
+    // A streak covers the way a star goes in a 60th of a second
+    static constexpr float streak_seconds = 1.0f / 60.0f;
 
     static constexpr size_t star_count = 250;
     std::vector<star> m_stars;
@@ -70,10 +72,6 @@ void warp_starfield::respawn_star(star& s, bool random_z) {
 
     s.pos = euler::vec3<float>{rx, ry, rz};
     s.speed_scale = 0.8f + static_cast<float>(m_rng.between(0, 39)) * 0.01f;
-
-    constexpr float focal_length = 250.0f;
-    s.prev_proj_x = 320.0f + (rx * focal_length) / rz;
-    s.prev_proj_y = 200.0f + (ry * focal_length) / rz;
 }
 
 void warp_starfield::reset() {
@@ -96,11 +94,10 @@ void warp_starfield::update(neutrino::sim_duration dt, const neutrino::input_sna
         reset();
     }
 
-    const float effective_speed = m_warp_speed * (m_hyperdrive ? 3.5f : 1.0f);
-
     // Advance stars toward camera (decreasing z)
+    const float speed = effective_speed();
     for (auto& s : m_stars) {
-        s.pos.z() -= effective_speed * s.speed_scale * dt_sec;
+        s.pos.z() -= speed * s.speed_scale * dt_sec;
 
         // If star passes behind the camera, respawn at far boundary
         if (s.pos.z() <= 10.0f) {
@@ -116,8 +113,9 @@ void warp_starfield::render(const neutrino::rect& viewport) {
     const float center_x = static_cast<float>(viewport.x) + static_cast<float>(viewport.w) * 0.5f;
     const float center_y = static_cast<float>(viewport.y) + static_cast<float>(viewport.h) * 0.5f;
     constexpr float focal_length = 260.0f;
+    const float speed = effective_speed();
 
-    for (auto& s : m_stars) {
+    for (const auto& s : m_stars) {
         if (s.pos.z() <= 10.0f) continue;
 
         // Perspective divide: screen = center + (world * focal) / z
@@ -134,8 +132,9 @@ void warp_starfield::render(const neutrino::rect& viewport) {
         if (curr_x >= viewport.x && curr_x < viewport.x + viewport.w &&
             curr_y >= viewport.y && curr_y < viewport.y + viewport.h) {
 
-            // Draw anti-aliased velocity streak from previous frame's projected point
-            const neutrino::render_pos p_prev{s.prev_proj_x, s.prev_proj_y};
+            // Draw anti-aliased velocity streak from where the star was a streak's time ago
+            const float tail_inv_z = focal_length / (s.pos.z() + speed * s.speed_scale * streak_seconds);
+            const neutrino::render_pos p_prev{center_x + s.pos.x() * tail_inv_z, center_y + s.pos.y() * tail_inv_z};
             const neutrino::render_pos p_curr{curr_x, curr_y};
 
             // Electric blue/white streak
@@ -151,9 +150,6 @@ void warp_starfield::render(const neutrino::rect& viewport) {
             const float dot_radius = (z_factor > 0.7f) ? 2.0f : 1.0f;
             neutrino::draw_circle_fill(p_curr, dot_radius, neutrino::color{255, 255, 255, alpha});
         }
-
-        s.prev_proj_x = curr_x;
-        s.prev_proj_y = curr_y;
     }
 }
 

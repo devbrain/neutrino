@@ -264,8 +264,11 @@ void waving_flag_effect::render(const neutrino::rect& viewport) {
                 const float crest_derivative = std::cos(u * 9.5f - m_time * m_wind_speed);
                 const int highlight = static_cast<int>(crest_derivative * 8.0f);
 
-                const uint8_t base_c = p.color[m_flag_theme];
-                const uint8_t final_c = static_cast<uint8_t>(std::clamp(static_cast<int>(base_c) + highlight, 1, 255));
+                // The highlight moves along the colour's own ramp: 32 entries below 192, the rainbow's 64 above
+                const int base_c = p.color[m_flag_theme];
+                const int first = base_c < 192 ? base_c & ~31 : 192;
+                const int last = base_c < 192 ? first + 31 : 255;
+                const auto final_c = static_cast<uint8_t>(std::clamp(base_c + highlight, std::max(first, 1), last));
 
                 const auto row = px.row(sy);
                 row[static_cast<size_t>(sx)] = final_c;

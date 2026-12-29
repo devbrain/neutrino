@@ -10,8 +10,8 @@
 #include <numbers>
 #include <memory>
 
-#if defined(__SSE2__)
-#include <immintrin.h>
+#if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
+#include <emmintrin.h>
 #endif
 
 namespace demoscene {
@@ -182,11 +182,17 @@ void field_lines_effect::trace_line(float start_x, float start_y, float sign) {
     float cur_x = start_x;
     float cur_y = start_y;
 
-    // Cache sink charges (negative charges) for rapid termination check
-    const auto& c1 = m_charges[1];
-    const auto& c3 = m_charges[3];
-    const float sink1_x = c1.pos.x(), sink1_y = c1.pos.y(), sink1_r2 = c1.radius * c1.radius;
-    const float sink3_x = c3.pos.x(), sink3_y = c3.pos.y(), sink3_r2 = c3.radius * c3.radius;
+    // A line ends inside a negative charge, a sink
+    const auto in_sink = [this](float x, float y) {
+        for (const auto& c : m_charges) {
+            const float dx = x - c.pos.x();
+            const float dy = y - c.pos.y();
+            if (c.q < 0.0f && dx * dx + dy * dy < c.radius * c.radius) {
+                return true;
+            }
+        }
+        return false;
+    };
 
     WITH_PIXELS(m_canvas, px) {
         for (int step = 0; step < max_steps; ++step) {
@@ -196,14 +202,7 @@ void field_lines_effect::trace_line(float start_x, float start_y, float sign) {
             if (static_cast<unsigned>(ix) >= screen_width ||
                 static_cast<unsigned>(iy) >= screen_height) break;
 
-            // Check if field line terminated inside negative sink charges
-            const float d1x = cur_x - sink1_x;
-            const float d1y = cur_y - sink1_y;
-            if (d1x * d1x + d1y * d1y < sink1_r2) break;
-
-            const float d3x = cur_x - sink3_x;
-            const float d3y = cur_y - sink3_y;
-            if (d3x * d3x + d3y * d3y < sink3_r2) break;
+            if (in_sink(cur_x, cur_y)) break;
 
             const uint8_t line_color = static_cast<uint8_t>(201 + (step * 39 / max_steps));
             px.row(iy)[static_cast<size_t>(ix)] = line_color;
@@ -230,7 +229,16 @@ void field_lines_effect::render_heatmap() {
     const float cx2 = m_charges[2].pos.x(), cy2 = m_charges[2].pos.y(), q2_scaled = m_charges[2].q * 120.0f;
     const float cx3 = m_charges[3].pos.x(), cy3 = m_charges[3].pos.y(), q3_scaled = m_charges[3].q * 120.0f;
 
-#if defined(__SSE2__)
+    // A potential's colour: banded by the sine table, 101.. for positive, 1.. for negative
+    const auto potential_color = [this, rad_to_lut](float potential) {
+        const int lut_idx = static_cast<int>(potential * (1.5f * rad_to_lut)) & 1023;
+        const float band = m_sin_lut[lut_idx];
+        const int base = potential > 0.0f ? 101 : 1;
+        const int level = static_cast<int>((std::abs(potential) * 3.0f) + band * 15.0f);
+        return static_cast<uint8_t>(base + std::clamp(level, 0, 98));
+    };
+
+#if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
     const __m128 v_cx0 = _mm_set1_ps(cx0), v_cy0 = _mm_set1_ps(cy0), v_q0 = _mm_set1_ps(q0_scaled);
     const __m128 v_cx1 = _mm_set1_ps(cx1), v_cy1 = _mm_set1_ps(cy1), v_q1 = _mm_set1_ps(q1_scaled);
     const __m128 v_cx2 = _mm_set1_ps(cx2), v_cy2 = _mm_set1_ps(cy2), v_q2 = _mm_set1_ps(q2_scaled);
@@ -267,11 +275,12 @@ void field_lines_effect::render_heatmap() {
             const __m128 r2_sq = _mm_add_ps(_mm_mul_ps(dx2, dx2), dy2_sq);
             const __m128 r3_sq = _mm_add_ps(_mm_mul_ps(dx3, dx3), dy3_sq);
 
-            // Single-cycle hardware reciprocal square root
-            const __m128 inv_r0 = _mm_rsqrt_ps(r0_sq);
-            const __m128 inv_r1 = _mm_rsqrt_ps(r1_sq);
-            const __m128 inv_r2 = _mm_rsqrt_ps(r2_sq);
-            const __m128 inv_r3 = _mm_rsqrt_ps(r3_sq);
+            // 1/√ correctly rounded, as the scalar path computes it, so the frames are the same
+            const __m128 one = _mm_set1_ps(1.0f);
+            const __m128 inv_r0 = _mm_div_ps(one, _mm_sqrt_ps(r0_sq));
+            const __m128 inv_r1 = _mm_div_ps(one, _mm_sqrt_ps(r1_sq));
+            const __m128 inv_r2 = _mm_div_ps(one, _mm_sqrt_ps(r2_sq));
+            const __m128 inv_r3 = _mm_div_ps(one, _mm_sqrt_ps(r3_sq));
 
             const __m128 pot = _mm_add_ps(
                 _mm_add_ps(_mm_mul_ps(v_q0, inv_r0), _mm_mul_ps(v_q1, inv_r1)),
@@ -282,17 +291,7 @@ void field_lines_effect::render_heatmap() {
             _mm_store_ps(p, pot);
 
             for (int k = 0; k < 4; ++k) {
-                const float potential = p[k];
-                const int lut_idx = static_cast<int>(potential * (1.5f * rad_to_lut)) & 1023;
-                const float band = m_sin_lut[lut_idx];
-
-                uint8_t col = 0;
-                if (potential > 0.0f) {
-                    col = static_cast<uint8_t>(101 + std::clamp(static_cast<int>((potential * 3.0f) + band * 15.0f), 0, 98));
-                } else {
-                    col = static_cast<uint8_t>(1 + std::clamp(static_cast<int>((-potential * 3.0f) + band * 15.0f), 0, 98));
-                }
-
+                const uint8_t col = potential_color(p[k]);
                 const int px = x + k * 2;
                 row0[px] = row0[px + 1] = col;
                 row1[px] = row1[px + 1] = col;
@@ -323,17 +322,10 @@ void field_lines_effect::render_heatmap() {
             const float inv_r2 = 1.0f / std::sqrt(dx2 * dx2 + dy2_sq);
             const float inv_r3 = 1.0f / std::sqrt(dx3 * dx3 + dy3_sq);
 
-            const float potential = q0_scaled * inv_r0 + q1_scaled * inv_r1 + q2_scaled * inv_r2 + q3_scaled * inv_r3;
-            const int lut_idx = static_cast<int>(potential * (1.5f * rad_to_lut)) & 1023;
-            const float band = m_sin_lut[lut_idx];
-
-            uint8_t col = 0;
-            if (potential > 0.0f) {
-                col = static_cast<uint8_t>(101 + std::clamp(static_cast<int>((potential * 3.0f) + band * 15.0f), 0, 98));
-            } else {
-                col = static_cast<uint8_t>(1 + std::clamp(static_cast<int>((-potential * 3.0f) + band * 15.0f), 0, 98));
-            }
-
+            // Summed in the SSE path's order
+            const float potential = (q0_scaled * inv_r0 + q1_scaled * inv_r1)
+                                    + (q2_scaled * inv_r2 + q3_scaled * inv_r3);
+            const uint8_t col = potential_color(potential);
             row0[x] = row0[x + 1] = col;
             row1[x] = row1[x + 1] = col;
         }

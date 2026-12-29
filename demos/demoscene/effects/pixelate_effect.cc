@@ -289,7 +289,10 @@ void pixelate_effect::render_scene(int scene_id, float time, uint8_t* dst) {
                 // Pseudorandom static hash
                 const uint32_t hash = (static_cast<uint32_t>(x) * 12345u) ^ (static_cast<uint32_t>(y) * 67891u);
                 if ((hash % 1000u) < 4u) {
-                    const float twinkle = 0.5f + 0.5f * std::sin(time * 6.0f + static_cast<float>(hash));
+                    // Each star's phase, a thousandth of a radian at most off its hash's, kept small
+                    // so that the time still moves it
+                    const float phase = static_cast<float>(hash % 6283u) * 0.001f;
+                    const float twinkle = 0.5f + 0.5f * std::sin(time * 6.0f + phase);
                     dst[y * w + x] = static_cast<uint8_t>(208 + static_cast<int>(twinkle * 45.0f));
                 } else {
                     dst[y * w + x] = 0; // Black

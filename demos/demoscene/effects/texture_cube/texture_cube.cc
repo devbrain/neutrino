@@ -302,10 +302,11 @@ void texture_cube_effect::draw_textured_triangle(
                 const int u = static_cast<int>(ua + (ub - ua) * t) & 63;
                 const int v = static_cast<int>(va + (vb - va) * t) & 63;
 
+                // Lit inside the texel's bank of 64, a darker shade of its own colour; 0 is the background
                 const uint8_t tex_col = tex[v * tex_size + u];
-                const int lit = static_cast<int>(static_cast<float>(tex_col) * light_mult);
-                const uint8_t shaded_col = static_cast<uint8_t>(std::clamp(lit, 1, 255));
-                row[static_cast<size_t>(x)] = shaded_col;
+                const int bank = tex_col & 0xc0;
+                const int level = static_cast<int>(static_cast<float>(tex_col & 0x3f) * light_mult);
+                row[static_cast<size_t>(x)] = static_cast<uint8_t>(std::max(bank + std::min(level, 63), 1));
             }
         }
     }

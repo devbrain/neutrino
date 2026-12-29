@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <functional>
 #include <numbers>
 #include <memory>
 
@@ -174,12 +175,18 @@ void dot_tunnel_effect::render(const neutrino::rect& viewport) {
         constexpr float tunnel_radius = 85.0f;
         constexpr float fov_scale = 165.0f;
 
-        // Render rings from back to front (Painter's algorithm)
-        for (int ring_idx = num_rings - 1; ring_idx >= 0; --ring_idx) {
+        // The rings' depths, which the flight wraps round the tunnel's length, the farthest first
+        std::array<float, num_rings> back_to_front{};
+        for (int ring_idx = 0; ring_idx < num_rings; ++ring_idx) {
             const float base_z = static_cast<float>(ring_idx) * ring_spacing;
             float z = std::fmod(base_z - m_flight_z, total_depth);
             if (z < 0.0f) z += total_depth;
+            back_to_front[static_cast<size_t>(ring_idx)] = z;
+        }
+        std::sort(back_to_front.begin(), back_to_front.end(), std::greater<>());
 
+        // Render rings from back to front (Painter's algorithm)
+        for (const float z : back_to_front) {
             if (z < 3.5f) continue; // Skip rings behind or clipping camera
 
             // Compound Lissajous camera sway along tunnel depth

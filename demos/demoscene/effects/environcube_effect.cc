@@ -21,10 +21,11 @@ namespace {
 /**
  * @brief Environment-Mapped 3D Chrome Polyhedra (Spherical Reflection Mapping).
  *
- * Origin: Classic 1990s demoscene effect (retro-demoeffects / environcube.cpp).
+ * Origin: the gallery's own, not a port, after Johan Gardhage's environcube.cpp (retro-demoeffects).
  *
  * Demonstrates:
- * - Spherical environment reflection mapping: R = 2(N·V)N - V; (u, v) = R_{x,y}/2 + 0.5.
+ * - Spherical environment reflection mapping at each vertex, from the mean normal of its faces:
+ *   R = 2(N·V)N - V; (u, v) = R_{x,y}/2 + 0.5, interpolated across each triangle.
  * - Multi-axis quaternion 3D rotation via euler::quaternion<float>.
  * - Affine texture-mapped triangle rasterization across 3D polyhedra.
  * - Procedural chrome studio environment maps (Liquid Chrome, Sunset Horizon, Cyber Neon).
@@ -53,15 +54,17 @@ private:
 
     neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
+    // Convex about the origin, each face wound so that its normal points out
     std::vector<euler::vec3<float>> m_vertices;
     std::vector<tri_face> m_faces;
+    std::vector<euler::vec3<float>> m_normals;  // each vertex's: the mean of its faces' unit normals
     std::vector<uint8_t> m_envmap;
 
     euler::quaternion<float> m_orientation;
     euler::vec3<float> m_angular_velocity{0.5f, 0.8f, 0.3f};
     float m_zoom = 240.0f;
 
-    int m_shape_idx = 0;   // 0 = Chrome Cube, 1 = Diamond Octahedron, 2 = Hex Torus
+    int m_shape_idx = 0;   // 0 = Chrome Cube, 1 = Diamond Octahedron, 2 = Hex Prism
     int m_theme_idx = 0;   // 0 = Studio Chrome, 1 = Sunset Horizon, 2 = Cyber Neon
 };
 
@@ -108,26 +111,27 @@ void environcube_effect::build_shape(int shape_idx) {
         };
 
         const std::array<std::array<size_t, 3>, 8> tris = {{
-            {0, 2, 1}, {0, 3, 2}, {0, 4, 3}, {0, 1, 4},
-            {5, 1, 2}, {5, 2, 3}, {5, 3, 4}, {5, 4, 1}
+            {0, 1, 2}, {0, 2, 3}, {0, 3, 4}, {0, 4, 1},
+            {5, 2, 1}, {5, 3, 2}, {5, 4, 3}, {5, 1, 4}
         }};
         for (const auto& t : tris) {
             m_faces.push_back({t[0], t[1], t[2], 0.0f});
         }
         break;
     }
-    case 2: { // Hexagonal Torus Ring
+    case 2: { // Hexagonal prism, its caps bent along the diagonals 2-5 and 8-11
         m_vertices = {
             {-25, -25,  35}, { 25, -25,  35}, { 50, -50,   0}, { 25, -25, -35},
             {-25, -25, -35}, {-50, -50,   0}, {-25,  25,  35}, { 25,  25,  35},
             { 50,  50,   0}, { 25,  25, -35}, {-25,  25, -35}, {-50,  50,   0}
         };
 
-        const std::array<std::array<size_t, 3>, 16> tris = {{
-            {0, 7, 1}, {0, 6, 7}, {1, 8, 2}, {1, 7, 8},
-            {2, 9, 3}, {2, 8, 9}, {3, 10, 4}, {3, 9, 10},
-            {4, 11, 5}, {4, 10, 11}, {5, 6, 0}, {5, 11, 6},
-            {0, 2, 1}, {2, 4, 3}, {6, 7, 8}, {8, 10, 9}
+        const std::array<std::array<size_t, 3>, 20> tris = {{
+            {0, 1, 7}, {0, 7, 6}, {1, 2, 8}, {1, 8, 7},
+            {2, 3, 9}, {2, 9, 8}, {3, 4, 10}, {3, 10, 9},
+            {4, 5, 11}, {4, 11, 10}, {5, 0, 6}, {5, 6, 11},
+            {0, 2, 1}, {2, 4, 3}, {0, 5, 2}, {2, 5, 4},     // the bottom cap
+            {6, 7, 8}, {8, 9, 10}, {6, 8, 11}, {8, 10, 11}  // the top cap
         }};
         for (const auto& t : tris) {
             m_faces.push_back({t[0], t[1], t[2], 0.0f});
@@ -136,6 +140,18 @@ void environcube_effect::build_shape(int shape_idx) {
     }
     default:
         break;
+    }
+
+    m_normals.assign(m_vertices.size(), euler::vec3<float>{0.0f, 0.0f, 0.0f});
+    for (const auto& f : m_faces) {
+        const euler::vec3<float> n =
+            euler::cross(m_vertices[f.v1] - m_vertices[f.v0], m_vertices[f.v2] - m_vertices[f.v0]).normalized();
+        m_normals[f.v0] = m_normals[f.v0] + n;
+        m_normals[f.v1] = m_normals[f.v1] + n;
+        m_normals[f.v2] = m_normals[f.v2] + n;
+    }
+    for (auto& n : m_normals) {
+        n = n.normalized();
     }
 }
 
@@ -368,6 +384,8 @@ void environcube_effect::render(const neutrino::rect& viewport) {
 
     std::vector<int> screen_x(m_vertices.size());
     std::vector<int> screen_y(m_vertices.size());
+    std::vector<float> env_u(m_vertices.size());
+    std::vector<float> env_v(m_vertices.size());
 
     for (size_t i = 0; i < m_vertices.size(); ++i) {
         const euler::vec3<float> rot = m_orientation.rotate(m_vertices[i]);
@@ -378,6 +396,12 @@ void environcube_effect::render(const neutrino::rect& viewport) {
 
         screen_x[i] = 160 + static_cast<int>(rot.x() * inv_z);
         screen_y[i] = 100 + static_cast<int>(rot.y() * inv_z);
+
+        // Spherical reflection at the vertex: R = 2(N·V)N - V where V = (0, 0, -1)
+        const euler::vec3<float> normal = m_orientation.rotate(m_normals[i]);
+        const float dot_nv = -normal.z();
+        env_u[i] = 2.0f * dot_nv * normal.x() * 115.0f + 128.0f;
+        env_v[i] = 2.0f * dot_nv * normal.y() * 115.0f + 128.0f;
     }
 
     // 2. Compute face depth for Painter's algorithm
@@ -412,19 +436,10 @@ void environcube_effect::render(const neutrino::rect& viewport) {
         // The camera sits at z = -camera_z and looks along +Z
         if (normal.z() >= 0.0f) continue;
 
-        // Spherical reflection vector: R = 2(N·V)N - V where V = (0, 0, -1)
-        const float dot_nv = -normal.z();
-        const float rx = 2.0f * dot_nv * normal.x();
-        const float ry = 2.0f * dot_nv * normal.y();
-
-        // Environment map UV coordinates
-        const float u = rx * 115.0f + 128.0f;
-        const float v = ry * 115.0f + 128.0f;
-
         rasterize_env_triangle(
-            screen_x[face.v0], screen_y[face.v0], u, v,
-            screen_x[face.v1], screen_y[face.v1], u, v,
-            screen_x[face.v2], screen_y[face.v2], u, v
+            screen_x[face.v0], screen_y[face.v0], env_u[face.v0], env_v[face.v0],
+            screen_x[face.v1], screen_y[face.v1], env_u[face.v1], env_v[face.v1],
+            screen_x[face.v2], screen_y[face.v2], env_u[face.v2], env_v[face.v2]
         );
     }
 
@@ -440,7 +455,7 @@ const registration card{{
     .math_formula = "R = 2(N·V)N - V; u = R_x/2 + ½, v = R_y/2 + ½",
     .description = "3D polyhedra rotating with quaternions, texture-mapped with real-time spherical chrome "
                    "environment reflections.",
-    .controls_hint = "Space: Shape (Cube, Octahedron, Torus) | C: EnvMap | Arrows: Rotate | W/S: Zoom | R: Reset",
+    .controls_hint = "Space: Shape (Cube, Octahedron, Hex Prism) | C: EnvMap | Arrows: Rotate | W/S: Zoom | R: Reset",
     .make_effect = []() -> std::unique_ptr<effect_base> {
         return std::make_unique<environcube_effect>();
     }}};

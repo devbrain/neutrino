@@ -279,10 +279,11 @@ void uv_deformations_effect::render(const neutrino::rect& viewport) {
                 const int iu = static_cast<int>(std::floor(u)) & 63;
                 const int iv = static_cast<int>(std::floor(v)) & 63;
 
+                // Fogged inside the texel's bank of 64, a darker shade of its own colour; no light is black
                 const uint8_t base_c = tex[iv * tex_size + iu];
-                const uint8_t final_c =
-                    static_cast<uint8_t>(std::clamp(static_cast<int>(static_cast<float>(base_c) * fog), 0, 255));
-                row[static_cast<size_t>(x)] = final_c;
+                const int level = static_cast<int>(static_cast<float>(base_c & 0x3f) * fog);
+                row[static_cast<size_t>(x)] =
+                    fog > 0.0f ? static_cast<uint8_t>((base_c & 0xc0) + std::clamp(level, 0, 63)) : std::uint8_t{0};
             }
         }
     }

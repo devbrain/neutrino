@@ -148,10 +148,11 @@ void julia_effect::update(neutrino::sim_duration dt, const neutrino::input_snaps
     }
 
     // Rotate palette in-place for fluid motion
+    // 50 steps a second, whatever the tick
     m_palette_timer += dt_sec;
-    if (m_palette_timer >= 0.02f) {
+    while (m_palette_timer >= 0.02f) {
         m_canvas.cycle_palette(1, 254, -1);
-        m_palette_timer = 0.0f;
+        m_palette_timer -= 0.02f;
     }
 }
 

@@ -5,7 +5,10 @@
 #include <array>
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <cstring>
+#include <limits>
 #include <memory>
 
 namespace demoscene {
@@ -44,6 +47,11 @@ private:
 
     std::array<uint8_t, map_size * map_size> m_heightmap{};
 
+    // The far terrain's fog: for each of fog_levels amounts, the palette entry nearest each
+    // entry's colour taken toward the horizon's haze
+    static constexpr int fog_levels = 32;
+    std::array<std::array<uint8_t, 256>, fog_levels> m_fog{};
+
     // Flight camera
     float m_cam_x = 0.0f;
     float m_cam_y = 0.0f;
@@ -77,13 +85,15 @@ float fractal_landscape_effect::rand_f() {
 }
 
 void fractal_landscape_effect::init_palette() {
+    std::array<neutrino::color, 256> colors{};
+
     // 0..31: Sky Horizon Gradient (Navy to pale atmospheric haze)
     for (int i = 0; i < 32; ++i) {
         const float t = static_cast<float>(i) / 31.0f;
         const uint8_t r = static_cast<uint8_t>(20.0f + t * 90.0f);
         const uint8_t g = static_cast<uint8_t>(35.0f + t * 110.0f);
         const uint8_t b = static_cast<uint8_t>(80.0f + t * 140.0f);
-        m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+        colors[static_cast<size_t>(i)] = neutrino::color(r, g, b);
     }
 
     // 32..63: Ocean / Water (Deep Azure to Turquoise)
@@ -92,7 +102,7 @@ void fractal_landscape_effect::init_palette() {
         const uint8_t r = static_cast<uint8_t>(t * 30.0f);
         const uint8_t g = static_cast<uint8_t>(40.0f + t * 120.0f);
         const uint8_t b = static_cast<uint8_t>(100.0f + t * 140.0f);
-        m_canvas.set_palette_color(static_cast<uint8_t>(32 + i), neutrino::color(r, g, b));
+        colors[static_cast<size_t>(32 + i)] = neutrino::color(r, g, b);
     }
 
     // 64..79: Sandy Shoreline Beach
@@ -101,7 +111,7 @@ void fractal_landscape_effect::init_palette() {
         const uint8_t r = static_cast<uint8_t>(190.0f + t * 50.0f);
         const uint8_t g = static_cast<uint8_t>(170.0f + t * 40.0f);
         const uint8_t b = static_cast<uint8_t>(90.0f + t * 30.0f);
-        m_canvas.set_palette_color(static_cast<uint8_t>(64 + i), neutrino::color(r, g, b));
+        colors[static_cast<size_t>(64 + i)] = neutrino::color(r, g, b);
     }
 
     // 80..143: Green Valleys & Forests (64 colors)
@@ -110,7 +120,7 @@ void fractal_landscape_effect::init_palette() {
         const uint8_t r = static_cast<uint8_t>(20.0f + t * 60.0f);
         const uint8_t g = static_cast<uint8_t>(80.0f + t * 140.0f);
         const uint8_t b = static_cast<uint8_t>(25.0f + t * 40.0f);
-        m_canvas.set_palette_color(static_cast<uint8_t>(80 + i), neutrino::color(r, g, b));
+        colors[static_cast<size_t>(80 + i)] = neutrino::color(r, g, b);
     }
 
     // 144..191: Rocky Mountain Crags (48 colors)
@@ -119,14 +129,44 @@ void fractal_landscape_effect::init_palette() {
         const uint8_t r = static_cast<uint8_t>(80.0f + t * 85.0f);
         const uint8_t g = static_cast<uint8_t>(75.0f + t * 75.0f);
         const uint8_t b = static_cast<uint8_t>(70.0f + t * 70.0f);
-        m_canvas.set_palette_color(static_cast<uint8_t>(144 + i), neutrino::color(r, g, b));
+        colors[static_cast<size_t>(144 + i)] = neutrino::color(r, g, b);
     }
 
     // 192..255: Snow-Capped Glaciers (64 colors)
     for (int i = 0; i < 64; ++i) {
         const float t = static_cast<float>(i) / 63.0f;
         const uint8_t val = static_cast<uint8_t>(190.0f + t * 65.0f);
-        m_canvas.set_palette_color(static_cast<uint8_t>(192 + i), neutrino::color(val, val, val));
+        colors[static_cast<size_t>(192 + i)] = neutrino::color(val, val, val);
+    }
+    for (std::size_t i = 0; i < colors.size(); ++i) {
+        m_canvas.set_palette_color(static_cast<int>(i), colors[i]);
+    }
+
+    // Fog takes a colour 60% of the way to the haze at the horizon, the sky's entry 31, at most
+    const neutrino::color haze = colors[31];
+    const auto toward = [](std::uint8_t from, std::uint8_t to, float k) {
+        return static_cast<float>(from) + (static_cast<float>(to) - static_cast<float>(from)) * k;
+    };
+    for (int level = 0; level < fog_levels; ++level) {
+        const float k = 0.6f * static_cast<float>(level) / static_cast<float>(fog_levels - 1);
+        for (std::size_t c = 0; c < colors.size(); ++c) {
+            const float r = toward(colors[c].r, haze.r, k);
+            const float g = toward(colors[c].g, haze.g, k);
+            const float b = toward(colors[c].b, haze.b, k);
+            std::size_t nearest = 0;
+            float best = std::numeric_limits<float>::max();
+            for (std::size_t e = 0; e < colors.size(); ++e) {
+                const float dr = static_cast<float>(colors[e].r) - r;
+                const float dg = static_cast<float>(colors[e].g) - g;
+                const float db = static_cast<float>(colors[e].b) - b;
+                const float distance = dr * dr + dg * dg + db * db;
+                if (distance < best) {
+                    best = distance;
+                    nearest = e;
+                }
+            }
+            m_fog[static_cast<std::size_t>(level)][c] = static_cast<uint8_t>(nearest);
+        }
     }
 }
 
@@ -273,8 +313,9 @@ void fractal_landscape_effect::render(const neutrino::rect& viewport) {
 
                     // Fog fade for distant terrain
                     if (d > 140.0f) {
-                        const float fog = (d - 140.0f) / 120.0f;
-                        col = static_cast<uint8_t>(col * (1.0f - fog * 0.6f) + 15.0f * fog);
+                        const float fog = (d - 140.0f) / 120.0f;    // below 1: d stays under 260
+                        const auto level = static_cast<std::size_t>(fog * (fog_levels - 1) + 0.5f);
+                        col = m_fog[level][col];
                     }
 
                     for (int y = draw_top; y < draw_bot; ++y) {
