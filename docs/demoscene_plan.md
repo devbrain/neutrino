@@ -488,7 +488,8 @@ each open to the user's override:
   description and controls hint fit the card (CP437) and HUD (DejaVu Sans Mono) fonts.
 - **Port.** Faithful to the source. Deviations, including original bugs written as intended, are
   listed in the effect's header and README section. One program's effect per source (§3).
-- **Tests** in `demos/demoscene/tests/test_demoscene.cc`:
+- **Tests** in `demos/demoscene/tests`, a file a card under `effects/` and a library under
+  `lib/`:
   - the card count;
   - each mode reachable by its key, with distinct, glyph-checked formulas and descriptions;
   - unit tests for shared parts (I1, I2, the OBJ loader), killed mutations for them.

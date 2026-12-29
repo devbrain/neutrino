@@ -1,10 +1,63 @@
 # The gallery's tests, run headless: every effect opens, runs and goes back to the cards on
-# Escape, every card's text has glyphs, the cards with several programs' effects cycle them, and
-# the text-mode screen, variants_effect and the scrollers' base do what they say. They link the
-# gallery's object library, as the demo does.
+# Escape, every card's text has glyphs, each card's variants cycle and its ports draw what their
+# programs drew, and the libraries the ports share do what the originals did. A file a card under
+# effects/ and a library under lib/, the helpers they share in harness.hh. They link the gallery's
+# object library, as the demo does.
 set(CMAKE_FOLDER "Tests")
 
-add_executable(neutrino_demoscene_tests test_main.cc test_demoscene.cc)
+add_executable(neutrino_demoscene_tests
+        test_main.cc
+        harness.cc
+        test_launcher.cc
+        lib/test_bas_3d.cc
+        lib/test_bas_logo.cc
+        lib/test_bas_pictures.cc
+        lib/test_bas_program.cc
+        lib/test_mode13h_program.cc
+        lib/test_oldskewlish_gfx.cc
+        lib/test_retrace_clock.cc
+        lib/test_retrace_scroller.cc
+        lib/test_retro_color.cc
+        lib/test_retro_font.cc
+        lib/test_retro_gfx.cc
+        lib/test_retro_image.cc
+        lib/test_retro_model.cc
+        lib/test_retro_poly.cc
+        lib/test_retro_program.cc
+        lib/test_retro_random.cc
+        lib/test_text_mode_canvas.cc
+        lib/test_turbo_pascal_real.cc
+        lib/test_variants_effect.cc
+        effects/test_bobs.cc
+        effects/test_bounce.cc
+        effects/test_chaos_zoom.cc
+        effects/test_checkerboards.cc
+        effects/test_copper.cc
+        effects/test_dot_flag.cc
+        effects/test_dwitter.cc
+        effects/test_dypp.cc
+        effects/test_fire.cc
+        effects/test_floor.cc
+        effects/test_glenz.cc
+        effects/test_julia.cc
+        effects/test_lissajous.cc
+        effects/test_mask.cc
+        effects/test_metaballs.cc
+        effects/test_palette_fades.cc
+        effects/test_particles.cc
+        effects/test_picture_scale.cc
+        effects/test_plasma.cc
+        effects/test_raycast_tunnel.cc
+        effects/test_shaded_solids.cc
+        effects/test_spiral_twister.cc
+        effects/test_sprites.cc
+        effects/test_stars.cc
+        effects/test_stretch_scroll.cc
+        effects/test_text_mode.cc
+        effects/test_texture_cube.cc
+        effects/test_tunnel.cc
+        effects/test_wormhole.cc
+)
 target_link_libraries(neutrino_demoscene_tests PRIVATE neutrino_demoscene_launcher doctest::doctest)
 target_compile_features(neutrino_demoscene_tests PRIVATE cxx_std_20)
 add_test(NAME neutrino_demoscene_tests COMMAND neutrino_demoscene_tests)
