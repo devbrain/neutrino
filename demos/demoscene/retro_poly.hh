@@ -14,7 +14,13 @@
  * truncated, its x and its other values stepped each row by their difference over its height
  * (over 1 where it has none). A row keeps the leftmost and the rightmost of what its edges give
  * it, and is filled from its left end to the pixel before its right one, both truncated; only
- * the pixels on the screen are drawn, but the values step across the rest too.
+ * the pixels on the screen are drawn, but the values step across the rest too. A coordinate is
+ * truncated as x86 truncates it, the lowest int where it is no number or past an int's range.
+ *
+ * An edge or a row that starts more than 4096 pixels before the screen, which only a corner by
+ * the eye's plane gives, takes the steps before that at once, each value moved by its step
+ * times their count; RETRO walks each of them, seconds a frame, and its rows there can differ.
+ * The steps past the screen's end, which draw nothing, are not taken.
  */
 namespace demoscene::retro_poly {
 
@@ -25,8 +31,10 @@ struct polygon_point {
     float x = 0;                            ///< on the screen
     float y = 0;
     float c = 0;                            ///< colour, for the Gouraud fill
-    float u = 0;                            ///< texture coordinates, for the texture fill
+    float u = 0;                            ///< texture coordinates, for the texture fills
     float v = 0;
+    float e = 0;                            ///< environment map coordinates, for its fills
+    float w = 0;
     float nx = 0;                           ///< normal, for the Phong fill
     float ny = 0;
     float nz = 0;
@@ -49,6 +57,8 @@ void draw_flat_polygon(std::span <std::uint8_t> buffer, std::span <const polygon
 /// texture @p texmap, its coordinates stepped along the edges and along each row and each held
 /// to 0 .. 255, the rest truncated.
 /// @throws std::invalid_argument for a texture of other than 256 times 256 pixels.
+/// @throws std::out_of_range for a column of no number, whose index RETRO's takes past the
+///         texture; a row of no number wraps there to row 0, as it does in RETRO's.
 void draw_texmap_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices,
                          std::span <const std::uint8_t> texmap);
 
@@ -59,6 +69,7 @@ void draw_texmap_polygon(std::span <std::uint8_t> buffer, std::span <const polyg
 /// 255.
 /// @throws std::invalid_argument for a @p texture_width not above 0, or a texture shorter than a
 ///         row of it.
+/// @throws std::out_of_range for a texture coordinate of no number.
 void draw_gouraud_texture_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices,
                                   std::span <const std::uint8_t> texture, int texture_width);
 
@@ -75,5 +86,55 @@ void draw_gouraud_polygon(std::span <std::uint8_t> buffer, std::span <const poly
 /// between the pixel's normal and the light, truncated and held to c .. c + cintensity - 1.
 void draw_phong_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices,
                         const light_point& light);
+
+// The shaded texture fills below take a texel, held to 0 .. 127, and a shade to the colour the
+// shade table @p shadetable gives for them at texel * 128 + shade; a shade past 127 reads the
+// next texel's, as RETRO's does. Their maps are 256x256, their coordinates held to 0 .. 255
+// and truncated. Each throws std::invalid_argument for a map of another size, and
+// std::out_of_range where a texel and a shade come to an entry before or past the table, or a
+// map coordinate of no number to an index outside the map, where RETRO's would read outside
+// its arrays; the bump fills draw 0 where the moved environment coordinates are no number.
+
+/// RETRO_DrawTexMapGouraudPolygon: the polygon with corners @p vertices filled from @p texmap,
+/// its texture coordinates and its colour stepped along the edges and each row, the colour,
+/// truncated, the shade.
+void draw_texmap_gouraud_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices,
+                                 std::span <const std::uint8_t> texmap, std::span <const std::uint8_t> shadetable);
+
+/// RETRO_DrawTexMapEnvMapPolygon: the polygon with corners @p vertices filled from @p texmap,
+/// its texture and environment coordinates stepped along the edges and each row; the shade is
+/// @p envmap's pixel at the environment coordinates, held to 0 .. 127, or @p shade where
+/// @p envmap is empty.
+void draw_texmap_envmap_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices,
+                                std::span <const std::uint8_t> texmap, std::span <const std::uint8_t> envmap,
+                                std::span <const std::uint8_t> shadetable, std::uint8_t shade);
+
+/// RETRO_DrawTexMapEnvMapBumpPolygon: draw_texmap_envmap_polygon with the environment coordinates
+/// moved by @p bumpmap's slope at the texture coordinates: the difference of its pixels a step
+/// either way along the row, and a step either way down the polygon, a row's difference of
+/// texture coordinates over the polygon's height in whole rows (over 1 where it has none). A
+/// pixel whose moved coordinates are no number is 0.
+void draw_texmap_envmap_bump_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices,
+                                     std::span <const std::uint8_t> texmap, std::span <const std::uint8_t> envmap,
+                                     std::span <const std::uint8_t> bumpmap,
+                                     std::span <const std::uint8_t> shadetable, std::uint8_t shade);
+
+/// RETRO_DrawEnvMapPolygon: the polygon with corners @p vertices filled from the 256x256
+/// @p envmap, its environment coordinates stepped along the edges and each row, held to
+/// 0 .. 255 and truncated.
+/// @throws std::invalid_argument for a map of other than 256x256 pixels.
+/// @throws std::out_of_range for a column of no number, whose index RETRO's takes past the map;
+///         a row of no number wraps there to row 0, as it does in RETRO's.
+void draw_envmap_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices,
+                         std::span <const std::uint8_t> envmap);
+
+/// RETRO_DrawEnvMapBumpPolygon: draw_envmap_polygon with the environment coordinates moved by
+/// the 256x256 @p bumpmap's slope, as draw_texmap_envmap_bump_polygon moves them; a pixel whose
+/// moved coordinates are no number is 0.
+/// @throws std::invalid_argument for a map of other than 256x256 pixels.
+/// @throws std::out_of_range for a texture column of no number, whose index RETRO's takes outside
+///         the bump map.
+void draw_envmap_bump_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices,
+                              std::span <const std::uint8_t> envmap, std::span <const std::uint8_t> bumpmap);
 
 } // namespace demoscene::retro_poly

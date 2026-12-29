@@ -1,12 +1,12 @@
 #include "stars.hh"
 #include "../../retro_program.hh"
+#include "../../x86_conversion.hh"
 
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <limits>
 #include <memory>
 #include <string_view>
 
@@ -23,13 +23,6 @@ namespace {
  * integer C leaves undefined; the x86 build gives the lowest int, which puts the star off the
  * screen, and so does the port.
  */
-/// A float truncated to an int as the x86's conversion does: the lowest int for NaN and for a
-/// value past the int's range.
-int x86_int(float value) noexcept {
-    constexpr float limit = 2147483648.0f;
-    return value >= -limit && value < limit ? static_cast <int>(value) : std::numeric_limits <int>::min();
-}
-
 class tumbling_stars final : public retro_program {
 public:
     tumbling_stars();

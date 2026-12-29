@@ -20,7 +20,9 @@
 #include <numbers>
 #include <optional>
 #include <initializer_list>
+#include <limits>
 #include <set>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -34,6 +36,7 @@
 #include <bas_program.hh>
 #include <effects.hh>
 #include <effects/variants_effect.hh>
+#include <effects/dwitter/dwitter_program.hh>
 #include <effects/fire/fires.hh>
 #include <effects/palette_fades/palette_fades.hh>
 #include <effects/particles/particles.hh>
@@ -47,7 +50,10 @@
 #include <oldskewlish_gfx.hh>
 #include <tunnel_texture.hh>
 #include <retrace_clock.hh>
+#include <retro_color.hh>
+#include <retro_font.hh>
 #include <retro_gfx.hh>
+#include <retro_image.hh>
 #include <retro_model.hh>
 #include <retro_poly.hh>
 #include <retro_program.hh>
@@ -191,13 +197,13 @@ namespace {
 }
 
 TEST_SUITE("demoscene::launcher") {
-    TEST_CASE("every effect's card is registered, numbered 1 to 56 in order") {
+    TEST_CASE("every effect's card is registered, numbered 1 to 58 in order") {
         std::vector <int> numbers;
         for (const demoscene::effect_info* e : demoscene::all()) {
             numbers.push_back(e->number);
         }
         std::vector <int> expected;
-        for (int n = 1; n <= 56; ++n) {
+        for (int n = 1; n <= 58; ++n) {
             expected.push_back(n);
         }
         CHECK(numbers == expected);
@@ -260,7 +266,7 @@ TEST_SUITE("demoscene::launcher") {
         run.frames(5);
         REQUIRE(run.shown() == 1);
         run.press(SDL_SCANCODE_BACKSPACE);
-        CHECK(run.shown() == 56);
+        CHECK(run.shown() == 58);
         run.press(SDL_SCANCODE_TAB);
         CHECK(run.shown() == 1);
         run.press(SDL_SCANCODE_TAB);
@@ -2087,6 +2093,15 @@ std::uint32_t fnv1a(const std::vector <neutrino::color>& pixels) {
         for (const std::uint8_t b : {c.r, c.g, c.b}) {
             h = (h ^ b) * 16777619u;
         }
+    }
+    return h;
+}
+
+/// FNV-1a over @p bytes.
+std::uint32_t fnv1a_bytes(std::span <const std::uint8_t> bytes) {
+    std::uint32_t h = 2166136261u;
+    for (const std::uint8_t b : bytes) {
+        h = (h ^ b) * 16777619u;
     }
     return h;
 }
@@ -4176,6 +4191,693 @@ TEST_SUITE("demoscene::floor and checkerboards") {
         REQUIRE(effect != nullptr);
         check_frames(run, *effect, 70, {320, 200}, {{300, neutrino::key::space}, {600, neutrino::key::space}},
                      {{100, 0xe55da1f7}, {299, 0x94c29f70}, {450, 0xc57a6ed7}, {750, 0x173c095e}, {899, 0x459f6e67}});
+    }
+}
+TEST_SUITE("demoscene::mask") {
+    using frames_card::check_frames;
+    using frames_card::make_card;
+
+    // The hashes are of maskdemo's frames, built with Gardhage's RETRO library on a fixed clock
+    // of 60 Hz, its keys pressed at the same frames: its help off, flat, Gouraud and Phong
+    // shaded texture mapping, the bump map on and off, the metal and Phong environment maps,
+    // dots, wireframe, texture mapping again, its rotation off, each turn key held 10 frames,
+    // its help on and Gouraud again.
+    TEST_CASE("maskdemo draws what its program drew, in each of its modes and as its keys turn it") {
+        using neutrino::key;
+        launcher_run run({});
+        const std::unique_ptr <demoscene::effect_base> effect = make_card(57);
+        REQUIRE(effect != nullptr);
+        std::vector <frames_card::frame_key> keys{
+            {200, key::h}, {300, key::num_1}, {450, key::num_2}, {600, key::num_3}, {750, key::b}, {900, key::m},
+            {1000, key::b}, {1100, key::p}, {1200, key::o}, {1250, key::b}, {1300, key::d}, {1400, key::w},
+            {1500, key::t}, {1550, key::r}};
+        int from = 1560;
+        for (const key held : {key::i, key::k, key::x, key::z, key::j, key::l, key::comma, key::period}) {
+            for (int n = 0; n < 10; ++n) {
+                keys.push_back({from + n, held});
+            }
+            from += 15;
+        }
+        keys.insert(keys.end(), {{1700, key::h}, {1720, key::r}, {1750, key::num_2}});
+        // the distance keys, held while it turns, leave it turning
+        for (int n = 0; n < 10; ++n) {
+            keys.push_back({1760 + n, key::period});
+        }
+        for (int n = 0; n < 5; ++n) {
+            keys.push_back({1775 + n, key::comma});
+        }
+        check_frames(run, *effect, 60, {320, 240}, keys,
+                     {{1, 0xca527911}, {199, 0x7c5cfecd}, {250, 0xf462d381}, {400, 0x2cbf266d}, {550, 0xd5e42511},
+                      {700, 0x835079b9}, {850, 0xee428d2d}, {950, 0xec5d6bc9}, {1050, 0x6dbe3265},
+                      {1150, 0x05f6288d}, {1240, 0x60771c45}, {1290, 0x0fb752b1}, {1350, 0x7cbaf3c5},
+                      {1450, 0x96b138dd}, {1520, 0x0ea24339}, {1569, 0x2ef752f9}, {1599, 0x87c50b7d},
+                      {1629, 0x1a612059}, {1659, 0x2313f1f9}, {1680, 0xb145f5d5}, {1710, 0x7f7b3a8d},
+                      {1740, 0x211c9eb9}, {1765, 0xc1f874d1}, {1772, 0x7b4a1a31}, {1779, 0x18d4f7f1},
+                      {1799, 0x1a0957c9}});
+    }
+
+    TEST_CASE("RETRO's median cut lights each colour 128 ways and gives each the nearest of its 256") {
+        using demoscene::retro_color::rgb;
+        // The palette entry nearest @p c, the first of equals
+        const auto nearest = [](const demoscene::retro_color::optimal_palette& p, const rgb& c) {
+            int best = 0;
+            int distance = 12000;
+            for (int n = 0; n < 256; ++n) {
+                const rgb& e = p.palette[static_cast <std::size_t>(n)];
+                const int d = (e.r - c.r) * (e.r - c.r) + (e.g - c.g) * (e.g - c.g) + (e.b - c.b) * (e.b - c.b);
+                if (d < distance) {
+                    distance = d;
+                    best = n;
+                }
+            }
+            return best;
+        };
+        // white: black at the shade turned furthest from the light, white facing it
+        const std::array <rgb, 1> white{{{.r = 63, .g = 63, .b = 63}}};
+        const auto lit = demoscene::retro_color::make_optimal_palette(white);
+        CHECK(lit.shadetable[0] == nearest(lit, rgb{.r = 0, .g = 0, .b = 0}));
+        CHECK(lit.shadetable[127] == nearest(lit, rgb{.r = 63, .g = 63, .b = 63}));
+        // black has only the highlight: 0.7 of the light's 0.83, 63 times, at the shade facing it
+        const std::array <rgb, 1> black{{{.r = 0, .g = 0, .b = 0}}};
+        const auto shine = demoscene::retro_color::make_optimal_palette(black);
+        CHECK(shine.shadetable[0] == nearest(shine, rgb{.r = 0, .g = 0, .b = 0}));
+        CHECK(shine.shadetable[127] == nearest(shine, rgb{.r = 36, .g = 36, .b = 36}));
+        CHECK(shine.shadetable[127] != shine.shadetable[0]);
+        // the table past the colours given is 0
+        CHECK(std::all_of(shine.shadetable.begin() + 128, shine.shadetable.end(),
+                          [](std::uint8_t entry) { return entry == 0; }));
+        // components past 6 bits are 63
+        const std::array <rgb, 2> past{{{.r = 200, .g = 0, .b = 64}, {.r = 10, .g = 20, .b = 30}}};
+        const std::array <rgb, 2> held{{{.r = 63, .g = 0, .b = 63}, {.r = 10, .g = 20, .b = 30}}};
+        const auto a = demoscene::retro_color::make_optimal_palette(past);
+        const auto b = demoscene::retro_color::make_optimal_palette(held);
+        CHECK(a.shadetable == b.shadetable);
+        for (std::size_t n = 0; n < 256; ++n) {
+            CHECK(a.palette[n].r == b.palette[n].r);
+            CHECK(a.palette[n].g == b.palette[n].g);
+            CHECK(a.palette[n].b == b.palette[n].b);
+            CHECK(a.palette[n].r <= 63);
+            CHECK(a.palette[n].g <= 63);
+            CHECK(a.palette[n].b <= 63);
+        }
+        const std::vector <rgb> too_many(33);
+        CHECK_THROWS_AS((void) demoscene::retro_color::make_optimal_palette(too_many), std::invalid_argument);
+        const std::vector <rgb> most(32);
+        CHECK_NOTHROW((void) demoscene::retro_color::make_optimal_palette(most));
+    }
+
+    // The hashes, FNV-1a over the bytes, are of what RETRO's own functions gave for the same
+    // inputs, built with GCC on x86.
+    TEST_CASE("RETRO's median cut gives RETRO's palette and shade table for 32 colours") {
+        using demoscene::retro_color::rgb;
+        std::array <rgb, 32> colors{};
+        for (std::size_t i = 0; i < colors.size(); ++i) {
+            colors[i] = rgb{.r = static_cast <std::uint8_t>((i * 37) % 64),
+                            .g = static_cast <std::uint8_t>((i * 37 + 11) % 64),
+                            .b = static_cast <std::uint8_t>((i * 37 + 22) % 64)};
+        }
+        const auto cut = demoscene::retro_color::make_optimal_palette(colors);
+        std::vector <std::uint8_t> palette;
+        for (const rgb& c : cut.palette) {
+            palette.insert(palette.end(), {c.r, c.g, c.b});
+        }
+        CHECK(fnv1a_bytes(palette) == 0x3e21b5ed);
+        CHECK(fnv1a_bytes(cut.shadetable) == 0x49c48b25);
+        CHECK(cut.palette[100].r == 18);
+        CHECK(cut.palette[100].g == 23);
+        CHECK(cut.palette[100].b == 1);
+        CHECK(cut.palette[255].r == 58);
+        CHECK(cut.shadetable[127] == 248);
+        CHECK(cut.shadetable[2000] == 108);
+        CHECK(cut.shadetable[4095] == 252);
+    }
+
+    TEST_CASE("RETRO's shaded texture fills draw what RETRO's draw where every coordinate varies") {
+        using demoscene::retro_poly::polygon_point;
+        std::vector <std::uint8_t> texmap(256 * 256);
+        std::vector <std::uint8_t> envmap(256 * 256);
+        std::vector <std::uint8_t> bumpmap(256 * 256);
+        for (std::size_t i = 0; i < texmap.size(); ++i) {
+            const std::size_t u = i % 256;
+            const std::size_t v = i / 256;
+            texmap[i] = static_cast <std::uint8_t>((u * 7 + v * 3) % 32);
+            envmap[i] = static_cast <std::uint8_t>((u + 2 * v) % 256);
+            bumpmap[i] = static_cast <std::uint8_t>((u * 3 + v * 5) % 256);
+        }
+        std::vector <std::uint8_t> table(4096);
+        for (std::size_t i = 0; i < table.size(); ++i) {
+            table[i] = static_cast <std::uint8_t>((i * 37 + i / 128) % 256);
+        }
+        // a quad leaning both ways
+        std::array <polygon_point, 4> quad{{
+            {.x = 30, .y = 20, .c = 10, .u = 5, .v = 9, .e = 12, .w = 40},
+            {.x = 150, .y = 35, .c = 90, .u = 200, .v = 30, .e = 230, .w = 60},
+            {.x = 170, .y = 140, .c = 120, .u = 180, .v = 250, .e = 200, .w = 220},
+            {.x = 40, .y = 120, .c = 30, .u = 20, .v = 190, .e = 25, .w = 180},
+        }};
+        std::vector <std::uint8_t> screen(320 * 240, 0);
+        const auto drawn = [&screen](std::uint8_t under, const auto& fill) {
+            std::ranges::fill(screen, under);
+            fill();
+            return fnv1a_bytes(screen);
+        };
+        namespace poly = demoscene::retro_poly;
+        CHECK(drawn(0, [&] { poly::draw_texmap_gouraud_polygon(screen, quad, texmap, table); }) == 0xc8df8e16);
+        CHECK(drawn(0, [&] { poly::draw_texmap_envmap_polygon(screen, quad, texmap, envmap, table, 9); }) ==
+              0x9e0638e0);
+        CHECK(drawn(0, [&] { poly::draw_texmap_envmap_polygon(screen, quad, texmap, {}, table, 9); }) == 0xce3b4f24);
+        CHECK(drawn(0, [&] { poly::draw_texmap_envmap_bump_polygon(screen, quad, texmap, envmap, bumpmap, table, 9); })
+              == 0xadfae91b);
+        CHECK(drawn(0, [&] { poly::draw_texmap_envmap_bump_polygon(screen, quad, texmap, {}, bumpmap, table, 9); }) ==
+              0xce3b4f24);
+        CHECK(drawn(0, [&] { poly::draw_envmap_polygon(screen, quad, envmap); }) == 0xae75b37a);
+        CHECK(drawn(0, [&] { poly::draw_envmap_bump_polygon(screen, quad, envmap, bumpmap); }) == 0xf38b139f);
+        // texture rows of no number: RETRO's indices wrap them to row 0
+        std::array <polygon_point, 4> rows = quad;
+        for (polygon_point& p : rows) {
+            p.v = std::numeric_limits <float>::quiet_NaN();
+        }
+        CHECK(drawn(0, [&] { poly::draw_texmap_polygon(screen, rows, texmap); }) == 0x5ba7a6d3);
+        CHECK(drawn(0, [&] { poly::draw_envmap_bump_polygon(screen, rows, envmap, bumpmap); }) == 0x2a114e4c);
+        // environment coordinates of no number: the bump fills draw 0 there, the others throw
+        for (polygon_point& p : quad) {
+            p.e = std::numeric_limits <float>::quiet_NaN();
+        }
+        CHECK(drawn(7, [&] { poly::draw_envmap_bump_polygon(screen, quad, envmap, bumpmap); }) == 0x98c8ada0);
+        CHECK(drawn(7, [&] { poly::draw_texmap_envmap_bump_polygon(screen, quad, texmap, envmap, bumpmap, table, 9); })
+              == 0x98c8ada0);
+        CHECK_THROWS_AS(poly::draw_envmap_polygon(screen, quad, envmap), std::out_of_range);
+        CHECK_THROWS_AS(poly::draw_texmap_envmap_polygon(screen, quad, texmap, envmap, table, 9), std::out_of_range);
+        quad[0].u = std::numeric_limits <float>::quiet_NaN();
+        CHECK_THROWS_AS(poly::draw_texmap_polygon(screen, quad, texmap), std::out_of_range);
+        CHECK_THROWS_AS(poly::draw_envmap_bump_polygon(screen, quad, envmap, bumpmap), std::out_of_range);
+    }
+
+    TEST_CASE("RETRO's walks end at the screen and jump the steps far before it") {
+        using demoscene::retro_poly::polygon_point;
+        namespace poly = demoscene::retro_poly;
+        std::vector <std::uint8_t> texmap(256 * 256);
+        for (std::size_t i = 0; i < texmap.size(); ++i) {
+            texmap[i] = static_cast <std::uint8_t>(((i % 256) * 7 + (i / 256) * 3) % 32);
+        }
+        std::vector <std::uint8_t> screen(320 * 240, 0);
+        // within the steps walked one by one, RETRO's pixels: a corner 4000 rows above the
+        // screen, and a textured triangle reaching 10^9 rows below it, which RETRO walks to
+        const std::array <polygon_point, 3> above{{{.x = -3000, .y = -4000}, {.x = 300, .y = 200},
+                                                   {.x = 60, .y = 230}}};
+        poly::draw_flat_polygon(screen, above, 5);
+        CHECK(fnv1a_bytes(screen) == 0x6813fb14);
+        std::ranges::fill(screen, std::uint8_t{0});
+        const std::array <polygon_point, 3> below{{{.x = 10, .y = 5, .u = 0, .v = 0},
+                                                   {.x = 300, .y = 1e9f, .u = 255, .v = 100},
+                                                   {.x = 100, .y = 1e9f, .u = 50, .v = 255}}};
+        poly::draw_texmap_polygon(screen, below, texmap);
+        CHECK(fnv1a_bytes(screen) == 0x6ad58dc5);
+        // lines whose steps off the screen are not taken: 3 million pixels long, and one from
+        // off the screen's corner
+        std::ranges::fill(screen, std::uint8_t{0});
+        demoscene::retro_gfx::draw_line(screen, -1000000, 50, 2000000, 120, 3);
+        demoscene::retro_gfx::draw_line(screen, -3000, -1000, 400, 300, 4);
+        CHECK(fnv1a_bytes(screen) == 0x6cafd12d);
+        // lines from the lowest int to the highest, whose lengths overflow an int
+        std::ranges::fill(screen, std::uint8_t{0});
+        demoscene::retro_gfx::draw_line(screen, -2147483647 - 1, 100, 2147483647, 100, 9);
+        CHECK(std::ranges::count(screen, std::uint8_t{9}) == 320);
+        demoscene::retro_gfx::draw_line(screen, 160, -2147483647 - 1, 160, 2147483647, 8);
+        CHECK(std::ranges::count(screen, std::uint8_t{8}) == 240);
+        // a corner by the eye's plane, at the lowest int: the apex of a triangle 100 wide whose
+        // sides, infinitely tall, stay at its x; their rows start and end there, so none is drawn
+        std::ranges::fill(screen, std::uint8_t{0});
+        const std::array <polygon_point, 3> apex{{{.x = 150, .y = -std::numeric_limits <float>::infinity()},
+                                                  {.x = 100, .y = 50}, {.x = 200, .y = 50}}};
+        poly::draw_flat_polygon(screen, apex, 6);
+        CHECK(std::ranges::count(screen, std::uint8_t{6}) == 0);
+        // a row from 10^9 pixels left of the screen: its left end lies off the screen, so the
+        // row is drawn from column 0 to its right end
+        const std::array <polygon_point, 4> wide{{{.x = -1e9f, .y = 10}, {.x = 100, .y = 10},
+                                                  {.x = 100, .y = 12}, {.x = -1e9f, .y = 12}}};
+        poly::draw_flat_polygon(screen, wide, 7);
+        CHECK(std::ranges::count(screen, std::uint8_t{7}) == 200);
+        CHECK(screen[10 * 320] == 7);
+        CHECK(screen[11 * 320 + 99] == 7);
+        CHECK(screen[11 * 320 + 100] == 0);
+        // jumps whose sums are exact, so RETRO's steps one by one give RETRO's pixels: an edge from
+        // 10^4 rows above the screen, and a Gouraud row from 10^4 columns left of it whose colour
+        // is (x + 10000) / 64; both reach past the screen's far end, whose last row and column
+        // are drawn
+        std::ranges::fill(screen, std::uint8_t{0});
+        const std::array <polygon_point, 3> edge{{{.x = -4900, .y = -10000}, {.x = 250, .y = 300},
+                                                  {.x = 330.46875f, .y = 300}}};
+        poly::draw_flat_polygon(screen, edge, 6);
+        CHECK(fnv1a_bytes(screen) == 0xd4338045);
+        CHECK(screen[239 * 320 + 230] == 6);
+        std::ranges::fill(screen, std::uint8_t{0});
+        const std::array <polygon_point, 4> row{{{.x = -10000, .y = 100, .c = 0}, {.x = 400, .y = 100, .c = 162.5f},
+                                                 {.x = 400, .y = 110, .c = 162.5f}, {.x = -10000, .y = 110, .c = 0}}};
+        poly::draw_gouraud_polygon(screen, row);
+        CHECK(fnv1a_bytes(screen) == 0x6d0f9425);
+        CHECK(screen[100 * 320] == 156);
+        CHECK(screen[100 * 320 + 47] == 156);
+        CHECK(screen[100 * 320 + 48] == 157);
+        CHECK(screen[109 * 320 + 319] == 161);
+    }
+
+    TEST_CASE("RETRO's PCX loader reads the pixels right after the header and the palette from the file's end") {
+        // a 3x2 picture, its window from (2, 5) to (4, 6): a run of three 5s, a 7, a run of one
+        // 200 and a 9, then a palette whose first colour is 63, 1, 200
+        std::vector <std::uint8_t> file(128, 0);
+        file[0] = 10;
+        file[4] = 2;
+        file[6] = 5;
+        file[8] = 4;
+        file[10] = 6;
+        for (const std::uint8_t b : {0xC3, 0x05, 0x07, 0xC1, 0xC8, 0x09}) {
+            file.push_back(b);
+        }
+        std::vector <std::uint8_t> palette(768, 0);
+        palette[0] = 63;
+        palette[1] = 1;
+        palette[2] = 200;
+        palette[767] = 17;
+        file.push_back(12);
+        file.insert(file.end(), palette.begin(), palette.end());
+        const demoscene::retro_image image = demoscene::load_retro_image(file);
+        CHECK(image.width == 3);
+        CHECK(image.height == 2);
+        CHECK(image.data == std::vector <std::uint8_t>{5, 5, 5, 7, 200, 9});
+        CHECK(image.palette[0].r == 63);
+        CHECK(image.palette[0].g == 1);
+        CHECK(image.palette[0].b == 200);
+        CHECK(image.palette[255].b == 17);
+
+        // not a PCX, a window of no pixels, a run past the picture, pixels cut short, a file
+        // shorter than a palette
+        std::vector <std::uint8_t> bad = file;
+        bad[0] = 11;
+        CHECK_THROWS_AS((void) demoscene::load_retro_image(bad), std::runtime_error);
+        bad = file;
+        bad[8] = 1;
+        CHECK_THROWS_AS((void) demoscene::load_retro_image(bad), std::runtime_error);
+        bad = file;
+        bad[131] = 0xC3;                    // a run one past the picture's end
+        CHECK_THROWS_AS((void) demoscene::load_retro_image(bad), std::runtime_error);
+        bad[131] = 0xC2;                    // a run to its end: the 9 after it is not read
+        CHECK(demoscene::load_retro_image(bad).data == std::vector <std::uint8_t>{5, 5, 5, 7, 200, 200});
+        CHECK_THROWS_AS((void) demoscene::load_retro_image(std::span(file).first(132)), std::runtime_error);
+        CHECK_THROWS_AS((void) demoscene::load_retro_image(std::span(file).first(127)), std::runtime_error);
+        CHECK_THROWS_AS((void) demoscene::load_retro_image(std::span(file).first(134)), std::runtime_error);
+        bad = file;
+        bad[131] = 0xC0;                    // a run of none takes its value and adds nothing
+        bad.insert(bad.begin() + 133, std::uint8_t{6});
+        CHECK(demoscene::load_retro_image(bad).data == std::vector <std::uint8_t>{5, 5, 5, 7, 6, 9});
+    }
+
+    TEST_CASE("RETRO's font puts its glyphs' set bits, the lowest leftmost, as RETRO_PutPixel puts a pixel") {
+        std::vector <std::uint8_t> screen(320 * 240, 0);
+        demoscene::retro_font::put_string(screen, "-", 10, 20, 9);
+        CHECK(std::ranges::count(screen, std::uint8_t{9}) == 6);
+        for (int x = 10; x < 16; ++x) {
+            CHECK(screen[static_cast <std::size_t>(23 * 320 + x)] == 9);
+        }
+        // a glyph a step of 8; past a row's end onto the next
+        std::ranges::fill(screen, std::uint8_t{0});
+        demoscene::retro_font::put_string(screen, " -", 308, 0, 4);
+        for (int n = 0; n < 6; ++n) {
+            CHECK(screen[static_cast <std::size_t>(3 * 320 + 316 + n)] == 4);
+        }
+        CHECK(std::ranges::count(screen, std::uint8_t{4}) == 6);
+
+        // RETRO_PutPixel: a row of 320, off its end on the next; nothing off the 240 rows or the buffer
+        std::ranges::fill(screen, std::uint8_t{0});
+        demoscene::retro_gfx::put_pixel(screen, 320, 0, 1);
+        demoscene::retro_gfx::put_pixel(screen, -1, 2, 2);
+        demoscene::retro_gfx::put_pixel(screen, 0, -1, 3);
+        demoscene::retro_gfx::put_pixel(screen, 0, 240, 3);
+        demoscene::retro_gfx::put_pixel(screen, -1, 0, 3);
+        CHECK(screen[320] == 1);
+        CHECK(screen[2 * 320 - 1] == 2);
+        CHECK(std::ranges::count(screen, std::uint8_t{3}) == 0);
+        std::vector <std::uint8_t> short_screen(320 * 200, 0);
+        demoscene::retro_gfx::put_pixel(short_screen, 0, 220, 3);
+        demoscene::retro_gfx::put_pixel(short_screen, 319, 199, 5);
+        CHECK(std::ranges::count(short_screen, std::uint8_t{3}) == 0);
+        CHECK(short_screen.back() == 5);
+        std::vector <std::uint8_t> tall_screen(320 * 241, 0);
+        demoscene::retro_gfx::put_pixel(tall_screen, 1, 240, 3);
+        demoscene::retro_gfx::put_pixel(tall_screen, 320, 239, 5);
+        CHECK(std::ranges::count(tall_screen, std::uint8_t{3}) == 0);
+        CHECK(tall_screen[240 * 320] == 5);
+
+        // positions past an int's end wrap, as the x86 build's ints do, here onto no pixel
+        std::ranges::fill(screen, std::uint8_t{0});
+        demoscene::retro_font::put_string(screen, "--", 2147483647 - 3, 0, 1);
+        demoscene::retro_font::put_string(screen, "-", 0, 2147483647 - 1, 1);
+        CHECK(std::ranges::count(screen, std::uint8_t{1}) == 0);
+
+        CHECK_THROWS_AS(demoscene::retro_font::put_string(screen, "a\n", 0, 0, 1), std::invalid_argument);
+        CHECK_THROWS_AS(demoscene::retro_font::put_string(screen, "\x80", 0, 0, 1), std::invalid_argument);
+        CHECK_NOTHROW(demoscene::retro_font::put_string(screen, " ~\x7f", 0, 0, 1));
+    }
+
+    TEST_CASE("RETRO's shaded texture fills look a texel and its shade up in the shade table") {
+        using demoscene::retro_poly::polygon_point;
+        // a 4x2 square at (20, 10), the texture all 3; the table at 3·128 + s gives 100 + s
+        const auto square = [](float c, float e, float w) {
+            return std::array <polygon_point, 4>{{{.x = 20, .y = 10, .c = c, .u = 0, .v = 0, .e = e, .w = w},
+                                                  {.x = 24, .y = 10, .c = c, .u = 4, .v = 0, .e = e, .w = w},
+                                                  {.x = 24, .y = 12, .c = c, .u = 4, .v = 0, .e = e, .w = w},
+                                                  {.x = 20, .y = 12, .c = c, .u = 0, .v = 0, .e = e, .w = w}}};
+        };
+        std::vector <std::uint8_t> texture(256 * 256, 3);
+        std::vector <std::uint8_t> table(4096, 0);
+        for (int s = 0; s < 128; ++s) {
+            table[static_cast <std::size_t>(3 * 128 + s)] = static_cast <std::uint8_t>(100 + s);
+        }
+        // an environment map of e + w at (e, w), a bump map rising 1 a texel across
+        std::vector <std::uint8_t> envmap(256 * 256, 0);
+        std::vector <std::uint8_t> bumpmap(256 * 256, 0);
+        for (std::size_t i = 0; i < envmap.size(); ++i) {
+            envmap[i] = static_cast <std::uint8_t>(i % 256 + i / 256);
+            bumpmap[i] = static_cast <std::uint8_t>(i % 256);
+        }
+        std::vector <std::uint8_t> screen(320 * 240, 0);
+        const auto row = [&screen](int y) {
+            std::vector <int> pixels;
+            for (int x = 19; x < 25; ++x) {
+                pixels.push_back(screen[static_cast <std::size_t>(y * 320 + x)]);
+            }
+            return pixels;
+        };
+        using pixels = std::vector <int>;
+
+        demoscene::retro_poly::draw_texmap_gouraud_polygon(screen, square(5.9f, 0, 0), texture, table);
+        CHECK(row(10) == pixels{0, 105, 105, 105, 105, 0});
+        CHECK(row(11) == pixels{0, 105, 105, 105, 105, 0});
+        CHECK(row(12) == pixels{0, 0, 0, 0, 0, 0});
+
+        // the shade from the map at (e, w), or the one given
+        std::ranges::fill(screen, std::uint8_t{0});
+        demoscene::retro_poly::draw_texmap_envmap_polygon(screen, square(0, 20, 7.5f), texture, envmap, table, 9);
+        CHECK(row(10) == pixels{0, 127, 127, 127, 127, 0});
+        demoscene::retro_poly::draw_texmap_envmap_polygon(screen, square(0, 20, 7.5f), texture, {}, table, 9);
+        CHECK(row(10) == pixels{0, 109, 109, 109, 109, 0});
+        demoscene::retro_poly::draw_envmap_polygon(screen, square(0, 40, 2), envmap);
+        CHECK(row(11) == pixels{0, 42, 42, 42, 42, 0});
+
+        // the bump map's slope across (u stepping 1 a pixel) and down (u stepping 4 over the
+        // square's 2 rows, so 2), held to the map: at u = 0 the step back reads u = 0
+        std::ranges::fill(screen, std::uint8_t{0});
+        demoscene::retro_poly::draw_envmap_bump_polygon(screen, square(0, 40, 40), envmap, bumpmap);
+        CHECK(row(10) == pixels{0, 83, 85, 86, 86, 0});
+        CHECK(row(11) == pixels{0, 83, 85, 86, 86, 0});
+        std::ranges::fill(screen, std::uint8_t{0});
+        demoscene::retro_poly::draw_texmap_envmap_bump_polygon(screen, square(0, 20, 20), texture, envmap, bumpmap,
+                                                               table, 9);
+        CHECK(row(10) == pixels{0, 143, 145, 146, 146, 0});
+        demoscene::retro_poly::draw_texmap_envmap_bump_polygon(screen, square(0, 20, 20), texture, {}, bumpmap,
+                                                               table, 9);
+        CHECK(row(11) == pixels{0, 109, 109, 109, 109, 0});
+
+        // a texel and shade past the table, either way; maps of other sizes
+        std::vector <std::uint8_t> high(256 * 256, 31);
+        CHECK_THROWS_AS(demoscene::retro_poly::draw_texmap_gouraud_polygon(screen, square(200, 0, 0), high, table),
+                        std::out_of_range);
+        std::vector <std::uint8_t> low(256 * 256, 0);
+        CHECK_THROWS_AS(demoscene::retro_poly::draw_texmap_gouraud_polygon(screen, square(-5, 0, 0), low, table),
+                        std::out_of_range);
+        const std::span <const std::uint8_t> short_map = std::span(texture).first(256 * 255);
+        CHECK_THROWS_AS(demoscene::retro_poly::draw_texmap_gouraud_polygon(screen, square(0, 0, 0), short_map, table),
+                        std::invalid_argument);
+        CHECK_THROWS_AS(demoscene::retro_poly::draw_texmap_envmap_polygon(screen, square(0, 0, 0), texture, short_map,
+                                                                          table, 0),
+                        std::invalid_argument);
+        CHECK_THROWS_AS(demoscene::retro_poly::draw_envmap_polygon(screen, square(0, 0, 0), short_map),
+                        std::invalid_argument);
+        CHECK_THROWS_AS(demoscene::retro_poly::draw_envmap_bump_polygon(screen, square(0, 0, 0), envmap, short_map),
+                        std::invalid_argument);
+        CHECK_THROWS_AS(demoscene::retro_poly::draw_texmap_envmap_bump_polygon(screen, square(0, 0, 0), texture,
+                                                                               envmap, short_map, table, 0),
+                        std::invalid_argument);
+    }
+
+    TEST_CASE("RETRO's OBJ loader scales texture coordinates by the program's scale; dots and wireframes") {
+        const demoscene::retro_model own = demoscene::retro_model::load("vt 0.5 2\n", 1);
+        REQUIRE(own.uvs().size() == 1);
+        CHECK(own.uvs()[0].u == 0.5f);
+        CHECK(own.uvs()[0].v == 2.0f);
+        const demoscene::retro_model scaled = demoscene::retro_model::load("vt 0.5 2\n");
+        CHECK(scaled.uvs()[0].u == 128.0f);
+        CHECK(scaled.uvs()[0].v == 512.0f);
+
+        // a triangle facing away: drawn as a wireframe, which sorts all faces, but not as hidden
+        // lines; its vertices as dots in colour c
+        demoscene::retro_model model = demoscene::retro_model::load("v 0 0 0\nv 0 1 0\nv 1 0 0\nf 1/1/1 3/1/1 2/1/1\n");
+        model.c = 7;
+        model.rotate(0, 0, 0);
+        model.project(50, 160, 120, 250);
+        std::vector <std::uint8_t> screen(320 * 240, 0);
+        model.render_hidden_lines(screen);
+        CHECK(std::ranges::count(screen, std::uint8_t{7}) == 0);
+        model.render_wireframe(screen);
+        CHECK(std::ranges::count(screen, std::uint8_t{7}) > 100);
+        std::ranges::fill(screen, std::uint8_t{0});
+        model.render_dots(screen);
+        CHECK(std::ranges::count(screen, std::uint8_t{7}) == 3);
+        CHECK(screen[120 * 320 + 160] == 7);
+        CHECK(screen[120 * 320 + 210] == 7);
+        CHECK(screen[170 * 320 + 160] == 7);
+
+        // a normal of no length: its environment coordinates are no number; the bump fill draws
+        // 0 there, and the plain one throws where RETRO's reads outside its map
+        demoscene::retro_model flat = demoscene::retro_model::load(
+            "v 0 0 0\nv 0 1 0\nv 1 0 0\nvt 0 0\nvn 0 0 0\nf 1/1/1 2/1/1 3/1/1\n");
+        flat.c = 128;
+        flat.cintensity = 90;
+        flat.rotate(0, 0, 0);
+        flat.project(50, 160, 120, 250);
+        const std::vector <std::uint8_t> map(256 * 256, 9);
+        std::ranges::fill(screen, std::uint8_t{4});
+        flat.render_environment(screen, map, map);
+        CHECK(std::ranges::count(screen, std::uint8_t{0}) > 1000);
+        CHECK(std::ranges::count(screen, std::uint8_t{9}) == 0);
+        CHECK_THROWS_AS(flat.render_environment(screen, map, {}), std::out_of_range);
+
+        // a face lit head-on, flat shaded: its shade, 128 exactly, is held to the last of 128
+        demoscene::retro_model facing = demoscene::retro_model::load(
+            "v 0 0 0\nv 0 1 0\nv 1 0 0\nvt 0 0\nvn 0 0 -1\nf 1/1/1 2/1/1 3/1/1\n");
+        facing.c = 0;
+        facing.set_light_source(0, 0, -1);
+        facing.rotate(0, 0, 0);
+        facing.project(50, 160, 120, 250);
+        const std::vector <std::uint8_t> threes(256 * 256, 3);
+        std::vector <std::uint8_t> shades(256 * 128);
+        for (std::size_t i = 0; i < shades.size(); ++i) {
+            shades[i] = static_cast <std::uint8_t>(i % 251);
+        }
+        std::ranges::fill(screen, std::uint8_t{0});
+        facing.render_texture_flat_shaded(screen, threes, {}, shades);
+        CHECK(std::ranges::count(screen, std::uint8_t{(3 * 128 + 127) % 251}) > 1000);
+        CHECK(std::ranges::count(screen, std::uint8_t{(3 * 128 + 128) % 251}) == 0);
+
+        // maps of other sizes are refused before anything is drawn, as for a model of no face
+        demoscene::retro_model none = demoscene::retro_model::load("v 0 0 0\n");
+        const std::vector <std::uint8_t> table(4096);
+        const std::span <const std::uint8_t> part = std::span(map).first(100);
+        CHECK_THROWS_AS(none.render_texture_table(screen, part, {}, table), std::invalid_argument);
+        CHECK_THROWS_AS(none.render_texture_table(screen, map, part, table), std::invalid_argument);
+        CHECK_THROWS_AS(none.render_texture_flat_shaded(screen, part, {}, table), std::invalid_argument);
+        CHECK_THROWS_AS(none.render_texture_gouraud(screen, part, table), std::invalid_argument);
+        CHECK_THROWS_AS(none.render_texture_environment(screen, map, map, part, table), std::invalid_argument);
+        CHECK_THROWS_AS(none.render_environment(screen, {}, {}), std::invalid_argument);
+        CHECK_THROWS_AS(none.render_environment(screen, map, part), std::invalid_argument);
+        CHECK_NOTHROW(none.render_texture_environment(screen, map, {}, {}, table));
+    }
+}
+namespace {
+
+/// A dweet that runs what a test gives it, and opens the dwitter base to the test.
+class probe_dweet final : public demoscene::dwitter_program {
+public:
+    using dwitter_program::R;
+    using dwitter_program::to_int;
+    using dwitter_program::to_u8;
+
+    /// fill_rect on a canvas @p canvas_width wide, in @p style.
+    void rect(float x, float y, float w, float h, std::uint8_t style = 255, int canvas_width = 1920) {
+        c.width = canvas_width;
+        fill_style = style;
+        fill_rect(x, y, w, h);
+    }
+    [[nodiscard]] std::span <std::uint8_t> screen() noexcept { return backbuffer(); }
+    [[nodiscard]] float arf_value() const noexcept { return arf; }
+
+    std::function <void(probe_dweet&)> draw;
+    std::vector <float> times;
+
+private:
+    void dweet(float t) override {
+        times.push_back(t);
+        if (draw) {
+            draw(*this);
+        }
+    }
+};
+
+/// The columns of row @p y of @p screen in @p color.
+std::vector <int> columns_in(std::span <const std::uint8_t> screen, int y, std::uint8_t color) {
+    std::vector <int> xs;
+    for (int x = 0; x < 320; ++x) {
+        if (screen[static_cast <std::size_t>(y * 320 + x)] == color) {
+            xs.push_back(x);
+        }
+    }
+    return xs;
+}
+
+} // namespace
+
+TEST_SUITE("demoscene::dwitter") {
+    using frames_card::check_frames;
+    using frames_card::make_variant;
+
+    // The hashes are of Turpeau's dwitter sample's frames, built from his source on a fixed clock
+    // of 70 Hz, its dweet chosen from the start; none is a black screen.
+    TEST_CASE("each dweet draws what the sample drew from its start") {
+        struct dweet_frames {
+            int variant;
+            std::array <frames_card::frame_hash, 3> frames;
+        };
+        const std::array <dweet_frames, 27> dweets{{
+            {0, {{{1, 0x63a4dbe6}, {150, 0x8112244d}, {299, 0x27ce2b4e}}}},  // u26
+            {1, {{{1, 0xdd7e456c}, {150, 0xcc486c32}, {299, 0x2c7e3d6e}}}},  // u00
+            {2, {{{1, 0xca20cc40}, {150, 0x62c23844}, {299, 0xbb207915}}}},  // u01
+            {3, {{{1, 0x96bdd4da}, {150, 0x253435cc}, {299, 0xf23955be}}}},  // u02
+            {4, {{{1, 0xa3dabc05}, {150, 0xa9590430}, {299, 0xfe3979c9}}}},  // u03
+            {5, {{{1, 0x8e1695c5}, {150, 0xe75ba003}, {299, 0xe7272afb}}}},  // u04
+            {6, {{{1, 0x7c0c875f}, {150, 0x98f57c45}, {299, 0xfa3fa1e7}}}},  // u05
+            {7, {{{1, 0xe884519d}, {150, 0x8105b93f}, {299, 0xf273b74f}}}},  // u06
+            {8, {{{1, 0x6f405ae6}, {150, 0x321d8653}, {299, 0x3611bc76}}}},  // u07
+            {9, {{{1, 0x5373646a}, {150, 0x3be8cfb4}, {299, 0x26b5a179}}}},  // u08
+            {10, {{{1, 0x6030ed53}, {150, 0x64812d00}, {299, 0xc38e3011}}}},  // u09
+            {11, {{{1, 0x326b29a4}, {150, 0x3033d268}, {299, 0x6bfe81da}}}},  // u10
+            {12, {{{1, 0x6f5c5177}, {150, 0x7935ba8b}, {299, 0x7e34dd6f}}}},  // u11
+            {13, {{{1, 0xfe24602c}, {150, 0x45ddd113}, {299, 0x6a25524b}}}},  // u12
+            {14, {{{1, 0x42be4871}, {150, 0xf1e11e29}, {299, 0x9f7bf459}}}},  // u13
+            {15, {{{1, 0xf3d2c6fb}, {150, 0xd9634cdc}, {299, 0x0556e094}}}},  // u14
+            {16, {{{1, 0x3e25a32a}, {150, 0x560dcfc1}, {299, 0x21d5c99a}}}},  // u15
+            {17, {{{1, 0xd85c1955}, {150, 0xb439e550}, {299, 0x120a9759}}}},  // uu16
+            {18, {{{1, 0xa5854aba}, {150, 0x52ba3290}, {299, 0x9f7460c6}}}},  // u17
+            {19, {{{1, 0xa4882ed5}, {150, 0x9737544b}, {299, 0x87f128a4}}}},  // u18
+            {20, {{{1, 0xa132fc4c}, {150, 0xf4de350a}, {299, 0x35798220}}}},  // u19
+            {21, {{{1, 0x5d4a9d76}, {150, 0xeab8e489}, {299, 0x7d675f5e}}}},  // u20
+            {22, {{{1, 0x265bd7b9}, {150, 0x15e98b59}, {299, 0x19801518}}}},  // u21
+            {23, {{{1, 0x97d6319a}, {150, 0x067d8fe8}, {299, 0xbb183b2d}}}},  // u22
+            {24, {{{36, 0x8fb58093}, {150, 0xafd7d3ee}, {271, 0xb1d189bd}}}},  // u23
+            {25, {{{1, 0x1534bded}, {150, 0x19106c77}, {299, 0x75b437f7}}}},  // u24
+            {26, {{{1, 0xcd24248c}, {150, 0x4035554d}, {299, 0xc6223866}}}},  // u25
+        }};
+        launcher_run run({});
+        for (const dweet_frames& dweet : dweets) {
+            CAPTURE(dweet.variant);
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(58, dweet.variant);
+            check_frames(run, *effect, 70, {320, 200}, {}, {dweet.frames.begin(), dweet.frames.end()});
+        }
+        // u13's second ball starts over where t mod 12 does, 12 seconds in
+        const std::unique_ptr <demoscene::effect_base> u13 = make_variant(58, 14);
+        check_frames(run, *u13, 70, {320, 200}, {}, {{850, 0xfa4e5689}});
+    }
+
+    TEST_CASE("Space shows the 27 dweets in the sample's order, each its own description") {
+        launcher_run run({});
+        const std::size_t formulas = frames_card::check_variants(
+            58, {"dwitter u26", "dwitter u00", "dwitter u01", "dwitter u02", "dwitter u03", "dwitter u04",
+                 "dwitter u05", "dwitter u06", "dwitter u07", "dwitter u08", "dwitter u09", "dwitter u10",
+                 "dwitter u11", "dwitter u12", "dwitter u13", "dwitter u14", "dwitter u15", "dwitter uu16",
+                 "dwitter u17", "dwitter u18", "dwitter u19", "dwitter u20", "dwitter u21", "dwitter u22",
+                 "dwitter u23", "dwitter u24", "dwitter u25"});
+        CHECK(formulas == 27);
+    }
+
+    TEST_CASE("the dwitter base converts as x86 does and fills the canvas's rectangles as the sample's fillRect") {
+        // in constant expressions, where a conversion past an int's range would not compile
+        static_assert(probe_dweet::to_int(2147483648.0) == -2147483647 - 1);
+        static_assert(probe_dweet::to_int(-2147483649.0) == -2147483647 - 1);
+        static_assert(probe_dweet::to_int(std::numeric_limits <double>::infinity()) == -2147483647 - 1);
+        static_assert(probe_dweet::to_int(std::numeric_limits <double>::quiet_NaN()) == -2147483647 - 1);
+        static_assert(probe_dweet::to_u8(1e10 + 7) == 0);
+        CHECK(probe_dweet::to_int(-1.5) == -1);
+        CHECK(probe_dweet::to_int(2147483647.0) == 2147483647);
+        CHECK(probe_dweet::to_int(-2147483648.0) == -2147483647 - 1);
+        CHECK(probe_dweet::to_int(2147483648.0) == -2147483647 - 1);
+        CHECK(probe_dweet::to_int(-2147483649.0) == -2147483647 - 1);
+        CHECK(probe_dweet::to_int(std::numeric_limits <double>::infinity()) == -2147483647 - 1);
+        CHECK(probe_dweet::to_int(std::numeric_limits <double>::quiet_NaN()) == -2147483647 - 1);
+        CHECK(probe_dweet::to_u8(300.7) == 44);
+        CHECK(probe_dweet::to_u8(-1.5) == 255);
+        CHECK(probe_dweet::to_u8(1e10) == 0);
+        CHECK(probe_dweet::to_u8(1e10 + 7) == 0);           // the low byte of -2147483648, not of 1e10 + 7
+        CHECK(probe_dweet::R(261.9) == 5);
+
+        probe_dweet dweet;
+        CHECK(dweet.arf_value() == doctest::Approx(10.0 / 9.0));
+        const std::span <std::uint8_t> screen = dweet.screen();
+        // 1920 wide: a sixth of a pixel a unit; under a pixel both ways, one pixel
+        dweet.rect(60, 60, 5, 5, 7);
+        CHECK(std::ranges::count(screen, std::uint8_t{7}) == 1);
+        CHECK(screen[10 * 320 + 10] == 7);
+        // a rectangle at least a pixel each way: from x1 to the pixel before x2, a row each
+        dweet.rect(60, 120, 30, 5, 8);
+        CHECK(columns_in(screen, 20, 8) == std::vector <int>{10, 11, 12, 13, 14});
+        CHECK(std::ranges::count(screen, std::uint8_t{8}) == 5);
+        // a negative side is a pixel
+        dweet.rect(600, 600, -30, 12, 9);
+        CHECK(columns_in(screen, 100, 9) == std::vector <int>{100});
+        CHECK(columns_in(screen, 101, 9) == std::vector <int>{100});
+        CHECK(std::ranges::count(screen, std::uint8_t{9}) == 2);
+        // clipped short of the last column and row, as DrawRectangle_c holds its corners
+        dweet.rect(1800, 1100, 600, 600, 10);
+        CHECK(columns_in(screen, 183, 10).size() == 19);
+        CHECK(columns_in(screen, 183, 10).front() == 300);
+        CHECK(screen[183 * 320 + 319] == 0);
+        CHECK(screen[199 * 320 + 310] == 0);
+        CHECK(screen[198 * 320 + 310] == 10);
+        CHECK(std::ranges::count(screen, std::uint8_t{10}) == 19 * 16);
+        // off the screen, or at no number, nothing
+        dweet.rect(1920, 60, 300, 300, 11);
+        dweet.rect(60, 1200, 300, 300, 11);
+        dweet.rect(-600, 60, 300, 300, 11);
+        dweet.rect(60, 1300, 300, 300, 11);
+        dweet.rect(std::numeric_limits <float>::quiet_NaN(), 60, 300, 300, 11);
+        dweet.rect(60, std::numeric_limits <float>::infinity(), 300, 300, 11);
+        CHECK(std::ranges::count(screen, std::uint8_t{11}) == 0);
+        // a side of no number: its far corner's int is -2147483648, so the corners swap and the
+        // rectangle runs from the screen's edge to the near corner
+        dweet.rect(60, 900, std::numeric_limits <float>::quiet_NaN(), 30, 13);
+        CHECK(columns_in(screen, 150, 13) == std::vector <int>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9});
+        CHECK(std::ranges::count(screen, std::uint8_t{13}) == 50);
+        dweet.rect(900, 60, 30, std::numeric_limits <float>::quiet_NaN(), 14);
+        CHECK(columns_in(screen, 0, 14) == std::vector <int>{150, 151, 152, 153, 154});
+        CHECK(columns_in(screen, 9, 14) == std::vector <int>{150, 151, 152, 153, 154});
+        CHECK(std::ranges::count(screen, std::uint8_t{14}) == 50);
+        // a narrower canvas draws larger: 200 wide, 1.6 pixels a unit
+        dweet.rect(10, 10, 5, 1, 12, 200);
+        CHECK(columns_in(screen, 16, 12) == std::vector <int>{16, 17, 18, 19, 20, 21, 22, 23});
+        CHECK(std::ranges::count(screen, std::uint8_t{12}) == 8);
+
+        // a frame clears the screen, then runs the dweet at the frame's time in seconds
+        launcher_run run({});
+        dweet.draw = [](probe_dweet& d) { d.rect(0, 0, 60, 60, 255); };
+        step(dweet, 1.5f / 70.0f);
+        step(dweet, 1.0f / 70.0f);
+        step(dweet, 1.0f / 70.0f);
+        CHECK(dweet.times == std::vector <float>{0.0f, 0.014f, 0.028f});
+        CHECK(std::ranges::count(screen, std::uint8_t{255}) == 100);
+        CHECK(std::ranges::count(screen, std::uint8_t{0}) == 320 * 200 - 100);
+        const std::vector <neutrino::color> px = drawn(run, dweet, {320, 200});
+        CHECK(px[0].r == 255);
+        CHECK(px[0].g == 255);
+        CHECK(px[0].b == 255);
+        CHECK(px[320 * 200 - 1].r == 0);
     }
 }
 TEST_SUITE("demoscene::merge pass") {

@@ -16,6 +16,8 @@ out/
 # Compiled files
 *.o
 *.obj
+# the Wavefront models the demos embed
+!demos/demoscene/assets/*.obj
 *.a
 *.lib
 *.so

@@ -4,11 +4,17 @@ The demoscene gallery ports effects from three collections. Bas van Gaalen's GFX
 (with Jeroen Bouwens and Sven van Heel) and its picture BOTS.PCX are public domain. The two
 collections below are under the MIT licence (oldskewlish's copy is titled "X11 License"; its
 text is the same). Each lists the gallery's effects whose credits name it or its programs, and
-its licence text follows, as the licences require.
+its licence text follows, as the licences require. The dweets of effect 58, from dwitter.net,
+are credited last.
 
 ## retro-demoeffects, by Johan Gardhage
 
-Effects 1, 4, 5, 6, 8, 11, 14, 19, 22, 23, 24, 25, 26, 27, 33, 35, 36, 41, 42, 44, 45, 46, 49, 50 and 53.
+Effects 1, 4, 5, 6, 8, 11, 14, 19, 22, 23, 24, 25, 26, 27, 33, 35, 36, 41, 42, 44, 45, 46, 49, 50,
+53 and 57.
+
+Effect 57 embeds maskdemo's model and texture maps from the collection, under the same licence:
+mask.obj and the five 256x256 maps (texture, metal environment, Phong, small Phong and bump),
+listed in assets/ASSET_SOURCE.txt.
 
 ```
 MIT License
@@ -36,7 +42,7 @@ SOFTWARE.
 
 ## oldskewlish, by Pierre-Jean Turpeau
 
-Effects 5, 6, 8, 14, 17, 19, 22, 23, 24, 25, 26, 28, 31, 34, 37, 39, 47, 50, 51, 52, 55 and 56.
+Effects 5, 6, 8, 14, 17, 19, 22, 23, 24, 25, 26, 28, 31, 34, 37, 39, 47, 50, 51, 52, 55, 56 and 58.
 
 ```
 X11 License
@@ -61,3 +67,14 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## The dweets of effect 58
+
+Effect 58 shows 27 dweets, demos of at most 140 characters of JavaScript posted on dwitter.net,
+as Turpeau's dwitter sample turns them into C. The credits are the sample's and dwitter.net's:
+u26 is d/11886 by katkip (a remix of d/11885), u01 d/15798 by smtsjhr, u02 d/9427 by katkip (a
+remix of d/9426), u03 d/1494 by Renaud___, u10 d/135 and u18 d/113 by icecuber, u22 d/2556 by
+cantelope (a remix of d/2554), u23 d/193 by lionleaf (a remix of d/192), u24 d/7275 by lionleaf
+(a remix of d/7272) and u25 d/1978 by recursive (a remix of d/1976); the sample credits u04 to
+smtsjhr and u06 to katkip, and names no author for the others. dwitter.net states no licence for
+its dweets; they are shown here, with their credits, as the sample shows them.

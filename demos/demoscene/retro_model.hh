@@ -1,5 +1,6 @@
 #pragma once
 
+#include "retro_poly.hh"
 #include "retro_random.hh"
 
 #include <array>
@@ -33,7 +34,7 @@ public:
         float nn = 0;                       ///< its length
         float rnx = 0, rny = 0, rnz = 0;    ///< turned
     };
-    /// UV: a texture coordinate pair, the file's times 256.
+    /// UV: a texture coordinate pair, the file's times the loader's scale.
     struct uv_point {
         float u = 0;
         float v = 0;
@@ -51,7 +52,7 @@ public:
 
     /**
      * RETRO_Load3DModel from an OBJ file's text, read as the library's fscanf and fgets read it:
-     * its "v x y z" vertices, its "vt u v" texture coordinates, times 256, its "vn x y z"
+     * its "v x y z" vertices, its "vt u v" texture coordinates, times @p scale, its "vn x y z"
      * normals, and its "f" faces of up to four v/vt/vn corners, counted from 1, as many as are
      * written whole. A vn line is a normal however many of its three numbers it has, and a vt
      * line a coordinate pair however many of its two, those they lack 0; a corner whose vt names
@@ -76,7 +77,7 @@ public:
      *         digits); where a number is out of range; where a corner names no vertex of the
      *         model; and, in a model with vn lines, where a corner names none of its normals.
      */
-    [[nodiscard]] static retro_model load(std::string_view obj);
+    [[nodiscard]] static retro_model load(std::string_view obj, int scale = 256);
 
     /// RETRO_RotateModel: turns the vertices, the normals and the faces' normals by -@p az about
     /// z, then -@p ay about y, then -@p ax about x, in radians, by the transpose of the matrix
@@ -89,6 +90,13 @@ public:
     /// near and draws each one's edges as fire lines in colour c + its own, intensity
     /// cintensity. A model with no faces draws nothing.
     void render_fire_wireframe(std::span <std::uint8_t> buffer, retro_random& random);
+
+    /// RETRO_RenderModel(RETRO_POLY_DOT): each vertex's pixel in colour c, put as
+    /// retro_gfx::put_pixel puts it, its screen coordinates truncated.
+    void render_dots(std::span <std::uint8_t> buffer);
+    /// RETRO_RenderModel(RETRO_POLY_WIREFRAME): sorts all faces far to near and draws each one's
+    /// edges as lines in colour c + its own.
+    void render_wireframe(std::span <std::uint8_t> buffer);
 
     /// RETRO_InitializeLightSource: the light the shading renders by, from the direction
     /// (@p x, @p y, @p z), turned by 0 about each axis as the library turns it once.
@@ -128,6 +136,38 @@ public:
     /// @throws std::invalid_argument for a texture of other than 256 times 256 pixels.
     void render_texture(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> texmap);
 
+    // RETRO_RenderModel(RETRO_POLY_TEXTURE) with a shading, and RETRO_POLY_ENVIRONMENT: each sorts
+    // the faces facing the screen far to near and fills each one through the shade table
+    // @p shadetable from the 256x256 texture @p texmap, or from the 256x256 environment map
+    // @p envmap alone, as retro_poly's fills do. A corner's environment coordinates are
+    // c + cintensity times its normal's turned x, and y, over the normal's length: where it
+    // faces on the screen. An empty @p bumpmap is none, and so is an empty @p envmap for the
+    // texture renders. Each throws std::invalid_argument for a map of another size before it
+    // draws, and what retro_poly's fills throw: std::out_of_range for a texel and a shade
+    // outside the shade table, or a map coordinate of no number, as a normal of no length gives.
+
+    /// RETRO_SHADE_TABLE: the face's shade c + its own, or @p envmap's at each pixel.
+    void render_texture_table(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> texmap,
+                              std::span <const std::uint8_t> envmap, std::span <const std::uint8_t> shadetable);
+    /// RETRO_SHADE_FLAT: the face's shade c + its own + 128 times the cosine between its normal
+    /// and the light, held to 0 .. 127, or @p envmap's at each pixel.
+    void render_texture_flat_shaded(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> texmap,
+                                    std::span <const std::uint8_t> envmap,
+                                    std::span <const std::uint8_t> shadetable);
+    /// RETRO_SHADE_GOURAUD: each corner's shade c + the face's own + 128 times the cosine between
+    /// its normal and the light, held to 0 .. 127, blended across the face.
+    void render_texture_gouraud(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> texmap,
+                                std::span <const std::uint8_t> shadetable);
+    /// RETRO_SHADE_ENVIRONMENT: each pixel's shade @p envmap's at the environment coordinates,
+    /// moved by @p bumpmap's slope where there is one; 0 where @p envmap is empty.
+    void render_texture_environment(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> texmap,
+                                    std::span <const std::uint8_t> envmap, std::span <const std::uint8_t> bumpmap,
+                                    std::span <const std::uint8_t> shadetable);
+    /// RETRO_POLY_ENVIRONMENT: each pixel @p envmap's at the environment coordinates, moved by
+    /// @p bumpmap's slope where there is one.
+    void render_environment(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> envmap,
+                            std::span <const std::uint8_t> bumpmap);
+
     [[nodiscard]] const std::vector <vertex>& vertices() const noexcept { return m_vertices; }
     [[nodiscard]] const std::vector <normal_vector>& normals() const noexcept { return m_normals; }
     [[nodiscard]] const std::vector <uv_point>& uvs() const noexcept { return m_uvs; }
@@ -147,6 +187,9 @@ private:
     void quicksort(int lo, int hi);
     /// RETRO_DotProduct of @p n and the light: the cosine between them.
     [[nodiscard]] float lit(const normal_vector& n) const noexcept;
+    /// The points of face @p f as the texture and environment modes set them: on the screen, the
+    /// texture coordinates and the environment ones.
+    [[nodiscard]] std::array <retro_poly::polygon_point, 5> mapped_points(const face& f) const noexcept;
 
     std::vector <vertex> m_vertices;
     std::vector <normal_vector> m_normals;

@@ -1,6 +1,7 @@
 #include "retro_model.hh"
 #include "retro_gfx.hh"
 #include "retro_poly.hh"
+#include "x86_conversion.hh"
 
 #include <charconv>
 #include <cmath>
@@ -202,28 +203,44 @@ void turn(retro_model::normal_vector& n, const std::array <std::array <float, 3>
 }
 
 /// Face @p f's edges, each from a corner to the next and the last to the first, each end truncated
-/// to its pixel, to @p line.
+/// to its pixel as x86 truncates, to @p line.
 template <typename Line>
 void draw_edges(const std::vector <retro_model::vertex>& vertices, const retro_model::face& f, Line line) {
     const auto corners = static_cast <std::size_t>(f.vertices);
     for (std::size_t j = 0; j < corners; ++j) {
         const retro_model::vertex& p1 = vertices[static_cast <std::size_t>(f.vertex[j])];
         const retro_model::vertex& p2 = vertices[static_cast <std::size_t>(f.vertex[(j + 1) % corners])];
-        line(static_cast <int>(p1.sx), static_cast <int>(p1.sy), static_cast <int>(p2.sx), static_cast <int>(p2.sy));
+        line(x86_int(p1.sx), x86_int(p1.sy), x86_int(p2.sx), x86_int(p2.sy));
     }
 }
 
-/// CLAMP: @p n held to @p l .. @p h - 1, the rest truncated.
+/// CLAMP: @p n held to @p l .. @p h - 1, the rest truncated; no number is the lowest int.
 [[nodiscard]] int held(float n, int l, int h) {
     if (n < static_cast <float>(l)) {
         return l;
     }
-    return n > static_cast <float>(h - 1) ? h - 1 : static_cast <int>(n);
+    return n > static_cast <float>(h - 1) ? h - 1 : x86_int(n);
+}
+
+/// A 256x256 map that @p render reads.
+/// @throws std::invalid_argument for a map of another size.
+void check_map(std::span <const std::uint8_t> map, const char* render) {
+    if (map.size() != 256u * 256u) {
+        throw std::invalid_argument(std::string("retro_model::") + render + ": a map of other than 256x256 pixels");
+    }
+}
+
+/// A map that @p render reads where it is not empty.
+/// @throws std::invalid_argument for a map of other than 256x256 pixels.
+void check_optional_map(std::span <const std::uint8_t> map, const char* render) {
+    if (!map.empty()) {
+        check_map(map, render);
+    }
 }
 
 } // namespace
 
-retro_model retro_model::load(std::string_view obj) {
+retro_model retro_model::load(std::string_view obj, int scale) {
     retro_model model;
     obj_text text(obj);
     for (std::string_view word = text.word(); !word.empty(); word = text.word()) {
@@ -232,7 +249,7 @@ retro_model retro_model::load(std::string_view obj) {
             model.m_vertices.push_back(vertex{.x = x, .y = y, .z = z});
         } else if (word == "vt") {
             const auto [u, v] = text.uv();
-            model.m_uvs.push_back(uv_point{.u = u * 256, .v = v * 256});
+            model.m_uvs.push_back(uv_point{.u = u * static_cast <float>(scale), .v = v * static_cast <float>(scale)});
         } else if (word == "vn") {
             const auto [x, y, z] = text.normal();
             model.m_normals.push_back(normal_vector{.nx = x, .ny = y, .nz = z, .nn = length(x, y, z)});
@@ -364,7 +381,7 @@ void retro_model::sort_faces(bool all) {
         }
         f.z = 0;
         for (std::size_t j = 0; j < static_cast <std::size_t>(f.vertices); ++j) {
-            f.z = static_cast <int>(static_cast <float>(f.z) + m_vertices[static_cast <std::size_t>(f.vertex[j])].rz);
+            f.z = x86_int(static_cast <float>(f.z) + m_vertices[static_cast <std::size_t>(f.vertex[j])].rz);
         }
         m_visible.push_back(static_cast <int>(i));
     }
@@ -409,6 +426,23 @@ void retro_model::render_fire_wireframe(std::span <std::uint8_t> buffer, retro_r
         const auto intensity = static_cast <std::uint8_t>(cintensity);
         draw_edges(m_vertices, f, [buffer, color, intensity, &random](int x1, int y1, int x2, int y2) {
             retro_gfx::draw_fire_line(buffer, x1, y1, x2, y2, color, intensity, random);
+        });
+    }
+}
+
+void retro_model::render_dots(std::span <std::uint8_t> buffer) {
+    for (const vertex& v : m_vertices) {
+        retro_gfx::put_pixel(buffer, x86_int(v.sx), x86_int(v.sy), static_cast <std::uint8_t>(c));
+    }
+}
+
+void retro_model::render_wireframe(std::span <std::uint8_t> buffer) {
+    sort_faces(true);
+    for (const int index : m_visible) {
+        const face& f = m_faces[static_cast <std::size_t>(index)];
+        const auto color = static_cast <std::uint8_t>(c + f.c);
+        draw_edges(m_vertices, f, [buffer, color](int x1, int y1, int x2, int y2) {
+            retro_gfx::draw_line(buffer, x1, y1, x2, y2, color);
         });
     }
 }
@@ -526,6 +560,102 @@ void retro_model::render_texture(std::span <std::uint8_t> buffer, std::span <con
         }
         retro_poly::draw_texmap_polygon(buffer, std::span(points.data(), static_cast <std::size_t>(f.vertices)),
                                         texmap);
+    }
+}
+
+std::array <retro_poly::polygon_point, 5> retro_model::mapped_points(const face& f) const noexcept {
+    auto points = screen_points(m_vertices, f);
+    for (std::size_t j = 0; j < static_cast <std::size_t>(f.vertices); ++j) {
+        const auto at = static_cast <std::size_t>(f.uv[j]);
+        const uv_point uv = f.uv[j] >= 0 && at < m_uvs.size() ? m_uvs[at] : uv_point{};
+        const normal_vector& n = m_normals[static_cast <std::size_t>(f.normal[j])];
+        points[j].u = uv.u;
+        points[j].v = uv.v;
+        points[j].e = static_cast <float>(c) + static_cast <float>(cintensity) * n.rnx / n.nn;
+        points[j].w = static_cast <float>(c) + static_cast <float>(cintensity) * n.rny / n.nn;
+    }
+    return points;
+}
+
+void retro_model::render_texture_table(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> texmap,
+                                       std::span <const std::uint8_t> envmap,
+                                       std::span <const std::uint8_t> shadetable) {
+    check_map(texmap, "render_texture_table");
+    check_optional_map(envmap, "render_texture_table");
+    sort_faces(false);
+    for (const int index : m_visible) {
+        const face& f = m_faces[static_cast <std::size_t>(index)];
+        const auto points = mapped_points(f);
+        retro_poly::draw_texmap_envmap_polygon(buffer, std::span(points.data(), static_cast <std::size_t>(f.vertices)),
+                                               texmap, envmap, shadetable, static_cast <std::uint8_t>(c + f.c));
+    }
+}
+
+void retro_model::render_texture_flat_shaded(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> texmap,
+                                             std::span <const std::uint8_t> envmap,
+                                             std::span <const std::uint8_t> shadetable) {
+    check_map(texmap, "render_texture_flat_shaded");
+    check_optional_map(envmap, "render_texture_flat_shaded");
+    sort_faces(false);
+    for (const int index : m_visible) {
+        const face& f = m_faces[static_cast <std::size_t>(index)];
+        const auto points = mapped_points(f);
+        const int shade = held(static_cast <float>(c + f.c) + lit(f.facenormal) * 128, 0, 128);
+        retro_poly::draw_texmap_envmap_polygon(buffer, std::span(points.data(), static_cast <std::size_t>(f.vertices)),
+                                               texmap, envmap, shadetable, static_cast <std::uint8_t>(shade));
+    }
+}
+
+void retro_model::render_texture_gouraud(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> texmap,
+                                         std::span <const std::uint8_t> shadetable) {
+    check_map(texmap, "render_texture_gouraud");
+    sort_faces(false);
+    for (const int index : m_visible) {
+        const face& f = m_faces[static_cast <std::size_t>(index)];
+        auto points = mapped_points(f);
+        for (std::size_t j = 0; j < static_cast <std::size_t>(f.vertices); ++j) {
+            const float lint = lit(m_normals[static_cast <std::size_t>(f.normal[j])]);
+            points[j].c = static_cast <float>(held(static_cast <float>(c + f.c) + lint * 128, 0, 128));
+        }
+        retro_poly::draw_texmap_gouraud_polygon(
+            buffer, std::span(points.data(), static_cast <std::size_t>(f.vertices)), texmap, shadetable);
+    }
+}
+
+void retro_model::render_texture_environment(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> texmap,
+                                             std::span <const std::uint8_t> envmap,
+                                             std::span <const std::uint8_t> bumpmap,
+                                             std::span <const std::uint8_t> shadetable) {
+    check_map(texmap, "render_texture_environment");
+    check_optional_map(envmap, "render_texture_environment");
+    check_optional_map(bumpmap, "render_texture_environment");
+    sort_faces(false);
+    for (const int index : m_visible) {
+        const face& f = m_faces[static_cast <std::size_t>(index)];
+        const auto points = mapped_points(f);
+        const auto corners = std::span(points.data(), static_cast <std::size_t>(f.vertices));
+        if (bumpmap.empty()) {
+            retro_poly::draw_texmap_envmap_polygon(buffer, corners, texmap, envmap, shadetable, 0);
+        } else {
+            retro_poly::draw_texmap_envmap_bump_polygon(buffer, corners, texmap, envmap, bumpmap, shadetable, 0);
+        }
+    }
+}
+
+void retro_model::render_environment(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> envmap,
+                                     std::span <const std::uint8_t> bumpmap) {
+    check_map(envmap, "render_environment");
+    check_optional_map(bumpmap, "render_environment");
+    sort_faces(false);
+    for (const int index : m_visible) {
+        const face& f = m_faces[static_cast <std::size_t>(index)];
+        const auto points = mapped_points(f);
+        const auto corners = std::span(points.data(), static_cast <std::size_t>(f.vertices));
+        if (bumpmap.empty()) {
+            retro_poly::draw_envmap_polygon(buffer, corners, envmap);
+        } else {
+            retro_poly::draw_envmap_bump_polygon(buffer, corners, envmap, bumpmap);
+        }
     }
 }
 

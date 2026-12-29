@@ -4,43 +4,64 @@
 #include <array>
 #include <cstddef>
 #include <stdexcept>
+#include <utility>
 
 namespace demoscene::retro_gfx {
 
 namespace {
 
-/// The library's line stepping, shared by its lines: @p plot is called at each step from
-/// (x1, y1) to (x2, y2), both ends included, on the screen or off it.
+/// The steps k from 0 to @p count - 1 at which @p start + @p sign · k is on a screen of
+/// @p extent: from the first such to the one after the last.
+[[nodiscard]] std::pair <long long, long long> steps_on_screen(long long start, int sign, long long count,
+                                                               int extent) noexcept {
+    const long long first = sign > 0 ? -start : start - extent + 1;
+    const long long last = sign > 0 ? extent - start : start + 1;
+    return {std::max(first, 0LL), std::min(last, count)};
+}
+
+/**
+ * The library's line stepping, shared by its lines: @p plot is called at each step from
+ * (x1, y1) to (x2, y2), both ends included, whose coordinate along the longer axis is on a
+ * screen of @p columns by @p rows. The steps off it, which draw nothing, are not taken: after k
+ * steps the error term is k · the shorter length mod the longer, and the other coordinate has
+ * stepped k · the shorter over the longer times, so the first step on the screen starts from
+ * those. The arithmetic is in 64 bits, where the library's ints overflow for ends 2^30 apart.
+ */
 template <typename Plot>
-void walk_line(int x1, int y1, int x2, int y2, Plot plot) {
-    const int sdx = x2 - x1 < 0 ? -1 : 1;
-    const int sdy = y2 - y1 < 0 ? -1 : 1;
-    const int dx = sdx * (x2 - x1) + 1;
-    const int dy = sdy * (y2 - y1) + 1;
-    int px = x1;
-    int py = y1;
-    if (dx >= dy) {
-        int y = 0;
-        for (int x = 0; x < dx; ++x) {
-            plot(px, py);
-            y += dy;
-            if (y >= dx) {
-                y -= dx;
-                py += sdy;
-            }
-            px += sdx;
+void walk_line(int x1, int y1, int x2, int y2, int columns, int rows, Plot plot) {
+    const long long sdx = x2 < x1 ? -1 : 1;
+    const long long sdy = y2 < y1 ? -1 : 1;
+    const long long dx = sdx * (static_cast <long long>(x2) - x1) + 1;
+    const long long dy = sdy * (static_cast <long long>(y2) - y1) + 1;
+    // The steps along the longer axis, and the other's
+    const bool across = dx >= dy;
+    const long long along = across ? dx : dy;
+    const long long other = across ? dy : dx;
+    const long long sa = across ? sdx : sdy;
+    const long long so = across ? sdy : sdx;
+    const long long a1 = across ? x1 : y1;
+    const long long o1 = across ? y1 : x1;
+    const auto [first, last] = steps_on_screen(a1, static_cast <int>(sa), along, across ? columns : rows);
+    if (first >= last) {
+        return;
+    }
+    // first and other are at most 2^31 and 2^32 + 1, so their product fits 64 unsigned bits
+    const auto moved = static_cast <unsigned long long>(first) * static_cast <unsigned long long>(other);
+    long long error = static_cast <long long>(moved % static_cast <unsigned long long>(along));
+    long long a = a1 + sa * first;
+    long long o = o1 + so * static_cast <long long>(moved / static_cast <unsigned long long>(along));
+    for (long long k = first; k < last; ++k) {
+        if (across) {
+            plot(static_cast <int>(a), static_cast <int>(o));
+        } else {
+            plot(static_cast <int>(o), static_cast <int>(a));
         }
-    } else {
-        int x = 0;
-        for (int y = 0; y < dy; ++y) {
-            plot(px, py);
-            x += dx;
-            if (x >= dy) {
-                x -= dy;
-                px += sdx;
-            }
-            py += sdy;
+        error += other;
+        if (error >= along) {
+            error -= along;
+            o += so;
         }
+        a += sa;
     }
 }
 
@@ -76,13 +97,23 @@ void blur(std::span <std::uint8_t> buffer, const std::array <std::array <int, 2>
 
 } // namespace
 
+void put_pixel(std::span <std::uint8_t> buffer, int x, int y, std::uint8_t color) noexcept {
+    if (y < 0 || y >= height) {
+        return;
+    }
+    const long long at = static_cast <long long>(y) * width + x;
+    if (at >= 0 && static_cast <unsigned long long>(at) < buffer.size()) {
+        buffer[static_cast <std::size_t>(at)] = color;
+    }
+}
+
 void draw_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int y2, std::uint8_t color,
                int buffer_width, int buffer_height) {
     const auto columns = static_cast <std::size_t>(std::max(buffer_width, 1));
     if (buffer_width < 0 || buffer_height < 0 || buffer.size() / columns < static_cast <std::size_t>(buffer_height)) {
         throw std::invalid_argument("draw_line: a buffer shorter than its screen");
     }
-    walk_line(x1, y1, x2, y2, [buffer, color, buffer_width, buffer_height](int x, int y) {
+    walk_line(x1, y1, x2, y2, buffer_width, buffer_height, [buffer, color, buffer_width, buffer_height](int x, int y) {
         if (x >= 0 && x < buffer_width && y >= 0 && y < buffer_height) {
             buffer[static_cast <std::size_t>(y * buffer_width + x)] = color;
         }
@@ -91,7 +122,7 @@ void draw_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int y2, 
 
 void draw_fire_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int y2, std::uint8_t color,
                     std::uint8_t intensity, retro_random& random) {
-    walk_line(x1, y1, x2, y2, [buffer, color, intensity, &random](int x, int y) {
+    walk_line(x1, y1, x2, y2, width, height, [buffer, color, intensity, &random](int x, int y) {
         if (on_screen(x, y)) {
             const int pixel = color + random.below(intensity);
             buffer[static_cast <std::size_t>(y * width + x)] = static_cast <std::uint8_t>(pixel);

@@ -44,3 +44,20 @@ collection and under the same words (sha256
 51b1c830f83fae54b93c4b5494960d053dd6749f9fbfe17ee6fd4853635fe7d4).
 
 Card 42 shows it: 3D_TMAP3 maps its tiles on the faces of a cube.
+
+mask.obj, mask_texmap_256x256.pcx, mask_envmap_256x256.pcx, mask_phongmap_256x256.pcx,
+mask_miniphongmap_256x256.pcx, mask_bumpmap_256x256.pcx
+
+maskdemo's model and maps from Johan Gardhage's retro-demoeffects (MIT licence, (c) 2018 Johan
+Gardhage; the text is in ../THIRD_PARTY_NOTICES.md), the files the program loads, copied as
+they are: a mask of 976 vertices and 1612 triangles as a Wavefront OBJ, its 256x256 texture,
+and the metal environment, Phong, small Phong and bump maps, PCX files with their palettes.
+
+  mask.obj                       f4369b062c9b83d44ed1873b4d43aeed904cd70a747a8198e2f12bda4305e814
+  mask_texmap_256x256.pcx        6693b43166ed4c56beaa24374766ac582731b9e549e28e7e79d43c8ecee8fe3e
+  mask_envmap_256x256.pcx        9ace97ce313a37752ee304d373d9e4f51ce0e4f007d5dfd325f499b48993c850
+  mask_phongmap_256x256.pcx      a20eb61e4aa9a48296b179313b08559538e57c21dfadf7c160a0bd764477d402
+  mask_miniphongmap_256x256.pcx  4034de3508783eee38f44b43ecb0d8a86b18d2c9fdd38bb24c3c585e9ac7f501
+  mask_bumpmap_256x256.pcx       4bb797cc801ffaffccdf811bcb0c6996abbafec7fd09c239336e462480d55830
+
+Card 57 shows them: maskdemo draws the mask with them in each of its modes.

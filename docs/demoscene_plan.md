@@ -2,7 +2,8 @@
 
 Status: **agreed**, 2026-12-28. The user answered every question (§11).
 
-The gallery (`demos/demoscene`) had 48 cards when this plan was written; it has 53 now. This
+The gallery (`demos/demoscene`) had 48 cards when this plan was written; it has 58 now, every
+milestone done. This
 plan covers every source in the three collections it ports, and says for each one whether it
 becomes a new card, a mode of an existing card, or nothing (and why). "Complete" means: every
 source that shows something visually distinct is on a card, credited honestly, and every skipped
@@ -424,6 +425,44 @@ few frames of each are tests. My choices, each open to the user's override:
 | 57 | **Mask** | Gardhage `maskdemo` | the gallery's only real model, a 1612-triangle mask. Keys switch dots, wireframe, texture, texture with flat / Gouraud / Phong-environment shading, metal environment map and Phong environment map; a bump-map toggle. Its palette is built by median cut, with a 32-level shade table | an OBJ loader for v/vt/vn/f triangles, the median-cut palette and shade table, texture / environment / bump spans; mask.obj and five 256² maps embedded, with the note | L |
 | 58 | **Dwitter One-Liners** | Turpeau `dwitter` (27 dweets by dwitter.net users) | size-coding: 27 effects of at most 140 characters of JavaScript each, through a `fillRect` shim on a virtual 1920x1080 canvas, Space to cycle. Each dweet is credited by author and dweet, in its own source (§3) | the shim; per-dweet credits; the note in the notices that dwitter.net states no licence | M |
 
+**Status.** #57 and #58 are done (M8, `effects/mask_effect.cc`, `effects/dwitter/`). My choices,
+each open to the user's override:
+- **maskdemo is a faithful port of RETRO's pipeline,** grown from I1: the median-cut palette and
+  its shade table (`retro_color`), RETRO's PCX loader keeping the file's last 768 bytes as the
+  palette (`retro_image`), its 8x8 font for the help text (`retro_font`), and its texture,
+  environment and bump fills (`retro_poly`), each in the library's float and double math.
+- **The keys are read as the program reads them:** a key pressed since the last frame acts once,
+  in the program's order; a turn key acts while held. The O key, missing from the help text, is
+  kept.
+- **The faces' colour is 0:** the library leaves a model's face colours as its allocation left
+  them, and glibc gives an allocation that large zeroed.
+- **A pixel past a row's end lands on the next row,** as RETRO_PutPixel writes it, and one off
+  the screen is not written.
+- **No undefined behaviour and no freeze where the mask passes the eye's plane** (',' held about
+  a second): every float made an int goes through one x86 conversion (`x86_conversion.hh`,
+  shared with tumbling_stars and the dweets); RETRO's walks along an edge or a row stop at the
+  screen's end and take the steps more than 4096 pixels before it at once (RETRO walks up to
+  2^31 of them, 10 s for one frame of the original); its lines are stepped in 64 bits over the
+  screen only, exactly; a map coordinate of no number, from a normal of no length, throws where
+  RETRO reads outside its map (its indices wrap in 32 bits as RETRO's do, so a row of no number
+  reads row 0), and its bump fills draw 0 there as RETRO's do. Only frames with a corner by the
+  eye's plane can differ from the program's.
+- **The dweets are named after the sample's functions,** a source each (`u00.cc` ... `u26.cc`,
+  `uu16.cc`), shown in the sample's order, u26 first; the descriptions start "dwitter u26".
+- **Each dweet starts at t = 0 when it is shown;** the sample's clock runs on from dweet to dweet.
+  Its globals start at 0 each time, as the sample's are reset.
+- **The x86 build's conversions:** a double made an int is truncated, or -2147483648 past an
+  int's range or for no number; a colour is that int's low byte. A dweet that divides by zero
+  gets IEEE 754's infinity or no number, as on x86.
+- **Credits:** each dweet's from the sample and dwitter.net's API, its author and dweet number,
+  in its description, the README and the notices, with the note that dwitter.net states no
+  licence.
+- **References:** maskdemo matches the program built with RETRO on a fixed clock over 1800
+  frames, through every mode and key, and over 400 frames with ',' held but for the 5 with a
+  corner more than 4096 pixels before the screen (all 400 with the jump turned off); RETRO's
+  own fills, cut, walks and lines, run on fixed inputs, pin the unit tests. Each dweet matches
+  the sample built with Turpeau's framework on a fixed clock over 2100 frames.
+
 ## 11. Questions
 
 **Answered by the user, 2026-12-28:**
@@ -467,7 +506,7 @@ few frames of each are tests. My choices, each open to the user's override:
 | 6 | M5 Palette Fades (#53) (done) | M | — |
 | 7 | M6 Picture Scale & Mirror (#54), Mode-7 Floor (#55), Layered Checkerboards (#56) (done) | M + M + S | — |
 | 8 | M7 merge pass, high-value rows first (done) | many S | — |
-| 9 | M8 Mask (#57), Dwitter One-Liners (#58) | L + M | — |
+| 9 | M8 Mask (#57), Dwitter One-Liners (#58) (done) | L + M | — |
 
-When M8 is done the gallery has 58 cards, and every non-skipped source in the three collections
+With M8 done the gallery has 58 cards, and every non-skipped source in the three collections
 is credited on one of them.

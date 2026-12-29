@@ -1,0 +1,48 @@
+#include "dwitters.hh"
+#include "dwitter_program.hh"
+
+#include <array>
+#include <memory>
+#include <string_view>
+
+namespace demoscene {
+
+namespace {
+
+/**
+ * @brief u14 of Pierre-Jean Turpeau's dwitter sample (oldskewlish), a dweet the sample names no
+ *        author for: a wave surface of 7-pixel squares, its height cos(x + t) + sin(y + t), seen
+ *        from the side and sheared by sin t.
+ *
+ * The sample's local array a, which hides the global, is point here.
+ */
+class dweet_u14 final : public dwitter_program {
+public:
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return "z = cos(x + t) + sin(y + t), screen = (960 + 150·(x + y·sin t), 540 - 150z)";
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return "dwitter u14 (author not named): a wave surface seen from the side, sheared as it moves.";
+    }
+
+private:
+    void dweet(float t) override {
+        c.width ^= 0;
+        d = 0.15;
+        r = 4;
+        for (i = -r; i < r; i += d) {
+            for (j = -r; j < r; j += d) {
+                const std::array <float, 3> point{i, j, static_cast <float>(C(i + t) + S(j + t))};
+                fill_rect(960 + 150 * (C(0) * point[0] + S(t) * point[1]), 540 - 150 * point[2], 7, 7);
+            }
+        }
+    }
+};
+
+} // namespace
+
+std::unique_ptr <effect_base> make_dweet_u14() {
+    return std::make_unique <dweet_u14>();
+}
+
+} // namespace demoscene

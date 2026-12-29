@@ -22,6 +22,12 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         retro_model.cc
         retro_poly.hh
         retro_poly.cc
+        retro_color.hh
+        retro_color.cc
+        retro_font.hh
+        retro_font.cc
+        retro_image.hh
+        retro_image.cc
         retro_assets.hh
         mode13h_program.hh
         mode13h_program.cc
@@ -40,6 +46,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         oldskewlish_gfx.cc
         tunnel_texture.hh
         tunnel_texture.cc
+        x86_conversion.hh
         text_mode_canvas.hh
         text_mode_canvas.cc
         effects.hh
@@ -244,6 +251,38 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/picture_scale/picture_scale_effect.cc
         effects/floor_effect.cc
         effects/checkerboards_effect.cc
+        effects/mask_effect.cc
+        effects/dwitter/dwitters.hh
+        effects/dwitter/dwitter_program.hh
+        effects/dwitter/dwitter_program.cc
+        effects/dwitter/u26.cc
+        effects/dwitter/u00.cc
+        effects/dwitter/u01.cc
+        effects/dwitter/u02.cc
+        effects/dwitter/u03.cc
+        effects/dwitter/u04.cc
+        effects/dwitter/u05.cc
+        effects/dwitter/u06.cc
+        effects/dwitter/u07.cc
+        effects/dwitter/u08.cc
+        effects/dwitter/u09.cc
+        effects/dwitter/u10.cc
+        effects/dwitter/u11.cc
+        effects/dwitter/u12.cc
+        effects/dwitter/u13.cc
+        effects/dwitter/u14.cc
+        effects/dwitter/u15.cc
+        effects/dwitter/uu16.cc
+        effects/dwitter/u17.cc
+        effects/dwitter/u18.cc
+        effects/dwitter/u19.cc
+        effects/dwitter/u20.cc
+        effects/dwitter/u21.cc
+        effects/dwitter/u22.cc
+        effects/dwitter/u23.cc
+        effects/dwitter/u24.cc
+        effects/dwitter/u25.cc
+        effects/dwitter/dwitter_effect.cc
     )
 
     target_include_directories(neutrino_demoscene_launcher PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -254,14 +293,20 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
     )
     target_compile_features(neutrino_demoscene_launcher PRIVATE cxx_std_20)
 
-    # The HUD's font and the pictures the ported programs load (assets/ASSET_SOURCE.txt), in
-    # the program.
+    # The HUD's font and the pictures and models the ported programs load
+    # (assets/ASSET_SOURCE.txt), in the program.
     neutrino_embed_files(neutrino_demoscene_launcher
         FILES     assets/DejaVuSansMono.ttf
                   assets/BOTS.PCX
                   assets/GFXFX2.CEL
                   assets/GFXFX2.PCX
                   assets/EXPLORER.INC
+                  assets/mask.obj
+                  assets/mask_texmap_256x256.pcx
+                  assets/mask_envmap_256x256.pcx
+                  assets/mask_phongmap_256x256.pcx
+                  assets/mask_miniphongmap_256x256.pcx
+                  assets/mask_bumpmap_256x256.pcx
         NAMESPACE demoscene::assets
     )
 
