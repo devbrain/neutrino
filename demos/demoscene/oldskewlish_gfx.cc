@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <numbers>
+#include <stdexcept>
 #include <utility>
 #include <array>
 #include <cstdint>
@@ -63,6 +64,10 @@ void disc(int xc, int yc, int radius, auto&& row) {
 }
 
 } // namespace
+
+int int_lerp(int from, int to, float ratio) noexcept {
+    return static_cast <int>(static_cast <float>(from) + static_cast <float>(to - from) * ratio);
+}
 
 void draw_image(std::span <std::uint8_t> buffer, const image& img, int x, int y) {
     if (x < -img.w || x > width || y < -img.h || y > height) {
@@ -178,10 +183,8 @@ image quadratic_sprite(int w, int h, std::uint8_t color_range, int spot_radius, 
             if (radius >= static_cast <float>(spot_radius + smoothing_size)) {
                 c = static_cast <int>(static_cast <float>(color_range) * (1 - (radius / radius_max)));
             } else if (radius >= static_cast <float>(spot_radius)) {
-                // IntLerp(0, spot_radius + smoothing_size, ...): an int, truncated
                 const float ratio = (radius - static_cast <float>(spot_radius)) / static_cast <float>(smoothing_size);
-                const auto smoothing_radius =
-                    static_cast <float>(static_cast <int>(static_cast <float>(spot_radius + smoothing_size) * ratio));
+                const auto smoothing_radius = static_cast <float>(int_lerp(0, spot_radius + smoothing_size, ratio));
                 c = static_cast <int>(static_cast <float>(color_range) * (1 - smoothing_radius / radius_max));
             }
             *pixel++ = static_cast <std::uint8_t>(std::clamp(c, 0, static_cast <int>(color_range)));
@@ -208,84 +211,113 @@ std::uint8_t wrapped_byte(double value) {
 
 } // namespace
 
-std::vector <std::uint32_t> lighting_gradient(int from_index, int to_index, color3 ambient, color3 diffuse,
-                                              color3 specular, float shininess) {
-    std::vector <std::uint32_t> colors;
+std::vector <neutrino::color> lighting_gradient(int from_index, int to_index, color3 ambient, color3 diffuse,
+                                                color3 specular, float shininess) {
+    std::vector <neutrino::color> colors;
     for (int i = from_index; i <= to_index; ++i) {
         const float t = gradient_position(i, from_index, to_index);
         const auto d = static_cast <float>(std::sin(static_cast <double>(t) * (std::numbers::pi / 2)));
         const auto s = static_cast <float>(std::pow(static_cast <double>(d), static_cast <double>(shininess)));
         const auto component = [&](float dc, float sc, float ac) {
             const float c = dc * d + sc * s + ac;
-            return static_cast <std::uint32_t>(wrapped_byte(std::min(c, 1.f) * 255.f));
+            return wrapped_byte(std::min(c, 1.f) * 255.f);
         };
-        colors.push_back(component(diffuse.r, specular.r, ambient.r) << 16 |
-                         component(diffuse.g, specular.g, ambient.g) << 8 |
-                         component(diffuse.b, specular.b, ambient.b));
+        colors.emplace_back(component(diffuse.r, specular.r, ambient.r), component(diffuse.g, specular.g, ambient.g),
+                            component(diffuse.b, specular.b, ambient.b));
     }
     return colors;
 }
 
-std::vector <std::uint32_t> trigonometric_gradient(int from_index, int to_index,
-                                                   const std::array <color3, 4>& params) {
+std::vector <neutrino::color> trigonometric_gradient(int from_index, int to_index,
+                                                     const std::array <color3, 4>& params) {
     const auto& [bias, scale, oscillations, phase] = params;
-    std::vector <std::uint32_t> colors;
+    std::vector <neutrino::color> colors;
     for (int i = from_index; i <= to_index; ++i) {
         const float t = gradient_position(i, from_index, to_index);
         const auto component = [&](float b, float s, float o, float p) {
             const double c = std::cos(2 * std::numbers::pi * static_cast <double>(o * t + p));
-            return static_cast <std::uint32_t>(
-                wrapped_byte(255 * (static_cast <double>(b) + static_cast <double>(s) * c)));
+            return wrapped_byte(255 * (static_cast <double>(b) + static_cast <double>(s) * c));
         };
-        colors.push_back(component(bias.r, scale.r, oscillations.r, phase.r) << 16 |
-                         component(bias.g, scale.g, oscillations.g, phase.g) << 8 |
-                         component(bias.b, scale.b, oscillations.b, phase.b));
+        colors.emplace_back(component(bias.r, scale.r, oscillations.r, phase.r),
+                            component(bias.g, scale.g, oscillations.g, phase.g),
+                            component(bias.b, scale.b, oscillations.b, phase.b));
     }
     return colors;
 }
 
 namespace {
 
-// IntLerp, its s32 kept to a pix32_t's 8 bits; the components it is given are bytes, so the
-// result stays in a byte
-std::uint32_t lerped_byte(std::uint32_t from, std::uint32_t to, float ratio) {
-    const auto f = static_cast <int>(from & 0xffu);
-    const auto t = static_cast <int>(to & 0xffu);
-    return static_cast <std::uint32_t>(static_cast <int>(static_cast <float>(f) + static_cast <float>(t - f) * ratio)) &
-           0xffu;
-}
-
-std::uint32_t lerped_color(std::uint32_t from, std::uint32_t to, float ratio) {
-    return lerped_byte(from >> 16, to >> 16, ratio) << 16 | lerped_byte(from >> 8, to >> 8, ratio) << 8 |
-           lerped_byte(from, to, ratio);
+// IntLerp of each component, its s32 kept to a pix32_t's 8 bits; the components are bytes, so
+// the result stays in a byte
+neutrino::color lerped_color(const neutrino::color& from, const neutrino::color& to, float ratio) {
+    const auto component = [ratio](std::uint8_t f, std::uint8_t t) {
+        return static_cast <std::uint8_t>(int_lerp(f, t, ratio) & 0xff);
+    };
+    return {component(from.r, to.r), component(from.g, to.g), component(from.b, to.b)};
 }
 
 } // namespace
 
-std::vector <std::uint32_t> linear_gradient(int from_index, std::uint32_t from_rgb, int to_index,
-                                            std::uint32_t to_rgb) {
+std::vector <neutrino::color> linear_gradient(int from_index, std::uint32_t from_rgb, int to_index,
+                                              std::uint32_t to_rgb) {
     if (to_index < from_index) {
         std::swap(from_index, to_index);
         std::swap(from_rgb, to_rgb);
     }
-    std::vector <std::uint32_t> colors;
+    std::vector <neutrino::color> colors;
     if (from_index >= 256 || to_index >= 256 || from_index < 0 || to_index < 0 || from_index == to_index) {
         return colors;
     }
     const float d = 1.f / static_cast <float>(to_index - from_index);
     for (int i = from_index; i <= to_index; ++i) {
-        colors.push_back(lerped_color(from_rgb, to_rgb, static_cast <float>(i - from_index) * d));
+        colors.push_back(lerped_color(to_color(from_rgb), to_color(to_rgb), static_cast <float>(i - from_index) * d));
     }
     return colors;
 }
 
-std::array <std::uint32_t, 256> fade_palette(const std::array <std::uint32_t, 256>& from,
-                                             const std::array <std::uint32_t, 256>& to, float factor) {
-    std::array <std::uint32_t, 256> colors{};
+palette fade_palette(const palette& from, const palette& to, float factor) {
+    palette colors{};
     for (std::size_t i = 0; i < colors.size(); ++i) {
         colors[i] = lerped_color(from[i], to[i], factor);
     }
     return colors;
+}
+
+void timeline::update(std::uint32_t system_time) noexcept {
+    if (m_start == -1) {
+        m_start = static_cast <std::int32_t>(system_time - static_cast <std::uint32_t>(m_shift));
+    }
+    m_previous = m_now;
+    m_now = static_cast <std::int32_t>(system_time - static_cast <std::uint32_t>(m_start));
+}
+
+bool timeline::reached(std::uint32_t at) const noexcept {
+    return static_cast <std::uint32_t>(m_previous) < at && static_cast <std::uint32_t>(m_now) >= at;
+}
+
+std::optional <float> timeline::progress(std::uint32_t start, std::uint32_t duration) const {
+    if (duration == 0) {
+        throw std::invalid_argument("timeline: a span of 0 milliseconds");
+    }
+    const auto elapsed = static_cast <std::int32_t>(static_cast <std::uint32_t>(m_now) - start);
+    if (elapsed < 0 || static_cast <std::uint32_t>(elapsed) > duration) {
+        return std::nullopt;
+    }
+    return static_cast <float>(elapsed) / static_cast <float>(duration);
+}
+
+void timeline::jump(std::int32_t to, std::int32_t at) noexcept {
+    if (m_now >= at) {
+        m_start = -1;
+        m_shift = to;
+    }
+}
+
+void fade_palette_time(screen& s, const timeline& time, std::uint32_t start, std::uint32_t duration,
+                       const palette& from, const palette& to) {
+    if (const auto factor = time.progress(start, duration)) {
+        s.set_palette(0, fade_palette(from, to, *factor));
+    }
 }
 
 } // namespace demoscene::oldskewlish_gfx

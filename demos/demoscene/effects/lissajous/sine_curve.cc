@@ -47,15 +47,13 @@ sine_curve::sine_curve()
     std::uint8_t g = 0;
     std::uint8_t b = 0;
     for (int i = 50; i < 95; ++i, ++r) {
-        screen().set_palette_color(i, neutrino::color(static_cast <std::uint8_t>(r * 4), 0, 0));
+        screen().set_palette_color(i, dac_color(r, 0, 0));
     }
     for (int i = 95; i < 135; ++i, ++g) {
-        screen().set_palette_color(i, neutrino::color(55 * 4, static_cast <std::uint8_t>(g * 4), 0));
+        screen().set_palette_color(i, dac_color(55, g, 0));
     }
     for (int i = 135; i < 200; ++i, ++b) {
-        screen().set_palette_color(i, neutrino::color(static_cast <std::uint8_t>(r * 4),
-                                                      55 * 4,
-                                                      static_cast <std::uint8_t>(b * 4)));
+        screen().set_palette_color(i, dac_color(r, 55, b));
     }
 }
 

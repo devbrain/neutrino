@@ -272,7 +272,7 @@ TEST_SUITE("demoscene::lib::bas_program") {
             step(p, (f == 0 ? 1.5f : 1.0f) / 70);
             seen.push_back(p.getpal());
         }
-        using entry = std::array <std::uint8_t, 3>;
+        using entry = demoscene::dac_color;
         CHECK(seen[0][1] == entry{0, 0, 0});           // fadeup's k = 1 not yet set
         CHECK(seen[1][1] == entry{0, 0, 0});           // 63·1 div 64
         CHECK(seen[2][1] == entry{1, 0, 0});           // 63·2 div 64
@@ -313,7 +313,7 @@ TEST_SUITE("demoscene::lib::bas_program") {
             step(p, (f == 0 ? 1.5f : 1.0f) / 70);
             seen.push_back(p.getpal());
         }
-        using entry = std::array <std::uint8_t, 3>;
+        using entry = demoscene::dac_color;
         // k = 63 in frame 1: 10·63/64 = 9; -10·63/64 = -9 (not -10) + 10 = 1; 63·63/64 = 62
         CHECK(seen[1][5] == entry{9, 1, 62});
         // k = 33 in frame 31: 330/64 = 5; -330/64 = -5 + 10 = 5; 2079/64 = 32
@@ -334,7 +334,7 @@ TEST_SUITE("demoscene::lib::bas_program") {
         }
         p.setpal(pal);
         p.cyclepal(1, 4, 1);
-        using entry = std::array <std::uint8_t, 3>;
+        using entry = demoscene::dac_color;
         CHECK(p.getpal()[1] == entry{4, 0, 0});
         CHECK(p.getpal()[2] == entry{1, 0, 0});
         CHECK(p.getpal()[4] == entry{3, 0, 0});
@@ -386,8 +386,41 @@ TEST_SUITE("demoscene::lib::bas_program") {
         for (std::size_t i = 0; i < 256; ++i) {
             const neutrino::color c = bios.get_color(i);
             CAPTURE(i);
-            REQUIRE(neutrino::from_vga6(p.getpal()[i][0], p.getpal()[i][1], p.getpal()[i][2]) == c);
+            const demoscene::dac_color entry = p.getpal()[i];
+            REQUIRE(neutrino::from_vga6(entry.r, entry.g, entry.b) == c);
+            REQUIRE(p.screen().get_palette_color(static_cast <int>(i)) == c);
         }
+    }
+
+    TEST_CASE("u_pal's step is a + (b - a)·k / 64 a component, truncated towards 0") {
+        using demoscene::dac_color;
+        using step = demoscene::bas_program;
+        static_assert(step::fade_step(dac_color(0, 10, 0), dac_color(10, 0, 63), 63) == dac_color(9, 1, 62));
+        static_assert(step::fade_step(dac_color(1, 2, 3), dac_color(40, 50, 60), 0) == dac_color(1, 2, 3));
+        static_assert(step::fade_step(dac_color(1, 2, 3), dac_color(40, 50, 60), 64) == dac_color(40, 50, 60));
+        step::pal_type from{};
+        step::pal_type to{};
+        from[3] = dac_color(63, 0, 32);
+        to[3] = dac_color(0, 63, 32);
+        to[200] = dac_color(63, 63, 63);
+        const step::pal_type half = step::fade_step(from, to, 32);
+        CHECK(half[3] == dac_color(32, 31, 32));     // 63 + (-63)·32/64: -31.5 truncates to -31; 63·32/64 = 31
+        CHECK(half[200] == dac_color(31, 31, 31));
+        CHECK(half[0] == dac_color(0, 0, 0));
+    }
+
+    TEST_CASE("getpal reads the DAC as the screen holds it, whatever set its entries") {
+        launcher_run run({});
+        program p([](program& self) -> demoscene::retrace_task {
+            for (;;) {
+                co_await self.vretrace();
+            }
+        });
+        step(p, 1.5f / 70);
+        p.screen().set_palette_color(9, neutrino::color(255, 3, 130));
+        CHECK(p.getpal()[9] == demoscene::dac_color(63, 0, 32));
+        p.screen().set_palette_color(10, demoscene::dac_color(1, 2, 3));
+        CHECK(p.getpal()[10] == demoscene::dac_color(1, 2, 3));
     }
 
     TEST_CASE("cls clears; flip copies over the start of a destination no shorter than its source") {

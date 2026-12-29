@@ -63,8 +63,7 @@ private:
 tumbling_stars::tumbling_stars()
     : screen_effect(retro_320x240, frame_start::clear) {
     for (int i = 0; i < 64; ++i) {
-        const auto v = static_cast <std::uint8_t>(i * 4);
-        screen().set_palette_color(i, neutrino::color(v, v, v));
+        screen().set_palette_color(i, dac_color(i, i, i));
     }
     for (std::size_t i = 1; i < m_stars.size(); ++i) {
         m_stars[i].x = static_cast <float>(retro_below(m_random, width * 2) - width);

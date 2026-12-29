@@ -30,8 +30,17 @@ namespace demoscene {
  */
 class bas_program : public screen_effect {
 public:
-    /// u_pal's pal_type: DAC entries' red, green and blue, 6 bits each.
-    using pal_type = std::array <std::array <std::uint8_t, 3>, 256>;
+    /// u_pal's pal_type: the DAC's 256 entries.
+    using pal_type = std::array <dac_color, 256>;
+
+    /// u_pal's step from @p a towards @p b: each component a + (b - a)·k / 64, the quotient
+    /// truncated towards 0, as idiv truncated it.
+    [[nodiscard]] static constexpr dac_color fade_step(const dac_color& a, const dac_color& b, int k) noexcept {
+        const auto step = [k](int from, int to) { return from + (to - from) * k / 64; };
+        return {step(a.r, b.r), step(a.g, b.g), step(a.b, b.b)};
+    }
+    /// fade_step() of each entry of @p from towards the same of @p to.
+    [[nodiscard]] static pal_type fade_step(const pal_type& from, const pal_type& to, int k) noexcept;
 
     /// u_vga's spriterec: a picture drawn at (xpos, ypos), last drawn at (px, py).
     struct sprite_rec {
@@ -114,16 +123,19 @@ protected:
     /// cyclepal: entries @p start to @p end turned round by one, up for a positive @p dir (the
     /// last to the first) and down otherwise.
     void cyclepal(std::uint8_t start, std::uint8_t end, int dir);
-    /// fadeup: from black to @p pal in 64 retraces, entry by entry pal·k div 64 for k = 1 to 64,
-    /// each set after the retrace it was worked out before.
+    /// The fades' loop: for k from @p k_first to @p k_last, a step at a time either way,
+    /// fade_step(@p from, @p to, k) set after the retrace it was worked out before.
+    retrace_task fade(pal_type from, pal_type to, int k_first, int k_last);
+    /// fadeup: from black to @p pal in 64 retraces, fade(black, pal, 1, 64): entry by entry
+    /// pal·k div 64.
     retrace_task fadeup(pal_type pal);
-    /// fadedown: from the DAC's colours to black in 64 retraces, pal·k div 64 for k = 63 to 0.
+    /// fadedown: from the DAC's colours to black in 64 retraces, fade(black, from, 63, 0).
     retrace_task fadedown();
-    /// fademax: from the DAC's colours to white in 64 retraces, (63 - pal)·k div 64 + pal for
-    /// k = 1 to 64.
+    /// fademax: from the DAC's colours to white in 64 retraces, fade(from, white, 1, 64):
+    /// (63 - from)·k div 64 + from.
     retrace_task fademax();
-    /// fadepal: from the DAC's colours to @p pal in 64 retraces, pal + (from - pal)·k / 64 for
-    /// k = 63 to 0, the quotient truncated towards 0.
+    /// fadepal: from the DAC's colours to @p pal in 64 retraces, fade(pal, from, 63, 0):
+    /// pal + (from - pal)·k / 64, the quotient truncated towards 0.
     retrace_task fadepal(pal_type pal);
 
     // ---- System and crt ---------------------------------------------------------------------
@@ -156,7 +168,6 @@ private:
     void keys(const neutrino::input_snapshot& in) final;
     void frame() final;
 
-    pal_type m_dac{};                        // what the DAC holds, as the program reads it back
     retrace_runner m_runner;
     std::uint64_t m_retraces = 0;
     std::uint64_t m_elapsed = 0;             // the retraces since the first run started

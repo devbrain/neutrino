@@ -58,19 +58,18 @@ std::array <std::uint8_t, texture_size * texture_size> make_texture() {
     return pixels;
 }
 
-/// The texture's 16 colours, 0xRRGGBB.
-std::array <std::uint32_t, texture_colors> texture_palette() {
-    std::array <std::uint32_t, texture_colors> colors{};
-    colors[0] = 0x000000;
-    colors[1] = 0x1e1814;
+/// The texture's 16 colours.
+std::array <neutrino::color, texture_colors> texture_palette() {
+    std::array <neutrino::color, texture_colors> colors{};
+    colors[0] = oldskewlish_gfx::to_color(0x000000);
+    colors[1] = oldskewlish_gfx::to_color(0x1e1814);
     constexpr std::array <int, 3> dark{70, 56, 44};
     constexpr std::array <int, 3> light{236, 214, 170};
     for (int i = 2; i < texture_colors; ++i) {
-        std::uint32_t c = 0;
-        for (std::size_t k = 0; k < 3; ++k) {
-            c = c << 8 | static_cast <std::uint32_t>(dark[k] + (light[k] - dark[k]) * (i - 2) / 13);
-        }
-        colors[static_cast <std::size_t>(i)] = c;
+        const auto part = [i, &dark, &light](std::size_t k) {
+            return static_cast <std::uint8_t>(dark[k] + (light[k] - dark[k]) * (i - 2) / 13);
+        };
+        colors[static_cast <std::size_t>(i)] = neutrino::color(part(0), part(1), part(2));
     }
     return colors;
 }
@@ -105,13 +104,12 @@ floor_effect::floor_effect()
     for (int j = 0; j < shading_levels; ++j) {
         const float factor = static_cast <float>(shading_levels - j) / static_cast <float>(shading_levels);
         for (int i = 0; i < texture_colors; ++i) {
-            const std::uint32_t c = colors[static_cast <std::size_t>(i)];
-            std::uint32_t dark = 0;
-            for (const int shift : {16, 8, 0}) {
-                const auto channel = static_cast <float>(c >> shift & 0xFF);
-                dark |= static_cast <std::uint32_t>(static_cast <std::uint8_t>(channel * factor)) << shift;
-            }
-            screen().set_palette_color(i + texture_colors * j, oldskewlish_gfx::to_color(j == 0 ? c : dark));
+            const neutrino::color& c = colors[static_cast <std::size_t>(i)];
+            const auto darken = [factor](std::uint8_t v) {
+                return static_cast <std::uint8_t>(static_cast <float>(v) * factor);
+            };
+            screen().set_palette_color(i + texture_colors * j,
+                                       j == 0 ? c : neutrino::color(darken(c.r), darken(c.g), darken(c.b)));
         }
     }
 }

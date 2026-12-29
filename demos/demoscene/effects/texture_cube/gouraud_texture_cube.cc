@@ -77,10 +77,7 @@ gouraud_texture_cube::gouraud_texture_cube()
             m_picture[texture_width * j + i] = pcx.pixels[static_cast <std::size_t>(pcx.width) * j + i];
         }
     }
-    for (std::size_t i = 0; i < pcx.palette.size(); ++i) {
-        const auto c = pcx.palette[i];
-        screen().set_palette_color(static_cast <int>(i), dac_color(c.r >> 2, c.g >> 2, c.b >> 2));
-    }
+    screen().set_palette(0, dac_palette(pcx.palette));
     set_uv(0, 88);
     for (std::size_t i = 0; i < m_magntab.size(); ++i) {
         // Pascal's round: halves away from 0

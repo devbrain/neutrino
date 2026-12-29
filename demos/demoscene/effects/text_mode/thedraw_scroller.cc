@@ -2,8 +2,6 @@
 #include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
 
-#include <neutrino/video/image/palette.hh>
-
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -258,12 +256,11 @@ void thedraw_scroller::set_raster(bool on) {
         // scanline, so scanlines 1 to 200 show k = 200 down to 1, and the others keep k = 1.
         screen().on_horizontal_retrace([](text_mode_canvas& s, int scanline) {
             const int k = scanline >= 1 && scanline <= 200 ? 201 - scanline : 1;
-            s.set_palette_color(59, neutrino::from_vga6(static_cast <std::uint8_t>(k & 35), 0,
-                                                    static_cast <std::uint8_t>(k & 10)));
+            s.set_palette_color(59, dac_color(k & 35, 0, k & 10));
         });
     } else {
         screen().on_horizontal_retrace({});
-        screen().set_palette_color(59, neutrino::from_vga6(21, 63, 63));
+        screen().set_palette_color(59, dac_color(21, 63, 63));
     }
 }
 

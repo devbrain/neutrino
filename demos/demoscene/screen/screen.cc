@@ -102,6 +102,13 @@ void check_entry(int index) {
     }
 }
 
+void check_run(int first, std::size_t count) {
+    if (first < 0 || static_cast <std::size_t>(first) + count > 256) {
+        throw std::out_of_range("screen: no run of " + std::to_string(count) + " palette entries from " +
+                                std::to_string(first));
+    }
+}
+
 } // namespace
 
 screen screen::create(const display& d) {
@@ -188,6 +195,24 @@ void screen::set_palette_color(int index, dac_color c) {
         const auto up = [](std::uint8_t v) { return static_cast <std::uint8_t>(v << 2); };
         m_canvas.set_palette_color(index, neutrino::color(up(c.r), up(c.g), up(c.b)));
     }
+}
+
+void screen::set_palette(int first, std::span <const neutrino::color> colors) {
+    check_run(first, colors.size());
+    for (std::size_t i = 0; i < colors.size(); ++i) {
+        m_canvas.set_palette_color(first + static_cast <int>(i), colors[i]);
+    }
+}
+
+void screen::set_palette(int first, std::span <const dac_color> colors) {
+    check_run(first, colors.size());
+    for (std::size_t i = 0; i < colors.size(); ++i) {
+        set_palette_color(first + static_cast <int>(i), colors[i]);
+    }
+}
+
+void screen::set_palette(const neutrino::palette& pal) {
+    m_canvas.set_palette(pal);
 }
 
 neutrino::color screen::get_palette_color(int index) const {

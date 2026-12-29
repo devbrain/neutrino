@@ -15,6 +15,7 @@ add_executable(neutrino_demoscene_tests
         lib/test_bas_program.cc
         lib/test_glibc_random.cc
         lib/test_oldskewlish_gfx.cc
+        lib/test_palette.cc
         lib/test_retrace_clock.cc
         lib/test_retro_color.cc
         lib/test_retro_font.cc

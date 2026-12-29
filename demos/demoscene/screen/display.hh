@@ -4,7 +4,10 @@
 // retraces a second and the palette it starts with.
 
 #include <neutrino/geometry_types.hh>
+#include <neutrino/video/color.hh>
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 
 namespace demoscene {
@@ -37,6 +40,24 @@ struct dac_color {
 
     friend constexpr bool operator==(const dac_color&, const dac_color&) noexcept = default;
 };
+
+/// The DAC entry read back from @p c: its components' top 6 bits, from_vga6() undone. On either
+/// scale it is the dac_color an entry was set from, so a program reads back what it wrote, as it
+/// read the DAC.
+[[nodiscard]] constexpr dac_color to_dac_color(const neutrino::color& c) noexcept {
+    return {c.r >> 2, c.g >> 2, c.b >> 2};
+}
+
+/// A picture's 256 colours as DAC entries, to_dac_color() of each, as a program shifted a
+/// picture's palette down to the DAC's 6 bits.
+[[nodiscard]] constexpr std::array <dac_color, 256> dac_palette(
+    const std::array <neutrino::color, 256>& colors) noexcept {
+    std::array <dac_color, 256> entries{};
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        entries[i] = to_dac_color(colors[i]);
+    }
+    return entries;
+}
 
 /// How a display shows a DAC entry's 6 bits a component as the 8 of a colour.
 enum class dac_scale : std::uint8_t {

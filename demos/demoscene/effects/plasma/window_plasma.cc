@@ -1,5 +1,6 @@
 #include "plasmas.hh"
 #include "table_plasma.hh"
+#include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <cstdint>
@@ -43,12 +44,8 @@ private:
 window_plasma::window_plasma()
     : screen_effect(unchained_80x400, frame_start::keep) {
     screen().set_max_scan_line(4);
-    for (int x = 0; x <= 63; ++x) {
-        screen().set_palette_color(x, dac_color(x / 4, x / 2, x / 2));
-        screen().set_palette_color(127 - x, dac_color(x / 4, x / 2, x / 2));
-        screen().set_palette_color(127 + x, dac_color(x, x / 4, x / 2));
-        screen().set_palette_color(254 - x, dac_color(x, x / 4, x / 2));
-    }
+    set_mirrored_ramps(screen(), [](int x) { return dac_color(x / 4, x / 2, x / 2); },
+                       [](int x) { return dac_color(x, x / 4, x / 2); });
 }
 
 void window_plasma::frame() {

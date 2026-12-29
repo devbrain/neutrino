@@ -86,11 +86,8 @@ private:
 
 particle_flows::particle_flows()
     : screen_effect(oldskewlish_x86, frame_start::keep) {
-    const auto colors = oldskewlish_gfx::lighting_gradient(0, 255, {0.05f, 0.05f, 0.05f}, {0.8f, 0.2f, 0.2f},
-                                                           {0.9f, 0.9f, 0.9f}, 20);
-    for (std::size_t i = 0; i < colors.size(); ++i) {
-        screen().set_palette_color(static_cast <int>(i), oldskewlish_gfx::to_color(colors[i]));
-    }
+    screen().set_palette(0, oldskewlish_gfx::lighting_gradient(0, 255, {0.05f, 0.05f, 0.05f}, {0.8f, 0.2f, 0.2f},
+                                                               {0.9f, 0.9f, 0.9f}, 20));
     configure_liquid_flow();
 }
 

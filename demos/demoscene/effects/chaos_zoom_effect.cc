@@ -64,10 +64,7 @@ void chaos_zoom_effect::swap_palette() {
                                                                 {f(1.0), f(1.0), f(0.5)}, {f(0.0), f(0.9), f(0.3)}}}
                     : std::array <oldskewlish_gfx::color3, 4>{{{f(0.5), f(0.5), f(0.5)}, {f(0.5), f(0.5), f(0.5)},
                                                                 {f(1.0), f(1.0), f(1.0)}, {f(0.0), f(0.1), f(0.2)}}};
-    const auto colors = oldskewlish_gfx::trigonometric_gradient(0, 255, params);
-    for (std::size_t i = 0; i < colors.size(); ++i) {
-        screen().set_palette_color(static_cast <int>(i), oldskewlish_gfx::to_color(colors[i]));
-    }
+    screen().set_palette(0, oldskewlish_gfx::trigonometric_gradient(0, 255, params));
     screen().set_palette_color(0, neutrino::color(0x00, 0x00, 0x00));
 }
 

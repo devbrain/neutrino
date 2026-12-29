@@ -32,10 +32,7 @@ private:
 
 retrace_task logo_zoom::run() {
     setvideo();
-    const auto& palette = bas_logo::palette();
-    for (std::size_t i = 0; i < 256; ++i) {
-        setrgb(static_cast <std::uint8_t>(i), palette[3 * i], palette[3 * i + 1], palette[3 * i + 2]);
-    }
+    setpal(bas_logo::palette());
     const auto& picture = bas_logo::pixels();
     const auto pixels = screen().pixels();
     int xend = 1;

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "screen/display.hh"
+
 #include <array>
 #include <cstdint>
 
@@ -12,7 +14,7 @@ inline constexpr int height = 32;
 /// The logo's palette indices, row by row, as Bas's EFFECT programs declare them: 102 times 32,
 /// and the one more their declaration's range holds.
 [[nodiscard]] const std::array <std::uint8_t, width * height + 1>& pixels() noexcept;
-/// The programs' 256 DAC entries: red, green and blue, 6 bits each.
-[[nodiscard]] const std::array <std::uint8_t, 768>& palette() noexcept;
+/// The programs' 256 DAC entries.
+[[nodiscard]] const std::array <dac_color, 256>& palette() noexcept;
 
 } // namespace demoscene::bas_logo

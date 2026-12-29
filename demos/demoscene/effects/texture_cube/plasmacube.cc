@@ -61,9 +61,7 @@ plasmacube::plasmacube()
     std::uint8_t g = 0;
     std::uint8_t b = 0;
     const auto set = [this, &r, &g, &b](int i) {
-        screen().set_palette_color(i, neutrino::color(static_cast <std::uint8_t>(r * 4),
-                                                      static_cast <std::uint8_t>(g * 4),
-                                                      static_cast <std::uint8_t>(b * 4)));
+        screen().set_palette_color(i, dac_color(r, g, b));
     };
     for (int i = 0; i < 256; ++i) {
         screen().set_palette_color(i, neutrino::color(0, 0, 0));

@@ -50,10 +50,7 @@ void logo_scaling::scale(std::uint16_t scx, std::uint16_t scy, std::uint16_t max
 
 retrace_task logo_scaling::run() {
     setvideo();
-    const auto& palette = bas_logo::palette();
-    for (std::size_t i = 0; i < 256; ++i) {
-        setrgb(static_cast <std::uint8_t>(i), palette[3 * i], palette[3 * i + 1], palette[3 * i + 2]);
-    }
+    setpal(bas_logo::palette());
     for (std::uint16_t x = 1; x <= 100; ++x) {
         scale(static_cast <std::uint16_t>(2 * x), x, bas_logo::width, 31);
         co_await vretrace();

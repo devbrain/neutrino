@@ -59,13 +59,7 @@ retrace_task logo_stars::run() {
     // init: the logo in the corner, then the stars
     const indexed_picture& logo = gfxfx2_logo();
     setvideo();
-    pal_type pal{};
-    for (std::size_t i = 0; i < pal.size(); ++i) {
-        const neutrino::color c = logo.palette[i];
-        pal[i] = {static_cast <std::uint8_t>(c.r >> 2), static_cast <std::uint8_t>(c.g >> 2),
-                  static_cast <std::uint8_t>(c.b >> 2)};
-    }
-    setpal(pal);
+    setpal(dac_palette(logo.palette));
     displaypic(319 - logo_width, 199 - logo_height, logo.pixels, logo_width, logo_height);
     randomize();
     std::array <point, max_stars> points{};

@@ -43,10 +43,7 @@ private:
 retrace_task logo_melt::run() {
     setvideo();
     // InstallColors
-    const auto& palette = bas_logo::palette();
-    for (std::size_t i = 0; i < 256; ++i) {
-        setrgb(static_cast <std::uint8_t>(i), palette[3 * i], palette[3 * i + 1], palette[3 * i + 2]);
-    }
+    setpal(bas_logo::palette());
     // PutPicture: the logo's columns from 1, as the program reads them
     const std::span <std::uint8_t> pixels = screen().pixels();
     randomize();

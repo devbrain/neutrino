@@ -59,11 +59,8 @@ private:
 bob_snake::bob_snake()
     : screen_effect(oldskewlish_x86, frame_start::keep) {
     screen().set_palette_color(0, neutrino::color(0x00, 0x8e, 0x8e));
-    const auto colors = oldskewlish_gfx::lighting_gradient(1, 128, {0.3f, 0.1f, 0.1f}, {1.f, 0, 0},
-                                                           {1.f, 0.9f, 0.9f}, 10);
-    for (std::size_t i = 0; i < colors.size(); ++i) {
-        screen().set_palette_color(static_cast <int>(1 + i), oldskewlish_gfx::to_color(colors[i]));
-    }
+    screen().set_palette(1, oldskewlish_gfx::lighting_gradient(1, 128, {0.3f, 0.1f, 0.1f}, {1.f, 0, 0},
+                                                               {1.f, 0.9f, 0.9f}, 10));
     // ConfigureIntSineLUT: bias + amplitude·sin, the angle in double, the result truncated
     for (int i = 0; i < nmax; ++i) {
         const double s = std::sin(static_cast <float>(i) * (2 * std::numbers::pi) / static_cast <float>(nmax));

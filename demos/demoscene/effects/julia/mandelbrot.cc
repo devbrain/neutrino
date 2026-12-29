@@ -49,11 +49,7 @@ private:
 
 mandelbrot::mandelbrot()
     : screen_effect(retro_320x240, frame_start::clear) {
-    const neutrino::palette vga = neutrino::vga_palette();
-    for (int i = 0; i < 256; ++i) {
-        const auto c = vga.get_color(static_cast <std::size_t>(i));
-        screen().set_palette_color(i, neutrino::color(c.r, c.g, c.b));
-    }
+    screen().set_palette(neutrino::vga_palette());
 }
 
 void mandelbrot::frame() {

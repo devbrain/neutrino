@@ -1,5 +1,6 @@
 #include "plasmas.hh"
 #include "../../bas_program.hh"
+#include "../../screen/palette.hh"
 
 #include <array>
 #include <cmath>
@@ -38,12 +39,8 @@ private:
 
 retrace_task checker_plasma::run() {
     setvideo();
-    for (int x = 0; x <= 63; ++x) {
-        setrgb(static_cast <std::uint8_t>(x), x / 4, x / 2, x / 2);
-        setrgb(static_cast <std::uint8_t>(127 - x), x / 4, x / 2, x / 2);
-        setrgb(static_cast <std::uint8_t>(127 + x), x, x / 4, x / 2);
-        setrgb(static_cast <std::uint8_t>(254 - x), x, x / 4, x / 2);
-    }
+    set_mirrored_ramps(screen(), [](int x) { return dac_color(x / 4, x / 2, x / 2); },
+                       [](int x) { return dac_color(x, x / 4, x / 2); });
     std::array <std::uint8_t, 256> stab{};
     for (std::size_t x = 0; x < stab.size(); ++x) {
         // Pascal's Round, its 256 wrapping to 0 in the byte

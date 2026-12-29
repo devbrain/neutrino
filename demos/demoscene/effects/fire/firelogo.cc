@@ -1,5 +1,6 @@
 #include "fires.hh"
 #include "../../retro_gfx.hh"
+#include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 #include "../../runtime/glibc_random.hh"
 #include "../../text_mode_canvas.hh"
@@ -46,8 +47,6 @@ private:
     static constexpr std::uint8_t lit = 231;
 
     void frame() override;
-    // Gradient: entries s to e - 1 from (r1, g1, b1) towards (r2, g2, b2), 6 bits a component
-    void gradient(int s, int e, int r1, int g1, int b1, int r2, int g2, int b2);
 
     glibc_random m_random;
     std::vector <std::uint8_t> m_logo = std::vector <std::uint8_t>(width * height);
@@ -70,21 +69,11 @@ firelogo::firelogo()
             }
         }
     }
-    gradient(0, 24, 0, 0, 0, 0, 0, 31);
-    gradient(24, 48, 0, 0, 31, 63, 0, 0);
-    gradient(48, 64, 63, 0, 0, 63, 63, 0);
-    gradient(64, 128, 63, 63, 0, 63, 63, 63);
-    gradient(128, 256, 63, 63, 63, 63, 63, 63);
-}
-
-void firelogo::gradient(int s, int e, int r1, int g1, int b1, int r2, int g2, int b2) {
-    for (int i = 0; i < e - s; ++i) {
-        const float k = static_cast <float>(i) / static_cast <float>(e - s);
-        const auto part = [k](int from, int to) {
-            return static_cast <std::uint8_t>((static_cast <float>(from) + static_cast <float>(to - from) * k) * 4);
-        };
-        screen().set_palette_color(s + i, neutrino::color(part(r1, r2), part(g1, g2), part(b1, b2)));
-    }
+    screen().set_palette(0, retro_gradient(24, dac_color(0, 0, 0), dac_color(0, 0, 31)));
+    screen().set_palette(24, retro_gradient(24, dac_color(0, 0, 31), dac_color(63, 0, 0)));
+    screen().set_palette(48, retro_gradient(16, dac_color(63, 0, 0), dac_color(63, 63, 0)));
+    screen().set_palette(64, retro_gradient(64, dac_color(63, 63, 0), dac_color(63, 63, 63)));
+    screen().set_palette(128, retro_gradient(128, dac_color(63, 63, 63), dac_color(63, 63, 63)));
 }
 
 void firelogo::frame() {

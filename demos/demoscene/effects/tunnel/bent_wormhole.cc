@@ -1,5 +1,6 @@
 #include "tunnels.hh"
 #include "../../oldskewlish_gfx.hh"
+#include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <algorithm>
@@ -18,7 +19,7 @@ namespace demoscene {
 namespace {
 
 constexpr int texture_width = 16;
-using palette = std::array <std::uint32_t, 256>;
+using oldskewlish_gfx::palette;
 
 /**
  * GenerateWormholeMap: each of @p divs rings, @p spokes points round, at the ring's share of the
@@ -87,10 +88,11 @@ texture make_texture(int kind) {
             t.pixels[static_cast <std::size_t>(y * texture_width + x)] = static_cast <std::uint8_t>(shade);
         }
     }
-    constexpr std::array <std::array <std::uint32_t, 3>, 3> tints{{{255, 96, 192}, {96, 255, 128}, {96, 160, 255}}};
+    constexpr std::array <std::array <int, 3>, 3> tints{{{255, 96, 192}, {96, 255, 128}, {96, 160, 255}}};
     const auto& [r, g, b] = tints[static_cast <std::size_t>(kind)];
-    for (std::uint32_t k = 0; k < 16; ++k) {
-        t.colors[k] = (r * k / 15) << 16 | (g * k / 15) << 8 | (b * k / 15);
+    for (int k = 0; k < 16; ++k) {
+        const auto shade = [k](int c) { return static_cast <std::uint8_t>(c * k / 15); };
+        t.colors[static_cast <std::size_t>(k)] = neutrino::color(shade(r), shade(g), shade(b));
     }
     return t;
 }
@@ -124,10 +126,8 @@ public:
 private:
     void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
-    void set_palette(const palette& colors);
     void switch_map_and_texture();
     void animate_timeline(std::uint32_t system_time);
-    void fade_palette_time(std::uint32_t start_time, std::uint32_t duration, const palette& from, const palette& to);
 
     std::array <std::vector <std::uint8_t>, 2> m_maps{wormhole_map(25, true), wormhole_map(30, false)};
     std::array <texture, 3> m_textures{make_texture(0), make_texture(1), make_texture(2)};
@@ -138,34 +138,21 @@ private:
     std::uint32_t m_startv = 0;
     float m_previous_time = 0;
     bool m_display_map = false;
-    // the timeline's times in milliseconds, -1 for a start still to come
-    std::int32_t m_start_time = -1;
-    std::int32_t m_start_shift = 0;
-    std::int32_t m_current_time = 0;
-    std::int32_t m_previous_timeline_time = 0;
+    oldskewlish_gfx::timeline m_timeline;
 };
 
 bent_wormhole::bent_wormhole()
     : screen_effect(oldskewlish_x86, frame_start::keep) {
-    set_palette(m_textures[0].colors);
-}
-
-void bent_wormhole::set_palette(const palette& colors) {
-    for (std::size_t i = 0; i < colors.size(); ++i) {
-        screen().set_palette_color(static_cast <int>(i), oldskewlish_gfx::to_color(colors[i]));
-    }
+    screen().set_palette(0, m_textures[0].colors);
 }
 
 void bent_wormhole::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::m)) {
         m_display_map = !m_display_map;
         if (m_display_map) {
-            const auto greys = oldskewlish_gfx::linear_gradient(0, 0, 255, 0xffffff);
-            for (std::size_t i = 0; i < greys.size(); ++i) {
-                screen().set_palette_color(static_cast <int>(i), oldskewlish_gfx::to_color(greys[i]));
-            }
+            screen().set_palette(grey_palette());
         } else {
-            set_palette(m_textures[static_cast <std::size_t>(m_texture)].colors);
+            screen().set_palette(0, m_textures[static_cast <std::size_t>(m_texture)].colors);
         }
     }
 }
@@ -175,34 +162,16 @@ void bent_wormhole::switch_map_and_texture() {
     m_texture = (m_texture + 1) % 3;
 }
 
-void bent_wormhole::fade_palette_time(std::uint32_t start_time, std::uint32_t duration, const palette& from,
-                                      const palette& to) {
-    const auto elapsed = static_cast <std::int32_t>(static_cast <std::uint32_t>(m_current_time) - start_time);
-    if (elapsed >= 0 && static_cast <std::uint32_t>(elapsed) <= duration) {
-        const float factor = static_cast <float>(elapsed) / static_cast <float>(duration);
-        set_palette(oldskewlish_gfx::fade_palette(from, to, factor));
-    }
-}
-
 void bent_wormhole::animate_timeline(std::uint32_t system_time) {
-    // UpdateTimelineTime
-    if (m_start_time == -1) {
-        m_start_time = static_cast <std::int32_t>(system_time - static_cast <std::uint32_t>(m_start_shift));
-    }
-    m_previous_timeline_time = m_current_time;
-    m_current_time = static_cast <std::int32_t>(system_time - static_cast <std::uint32_t>(m_start_time));
-    fade_palette_time(3000, 250, m_textures[static_cast <std::size_t>(m_texture)].colors, m_black);
-    // ExecuteActionOnTime(3250, switch_map_and_texture)
-    if (static_cast <std::uint32_t>(m_previous_timeline_time) < 3250 &&
-        static_cast <std::uint32_t>(m_current_time) >= 3250) {
+    m_timeline.update(system_time);
+    oldskewlish_gfx::fade_palette_time(screen(), m_timeline, 3000, 250,
+                                       m_textures[static_cast <std::size_t>(m_texture)].colors, m_black);
+    if (m_timeline.reached(3250)) {
         switch_map_and_texture();
     }
-    fade_palette_time(3250, 250, m_black, m_textures[static_cast <std::size_t>(m_texture)].colors);
-    // JumpTimelineTo(3000, 13000)
-    if (m_current_time >= 3000 + 2500 * 4) {
-        m_start_time = -1;
-        m_start_shift = 3000;
-    }
+    oldskewlish_gfx::fade_palette_time(screen(), m_timeline, 3250, 250, m_black,
+                                       m_textures[static_cast <std::size_t>(m_texture)].colors);
+    m_timeline.jump(3000, 3000 + 2500 * 4);
 }
 
 void bent_wormhole::frame() {

@@ -2,6 +2,7 @@
 #include "../../retro_assets.hh"
 #include "../../retro_gfx.hh"
 #include "../../retro_model.hh"
+#include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <array>
@@ -73,11 +74,7 @@ scrollercube::scrollercube()
         "                            #  #   ##  # # #   #     #  ##   #   #          ",
         "                             # #   # # # # #   #     #  #   # #  #          ",
         "                           ##   ## # #  #  ### ###   #  ### # #  #          "};
-    for (int i = 0; i < 256; ++i) {
-        screen().set_palette_color(i, neutrino::color(static_cast <std::uint8_t>(i),
-                                                      static_cast <std::uint8_t>(i),
-                                                      static_cast <std::uint8_t>(i)));
-    }
+    screen().set_palette(grey_palette());
     for (std::size_t ty = 0; ty < text_height; ++ty) {
         for (std::size_t tx = 0; tx < text[ty].size(); ++tx) {
             if (text[ty][tx] == '#') {

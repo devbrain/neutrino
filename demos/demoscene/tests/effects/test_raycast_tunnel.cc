@@ -3,7 +3,6 @@
 //
 #include <doctest/doctest.h>
 
-#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -38,9 +37,7 @@ TEST_SUITE("demoscene::effects::raycast_tunnel") {
         step(*effect, 0, neutrino::key::space);  // every pixel, from the first frame on
         step(*effect, 1.5f / 60);                // the first: no time yet, the camera rolled only
         const std::vector <neutrino::color> pixels = drawn(run, *effect, {320, 200});
-        const std::uint32_t c = demoscene::tunnel_texture::palette(0)[demoscene::tunnel_texture::make(2)[0]];
-        CHECK(pixels[100 * 320 + 160] == neutrino::color(static_cast <std::uint8_t>(c >> 16),
-                                                         static_cast <std::uint8_t>(c >> 8),
-                                                         static_cast <std::uint8_t>(c)));
+        CHECK(pixels[100 * 320 + 160] ==
+              demoscene::tunnel_texture::palette(0)[demoscene::tunnel_texture::make(2)[0]]);
     }
 }

@@ -146,13 +146,9 @@ private:
 
 knot_splats::knot_splats()
     : screen_effect(oldskewlish_x86, frame_start::keep) {
-    const std::vector <std::uint32_t> colors =
-        oldskewlish_gfx::lighting_gradient(0, 255, oldskewlish_gfx::color3{0.1f, 0, 0.05f},
-                                           oldskewlish_gfx::color3{0.8f, 0.2f, 0.2f},
-                                           oldskewlish_gfx::color3{0.9f, 0.8f, 0.8f}, 1);
-    for (std::size_t i = 0; i < colors.size(); ++i) {
-        screen().set_palette_color(static_cast <int>(i), oldskewlish_gfx::to_color(colors[i]));
-    }
+    screen().set_palette(0, oldskewlish_gfx::lighting_gradient(0, 255, oldskewlish_gfx::color3{0.1f, 0, 0.05f},
+                                                               oldskewlish_gfx::color3{0.8f, 0.2f, 0.2f},
+                                                               oldskewlish_gfx::color3{0.9f, 0.8f, 0.8f}, 1));
     init_z(0);
 }
 

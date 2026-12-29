@@ -3,7 +3,6 @@
 #include "../../bas_program.hh"
 
 #include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <string_view>
 
@@ -22,8 +21,6 @@ namespace {
  */
 class paltest final : public bas_program {
 public:
-    paltest();
-
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "fade: c·k / 64, k = 1..64; to white: c + (63 - c)·k / 64; between: c₁ + (c₀ - c₁)·k / 64";
     }
@@ -34,17 +31,8 @@ public:
 private:
     retrace_task run() override;
 
-    pal_type m_picture{};
+    pal_type m_picture = dac_palette(bots_picture().palette);
 };
-
-paltest::paltest() {
-    const indexed_picture& bots = bots_picture();
-    for (std::size_t i = 0; i < m_picture.size(); ++i) {
-        const neutrino::color& c = bots.palette[i];
-        m_picture[i] = {static_cast <std::uint8_t>(c.r >> 2), static_cast <std::uint8_t>(c.g >> 2),
-                        static_cast <std::uint8_t>(c.b >> 2)};
-    }
-}
 
 retrace_task paltest::run() {
     pal_type pal = m_picture;
@@ -55,8 +43,8 @@ retrace_task paltest::run() {
     co_await fadeup(pal);
     co_await waitkey(1);
     for (std::size_t i = 0; i < pal.size(); ++i) {      // a blue scale
-        pal[i] = {static_cast <std::uint8_t>(i >> 4), static_cast <std::uint8_t>(i >> 3),
-                  static_cast <std::uint8_t>(i >> 2)};
+        const auto v = static_cast <int>(i);
+        pal[i] = dac_color(v >> 4, v >> 3, v >> 2);
     }
     co_await fadepal(pal);
     co_await waitkey(1);

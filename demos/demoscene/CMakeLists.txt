@@ -11,6 +11,8 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         launcher.cc
         screen/display.hh
         screen/frame_time.hh
+        screen/palette.hh
+        screen/palette.cc
         screen/retrace_clock.hh
         screen/screen.hh
         screen/screen.cc

@@ -45,8 +45,6 @@ constexpr std::array <std::uint8_t, 256> bounce{
  */
 class scale_program final : public bas_program {
 public:
-    scale_program();
-
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "src(x, y) = (round(i·w / Δx), round(j·h / Δy)), Δx = |x₂ - x₁| + 1, mirrored for x₂ < x₁";
     }
@@ -58,18 +56,9 @@ public:
 private:
     retrace_task run() override;
 
-    pal_type m_picture{};
+    pal_type m_picture = dac_palette(bots_picture().palette);
     std::array <std::uint8_t, screen_pixel_count> m_virscr{};
 };
-
-scale_program::scale_program() {
-    const indexed_picture& bots = bots_picture();
-    for (std::size_t i = 0; i < m_picture.size(); ++i) {
-        const neutrino::color& c = bots.palette[i];
-        m_picture[i] = {static_cast <std::uint8_t>(c.r >> 2), static_cast <std::uint8_t>(c.g >> 2),
-                        static_cast <std::uint8_t>(c.b >> 2)};
-    }
-}
 
 retrace_task scale_program::run() {
     const std::span <const std::uint8_t> pic = bots_picture().pixels;

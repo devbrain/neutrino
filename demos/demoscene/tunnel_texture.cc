@@ -11,8 +11,8 @@ namespace demoscene::tunnel_texture {
 
 namespace {
 
-std::uint32_t rgb(std::uint8_t r, std::uint8_t g, std::uint8_t b) {
-    return static_cast <std::uint32_t>(r) << 16 | static_cast <std::uint32_t>(g) << 8 | b;
+neutrino::color rgb(std::uint8_t r, std::uint8_t g, std::uint8_t b) {
+    return {r, g, b};
 }
 
 } // namespace
@@ -66,8 +66,8 @@ std::vector <std::uint8_t> make(int pattern) {
     return texture;
 }
 
-std::array <std::uint32_t, 256> palette(int theme) {
-    std::array <std::uint32_t, 256> colors{};
+std::array <neutrino::color, 256> palette(int theme) {
+    std::array <neutrino::color, 256> colors{};
 
     colors[0] = rgb(4, 4, 8); // Tunnel vanishing depth black
 

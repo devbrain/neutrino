@@ -5,6 +5,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <stdexcept>
@@ -197,6 +198,64 @@ TEST_SUITE("demoscene::lib::screen") {
         vga.clear(5);
         const std::vector <neutrino::color> px = shot(run, vga, {320, 200});
         CHECK(std::ranges::count(px, neutrino::color(40, 81, 255)) == 320 * 200);
+    }
+
+    TEST_CASE("to_dac_color reads back the dac_color an entry was set from, on either scale") {
+        launcher_run run({});
+        demoscene::screen vga = demoscene::screen::create(demoscene::mode_13h);
+        demoscene::screen retro = demoscene::screen::create(demoscene::retro_320x240);
+        for (int v = 0; v <= 63; ++v) {
+            CAPTURE(v);
+            const dac_color c(v, 63 - v, v / 2);
+            vga.set_palette_color(v, c);
+            retro.set_palette_color(v, c);
+            CHECK(demoscene::to_dac_color(vga.get_palette_color(v)) == c);
+            CHECK(demoscene::to_dac_color(retro.get_palette_color(v)) == c);
+        }
+        // an 8-bit colour reads back as its top 6 bits
+        CHECK(demoscene::to_dac_color(neutrino::color(255, 3, 128)) == dac_color(63, 0, 32));
+        // a picture's palette as the DAC's entries
+        std::array <neutrino::color, 256> picture{};
+        picture[0] = neutrino::color(4, 8, 255);
+        picture[255] = neutrino::color(7, 0, 1);
+        const std::array <dac_color, 256> entries = demoscene::dac_palette(picture);
+        CHECK(entries[0] == dac_color(1, 2, 63));
+        CHECK(entries[1] == dac_color(0, 0, 0));
+        CHECK(entries[255] == dac_color(1, 0, 0));
+    }
+
+    TEST_CASE("set_palette writes a run of entries, 8 or 6 bits, or a whole palette with black past its end") {
+        launcher_run run({});
+        demoscene::screen vga = demoscene::screen::create(demoscene::mode_13h);
+        const std::vector <neutrino::color> colors{neutrino::color(1, 2, 3), neutrino::color(4, 5, 6)};
+        vga.set_palette(254, colors);
+        CHECK(vga.get_palette_color(253) == neutrino::vga_palette().get_color(253));
+        CHECK(vga.get_palette_color(254) == neutrino::color(1, 2, 3));
+        CHECK(vga.get_palette_color(255) == neutrino::color(4, 5, 6));
+        const std::vector <dac_color> entries{dac_color(63, 0, 0), dac_color(0, 63, 0), dac_color(0, 0, 63)};
+        vga.set_palette(0, entries);
+        CHECK(vga.get_palette_color(0) == neutrino::color(255, 0, 0));
+        CHECK(vga.get_palette_color(2) == neutrino::color(0, 0, 255));
+        CHECK(vga.get_palette_color(3) == neutrino::vga_palette().get_color(3));
+        demoscene::screen retro = demoscene::screen::create(demoscene::retro_320x240);
+        retro.set_palette(10, entries);
+        CHECK(retro.get_palette_color(10) == neutrino::color(252, 0, 0));       // shifted
+        // a run that does not fit leaves the palette as it was
+        CHECK_THROWS_AS(vga.set_palette(255, colors), std::out_of_range);
+        CHECK_THROWS_AS(vga.set_palette(-1, colors), std::out_of_range);
+        CHECK_THROWS_AS(vga.set_palette(254, entries), std::out_of_range);
+        CHECK(vga.get_palette_color(255) == neutrino::color(4, 5, 6));
+        vga.set_palette(256, std::vector <neutrino::color>{});                  // nothing to write
+        // a palette of 16: the EGA's colours, then black
+        vga.set_palette(neutrino::ega_palette());
+        CHECK(vga.get_palette_color(15) == neutrino::ega_palette().get_color(15));
+        CHECK(vga.get_palette_color(16) == neutrino::color(0, 0, 0));
+        CHECK(vga.get_palette_color(255) == neutrino::color(0, 0, 0));
+        vga.set_palette(neutrino::vga_palette());
+        for (int i = 0; i < 256; ++i) {
+            CAPTURE(i);
+            CHECK(vga.get_palette_color(i) == neutrino::vga_palette().get_color(static_cast <std::size_t>(i)));
+        }
     }
 
     TEST_CASE("mode 13h's maximum scan line shows each row on that many scanlines plus one, two a row shown") {

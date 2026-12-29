@@ -79,10 +79,7 @@ void rototunnel::generate_texture(int pattern_idx) {
 void rototunnel::init_palette() {
     const auto colors = tunnel_texture::palette(m_color_theme);
     for (std::size_t i = 0; i < colors.size(); ++i) {
-        m_canvas.set_palette_color(static_cast <int>(i),
-                                   neutrino::color(static_cast <std::uint8_t>(colors[i] >> 16),
-                                                   static_cast <std::uint8_t>(colors[i] >> 8),
-                                                   static_cast <std::uint8_t>(colors[i])));
+        m_canvas.set_palette_color(static_cast <int>(i), colors[i]);
     }
 }
 

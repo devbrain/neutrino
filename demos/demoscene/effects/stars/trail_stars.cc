@@ -1,5 +1,5 @@
 #include "stars.hh"
-#include "../../oldskewlish_gfx.hh"
+#include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 #include "../../runtime/glibc_random.hh"
 
@@ -69,10 +69,7 @@ private:
 
 trail_stars::trail_stars()
     : screen_effect(oldskewlish_x86, frame_start::keep) {
-    const auto colors = oldskewlish_gfx::linear_gradient(0, 0, 255, 0xffffff);
-    for (std::size_t i = 0; i < colors.size(); ++i) {
-        screen().set_palette_color(static_cast <int>(i), oldskewlish_gfx::to_color(colors[i]));
-    }
+    screen().set_palette(grey_palette());
     for (star& s : m_stars) {
         init_star(s);
     }

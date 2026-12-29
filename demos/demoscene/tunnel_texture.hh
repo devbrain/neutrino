@@ -1,12 +1,14 @@
 #pragma once
 
+#include <neutrino/video/color.hh>
+
 #include <array>
 #include <cstdint>
 #include <vector>
 
 /**
  * The gallery's procedural tunnel textures and their palettes, shared by the tunnels that map
- * one: 256x256 palette indices, row by row, and 256 colours, 0xRRGGBB.
+ * one: 256x256 palette indices, row by row, and 256 colours.
  */
 namespace demoscene::tunnel_texture {
 
@@ -17,6 +19,6 @@ inline constexpr int size = 256;
 
 /// Palette @p theme: entry 0 near black, then 1 to 255 from dark to white through amber (0),
 /// azure (1) or neon green (2); another leaves them black.
-[[nodiscard]] std::array <std::uint32_t, 256> palette(int theme);
+[[nodiscard]] std::array <neutrino::color, 256> palette(int theme);
 
 } // namespace demoscene::tunnel_texture

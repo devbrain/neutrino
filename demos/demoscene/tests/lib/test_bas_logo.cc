@@ -3,7 +3,6 @@
 //
 #include <doctest/doctest.h>
 
-#include <algorithm>
 #include <cstdint>
 #include <vector>
 
@@ -16,9 +15,12 @@ TEST_SUITE("demoscene::lib::bas_logo") {
               std::vector <std::uint8_t>{0, 0, 0, 0, 242, 242, 2, 180});
         CHECK(logo[16] == 180);
         CHECK(logo.back() == 1);
+        // the programs' table, read as DAC entries: every byte already 6 bits
         const auto& pal = demoscene::bas_logo::palette();
-        CHECK(std::vector <std::uint8_t>(pal.begin(), pal.begin() + 6) == std::vector <std::uint8_t>{0, 0, 0, 2, 2, 2});
-        CHECK(std::vector <std::uint8_t>(pal.end() - 6, pal.end()) == std::vector <std::uint8_t>{52, 52, 52, 63, 0, 0});
-        CHECK(std::ranges::all_of(pal, [](std::uint8_t c) { return c < 64; }));
+        using demoscene::dac_color;
+        CHECK(pal[0] == dac_color(0, 0, 0));
+        CHECK(pal[1] == dac_color(2, 2, 2));
+        CHECK(pal[254] == dac_color(52, 52, 52));
+        CHECK(pal[255] == dac_color(63, 0, 0));
     }
 }

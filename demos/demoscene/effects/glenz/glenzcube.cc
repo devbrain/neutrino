@@ -48,10 +48,10 @@ glenzcube::glenzcube()
     : screen_effect(retro_320x240, frame_start::clear) {
     screen().set_palette_color(0, neutrino::color(0, 0, 0));
     screen().set_palette_color(1, neutrino::color(0, 0, 0));
-    screen().set_palette_color(2, neutrino::color(40 * 4, 15 * 4, 15 * 4));      // dark red
-    screen().set_palette_color(3, neutrino::color(60 * 4, 24 * 4, 24 * 4));      // light red
-    screen().set_palette_color(4, neutrino::color(60 * 4, 60 * 4, 60 * 4));      // light white
-    screen().set_palette_color(5, neutrino::color(63 * 4, 63 * 4, 63 * 4));      // dark white
+    screen().set_palette_color(2, dac_color(40, 15, 15));      // dark red
+    screen().set_palette_color(3, dac_color(60, 24, 24));      // light red
+    screen().set_palette_color(4, dac_color(60, 60, 60));      // light white
+    screen().set_palette_color(5, dac_color(63, 63, 63));      // dark white
     constexpr std::array <int, 24> c = {1, 1, 2, 2, 2, 2, 1, 1, 1, 1, 2, 2, 2, 2, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2};
     for (std::size_t i = 0; i < m_model.faces().size() && i < c.size(); ++i) {
         m_model.set_face_color(i, c[i]);

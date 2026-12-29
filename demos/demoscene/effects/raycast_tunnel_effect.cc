@@ -1,6 +1,5 @@
 #include "effect_base.hh"
 #include "../effects.hh"
-#include "../oldskewlish_gfx.hh"
 #include "../screen/screen_effect.hh"
 #include "../tunnel_texture.hh"
 
@@ -88,10 +87,7 @@ private:
 
 raycast_tunnel_effect::raycast_tunnel_effect()
     : screen_effect(oldskewlish_x, frame_start::keep) {
-    const auto colors = tunnel_texture::palette(0);
-    for (std::size_t i = 0; i < colors.size(); ++i) {
-        screen().set_palette_color(static_cast <int>(i), oldskewlish_gfx::to_color(colors[i]));
-    }
+    screen().set_palette(0, tunnel_texture::palette(0));
 }
 
 void raycast_tunnel_effect::keys(const neutrino::input_snapshot& in) {

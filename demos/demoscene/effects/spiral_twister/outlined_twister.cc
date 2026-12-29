@@ -69,10 +69,7 @@ outlined_twister::outlined_twister()
     for (int i = 0; i < 4; ++i) {
         const int i1 = gradient_first_index + gradient_size * i;
         const int i2 = gradient_first_index + gradient_size * (i + 1) - 1;
-        const auto ramp = oldskewlish_gfx::linear_gradient(i1, colors[static_cast <std::size_t>(i)], i2, 0);
-        for (std::size_t k = 0; k < ramp.size(); ++k) {
-            screen().set_palette_color(i1 + static_cast <int>(k), oldskewlish_gfx::to_color(ramp[k]));
-        }
+        screen().set_palette(i1, oldskewlish_gfx::linear_gradient(i1, colors[static_cast <std::size_t>(i)], i2, 0));
     }
 }
 

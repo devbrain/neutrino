@@ -66,15 +66,13 @@ private:
 exploding_particles::exploding_particles()
     : screen_effect(retro_320x240, frame_start::keep) {
     for (int i = 0; i < 64; ++i) {
-        screen().set_palette_color(i, neutrino::color(static_cast <std::uint8_t>(i * 4), 0, 0));
+        screen().set_palette_color(i, dac_color(i, 0, 0));
     }
     for (int i = 64; i < 128; ++i) {
-        screen().set_palette_color(i, neutrino::color(63 * 4, static_cast <std::uint8_t>((i - 64) * 4), 0));
+        screen().set_palette_color(i, dac_color(63, i - 64, 0));
     }
     for (int i = 128; i < 256; ++i) {
-        screen().set_palette_color(i, neutrino::color(63 * 4,
-                                                      63 * 4,
-                                                      static_cast <std::uint8_t>(((i - 128) >> 1) * 4)));
+        screen().set_palette_color(i, dac_color(63, 63, (i - 128) >> 1));
     }
 }
 

@@ -121,10 +121,7 @@ void mask_effect::keys(const neutrino::input_snapshot& in) {
 void mask_effect::set_6bit_palette(const std::array <retro_color::rgb, 256>& palette) {
     for (std::size_t n = 0; n < palette.size(); ++n) {
         const retro_color::rgb& c = palette[n];
-        screen().set_palette_color(static_cast <int>(n),
-                                   neutrino::color(static_cast <std::uint8_t>((c.r & 63) << 2),
-                                                   static_cast <std::uint8_t>((c.g & 63) << 2),
-                                                   static_cast <std::uint8_t>((c.b & 63) << 2)));
+        screen().set_palette_color(static_cast <int>(n), dac_color(c.r, c.g, c.b));
     }
 }
 

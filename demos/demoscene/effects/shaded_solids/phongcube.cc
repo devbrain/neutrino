@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdint>
 #include <memory>
 #include <numbers>
 #include <string_view>
@@ -83,10 +82,7 @@ void phongcube::set_random_phong_palette() {
         const int r = component(rdiff, rspec, 31);
         const int g = component(gdiff, gspec, 63);
         const int b = component(bdiff, bspec, 31);
-        // 6 bits a component
-        screen().set_palette_color(i, neutrino::color(static_cast <std::uint8_t>((r & 63) << 2),
-                                                      static_cast <std::uint8_t>((g & 63) << 2),
-                                                      static_cast <std::uint8_t>((b & 63) << 2)));
+        screen().set_palette_color(i, dac_color(r, g, b));
         angle -= angledelta;
     }
 }

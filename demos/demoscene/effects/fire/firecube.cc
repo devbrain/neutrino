@@ -5,7 +5,6 @@
 #include "../../screen/screen_effect.hh"
 #include "../../runtime/glibc_random.hh"
 
-#include <cstdint>
 #include <memory>
 #include <string_view>
 
@@ -49,13 +48,13 @@ firecube::firecube()
     : screen_effect(retro_320x240, frame_start::keep) {
     // Black to red, red to yellow, yellow to near white; the rest stays black
     for (int i = 0; i < 63; ++i) {
-        screen().set_palette_color(i, neutrino::color(static_cast <std::uint8_t>(i * 4), 0, 0));
+        screen().set_palette_color(i, dac_color(i, 0, 0));
     }
     for (int i = 63; i < 127; ++i) {
-        screen().set_palette_color(i, neutrino::color(63 * 4, static_cast <std::uint8_t>((i - 63) * 4), 0));
+        screen().set_palette_color(i, dac_color(63, i - 63, 0));
     }
     for (int i = 127; i < 190; ++i) {
-        screen().set_palette_color(i, neutrino::color(63 * 4, 63 * 4, static_cast <std::uint8_t>((i - 127) * 4)));
+        screen().set_palette_color(i, dac_color(63, 63, i - 127));
     }
     m_model.c = 80;
     m_model.cintensity = 100;

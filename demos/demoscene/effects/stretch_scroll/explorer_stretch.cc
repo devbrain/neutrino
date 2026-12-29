@@ -50,10 +50,7 @@ retrace_task explorer_stretch::run() {
     setvideo();
     screen().set_max_scan_line(3);
     const indexed_picture& logo = explorer_logo();
-    for (std::size_t i = 0; i < logo.palette.size(); ++i) {
-        const auto c = logo.palette[i];
-        setrgb(static_cast <std::uint8_t>(i), c.r >> 2, c.g >> 2, c.b >> 2);
-    }
+    setpal(dac_palette(logo.palette));
     cls(m_virscr);
     std::uint16_t idx1 = 0;
     std::uint16_t idx2 = 40;

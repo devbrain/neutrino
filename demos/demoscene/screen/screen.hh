@@ -5,6 +5,7 @@
 #include <neutrino/geometry_types.hh>
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/color.hh>
+#include <neutrino/video/image/palette.hh>
 
 #include <cstdint>
 #include <span>
@@ -71,6 +72,19 @@ public:
     void set_palette_color(int index, dac_color c);
     /// The colour of palette entry @p index, as set. @throws std::out_of_range unless 0 to 255.
     [[nodiscard]] neutrino::color get_palette_color(int index) const;
+    /// Palette entries from @p first on @p colors, 8 bits a component.
+    /// @throws std::out_of_range unless the run is within entries 0 to 255: @p first 0 to 256
+    ///         less its size.
+    void set_palette(int first, std::span <const neutrino::color> colors);
+    /// Palette entries from @p first on @p colors, the DAC's 6 bits a component, shown as the
+    /// display shows them.
+    /// @throws std::out_of_range unless the run is within entries 0 to 255: @p first 0 to 256
+    ///         less its size.
+    void set_palette(int first, std::span <const dac_color> colors);
+    /// @p pal's colours as entries 0 up, and the entries past its end black.
+    /// @throws std::invalid_argument for a palette that is invalid, empty or has more than 256
+    ///         colours.
+    void set_palette(const neutrino::palette& pal);
 
     /// The CRTC's maximum scan line register, its low five bits: each row is shown on @p value + 1
     /// of the display's scanlines, from the first row.

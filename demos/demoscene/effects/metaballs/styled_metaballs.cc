@@ -74,11 +74,8 @@ styled_metaballs::styled_metaballs()
 }
 
 void styled_metaballs::init_palette() {
-    const auto colors = oldskewlish_gfx::lighting_gradient(0, 255, {0, 0, 0.05f}, {0.8f, 0.2f, 0.8f},
-                                                           {0.8f, 0.8f, 0.9f}, m_shininess);
-    for (std::size_t i = 0; i < colors.size(); ++i) {
-        screen().set_palette_color(static_cast <int>(i), oldskewlish_gfx::to_color(colors[i]));
-    }
+    screen().set_palette(0, oldskewlish_gfx::lighting_gradient(0, 255, {0, 0, 0.05f}, {0.8f, 0.2f, 0.8f},
+                                                               {0.8f, 0.8f, 0.9f}, m_shininess));
 }
 
 std::string_view styled_metaballs::description() const noexcept {

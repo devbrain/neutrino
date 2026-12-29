@@ -11,8 +11,8 @@ shared functions (§3.9), the list of euler's uses (§3.10) and the new defects 
 decided U12–U14 as recommended the same day: a `canvas_effect` base for the own effects, the
 engine's gradient and font rows (not `uniform`), and euler's additions with both `lerp`
 formulas documented. For U11 the user chose one name for both scales: `set_palette_color`,
-overloaded on `color` (8 bits) and `dac_color` (6 bits). §6 is fixed and steps 0 and 1 are done
-(§5); steps 2 to 7 are not started. Paths are relative to `demos/demoscene/`.
+overloaded on `color` (8 bits) and `dac_color` (6 bits). §6 is fixed and steps 0 to 2 are done
+(§5); steps 3 to 7 are not started. Paths are relative to `demos/demoscene/`.
 
 The gallery works: 58 cards and 169 effect classes, all 174 test cases passing. The code, though,
 is still a pile of ports, each written the way its own framework was. There are nine base
@@ -666,8 +666,50 @@ do not change.
    - The RETRO ports that scale 6-bit values by hand (`(c & 63) << 2` in `mask_effect` and
      `phongcube`, `v * 4` in `firecube`, `sine_curve` and others) pass a `dac_color`, which
      `retro_320x240`'s shifted scale shows the same way.
+
+   Decided by the user at the step's start (2026-12-29), as recommended: **the 6-bit read-back**
+   is a free `to_dac_color(const color&)` beside `dac_color`, the inverse of `from_vga6`: the
+   colour's top 6 bits, which on both scales is what a `dac_color` set. The screens keep the
+   canvas's one getter, `get_palette_color`; Bas's shadow copy of the DAC goes.
+
+   Decided by the user the same day, as recommended: **no integer ramp helper.** §3.9's
+   `set_palette_ramp(first, count, from, to)` fits 2 of the ports' 17 integer palette loops
+   cleanly: most step their channels by different divisors (`30 + i/6`, `20 + i/7`) or count
+   from entry 1, and some ends would be 64 or −1, which a `dac_color` cannot hold. Each loop
+   stays one line of its program's formula, through `set_palette_color(i, dac_color(...))`, or
+   through `setrgb` in the Bas ports until step 3 renames it.
    - Turn 0xRRGGBB tables into colours.
    - Write the shared ramps and fades once each: the `screen/` rows of §3.9.
+
+   Done 2026-12-29:
+   - `screen/display.hh`: `to_dac_color` and `dac_palette`, a picture's 256 colours as DAC
+     entries. `screen` gained `set_palette(first, colors)` for 8 and 6 bits and
+     `set_palette(palette)`, the canvas's.
+   - `screen/palette`: `set_mirrored_ramps` (the 4 plasmas, `checker_plasma` included),
+     `retro_gradient` (Gardhage's fire, both copies; it works out k / count first, which the
+     other order of the floats does not match in 261 entries of the ends 0 to 63) and
+     `grey_palette` (`scrollercube`, `trail_stars`, `dwitter`, `bent_wormhole`'s map; the
+     framework's `linear_gradient(0, 0, 255, 0xffffff)` is exactly these greys).
+   - Bas: `pal_type` is 256 `dac_color`s; `getpal` reads the screen back, so the shadow DAC
+     is gone; the four fades are one `fade` loop over `fade_step`; `setvideo` installs
+     `vga_palette()`. `bas_logo::palette()` is 256 DAC entries, so its 5 installs are one
+     `setpal` or `set_palette` each (no `install_palette` was needed). The 5 picture shifts are
+     `dac_palette`.
+   - oldskewlish: the gradients and `fade_palette` return colours, and the 12 `to_color` loops
+     are palette runs; `int_lerp` is IntLerp, used by the fades and `quadratic_sprite`;
+     `timeline` and `fade_palette_time` replace the two copies in `palette_fade_plasma` and
+     `bent_wormhole`. `tunnel_texture::palette` and `floor_effect`'s texture palette are colours.
+   - The RETRO ports that wrote `v * 4` or `(c & 63) << 2` pass a `dac_color`: v·4 mod 256 is
+     (v mod 64)·4 for every integer, so the shifted scale shows the same bytes. The text
+     coppers pass `dac_color`, every value of theirs at most 63.
+   - Not done here: `make_shaded_palette` has one copy, so nothing to share, and the two float
+     green ramps (`flatcube`, `flatshadedcube`) stay loops like the integer ones;
+     `dithered_copper`'s byte table into `setrgb` belongs with the copper lists of step 4.
+   - Tests: `tests/lib/test_palette.cc`, and new cases in `test_screen`, `test_bas_program`,
+     `test_bas_logo` and `test_oldskewlish_gfx`; 210 cases, every port's hashes unchanged. The
+     review found no frame changed; fixed from it: two orphaned comments, `retro_gradient`'s
+     formula as written, unused includes, a mirror test that could not fail, the run setters'
+     documented range, and `timeline::progress` throwing for a span of 0 rather than giving NaN.
 3. **The Turbo Pascal layer.**
    - Give the Bas API neutrino names and turn `sprite_rec` into `sprite`.
    - Move the runtime to `runtime/`.

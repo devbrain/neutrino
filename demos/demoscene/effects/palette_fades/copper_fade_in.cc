@@ -2,8 +2,6 @@
 #include "../../screen/screen_effect.hh"
 #include "../../text_mode_canvas.hh"
 
-#include <neutrino/video/image/palette.hh>
-
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -50,7 +48,7 @@ private:
     void incbars();
 
     std::array <std::uint8_t, 3 * size> m_pal{};
-    std::array <std::uint8_t, 3> m_first{};             // DAC entry 1 as the frame's scan-out begins
+    dac_color m_first;                                  // DAC entry 1 as the frame's scan-out begins
 };
 
 copper_fade_in::copper_fade_in()
@@ -58,10 +56,10 @@ copper_fade_in::copper_fade_in()
     start();
     screen().on_horizontal_retrace([this](text_mode_canvas& screen, int scanline) {
         if (scanline == 0) {
-            screen.set_palette_color(1, neutrino::from_vga6(m_first[0], m_first[1], m_first[2]));
+            screen.set_palette_color(1, m_first);
         } else if (scanline % band == 0 && scanline <= band * size) {
             const auto cc = static_cast <std::size_t>(3 * (scanline / band - 1));
-            screen.set_palette_color(1, neutrino::from_vga6(m_pal[cc], m_pal[cc + 1], m_pal[cc + 2]));
+            screen.set_palette_color(1, dac_color(m_pal[cc], m_pal[cc + 1], m_pal[cc + 2]));
         }
     });
 }
@@ -69,10 +67,8 @@ copper_fade_in::copper_fade_in()
 void copper_fade_in::start() {
     // textmode(co80); the first copperbars, all black; the text in colour 1 on black
     screen().clear();
-    screen().set_palette_color(1, neutrino::from_vga6(0, 0, 42));
-    const neutrino::color first = screen().get_palette_color(1);
-    m_first = {static_cast <std::uint8_t>(first.r >> 2), static_cast <std::uint8_t>(first.g >> 2),
-               static_cast <std::uint8_t>(first.b >> 2)};
+    screen().set_palette_color(1, dac_color(0, 0, 42));
+    m_first = to_dac_color(screen().get_palette_color(1));
     m_pal.fill(0);
     screen().write(0, 1, "Is this what you mean?", 0x01);
     for (int i = 1; i <= 15; ++i) {
@@ -97,7 +93,7 @@ void copper_fade_in::keys(const neutrino::input_snapshot& in) {
 }
 
 void copper_fade_in::frame() {
-    m_first = {m_pal[3 * size - 3], m_pal[3 * size - 2], m_pal[3 * size - 1]};
+    m_first = dac_color(m_pal[3 * size - 3], m_pal[3 * size - 2], m_pal[3 * size - 1]);
     incbars();
 }
 

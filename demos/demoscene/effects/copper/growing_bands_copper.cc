@@ -3,7 +3,6 @@
 #include "../../text_mode_canvas.hh"
 
 #include <neutrino/input/input_snapshot.hh>
-#include <neutrino/video/image/palette.hh>
 
 #include <algorithm>
 #include <array>
@@ -55,9 +54,9 @@ private:
 
     static const std::array <program, 3> programs;
     std::size_t m_program = 0;
-    std::vector <neutrino::color> m_lines;
-    neutrino::color m_first_line{0, 0, 0};      // what scanline 0 shows: the frame before's last line
-    neutrino::color m_last_line{0, 0, 0};       // the last line the frame shown wrote
+    std::vector <dac_color> m_lines;
+    dac_color m_first_line;                     // what scanline 0 shows: the frame before's last line
+    dac_color m_last_line;                      // the last line the frame shown wrote
 };
 
 const std::array <growing_bands_copper::program, 3> growing_bands_copper::programs{{
@@ -98,7 +97,7 @@ void growing_bands_copper::set_program(std::size_t index) {
     for (int bar = 1; static_cast <int>(m_lines.size()) < p.lines; ++bar) {
         for (int c = 0; c < bar && static_cast <int>(m_lines.size()) < p.lines; ++c) {
             const std::size_t at = static_cast <std::size_t>(3 * c);
-            m_lines.push_back(neutrino::from_vga6(p.pal[at], p.pal[at + 1], p.pal[at + 2]));
+            m_lines.emplace_back(p.pal[at], p.pal[at + 1], p.pal[at + 2]);
         }
     }
 }

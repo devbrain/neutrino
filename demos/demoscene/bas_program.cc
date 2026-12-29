@@ -16,16 +16,6 @@
 
 namespace demoscene {
 
-namespace {
-
-using entry = std::array <std::uint8_t, 3>;
-
-std::uint8_t six_bits(int value) {
-    return static_cast <std::uint8_t>(value & 0x3f);
-}
-
-} // namespace
-
 bas_program::bas_program()
     : screen_effect(mode_13h, frame_start::keep) {
     setvideo();
@@ -55,11 +45,7 @@ void bas_program::frame() {
 void bas_program::setvideo() {
     screen().clear();
     screen().set_max_scan_line(1);
-    const neutrino::palette bios = neutrino::vga_palette();
-    for (std::size_t i = 0; i < m_dac.size(); ++i) {
-        const auto c = bios.get_color(i);
-        setrgb(static_cast <std::uint8_t>(i), c.r >> 2, c.g >> 2, c.b >> 2);
-    }
+    screen().set_palette(neutrino::vga_palette());
 }
 
 void bas_program::displaypic(int x, int y, std::span <const std::uint8_t> pic, int w, int h) {
@@ -194,13 +180,15 @@ void bas_program::scalepic(std::span <const std::uint8_t> pic, int w, int h, int
 }
 
 void bas_program::setpal(const pal_type& pal) {
-    for (std::size_t i = 0; i < pal.size(); ++i) {
-        setrgb(static_cast <std::uint8_t>(i), pal[i][0], pal[i][1], pal[i][2]);
-    }
+    screen().set_palette(0, pal);
 }
 
 bas_program::pal_type bas_program::getpal() const {
-    return m_dac;
+    pal_type pal{};
+    for (std::size_t i = 0; i < pal.size(); ++i) {
+        pal[i] = to_dac_color(screen().get_palette_color(static_cast <int>(i)));
+    }
+    return pal;
 }
 
 void bas_program::clearpal() {
@@ -208,20 +196,19 @@ void bas_program::clearpal() {
 }
 
 void bas_program::setrgb(std::uint8_t index, int r, int g, int b) {
-    m_dac[index] = {six_bits(r), six_bits(g), six_bits(b)};
     screen().set_palette_color(index, dac_color(r, g, b));
 }
 
 void bas_program::cyclepal(std::uint8_t start, std::uint8_t end, int dir) {
     pal_type pal = getpal();
     if (dir > 0) {
-        const entry last = pal[end];
+        const dac_color last = pal[end];
         for (int i = end - 1; i >= start; --i) {
             pal[static_cast <std::size_t>(i) + 1] = pal[static_cast <std::size_t>(i)];
         }
         pal[start] = last;
     } else {
-        const entry first = pal[start];
+        const dac_color first = pal[start];
         for (int i = start; i < end; ++i) {
             pal[static_cast <std::size_t>(i)] = pal[static_cast <std::size_t>(i) + 1];
         }
@@ -230,60 +217,42 @@ void bas_program::cyclepal(std::uint8_t start, std::uint8_t end, int dir) {
     setpal(pal);
 }
 
-retrace_task bas_program::fadeup(pal_type pal) {
+bas_program::pal_type bas_program::fade_step(const pal_type& from, const pal_type& to, int k) noexcept {
     pal_type out{};
-    for (int k = 1; k <= 64; ++k) {
-        for (std::size_t i = 0; i < pal.size(); ++i) {
-            for (std::size_t c = 0; c < 3; ++c) {
-                out[i][c] = static_cast <std::uint8_t>(pal[i][c] * k / 64);
-            }
-        }
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        out[i] = fade_step(from[i], to[i], k);
+    }
+    return out;
+}
+
+retrace_task bas_program::fade(pal_type from, pal_type to, int k_first, int k_last) {
+    const int step = k_first <= k_last ? 1 : -1;
+    for (int k = k_first;; k += step) {
+        const pal_type out = fade_step(from, to, k);
         co_await vretrace();
         setpal(out);
+        if (k == k_last) {
+            break;
+        }
     }
+}
+
+retrace_task bas_program::fadeup(pal_type pal) {
+    co_await fade(pal_type{}, pal, 1, 64);
 }
 
 retrace_task bas_program::fadedown() {
-    const pal_type from = getpal();
-    pal_type out{};
-    for (int k = 63; k >= 0; --k) {
-        for (std::size_t i = 0; i < from.size(); ++i) {
-            for (std::size_t c = 0; c < 3; ++c) {
-                out[i][c] = static_cast <std::uint8_t>(from[i][c] * k / 64);
-            }
-        }
-        co_await vretrace();
-        setpal(out);
-    }
+    co_await fade(pal_type{}, getpal(), 63, 0);
 }
 
 retrace_task bas_program::fademax() {
-    const pal_type from = getpal();
-    pal_type out{};
-    for (int k = 1; k <= 64; ++k) {
-        for (std::size_t i = 0; i < from.size(); ++i) {
-            for (std::size_t c = 0; c < 3; ++c) {
-                out[i][c] = static_cast <std::uint8_t>((63 - from[i][c]) * k / 64 + from[i][c]);
-            }
-        }
-        co_await vretrace();
-        setpal(out);
-    }
+    pal_type white{};
+    white.fill(dac_color(63, 63, 63));
+    co_await fade(getpal(), white, 1, 64);
 }
 
 retrace_task bas_program::fadepal(pal_type pal) {
-    const pal_type from = getpal();
-    pal_type out{};
-    for (int k = 63; k >= 0; --k) {
-        for (std::size_t i = 0; i < pal.size(); ++i) {
-            for (std::size_t c = 0; c < 3; ++c) {
-                const int difference = from[i][c] - pal[i][c];
-                out[i][c] = static_cast <std::uint8_t>(difference * k / 64 + pal[i][c]);
-            }
-        }
-        co_await vretrace();
-        setpal(out);
-    }
+    co_await fade(pal, getpal(), 63, 0);
 }
 
 void bas_program::randomize() noexcept {

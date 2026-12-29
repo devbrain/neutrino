@@ -77,10 +77,7 @@ taller_fire::taller_fire()
                                                   {96, 0xFF8C00, 128, 0xFFFFA0},
                                                   {128, 0xFFFFA0, 255, 0xFFFFA0}}};
     for (const auto& [from_index, from_rgb, to_index, to_rgb] : gradients) {
-        const auto ramp = oldskewlish_gfx::linear_gradient(from_index, from_rgb, to_index, to_rgb);
-        for (std::size_t k = 0; k < ramp.size(); ++k) {
-            screen().set_palette_color(from_index + static_cast <int>(k), oldskewlish_gfx::to_color(ramp[k]));
-        }
+        screen().set_palette(from_index, oldskewlish_gfx::linear_gradient(from_index, from_rgb, to_index, to_rgb));
     }
 }
 

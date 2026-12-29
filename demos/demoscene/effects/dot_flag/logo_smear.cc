@@ -64,11 +64,7 @@ logo_smear::logo_smear()
         const double s = std::sin(i * (2 * std::numbers::pi) / len);
         m_tab[static_cast <std::size_t>(i)] = static_cast <int>(std::lround(s * amp)) + ofs;
     }
-    const auto& palette = bas_logo::palette();
-    for (std::size_t i = 0; i < 256; ++i) {
-        screen().set_palette_color(static_cast <int>(i),
-                                   dac_color(palette[3 * i], palette[3 * i + 1], palette[3 * i + 2]));
-    }
+    screen().set_palette(0, bas_logo::palette());
     start();
 }
 

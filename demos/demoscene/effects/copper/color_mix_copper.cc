@@ -2,8 +2,6 @@
 #include "../../screen/screen_effect.hh"
 #include "../../text_mode_canvas.hh"
 
-#include <neutrino/video/image/palette.hh>
-
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -77,7 +75,7 @@ color_mix_copper::color_mix_copper()
         // Scanline s shows line s - 1; the last line shows to the next frame's scanline 0.
         const int line = scanline == 0 || scanline > size ? size - 1 : scanline - 1;
         const std::size_t cc = static_cast <std::size_t>(3 * line);
-        screen.set_palette_color(0, neutrino::from_vga6(m_pal[cc], m_pal[cc + 1], m_pal[cc + 2]));
+        screen.set_palette_color(0, dac_color(m_pal[cc], m_pal[cc + 1], m_pal[cc + 2]));
     });
 }
 
