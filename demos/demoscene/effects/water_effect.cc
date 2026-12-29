@@ -1,6 +1,7 @@
 #include "effect_base.hh"
 #include "../screen.hh"
 #include "../effects.hh"
+#include "../retrace_clock.hh"
 
 #include <vector>
 #include <neutrino/random.hh>
@@ -33,6 +34,11 @@ public:
     void render(const neutrino::rect& viewport) override;
 
 private:
+    /// What one frame of the 60 Hz display the effect was made on drew:
+    /// the wave's step, and the refracted picture of it.
+    void draw_frame();
+    retrace_clock m_frames{60};                // that display's frames, a draw_frame() each
+
     void reset();
     void init_palette();
     void generate_background();
@@ -235,9 +241,13 @@ void water_effect::update(neutrino::sim_duration dt, const neutrino::input_snaps
     if (in.pressed(neutrino::key::r)) {
         reset();
     }
+
+    for (int i = m_frames.advance(dt); i > 0; --i) {
+        draw_frame();
+    }
 }
 
-void water_effect::render(const neutrino::rect& viewport) {
+void water_effect::draw_frame() {
     constexpr int w = screen_width;
     constexpr int h = screen_height;
 
@@ -290,7 +300,9 @@ void water_effect::render(const neutrino::rect& viewport) {
 
     // 3. Swap height buffers
     std::swap(m_height1, m_height2);
+}
 
+void water_effect::render(const neutrino::rect& viewport) {
     m_canvas.present(viewport);
 }
 

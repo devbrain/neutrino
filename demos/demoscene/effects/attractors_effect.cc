@@ -1,6 +1,7 @@
 #include "effect_base.hh"
 #include "../screen.hh"
 #include "../effects.hh"
+#include "../retrace_clock.hh"
 
 #include <vector>
 #include <euler/vector/vector.hh>
@@ -42,6 +43,11 @@ public:
     [[nodiscard]] std::string_view description() const noexcept override;
 
 private:
+    /// What one frame of the 60 Hz display the effect was made on drew:
+    /// the phosphor's decay, or a clear, and the trajectory's points.
+    void draw_frame();
+    retrace_clock m_frames{60};                // that display's frames, a draw_frame() each
+
     void reset();
     void init_palette();
     void reset_simulation();
@@ -332,9 +338,13 @@ void attractors_effect::update(neutrino::sim_duration dt, const neutrino::input_
 
     // Step simulation in real-time
     step_simulation(80);
+
+    for (int i = m_frames.advance(dt); i > 0; --i) {
+        draw_frame();
+    }
 }
 
-void attractors_effect::render(const neutrino::rect& viewport) {
+void attractors_effect::draw_frame() {
     // 1. CRT Phosphor Decay Attenuation or Clear Screen
     if (m_attenuate) {
         WITH_PIXELS(m_canvas, px) {
@@ -452,7 +462,9 @@ void attractors_effect::render(const neutrino::rect& viewport) {
             }
         }
     }
+}
 
+void attractors_effect::render(const neutrino::rect& viewport) {
     m_canvas.present(viewport);
 }
 

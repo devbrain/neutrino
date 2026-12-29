@@ -1,6 +1,7 @@
 #include "effect_base.hh"
 #include "../screen.hh"
 #include "../effects.hh"
+#include "../retrace_clock.hh"
 
 #include <euler/angles/radian.hh>
 #include <euler/quaternion/quaternion.hh>
@@ -32,6 +33,11 @@ public:
     void render(const neutrino::rect& viewport) override;
 
 private:
+    /// What one frame of the 60 Hz display the effect was made on drew:
+    /// the phosphor's decay and the dots.
+    void draw_frame();
+    retrace_clock m_frames{60};                // that display's frames, a draw_frame() each
+
     void reset();
     void init_palette();
     [[nodiscard]] euler::vec3<float> compute_dot_position(int index, float t) const;
@@ -219,9 +225,13 @@ void dots_wave_effect::update(neutrino::sim_duration dt, const neutrino::input_s
         const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
         m_orientation = (delta_rot * m_orientation).normalized();
     }
+
+    for (int i = m_frames.advance(dt); i > 0; --i) {
+        draw_frame();
+    }
 }
 
-void dots_wave_effect::render(const neutrino::rect& viewport) {
+void dots_wave_effect::draw_frame() {
     constexpr float camera_z = 200.0f;
 
     // 1. Phosphor decay across existing canvas buffer
@@ -260,7 +270,9 @@ void dots_wave_effect::render(const neutrino::rect& viewport) {
             m_canvas.draw_point(sx, sy + 1, static_cast<uint8_t>(color_idx * 0.75f));
         }
     }
+}
 
+void dots_wave_effect::render(const neutrino::rect& viewport) {
     m_canvas.present(viewport);
 }
 

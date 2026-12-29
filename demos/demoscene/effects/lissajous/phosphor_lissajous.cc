@@ -1,5 +1,6 @@
 #include "lissajous.hh"
 #include "../../screen.hh"
+#include "../../retrace_clock.hh"
 
 #include <euler/angles/radian.hh>
 #include <euler/quaternion/quaternion.hh>
@@ -39,6 +40,11 @@ public:
     }
 
 private:
+    /// What one frame of the 60 Hz display the effect was made on drew:
+    /// the decay and the curve's dots.
+    void draw_frame();
+    retrace_clock m_frames{60};                // that display's frames, a draw_frame() each
+
     void reset();
     void init_palette();
     [[nodiscard]] euler::vec3<float> evaluate_curve(float t) const;
@@ -226,9 +232,13 @@ void fadeplot_effect::update(neutrino::sim_duration dt, const neutrino::input_sn
         const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
         m_orientation = (delta_rot * m_orientation).normalized();
     }
+
+    for (int i = m_frames.advance(dt); i > 0; --i) {
+        draw_frame();
+    }
 }
 
-void fadeplot_effect::render(const neutrino::rect& viewport) {
+void fadeplot_effect::draw_frame() {
     constexpr float camera_z = 200.0f;
 
     // 1. Simulate CRT phosphor decay across existing pixels
@@ -270,7 +280,9 @@ void fadeplot_effect::render(const neutrino::rect& viewport) {
         m_canvas.draw_point(sx, sy + 1, 230);
         m_canvas.draw_point(sx, sy - 1, 230);
     }
+}
 
+void fadeplot_effect::render(const neutrino::rect& viewport) {
     m_canvas.present(viewport);
 }
 

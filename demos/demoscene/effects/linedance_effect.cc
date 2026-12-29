@@ -1,6 +1,7 @@
 #include "effect_base.hh"
 #include "../screen.hh"
 #include "../effects.hh"
+#include "../retrace_clock.hh"
 
 #include <vector>
 #include <euler/vector/vector.hh>
@@ -32,6 +33,11 @@ public:
     void render(const neutrino::rect& viewport) override;
 
 private:
+    /// What one frame of the 60 Hz display the effect was made on drew:
+    /// the trails' decay and the lines.
+    void draw_frame();
+    retrace_clock m_frames{60};                // that display's frames, a draw_frame() each
+
     void reset();
     void init_palette();
 
@@ -177,9 +183,13 @@ void linedance_effect::update(neutrino::sim_duration dt, const neutrino::input_s
         const float div = 2.0f + k / static_cast<float>(chain_nodes);
         m_points[i] = (m_points[i] + m_points[i - 1]) / div;
     }
+
+    for (int i = m_frames.advance(dt); i > 0; --i) {
+        draw_frame();
+    }
 }
 
-void linedance_effect::render(const neutrino::rect& viewport) {
+void linedance_effect::draw_frame() {
     // 1. CRT Phosphor Decay or Clear
     if (m_motion_blur) {
         WITH_PIXELS(m_canvas, px) {
@@ -257,7 +267,9 @@ void linedance_effect::render(const neutrino::rect& viewport) {
             }
         }
     }
+}
 
+void linedance_effect::render(const neutrino::rect& viewport) {
     m_canvas.present(viewport);
 }
 

@@ -1,6 +1,7 @@
 #include "effect_base.hh"
 #include "../screen.hh"
 #include "../effects.hh"
+#include "../retrace_clock.hh"
 
 #include <array>
 #include <algorithm>
@@ -32,6 +33,11 @@ public:
     void render(const neutrino::rect& viewport) override;
 
 private:
+    /// What one frame of the 60 Hz display the effect was made on drew:
+    /// the waves, erased where they were and drawn where they are.
+    void draw_frame();
+    retrace_clock m_frames{60};                // that display's frames, a draw_frame() each
+
     void reset();
     void init_tables();
     void init_palette();
@@ -171,9 +177,13 @@ void wavy_ribbon_effect::update(neutrino::sim_duration dt, const neutrino::input
     m_i1 = (m_i1 + step) % 255;
     m_i2 = (m_i2 - step + 2550) % 255;
     m_i3 = (m_i3 - step + 2550) % 255;
+
+    for (int i = m_frames.advance(dt); i > 0; --i) {
+        draw_frame();
+    }
 }
 
-void wavy_ribbon_effect::render(const neutrino::rect& viewport) {
+void wavy_ribbon_effect::draw_frame() {
     // Mode 0: Authentic 1995 WAVY.PAS Single Wave
     if (m_mode == 0) {
         // Save previous wave positions for clean erasure
@@ -283,7 +293,9 @@ void wavy_ribbon_effect::render(const neutrino::rect& viewport) {
             if (y_sum < 199) m_canvas.draw_point(x, y_sum + 1, 230);
         }
     }
+}
 
+void wavy_ribbon_effect::render(const neutrino::rect& viewport) {
     m_canvas.present(viewport);
 }
 

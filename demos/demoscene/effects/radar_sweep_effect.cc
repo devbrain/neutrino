@@ -1,6 +1,7 @@
 #include "effect_base.hh"
 #include "../screen.hh"
 #include "../effects.hh"
+#include "../retrace_clock.hh"
 
 #include <vector>
 #include <euler/vector/vector.hh>
@@ -30,6 +31,11 @@ public:
     void render(const neutrino::rect& viewport) override;
 
 private:
+    /// What one frame of the 60 Hz display the effect was made on drew:
+    /// the phosphor's decay, the beam and the contacts.
+    void draw_frame();
+    retrace_clock m_frames{60};                // that display's frames, a draw_frame() each
+
     void reset();
 
     struct target_blip {
@@ -240,9 +246,13 @@ void radar_sweep_effect::update(neutrino::sim_duration dt, const neutrino::input
             t.intensity = std::max(0.0f, t.intensity - 0.45f * dt_sec);
         }
     }
+
+    for (int i = m_frames.advance(dt); i > 0; --i) {
+        draw_frame();
+    }
 }
 
-void radar_sweep_effect::render(const neutrino::rect& viewport) {
+void radar_sweep_effect::draw_frame() {
     constexpr int cx = 160;
     constexpr int cy = 100;
     constexpr int scope_radius = 92;
@@ -325,7 +335,9 @@ void radar_sweep_effect::render(const neutrino::rect& viewport) {
     const int trail_end_x2 = cx + static_cast<int>(std::cos(trail_angle2) * static_cast<float>(scope_radius));
     const int trail_end_y2 = cy + static_cast<int>(std::sin(trail_angle2) * static_cast<float>(scope_radius));
     m_canvas.draw_line(cx, cy, trail_end_x2, trail_end_y2, 160);
+}
 
+void radar_sweep_effect::render(const neutrino::rect& viewport) {
     m_canvas.present(viewport);
 }
 

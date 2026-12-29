@@ -1,6 +1,7 @@
 #include "effect_base.hh"
 #include "../screen.hh"
 #include "../effects.hh"
+#include "../retrace_clock.hh"
 
 #include <vector>
 #include <euler/vector/vector.hh>
@@ -45,6 +46,11 @@ public:
     void render(const neutrino::rect& viewport) override;
 
 private:
+    /// What one frame of the 60 Hz display the effect was made on drew:
+    /// the phosphor's decay, or a clear, and the dots.
+    void draw_frame();
+    retrace_clock m_frames{60};                // that display's frames, a draw_frame() each
+
     void reset();
     void init_palette();
     void generate_shapes();
@@ -274,9 +280,13 @@ void dotmorph_effect::update(neutrino::sim_duration dt, const neutrino::input_sn
         const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
         m_orientation = (delta_rot * m_orientation).normalized();
     }
+
+    for (int i = m_frames.advance(dt); i > 0; --i) {
+        draw_frame();
+    }
 }
 
-void dotmorph_effect::render(const neutrino::rect& viewport) {
+void dotmorph_effect::draw_frame() {
     if (m_phosphor_trails) {
         WITH_PIXELS(m_canvas, pixels) {
 #if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
@@ -356,7 +366,9 @@ void dotmorph_effect::render(const neutrino::rect& viewport) {
             }
         }
     }
+}
 
+void dotmorph_effect::render(const neutrino::rect& viewport) {
     m_canvas.present(viewport);
 }
 
