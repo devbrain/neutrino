@@ -1,19 +1,26 @@
 #include "retro_color.hh"
 
+#include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <numbers>
+#include <span>
 #include <stdexcept>
 #include <vector>
-#include <array>
-#include <cstdint>
-#include <span>
 
 namespace demoscene::retro_color {
 
 namespace {
 
 constexpr int cube_size = 64;
+
+/// RETRO_Palette: a point of the colour cube, its parts' upper ends at 64 included.
+struct rgb {
+    std::uint8_t r = 0;
+    std::uint8_t g = 0;
+    std::uint8_t b = 0;
+};
 
 /// RETRO_PhongIllumination: the library's float function, its double constants and its float
 /// cosines (the library is C++, so a float's cos is the float one) as it mixes them.
@@ -46,14 +53,11 @@ struct state {
 };
 
 /// RETRO_CreateBaseColors: each colour lit 128 ways.
-std::vector <rgb> base_colors(std::span <const rgb> colors) {
+std::vector <rgb> base_colors(std::span <const dac_color> colors) {
     constexpr float light = 0.83f;
     constexpr float ambient = 0.0f;
     std::vector <rgb> base;
-    for (rgb texcolor : colors) {
-        texcolor.r = texcolor.r > 63 ? 63 : texcolor.r;
-        texcolor.g = texcolor.g > 63 ? 63 : texcolor.g;
-        texcolor.b = texcolor.b > 63 ? 63 : texcolor.b;
+    for (const dac_color& texcolor : colors) {
         for (int shade = 0; shade < 128; ++shade) {
             const auto incedent = static_cast <float>(
                 (static_cast <float>(128 - (shade + 1)) / 128) * (std::numbers::pi / 2));
@@ -182,7 +186,19 @@ std::uint8_t color_match(const state& s, const rgb& basecolor) {
 
 } // namespace
 
-optimal_palette make_optimal_palette(std::span <const rgb> colors) {
+std::array <dac_color, 256> unscaled(const std::array <neutrino::color, 256>& colors) {
+    std::array <dac_color, 256> entries{};
+    for (std::size_t i = 0; i < colors.size(); ++i) {
+        const neutrino::color& c = colors[i];
+        if (c.r > 63 || c.g > 63 || c.b > 63) {
+            throw std::invalid_argument("unscaled: a colour component past 63");
+        }
+        entries[i] = dac_color(c.r, c.g, c.b);
+    }
+    return entries;
+}
+
+optimal_palette make_optimal_palette(std::span <const dac_color> colors) {
     if (colors.size() > 32) {
         throw std::invalid_argument("make_optimal_palette: more than the 32 colours the shade table holds");
     }
@@ -190,7 +206,10 @@ optimal_palette make_optimal_palette(std::span <const rgb> colors) {
     s.basecolor = base_colors(colors);
     process(s, rgb{.r = 0, .g = 0, .b = 0}, rgb{.r = cube_size, .g = cube_size, .b = cube_size}, 8);
     optimal_palette result;
-    result.palette = s.palette;
+    for (std::size_t i = 0; i < result.palette.size(); ++i) {
+        const rgb& middle = s.palette[i];
+        result.palette[i] = dac_color(middle.r, middle.g, middle.b);
+    }
     for (std::size_t i = 0; i < s.basecolor.size(); ++i) {
         result.shadetable[i] = color_match(s, s.basecolor[i]);
     }

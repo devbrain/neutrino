@@ -50,56 +50,6 @@ int int_lerp(int from, int to, float ratio) noexcept {
     return static_cast <int>(static_cast <float>(from) + static_cast <float>(to - from) * ratio);
 }
 
-void draw_image(std::span <std::uint8_t> buffer, const image& img, int x, int y) {
-    if (x < -img.w || x > width || y < -img.h || y > height) {
-        return;
-    }
-    const int clip_left = x < 0 ? -x : 0;
-    const int clip_top = y < 0 ? -y : 0;
-    const int clip_right = std::min(width - x, img.w);
-    const int clip_bottom = std::min(height - y, img.h);
-    for (int j = clip_top; j < clip_bottom; ++j) {
-        for (int i = clip_left; i < clip_right; ++i) {
-            at(buffer, x + i, y + j) = img.pixels[static_cast <std::size_t>(j * img.w + i)];
-        }
-    }
-}
-
-void draw_sprite(std::span <std::uint8_t> buffer, const image& sprite, int x, int y) {
-    if (x < -sprite.w || x > width || y < -sprite.h || y > height) {
-        return;
-    }
-    const int clip_left = x < 0 ? -x : 0;
-    const int clip_top = y < 0 ? -y : 0;
-    const int clip_right = std::min(width - x, sprite.w);
-    const int clip_bottom = std::min(height - y, sprite.h);
-    for (int j = clip_top; j < clip_bottom; ++j) {
-        for (int i = clip_left; i < clip_right; ++i) {
-            const std::uint8_t c = sprite.pixels[static_cast <std::size_t>(j * sprite.w + i)];
-            if (c != 0) {
-                at(buffer, x + i, y + j) = c;
-            }
-        }
-    }
-}
-
-void add_image(std::span <std::uint8_t> buffer, const image& sprite, int x, int y, std::uint8_t clamp_color) {
-    if (x < -sprite.w || x > width || y < -sprite.h || y > height) {
-        return;
-    }
-    const int clip_left = x < 0 ? -x : 0;
-    const int clip_top = y < 0 ? -y : 0;
-    const int clip_right = std::min(width - x, sprite.w);
-    const int clip_bottom = std::min(height - y, sprite.h);
-    for (int j = clip_top; j < clip_bottom; ++j) {
-        for (int i = clip_left; i < clip_right; ++i) {
-            std::uint8_t& dst = at(buffer, x + i, y + j);
-            const int c = sprite.pixels[static_cast <std::size_t>(j * sprite.w + i)] + dst;
-            dst = static_cast <std::uint8_t>(c > clamp_color ? clamp_color : c);
-        }
-    }
-}
-
 void draw_circle(std::span <std::uint8_t> buffer, int xc, int yc, int radius, std::uint8_t color) {
     disc(xc, yc, radius, [&](int x, int y, int len) {
         std::fill_n(&at(buffer, x, y), len, color);
@@ -129,8 +79,8 @@ void draw_circle_outline(std::span <std::uint8_t> buffer, int xc, int yc, int ra
     }
 }
 
-image quadratic_sprite(int w, int h, std::uint8_t color_range, int spot_radius, int smoothing_size) {
-    image sprite{w, h, std::vector <std::uint8_t>(static_cast <std::size_t>(w * h))};
+picture quadratic_sprite(int w, int h, std::uint8_t color_range, int spot_radius, int smoothing_size) {
+    picture sprite{.width = w, .height = h, .pixels = std::vector <std::uint8_t>(static_cast <std::size_t>(w * h))};
     const float a = static_cast <float>(w) * .5f;
     const float b = static_cast <float>(h) * .5f;
     const auto radius_max = static_cast <float>(std::fmin(static_cast <double>(a), static_cast <double>(b)));

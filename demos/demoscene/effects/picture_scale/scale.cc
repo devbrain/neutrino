@@ -60,7 +60,7 @@ private:
 };
 
 retrace_task scale_program::run() {
-    const std::span <const std::uint8_t> picture = bots_picture().pixels;
+    const picture& bots = bots_picture();
     const std::span <std::uint8_t> video = screen().pixels();
     set_mode_13h();
     set_palette(m_picture);
@@ -95,7 +95,7 @@ retrace_task scale_program::run() {
         last_y1 = y1;
         last_y2 = y2;
         co_await wait_retrace();
-        draw_image_scaled(picture, 320, 200, x1, y1, x2, y2, m_page);
+        draw_image_scaled(bots, x1, y1, x2, y2, m_page);
         flip(m_page, video);
     } while (!key_pressed());
     clear_keys();
@@ -110,8 +110,8 @@ retrace_task scale_program::run() {
     constexpr std::size_t band = 50 * screen_width;
     do {
         draw_rect_fill(m_page, 40, 50, 280, 150, 0);
-        draw_image_scaled(picture, 320, 200, 40, 100 - cosine[vertical], 140, 100 + cosine[vertical], m_page);
-        draw_image_scaled(picture, 320, 200, 230 - cosine[horizontal], 50, 230 + cosine[horizontal], 150, m_page);
+        draw_image_scaled(bots, 40, 100 - cosine[vertical], 140, 100 + cosine[vertical], m_page);
+        draw_image_scaled(bots, 230 - cosine[horizontal], 50, 230 + cosine[horizontal], 150, m_page);
         flip(std::span <const std::uint8_t>(m_page).subspan(band), video.subspan(band));
         vertical = static_cast <std::uint8_t>(vertical + 3);
         horizontal = static_cast <std::uint8_t>(horizontal + 4);
@@ -124,7 +124,7 @@ retrace_task scale_program::run() {
     int right = 1;
     int bottom = 1;
     do {
-        draw_image_scaled(picture, 320, 200, 0, 0, right, bottom, video);
+        draw_image_scaled(bots, 0, 0, right, bottom, video);
         right += 3;
         ++bottom;
         co_await wait_retrace();
@@ -133,10 +133,10 @@ retrace_task scale_program::run() {
 
     // mirror to four directions
     clear(video);
-    draw_image_scaled(picture, 320, 200, 0, 0, 150, 90, video);
-    draw_image_scaled(picture, 320, 200, 310, 0, 160, 90, video);
-    draw_image_scaled(picture, 320, 200, 0, 190, 150, 100, video);
-    draw_image_scaled(picture, 320, 200, 310, 190, 160, 100, video);
+    draw_image_scaled(bots, 0, 0, 150, 90, video);
+    draw_image_scaled(bots, 310, 0, 160, 90, video);
+    draw_image_scaled(bots, 0, 190, 150, 100, video);
+    draw_image_scaled(bots, 310, 190, 160, 100, video);
     co_await wait_key(5);
 
     // randomly scale'n'mirror
@@ -147,7 +147,7 @@ retrace_task scale_program::run() {
         const int y1 = random(200);
         const int x2 = random(320);
         const int y2 = random(200);
-        draw_image_scaled(picture, 320, 200, x1, y1, x2, y2, video);
+        draw_image_scaled(bots, x1, y1, x2, y2, video);
         co_await wait_retrace();
     } while (!key_pressed());
     co_await wait_key(1);

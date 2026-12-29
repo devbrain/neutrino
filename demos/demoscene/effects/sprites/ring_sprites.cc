@@ -1,4 +1,5 @@
 #include "sprites.hh"
+#include "../../raster/pictures.hh"
 #include "../../runtime/bas_program.hh"
 
 #include <algorithm>
@@ -124,14 +125,10 @@ retrace_task ring_sprites::run() {
         co_await wait_retrace();
         for (std::size_t i = 0; i < ring_count; ++i) {
             ring& r = rings[i];
-            for (int row = 0; row < ring_height; ++row) {
-                for (int column = 0; column < ring_width; ++column) {
-                    const std::uint8_t c = background[r.picture + static_cast <std::size_t>(row * ring_width + column)];
-                    if (c != 0) {
-                        page[static_cast <std::size_t>((r.y + row) * 320 + r.x + column)] = c;
-                    }
-                }
-            }
+            const picture_view ring_picture{
+                ring_width, ring_height,
+                std::span <const std::uint8_t>(background).subspan(r.picture, ring_width * ring_height)};
+            draw_picture(page, 320, r.x, r.y, ring_picture, {.op = picture_op::keyed, .key = 0});
             r.x += speed_x[i];
             if (r.x < 10 || r.x > 310 - ring_width) {
                 speed_x[i] = -speed_x[i];

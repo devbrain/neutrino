@@ -1,10 +1,13 @@
 #include "particles.hh"
+#include "../../assets/picture.hh"
 #include "../../oldskewlish_gfx.hh"
-#include "../../screen/screen_effect.hh"
+#include "../../raster/pictures.hh"
 #include "../../runtime/glibc_random.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <neutrino/input/input_snapshot.hh>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -12,7 +15,6 @@
 #include <memory>
 #include <numbers>
 #include <string_view>
-#include <algorithm>
 
 namespace demoscene {
 
@@ -75,7 +77,7 @@ private:
     static constexpr std::size_t max_particles = 256 * 8;
     static constexpr int brush_size = 24;
     glibc_random m_random;
-    oldskewlish_gfx::image m_brush = oldskewlish_gfx::quadratic_sprite(brush_size, brush_size, 32, 0, 0);
+    picture m_brush = oldskewlish_gfx::quadratic_sprite(brush_size, brush_size, 32, 0, 0);
     particles m_fx{};
     std::array <particle, max_particles> m_particles{};
     std::size_t m_count = 0;
@@ -173,8 +175,9 @@ void particle_flows::draw_particle(const particle& p) {
     const auto y = static_cast <int>(p.position.y);
     switch (m_rendering_mode) {
         case 0:
-            oldskewlish_gfx::add_image(buffer, m_brush, static_cast <int>(p.position.x - brush_size / 2),
-                                       static_cast <int>(p.position.y - brush_size / 2), 255);
+            draw_picture(buffer, oldskewlish_gfx::width, static_cast <int>(p.position.x - brush_size / 2),
+                         static_cast <int>(p.position.y - brush_size / 2), m_brush,
+                         {.op = picture_op::add_saturated, .ceiling = 255});
             break;
         case 1:
             oldskewlish_gfx::draw_circle(buffer, x, y, static_cast <int>(radius), 64);

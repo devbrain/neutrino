@@ -39,7 +39,7 @@ retrace_task paltest::run() {
     const palette original = pal;
     set_mode_13h();
     clear_palette();
-    draw_image(0, 0, bots_picture().pixels, 320, 200);  // in black
+    draw_image(0, 0, bots_picture());                   // in black
     co_await fade_in(pal);
     co_await wait_key(1);
     for (std::size_t i = 0; i < pal.size(); ++i) {      // a blue scale

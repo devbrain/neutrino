@@ -1,6 +1,6 @@
 //
-// The pictures Bas van Gaalen's programs show: BOTS.PCX and CEL pictures decoded, and the typed
-// constants that hold pictures.
+// The pictures Bas van Gaalen's programs show: PCX and CEL pictures decoded through the engine,
+// and the typed constants that hold pictures.
 //
 #include <doctest/doctest.h>
 
@@ -21,13 +21,12 @@ using namespace demoscene::test;
 TEST_SUITE("demoscene::lib::bas_pictures") {
     TEST_CASE("BOTS.PCX decodes to its 320x200 indices and palette") {
         launcher_run run({});
-        const demoscene::indexed_picture& bots = demoscene::bots_picture();
+        const demoscene::picture& bots = demoscene::bots_picture();
         CHECK(bots.width == 320);
         CHECK(bots.height == 200);
         REQUIRE(bots.pixels.size() == 64000u);
         CHECK(bots.palette[0] == neutrino::color(0, 0, 0));
-        CHECK_THROWS_AS((void) demoscene::decode_indexed_picture(std::vector <std::uint8_t>{1, 2, 3, 4}),
-                        std::runtime_error);
+        CHECK_THROWS_AS((void) demoscene::decode_picture(std::vector <std::uint8_t>{1, 2, 3, 4}), std::runtime_error);
     }
 
     TEST_CASE("a picture's rows are read whatever its rows' padding") {
@@ -50,7 +49,7 @@ TEST_SUITE("demoscene::lib::bas_pictures") {
         for (int i = 0; i < 768; ++i) {
             pcx.push_back(static_cast <std::uint8_t>(i % 256));
         }
-        const demoscene::indexed_picture picture = demoscene::decode_indexed_picture(pcx);
+        const demoscene::picture picture = demoscene::decode_picture(pcx);
         CHECK(picture.width == 3);
         CHECK(picture.height == 2);
         CHECK(picture.pixels == std::vector <std::uint8_t>{1, 2, 3, 4, 5, 6});
@@ -58,6 +57,7 @@ TEST_SUITE("demoscene::lib::bas_pictures") {
     }
 
     TEST_CASE("a CEL is its header's width and height of pixels after its 6-bit palette") {
+        launcher_run run({});
         std::vector <std::uint8_t> file(32 + 768 + 6, 0);
         file[0] = 0x19;
         file[1] = 0x91;
@@ -67,25 +67,33 @@ TEST_SUITE("demoscene::lib::bas_pictures") {
         file[12] = 6;               // pixels
         file[32 + 3] = 63;          // colour 1 red
         file[32 + 768 + 5] = 9;
-        const demoscene::indexed_picture picture = demoscene::decode_cel(file);
+        const demoscene::picture picture = demoscene::decode_picture(file);
         CHECK(picture.width == 3);
         CHECK(picture.height == 2);
         CHECK(picture.pixels == std::vector <std::uint8_t>{0, 0, 0, 0, 0, 9});
         CHECK(picture.palette[1].r == 255);
         CHECK(picture.palette[1].g == 0);
-        // not a CEL, another depth, a size other than width by height, or the file cut short
+        CHECK(picture.palette[2] == neutrino::color(0, 0, 0));
+        // not a CEL, another depth, compressed, a size other than width by height, a colour past
+        // 6 bits, or the file cut short
         for (const auto& [byte, value] : {std::pair {std::size_t {0}, 0x1a}, std::pair {std::size_t {10}, 9},
-                                          std::pair {std::size_t {12}, 5}, std::pair {std::size_t {12}, 7}}) {
+                                          std::pair {std::size_t {11}, 1}, std::pair {std::size_t {12}, 5},
+                                          std::pair {std::size_t {12}, 7}, std::pair {std::size_t {32 + 4}, 64}}) {
             CAPTURE(byte);
             CAPTURE(value);
             std::vector <std::uint8_t> bad = file;
             bad[byte] = static_cast <std::uint8_t>(value);
-            CHECK_THROWS_AS((void) demoscene::decode_cel(bad), std::runtime_error);
+            CHECK_THROWS_AS((void) demoscene::decode_picture(bad), std::runtime_error);
         }
         file.pop_back();
-        CHECK_THROWS_AS((void) demoscene::decode_cel(file), std::runtime_error);
-        CHECK_THROWS_AS((void) demoscene::decode_cel(std::span <const std::uint8_t>(file).first(799)),
+        CHECK_THROWS_AS((void) demoscene::decode_picture(file), std::runtime_error);
+        CHECK_THROWS_AS((void) demoscene::decode_picture(std::span <const std::uint8_t>(file).first(799)),
                         std::runtime_error);
+        // the collection's logo, as 3D_STARS shows it
+        const demoscene::picture& logo = demoscene::gfxfx2_logo();
+        CHECK(logo.width == 101);
+        CHECK(logo.height == 21);
+        CHECK(logo.pixels.size() == 101u * 21u);
     }
 
     TEST_CASE("pascal_bytes reads a typed constant's bytes, decimal and $-hexadecimal, past comments in braces") {

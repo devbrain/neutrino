@@ -1,5 +1,6 @@
 #pragma once
 
+#include "assets/picture.hh"
 #include "screen/screen.hh"
 
 #include <neutrino/video/color.hh>
@@ -28,29 +29,10 @@ inline constexpr int height = 200;
 /// IntLerp: @p from + (@p to - @p from)·@p ratio, worked out in floats, its fraction dropped.
 [[nodiscard]] int int_lerp(int from, int to, float ratio) noexcept;
 
-/// An image_t: @p w by @p h palette indices, row by row.
-struct image {
-    int w = 0;
-    int h = 0;
-    std::vector <std::uint8_t> pixels;
-};
-
 /// A v3f colour, each component 0 to 1.
 struct color3 {
     float r = 0, g = 0, b = 0;
 };
-
-/// DrawImage_c: @p img copied to the backbuffer with its top left corner at (x, y), clipped
-/// to the screen.
-void draw_image(std::span <std::uint8_t> buffer, const image& img, int x, int y);
-
-/// DrawSprite_c: @p sprite drawn on the backbuffer with its top left corner at (x, y), clipped
-/// to the screen, its pixels of 0 leaving the backbuffer as it is, as its mask does.
-void draw_sprite(std::span <std::uint8_t> buffer, const image& sprite, int x, int y);
-
-/// AdditiveDrawImage_c: @p sprite added to the backbuffer with its top left corner at (x, y),
-/// each sum held to @p clamp_color, clipped to the screen.
-void add_image(std::span <std::uint8_t> buffer, const image& sprite, int x, int y, std::uint8_t clamp_color);
 
 /// DrawCircle: a disc of @p radius about (xc, yc) in @p color, its rows clipped to the screen,
 /// by Bresenham's steps. Its middle row is drawn only on rows 1 to 199, as the framework draws it.
@@ -66,12 +48,12 @@ void add_circle(std::span <std::uint8_t> buffer, int xc, int yc, int radius, std
 void draw_circle_outline(std::span <std::uint8_t> buffer, int xc, int yc, int radius, std::uint8_t color);
 
 /**
- * GenerateQuadraticSprite: a @p w by @p h sprite, @p color_range at its middle falling as the
- * distance r from it to 0 at the nearer edge: color_range·(1 - r / min(w, h)·2), held to 0 to
- * @p color_range. Within @p spot_radius it is @p color_range; over the @p smoothing_size after
- * it, the fall starts from the framework's lerp.
+ * GenerateQuadraticSprite: a @p w by @p h sprite, its palette left black, @p color_range at its
+ * middle falling as the distance r from it to 0 at the nearer edge: color_range·(1 - r / min(w,
+ * h)·2), held to 0 to @p color_range. Within @p spot_radius it is @p color_range; over the
+ * @p smoothing_size after it, the fall starts from the framework's lerp.
  */
-[[nodiscard]] image quadratic_sprite(int w, int h, std::uint8_t color_range, int spot_radius, int smoothing_size);
+[[nodiscard]] picture quadratic_sprite(int w, int h, std::uint8_t color_range, int spot_radius, int smoothing_size);
 
 /**
  * LightingGradientPalette: entries @p from_index to @p to_index lit as by a light: at t, 0 to 1

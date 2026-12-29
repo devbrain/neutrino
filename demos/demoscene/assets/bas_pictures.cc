@@ -5,72 +5,18 @@
 #include "GFXFX2_CEL.hh"
 #include "GFXFX2_PCX.hh"
 
-#include <neutrino/video/image/image_loader.hh>
 #include <neutrino/video/image/palette.hh>
 
 #include <cctype>
 #include <cstddef>
-#include <cstring>
+#include <cstdint>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <cstdint>
-#include <span>
 #include <vector>
 
 namespace demoscene {
-
-indexed_picture decode_indexed_picture(std::span <const std::uint8_t> file) {
-    neutrino::image image = neutrino::load_image(file);
-    if (image.format() != neutrino::pixel_format::INDEX8 || !image.has_palette()) {
-        throw std::runtime_error("decode_indexed_picture: not a picture of 8-bit palette indices");
-    }
-    if (auto locked = image.lock(); !locked) {
-        throw std::runtime_error("decode_indexed_picture: " + locked.error());
-    }
-    indexed_picture picture;
-    picture.width = static_cast <int>(image.width());
-    picture.height = static_cast <int>(image.height());
-    const auto width = static_cast <std::size_t>(picture.width);
-    const auto pitch = static_cast <std::size_t>(image.get_pitch());
-    const std::span <const std::uint8_t> rows = image.pixels();
-    picture.pixels.resize(width * static_cast <std::size_t>(picture.height));
-    for (std::size_t y = 0; y < static_cast <std::size_t>(picture.height); ++y) {
-        std::memcpy(picture.pixels.data() + y * width, rows.data() + y * pitch, width);
-    }
-    image.unlock();
-    const auto colors = image.get_palette();
-    for (std::size_t i = 0; i < colors.size() && i < picture.palette.size(); ++i) {
-        const auto c = colors.get_color(i);
-        picture.palette[i] = neutrino::color(c.r, c.g, c.b);
-    }
-    return picture;
-}
-
-indexed_picture decode_cel(std::span <const std::uint8_t> file) {
-    constexpr std::size_t header = 32;
-    constexpr std::size_t palette = 768;
-    if (file.size() < header + palette) {
-        throw std::runtime_error("decode_cel: shorter than a CEL's header and palette");
-    }
-    const auto word = [&](std::size_t at) { return static_cast <unsigned>(file[at] | file[at + 1] << 8); };
-    const std::size_t size = word(12) | static_cast <std::size_t>(word(14)) << 16;
-    indexed_picture picture;
-    picture.width = static_cast <int>(word(2));
-    picture.height = static_cast <int>(word(4));
-    if (word(0) != 0x9119 || file[10] != 8 || file[11] != 0 ||
-        size != static_cast <std::size_t>(picture.width) * static_cast <std::size_t>(picture.height) ||
-        file.size() < header + palette + size) {
-        throw std::runtime_error("decode_cel: not an uncompressed CEL of 8 bits a pixel");
-    }
-    for (std::size_t i = 0; i < picture.palette.size(); ++i) {
-        const std::uint8_t* c = &file[header + 3 * i];
-        picture.palette[i] = neutrino::from_vga6(c[0], c[1], c[2]);
-    }
-    picture.pixels.assign(file.begin() + static_cast <std::ptrdiff_t>(header + palette),
-                          file.begin() + static_cast <std::ptrdiff_t>(header + palette + size));
-    return picture;
-}
 
 std::vector <std::uint8_t> pascal_bytes(std::span <const std::uint8_t> source, std::string_view name) {
     const std::string_view text(reinterpret_cast <const char*>(source.data()), source.size());
@@ -143,35 +89,35 @@ std::vector <std::uint8_t> pascal_bytes(std::span <const std::uint8_t> source, s
     throw fail("the list does not end");
 }
 
-const indexed_picture& bots_picture() {
-    static const indexed_picture bots = decode_indexed_picture(assets::BOTS_PCX_data());
+const picture& bots_picture() {
+    static const picture bots = decode_picture(assets::BOTS_PCX_data());
     return bots;
 }
 
-const indexed_picture& gfxfx2_logo() {
-    static const indexed_picture logo = decode_cel(assets::GFXFX2_CEL_data());
+const picture& gfxfx2_logo() {
+    static const picture logo = decode_picture(assets::GFXFX2_CEL_data());
     return logo;
 }
 
-const indexed_picture& gfxfx2_picture() {
-    static const indexed_picture picture = decode_indexed_picture(assets::GFXFX2_PCX_data());
-    return picture;
+const picture& gfxfx2_picture() {
+    static const picture gfxfx2 = decode_picture(assets::GFXFX2_PCX_data());
+    return gfxfx2;
 }
 
-const indexed_picture& explorer_logo() {
-    static const indexed_picture logo = [] {
-        indexed_picture picture;
-        picture.width = 157;
-        picture.height = 41;
-        picture.pixels = pascal_bytes(assets::EXPLORER_INC_data(), "pic");
+const picture& explorer_logo() {
+    static const picture logo = [] {
+        picture explorer;
+        explorer.width = 157;
+        explorer.height = 41;
+        explorer.pixels = pascal_bytes(assets::EXPLORER_INC_data(), "pic");
         const std::vector <std::uint8_t> pal = pascal_bytes(assets::EXPLORER_INC_data(), "pal");
-        if (picture.pixels.size() != 157 * 41 || pal.size() != 768) {
+        if (explorer.pixels.size() != 157 * 41 || pal.size() != 768) {
             throw std::runtime_error("explorer_logo: EXPLORER.INC's pic is not 157x41, or its pal not 256 colours");
         }
-        for (std::size_t i = 0; i < picture.palette.size(); ++i) {
-            picture.palette[i] = neutrino::from_vga6(pal[3 * i], pal[3 * i + 1], pal[3 * i + 2]);
+        for (std::size_t i = 0; i < explorer.palette.size(); ++i) {
+            explorer.palette[i] = neutrino::from_vga6(pal[3 * i], pal[3 * i + 1], pal[3 * i + 2]);
         }
-        return picture;
+        return explorer;
     }();
     return logo;
 }

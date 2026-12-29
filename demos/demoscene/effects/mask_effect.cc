@@ -1,4 +1,4 @@
-#include "../assets/retro_image.hh"
+#include "../assets/picture.hh"
 #include "../gallery/effect_base.hh"
 #include "../gallery/effects.hh"
 #include "../geometry/retro_model.hh"
@@ -62,21 +62,22 @@ private:
 
     void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
-    void set_6bit_palette(const std::array <retro_color::rgb, 256>& palette);
     /// A texture mode on the optimal palette: @p shade, the environment map @p envmap, colour
     /// @p color and intensity @p intensity.
     void texture_mode(shade_type shade, std::span <const std::uint8_t> envmap, std::uint8_t color,
                       std::uint8_t intensity);
     /// An environment mode: the map @p envmap, the palette @p palette.
-    void environment_mode(std::span <const std::uint8_t> envmap, const std::array <retro_color::rgb, 256>& palette);
+    void environment_mode(std::span <const std::uint8_t> envmap, const std::array <dac_color, 256>& palette);
 
-    retro_image m_texmap = load_retro_image(assets::mask_texmap_256x256_pcx_data());
-    retro_image m_envmap = load_retro_image(assets::mask_envmap_256x256_pcx_data());
-    retro_image m_phongmap = load_retro_image(assets::mask_phongmap_256x256_pcx_data());
-    retro_image m_miniphongmap = load_retro_image(assets::mask_miniphongmap_256x256_pcx_data());
-    retro_image m_bumpmap = load_retro_image(assets::mask_bumpmap_256x256_pcx_data());
-    retro_color::optimal_palette m_optimal =
-        retro_color::make_optimal_palette(std::span(m_texmap.palette).first(32));
+    picture m_texmap = decode_picture(assets::mask_texmap_256x256_pcx_data());
+    picture m_envmap = decode_picture(assets::mask_envmap_256x256_pcx_data());
+    picture m_phongmap = decode_picture(assets::mask_phongmap_256x256_pcx_data());
+    picture m_miniphongmap = decode_picture(assets::mask_miniphongmap_256x256_pcx_data());
+    picture m_bumpmap = decode_picture(assets::mask_bumpmap_256x256_pcx_data());
+    std::array <dac_color, 256> m_envmap_palette = retro_color::unscaled(m_envmap.palette);
+    std::array <dac_color, 256> m_phongmap_palette = retro_color::unscaled(m_phongmap.palette);
+    retro_color::optimal_palette m_optimal = retro_color::make_optimal_palette(
+        std::span <const dac_color>(retro_color::unscaled(m_texmap.palette)).first(32));
     retro_model m_model = retro_model::load(text_of(assets::mask_obj_data()), 1);
 
     poly_type m_rendertype = poly_type::texture;
@@ -97,7 +98,7 @@ private:
 
 mask_effect::mask_effect()
     : screen_effect(retro_320x240, frame_start::clear) {
-    set_6bit_palette(m_optimal.palette);
+    screen().set_palette(0, m_optimal.palette);
     m_model.set_light_source(0, 0, -1);
 }
 
@@ -117,13 +118,6 @@ void mask_effect::keys(const neutrino::input_snapshot& in) {
     }
 }
 
-void mask_effect::set_6bit_palette(const std::array <retro_color::rgb, 256>& palette) {
-    for (std::size_t n = 0; n < palette.size(); ++n) {
-        const retro_color::rgb& c = palette[n];
-        screen().set_palette_color(static_cast <int>(n), dac_color(c.r, c.g, c.b));
-    }
-}
-
 void mask_effect::texture_mode(shade_type shade, std::span <const std::uint8_t> envmap, std::uint8_t color,
                                std::uint8_t intensity) {
     m_rendertype = poly_type::texture;
@@ -131,16 +125,16 @@ void mask_effect::texture_mode(shade_type shade, std::span <const std::uint8_t> 
     m_envmap_used = envmap;
     m_color = color;
     m_colorintensity = intensity;
-    set_6bit_palette(m_optimal.palette);
+    screen().set_palette(0, m_optimal.palette);
 }
 
 void mask_effect::environment_mode(std::span <const std::uint8_t> envmap,
-                                   const std::array <retro_color::rgb, 256>& palette) {
+                                   const std::array <dac_color, 256>& palette) {
     m_rendertype = poly_type::environment;
     m_envmap_used = envmap;
     m_color = 128;
     m_colorintensity = 90;
-    set_6bit_palette(palette);
+    screen().set_palette(0, palette);
 }
 
 void mask_effect::frame() {
@@ -155,7 +149,7 @@ void mask_effect::frame() {
     }
     if (key[b]) {
         m_bumpmapping = !m_bumpmapping;
-        m_bumpmap_used = std::span <const std::uint8_t>(m_bumpmap.data);
+        m_bumpmap_used = std::span <const std::uint8_t>(m_bumpmap.pixels);
         if (!m_bumpmapping) {
             m_bumpmap_used = {};
         }
@@ -170,7 +164,7 @@ void mask_effect::frame() {
         texture_mode(shade_type::gouraud, {}, 0, 128);
     }
     if (key[three]) {
-        texture_mode(shade_type::environment, m_miniphongmap.data, 128, 90);
+        texture_mode(shade_type::environment, m_miniphongmap.pixels, 128, 90);
     }
     if (key[d]) {
         texture_mode(shade_type::none, {}, 255, 0);
@@ -181,13 +175,13 @@ void mask_effect::frame() {
         m_rendertype = poly_type::wireframe;
     }
     if (key[p]) {
-        environment_mode(m_phongmap.data, m_phongmap.palette);
+        environment_mode(m_phongmap.pixels, m_phongmap_palette);
     }
     if (key[o]) {
-        environment_mode(m_miniphongmap.data, m_phongmap.palette);
+        environment_mode(m_miniphongmap.pixels, m_phongmap_palette);
     }
     if (key[m]) {
-        environment_mode(m_envmap.data, m_envmap.palette);
+        environment_mode(m_envmap.pixels, m_envmap_palette);
     }
     m_model.c = m_color;
     m_model.cintensity = m_colorintensity;
@@ -214,7 +208,7 @@ void mask_effect::frame() {
     m_model.rotate(m_angles);
     m_model.project(m_distance);
     const std::span <std::uint8_t> pixels = screen().pixels();
-    const std::span <const std::uint8_t> texmap = m_texmap.data;
+    const std::span <const std::uint8_t> texmap = m_texmap.pixels;
     switch (m_rendertype) {
         case poly_type::dot:
             m_model.render_dots(pixels);

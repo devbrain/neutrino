@@ -1,18 +1,19 @@
 #include "bas_program.hh"
 #include "turbo_pascal_real.hh"
+#include "../raster/pictures.hh"
 
+#include <neutrino/geometry_types.hh>
 #include <neutrino/video/image/palette.hh>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
-#include <cstring>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include <array>
-#include <cstdint>
-#include <span>
 
 namespace demoscene {
 
@@ -48,17 +49,13 @@ void bas_program::set_mode_13h() {
     screen().set_palette(neutrino::vga_palette());
 }
 
-void bas_program::draw_image(int x, int y, std::span <const std::uint8_t> pixels, int width, int height) {
-    if (x < 0 || y < 0 || width < 0 || height < 0 || x + width > screen_width || y + height > screen_height ||
-        pixels.size() < static_cast <std::size_t>(width) * static_cast <std::size_t>(height)) {
+void bas_program::draw_image(int x, int y, picture_view picture) {
+    if (x < 0 || y < 0 || picture.width < 0 || picture.height < 0 || x + picture.width > screen_width ||
+        y + picture.height > screen_height ||
+        picture.pixels.size() < static_cast <std::size_t>(picture.width) * static_cast <std::size_t>(picture.height)) {
         throw std::out_of_range("draw_image: the picture does not fit the screen");
     }
-    const auto dest = screen().pixels();
-    for (int row = 0; row < height; ++row) {
-        std::memcpy(dest.data() + static_cast <std::size_t>((y + row) * screen_width + x),
-                    pixels.data() + static_cast <std::size_t>(row) * static_cast <std::size_t>(width),
-                    static_cast <std::size_t>(width));
-    }
+    draw_picture(screen().pixels(), screen_width, x, y, picture);
 }
 
 void bas_program::clear(std::span <std::uint8_t> dest) noexcept {
@@ -85,11 +82,7 @@ void check_sprite_place(int x, int y, const bas_program::sprite& s, std::size_t 
 
 void bas_program::erase_sprite(std::span <const std::uint8_t> from, std::span <std::uint8_t> to, const sprite& s) {
     check_sprite_place(s.last_x, s.last_y, s, std::min(from.size(), to.size()), "erase_sprite");
-    for (int row = 0; row < s.height; ++row) {
-        const auto at = static_cast <std::size_t>((s.last_y + row) * screen_width + s.last_x);
-        std::copy_n(from.begin() + static_cast <std::ptrdiff_t>(at), s.width,
-                    to.begin() + static_cast <std::ptrdiff_t>(at));
-    }
+    copy_rect(to, from, screen_width, neutrino::rect{s.last_x, s.last_y, s.width, s.height});
 }
 
 void bas_program::draw_sprite(sprite& s, std::span <std::uint8_t> dest) {
@@ -97,17 +90,14 @@ void bas_program::draw_sprite(sprite& s, std::span <std::uint8_t> dest) {
     if (s.pixels.size() < static_cast <std::size_t>(s.width) * static_cast <std::size_t>(s.height)) {
         throw std::out_of_range("draw_sprite: the sprite's picture is shorter than its size");
     }
-    for (int row = 0; row < s.height; ++row) {
-        for (int column = 0; column < s.width; ++column) {
-            const std::uint8_t c = s.pixels[static_cast <std::size_t>(row * s.width + column)];
-            if (c == s.color_key) {
-                continue;
-            }
-            const int at = (s.y + row) * screen_width + s.x + column;
-            std::uint8_t& to = dest[static_cast <std::size_t>(at)];
-            to = s.or_into ? static_cast <std::uint8_t>(to | c) : c;
-        }
+    if (s.color_key < -1 || s.color_key > 255) {
+        throw std::invalid_argument("draw_sprite: a colour key that is no colour, nor -1");
     }
+    // With no key, or-ing in leaves out what or-ing the key 0 would: nothing changes there
+    const bool keyed = s.color_key >= 0;
+    const auto key = static_cast <std::uint8_t>(keyed ? s.color_key : 0);
+    const picture_op op = s.or_into ? picture_op::or_keyed : keyed ? picture_op::keyed : picture_op::copy;
+    draw_picture(dest, screen_width, s.x, s.y, picture_view{s.width, s.height, s.pixels}, {.op = op, .key = key});
     s.last_x = s.x;
     s.last_y = s.y;
 }
@@ -122,9 +112,12 @@ void bas_program::draw_rect_fill(std::span <std::uint8_t> dest, int x1, int y1, 
     }
 }
 
-void bas_program::draw_image_scaled(std::span <const std::uint8_t> pixels, int width, int height,
-                                    int x1, int y1, int x2, int y2, std::span <std::uint8_t> dest) {
+void bas_program::draw_image_scaled(picture_view picture, int x1, int y1, int x2, int y2,
+                                    std::span <std::uint8_t> dest) {
     namespace tp = turbo_pascal;
+    const int width = picture.width;
+    const int height = picture.height;
+    const std::span <const std::uint8_t> pixels = picture.pixels;
     if (width <= 0 || height <= 0) {
         throw std::out_of_range("draw_image_scaled: a picture of no pixels");
     }

@@ -365,15 +365,15 @@ TEST_SUITE("demoscene::lib::bas_program") {
         });
         step(p, 1.5f / 70);
         const std::vector <std::uint8_t> pic{1, 2, 3, 4, 5, 6};
-        p.draw_image(318, 198, pic, 2, 2);
+        p.draw_image(318, 198, {2, 2, pic});
         CHECK(p.screen().pixels()[198 * 320 + 318] == 1);
         CHECK(p.screen().pixels()[199 * 320 + 319] == 4);
-        CHECK_THROWS_AS(p.draw_image(319, 0, pic, 2, 1), std::out_of_range);
-        CHECK_THROWS_AS(p.draw_image(0, 199, pic, 1, 2), std::out_of_range);
-        CHECK_THROWS_AS(p.draw_image(-1, 0, pic, 1, 1), std::out_of_range);
-        CHECK_THROWS_AS(p.draw_image(0, 0, pic, 4, 2), std::out_of_range);
-        CHECK_THROWS_AS(p.draw_image(0, 0, pic, 7, 1), std::out_of_range);  // one pixel short
-        p.draw_image(0, 0, pic, 3, 2);
+        CHECK_THROWS_AS(p.draw_image(319, 0, {2, 1, pic}), std::out_of_range);
+        CHECK_THROWS_AS(p.draw_image(0, 199, {1, 2, pic}), std::out_of_range);
+        CHECK_THROWS_AS(p.draw_image(-1, 0, {1, 1, pic}), std::out_of_range);
+        CHECK_THROWS_AS(p.draw_image(0, 0, {4, 2, pic}), std::out_of_range);
+        CHECK_THROWS_AS(p.draw_image(0, 0, {7, 1, pic}), std::out_of_range);  // one pixel short
+        p.draw_image(0, 0, {3, 2, pic});
         CHECK(p.screen().pixels()[320 + 2] == 6);
         p.screen().set_palette_color(1, demoscene::dac_color(1, 2, 3));
         p.set_mode_13h();
@@ -466,6 +466,8 @@ TEST_SUITE("demoscene::lib::bas_program") {
         s.move_to(100, 100);
         program::erase_sprite(background, screen, s);
         CHECK(at(0, 0) == 0x10);
+        CHECK(at(2, 0) == 0x10);
+        CHECK(at(1, 1) == 0x10);
         CHECK(at(2, 1) == 0x10);
         CHECK(at(317, 198) == 1);
         CHECK(s.last_x == 0);
@@ -483,6 +485,33 @@ TEST_SUITE("demoscene::lib::bas_program") {
         CHECK_THROWS_AS(program::erase_sprite(short_screen, screen, s), std::out_of_range);
         s.pixels = std::span <const std::uint8_t>(picture).first(5);
         CHECK_THROWS_AS(program::draw_sprite(s, screen), std::out_of_range);
+        // a key that is no colour; no key draws every pixel, and or-ed in, its 0s change nothing
+        s.pixels = picture;
+        for (const int key : {-2, 256}) {
+            CAPTURE(key);
+            s.color_key = key;
+            CHECK_THROWS_AS(program::draw_sprite(s, screen), std::invalid_argument);
+        }
+        s.color_key = -1;
+        s.or_into = false;
+        s.move_to(10, 10);
+        program::draw_sprite(s, screen);
+        CHECK(at(11, 10) == 0);
+        CHECK(at(12, 11) == 0);
+        s.or_into = true;
+        s.move_to(20, 10);
+        program::draw_sprite(s, screen);
+        CHECK(at(20, 10) == 0x11);
+        CHECK(at(21, 10) == 0x10);
+        CHECK(at(22, 11) == 0x10);
+        const std::vector <std::uint8_t> bright{255, 0x0f};
+        s.pixels = bright;
+        s.width = 2;
+        s.height = 1;
+        s.move_to(30, 10);
+        program::draw_sprite(s, screen);         // no key: 255 or-ed in too
+        CHECK(at(30, 10) == 255);
+        CHECK(at(31, 10) == 0x1f);
     }
 
     TEST_CASE("draw_rect_fill fills a rectangle of the 320-wide screen, both corners included") {
@@ -500,11 +529,11 @@ TEST_SUITE("demoscene::lib::bas_program") {
         // a 4x2 picture into 2x2: columns 0 and round(1·4/2) = 2, rows 0 and 1
         const std::vector <std::uint8_t> pic{1, 2, 3, 4, 5, 6, 7, 8};
         std::vector <std::uint8_t> screen(64000);
-        program::draw_image_scaled(pic, 4, 2, 10, 20, 11, 21, screen);
+        program::draw_image_scaled({4, 2, pic}, 10, 20, 11, 21, screen);
         CHECK(lit_pixels(screen, 320) ==
               std::vector <std::array <int, 3>>{{10, 20, 1}, {11, 20, 3}, {10, 21, 5}, {11, 21, 7}});
         program::clear(screen);
-        program::draw_image_scaled(pic, 4, 2, 11, 21, 10, 20, screen);
+        program::draw_image_scaled({4, 2, pic}, 11, 21, 10, 20, screen);
         CHECK(lit_pixels(screen, 320) ==
               std::vector <std::array <int, 3>>{{10, 20, 7}, {11, 20, 5}, {10, 21, 3}, {11, 21, 1}});
     }
@@ -513,7 +542,7 @@ TEST_SUITE("demoscene::lib::bas_program") {
         // 4 pixels over 512 columns: column i shows round(i / 128), 64 and 192 the halves
         const std::vector <std::uint8_t> pic{1, 2, 3, 4};
         std::vector <std::uint8_t> screen(64000);
-        program::draw_image_scaled(pic, 4, 1, 0, 0, 511, 0, screen);
+        program::draw_image_scaled({4, 1, pic}, 0, 0, 511, 0, screen);
         for (int x = 0; x < 320; ++x) {
             CAPTURE(x);
             CHECK(screen[static_cast <std::size_t>(x)] == (x < 64 ? 1 : x < 192 ? 2 : 3));
@@ -524,15 +553,15 @@ TEST_SUITE("demoscene::lib::bas_program") {
     TEST_CASE("draw_image_scaled throws for a rectangle off the screen and for a picture shorter than it reads") {
         const std::vector <std::uint8_t> pic{1, 2, 3, 4};
         std::vector <std::uint8_t> screen(64000);
-        CHECK_THROWS_AS(program::draw_image_scaled(pic, 2, 2, 0, -1, 0, 0, screen), std::out_of_range);
-        CHECK_THROWS_AS(program::draw_image_scaled(pic, 2, 2, 318, 0, 321, 0, screen), std::out_of_range);
-        CHECK_THROWS_AS(program::draw_image_scaled(pic, 2, 2, 318, 0, 320, 0, screen), std::out_of_range);
-        CHECK_THROWS_AS(program::draw_image_scaled(pic, 2, 2, 0, 198, 0, 200, screen), std::out_of_range);
+        CHECK_THROWS_AS(program::draw_image_scaled({2, 2, pic}, 0, -1, 0, 0, screen), std::out_of_range);
+        CHECK_THROWS_AS(program::draw_image_scaled({2, 2, pic}, 318, 0, 321, 0, screen), std::out_of_range);
+        CHECK_THROWS_AS(program::draw_image_scaled({2, 2, pic}, 318, 0, 320, 0, screen), std::out_of_range);
+        CHECK_THROWS_AS(program::draw_image_scaled({2, 2, pic}, 0, 198, 0, 200, screen), std::out_of_range);
         const auto short_screen = std::span <std::uint8_t>(screen).first(63999);
-        CHECK_THROWS_AS(program::draw_image_scaled(pic, 2, 2, 0, 0, 1, 1, short_screen), std::out_of_range);
+        CHECK_THROWS_AS(program::draw_image_scaled({2, 2, pic}, 0, 0, 1, 1, short_screen), std::out_of_range);
         // row 3 of four shows the picture's row round(3·2/4) = 2, which a 2x2 picture has not
-        CHECK_THROWS_AS(program::draw_image_scaled(pic, 2, 2, 0, 0, 3, 3, screen), std::out_of_range);
-        CHECK_THROWS_AS(program::draw_image_scaled(pic, 0, 2, 0, 0, 3, 3, screen), std::out_of_range);
+        CHECK_THROWS_AS(program::draw_image_scaled({2, 2, pic}, 0, 0, 3, 3, screen), std::out_of_range);
+        CHECK_THROWS_AS(program::draw_image_scaled({0, 2, pic}, 0, 0, 3, 3, screen), std::out_of_range);
     }
 
     TEST_CASE("random draws Turbo Pascal's numbers, from a seed of 0 until randomize sets it from the time") {

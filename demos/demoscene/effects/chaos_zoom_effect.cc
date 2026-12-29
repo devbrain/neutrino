@@ -1,8 +1,10 @@
+#include "../assets/picture.hh"
 #include "../gallery/effect_base.hh"
 #include "../gallery/effects.hh"
 #include "../oldskewlish_gfx.hh"
-#include "../screen/screen_effect.hh"
+#include "../raster/pictures.hh"
 #include "../runtime/glibc_random.hh"
+#include "../screen/screen_effect.hh"
 
 #include <neutrino/input/input_snapshot.hh>
 
@@ -45,8 +47,8 @@ private:
 
     static constexpr int noise_size = 4;
     glibc_random m_random;
-    oldskewlish_gfx::image m_noise{noise_size, noise_size,
-                                   std::vector <std::uint8_t>(static_cast <std::size_t>(noise_size * noise_size))};
+    picture m_noise{.width = noise_size, .height = noise_size,
+                    .pixels = std::vector <std::uint8_t>(static_cast <std::size_t>(noise_size * noise_size))};
     bool m_alternate = false;
     int m_color_segment = 0;
 };
@@ -84,7 +86,7 @@ void chaos_zoom_effect::frame() {
         pixel = static_cast <std::uint8_t>(oldskewlish_int_random(m_random, color1, color2));
     }
     const auto buffer = screen().pixels();
-    oldskewlish_gfx::draw_image(buffer, m_noise, (width - m_noise.w) / 2, (height - m_noise.h) / 2);
+    draw_picture(buffer, width, (width - m_noise.width) / 2, (height - m_noise.height) / 2, m_noise);
 
     const auto d = [](float v) { return static_cast <double>(v); };
     const auto scale = static_cast <float>(d(.98f) + d(.02f) * std::sin(d(elapsed_time * .75f)) +

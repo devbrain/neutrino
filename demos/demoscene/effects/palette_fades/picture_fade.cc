@@ -1,5 +1,6 @@
 #include "palette_fades.hh"
 #include "../../assets/bas_pictures.hh"
+#include "../../raster/pictures.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <algorithm>
@@ -54,8 +55,7 @@ private:
 
 picture_fade::picture_fade()
     : screen_effect(retro_320x240, frame_start::clear) {
-    const indexed_picture& bots = bots_picture();
-    std::ranges::copy(bots.pixels, m_image.begin() + top * width);
+    draw_picture(m_image, width, 0, top, bots_picture());
 }
 
 bool picture_fade::fade_in(int steps, int step) {

@@ -36,8 +36,6 @@ public:
 private:
     static constexpr int speed = 2;
     static constexpr std::size_t star_count = 300;
-    static constexpr int logo_width = 101;
-    static constexpr int logo_height = 21;
 
     struct point {
         int x = 0, y = 0, z = 0;
@@ -57,10 +55,10 @@ void logo_stars::place(point& p) {
 
 retrace_task logo_stars::run() {
     // init: the logo in the corner, then the stars
-    const indexed_picture& logo = gfxfx2_logo();
+    const picture& logo = gfxfx2_logo();
     set_mode_13h();
     set_palette(dac_palette(logo.palette));
-    draw_image(319 - logo_width, 199 - logo_height, logo.pixels, logo_width, logo_height);
+    draw_image(319 - logo.width, 199 - logo.height, logo);
     randomize();
     std::array <point, star_count> stars{};
     for (point& p : stars) {

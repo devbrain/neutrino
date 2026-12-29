@@ -19,12 +19,12 @@ add_executable(neutrino_demoscene_tests
         lib/test_lines.cc
         lib/test_oldskewlish_gfx.cc
         lib/test_palette.cc
+        lib/test_pictures.cc
         lib/test_pixel_passes.cc
         lib/test_quad_filler.cc
         lib/test_retrace_clock.cc
         lib/test_retro_color.cc
         lib/test_retro_gfx.cc
-        lib/test_retro_image.cc
         lib/test_retro_model.cc
         lib/test_retro_poly.cc
         lib/test_rom_glyphs.cc

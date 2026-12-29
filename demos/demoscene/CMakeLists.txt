@@ -32,6 +32,8 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         raster/circles.hh
         raster/lines.hh
         raster/lines.cc
+        raster/pictures.hh
+        raster/pictures.cc
         raster/pixel_passes.hh
         raster/quad_filler.hh
         raster/quad_filler.cc
@@ -62,9 +64,9 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         runtime/bas_program.hh
         runtime/bas_program.cc
         runtime/x86_conversion.hh
-        assets/retro_image.hh
-        assets/retro_image.cc
         assets/retro_assets.hh
+        assets/picture.hh
+        assets/picture.cc
         assets/bas_pictures.hh
         assets/bas_pictures.cc
         assets/bas_logo.hh

@@ -1,6 +1,6 @@
 //
-// Pierre-Jean Turpeau's framework: its discs, outlines, sprites, images, palettes and gradients,
-// against what the framework drew.
+// Pierre-Jean Turpeau's framework: its discs, outlines, sprites, palettes and gradients, against
+// what the framework drew.
 //
 #include <doctest/doctest.h>
 
@@ -12,6 +12,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include <assets/picture.hh>
 #include <oldskewlish_gfx.hh>
 #include <screen/display.hh>
 #include <screen/screen.hh>
@@ -72,8 +73,8 @@ TEST_SUITE("demoscene::lib::oldskewlish_gfx") {
         CHECK(std::ranges::count(screen, std::uint8_t{0}) == 320 * 200);
     }
 
-    TEST_CASE("Turpeau's sprites, images and palettes are his framework's") {
-        const gfx::image brush = gfx::quadratic_sprite(24, 24, 32, 0, 0);
+    TEST_CASE("Turpeau's sprites and palettes are his framework's") {
+        const demoscene::picture brush = gfx::quadratic_sprite(24, 24, 32, 0, 0);
         REQUIRE(brush.pixels.size() == 24u * 24u);
         CHECK(brush.pixels[12 * 24 + 12] == 32);
         CHECK(std::vector <std::uint8_t>(brush.pixels.begin() + 12 * 24, brush.pixels.begin() + 13 * 24) ==
@@ -87,21 +88,11 @@ TEST_SUITE("demoscene::lib::oldskewlish_gfx") {
             sum += p;
         }
         CHECK(sum == 4632);
-        const gfx::image smoothed = gfx::quadratic_sprite(6, 4, 40, 1, 1);
+        const demoscene::picture smoothed = gfx::quadratic_sprite(6, 4, 40, 1, 1);
+        CHECK(smoothed.width == 6);
+        CHECK(smoothed.height == 4);
         CHECK(smoothed.pixels == std::vector <std::uint8_t>{0, 0, 0, 0, 0, 0, 0, 0, 40, 40, 40, 0,
                                                             0, 0, 40, 40, 40, 0, 0, 0, 40, 40, 40, 0});
-
-        std::vector <std::uint8_t> screen(320 * 200, 0);
-        std::fill_n(screen.begin() + 315, 5, std::uint8_t{200});
-        std::fill_n(screen.begin() + 320 + 315, 5, std::uint8_t{200});
-        gfx::add_image(screen, smoothed, 316, -2, 230);
-        CHECK(lit_pixels(screen, 320) == std::vector <std::array <int, 3>>{
-            {315, 0, 200}, {316, 0, 200}, {317, 0, 200}, {318, 0, 230}, {319, 0, 230}, {315, 1, 200},
-            {316, 1, 200}, {317, 1, 200}, {318, 1, 230}, {319, 1, 230}});
-        std::ranges::fill(screen, std::uint8_t{0});
-        gfx::draw_image(screen, smoothed, -3, 197);
-        CHECK(lit_pixels(screen, 320) == std::vector <std::array <int, 3>>{
-            {0, 198, 40}, {1, 198, 40}, {0, 199, 40}, {1, 199, 40}});
 
         const auto f = [](double v) { return static_cast <float>(v); };
         const auto lighting = gfx::lighting_gradient(0, 255, {f(0.05), f(0.05), f(0.05)}, {f(0.8), f(0.2), f(0.2)},

@@ -47,13 +47,7 @@ retrace_task logo_melt::run() {
     // PutPicture: the logo's columns from 1, as the program reads them
     const std::span <std::uint8_t> pixels = screen().pixels();
     randomize();
-    const auto& picture = bas_logo::pixels();
-    for (int x = 1; x <= bas_logo::width; ++x) {
-        for (int y = 0; y < bas_logo::height; ++y) {
-            pixels[static_cast <std::size_t>((y + 150) * screen_width + x + left)] =
-                picture[static_cast <std::size_t>(y * bas_logo::width + x)];
-        }
-    }
+    bas_logo::put(pixels, left, 150);
     co_await delay(1000);
     std::array <int, strips> top{};
     top.fill(199);

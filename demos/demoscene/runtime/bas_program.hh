@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../raster/pictures.hh"
 #include "../screen/screen_effect.hh"
 #include "retrace_task.hh"
 #include "turbo_pascal.hh"
@@ -76,11 +77,10 @@ protected:
     /// u_vga's setvideo($13): the screen cleared, and the DAC and the rows' scanlines as the BIOS
     /// sets them for the mode.
     void set_mode_13h();
-    /// u_vga's displaypic: the @p width by @p height picture @p pixels, row by row, with its top
-    /// left at (@p x, @p y).
-    /// @throws std::out_of_range for a picture that is not all on the screen, or shorter than
-    ///         @p width times @p height.
-    void draw_image(int x, int y, std::span <const std::uint8_t> pixels, int width, int height);
+    /// u_vga's displaypic: @p picture with its top left at (@p x, @p y).
+    /// @throws std::out_of_range for a picture that is not all on the screen, or has fewer pixels
+    ///         than its size.
+    void draw_image(int x, int y, picture_view picture);
     /// u_vga's vretrace: waits for the next vertical retrace.
     [[nodiscard]] auto wait_retrace() noexcept { return m_runner.vertical_retrace(); }
     /// The retraces the run has waited for.
@@ -94,6 +94,7 @@ protected:
     /// out, or-ed in if it is or_into; that place is then the one it was last drawn at.
     /// @throws std::out_of_range for a place that is not all on @p dest, or a picture shorter than
     ///         its size.
+    /// @throws std::invalid_argument for a colour key other than a colour or -1.
     static void draw_sprite(sprite& s, std::span <std::uint8_t> dest);
     /// u_vga's flip: @p from copied over the start of @p to.
     /// @throws std::out_of_range for a @p to shorter than @p from.
@@ -102,18 +103,18 @@ protected:
     /// 320-wide @p dest in @p color.
     /// @throws std::out_of_range for a rectangle that is not all on @p dest.
     static void draw_rect_fill(std::span <std::uint8_t> dest, int x1, int y1, int x2, int y2, std::uint8_t color);
-    /// u_vga's scalepic: the @p width by @p height picture @p pixels drawn by nearest pixels into
-    /// the rectangle from (@p x1, @p y1) to (@p x2, @p y2) of the 320x200 @p dest, both corners
-    /// included: mirrored left to right where @p x2 is not past @p x1, top to bottom where @p y2
-    /// is not below @p y1, and clipped to 320 columns and 200 rows from the first corner. Column
-    /// i of the rectangle shows the picture's round(i·width / (|x2 - x1| + 1)), worked out in
-    /// six-byte Reals as the unit's compiled code did, and row j the picture's row
-    /// round(j·height / (|y2 - y1| + 1)). As in that code, a rectangle 320 or more columns wide
-    /// reads each row 320 - width pixels further on in the picture than the one before.
-    /// @throws std::out_of_range for a rectangle that is not on @p dest, or a picture shorter
-    ///         than its pixels read.
-    static void draw_image_scaled(std::span <const std::uint8_t> pixels, int width, int height,
-                                  int x1, int y1, int x2, int y2, std::span <std::uint8_t> dest);
+    /// u_vga's scalepic: @p picture drawn by nearest pixels into the rectangle from (@p x1, @p y1)
+    /// to (@p x2, @p y2) of the 320x200 @p dest, both corners included: mirrored left to right
+    /// where @p x2 is not past @p x1, top to bottom where @p y2 is not below @p y1, and clipped to
+    /// 320 columns and 200 rows from the first corner. Column i of the rectangle shows the
+    /// picture's round(i·width / (|x2 - x1| + 1)), worked out in six-byte Reals as the unit's
+    /// compiled code did, and row j the picture's row round(j·height / (|y2 - y1| + 1)). As in
+    /// that code, a rectangle 320 or more columns wide reads each row 320 - width pixels further
+    /// on in the picture than the one before.
+    /// @throws std::out_of_range for a rectangle that is not on @p dest, a picture of no pixels,
+    ///         or one shorter than its pixels read.
+    static void draw_image_scaled(picture_view picture, int x1, int y1, int x2, int y2,
+                                  std::span <std::uint8_t> dest);
 
     // ---- u_pal ----------------------------------------------------------------------------
 

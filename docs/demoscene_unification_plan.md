@@ -942,6 +942,60 @@ do not change.
      the last row's bound cannot be off by one on them; and the walk draws from x to the end
      exclusive, so a fill's zero-length skip changes nothing); the other 51 are caught, five
      of them only after sharper tests.
+
+   4e, done 2026-12-30: the pictures.
+   - onyx_image first: an Autodesk Animator CEL/PIC codec (93a27c3), tested and pushed there, its
+     6-bit palette widened as `from_vga6` widens it.
+   - `assets/picture.hh`: one `picture{width, height, pixels, palette}` and
+     `decode_picture(file)`, through the engine's `load_image` for PCX and CEL alike. Gone:
+     `indexed_picture`, `decode_indexed_picture`, `decode_cel`, `oldskewlish_gfx::image`, and
+     RETRO's hand-written PCX loader with `retro_image` and its test. `mask_effect`'s five
+     maps load through onyx_image, which gives the bytes and palettes RETRO's loader read.
+   - A picture converts to a `picture_view{width, height, pixels}`, as a string converts to a
+     string_view. Every drawing function takes the view, so a sprite's pixels or a part of a
+     buffer draw too.
+   - `raster/pictures.hh`: `draw_picture(screen, width, x, y, picture, picture_params)` with
+     `copy`, `keyed`, `or_keyed` and `add_saturated`, clipped on every side to the screen's
+     columns and rows (its size over its width), and `copy_rect(to, from, width, rect)`.
+     They replace:
+     - u_vga's displaypic, putsprite and putback inside `bas_program`, which keep their
+       throws for a place off the screen, the unit's precondition;
+     - oldskewlish's DrawImage_c, DrawSprite_c and AdditiveDrawImage_c (`chaos_zoom`,
+       `bob_snake`, `particle_flows`);
+     - `ring_sprites`' keyed blit, `picture_fade`'s copy, and `gouraud_texture_cube`'s crop,
+       drawn into its 270-wide texture, which clips it;
+     - EFFECT2's and EFFECT4's PutPicture, as `bas_logo::put(screen, left, top)`, a view of
+       the logo from its second byte, since their loop reads each row's columns 1 to 102.
+     A sprite with no key that is or-ed in draws `or_keyed` with key 0, since or-ing a 0
+     changes nothing. A key outside -1 to 255 now throws. `draw_image` and
+     `draw_image_scaled` take a view.
+   - `retro_color` speaks `dac_color`: `make_optimal_palette` takes and gives DAC entries,
+     and `unscaled(colors)` is RETRO_LoadImage's palette, a picture's bytes read as 6-bit
+     entries. The cube keeps its own points, since its parts' bounds reach 64. Its clamp of
+     the input to 63 went with the old type: a `dac_color` holds no more, and `unscaled`
+     throws for a byte past 63, where RETRO would have clamped it, so neither path differs
+     silently. Every map RETRO's programs load is 6-bit.
+   - Kept:
+     - `bas_logo`'s own data: the programs read one byte past its 102x32 pixels, and its
+       palette is declared in DAC entries, where a `picture` holds w·h pixels and 8-bit
+       colours;
+     - no `install_palette`: each install is one `set_palette(bas_logo::palette())`;
+     - `dac_palette` takes the colours, `dac_palette(pic.palette)`, because `screen/` does
+       not know `assets/`;
+     - `explorer_stretch`, `logo_zoom` and `logo_smear`, which read the logo pixel by pixel
+       into their own stretches, zooms and smears, and are not blits.
+     The own effects' 9 offscreen buffers are step 6's.
+   - Tests: `tests/lib/test_pictures.cc`, new cases in `test_bas_logo` and `test_retro_color`,
+     the others moved onto the new calls; `test_retro_image` went with its loader. 268 cases,
+     every port's hashes unchanged. The review found no frame changed: it compared the old
+     blits and sprites with the new on 1.4M placements, the four operations with a per-pixel
+     reference on 4M, and PutPicture on 1,314, and decoded the five mask maps and GFXFX2.CEL
+     through onyx_image to the old loaders' bytes. Fixed from it: two long lines, the palette
+     docs that claimed RETRO's read for any PCX (onyx_image skips a row's padding and reads the
+     palette after its marker, where RETRO read the file's last 768 bytes, which the library's
+     maps make the same), and two missing tests. Of 34 mutations, 32 are caught, three only
+     after sharper tests; one is equivalent (a run of no pixels is drawn or skipped alike), and
+     one changes `particle_flows`' own ceiling of 255, which no hashed frame's sums reach.
 5. **The ports' own code.**
    - Replace magic sizes and centres with the screen's size.
    - Turn hand-written clip-and-plot into `draw_point`.

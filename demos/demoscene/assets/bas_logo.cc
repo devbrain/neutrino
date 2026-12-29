@@ -1,9 +1,11 @@
 #include "bas_logo.hh"
+#include "../raster/pictures.hh"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 
 namespace demoscene::bas_logo {
 
@@ -239,6 +241,11 @@ const std::array <dac_color, 256>& palette() noexcept {
         return e;
     }();
     return entries;
+}
+
+void put(std::span <std::uint8_t> screen, int left, int top) {
+    const picture_view from_column_1{width, height, std::span(logo_pixels).subspan(1)};
+    draw_picture(screen, screen_width, left + 1, top, from_column_1);
 }
 
 } // namespace demoscene::bas_logo

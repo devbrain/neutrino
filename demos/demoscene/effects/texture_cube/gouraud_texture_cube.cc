@@ -2,6 +2,7 @@
 #include "../../geometry/meshes.hh"
 #include "../../geometry/u3d.hh"
 #include "../../assets/bas_pictures.hh"
+#include "../../raster/pictures.hh"
 #include "../../geometry/sine_table.hh"
 #include "../../screen/screen_effect.hh"
 #include "../../raster/retro_poly.hh"
@@ -65,12 +66,8 @@ private:
 
 gouraud_texture_cube::gouraud_texture_cube()
     : screen_effect(mode_13h, frame_start::clear) {
-    const indexed_picture& pcx = gfxfx2_picture();
-    for (std::size_t j = 0; j < texture_height; ++j) {
-        for (std::size_t i = 0; i < texture_width; ++i) {
-            m_picture[texture_width * j + i] = pcx.pixels[static_cast <std::size_t>(pcx.width) * j + i];
-        }
-    }
+    const picture& pcx = gfxfx2_picture();
+    draw_picture(m_picture, texture_width, 0, 0, pcx);      // its top left, the rest cut off
     screen().set_palette(0, dac_palette(pcx.palette));
     set_uv(0, 88);
     fill_sine_table(m_magntab, {.amplitude = 20, .offset = 22, .turns = 2, .period = 255});

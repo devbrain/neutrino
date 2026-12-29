@@ -1,7 +1,9 @@
 #include "sprites.hh"
+#include "../../assets/picture.hh"
 #include "../../oldskewlish_gfx.hh"
-#include "../../screen/screen_effect.hh"
+#include "../../raster/pictures.hh"
 #include "../../runtime/glibc_random.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <array>
 #include <cmath>
@@ -47,7 +49,7 @@ private:
     void init_bobs();
 
     glibc_random m_random;
-    oldskewlish_gfx::image m_ball = oldskewlish_gfx::quadratic_sprite(32, 32, 128, 3, 3);
+    picture m_ball = oldskewlish_gfx::quadratic_sprite(32, 32, 128, 3, 3);
     std::array <int, nmax> m_sine_x{};
     std::array <int, nmax> m_sine_y{};
     int m_var = 0;
@@ -98,7 +100,7 @@ void bob_snake::frame() {
             const auto at = [](int n) { return static_cast <std::size_t>(n % nmax); };
             const int sx = m_sine_x[at(x1)] + m_sine_x[at(x2)];
             const int sy = m_sine_y[at(y1)] + m_sine_y[at(y2)];
-            oldskewlish_gfx::draw_sprite(video, m_ball, sx, sy);
+            draw_picture(video, oldskewlish_gfx::width, sx, sy, m_ball, {.op = picture_op::keyed, .key = 0});
             x1 += 57;
             y1 += 29;
             y2 += 43;

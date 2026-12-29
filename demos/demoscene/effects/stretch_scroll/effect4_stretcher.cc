@@ -45,13 +45,7 @@ retrace_task effect4_stretcher::run() {
     set_palette(bas_logo::palette());
     // PutPicture
     const std::span <std::uint8_t> pixels = screen().pixels();
-    const auto& picture = bas_logo::pixels();
-    for (int x = 1; x <= bas_logo::width; ++x) {
-        for (int y = 0; y < bas_logo::height; ++y) {
-            pixels[static_cast <std::size_t>((y + 150) * screen_width + x + left)] =
-                picture[static_cast <std::size_t>(y * bas_logo::width + x)];
-        }
-    }
+    bas_logo::put(pixels, left, 150);
     for (int from_y = screen_height - 1; from_y >= 150; --from_y) {
         co_await delay(50);
         co_await wait_retrace();

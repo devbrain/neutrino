@@ -50,7 +50,7 @@ private:
 retrace_task explorer_stretch::run() {
     set_mode_13h();
     screen().set_max_scan_line(3);
-    const indexed_picture& logo = explorer_logo();
+    const picture& logo = explorer_logo();
     set_palette(dac_palette(logo.palette));
     clear(m_page);
     std::uint16_t phase1 = 0;
