@@ -10,9 +10,15 @@ namespace demoscene {
 
 /// STRSCR: a scroll text stretched scanline by scanline and wobbled by a sine.
 [[nodiscard]] std::unique_ptr <effect_base> make_strscr_stretcher();
-/// EFFECT4: a logo whose scanline near its bottom is pulled down like an accordion.
+/// EFFECT4: the 102x32 logo pulled down like an accordion, its rows one by one from the last.
 [[nodiscard]] std::unique_ptr <effect_base> make_effect4_stretcher();
 /// STRSCR with a second sine on its wobble.
 [[nodiscard]] std::unique_ptr <effect_base> make_harmonic_stretcher();
+/// EFFECT2: the 102x32 logo melting down the screen in 22 strips.
+[[nodiscard]] std::unique_ptr <effect_base> make_logo_melt();
+/// STRETCH: the 157x41 logo of EXPLORER.INC stretched scanline by scanline.
+[[nodiscard]] std::unique_ptr <effect_base> make_explorer_stretch();
+/// SCR_UP: a credits scroll rising up a 256x256 Mode Q screen.
+[[nodiscard]] std::unique_ptr <effect_base> make_credits_roll();
 
 } // namespace demoscene

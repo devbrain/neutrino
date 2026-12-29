@@ -15,6 +15,10 @@ struct real {
     int shift = 0;
 };
 
+/// @p v rounded to the nearest value a Real holds, 40 significant bits, halves away from 0. A
+/// double a hair off a half, as a double's sine of π/6 is, comes to the half itself.
+[[nodiscard]] double software_real(double v);
+
 /// @p a / @p b as the System unit's software arithmetic gives it ({$N-}): the quotient rounded
 /// to the nearest 40 significant bits.
 /// @throws std::invalid_argument for a @p b of 0.

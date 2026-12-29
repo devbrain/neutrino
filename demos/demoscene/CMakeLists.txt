@@ -47,41 +47,86 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         gallery_scene.hh
         gallery_scene.cc
         effects/effect_base.hh
-        effects/wormhole_effect.cc
+        effects/wormhole/wormholes.hh
+        effects/wormhole/second_reality_wormhole.cc
+        effects/wormhole/dot_wormhole.cc
+        effects/wormhole/index_wormhole.cc
+        effects/wormhole/wormhole_effect.cc
         effects/voxel_effect.cc
         effects/rotate3d_effect.cc
-        effects/bobs_effect.cc
+        effects/bobs/bobs.hh
+        effects/bobs/shade_bobs.cc
+        effects/bobs/glowing_torus.cc
+        effects/bobs/bobs_effect.cc
         effects/plasma/plasmas.hh
         effects/plasma/table_plasma.hh
         effects/plasma/table_plasma.cc
         effects/plasma/full_screen_plasma.cc
         effects/plasma/window_plasma.cc
         effects/plasma/assembler_plasma.cc
+        effects/plasma/checker_plasma.cc
+        effects/plasma/mode_q_plasma.cc
+        effects/plasma/cycled_plasma.cc
+        effects/plasma/palette_fade_plasma.cc
         effects/plasma/multi_wave_plasma.cc
         effects/plasma/plasma_effect.cc
-        effects/stars_effect.cc
+        effects/stars/stars.hh
+        effects/stars/warp_starfield.cc
+        effects/stars/rotating_starfield.cc
+        effects/stars/logo_stars.cc
+        effects/stars/parallax_stars.cc
+        effects/stars/tumbling_stars.cc
+        effects/stars/trail_stars.cc
+        effects/stars/stars_effect.cc
         effects/lens_effect.cc
         effects/fire/fires.hh
         effects/fire/fired_cube.cc
         effects/fire/firecube.cc
+        effects/fire/firelogo.cc
+        effects/fire/gardhage_fire.cc
+        effects/fire/taller_fire.cc
         effects/fire/convection_fire.cc
         effects/fire/fire_effect.cc
         effects/copper/coppers.hh
         effects/copper/color_mix_copper.cc
+        effects/copper/growing_bands_copper.cc
+        effects/copper/dithered_copper.cc
         effects/copper/metallic_copper.cc
         effects/copper/copper_effect.cc
-        effects/dypp_effect.cc
-        effects/julia_effect.cc
+        effects/dypp/dypps.hh
+        effects/dypp/dypp_scroller.cc
+        effects/dypp/dycp.cc
+        effects/dypp/dot_matrix_scroll.cc
+        effects/dypp/word_scroll.cc
+        effects/dypp/pixel_scroll.cc
+        effects/dypp/hue_scroll.cc
+        effects/dypp/dypp_effect.cc
+        effects/julia/julias.hh
+        effects/julia/realtime_julia.cc
+        effects/julia/julia_zoom.cc
+        effects/julia/mandelbrot.cc
+        effects/julia/julia_effect.cc
         effects/sinmap_effect.cc
         effects/checkerboard3d_effect.cc
-        effects/fadeplot_effect.cc
+        effects/lissajous/lissajous.hh
+        effects/lissajous/phosphor_lissajous.cc
+        effects/lissajous/dot_chain.cc
+        effects/lissajous/dot_figures.cc
+        effects/lissajous/sine_curve.cc
+        effects/lissajous/knot_splats.cc
+        effects/lissajous/lissajous_effect.cc
         effects/trans_glass3d_effect.cc
         effects/dots_wave_effect.cc
-        effects/bounce_effect.cc
+        effects/bounce/bounces.hh
+        effects/bounce/bouncing_spheres.cc
+        effects/bounce/jelly_ball.cc
+        effects/bounce/bounce_effect.cc
         effects/field_lines_effect.cc
         effects/spiral_twister/spirals.hh
         effects/spiral_twister/spiral_scroller.cc
         effects/spiral_twister/amiga_spiral_scroller.cc
+        effects/spiral_twister/twist_scroller.cc
+        effects/spiral_twister/outlined_twister.cc
         effects/spiral_twister/spiral_twister.cc
         effects/spiral_twister/spiral_twister_effect.cc
         effects/radar_sweep_effect.cc
@@ -90,16 +135,27 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/metaballs/metaballs.hh
         effects/metaballs/threshold_metaballs.cc
         effects/metaballs/additive_blobs.cc
+        effects/metaballs/lit_metaballs.cc
+        effects/metaballs/styled_metaballs.cc
         effects/metaballs/liquid_metaballs.cc
         effects/metaballs/metaballs_effect.cc
         effects/bump_effect.cc
         effects/rotozoom_effect.cc
-        effects/rototunnel_effect.cc
+        effects/tunnel/tunnels.hh
+        effects/tunnel/rototunnel.cc
+        effects/tunnel/bent_wormhole.cc
+        effects/tunnel/tunnel_effect.cc
         effects/environcube_effect.cc
         effects/attractors_effect.cc
         effects/gravitational_well_effect.cc
         effects/wavy_ribbon_effect.cc
-        effects/multi_sprites_effect.cc
+        effects/sprites/sprites.hh
+        effects/sprites/multi_sprites.cc
+        effects/sprites/ring_sprites.cc
+        effects/sprites/ball_sprites.cc
+        effects/sprites/solid_sprites.cc
+        effects/sprites/bob_snake.cc
+        effects/sprites/sprites_effect.cc
         effects/blinking_stars_effect.cc
         effects/dotmorph_effect.cc
         effects/moire_effect.cc
@@ -113,11 +169,27 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/stretch_scroll/stretchers.hh
         effects/stretch_scroll/strscr_stretcher.cc
         effects/stretch_scroll/effect4_stretcher.cc
+        effects/stretch_scroll/logo_melt.cc
+        effects/stretch_scroll/explorer_stretch.cc
+        effects/stretch_scroll/credits_roll.cc
         effects/stretch_scroll/stretch_scroll.cc
-        effects/glenz_vector_effect.cc
-        effects/texture_cube_effect.cc
+        effects/glenz/glenzes.hh
+        effects/glenz/glenz_vector.cc
+        effects/glenz/glenzcube.cc
+        effects/glenz/glenzshadedcube.cc
+        effects/glenz/glenz_effect.cc
+        effects/texture_cube/texture_cubes.hh
+        effects/texture_cube/texture_cube.cc
+        effects/texture_cube/plasmacube.cc
+        effects/texture_cube/scrollercube.cc
+        effects/texture_cube/gouraud_texture_cube.cc
+        effects/texture_cube/texture_cube_effect.cc
         effects/fractal_landscape_effect.cc
-        effects/waving_flag_effect.cc
+        effects/dot_flag/flags.hh
+        effects/dot_flag/waving_flag.cc
+        effects/dot_flag/dotflag.cc
+        effects/dot_flag/logo_smear.cc
+        effects/dot_flag/dot_flag_effect.cc
         effects/dot_tunnel_effect.cc
         effects/mesh_distort_effect.cc
         effects/uv_deformations_effect.cc
@@ -131,6 +203,10 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/text_mode/smooth_scroller.cc
         effects/text_mode/glyph_sine_scroller.cc
         effects/text_mode/oldy_scroller.cc
+        effects/text_mode/big_scroller.cc
+        effects/text_mode/chartest_scroller.cc
+        effects/text_mode/band_scroller.cc
+        effects/text_mode/bump_scroller.cc
         effects/text_mode/text_mode_scrollers.cc
         effects/shaded_solids/solids.hh
         effects/shaded_solids/solid_fills.hh
@@ -183,6 +259,9 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
     neutrino_embed_files(neutrino_demoscene_launcher
         FILES     assets/DejaVuSansMono.ttf
                   assets/BOTS.PCX
+                  assets/GFXFX2.CEL
+                  assets/GFXFX2.PCX
+                  assets/EXPLORER.INC
         NAMESPACE demoscene::assets
     )
 

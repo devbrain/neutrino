@@ -42,15 +42,21 @@ public:
         return xyz;
     }
 
-    /// "%f %f\n" for a vt line: up to 2 numbers read past, as many as there are.
-    void skip_uv() {
-        float value = 0;
-        for (int n = 0; n < 2; ++n) {
+    /// "%f %f\n" for a vt line: up to 2 numbers, as many as there are, each a finite float;
+    /// those not there 0.
+    [[nodiscard]] std::array <float, 2> uv() {
+        std::array <float, 2> uv{};
+        for (float& value : uv) {
             if (!number(value)) {
-                return;
+                return uv;
+            }
+            if (!std::isfinite(value)) {
+                throw std::invalid_argument("retro_model: a texture coordinate not finite, at " +
+                                            std::to_string(m_at) + " in the OBJ text");
             }
         }
         skip_space();
+        return uv;
     }
 
     /// "%f %f %f\n" for a vn line: up to 3 numbers, as many as there are, each a finite float;
@@ -71,8 +77,9 @@ public:
     }
 
     /// "%d/%d/%d %d/%d/%d %d/%d/%d %d/%d/%d\n": a face's corners, as many as were read whole, at
-    /// most 4; the vertex and the normal of each, counted from 1, into @p vertex and @p normal.
-    [[nodiscard]] int corners(std::array <int, 4>& vertex, std::array <int, 4>& normal) {
+    /// most 4; the vertex, the texture coordinates and the normal of each, counted from 1, into
+    /// @p vertex, @p uv and @p normal.
+    [[nodiscard]] int corners(std::array <int, 4>& vertex, std::array <int, 4>& uv, std::array <int, 4>& normal) {
         for (int corner = 0; corner < 4; ++corner) {
             skip_space();
             for (int n = 0; n < 3; ++n) {
@@ -97,6 +104,8 @@ public:
                 m_at = static_cast <std::size_t>(next - m_text.data());
                 if (n == 0) {
                     vertex[static_cast <std::size_t>(corner)] = value;
+                } else if (n == 1) {
+                    uv[static_cast <std::size_t>(corner)] = value;
                 } else if (n == 2) {
                     normal[static_cast <std::size_t>(corner)] = value;
                 }
@@ -222,21 +231,24 @@ retro_model retro_model::load(std::string_view obj) {
             const auto [x, y, z] = text.coordinates();
             model.m_vertices.push_back(vertex{.x = x, .y = y, .z = z});
         } else if (word == "vt") {
-            text.skip_uv();
+            const auto [u, v] = text.uv();
+            model.m_uvs.push_back(uv_point{.u = u * 256, .v = v * 256});
         } else if (word == "vn") {
             const auto [x, y, z] = text.normal();
             model.m_normals.push_back(normal_vector{.nx = x, .ny = y, .nz = z, .nn = length(x, y, z)});
         } else if (word == "f") {
             std::array <int, 4> corners{};
+            std::array <int, 4> uvs{};
             std::array <int, 4> normals{};
             face f;
-            f.vertices = text.corners(corners, normals);
+            f.vertices = text.corners(corners, uvs, normals);
             for (std::size_t i = 0; i < static_cast <std::size_t>(f.vertices); ++i) {
                 if (corners[i] < 1) {
                     throw std::invalid_argument("retro_model: a face's corner names vertex " +
                                                 std::to_string(corners[i]) + ", where they count from 1");
                 }
                 f.vertex[i] = corners[i] - 1;
+                f.uv[i] = uvs[i] - 1;
                 f.normal[i] = normals[i];       // counted from 1 until the model's normals are known
             }
             model.m_faces.push_back(f);
@@ -346,7 +358,8 @@ void retro_model::sort_faces(bool all) {
         const vertex& v1 = corner(f, 1);
         const vertex& v2 = corner(f, 2);
         const float visible = (v1.sx - v0.sx) * (v0.sy - v2.sy) - (v1.sy - v0.sy) * (v0.sx - v2.sx);
-        if (!(visible > 0) && !all) {
+        f.visible = visible > 0;
+        if (!f.visible && !all) {
             continue;
         }
         f.z = 0;
@@ -468,6 +481,51 @@ void retro_model::render_phong(std::span <std::uint8_t> buffer) {
         }
         retro_poly::draw_phong_polygon(buffer, std::span(points.data(), static_cast <std::size_t>(f.vertices)),
                                        light);
+    }
+}
+
+void retro_model::render_glenz(std::span <std::uint8_t> buffer) {
+    sort_faces(true);
+    for (const int index : m_visible) {
+        const face& f = m_faces[static_cast <std::size_t>(index)];
+        const auto points = screen_points(m_vertices, f);
+        retro_poly::draw_glenz_polygon(buffer, std::span(points.data(), static_cast <std::size_t>(f.vertices)),
+                                       static_cast <std::uint8_t>(c + f.c));
+    }
+}
+
+void retro_model::render_glenz_shaded(std::span <std::uint8_t> buffer) {
+    sort_faces(true);
+    for (const int index : m_visible) {
+        const face& f = m_faces[static_cast <std::size_t>(index)];
+        const auto points = screen_points(m_vertices, f);
+        float lint = lit(f.facenormal);
+        if (!f.visible) {
+            lint /= 2;
+        }
+        const int shade = held(static_cast <float>(c + f.c) + lint * static_cast <float>(cintensity), c,
+                               c + f.c + cintensity);
+        retro_poly::draw_glenz_polygon(buffer, std::span(points.data(), static_cast <std::size_t>(f.vertices)),
+                                       static_cast <std::uint8_t>(shade));
+    }
+}
+
+void retro_model::render_texture(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> texmap) {
+    if (texmap.size() != 256u * 256u) {
+        throw std::invalid_argument("retro_model::render_texture: a texture of other than 256x256 pixels");
+    }
+    sort_faces(false);
+    for (const int index : m_visible) {
+        const face& f = m_faces[static_cast <std::size_t>(index)];
+        auto points = screen_points(m_vertices, f);
+        for (std::size_t j = 0; j < static_cast <std::size_t>(f.vertices); ++j) {
+            const auto at = static_cast <std::size_t>(f.uv[j]);
+            const uv_point uv = f.uv[j] >= 0 && at < m_uvs.size() ? m_uvs[at] : uv_point{};
+            points[j].u = uv.u;
+            points[j].v = uv.v;
+        }
+        retro_poly::draw_texmap_polygon(buffer, std::span(points.data(), static_cast <std::size_t>(f.vertices)),
+                                        texmap);
     }
 }
 

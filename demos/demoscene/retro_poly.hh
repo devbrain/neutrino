@@ -25,6 +25,8 @@ struct polygon_point {
     float x = 0;                            ///< on the screen
     float y = 0;
     float c = 0;                            ///< colour, for the Gouraud fill
+    float u = 0;                            ///< texture coordinates, for the texture fill
+    float v = 0;
     float nx = 0;                           ///< normal, for the Phong fill
     float ny = 0;
     float nz = 0;
@@ -42,6 +44,27 @@ struct light_point {
 
 /// RETRO_DrawFlatPolygon: the polygon with corners @p vertices, in @p color.
 void draw_flat_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices, std::uint8_t color);
+
+/// RETRO_DrawTexMapPolygon: the polygon with corners @p vertices filled from the 256x256
+/// texture @p texmap, its coordinates stepped along the edges and along each row and each held
+/// to 0 .. 255, the rest truncated.
+/// @throws std::invalid_argument for a texture of other than 256 times 256 pixels.
+void draw_texmap_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices,
+                         std::span <const std::uint8_t> texmap);
+
+/// The gallery's Gouraud fill with a texture, as u_vga's gouraudtexture colours its pixels: the
+/// polygon with corners @p vertices, its texture coordinates and its colour stepped along the
+/// edges and along each row, each pixel the texel of the @p texture_width wide @p texture at
+/// the coordinates, truncated and held to the texture, plus the colour, truncated, wrapping past
+/// 255.
+/// @throws std::invalid_argument for a @p texture_width not above 0, or a texture shorter than a
+///         row of it.
+void draw_gouraud_texture_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices,
+                                  std::span <const std::uint8_t> texture, int texture_width);
+
+/// RETRO_DrawGlenzPolygon: @p color added to the pixels of the polygon with corners @p vertices,
+/// wrapping past 255.
+void draw_glenz_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices, std::uint8_t color);
 
 /// RETRO_DrawGouraudPolygon: the polygon with corners @p vertices, their colours stepped along
 /// the edges and along each row, the colour truncated at each pixel.

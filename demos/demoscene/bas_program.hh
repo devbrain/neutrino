@@ -32,6 +32,19 @@ public:
     /// u_pal's pal_type: DAC entries' red, green and blue, 6 bits each.
     using pal_type = std::array <std::array <std::uint8_t, 3>, 256>;
 
+    /// u_vga's spriterec: a picture drawn at (xpos, ypos), last drawn at (px, py).
+    struct sprite_rec {
+        int px = 0;
+        int py = 0;
+        int xpos = 0;
+        int ypos = 0;
+        int xsize = 0;
+        int ysize = 0;
+        std::span <const std::uint8_t> buf;     ///< xsize·ysize pixels, row by row
+        int seethru = -1;                       ///< the colour not drawn; -1 draws them all
+        bool transparant = false;               ///< or-ed into the screen, not over it
+    };
+
     bas_program(const bas_program&) = delete;   // the run's coroutines hold this
     bas_program& operator=(const bas_program&) = delete;
 
@@ -45,7 +58,8 @@ protected:
 
     // ---- u_vga ----------------------------------------------------------------------------
 
-    /// setvideo($13): the screen cleared and the DAC as the BIOS sets it for the mode.
+    /// setvideo($13): the screen cleared, and the DAC and the rows' scanlines as the BIOS sets
+    /// them for the mode.
     void setvideo();
     /// displaypic: the @p w by @p h picture @p pic, row by row, with its top left at (@p x, @p y).
     /// @throws std::out_of_range for a picture that is not all on the screen, or shorter than
@@ -59,6 +73,17 @@ protected:
     [[nodiscard]] std::uint64_t retraces() const noexcept { return m_retraces; }
     /// cls: @p dest filled with 0.
     static void cls(std::span <std::uint8_t> dest) noexcept;
+    /// movesprabs: @p sprite to be drawn next at (@p x, @p y).
+    static void movesprabs(sprite_rec& sprite, int x, int y) noexcept;
+    /// putback: where @p sprite was last drawn, the 320-wide @p from copied over @p to.
+    /// @throws std::out_of_range for a place that is not all on both.
+    static void putback(std::span <const std::uint8_t> from, std::span <std::uint8_t> to,
+                        const sprite_rec& sprite);
+    /// putsprite: @p sprite drawn at its place on the 320-wide @p dest, its seethru colour left
+    /// out, or-ed in if it is transparant; that place is then the one it was last drawn at.
+    /// @throws std::out_of_range for a place that is not all on @p dest, or a picture shorter than
+    ///         its size.
+    static void putsprite(sprite_rec& sprite, std::span <std::uint8_t> dest);
     /// flip: @p from copied over the start of @p to.
     /// @throws std::out_of_range for a @p to shorter than @p from.
     static void flip(std::span <const std::uint8_t> from, std::span <std::uint8_t> to);
@@ -110,7 +135,10 @@ protected:
     /// random: the next of Turbo Pascal's random numbers, 0 to @p range - 1 (0 for a @p range
     /// of 0), from a seed of 0 until randomize.
     [[nodiscard]] int random(std::uint16_t range) noexcept;
-    /// delay: crt's Delay, the retraces @p milliseconds take, rounded to the nearest.
+    /// delay: crt's Delay, @p milliseconds passing: it waits for the retraces they reach. Where
+    /// it ends short of a retrace, the time it has had of the frame adds to the next delay's,
+    /// until a retrace comes another way: a vretrace after it waits for the rest of the frame
+    /// only, as a program's wait for the beam does after Delay.
     retrace_task delay(int milliseconds);
 
     // ---- u_kb -----------------------------------------------------------------------------
@@ -134,6 +162,7 @@ private:
     std::uint64_t m_elapsed = 0;             // the retraces since the first run started
     std::uint64_t m_now = 0;                 // the time of day, in retraces since 12:00:00.00
     std::uint32_t m_seed = 0;                // System's RandSeed
+    int m_delayed = 0;                       // the frame's time delays have had, 1000 a frame
     bool m_key = false;                      // the programs only ask whether one waits
 };
 

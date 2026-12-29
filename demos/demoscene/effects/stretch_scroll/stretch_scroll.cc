@@ -11,16 +11,18 @@ namespace {
 const registration card{{
     .number = 40,
     .name = "Stretch & Wobble Scroller",
-    .original_file = "STRSCR.PAS & EFFECT4.PAS (Bas van Gaalen, 1994)",
+    .original_file = "STRSCR.PAS, EFFECT4.PAS, EFFECT2.PAS, STRETCH.PAS & SCR_UP.PAS (Bas van Gaalen, 1994)",
     .author = "Bas van Gaalen",
     .math_formula = "offset = diffsin[(y+i1+i2)&63]; pos = (add + repy + stab[(i2+add+x)&255])·320",
-    .description = "Non-linear scanline stretching and horizontal sine wobble scroller with rubber-band accordion "
-                   "distortion.",
+    .description = "Non-linear scanline stretching and horizontal sine wobble scroller, a logo pulled down like an "
+                   "accordion, a logo melting down the screen, a logo stretched scanline by scanline, and a "
+                   "plain credits scroll.",
     .controls_hint = "Space: Next Stretcher | B: Copper Backdrop | W: Wobble Amp, Up/Down: Stretch, "
-                     "Left/Right: Speed (STRSCR)",
+                     "Left/Right: Speed (STRSCR) | Enter: a Key (STRETCH, SCR_UP)",
     .make_effect = []() -> std::unique_ptr<effect_base> {
         return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{
-            make_strscr_stretcher, make_effect4_stretcher, make_harmonic_stretcher});
+            make_strscr_stretcher, make_effect4_stretcher, make_harmonic_stretcher, make_logo_melt,
+            make_explorer_stretch, make_credits_roll});
     }}};
 } // namespace
 

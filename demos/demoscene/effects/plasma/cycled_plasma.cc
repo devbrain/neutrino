@@ -1,0 +1,75 @@
+#include "plasmas.hh"
+#include "../../retro_program.hh"
+
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <numbers>
+#include <string_view>
+#include <vector>
+
+namespace demoscene {
+
+namespace {
+
+/**
+ * @brief plasma2 by Johan Gardhage (retro-demoeffects): a plasma of four sines, worked out
+ *        once, then moved only by adding a count to its colours, 200 a second: the palette's
+ *        three waves of 64, 128 and 256 entries run through it.
+ */
+class cycled_plasma final : public retro_program {
+public:
+    cycled_plasma();
+
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return "c(x, y) = 128 + 32·(sin(x/32) + sin(y/16) + sin((x + y)/32) + sin(r/16)) + 200t";
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return "plasma2.cpp: a plasma of four sines made once, moved by cycling the colours through it.";
+    }
+
+private:
+    void frame(double deltatime) override;
+
+    std::vector <unsigned> m_plasma = std::vector <unsigned>(width * height);
+    double m_frame = 0;
+};
+
+cycled_plasma::cycled_plasma() {
+    constexpr double pi = std::numbers::pi;
+    for (int i = 0; i < 256; ++i) {
+        const auto wave = [i](double period) {
+            const double wave_at = 128.0 + 128 * std::sin(static_cast <float>(pi) * i / period);
+            return static_cast <std::uint8_t>(static_cast <int>(wave_at));
+        };
+        set_color(i, wave(32.0), wave(64.0), wave(128.0));
+    }
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            const double r = std::sqrt(static_cast <double>(x * x + y * y));
+            const auto color = static_cast <int>((128.0 + (128.0 * std::sin(x / 32.0)) + 128.0 +
+                                                  (128.0 * std::sin(y / 16.0)) + 128.0 +
+                                                  (128.0 * std::sin((x + y) / 32.0)) + 128.0 +
+                                                  (128.0 * std::sin(r / 16.0))) / 4);
+            m_plasma[static_cast <std::size_t>(y * width + x)] = static_cast <unsigned>(color);
+        }
+    }
+}
+
+void cycled_plasma::frame(double deltatime) {
+    m_frame += deltatime * 200;
+    const auto screen = framebuffer();
+    for (std::size_t i = 0; i < m_plasma.size(); ++i) {
+        const int color = static_cast <int>((m_plasma[i] + static_cast <unsigned>(static_cast <int>(m_frame))) % 256);
+        screen[i] = static_cast <std::uint8_t>(color);
+    }
+}
+
+} // namespace
+
+std::unique_ptr <effect_base> make_cycled_plasma() {
+    return std::make_unique <cycled_plasma>();
+}
+
+} // namespace demoscene

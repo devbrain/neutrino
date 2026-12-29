@@ -10,8 +10,8 @@
 namespace demoscene {
 
 /**
- * @brief What Bas van Gaalen's stretchers share on their card: a 320x200 canvas with one
- *        palette, a copper-bar backdrop that B switches, and a status line along the bottom.
+ * @brief What STRSCR's two stretchers share on their card: a 320x200 canvas with one palette, a
+ *        copper-bar backdrop that B switches, and a status line along the bottom.
  *
  * update() advances the time, reads B, and passes the frame to step(); render() lays the
  * backdrop (or black), lets draw() draw over it, writes status() at the bottom, and shows it all.

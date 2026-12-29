@@ -15,6 +15,9 @@ namespace {
  * @brief SCROLL ("Oldy") by Bas van Gaalen (1994): a C64-style proportional font drawn with
  *        block characters, three rows tall, each font column two cells wide, scrolled two cells
  *        a retrace in 80x25.
+ *
+ * SCROLL2, "the same as scroll.pas, but smaller", is the same program writing each font column
+ * into one cell and scrolling one a retrace; T steps between the two.
  */
 class oldy_scroller final : public retrace_scroller {
 public:
@@ -26,11 +29,13 @@ public:
 private:
     void start() override;
     void retrace() override;
+    void keys(const neutrino::input_snapshot& in) override;
 
     std::array <std::string, 3> m_font;     // the font's three lines, CP437
     int m_char = 0;                         // where the character coming in starts, from 1
     int m_step = 0;                         // its columns done
     int m_steps = 0;                        // its width
+    bool m_scroll2 = false;                 // SCROLL2's one cell a retrace
 };
 
 // SCROLL's font: three lines of block characters, each character some columns of them.
@@ -108,24 +113,36 @@ void oldy_scroller::retrace() {
         m_step = 0;
         m_steps = width;
     }
-    // Two cells a retrace, the font column written into both: each is two cells wide.
+    // Two cells a retrace, the font column written into both: each is two cells wide; SCROLL2's
+    // one, into the last.
+    const int cells = m_scroll2 ? 1 : 2;
     for (int line = 0; line < 3; ++line) {
-        shift_left(10 + line, 2);
+        shift_left(10 + line, cells);
         const char c = m_font[static_cast <std::size_t>(line)][static_cast <std::size_t>(m_char - 1 + m_step)];
         const text_cell cell{static_cast <std::uint8_t>(c), 0x0B};
-        screen().cell(text_mode_canvas::columns - 2, 10 + line) = cell;
-        screen().cell(text_mode_canvas::columns - 1, 10 + line) = cell;
+        for (int column = text_mode_canvas::columns - cells; column < text_mode_canvas::columns; ++column) {
+            screen().cell(column, 10 + line) = cell;
+        }
     }
     ++m_step;
 }
 
+void oldy_scroller::keys(const neutrino::input_snapshot& in) {
+    if (in.pressed(neutrino::key::t)) {
+        m_scroll2 = !m_scroll2;
+        start();
+    }
+}
+
 std::string_view oldy_scroller::math_formula() const noexcept {
-    return "cells(78..79, r) = line[r][start(c) + i]; shift 2 cells a retrace";
+    return "cells(80 - n..79, r) = line[r][start(c) + i]; shift n cells a retrace, n = 2 (SCROLL), 1 (SCROLL2)";
 }
 
 std::string_view oldy_scroller::description() const noexcept {
-    return "SCROLL: a C64-style proportional font drawn with block characters, three rows tall, each font "
-           "column two cells wide, two cells a retrace.";
+    return m_scroll2 ? "SCROLL2: a C64-style proportional font drawn with block characters, three rows tall, a "
+                       "cell a retrace."
+                     : "SCROLL: a C64-style proportional font drawn with block characters, three rows tall, each "
+                       "font column two cells wide, two cells a retrace.";
 }
 
 } // namespace

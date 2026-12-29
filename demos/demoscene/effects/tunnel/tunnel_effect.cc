@@ -1,0 +1,27 @@
+#include "tunnels.hh"
+#include "../variants_effect.hh"
+#include "../../effects.hh"
+
+#include <memory>
+#include <vector>
+
+namespace demoscene {
+
+namespace {
+const registration card{{
+    .number = 26,
+    .name = "Textured 3D Cylinder Tunnel",
+    .original_file = "rototunnel.cpp (retro-demoeffects) & wormhole (oldskewlish)",
+    .author = "Johan Gardhage & Pierre-Jean Turpeau",
+    .math_formula = "u = (atan2(dy, dx)/π)·W + roll·t; v = (D / √(dx²+dy²)) + spd·t",
+    .description = "Johan Gardhage's textured cylinder tunnel with a swaying camera and fog, then Pierre-Jean "
+                   "Turpeau's bent wormhole fading between textures.",
+    .controls_hint = "Space: Next Tunnel | P: Pattern (Stone, Hex, Organic), C: Theme, Up/Down: Speed, "
+                     "Left/Right: Roll, R: Reset (rototunnel.cpp) | M: Map (wormhole)",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{
+            make_rototunnel, make_bent_wormhole});
+    }}};
+} // namespace
+
+} // namespace demoscene

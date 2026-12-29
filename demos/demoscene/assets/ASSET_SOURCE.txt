@@ -18,5 +18,29 @@ its programs load (sha256 fd00d12990e9925871d990dab7acddbea7da20e54b0245ee804fd3
 GFXFX2's READ.ME: "As you might have guessed: this is all public domain. Use and learn from
 it at will, but a credit to the right person might be nice..."
 
-Card 53 shows it: PALTEST loads it, and Johan Gardhage's fade shows it in place of his
-picture of unknown origin.
+Cards 53 and 54 show it: PALTEST loads it, Johan Gardhage's fade shows it in place of his
+picture of unknown origin, and SCALE bounces, turns and zooms it.
+
+GFXFX2.CEL
+
+The collection's 101x21 logo, an Autodesk Animator CEL, from the same GFXFX2 collection and
+under the same words (sha256 d4f8047623fc868c185e50b6c3b44e03445086188347be01cb57ec2e152678cb).
+
+Card 6 shows it: 3D_STARS draws it in the screen's corner.
+
+EXPLORER.INC
+
+The collection's 157x41 logo of the word "Explorer" and its palette, Pascal constants
+STRETCH includes, from the same GFXFX2 collection and under the same words (sha256
+9a60a163a5097005dcedd327831bb1a3024b9b075404904cf63646a070c7d8bd). The gallery reads the
+numbers out of the file as it is.
+
+Card 40 shows it: STRETCH stretches it scanline by scanline.
+
+GFXFX2.PCX
+
+The collection's 320x200 picture of six tiles spelling GFX FX2, a PCX file, from the same GFXFX2
+collection and under the same words (sha256
+51b1c830f83fae54b93c4b5494960d053dd6749f9fbfe17ee6fd4853635fe7d4).
+
+Card 42 shows it: 3D_TMAP3 maps its tiles on the faces of a cube.

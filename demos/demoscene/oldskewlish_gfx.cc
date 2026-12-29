@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <numbers>
+#include <utility>
 
 namespace demoscene::oldskewlish_gfx {
 
@@ -70,6 +71,24 @@ void draw_image(std::span <std::uint8_t> buffer, const image& img, int x, int y)
     for (int j = clip_top; j < clip_bottom; ++j) {
         for (int i = clip_left; i < clip_right; ++i) {
             at(buffer, x + i, y + j) = img.pixels[static_cast <std::size_t>(j * img.w + i)];
+        }
+    }
+}
+
+void draw_sprite(std::span <std::uint8_t> buffer, const image& sprite, int x, int y) {
+    if (x < -sprite.w || x > width || y < -sprite.h || y > height) {
+        return;
+    }
+    const int clip_left = x < 0 ? -x : 0;
+    const int clip_top = y < 0 ? -y : 0;
+    const int clip_right = std::min(width - x, sprite.w);
+    const int clip_bottom = std::min(height - y, sprite.h);
+    for (int j = clip_top; j < clip_bottom; ++j) {
+        for (int i = clip_left; i < clip_right; ++i) {
+            const std::uint8_t c = sprite.pixels[static_cast <std::size_t>(j * sprite.w + i)];
+            if (c != 0) {
+                at(buffer, x + i, y + j) = c;
+            }
         }
     }
 }
@@ -217,6 +236,50 @@ std::vector <std::uint32_t> trigonometric_gradient(int from_index, int to_index,
         colors.push_back(component(bias.r, scale.r, oscillations.r, phase.r) << 16 |
                          component(bias.g, scale.g, oscillations.g, phase.g) << 8 |
                          component(bias.b, scale.b, oscillations.b, phase.b));
+    }
+    return colors;
+}
+
+namespace {
+
+// IntLerp, its s32 kept to a pix32_t's 8 bits; the components it is given are bytes, so the
+// result stays in a byte
+std::uint32_t lerped_byte(std::uint32_t from, std::uint32_t to, float ratio) {
+    const auto f = static_cast <int>(from & 0xffu);
+    const auto t = static_cast <int>(to & 0xffu);
+    return static_cast <std::uint32_t>(static_cast <int>(static_cast <float>(f) + static_cast <float>(t - f) * ratio)) &
+           0xffu;
+}
+
+std::uint32_t lerped_color(std::uint32_t from, std::uint32_t to, float ratio) {
+    return lerped_byte(from >> 16, to >> 16, ratio) << 16 | lerped_byte(from >> 8, to >> 8, ratio) << 8 |
+           lerped_byte(from, to, ratio);
+}
+
+} // namespace
+
+std::vector <std::uint32_t> linear_gradient(int from_index, std::uint32_t from_rgb, int to_index,
+                                            std::uint32_t to_rgb) {
+    if (to_index < from_index) {
+        std::swap(from_index, to_index);
+        std::swap(from_rgb, to_rgb);
+    }
+    std::vector <std::uint32_t> colors;
+    if (from_index >= 256 || to_index >= 256 || from_index < 0 || to_index < 0 || from_index == to_index) {
+        return colors;
+    }
+    const float d = 1.f / static_cast <float>(to_index - from_index);
+    for (int i = from_index; i <= to_index; ++i) {
+        colors.push_back(lerped_color(from_rgb, to_rgb, static_cast <float>(i - from_index) * d));
+    }
+    return colors;
+}
+
+std::array <std::uint32_t, 256> fade_palette(const std::array <std::uint32_t, 256>& from,
+                                             const std::array <std::uint32_t, 256>& to, float factor) {
+    std::array <std::uint32_t, 256> colors{};
+    for (std::size_t i = 0; i < colors.size(); ++i) {
+        colors[i] = lerped_color(from[i], to[i], factor);
     }
     return colors;
 }

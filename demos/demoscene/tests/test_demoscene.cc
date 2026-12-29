@@ -1053,7 +1053,7 @@ TEST_SUITE("demoscene::retrace_scroller") {
 }
 
 TEST_SUITE("demoscene::text-mode scrollers") {
-    TEST_CASE("Space cycles five scrollers in their programs' order; C switches TheDraw's raster bars") {
+    TEST_CASE("Space cycles nine scrollers in their programs' order; C switches TheDraw's raster bars, T SCROLL's") {
         launcher_run run({});                   // the screen needs the fonts
         const auto effects = demoscene::all();
         const auto card = std::find_if(effects.begin(), effects.end(), [](const demoscene::effect_info* e) {
@@ -1089,8 +1089,20 @@ TEST_SUITE("demoscene::text-mode scrollers") {
         note("SCR_TXT1:");
         press(neutrino::key::space);
         note("SCROLL:");
-        CHECK(formulas.size() == 6);
-        CHECK(descriptions.size() == 6);
+        press(neutrino::key::t);                // a cell a retrace
+        note("SCROLL2:");
+        press(neutrino::key::t);
+        note("SCROLL:");
+        press(neutrino::key::space);
+        note("BIGSCROL:");
+        press(neutrino::key::space);
+        note("CHARTEST:");
+        press(neutrino::key::space);
+        note("SMTSCR:");
+        press(neutrino::key::space);
+        note("SCRBUMP:");
+        CHECK(formulas.size() == 10);
+        CHECK(descriptions.size() == 11);
         press(neutrino::key::space);            // TheDraw made again: no raster bars
         CHECK(scrollers->math_formula() == thedraw);
     }
@@ -1171,7 +1183,7 @@ TEST_SUITE("demoscene::text-mode scrollers") {
 }
 
 TEST_SUITE("demoscene::stretchers") {
-    TEST_CASE("Space cycles STRSCR, EFFECT4 and the harmonic STRSCR; B switches the copper backdrop") {
+    TEST_CASE("B switches the copper backdrop of STRSCR and its harmonic twin; Space comes round to them fresh") {
         launcher_run run({"40"});
         run.frames(5);
         REQUIRE(run.shown() == 40);
@@ -1182,21 +1194,7 @@ TEST_SUITE("demoscene::stretchers") {
             REQUIRE(rgb);
             return std::move(*rgb);
         };
-        // EFFECT4's logo border is palette entry 255, which only it and the status line use.
-        const auto logo_shown = [&pixels] {
-            const auto rgb = pixels();
-            const auto px = rgb.pixels();
-            for (std::size_t y = 0; y < rgb.height() * 188 / 200; ++y) {
-                for (std::size_t x = 0; x < rgb.width(); ++x) {
-                    const std::uint8_t* p = &px[y * rgb.pitch() + 3u * x];
-                    if (p[0] == 255 && p[1] == 240 && p[2] == 160) {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        };
-        // The status line's text pixels, palette entry 255 too: which stretcher it names.
+        // The status line's text pixels, palette entry 255: which stretcher it names.
         const auto status_line = [&pixels] {
             const auto rgb = pixels();
             const auto px = rgb.pixels();
@@ -1215,15 +1213,22 @@ TEST_SUITE("demoscene::stretchers") {
             const auto px = rgb.pixels();
             return px[0] != 0 || px[1] != 0 || px[2] != 0;
         };
-        const bool logo[] = {false, true, false, false, true};
+        // STRSCR, EFFECT4, the harmonic STRSCR, EFFECT2, STRETCH, SCR_UP, and STRSCR again
+        const bool copper[] = {true, false, true, false, false, false, true};
         std::vector <std::vector <bool>> status;
-        for (int i = 0; i < 5; ++i) {
+        for (int i = 0; i < 7; ++i) {
             CAPTURE(i);
             if (i > 0) {
                 run.press(SDL_SCANCODE_SPACE);
             }
             run.frames(3);
-            CHECK(logo_shown() == logo[i]);
+            CHECK(run.shown() == 40);
+            if (!copper[i]) {
+                run.press(SDL_SCANCODE_B);
+                run.frames(3);
+                CHECK(run.running());
+                continue;
+            }
             status.push_back(status_line());     // a fresh stretcher's: its name, the default values
             CHECK(backdrop_shown());
             run.press(SDL_SCANCODE_B);
@@ -1235,11 +1240,9 @@ TEST_SUITE("demoscene::stretchers") {
             CHECK(run.running());
             CHECK(run.shown() == 40);
         }
-        CHECK(status[0] != status[1]);          // STRSCR, EFFECT4
-        CHECK(status[0] != status[2]);          // STRSCR, harmonic
-        CHECK(status[1] != status[2]);
-        CHECK(status[3] == status[0]);          // around to STRSCR
-        CHECK(status[4] == status[1]);
+        REQUIRE(status.size() == 3);
+        CHECK(status[0] != status[1]);          // STRSCR, harmonic
+        CHECK(status[2] == status[0]);          // around to STRSCR
     }
 }
 
@@ -1320,7 +1323,7 @@ neutrino::color plasma_color(const plasma_program& p, int c) {
 } // namespace
 
 TEST_SUITE("demoscene::plasmas") {
-    TEST_CASE("Space cycles PLASMA1, PLASMA, PLASMA2 and the gallery's own, each with its formula and description") {
+    TEST_CASE("Space cycles Bas's five plasmas, Gardhage's, Turpeau's and the gallery's own, each with its texts") {
         launcher_run run({});                   // the canvases need the application
         const auto effects = demoscene::all();
         const auto card = std::find_if(effects.begin(), effects.end(), [](const demoscene::effect_info* e) {
@@ -1331,7 +1334,8 @@ TEST_SUITE("demoscene::plasmas") {
         const std::unique_ptr <demoscene::effect_base> plasmas = (*card)->make_effect();
         std::set <std::string> formulas;
         std::set <std::string> descriptions;
-        for (const std::string_view program : {"PLASMA1:", "PLASMA:", "PLASMA2:", "The gallery's own"}) {
+        for (const std::string_view program : {"PLASMA1:", "PLASMA:", "PLASMA2:", "PLASMA3:", "PLASMAT:",
+                                               "plasma2.cpp:", "plasma:", "The gallery's own"}) {
             CAPTURE(program);
             CHECK(plasmas->description().starts_with(program));
             check_glyphs(hud, plasmas->math_formula());
@@ -1340,8 +1344,8 @@ TEST_SUITE("demoscene::plasmas") {
             descriptions.emplace(plasmas->description());
             step(*plasmas, 1.0f / 60.0f, neutrino::key::space);
         }
-        CHECK(formulas.size() == 4);
-        CHECK(descriptions.size() == 4);
+        CHECK(formulas.size() == 8);
+        CHECK(descriptions.size() == 8);
         CHECK(plasmas->description().starts_with("PLASMA1:"));
     }
 
@@ -1503,7 +1507,7 @@ std::vector <neutrino::color> middle_column() {
 } // namespace
 
 TEST_SUITE("demoscene::coppers") {
-    TEST_CASE("Space cycles COPPER5 and the gallery's own, each with its formula and description") {
+    TEST_CASE("Space cycles Bas's coppers and the gallery's own, each with its formula and description") {
         launcher_run run({});                   // the screens need the application
         const auto effects = demoscene::all();
         const auto card = std::find_if(effects.begin(), effects.end(), [](const demoscene::effect_info* e) {
@@ -1514,7 +1518,7 @@ TEST_SUITE("demoscene::coppers") {
         const std::unique_ptr <demoscene::effect_base> coppers = (*card)->make_effect();
         std::set <std::string> formulas;
         std::set <std::string> descriptions;
-        for (const std::string_view program : {"COPPER5:", "The gallery's own"}) {
+        for (const std::string_view program : {"COPPER5:", "COPPER:", "COPPER4:", "The gallery's own"}) {
             CAPTURE(program);
             CHECK(coppers->description().starts_with(program));
             check_glyphs(hud, coppers->math_formula());
@@ -1523,8 +1527,8 @@ TEST_SUITE("demoscene::coppers") {
             descriptions.emplace(coppers->description());
             step(*coppers, 1.0f / 60.0f, neutrino::key::space);
         }
-        CHECK(formulas.size() == 2);
-        CHECK(descriptions.size() == 2);
+        CHECK(formulas.size() == 4);
+        CHECK(descriptions.size() == 4);
         CHECK(coppers->description().starts_with("COPPER5:"));
     }
 
@@ -1556,7 +1560,9 @@ TEST_SUITE("demoscene::coppers") {
         launcher_run run({"9"});
         REQUIRE(run.shown() == 9);
         run.press(SDL_SCANCODE_F1);             // the HUD hides
-        run.press(SDL_SCANCODE_SPACE);          // the gallery's own
+        for (int i = 0; i < 3; ++i) {
+            run.press(SDL_SCANCODE_SPACE);      // to the gallery's own
+        }
         // The metallic copper theme has no blue bars; the neon theme that P shows has
         const auto blue = [] {
             const neutrino::image shot = neutrino::screenshot();
@@ -1708,7 +1714,7 @@ std::optional <int> retraces_shown(const std::vector <neutrino::color>& shown, i
 } // namespace
 
 TEST_SUITE("demoscene::spirals") {
-    TEST_CASE("Space cycles SPIRAL, SCR_SPRL and the gallery's own, each with its formula and description") {
+    TEST_CASE("Space cycles SPIRAL, SCR_SPRL, twister2.cpp, twister and the gallery's own, each with its texts") {
         launcher_run run({});                   // the fonts need the application
         const auto effects = demoscene::all();
         const auto card = std::find_if(effects.begin(), effects.end(), [](const demoscene::effect_info* e) {
@@ -1719,7 +1725,8 @@ TEST_SUITE("demoscene::spirals") {
         const std::unique_ptr <demoscene::effect_base> spirals = (*card)->make_effect();
         std::set <std::string> formulas;
         std::set <std::string> descriptions;
-        for (const std::string_view program : {"SPIRAL:", "SCR_SPRL:", "The gallery's own"}) {
+        for (const std::string_view program : {"SPIRAL:", "SCR_SPRL:", "twister2.cpp:", "twister:",
+                                               "The gallery's own"}) {
             CAPTURE(program);
             CHECK(spirals->description().starts_with(program));
             check_glyphs(hud, spirals->math_formula());
@@ -1728,8 +1735,8 @@ TEST_SUITE("demoscene::spirals") {
             descriptions.emplace(spirals->description());
             step(*spirals, 1.0f / 60.0f, neutrino::key::space);
         }
-        CHECK(formulas.size() == 3);
-        CHECK(descriptions.size() == 3);
+        CHECK(formulas.size() == 5);
+        CHECK(descriptions.size() == 5);
         CHECK(spirals->description().starts_with("SPIRAL:"));
     }
 
@@ -1755,8 +1762,9 @@ TEST_SUITE("demoscene::spirals") {
         launcher_run run({"19"});
         REQUIRE(run.shown() == 19);
         run.press(SDL_SCANCODE_F1);             // the HUD hides
-        run.press(SDL_SCANCODE_SPACE);
-        run.press(SDL_SCANCODE_SPACE);          // the gallery's own
+        for (int i = 0; i < 4; ++i) {
+            run.press(SDL_SCANCODE_SPACE);      // on to the gallery's own
+        }
         // The twisting column leaves the screen's left and right sixths black; the polar spiral does not
         const auto lit_at_sides = [] {
             const std::vector <neutrino::color> shot = mode13h_shot();
@@ -1959,7 +1967,7 @@ TEST_SUITE("demoscene::metaballs") {
         CHECK_FALSE(kept.cleared);
     }
 
-    TEST_CASE("Space cycles metaballs.cpp, blobs.cpp and the gallery's own, each with its formula and description") {
+    TEST_CASE("Space cycles Gardhage's three metaballs, Turpeau's and the gallery's own, each with its texts") {
         launcher_run run({});                   // the canvases need the application
         const auto effects = demoscene::all();
         const auto card = std::find_if(effects.begin(), effects.end(), [](const demoscene::effect_info* e) {
@@ -1970,7 +1978,8 @@ TEST_SUITE("demoscene::metaballs") {
         const std::unique_ptr <demoscene::effect_base> balls = (*card)->make_effect();
         std::set <std::string> formulas;
         std::set <std::string> descriptions;
-        for (const std::string_view program : {"metaballs.cpp:", "blobs.cpp:", "The gallery's own"}) {
+        for (const std::string_view program : {"metaballs.cpp:", "blobs.cpp:", "metaballs2.cpp:", "metaball:",
+                                               "The gallery's own"}) {
             CAPTURE(program);
             CHECK(balls->description().starts_with(program));
             check_glyphs(hud, balls->math_formula());
@@ -1979,8 +1988,8 @@ TEST_SUITE("demoscene::metaballs") {
             descriptions.emplace(balls->description());
             step(*balls, 1.0f / 60.0f, neutrino::key::space);
         }
-        CHECK(formulas.size() == 3);
-        CHECK(descriptions.size() == 3);
+        CHECK(formulas.size() == 5);
+        CHECK(descriptions.size() == 5);
         CHECK(balls->description().starts_with("metaballs.cpp:"));
     }
 
@@ -2047,8 +2056,9 @@ TEST_SUITE("demoscene::metaballs") {
         launcher_run run({"23"});
         REQUIRE(run.shown() == 23);
         run.press(SDL_SCANCODE_F1);             // the HUD hides
-        run.press(SDL_SCANCODE_SPACE);
-        run.press(SDL_SCANCODE_SPACE);          // the gallery's own
+        for (int i = 0; i < 4; ++i) {
+            run.press(SDL_SCANCODE_SPACE);      // on to the gallery's own
+        }
         // The smooth style colours the field's halo too; the solid blob only its inside
         const auto lit = [] {
             const std::vector <neutrino::color> shot = mode13h_shot();
@@ -2279,18 +2289,19 @@ painted paint(const std::vector <std::uint8_t>& screen, std::uint8_t c) {
 TEST_SUITE("demoscene::fires") {
     using namespace fire_card;
 
-    TEST_CASE("Space cycles 3D_FCUBE, firecube.cpp and the gallery's own, each with its formula and description") {
+    TEST_CASE("Space cycles 3D_FCUBE, Gardhage's three fires, Turpeau's and the gallery's own, each with its texts") {
         launcher_run run({});                   // the fonts need the application
         const auto effects = demoscene::all();
         const auto card = std::find_if(effects.begin(), effects.end(), [](const demoscene::effect_info* e) {
             return e->number == 8;
         });
         REQUIRE(card != effects.end());
-        CHECK((*card)->author == "Bas van Gaalen & Johan Gardhage");
+        CHECK((*card)->author == "Bas van Gaalen, Johan Gardhage & Pierre-Jean Turpeau");
         const neutrino::font hud = demoscene::make_hud_font();
         const std::unique_ptr <demoscene::effect_base> fires = (*card)->make_effect();
         std::set <std::string> formulas;
-        for (const std::string_view program : {"3D_FCUBE:", "firecube.cpp:", "The gallery's own"}) {
+        for (const std::string_view program : {"3D_FCUBE:", "firecube.cpp:", "firelogo.cpp:", "fire.cpp:", "fire:",
+                                               "The gallery's own"}) {
             CAPTURE(program);
             CHECK(fires->description().starts_with(program));
             check_glyphs(hud, fires->math_formula());
@@ -2298,7 +2309,7 @@ TEST_SUITE("demoscene::fires") {
             formulas.emplace(fires->math_formula());
             step(*fires, 1.0f / 60.0f, neutrino::key::space);
         }
-        CHECK(formulas.size() == 3);
+        CHECK(formulas.size() == 6);
         CHECK(fires->description().starts_with("3D_FCUBE:"));
     }
 
@@ -2563,8 +2574,9 @@ TEST_SUITE("demoscene::fires") {
         launcher_run run({"8"});
         REQUIRE(run.shown() == 8);
         run.press(SDL_SCANCODE_F1);             // the HUD hides
-        run.press(SDL_SCANCODE_SPACE);
-        run.press(SDL_SCANCODE_SPACE);          // the gallery's own
+        for (int i = 0; i < 5; ++i) {
+            run.press(SDL_SCANCODE_SPACE);      // on to the gallery's own
+        }
         // The floor's sparks leave about a fifth of the bottom two rows black; a burst fills them
         const auto black_at_floor = [] {
             const std::vector <neutrino::color> shot = mode13h_shot();
@@ -2755,6 +2767,16 @@ std::unique_ptr <demoscene::effect_base> make_card(int number) {
         }
     }
     return nullptr;
+}
+
+/// Card @p number's variant @p variant: Space pressed that many times, on no time.
+std::unique_ptr <demoscene::effect_base> make_variant(int number, int variant) {
+    std::unique_ptr <demoscene::effect_base> effect = make_card(number);
+    REQUIRE(effect != nullptr);
+    for (int i = 0; i < variant; ++i) {
+        step(*effect, 0.0f, neutrino::key::space);
+    }
+    return effect;
 }
 
 /// A frame of a reference run, counted from 0, and FNV-1a over the red, green and blue of its
@@ -3377,6 +3399,9 @@ public:
     using bas_program::flip;
     using bas_program::getpal;
     using bas_program::keypressed;
+    using bas_program::movesprabs;
+    using bas_program::putback;
+    using bas_program::putsprite;
     using bas_program::random;
     using bas_program::randomize;
     using bas_program::retraces;
@@ -3768,6 +3793,89 @@ TEST_SUITE("demoscene::bas units") {
         CHECK_THROWS_AS(program::flip(from, shorter), std::out_of_range);
     }
 
+    TEST_CASE("putsprite draws a sprite but its seethru colour, or-ed in when transparant; putback undoes it") {
+        std::vector <std::uint8_t> background(320 * 200, 0x10);
+        std::vector <std::uint8_t> screen = background;
+        const std::vector <std::uint8_t> picture{1, 0, 2, 3, 4, 0};
+        program::sprite_rec sprite;
+        sprite.xsize = 3;
+        sprite.ysize = 2;
+        sprite.buf = picture;
+        sprite.seethru = 0;
+        program::movesprabs(sprite, 317, 198);
+        program::putsprite(sprite, screen);
+        const auto at = [&](int x, int y) { return screen[static_cast <std::size_t>(y * 320 + x)]; };
+        CHECK(at(317, 198) == 1);
+        CHECK(at(318, 198) == 0x10);
+        CHECK(at(319, 198) == 2);
+        CHECK(at(317, 199) == 3);
+        CHECK(at(318, 199) == 4);
+        CHECK(at(319, 199) == 0x10);
+        CHECK(at(316, 198) == 0x10);
+        CHECK(sprite.px == 317);
+        CHECK(sprite.py == 198);
+        // moved, or-ed in, then put back where it was last drawn
+        sprite.transparant = true;
+        program::movesprabs(sprite, 0, 0);
+        program::putsprite(sprite, screen);
+        CHECK(at(0, 0) == 0x11);
+        CHECK(at(2, 0) == 0x12);
+        CHECK(at(1, 1) == 0x14);
+        CHECK(at(2, 1) == 0x10);
+        CHECK(at(317, 198) == 1);
+        program::movesprabs(sprite, 100, 100);
+        program::putback(background, screen, sprite);
+        CHECK(at(0, 0) == 0x10);
+        CHECK(at(2, 1) == 0x10);
+        CHECK(at(317, 198) == 1);
+        CHECK(sprite.px == 0);
+        // off the screen, or a picture shorter than its size
+        for (const auto& [x, y] : {std::pair {318, 0}, std::pair {0, 199}, std::pair {-1, 0}, std::pair {0, -1}}) {
+            CAPTURE(x);
+            CAPTURE(y);
+            program::movesprabs(sprite, x, y);
+            CHECK_THROWS_AS(program::putsprite(sprite, screen), std::out_of_range);
+        }
+        program::movesprabs(sprite, 0, 0);
+        std::vector <std::uint8_t> short_screen(320 * 1);
+        CHECK_THROWS_AS(program::putsprite(sprite, short_screen), std::out_of_range);
+        CHECK_THROWS_AS(program::putback(background, short_screen, sprite), std::out_of_range);
+        CHECK_THROWS_AS(program::putback(short_screen, screen, sprite), std::out_of_range);
+        sprite.buf = std::span <const std::uint8_t>(picture).first(5);
+        CHECK_THROWS_AS(program::putsprite(sprite, screen), std::out_of_range);
+    }
+
+    TEST_CASE("a CEL is its header's width and height of pixels after its 6-bit palette") {
+        std::vector <std::uint8_t> file(32 + 768 + 6, 0);
+        file[0] = 0x19;
+        file[1] = 0x91;
+        file[2] = 3;                // width
+        file[4] = 2;                // height
+        file[10] = 8;               // bits a pixel
+        file[12] = 6;               // pixels
+        file[32 + 3] = 63;          // colour 1 red
+        file[32 + 768 + 5] = 9;
+        const demoscene::indexed_picture picture = demoscene::decode_cel(file);
+        CHECK(picture.width == 3);
+        CHECK(picture.height == 2);
+        CHECK(picture.pixels == std::vector <std::uint8_t>{0, 0, 0, 0, 0, 9});
+        CHECK(picture.palette[1].r == 255);
+        CHECK(picture.palette[1].g == 0);
+        // not a CEL, another depth, a size other than width by height, or the file cut short
+        for (const auto& [byte, value] : {std::pair {std::size_t {0}, 0x1a}, std::pair {std::size_t {10}, 9},
+                                          std::pair {std::size_t {12}, 5}, std::pair {std::size_t {12}, 7}}) {
+            CAPTURE(byte);
+            CAPTURE(value);
+            std::vector <std::uint8_t> bad = file;
+            bad[byte] = static_cast <std::uint8_t>(value);
+            CHECK_THROWS_AS((void) demoscene::decode_cel(bad), std::runtime_error);
+        }
+        file.pop_back();
+        CHECK_THROWS_AS((void) demoscene::decode_cel(file), std::runtime_error);
+        CHECK_THROWS_AS((void) demoscene::decode_cel(std::span <const std::uint8_t>(file).first(799)),
+                        std::runtime_error);
+    }
+
     TEST_CASE("vga_fill fills a rectangle of the 320-wide screen, both corners included") {
         std::vector <std::uint8_t> screen(320 * 3);
         program::vga_fill(screen, 318, 1, 319, 2, 7);
@@ -3853,23 +3961,32 @@ TEST_SUITE("demoscene::bas units") {
         CHECK(p.numbers == std::vector <int>{0, 0});
     }
 
-    TEST_CASE("delay waits the retraces its milliseconds take, rounded to the nearest") {
+    TEST_CASE("delay waits for the retraces its milliseconds reach, the rest of a frame kept for the next") {
         launcher_run run({});
         program p([](program& self) -> demoscene::retrace_task {
             co_await self.delay(100);           // 7 retraces
             self.marks.push_back(self.retraces());
             co_await self.delay(7);             // 0.49 of one: none
             self.marks.push_back(self.retraces());
-            co_await self.delay(8);             // 0.56: one
+            co_await self.delay(8);             // 0.56 more: the retrace, 0.05 of the next
             self.marks.push_back(self.retraces());
             co_await self.delay(-5);
+            self.marks.push_back(self.retraces());
+            co_await self.delay(13);            // 0.91 more: none
+            self.marks.push_back(self.retraces());
+            co_await self.vretrace();           // the frame's end, and the time kept gone
+            co_await self.delay(50);            // 3.5: three, then the wait to the fourth
+            self.marks.push_back(self.retraces());
+            co_await self.vretrace();
+            self.marks.push_back(self.retraces());
+            co_await self.delay(10);            // 0.7, the rest gone with the retrace
             self.marks.push_back(self.retraces());
             for (;;) {
                 co_await self.vretrace();
             }
         });
-        bas_units_test::retraces(p, 20);
-        CHECK(p.marks == std::vector <std::uint64_t>{7, 7, 8, 8});
+        bas_units_test::retraces(p, 30);
+        CHECK(p.marks == std::vector <std::uint64_t>{7, 7, 8, 8, 8, 12, 13, 13});
     }
 }
 
@@ -3902,6 +4019,22 @@ TEST_SUITE("demoscene::turbo_pascal reals") {
         // 3·(320/384)'s 42-bit one rounds up to 2.5, then to 3
         CHECK(tp::software_rounded_product(3, tp::software_quotient(200, 48)) == 13);
         CHECK(tp::software_rounded_product(3, tp::software_quotient(320, 384)) == 3);
+    }
+
+    TEST_CASE("a software Real keeps 40 significant bits, rounding halves away from 0") {
+        // PLOT's sine of π/6: a double's, just under a half, is the half as a Real
+        CHECK(tp::software_real(std::sin(std::numbers::pi / 6)) == 0.5);
+        CHECK(tp::software_real(-std::sin(std::numbers::pi / 6)) == -0.5);
+        CHECK(std::sin(std::numbers::pi / 6) < 0.5);
+        const double ulp = std::ldexp(1.0, -39);            // of a Real in [1, 2)
+        CHECK(tp::software_real(1 + ulp) == 1 + ulp);
+        CHECK(tp::software_real(1 + ulp / 2) == 1 + ulp);   // a half, away from 0
+        CHECK(tp::software_real(-1 - ulp / 2) == -1 - ulp);
+        CHECK(tp::software_real(1 + ulp / 4) == 1);
+        CHECK(tp::software_real(1 + 3 * ulp / 4) == 1 + ulp);
+        CHECK(tp::software_real(0.0) == 0.0);
+        CHECK(tp::software_real(std::ldexp(1 + ulp / 2, 100)) == std::ldexp(1 + ulp, 100));
+        CHECK(tp::software_real(std::ldexp(1 + ulp / 4, -100)) == std::ldexp(1.0, -100));
     }
 
     TEST_CASE("the 80x87's Round takes halves to even") {
@@ -4043,5 +4176,568 @@ TEST_SUITE("demoscene::floor and checkerboards") {
         REQUIRE(effect != nullptr);
         check_frames(run, *effect, 70, {320, 200}, {{300, neutrino::key::space}, {600, neutrino::key::space}},
                      {{100, 0xe55da1f7}, {299, 0x94c29f70}, {450, 0xc57a6ed7}, {750, 0x173c095e}, {899, 0x459f6e67}});
+    }
+}
+TEST_SUITE("demoscene::merge pass") {
+    using solids_card::lit_of;
+    using frames_card::check_frames;
+    using frames_card::make_variant;
+
+    TEST_CASE("Space cycles each merged card's programs, each with its formula and description") {
+        launcher_run run({});
+        using frames_card::check_variants;
+        CHECK(check_variants(1, {"WORMHOLE:", "WORMHOL1:", "wormhole.cpp:"}) == 3);
+        CHECK(check_variants(4, {"SHADEBOB:", "dottorus2.cpp:"}) == 2);
+        CHECK(check_variants(6, {"STARS:", "ROT2:", "3D_STARS:", "stars.cpp:", "stars3.cpp:", "starfld:"}) == 6);
+        CHECK(check_variants(10, {"SCR_DYPP:", "DYCP:", "SCR_SIN:", "GRAPHSCR:", "VGASCROL:", "SCR_VGA:"}) == 6);
+        CHECK(check_variants(11, {"FRACTAL3:", "FRACZOOM:", "mandelbrot.cpp:"}) == 3);
+        CHECK(check_variants(14, {"FADEPLOT:", "PLOT:", "DOTS3:", "linedance2.cpp:", "lissajou:"}) == 5);
+        CHECK(check_variants(17, {"BOUNCE:", "bball:"}) == 2);
+        CHECK(check_variants(26, {"rototunnel.cpp:", "wormhole:"}) == 2);
+        CHECK(check_variants(31, {"SPRITES2:", "SPRITES:", "SPRITES1:", "SPRITES3:", "bobs:"}) == 5);
+        CHECK(check_variants(40, {"STRSCR:", "EFFECT4:", "The gallery's own STRSCR:", "EFFECT2:", "STRETCH:",
+                                  "SCR_UP:"}) == 6);
+        CHECK(check_variants(41, {"The gallery's own:", "glenzcube.cpp:", "glenzshadedcube.cpp:"}) == 3);
+        CHECK(check_variants(42, {"The gallery's own:", "plasmacube.cpp:", "scrollercube.cpp:", "3D_TMAP3:"}) == 4);
+        CHECK(check_variants(44, {"The gallery's own:", "dotflag.cpp:", "EFFECT:"}) == 3);
+    }
+
+    // The hashes are of the programs' frames in a reference run, with the keys pressed at the same
+    // frames: Bas's built with BP7 and his units, run in an emulated PC, from the frame each
+    // started at; Gardhage's built from his source on a fixed clock of 60 Hz; Turpeau's built
+    // from his source on a fixed clock of 70 Hz. FRACZOOM drew as fast as the PC went; here it
+    // draws a column a retrace, so its playback is checked. EFFECT2's passes and EFFECT4's steps
+    // are the emulated PC's pictures, in their order, where each comes here. 3D_TMAP3's,
+    // BIGSCROL's, SMTSCR's and SCRBUMP's hashes are the port's own, whose frames were checked
+    // against the program's polygon calls and against the emulated PC's text screen.
+    TEST_CASE("WORMHOL1 and wormhole.cpp draw what their programs drew") {
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(1, 1);  // WORMHOL1
+            check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0xafefecef}, {100, 0xe466bdb5}, {199, 0xe22fc380}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(1, 2);  // wormhole.cpp
+            check_frames(run, *effect, 60, {320, 240}, {}, {{1, 0x01729ec9}, {300, 0x1ab4a694}, {599, 0x02a56d76}});
+        }
+    }
+
+    TEST_CASE("dottorus2.cpp draws what its program drew") {
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(4, 1);  // dottorus2.cpp
+            check_frames(run, *effect, 60, {320, 240}, {}, {{1, 0x1f5383d7}, {300, 0xfb8e222a}, {599, 0x696a6598}});
+        }
+    }
+
+    TEST_CASE("PLASMA3, PLASMAT, plasma2.cpp and plasma draw what their programs drew; V changes plasma's") {
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(5, 3);  // PLASMA3
+            check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0x3d6afa59}, {250, 0xc17c2dc5}, {492, 0xbeb15629}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(5, 4);  // PLASMAT
+            check_frames(run, *effect, 70, {256, 256}, {}, {{1, 0x59b5ec8d}, {140, 0x53073441}, {278, 0xeeddade5}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(5, 5);  // plasma2.cpp
+            check_frames(run, *effect, 60, {320, 240}, {}, {{1, 0x3ae9aeb4}, {300, 0x12cd1dbf}, {599, 0x96eb5f0f}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(5, 6);  // plasma
+            check_frames(run, *effect, 70, {320, 200}, {{600, neutrino::key::v}, {1200, neutrino::key::v},
+                          {1800, neutrino::key::v}},
+                         {{300, 0xeaa54708}, {900, 0x507af3f3}, {1500, 0xe10603d0}, {2399, 0xa38f396e}});
+        }
+    }
+
+    TEST_CASE("ROT2, 3D_STARS, stars.cpp, stars3.cpp and starfld draw what their programs drew; T changes starfld's") {
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(6, 1);  // ROT2
+            check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0x0b97abbf}, {450, 0xfe8452b7}, {892, 0x166f2285}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(6, 2);  // 3D_STARS
+            check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0xfca718b0}, {300, 0x3aeec467}, {599, 0x663635b3}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(6, 3);  // stars.cpp
+            check_frames(run, *effect, 60, {320, 240}, {}, {{1, 0x0d329285}, {300, 0xf20abdd5}, {599, 0x0c7923e5}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(6, 4);  // stars3.cpp
+            check_frames(run, *effect, 60, {320, 240}, {}, {{1, 0xbe6d786d}, {300, 0x582a5c15}, {599, 0x7ca348a5}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(6, 5);  // starfld
+            check_frames(run, *effect, 70, {320, 200}, {{600, neutrino::key::t}, {1200, neutrino::key::t},
+                          {1800, neutrino::key::t}},
+                         {{300, 0xa5240933}, {900, 0xf7c1178f}, {1500, 0x6bde08f7}, {1999, 0x2c5572fb}});
+        }
+    }
+
+    TEST_CASE("firelogo.cpp, fire.cpp and fire draw what their programs drew; A changes fire's") {
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(8, 2);  // firelogo.cpp
+            check_frames(run, *effect, 60, {320, 240}, {}, {{1, 0x5c740855}, {300, 0xf7afc4c3}, {599, 0x3b2f59de}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(8, 3);  // fire.cpp
+            check_frames(run, *effect, 60, {320, 240}, {}, {{1, 0xb16eb56d}, {300, 0xffb6b261}, {599, 0xf774611f}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(8, 4);  // fire
+            check_frames(run, *effect, 70, {320, 200}, {{700, neutrino::key::a}},
+                         {{350, 0x9ab133a4}, {1399, 0xba9453d4}});
+        }
+    }
+
+    TEST_CASE("COPPER, COPPER2, COPPER3 and COPPER4 draw what their programs drew; T moves to the next") {
+        launcher_run run({});
+        // COPPER's three were checked scanline by scanline against the colours the emulated PC's
+        // DAC took; these are the port's frames
+        const std::array <std::array <frames_card::frame_hash, 2>, 3> coppers{{
+            {{{1, 0xc03fd3e5}, {90, 0x81756cc5}}},
+            {{{1, 0x3e08e55d}, {90, 0x0f06e4c5}}},
+            {{{1, 0x94843c25}, {90, 0xbb59d3c5}}},
+        }};
+        for (std::size_t program = 0; program < coppers.size(); ++program) {
+            CAPTURE(program);
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(9, 1);  // COPPER
+            for (std::size_t i = 0; i < program; ++i) {
+                step(*effect, 0.0f, neutrino::key::t);
+            }
+            check_frames(run, *effect, 70, {640, 400}, {}, {coppers[program].begin(), coppers[program].end()});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(9, 2);  // COPPER4
+            check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0x82b39363}, {12, 0x82b39363}, {22, 0x82b39363}});
+        }
+    }
+
+    TEST_CASE("DYCP, SCR_SIN, GRAPHSCR, VGASCROL and SCR_VGA draw what their programs drew") {
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(10, 1);  // DYCP
+            check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0xe21c5aa7}, {350, 0x1ae89dc7}, {692, 0x877c0b17}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(10, 2);  // SCR_SIN
+            check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0xf5caf5c5}, {600, 0x948bfce6}, {1199, 0x1b10d594}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(10, 3);  // GRAPHSCR
+            check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0x01ea0a5d}, {300, 0x341649c5}, {592, 0x2cd8951b}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(10, 4);  // VGASCROL
+            check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0x98a0e1f5}, {300, 0x9af991b8}, {592, 0x70f4def0}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(10, 5);  // SCR_VGA
+            check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0xf5caf5c5}, {450, 0xce462fe4}, {899, 0x1991caf5}});
+        }
+    }
+
+    TEST_CASE("FRACZOOM plays its program's six pictures back and forth; mandelbrot.cpp draws what its program drew") {
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(11, 1);  // FRACZOOM
+            check_frames(run, *effect, 70, {320, 200}, {},
+                         {{1921, 0xe0c3ace3}, {1925, 0xdb7bcf9f}, {1926, 0x0a8344c5}, {1931, 0xe0c3ace3}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(11, 2);  // mandelbrot.cpp
+            check_frames(run, *effect, 60, {320, 240}, {}, {{1, 0x20c16c0d}, {150, 0xaf803b04}, {299, 0xc29d80f6}});
+        }
+    }
+
+    TEST_CASE("PLOT, DOTS3, linedance2.cpp and lissajou draw what their programs drew; K, A and Enter work lissajou") {
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(14, 1);  // PLOT
+            check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0xf135f18a}, {350, 0x33b77416}, {692, 0xd6e4c54b}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(14, 2);  // DOTS3
+            check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0xd60802b9}, {200, 0xfa575e71}, {399, 0x285404f3}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(14, 3);  // linedance2.cpp
+            check_frames(run, *effect, 60, {320, 240}, {}, {{1, 0x6669d665}, {300, 0x2f983dc5}, {599, 0xc52e7f09}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(14, 4);  // lissajou
+            check_frames(run, *effect, 70, {320, 200}, {{300, neutrino::key::k}, {600, neutrino::key::k},
+                          {900, neutrino::key::k}, {1200, neutrino::key::k}, {1500, neutrino::key::k},
+                          {1800, neutrino::key::k}, {2000, neutrino::key::a}, {2100, neutrino::key::return_key},
+                          {2200, neutrino::key::a}, {2300, neutrino::key::k}},
+                         {{250, 0x3f3afe0d}, {550, 0x8f231186}, {850, 0x8ff2db92}, {1150, 0x4b13b071},
+                          {1450, 0x19d15cbc}, {1750, 0x202e1100}, {2050, 0x020b454a}, {2150, 0x2dffd6f9},
+                          {2250, 0x2eee9f7f}, {2399, 0xb3888e66}});
+        }
+    }
+
+    TEST_CASE("bball draws what its program drew") {
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(17, 1);  // bball
+            check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0x442c109e}, {700, 0xc6bb58dc}, {1399, 0x85d40f3a}});
+        }
+    }
+
+    TEST_CASE("twister2.cpp and twister draw what their programs drew; T changes twister's") {
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(19, 2);  // twister2.cpp
+            check_frames(run, *effect, 60, {320, 240}, {}, {{1, 0x05791877}, {300, 0x60fa7c79}, {599, 0xbb8f920b}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(19, 3);  // twister
+            check_frames(run, *effect, 70, {320, 200}, {{800, neutrino::key::t}, {1600, neutrino::key::t}},
+                         {{400, 0x60f548be}, {1200, 0x89b9efdf}, {2399, 0x4a014fe7}});
+        }
+    }
+
+    TEST_CASE("metaballs2.cpp and metaball draw what their programs drew; T and L change metaball's") {
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(23, 2);  // metaballs2.cpp
+            check_frames(run, *effect, 60, {320, 240}, {}, {{1, 0xea0692e8}, {300, 0x8e9c235a}, {599, 0xefdd5ef7}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(23, 3);  // metaball
+            check_frames(run, *effect, 70, {320, 200}, {{200, neutrino::key::t}, {300, neutrino::key::t},
+                          {400, neutrino::key::t}, {500, neutrino::key::l}, {600, neutrino::key::t},
+                          {700, neutrino::key::l}, {800, neutrino::key::t}, {900, neutrino::key::t},
+                          {1000, neutrino::key::l}},
+                         {{150, 0x612607af}, {250, 0x7563f7e4}, {350, 0xd518d1b3}, {450, 0x1e0af6ac}, {550, 0xe9ec9c25},
+                          {650, 0xb43d8c1e}, {750, 0xd6be4709}, {850, 0x905d02ee}, {950, 0xbf694975},
+                          {1199, 0xd2d54977}});
+        }
+    }
+
+    TEST_CASE("wormhole draws what its program drew; M changes its") {
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(26, 1);  // wormhole
+            check_frames(run, *effect, 70, {320, 200}, {{1000, neutrino::key::m}, {1100, neutrino::key::m}},
+                         {{500, 0x55ca7ee3}, {1050, 0xf0082109}, {1599, 0x84623b4d}});
+        }
+    }
+
+    TEST_CASE("SPRITES, SPRITES1, SPRITES3 and bobs draw what their programs drew; R starts bobs again") {
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(31, 1);  // SPRITES
+            check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0xe4cd8592}, {300, 0x00969b51}, {592, 0x8a25efe5}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(31, 2);  // SPRITES1
+            check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0x97264371}, {300, 0x5dc83b51}, {599, 0x6b391df3}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(31, 3);  // SPRITES3
+            check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0x57322246}, {300, 0x3a61ed0a}, {599, 0x67088211}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(31, 4);  // bobs
+            check_frames(run, *effect, 70, {320, 200}, {{1200, neutrino::key::r}},
+                         {{600, 0x909deb66}, {1300, 0x05b2a007}, {1399, 0x3eeb191c}});
+        }
+    }
+
+    TEST_CASE("EFFECT4, EFFECT2, STRETCH and SCR_UP draw their programs' pictures") {
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(40, 1);  // EFFECT4
+            check_frames(run, *effect, 70, {320, 200}, {},
+                         {{0, 0xa30a6d22}, {92, 0x52a6af84}, {112, 0x4194be8a}, {132, 0xd42c7d14}, {156, 0x55e40280},
+                          {192, 0x5b62a0dc}, {196, 0x2051199c}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(40, 3);  // EFFECT2
+            check_frames(run, *effect, 70, {320, 200}, {},
+                         {{89, 0x71feea2c}, {200, 0x8d65f539}, {400, 0x755a27c3}, {568, 0xf5caf5c5}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(40, 4);  // STRETCH
+            check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0xa1f641d5}, {250, 0x6deb7ad9}, {492, 0xd11afe4d}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(40, 5);  // SCR_UP
+            check_frames(run, *effect, 70, {256, 256}, {}, {{1, 0x795a70ab}, {400, 0x211fe9a3}, {799, 0xa72adebc}});
+        }
+    }
+
+    TEST_CASE("glenzcube.cpp and glenzshadedcube.cpp draw what their programs drew") {
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(41, 1);  // glenzcube.cpp
+            check_frames(run, *effect, 60, {320, 240}, {}, {{1, 0xae4c86dd}, {200, 0x32b64805}, {399, 0x41d3bbc5}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(41, 2);  // glenzshadedcube.cpp
+            check_frames(run, *effect, 60, {320, 240}, {}, {{1, 0x4af18681}, {300, 0x16c18917}, {599, 0xda9077c2}});
+        }
+    }
+
+    TEST_CASE("plasmacube.cpp, scrollercube.cpp and 3D_TMAP3 draw what their programs drew") {
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(42, 1);  // plasmacube.cpp
+            check_frames(run, *effect, 60, {320, 240}, {}, {{1, 0x159831e5}, {300, 0xcb45e651}, {599, 0x83cc55f5}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(42, 2);  // scrollercube.cpp
+            check_frames(run, *effect, 60, {320, 240}, {}, {{1, 0xa6a75c1f}, {300, 0x57c2554f}, {599, 0x60e6c7bf}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(42, 3);  // 3D_TMAP3
+            check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0x26170fe0}, {55, 0x315aca24}, {109, 0xd5225621}});
+        }
+    }
+
+    TEST_CASE("dotflag.cpp draws what its program drew") {
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(44, 1);  // dotflag.cpp
+            check_frames(run, *effect, 60, {320, 240}, {}, {{1, 0x124e1141}, {200, 0xa50cf16f}, {399, 0x238f7ec3}});
+        }
+    }
+
+    TEST_CASE("BIGSCROL, SMTSCR and SCRBUMP show what their programs showed on the VGA's text screen") {
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(48, 5);  // BIGSCROL
+            check_frames(run, *effect, 70, {640, 400}, {}, {{1, 0xcb55fdc5}, {120, 0xc9b0afc5}, {249, 0xe45e1bc5}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(48, 7);  // SMTSCR
+            check_frames(run, *effect, 70, {640, 400}, {}, {{1, 0xab6de95d}, {140, 0x6a193f3d}, {289, 0x84b476fd}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(48, 8);  // SCRBUMP
+            check_frames(run, *effect, 70, {640, 400}, {}, {{1, 0x346fe5a6}, {140, 0x5b1c90ce}, {289, 0xc1bc1290}});
+        }
+    }
+
+    TEST_CASE("RETRO's texture fill draws what the library's drew, its coordinates held to the texture") {
+        using demoscene::retro_poly::polygon_point;
+        std::vector <std::uint8_t> texture(256 * 256);
+        for (std::size_t v = 0; v < 256; ++v) {
+            for (std::size_t u = 0; u < 256; ++u) {
+                texture[v * 256 + u] = static_cast <std::uint8_t>(1 + (u + 3 * v) % 200);
+            }
+        }
+        std::vector <std::uint8_t> screen(320 * 240, 0);
+        const std::array <polygon_point, 3> mapped{{{.x = 40.3f, .y = 20.6f, .u = 10.5f, .v = 4.2f},
+                                                    {.x = 47.8f, .y = 23.1f, .u = 30.2f, .v = 8.9f},
+                                                    {.x = 42.1f, .y = 27.4f, .u = 14.7f, .v = 25.3f}}};
+        demoscene::retro_poly::draw_texmap_polygon(screen, mapped, texture);
+        const std::vector <std::array <int, 3>> texmap{
+            {40, 21, 33}, {41, 21, 32}, {42, 21, 35}, {40, 22, 42}, {41, 22, 42}, {42, 22, 45}, {43, 22, 47},
+            {44, 22, 47}, {45, 22, 50}, {41, 23, 52}, {42, 23, 52}, {43, 23, 54}, {44, 23, 54}, {45, 23, 53},
+            {46, 23, 56}, {41, 24, 61}, {42, 24, 61}, {43, 24, 64}, {44, 24, 63}, {45, 24, 63}, {41, 25, 71},
+            {42, 25, 71}, {43, 25, 70}, {44, 25, 73}, {41, 26, 81}, {42, 26, 80}};
+        CHECK(lit_of(screen) == texmap);
+
+        // past the texture's edges: held to 0 and 255
+        std::ranges::fill(screen, std::uint8_t{0});
+        const std::array <polygon_point, 3> outside{{{.x = 100.2f, .y = 60.4f, .u = -20.0f, .v = 250.0f},
+                                                     {.x = 106.9f, .y = 61.8f, .u = 270.0f, .v = 262.0f},
+                                                     {.x = 101.6f, .y = 65.3f, .u = 120.0f, .v = -9.0f}}};
+        demoscene::retro_poly::draw_texmap_polygon(screen, outside, texture);
+        const std::vector <std::array <int, 3>> held{
+            {100, 61, 200}, {101, 61, 71}, {102, 61, 142}, {103, 61, 12}, {104, 61, 83}, {105, 61, 154},
+            {100, 62, 70}, {101, 62, 138}, {102, 62, 3}, {103, 62, 71}, {104, 62, 139}, {101, 63, 139},
+            {102, 63, 199}, {101, 64, 9}};
+        CHECK(lit_of(screen) == held);
+
+        // texel + colour on a texture of any width: with the colour 0, the 256-wide fill's pixels
+        std::ranges::fill(screen, std::uint8_t{0});
+        demoscene::retro_poly::draw_gouraud_texture_polygon(screen, mapped, texture, 256);
+        CHECK(lit_of(screen) == texmap);
+        std::ranges::fill(screen, std::uint8_t{0});
+        demoscene::retro_poly::draw_gouraud_texture_polygon(screen, outside, texture, 256);
+        CHECK(lit_of(screen) == held);
+
+        CHECK_THROWS_AS(demoscene::retro_poly::draw_texmap_polygon(screen, mapped, std::span(texture).first(65535)),
+                        std::invalid_argument);
+    }
+
+    TEST_CASE("the Gouraud texture fill adds the colour stepped across to each texel, round 256") {
+        using demoscene::retro_poly::polygon_point;
+        // a 10x4 texture: 250 on its top row, its column number below
+        constexpr int width = 10;
+        std::vector <std::uint8_t> texture(width * 4, 0);
+        for (std::size_t i = 0; i < texture.size(); ++i) {
+            texture[i] = i < width ? std::uint8_t{250} : static_cast <std::uint8_t>(i % width);
+        }
+        std::vector <std::uint8_t> screen(320 * 200, 0);
+        // the top row at colour 10: 250 + 10 is 4
+        const std::array <polygon_point, 4> top{{{.x = 20, .y = 10, .c = 10, .u = 0, .v = 0},
+                                                 {.x = 24, .y = 10, .c = 10, .u = 4, .v = 0},
+                                                 {.x = 24, .y = 12, .c = 10, .u = 4, .v = 0},
+                                                 {.x = 20, .y = 12, .c = 10, .u = 0, .v = 0}}};
+        demoscene::retro_poly::draw_gouraud_texture_polygon(screen, top, texture, width);
+        CHECK(std::ranges::count(screen, std::uint8_t{4}) == 8);
+        CHECK(std::ranges::count(screen, std::uint8_t{0}) == 320 * 200 - 8);
+
+        // rows past the texture's: held to its last, the column plus the colour 5
+        std::ranges::fill(screen, std::uint8_t{0});
+        const std::array <polygon_point, 4> below{{{.x = 20, .y = 10, .c = 5, .u = 0, .v = 30},
+                                                   {.x = 24, .y = 10, .c = 5, .u = 4, .v = 30},
+                                                   {.x = 24, .y = 11, .c = 5, .u = 4, .v = 30},
+                                                   {.x = 20, .y = 11, .c = 5, .u = 0, .v = 30}}};
+        demoscene::retro_poly::draw_gouraud_texture_polygon(screen, below, texture, width);
+        const std::vector <std::array <int, 3>> columns{{20, 10, 5}, {21, 10, 6}, {22, 10, 7}, {23, 10, 8}};
+        CHECK(lit_of(screen) == columns);
+
+        // a coordinate of the texture's width, or its height, exactly: held to its last
+        // column, and row
+        for (const auto& [u, v, texel] : {std::array {10, 1, 9}, std::array {3, 4, 3}}) {
+            CAPTURE(u);
+            CAPTURE(v);
+            std::ranges::fill(screen, std::uint8_t{0});
+            const auto fu = static_cast <float>(u);
+            const auto fv = static_cast <float>(v);
+            const std::array <polygon_point, 4> edge{{{.x = 20, .y = 10, .c = 0, .u = fu, .v = fv},
+                                                      {.x = 24, .y = 10, .c = 0, .u = fu, .v = fv},
+                                                      {.x = 24, .y = 11, .c = 0, .u = fu, .v = fv},
+                                                      {.x = 20, .y = 11, .c = 0, .u = fu, .v = fv}}};
+            demoscene::retro_poly::draw_gouraud_texture_polygon(screen, edge, texture, width);
+            CHECK(std::ranges::count(screen, static_cast <std::uint8_t>(texel)) == 4);
+        }
+
+        CHECK_THROWS_AS(demoscene::retro_poly::draw_gouraud_texture_polygon(screen, top, texture, 0),
+                        std::invalid_argument);
+        CHECK_THROWS_AS(demoscene::retro_poly::draw_gouraud_texture_polygon(
+                            screen, top, std::span(texture).first(width - 1), width),
+                        std::invalid_argument);
+    }
+
+    TEST_CASE("RETRO's glenz fill adds its colour to what is under it, as the library's did, round 256") {
+        using demoscene::retro_poly::polygon_point;
+        std::vector <std::uint8_t> screen(320 * 240, 0);
+        const std::array <polygon_point, 3> a{{{.x = 10.2f, .y = 10.3f}, {.x = 16.8f, .y = 11.1f},
+                                               {.x = 12.4f, .y = 15.7f}}};
+        const std::array <polygon_point, 3> b{{{.x = 12.6f, .y = 11.2f}, {.x = 18.1f, .y = 13.4f},
+                                               {.x = 13.3f, .y = 16.9f}}};
+        demoscene::retro_poly::draw_glenz_polygon(screen, a, 100);
+        demoscene::retro_poly::draw_glenz_polygon(screen, b, 200);
+        const std::vector <std::array <int, 3>> glenz{
+            {10, 11, 100}, {11, 11, 100}, {12, 11, 100}, {13, 11, 100}, {14, 11, 100}, {15, 11, 100},
+            {11, 12, 100}, {12, 12, 44}, {13, 12, 44}, {14, 12, 44}, {11, 13, 100}, {12, 13, 44},
+            {13, 13, 44}, {14, 13, 200}, {15, 13, 200}, {16, 13, 200}, {17, 13, 200}, {11, 14, 100},
+            {12, 14, 44}, {13, 14, 200}, {14, 14, 200}, {15, 14, 200}, {13, 15, 200}, {14, 15, 200}};
+        CHECK(lit_of(screen) == glenz);
+    }
+
+    TEST_CASE("RETRO's line on a screen of another size draws the library's pixels on it, and no others") {
+        // lines off the right and the bottom of a 60x10 screen: what the 320x240 one gets there
+        const std::array <std::array <int, 4>, 3> lines{{{55, 2, 64, 5}, {3, 8, 3, 14}, {-2, 0, 70, 9}}};
+        std::vector <std::uint8_t> small(60 * 10, 0);
+        std::vector <std::uint8_t> screen(320 * 240, 0);
+        std::uint8_t color = 1;
+        for (const auto& [x1, y1, x2, y2] : lines) {
+            demoscene::retro_gfx::draw_line(small, x1, y1, x2, y2, color, 60, 10);
+            demoscene::retro_gfx::draw_line(screen, x1, y1, x2, y2, color);
+            ++color;
+        }
+        int lit = 0;
+        for (std::size_t y = 0; y < 10; ++y) {
+            for (std::size_t x = 0; x < 60; ++x) {
+                CAPTURE(x);
+                CAPTURE(y);
+                CHECK(small[y * 60 + x] == screen[y * 320 + x]);
+                lit += small[y * 60 + x] != 0 ? 1 : 0;
+            }
+        }
+        CHECK(lit > 20);
+        CHECK_THROWS_AS(demoscene::retro_gfx::draw_line(small, 0, 0, 1, 1, 1, 60, 11), std::invalid_argument);
+    }
+
+    TEST_CASE("RETRO's OBJ loader reads texture coordinates 256 times over; the texture fill uses them") {
+        const demoscene::retro_model model = demoscene::retro_model::load(
+            "v 0 0 0\nv 2 0 0\nv 0 3 0\nvt 0.5 0.25\nvt 1\nvt\nf 1/1/1 2/2/1 3/3/1\n");
+        REQUIRE(model.uvs().size() == 3);
+        CHECK(model.uvs()[0].u == 128.0f);
+        CHECK(model.uvs()[0].v == 64.0f);
+        CHECK(model.uvs()[1].u == 256.0f);
+        CHECK(model.uvs()[1].v == 0.0f);
+        CHECK(model.uvs()[2].u == 0.0f);
+        REQUIRE(model.faces().size() == 1);
+        CHECK(model.faces()[0].uv == std::array <int, 5>{0, 1, 2, 0, 0});
+        CHECK_THROWS_AS((void) demoscene::retro_model::load("vt nan 0\n"), std::invalid_argument);
+        // a texture of the wrong size, whether or not a face is drawn
+        demoscene::retro_model empty = demoscene::retro_model::load("");
+        std::vector <std::uint8_t> screen(320 * 240, 0);
+        const std::vector <std::uint8_t> texture(256 * 255, 1);
+        CHECK_THROWS_AS(empty.render_texture(screen, texture), std::invalid_argument);
+    }
+
+    TEST_CASE("pascal_bytes reads a typed constant's bytes, decimal and $-hexadecimal, past comments in braces") {
+        const auto bytes = [](std::string_view text) {
+            return std::span(reinterpret_cast <const std::uint8_t*>(text.data()), text.size());
+        };
+        constexpr std::string_view source =
+            "const\n  picture : array[0..3] of byte = (\n  1, $0A, {9, 8} 255,\n  $fF);\n"
+            "  spic:array[0..1] of byte=(2,3);\n  pic2 : byte = 4;\n";
+        CHECK(demoscene::pascal_bytes(bytes(source), "picture") == std::vector <std::uint8_t>{1, 10, 255, 255});
+        CHECK(demoscene::pascal_bytes(bytes(source), "spic") == std::vector <std::uint8_t>{2, 3});
+        // within another name, or not before a colon: not the constant
+        CHECK_THROWS_AS((void) demoscene::pascal_bytes(bytes(source), "pic"), std::runtime_error);
+        CHECK_THROWS_AS((void) demoscene::pascal_bytes(bytes("a : byte = 4;"), "a"), std::runtime_error);
+        CHECK_THROWS_AS((void) demoscene::pascal_bytes(bytes("a : t = (1, 256);"), "a"), std::runtime_error);
+        CHECK_THROWS_AS((void) demoscene::pascal_bytes(bytes("a : t = (1 2);"), "a"), std::runtime_error);
+        CHECK_THROWS_AS((void) demoscene::pascal_bytes(bytes("a : t = (1,,2);"), "a"), std::runtime_error);
+        CHECK_THROWS_AS((void) demoscene::pascal_bytes(bytes("a : t = ();"), "a"), std::runtime_error);
+        CHECK_THROWS_AS((void) demoscene::pascal_bytes(bytes("a : t = (1, 2"), "a"), std::runtime_error);
+        CHECK_THROWS_AS((void) demoscene::pascal_bytes(bytes("a : t = (1, {2"), "a"), std::runtime_error);
+        // the logo STRETCH includes: its 157x41 pixels and 256 colours
+        CHECK(demoscene::explorer_logo().width == 157);
+        CHECK(demoscene::explorer_logo().height == 41);
+        CHECK(demoscene::explorer_logo().pixels.size() == 157u * 41u);
+    }
+
+    TEST_CASE("the maximum scan line shows each row of the virtual screen on that many scanlines plus one") {
+        launcher_run run({});
+        // rows red and white by turns
+        class probe final : public demoscene::mode13h_program {
+        public:
+            explicit probe(int value) {
+                set_dac(1, 63, 63, 63);
+                set_dac(2, 63, 0, 0);
+                set_max_scan_line(value);
+            }
+
+        private:
+            void frame() override {
+                const std::span <std::uint8_t> screen = virtual_screen();
+                for (std::size_t i = 0; i < screen.size(); ++i) {
+                    screen[i] = (i / 320) % 2 == 0 ? 2 : 1;
+                }
+            }
+        };
+        for (const int value : {1, 3, 7}) {
+            CAPTURE(value);
+            probe p(value);
+            step(p, 1.0f / 70.0f, std::nullopt);
+            const std::vector <neutrino::color> px = drawn(run, p, {320, 200});
+            for (int y = 0; y < 200; ++y) {
+                CAPTURE(y);
+                // canvas row y: scanlines 2y and 2y + 1
+                const bool red = (2 * y / (value + 1)) % 2 == 0;
+                CHECK(px[static_cast <std::size_t>(y * 320 + 5)].g == (red ? 0 : 255));
+            }
+        }
+        for (const int value : {-1, 0, 2, 32, 33}) {
+            CAPTURE(value);
+            CHECK_THROWS_AS((void) probe{value}, std::invalid_argument);
+        }
     }
 }

@@ -1,0 +1,103 @@
+#include "flags.hh"
+#include "../../retro_program.hh"
+
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <numbers>
+#include <string_view>
+
+namespace demoscene {
+
+namespace {
+
+/**
+ * @brief dotflag.cpp by Johan Gardhage (retro-demoeffects): the Swedish flag as 64x40 dots
+ *        waving on a sine.
+ *
+ * The flag is 16x10 cells, blue with a yellow cross, each cell 4x4 dots 4 pixels apart. Each dot
+ * moves right and down by a sine of 10 pixels, two periods over 255 steps, at a phase of its
+ * column and row times 125, plus its column for x and its row for y, plus a frame count that
+ * goes up by 100 a second. The screen is cleared each frame.
+ */
+class dotflag final : public retro_program {
+public:
+    dotflag();
+
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return "(x, y) = 4·(u, v) + 10·sin(4π(t + 125(u + v) + (u, v)) / 255)";
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return "dotflag.cpp: the Swedish flag as 64x40 dots waving on a sine.";
+    }
+
+private:
+    static constexpr int curve = 125;
+    static constexpr int size = 4;
+    static constexpr int flag_width = 16;
+    static constexpr int flag_height = 10;
+    static constexpr int sine_values = 255;
+
+    void frame(double deltatime) override;
+
+    std::array <float, sine_values> m_sin{};
+    double m_frame_counter = 0;
+};
+
+// 1 blue, 2 yellow
+constexpr std::array <std::array <std::uint8_t, 16>, 10> swedish_flag{{
+    {1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2},
+    {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2},
+    {1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+}};
+
+dotflag::dotflag() {
+    for (std::size_t i = 0; i < m_sin.size(); ++i) {
+        m_sin[i] = static_cast <float>(std::sin(static_cast <double>(i) * 4 * std::numbers::pi / sine_values) * 10);
+    }
+    set_color(0, 0, 0, 0);
+    set_color(1, 0, 0, 255);
+    set_color(2, 255, 255, 0);
+}
+
+void dotflag::frame(double deltatime) {
+    m_frame_counter += deltatime * 100;
+    const auto frame = static_cast <int>(m_frame_counter);
+    const std::span <std::uint8_t> screen = framebuffer();
+    constexpr int xc = width / 2 - flag_width * size * size / 2;
+    constexpr int yc = height / 2 - flag_height * size * size / 2;
+    for (int y1 = 0; y1 < flag_height; ++y1) {
+        for (int x1 = 0; x1 < flag_width; ++x1) {
+            const std::uint8_t color = swedish_flag[static_cast <std::size_t>(y1)][static_cast <std::size_t>(x1)];
+            for (int y2 = 0; y2 < size; ++y2) {
+                for (int x2 = 0; x2 < size; ++x2) {
+                    const int xp = x1 * size + x2;
+                    const int yp = y1 * size + y2;
+                    const int phase = frame + xp * curve + yp * curve;
+                    const auto x = static_cast <int>(static_cast <float>(xc + xp * size)
+                                                     + m_sin[static_cast <std::size_t>((phase + xp) % sine_values)]);
+                    const auto y = static_cast <int>(static_cast <float>(yc + yp * size)
+                                                     + m_sin[static_cast <std::size_t>((phase + yp) % sine_values)]);
+                    screen[static_cast <std::size_t>(y * width + x)] = color;
+                }
+            }
+        }
+    }
+}
+
+} // namespace
+
+std::unique_ptr <effect_base> make_dotflag() {
+    return std::make_unique <dotflag>();
+}
+
+} // namespace demoscene

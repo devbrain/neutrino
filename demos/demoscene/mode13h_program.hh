@@ -40,6 +40,13 @@ protected:
     /// DAC entry @p index set from the bytes @p r, @p g and @p b written to the DAC's data port,
     /// which keeps the low 6 bits of each, as the VGA's does: 64 is 0 again.
     void set_dac(int index, int r, int g, int b);
+    /// The CRTC's maximum scan line register, its low five bits: each row of the virtual screen
+    /// is shown on @p value + 1 of the display's 400 scanlines, from the first row. Mode 13h, as
+    /// the BIOS sets it, has 1: 200 rows on two scanlines each; 3 shows the first 100 rows, each
+    /// on four.
+    /// @throws std::invalid_argument for a @p value past 31, or an even one, whose rows would
+    ///         start halfway down a scanline pair the canvas shows as one row.
+    void set_max_scan_line(int value);
 
 private:
     /// The program's work for one retrace, on the virtual screen.
@@ -49,6 +56,7 @@ private:
     neutrino::indexed_canvas m_canvas;
     retrace_clock m_clock;
     before_frame m_before;
+    int m_row_scans = 2;                    // scanlines a row is shown on
 };
 
 } // namespace demoscene

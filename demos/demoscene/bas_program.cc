@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace demoscene {
@@ -36,6 +37,7 @@ void bas_program::update(neutrino::sim_duration dt, const neutrino::input_snapsh
 
 void bas_program::frame() {
     m_now = m_elapsed == 0 ? 0 : m_elapsed - 1;
+    m_delayed = 0;
     if (!m_runner.run_retrace()) {
         // The run ended in this retrace (or none has started): the next starts in it.
         m_retraces = 0;
@@ -50,6 +52,7 @@ void bas_program::frame() {
 
 void bas_program::setvideo() {
     std::ranges::fill(virtual_screen(), std::uint8_t{0});
+    set_max_scan_line(1);
     const neutrino::palette bios = neutrino::vga_palette();
     for (std::size_t i = 0; i < m_dac.size(); ++i) {
         const auto c = bios.get_color(i);
@@ -79,6 +82,52 @@ void bas_program::flip(std::span <const std::uint8_t> from, std::span <std::uint
         throw std::out_of_range("flip: the destination is shorter than the source");
     }
     std::ranges::copy(from, to.begin());
+}
+
+void bas_program::movesprabs(sprite_rec& sprite, int x, int y) noexcept {
+    sprite.xpos = x;
+    sprite.ypos = y;
+}
+
+namespace {
+
+void check_sprite_place(int x, int y, const bas_program::sprite_rec& sprite, std::size_t size, const char* what) {
+    if (x < 0 || y < 0 || sprite.xsize < 0 || sprite.ysize < 0 || x + sprite.xsize > screen_width ||
+        static_cast <std::size_t>(y + sprite.ysize) * screen_width > size) {
+        throw std::out_of_range(std::string(what) + ": the sprite is not on the screen");
+    }
+}
+
+} // namespace
+
+void bas_program::putback(std::span <const std::uint8_t> from, std::span <std::uint8_t> to,
+                          const sprite_rec& sprite) {
+    check_sprite_place(sprite.px, sprite.py, sprite, std::min(from.size(), to.size()), "putback");
+    for (int row = 0; row < sprite.ysize; ++row) {
+        const auto at = static_cast <std::size_t>((sprite.py + row) * screen_width + sprite.px);
+        std::copy_n(from.begin() + static_cast <std::ptrdiff_t>(at), sprite.xsize,
+                    to.begin() + static_cast <std::ptrdiff_t>(at));
+    }
+}
+
+void bas_program::putsprite(sprite_rec& sprite, std::span <std::uint8_t> dest) {
+    check_sprite_place(sprite.xpos, sprite.ypos, sprite, dest.size(), "putsprite");
+    if (sprite.buf.size() < static_cast <std::size_t>(sprite.xsize) * static_cast <std::size_t>(sprite.ysize)) {
+        throw std::out_of_range("putsprite: the sprite's picture is shorter than its size");
+    }
+    for (int row = 0; row < sprite.ysize; ++row) {
+        for (int column = 0; column < sprite.xsize; ++column) {
+            const std::uint8_t c = sprite.buf[static_cast <std::size_t>(row * sprite.xsize + column)];
+            if (c == sprite.seethru) {
+                continue;
+            }
+            const int at = (sprite.ypos + row) * screen_width + sprite.xpos + column;
+            std::uint8_t& to = dest[static_cast <std::size_t>(at)];
+            to = sprite.transparant ? static_cast <std::uint8_t>(to | c) : c;
+        }
+    }
+    sprite.px = sprite.xpos;
+    sprite.py = sprite.ypos;
 }
 
 void bas_program::vga_fill(std::span <std::uint8_t> dest, int x1, int y1, int x2, int y2, std::uint8_t color) {
@@ -252,10 +301,12 @@ int bas_program::random(std::uint16_t range) noexcept {
 }
 
 retrace_task bas_program::delay(int milliseconds) {
-    const int retraces = (std::max(milliseconds, 0) * static_cast <int>(retrace_clock::vga_per_second) + 500) / 1000;
-    for (int i = 0; i < retraces; ++i) {
+    constexpr int frame = 1000;
+    const int units = m_delayed + std::max(milliseconds, 0) * static_cast <int>(retrace_clock::vga_per_second);
+    for (int i = 0; i < units / frame; ++i) {
         co_await vretrace();
     }
+    m_delayed = units % frame;
 }
 
 retrace_task bas_program::waitkey(int seconds) {

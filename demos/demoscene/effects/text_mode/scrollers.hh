@@ -16,7 +16,15 @@ namespace demoscene {
 [[nodiscard]] std::unique_ptr <effect_base> make_smooth_scroller();
 /// SCR_TXT1: a sine scroll of redefined characters, every font pixel on its scanline.
 [[nodiscard]] std::unique_ptr <effect_base> make_glyph_sine_scroller();
-/// SCROLL: a C64-style proportional font of block characters.
+/// SCROLL: a C64-style proportional font of block characters; T steps to SCROLL2's one cell.
 [[nodiscard]] std::unique_ptr <effect_base> make_oldy_scroller();
+/// BIGSCROL: the 8x16 ROM font blown up to 5x3 grey block cells a pixel.
+[[nodiscard]] std::unique_ptr <effect_base> make_big_scroller();
+/// CHARTEST: the 8x8 ROM font at 1x2 cells a pixel, a cell a retrace.
+[[nodiscard]] std::unique_ptr <effect_base> make_chartest_scroller();
+/// SMTSCR (with Sven van Heel): the 8x8 ROM font in a band scrolled by pel panning above a split.
+[[nodiscard]] std::unique_ptr <effect_base> make_band_scroller();
+/// SCRBUMP: a sine scroll of two-pixel dashes in eight redefined characters.
+[[nodiscard]] std::unique_ptr <effect_base> make_bump_scroller();
 
 } // namespace demoscene

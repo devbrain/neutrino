@@ -1,14 +1,12 @@
-#include "copper_stretcher.hh"
 #include "stretchers.hh"
+#include "../../bas_logo.hh"
+#include "../../bas_program.hh"
 
-#include <neutrino/video/image/bitmask.hh>
-#include <neutrino/video/text/draw_text.hh>
-
-#include <algorithm>
-#include <array>
-#include <cmath>
+#include <cstddef>
 #include <cstdint>
-#include <string>
+#include <cstring>
+#include <memory>
+#include <span>
 #include <string_view>
 
 namespace demoscene {
@@ -16,94 +14,53 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief EFFECT4 by Bas van Gaalen (Holland, 1994), "Stretcher!": a 102x32 logo, one of whose
- *        scanlines -- its last, or up to 14 above -- is copied down over the rows below, the
- *        row and the pull bouncing like an accordion.
+ * @brief EFFECT4 by Bas van Gaalen ("Bitmap effect, no4, Stretcher!"): the 102x32 logo at the screen's foot
+ *        pulled down like an accordion. From the screen's last row up to the logo's first, a
+ *        retrace after each 50 ms delay, one row's 104 pixels under the logo are copied over all
+ *        the rows below it, so the logo's rows stretch down one after the other until its top
+ *        one fills the rest.
+ *
+ * The program draws the logo's columns from 1, as it reads them, and copies the rows four bytes
+ * at a time from column 110. After its last row it ended; it starts again.
  */
-class effect4_stretcher final : public copper_stretcher {
+class effect4_stretcher final : public bas_program {
 public:
-    effect4_stretcher();
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return "for j = 199 down to 150: rows j..199 ← row j, a retrace after each 50 ms";
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return "EFFECT4: the 102x32 logo pulled down like an accordion, its rows one by one from the last.";
+    }
 
 private:
-    void step(float, const neutrino::input_snapshot&) override {}
-    void draw() override;
-    [[nodiscard]] std::string status() const override { return "Mode: EFFECT4 Accordion"; }
+    static constexpr int left = 110;            // the copied rows' first column
+    static constexpr int copied = 26 * 4;       // their pixels: 26 double words
 
-    // Effect4 logo buffer (102 x 32)
-    static constexpr int logo_w = 102;
-    static constexpr int logo_h = 32;
-    std::array<uint8_t, logo_w * logo_h> m_logo_pixels{};
+    retrace_task run() override;
 };
 
-effect4_stretcher::effect4_stretcher() {
-    // Initialize logo for Accordion Stretcher (EFFECT4.PAS)
-    std::fill(m_logo_pixels.begin(), m_logo_pixels.end(), 0);
-
-    auto draw_logo_str = [this](std::string_view str, int px, int py, uint8_t color) {
-        const auto text = neutrino::text_mask(str, font());
-        for (int ty = 0; ty < text.height(); ++ty) {
-            for (int tx = 0; tx < text.width(); ++tx) {
-                const int x = px + tx;
-                const int y = py + ty;
-                if (text.get(tx, ty) && x >= 0 && x < logo_w && y >= 0 && y < logo_h) {
-                    m_logo_pixels[y * logo_w + x] = color;
-                }
-            }
-        }
-    };
-
-    // Draw retro badge onto m_logo_pixels
-    // Border
-    for (int x = 0; x < logo_w; ++x) {
-        m_logo_pixels[0 * logo_w + x] = 255;
-        m_logo_pixels[1 * logo_w + x] = 254;
-        m_logo_pixels[(logo_h - 2) * logo_w + x] = 254;
-        m_logo_pixels[(logo_h - 1) * logo_w + x] = 255;
+retrace_task effect4_stretcher::run() {
+    setvideo();
+    // InstallColors
+    const auto& palette = bas_logo::palette();
+    for (std::size_t i = 0; i < 256; ++i) {
+        setrgb(static_cast <std::uint8_t>(i), palette[3 * i], palette[3 * i + 1], palette[3 * i + 2]);
     }
-    for (int y = 0; y < logo_h; ++y) {
-        m_logo_pixels[y * logo_w + 0] = 255;
-        m_logo_pixels[y * logo_w + 1] = 254;
-        m_logo_pixels[y * logo_w + (logo_w - 2)] = 254;
-        m_logo_pixels[y * logo_w + (logo_w - 1)] = 255;
-    }
-    draw_logo_str("EFFECT NO. 4", 3, 5, 240);
-    draw_logo_str("STRETCHER!", 11, 14, 250);
-    draw_logo_str("BVG 1994", 19, 23, 230);
-}
-
-void effect4_stretcher::draw() {
-    constexpr int h = screen_height;
-    constexpr int start_x = 109;
-
-    // Center the 102x32 logo horizontally, at y = 35..66
-    constexpr int base_y = 35;
-    for (int y = 0; y < logo_h; ++y) {
-        for (int x = 0; x < logo_w; ++x) {
-            const uint8_t col = m_logo_pixels[y * logo_w + x];
-            if (col != 0) {
-                canvas().draw_point(start_x + x, base_y + y, col);
-            }
+    // PutPicture
+    const std::span <std::uint8_t> screen = virtual_screen();
+    const auto& picture = bas_logo::pixels();
+    for (int x = 1; x <= bas_logo::width; ++x) {
+        for (int y = 0; y < bas_logo::height; ++y) {
+            screen[static_cast <std::size_t>((y + 150) * screen_width + x + left)] =
+                picture[static_cast <std::size_t>(y * bas_logo::width + x)];
         }
     }
-
-    // Dynamic accordion rubber-band scanline stretching (EFFECT4.PAS)
-    // In EFFECT4.PAS: J ranges from 199 down to 150, stretching scanline J down to 199.
-    const float bounce = 0.5f + 0.5f * std::sin(time() * 3.0f);
-    const int stretch_j = static_cast<int>(base_y + logo_h - 1 - (bounce * 14.0f));
-    const int target_bottom = static_cast<int>(130.0f + bounce * 55.0f);
-
-    WITH_PIXELS(canvas(), pixels) {
-        const auto source = pixels.row(stretch_j);
-        for (int num = target_bottom; num >= stretch_j; --num) {
-            if (num >= 0 && num < h) {
-                const auto row = pixels.row(num);
-                for (int x = 0; x < logo_w; ++x) {
-                    const uint8_t col = source[static_cast<size_t>(start_x + x)];
-                    if (col != 0) {
-                        row[static_cast<size_t>(start_x + x)] = col;
-                    }
-                }
-            }
+    for (int j = screen_height - 1; j >= 150; --j) {
+        co_await delay(50);
+        co_await vretrace();
+        const std::uint8_t* row = &screen[static_cast <std::size_t>(j * screen_width + left)];
+        for (int num = screen_height - 1; num >= j; --num) {
+            std::memmove(&screen[static_cast <std::size_t>(num * screen_width + left)], row, copied);
         }
     }
 }

@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <numbers>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace demoscene {
@@ -31,6 +32,17 @@ namespace {
 class strscr_stretcher final : public copper_stretcher {
 public:
     explicit strscr_stretcher(bool harmonic);
+
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return m_harmonic ? "offset = diffsin[(y+i1+i2)&63]; y += stab[(i2+add+x)&255] + 6·sin(4t + 0.12x)"
+                          : "offset = diffsin[(y+i1+i2)&63]; pos = (add + repy + stab[(i2+add+x)&255])·320";
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return m_harmonic ? "The gallery's own STRSCR: STRSCR's stretcher with a second sine, moving in time, added "
+                            "to its wobble."
+                          : "STRSCR: a scroll text stretched row by row by a differential sine table and wobbled "
+                            "by a sine, over copper bars.";
+    }
 
 private:
     void step(float delta, const neutrino::input_snapshot& in) override;

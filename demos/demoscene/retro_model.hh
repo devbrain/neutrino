@@ -33,21 +33,30 @@ public:
         float nn = 0;                       ///< its length
         float rnx = 0, rny = 0, rnz = 0;    ///< turned
     };
+    /// UV: a texture coordinate pair, the file's times 256.
+    struct uv_point {
+        float u = 0;
+        float v = 0;
+    };
     struct face {
         int vertices = 0;                   ///< corners: the loader reads up to 4
         std::array <int, 5> vertex{};       ///< their vertices, from 0; 5 as the library's face holds
+        std::array <int, 5> uv{};           ///< their texture coordinates, from 0
         std::array <int, 5> normal{};       ///< their normals, from 0
         int c = 0;                          ///< colour added to the model's
         normal_vector facenormal;           ///< across its first three corners
         int z = 0;                          ///< the sum of the corners' depths, for the sort
+        bool visible = false;               ///< whether it faced the screen at the last sort
     };
 
     /**
      * RETRO_Load3DModel from an OBJ file's text, read as the library's fscanf and fgets read it:
-     * its "v x y z" vertices, its "vn x y z" normals, and its "f" faces of up to four v/vt/vn
-     * corners, counted from 1, as many as are written whole. A vn line is a normal however many
-     * of its three numbers it has, those it lacks 0; the numbers of a vt line are read past as the
-     * library reads them, and not kept. Other lines are skipped, 127 characters of each at most,
+     * its "v x y z" vertices, its "vt u v" texture coordinates, times 256, its "vn x y z"
+     * normals, and its "f" faces of up to four v/vt/vn corners, counted from 1, as many as are
+     * written whole. A vn line is a normal however many of its three numbers it has, and a vt
+     * line a coordinate pair however many of its two, those they lack 0; a corner whose vt names
+     * none of the model's has 0 and 0, where the library reads its allocation's zeros. Other
+     * lines are skipped, 127 characters of each at most,
      * as the library's row holds; what follows on a longer line is read as words. The library
      * leaves what it does not read as its allocation left it, which is 0: each face's colour, the
      * model's c and cintensity, and the corners a face lacks, vertex 0's.
@@ -61,7 +70,8 @@ public:
      * fails than this does.
      *
      * @throws std::invalid_argument where a vertex has not three numbers, or one that is no
-     *         finite float; where a normal has a number that is no finite float; where glibc
+     *         finite float; where a normal or a texture coordinate pair has a number that is no
+     *         finite float; where glibc
      *         would read a number on past its decimal part (a hexadecimal one, an exponent with no
      *         digits); where a number is out of range; where a corner names no vertex of the
      *         model; and, in a model with vn lines, where a corner names none of its normals.
@@ -104,9 +114,23 @@ public:
     /// fills each one with its corners' normals blended across it, each pixel c + cintensity
     /// times the cosine between its normal and the light, held to c .. c + cintensity - 1.
     void render_phong(std::span <std::uint8_t> buffer);
+    /// RETRO_RenderModel(RETRO_POLY_GLENZ): sorts all faces far to near and adds each one's colour,
+    /// c + its own, to the pixels it covers, round 256.
+    void render_glenz(std::span <std::uint8_t> buffer);
+    /// RETRO_RenderModel(RETRO_POLY_GLENZ, RETRO_SHADE_FLAT): sorts all faces far to near and
+    /// adds each one's colour to the pixels it covers: its own plus cintensity times the cosine
+    /// between its normal and the light, half that cosine for a face turned away from the
+    /// screen, held to c .. c + its own + cintensity - 1.
+    void render_glenz_shaded(std::span <std::uint8_t> buffer);
+    /// RETRO_RenderModel(RETRO_POLY_TEXTURE): sorts the faces facing the screen far to near and
+    /// fills each one from the 256x256 texture @p texmap, its corners' texture coordinates
+    /// stepped across it.
+    /// @throws std::invalid_argument for a texture of other than 256 times 256 pixels.
+    void render_texture(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> texmap);
 
     [[nodiscard]] const std::vector <vertex>& vertices() const noexcept { return m_vertices; }
     [[nodiscard]] const std::vector <normal_vector>& normals() const noexcept { return m_normals; }
+    [[nodiscard]] const std::vector <uv_point>& uvs() const noexcept { return m_uvs; }
     [[nodiscard]] const std::vector <face>& faces() const noexcept { return m_faces; }
     /// Face @p index's colour, added to the model's, as a program sets model->face[index].c.
     void set_face_color(std::size_t index, int color) { m_faces.at(index).c = color; }
@@ -126,6 +150,7 @@ private:
 
     std::vector <vertex> m_vertices;
     std::vector <normal_vector> m_normals;
+    std::vector <uv_point> m_uvs;
     std::vector <face> m_faces;
     normal_vector m_light;
     std::vector <int> m_visible;            ///< the faces in drawing order

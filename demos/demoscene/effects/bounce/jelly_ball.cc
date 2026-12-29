@@ -1,0 +1,278 @@
+#include "bounces.hh"
+#include "../../oldskewlish_program.hh"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <numbers>
+#include <string_view>
+
+namespace demoscene {
+
+namespace {
+
+/**
+ * @brief bball by Pierre-Jean Turpeau (oldskewlish): a jelly ball bouncing for ever on a floor.
+ *        It falls and drifts in floats until it touches the floor, flattens there along an
+ *        eased spring for π·√(m/k) of its time, then leaves at a random speed, wobbling as a
+ *        damped spring exp(-6t)·cos(16πt) on the way up.
+ *
+ * The sample's state machine is the ball's state here. Its ellipses are drawn as the x86
+ * framework draws them: the shadow and the body filled a row pair at a time, then the outline
+ * a pixel at a time, all clipped to the screen. Its maths is C's: floats, with exp, cos and
+ * sqrt in doubles.
+ */
+class jelly_ball final : public oldskewlish_program {
+public:
+    jelly_ball();
+
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return "r = m ± e, e = e₀·exp(-6t)·cos(16πt) in the air, eased to v·m/k on the floor for π·√(m/k)";
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return "bball: a jelly ball bouncing for ever, flattening on the floor and wobbling as it rises.";
+    }
+
+private:
+    struct v2f {
+        float x = 0;
+        float y = 0;
+    };
+
+    enum class state {
+        bounce_up_and_down,
+        compress
+    };
+
+    void frame() override;
+    void update_ball(float elapsed_time);
+    void animate_spring();
+    void move_ball();
+    void draw_ellipse(int x_origin, int y_origin, int a, int b, std::uint8_t color);
+    void draw_ellipse_outline(int x_origin, int y_origin, int a, int b, std::uint8_t color);
+    void fill4(int xc, int yc, int x, int y, std::uint8_t color);
+    void plot4(int xc, int yc, int x, int y, std::uint8_t color);
+
+    state m_state = state::bounce_up_and_down;
+    v2f m_pos{static_cast <float>(width / 2), 80};
+    v2f m_velocity{0.5f, 0};
+    v2f m_acceleration{0, 0.1f};
+    v2f m_radius{50, 50};
+    float m_mass = 50;
+    float m_dt = 0;
+    float m_stiffness = 12.0f;
+    float m_elasticity = 0;
+    float m_max_elasticity = 0;
+    float m_duration_time = 0;
+    float m_elapsed_time = 0;
+    float m_last_time = 0;
+};
+
+jelly_ball::jelly_ball() {
+    // the sample sets a grey ramp first, which none of its pixels shows
+    set_color(0, 0x206D7B);
+    set_color(1, 0x015A6B);
+    set_color(2, 0xFF7C00);
+    set_color(3, 0xFFB773);
+    set_color(4, 0x303030);
+}
+
+void jelly_ball::frame() {
+    const auto screen = backbuffer();
+    std::fill_n(screen.begin(), width * (height >> 1), std::uint8_t{0});
+    std::fill(screen.begin() + width * (height >> 1), screen.end(), std::uint8_t{1});
+    update_ball(static_cast <float>(static_cast <double>(static_cast <float>(time())) * 0.05));
+    draw_ellipse(static_cast <int>(m_pos.x + 10), static_cast <int>(m_pos.y - 3), static_cast <int>(m_radius.x),
+                 static_cast <int>(m_radius.y), 4);
+    draw_ellipse(static_cast <int>(m_pos.x), static_cast <int>(m_pos.y), static_cast <int>(m_radius.x),
+                 static_cast <int>(m_radius.y), 2);
+    draw_ellipse_outline(static_cast <int>(m_pos.x), static_cast <int>(m_pos.y), static_cast <int>(m_radius.x),
+                         static_cast <int>(m_radius.y), 3);
+}
+
+void jelly_ball::update_ball(float elapsed_time) {
+    m_dt = elapsed_time - m_last_time;
+    m_elapsed_time += m_dt;
+    if (m_state == state::bounce_up_and_down) {
+        animate_spring();
+        move_ball();
+        if (m_velocity.y > 0 && m_pos.y + m_radius.y >= height - 1) {
+            // the compression's parameters
+            m_state = state::compress;
+            m_elapsed_time = 0;
+            m_max_elasticity = m_velocity.y * m_mass / m_stiffness;
+            const double period = std::numbers::pi * std::sqrt(static_cast <double>(m_mass / m_stiffness));
+            m_duration_time = static_cast <float>(period);
+            m_elasticity = m_pos.y + m_radius.y - (height - 1);
+            m_radius.x = m_mass + m_elasticity;
+            m_radius.y = m_mass - m_elasticity;
+        }
+    } else {
+        const float ratio = m_elapsed_time / m_duration_time;
+        const float eased = -ratio * (ratio - 2);
+        const float elasticity = m_elasticity + (m_max_elasticity - m_elasticity) * eased;
+        m_radius.x = m_mass + elasticity;
+        m_radius.y = m_mass - elasticity;
+        m_pos.y = (height - 1) - m_radius.y;
+        if (m_elapsed_time >= m_duration_time) {
+            // the stretch up: a speed that keeps the bounces going for ever
+            m_velocity.y = -float_random(4.5f, 6.2f);
+            m_elapsed_time = 0;
+            m_duration_time = 150;
+            m_state = state::bounce_up_and_down;
+        }
+    }
+    m_last_time = elapsed_time;
+}
+
+void jelly_ball::animate_spring() {
+    float elasticity = 0;
+    if (m_elapsed_time < m_duration_time) {
+        const float t = m_elapsed_time / m_duration_time;
+        elasticity = static_cast <float>(static_cast <double>(m_max_elasticity) *
+                                         std::exp(static_cast <double>(-t * 6)) *
+                                         std::cos(8 * 2 * std::numbers::pi * static_cast <double>(t)));
+    }
+    m_radius.x = m_mass + elasticity;
+    m_radius.y = m_mass - elasticity;
+}
+
+void jelly_ball::move_ball() {
+    m_velocity.x += m_acceleration.x * m_dt;
+    m_velocity.y += m_acceleration.y * m_dt;
+    m_pos.x += m_velocity.x * m_dt;
+    m_pos.y += m_velocity.y * m_dt;
+    if (m_velocity.x > 0 && m_pos.x + m_radius.x >= width - 1) {
+        m_pos.x = width - 1 - m_radius.x;
+        m_velocity.x = -m_velocity.x;
+    } else if (m_velocity.x < 0 && m_pos.x - m_radius.x <= 0) {
+        m_pos.x = m_radius.x;
+        m_velocity.x = -m_velocity.x;
+    }
+}
+
+void jelly_ball::fill4(int xc, int yc, int x, int y, std::uint8_t color) {
+    const int xl = std::max(xc - x, 0);
+    const int xr = std::min(xc + x, width - 1);
+    const int len = xr - xl + 1;
+    if (len <= 0) {
+        return;
+    }
+    const auto screen = backbuffer();
+    for (const int row : {yc + y, yc - y}) {
+        if (row >= 0 && row < height) {
+            std::fill_n(screen.begin() + row * width + xl, len, color);
+        }
+    }
+}
+
+void jelly_ball::plot4(int xc, int yc, int x, int y, std::uint8_t color) {
+    const auto screen = backbuffer();
+    const auto plot = [&](int px, int py) {
+        if (px >= 0 && py >= 0 && px < width && py < height) {
+            screen[static_cast <std::size_t>(px + py * width)] = color;
+        }
+    };
+    plot(xc - x, yc + y);
+    plot(xc + x, yc + y);
+    plot(xc - x, yc - y);
+    plot(xc + x, yc - y);
+}
+
+// The two octants, from the top to the top right and from the right to the top right, as the
+// framework steps them; the filled one draws its rows where the top octant steps down.
+void jelly_ball::draw_ellipse(int x_origin, int y_origin, int a, int b, std::uint8_t color) {
+    const int a_squared = a * a;
+    const int b_squared = b * b;
+    const int two_a_squared = 2 * a_squared;
+    const int two_b_squared = 2 * b_squared;
+    {
+        int x = 0;
+        int y = b;
+        int two_x_b_squared = 0;
+        int two_y_a_squared = y * two_a_squared;
+        int error = -y * a_squared;
+        while (two_x_b_squared <= two_y_a_squared) {
+            x += 1;
+            two_x_b_squared += two_b_squared;
+            error += two_x_b_squared - b_squared;
+            if (error >= 0) {
+                y -= 1;
+                fill4(x_origin, y_origin, x, y, color);
+                two_y_a_squared -= two_a_squared;
+                error -= two_y_a_squared;
+            }
+        }
+    }
+    {
+        int x = a;
+        int y = 0;
+        int two_x_b_squared = x * two_b_squared;
+        int two_y_a_squared = 0;
+        int error = -x * b_squared;
+        while (two_x_b_squared > two_y_a_squared) {
+            fill4(x_origin, y_origin, x, y, color);
+            y += 1;
+            two_y_a_squared += two_a_squared;
+            error += two_y_a_squared - a_squared;
+            if (error >= 0) {
+                x -= 1;
+                two_x_b_squared -= two_b_squared;
+                error -= two_x_b_squared;
+            }
+        }
+    }
+}
+
+void jelly_ball::draw_ellipse_outline(int x_origin, int y_origin, int a, int b, std::uint8_t color) {
+    const int a_squared = a * a;
+    const int b_squared = b * b;
+    const int two_a_squared = 2 * a_squared;
+    const int two_b_squared = 2 * b_squared;
+    {
+        int x = 0;
+        int y = b;
+        int two_x_b_squared = 0;
+        int two_y_a_squared = y * two_a_squared;
+        int error = -y * a_squared;
+        while (two_x_b_squared <= two_y_a_squared) {
+            plot4(x_origin, y_origin, x, y, color);
+            x += 1;
+            two_x_b_squared += two_b_squared;
+            error += two_x_b_squared - b_squared;
+            if (error >= 0) {
+                y -= 1;
+                two_y_a_squared -= two_a_squared;
+                error -= two_y_a_squared;
+            }
+        }
+    }
+    {
+        int x = a;
+        int y = 0;
+        int two_x_b_squared = x * two_b_squared;
+        int two_y_a_squared = 0;
+        int error = -x * b_squared;
+        while (two_x_b_squared > two_y_a_squared) {
+            plot4(x_origin, y_origin, x, y, color);
+            y += 1;
+            two_y_a_squared += two_a_squared;
+            error += two_y_a_squared - a_squared;
+            if (error >= 0) {
+                x -= 1;
+                two_x_b_squared -= two_b_squared;
+                error -= two_x_b_squared;
+            }
+        }
+    }
+}
+
+} // namespace
+
+std::unique_ptr <effect_base> make_jelly_ball() {
+    return std::make_unique <jelly_ball>();
+}
+
+} // namespace demoscene

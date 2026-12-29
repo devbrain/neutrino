@@ -1,6 +1,7 @@
 #include "turbo_pascal_real.hh"
 
 #include <bit>
+#include <cmath>
 #include <stdexcept>
 
 namespace demoscene::turbo_pascal {
@@ -52,6 +53,15 @@ std::uint64_t round_off(std::uint64_t value, int shift, bool halves_to_even) {
 }
 
 } // namespace
+
+double software_real(double v) {
+    if (v == 0 || !std::isfinite(v)) {
+        return v;
+    }
+    int exponent = 0;
+    const double fraction = std::frexp(v, &exponent);       // in [0.5, 1)
+    return std::ldexp(std::round(std::ldexp(fraction, 40)), exponent - 40);
+}
 
 real software_quotient(std::uint32_t a, std::uint32_t b) {
     check_divisor(b);

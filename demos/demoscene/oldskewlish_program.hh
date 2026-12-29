@@ -48,6 +48,8 @@ protected:
     [[nodiscard]] std::uint32_t time() const noexcept { return m_time; }
     /// The x framework's time step: the milliseconds since the frame before, 0 for the first.
     [[nodiscard]] float time_step() const noexcept { return m_time_step; }
+    /// rand(): glibc's next number, 0 to RAND_MAX.
+    [[nodiscard]] int rand() noexcept { return m_random.rand(); }
     /// GetIntRandomValue: min + rand() / (RAND_MAX / (max - min + 1)), in ints.
     [[nodiscard]] int int_random(int min, int max) noexcept {
         return min + m_random.rand() / (2147483647 / (max - min + 1));

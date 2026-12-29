@@ -30,6 +30,10 @@ struct color3 {
 /// to the screen.
 void draw_image(std::span <std::uint8_t> buffer, const image& img, int x, int y);
 
+/// DrawSprite_c: @p sprite drawn on the backbuffer with its top left corner at (x, y), clipped
+/// to the screen, its pixels of 0 leaving the backbuffer as it is, as its mask does.
+void draw_sprite(std::span <std::uint8_t> buffer, const image& sprite, int x, int y);
+
 /// AdditiveDrawImage_c: @p sprite added to the backbuffer with its top left corner at (x, y),
 /// each sum held to @p clamp_color, clipped to the screen.
 void add_image(std::span <std::uint8_t> buffer, const image& sprite, int x, int y, std::uint8_t clamp_color);
@@ -74,5 +78,23 @@ void draw_circle_outline(std::span <std::uint8_t> buffer, int xc, int yc, int ra
  */
 [[nodiscard]] std::vector <std::uint32_t> trigonometric_gradient(int from_index, int to_index,
                                                                  const std::array <color3, 4>& params);
+
+/**
+ * LinearGradientPalette: entries @p from_index to @p to_index from @p from_rgb to @p to_rgb,
+ * 0xRRGGBB, the two ends swapped where @p to_index is the lower. Each component of entry i is
+ * from + (to - from)·r, r = (i - from_index)·(1 / (to_index - from_index)) in floats, its
+ * fraction dropped. The colours from the lower index on; none where an index is outside 0 to
+ * 255 or the two are the same, as the framework then leaves the palette as it is.
+ */
+[[nodiscard]] std::vector <std::uint32_t> linear_gradient(int from_index, std::uint32_t from_rgb, int to_index,
+                                                          std::uint32_t to_rgb);
+
+/**
+ * FadePalette: each of the 256 colours @p factor of the way from @p from's to @p to's, as
+ * from + (to - from)·factor in floats for each component, its fraction dropped and kept to its
+ * low 8 bits, as the framework's conversion keeps them. The colours are 0xRRGGBB.
+ */
+[[nodiscard]] std::array <std::uint32_t, 256> fade_palette(const std::array <std::uint32_t, 256>& from,
+                                                           const std::array <std::uint32_t, 256>& to, float factor);
 
 } // namespace demoscene::oldskewlish_gfx

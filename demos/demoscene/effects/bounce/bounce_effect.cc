@@ -1,0 +1,27 @@
+#include "bounces.hh"
+#include "../variants_effect.hh"
+#include "../../effects.hh"
+
+#include <memory>
+#include <vector>
+
+namespace demoscene {
+
+namespace {
+const registration card{{
+    .number = 17,
+    .name = "Bouncing Physics Spheres",
+    .original_file = "BOUNCE.PAS (1994) & bball (oldskewlish)",
+    .author = "Bas van Gaalen & Pierre-Jean Turpeau",
+    .math_formula = "y(t) = y₀ + v·t - ½g·t²; v' = -e·v; Squash: rx·ry = R²",
+    .description = "Bouncing spheres with restitution, squash and stretch, shadows and shine after Bas van "
+                   "Gaalen, then Pierre-Jean Turpeau's jelly ball wobbling as a damped spring.",
+    .controls_hint = "Space: Next Ball | D: Drop Ball, Up/Down: Gravity, Left/Right: Restitution, C: Color Theme, "
+                     "R: Reset (BOUNCE)",
+    .make_effect = []() -> std::unique_ptr<effect_base> {
+        return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{
+            make_bouncing_spheres, make_jelly_ball});
+    }}};
+} // namespace
+
+} // namespace demoscene

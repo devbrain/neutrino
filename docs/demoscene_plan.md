@@ -371,6 +371,42 @@ nothing. Override any line if you see a difference worth a mode:
   texturecube (#42), twister (#19), wirecube (#3), voxel (#2; its maps must not ship).
 - Turpeau: dotunnel (#45).
 
+**Status.** Every row above is done (M7), a source per program in the card's directory under
+`effects/`, the card's registration naming them all. Each port is checked frame for frame
+against its program, from the frame the program started at: Bas's built with BP7 and his units
+and run in an emulated PC, Gardhage's built with RETRO on a fixed clock of 60 Hz, Turpeau's
+built with his framework on a fixed clock of 70 Hz with the keys pressed at the same frames. A
+few frames of each are tests. My choices, each open to the user's override:
+- **Folded in, not ported apart:** COPPER2 and COPPER3 are T in COPPER's source (one loop, three
+  colours and lengths); SCROLL2 is T in SCROLL's (one cell a retrace instead of two); FRACT3A is
+  FRACZOOM's third picture, the same set at the same window; ROTATE2 is ROT2's rotation and adds
+  no picture; SCRSAVER is DOTS3 on `crt`.
+- **A loop that waits for no retrace draws a step a retrace,** as on M6: FRACZOOM a column a
+  retrace (its six pictures take 27 s; its back-and-forth playback is its program's), EFFECT2 a
+  pass a retrace, EFFECT's smear a pass a retrace of 60 Hz on its 640x480 screen. EFFECT2's
+  passes and EFFECT4's steps are checked picture by picture, in their order, against the
+  emulated PC's.
+- **`delay` keeps the rest of a frame for the next call,** so a run of short delays waits as
+  long as the program's did; SCALE's references still match.
+- **EFFECT4 is the program's,** the made-up badge removed; STRETCH reads EXPLORER.INC's typed
+  constants at run time (`pascal_bytes`), the file embedded as Bas wrote it.
+- **3D_TMAP3** fills on I2 with u_vga's texel plus intensity, a frame a retrace, checked against
+  the program's 110 polygon calls; GFXFX2.PCX is embedded.
+- **Cards 41 and 44 named a program they did not show:** glenzcube.cpp and dotflag.cpp are
+  ported, and the effects they showed are labelled the gallery's own, as are #42's cube and a
+  second STRSCR on #40 whose wobble adds a moving sine.
+- **#48's new scrollers** are checked against the emulated PC's text screen (its CRTC and
+  attribute registers, BIOS scrolls and fonts added for them): SMTSCR's 9-dot panning values
+  0, 3 and 6 are written as it writes them, and its write of CRTC register 5 leaves the end of
+  horizontal blanking at 2, which blanks the first two columns, as on a VGA. SMTSCR asks INT
+  10h AX=1130h for its BH=1 table, the INT 43h vector, and reads 8 bytes a character; the BIOS
+  leaves the 8x8 font there, so the port draws the 8x8 font. CHARTEST and SCROLL2 are not
+  checked: they need Bas's `tpfast` unit, which the collection lacks. EFFECT needs a BGI SVGA
+  driver and is not checked either.
+- **The fonts:** the text-mode references ran on the gallery's CP437 fonts (onyx_font's VGA
+  8x16 and 8x8). Those differ from the VGA BIOS's in 22 glyphs of the 8x16 and 8 of the 8x8,
+  'S' among them; the fonts are not changed here, the difference left for the user.
+
 ## 9. Skipped, with the reason
 
 | Reason | Sources |
@@ -430,7 +466,7 @@ nothing. Override any line if you see a difference worth a mode:
 | 5 | M4 Raycast Tunnel (#51), Chaos Zoom (#52) (done) | M + M | — |
 | 6 | M5 Palette Fades (#53) (done) | M | — |
 | 7 | M6 Picture Scale & Mirror (#54), Mode-7 Floor (#55), Layered Checkerboards (#56) (done) | M + M + S | — |
-| 8 | M7 merge pass, high-value rows first | many S | — |
+| 8 | M7 merge pass, high-value rows first (done) | many S | — |
 | 9 | M8 Mask (#57), Dwitter One-Liners (#58) | L + M | — |
 
 When M8 is done the gallery has 58 cards, and every non-skipped source in the three collections
