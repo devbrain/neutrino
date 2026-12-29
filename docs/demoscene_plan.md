@@ -404,9 +404,12 @@ few frames of each are tests. My choices, each open to the user's override:
   leaves the 8x8 font there, so the port draws the 8x8 font. CHARTEST and SCROLL2 are not
   checked: they need Bas's `tpfast` unit, which the collection lacks. EFFECT needs a BGI SVGA
   driver and is not checked either.
-- **The fonts:** the text-mode references ran on the gallery's CP437 fonts (onyx_font's VGA
-  8x16 and 8x8). Those differ from the VGA BIOS's in 22 glyphs of the 8x16 and 8 of the 8x8,
-  'S' among them; the fonts are not changed here, the difference left for the user.
+- **The fonts:** the text-mode references ran on onyx_font's CP437 fonts as they were then.
+  onyx_font now has IBM's glyphs, as VileR's Ultimate Oldschool PC Font Pack gives them (13
+  glyphs of the 8x16, 34 of the 8x14 and 8 of the 8x8 changed, 'S' of the 8x8 among them).
+  Where a reference frame showed a changed glyph, COPPER7's from frame 100 and SCR_UP's from
+  frame 400, the hash is the port's own on the current fonts; the port reads the glyphs as the
+  program did.
 
 ## 9. Skipped, with the reason
 

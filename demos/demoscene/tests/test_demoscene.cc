@@ -441,11 +441,12 @@ TEST_SUITE("demoscene::text_mode_canvas") {
         CHECK(glyph_of(cga, 8, 'A') == bytes{0x30, 0x78, 0xCC, 0xCC, 0xFC, 0xCC, 0xCC, 0x00});
         CHECK(glyph_of(cga, 8, 0x01) == bytes{0x7E, 0x81, 0xA5, 0x81, 0xBD, 0x99, 0x81, 0x7E});
         CHECK(glyph_of(cga, 8, 0x80) == bytes{0x78, 0xCC, 0xC0, 0xCC, 0x78, 0x18, 0x0C, 0x78});
-        CHECK(glyph_of(cga, 8, 0xB0) == bytes{0x11, 0x44, 0x11, 0x44, 0x11, 0x44, 0x11, 0x44});
+        CHECK(glyph_of(cga, 8, 0xB0) == bytes{0x22, 0x88, 0x22, 0x88, 0x22, 0x88, 0x22, 0x88});
         CHECK(glyph_of(vga, 16, 'A') == bytes{0x00, 0x00, 0x10, 0x38, 0x6C, 0xC6, 0xC6, 0xFE,
                                               0xC6, 0xC6, 0xC6, 0xC6, 0x00, 0x00, 0x00, 0x00});
         CHECK(glyph_of(vga, 16, 0x80) == bytes{0x00, 0x00, 0x3C, 0x66, 0xC2, 0xC0, 0xC0, 0xC0,
-                                               0xC0, 0xC2, 0x66, 0x3C, 0x18, 0x0C, 0x38, 0x00});
+                                               0xC2, 0x66, 0x3C, 0x0C, 0x06, 0x7C, 0x00, 0x00});
+        CHECK(glyph_of(vga, 16, 0xDD) == bytes(16, 0xF0));    // the left half block
         // Every byte but the blank ones (NUL, space, non-breaking space) draws something.
         for (int c = 1; c < 255; ++c) {
             if (c == ' ') {
@@ -4102,8 +4103,10 @@ TEST_SUITE("demoscene::palette fades") {
         REQUIRE(effect != nullptr);
         step(*effect, 0.0f, neutrino::key::space);
         step(*effect, 0.0f, neutrino::key::space);
+        // from frame 100 on, the port's own: the reference run drew the BIOS font's glyphs the
+        // engine had then, of which some were not IBM's; the port reads them as the program did
         check_frames(run, *effect, 70, {640, 400}, {},
-                     {{10, 0x219005c1}, {100, 0x429d0fba}, {300, 0xe74ec082}, {480, 0xee37bda2}});
+                     {{10, 0x219005c1}, {100, 0xb8db7ace}, {300, 0xfebb7516}, {480, 0x96c4f5b6}});
     }
 
     TEST_CASE("Gardhage's fade brings BOTS.PCX in from black and out again") {
@@ -5171,7 +5174,9 @@ TEST_SUITE("demoscene::merge pass") {
         }
         {
             const std::unique_ptr <demoscene::effect_base> effect = make_variant(40, 5);  // SCR_UP
-            check_frames(run, *effect, 70, {256, 256}, {}, {{1, 0x795a70ab}, {400, 0x211fe9a3}, {799, 0xa72adebc}});
+            // from frame 400 on, the port's own: the reference run drew the BIOS font's 'S' the engine
+            // had then, not IBM's; the port reads the glyphs as the program did
+            check_frames(run, *effect, 70, {256, 256}, {}, {{1, 0x795a70ab}, {400, 0x0a2eabc8}, {799, 0xe97586db}});
         }
     }
 
