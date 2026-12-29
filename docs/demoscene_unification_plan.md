@@ -633,6 +633,10 @@ These are fixed before step 1 (U8), in commits of their own. A fix to a port lea
 as they are. A fix that changes how an own effect looks is recorded after the user has looked
 at it (U5).
 
+Status, 2026-12-29: 6.1, 6.2, 6.3, 6.6 and 6.7 are fixed (db1a21a1, 583a56d0, 89b73051), and
+no port's frames or own effect's hashes changed. 6.4, 6.5 and 6.8 change how own effects look,
+and wait for the user's look.
+
 ### 6.1 Libraries and ports
 
 - **`retro_gfx.cc`:** `draw_fire_line` (`:123-131`), `blur_4` and `blur_8` (`:133-140`) never
@@ -650,9 +654,10 @@ at it (U5).
   - `oldskewlish_program.cc:13` calls its table `vga_palette`, but it is not the BIOS palette.
   - `retro_model.cc:548-550` copies `check_map` with another error text.
   - Six of `retro_poly`'s fills index the buffer by hand, beside its `pixel()` helper.
-  - `retro_gfx::blur_edges::clamp` is passed by no caller.
-  - `text_mode_canvas::set_cursor_start`, `set_cursor_end` and `set_attribute_palette` are
-    called only by tests.
+- **Not defects, on a second look:** `retro_gfx::blur_edges::clamp` is `blur_8`'s default and
+  `blur_4`'s rule, and `wrap` is passed by `gardhage_fire` and `firelogo`.
+  `text_mode_canvas::set_cursor_start`, `set_cursor_end` and `set_attribute_palette` are the
+  card's VGA registers (decided with the card), not dead code.
 - **euler (upstream):** `dda::rectangle<T>::clip_line`, the Cohen–Sutherland clip its comment
   names and `dda.hh`'s example calls, is declared but defined nowhere. So the clipped
   `line_iterator` constructor fails to link (`undefined reference`). `line_iterator<int>` has no
@@ -686,14 +691,23 @@ All are in the gallery's own effects.
 - **`blinking_stars_effect.cc:242`:** Space cycles three sky modes, but mode 2, "Galactic
   Cluster", has no code and draws mode 0.
 
+The user chose to remove the promises that have no code behind them, rather than write it: the
+block size keys in `pixelate`, Space in `field_lines`, C in `bounce`, the third sky mode in
+`blinking_stars`, and the pan in `xor_patterns`' mode 0 (the hint names the modes that pan).
+`radar_sweep`'s Space is called "Reset Contacts", which is what it does.
+
 ### 6.3 Reset that does not reset
 
 - **The palette before the theme:** `reset()` repaints the palette with the old theme, then sets
   the theme to 0, in `water_effect.cc:177-186`, `rotozoom_effect.cc:185-196` and
-  `bump_effect.cc:220-229`. After R the old palette shows, and the next C skips a theme.
+  `bump_effect.cc:220-229`. After R the old palette shows, and the next C skips a theme. A
+  search for the same order found five more: `field_lines`, `metaballs/liquid_metaballs`,
+  `tunnel/rototunnel`, `radar_sweep` and `vectorballs`. (`checkerboard3d` has the order too,
+  but its palette does not read the theme.)
 - **`dots_wave_effect.cc:211-218`:** R sets theme 0 without repainting, and copies `reset()`.
 - **`fire/convection_fire.cc:211-216`:** R sets four parameters, but not the time or the heat
-  buffer; `reset()` exists.
+  buffer; `reset()` exists. `reset()` itself leaves the simulation's clock and the fuel's
+  generator where they are.
 - **`water_effect.cc`:** the rain timer is a function-local `static` (`:197`), shared by every
   instance and not reset by R; R leaves the generator where it is as well.
 
@@ -768,7 +782,10 @@ All are in the gallery's own effects, so their fixes change frames and wait for 
 - Dead tests: `strscr_stretcher.cc:211` (`px + 1 < w`) and `pixelate_effect.cc:541`
   (`count > 0`).
 - 20 unused includes in 15 files. Three are missing: `<array>` in `moire_effect` and
-  `water_reflection_effect`, `<cstdio>` in `pixelate_effect`.
+  `water_reflection_effect`, `<cstdio>` in `pixelate_effect`. clang-tidy's
+  `misc-include-cleaner`, run over the 220 sources, found more: 46 unused includes, and 168
+  standard names used without their header in 74 files (118 includes). Names from neutrino and
+  the gallery keep coming through the gallery's own headers.
 
 ### 6.8 The defects found before
 
