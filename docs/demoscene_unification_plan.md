@@ -633,9 +633,13 @@ These are fixed before step 1 (U8), in commits of their own. A fix to a port lea
 as they are. A fix that changes how an own effect looks is recorded after the user has looked
 at it (U5).
 
-Status, 2026-12-29: 6.1, 6.2, 6.3, 6.6 and 6.7 are fixed (db1a21a1, 583a56d0, 89b73051), and
-no port's frames or own effect's hashes changed. 6.4, 6.5 and 6.8 change how own effects look,
-and wait for the user's look.
+Status, 2026-12-29: all of §6 is fixed, and no port's frames changed.
+- 6.1, 6.2, 6.3, 6.6 and 6.7: db1a21a1, 583a56d0, 89b73051; no own effect's hashes changed.
+- 6.5, 6.8 and 6.4's warp streaks: 8991fc04, committed after the user looked at them before and
+  after. The own effects' frames are hashed by no test, so a look is their only check.
+- 6.4: 84d1e3e4. The user chose a 60 Hz step clock in `update()`, the ports' `retrace_clock`
+  at 60, which runs what one 60 Hz frame drew; `render()` only presents. At 60 Hz the eight
+  effects draw the same pixels as before.
 
 ### 6.1 Libraries and ports
 
@@ -718,10 +722,13 @@ block size keys in `pixelate`, Space in `field_lines`, C in `bounce`, the third 
   frame, so their speed follows the display's rate (60 Hz, 144 Hz).
 - `stars/warp_starfield.cc:155-156` stores each star's last projected point in `render()`, so a
   streak spans one displayed frame. After a viewport change the first streak starts from the old
-  viewport.
+  viewport. Fixed with 6.8's respawn: a streak is drawn from where the star was a 60th of a
+  second before, from its speed, in the viewport drawn, so nothing is stored.
 - `wavy_ribbon_effect.cc:180` copies the table it erases by in `render()`.
 - Moving them into `update()` puts them on the fixed tick. It changes these effects' hashes,
-  which are their own.
+  which are their own. Decided by the user: a 60 Hz step clock in `update()`, so that they
+  look as they did at 60 Hz, rather than every 120 Hz tick with rescaled decays, or the decay
+  alone scaled by the tick.
 
 ### 6.5 Pictures that come out wrong
 
