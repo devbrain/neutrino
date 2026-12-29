@@ -30,6 +30,10 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         bas_program.cc
         bas_pictures.hh
         bas_pictures.cc
+        bas_logo.hh
+        bas_logo.cc
+        turbo_pascal_real.hh
+        turbo_pascal_real.cc
         oldskewlish_program.hh
         oldskewlish_program.cc
         oldskewlish_gfx.hh
@@ -157,6 +161,13 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/palette_fades/copper_fade_in.cc
         effects/palette_fades/picture_fade.cc
         effects/palette_fades/palette_fades_effect.cc
+        effects/picture_scale/picture_scale.hh
+        effects/picture_scale/scale.cc
+        effects/picture_scale/logo_zoom.cc
+        effects/picture_scale/logo_scaling.cc
+        effects/picture_scale/picture_scale_effect.cc
+        effects/floor_effect.cc
+        effects/checkerboards_effect.cc
     )
 
     target_include_directories(neutrino_demoscene_launcher PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

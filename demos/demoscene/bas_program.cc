@@ -1,11 +1,14 @@
 #include "bas_program.hh"
+#include "turbo_pascal_real.hh"
 
 #include <neutrino/video/image/palette.hh>
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdlib>
 #include <cstring>
 #include <stdexcept>
+#include <vector>
 
 namespace demoscene {
 
@@ -32,16 +35,17 @@ void bas_program::update(neutrino::sim_duration dt, const neutrino::input_snapsh
 }
 
 void bas_program::frame() {
-    m_now = m_retraces == 0 ? 0 : m_retraces - 1;
+    m_now = m_elapsed == 0 ? 0 : m_elapsed - 1;
     if (!m_runner.run_retrace()) {
         // The run ended in this retrace (or none has started): the next starts in it.
         m_retraces = 0;
-        m_now = 0;
+        m_seed = 0;
         clearkeybuf();
         m_runner.start(run());
         m_runner.run_retrace();
     }
     ++m_retraces;
+    ++m_elapsed;
 }
 
 void bas_program::setvideo() {
@@ -63,6 +67,78 @@ void bas_program::displaypic(int x, int y, std::span <const std::uint8_t> pic, i
         std::memcpy(screen.data() + static_cast <std::size_t>((y + row) * screen_width + x),
                     pic.data() + static_cast <std::size_t>(row) * static_cast <std::size_t>(w),
                     static_cast <std::size_t>(w));
+    }
+}
+
+void bas_program::cls(std::span <std::uint8_t> dest) noexcept {
+    std::ranges::fill(dest, std::uint8_t{0});
+}
+
+void bas_program::flip(std::span <const std::uint8_t> from, std::span <std::uint8_t> to) {
+    if (to.size() < from.size()) {
+        throw std::out_of_range("flip: the destination is shorter than the source");
+    }
+    std::ranges::copy(from, to.begin());
+}
+
+void bas_program::vga_fill(std::span <std::uint8_t> dest, int x1, int y1, int x2, int y2, std::uint8_t color) {
+    if (x1 < 0 || x2 < x1 || x2 >= screen_width || y1 < 0 || y2 < y1 ||
+        static_cast <std::size_t>(y2 + 1) * screen_width > dest.size()) {
+        throw std::out_of_range("vga_fill: the rectangle is not on the screen");
+    }
+    for (int y = y1; y <= y2; ++y) {
+        std::fill_n(dest.begin() + y * screen_width + x1, x2 - x1 + 1, color);
+    }
+}
+
+void bas_program::scalepic(std::span <const std::uint8_t> pic, int w, int h, int x1, int y1, int x2, int y2,
+                           std::span <std::uint8_t> dest) {
+    namespace tp = turbo_pascal;
+    if (w <= 0 || h <= 0) {
+        throw std::out_of_range("scalepic: a picture of no pixels");
+    }
+    const int dx = std::abs(x2 - x1) + 1;
+    const int dy = std::abs(y2 - y1) + 1;
+    const int xmax = std::min(dx - 1, screen_width - 1);
+    const int ymax = std::min(dy - 1, screen_height - 1);
+    const int xdir = x2 > x1 ? 1 : -1;
+    const int ydir = y2 > y1 ? 1 : -1;
+    const int far_x = x1 + xdir * xmax;
+    const int far_y = y1 + ydir * ymax;
+    if (std::min(x1, far_x) < 0 || std::max(x1, far_x) >= screen_width || std::min(y1, far_y) < 0 ||
+        std::max(y1, far_y) >= screen_height || dest.size() < screen_pixel_count) {
+        throw std::out_of_range("scalepic: the rectangle is not on the screen");
+    }
+    // The steps through the picture between a column and the next, and a row and the next: a
+    // row's steps add up to the picture's width, or to 320 where the rectangle is clipped.
+    const tp::real rx = tp::software_quotient(static_cast <std::uint32_t>(w), static_cast <std::uint32_t>(dx));
+    const tp::real ry = tp::software_quotient(static_cast <std::uint32_t>(h), static_cast <std::uint32_t>(dy));
+    const auto at = [](int i, tp::real r) {
+        return tp::software_rounded_product(static_cast <std::uint16_t>(i), r);
+    };
+    std::vector <std::int64_t> column_step(static_cast <std::size_t>(xmax) + 1);
+    for (int i = 0; i <= xmax; ++i) {
+        column_step[static_cast <std::size_t>(i)] = at(i + 1, rx) - at(i, rx);
+    }
+    const std::int64_t clipped = dx > screen_width - 1 ? screen_width - at(screen_width, rx) : 0;
+    std::vector <std::int64_t> row_step(static_cast <std::size_t>(ymax) + 1);
+    for (int j = 0; j <= ymax; ++j) {
+        row_step[static_cast <std::size_t>(j)] = (at(j + 1, ry) - at(j, ry) - 1) * w + clipped;
+    }
+    const std::int64_t next_row = ydir * screen_width - xdir * (xmax + 1);
+    std::int64_t to = static_cast <std::int64_t>(y1) * screen_width + x1;
+    std::int64_t from = 0;
+    for (int j = 0; j <= ymax; ++j) {
+        for (int i = 0; i <= xmax; ++i) {
+            if (from < 0 || static_cast <std::size_t>(from) >= pic.size()) {
+                throw std::out_of_range("scalepic: the picture is shorter than its pixels read");
+            }
+            dest[static_cast <std::size_t>(to)] = pic[static_cast <std::size_t>(from)];
+            to += xdir;
+            from += column_step[static_cast <std::size_t>(i)];
+        }
+        to += next_row;
+        from += row_step[static_cast <std::size_t>(j)];
     }
 }
 
@@ -159,12 +235,35 @@ retrace_task bas_program::fadepal(pal_type pal) {
     }
 }
 
+void bas_program::randomize() noexcept {
+    constexpr std::uint64_t per_second = retrace_clock::vga_per_second;
+    const std::uint64_t seconds = m_now / per_second;
+    const std::uint64_t hundredths = m_now % per_second * 100 / per_second;
+    const std::uint64_t minutes = seconds / 60;
+    const std::uint64_t hour = (12 + minutes / 60) % 24;
+    const auto cx = static_cast <std::uint32_t>(hour << 8 | minutes % 60);
+    const auto dx = static_cast <std::uint32_t>((seconds % 60) << 8 | hundredths);
+    m_seed = dx << 16 | cx;
+}
+
+int bas_program::random(std::uint16_t range) noexcept {
+    m_seed = m_seed * 134775813u + 1u;
+    return static_cast <int>(static_cast <std::uint64_t>(m_seed) * range >> 32);
+}
+
+retrace_task bas_program::delay(int milliseconds) {
+    const int retraces = (std::max(milliseconds, 0) * static_cast <int>(retrace_clock::vga_per_second) + 500) / 1000;
+    for (int i = 0; i < retraces; ++i) {
+        co_await vretrace();
+    }
+}
+
 retrace_task bas_program::waitkey(int seconds) {
     constexpr std::uint64_t per_second = retrace_clock::vga_per_second;
     const auto called_in = static_cast <std::int64_t>(m_now / per_second);
     const std::int64_t until = (called_in + seconds + 1) * static_cast <std::int64_t>(per_second);
     const auto time_passed = [&] {
-        return seconds != 0 && static_cast <std::int64_t>(m_retraces) >= until;
+        return seconds != 0 && static_cast <std::int64_t>(m_elapsed) >= until;
     };
     bool waited = false;
     while (!keypressed() && !time_passed()) {

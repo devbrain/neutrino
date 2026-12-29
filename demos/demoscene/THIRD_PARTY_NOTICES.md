@@ -36,7 +36,7 @@ SOFTWARE.
 
 ## oldskewlish, by Pierre-Jean Turpeau
 
-Effects 22, 23, 24, 25, 26, 28, 34, 37, 39, 47, 50, 51 and 52.
+Effects 22, 23, 24, 25, 26, 28, 34, 37, 39, 47, 50, 51, 52, 55 and 56.
 
 ```
 X11 License

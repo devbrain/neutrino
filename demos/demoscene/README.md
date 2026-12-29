@@ -410,11 +410,29 @@ The [`euler`](https://github.com/devbrain/euler) mathematics library is deeply i
 
 ---
 
+### 54. Picture Scale & Mirror (`SCALE.PAS`, `EFFECT3.PAS` & `EFFECT5.PAS`)
+- **Author:** Bas van Gaalen (1994–1995)
+- **Math Principle:** A picture drawn by nearest pixels into any rectangle $(x_1, y_1)$–$(x_2, y_2)$: column $i$ of the rectangle shows the picture's column $\operatorname{round}(i \cdot w / \Delta x)$, $\Delta x = |x_2 - x_1| + 1$, and so for rows; a rectangle given right to left, or bottom to top, mirrors it. Turbo Pascal works the ratios out in its six-byte Reals, whose 40 bits decide on which side of a half a product falls
+  - `SCALE`: BOTS.PCX bounced as a 101-pixel square and squashed against the walls and the floor; two copies turned about the vertical and the horizontal axis, $\cos$ of the turn their size; a zoom from the corner to 599x201 pixels, clipped; four mirrored quarters; and random rectangles, mirrored as their corners fall
+  - `EFFECT3`: the 102x32 logo blown up a screen pixel a retrace, each of its pixels an $n \times n$ block, $n = 1 \ldots 19$
+  - `EFFECT5`: the logo scaled from 2x1 to 200x100 pixels, a size a retrace, its ratios worked out on the 80x87, whose Round takes halves to even
+- **Modern Twist:** Three programs, a source each, that <kbd>Space</kbd> cycles; <kbd>Enter</kbd> is the key Bas's programs wait for, and one that ends starts again. Each draws its original's pictures pixel for pixel, at 70 retraces a second, with scalepic decoded from its unit's compiled code and the Reals' rounding with it. `SCALE`'s loops that wait for no retrace draw a pass a retrace here; its random rectangles are seeded from the time of day, which starts at noon each time the variant is shown.
+
+### 55. Mode-7 Floor (`floor`)
+- **Author:** Pierre-Jean Turpeau
+- **Math Principle:** A floor plane drawn a row at a time below a 40-row sky: row $y$ is at distance $d = 100h / (y - 40 + 1)$ for a camera $h$ high, and its texture coordinates step along it by $d$ times the camera's turned direction, $(u, v) = d (\sin\theta, \cos\theta) + c$; the fog is in the palette, 16 copies of the texture's 16 colours, each darker, the row's copy $15 (1 - \frac{y - 40}{159})^3$
+- **Modern Twist:** The camera circles, bobs and turns as the sample's does, and the port draws its frames pixel for pixel at 70 frames a second. The sample's texture is a picture of unknown origin, so the port makes sandstone tiles in code in its place.
+
+### 56. Layered Checkerboards (`checkbrd`)
+- **Author:** Pierre-Jean Turpeau
+- **Math Principle:** Four checkerboards in parallax, each half the size and speed of the one in front; a pixel takes the colour of the nearest board whose square there is odd, $c = 1 + \min\{k : \lfloor (x + 2^{-k}p) / s_k \rfloor + \lfloor (y + 2^{-k}q) / s_k \rfloor \text{ odd}\}$, $s_k = 120 \cdot 2^{-k}$; then each row pushed sideways by a sine; then four checkers rotozoomed together from the top-left corner, each 1.5 times the zoom of the one before
+- **Modern Twist:** <kbd>Space</kbd> moves to the next of the sample's three modes, and the port draws its frames pixel for pixel at 70 frames a second.
+
 ## 4. Controls & Interactive HUD
 
 | Key | Action |
 | :--- | :--- |
-| <kbd>Tab</kbd> / <kbd>PageDown</kbd> | Cycle next demoscene effect (1 to 53) |
+| <kbd>Tab</kbd> / <kbd>PageDown</kbd> | Cycle next demoscene effect (1 to 56) |
 | <kbd>Backspace</kbd> / <kbd>PageUp</kbd> | Cycle previous demoscene effect |
 | <kbd>1</kbd> – <kbd>9</kbd>, <kbd>0</kbd>, <kbd>-</kbd>, <kbd>=</kbd>, <kbd>[</kbd>, <kbd>]</kbd>, <kbd>\</kbd>, <kbd>;</kbd>, <kbd>'</kbd>, <kbd>,</kbd>, <kbd>.</kbd>, <kbd>/</kbd> | Direct jump to effect 1 through 20 |
 | <kbd>F1</kbd> | Toggle educational HUD (shows math formulas, 1994 notes, live FPS) |

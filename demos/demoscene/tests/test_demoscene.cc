@@ -19,6 +19,7 @@
 #include <memory>
 #include <numbers>
 #include <optional>
+#include <initializer_list>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -28,6 +29,7 @@
 
 #include <SDL3/SDL.h>
 #include <bas_3d.hh>
+#include <bas_logo.hh>
 #include <bas_pictures.hh>
 #include <bas_program.hh>
 #include <effects.hh>
@@ -51,6 +53,7 @@
 #include <retro_program.hh>
 #include <retro_random.hh>
 #include <text_mode_canvas.hh>
+#include <turbo_pascal_real.hh>
 #include <neutrino/application.hh>
 #include <neutrino/scene/base_scene.hh>
 #include <neutrino/scene/scene_stack.hh>
@@ -188,13 +191,13 @@ namespace {
 }
 
 TEST_SUITE("demoscene::launcher") {
-    TEST_CASE("every effect's card is registered, numbered 1 to 53 in order") {
+    TEST_CASE("every effect's card is registered, numbered 1 to 56 in order") {
         std::vector <int> numbers;
         for (const demoscene::effect_info* e : demoscene::all()) {
             numbers.push_back(e->number);
         }
         std::vector <int> expected;
-        for (int n = 1; n <= 53; ++n) {
+        for (int n = 1; n <= 56; ++n) {
             expected.push_back(n);
         }
         CHECK(numbers == expected);
@@ -257,7 +260,7 @@ TEST_SUITE("demoscene::launcher") {
         run.frames(5);
         REQUIRE(run.shown() == 1);
         run.press(SDL_SCANCODE_BACKSPACE);
-        CHECK(run.shown() == 53);
+        CHECK(run.shown() == 56);
         run.press(SDL_SCANCODE_TAB);
         CHECK(run.shown() == 1);
         run.press(SDL_SCANCODE_TAB);
@@ -2742,8 +2745,100 @@ std::vector <std::array <int, 3>> lit_of(const std::vector <std::uint8_t>& scree
 
 } // namespace solids_card
 
+namespace frames_card {
+
+/// The effect card @p number makes.
+std::unique_ptr <demoscene::effect_base> make_card(int number) {
+    for (const demoscene::effect_info* e : demoscene::all()) {
+        if (e->number == number) {
+            return e->make_effect();
+        }
+    }
+    return nullptr;
+}
+
+/// A frame of a reference run, counted from 0, and FNV-1a over the red, green and blue of its
+/// pixels, row by row.
+struct frame_hash {
+    int frame;
+    std::uint32_t hash;
+};
+
+/// A key pressed for a frame, counted from 0.
+struct frame_key {
+    int frame;
+    neutrino::key key;
+};
+
+/// Runs @p effect a frame a step at @p rate frames a second, the first step a frame and a half,
+/// pressing @p keys before their frames, and checks what it draws after each of @p frames.
+void check_frames(launcher_run& run, demoscene::effect_base& effect, int rate, neutrino::dim size,
+                  std::vector <frame_key> keys, std::vector <frame_hash> frames) {
+    int frame = 0;
+    for (const frame_hash& f : frames) {
+        for (; frame <= f.frame; ++frame) {
+            std::optional <neutrino::key> key;
+            for (const frame_key& k : keys) {
+                if (k.frame == frame) {
+                    key = k.key;
+                }
+            }
+            step(effect, (frame == 0 ? 1.5f : 1.0f) / static_cast <float>(rate), key);
+        }
+        CAPTURE(f.frame);
+        CHECK(fnv1a(drawn(run, effect, size)) == f.hash);
+    }
+}
+
+/**
+ * Shows each variant of card @p number in turn, Space moving to the next, and checks that each
+ * one's description starts with its program in @p programs, that its formula and description
+ * have glyphs in the HUD's font, that the descriptions differ, and that Space comes back round
+ * to the first. Returns how many different formulas the variants show.
+ */
+std::size_t check_variants(int number, std::initializer_list <std::string_view> programs) {
+    const neutrino::font hud = demoscene::make_hud_font();
+    const std::unique_ptr <demoscene::effect_base> effect = make_card(number);
+    REQUIRE(effect != nullptr);
+    std::set <std::string> formulas;
+    std::set <std::string> descriptions;
+    for (const std::string_view program : programs) {
+        CAPTURE(program);
+        CHECK(effect->description().starts_with(program));
+        check_glyphs(hud, effect->math_formula());
+        check_glyphs(hud, effect->description());
+        formulas.emplace(effect->math_formula());
+        descriptions.emplace(effect->description());
+        step(*effect, 1.0f / 60.0f, neutrino::key::space);
+    }
+    CHECK(descriptions.size() == programs.size());
+    CHECK(effect->description().starts_with(*programs.begin()));
+    return formulas.size();
+}
+
+/// What @p screen lights: x, y and index, row by row.
+std::vector <std::array <int, 3>> lit_pixels(std::span <const std::uint8_t> screen, int width) {
+    std::vector <std::array <int, 3>> lit;
+    for (std::size_t i = 0; i < screen.size(); ++i) {
+        if (screen[i] != 0) {
+            lit.push_back({static_cast <int>(i) % width, static_cast <int>(i) / width, screen[i]});
+        }
+    }
+    return lit;
+}
+
+} // namespace frames_card
+
 TEST_SUITE("demoscene::shaded solids") {
     using namespace solids_card;
+
+    TEST_CASE("Space cycles Bas's solids, then Gardhage's, each with its formula and description") {
+        launcher_run run({});
+        CHECK(frames_card::check_variants(49, {"3DCUBE:", "3DCUBESH:", "3DHEXASH:", "3DHOLESH:", "3DL4A:",
+                                               "3D_13H, deca:", "3D_LINE, cube:", "3D_TMAP1:", "hiddenlinecube.cpp:",
+                                               "flatcube.cpp:", "flatshadedcube.cpp:", "gouraudcube.cpp:",
+                                               "phongcube.cpp:"}) == 13);
+    }
 
     TEST_CASE("each of Bas's solids draws what its program drew, a frame a retrace") {
         launcher_run run({});                   // the renderer needs the application
@@ -3080,64 +3175,6 @@ TEST_SUITE("demoscene::shaded solids") {
     }
 }
 
-namespace frames_card {
-
-/// The effect card @p number makes.
-std::unique_ptr <demoscene::effect_base> make_card(int number) {
-    for (const demoscene::effect_info* e : demoscene::all()) {
-        if (e->number == number) {
-            return e->make_effect();
-        }
-    }
-    return nullptr;
-}
-
-/// A frame of a reference run, counted from 0, and FNV-1a over the red, green and blue of its
-/// pixels, row by row.
-struct frame_hash {
-    int frame;
-    std::uint32_t hash;
-};
-
-/// A key pressed for a frame, counted from 0.
-struct frame_key {
-    int frame;
-    neutrino::key key;
-};
-
-/// Runs @p effect a frame a step at @p rate frames a second, the first step a frame and a half,
-/// pressing @p keys before their frames, and checks what it draws after each of @p frames.
-void check_frames(launcher_run& run, demoscene::effect_base& effect, int rate, neutrino::dim size,
-                  std::vector <frame_key> keys, std::vector <frame_hash> frames) {
-    int frame = 0;
-    for (const frame_hash& f : frames) {
-        for (; frame <= f.frame; ++frame) {
-            std::optional <neutrino::key> key;
-            for (const frame_key& k : keys) {
-                if (k.frame == frame) {
-                    key = k.key;
-                }
-            }
-            step(effect, (frame == 0 ? 1.5f : 1.0f) / static_cast <float>(rate), key);
-        }
-        CAPTURE(f.frame);
-        CHECK(fnv1a(drawn(run, effect, size)) == f.hash);
-    }
-}
-
-/// What @p screen lights: x, y and index, row by row.
-std::vector <std::array <int, 3>> lit_pixels(std::span <const std::uint8_t> screen, int width) {
-    std::vector <std::array <int, 3>> lit;
-    for (std::size_t i = 0; i < screen.size(); ++i) {
-        if (screen[i] != 0) {
-            lit.push_back({static_cast <int>(i) % width, static_cast <int>(i) / width, screen[i]});
-        }
-    }
-    return lit;
-}
-
-} // namespace frames_card
-
 TEST_SUITE("demoscene::oldskewlish") {
     using frames_card::lit_pixels;
     namespace gfx = demoscene::oldskewlish_gfx;
@@ -3248,6 +3285,11 @@ TEST_SUITE("demoscene::oldskewlish") {
 TEST_SUITE("demoscene::particles") {
     using frames_card::check_frames;
 
+    TEST_CASE("Space cycles particles.cpp and particle, each with its formula and description") {
+        launcher_run run({});
+        CHECK(frames_card::check_variants(50, {"particles.cpp:", "particle:"}) == 2);
+    }
+
     TEST_CASE("Gardhage's explosions draw what particles.cpp drew, a frame a retrace of 60 Hz") {
         launcher_run run({});
         const std::unique_ptr <demoscene::effect_base> effect = demoscene::make_exploding_particles();
@@ -3324,23 +3366,31 @@ public:
 
     using bas_program::clearkeybuf;
     using bas_program::clearpal;
+    using bas_program::cls;
     using bas_program::cyclepal;
+    using bas_program::delay;
     using bas_program::displaypic;
     using bas_program::fadedown;
     using bas_program::fademax;
     using bas_program::fadepal;
     using bas_program::fadeup;
+    using bas_program::flip;
     using bas_program::getpal;
     using bas_program::keypressed;
+    using bas_program::random;
+    using bas_program::randomize;
     using bas_program::retraces;
+    using bas_program::scalepic;
     using bas_program::setpal;
     using bas_program::setrgb;
     using bas_program::setvideo;
+    using bas_program::vga_fill;
     using bas_program::virtual_screen;
     using bas_program::vretrace;
     using bas_program::waitkey;
 
     std::vector <std::uint64_t> marks;      // retraces() where the script marked them
+    std::vector <int> numbers;              // what the script drew from random()
     int runs = 0;
 
 private:
@@ -3383,10 +3433,11 @@ TEST_SUITE("demoscene::bas units") {
         CHECK(p.runs == 2);
     }
 
-    TEST_CASE("a run's time of day starts again with it") {
+    TEST_CASE("the time of day goes on from one run to the next") {
         launcher_run run({});
-        // each run waits a second from its start, so till frame 140 of its own, then ends in
-        // its frame 150: the second's waitkey counts from its own 0, not from frame 149
+        // the first run waits from second 0 to frame 140 and ends in frame 150, where the
+        // second starts at 149/70 s, in second 2: its waitkey(1) goes on at 4 s, frame 280,
+        // its own 130th
         program p([](program& self) -> demoscene::retrace_task {
             self.marks.push_back(self.retraces());
             co_await self.waitkey(1);
@@ -3395,8 +3446,8 @@ TEST_SUITE("demoscene::bas units") {
                 co_await self.vretrace();
             }
         });
-        bas_units_test::retraces(p, 300);
-        CHECK(p.marks == std::vector <std::uint64_t>{0, 140, 0, 140});
+        bas_units_test::retraces(p, 285);
+        CHECK(p.marks == std::vector <std::uint64_t>{0, 140, 0, 130});
     }
 
     TEST_CASE("the work after retrace j - 1 sees the time of day of retrace j - 1") {
@@ -3704,6 +3755,168 @@ TEST_SUITE("demoscene::bas units") {
         CHECK(picture.pixels == std::vector <std::uint8_t>{1, 2, 3, 4, 5, 6});
         CHECK(picture.palette[1] == neutrino::color(3, 4, 5));
     }
+
+    TEST_CASE("cls clears; flip copies over the start of a destination no shorter than its source") {
+        std::vector <std::uint8_t> screen{1, 2, 3};
+        program::cls(screen);
+        CHECK(screen == std::vector <std::uint8_t>{0, 0, 0});
+        const std::vector <std::uint8_t> from{1, 2, 3};
+        std::vector <std::uint8_t> to{9, 9, 9, 9};
+        program::flip(from, to);
+        CHECK(to == std::vector <std::uint8_t>{1, 2, 3, 9});
+        std::vector <std::uint8_t> shorter(2);
+        CHECK_THROWS_AS(program::flip(from, shorter), std::out_of_range);
+    }
+
+    TEST_CASE("vga_fill fills a rectangle of the 320-wide screen, both corners included") {
+        std::vector <std::uint8_t> screen(320 * 3);
+        program::vga_fill(screen, 318, 1, 319, 2, 7);
+        CHECK(frames_card::lit_pixels(screen, 320) ==
+              std::vector <std::array <int, 3>>{{318, 1, 7}, {319, 1, 7}, {318, 2, 7}, {319, 2, 7}});
+        CHECK_THROWS_AS(program::vga_fill(screen, 0, 0, 320, 0, 7), std::out_of_range);
+        CHECK_THROWS_AS(program::vga_fill(screen, 0, 2, 0, 3, 7), std::out_of_range);
+        CHECK_THROWS_AS(program::vga_fill(screen, 1, 0, 0, 0, 7), std::out_of_range);
+        CHECK_THROWS_AS(program::vga_fill(screen, -1, 0, 0, 0, 7), std::out_of_range);
+    }
+
+    TEST_CASE("scalepic draws a picture by nearest pixels into a rectangle, mirrored by its corners' order") {
+        // a 4x2 picture into 2x2: columns 0 and round(1·4/2) = 2, rows 0 and 1
+        const std::vector <std::uint8_t> pic{1, 2, 3, 4, 5, 6, 7, 8};
+        std::vector <std::uint8_t> screen(64000);
+        program::scalepic(pic, 4, 2, 10, 20, 11, 21, screen);
+        CHECK(frames_card::lit_pixels(screen, 320) ==
+              std::vector <std::array <int, 3>>{{10, 20, 1}, {11, 20, 3}, {10, 21, 5}, {11, 21, 7}});
+        program::cls(screen);
+        program::scalepic(pic, 4, 2, 11, 21, 10, 20, screen);
+        CHECK(frames_card::lit_pixels(screen, 320) ==
+              std::vector <std::array <int, 3>>{{10, 20, 7}, {11, 20, 5}, {10, 21, 3}, {11, 21, 1}});
+    }
+
+    TEST_CASE("scalepic clips a rectangle wider than the screen to 320 columns, rounding halves up") {
+        // 4 pixels over 512 columns: column i shows round(i / 128), 64 and 192 the halves
+        const std::vector <std::uint8_t> pic{1, 2, 3, 4};
+        std::vector <std::uint8_t> screen(64000);
+        program::scalepic(pic, 4, 1, 0, 0, 511, 0, screen);
+        for (int x = 0; x < 320; ++x) {
+            CAPTURE(x);
+            CHECK(screen[static_cast <std::size_t>(x)] == (x < 64 ? 1 : x < 192 ? 2 : 3));
+        }
+        CHECK(std::all_of(screen.begin() + 320, screen.end(), [](std::uint8_t c) { return c == 0; }));
+    }
+
+    TEST_CASE("scalepic throws for a rectangle off the screen and for a picture shorter than it reads") {
+        const std::vector <std::uint8_t> pic{1, 2, 3, 4};
+        std::vector <std::uint8_t> screen(64000);
+        CHECK_THROWS_AS(program::scalepic(pic, 2, 2, 0, -1, 0, 0, screen), std::out_of_range);
+        CHECK_THROWS_AS(program::scalepic(pic, 2, 2, 318, 0, 321, 0, screen), std::out_of_range);
+        CHECK_THROWS_AS(program::scalepic(pic, 2, 2, 318, 0, 320, 0, screen), std::out_of_range);
+        CHECK_THROWS_AS(program::scalepic(pic, 2, 2, 0, 198, 0, 200, screen), std::out_of_range);
+        CHECK_THROWS_AS(program::scalepic(pic, 2, 2, 0, 0, 1, 1, std::span <std::uint8_t>(screen).first(63999)),
+                        std::out_of_range);
+        // row 3 of four shows the picture's row round(3·2/4) = 2, which a 2x2 picture has not
+        CHECK_THROWS_AS(program::scalepic(pic, 2, 2, 0, 0, 3, 3, screen), std::out_of_range);
+        CHECK_THROWS_AS(program::scalepic(pic, 0, 2, 0, 0, 3, 3, screen), std::out_of_range);
+    }
+
+    TEST_CASE("random draws Turbo Pascal's numbers, from a seed of 0 until randomize sets it from the time") {
+        launcher_run run({});
+        program p([](program& self) -> demoscene::retrace_task {
+            self.numbers.push_back(self.random(100));
+            self.numbers.push_back(self.random(100));
+            self.numbers.push_back(self.random(0));
+            // 12:00:00.00: the seed is 0x00000c00
+            self.randomize();
+            self.numbers.push_back(self.random(100));
+            // 105 retraces on, 12:00:01.50: the seed is 0x01320c00
+            for (int i = 0; i < 106; ++i) {
+                co_await self.vretrace();
+            }
+            self.randomize();
+            self.numbers.push_back(self.random(100));
+            self.numbers.push_back(self.random(320));
+            for (;;) {
+                co_await self.vretrace();
+            }
+        });
+        bas_units_test::retraces(p, 110);
+        CHECK(p.numbers == std::vector <int>{0, 3, 0, 39, 20, 224});
+    }
+
+    TEST_CASE("a run starts again from a seed of 0") {
+        launcher_run run({});
+        program p([](program& self) -> demoscene::retrace_task {
+            self.numbers.push_back(self.random(100));
+            self.randomize();
+            co_await self.vretrace();
+        });
+        bas_units_test::retraces(p, 2);
+        CHECK(p.numbers == std::vector <int>{0, 0});
+    }
+
+    TEST_CASE("delay waits the retraces its milliseconds take, rounded to the nearest") {
+        launcher_run run({});
+        program p([](program& self) -> demoscene::retrace_task {
+            co_await self.delay(100);           // 7 retraces
+            self.marks.push_back(self.retraces());
+            co_await self.delay(7);             // 0.49 of one: none
+            self.marks.push_back(self.retraces());
+            co_await self.delay(8);             // 0.56: one
+            self.marks.push_back(self.retraces());
+            co_await self.delay(-5);
+            self.marks.push_back(self.retraces());
+            for (;;) {
+                co_await self.vretrace();
+            }
+        });
+        bas_units_test::retraces(p, 20);
+        CHECK(p.marks == std::vector <std::uint64_t>{7, 7, 8, 8});
+    }
+}
+
+TEST_SUITE("demoscene::turbo_pascal reals") {
+    namespace tp = demoscene::turbo_pascal;
+
+    // The cases are from a table Borland Pascal 7 wrote of Round(i * (w / d)) for w of 320 and
+    // 200, d and i up to 1024, which the software arithmetic gives for all of them.
+    TEST_CASE("the software quotient is rounded to 40 significant bits") {
+        // 5/14 · 2^41 = 785365448411.43
+        const tp::real r = tp::software_quotient(320, 896);
+        CHECK(r.mantissa == 785365448411u);
+        CHECK(r.shift == 41);
+        const tp::real exact = tp::software_quotient(320, 128);
+        CHECK(exact.mantissa == 687194767360u);   // 2.5 · 2^38
+        CHECK(exact.shift == 38);
+        CHECK_THROWS_AS((void) tp::software_quotient(1, 0), std::invalid_argument);
+        CHECK_THROWS_AS((void) tp::software_quotient(0, 0), std::invalid_argument);
+    }
+
+    TEST_CASE("the software Round takes halves away from 0, and a product a hair under one down") {
+        CHECK(tp::software_rounded_product(1, tp::software_quotient(320, 128)) == 3);
+        CHECK(tp::software_rounded_product(3, tp::software_quotient(320, 128)) == 8);
+        // 21 · 320/896 is 7.5, but the quotient rounded to 40 bits makes it a hair under
+        CHECK(tp::software_rounded_product(21, tp::software_quotient(320, 896)) == 7);
+        CHECK(tp::software_rounded_product(77, tp::software_quotient(320, 896)) == 27);
+        CHECK(tp::software_rounded_product(5, tp::software_quotient(1, 2)) == 3);
+        CHECK(tp::software_rounded_product(0, tp::software_quotient(1, 3)) == 0);
+        // halves, as BP7 rounded them: 3·(200/48)'s 41-bit product rounds up to 12.5, then to 13;
+        // 3·(320/384)'s 42-bit one rounds up to 2.5, then to 3
+        CHECK(tp::software_rounded_product(3, tp::software_quotient(200, 48)) == 13);
+        CHECK(tp::software_rounded_product(3, tp::software_quotient(320, 384)) == 3);
+    }
+
+    TEST_CASE("the 80x87's Round takes halves to even") {
+        const tp::real half = tp::fpu_quotient(1, 2);
+        CHECK(tp::fpu_rounded_product(1, half) == 0);
+        CHECK(tp::fpu_rounded_product(3, half) == 2);
+        CHECK(tp::fpu_rounded_product(5, half) == 2);
+        CHECK(tp::fpu_rounded_product(1, tp::fpu_quotient(5, 2)) == 2);
+        CHECK(tp::fpu_rounded_product(21, tp::fpu_quotient(320, 896)) == 7);
+        const tp::real third = tp::fpu_quotient(1, 3);
+        CHECK(third.mantissa == 733007751851u);   // 2^41 / 3 = 733007751850.67
+        CHECK(third.shift == 41);
+        CHECK_THROWS_AS((void) tp::fpu_quotient(1, 0), std::invalid_argument);
+        CHECK_THROWS_AS((void) tp::fpu_quotient(0, 0), std::invalid_argument);
+    }
 }
 
 TEST_SUITE("demoscene::palette fades") {
@@ -3712,6 +3925,11 @@ TEST_SUITE("demoscene::palette fades") {
 
     // The hashes are of the programs' frames in a reference run: Bas's built with BP7 and his
     // units, run in an emulated PC; Gardhage's built from his source on a fixed clock.
+    TEST_CASE("Space cycles PALTEST, XFADE, COPPER7 and Gardhage's fade, each with its formula and description") {
+        launcher_run run({});
+        CHECK(frames_card::check_variants(53, {"PALTEST:", "XFADE:", "COPPER7:", "fade:"}) == 4);
+    }
+
     TEST_CASE("PALTEST fades BOTS.PCX up, to a blue scale, cycles it until Enter, to white, back and down") {
         launcher_run run({});
         const std::unique_ptr <demoscene::effect_base> effect = make_card(53);
@@ -3749,5 +3967,81 @@ TEST_SUITE("demoscene::palette fades") {
         }
         check_frames(run, *effect, 60, {320, 240}, {},
                      {{100, 0x8a83a0b1}, {300, 0xb4e12917}, {700, 0x53397999}, {1499, 0x53965196}});
+    }
+}
+
+TEST_SUITE("demoscene::picture scales") {
+    using frames_card::check_frames;
+    using frames_card::make_card;
+
+    TEST_CASE("Space cycles SCALE, EFFECT3 and EFFECT5, each with its formula and description") {
+        launcher_run run({});
+        CHECK(frames_card::check_variants(54, {"SCALE:", "EFFECT3:", "EFFECT5:"}) == 3);
+    }
+
+    TEST_CASE("the logo and its palette are the EFFECT programs' tables") {
+        const auto& logo = demoscene::bas_logo::pixels();
+        CHECK(std::vector <std::uint8_t>(logo.begin(), logo.begin() + 8) ==
+              std::vector <std::uint8_t>{0, 0, 0, 0, 242, 242, 2, 180});
+        CHECK(logo[16] == 180);
+        CHECK(logo.back() == 1);
+        const auto& pal = demoscene::bas_logo::palette();
+        CHECK(std::vector <std::uint8_t>(pal.begin(), pal.begin() + 6) == std::vector <std::uint8_t>{0, 0, 0, 2, 2, 2});
+        CHECK(std::vector <std::uint8_t>(pal.end() - 6, pal.end()) == std::vector <std::uint8_t>{52, 52, 52, 63, 0, 0});
+        CHECK(std::ranges::all_of(pal, [](std::uint8_t c) { return c < 64; }));
+    }
+
+    // The hashes are of the programs' pictures in a reference run: Bas's built with BP7 and his
+    // units, run in an emulated PC. SCALE's loops that wait for no retrace drew passes as fast as
+    // that PC let them, and a pass a retrace here, so from its turns on the frames are the
+    // pictures its passes left.
+    TEST_CASE("SCALE bounces BOTS.PCX until Enter, turns two copies until Enter, then zooms in") {
+        launcher_run run({});
+        const std::unique_ptr <demoscene::effect_base> effect = make_card(54);
+        REQUIRE(effect != nullptr);
+        check_frames(run, *effect, 70, {320, 200}, {{300, neutrino::key::return_key}, {600, neutrino::key::return_key}},
+                     {{70, 0x1a3726c2}, {200, 0x87b4160a}, {300, 0xe2b61d51}, {450, 0x85298bcd},
+                      {599, 0x6ba6eb84}, {650, 0xee02f1bd}, {799, 0x05368046}});
+    }
+
+    TEST_CASE("EFFECT3 blows the logo up a pixel size a retrace") {
+        launcher_run run({});
+        const std::unique_ptr <demoscene::effect_base> effect = make_card(54);
+        REQUIRE(effect != nullptr);
+        step(*effect, 0.0f, neutrino::key::space);
+        check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0x97356030}, {10, 0x312eb0a6}, {19, 0x5baa01aa}});
+    }
+
+    TEST_CASE("EFFECT5 scales the logo up from 2x1 pixels, a size a retrace") {
+        launcher_run run({});
+        const std::unique_ptr <demoscene::effect_base> effect = make_card(54);
+        REQUIRE(effect != nullptr);
+        step(*effect, 0.0f, neutrino::key::space);
+        step(*effect, 0.0f, neutrino::key::space);
+        check_frames(run, *effect, 70, {320, 200}, {}, {{0, 0xfa302a49}, {50, 0x55328157}, {99, 0x76632552}});
+    }
+}
+
+TEST_SUITE("demoscene::floor and checkerboards") {
+    using frames_card::check_frames;
+    using frames_card::make_card;
+
+    // The hashes are of Turpeau's samples' frames, built from his source on a fixed clock.
+    // From frame 610 a row's texture steps add up past an int's range, and wrap as on x86.
+    TEST_CASE("the floor turns and bobs under its fog as floor drew it") {
+        launcher_run run({});
+        const std::unique_ptr <demoscene::effect_base> effect = make_card(55);
+        REQUIRE(effect != nullptr);
+        check_frames(run, *effect, 70, {320, 200}, {},
+                     {{100, 0x18d5a8d7}, {300, 0x8c9120b6}, {599, 0xe5b4092e}, {610, 0x552a0cd5}, {700, 0x2e8a98f1},
+                      {899, 0x08ecbc6a}});
+    }
+
+    TEST_CASE("the checkerboards draw what checkbrd drew; Space moves to the next of its three") {
+        launcher_run run({});
+        const std::unique_ptr <demoscene::effect_base> effect = make_card(56);
+        REQUIRE(effect != nullptr);
+        check_frames(run, *effect, 70, {320, 200}, {{300, neutrino::key::space}, {600, neutrino::key::space}},
+                     {{100, 0xe55da1f7}, {299, 0x94c29f70}, {450, 0xc57a6ed7}, {750, 0x173c095e}, {899, 0x459f6e67}});
     }
 }

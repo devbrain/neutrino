@@ -251,9 +251,11 @@ override:
 - **Enter is "a key"** for Bas's programs (PALTEST's cycling, its and XFADE's waits, COPPER7's
   end); a program that ends starts again in the same frame, and what it left in the key buffer
   goes with it, as DOS's shell would read it; XFADE runs until the card is left (Esc ended it).
-  The time of day starts at 12:00:00.00 with the run and moves 1/70 s a retrace: a retrace's
-  work happens as the one before it ends, or, after a waitkey that went on as a second turned,
-  at that second.
+  The time of day is 12:00:00.00 as the card's first run starts and moves 1/70 s a retrace, on
+  from run to run as a PC's clock goes on (changed in M6, from a clock that each run started
+  again: DOTS3 and SCALE seed their random numbers from it, and a restarted run should roll new
+  ones): a retrace's work happens as the one before it ends, or, after a waitkey that went on as
+  a second turned, at that second.
 - **References:** each program compiled with Borland Pascal 7 and Bas's units in DOSBox, then
   run in a small emulator of a DOS PC (unicorn): its beam moves with the program's reads of the
   VGA status port, a DAC entry changes at its third write, and a frame is the screen and DAC at
@@ -285,6 +287,29 @@ override:
   Built on #49 as `retro_poly::draw_gouraud_polygon`, beside RETRO's flat and Phong fills.
 - **I3, embedded pictures**: BOTS.PCX, EXPLORER.INC, the 102x32 logo, GFXFX2.PCX/.CEL, and the
   mask model with its maps, through `neutrino_embed_files`.
+
+**Status.** #54, #55 and #56 are done (M6, `effects/picture_scale/`, `effects/floor_effect.cc`,
+`effects/checkerboards_effect.cc`). My choices, each open to the user's override:
+- **scalepic is decoded** from the code BP7 linked into SCALE, and its six-byte Real arithmetic
+  with it (`turbo_pascal_real`): the System unit's software Reals for SCALE, which
+  round a quotient and a product to 40 significant bits and Round's halves away from 0, and the
+  80x87's for EFFECT5 ({$N+}), whose Round takes halves to even. The software Reals match a table
+  BP7 wrote of `Round(i * (w / d))` for w of 320 and 200 and d and i up to 1024; the 80x87's
+  match EFFECT5's pictures.
+- **The 102x32 logo** is a table in `bas_logo`, as EFFECT3 and EFFECT5 declare it in their
+  source, with their palette.
+- **A loop that waits for no retrace draws one pass a retrace.** SCALE's turning copies and its
+  random rectangles drew as fast as the PC let them; here a pass a retrace, so its frames from
+  the turns on are the pictures its passes left, not a PC's frames.
+- **randomize** seeds from the time of day as Turbo Pascal 7's does, from DOS's hour and minute
+  (the low word) and second and hundredths (the high one), on the 12:00 clock that goes on from
+  run to run; a run starts again from a seed of 0. `delay(ms)` waits round(ms·70/1000) retraces.
+- **The floor's texture is made in code** (sandstone tiles), the sample's being a picture of
+  unknown origin; the reference ran on it.
+- **References:** SCALE's frames up to its first Enter, and its turns and zoom pass by pass,
+  match the emulated PC's (1822 scalepic calls); EFFECT3's 19 and EFFECT5's 100 logo pictures
+  match call by call. The floor (600 frames) and the checkerboards (900, Space at 300 and 600)
+  match Turpeau's samples built from his source.
 
 ## 8. Milestone 7: modes on existing cards (the merge pass)
 
@@ -404,7 +429,7 @@ nothing. Override any line if you see a difference worth a mode:
 | 4 | M3 Particles (#50) (done) | M | — |
 | 5 | M4 Raycast Tunnel (#51), Chaos Zoom (#52) (done) | M + M | — |
 | 6 | M5 Palette Fades (#53) (done) | M | — |
-| 7 | M6 Picture Scale & Mirror (#54), Mode-7 Floor (#55), Layered Checkerboards (#56) | M + M + S | — |
+| 7 | M6 Picture Scale & Mirror (#54), Mode-7 Floor (#55), Layered Checkerboards (#56) (done) | M + M + S | — |
 | 8 | M7 merge pass, high-value rows first | many S | — |
 | 9 | M8 Mask (#57), Dwitter One-Liners (#58) | L + M | — |
 

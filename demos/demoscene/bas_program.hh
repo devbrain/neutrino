@@ -22,9 +22,10 @@ namespace demoscene {
  * the one it waits for. Enter is the key it reads: a press waits in the buffer until the
  * program takes it; what a run leaves there goes with it, as DOS's shell would read it.
  *
- * Its time of day starts at a whole second with the run and moves 1/70 s a retrace: the work
- * for retrace j happens at the end of retrace j - 1, (j - 1)/70 s in, unless a waitkey went on
- * in it as a second turned, which it did at that second.
+ * Its time of day is 12:00:00.00 as the first run starts and moves 1/70 s a retrace, on from
+ * one run to the next, as a PC's clock goes on when a program is started again: the work for
+ * the j-th retrace from that start happens at the end of the one before, (j - 1)/70 s in,
+ * unless a waitkey went on in it as a second turned, which it did at that second.
  */
 class bas_program : public mode13h_program {
 public:
@@ -56,6 +57,27 @@ protected:
     [[nodiscard]] auto vretrace() noexcept { return m_runner.vertical_retrace(); }
     /// The retraces the run has waited for.
     [[nodiscard]] std::uint64_t retraces() const noexcept { return m_retraces; }
+    /// cls: @p dest filled with 0.
+    static void cls(std::span <std::uint8_t> dest) noexcept;
+    /// flip: @p from copied over the start of @p to.
+    /// @throws std::out_of_range for a @p to shorter than @p from.
+    static void flip(std::span <const std::uint8_t> from, std::span <std::uint8_t> to);
+    /// vga_fill: the rectangle from (@p x1, @p y1) to (@p x2, @p y2), both included, of the
+    /// 320-wide @p dest in @p color.
+    /// @throws std::out_of_range for a rectangle that is not all on @p dest.
+    static void vga_fill(std::span <std::uint8_t> dest, int x1, int y1, int x2, int y2, std::uint8_t color);
+    /// scalepic: the @p w by @p h picture @p pic drawn by nearest pixels into the rectangle
+    /// from (@p x1, @p y1) to (@p x2, @p y2) of the 320x200 @p dest, both corners included:
+    /// mirrored left to right where @p x2 is not past @p x1, top to bottom where @p y2 is not
+    /// below @p y1, and clipped to 320 columns and 200 rows from the first corner. Column i of
+    /// the rectangle shows the picture's round(i·w / (|x2 - x1| + 1)), worked out in six-byte
+    /// Reals as the unit's compiled code did, and row j the picture's row round(j·h / (|y2 - y1|
+    /// + 1)). As in that code, a rectangle 320 or more columns wide reads each row 320 - w pixels
+    /// further on in the picture than the one before.
+    /// @throws std::out_of_range for a rectangle that is not on @p dest, or a picture shorter
+    ///         than its pixels read.
+    static void scalepic(std::span <const std::uint8_t> pic, int w, int h, int x1, int y1, int x2, int y2,
+                         std::span <std::uint8_t> dest);
 
     // ---- u_pal ----------------------------------------------------------------------------
 
@@ -80,6 +102,17 @@ protected:
     /// k = 63 to 0, the quotient truncated towards 0.
     retrace_task fadepal(pal_type pal);
 
+    // ---- System and crt ---------------------------------------------------------------------
+
+    /// randomize: the random seed from the time of day, its hour and minute the low word and its
+    /// second and hundredths the high one.
+    void randomize() noexcept;
+    /// random: the next of Turbo Pascal's random numbers, 0 to @p range - 1 (0 for a @p range
+    /// of 0), from a seed of 0 until randomize.
+    [[nodiscard]] int random(std::uint16_t range) noexcept;
+    /// delay: crt's Delay, the retraces @p milliseconds take, rounded to the nearest.
+    retrace_task delay(int milliseconds);
+
     // ---- u_kb -----------------------------------------------------------------------------
 
     /// keypressed: whether a key waits in the buffer.
@@ -98,7 +131,9 @@ private:
     pal_type m_dac{};                        // what the DAC holds, as the program reads it back
     retrace_runner m_runner;
     std::uint64_t m_retraces = 0;
-    std::uint64_t m_now = 0;                 // the time of day, in retraces since the run started
+    std::uint64_t m_elapsed = 0;             // the retraces since the first run started
+    std::uint64_t m_now = 0;                 // the time of day, in retraces since 12:00:00.00
+    std::uint32_t m_seed = 0;                // System's RandSeed
     bool m_key = false;                      // the programs only ask whether one waits
 };
 
