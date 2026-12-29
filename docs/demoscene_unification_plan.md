@@ -11,8 +11,8 @@ shared functions (§3.9), the list of euler's uses (§3.10) and the new defects 
 decided U12–U14 as recommended the same day: a `canvas_effect` base for the own effects, the
 engine's gradient and font rows (not `uniform`), and euler's additions with both `lerp`
 formulas documented. For U11 the user chose one name for both scales: `set_palette_color`,
-overloaded on `color` (8 bits) and `dac_color` (6 bits). Nothing is implemented yet. Paths are
-relative to `demos/demoscene/`.
+overloaded on `color` (8 bits) and `dac_color` (6 bits). §6 is fixed and step 0 is done (§5);
+steps 1 to 7 are not started. Paths are relative to `demos/demoscene/`.
 
 The gallery works: 58 cards and 169 effect classes, all 174 test cases passing. The code, though,
 is still a pile of ports, each written the way its own framework was. There are nine base
@@ -554,6 +554,17 @@ The engine has three gaps (U13):
 - `text_mode_canvas`'s `rom_font` rebuilds the BIOS rows by rendering each glyph through
   `text_mask`, although onyx_font holds the rows and a CP437 table.
 
+The user chose the shapes of the two the engine gets (2026-12-29), each as recommended:
+
+- **Stops at entries.** `b.ramp({{1, navy}, {153, cyan}, {255, white}})` takes `palette_stop`s,
+  each an entry and its colour, and runs a `ramp()` from each stop to the next. Entries are the
+  unit of every other `palette_builder` call, and a jump in colour is two stops on neighbouring
+  entries.
+- **The ROM table, from onyx_font.** onyx_font exposes the three tables its BIOS fonts are made
+  from, and `bios_font_rows(bios_font)` returns one as a span: row y of glyph c at
+  `c * rows + y`, bit 7 leftmost, as int 10h function 1130h gives it. It needs no application.
+  `rom_font` goes in step 4, and the ports index the span.
+
 ## 4. Decisions for the user
 
 | # | Question | Options | Recommendation (U1–U5, U9, U10, U12–U14: decided as recommended; U11: the user's own choice) |
@@ -584,6 +595,16 @@ do not change.
 0. **Upstream first.** euler's additions (U14) go into euler with their tests, built in GCC
    Debug and clang-18 Release, and are pushed. The engine's (U13) go into neutrino with theirs,
    each in its own commit.
+
+   Done 2026-12-29:
+   - euler 13125a0: scalar `lerp` and `smoothstep`; `+=`, `-=`, `*=` and `/=` on matrices and
+     vectors wherever `a = a op b` is defined, and on points; both `lerp` formulas documented.
+   - onyx_font 1d32bfd: the BIOS fonts' ROM tables.
+   - neutrino 40678d44: `palette_builder::ramp` through stops. 86b28e98: `bios_font_rows`.
+   - Asked for by the user during the step: failsafe 438cc7d makes every `ENFORCE` message
+     lazy, its arguments evaluated only when the check fails, and removes the chained
+     `ENFORCE(cond)("message")` form; neutrino-cmake a7240ed pins it.
+   - Every test passes, neutrino's and the gallery's, with the gallery's assertions as before.
 1. **Screen and base.**
    - Add `screen`, the display presets and `screen_effect`.
    - Rename `text_mode_canvas::set_dac_color` to `set_palette_color`, and give it the
