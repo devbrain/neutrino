@@ -1,6 +1,6 @@
 #include "stretchers.hh"
 #include "../../screen/screen_effect.hh"
-#include "../../text/text_mode_canvas.hh"
+#include "../../text/scroll_text.hh"
 
 #include <algorithm>
 #include <array>
@@ -8,7 +8,6 @@
 #include <cstdint>
 #include <memory>
 #include <string_view>
-#include <vector>
 
 namespace demoscene {
 
@@ -58,9 +57,9 @@ private:
     void frame() override;
     void start();
 
-    std::vector <std::uint8_t> m_font = rom_font(text_mode::vga_80x50);
+    rom_glyphs m_font = rom_glyphs::of(neutrino::bios_font::cga_8x8);
     std::size_t m_txtidx = 0;
-    int m_slidx = 0;
+    glyph_cursor m_row;        // the row of the line's glyphs coming in
     bool m_drawn = false;      // this retrace's row is on the screen, its move up still to come
 };
 
@@ -72,7 +71,7 @@ credits_roll::credits_roll()
 void credits_roll::start() {
     screen().clear();
     m_txtidx = 0;
-    m_slidx = 0;
+    m_row.restart();
     m_drawn = false;
 }
 
@@ -87,20 +86,19 @@ void credits_roll::frame() {
     const auto pixels = screen().pixels();
     if (m_drawn) {
         std::copy(pixels.begin() + size, pixels.end(), pixels.begin());
-        m_slidx = (1 + m_slidx) % 8;
-        if (m_slidx == 0) {
+        if (m_row.advance()) {
             m_txtidx = (1 + m_txtidx) % lines;
         }
     }
     const std::string_view line = txt[m_txtidx];
     const auto length = static_cast <int>(line.size());
+    // the row of the line's glyphs coming in at the foot, its first character 8 pixels in
     for (int i = 1; i <= length; ++i) {
         const auto c = static_cast <unsigned char>(line[static_cast <std::size_t>(i - 1)]);
-        const auto glyph = static_cast <std::size_t>(c);
         for (int j = 0; j <= 7; ++j) {
-            if (((m_font[glyph * 8 + static_cast <std::size_t>(m_slidx)] << j) & 128) != 0) {
-                const int at = 0xfe00 + i * 8 + (256 - 8 * length) / 2 + j;
-                const auto hue = 32 + m_txtidx + static_cast <std::size_t>(m_slidx + j);
+            if (m_font.lit(c, m_row.column(), j)) {
+                const int at = 0xfe00 + i * 8 + centred(256, 8 * length) + j;
+                const auto hue = 32 + m_txtidx + static_cast <std::size_t>(m_row.column() + j);
                 pixels[static_cast <std::size_t>(at)] = static_cast <std::uint8_t>(hue);
             }
         }

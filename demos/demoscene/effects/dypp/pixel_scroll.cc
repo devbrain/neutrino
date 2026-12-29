@@ -1,15 +1,13 @@
 #include "dypps.hh"
 #include "../../runtime/bas_program.hh"
-#include "../../text/text_mode_canvas.hh"
+#include "../../text/scroll_text.hh"
 
 #include <algorithm>
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <span>
 #include <string_view>
-#include <vector>
 
 namespace demoscene {
 
@@ -40,7 +38,7 @@ private:
 
     retrace_task run() override;
 
-    std::vector <std::uint8_t> m_font = rom_font(text_mode::vga_80x50);
+    rom_glyphs m_font = rom_glyphs::of(neutrino::bios_font::cga_8x8);
 };
 
 // The text-mode colours blue, light blue, cyan and light cyan, as palette indices
@@ -49,23 +47,16 @@ constexpr std::array <std::uint8_t, 8> colors{1, 9, 3, 11, 11, 3, 9, 1};
 retrace_task pixel_scroll::run() {
     set_mode_13h();
     const std::span <std::uint8_t> pixels = screen().pixels();
-    std::size_t pos = 0;
+    scroll_text scroll(text, last_character::hidden);
     do {
-        const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(text[pos])) * 8;
+        const unsigned char c = scroll.next();
         for (int column = 0; column < 8; ++column) {
-            for (int i = 0; i < 8; ++i) {
-                const bool on = (m_font[glyph + static_cast <std::size_t>(i)] & (128 >> column)) != 0;
-                pixels[static_cast <std::size_t>((top + i) * screen_width + 319)] =
-                    on ? colors[static_cast <std::size_t>(i)] : std::uint8_t{0};
-            }
+            feed_column(screen(), screen_width - 1, top, m_font, c, column, colors);
             co_await wait_retrace();
             for (int j = 0; j < 8; ++j) {
                 const auto row = pixels.begin() + (top + j) * screen_width;
                 std::copy(row + 1, row + screen_width, row);
             }
-        }
-        if (++pos == text.size() - 1) {     // the text's last character never shows
-            pos = 0;
         }
     } while (!key_pressed());
 }

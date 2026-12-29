@@ -1,16 +1,18 @@
 #include "text_scrolling.hh"
+#include "../../text/scroll_text.hh"
 #include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
 
-#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string_view>
-#include <vector>
 
 namespace demoscene {
 
 namespace {
+
+// The program starts over on reaching the text's last character, which never shows
+constexpr std::string_view chartest_text = "Howdy folks, this is a scrolltext...           ";
 
 /**
  * @brief CHARTEST by Bas van Gaalen, "one of the very firsts": the 8x8 ROM font at a cell wide
@@ -25,7 +27,7 @@ namespace {
  */
 class chartest_scroller final : public text_screen_effect {
 public:
-    chartest_scroller() : text_screen_effect(text_mode::vga_80x25), m_rom(rom_font(text_mode::vga_80x50)) { start(); }
+    chartest_scroller() : text_screen_effect(text_mode::vga_80x25) { start(); }
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "cells(79, 2y..2y+1) = rom8[c][y] bit (7 - i) ? 219 : 32, rows 0..15 a cell left a retrace";
@@ -40,32 +42,25 @@ private:
     void frame() override;
     void write_column();
 
-    std::size_t m_text = 0;             // the next character of the scroll text
-    std::vector <std::uint8_t> m_rom;   // the 8x8 ROM font the text is read from
-    int m_char = 0;                     // the character coming in
-    int m_column = 0;                   // its column being written
+    scroll_text m_text{chartest_text, last_character::hidden};
+    rom_glyphs m_rom = rom_glyphs::of(neutrino::bios_font::cga_8x8);
+    unsigned char m_char = 0;           // the character coming in
+    glyph_cursor m_column;              // its column being written
 };
-
-// Without the text's last character: the program starts over on reaching it
-constexpr std::string_view chartest_text = "Howdy folks, this is a scrolltext...          ";
 
 void chartest_scroller::start() {
     text_mode_canvas& screen = new_screen();
-    m_text = 0;
+    m_text.restart();
     screen.clear(text_cell{' ', 0x0F});
     screen.set_cursor_visible(false);
-    m_char = next_char(chartest_text, m_text);
-    m_column = 0;
+    m_char = m_text.next();
+    m_column.restart();
     write_column();
 }
 
 void chartest_scroller::write_column() {
-    for (int i = 0; i < 16; i += 2) {
-        const bool lit = (m_rom[static_cast <std::size_t>(m_char * 8 + i / 2)] << m_column) & 0x80;
-        const auto c = static_cast <std::uint8_t>(lit ? 0xDB : ' ');
-        screen().cell(text_mode_canvas::columns - 1, i).character = c;
-        screen().cell(text_mode_canvas::columns - 1, i + 1).character = c;
-    }
+    // the attribute stays white on black: the screen is cleared to it, and the scroll moves it
+    feed_cells(screen(), 0, 2, m_rom, m_char, m_column.column(), text_cell{0xDB, 0x0F}, text_cell{' ', 0x0F});
 }
 
 void chartest_scroller::keys(const neutrino::input_snapshot& in) {
@@ -78,9 +73,8 @@ void chartest_scroller::frame() {
     for (int row = 0; row < 16; ++row) {
         shift_left(screen(), row, 1);
     }
-    if (++m_column == 8) {
-        m_char = next_char(chartest_text, m_text);
-        m_column = 0;
+    if (m_column.advance()) {
+        m_char = m_text.next();
     }
     write_column();
 }

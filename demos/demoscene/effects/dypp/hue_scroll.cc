@@ -1,14 +1,14 @@
 #include "dypps.hh"
 #include "../../runtime/bas_program.hh"
-#include "../../text/text_mode_canvas.hh"
+#include "../../text/scroll_text.hh"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <span>
 #include <string_view>
-#include <vector>
 
 namespace demoscene {
 
@@ -38,25 +38,26 @@ private:
 
     retrace_task run() override;
 
-    std::vector <std::uint8_t> m_font = rom_font(text_mode::vga_80x25);
+    rom_glyphs m_font = rom_glyphs::of(neutrino::bios_font::vga_8x16);
 };
 
 retrace_task hue_scroll::run() {
     set_mode_13h();
     const std::span <std::uint8_t> pixels = screen().pixels();
-    std::size_t index = 1;
+    scroll_text scroll(text);
     do {
-        const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(text[index - 1])) * 16;
-        index = 1 + index % text.size();
+        const unsigned char c = scroll.next();
+        // Bas's index into the text, counted from 1, has moved on to the next character
+        const int index = static_cast <int>(scroll.position()) + 1;
         for (int bit = 7; bit >= 0; --bit) {
             co_await wait_retrace();
+            std::array <std::uint8_t, 16> hues{};
             for (int line = 0; line < 16; ++line) {
                 const auto row = pixels.begin() + (top + line) * screen_width;
                 std::copy(row + 1, row + screen_width, row);
-                const int on = (m_font[glyph + static_cast <std::size_t>(line)] >> bit) & 1;
-                const int hue = 32 + (static_cast <int>(index) & 0x1f) + line + bit;
-                row[screen_width - 1] = static_cast <std::uint8_t>(on * hue);
+                hues[static_cast <std::size_t>(line)] = static_cast <std::uint8_t>(32 + (index & 0x1f) + line + bit);
             }
+            feed_column(screen(), screen_width - 1, top, m_font, c, 7 - bit, hues);
         }
     } while (!key_pressed());
 }

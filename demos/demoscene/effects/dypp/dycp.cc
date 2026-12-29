@@ -1,6 +1,6 @@
 #include "dypps.hh"
 #include "../../runtime/bas_program.hh"
-#include "../../text/text_mode_canvas.hh"
+#include "../../text/rom_glyphs.hh"
 
 #include <array>
 #include <cmath>
@@ -9,7 +9,6 @@
 #include <memory>
 #include <numbers>
 #include <string_view>
-#include <vector>
 
 namespace demoscene {
 
@@ -44,7 +43,7 @@ private:
     void clear_char(int x, int y);
 
     std::array <std::uint8_t, 256> m_sine{};
-    std::vector <std::uint8_t> m_font = rom_font(text_mode::vga_80x50);
+    rom_glyphs m_font = rom_glyphs::of(neutrino::bios_font::cga_8x8);
 };
 
 dycp::dycp() {
@@ -56,14 +55,9 @@ dycp::dycp() {
 
 void dycp::write_char(char c, int x, int y, std::uint8_t color) {
     const auto pixels = screen().pixels();
-    const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(c)) * 8;
-    for (int j = 0; j < 8; ++j) {
-        for (int k = 0; k < 8; ++k) {
-            if (((m_font[glyph + static_cast <std::size_t>(j)] << k) & 0x80) != 0) {
-                pixels[static_cast <std::size_t>((y + j) * 320 + x + k)] = color;
-            }
-        }
-    }
+    for_each_text_pixel(m_font, std::string_view(&c, 1), {x, y}, [&](int px, int py) {
+        pixels[static_cast <std::size_t>(py * 320 + px)] = color;
+    });
 }
 
 void dycp::clear_char(int x, int y) {

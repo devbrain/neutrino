@@ -1,6 +1,6 @@
 #include "dypps.hh"
 #include "../../runtime/bas_program.hh"
-#include "../../text/text_mode_canvas.hh"
+#include "../../text/scroll_text.hh"
 
 #include <array>
 #include <cmath>
@@ -10,7 +10,6 @@
 #include <memory>
 #include <numbers>
 #include <string_view>
-#include <vector>
 
 namespace demoscene {
 
@@ -57,7 +56,7 @@ private:
     retrace_task run() override;
 
     std::array <std::uint16_t, sine_length> m_sine{};
-    std::vector <std::uint8_t> m_font = rom_font(text_mode::vga_80x50);  // getfont(font8x8)
+    rom_glyphs m_font = rom_glyphs::of(neutrino::bios_font::cga_8x8);  // getfont(font8x8)
     // the dots column by column, as the Pascal arrays [0..xmax, 0..ymax] hold them: column x's
     // at x·row_count to x·row_count + row_count - 1
     std::array <std::uint8_t, column_count * row_count> m_bitmap{};
@@ -75,17 +74,20 @@ retrace_task dot_matrix_scroll::run() {
     set_mode_13h();
     m_bitmap.fill(0);
     m_drawn_at.fill(0);
-    std::uint8_t text_pos = 1;                  // from 1: the dots' stripes are worked out from it
+    static_assert(text.size() < 256, "Bas's index into the text is a byte");
+    scroll_text scroll(text);
     std::uint16_t phase = 0;
     const auto pixels = screen().pixels();
     do {
-        const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(text[text_pos - 1u])) * 8;
-        text_pos = static_cast <std::uint8_t>(1 + text_pos % text.size());
+        const unsigned char c = scroll.next();
+        // Bas's index into the text, counted from 1, has moved on to the next character: the dots'
+        // stripes are worked out from it
+        const auto text_pos = static_cast <std::uint8_t>(scroll.position() + 1);
         for (int i = 0; i < 8; ++i) {
             // every column but the last one to the left
             std::memmove(m_bitmap.data(), m_bitmap.data() + row_count, row_count * (column_count - 1));
             for (int y = 0; y < row_count; ++y) {
-                const bool lit = ((m_font[glyph + static_cast <std::size_t>(y)] << i) & 0x80) != 0;
+                const bool lit = m_font.lit(c, y, i);
                 // text_pos + y - i, a byte's sum less a word, is a word in Turbo Pascal
                 const auto stripe = static_cast <std::uint16_t>(text_pos + y - i);
                 m_bitmap[(column_count - 1) * row_count + static_cast <std::size_t>(y)] =

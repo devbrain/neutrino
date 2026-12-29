@@ -1,16 +1,17 @@
 #include "text_scrolling.hh"
+#include "../../text/scroll_text.hh"
 #include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
 
-#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string_view>
-#include <vector>
 
 namespace demoscene {
 
 namespace {
+
+constexpr std::string_view big_text = " Large enough?   ";
 
 /**
  * @brief BIGSCROL by Bas van Gaalen (1994): the 8x16 ROM font blown up to 5x3 grey full-block
@@ -24,7 +25,7 @@ namespace {
  */
 class big_scroller final : public text_screen_effect {
 public:
-    big_scroller() : text_screen_effect(text_mode::vga_80x50), m_rom(rom_font(text_mode::vga_80x25)) { start(); }
+    big_scroller() : text_screen_effect(text_mode::vga_80x50) { start(); }
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "cell(79, 3y+j) = rom16[c][y] bit x ? 219 : 32, each font column 5 retraces";
@@ -41,19 +42,18 @@ private:
     void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
 
-    std::size_t m_text = 0;             // the next character of the scroll text
-    std::vector <std::uint8_t> m_rom;   // the 8x16 ROM font the text is read from
-    int m_char = 0;                     // the character coming in
-    int m_step = 0;                     // its retraces done
+    scroll_text m_text{big_text};
+    rom_glyphs m_rom = rom_glyphs::of(neutrino::bios_font::vga_8x16);
+    unsigned char m_char = 0;           // the character coming in
+    glyph_cursor m_column{8, xs};       // its column coming in
 };
-
-constexpr std::string_view big_text = " Large enough?   ";
 
 void big_scroller::start() {
     text_mode_canvas& screen = new_screen();
-    m_text = 0;
+    m_text.restart();
     screen.clear(text_cell{0, 0x00});
-    m_step = 8 * xs;
+    m_char = m_text.next();
+    m_column.restart();
 }
 
 void big_scroller::keys(const neutrino::input_snapshot& in) {
@@ -63,23 +63,14 @@ void big_scroller::keys(const neutrino::input_snapshot& in) {
 }
 
 void big_scroller::frame() {
-    if (m_step == 8 * xs) {
-        m_char = next_char(big_text, m_text);
-        m_step = 0;
-    }
-    const int bit = 7 - m_step / xs;
     for (int row = 0; row < 16 * ys; ++row) {
         shift_left(screen(), row, 1);
     }
-    for (int y = 0; y < 16; ++y) {
-        const bool lit = (m_rom[static_cast <std::size_t>(m_char * 16 + y)] >> bit) & 1;
-        for (int y2 = 0; y2 < ys; ++y2) {
-            // memw 2011 or 32: the block in grey, or a space in black
-            screen().cell(text_mode_canvas::columns - 1, y * ys + y2) =
-                lit ? text_cell{0xDB, 0x07} : text_cell{' ', 0x00};
-        }
+    // memw 2011 or 32: the block in grey, or a space in black
+    feed_cells(screen(), 0, ys, m_rom, m_char, m_column.column(), text_cell{0xDB, 0x07}, text_cell{' ', 0x00});
+    if (m_column.advance()) {
+        m_char = m_text.next();
     }
-    ++m_step;
 }
 
 } // namespace

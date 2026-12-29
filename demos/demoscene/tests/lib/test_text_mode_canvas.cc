@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include <text/rom_glyphs.hh>
 #include <text/text_mode_canvas.hh>
 
 #include "../harness.hh"
@@ -32,16 +33,18 @@ namespace {
 
 TEST_SUITE("demoscene::lib::text_mode_canvas") {
     TEST_CASE("a cell shows its glyph from the ROM font, in its attribute's colours") {
-        launcher_run run({});                   // the fonts need the application
+        launcher_run run({});                   // the canvas needs the application
         for (const text_mode mode : {text_mode::vga_80x25, text_mode::vga_80x50}) {
             CAPTURE(static_cast <int>(mode));
             text_mode_canvas screen = text_mode_canvas::create(mode);
             const int height = screen.glyph_height();
             CHECK(screen.rows() * height == text_mode_canvas::scanlines);
-            const std::vector <std::uint8_t> rom = demoscene::rom_font(mode);
-            REQUIRE(rom.size() == static_cast <std::size_t>(256 * height));
+            const demoscene::rom_glyphs rom = demoscene::rom_glyphs::of(
+                mode == text_mode::vga_80x25 ? neutrino::bios_font::vga_8x16 : neutrino::bios_font::cga_8x8);
+            REQUIRE(rom.height() == height);
             const std::span <const std::uint8_t> a = screen.glyph('A');
-            CHECK(std::equal(a.begin(), a.end(), rom.begin() + 'A' * height));
+            const std::span <const std::uint8_t> rom_a = rom.glyph('A');
+            CHECK(std::equal(a.begin(), a.end(), rom_a.begin(), rom_a.end()));
             CHECK(std::any_of(a.begin(), a.end(), [](std::uint8_t row) { return row != 0; }));
             // Yellow on blue: attribute colours 14 and 1, DAC entries 62 and 1.
             screen.write(2, 1, "A", 0x1E);
@@ -59,35 +62,74 @@ TEST_SUITE("demoscene::lib::text_mode_canvas") {
         }
     }
 
-    TEST_CASE("the ROM fonts are the IBM BIOS's, the leftmost pixel in bit 7, a glyph for every byte") {
+    TEST_CASE("the BIOS's DAC entries are the EGA's 64 colours, which a new screen starts with") {
         launcher_run run({});
-        const std::vector <std::uint8_t> cga = demoscene::rom_font(text_mode::vga_80x50);
-        const std::vector <std::uint8_t> vga = demoscene::rom_font(text_mode::vga_80x25);
-        const auto glyph_of = [](const std::vector <std::uint8_t>& font, int height, int c) {
-            const auto first = font.begin() + c * height;
-            return std::vector <std::uint8_t>(first, first + height);
-        };
-        using bytes = std::vector <std::uint8_t>;
-        CHECK(glyph_of(cga, 8, 'A') == bytes{0x30, 0x78, 0xCC, 0xCC, 0xFC, 0xCC, 0xCC, 0x00});
-        CHECK(glyph_of(cga, 8, 0x01) == bytes{0x7E, 0x81, 0xA5, 0x81, 0xBD, 0x99, 0x81, 0x7E});
-        CHECK(glyph_of(cga, 8, 0x80) == bytes{0x78, 0xCC, 0xC0, 0xCC, 0x78, 0x18, 0x0C, 0x78});
-        CHECK(glyph_of(cga, 8, 0xB0) == bytes{0x22, 0x88, 0x22, 0x88, 0x22, 0x88, 0x22, 0x88});
-        CHECK(glyph_of(vga, 16, 'A') == bytes{0x00, 0x00, 0x10, 0x38, 0x6C, 0xC6, 0xC6, 0xFE,
-                                              0xC6, 0xC6, 0xC6, 0xC6, 0x00, 0x00, 0x00, 0x00});
-        CHECK(glyph_of(vga, 16, 0x80) == bytes{0x00, 0x00, 0x3C, 0x66, 0xC2, 0xC0, 0xC0, 0xC0,
-                                               0xC2, 0x66, 0x3C, 0x0C, 0x06, 0x7C, 0x00, 0x00});
-        CHECK(glyph_of(vga, 16, 0xDD) == bytes(16, 0xF0));    // the left half block
-        // Every byte but the blank ones (NUL, space, non-breaking space) draws something.
-        for (int c = 1; c < 255; ++c) {
-            if (c == ' ') {
-                continue;
+        CHECK(same_rgb(demoscene::bios_dac_color(0), neutrino::color(0, 0, 0)));
+        CHECK(same_rgb(demoscene::bios_dac_color(7), neutrino::from_vga6(42, 42, 42)));
+        CHECK(same_rgb(demoscene::bios_dac_color(20), neutrino::from_vga6(42, 21, 0)));     // brown
+        CHECK(same_rgb(demoscene::bios_dac_color(59), neutrino::from_vga6(21, 63, 63)));    // light cyan
+        CHECK(same_rgb(demoscene::bios_dac_color(63), neutrino::from_vga6(63, 63, 63)));
+        CHECK_THROWS_AS(static_cast <void>(demoscene::bios_dac_color(64)), std::out_of_range);
+        CHECK_THROWS_AS(static_cast <void>(demoscene::bios_dac_color(-1)), std::out_of_range);
+        const text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x25);
+        for (int i = 0; i < 64; ++i) {
+            CAPTURE(i);
+            CHECK(screen.get_palette_color(i) == demoscene::bios_dac_color(i));
+        }
+    }
+
+    TEST_CASE("a split band shows the screen's last rows at the top, pel-panned, memory from 0 below") {
+        launcher_run run({});
+        const auto setup = [](bool helper) {
+            text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x25);
+            for (int row = 0; row < screen.rows(); ++row) {
+                screen.write(row, row, "row", static_cast <std::uint8_t>(1 + row % 15));
             }
-            CAPTURE(c);
-            for (const auto& [font, height] : {std::pair{&cga, 8}, std::pair{&vga, 16}}) {
-                const bytes g = glyph_of(*font, height, c);
-                CHECK(std::any_of(g.begin(), g.end(), [](std::uint8_t row) { return row != 0; }));
+            if (helper) {
+                demoscene::set_split_band(screen, 8);
+            } else {
+                screen.set_start_address(17 * text_mode_canvas::columns);
+                screen.set_line_compare(8 * 16);
+                screen.set_pixel_panning_mode(demoscene::pixel_panning_mode::above_split);
+            }
+            screen.set_pel_panning(3);
+            screen.scan_out();
+            return screen;
+        };
+        const text_mode_canvas by_helper = setup(true);
+        const text_mode_canvas by_hand = setup(false);
+        int differ = 0;
+        for (int y = 0; y < text_mode_canvas::scanlines; y += 3) {
+            for (int x = 0; x < text_mode_canvas::pixel_size.width; x += 2) {
+                differ += by_helper.get_pixel(x, y) == by_hand.get_pixel(x, y) ? 0 : 1;
             }
         }
+        CHECK(differ == 0);
+        text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x25);
+        CHECK_THROWS_AS(demoscene::set_split_band(screen, 0), std::out_of_range);
+        CHECK_THROWS_AS(demoscene::set_split_band(screen, 26), std::out_of_range);
+        CHECK_NOTHROW(demoscene::set_split_band(screen, 25));
+    }
+
+    TEST_CASE("row glyphs are dashes: character first + i lit on its row i only") {
+        launcher_run run({});
+        for (const text_mode mode : {text_mode::vga_80x50, text_mode::vga_80x25}) {
+            text_mode_canvas screen = text_mode_canvas::create(mode);
+            const int height = screen.glyph_height();
+            demoscene::define_row_glyphs(screen, 128, 0x07);
+            for (int i = 0; i < height; ++i) {
+                const std::span <const std::uint8_t> g = screen.glyph(static_cast <std::uint8_t>(128 + i));
+                REQUIRE(g.size() == static_cast <std::size_t>(height));
+                for (int row = 0; row < height; ++row) {
+                    CHECK(g[static_cast <std::size_t>(row)] == (row == i ? 0x07 : 0x00));
+                }
+            }
+            const std::span <const std::uint8_t> after = screen.glyph(static_cast <std::uint8_t>(128 + height));
+            CHECK(std::any_of(after.begin(), after.end(), [](std::uint8_t row) { return row != 0; }));
+        }
+        text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x50);
+        CHECK_THROWS_AS(demoscene::define_row_glyphs(screen, 249, 1), std::out_of_range);
+        CHECK_NOTHROW(demoscene::define_row_glyphs(screen, 248, 1));
     }
 
     TEST_CASE("UTF-8 becomes CP437, '?' for what it lacks and for each broken sequence") {

@@ -126,7 +126,7 @@ constexpr std::array <std::uint32_t, 300> firecube_frames{
 
 TEST_SUITE("demoscene::effects::fire") {
     TEST_CASE("Space cycles 3D_FCUBE, Gardhage's three fires, Turpeau's and the gallery's own, each with its texts") {
-        launcher_run run({});                   // the fonts need the application
+        launcher_run run({});                   // the canvas needs the application
         const demoscene::effect_info* card = find_card(8);
         REQUIRE(card != nullptr);
         CHECK(card->author == "Bas van Gaalen, Johan Gardhage & Pierre-Jean Turpeau");

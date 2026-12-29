@@ -1,6 +1,6 @@
 #include "spirals.hh"
 #include "../../screen/screen_effect.hh"
-#include "../../text/text_mode_canvas.hh"
+#include "../../text/scroll_text.hh"
 
 #include <algorithm>
 #include <array>
@@ -10,7 +10,6 @@
 #include <memory>
 #include <numbers>
 #include <string_view>
-#include <vector>
 
 namespace demoscene {
 
@@ -44,14 +43,16 @@ private:
 
     static constexpr std::string_view txt = " Howdy folks, this is a scroll like in the Amiga days...   ";
 
-    std::vector <std::uint8_t> m_font = rom_font(text_mode::vga_80x50);
+    rom_glyphs m_font = rom_glyphs::of(neutrino::bios_font::cga_8x8);
     std::array <std::uint8_t, 256> m_stab{};
     std::array <std::uint8_t, 256> m_ctab{};
     std::array <std::uint8_t, 320> m_bitmap{};
-    std::size_t m_txtidx = 0;               // Pascal's index: 0 is the length byte
+    scroll_text m_text{txt};
     std::uint8_t m_j = 0;
-    unsigned char m_ch = 0;
-    int m_chrlin = 0;                       // the glyph row coming in
+    // The character coming in. Pascal's index 0 is the string's length byte, so that comes in
+    // first, once; the text then runs round from its first character.
+    unsigned char m_ch = static_cast <unsigned char>(txt.size());
+    glyph_cursor m_row;                     // its glyph row coming in
 };
 
 amiga_spiral_scroller::amiga_spiral_scroller()
@@ -64,13 +65,8 @@ amiga_spiral_scroller::amiga_spiral_scroller()
 }
 
 void amiga_spiral_scroller::frame() {
-    if (m_chrlin == 0) {
-        m_ch = m_txtidx == 0 ? static_cast <unsigned char>(txt.size())
-                             : static_cast <unsigned char>(txt[m_txtidx - 1]);
-        m_txtidx = 1 + m_txtidx % txt.size();
-    }
     std::copy(m_bitmap.begin() + 1, m_bitmap.end(), m_bitmap.begin());
-    m_bitmap[319] = m_font[static_cast <std::size_t>(m_ch) * 8 + static_cast <std::size_t>(m_chrlin)];
+    m_bitmap[319] = m_font.row(m_ch, m_row.column());
     const auto at = [this](std::size_t x) { return (x + m_j) % 255; };
     for (std::size_t x = 0; x <= 319 - 8; ++x) {
         const auto row = screen().row(m_stab[at(x)]);
@@ -85,7 +81,9 @@ void amiga_spiral_scroller::frame() {
             row[x + i] = ((m_bitmap[x] << i) & 128) == 128 ? m_ctab[at(x)] : std::uint8_t{0};
         }
     }
-    m_chrlin = (m_chrlin + 1) % 8;
+    if (m_row.advance()) {
+        m_ch = m_text.next();
+    }
 }
 
 } // namespace

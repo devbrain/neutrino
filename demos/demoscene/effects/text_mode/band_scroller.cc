@@ -1,17 +1,18 @@
 #include "text_scrolling.hh"
+#include "../../text/scroll_text.hh"
 #include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
 
-#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string_view>
-#include <vector>
 #include <algorithm>
 
 namespace demoscene {
 
 namespace {
+
+constexpr std::string_view band_text = " Bas was here...  ";
 
 /**
  * @brief SMTSCR by Bas van Gaalen and Sven van Heel: the 8x8 ROM font a cell a pixel in a band
@@ -32,7 +33,7 @@ namespace {
  */
 class band_scroller final : public text_screen_effect {
 public:
-    band_scroller() : text_screen_effect(text_mode::vga_80x25), m_rom(rom_font(text_mode::vga_80x50)) { start(); }
+    band_scroller() : text_screen_effect(text_mode::vga_80x25) { start(); }
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "pel = 3t mod 9 (of 8 here); start address = 17·80; line compare = 128; 79 columns shown; "
@@ -51,26 +52,22 @@ private:
     void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
 
-    std::size_t m_text = 0;             // the next character of the scroll text
-    std::vector <std::uint8_t> m_rom;   // the 8x8 ROM font the text is read from
-    int m_char = 0;                     // the character coming in
+    scroll_text m_text{band_text};
+    rom_glyphs m_rom = rom_glyphs::of(neutrino::bios_font::cga_8x8);
+    unsigned char m_char = 0;           // the character coming in
     int m_bit = 8;                      // the font bit drawn next
     int m_x = 0;                        // the panning
 };
 
-constexpr std::string_view band_text = " Bas was here...  ";
-
 void band_scroller::start() {
     text_mode_canvas& screen = new_screen();
-    m_text = 0;
-    screen.set_line_compare(lines * screen.glyph_height());
-    screen.set_pixel_panning_mode(pixel_panning_mode::above_split);
-    screen.set_start_address(first_row * text_mode_canvas::columns);
+    m_text.restart();
+    set_split_band(screen, lines);
     screen.set_columns_shown(text_mode_canvas::columns - 1);
     screen.set_end_horizontal_blanking(2);
     screen.write(3, 0, "Hey, a smooth textscroll...", 0x07);
     screen.set_cursor_location(text_mode_canvas::columns);
-    m_char = next_char(band_text, m_text);
+    m_char = m_text.next();
     m_bit = 8;
     m_x = 0;
 }
@@ -88,14 +85,13 @@ void band_scroller::frame() {
         for (int y = 0; y < lines; ++y) {
             text_cell* row = &screen().cell(0, first_row + y);
             std::copy(row + 2, row + text_mode_canvas::columns, row + 1);
-            const bool lit = (m_rom[static_cast <std::size_t>(m_char * 8 + y)] >> m_bit) & 1;
-            screen().cell(text_mode_canvas::columns - 1, first_row + y) =
-                lit ? text_cell{0xDB, 0x1F} : text_cell{' ', 0x10};
         }
+        // bit 8 is past the byte: the first character's first column is blank
+        feed_cells(screen(), first_row, 1, m_rom, m_char, 7 - m_bit, text_cell{0xDB, 0x1F}, text_cell{' ', 0x10});
         // a word: from 0, 65535, whose remainder by 8 is 7
         m_bit = (m_bit + 7) % 8;
         if (m_bit == 0) {
-            m_char = next_char(band_text, m_text);
+            m_char = m_text.next();
         }
     }
 }

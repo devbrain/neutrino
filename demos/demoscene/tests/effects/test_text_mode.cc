@@ -25,7 +25,7 @@ using namespace demoscene::test;
 
 TEST_SUITE("demoscene::effects::text_mode") {
     TEST_CASE("Space cycles nine scrollers in their programs' order; C switches TheDraw's raster bars, T SCROLL's") {
-        launcher_run run({});                   // the screen needs the fonts
+        launcher_run run({});                   // the screen's canvas needs the application
         const std::unique_ptr <demoscene::effect_base> scrollers = make_card(48);
         REQUIRE(scrollers != nullptr);
         const neutrino::font hud = demoscene::make_hud_font();

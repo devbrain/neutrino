@@ -3,7 +3,7 @@
 #include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 #include "../../runtime/glibc_random.hh"
-#include "../../text/text_mode_canvas.hh"
+#include "../../text/rom_glyphs.hh"
 
 #include <algorithm>
 #include <cstddef>
@@ -55,20 +55,17 @@ private:
 
 firelogo::firelogo()
     : screen_effect(retro_320x240, frame_start::clear) {
-    const std::vector <std::uint8_t> font = rom_font(text_mode::vga_80x50);
-    const int left = (width - static_cast <int>(word.size()) * 8 * dot) / 2;
-    const int top = 100 + (30 - 8 * dot) / 2;
-    for (std::size_t i = 0; i < word.size(); ++i) {
-        const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(word[i])) * 8;
-        for (int row = 0; row < 8 * dot; ++row) {
-            for (int column = 0; column < 8 * dot; ++column) {
-                if (((font[glyph + static_cast <std::size_t>(row / dot)] << (column / dot)) & 0x80) != 0) {
-                    const int x = left + static_cast <int>(i) * 8 * dot + column;
-                    m_logo[static_cast <std::size_t>((top + row) * width + x)] = lit;
-                }
+    const int left = centred(width, static_cast <int>(word.size()) * 8 * dot);
+    const int top = 100 + centred(30, 8 * dot);
+    // the 8x8 font, each pixel a dot of dot x dot
+    for_each_text_pixel(rom_glyphs::of(neutrino::bios_font::cga_8x8), word, {0, 0}, [&](int x, int y) {
+        for (int row = 0; row < dot; ++row) {
+            for (int column = 0; column < dot; ++column) {
+                const int at = (top + y * dot + row) * width + left + x * dot + column;
+                m_logo[static_cast <std::size_t>(at)] = lit;
             }
         }
-    }
+    });
     screen().set_palette(0, retro_gradient(24, dac_color(0, 0, 0), dac_color(0, 0, 31)));
     screen().set_palette(24, retro_gradient(24, dac_color(0, 0, 31), dac_color(63, 0, 0)));
     screen().set_palette(48, retro_gradient(16, dac_color(63, 0, 0), dac_color(63, 63, 0)));

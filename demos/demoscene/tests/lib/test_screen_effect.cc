@@ -211,7 +211,7 @@ TEST_SUITE("demoscene::lib::screen_effect") {
     }
 
     TEST_CASE("a text screen's frames are its vertical retraces: the cursor blinks 8 on, 8 off") {
-        launcher_run run({});                   // the screen needs the fonts
+        launcher_run run({});                   // the screen's canvas needs the application
         text_probe text;                        // 80x25: the cursor on rows 13-14 of cell 0, light grey
         const auto cursor_lit = [&text] {
             text.screen().scan_out();

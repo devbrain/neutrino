@@ -1,13 +1,10 @@
 //
-// What the text-mode scrollers do to their screen and their text: a row's cells moved left, and
-// the text read round its end.
+// What the text-mode scrollers do to their screen: a row's cells moved left.
 //
 #include <doctest/doctest.h>
 
-#include <cstddef>
 #include <cstdint>
 #include <stdexcept>
-#include <string>
 
 #include <effects/text_mode/text_scrolling.hh>
 #include <text/text_mode_canvas.hh>
@@ -24,27 +21,8 @@ using demoscene::text_mode_canvas;
 } // namespace
 
 TEST_SUITE("demoscene::lib::text_scrolling") {
-    TEST_CASE("next_char reads the text from where it is, round its end") {
-        std::size_t at = 0;
-        std::string read;
-        for (int i = 0; i < 5; ++i) {
-            read += static_cast <char>(demoscene::next_char("abc", at));
-        }
-        CHECK(read == "abcab");
-        CHECK(at == 2);
-        at = 0;
-        CHECK(demoscene::next_char("abc", at) == 'a');
-        CHECK(at == 1);
-        at = 0;
-        CHECK(demoscene::next_char("\xdb", at) == 0xdb);      // a byte, not a char's sign
-        CHECK(at == 0);
-        CHECK_THROWS_AS(static_cast <void>(demoscene::next_char("", at)), std::invalid_argument);
-        at = 3;
-        CHECK_THROWS_AS(static_cast <void>(demoscene::next_char("abc", at)), std::out_of_range);
-    }
-
     TEST_CASE("shift_left moves one row's cells left; its last cells keep theirs") {
-        launcher_run run({});                   // the screen needs the fonts
+        launcher_run run({});                   // the screen's canvas needs the application
         text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x25);
         for (int row = 2; row <= 4; ++row) {
             for (int column = 0; column < text_mode_canvas::columns; ++column) {

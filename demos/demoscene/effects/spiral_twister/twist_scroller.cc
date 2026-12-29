@@ -1,6 +1,6 @@
 #include "spirals.hh"
 #include "../../screen/screen_effect.hh"
-#include "../../text/text_mode_canvas.hh"
+#include "../../text/rom_glyphs.hh"
 
 #include <array>
 #include <cmath>
@@ -73,19 +73,12 @@ private:
 twist_scroller::twist_scroller()
     : screen_effect(retro_320x240, frame_start::clear) {
     static_assert(text.size() * 8 == image_width);
-    const std::vector <std::uint8_t> font = rom_font(text_mode::vga_80x25);
-    for (std::size_t i = 0; i < text.size(); ++i) {
-        const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(text[i])) * 16;
-        for (int row = 0; row < image_height; ++row) {
-            for (int column = 0; column < 8; ++column) {
-                if (((font[glyph + static_cast <std::size_t>(row / 2)] << column) & 0x80) != 0) {
-                    const std::size_t at = static_cast <std::size_t>(row * image_width) + i * 8 +
-                                           static_cast <std::size_t>(column);
-                    m_image[at] = 64;
-                }
-            }
-        }
-    }
+    // the 8x16 font, each pixel two rows tall
+    static_assert(image_height == 2 * 16);
+    for_each_text_pixel(rom_glyphs::of(neutrino::bios_font::vga_8x16), text, {0, 0}, [&](int x, int y) {
+        m_image[static_cast <std::size_t>(2 * y * image_width + x)] = 64;
+        m_image[static_cast <std::size_t>((2 * y + 1) * image_width + x)] = 64;
+    });
     for (int i = 0; i < 64; ++i) {
         const auto v = static_cast <std::uint8_t>(i);
         screen().set_palette_color(i, neutrino::color(v, 0, v));

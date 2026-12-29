@@ -1,6 +1,6 @@
 #include "coppers.hh"
 #include "../../runtime/bas_program.hh"
-#include "../../text/text_mode_canvas.hh"
+#include "../../text/rom_glyphs.hh"
 
 #include <array>
 #include <cstddef>
@@ -8,7 +8,6 @@
 #include <memory>
 #include <span>
 #include <string_view>
-#include <vector>
 
 namespace demoscene {
 
@@ -41,7 +40,7 @@ private:
     void draw_copper_bars(std::span <std::uint8_t> dest);
     void write_text(std::span <std::uint8_t> dest, int x, int y, std::string_view text);
 
-    std::vector <std::uint8_t> m_font = rom_font(text_mode::vga_80x25);
+    rom_glyphs m_font = rom_glyphs::of(neutrino::bios_font::vga_8x16);
 };
 
 constexpr std::array <std::uint8_t, 3 * 28> bars_ramp{
@@ -83,19 +82,11 @@ void dithered_copper::draw_copper_bars(std::span <std::uint8_t> dest) {
 }
 
 void dithered_copper::write_text(std::span <std::uint8_t> dest, int x, int y, std::string_view text) {
-    for (std::size_t i = 0; i < text.size(); ++i) {
-        const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(text[i])) * 16;
-        for (int j = 0; j < 16; ++j) {
-            for (int k = 0; k < 8; ++k) {
-                if (((m_font[glyph + static_cast <std::size_t>(j)] << k) & 128) != 0) {
-                    const int column = static_cast <int>(i + 1) * 8 + x + k;
-                    dest[static_cast <std::size_t>((y + j + 1) * screen_width + column + 1)] = 0;
-                    dest[static_cast <std::size_t>((y + j) * screen_width + column)] =
-                        static_cast <std::uint8_t>(70 - j - k + random(2 * dither));
-                }
-            }
-        }
-    }
+    for_each_text_pixel(m_font, text, {x + 8, y}, [&](int px, int py, int j, int k) {
+        dest[static_cast <std::size_t>((py + 1) * screen_width + px + 1)] = 0;
+        dest[static_cast <std::size_t>(py * screen_width + px)] =
+            static_cast <std::uint8_t>(70 - j - k + random(2 * dither));
+    });
 }
 
 retrace_task dithered_copper::run() {

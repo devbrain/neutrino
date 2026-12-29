@@ -33,8 +33,10 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         raster/retro_poly.cc
         geometry/retro_model.hh
         geometry/retro_model.cc
-        text/retro_font.hh
-        text/retro_font.cc
+        text/rom_glyphs.hh
+        text/rom_glyphs.cc
+        text/scroll_text.hh
+        text/scroll_text.cc
         text/text_mode_canvas.hh
         text/text_mode_canvas.cc
         runtime/glibc_random.hh

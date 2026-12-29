@@ -792,6 +792,44 @@ do not change.
    `runtime/`: `x86_conversion`, and `bas_program`, the Turbo Pascal layer, with its runtime.
    `screen/`: `retro_color`, RETRO's palette builder. `bas_3d` and `oldskewlish_gfx` stay at
    the root until their parts move. 213 cases, every hash unchanged.
+
+   From here the user asked for the rest of the plan to be done without asking (2026-12-29):
+   each sub-step's choices are mine, recorded with it.
+
+   4b, done 2026-12-29: `text/`.
+   - `rom_glyphs` (`of(bios_font)`, `height`, `glyph`, `row`, `lit`) views the engine's ROM
+     tables, so the 20 ports that built their own copy through `rom_font` and tested its bits
+     by hand index one table; a column outside the glyph is unlit, as a shifted byte reads it.
+     `rom_font` is gone, and `text_mode_canvas` loads its glyphs from `rom_glyphs`.
+   - `for_each_text_pixel(glyphs, text, origin, f)` is Bas's `writetxt` (`dot_figures`,
+     `dithered_copper`, `xfade`, `dycp`'s character), the scaled writers of `twist_scroller`
+     and `firelogo`, and RETRO's `RETRO_PutString`: `retro_font`'s table is IBM's 8x8 font
+     bit-reversed but for `!`, `"` and DEL, which `mask_effect`'s help does not use, so it is
+     gone. `credits_roll` draws one row of its glyphs a retrace, so it tests `lit` itself,
+     its row on a `glyph_cursor`. `centred(width, size)` is the three centrings.
+   - `scroll_text` (it wraps, or with `last_character::hidden` starts again one short) is the
+     15 text cursors and `next_char`; `chartest_scroller` now holds CHARTEST's whole text,
+     hidden last character and all, where it had cut that character off; where Bas's 1-based index enters the arithmetic
+     (`hue_scroll`, `dot_matrix_scroll`) it is `position() + 1`. `glyph_cursor(columns,
+     repeat)` is the column cursors of 6 text-mode scrollers and the row cursors of the two
+     spirals; each takes the next character when `advance()` passes the glyph's end, where the
+     programs took it at the next frame's start, and nothing reads it in between.
+     `amiga_spiral_scroller` keeps Pascal's length byte as its first character, and
+     `band_scroller` its own bit count, whose first column is bit 8, past the byte.
+   - `feed_column` (mode 13h) and `feed_cells` (text mode) put the glyph's column at the
+     screen's edge: `pixel_scroll`, `hue_scroll` and 5 text-mode scrollers. `word_scroll`'s
+     doubled lines, the spirals' bitmaps and the sine scrollers' dot tables keep their loops
+     over `lit` and `row`.
+   - `text_mode_canvas`: `bios_dac_color(i)` (the canvas's start and `thedraw_scroller`'s
+     restore), `set_split_band` (`smooth_scroller`, `band_scroller`) and `define_row_glyphs`
+     (`glyph_sine_scroller`, `bump_scroller`).
+   - `shift_left` stays in `effects/text_mode/text_scrolling` for 4d's `scroll_left`.
+   - Tests: `tests/lib/test_rom_glyphs.cc`, `test_scroll_text.cc`, new cases in
+     `test_text_mode_canvas`; `test_retro_font` and `next_char`'s case are gone. 221 cases,
+     every port's hashes unchanged. The review compared each port with the code before and
+     found no frame changed; fixed from it: a shadowed local, stale includes, comments that
+     said the text screen needs the application for its fonts (it needs it for its canvas),
+     and the two feeds now check the whole glyph's place before they write.
 5. **The ports' own code.**
    - Replace magic sizes and centres with the screen's size.
    - Turn hand-written clip-and-plot into `draw_point`.

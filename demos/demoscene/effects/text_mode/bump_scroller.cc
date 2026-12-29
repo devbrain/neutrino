@@ -1,4 +1,5 @@
 #include "text_scrolling.hh"
+#include "../../text/scroll_text.hh"
 #include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
 
@@ -9,13 +10,14 @@
 #include <memory>
 #include <numbers>
 #include <string_view>
-#include <vector>
 #include <algorithm>
 #include <span>
 
 namespace demoscene {
 
 namespace {
+
+constexpr std::string_view bump_text = "Another way to scroll... :-)     ";
 
 /**
  * @brief SCRBUMP by Bas van Gaalen ("another way to scroll"): a sine scroll in 80x50 text mode,
@@ -51,20 +53,17 @@ private:
     void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
 
-    std::size_t m_text = 0;                         // the next character of the scroll text
-    std::vector <std::uint8_t> m_rom;               // the 8x8 ROM font the text is read from
+    scroll_text m_text{bump_text};
+    rom_glyphs m_rom = rom_glyphs::of(neutrino::bios_font::cga_8x8);
     std::array <int, 256> m_stab{};
     std::array <std::array <int, 8>, 80> m_postab{};    // where each dot was drawn
     std::array <std::array <std::uint8_t, 8>, 80> m_bitmap{};
-    int m_char = 0;                                 // the character coming in
-    int m_column = 8;                               // its columns done
+    unsigned char m_char = 0;                       // the character coming in
+    glyph_cursor m_column;                          // its column coming in
     std::uint8_t m_sctr = 0;
 };
 
-constexpr std::string_view bump_text = "Another way to scroll... :-)     ";
-
-bump_scroller::bump_scroller() : text_screen_effect(text_mode::vga_80x50),
-      m_rom(rom_font(text_mode::vga_80x50)) {
+bump_scroller::bump_scroller() : text_screen_effect(text_mode::vga_80x50) {
     for (std::size_t i = 0; i < m_stab.size(); ++i) {
         // Pascal's round: halves away from 0
         const double s = std::sin(4 * std::numbers::pi * static_cast <double>(i) / slen);
@@ -75,24 +74,21 @@ bump_scroller::bump_scroller() : text_screen_effect(text_mode::vga_80x50),
 
 void bump_scroller::start() {
     text_mode_canvas& screen = new_screen();
-    m_text = 0;
+    m_text.restart();
     screen.clear(text_cell{' ', 0x0F});
     screen.write(0, 1, "In case you don't believe it: this is textmode...", 0x0F);
     // the cursor back at the top left, its cell black on black
     screen.set_cursor_location(0);
     screen.cell(0, 0).attribute = 0;
-    for (int i = 0; i < 8; ++i) {
-        std::array <std::uint8_t, 8> charset{};
-        charset[static_cast <std::size_t>(i)] = 3;
-        screen.set_glyph(static_cast <std::uint8_t>(128 + i), charset);
-    }
+    define_row_glyphs(screen, 128, 3);
     for (auto& column : m_postab) {
         column.fill(0);
     }
     for (auto& column : m_bitmap) {
         column.fill(0);
     }
-    m_column = 8;
+    m_char = m_text.next();
+    m_column.restart();
     m_sctr = 0;
 }
 
@@ -103,16 +99,13 @@ void bump_scroller::keys(const neutrino::input_snapshot& in) {
 }
 
 void bump_scroller::frame() {
-    if (m_column == 8) {
-        m_char = next_char(bump_text, m_text);
-        m_column = 0;
-    }
     std::copy(m_bitmap.begin() + 1, m_bitmap.end(), m_bitmap.begin());
     for (std::size_t l = 0; l < 8; ++l) {
-        const bool lit = (m_rom[static_cast <std::size_t>(m_char * 8) + l] << m_column) & 0x80;
-        m_bitmap[79][l] = lit ? 1 : 0;
+        m_bitmap[79][l] = m_rom.lit(m_char, static_cast <int>(l), m_column.column()) ? 1 : 0;
     }
-    ++m_column;
+    if (m_column.advance()) {
+        m_char = m_text.next();
+    }
     const std::span <text_cell> memory = screen().memory();
     for (const auto& column : m_postab) {
         for (const int at : column) {

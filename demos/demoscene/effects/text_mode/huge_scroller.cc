@@ -1,16 +1,17 @@
 #include "text_scrolling.hh"
+#include "../../text/scroll_text.hh"
 #include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
 
-#include <cstddef>
 #include <cstdint>
 #include <string_view>
-#include <vector>
 #include <memory>
 
 namespace demoscene {
 
 namespace {
+
+constexpr std::string_view huge_text = "Large and bright enough?   ";
 
 /**
  * @brief SCR_HUGE by Bas van Gaalen (1994): the 8x16 ROM font blown up to 4x3 full-block cells
@@ -18,7 +19,7 @@ namespace {
  */
 class huge_scroller final : public text_screen_effect {
 public:
-    huge_scroller() : text_screen_effect(text_mode::vga_80x50), m_rom(rom_font(text_mode::vga_80x25)) { start(); }
+    huge_scroller() : text_screen_effect(text_mode::vga_80x50) { start(); }
 
     [[nodiscard]] std::string_view math_formula() const noexcept override;
     [[nodiscard]] std::string_view description() const noexcept override;
@@ -28,21 +29,17 @@ private:
     void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
 
-    std::size_t m_text = 0;             // the next character of the scroll text
-    std::vector <std::uint8_t> m_rom;   // the 8x16 ROM font the text is read from
-    int m_char = 0;                     // the character coming in
-    int m_step = 0;                     // its retraces done
-    int m_steps = 0;                    // the retraces it takes
+    scroll_text m_text{huge_text};
+    rom_glyphs m_rom = rom_glyphs::of(neutrino::bios_font::vga_8x16);
+    unsigned char m_char = 0;           // the character coming in
+    glyph_cursor m_column{8, 4};        // its column coming in: each of the 8 stays 4 retraces
 };
-
-constexpr std::string_view huge_text = "Large and bright enough?   ";
 
 void huge_scroller::start() {
     text_mode_canvas& screen = new_screen();
-    m_text = 0;
-    m_char = 0;
-    m_step = 0;
-    m_steps = 0;
+    m_text.restart();
+    m_char = m_text.next();
+    m_column.restart();
     // SCR_HUGE copies a screen cleared to zeros over memory every retrace: the cursor, left at
     // address 0, lights black there, or green on a green block.
     screen.clear(text_cell{0, 0x00});
@@ -55,24 +52,14 @@ void huge_scroller::keys(const neutrino::input_snapshot& in) {
 }
 
 void huge_scroller::frame() {
-    // Each of the 8 font columns stays 4 retraces: a font pixel is 4x3 cells.
-    if (m_step == m_steps) {
-        m_char = next_char(huge_text, m_text);
-        m_step = 0;
-        m_steps = 8 * 4;
-    }
-    const int bit = 7 - m_step / 4;
+    // A font pixel is 4x3 cells.
     for (int row = 0; row < 48; ++row) {
         shift_left(screen(), row, 1);
     }
-    for (int y = 0; y < 16; ++y) {
-        const bool lit = (m_rom[static_cast <std::size_t>(m_char * 16 + y)] >> bit) & 1;
-        for (int y2 = 0; y2 < 3; ++y2) {
-            screen().cell(text_mode_canvas::columns - 1, y * 3 + y2) =
-                lit ? text_cell{0xDB, 0x0A} : text_cell{' ', 0x00};
-        }
+    feed_cells(screen(), 0, 3, m_rom, m_char, m_column.column(), text_cell{0xDB, 0x0A}, text_cell{' ', 0x00});
+    if (m_column.advance()) {
+        m_char = m_text.next();
     }
-    ++m_step;
 }
 
 std::string_view huge_scroller::math_formula() const noexcept {

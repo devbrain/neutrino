@@ -17,16 +17,4 @@ void shift_left(text_mode_canvas& screen, int row, int cells) {
     }
 }
 
-unsigned char next_char(std::string_view text, std::size_t& at) {
-    if (text.empty()) {
-        throw std::invalid_argument("next_char: no text");
-    }
-    if (at >= text.size()) {
-        throw std::out_of_range("next_char: " + std::to_string(at) + " is past the text's end");
-    }
-    const auto c = static_cast <unsigned char>(text[at]);
-    at = (at + 1) % text.size();
-    return c;
-}
-
 } // namespace demoscene

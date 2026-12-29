@@ -1,4 +1,5 @@
 #include "text_scrolling.hh"
+#include "../../text/scroll_text.hh"
 #include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
 
@@ -11,6 +12,11 @@
 namespace demoscene {
 
 namespace {
+
+constexpr std::string_view thedraw_text =
+    "howdy world...     this is a multicolored-bigchar-proportional-'smooth'-textscroll...          of "
+    "course made by bas van gaalen!     it contains an extensive number of characters: 0 1 2 3 4 5 6 7 8 "
+    "9 :-) ( / ? ! , . etc...       ";
 
 /**
  * @brief SCR_TXT2 by Bas van Gaalen (1994): a TheDraw multicolour proportional font (CHARS.INC)
@@ -33,7 +39,7 @@ private:
     void keys(const neutrino::input_snapshot& in) override;
     void set_raster(bool on);
 
-    std::size_t m_text = 0; // the next character of the scroll text
+    scroll_text m_text{thedraw_text};
     bool m_raster = false;  // TXTSCR2's raster bars
     int m_char = 0;         // the character coming in: its place in thedraw_start
     int m_step = 0;         // its columns done
@@ -222,14 +228,9 @@ constexpr std::array <int, 47> thedraw_width = {
     return 0;
 }
 
-constexpr std::string_view thedraw_text =
-    "howdy world...     this is a multicolored-bigchar-proportional-'smooth'-textscroll...          of "
-    "course made by bas van gaalen!     it contains an extensive number of characters: 0 1 2 3 4 5 6 7 8 "
-    "9 :-) ( / ? ! , . etc...       ";
-
 void thedraw_scroller::start() {
     text_mode_canvas& screen = new_screen();
-    m_text = 0;
+    m_text.restart();
     m_char = 0;
     m_step = 0;
     m_steps = 0;
@@ -260,13 +261,13 @@ void thedraw_scroller::set_raster(bool on) {
         });
     } else {
         screen().on_horizontal_retrace({});
-        screen().set_palette_color(59, dac_color(21, 63, 63));
+        screen().set_palette_color(59, bios_dac_color(59));
     }
 }
 
 void thedraw_scroller::frame() {
     if (m_step == m_steps) {
-        m_char = thedraw_index(next_char(thedraw_text, m_text));
+        m_char = thedraw_index(m_text.next());
         m_step = 0;
         m_steps = thedraw_width[static_cast <std::size_t>(m_char)];
     }

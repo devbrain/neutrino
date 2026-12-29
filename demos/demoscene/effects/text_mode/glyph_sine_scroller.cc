@@ -1,4 +1,5 @@
 #include "text_scrolling.hh"
+#include "../../text/scroll_text.hh"
 #include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
 
@@ -15,6 +16,8 @@
 namespace demoscene {
 
 namespace {
+
+constexpr std::string_view glyph_sine_text = "Another way to scroll... :-)     ";
 
 /**
  * @brief SCR_TXT1 by Bas van Gaalen (1994): characters 128-135 redefined as dashes on glyph
@@ -33,22 +36,18 @@ private:
     void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
 
-    std::size_t m_text = 0;                     // the next character of the scroll text
-    std::vector <std::uint8_t> m_rom;           // the 8x8 ROM font the text is read from
+    scroll_text m_text{glyph_sine_text};
+    rom_glyphs m_rom = rom_glyphs::of(neutrino::bios_font::cga_8x8);
     std::array <int, 255> m_sine{};             // the scanline of each phase
-    int m_char = 0;                             // the character coming in
-    int m_step = 0;                             // its columns done
-    int m_steps = 0;                            // the columns it takes
+    unsigned char m_char = 0;                   // the character coming in
+    glyph_cursor m_column;                      // its column coming in
     int m_phase = 0;                            // the sine's phase
     std::array <std::array <bool, 8>, 80> m_bitmap{};  // the font pixels on screen
     std::vector <int> m_dashes;                 // the cells holding a dash
 };
 
-constexpr std::string_view glyph_sine_text = "Another way to scroll... :-)     ";
-
 glyph_sine_scroller::glyph_sine_scroller()
-    : text_screen_effect(text_mode::vga_80x50),
-      m_rom(rom_font(text_mode::vga_80x50)) {
+    : text_screen_effect(text_mode::vga_80x50) {
     for (std::size_t i = 0; i < m_sine.size(); ++i) {
         const double a = 4.0 * std::numbers::pi * static_cast <double>(i) / 255.0;
         m_sine[i] = static_cast <int>(std::lround(std::sin(a) * 75.0)) + 250;
@@ -58,21 +57,16 @@ glyph_sine_scroller::glyph_sine_scroller()
 
 void glyph_sine_scroller::start() {
     text_mode_canvas& screen = new_screen();
-    m_text = 0;
-    m_char = 0;
-    m_step = 0;
-    m_steps = 0;
+    m_text.restart();
+    m_char = m_text.next();
+    m_column.restart();
     m_phase = 0;
     m_bitmap = {};
     m_dashes.clear();
     screen.write(1, 0, "In case you don't believe it: this is textmode...", 0x0F);
     screen.set_cursor_location(50);    // right after the caption, blinking
     // Character 128 + i: a three-pixel dash on glyph row i.
-    for (int i = 0; i < 8; ++i) {
-        std::array <std::uint8_t, 8> rows{};
-        rows[static_cast <std::size_t>(i)] = 0x07;
-        screen.set_glyph(static_cast <std::uint8_t>(128 + i), rows);
-    }
+    define_row_glyphs(screen, 128, 0x07);
 }
 
 void glyph_sine_scroller::keys(const neutrino::input_snapshot& in) {
@@ -82,16 +76,10 @@ void glyph_sine_scroller::keys(const neutrino::input_snapshot& in) {
 }
 
 void glyph_sine_scroller::frame() {
-    if (m_step == m_steps) {
-        m_char = next_char(glyph_sine_text, m_text);
-        m_step = 0;
-        m_steps = 8;
-    }
     // The font pixels move a column left; the character's next column comes in.
     std::copy(m_bitmap.begin() + 1, m_bitmap.end(), m_bitmap.begin());
     for (int l = 0; l < 8; ++l) {
-        const std::uint8_t row = m_rom[static_cast <std::size_t>(m_char * 8 + l)];
-        m_bitmap[79][static_cast <std::size_t>(l)] = ((row << m_step) & 0x80) != 0;
+        m_bitmap[79][static_cast <std::size_t>(l)] = m_rom.lit(m_char, l, m_column.column());
     }
     text_mode_canvas& s = screen();
     for (const int address : m_dashes) {
@@ -111,7 +99,9 @@ void glyph_sine_scroller::frame() {
         }
     }
     m_phase = (m_phase + 254) % 255;
-    ++m_step;
+    if (m_column.advance()) {
+        m_char = m_text.next();
+    }
 }
 
 std::string_view glyph_sine_scroller::math_formula() const noexcept {

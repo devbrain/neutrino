@@ -1,13 +1,12 @@
 #include "lissajous.hh"
 #include "../../runtime/bas_program.hh"
-#include "../../text/text_mode_canvas.hh"
+#include "../../text/rom_glyphs.hh"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string_view>
-#include <vector>
 
 namespace demoscene {
 
@@ -110,22 +109,14 @@ private:
     // its lit pixels drawn
     void write_text(std::string_view text, int x, int y, std::uint8_t color);
 
-    std::vector <std::uint8_t> m_font = rom_font(text_mode::vga_80x50);  // usefont := font8x8
+    rom_glyphs m_font = rom_glyphs::of(neutrino::bios_font::cga_8x8);  // usefont := font8x8
 };
 
 void dot_figures::write_text(std::string_view text, int x, int y, std::uint8_t color) {
     const auto pixels = screen().pixels();
-    for (std::size_t i = 0; i < text.size(); ++i) {
-        const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(text[i])) * 8;
-        const int left = x + static_cast <int>(i + 1) * 8;
-        for (int j = 0; j < 8; ++j) {
-            for (int k = 0; k < 8; ++k) {
-                if (((m_font[glyph + static_cast <std::size_t>(j)] << k) & 0x80) != 0) {
-                    pixels[static_cast <std::size_t>((y + j) * 320 + left + k)] = color;
-                }
-            }
-        }
-    }
+    for_each_text_pixel(m_font, text, {x + 8, y}, [&](int px, int py) {
+        pixels[static_cast <std::size_t>(py * 320 + px)] = color;
+    });
 }
 
 retrace_task dot_figures::run() {

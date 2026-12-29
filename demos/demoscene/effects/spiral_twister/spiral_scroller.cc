@@ -1,6 +1,6 @@
 #include "spirals.hh"
 #include "../../screen/screen_effect.hh"
-#include "../../text/text_mode_canvas.hh"
+#include "../../text/scroll_text.hh"
 
 #include <array>
 #include <cmath>
@@ -9,7 +9,6 @@
 #include <memory>
 #include <numbers>
 #include <string_view>
-#include <vector>
 
 namespace demoscene {
 
@@ -43,12 +42,13 @@ private:
     static constexpr int amp = 22;
     static constexpr std::string_view scr_txt = "HOWDY FOLKS, THIS SEEMS TO WORK...         ";
 
-    std::vector <std::uint8_t> m_font = rom_font(text_mode::vga_80x50);
+    rom_glyphs m_font = rom_glyphs::of(neutrino::bios_font::cga_8x8);
     std::array <int, 321> m_sin_tab{};
     std::array <std::uint8_t, 321> m_chr_tab{};
     std::array <std::uint8_t, 321> m_col_tab{};
-    std::size_t m_txt_pos = 1;              // the character coming in, counted from 1
-    int m_i = 0;                            // its glyph row coming in
+    scroll_text m_text{scr_txt, last_character::hidden};
+    unsigned char m_char = 0;               // the character coming in
+    glyph_cursor m_row;                     // its glyph row coming in
 };
 
 spiral_scroller::spiral_scroller()
@@ -62,25 +62,22 @@ spiral_scroller::spiral_scroller()
         const int phase = static_cast <int>(i) * 5 % 640;
         m_col_tab[i] = phase >= 160 && phase <= 480 ? 3 : 11;  // cyan, light cyan
     }
+    m_char = m_text.next();
 }
 
 void spiral_scroller::frame() {
-    const auto character = static_cast <unsigned char>(scr_txt[m_txt_pos - 1]);
     for (std::size_t j = 0; j < 320; ++j) {
         m_chr_tab[j] = m_chr_tab[j + 1];
     }
-    m_chr_tab[320] = m_font[static_cast <std::size_t>(8 * character + m_i)];
+    m_chr_tab[320] = m_font.row(m_char, m_row.column());
     for (std::size_t j = 1; j <= 312; ++j) {
         const auto row = screen().row(190 - 2 * amp + m_sin_tab[j]);
         for (std::size_t k = 0; k <= 7; ++k) {
             row[j + k] = (m_chr_tab[j] & (128u >> k)) != 0 ? m_col_tab[j] : std::uint8_t{0};
         }
     }
-    if (++m_i == 8) {
-        m_i = 0;
-        if (++m_txt_pos == scr_txt.size()) {
-            m_txt_pos = 1;
-        }
+    if (m_row.advance()) {
+        m_char = m_text.next();
     }
 }
 

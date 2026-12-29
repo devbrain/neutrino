@@ -12,6 +12,7 @@
 #include <memory>
 #include <numbers>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -20,7 +21,7 @@
 #include <neutrino/input/keys.hh>
 #include <neutrino/video/color.hh>
 #include <neutrino/video/image/palette.hh>
-#include <text/text_mode_canvas.hh>
+#include <neutrino/video/text/font.hh>
 
 #include "../harness.hh"
 
@@ -34,7 +35,7 @@ using mode13h_memory = std::vector <std::uint8_t>;
 /// SPIRAL, written again from Bas van Gaalen's Pascal: what one retrace of the program does.
 class spiral_program {
 public:
-    spiral_program() : m_font(demoscene::rom_font(demoscene::text_mode::vga_80x50)) {
+    spiral_program() : m_font(neutrino::bios_font_rows(neutrino::bios_font::cga_8x8)) {
         for (int i = 0; i <= 320; ++i) {
             const double a = i * 5.0 * std::numbers::pi / 320.0;
             m_sin[static_cast <std::size_t>(i)] = pascal_round(std::sin(a) * 22) + 22;
@@ -58,7 +59,7 @@ public:
     }
 
 private:
-    std::vector <std::uint8_t> m_font;
+    std::span <const std::uint8_t> m_font;
     std::array <int, 321> m_sin{};
     std::array <std::uint8_t, 321> m_col{};
     std::array <std::uint8_t, 321> m_chr{};
@@ -69,7 +70,7 @@ private:
 /// SCR_SPRL, written again from Bas van Gaalen's Pascal: what one retrace of the program does.
 class scr_sprl_program {
 public:
-    scr_sprl_program() : m_font(demoscene::rom_font(demoscene::text_mode::vga_80x50)) {
+    scr_sprl_program() : m_font(neutrino::bios_font_rows(neutrino::bios_font::cga_8x8)) {
         for (int i = 0; i < 256; ++i) {
             const double a = i * 4.0 * std::numbers::pi / 255.0;
             m_stab[static_cast <std::size_t>(i)] = pascal_round(std::sin(a) * 20) + 50;
@@ -101,7 +102,7 @@ public:
     }
 
 private:
-    std::vector <std::uint8_t> m_font;
+    std::span <const std::uint8_t> m_font;
     std::array <int, 256> m_stab{};
     std::array <std::uint8_t, 256> m_ctab{};
     std::array <std::uint8_t, 320> m_bitmap{};
@@ -137,7 +138,7 @@ std::optional <int> retraces_shown(const std::vector <neutrino::color>& shown, i
 
 TEST_SUITE("demoscene::effects::spiral_twister") {
     TEST_CASE("Space cycles SPIRAL, SCR_SPRL, twister2.cpp, twister and the gallery's own, each with its texts") {
-        launcher_run run({});                   // the fonts need the application
+        launcher_run run({});                   // the canvas needs the application
         CHECK(check_variants(19, {"SPIRAL:", "SCR_SPRL:", "twister2.cpp:", "twister:", "The gallery's own"}) == 5);
     }
 

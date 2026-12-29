@@ -45,11 +45,10 @@ struct text_cell {
 /// @p utf8 as CP437 bytes, a byte for each character; one CP437 lacks is '?'.
 [[nodiscard]] std::string to_cp437(std::string_view utf8);
 
-/// The ROM font @p mode loads, as the BIOS hands it to a program (int 10h, function 1130h): 256
-/// glyphs of 16 rows (8 for vga_80x50), a byte a row, the leftmost pixel in bit 7 -- glyph @c c
-/// row @c y at <tt>c * rows + y</tt>. Made from the engine's BIOS fonts; needs the application
-/// running.
-[[nodiscard]] std::vector <std::uint8_t> rom_font(text_mode mode);
+/// DAC entry @p i as the BIOS loads it for the colour text modes: the EGA's 64 colours, bits 0-2
+/// blue, green and red at two thirds, bits 3-5 a third of each.
+/// @throws std::out_of_range for an entry outside 0 to 63.
+[[nodiscard]] neutrino::color bios_dac_color(int i);
 
 /**
  * @brief A VGA text screen: video memory of character cells, the character generator's
@@ -86,7 +85,7 @@ public:
     /// What runs before scanline @p scanline is scanned out.
     using retrace_hook = std::function <void(text_mode_canvas& screen, int scanline)>;
 
-    /// A screen in @p mode, as the BIOS sets it. Needs the application running (the fonts).
+    /// A screen in @p mode, as the BIOS sets it. Needs the application running (the canvas it scans out to).
     [[nodiscard]] static text_mode_canvas create(text_mode mode);
 
     text_mode_canvas(text_mode_canvas&&) noexcept = default;
@@ -194,5 +193,16 @@ private:
     retrace_hook m_retrace;
     neutrino::rgba_canvas m_pixels;
 };
+
+/// Splits @p screen so that its last @p rows rows show at the top, pel-panned, and below them
+/// memory from address 0, unpanned: the band of a hardware-smooth scroller and its caption.
+/// @throws std::out_of_range for a band of no rows or of more than the screen has.
+void set_split_band(text_mode_canvas& screen, int rows);
+
+/// Defines characters @p first to @p first + glyph height - 1 of @p screen as dashes: character
+/// @p first + i is blank but for row i, which is @p bits. A text-mode sine scroller puts a font
+/// pixel on any scanline with them.
+/// @throws std::out_of_range for characters past 255.
+void define_row_glyphs(text_mode_canvas& screen, std::uint8_t first, std::uint8_t bits);
 
 } // namespace demoscene

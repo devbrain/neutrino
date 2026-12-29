@@ -1,4 +1,5 @@
 #include "text_scrolling.hh"
+#include "../../text/scroll_text.hh"
 #include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
 
@@ -12,6 +13,11 @@
 namespace demoscene {
 
 namespace {
+
+constexpr std::string_view oldy_text =
+    "   brain made productions proudly presents...   caller maintenance v1.3...   hi to the beta and "
+    "supportteam, sven van heel, mischa van schaijk and other people who know me...   now, press a key to "
+    "enter the world of users...    ";
 
 /**
  * @brief SCROLL ("Oldy") by Bas van Gaalen (1994): a C64-style proportional font drawn with
@@ -33,7 +39,7 @@ private:
     void frame() override;
     void keys(const neutrino::input_snapshot& in) override;
 
-    std::size_t m_text = 0;                 // the next character of the scroll text
+    scroll_text m_text{oldy_text};
     std::array <std::string, 3> m_font;     // the font's three lines, CP437
     int m_char = 0;                         // where the character coming in starts, from 1
     int m_step = 0;                         // its columns done
@@ -74,11 +80,6 @@ constexpr std::array <int, 59> oldy_width = {
     6, 3, 6, 6, 6, 8, 6, 6, 6, 6, 6, 6, 6, 6, 6, 8, 6, 6, 6,
 };
 
-constexpr std::string_view oldy_text =
-    "   brain made productions proudly presents...   caller maintenance v1.3...   hi to the beta and "
-    "supportteam, sven van heel, mischa van schaijk and other people who know me...   now, press a key to "
-    "enter the world of users...    ";
-
 oldy_scroller::oldy_scroller()
     : text_screen_effect(text_mode::vga_80x25),
       m_font{to_cp437(oldy_upper), to_cp437(oldy_middle), to_cp437(oldy_lower)} {
@@ -87,7 +88,7 @@ oldy_scroller::oldy_scroller()
 
 void oldy_scroller::start() {
     text_mode_canvas& screen = new_screen();
-    m_text = 0;
+    m_text.restart();
     m_char = 0;
     m_step = 0;
     m_steps = 0;
@@ -105,7 +106,7 @@ void oldy_scroller::frame() {
         int start = 0;
         int width = 0;
         while (width == 0) {
-            unsigned char c = next_char(oldy_text, m_text);
+            unsigned char c = m_text.next();
             if (c > 'Z') {
                 c = static_cast <unsigned char>(c - 32);
             }

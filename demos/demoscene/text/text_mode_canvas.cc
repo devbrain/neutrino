@@ -1,14 +1,12 @@
 #include "text_mode_canvas.hh"
+#include "rom_glyphs.hh"
 
 #include <algorithm>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
-#include <neutrino/video/image/bitmask.hh>
 #include <neutrino/video/image/palette.hh>
-#include <neutrino/video/text/draw_text.hh>
-#include <neutrino/video/text/font.hh>
 #include <neutrino/video/with_blocks.hh>
 #include <array>
 #include <cstddef>
@@ -70,22 +68,6 @@ constexpr std::array <std::uint8_t, 16> bios_attribute_palette = {
 constexpr int horizontal_total = 100;
 constexpr int start_horizontal_blanking = 80;
 
-// @p cp as UTF-8.
-[[nodiscard]] std::string utf8(char32_t cp) {
-    std::string out;
-    if (cp < 0x80) {
-        out += static_cast <char>(cp);
-    } else if (cp < 0x800) {
-        out += static_cast <char>(0xC0 | (cp >> 6));
-        out += static_cast <char>(0x80 | (cp & 0x3F));
-    } else {
-        out += static_cast <char>(0xE0 | (cp >> 12));
-        out += static_cast <char>(0x80 | ((cp >> 6) & 0x3F));
-        out += static_cast <char>(0x80 | (cp & 0x3F));
-    }
-    return out;
-}
-
 // The CP437 byte of @p cp; '?' for none.
 [[nodiscard]] std::uint8_t cp437_byte(char32_t cp) {
     if (cp >= 0x20 && cp < 0x7F) {
@@ -125,43 +107,47 @@ std::string to_cp437(std::string_view utf8_text) {
     return out;
 }
 
-std::vector <std::uint8_t> rom_font(text_mode mode) {
-    const int height = mode == text_mode::vga_80x25 ? 16 : 8;
-    const neutrino::font rom = neutrino::font::create(mode == text_mode::vga_80x25 ? neutrino::bios_font::vga_8x16
-                                                                                    : neutrino::bios_font::cga_8x8);
-    std::vector <std::uint8_t> bytes(cp437.size() * static_cast <std::size_t>(height));
-    for (std::size_t c = 1; c < cp437.size(); ++c) {
-        if (!neutrino::has_glyph(rom, cp437[c])) {
-            throw std::logic_error("rom_font: the BIOS font has no glyph for CP437 byte " + std::to_string(c));
-        }
-        const neutrino::bitmask mask = neutrino::text_mask(utf8(cp437[c]), rom);
-        if (mask.width() == 0) {
-            continue;   // a space: the layout gives trailing blanks no width
-        }
-        if (mask.width() != 8 || mask.height() != height) {
-            throw std::logic_error("rom_font: the BIOS font's glyph " + std::to_string(c) + " is "
-                                   + std::to_string(mask.width()) + "x" + std::to_string(mask.height())
-                                   + " pixels, not 8x" + std::to_string(height));
-        }
-        for (int y = 0; y < height; ++y) {
-            std::uint8_t bits = 0;
-            for (int x = 0; x < 8; ++x) {
-                if (mask.get(x, y)) {
-                    bits = static_cast <std::uint8_t>(bits | (0x80u >> x));
-                }
-            }
-            bytes[c * static_cast <std::size_t>(height) + static_cast <std::size_t>(y)] = bits;
-        }
+neutrino::color bios_dac_color(int i) {
+    if (i < 0 || i > 63) {
+        throw std::out_of_range("bios_dac_color: the BIOS loads entries 0 to 63, not " + std::to_string(i));
     }
-    return bytes;
+    const auto channel = [i](int high, int low) {
+        return static_cast <std::uint8_t>(((i >> high) & 1) * 42 + ((i >> low) & 1) * 21);
+    };
+    return neutrino::from_vga6(channel(2, 5), channel(1, 4), channel(0, 3));
+}
+
+void set_split_band(text_mode_canvas& screen, int rows) {
+    if (rows < 1 || rows > screen.rows()) {
+        throw std::out_of_range("set_split_band: " + std::to_string(rows) + " rows, on a screen of "
+                                + std::to_string(screen.rows()));
+    }
+    screen.set_start_address((screen.rows() - rows) * text_mode_canvas::columns);
+    screen.set_line_compare(rows * screen.glyph_height());
+    screen.set_pixel_panning_mode(pixel_panning_mode::above_split);
+}
+
+void define_row_glyphs(text_mode_canvas& screen, std::uint8_t first, std::uint8_t bits) {
+    const auto height = static_cast <std::size_t>(screen.glyph_height());
+    if (first + height > 256) {
+        throw std::out_of_range("define_row_glyphs: characters " + std::to_string(first) + " on are fewer than "
+                                + std::to_string(height));
+    }
+    std::vector <std::uint8_t> rows(height);
+    for (std::size_t i = 0; i < height; ++i) {
+        std::fill(rows.begin(), rows.end(), std::uint8_t{0});
+        rows[i] = bits;
+        screen.set_glyph(static_cast <std::uint8_t>(first + i), rows);
+    }
 }
 
 text_mode_canvas text_mode_canvas::create(text_mode mode) {
     text_mode_canvas screen(mode, neutrino::rgba_canvas::create(pixel_size));
-    const std::vector <std::uint8_t> rom = rom_font(mode);
-    const auto height = static_cast <std::size_t>(screen.glyph_height());
+    const rom_glyphs rom = rom_glyphs::of(mode == text_mode::vga_80x25 ? neutrino::bios_font::vga_8x16
+                                                                        : neutrino::bios_font::cga_8x8);
     for (std::size_t c = 0; c < screen.m_glyphs.size(); ++c) {
-        std::copy_n(rom.begin() + static_cast <std::ptrdiff_t>(c * height), height, screen.m_glyphs[c].begin());
+        const std::span <const std::uint8_t> glyph = rom.glyph(static_cast <unsigned char>(c));
+        std::copy(glyph.begin(), glyph.end(), screen.m_glyphs[c].begin());
     }
     return screen;
 }
@@ -174,10 +160,7 @@ text_mode_canvas::text_mode_canvas(text_mode mode, neutrino::rgba_canvas pixels)
     // The DAC's first 64 entries hold the EGA's 64 colours, as the BIOS loads them: bits 0-2
     // are blue, green and red at two thirds, bits 3-5 add a third of each.
     for (int i = 0; i < 64; ++i) {
-        const auto channel = [i](int high, int low) {
-            return static_cast <std::uint8_t>(((i >> high) & 1) * 42 + ((i >> low) & 1) * 21);
-        };
-        m_dac[static_cast <std::size_t>(i)] = neutrino::from_vga6(channel(2, 5), channel(1, 4), channel(0, 3));
+        m_dac[static_cast <std::size_t>(i)] = bios_dac_color(i);
     }
     for (std::size_t i = 64; i < m_dac.size(); ++i) {
         m_dac[i] = neutrino::color(0, 0, 0);

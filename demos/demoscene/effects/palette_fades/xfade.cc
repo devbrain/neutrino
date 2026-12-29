@@ -1,13 +1,12 @@
 #include "palette_fades.hh"
 #include "../../runtime/bas_program.hh"
-#include "../../text/text_mode_canvas.hh"
+#include "../../text/rom_glyphs.hh"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string_view>
-#include <vector>
 
 namespace demoscene {
 
@@ -41,7 +40,7 @@ private:
         "David Proper", "This routine was", "enhanced a bit", "in comparison with", "David's one...",
         "cu later", "alligator!", ""};
 
-    std::vector <std::uint8_t> m_font = rom_font(text_mode::vga_80x50);  // getfont(font8x8)
+    rom_glyphs m_font = rom_glyphs::of(neutrino::bios_font::cga_8x8);  // getfont(font8x8)
 };
 
 void xfade::clear_text(std::uint8_t color, std::uint8_t new_color) {
@@ -60,20 +59,11 @@ void xfade::clear_text(std::uint8_t color, std::uint8_t new_color) {
 
 void xfade::write_text(std::uint8_t color, std::uint8_t current, std::string_view text) {
     const auto pixels = screen().pixels();
-    const int x = (320 - 8 * static_cast <int>(text.size())) / 2;
-    const int y = 100;
-    for (std::size_t i = 0; i < text.size(); ++i) {
-        const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(text[i])) * 8;
-        const int left = x + static_cast <int>(i + 1) * 8;
-        for (int j = 0; j < 8; ++j) {
-            for (int k = 0; k < 8; ++k) {
-                if (((m_font[glyph + static_cast <std::size_t>(j)] << k) & 128) != 0) {
-                    std::uint8_t& pixel = pixels[static_cast <std::size_t>((y + j) * 320 + left + k)];
-                    pixel = pixel == current ? static_cast <std::uint8_t>(color + current) : color;
-                }
-            }
-        }
-    }
+    const int x = centred(320, 8 * static_cast <int>(text.size()));
+    for_each_text_pixel(m_font, text, {x + 8, 100}, [&](int px, int py) {
+        std::uint8_t& pixel = pixels[static_cast <std::size_t>(py * 320 + px)];
+        pixel = pixel == current ? static_cast <std::uint8_t>(color + current) : color;
+    });
 }
 
 retrace_task xfade::run() {

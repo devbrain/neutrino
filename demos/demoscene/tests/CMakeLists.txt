@@ -18,13 +18,14 @@ add_executable(neutrino_demoscene_tests
         lib/test_palette.cc
         lib/test_retrace_clock.cc
         lib/test_retro_color.cc
-        lib/test_retro_font.cc
         lib/test_retro_gfx.cc
         lib/test_retro_image.cc
         lib/test_retro_model.cc
         lib/test_retro_poly.cc
+        lib/test_rom_glyphs.cc
         lib/test_screen.cc
         lib/test_screen_effect.cc
+        lib/test_scroll_text.cc
         lib/test_text_mode_canvas.cc
         lib/test_text_scrolling.cc
         lib/test_turbo_pascal.cc

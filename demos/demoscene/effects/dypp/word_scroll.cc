@@ -1,6 +1,6 @@
 #include "dypps.hh"
 #include "../../runtime/bas_program.hh"
-#include "../../text/text_mode_canvas.hh"
+#include "../../text/scroll_text.hh"
 
 #include <algorithm>
 #include <array>
@@ -9,7 +9,6 @@
 #include <memory>
 #include <span>
 #include <string_view>
-#include <vector>
 
 namespace demoscene {
 
@@ -44,7 +43,7 @@ private:
 
     retrace_task run() override;
 
-    std::vector <std::uint8_t> m_font = rom_font(text_mode::vga_80x50);
+    rom_glyphs m_font = rom_glyphs::of(neutrino::bios_font::cga_8x8);
 };
 
 // The text-mode colours blue, light blue and cyan, as palette indices
@@ -60,22 +59,19 @@ retrace_task word_scroll::run() {
             pixels[at + 1] = c;
         }
     };
-    std::size_t pos = 0;
+    scroll_text scroll(text, last_character::hidden);
     do {
-        const auto glyph = static_cast <std::size_t>(static_cast <unsigned char>(text[pos])) * 8;
+        const unsigned char c = scroll.next();
         for (int column = 0; column < 8; ++column) {
             for (int i = 15; i >= 0; --i) {
-                const bool on = ((m_font[glyph + static_cast <std::size_t>(i / 2)] << column) & 128) != 0;
-                const std::uint8_t c = on ? colors[static_cast <std::size_t>(i)] : std::uint8_t{0};
-                put_word(top + i, c);
-                put_word(top + 1 + i, c);
+                const bool on = m_font.lit(c, i / 2, column);
+                const std::uint8_t shown = on ? colors[static_cast <std::size_t>(i)] : std::uint8_t{0};
+                put_word(top + i, shown);
+                put_word(top + 1 + i, shown);
             }
             co_await wait_retrace();
             const auto begin = pixels.begin() + top * screen_width;
             std::copy(begin + 2, pixels.end(), begin);
-        }
-        if (++pos == text.size() - 1) {     // the text's last character never shows
-            pos = 0;
         }
     } while (!key_pressed());
 }

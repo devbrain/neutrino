@@ -1,7 +1,8 @@
 #include "../gallery/effect_base.hh"
 #include "../gallery/effects.hh"
 #include "../screen/retro_color.hh"
-#include "../text/retro_font.hh"
+#include "../raster/retro_gfx.hh"
+#include "../text/rom_glyphs.hh"
 #include "../assets/retro_image.hh"
 #include "../geometry/retro_model.hh"
 #include "../screen/screen_effect.hh"
@@ -269,8 +270,13 @@ void mask_effect::frame() {
             {"b to toggle bumpmapping", 170},
             {"h to toggle this help screen", 190},
         }};
+        // RETRO's font is the BIOS's 8x8 one, its rows bit-reversed, but for '!', '"' and DEL,
+        // which the help does not use
+        const rom_glyphs font = rom_glyphs::of(neutrino::bios_font::cga_8x8);
         for (const auto& [line, y] : usage) {
-            retro_font::put_string(pixels, line, 0, y, 255);
+            for_each_text_pixel(font, line, {0, y}, [&](int px, int py) {
+                retro_gfx::put_pixel(pixels, px, py, 255);
+            });
         }
     }
 }
