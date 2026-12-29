@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <numbers>
 #include <utility>
+#include <array>
+#include <span>
 
 namespace demoscene::bas_3d {
 

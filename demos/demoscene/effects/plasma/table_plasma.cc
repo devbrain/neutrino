@@ -6,6 +6,8 @@
 #include <cstddef>
 #include <numbers>
 #include <stdexcept>
+#include <array>
+#include <cstdint>
 
 namespace demoscene {
 

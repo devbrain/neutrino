@@ -1,6 +1,7 @@
 #include "retrace_scroller.hh"
 
 #include <algorithm>
+#include <string_view>
 
 namespace demoscene {
 

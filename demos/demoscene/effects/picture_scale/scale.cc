@@ -10,6 +10,7 @@
 #include <memory>
 #include <numbers>
 #include <string_view>
+#include <span>
 
 namespace demoscene {
 

@@ -8,6 +8,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <cstdint>
+#include <span>
 
 namespace demoscene::retro_poly {
 

@@ -4,7 +4,6 @@
 #include "../../text_mode_canvas.hh"
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>

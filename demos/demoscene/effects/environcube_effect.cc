@@ -12,6 +12,7 @@
 #include <cmath>
 #include <numbers>
 #include <array>
+#include <memory>
 
 namespace demoscene {
 

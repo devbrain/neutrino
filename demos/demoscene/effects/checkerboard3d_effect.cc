@@ -2,7 +2,6 @@
 #include "../screen.hh"
 #include "../effects.hh"
 
-#include <array>
 #include <vector>
 #include <euler/angles/radian.hh>
 #include <euler/quaternion/quaternion.hh>
@@ -11,6 +10,7 @@
 #include <euler/vector/vector_ops.hh>
 #include <algorithm>
 #include <cmath>
+#include <memory>
 
 namespace demoscene {
 

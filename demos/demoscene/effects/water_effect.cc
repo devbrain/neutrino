@@ -3,12 +3,12 @@
 #include "../effects.hh"
 
 #include <vector>
-#include <euler/vector/vector.hh>
 #include <neutrino/random.hh>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <numbers>
+#include <memory>
 
 namespace demoscene {
 

@@ -2,7 +2,6 @@
 #include "../../screen.hh"
 
 #include <euler/angles/radian.hh>
-#include <euler/vector/vector.hh>
 #include <neutrino/random.hh>
 #include <cmath>
 #include <algorithm>

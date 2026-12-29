@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <array>
+#include <cstdint>
+#include <vector>
 
 namespace demoscene::tunnel_texture {
 

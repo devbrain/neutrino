@@ -1,7 +1,6 @@
 #include "glenzes.hh"
 #include "../../screen.hh"
 
-#include <array>
 #include <vector>
 #include <euler/vector/vector.hh>
 #include <euler/quaternion/quaternion.hh>
@@ -11,6 +10,7 @@
 #include <cstring>
 #include <memory>
 #include <string_view>
+#include <utility>
 
 namespace demoscene {
 

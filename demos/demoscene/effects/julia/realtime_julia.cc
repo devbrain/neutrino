@@ -3,7 +3,6 @@
 
 #include <euler/complex/complex.hh>
 #include <string_view>
-#include <vector>
 #include <algorithm>
 #include <cmath>
 #include <numbers>

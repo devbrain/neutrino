@@ -5,6 +5,10 @@
 #include <cstddef>
 #include <numbers>
 #include <utility>
+#include <array>
+#include <cstdint>
+#include <span>
+#include <vector>
 
 namespace demoscene::oldskewlish_gfx {
 

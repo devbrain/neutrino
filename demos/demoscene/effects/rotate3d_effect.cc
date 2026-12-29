@@ -2,15 +2,14 @@
 #include "../effects.hh"
 
 #include <vector>
-#include <euler/angles/degree.hh>
 #include <euler/quaternion/quaternion.hh>
 #include <euler/quaternion/quaternion_ops.hh>
 #include <euler/vector/vector.hh>
-#include <euler/vector/vector_ops.hh>
 #include <neutrino/video/color.hh>
 #include <algorithm>
 #include <cmath>
 #include <neutrino/video/painter/primitives.hh>
+#include <memory>
 
 namespace demoscene {
 

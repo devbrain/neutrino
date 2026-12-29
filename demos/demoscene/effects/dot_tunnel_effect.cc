@@ -3,11 +3,11 @@
 #include "../effects.hh"
 
 #include <array>
-#include <vector>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <numbers>
+#include <memory>
 
 namespace demoscene {
 

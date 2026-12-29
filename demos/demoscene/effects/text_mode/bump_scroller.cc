@@ -9,6 +9,8 @@
 #include <numbers>
 #include <string_view>
 #include <vector>
+#include <algorithm>
+#include <span>
 
 namespace demoscene {
 

@@ -27,6 +27,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+#include <cstddef>
+#include <memory>
 
 namespace {
     using neutrino::color;

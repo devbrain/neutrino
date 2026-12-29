@@ -8,6 +8,8 @@
 #include <euler/quaternion/quaternion_ops.hh>
 #include <algorithm>
 #include <cmath>
+#include <memory>
+#include <string_view>
 
 #if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
 #include <emmintrin.h>

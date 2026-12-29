@@ -15,6 +15,8 @@
 
 #include "effects.hh"
 #include "DejaVuSansMono_ttf.hh"
+#include <cstddef>
+#include <optional>
 
 namespace demoscene {
 

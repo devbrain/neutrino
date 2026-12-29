@@ -2,7 +2,6 @@
 #include "../../screen.hh"
 
 #include <array>
-#include <vector>
 #include <neutrino/random.hh>
 #include <algorithm>
 #include <cmath>

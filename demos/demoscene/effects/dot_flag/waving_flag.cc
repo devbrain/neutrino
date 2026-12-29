@@ -1,7 +1,6 @@
 #include "flags.hh"
 #include "../../screen.hh"
 
-#include <array>
 #include <vector>
 #include <algorithm>
 #include <cmath>

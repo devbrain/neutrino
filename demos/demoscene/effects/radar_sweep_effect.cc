@@ -4,10 +4,10 @@
 
 #include <vector>
 #include <euler/vector/vector.hh>
-#include <euler/vector/vector_ops.hh>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <memory>
 
 namespace demoscene {
 

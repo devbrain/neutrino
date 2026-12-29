@@ -2,10 +2,10 @@
 #include "../screen.hh"
 #include "../effects.hh"
 
-#include <euler/angles/radian.hh>
 #include <vector>
 #include <algorithm>
 #include <cmath>
+#include <memory>
 
 namespace demoscene {
 

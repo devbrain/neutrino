@@ -11,6 +11,7 @@
 #include <euler/vector/vector_ops.hh>
 #include <algorithm>
 #include <cmath>
+#include <memory>
 
 namespace demoscene {
 

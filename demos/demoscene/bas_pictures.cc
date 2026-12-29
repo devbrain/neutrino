@@ -14,6 +14,9 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <cstdint>
+#include <span>
+#include <vector>
 
 namespace demoscene {
 

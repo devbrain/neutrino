@@ -3,9 +3,9 @@
 #include "../effects.hh"
 
 #include <vector>
-#include <euler/vector/vector.hh>
 #include <algorithm>
 #include <cmath>
+#include <memory>
 
 namespace demoscene {
 

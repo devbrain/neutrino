@@ -8,6 +8,8 @@
 #include <numbers>
 #include <string_view>
 #include <vector>
+#include <cstddef>
+#include <memory>
 
 namespace demoscene {
 

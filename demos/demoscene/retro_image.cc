@@ -2,6 +2,8 @@
 
 #include <cstddef>
 #include <stdexcept>
+#include <cstdint>
+#include <span>
 
 namespace demoscene {
 

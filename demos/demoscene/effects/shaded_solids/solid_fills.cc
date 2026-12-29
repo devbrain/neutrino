@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <cstddef>
 #include <stdexcept>
-#include <utility>
+#include <array>
+#include <cstdint>
+#include <span>
 
 namespace demoscene {
 

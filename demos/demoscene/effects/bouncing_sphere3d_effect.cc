@@ -3,13 +3,13 @@
 #include "../effects.hh"
 
 #include <array>
-#include <vector>
 #include <euler/vector/vector.hh>
 #include <euler/quaternion/quaternion.hh>
 #include <euler/quaternion/quaternion_ops.hh>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <memory>
 
 namespace demoscene {
 

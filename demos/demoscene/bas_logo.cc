@@ -1,4 +1,6 @@
 #include "bas_logo.hh"
+#include <array>
+#include <cstdint>
 
 namespace demoscene::bas_logo {
 

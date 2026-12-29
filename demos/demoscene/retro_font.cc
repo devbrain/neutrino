@@ -5,6 +5,9 @@
 #include <array>
 #include <cstddef>
 #include <stdexcept>
+#include <cstdint>
+#include <span>
+#include <string_view>
 
 namespace demoscene::retro_font {
 

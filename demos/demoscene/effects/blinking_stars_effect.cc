@@ -7,6 +7,7 @@
 #include <neutrino/random.hh>
 #include <algorithm>
 #include <cmath>
+#include <memory>
 
 namespace demoscene {
 

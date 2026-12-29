@@ -1,14 +1,12 @@
 #include "spirals.hh"
 #include "../../screen.hh"
 
-#include <euler/angles/radian.hh>
 #include <euler/complex/complex.hh>
 #include <algorithm>
 #include <cmath>
 #include <memory>
 #include <numbers>
 #include <string_view>
-#include <vector>
 
 namespace demoscene {
 

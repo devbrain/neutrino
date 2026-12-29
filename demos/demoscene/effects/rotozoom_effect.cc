@@ -3,11 +3,9 @@
 #include "../effects.hh"
 
 #include <vector>
-#include <euler/vector/vector.hh>
-#include <euler/angles/radian.hh>
 #include <algorithm>
 #include <cmath>
-#include <numbers>
+#include <memory>
 
 namespace demoscene {
 

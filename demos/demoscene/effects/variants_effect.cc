@@ -3,6 +3,10 @@
 #include <algorithm>
 #include <stdexcept>
 #include <utility>
+#include <cstddef>
+#include <memory>
+#include <string_view>
+#include <vector>
 
 namespace demoscene {
 

@@ -5,6 +5,8 @@
 #include <vector>
 #include <algorithm>
 #include <cmath>
+#include <array>
+#include <memory>
 
 namespace demoscene {
 

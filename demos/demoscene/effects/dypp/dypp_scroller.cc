@@ -3,7 +3,6 @@
 
 #include <neutrino/video/image/bitmask.hh>
 #include <neutrino/video/text/font.hh>
-#include <array>
 #include <string>
 #include <vector>
 #include <algorithm>

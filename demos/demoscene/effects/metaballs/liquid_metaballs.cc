@@ -2,11 +2,9 @@
 #include "../../screen.hh"
 
 #include <euler/vector/vector.hh>
-#include <euler/vector/vector_ops.hh>
 #include <algorithm>
 #include <cmath>
 #include <memory>
-#include <numbers>
 #include <string_view>
 #include <vector>
 

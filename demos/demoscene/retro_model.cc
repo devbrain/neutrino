@@ -10,6 +10,11 @@
 #include <string>
 #include <system_error>
 #include <utility>
+#include <array>
+#include <cstdint>
+#include <span>
+#include <string_view>
+#include <vector>
 
 namespace demoscene {
 

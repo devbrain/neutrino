@@ -5,12 +5,11 @@
 #include <neutrino/video/image/bitmask.hh>
 #include <neutrino/video/text/font.hh>
 #include <array>
-#include <vector>
 #include <neutrino/video/text/draw_text.hh>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <numbers>
+#include <memory>
 
 namespace demoscene {
 

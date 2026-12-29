@@ -5,10 +5,10 @@
 #include <array>
 #include <vector>
 #include <euler/vector/vector.hh>
-#include <euler/vector/vector_ops.hh>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <memory>
 
 #if defined(__SSE2__)
 #include <immintrin.h>

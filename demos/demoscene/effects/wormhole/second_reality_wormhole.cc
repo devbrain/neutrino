@@ -2,13 +2,13 @@
 #include "../../screen.hh"
 
 #include <euler/angles/radian.hh>
-#include <euler/vector/vector.hh>
 #include <cmath>
 #include <euler/angles/degree.hh>
 
 #include <string_view>
 
 #include <memory>
+#include <algorithm>
 
 namespace demoscene {
 

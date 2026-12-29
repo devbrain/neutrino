@@ -10,6 +10,12 @@
 #include <neutrino/video/text/draw_text.hh>
 #include <neutrino/video/text/font.hh>
 #include <neutrino/video/with_blocks.hh>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
+#include <vector>
 
 namespace demoscene {
 

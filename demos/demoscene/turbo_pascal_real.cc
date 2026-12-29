@@ -3,6 +3,7 @@
 #include <bit>
 #include <cmath>
 #include <stdexcept>
+#include <cstdint>
 
 namespace demoscene::turbo_pascal {
 

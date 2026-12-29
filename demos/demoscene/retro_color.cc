@@ -5,6 +5,9 @@
 #include <numbers>
 #include <stdexcept>
 #include <vector>
+#include <array>
+#include <cstdint>
+#include <span>
 
 namespace demoscene::retro_color {
 

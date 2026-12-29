@@ -3,7 +3,6 @@
 #include "../../bas_3d.hh"
 #include "../../mode13h_program.hh"
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>

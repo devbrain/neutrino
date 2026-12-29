@@ -6,6 +6,8 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <cstdint>
+#include <span>
 
 namespace demoscene::retro_gfx {
 

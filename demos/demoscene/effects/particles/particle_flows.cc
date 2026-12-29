@@ -11,6 +11,7 @@
 #include <memory>
 #include <numbers>
 #include <string_view>
+#include <algorithm>
 
 namespace demoscene {
 

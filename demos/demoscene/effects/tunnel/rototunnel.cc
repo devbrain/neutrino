@@ -3,7 +3,6 @@
 #include "../../tunnel_texture.hh"
 
 #include <vector>
-#include <euler/vector/vector.hh>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -11,6 +10,8 @@
 #include <string_view>
 
 #include <memory>
+#include <cstddef>
+#include <cstdint>
 
 namespace demoscene {
 

@@ -9,6 +9,7 @@
 #include <euler/quaternion/quaternion_ops.hh>
 #include <algorithm>
 #include <cmath>
+#include <memory>
 
 namespace demoscene {
 

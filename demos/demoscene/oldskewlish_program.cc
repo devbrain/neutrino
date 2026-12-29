@@ -4,6 +4,8 @@
 
 #include <cstddef>
 #include <cstring>
+#include <array>
+#include <cstdint>
 
 namespace demoscene {
 
