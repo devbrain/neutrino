@@ -143,7 +143,7 @@ protected:
 
     // ---- System and crt ---------------------------------------------------------------------
 
-    /// System's Randomize: the random seed from the time of day, randomize_seed().
+    /// System's Randomize: the random seed from the time of day, turbo_pascal::randomize_seed().
     void randomize() noexcept;
     /// System's Random: the next of Turbo Pascal's random numbers, 0 to @p range - 1 (0 for a
     /// @p range of 0), from a seed of 0 until randomize.
@@ -171,7 +171,7 @@ private:
     void frame() final;
 
     retrace_runner m_runner;
-    turbo_pascal_random m_random;
+    turbo_pascal::random_generator m_random;
     std::uint64_t m_retraces = 0;
     std::uint64_t m_elapsed = 0;             // the retraces since the first run started
     std::uint64_t m_now = 0;                 // the time of day, in retraces since 12:00:00.00

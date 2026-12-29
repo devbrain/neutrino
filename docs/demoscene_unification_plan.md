@@ -484,7 +484,7 @@ Real).
 
 | Concept | The one function | Replaces | Class |
 |---|---|---|---|
-| Turbo Pascal | `software_real`, `turbo_pascal_random`, the clock, `key_buffer`, `delay`, `wait_retrace`, `page` and `flip` | `bas_program`'s; 5 second-page copies | exact |
+| Turbo Pascal | `software_real`, `turbo_pascal::random_generator`, the clock, `key_buffer`, `delay`, `wait_retrace`, `page` and `flip` | `bas_program`'s; 5 second-page copies | exact |
 | C runtimes | `glibc_random`; `oldskewlish_int_random`, `oldskewlish_float_random` | `retro_random`; oldskewlish's | exact |
 | x86 results | `x86_int`, `x86_sum`, `x86_unsigned(double)`, `x86_clamp` (on `euler::clamp`), `float_to_fp16`, `fixed16` | 3 casts through `long long`; 6 clamps and 2 `CLAMP256`s; 5 16.16 sites | exact |
 | Pictures | one `picture` (indices and a palette); `decode_picture` through onyx_image (§3.6) | `indexed_picture`, `retro_image`, `oldskewlish_gfx::image`, `bas_logo`'s data, 9 offscreen buffers in the own effects | exact / own |
@@ -733,15 +733,19 @@ do not change.
      `height`, `pixels`, `color_key` (an `int`, -1 for none, as Bas wrote it) and `or_into`.
    - **The runtime:** `retrace_task.hh` and `turbo_pascal_real` move to `runtime/`, and a new
      `runtime/turbo_pascal` holds `turbo_pascal_random` (System's RandSeed and Random, and
-     Randomize's seed from a time of day) and DOS's time of day counted from retraces.
+     Randomize's seed from a time of day; `turbo_pascal::random_generator` since, below) and
+     DOS's time of day counted from retraces.
      `bas_program` keeps the waits that are coroutines (`wait_retrace`, `delay`, `wait_key`).
 
    Done 2026-12-29:
    - `bas_program` has the names above, each documented with the routine of Bas's unit it is
      (`u_vga's putsprite`, `System's Random`); `sprite` carries `move_to`. Its random numbers
-     are a `turbo_pascal_random`, and `randomize` takes `randomize_seed(time_of_day_after(now))`.
+     are a `turbo_pascal::random_generator`, and `randomize` takes
+     `randomize_seed(time_of_day_after(now))`.
    - `runtime/`: `retrace_task.hh`, `turbo_pascal_real` and the new `turbo_pascal`
-     (`turbo_pascal_random`, `time_of_day`, `time_of_day_after`, `randomize_seed`).
+     (`random_generator`, `time_of_day`, `time_of_day_after`, `randomize_seed`), all in
+     `turbo_pascal`, as the Real arithmetic is: decided by the user after the step's commit
+     (2026-12-29), the generator named as neutrino's `random_generator`.
    - The 24 ports: Bas's locals named for what they hold (`nofsprites` → `sprite_count`,
      `idxarr1` → `phase_a`, `virscr` → `page`, `bckscr` → `background`, `stab` → `sine`,
      `sctr` → `phase`, `xp`/`yp` → `drawn_x`/`drawn_y`, `writetxt` → `write_text`, ...), loops

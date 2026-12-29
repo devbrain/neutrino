@@ -4,11 +4,11 @@
 
 #include <cstdint>
 
-namespace demoscene {
+namespace demoscene::turbo_pascal {
 
 /// System's random numbers: RandSeed, and the step of its linear congruential generator that
 /// Random takes.
-class turbo_pascal_random {
+class random_generator {
 public:
     /// Random(range): RandSeed stepped to RandSeed·134775813 + 1, then 0 to @p range - 1 from its
     /// top bits, RandSeed·range div 2^32; 0 for a @p range of 0.
@@ -41,4 +41,4 @@ struct time_of_day {
 /// its second and hundredths the high one, as in DX.
 [[nodiscard]] std::uint32_t randomize_seed(const time_of_day& t) noexcept;
 
-} // namespace demoscene
+} // namespace demoscene::turbo_pascal

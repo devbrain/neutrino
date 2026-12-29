@@ -246,7 +246,7 @@ retrace_task bas_program::fade_to(palette pal) {
 }
 
 void bas_program::randomize() noexcept {
-    m_random.set_seed(randomize_seed(time_of_day_after(m_now)));
+    m_random.set_seed(turbo_pascal::randomize_seed(turbo_pascal::time_of_day_after(m_now)));
 }
 
 retrace_task bas_program::delay(int milliseconds) {

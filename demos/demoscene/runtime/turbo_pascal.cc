@@ -1,7 +1,7 @@
 #include "turbo_pascal.hh"
 #include "../screen/retrace_clock.hh"
 
-namespace demoscene {
+namespace demoscene::turbo_pascal {
 
 time_of_day time_of_day_after(std::uint64_t retraces) noexcept {
     constexpr std::uint64_t per_second = retrace_clock::vga_per_second;
@@ -17,4 +17,4 @@ std::uint32_t randomize_seed(const time_of_day& t) noexcept {
     return dx << 16 | cx;
 }
 
-} // namespace demoscene
+} // namespace demoscene::turbo_pascal
