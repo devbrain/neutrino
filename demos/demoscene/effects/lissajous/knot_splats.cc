@@ -1,5 +1,6 @@
 #include "lissajous.hh"
 #include "../../oldskewlish_gfx.hh"
+#include "../../raster/pixel_passes.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <neutrino/input/input_snapshot.hh>
@@ -225,10 +226,8 @@ void knot_splats::draw(float elapsed_time) {
 }
 
 void knot_splats::attenuate() {
-    constexpr int factor = 7 * (1 << 16) / 10;     // 0.7 in 16.16
-    for (std::uint8_t& c : screen().pixels()) {
-        c = static_cast <std::uint8_t>((c * factor) >> 16);
-    }
+    static constexpr index_table seven_tenths = attenuate_table(7, 10);
+    remap_indices(screen().pixels(), seven_tenths);
 }
 
 } // namespace

@@ -1,8 +1,8 @@
-#include "solid_fills.hh"
 #include "solids.hh"
 #include "../../geometry/depth_sort.hh"
 #include "../../geometry/meshes.hh"
 #include "../../geometry/u3d.hh"
+#include "../../raster/quad_filler.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <array>
@@ -21,11 +21,11 @@ namespace {
  *        filled, each in its own blue-grey, in mode 13h.
  *
  * Each frame the program first fills the three faces it filled the frame before again, in black,
- * then turns the corners by its sine and cosine tables, projects them through an eye 150 units
- * away and sorts the faces by the mean depth of their corners, and fills the three nearest, far
- * to near, face n in colour n + 1. The screen is never cleared. The fill is clipped_polygon, the
- * sort u_3d's quicksort, both copied into the program. The program shows how long a frame takes
- * as a bar in the border, which the port does not draw.
+ * then turns the corners by its sine and cosine tables, projects them through an eye 150 units away
+ * and sorts the faces by the mean depth of their corners, and fills the three nearest, far to near,
+ * face n in colour n + 1. The screen is never cleared. The fill is quad_filler's clipped one, the
+ * sort u_3d's quicksort, both copied into the program. The program shows how long a frame takes as
+ * a bar in the border, which the port does not draw.
  */
 class polygoned_cube final : public screen_effect {
 public:
@@ -49,7 +49,7 @@ private:
     std::array <int, 8> m_xp{};
     std::array <int, 8> m_yp{};
     std::vector <face_depth> m_order = std::vector <face_depth>(bas_cube_faces.size());
-    clipped_polygon m_polygon;
+    quad_filler m_polygon = quad_filler::clipped();
     std::uint8_t m_phix = 0;
     std::uint8_t m_phiy = 0;
     std::uint8_t m_phiz = 0;

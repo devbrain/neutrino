@@ -1,4 +1,5 @@
 #include "spirals.hh"
+#include "../../raster/scroll.hh"
 #include "../../screen/screen_effect.hh"
 #include "../../text/scroll_text.hh"
 
@@ -66,9 +67,7 @@ spiral_scroller::spiral_scroller()
 }
 
 void spiral_scroller::frame() {
-    for (std::size_t j = 0; j < 320; ++j) {
-        m_chr_tab[j] = m_chr_tab[j + 1];
-    }
+    scroll_left(m_chr_tab, 1);
     m_chr_tab[320] = m_font.row(m_char, m_row.column());
     for (std::size_t j = 1; j <= 312; ++j) {
         const auto row = screen().row(190 - 2 * amp + m_sin_tab[j]);

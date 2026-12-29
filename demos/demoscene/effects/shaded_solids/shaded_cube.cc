@@ -1,8 +1,8 @@
-#include "solid_fills.hh"
 #include "solids.hh"
 #include "../../geometry/depth_sort.hh"
 #include "../../geometry/meshes.hh"
 #include "../../geometry/u3d.hh"
+#include "../../raster/quad_filler.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <array>
@@ -24,7 +24,7 @@ namespace {
  * DAC entries 1 to 63 a ramp of blue), turning one step a frame about each axis. Its cosine is
  * its sine table read 192 entries on, modulo 255, not 256: from step 63 on a step ahead. Each
  * frame it fills the three faces of the frame before in black and never clears the screen; the
- * fill is unclipped_polygon, the sort u_3d's quicksort, both copied into the program.
+ * fill is quad_filler's unclipped one, the sort u_3d's quicksort, both copied into the program.
  */
 class shaded_cube final : public screen_effect {
 public:
@@ -47,7 +47,7 @@ private:
     std::array <int, 8> m_xp{};
     std::array <int, 8> m_yp{};
     std::vector <face_depth> m_order = std::vector <face_depth>(bas_cube_faces.size());
-    unclipped_polygon m_polygon;
+    quad_filler m_polygon = quad_filler::unclipped();
     std::uint8_t m_phix = 0;
     std::uint8_t m_phiy = 0;
     std::uint8_t m_phiz = 0;

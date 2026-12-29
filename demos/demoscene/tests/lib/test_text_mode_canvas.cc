@@ -469,4 +469,27 @@ TEST_SUITE("demoscene::lib::text_mode_canvas") {
         screen.scan_out();
         CHECK(shows(screen, 8, 0, neutrino::color(1, 2, 3)));
     }
+
+    TEST_CASE("a text screen's row is its 80 cells of memory, wholly in memory") {
+        launcher_run run({});
+        text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x25);
+        screen.clear(text_cell{'.', 0x07});
+        for (int column = 0; column < text_mode_canvas::columns; ++column) {
+            screen.cell(column, 3).character = static_cast <std::uint8_t>(column);
+        }
+        const std::span <text_cell> row = screen.row(3);
+        CHECK(row.size() == 80);
+        CHECK(row.data() == &screen.cell(0, 3));
+        row[0].character = 'a';
+        row[79].character = 'z';
+        CHECK(screen.cell(0, 3).character == 'a');
+        CHECK(screen.cell(79, 3).character == 'z');
+        CHECK(screen.cell(1, 3).character == 1);
+        CHECK(screen.cell(79, 2).character == '.');        // the cells either side keep theirs
+        CHECK(screen.cell(0, 4).character == '.');
+        constexpr int last = text_mode_canvas::memory_size / text_mode_canvas::columns - 1;
+        CHECK(screen.row(last).size() == 80);                                  // row 203
+        CHECK_THROWS_AS(static_cast <void>(screen.row(last + 1)), std::out_of_range);   // partly in memory
+        CHECK_THROWS_AS(static_cast <void>(screen.row(-1)), std::out_of_range);
+    }
 }

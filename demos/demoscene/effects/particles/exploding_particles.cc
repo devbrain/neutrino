@@ -1,7 +1,7 @@
 #include "particles.hh"
 #include "../../raster/retro_gfx.hh"
-#include "../../screen/screen_effect.hh"
 #include "../../runtime/glibc_random.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <array>
 #include <cmath>
@@ -136,7 +136,7 @@ void exploding_particles::frame() {
         create_explosion();
     }
     draw_particles();
-    retro_gfx::blur_4(screen().pixels(), 3);
+    retro_gfx::mean_blur(screen().pixels(), retro_gfx::blur_4_taps, 3, retro_gfx::blur_edges::clamp);
 }
 
 } // namespace

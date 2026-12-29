@@ -1,8 +1,8 @@
 #include "stretchers.hh"
+#include "../../raster/scroll.hh"
 #include "../../screen/screen_effect.hh"
 #include "../../text/scroll_text.hh"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -85,7 +85,7 @@ void credits_roll::keys(const neutrino::input_snapshot& in) {
 void credits_roll::frame() {
     const auto pixels = screen().pixels();
     if (m_drawn) {
-        std::copy(pixels.begin() + size, pixels.end(), pixels.begin());
+        scroll_left(pixels, size);
         if (m_row.advance()) {
             m_txtidx = (1 + m_txtidx) % lines;
         }

@@ -29,7 +29,8 @@ TEST_SUITE("demoscene::lib::retro_gfx") {
         at(0, 239) = 200;
         at(319, 239) = 240;
         at(100, 238) = 96;
-        demoscene::retro_gfx::blur_8(screen, 3);
+        using demoscene::retro_gfx::blur_edges;
+        demoscene::retro_gfx::mean_blur(screen, demoscene::retro_gfx::blur_8_taps, 3, blur_edges::clamp);
         const std::vector <std::array <int, 3>> blurred{
             {0, 0, 7}, {318, 0, 17}, {319, 0, 19}, {99, 236, 9}, {100, 236, 10}, {101, 236, 10}, {102, 236, 1},
             {0, 237, 47}, {1, 237, 27}, {2, 237, 3}, {99, 237, 9}, {100, 237, 10}, {101, 237, 10}, {102, 237, 1},
@@ -56,9 +57,11 @@ TEST_SUITE("demoscene::lib::retro_gfx") {
         CHECK_THROWS_AS(demoscene::retro_gfx::draw_line(screen, 0, 0, 10, 10, 1), std::invalid_argument);
         CHECK_THROWS_AS(demoscene::retro_gfx::draw_fire_line(screen, 0, 0, 10, 10, 1, 2, random),
                         std::invalid_argument);
-        CHECK_THROWS_AS(demoscene::retro_gfx::blur_4(screen, 3), std::invalid_argument);
-        CHECK_THROWS_AS(demoscene::retro_gfx::blur_8(screen, 3), std::invalid_argument);
-        CHECK_THROWS_AS(demoscene::retro_gfx::blur_8(screen, 3, demoscene::retro_gfx::blur_edges::wrap),
+        using demoscene::retro_gfx::blur_edges;
+        CHECK_THROWS_AS(demoscene::retro_gfx::mean_blur(screen, demoscene::retro_gfx::blur_4_taps, 3,
+                                                        blur_edges::clamp),
+                        std::invalid_argument);
+        CHECK_THROWS_AS(demoscene::retro_gfx::mean_blur(screen, demoscene::retro_gfx::blur_8_taps, 3, blur_edges::wrap),
                         std::invalid_argument);
         CHECK(std::all_of(screen.begin(), screen.end(), [](std::uint8_t v) { return v == 0; }));
         demoscene::glibc_random fresh;
@@ -88,5 +91,55 @@ TEST_SUITE("demoscene::lib::retro_gfx") {
         }
         CHECK(lit > 20);
         CHECK_THROWS_AS(demoscene::retro_gfx::draw_line(small, 0, 0, 1, 1, 1, 60, 11), std::invalid_argument);
+    }
+
+    TEST_CASE("RETRO's blur takes the mean of its taps, and of none it throws") {
+        std::vector <std::uint8_t> screen(320 * 240, 0);
+        screen[100 * 320 + 100] = 40;
+        constexpr std::array <demoscene::retro_gfx::blur_tap, 2> right_and_under{{{1, 0}, {0, 1}}};
+        demoscene::retro_gfx::mean_blur(screen, right_and_under, 1, demoscene::retro_gfx::blur_edges::clamp);
+        // (99, 100) reads it on its right, (100, 99) under it: 20 each, less 1
+        CHECK(lit_pixels(screen, 320) == std::vector <std::array <int, 3>>{{100, 99, 19}, {99, 100, 19}});
+        CHECK_THROWS_AS(demoscene::retro_gfx::mean_blur(screen, {}, 1, demoscene::retro_gfx::blur_edges::clamp),
+                        std::invalid_argument);
+    }
+
+    TEST_CASE("RETRO's wrapped blur reads left of column 0 at column 255, as its unsigned remainder does") {
+        using demoscene::retro_gfx::blur_edges;
+        using lit = std::vector <std::array <int, 3>>;
+        // The pixel left and the one under, so each step along a row halves what it carries
+        constexpr std::array <demoscene::retro_gfx::blur_tap, 2> left_and_under{{{-1, 0}, {0, 1}}};
+        std::vector <std::uint8_t> screen(320 * 240, 0);
+        screen[5 * 320 + 255] = 40;
+        std::vector <std::uint8_t> clamped = screen;
+        demoscene::retro_gfx::mean_blur(screen, left_and_under, 0, blur_edges::wrap);
+        demoscene::retro_gfx::mean_blur(clamped, left_and_under, 0, blur_edges::clamp);
+        const lit above{{255, 4, 20}, {256, 4, 10}, {257, 4, 5}, {258, 4, 2}, {259, 4, 1}};
+        lit wrapped = above;
+        // (0, 5) reads (255, 5) before its turn comes, the row's 40 still there
+        wrapped.insert(wrapped.end(), {{0, 5, 20}, {1, 5, 10}, {2, 5, 5}, {3, 5, 2}, {4, 5, 1}});
+        CHECK(lit_pixels(screen, 320) == wrapped);
+        CHECK(lit_pixels(clamped, 320) == above);
+    }
+
+    TEST_CASE("RETRO's fire fuel lights a column's bottom rows where its one random number is 0") {
+        std::vector <std::uint8_t> fire(320 * 240, 0);
+        demoscene::glibc_random random;
+        demoscene::retro_gfx::flare_bottom(fire, 10, 6, random);
+        demoscene::glibc_random replay;
+        std::size_t lit = 0;
+        for (int x = 0; x < 320; ++x) {
+            CAPTURE(x);
+            const std::uint8_t expected = retro_below(replay, 6) == 0 ? 255 : 0;
+            lit += expected == 255 ? 1 : 0;
+            CHECK(fire[static_cast <std::size_t>(229 * 320 + x)] == 0);
+            CHECK(fire[static_cast <std::size_t>(230 * 320 + x)] == expected);
+            CHECK(fire[static_cast <std::size_t>(239 * 320 + x)] == expected);
+        }
+        CHECK(lit > 0);
+        CHECK(std::ranges::count(fire, std::uint8_t{255}) == static_cast <std::ptrdiff_t>(lit * 10));
+        CHECK(retro_below(random, 1000) == retro_below(replay, 1000));     // one number a column
+        CHECK_THROWS_AS(demoscene::retro_gfx::flare_bottom(fire, 241, 6, random), std::invalid_argument);
+        CHECK_THROWS_AS(demoscene::retro_gfx::flare_bottom(fire, -1, 6, random), std::invalid_argument);
     }
 }

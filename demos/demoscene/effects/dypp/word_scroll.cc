@@ -1,8 +1,8 @@
 #include "dypps.hh"
+#include "../../raster/scroll.hh"
 #include "../../runtime/bas_program.hh"
 #include "../../text/scroll_text.hh"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -70,8 +70,7 @@ retrace_task word_scroll::run() {
                 put_word(top + 1 + i, shown);
             }
             co_await wait_retrace();
-            const auto begin = pixels.begin() + top * screen_width;
-            std::copy(begin + 2, pixels.end(), begin);
+            scroll_left(pixels.subspan(static_cast <std::size_t>(top * screen_width)), 2);
         }
     } while (!key_pressed());
 }

@@ -1,12 +1,12 @@
 #include "dypps.hh"
 #include "../../geometry/sine_table.hh"
+#include "../../raster/scroll.hh"
 #include "../../runtime/bas_program.hh"
 #include "../../text/scroll_text.hh"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <memory>
 #include <string_view>
 
@@ -81,7 +81,7 @@ retrace_task dot_matrix_scroll::run() {
         const auto text_pos = static_cast <std::uint8_t>(scroll.position() + 1);
         for (int i = 0; i < 8; ++i) {
             // every column but the last one to the left
-            std::memmove(m_bitmap.data(), m_bitmap.data() + row_count, row_count * (column_count - 1));
+            scroll_left(m_bitmap, row_count);
             for (int y = 0; y < row_count; ++y) {
                 const bool lit = m_font.lit(c, y, i);
                 // text_pos + y - i, a byte's sum less a word, is a word in Turbo Pascal

@@ -437,4 +437,14 @@ TEST_SUITE("demoscene::lib::retro_poly") {
             {12, 14, 44}, {13, 14, 200}, {14, 14, 200}, {15, 14, 200}, {13, 15, 200}, {14, 15, 200}};
         CHECK(lit_pixels(screen, 320) == glenz);
     }
+
+    TEST_CASE("a map is 256x256 pixels, and the error names who wanted it") {
+        const std::vector <std::uint8_t> map(256 * 256, 0);
+        CHECK_NOTHROW(demoscene::retro_poly::check_map_256(map, "here"));
+        const std::vector <std::uint8_t> short_map(256 * 256 - 1, 0);
+        const std::vector <std::uint8_t> long_map(256 * 256 + 1, 0);
+        CHECK_THROWS_WITH_AS(demoscene::retro_poly::check_map_256(short_map, "here"),
+                             "here: a map of other than 256x256 pixels", std::invalid_argument);
+        CHECK_THROWS_AS(demoscene::retro_poly::check_map_256(long_map, "there"), std::invalid_argument);
+    }
 }

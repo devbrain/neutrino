@@ -1,5 +1,6 @@
 #include "copper_stretcher.hh"
 #include "stretchers.hh"
+#include "../../raster/scroll.hh"
 
 #include <neutrino/video/image/bitmask.hh>
 #include <neutrino/video/text/draw_text.hh>
@@ -149,9 +150,7 @@ void strscr_stretcher::scroll_text(float delta) {
         m_subpixel_scroll -= 1.0f;
 
         // Shift bitmap buffer 1 row upwards: move(bitmap[1,0], bitmap[0,0], sizeof(bitmap)-160);
-        for (int y = 0; y < bitmap_rows - 1; ++y) {
-            m_bitmap[y] = m_bitmap[y + 1];
-        }
+        scroll_left(m_bitmap, 1);
         m_bitmap[bitmap_rows - 1].fill(0);
 
         // Rasterize next scanline of characters onto the bottom row (m_bitmap[40]): one row of
@@ -182,43 +181,39 @@ void strscr_stretcher::scroll_text(float delta) {
 void strscr_stretcher::draw() {
     constexpr int h = screen_height;
 
-    // Authentic STRSCR.PAS scanline repetition and wobble algorithm
-    int add = 12; // Start vertical baseline
-
+    // Authentic STRSCR.PAS scanline repetition and wobble algorithm, from the baseline row 12
     WITH_PIXELS(canvas(), pixels) {
-        for (int y = 0; y < bitmap_rows; ++y) {
-            int offset = s_diffsin[(y + m_idx1 + m_idx2) & 0x3f];
-            offset = static_cast<int>(std::round(static_cast<float>(offset) * m_stretch_mult));
+        const auto row_step = [this](int y) {
+            const int offset = s_diffsin[(y + m_idx1 + m_idx2) & 0x3f];
+            return static_cast<int>(std::round(static_cast<float>(offset) * m_stretch_mult));
+        };
+        stretch_rows(bitmap_rows, 12, row_step, [&](int y, int add, int offset) {
+            int repy = 0;
+            while (repy <= offset && (add + repy) < (h - 20)) {
+                const int cur_y = add + repy;
 
-            if (offset > 0) {
-                add += offset;
-                int repy = 0;
-                while (repy <= offset && (add + repy) < (h - 20)) {
-                    const int cur_y = add + repy;
+                for (int x = 0; x < bitmap_cols; ++x) {
+                    const uint8_t col = m_bitmap[y][x];
+                    if (col == 0) continue;
 
-                    for (int x = 0; x < bitmap_cols; ++x) {
-                        const uint8_t col = m_bitmap[y][x];
-                        if (col == 0) continue;
-
-                        // Sine wobble lookup
-                        int wobble = m_stab[(m_idx2 + add + x) & 0xff];
-                        if (m_harmonic) {
-                            wobble += static_cast<int>(std::sin(time() * 4.0f + static_cast<float>(x) * 0.12f) * 6.0f);
-                        }
-                        const int pos_y = cur_y + static_cast<int>(static_cast<float>(wobble) * m_wobble_scale);
-
-                        if (pos_y >= 0 && pos_y < h) {
-                            // Horizontal pixel doubling (160 columns -> 320 canvas pixels)
-                            const auto px = static_cast<size_t>(x * 2);
-                            const auto row = pixels.row(pos_y);
-                            row[px] = col;
-                            row[px + 1] = col;
-                        }
+                    // Sine wobble lookup
+                    int wobble = m_stab[(m_idx2 + add + x) & 0xff];
+                    if (m_harmonic) {
+                        wobble += static_cast<int>(std::sin(time() * 4.0f + static_cast<float>(x) * 0.12f) * 6.0f);
                     }
-                    ++repy;
+                    const int pos_y = cur_y + static_cast<int>(static_cast<float>(wobble) * m_wobble_scale);
+
+                    if (pos_y >= 0 && pos_y < h) {
+                        // Horizontal pixel doubling (160 columns -> 320 canvas pixels)
+                        const auto px = static_cast<size_t>(x * 2);
+                        const auto row = pixels.row(pos_y);
+                        row[px] = col;
+                        row[px + 1] = col;
+                    }
                 }
+                ++repy;
             }
-        }
+        });
     }
 }
 

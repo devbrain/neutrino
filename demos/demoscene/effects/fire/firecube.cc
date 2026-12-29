@@ -1,9 +1,9 @@
 #include "fires.hh"
 #include "../../assets/retro_assets.hh"
-#include "../../raster/retro_gfx.hh"
 #include "../../geometry/retro_model.hh"
-#include "../../screen/screen_effect.hh"
+#include "../../raster/retro_gfx.hh"
 #include "../../runtime/glibc_random.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <memory>
 #include <string_view>
@@ -64,7 +64,7 @@ void firecube::frame() {
     m_model.rotate(m_angles);
     m_model.project();
     m_model.render_fire_wireframe(screen().pixels(), m_random);
-    retro_gfx::blur_8(screen().pixels(), 3);
+    retro_gfx::mean_blur(screen().pixels(), retro_gfx::blur_8_taps, 3, retro_gfx::blur_edges::clamp);
 }
 
 } // namespace

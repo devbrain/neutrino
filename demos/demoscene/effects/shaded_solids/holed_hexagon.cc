@@ -1,8 +1,8 @@
-#include "solid_fills.hh"
 #include "solids.hh"
 #include "../../geometry/depth_sort.hh"
 #include "../../geometry/meshes.hh"
 #include "../../geometry/u3d.hh"
+#include "../../raster/quad_filler.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <algorithm>
@@ -22,12 +22,12 @@ namespace {
  *
  * The background is a page of its own, (x² + y²) mod 104 over DAC entries 151 to 254, a ramp of
  * teal; the squares are summed in Pascal's 16-bit words, so they wrap past 65535 and the rings
- * jump. Each frame the program copies the page to its screen, turns the solid's corners (its
- * cosine is its sine table read 192 entries on, modulo 255, not 256), moves them with the first
- * angle (by 64·sin across and by -43·cos in depth), projects them through an eye 200 units away,
- * sorts the eight faces by the mean depth of their corners and fills them all, far to near, in
- * colour depth + 75 (DAC entries 1 to 150 a ramp of brown); through the open sides the far faces
- * show. The fill is unclipped_polygon, the sort u_3d's quicksort, both copied into the program.
+ * jump. Each frame the program copies the page to its screen, turns the solid's corners (its cosine
+ * is its sine table read 192 entries on, modulo 255, not 256), moves them with the first angle (by
+ * 64·sin across and by -43·cos in depth), projects them through an eye 200 units away, sorts the
+ * eight faces by the mean depth of their corners and fills them all, far to near, in colour
+ * depth + 75 (DAC entries 1 to 150 a ramp of brown); through the open sides the far faces show. The
+ * fill is quad_filler's unclipped one, the sort u_3d's quicksort, both copied into the program.
  */
 class holed_hexagon final : public screen_effect {
 public:
@@ -47,7 +47,7 @@ private:
     static constexpr int dist = 200;
 
     std::array <std::uint8_t, screen_pixel_count> m_page{};
-    unclipped_polygon m_polygon;
+    quad_filler m_polygon = quad_filler::unclipped();
     std::uint8_t m_phix = 0;
     std::uint8_t m_phiy = 0;
     std::uint8_t m_phiz = 40;

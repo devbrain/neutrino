@@ -1,7 +1,7 @@
-#include "text_scrolling.hh"
-#include "../../text/scroll_text.hh"
-#include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
+#include "../../raster/scroll.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../text/scroll_text.hh"
 
 #include <cstdint>
 #include <memory>
@@ -64,7 +64,7 @@ void big_scroller::keys(const neutrino::input_snapshot& in) {
 
 void big_scroller::frame() {
     for (int row = 0; row < 16 * ys; ++row) {
-        shift_left(screen(), row, 1);
+        scroll_left(screen().row(row), 1);
     }
     // memw 2011 or 32: the block in grey, or a space in black
     feed_cells(screen(), 0, ys, m_rom, m_char, m_column.column(), text_cell{0xDB, 0x07}, text_cell{' ', 0x00});

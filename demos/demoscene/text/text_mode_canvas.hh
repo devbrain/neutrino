@@ -106,6 +106,9 @@ public:
     /// The cell in @p column of memory row @p row, counted from address 0.
     /// @throws std::out_of_range for a cell outside memory.
     [[nodiscard]] text_cell& cell(int column, int row);
+    /// The 80 cells of memory row @p row, counted from address 0.
+    /// @throws std::out_of_range for a row not wholly in memory.
+    [[nodiscard]] std::span <text_cell> row(int row);
     /// Every cell of memory @p c.
     void clear(text_cell c = {});
     /// @p text (UTF-8) from @p column of memory row @p row on, in @p attribute, as to_cp437()

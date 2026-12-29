@@ -1,6 +1,7 @@
 #include "bounces.hh"
-#include "../../screen/screen_effect.hh"
+#include "../../raster/circles.hh"
 #include "../../runtime/glibc_random.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <algorithm>
 #include <cmath>
@@ -56,8 +57,6 @@ private:
     void move_ball();
     void draw_ellipse(int x_origin, int y_origin, int a, int b, std::uint8_t color);
     void draw_ellipse_outline(int x_origin, int y_origin, int a, int b, std::uint8_t color);
-    void fill4(int xc, int yc, int x, int y, std::uint8_t color);
-    void plot4(int xc, int yc, int x, int y, std::uint8_t color);
 
     glibc_random m_random;
     state m_state = state::bounce_up_and_down;
@@ -160,37 +159,13 @@ void jelly_ball::move_ball() {
     }
 }
 
-void jelly_ball::fill4(int xc, int yc, int x, int y, std::uint8_t color) {
-    const int xl = std::max(xc - x, 0);
-    const int xr = std::min(xc + x, width - 1);
-    const int len = xr - xl + 1;
-    if (len <= 0) {
-        return;
-    }
-    const auto pixels = screen().pixels();
-    for (const int row : {yc + y, yc - y}) {
-        if (row >= 0 && row < height) {
-            std::fill_n(pixels.begin() + row * width + xl, len, color);
-        }
-    }
-}
-
-void jelly_ball::plot4(int xc, int yc, int x, int y, std::uint8_t color) {
-    const auto pixels = screen().pixels();
-    const auto plot = [&](int px, int py) {
-        if (px >= 0 && py >= 0 && px < width && py < height) {
-            pixels[static_cast <std::size_t>(px + py * width)] = color;
-        }
-    };
-    plot(xc - x, yc + y);
-    plot(xc + x, yc + y);
-    plot(xc - x, yc - y);
-    plot(xc + x, yc - y);
-}
-
 // The two octants, from the top to the top right and from the right to the top right, as the
 // framework steps them; the filled one draws its rows where the top octant steps down.
 void jelly_ball::draw_ellipse(int x_origin, int y_origin, int a, int b, std::uint8_t color) {
+    const auto pixels = screen().pixels();
+    const auto row = [pixels, color](int left, int y, int length) {
+        std::fill_n(pixels.begin() + y * width + left, length, color);
+    };
     const int a_squared = a * a;
     const int b_squared = b * b;
     const int two_a_squared = 2 * a_squared;
@@ -207,7 +182,7 @@ void jelly_ball::draw_ellipse(int x_origin, int y_origin, int a, int b, std::uin
             error += two_x_b_squared - b_squared;
             if (error >= 0) {
                 y -= 1;
-                fill4(x_origin, y_origin, x, y, color);
+                fill_mirrored_rows(x_origin, y_origin, x, y, width, height, row);
                 two_y_a_squared -= two_a_squared;
                 error -= two_y_a_squared;
             }
@@ -220,7 +195,7 @@ void jelly_ball::draw_ellipse(int x_origin, int y_origin, int a, int b, std::uin
         int two_y_a_squared = 0;
         int error = -x * b_squared;
         while (two_x_b_squared > two_y_a_squared) {
-            fill4(x_origin, y_origin, x, y, color);
+            fill_mirrored_rows(x_origin, y_origin, x, y, width, height, row);
             y += 1;
             two_y_a_squared += two_a_squared;
             error += two_y_a_squared - a_squared;
@@ -234,6 +209,12 @@ void jelly_ball::draw_ellipse(int x_origin, int y_origin, int a, int b, std::uin
 }
 
 void jelly_ball::draw_ellipse_outline(int x_origin, int y_origin, int a, int b, std::uint8_t color) {
+    const auto pixels = screen().pixels();
+    const auto plot = [pixels, color](int x, int y) {
+        if (x >= 0 && y >= 0 && x < width && y < height) {
+            pixels[static_cast <std::size_t>(x + y * width)] = color;
+        }
+    };
     const int a_squared = a * a;
     const int b_squared = b * b;
     const int two_a_squared = 2 * a_squared;
@@ -245,7 +226,7 @@ void jelly_ball::draw_ellipse_outline(int x_origin, int y_origin, int a, int b, 
         int two_y_a_squared = y * two_a_squared;
         int error = -y * a_squared;
         while (two_x_b_squared <= two_y_a_squared) {
-            plot4(x_origin, y_origin, x, y, color);
+            plot_mirrored(x_origin, y_origin, x, y, plot);
             x += 1;
             two_x_b_squared += two_b_squared;
             error += two_x_b_squared - b_squared;
@@ -263,7 +244,7 @@ void jelly_ball::draw_ellipse_outline(int x_origin, int y_origin, int a, int b, 
         int two_y_a_squared = 0;
         int error = -x * b_squared;
         while (two_x_b_squared > two_y_a_squared) {
-            plot4(x_origin, y_origin, x, y, color);
+            plot_mirrored(x_origin, y_origin, x, y, plot);
             y += 1;
             two_y_a_squared += two_a_squared;
             error += two_y_a_squared - a_squared;

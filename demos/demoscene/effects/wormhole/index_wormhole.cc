@@ -1,5 +1,6 @@
 #include "wormholes.hh"
 #include "../../geometry/sine_table.hh"
+#include "../../raster/pixel_passes.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <algorithm>
@@ -100,10 +101,7 @@ void index_wormhole::frame() {
             scrolled[tile * y + x] = m_tile[tile * ((y + yframe) % tile) + (x + xframe) % tile];
         }
     }
-    const auto pixels = screen().pixels();
-    for (std::size_t i = 0; i < m_map.size(); ++i) {
-        pixels[i] = scrolled[m_map[i]];
-    }
+    gather(screen().pixels(), m_map, scrolled);
 }
 
 } // namespace

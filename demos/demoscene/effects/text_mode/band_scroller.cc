@@ -1,12 +1,11 @@
-#include "text_scrolling.hh"
-#include "../../text/scroll_text.hh"
-#include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
+#include "../../raster/scroll.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../text/scroll_text.hh"
 
 #include <cstdint>
 #include <memory>
 #include <string_view>
-#include <algorithm>
 
 namespace demoscene {
 
@@ -83,8 +82,7 @@ void band_scroller::frame() {
     m_x = (3 + m_x) % 9;
     if (m_x == 3) {
         for (int y = 0; y < lines; ++y) {
-            text_cell* row = &screen().cell(0, first_row + y);
-            std::copy(row + 2, row + text_mode_canvas::columns, row + 1);
+            scroll_left(screen().row(first_row + y).subspan(1), 1);
         }
         // bit 8 is past the byte: the first character's first column is blank
         feed_cells(screen(), first_row, 1, m_rom, m_char, 7 - m_bit, text_cell{0xDB, 0x1F}, text_cell{' ', 0x10});

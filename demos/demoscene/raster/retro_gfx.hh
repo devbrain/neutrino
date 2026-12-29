@@ -2,6 +2,7 @@
 
 #include "../runtime/glibc_random.hh"
 
+#include <array>
 #include <cstdint>
 #include <span>
 
@@ -17,7 +18,7 @@ inline constexpr int height = 240;
 /// RETRO_PutPixel: @p color at y · 320 + x, so an x off a row's end lands on the row next to it.
 /// Nothing is drawn where y is no row of the 240 or the pixel is outside the buffer, where the
 /// library would read or write outside its arrays.
-void put_pixel(std::span <std::uint8_t> buffer, int x, int y, std::uint8_t color) noexcept;
+void draw_point_wrapped(std::span <std::uint8_t> buffer, int x, int y, std::uint8_t color) noexcept;
 
 /// RETRO_DrawLine: a line from (x1, y1) to (x2, y2), both ends drawn, each of its pixels on the
 /// screen in @p color. It steps along its longer axis, the other stepping where an error term,
@@ -43,23 +44,30 @@ enum class blur_edges {
     wrap
 };
 
-/**
- * RETRO_Blur with RETRO_BLUR_4 and the edges clamped: each pixel, in place and row by row,
- * becomes the mean of 4: the one above it, the 2 beside it and the one under it, less @p decay
- * where the mean is above it. Pixels off the screen are its nearest edge's.
- *
- * @throws std::invalid_argument for a buffer shorter than the library's screen.
- */
-void blur_4(std::span <std::uint8_t> buffer, int decay);
+/// A pixel a blur reads, as an offset (x, y) from the pixel it blurs.
+using blur_tap = std::array <int, 2>;
+
+/// RETRO_BLUR_4: the pixel above, the two beside and the one under.
+inline constexpr std::array <blur_tap, 4> blur_4_taps{{{0, -1}, {-1, 0}, {1, 0}, {0, 1}}};
+/// RETRO_BLUR_8: the two beside on the pixel's row and the three under it on each of the next
+/// two rows, the pixel itself not among them, so the colours rise.
+inline constexpr std::array <blur_tap, 8> blur_8_taps{{
+    {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}, {-1, 2}, {0, 2}, {1, 2}}};
 
 /**
- * RETRO_Blur with RETRO_BLUR_8: each pixel, in place and row by row, becomes the mean of 8: the
- * 2 beside it on its row and the 3 under it on each of the next 2 rows, less @p decay where the
- * mean is above it, so the colours rise and a mean of 1 to @p decay stays. Pixels off the
- * screen are read as @p edges says.
+ * RETRO_Blur: each pixel of the library's screen, in place and row by row, becomes the mean of
+ * the pixels at @p taps from it, truncated, less @p decay where the mean is above it, so a mean
+ * of 1 to @p decay stays. The pixels the taps reach off the screen are read as @p edges says. A
+ * tap on a pixel blurred already reads its new value: the rows above, the pixels left of it on
+ * its row and, wrapping, the top rows a tap under the last ones reaches.
  *
- * @throws std::invalid_argument for a buffer shorter than the library's screen.
+ * @throws std::invalid_argument for no taps, or a buffer shorter than the library's screen.
  */
-void blur_8(std::span <std::uint8_t> buffer, int decay, blur_edges edges = blur_edges::clamp);
+void mean_blur(std::span <std::uint8_t> buffer, std::span <const blur_tap> taps, int decay, blur_edges edges);
+
+/// The fuel of RETRO's fires: for each column of @p fire, a screen of the library's width,
+/// one RANDOM(@p chaos); where it is 0, the column's bottom @p rows rows are 255.
+/// @throws std::invalid_argument for fewer than 0 rows, or more than @p fire holds.
+void flare_bottom(std::span <std::uint8_t> fire, int rows, int chaos, glibc_random& random);
 
 } // namespace demoscene::retro_gfx

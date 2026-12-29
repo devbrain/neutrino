@@ -1,8 +1,8 @@
-#include "solid_fills.hh"
 #include "solids.hh"
 #include "../../geometry/depth_sort.hh"
 #include "../../geometry/meshes.hh"
 #include "../../geometry/u3d.hh"
+#include "../../raster/quad_filler.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <array>
@@ -20,13 +20,13 @@ namespace {
  * @brief 3DHEXASH by Bas van Gaalen: a hexagonal solid turning and swinging across the screen,
  *        its five nearest faces shaded by their depth in greens.
  *
- * Each frame the program clears its screen, turns the solid's twelve corners by the tables of
- * Bas's THREEDEE unit, moves them back and forth with the first angle (by 128·sin across, by
- * -64·cos up and down and by -43·cos in depth), projects them
- * through an eye 200 units away, sorts the ten faces by the mean depth of their corners and
- * fills the five nearest, far to near, in colour depth + 55 (DAC entries 1 to 150 a ramp of
- * green). The solid swings partly off the screen: the program was a test of the unit's
- * clipping fill, clipped_polygon. The sort is u_3d's quicksort, copied into the program.
+ * Each frame the program clears its screen, turns the solid's twelve corners by the tables of Bas's
+ * THREEDEE unit, moves them back and forth with the first angle (by 128·sin across, by -64·cos up
+ * and down and by -43·cos in depth), projects them through an eye 200 units away, sorts the ten
+ * faces by the mean depth of their corners and fills the five nearest, far to near, in colour
+ * depth + 55 (DAC entries 1 to 150 a ramp of green). The solid swings partly off the screen: the
+ * program was a test of the unit's clipping fill, quad_filler's clipped one. The sort is u_3d's
+ * quicksort, copied into the program.
  */
 class shaded_hexagon final : public screen_effect {
 public:
@@ -47,7 +47,7 @@ private:
         {0, 1, 7, 6}, {1, 2, 8, 7}, {9, 8, 2, 3}, {10, 9, 3, 4}, {10, 4, 5, 11},
         {6, 11, 5, 0}, {0, 1, 2, 5}, {5, 2, 3, 4}, {6, 7, 8, 11}, {11, 8, 9, 10}}};
 
-    clipped_polygon m_polygon;
+    quad_filler m_polygon = quad_filler::clipped();
     std::uint8_t m_phix = 0;
     std::uint8_t m_phiy = 0;
     std::uint8_t m_phiz = 0;

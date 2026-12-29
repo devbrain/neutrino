@@ -1,9 +1,9 @@
 #include "spirals.hh"
 #include "../../geometry/sine_table.hh"
+#include "../../raster/scroll.hh"
 #include "../../screen/screen_effect.hh"
 #include "../../text/scroll_text.hh"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -65,7 +65,7 @@ amiga_spiral_scroller::amiga_spiral_scroller()
 }
 
 void amiga_spiral_scroller::frame() {
-    std::copy(m_bitmap.begin() + 1, m_bitmap.end(), m_bitmap.begin());
+    scroll_left(m_bitmap, 1);
     m_bitmap[319] = m_font.row(m_ch, m_row.column());
     const auto at = [this](std::size_t x) { return (x + m_j) % 255; };
     for (std::size_t x = 0; x <= 319 - 8; ++x) {

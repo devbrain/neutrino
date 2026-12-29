@@ -25,8 +25,17 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         screen/screen.cc
         screen/screen_effect.hh
         screen/screen_effect.cc
+        screen/copper_list.hh
+        screen/copper_list.cc
         screen/retro_color.hh
         screen/retro_color.cc
+        raster/circles.hh
+        raster/lines.hh
+        raster/lines.cc
+        raster/pixel_passes.hh
+        raster/quad_filler.hh
+        raster/quad_filler.cc
+        raster/scroll.hh
         raster/retro_gfx.hh
         raster/retro_gfx.cc
         raster/retro_poly.hh
@@ -60,10 +69,9 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         assets/bas_pictures.cc
         assets/bas_logo.hh
         assets/bas_logo.cc
+        assets/copper_ramps.hh
         assets/tunnel_texture.hh
         assets/tunnel_texture.cc
-        bas_3d.hh
-        bas_3d.cc
         oldskewlish_gfx.hh
         oldskewlish_gfx.cc
         effects/wormhole/wormholes.hh
@@ -212,8 +220,6 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/dot_tunnel_effect.cc
         effects/mesh_distort_effect.cc
         effects/uv_deformations_effect.cc
-        effects/text_mode/text_scrolling.hh
-        effects/text_mode/text_scrolling.cc
         effects/text_mode/scrollers.hh
         effects/text_mode/thedraw_scroller.cc
         effects/text_mode/huge_scroller.cc
@@ -226,8 +232,6 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/text_mode/bump_scroller.cc
         effects/text_mode/text_mode_scrollers.cc
         effects/shaded_solids/solids.hh
-        effects/shaded_solids/solid_fills.hh
-        effects/shaded_solids/solid_fills.cc
         effects/shaded_solids/polygoned_cube.cc
         effects/shaded_solids/shaded_cube.cc
         effects/shaded_solids/shaded_hexagon.cc

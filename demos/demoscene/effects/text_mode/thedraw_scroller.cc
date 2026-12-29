@@ -1,7 +1,7 @@
-#include "text_scrolling.hh"
-#include "../../text/scroll_text.hh"
-#include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
+#include "../../raster/scroll.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../text/scroll_text.hh"
 
 #include <array>
 #include <cstddef>
@@ -273,7 +273,7 @@ void thedraw_scroller::frame() {
     }
     // Rows 1-5 move a cell left; the character's next column comes in on the right.
     for (int line = 0; line < 5; ++line) {
-        shift_left(screen(), 1 + line, 1);
+        scroll_left(screen().row(1 + line), 1);
         const std::uint16_t word = thedraw_font[line][thedraw_start[static_cast <std::size_t>(m_char)] + m_step];
         screen().cell(text_mode_canvas::columns - 1, 1 + line) =
             text_cell{static_cast <std::uint8_t>(word & 0xFF), static_cast <std::uint8_t>(word >> 8)};

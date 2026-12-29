@@ -1,10 +1,9 @@
-#include "text_scrolling.hh"
-#include "../../geometry/sine_table.hh"
-#include "../../text/scroll_text.hh"
-#include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
+#include "../../geometry/sine_table.hh"
+#include "../../raster/scroll.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../text/scroll_text.hh"
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <string_view>
@@ -73,7 +72,7 @@ void glyph_sine_scroller::keys(const neutrino::input_snapshot& in) {
 
 void glyph_sine_scroller::frame() {
     // The font pixels move a column left; the character's next column comes in.
-    std::copy(m_bitmap.begin() + 1, m_bitmap.end(), m_bitmap.begin());
+    scroll_left(m_bitmap, 1);
     for (int l = 0; l < 8; ++l) {
         m_bitmap[79][static_cast <std::size_t>(l)] = m_rom.lit(m_char, l, m_column.column());
     }

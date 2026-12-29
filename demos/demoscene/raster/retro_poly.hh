@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 /**
  * The polygon fills of Johan Gardhage's RETRO library (retro-demoeffects, retropoly.h) that the
@@ -49,6 +50,10 @@ struct light_point {
     int c = 0;                              ///< the darkest colour
     int cintensity = 0;                     ///< how many colours from it up, it included
 };
+
+/// The size of the library's maps, textures, environment maps and bump maps: 256x256 pixels.
+/// @throws std::invalid_argument, its text starting with @p what, for a map of another size.
+void check_map_256(std::span <const std::uint8_t> map, std::string_view what);
 
 /// RETRO_DrawFlatPolygon: the polygon with corners @p vertices, in @p color.
 void draw_flat_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices, std::uint8_t color);

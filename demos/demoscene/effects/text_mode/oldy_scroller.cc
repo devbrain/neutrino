@@ -1,7 +1,7 @@
-#include "text_scrolling.hh"
-#include "../../text/scroll_text.hh"
-#include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
+#include "../../raster/scroll.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../text/scroll_text.hh"
 
 #include <array>
 #include <cstddef>
@@ -123,7 +123,7 @@ void oldy_scroller::frame() {
     // one, into the last.
     const int cells = m_scroll2 ? 1 : 2;
     for (int line = 0; line < 3; ++line) {
-        shift_left(screen(), 10 + line, cells);
+        scroll_left(screen().row(10 + line), static_cast <std::size_t>(cells));
         const char c = m_font[static_cast <std::size_t>(line)][static_cast <std::size_t>(m_char - 1 + m_step)];
         const text_cell cell{static_cast <std::uint8_t>(c), 0x0B};
         for (int column = text_mode_canvas::columns - cells; column < text_mode_canvas::columns; ++column) {

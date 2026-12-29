@@ -1,7 +1,8 @@
 #include "fires.hh"
 #include "../../oldskewlish_gfx.hh"
-#include "../../screen/screen_effect.hh"
+#include "../../raster/pixel_passes.hh"
 #include "../../runtime/glibc_random.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <array>
 #include <cstddef>
@@ -106,22 +107,11 @@ void taller_fire::draw_direct() {
     for (int i = 1; i < width - 1; ++i) {
         pixels[static_cast <std::size_t>((height - 1) * width + i)] = seeded(m_direct_index) ? max_color_index : 0;
     }
-    for (int j = 0; j < height; ++j) {
-        for (int i = 1; i < width - 1; ++i) {
-            const auto at = static_cast <std::size_t>(j * width + i);
-            unsigned value = pixels[at - 1];
-            value += pixels[at];
-            value += pixels[at + 1];
-            value += j + 1 < height ? pixels[at + width] : 0u;
-            value >>= 2;
-            if (value > 0 && value < 32) {
-                --value;
-            }
-            if (j > 0) {
-                pixels[at - width] = static_cast <std::uint8_t>(value);
-            }
-        }
-    }
+    // Each pixel's row and the one under it, the mean a row up; the seeded row's under is 0
+    mean4_in_place(pixels, width,
+                   {.first_row = 1, .end_row = height, .first_column = 1, .end_column = width - 1,
+                    .taps = {-1, 0, 1, width}, .store = -width},
+                   [](int mean) { return mean > 0 && mean < 32 ? mean - 1 : mean; });
     make_taller(height / 4);
 }
 
@@ -131,13 +121,10 @@ void taller_fire::draw_by_pixels() {
         pixels[static_cast <std::size_t>((height - 1) * width + i)] =
             seeded(m_pixels_index) ? max_color_index : static_cast <std::uint8_t>(max_color_index / 8);
     }
-    for (int j = 1; j < height - 1; ++j) {
-        for (int i = 1; i < width - 1; ++i) {
-            const auto at = static_cast <std::size_t>(j * width + i);
-            const int value = (pixels[at - 1] + pixels[at] + pixels[at + 1] + pixels[at + width]) >> 2;
-            pixels[at - width] = static_cast <std::uint8_t>(value);
-        }
-    }
+    mean4_in_place(pixels, width,
+                   {.first_row = 1, .end_row = height - 1, .first_column = 1, .end_column = width - 1,
+                    .taps = {-1, 0, 1, width}, .store = -width},
+                   [](int mean) { return mean; });
     make_taller(0);
 }
 

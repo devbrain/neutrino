@@ -1,5 +1,6 @@
 #include "coppers.hh"
 #include "../../geometry/sine_table.hh"
+#include "../../screen/copper_list.hh"
 #include "../../screen/screen_effect.hh"
 #include "../../text/text_mode_canvas.hh"
 
@@ -8,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string_view>
 
 namespace demoscene {
@@ -31,8 +33,6 @@ namespace {
 class color_mix_copper final : public text_screen_effect {
 public:
     color_mix_copper();
-    color_mix_copper(const color_mix_copper&) = delete;     // the retrace hook holds this
-    color_mix_copper& operator=(const color_mix_copper&) = delete;
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "line stab[t + 25n] + i: channel n = i, then 63 - i; stab[t] = 112 + 105·sin(2πt/255)";
@@ -49,10 +49,12 @@ private:
     static constexpr int bars = 3;
 
     void movebars();
+    void show_lines();
 
     std::array <std::uint8_t, 3 * size> m_pal{};
     std::array <int, 256> m_stab{};
     std::array <int, bars> m_bartab{};
+    copper_list m_copper{screen(), 0, size};
 };
 
 color_mix_copper::color_mix_copper()
@@ -67,12 +69,7 @@ color_mix_copper::color_mix_copper()
     m_pal[4] = 50;
     m_pal[5] = 50;
     fill_sine_table(m_stab, {.amplitude = 105, .offset = 112, .period = 255});
-    screen().on_horizontal_retrace([this](text_mode_canvas& screen, int scanline) {
-        // Scanline s shows line s - 1; the last line shows to the next frame's scanline 0.
-        const int line = scanline == 0 || scanline > size ? size - 1 : scanline - 1;
-        const std::size_t cc = static_cast <std::size_t>(3 * line);
-        screen.set_palette_color(0, dac_color(m_pal[cc], m_pal[cc + 1], m_pal[cc + 2]));
-    });
+    show_lines();
 }
 
 void color_mix_copper::movebars() {
@@ -91,8 +88,18 @@ void color_mix_copper::movebars() {
     }
 }
 
+// The program's table of red, green and blue a line, as the list shows it
+void color_mix_copper::show_lines() {
+    const std::span <dac_color> lines = m_copper.lines();
+    for (std::size_t l = 0; l < lines.size(); ++l) {
+        lines[l] = dac_color(m_pal[3 * l], m_pal[3 * l + 1], m_pal[3 * l + 2]);
+    }
+}
+
 void color_mix_copper::frame() {
     movebars();
+    show_lines();
+    m_copper.finish_frame();
 }
 
 } // namespace

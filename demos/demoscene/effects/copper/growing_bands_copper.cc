@@ -1,16 +1,16 @@
 #include "coppers.hh"
+#include "../../assets/copper_ramps.hh"
+#include "../../screen/copper_list.hh"
 #include "../../screen/screen_effect.hh"
 #include "../../text/text_mode_canvas.hh"
 
 #include <neutrino/input/input_snapshot.hh>
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
-#include <cstdint>
 #include <memory>
+#include <span>
 #include <string_view>
-#include <vector>
 
 namespace demoscene {
 
@@ -32,8 +32,6 @@ namespace {
 class growing_bands_copper final : public text_screen_effect {
 public:
     growing_bands_copper();
-    growing_bands_copper(const growing_bands_copper&) = delete;     // the retrace hook holds this
-    growing_bands_copper& operator=(const growing_bands_copper&) = delete;
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "line l: pal[l - (1 + 2 + ... + n)], n the most with 1 + 2 + ... + n ≤ l";
@@ -43,62 +41,37 @@ public:
 private:
     void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
-    static constexpr int ramp = 28;         // the colours a program's table holds
-
     struct program {
-        std::array <std::uint8_t, 3 * ramp> pal;
-        int lines;
+        const std::array <dac_color, 28>& ramp;
+        std::size_t lines;
     };
 
     void set_program(std::size_t index);
 
     static const std::array <program, 3> programs;
     std::size_t m_program = 0;
-    std::vector <dac_color> m_lines;
-    dac_color m_first_line;                     // what scanline 0 shows: the frame before's last line
-    dac_color m_last_line;                      // the last line the frame shown wrote
+    copper_list m_copper{screen(), 0, 0};
 };
 
 const std::array <growing_bands_copper::program, 3> growing_bands_copper::programs{{
-    {{2, 4, 4, 4, 8, 8, 6, 12, 12, 8, 16, 16, 10, 20, 20, 12, 24, 24, 14, 28, 28, 16, 32, 32,
-      18, 36, 36, 20, 40, 40, 22, 44, 44, 24, 48, 48, 26, 52, 52, 26, 52, 52, 28, 56, 56,
-      28, 56, 56, 30, 60, 60, 30, 60, 60, 30, 60, 60, 33, 63, 63, 33, 63, 63, 33, 63, 63,
-      33, 63, 63, 33, 63, 63, 30, 60, 60, 28, 56, 56, 26, 52, 52, 24, 48, 48}, 278},
-    {{4, 2, 2, 8, 4, 4, 12, 6, 6, 16, 8, 8, 20, 10, 10, 24, 12, 12, 28, 14, 14, 32, 16, 16,
-      36, 18, 18, 40, 20, 20, 44, 22, 22, 48, 24, 24, 52, 26, 26, 52, 26, 26, 56, 28, 28,
-      56, 28, 28, 60, 30, 30, 60, 30, 30, 60, 30, 30, 63, 33, 33, 63, 33, 33, 63, 33, 33,
-      63, 33, 33, 63, 33, 33, 60, 30, 30, 56, 28, 28, 52, 26, 26, 48, 24, 24}, 380},
-    {{4, 4, 2, 8, 8, 4, 12, 12, 6, 16, 16, 8, 20, 20, 10, 24, 24, 12, 28, 28, 14, 32, 32, 16,
-      36, 36, 18, 40, 40, 20, 44, 44, 22, 48, 48, 24, 52, 52, 26, 52, 52, 26, 56, 56, 28,
-      56, 56, 28, 60, 60, 30, 60, 60, 30, 60, 60, 30, 63, 63, 33, 63, 63, 33, 63, 63, 33,
-      63, 63, 33, 63, 63, 33, 60, 60, 30, 56, 56, 28, 52, 52, 26, 48, 48, 24}, 380},
+    {copper_cyan_ramp, 278},
+    {copper_red_ramp, 380},
+    {copper_yellow_ramp, 380},
 }};
 
 growing_bands_copper::growing_bands_copper()
     : text_screen_effect(text_mode::vga_80x25) {
     set_program(0);
-    screen().on_horizontal_retrace([this](text_mode_canvas& screen, int scanline) {
-        // Scanline s shows line s - 1; the last line shows to the screen's end and the next frame's
-        // scanline 0, which on the first frame keeps the black DOS left.
-        const auto last = static_cast <int>(m_lines.size()) - 1;
-        if (scanline == 0) {
-            screen.set_palette_color(0, m_first_line);
-        } else {
-            screen.set_palette_color(0, m_lines[static_cast <std::size_t>(std::min(scanline - 1, last))]);
-        }
-    });
 }
 
-// The lines a pass writes: bar n, from 1, is the table's first n colours.
+// The lines a pass writes: bar n, from 1, is the ramp's first n colours.
 void growing_bands_copper::set_program(std::size_t index) {
     m_program = index;
     const program& p = programs[index];
-    m_lines.clear();
-    for (int bar = 1; static_cast <int>(m_lines.size()) < p.lines; ++bar) {
-        for (int c = 0; c < bar && static_cast <int>(m_lines.size()) < p.lines; ++c) {
-            const std::size_t at = static_cast <std::size_t>(3 * c);
-            m_lines.emplace_back(p.pal[at], p.pal[at + 1], p.pal[at + 2]);
-        }
+    m_copper.resize(p.lines);
+    const std::span <dac_color> lines = m_copper.lines();
+    for (std::size_t l = 0; l < lines.size(); ++l) {
+        lines[l] = p.ramp[static_cast <std::size_t>(growing_band_colour(static_cast <int>(l)))];
     }
 }
 
@@ -117,8 +90,7 @@ void growing_bands_copper::keys(const neutrino::input_snapshot& in) {
 }
 
 void growing_bands_copper::frame() {
-    m_first_line = m_last_line;
-    m_last_line = m_lines.back();
+    m_copper.finish_frame();
 }
 
 } // namespace

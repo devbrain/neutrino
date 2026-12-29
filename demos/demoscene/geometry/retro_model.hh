@@ -111,8 +111,8 @@ public:
     /// cintensity. A model with no faces draws nothing.
     void render_fire_wireframe(std::span <std::uint8_t> buffer, glibc_random& random);
 
-    /// RETRO_RenderModel(RETRO_POLY_DOT): each vertex's pixel in colour c, put as
-    /// retro_gfx::put_pixel puts it, its screen coordinates truncated.
+    /// RETRO_RenderModel(RETRO_POLY_DOT): each vertex's pixel in colour c, drawn as
+    /// retro_gfx::draw_point_wrapped draws it, its screen coordinates truncated.
     void render_dots(std::span <std::uint8_t> buffer);
     /// RETRO_RenderModel(RETRO_POLY_WIREFRAME): sorts all faces far to near and draws each one's
     /// edges as lines in colour c + its own.

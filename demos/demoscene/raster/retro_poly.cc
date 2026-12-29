@@ -121,13 +121,6 @@ std::vector <edge_span> scanned(std::span <const std::uint8_t> buffer, std::span
 }
 
 
-/// The library's 256x256 maps: a texture, an environment map or a bump map.
-void check_map(std::span <const std::uint8_t> map, const char* fill) {
-    if (map.size() != 256 * 256) {
-        throw std::invalid_argument(std::string(fill) + ": a map of other than 256x256 pixels");
-    }
-}
-
 /// CLAMP256: @p n held to 0 .. 255, the rest truncated; no number is the lowest int.
 [[nodiscard]] int clamp256(float n) noexcept {
     return n < 0 ? 0 : n > 255 ? 255 : x86_int(n);
@@ -208,39 +201,82 @@ struct bumped_point {
     return buffer[y * static_cast <std::size_t>(width) + static_cast <std::size_t>(x)];
 }
 
+/// A row of the polygon as a fill reads it: its ends as its edges gave them, and the steps
+/// across it of their values, each the right end's less the left's over the row's width.
+struct polygon_row {
+    const edge_span& ends;
+    float dc;
+    float du;
+    float dv;
+    float de;
+    float dw;
+    float dnx;
+    float dny;
+    float dnz;
+};
+
+/**
+ * RETRO's fills' one loop: the polygon with corners @p vertices scanned into its rows, and each
+ * row whose left end is not right of its right one walked from that end to the pixel before the
+ * other, @p shade(pixel, at, row) at each pixel on the screen, at the left end's values stepped
+ * across the row. A row whose ends cross has nothing on it to fill.
+ */
+template <typename Shade>
+void fill_rows(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices, Shade&& shade) {
+    const std::vector <edge_span> span = scanned(buffer, vertices);
+    for (std::size_t y = 0; y < span.size(); ++y) {
+        const edge_span& ends = span[y];
+        if (ends.p1.x > ends.p2.x) {
+            continue;
+        }
+        const polygon_row row{ends,
+                              row_step(ends, ends.p1.c, ends.p2.c),
+                              row_step(ends, ends.p1.u, ends.p2.u),
+                              row_step(ends, ends.p1.v, ends.p2.v),
+                              row_step(ends, ends.p1.e, ends.p2.e),
+                              row_step(ends, ends.p1.w, ends.p2.w),
+                              row_step(ends, ends.p1.nx, ends.p2.nx),
+                              row_step(ends, ends.p1.ny, ends.p2.ny),
+                              row_step(ends, ends.p1.nz, ends.p2.nz)};
+        polygon_point at = ends.p1;
+        walk(ends.p1.x, ends.p2.x, width,
+             [&](int x) {
+                 shade(pixel(buffer, y, x), static_cast <const polygon_point&>(at), row);
+             },
+             [&](float times) {
+                 at.c += row.dc * times;
+                 at.u += row.du * times;
+                 at.v += row.dv * times;
+                 at.e += row.de * times;
+                 at.w += row.dw * times;
+                 at.nx += row.dnx * times;
+                 at.ny += row.dny * times;
+                 at.nz += row.dnz * times;
+             });
+    }
+}
+
 } // namespace
+
+void check_map_256(std::span <const std::uint8_t> map, std::string_view what) {
+    if (map.size() != 256 * 256) {
+        throw std::invalid_argument(std::string(what) + ": a map of other than 256x256 pixels");
+    }
+}
 
 void draw_flat_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices,
                        std::uint8_t color) {
-    const std::vector <edge_span> span = scanned(buffer, vertices);
-    for (std::size_t y = 0; y < span.size(); ++y) {
-        walk(span[y].p1.x, span[y].p2.x, width,
-             [&](int x) {
-                 pixel(buffer, y, x) = color;
-             },
-             [](float) {});
-    }
+    fill_rows(buffer, vertices, [color](std::uint8_t& pixel, const polygon_point&, const polygon_row&) {
+        pixel = color;
+    });
 }
 
 void draw_texmap_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices,
                          std::span <const std::uint8_t> texmap) {
-    check_map(texmap, "draw_texmap_polygon");
-    std::vector <edge_span> span = scanned(buffer, vertices);
-    for (std::size_t y = 0; y < span.size(); ++y) {
-        edge_span& row = span[y];
-        if (row.p1.x <= row.p2.x) {
-            const float du = row_step(row, row.p1.u, row.p2.u);
-            const float dv = row_step(row, row.p1.v, row.p2.v);
-            walk(row.p1.x, row.p2.x, width,
-                 [&](int x) {
-                     pixel(buffer, y, x) = texel(texmap, row.p1.u, row.p1.v);
-                 },
-                 [&](float times) {
-                     row.p1.u += du * times;
-                     row.p1.v += dv * times;
-                 });
-        }
-    }
+    check_map_256(texmap, "draw_texmap_polygon");
+    fill_rows(buffer, vertices, [texmap](std::uint8_t& pixel, const polygon_point& at, const polygon_row&) {
+        pixel = texel(texmap, at.u, at.v);
+    });
 }
 
 void draw_gouraud_texture_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices,
@@ -256,237 +292,104 @@ void draw_gouraud_texture_polygon(std::span <std::uint8_t> buffer, std::span <co
         }
         return n < 0 ? 0u : n > static_cast <float>(size - 1) ? size - 1 : static_cast <unsigned>(n);
     };
-    std::vector <edge_span> span = scanned(buffer, vertices);
-    for (std::size_t y = 0; y < span.size(); ++y) {
-        edge_span& row = span[y];
-        if (row.p1.x <= row.p2.x) {
-            const float du = row_step(row, row.p1.u, row.p2.u);
-            const float dv = row_step(row, row.p1.v, row.p2.v);
-            const float dc = row_step(row, row.p1.c, row.p2.c);
-            walk(row.p1.x, row.p2.x, width,
-                 [&](int x) {
-                     const std::uint8_t texel = texture[held(row.p1.v, rows) * columns + held(row.p1.u, columns)];
-                     pixel(buffer, y, x) = static_cast <std::uint8_t>(texel + x86_int(row.p1.c));
-                 },
-                 [&](float times) {
-                     row.p1.u += du * times;
-                     row.p1.v += dv * times;
-                     row.p1.c += dc * times;
-                 });
-        }
-    }
+    fill_rows(buffer, vertices, [&](std::uint8_t& pixel, const polygon_point& at, const polygon_row&) {
+        const std::uint8_t texel = texture[held(at.v, rows) * columns + held(at.u, columns)];
+        pixel = static_cast <std::uint8_t>(texel + x86_int(at.c));
+    });
 }
 
 void draw_glenz_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices,
                         std::uint8_t color) {
-    const std::vector <edge_span> span = scanned(buffer, vertices);
-    for (std::size_t y = 0; y < span.size(); ++y) {
-        walk(span[y].p1.x, span[y].p2.x, width,
-             [&](int x) {
-                 std::uint8_t& at = pixel(buffer, y, x);
-                 at = static_cast <std::uint8_t>(at + color);
-             },
-             [](float) {});
-    }
+    fill_rows(buffer, vertices, [color](std::uint8_t& pixel, const polygon_point&, const polygon_row&) {
+        pixel = static_cast <std::uint8_t>(pixel + color);
+    });
 }
 
 void draw_gouraud_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices) {
-    std::vector <edge_span> span = scanned(buffer, vertices);
-    for (std::size_t y = 0; y < span.size(); ++y) {
-        edge_span& row = span[y];
-        if (row.p1.x <= row.p2.x) {
-            const float dc = row_step(row, row.p1.c, row.p2.c);
-            walk(row.p1.x, row.p2.x, width,
-                 [&](int x) {
-                     pixel(buffer, y, x) = static_cast <std::uint8_t>(x86_int(row.p1.c));
-                 },
-                 [&](float times) {
-                     row.p1.c += dc * times;
-                 });
-        }
-    }
+    fill_rows(buffer, vertices, [](std::uint8_t& pixel, const polygon_point& at, const polygon_row&) {
+        pixel = static_cast <std::uint8_t>(x86_int(at.c));
+    });
 }
 
 void draw_phong_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices,
                         const light_point& light) {
-    std::vector <edge_span> span = scanned(buffer, vertices);
     const int cmin = light.c;
     const int cmax = light.c + light.cintensity;
-    for (std::size_t y = 0; y < span.size(); ++y) {
-        edge_span& row = span[y];
-        if (row.p1.x <= row.p2.x) {
-            const float dnx = row_step(row, row.p1.nx, row.p2.nx);
-            const float dny = row_step(row, row.p1.ny, row.p2.ny);
-            const float dnz = row_step(row, row.p1.nz, row.p2.nz);
-            polygon_point& n = row.p1;
-            walk(row.p1.x, row.p2.x, width,
-                 [&](int x) {
-                     const float angle = (n.nx * light.nx + n.ny * light.ny + n.nz * light.nz) /
-                                         (std::sqrt(n.nx * n.nx + n.ny * n.ny + n.nz * n.nz) * light.nn);
-                     const int color = x86_int(static_cast <float>(light.c) +
-                                               static_cast <float>(light.cintensity) * angle);
-                     const int held = color < cmin ? cmin : (color > cmax - 1 ? cmax - 1 : color);
-                     pixel(buffer, y, x) = static_cast <std::uint8_t>(held);
-                 },
-                 [&](float times) {
-                     n.nx += dnx * times;
-                     n.ny += dny * times;
-                     n.nz += dnz * times;
-                 });
-        }
-    }
+    fill_rows(buffer, vertices, [&light, cmin, cmax](std::uint8_t& pixel, const polygon_point& n, const polygon_row&) {
+        const float angle = (n.nx * light.nx + n.ny * light.ny + n.nz * light.nz) /
+                            (std::sqrt(n.nx * n.nx + n.ny * n.ny + n.nz * n.nz) * light.nn);
+        const int color = x86_int(static_cast <float>(light.c) + static_cast <float>(light.cintensity) * angle);
+        const int held = color < cmin ? cmin : (color > cmax - 1 ? cmax - 1 : color);
+        pixel = static_cast <std::uint8_t>(held);
+    });
 }
-
 
 void draw_texmap_gouraud_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices,
                                  std::span <const std::uint8_t> texmap, std::span <const std::uint8_t> shadetable) {
-    check_map(texmap, "draw_texmap_gouraud_polygon");
-    std::vector <edge_span> span = scanned(buffer, vertices);
-    for (std::size_t y = 0; y < span.size(); ++y) {
-        edge_span& row = span[y];
-        if (row.p1.x <= row.p2.x) {
-            const float du = row_step(row, row.p1.u, row.p2.u);
-            const float dv = row_step(row, row.p1.v, row.p2.v);
-            const float dc = row_step(row, row.p1.c, row.p2.c);
-            walk(row.p1.x, row.p2.x, width,
-                 [&](int x) {
-                     const int t = clamp128(texel(texmap, row.p1.u, row.p1.v));
-                     pixel(buffer, y, x) = shaded(shadetable, t, x86_int(row.p1.c));
-                 },
-                 [&](float times) {
-                     row.p1.u += du * times;
-                     row.p1.v += dv * times;
-                     row.p1.c += dc * times;
-                 });
-        }
-    }
+    check_map_256(texmap, "draw_texmap_gouraud_polygon");
+    fill_rows(buffer, vertices, [texmap, shadetable](std::uint8_t& pixel, const polygon_point& at, const polygon_row&) {
+        const int t = clamp128(texel(texmap, at.u, at.v));
+        pixel = shaded(shadetable, t, x86_int(at.c));
+    });
 }
 
 void draw_texmap_envmap_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices,
                                 std::span <const std::uint8_t> texmap, std::span <const std::uint8_t> envmap,
                                 std::span <const std::uint8_t> shadetable, std::uint8_t shade) {
-    check_map(texmap, "draw_texmap_envmap_polygon");
+    check_map_256(texmap, "draw_texmap_envmap_polygon");
     if (!envmap.empty()) {
-        check_map(envmap, "draw_texmap_envmap_polygon");
+        check_map_256(envmap, "draw_texmap_envmap_polygon");
     }
-    std::vector <edge_span> span = scanned(buffer, vertices);
-    for (std::size_t y = 0; y < span.size(); ++y) {
-        edge_span& row = span[y];
-        if (row.p1.x <= row.p2.x) {
-            const float du = row_step(row, row.p1.u, row.p2.u);
-            const float dv = row_step(row, row.p1.v, row.p2.v);
-            const float de = row_step(row, row.p1.e, row.p2.e);
-            const float dw = row_step(row, row.p1.w, row.p2.w);
-            walk(row.p1.x, row.p2.x, width,
-                 [&](int x) {
-                     const int t = clamp128(texel(texmap, row.p1.u, row.p1.v));
-                     if (!envmap.empty()) {
-                         shade = static_cast <std::uint8_t>(clamp128(texel(envmap, row.p1.e, row.p1.w)));
-                     }
-                     pixel(buffer, y, x) = shaded(shadetable, t, shade);
-                 },
-                 [&](float times) {
-                     row.p1.u += du * times;
-                     row.p1.v += dv * times;
-                     row.p1.e += de * times;
-                     row.p1.w += dw * times;
-                 });
-        }
-    }
+    fill_rows(buffer, vertices, [&](std::uint8_t& pixel, const polygon_point& at, const polygon_row&) {
+        const int t = clamp128(texel(texmap, at.u, at.v));
+        const int s = envmap.empty() ? shade : clamp128(texel(envmap, at.e, at.w));
+        pixel = shaded(shadetable, t, s);
+    });
 }
 
 void draw_texmap_envmap_bump_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices,
                                      std::span <const std::uint8_t> texmap, std::span <const std::uint8_t> envmap,
                                      std::span <const std::uint8_t> bumpmap,
                                      std::span <const std::uint8_t> shadetable, std::uint8_t shade) {
-    check_map(texmap, "draw_texmap_envmap_bump_polygon");
-    check_map(bumpmap, "draw_texmap_envmap_bump_polygon");
+    check_map_256(texmap, "draw_texmap_envmap_bump_polygon");
+    check_map_256(bumpmap, "draw_texmap_envmap_bump_polygon");
     if (!envmap.empty()) {
-        check_map(envmap, "draw_texmap_envmap_bump_polygon");
+        check_map_256(envmap, "draw_texmap_envmap_bump_polygon");
     }
-    std::vector <edge_span> span = scanned(buffer, vertices);
-    const float ydiff = bump_height(vertices, static_cast <int>(span.size()));
-    for (std::size_t y = 0; y < span.size(); ++y) {
-        edge_span& row = span[y];
-        if (row.p1.x <= row.p2.x) {
-            const float dudx = row_step(row, row.p1.u, row.p2.u);
-            const float dvdx = row_step(row, row.p1.v, row.p2.v);
-            const float dudy = (row.p2.u - row.p1.u) / ydiff;
-            const float dvdy = (row.p2.v - row.p1.v) / ydiff;
-            const float de = row_step(row, row.p1.e, row.p2.e);
-            const float dw = row_step(row, row.p1.w, row.p2.w);
-            walk(row.p1.x, row.p2.x, width,
-                 [&](int x) {
-                     const bumped_point b = bumped(bumpmap, row.p1, dudx, dvdx, dudy, dvdy);
-                     if (!b.on_map()) {
-                         pixel(buffer, y, x) = 0;
-                         return;
-                     }
-                     const int t = clamp128(texel(texmap, row.p1.u, row.p1.v));
-                     if (!envmap.empty()) {
-                         shade = static_cast <std::uint8_t>(clamp128(envmap[b.at()]));
-                     }
-                     pixel(buffer, y, x) = shaded(shadetable, t, shade);
-                 },
-                 [&](float times) {
-                     row.p1.u += dudx * times;
-                     row.p1.v += dvdx * times;
-                     row.p1.e += de * times;
-                     row.p1.w += dw * times;
-                 });
+    const float ydiff = bump_height(vertices, static_cast <int>(buffer.size() / static_cast <std::size_t>(width)));
+    fill_rows(buffer, vertices, [&](std::uint8_t& pixel, const polygon_point& at, const polygon_row& row) {
+        const float dudy = (row.ends.p2.u - row.ends.p1.u) / ydiff;
+        const float dvdy = (row.ends.p2.v - row.ends.p1.v) / ydiff;
+        const bumped_point b = bumped(bumpmap, at, row.du, row.dv, dudy, dvdy);
+        if (!b.on_map()) {
+            pixel = 0;
+            return;
         }
-    }
+        const int t = clamp128(texel(texmap, at.u, at.v));
+        const int s = envmap.empty() ? shade : clamp128(envmap[b.at()]);
+        pixel = shaded(shadetable, t, s);
+    });
 }
 
 void draw_envmap_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices,
                          std::span <const std::uint8_t> envmap) {
-    check_map(envmap, "draw_envmap_polygon");
-    std::vector <edge_span> span = scanned(buffer, vertices);
-    for (std::size_t y = 0; y < span.size(); ++y) {
-        edge_span& row = span[y];
-        if (row.p1.x <= row.p2.x) {
-            const float de = row_step(row, row.p1.e, row.p2.e);
-            const float dw = row_step(row, row.p1.w, row.p2.w);
-            walk(row.p1.x, row.p2.x, width,
-                 [&](int x) {
-                     pixel(buffer, y, x) = texel(envmap, row.p1.e, row.p1.w);
-                 },
-                 [&](float times) {
-                     row.p1.e += de * times;
-                     row.p1.w += dw * times;
-                 });
-        }
-    }
+    check_map_256(envmap, "draw_envmap_polygon");
+    fill_rows(buffer, vertices, [envmap](std::uint8_t& pixel, const polygon_point& at, const polygon_row&) {
+        pixel = texel(envmap, at.e, at.w);
+    });
 }
 
 void draw_envmap_bump_polygon(std::span <std::uint8_t> buffer, std::span <const polygon_point> vertices,
                               std::span <const std::uint8_t> envmap, std::span <const std::uint8_t> bumpmap) {
-    check_map(envmap, "draw_envmap_bump_polygon");
-    check_map(bumpmap, "draw_envmap_bump_polygon");
-    std::vector <edge_span> span = scanned(buffer, vertices);
-    const float ydiff = bump_height(vertices, static_cast <int>(span.size()));
-    for (std::size_t y = 0; y < span.size(); ++y) {
-        edge_span& row = span[y];
-        if (row.p1.x <= row.p2.x) {
-            const float dudx = row_step(row, row.p1.u, row.p2.u);
-            const float dvdx = row_step(row, row.p1.v, row.p2.v);
-            const float dudy = (row.p2.u - row.p1.u) / ydiff;
-            const float dvdy = (row.p2.v - row.p1.v) / ydiff;
-            const float de = row_step(row, row.p1.e, row.p2.e);
-            const float dw = row_step(row, row.p1.w, row.p2.w);
-            walk(row.p1.x, row.p2.x, width,
-                 [&](int x) {
-                     const bumped_point b = bumped(bumpmap, row.p1, dudx, dvdx, dudy, dvdy);
-                     pixel(buffer, y, x) = b.on_map() ? envmap[b.at()] : std::uint8_t{0};
-                 },
-                 [&](float times) {
-                     row.p1.u += dudx * times;
-                     row.p1.v += dvdx * times;
-                     row.p1.e += de * times;
-                     row.p1.w += dw * times;
-                 });
-        }
-    }
+    check_map_256(envmap, "draw_envmap_bump_polygon");
+    check_map_256(bumpmap, "draw_envmap_bump_polygon");
+    const float ydiff = bump_height(vertices, static_cast <int>(buffer.size() / static_cast <std::size_t>(width)));
+    fill_rows(buffer, vertices, [&](std::uint8_t& pixel, const polygon_point& at, const polygon_row& row) {
+        const float dudy = (row.ends.p2.u - row.ends.p1.u) / ydiff;
+        const float dvdy = (row.ends.p2.v - row.ends.p1.v) / ydiff;
+        const bumped_point b = bumped(bumpmap, at, row.du, row.dv, dudy, dvdy);
+        pixel = b.on_map() ? envmap[b.at()] : std::uint8_t{0};
+    });
 }
 
 } // namespace demoscene::retro_poly

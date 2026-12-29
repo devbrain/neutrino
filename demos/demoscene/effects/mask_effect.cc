@@ -1,11 +1,11 @@
+#include "../assets/retro_image.hh"
 #include "../gallery/effect_base.hh"
 #include "../gallery/effects.hh"
-#include "../screen/retro_color.hh"
-#include "../raster/retro_gfx.hh"
-#include "../text/rom_glyphs.hh"
-#include "../assets/retro_image.hh"
 #include "../geometry/retro_model.hh"
+#include "../raster/retro_gfx.hh"
+#include "../screen/retro_color.hh"
 #include "../screen/screen_effect.hh"
+#include "../text/rom_glyphs.hh"
 
 #include "mask_bumpmap_256x256_pcx.hh"
 #include "mask_envmap_256x256_pcx.hh"
@@ -271,7 +271,7 @@ void mask_effect::frame() {
         const rom_glyphs font = rom_glyphs::of(neutrino::bios_font::cga_8x8);
         for (const auto& [line, y] : usage) {
             for_each_text_pixel(font, line, {0, y}, [&](int px, int py) {
-                retro_gfx::put_pixel(pixels, px, py, 255);
+                retro_gfx::draw_point_wrapped(pixels, px, py, 255);
             });
         }
     }

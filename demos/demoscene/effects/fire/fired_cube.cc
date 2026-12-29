@@ -1,8 +1,9 @@
 #include "fires.hh"
-#include "../../bas_3d.hh"
 #include "../../geometry/depth_sort.hh"
-#include "../../geometry/u3d.hh"
 #include "../../geometry/meshes.hh"
+#include "../../geometry/u3d.hh"
+#include "../../raster/pixel_passes.hh"
+#include "../../raster/quad_filler.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <array>
@@ -50,6 +51,7 @@ private:
         {-20, -20, -20}, {-20, -20, 20}, {20, -20, 20}, {20, -20, -20},
         {-20, 20, -20}, {-20, 20, 20}, {20, 20, 20}, {20, 20, -20}}};
 
+    quad_filler m_polygon = quad_filler::u_vga();
     std::uint8_t m_phix = 0;
     std::uint8_t m_phiy = 0;
     std::uint8_t m_phiz = 0;
@@ -83,8 +85,9 @@ void fired_cube::frame() {
     const int yo = tables.sine[m_phix] / 3;
     for (const face_depth& f : sort_faces(bas_cube_faces, z)) {
         const auto& p = bas_cube_faces[f.face];
-        bas_3d::polygon(screen().pixels(), xp[p[0]], yp[p[0]], xp[p[1]], yp[p[1]], xp[p[2]], yp[p[2]], xp[p[3]],
-                        yp[p[3]], xo, yo, static_cast <std::uint8_t>(2 * f.depth + 200));
+        m_polygon.fill(screen().pixels(), {xp[p[0]] + xo, xp[p[1]] + xo, xp[p[2]] + xo, xp[p[3]] + xo},
+                       {yp[p[0]] + yo, yp[p[1]] + yo, yp[p[2]] + yo, yp[p[3]] + yo},
+                       static_cast <std::uint8_t>(2 * f.depth + 200));
     }
     m_phix = static_cast <std::uint8_t>(m_phix + 2);
     m_phiy = static_cast <std::uint8_t>(m_phiy + 3);
@@ -93,18 +96,11 @@ void fired_cube::frame() {
 }
 
 void fired_cube::fadeout() {
-    const auto virscr = screen().pixels();
-    for (std::size_t y = 0; y < 175; ++y) {
-        for (std::size_t x = 65; x < 270; ++x) {
-            const std::size_t i = y * screen_width + x;
-            int sum = virscr[i] + virscr[i + 318] + virscr[i + 640] + virscr[i + 321];
-            sum /= 4;
-            if (sum != 0) {
-                --sum;
-            }
-            virscr[i] = static_cast <std::uint8_t>(sum);
-        }
-    }
+    // Itself, two left a row down, one right a row down and two rows down
+    mean4_in_place(screen().pixels(), screen_width,
+                   {.first_row = 0, .end_row = 175, .first_column = 65, .end_column = 270,
+                    .taps = {0, screen_width - 2, screen_width + 1, 2 * screen_width}},
+                   less_one);
 }
 
 } // namespace

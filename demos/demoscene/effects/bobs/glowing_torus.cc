@@ -1,8 +1,8 @@
 #include "bobs.hh"
 #include "../../assets/retro_assets.hh"
-#include "../../raster/retro_gfx.hh"
 #include "../../geometry/retro_model.hh"
 #include "../../geometry/sine_table.hh"
+#include "../../raster/retro_gfx.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <array>
@@ -103,7 +103,7 @@ void glowing_torus::frame() {
             }
         }
     }
-    retro_gfx::blur_4(pixels, 3);
+    retro_gfx::mean_blur(pixels, retro_gfx::blur_4_taps, 3, retro_gfx::blur_edges::clamp);
 }
 
 } // namespace

@@ -877,6 +877,71 @@ do not change.
      float ends a step away), the turn takes the float sines (an angle where glibc's float and
      double differ), and the sort draws the far faces first, which no convex, culled cube
      shows.
+
+   4d, done 2026-12-29: `raster/` and the copper lists.
+   - Lines (U10): `raster/lines.hh` holds three iterators on euler's `dda_iterator_base`, each
+     ending at euler's `dda_sentinel`: `walk_line_pixels(a, b, width, height)` is RETRO's walk,
+     which skips the steps off the screen, and `draw_line` and `draw_fire_line` loop over it;
+     `wrapped_line_offsets(a, b)` is u_vga's `vga_line`, its 16-bit offsets wrapping at 64 KiB
+     (`hidden_lines`); `zingl_line_pixels(a, b)` is `trail_stars`' line. Checked against the
+     old loops on 707k lines over three screens.
+   - Circles: `oldskewlish_circle_steps(r)` yields `circle_step{x, y, stepped_down}`, the
+     midpoint walk of `draw_circle`, `add_circle` and `draw_circle_outline`;
+     `plot_mirrored` and `fill_mirrored_rows` are the four-way plot and the clipped row pair,
+     which `jelly_ball`'s `plot4` and `fill4` were too. Checked on 4,464 circles.
+   - Polygon fills: `quad_filler` is Marius Ellen's integer rule with its three presets,
+     `clipped()` (3DCUBE, 3DL4A, 3DHEXASH), `unclipped()` (3DCUBESH, 3DHOLESH) and `u_vga()`
+     (3D_13H, FIRECUBE), and `bas_3d` and both `solid_fills` are gone; checked on 400k quads.
+     A rule of one's own is checked when the filler is made: ends or rows off the 320x200
+     screen, or a rule that would draw from column 0 to a zero end, throw there. `fill` keeps
+     the corners as two arrays, x and y, as the programs hold their `xp` and `yp`. The plan's
+     `polygon_filler` is `retro_poly`'s one internal row loop, each of the 11 fills a shade of
+     a pixel over it, so RETRO's names stay public; checked on 360k polygons, the throws
+     included. `check_map_256(map, what)` is the map check, which had 2 copies, not 3.
+   - Blurs: `mean_blur(screen, taps, decay, edges)` with `blur_4_taps` and `blur_8_taps`
+     replaces `blur_4` and `blur_8`; `mean4_in_place(pixels, width, mean4_params, decay)` is
+     the fires' four-tap mean in place, a tap off the screen reading 0, in `taller_fire`
+     (twice), `fired_cube`'s `fadeout` and `trail_stars`. `taller_fire`'s `make_taller` is a
+     decayed copy up a row, not a mean, and stays its own loop. Fire: `flare_bottom` and
+     `copy_rows(to, from, width, first_row)` are the bottom rows' fuel and the copy to the
+     screen of `gardhage_fire` and `firelogo`.
+   - Passes over indices: `remap_indices(pixels, table)` with `attenuate_table(7, 10)`
+     (`knot_splats`, `trail_stars`) and `decay_table(step)` (`phosphor_lissajous`); the own
+     effects' decay passes are step 6's. `gather(dst, offsets, source)`, over any sized range
+     of integer offsets, is the map lookups of `index_wormhole` and `bent_wormhole`. Every
+     pass takes the pixels it writes first, and those that can throw check everything before
+     they write, so a throw leaves the screen as it was.
+   - Scrolls: `scroll_left(range, by)` and `scroll_right(range, by)`, 18 sites. The plan's
+     `scroll_up(pixels, row_width)` is `scroll_left` by a row's width, one name for one
+     rule. `text_mode_canvas::row(r)` hands out a row of cells, so the text scrollers scroll
+     it, and `text_scrolling`'s `shift_left` is gone. `stretch_rows(rows, start, step, draw)`
+     is STRSCR's differential sine, in `explorer_stretch` and `strscr_stretcher`.
+   - RETRO's pixel: `put_pixel` is `draw_point_wrapped`, named for what it does to an x off
+     the row; the ports' own RETRO pixel writes are step 5's.
+   - Copper lists: `copper_list(screen, entry, lines)` installs a text screen's retrace hook,
+     and removes it when it goes, and writes line s - 1 on scanline s, the last line to the
+     screen's end; `finish_frame()`, once a frame's lines are written, puts the last line of
+     the frame before on scanline 0. A class, not the plan's `show_copper_list(rows)`: the
+     list remembers the frame before's last line. COPPER, COPPER2, COPPER3 and COPPER5 use
+     it; COPPER5's own hook wrote its scanline 0 apart, and the list's last line it shows
+     there now is black on every frame. COPPER7 keeps its hook: it writes a band every 16
+     scanlines and resets scanline 0's colour with its text; so does TXTSCR2, whose colour is
+     a formula of the scanline. `growing_band_colour(line)` is the growing bars of COPPER to
+     COPPER3 and COPPER4, and `assets/copper_ramps.hh` their three ramps, COPPER4's two being
+     COPPER3's and COPPER2's.
+   - Tests: `tests/lib/test_lines.cc`, `test_circles.cc`, `test_quad_filler.cc`,
+     `test_scroll.cc`, `test_pixel_passes.cc` and `test_copper_list.cc`, new cases in
+     `test_retro_gfx`, `test_retro_poly` and `test_text_mode_canvas`; `test_bas_3d` and
+     `test_text_scrolling` went with their code. 261 cases, every port's hashes unchanged.
+     The review found no frame changed; fixed from it: the copper list's hook outliving it,
+     a direction-flag caveat `hidden_lines`' doc had lost, unused locals and includes, the
+     blur's doc on what a wrapped tap reads, `flare_bottom`'s negative rows, `decay_table`
+     taking a negative step, the throws after partial writes in `gather` and
+     `mean4_in_place`, `copy_rows`' argument order, and seven missing tests. Of 53
+     mutations two are equivalent (16,384 cells hold no whole number of 80-cell rows, so
+     the last row's bound cannot be off by one on them; and the walk draws from x to the end
+     exclusive, so a fill's zero-length skip changes nothing); the other 51 are caught, five
+     of them only after sharper tests.
 5. **The ports' own code.**
    - Replace magic sizes and centres with the screen's size.
    - Turn hand-written clip-and-plot into `draw_point`.

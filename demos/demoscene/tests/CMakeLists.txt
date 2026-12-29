@@ -9,14 +9,18 @@ add_executable(neutrino_demoscene_tests
         test_main.cc
         harness.cc
         test_launcher.cc
-        lib/test_bas_3d.cc
         lib/test_bas_logo.cc
         lib/test_bas_pictures.cc
         lib/test_bas_program.cc
+        lib/test_circles.cc
+        lib/test_copper_list.cc
         lib/test_depth_sort.cc
         lib/test_glibc_random.cc
+        lib/test_lines.cc
         lib/test_oldskewlish_gfx.cc
         lib/test_palette.cc
+        lib/test_pixel_passes.cc
+        lib/test_quad_filler.cc
         lib/test_retrace_clock.cc
         lib/test_retro_color.cc
         lib/test_retro_gfx.cc
@@ -26,10 +30,10 @@ add_executable(neutrino_demoscene_tests
         lib/test_rom_glyphs.cc
         lib/test_screen.cc
         lib/test_screen_effect.cc
+        lib/test_scroll.cc
         lib/test_scroll_text.cc
         lib/test_sine_table.cc
         lib/test_text_mode_canvas.cc
-        lib/test_text_scrolling.cc
         lib/test_turbo_pascal.cc
         lib/test_turbo_pascal_real.cc
         lib/test_u3d.cc

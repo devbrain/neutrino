@@ -1,5 +1,6 @@
 #include "tunnels.hh"
 #include "../../oldskewlish_gfx.hh"
+#include "../../raster/pixel_passes.hh"
 #include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 
@@ -109,9 +110,6 @@ texture make_texture(int kind) {
  * is the card's here, so M shows the map.
  */
 class bent_wormhole final : public screen_effect {
-    static constexpr int width = oldskewlish_x86.size.width;
-    static constexpr int height = oldskewlish_x86.size.height;
-
 public:
     bent_wormhole();
 
@@ -195,9 +193,11 @@ void bent_wormhole::frame() {
     const std::vector <std::uint8_t>& map = m_maps[static_cast <std::size_t>(m_map)];
     const auto& pixels = m_textures[static_cast <std::size_t>(m_texture)].pixels;
     const std::uint32_t scroll = (m_startu >> 8) + (m_startv >> 8) * texture_width;
-    for (std::size_t i = 0; i < video.size(); ++i) {
-        video[i] = pixels[(scroll + map[i]) & 0xffu];
+    std::array <std::uint8_t, 256> scrolled{};
+    for (std::uint32_t k = 0; k < scrolled.size(); ++k) {
+        scrolled[k] = pixels[(scroll + k) & 0xffu];
     }
+    gather(video, map, scrolled);
 }
 
 } // namespace

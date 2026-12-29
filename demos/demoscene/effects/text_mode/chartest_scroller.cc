@@ -1,7 +1,7 @@
-#include "text_scrolling.hh"
-#include "../../text/scroll_text.hh"
-#include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
+#include "../../raster/scroll.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../text/scroll_text.hh"
 
 #include <cstdint>
 #include <memory>
@@ -71,7 +71,7 @@ void chartest_scroller::keys(const neutrino::input_snapshot& in) {
 
 void chartest_scroller::frame() {
     for (int row = 0; row < 16; ++row) {
-        shift_left(screen(), row, 1);
+        scroll_left(screen().row(row), 1);
     }
     if (m_column.advance()) {
         m_char = m_text.next();

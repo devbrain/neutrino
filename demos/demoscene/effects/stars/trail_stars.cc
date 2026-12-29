@@ -1,12 +1,13 @@
 #include "stars.hh"
+#include "../../raster/lines.hh"
+#include "../../raster/pixel_passes.hh"
+#include "../../runtime/glibc_random.hh"
 #include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
-#include "../../runtime/glibc_random.hh"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <string_view>
@@ -117,22 +118,20 @@ void trail_stars::move_star(star& s) {
 }
 
 void trail_stars::attenuate_screen() {
-    constexpr int factor = 7 * (1 << 16) / 10;         // 0.7 in 16.16
-    for (std::uint8_t& c : screen().pixels()) {
-        c = static_cast <std::uint8_t>((c * factor) >> 16);
-    }
+    static constexpr index_table seven_tenths = attenuate_table(7, 10);
+    remap_indices(screen().pixels(), seven_tenths);
 }
 
 void trail_stars::blur_screen() {
     const auto video = screen().pixels();
     std::memset(video.data(), 0, width);
     std::memset(video.data() + (height - 1) * width, 0, width);
-    // in place, so each pixel sees its left and upper neighbours already blurred
-    for (std::size_t i = width; i < video.size() - width; ++i) {
-        int color = video[i - 1] + video[i - width] + video[i + width] + video[i + 1];
-        color = (color >> 2) - 1;
-        video[i] = static_cast <std::uint8_t>(color < 0 ? 0 : color);
-    }
+    // in place, so each pixel sees its left and upper neighbours already blurred; a row's
+    // first pixel's left is the last of the row above
+    mean4_in_place(video, width,
+                   {.first_row = 1, .end_row = height - 1, .first_column = 0, .end_column = width,
+                    .taps = {-1, -width, width, 1}},
+                   less_one);
 }
 
 void trail_stars::draw_line(int x1, int y1, int x2, int y2, std::uint8_t color) {
@@ -140,26 +139,9 @@ void trail_stars::draw_line(int x1, int y1, int x2, int y2, std::uint8_t color) 
     if (!(x1 >= 0 && x1 < width && x2 >= 0 && x2 < width && y1 >= 0 && y1 < height && y2 >= 0 && y2 < height)) {
         return;
     }
-    const int dx = std::abs(x2 - x1);
-    const int sx = x1 < x2 ? 1 : -1;
-    const int dy = -std::abs(y2 - y1);
-    const int sy = y1 < y2 ? 1 : -1;
-    int err = dx + dy;
     const auto video = screen().pixels();
-    for (;;) {
-        video[static_cast <std::size_t>(y1 * width + x1)] = color;
-        if (x1 == x2 && y1 == y2) {
-            break;
-        }
-        const int e2 = 2 * err;
-        if (e2 >= dy) {
-            err += dy;
-            x1 += sx;
-        }
-        if (e2 <= dx) {
-            err += dx;
-            y1 += sy;
-        }
+    for (const auto p : zingl_line_pixels({x1, y1}, {x2, y2})) {
+        video[static_cast <std::size_t>(p.y() * width + p.x())] = color;
     }
 }
 

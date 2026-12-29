@@ -1,7 +1,7 @@
-#include "text_scrolling.hh"
-#include "../../text/scroll_text.hh"
-#include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
+#include "../../raster/scroll.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../text/scroll_text.hh"
 
 #include <cstdint>
 #include <string_view>
@@ -68,7 +68,7 @@ void smooth_scroller::frame() {
         m_pixel -= 8;
         const int first_row = screen().rows() - smooth_band_rows;
         for (int y = 0; y < smooth_band_rows; ++y) {
-            shift_left(screen(), first_row + y, 1);
+            scroll_left(screen().row(first_row + y), 1);
         }
         feed_cells(screen(), first_row, 1, m_rom, m_char, m_column.column(), text_cell{0xDB, 0x1F},
                    text_cell{' ', 0x10});

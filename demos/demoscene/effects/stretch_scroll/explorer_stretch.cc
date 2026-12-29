@@ -1,5 +1,6 @@
 #include "stretchers.hh"
 #include "../../assets/bas_pictures.hh"
+#include "../../raster/scroll.hh"
 #include "../../runtime/bas_program.hh"
 
 #include <array>
@@ -55,20 +56,17 @@ retrace_task explorer_stretch::run() {
     std::uint16_t phase1 = 0;
     std::uint16_t phase2 = 40;
     do {
-        int stretch = 0;
-        for (int y = 0; y < height; ++y) {
-            const int offset = offsets[static_cast <std::size_t>((y + phase1 + phase2) & 0x3f)];
-            if (offset > 0) {
-                stretch += offset;
-                for (int x = 0; x < width; ++x) {
-                    const std::uint8_t color = logo.pixels[static_cast <std::size_t>(y * width + x)];
-                    const int bob = offsets[static_cast <std::size_t>((phase1 + phase2 + x) & 0x3f)];
-                    const auto at = static_cast <std::size_t>((stretch + bob) * screen_width + x + x);
-                    m_page[at] = color;
-                    m_page[at + 1] = color;
-                }
-            }
-        }
+        stretch_rows(height, 0,
+                     [&](int y) { return offsets[static_cast <std::size_t>((y + phase1 + phase2) & 0x3f)]; },
+                     [&](int y, int pen, int) {
+                         for (int x = 0; x < width; ++x) {
+                             const std::uint8_t color = logo.pixels[static_cast <std::size_t>(y * width + x)];
+                             const int bob = offsets[static_cast <std::size_t>((phase1 + phase2 + x) & 0x3f)];
+                             const auto at = static_cast <std::size_t>((pen + bob) * screen_width + x + x);
+                             m_page[at] = color;
+                             m_page[at + 1] = color;
+                         }
+                     });
         co_await wait_retrace();
         flip(m_page, screen().pixels());
         clear(m_page);

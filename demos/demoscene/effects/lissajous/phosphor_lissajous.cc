@@ -1,4 +1,5 @@
 #include "lissajous.hh"
+#include "../../raster/pixel_passes.hh"
 #include "../../screen/display.hh"
 #include "../../screen/retrace_clock.hh"
 
@@ -245,15 +246,11 @@ void fadeplot_effect::draw_frame() {
     constexpr float camera_z = 200.0f;
 
     // 1. Simulate CRT phosphor decay across existing pixels
-    const uint8_t decay = static_cast<uint8_t>(m_decay_rate);
+    const index_table decayed = decay_table(static_cast<uint8_t>(m_decay_rate));
 
     WITH_PIXELS(m_canvas, px) {
         for (int y = 0; y < px.height(); ++y) {
-            for (uint8_t& p : px.row(y)) {
-                if (p > 0) {
-                    p = (p > decay) ? (p - decay) : 0;
-                }
-            }
+            remap_indices(px.row(y), decayed);
         }
     }
 

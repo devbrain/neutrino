@@ -1,8 +1,8 @@
 #include "solids.hh"
-#include "../../bas_3d.hh"
 #include "../../geometry/depth_sort.hh"
-#include "../../geometry/u3d.hh"
 #include "../../geometry/meshes.hh"
+#include "../../geometry/u3d.hh"
+#include "../../raster/lines.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <neutrino/input/input_snapshot.hh>
@@ -56,7 +56,10 @@ static_assert(std::ranges::all_of(objects, [](const object_mesh& o) {
  * conv3dto2d into the middle of the screen, sorts the faces by the mean depth of their corners
  * with its quicksort, clears its screen and draws each face's four edges with u_vga's vga_line in
  * DAC entry 200, a blue-grey, where u_3d's checkfront says the face looks at the eye. The
- * program is built with one object; here M moves to the next, the angles going on.
+ * program is built with one object; here M moves to the next, the angles going on. A line drawn
+ * with x falling leaves the CPU's direction flag set, so that the unit's cls and flip then run
+ * backwards and leave bytes 2 to 1537 of the screen as they were; the objects never reach those
+ * rows, and that is not done here.
  */
 class hidden_lines final : public screen_effect {
 public:
@@ -112,7 +115,11 @@ void hidden_lines::frame() {
             for (std::size_t e = 0; e < 4; ++e) {
                 const std::size_t from = p[e];
                 const std::size_t to = p[(e + 1) % 4];
-                bas_3d::vga_line(pixels, xp[from], yp[from], xp[to], yp[to], 200);
+                for (const std::uint16_t at : wrapped_line_offsets({xp[from], yp[from]}, {xp[to], yp[to]})) {
+                    if (at < pixels.size()) {
+                        pixels[at] = 200;
+                    }
+                }
             }
         }
     }

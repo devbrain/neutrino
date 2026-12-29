@@ -1,8 +1,8 @@
 #include "solids.hh"
-#include "../../bas_3d.hh"
 #include "../../geometry/depth_sort.hh"
 #include "../../geometry/meshes.hh"
 #include "../../geometry/u3d.hh"
+#include "../../raster/quad_filler.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <neutrino/input/input_snapshot.hh>
@@ -124,6 +124,7 @@ private:
     void frame() override;
 
     std::size_t m_object = 0;
+    quad_filler m_polygon = quad_filler::u_vga();
     std::uint8_t m_phix = 0;
     std::uint8_t m_phiy = 128;
     std::uint8_t m_phiz = 0;
@@ -161,8 +162,9 @@ void polygoned_objects::frame() {
     const int yo = 100 + tables.sine[m_phiy] / 4;
     for (std::size_t n = object.first_drawn; n < order.size(); ++n) {
         const auto& p = object.mesh.faces[order[n].face];
-        bas_3d::polygon(screen().pixels(), xp[p[0]], yp[p[0]], xp[p[1]], yp[p[1]], xp[p[2]], yp[p[2]], xp[p[3]],
-                        yp[p[3]], xo, yo, static_cast <std::uint8_t>(order[n].depth + 130));
+        m_polygon.fill(screen().pixels(), {xp[p[0]] + xo, xp[p[1]] + xo, xp[p[2]] + xo, xp[p[3]] + xo},
+                       {yp[p[0]] + yo, yp[p[1]] + yo, yp[p[2]] + yo, yp[p[3]] + yo},
+                       static_cast <std::uint8_t>(order[n].depth + 130));
     }
     m_phix = static_cast <std::uint8_t>(m_phix + 2);
     m_phiy = static_cast <std::uint8_t>(m_phiy + 2);

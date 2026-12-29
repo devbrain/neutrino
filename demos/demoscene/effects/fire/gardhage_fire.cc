@@ -1,11 +1,10 @@
 #include "fires.hh"
+#include "../../raster/pixel_passes.hh"
 #include "../../raster/retro_gfx.hh"
+#include "../../runtime/glibc_random.hh"
 #include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
-#include "../../runtime/glibc_random.hh"
 
-#include <algorithm>
-#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string_view>
@@ -55,16 +54,10 @@ gardhage_fire::gardhage_fire()
 }
 
 void gardhage_fire::frame() {
-    for (int x = 0; x < width; ++x) {
-        if (retro_below(m_random, fire_chaos) == 0) {
-            for (int y = height - fire_height; y < height; ++y) {
-                m_fire[static_cast <std::size_t>(y * width + x)] = 255;
-            }
-        }
-    }
-    retro_gfx::blur_8(m_fire, 3, retro_gfx::blur_edges::wrap);
+    retro_gfx::flare_bottom(m_fire, fire_height, fire_chaos, m_random);
+    retro_gfx::mean_blur(m_fire, retro_gfx::blur_8_taps, 3, retro_gfx::blur_edges::wrap);
     // only the top of the flames shows: the fire's rows from the first, moved down by ten
-    std::copy_n(m_fire.begin(), (height - fire_height) * width, screen().pixels().begin() + fire_height * width);
+    copy_rows(screen().pixels(), m_fire, width, fire_height);
 }
 
 } // namespace

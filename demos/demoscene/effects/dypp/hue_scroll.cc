@@ -1,8 +1,8 @@
 #include "dypps.hh"
+#include "../../raster/scroll.hh"
 #include "../../runtime/bas_program.hh"
 #include "../../text/scroll_text.hh"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -43,7 +43,6 @@ private:
 
 retrace_task hue_scroll::run() {
     set_mode_13h();
-    const std::span <std::uint8_t> pixels = screen().pixels();
     scroll_text scroll(text);
     do {
         const unsigned char c = scroll.next();
@@ -53,8 +52,7 @@ retrace_task hue_scroll::run() {
             co_await wait_retrace();
             std::array <std::uint8_t, 16> hues{};
             for (int line = 0; line < 16; ++line) {
-                const auto row = pixels.begin() + (top + line) * screen_width;
-                std::copy(row + 1, row + screen_width, row);
+                scroll_left(screen().row(top + line), 1);
                 hues[static_cast <std::size_t>(line)] = static_cast <std::uint8_t>(32 + (index & 0x1f) + line + bit);
             }
             feed_column(screen(), screen_width - 1, top, m_font, c, 7 - bit, hues);

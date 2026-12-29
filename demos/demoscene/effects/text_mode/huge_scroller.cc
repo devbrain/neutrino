@@ -1,7 +1,7 @@
-#include "text_scrolling.hh"
-#include "../../text/scroll_text.hh"
-#include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
+#include "../../raster/scroll.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../text/scroll_text.hh"
 
 #include <cstdint>
 #include <string_view>
@@ -54,7 +54,7 @@ void huge_scroller::keys(const neutrino::input_snapshot& in) {
 void huge_scroller::frame() {
     // A font pixel is 4x3 cells.
     for (int row = 0; row < 48; ++row) {
-        shift_left(screen(), row, 1);
+        scroll_left(screen().row(row), 1);
     }
     feed_cells(screen(), 0, 3, m_rom, m_char, m_column.column(), text_cell{0xDB, 0x0A}, text_cell{' ', 0x00});
     if (m_column.advance()) {

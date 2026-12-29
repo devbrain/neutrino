@@ -1,22 +1,17 @@
 //
 // Card 49, Shaded Solids: the programs Space cycles, Bas's and Gardhage's solids' frames against
-// their programs', 3D_13H's and 3D_LINE's objects, and the solids' polygon fills.
+// their programs', and 3D_13H's and 3D_LINE's objects.
 //
 #include <doctest/doctest.h>
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <span>
-#include <stdexcept>
 #include <string_view>
-#include <utility>
-#include <vector>
 
 #include <gallery/effect_base.hh>
-#include <effects/shaded_solids/solid_fills.hh>
 #include <effects/shaded_solids/solids.hh>
 #include <neutrino/geometry_types.hh>
 #include <neutrino/input/keys.hh>
@@ -131,16 +126,6 @@ constexpr std::uint32_t l4a_frame_32 = 0x0bbe9348;
 /// show past the five it does.
 constexpr std::uint32_t hexash_frame_27 = 0x7325690b;
 
-/// The columns of row @p y holding colour @p c, first and last, or -1 and -1 for none; they must
-/// run unbroken.
-std::pair <int, int> run_of(const std::vector <std::uint8_t>& screen, int y, std::uint8_t c) {
-    const std::vector <int> xs = columns_in(screen, 320, y, c);
-    const int first = xs.empty() ? -1 : xs.front();
-    const int last = xs.empty() ? -1 : xs.back();
-    CHECK(static_cast <int>(xs.size()) == (xs.empty() ? 0 : last - first + 1));
-    return {first, last};
-}
-
 } // namespace
 
 TEST_SUITE("demoscene::effects::shaded_solids") {
@@ -215,74 +200,5 @@ TEST_SUITE("demoscene::effects::shaded_solids") {
             step(*effect, 1.0f / 70.0f);
         }
         CHECK(fnv1a(drawn(run, *effect, {320, 200})) == hexash_frame_27);
-    }
-
-    TEST_CASE("clipped_polygon fills each row from its smaller end to its larger, clipped to the screen") {
-        std::vector <std::uint8_t> screen(64000, 0);
-        demoscene::clipped_polygon polygon;
-        polygon.fill(screen, {10, 50, 50, 10}, {10, 10, 20, 20}, 1);
-        CHECK(run_of(screen, 9, 1) == std::pair{-1, -1});
-        for (const int y : {10, 15, 20}) {
-            CAPTURE(y);
-            CHECK(run_of(screen, y, 1) == std::pair{10, 50});
-        }
-        CHECK(run_of(screen, 21, 1) == std::pair{-1, -1});
-        CHECK(std::ranges::count(screen, 1) == 11 * 41);
-
-        std::vector <std::uint8_t> covered(64000, 0);
-        demoscene::clipped_polygon{}.fill(covered, {-30, 400, 400, -30}, {-5, -5, 250, 250}, 2);
-        CHECK(std::ranges::count(covered, 2) == 64000);
-
-        std::vector <std::uint8_t> off(64000, 0);
-        demoscene::clipped_polygon{}.fill(off, {10, 50, 50, 10}, {200, 200, 210, 210}, 3);
-        demoscene::clipped_polygon{}.fill(off, {10, 50, 50, 10}, {-20, -20, -1, -1}, 3);
-        CHECK(std::ranges::count(off, 3) == 0);
-    }
-
-    TEST_CASE("clipped_polygon keeps its row ends between fills, as the programs' stack does") {
-        std::vector <std::uint8_t> fresh(64000, 0);
-        demoscene::clipped_polygon{}.fill(fresh, {20, 30, 30, 20}, {15, 15, 15, 15}, 2);
-        CHECK(run_of(fresh, 15, 2) == std::pair{0, 20});        // the other end from the table of 0s
-
-        std::vector <std::uint8_t> screen(64000, 0);
-        demoscene::clipped_polygon polygon;
-        polygon.fill(screen, {10, 50, 50, 10}, {10, 10, 20, 20}, 1);
-        polygon.fill(screen, {20, 30, 30, 20}, {15, 15, 15, 15}, 2);
-        CHECK(run_of(screen, 15, 2) == std::pair{20, 50});      // the other end the square left
-        CHECK(std::ranges::count(screen, 2) == 31);
-    }
-
-    TEST_CASE("unclipped_polygon fills from one pixel left of a row's smaller end, not where an end is 0") {
-        std::vector <std::uint8_t> screen(64000, 0);
-        demoscene::unclipped_polygon polygon;
-        polygon.fill(screen, {10, 50, 50, 10}, {10, 10, 20, 20}, 1);
-        CHECK(run_of(screen, 9, 1) == std::pair{-1, -1});
-        for (const int y : {10, 15, 20}) {
-            CAPTURE(y);
-            CHECK(run_of(screen, y, 1) == std::pair{9, 50});
-        }
-        CHECK(run_of(screen, 21, 1) == std::pair{-1, -1});
-        polygon.fill(screen, {0, 40, 40, 0}, {30, 30, 40, 40}, 2);
-        CHECK(std::ranges::count(screen, 2) == 0);
-
-        polygon.fill(screen, {20, 30, 30, 20}, {15, 15, 15, 15}, 3);
-        CHECK(run_of(screen, 15, 3) == std::pair{19, 50});      // the other end the square left
-        std::vector <std::uint8_t> fresh(64000, 0);
-        demoscene::unclipped_polygon{}.fill(fresh, {20, 30, 30, 20}, {15, 15, 15, 15}, 3);
-        CHECK(std::ranges::count(fresh, 3) == 0);               // the other end 0, from the table
-
-        std::vector <std::uint8_t> edges(64000, 0);
-        demoscene::unclipped_polygon{}.fill(edges, {1, 319, 319, 1}, {0, 0, 199, 199}, 4);
-        CHECK(std::ranges::count(edges, 4) == 64000);
-    }
-
-    TEST_CASE("unclipped_polygon throws for a corner off the screen, drawing nothing") {
-        std::vector <std::uint8_t> screen(64000, 0);
-        demoscene::unclipped_polygon polygon;
-        CHECK_THROWS_AS(polygon.fill(screen, {-1, 50, 50, 10}, {10, 10, 20, 20}, 1), std::out_of_range);
-        CHECK_THROWS_AS(polygon.fill(screen, {10, 320, 50, 10}, {10, 10, 20, 20}, 1), std::out_of_range);
-        CHECK_THROWS_AS(polygon.fill(screen, {10, 50, 50, 10}, {10, -1, 20, 20}, 1), std::out_of_range);
-        CHECK_THROWS_AS(polygon.fill(screen, {10, 50, 50, 10}, {10, 10, 20, 200}, 1), std::out_of_range);
-        CHECK(std::ranges::count(screen, 0) == 64000);
     }
 }

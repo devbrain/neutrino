@@ -1,4 +1,5 @@
 #include "oldskewlish_gfx.hh"
+#include "raster/circles.hh"
 
 #include <algorithm>
 #include <cmath>
@@ -19,47 +20,27 @@ std::uint8_t& at(std::span <std::uint8_t> buffer, int x, int y) {
     return buffer[static_cast <std::size_t>(y * width + x)];
 }
 
-// The rows yc + y and yc - y of a disc, x either side of xc, clipped; Row(x0, y, len) fills one
-void fill4(int xc, int yc, int x, int y, auto&& row) {
-    const int xl = std::max(xc - x, 0);
-    const int xr = std::min(xc + x, width - 1);
-    const int len = xr - xl + 1;
-    if (len <= 0) {
-        return;
-    }
-    if (yc + y >= 0 && yc + y < height) {
-        row(xl, yc + y, len);
-    }
-    if (yc - y >= 0 && yc - y < height) {
-        row(xl, yc - y, len);
-    }
-}
-
-// DrawCircle's and AddCircle's steps: the middle row, then two rows a step or four
+// DrawCircle's and AddCircle's rows, row(x0, y, len) each, clipped: first the middle one, which
+// the framework draws in place of the rows from the first step to the second; then from each
+// step from the second on to the next, the two rows at the earlier's x, and two at the later's
+// y where y fell to other than the earlier's x
 void disc(int xc, int yc, int radius, auto&& row) {
-    int x = 0;
-    int y = radius;
-    int decision = 3 - 2 * radius;
-    decision += 6;
-    ++x;
     const int xl = std::max(xc - radius, 0);
     const int xr = std::min(xc + radius, width - 1);
     const int len = xr - xl + 1;
     if (len > 0 && yc > 0 && yc < height) {
         row(xl, yc, len);
     }
-    while (x < y) {
-        fill4(xc, yc, y, x, row);
-        if (decision < 0) {
-            decision += 4 * x + 6;
-        } else {
-            --y;
-            decision += 4 * (x - y) + 10;
-            if (y != x) {
-                fill4(xc, yc, x, y, row);
+    std::size_t index = 0;
+    circle_step previous{};
+    for (const circle_step next : oldskewlish_circle_steps(radius)) {
+        if (index++ >= 2) {
+            fill_mirrored_rows(xc, yc, previous.y, previous.x, width, height, row);
+            if (next.stepped_down && next.y != previous.x) {
+                fill_mirrored_rows(xc, yc, previous.x, next.y, width, height, row);
             }
         }
-        ++x;
+        previous = next;
     }
 }
 
@@ -142,27 +123,9 @@ void draw_circle_outline(std::span <std::uint8_t> buffer, int xc, int yc, int ra
             at(buffer, x, y) = color;
         }
     };
-    const auto plot4 = [&](int x, int y) {
-        plot(xc - x, yc + y);
-        plot(xc + x, yc + y);
-        plot(xc - x, yc - y);
-        plot(xc + x, yc - y);
-    };
-    int x = 0;
-    int y = radius;
-    int decision = 3 - 2 * radius;
-    plot4(x, y);
-    plot4(y, x);
-    while (x < y) {
-        if (decision < 0) {
-            decision += 4 * x + 6;
-        } else {
-            --y;
-            decision += 4 * (x - y) + 10;
-        }
-        ++x;
-        plot4(x, y);
-        plot4(y, x);
+    for (const circle_step s : oldskewlish_circle_steps(radius)) {
+        plot_mirrored(xc, yc, s.x, s.y, plot);
+        plot_mirrored(xc, yc, s.y, s.x, plot);
     }
 }
 

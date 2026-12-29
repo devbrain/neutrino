@@ -1,8 +1,8 @@
-#include "solid_fills.hh"
 #include "solids.hh"
 #include "../../geometry/depth_sort.hh"
 #include "../../geometry/meshes.hh"
 #include "../../geometry/u3d.hh"
+#include "../../raster/quad_filler.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <array>
@@ -19,14 +19,14 @@ namespace {
  * @brief 3DL4A by Bas van Gaalen: the letters L4A, flat polygons in one colour, turning in 3D and
  *        wandering round an ellipse.
  *
- * Each frame the program turns the letters' 28 corners, moves them round an ellipse with the
- * first angle (by -64·cos across and 43·sin down), projects them
- * through an eye 200 units away, sorts the nine polygons by the mean depth of their corners and
- * fills them far to near, all in DAC entry 1, a violet blue. The program draws in the VGA's
- * unchained mode on two pages of 320x200, clearing each before it draws, and waits for the
- * retrace: one frame a retrace, as here. Its fill is clipped_polygon, the sort u_3d's quicksort,
- * both copied into the program. A letter seen edge-on with its corners all on one row sets only
- * the first end of that row, so the row reaches to where the polygon before left its second.
+ * Each frame the program turns the letters' 28 corners, moves them round an ellipse with the first
+ * angle (by -64·cos across and 43·sin down), projects them through an eye 200 units away, sorts the
+ * nine polygons by the mean depth of their corners and fills them far to near, all in DAC entry 1,
+ * a violet blue. The program draws in the VGA's unchained mode on two pages of 320x200, clearing
+ * each before it draws, and waits for the retrace: one frame a retrace, as here. Its fill is
+ * quad_filler's clipped one, the sort u_3d's quicksort, both copied into the program. A letter seen
+ * edge-on with its corners all on one row sets only the first end of that row, so the row reaches
+ * to where the polygon before left its second.
  */
 class polygoned_l4a final : public screen_effect {
 public:
@@ -44,7 +44,7 @@ private:
 
     static constexpr int dist = 200;
 
-    clipped_polygon m_polygon;
+    quad_filler m_polygon = quad_filler::clipped();
     std::uint8_t m_phix = 30;
     std::uint8_t m_phiy = 0;
     std::uint8_t m_phiz = 0;

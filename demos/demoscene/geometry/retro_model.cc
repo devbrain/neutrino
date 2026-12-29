@@ -227,19 +227,11 @@ void draw_edges(const std::vector <retro_model::vertex>& vertices, const retro_m
     return n > static_cast <float>(h - 1) ? h - 1 : x86_int(n);
 }
 
-/// A 256x256 map that @p render reads.
-/// @throws std::invalid_argument for a map of another size.
-void check_map(std::span <const std::uint8_t> map, const char* render) {
-    if (map.size() != 256u * 256u) {
-        throw std::invalid_argument(std::string("retro_model::") + render + ": a map of other than 256x256 pixels");
-    }
-}
-
 /// A map that @p render reads where it is not empty.
 /// @throws std::invalid_argument for a map of other than 256x256 pixels.
 void check_optional_map(std::span <const std::uint8_t> map, const char* render) {
     if (!map.empty()) {
-        check_map(map, render);
+        retro_poly::check_map_256(map, std::string("retro_model::") + render);
     }
 }
 
@@ -410,7 +402,7 @@ void retro_model::render_fire_wireframe(std::span <std::uint8_t> buffer, glibc_r
 
 void retro_model::render_dots(std::span <std::uint8_t> buffer) {
     for (const vertex& v : m_vertices) {
-        retro_gfx::put_pixel(buffer, x86_int(v.sx), x86_int(v.sy), static_cast <std::uint8_t>(c));
+        retro_gfx::draw_point_wrapped(buffer, x86_int(v.sx), x86_int(v.sy), static_cast <std::uint8_t>(c));
     }
 }
 
@@ -523,7 +515,7 @@ void retro_model::render_glenz_shaded(std::span <std::uint8_t> buffer) {
 }
 
 void retro_model::render_texture(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> texmap) {
-    check_map(texmap, "render_texture");
+    retro_poly::check_map_256(texmap, "retro_model::render_texture");
     sort_faces(false);
     for (const int index : m_visible) {
         const face& f = m_faces[static_cast <std::size_t>(index)];
@@ -556,7 +548,7 @@ std::array <retro_poly::polygon_point, 5> retro_model::mapped_points(const face&
 void retro_model::render_texture_table(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> texmap,
                                        std::span <const std::uint8_t> envmap,
                                        std::span <const std::uint8_t> shadetable) {
-    check_map(texmap, "render_texture_table");
+    retro_poly::check_map_256(texmap, "retro_model::render_texture_table");
     check_optional_map(envmap, "render_texture_table");
     sort_faces(false);
     for (const int index : m_visible) {
@@ -570,7 +562,7 @@ void retro_model::render_texture_table(std::span <std::uint8_t> buffer, std::spa
 void retro_model::render_texture_flat_shaded(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> texmap,
                                              std::span <const std::uint8_t> envmap,
                                              std::span <const std::uint8_t> shadetable) {
-    check_map(texmap, "render_texture_flat_shaded");
+    retro_poly::check_map_256(texmap, "retro_model::render_texture_flat_shaded");
     check_optional_map(envmap, "render_texture_flat_shaded");
     sort_faces(false);
     for (const int index : m_visible) {
@@ -584,7 +576,7 @@ void retro_model::render_texture_flat_shaded(std::span <std::uint8_t> buffer, st
 
 void retro_model::render_texture_gouraud(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> texmap,
                                          std::span <const std::uint8_t> shadetable) {
-    check_map(texmap, "render_texture_gouraud");
+    retro_poly::check_map_256(texmap, "retro_model::render_texture_gouraud");
     sort_faces(false);
     for (const int index : m_visible) {
         const face& f = m_faces[static_cast <std::size_t>(index)];
@@ -602,7 +594,7 @@ void retro_model::render_texture_environment(std::span <std::uint8_t> buffer, st
                                              std::span <const std::uint8_t> envmap,
                                              std::span <const std::uint8_t> bumpmap,
                                              std::span <const std::uint8_t> shadetable) {
-    check_map(texmap, "render_texture_environment");
+    retro_poly::check_map_256(texmap, "retro_model::render_texture_environment");
     check_optional_map(envmap, "render_texture_environment");
     check_optional_map(bumpmap, "render_texture_environment");
     sort_faces(false);
@@ -620,7 +612,7 @@ void retro_model::render_texture_environment(std::span <std::uint8_t> buffer, st
 
 void retro_model::render_environment(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> envmap,
                                      std::span <const std::uint8_t> bumpmap) {
-    check_map(envmap, "render_environment");
+    retro_poly::check_map_256(envmap, "retro_model::render_environment");
     check_optional_map(bumpmap, "render_environment");
     sort_faces(false);
     for (const int index : m_visible) {

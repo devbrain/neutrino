@@ -1,15 +1,14 @@
-#include "text_scrolling.hh"
-#include "../../geometry/sine_table.hh"
-#include "../../text/scroll_text.hh"
-#include "../../screen/screen_effect.hh"
 #include "scrollers.hh"
+#include "../../geometry/sine_table.hh"
+#include "../../raster/scroll.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../text/scroll_text.hh"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string_view>
-#include <algorithm>
 #include <span>
 
 namespace demoscene {
@@ -94,7 +93,7 @@ void bump_scroller::keys(const neutrino::input_snapshot& in) {
 }
 
 void bump_scroller::frame() {
-    std::copy(m_bitmap.begin() + 1, m_bitmap.end(), m_bitmap.begin());
+    scroll_left(m_bitmap, 1);
     for (std::size_t l = 0; l < 8; ++l) {
         m_bitmap[79][l] = m_rom.lit(m_char, static_cast <int>(l), m_column.column()) ? 1 : 0;
     }

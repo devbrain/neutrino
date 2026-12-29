@@ -178,6 +178,14 @@ text_cell& text_mode_canvas::cell(int column, int row) {
     return m_memory[static_cast <std::size_t>(address)];
 }
 
+std::span <text_cell> text_mode_canvas::row(int row) {
+    const long address = static_cast <long>(row) * columns;
+    if (row < 0 || address + columns > memory_size) {
+        out_of_range("no whole row " + std::to_string(row) + " in memory");
+    }
+    return std::span <text_cell>(m_memory).subspan(static_cast <std::size_t>(address), columns);
+}
+
 void text_mode_canvas::clear(text_cell c) {
     std::fill(m_memory.begin(), m_memory.end(), c);
 }

@@ -1,4 +1,5 @@
 #include "palette_fades.hh"
+#include "../../raster/scroll.hh"
 #include "../../screen/screen_effect.hh"
 #include "../../text/text_mode_canvas.hh"
 
@@ -81,9 +82,7 @@ void copper_fade_in::incbars() {
     if (m_pal[0] < 63) {
         ++m_pal[0];
     }
-    for (int i = 3 * size - 2; i >= 0; --i) {
-        m_pal[static_cast <std::size_t>(i) + 1] = m_pal[static_cast <std::size_t>(i)];
-    }
+    scroll_right(m_pal, 1);
 }
 
 void copper_fade_in::keys(const neutrino::input_snapshot& in) {
