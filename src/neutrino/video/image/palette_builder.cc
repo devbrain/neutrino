@@ -63,6 +63,29 @@ namespace neutrino {
         }
     }
 
+    void palette_builder::ramp(std::span <const palette_stop> stops) {
+        ENFORCE(!stops.empty(), "A gradient has at least one stop");
+        // Every stop checked before any entry is written, so a bad one leaves the builder as it was.
+        for (std::size_t i = 0; i < stops.size(); ++i) {
+            check_run(stops[i].index, 1);
+            if (i > 0) {
+                ENFORCE(stops[i - 1].index < stops[i].index, "A gradient's stops go in order of entry; entry",
+                        stops[i].index, "follows", stops[i - 1].index);
+            }
+        }
+        if (stops.size() == 1) {
+            set(stops.front().index, stops.front().c);
+            return;
+        }
+        for (std::size_t i = 0; i + 1 < stops.size(); ++i) {
+            ramp(stops[i].index, stops[i + 1].index, stops[i].c, stops[i + 1].c);
+        }
+    }
+
+    void palette_builder::ramp(std::initializer_list <palette_stop> stops) {
+        ramp(std::span <const palette_stop>(stops.begin(), stops.size()));
+    }
+
     void palette_builder::place(int first, const palette& bank) {
         const std::size_t count = bank.size();
         ENFORCE(count > 0, "The palette placed has no colours");

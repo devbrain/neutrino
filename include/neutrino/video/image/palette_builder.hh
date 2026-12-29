@@ -9,6 +9,7 @@
  */
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <span>
 #include <vector>
 
@@ -17,6 +18,13 @@
 #include <neutrino/neutrino_export.h>
 
 namespace neutrino {
+    /// @brief One stop of a gradient through several colours (palette_builder::ramp()): an entry
+    ///        and the colour it takes.
+    struct palette_stop {
+        int index;
+        color c;
+    };
+
     /**
      * @brief Builds one @ref palette of a size fixed at the start, 1 to 256 entries.
      *
@@ -27,6 +35,7 @@ namespace neutrino {
      * @code{.cpp}
      * palette_builder b(256);
      * b.ramp(0, 63, {0, 0, 0}, {255, 0, 0});        // black to red across entries 0..63
+ * b.ramp({{80, {0, 0, 64}}, {100, {0, 200, 255}}, {127, {255, 255, 255}}});  // through 3 stops
      * b.place(64, ega_palette());                   // the 16 EGA colours at 64..79
      * b.load(128, bytes, palette_encoding::vga6);   // raw triples from entry 128 on
      * palette pal = std::move(b).build();
@@ -75,6 +84,20 @@ namespace neutrino {
              *         the palette.
              */
             void ramp(int first, int last, const color& from, const color& to);
+
+            /**
+             * @brief A gradient through @p stops: a ramp() from each stop to the next.
+             *
+             * The stops go in order of entry, and each entry from the first stop's to the last
+             * one's is written. A stop's own entry is its colour; a jump in colour is two stops
+             * on neighbouring entries; one stop writes its one entry.
+             *
+             * @throws std::runtime_error when there are no stops, or a stop's entry is outside
+             *         the palette or not after the one before; nothing is written then.
+             */
+            void ramp(std::span <const palette_stop> stops);
+            /// @copydoc ramp(std::span<const palette_stop>)
+            void ramp(std::initializer_list <palette_stop> stops);
 
             /**
              * @brief Copy every colour of @p bank into the entries from @p first on: a 16-colour

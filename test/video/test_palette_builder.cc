@@ -1,6 +1,7 @@
 //
 // Tests for palette_builder and the ready palettes: sizes, each way of writing entries,
-// ramp rounding, refusals that leave the builder as it was, and the EGA and VGA colours.
+// ramp rounding and ramps through stops, refusals that leave the builder as it was, and the
+// EGA and VGA colours.
 //
 #include <doctest/doctest.h>
 
@@ -112,6 +113,48 @@ TEST_SUITE("neutrino::palette_builder") {
         CHECK_THROWS_AS(b.ramp(std::numeric_limits <int>::min(), 0, color{1, 1, 1, 255}, black), std::runtime_error);
         CHECK_THROWS_AS(b.ramp(0, std::numeric_limits <int>::max(), color{1, 1, 1, 255}, black), std::runtime_error);
         CHECK(built(std::move(b)) == std::vector <color>{black, black, color{7, 8, 9, 255}, black});
+    }
+
+    TEST_CASE("a ramp through stops ramps from each stop to the next, the stops' entries their colours") {
+        const color navy{0, 40, 120, 255};
+        const color cyan{40, 220, 255, 255};
+        const color white{255, 255, 255, 255};
+        palette_builder through(8);
+        through.ramp({{1, navy}, {4, cyan}, {7, white}});
+        palette_builder pairs(8);
+        pairs.ramp(1, 4, navy, cyan);
+        pairs.ramp(4, 7, cyan, white);
+        const std::vector <color> got = built(std::move(through));
+        CHECK(got == built(std::move(pairs)));
+        CHECK(got[0] == black);
+        CHECK(got[1] == navy);
+        CHECK(got[4] == cyan);
+        CHECK(got[7] == white);
+
+        // A jump is two stops on neighbouring entries; a table of stops is a span
+        const std::array <palette_stop, 4> jump{{{0, black}, {2, navy}, {3, white}, {5, cyan}}};
+        palette_builder b(6);
+        b.ramp(jump);
+        const std::vector <color> jumped = built(std::move(b));
+        CHECK(jumped[2] == navy);
+        CHECK(jumped[3] == white);
+        CHECK(jumped[5] == cyan);
+
+        palette_builder one(3);
+        one.ramp({{1, cyan}});
+        CHECK(built(std::move(one)) == std::vector <color>{black, cyan, black});
+    }
+
+    TEST_CASE("a ramp through stops refuses none, one outside, or one not after the one before; and writes nothing") {
+        const color red{255, 0, 0, 255};
+        palette_builder b(4);
+        CHECK_THROWS_AS(b.ramp(std::span <const palette_stop>{}), std::runtime_error);
+        CHECK_THROWS_AS(b.ramp({{0, red}, {4, red}}), std::runtime_error);
+        CHECK_THROWS_AS(b.ramp({{-1, red}, {2, red}}), std::runtime_error);
+        CHECK_THROWS_AS(b.ramp({{0, red}, {2, red}, {2, red}}), std::runtime_error);
+        CHECK_THROWS_AS(b.ramp({{0, red}, {3, red}, {1, red}}), std::runtime_error);
+        CHECK_THROWS_AS(b.ramp({{2, red}, {std::numeric_limits <int>::max(), red}}), std::runtime_error);
+        CHECK(built(std::move(b)) == std::vector <color>(4, black));
     }
 
     TEST_CASE("place copies every colour of another palette into a run") {
