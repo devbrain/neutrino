@@ -28,7 +28,6 @@ namespace {
  */
 class glowing_torus final : public screen_effect {
     static constexpr int width = retro_320x240.size.width;
-    static constexpr int height = retro_320x240.size.height;
 
 public:
     glowing_torus();
@@ -87,7 +86,7 @@ void glowing_torus::frame() {
         const retro_turn turn = retro_turn::about_each(cosa, sina);
         for (retro_model::vertex& v : m_vertices) {
             rotate_vertex(v, turn);
-            project_vertex(v, 1, width / 2, height / 2, 250);
+            project_vertex(v, 1, screen().centre(), 250);
             for (int y = 0; y < torus; ++y) {
                 for (int x = 0; x < torus; ++x) {
                     const auto px = static_cast <int>(v.screen.x + static_cast <float>(x));

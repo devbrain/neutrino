@@ -113,9 +113,8 @@ private:
 };
 
 void dot_figures::write_text(std::string_view text, int x, int y, std::uint8_t color) {
-    const auto pixels = screen().pixels();
-    for_each_text_pixel(m_font, text, {x + 8, y}, [&](int px, int py) {
-        pixels[static_cast <std::size_t>(py * 320 + px)] = color;
+    for_each_text_pixel(m_font, text, {x + 8, y}, [this, color](int px, int py) {
+        screen().draw_point(px, py, color);
     });
 }
 
@@ -139,9 +138,9 @@ retrace_task dot_figures::run() {
     do {
         co_await wait_retrace();
         for (int i = 0; i < dot_count; ++i) {
-            const auto clear_at = static_cast <std::size_t>(s(x + i * x_step) + 50 + s(y + i * y_step) * 320);
-            const auto draw_at =
-                static_cast <std::size_t>(s(x + x_speed + i * x_step) + 50 + s(y + y_speed + i * y_step) * 320);
+            const auto clear_at = static_cast <std::size_t>(s(x + i * x_step) + 50 + s(y + i * y_step) * screen_width);
+            const auto draw_at = static_cast <std::size_t>(s(x + x_speed + i * x_step) + 50 +
+                                                           s(y + y_speed + i * y_step) * screen_width);
             if (pixels[clear_at] != text_color) {
                 pixels[clear_at] = 0;
             }

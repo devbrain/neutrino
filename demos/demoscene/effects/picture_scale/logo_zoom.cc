@@ -34,7 +34,6 @@ retrace_task logo_zoom::run() {
     set_mode_13h();
     set_palette(bas_logo::palette());
     const auto& picture = bas_logo::pixels();
-    const auto pixels = screen().pixels();
     int size_x = 1;
     int size_y = 1;
     do {
@@ -44,9 +43,7 @@ retrace_task logo_zoom::run() {
                 const std::uint8_t c = picture[static_cast <std::size_t>(y * bas_logo::width + x)];
                 for (int i = 1; i <= size_x; ++i) {
                     for (int j = 1; j <= size_y; ++j) {
-                        if (x * size_x + i < screen_width && y * size_y + j < screen_height) {
-                            pixels[static_cast <std::size_t>((y * size_y + j) * screen_width + x * size_x + i)] = c;
-                        }
+                        screen().draw_point(x * size_x + i, y * size_y + j, c);
                     }
                 }
             }

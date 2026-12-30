@@ -51,7 +51,7 @@ void dithered_copper::set_ramp(std::span <const dac_color, 28> ramp, int first) 
 void dithered_copper::draw_copper_bars(std::span <std::uint8_t> dest) {
     for (int l = 0; l < 190; ++l) {
         const int shade = growing_band_colour(l);
-        for (int x = 0; x < 320; ++x) {
+        for (int x = 0; x < screen_width; ++x) {
             dest[static_cast <std::size_t>(l * screen_width + x)] =
                 static_cast <std::uint8_t>(16 + shade + random(dither));
         }

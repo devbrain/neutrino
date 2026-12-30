@@ -125,9 +125,7 @@ private:
 
     std::size_t m_object = 0;
     quad_filler m_polygon = quad_filler::u_vga();
-    std::uint8_t m_phix = 0;
-    std::uint8_t m_phiy = 128;
-    std::uint8_t m_phiz = 0;
+    u3d_angles m_angles{0, 128, 0};
 };
 
 polygoned_objects::polygoned_objects()
@@ -150,24 +148,23 @@ void polygoned_objects::frame() {
     std::array <int, most_points> z{};
     const u3d_tables& tables = u3d_unit_tables();
     for (std::size_t n = 0; n < object.mesh.points.size(); ++n) {
-        const euler::vec3i r = u3d_rotate(object.mesh.points[n], {m_phix, m_phiy, m_phiz}, tables);
+        const euler::vec3i r = u3d_rotate(object.mesh.points[n], m_angles, tables);
         const neutrino::point s = u3d_project(r);
         xp[n] = s.x;
         yp[n] = s.y;
         z[n] = r.z();
     }
     const std::vector <face_depth> order = sort_faces(object.mesh.faces, z);
-    const int xo = 160 + tables.cosine[m_phix] / 2;
-    const int yo = 100 + tables.sine[m_phiy] / 4;
+    const neutrino::point centre = screen().centre();
+    const int xo = centre.x + tables.cosine[m_angles.x] / 2;
+    const int yo = centre.y + tables.sine[m_angles.y] / 4;
     for (std::size_t n = object.first_drawn; n < order.size(); ++n) {
         const auto& p = object.mesh.faces[order[n].face];
         m_polygon.fill(screen().pixels(), {xp[p[0]] + xo, xp[p[1]] + xo, xp[p[2]] + xo, xp[p[3]] + xo},
                        {yp[p[0]] + yo, yp[p[1]] + yo, yp[p[2]] + yo, yp[p[3]] + yo},
                        static_cast <std::uint8_t>(order[n].depth + 130));
     }
-    m_phix = static_cast <std::uint8_t>(m_phix + 2);
-    m_phiy = static_cast <std::uint8_t>(m_phiy + 2);
-    m_phiz = static_cast <std::uint8_t>(m_phiz - 3);
+    m_angles.advance(2, 2, -3);
 }
 
 } // namespace

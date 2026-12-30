@@ -50,9 +50,8 @@ dycp::dycp() {
 }
 
 void dycp::write_char(char c, int x, int y, std::uint8_t color) {
-    const auto pixels = screen().pixels();
-    for_each_text_pixel(m_font, std::string_view(&c, 1), {x, y}, [&](int px, int py) {
-        pixels[static_cast <std::size_t>(py * 320 + px)] = color;
+    for_each_text_pixel(m_font, std::string_view(&c, 1), {x, y}, [this, color](int px, int py) {
+        screen().draw_point(px, py, color);
     });
 }
 
@@ -60,7 +59,7 @@ void dycp::clear_char(int x, int y) {
     const auto pixels = screen().pixels();
     for (int j = 0; j < 8; ++j) {
         for (int k = 0; k < 8; ++k) {
-            pixels[static_cast <std::size_t>((y + j) * 320 + x + k)] = 0;
+            pixels[static_cast <std::size_t>((y + j) * screen_width + x + k)] = 0;
         }
     }
 }

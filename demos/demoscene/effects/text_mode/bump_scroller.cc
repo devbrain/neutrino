@@ -54,8 +54,8 @@ private:
     scroll_text m_text{bump_text};
     rom_glyphs m_rom = rom_glyphs::of(neutrino::bios_font::cga_8x8);
     std::array <int, 256> m_stab{};
-    std::array <std::array <int, 8>, 80> m_postab{};    // where each dot was drawn
-    std::array <std::array <std::uint8_t, 8>, 80> m_bitmap{};
+    std::array <std::array <int, 8>, text_mode_canvas::columns> m_postab{};     // where each dot was drawn
+    std::array <std::array <std::uint8_t, 8>, text_mode_canvas::columns> m_bitmap{};
     unsigned char m_char = 0;                       // the character coming in
     glyph_cursor m_column;                          // its column coming in
     std::uint8_t m_sctr = 0;
@@ -95,7 +95,7 @@ void bump_scroller::keys(const neutrino::input_snapshot& in) {
 void bump_scroller::frame() {
     scroll_left(m_bitmap, 1);
     for (std::size_t l = 0; l < 8; ++l) {
-        m_bitmap[79][l] = m_rom.lit(m_char, static_cast <int>(l), m_column.column()) ? 1 : 0;
+        m_bitmap.back()[l] = m_rom.lit(m_char, static_cast <int>(l), m_column.column()) ? 1 : 0;
     }
     if (m_column.advance()) {
         m_char = m_text.next();
@@ -106,7 +106,7 @@ void bump_scroller::frame() {
             memory[static_cast <std::size_t>(at)].character = ' ';
         }
     }
-    for (std::size_t x = 0; x < 80; ++x) {
+    for (std::size_t x = 0; x < m_bitmap.size(); ++x) {
         const int s = m_stab[(m_sctr + x) % slen];
         for (std::size_t y = 0; y < 8; ++y) {
             m_postab[x][y] = (static_cast <int>(y) + s / 8) * text_mode_canvas::columns + static_cast <int>(x);

@@ -45,15 +45,16 @@ private:
 
 void dot_wormhole::draw_polar(std::uint16_t x0, std::uint16_t y0, std::uint16_t radius, std::uint16_t angle,
                               std::uint8_t color) {
-    const auto x = static_cast <std::uint16_t>(u3d_unit_tables().cosine[angle] * radius / u3d_one + x0 + 160);
-    if (x > 319) {
+    const u3d_tables& tables = u3d_unit_tables();
+    const auto x = static_cast <std::uint16_t>(tables.cosine[angle] * radius / u3d_one + x0 + screen_width / 2);
+    if (x >= screen_width) {
         return;
     }
-    const auto y = static_cast <std::uint16_t>(u3d_unit_tables().sine[angle] * radius / u3d_one + y0 + 100);
-    if (y > 199) {
+    const auto y = static_cast <std::uint16_t>(tables.sine[angle] * radius / u3d_one + y0 + screen_height / 2);
+    if (y >= screen_height) {
         return;
     }
-    m_page[static_cast <std::size_t>(y) * 320 + x] = color;
+    m_page[static_cast <std::size_t>(y * screen_width + x)] = color;
 }
 
 retrace_task dot_wormhole::run() {

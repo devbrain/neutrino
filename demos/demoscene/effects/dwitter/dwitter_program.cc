@@ -20,14 +20,9 @@ void dwitter_program::fill_rect(float left, float top, float across, float down)
     top *= scale;
     across *= scale;
     down *= scale;
-    const std::span <std::uint8_t> pixels = screen().pixels();
     if (across < 1 && down < 1) {
         // SetPixel_c
-        const int px = to_int(left);
-        const int py = to_int(top);
-        if (px >= 0 && py >= 0 && px < width && py < height) {
-            pixels[static_cast <std::size_t>(px + py * width)] = fill_style;
-        }
+        screen().draw_point(to_int(left), to_int(top), fill_style);
         return;
     }
     across = across < 1 ? 1 : across;
@@ -54,6 +49,7 @@ void dwitter_program::fill_rect(float left, float top, float across, float down)
     }
     y1 = std::max(y1, 0);
     y2 = std::min(y2, height - 1);
+    const std::span <std::uint8_t> pixels = screen().pixels();
     for (int row = y1; row < y2; ++row) {
         std::memset(pixels.data() + row * width + x1, fill_style, static_cast <std::size_t>(x2 - x1));
     }

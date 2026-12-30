@@ -80,7 +80,8 @@ void mode_q_plasma::frame() {
     const auto pixels = screen().pixels();
     m_i1 = static_cast <std::uint8_t>(m_i1 + 254);
     m_j1 = static_cast <std::uint8_t>(m_j1 + 1);
-    std::size_t di = 70 * 256;
+    const auto width = static_cast <std::size_t>(screen().width());
+    std::size_t di = 70 * width;
     std::uint8_t cl = 0;
     do {
         const std::uint8_t dl = stab1[static_cast <std::uint8_t>(cl + m_i1)];
@@ -89,13 +90,13 @@ void mode_q_plasma::frame() {
         do {
             const auto c = static_cast <std::uint8_t>(stab1[static_cast <std::uint8_t>(ch + dl)] +
                                                       stab2[static_cast <std::uint8_t>(cl + dh)]);
-            for (const std::size_t at : {di, di + 1, di + 256, di + 257}) {
+            for (const std::size_t at : {di, di + 1, di + width, di + width + 1}) {
                 pixels[at] = c;
             }
             di += 2;
             ch = static_cast <std::uint8_t>(ch + 2);
         } while (ch != 0);
-        di += 256;
+        di += width;
         cl = static_cast <std::uint8_t>(cl + 4);
     } while (cl != 0);
 }

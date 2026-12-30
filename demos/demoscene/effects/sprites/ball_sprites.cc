@@ -74,9 +74,9 @@ retrace_task ball_sprites::run() {
     fill_sine_table(s2, {.amplitude = 50, .offset = 50, .period = 255, .shape = wave::cosine});
     std::vector <std::uint8_t> page(screen_pixel_count);
     std::vector <std::uint8_t> background(screen_pixel_count);
-    for (int i = 0; i <= 319; ++i) {
-        for (int j = 0; j <= 199; ++j) {
-            background[static_cast <std::size_t>(j * 320 + i)] = static_cast <std::uint8_t>(3 + (i + j) % 250);
+    for (int i = 0; i < screen_width; ++i) {
+        for (int j = 0; j < screen_height; ++j) {
+            background[static_cast <std::size_t>(j * screen_width + i)] = static_cast <std::uint8_t>(3 + (i + j) % 250);
         }
     }
     flip(background, page);

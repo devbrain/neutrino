@@ -1,4 +1,5 @@
 #include "lines.hh"
+#include "../screen/display.hh"
 
 #include <algorithm>
 #include <cstdint>
@@ -65,7 +66,7 @@ wrapped_line_iterator::wrapped_line_iterator(neutrino::point a, neutrino::point 
     const auto across = static_cast <std::int16_t>(xb - xa);
     m_dx = across < 0 ? -across : across;
     m_step = across < 0 ? -1 : 1;
-    m_at = static_cast <std::uint16_t>(ya * 320 + xa);
+    m_at = static_cast <std::uint16_t>(ya * screen_width + xa);
     if (m_dy == 0) {
         m_shape = shape::across;
     } else if (m_dx == 0) {
@@ -84,7 +85,7 @@ wrapped_line_iterator& wrapped_line_iterator::operator++() noexcept {
             done_ = ++m_n > m_dx;
             break;
         case shape::down:
-            move(320);
+            move(screen_width);
             done_ = ++m_n > m_dy;
             break;
         case shape::shallow:
@@ -95,7 +96,7 @@ wrapped_line_iterator& wrapped_line_iterator::operator++() noexcept {
                 move(m_step);
                 if (m_error < 0) {
                     m_error += m_dx;
-                    move(320);
+                    move(screen_width);
                 }
                 if (++m_n > m_dx) {
                     done_ = true;
@@ -118,7 +119,7 @@ wrapped_line_iterator& wrapped_line_iterator::operator++() noexcept {
                     break;
                 }
             }
-            move(320);
+            move(screen_width);
             m_error -= m_dx + 1;
             break;
     }

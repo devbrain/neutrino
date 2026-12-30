@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../screen/display.hh"
+
 #include <euler/coordinates/point2.hh>
 #include <euler/vector/vector.hh>
 
@@ -28,7 +30,8 @@
  */
 namespace demoscene::retro_poly {
 
-inline constexpr int width = 320;
+inline constexpr int width = retro_320x240.size.width;
+static_assert(mode_13h.size.width == width, "mode 13h's rows are as wide as the library's");
 
 /// PolygonPoint, with the values the ported fills step along the edges and rows.
 struct polygon_point {

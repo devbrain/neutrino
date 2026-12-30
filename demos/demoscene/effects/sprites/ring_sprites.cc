@@ -83,13 +83,13 @@ retrace_task ring_sprites::run() {
     for (int i = 1; i <= 128; ++i) {
         screen().set_palette_color(127 + i, dac_color(i / 3, 20 + i / 5, 20 + i / 7));
     }
-    for (int i = 0; i < 320; ++i) {
-        for (int j = 0; j < 200; ++j) {
+    for (int i = 0; i < screen_width; ++i) {
+        for (int j = 0; j < screen_height; ++j) {
             // words: the difference wraps at 16 bits, and Abs of a word is the word, as Turbo
             // Pascal widens it to a Longint first
             const auto difference = static_cast <std::uint16_t>(i * i - j * j);
             const int shade = 128 + (difference & 127);
-            background[static_cast <std::size_t>(j * 320 + i)] = static_cast <std::uint8_t>(shade);
+            background[static_cast <std::size_t>(j * screen_width + i)] = static_cast <std::uint8_t>(shade);
         }
     }
     constexpr int centre_x = ring_width >> 1;
@@ -124,14 +124,14 @@ retrace_task ring_sprites::run() {
     std::size_t scroll = 0;
     do {
         std::copy_n(background.begin() + static_cast <std::ptrdiff_t>(scroll), screen_pixel_count, page.begin());
-        scroll = (scroll + 1) % 320;
+        scroll = (scroll + 1) % screen_width;
         co_await wait_retrace();
         for (std::size_t i = 0; i < ring_count; ++i) {
             ring& r = rings[i];
             const picture_view ring_picture{
                 ring_width, ring_height,
                 std::span <const std::uint8_t>(background).subspan(r.picture, ring_width * ring_height)};
-            draw_picture(page, 320, r.at.x, r.at.y, ring_picture, {.op = picture_op::keyed, .key = 0});
+            draw_picture(page, screen_width, r.at.x, r.at.y, ring_picture, {.op = picture_op::keyed, .key = 0});
             r.at.x += speed_x[i];
             if (r.at.x < 10 || r.at.x > 310 - ring_width) {
                 speed_x[i] = -speed_x[i];

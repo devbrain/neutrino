@@ -104,7 +104,7 @@ void plasmacube::frame() {
     }
     m_angles.advance(deltatime);
     m_model.rotate(m_angles);
-    m_model.project();
+    m_model.project(50, screen().centre());
     m_model.render_texture(screen().pixels(), m_image);
 }
 

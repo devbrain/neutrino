@@ -51,14 +51,12 @@ constexpr std::array <std::uint8_t, 16> colors{1, 9, 1, 9, 9, 3, 9, 3, 3, 9, 3, 
 
 retrace_task word_scroll::run() {
     set_mode_13h();
-    const std::span <std::uint8_t> pixels = screen().pixels();
-    const auto put_word = [&](int line, std::uint8_t c) {
-        if (line < screen_height) {
-            const auto at = static_cast <std::size_t>(line * screen_width + 318);
-            pixels[at] = c;
-            pixels[at + 1] = c;
-        }
+    // a word: the last two columns of the line
+    const auto put_word = [this](int line, std::uint8_t c) {
+        screen().draw_point(screen_width - 2, line, c);
+        screen().draw_point(screen_width - 1, line, c);
     };
+    const std::span <std::uint8_t> pixels = screen().pixels();
     scroll_text scroll(text, last_character::hidden);
     do {
         const unsigned char c = scroll.next();

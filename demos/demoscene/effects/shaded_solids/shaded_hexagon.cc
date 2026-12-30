@@ -48,9 +48,7 @@ private:
         {6, 11, 5, 0}, {0, 1, 2, 5}, {5, 2, 3, 4}, {6, 7, 8, 11}, {11, 8, 9, 10}}};
 
     quad_filler m_polygon = quad_filler::clipped();
-    std::uint8_t m_phix = 0;
-    std::uint8_t m_phiy = 0;
-    std::uint8_t m_phiz = 0;
+    u3d_angles m_angles{};
 };
 
 shaded_hexagon::shaded_hexagon()
@@ -65,12 +63,13 @@ void shaded_hexagon::frame() {
     std::array <int, 12> xp{};
     std::array <int, 12> yp{};
     std::array <int, 12> z{};
+    const neutrino::point centre = screen().centre();
     for (std::size_t n = 0; n < bas_hexagon_points.size(); ++n) {
-        const euler::vec3i r = u3d_rotate(bas_hexagon_points[n], {m_phix, m_phiy, m_phiz}, tables);
-        z[n] = r.z() + tables.cosine[m_phix] / 3;
+        const euler::vec3i r = u3d_rotate(bas_hexagon_points[n], m_angles, tables);
+        z[n] = r.z() + tables.cosine[m_angles.x] / 3;
         const neutrino::point s = u3d_project({r.x(), r.y(), z[n]}, dist);
-        xp[n] = 160 + tables.sine[m_phix] - s.x;
-        yp[n] = 100 + tables.cosine[m_phix] / 2 - s.y;
+        xp[n] = centre.x + tables.sine[m_angles.x] - s.x;
+        yp[n] = centre.y + tables.cosine[m_angles.x] / 2 - s.y;
     }
     const std::vector <face_depth> order = sort_faces(planes, z);
     for (std::size_t n = 5; n < order.size(); ++n) {
@@ -78,9 +77,7 @@ void shaded_hexagon::frame() {
         m_polygon.fill(screen().pixels(), {xp[p[0]], xp[p[1]], xp[p[2]], xp[p[3]]},
                        {yp[p[0]], yp[p[1]], yp[p[2]], yp[p[3]]}, static_cast <std::uint8_t>(order[n].depth + 55));
     }
-    m_phix = static_cast <std::uint8_t>(m_phix + 1);
-    m_phiy = static_cast <std::uint8_t>(m_phiy + 2);
-    m_phiz = static_cast <std::uint8_t>(m_phiz - 3);
+    m_angles.advance(1, 2, -3);
 }
 
 } // namespace

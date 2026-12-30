@@ -1,5 +1,6 @@
 #include "lissajous.hh"
 #include "../../oldskewlish_gfx.hh"
+#include "../../raster/pictures.hh"
 #include "../../raster/pixel_passes.hh"
 #include "../../screen/screen_effect.hh"
 
@@ -202,11 +203,9 @@ void knot_splats::draw(float elapsed_time) {
     if (m_visible < display_count) {
         m_visible = std::min(m_visible + 10, display_count);
     }
+    // a splat: each pixel of a 3x3 square added to the screen's, the sums held to 255
+    static constexpr std::array <std::uint8_t, 9> splat{8, 8, 8, 16, 32, 16, 8, 16, 8};
     const auto video = screen().pixels();
-    const auto put = [&video](int o, int c) {
-        const int sum = std::min(video[static_cast <std::size_t>(o)] + c, 255);
-        video[static_cast <std::size_t>(o)] = static_cast <std::uint8_t>(sum);
-    };
     for (int k = 0; k < m_visible; ++k) {
         const int i = (m_advance + k * resolution) % count;
         const auto t = static_cast <float>(tau * static_cast <float>(i) / count);
@@ -214,16 +213,7 @@ void knot_splats::draw(float elapsed_time) {
         const auto u = static_cast <int>(static_cast <float>(width / 2) + eq(t, m_time, dimension::x) * z);
         const auto v = static_cast <int>(static_cast <float>(height / 2) + eq(t, 0, dimension::y) * z);
         if (u >= 1 && v >= 1 && u < width - 1 && v < height - 1) {
-            const int o = u + v * width;
-            put(o - 1 - width, 8);
-            put(o - width, 8);
-            put(o + 1 - width, 8);
-            put(o - 1, 16);
-            put(o, 32);
-            put(o + 1, 16);
-            put(o - 1 + width, 8);
-            put(o + width, 16);
-            put(o + 1 + width, 8);
+            draw_picture(video, width, u - 1, v - 1, {3, 3, splat}, {.op = picture_op::add_saturated});
         }
     }
 }

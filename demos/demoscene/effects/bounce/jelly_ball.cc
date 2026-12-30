@@ -10,7 +10,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string_view>
@@ -206,12 +205,7 @@ void jelly_ball::draw_ellipse(int x_origin, int y_origin, int a, int b, std::uin
 }
 
 void jelly_ball::draw_ellipse_outline(int x_origin, int y_origin, int a, int b, std::uint8_t color) {
-    const auto pixels = screen().pixels();
-    const auto plot = [pixels, color](int x, int y) {
-        if (x >= 0 && y >= 0 && x < width && y < height) {
-            pixels[static_cast <std::size_t>(x + y * width)] = color;
-        }
-    };
+    const auto plot = [this, color](int x, int y) { screen().draw_point(x, y, color); };
     const int a_squared = a * a;
     const int b_squared = b * b;
     const int two_a_squared = 2 * a_squared;

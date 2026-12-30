@@ -69,17 +69,16 @@ void tumbling_stars::frame() {
     const double deltatime = retro_deltatime(time());
     m_angles.advance(deltatime, speed);
     const retro_turn turn = retro_turn::of(m_angles);
-    const auto pixels = screen().pixels();
     for (std::size_t i = 1; i < m_stars.size(); ++i) {
         retro_model::vertex& v = m_stars[i];
         rotate_vertex(v, turn);
-        project_vertex(v, m_distance, width / 2, height / 2, 250);
+        project_vertex(v, m_distance, screen().centre(), 250);
         const int x = x86_int(v.screen.x);
         const int y = x86_int(v.screen.y);
         const auto z = static_cast <int>(-std::round(v.turned.z));
-        if (x >= 0 && x < width && y >= 0 && y < height && z < 150) {
+        if (z < 150) {
             const auto color = static_cast <int>((z + std::abs(zmin)) * (63.0 / (std::abs(zmin) + zmax)));
-            pixels[static_cast <std::size_t>(y * width + x)] = static_cast <std::uint8_t>(color);
+            screen().draw_point(x, y, static_cast <std::uint8_t>(color));
         }
     }
 }

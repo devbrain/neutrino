@@ -3,6 +3,8 @@
 #include "../raster/retro_poly.hh"
 #include "../runtime/glibc_random.hh"
 
+#include <neutrino/geometry_types.hh>
+
 #include <euler/coordinates/point2.hh>
 #include <euler/coordinates/point3.hh>
 #include <euler/matrix/matrix.hh>
@@ -109,8 +111,8 @@ public:
     /// by a.x about x, then a.y about y, then a.z about z.
     void rotate(const retro_angles& a);
     /// RETRO_ProjectModel: puts each turned vertex on the screen, @p scale times its size,
-    /// around (@p x, @p y), seen from @p eye away.
-    void project(float scale = 50, int x = 160, int y = 120, int eye = 250);
+    /// around @p centre, seen from @p eye away.
+    void project(float scale, neutrino::point centre, int eye = 250);
     /// RETRO_RenderModel(RETRO_POLY_WIREFRAME, RETRO_SHADE_WIREFIRE): sorts all faces far to
     /// near and draws each one's edges as fire lines in colour c + its own, intensity
     /// cintensity. A model with no faces draws nothing.
@@ -231,7 +233,7 @@ private:
 void rotate_vertex(retro_model::vertex& v, const retro_turn& t) noexcept;
 
 /// RETRO_ProjectVertex: puts @p v's turned position on the screen, @p scale times its size,
-/// around (@p x, @p y), seen from @p eye away.
-void project_vertex(retro_model::vertex& v, float scale, int x, int y, int eye) noexcept;
+/// around @p centre, seen from @p eye away.
+void project_vertex(retro_model::vertex& v, float scale, neutrino::point centre, int eye) noexcept;
 
 } // namespace demoscene

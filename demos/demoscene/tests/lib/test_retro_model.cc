@@ -76,7 +76,7 @@ TEST_SUITE("demoscene::lib::retro_model") {
         std::vector <std::uint8_t> screen(320 * 240, 0);
         demoscene::glibc_random random;
         bare.rotate({});
-        bare.project();
+        bare.project(50, {160, 120});
         bare.render_fire_wireframe(screen, random);
         CHECK(std::all_of(screen.begin(), screen.end(), [](std::uint8_t c) { return c == 0; }));
 
@@ -99,7 +99,7 @@ TEST_SUITE("demoscene::lib::retro_model") {
         model.set_face_color(0, 5);
         model.set_light_source(0, 0, -2);
         model.rotate({});
-        model.project();
+        model.project(50, {160, 120});
         std::vector <std::uint8_t> screen(320 * 240, 0);
         model.render_flat_shaded(screen);
         CHECK(std::ranges::count(screen, std::uint8_t{22}) == 4344);
@@ -171,7 +171,7 @@ TEST_SUITE("demoscene::lib::retro_model") {
         demoscene::retro_model model = demoscene::retro_model::load("v 0 0 0\nv 0 1 0\nv 1 0 0\nf 1/1/1 3/1/1 2/1/1\n");
         model.c = 7;
         model.rotate({});
-        model.project(50, 160, 120, 250);
+        model.project(50, {160, 120}, 250);
         std::vector <std::uint8_t> screen(320 * 240, 0);
         model.render_hidden_lines(screen);
         CHECK(std::ranges::count(screen, std::uint8_t{7}) == 0);
@@ -191,7 +191,7 @@ TEST_SUITE("demoscene::lib::retro_model") {
         flat.c = 128;
         flat.cintensity = 90;
         flat.rotate({});
-        flat.project(50, 160, 120, 250);
+        flat.project(50, {160, 120}, 250);
         const std::vector <std::uint8_t> map(256 * 256, 9);
         std::ranges::fill(screen, std::uint8_t{4});
         flat.render_environment(screen, map, map);
@@ -205,7 +205,7 @@ TEST_SUITE("demoscene::lib::retro_model") {
         facing.c = 0;
         facing.set_light_source(0, 0, -1);
         facing.rotate({});
-        facing.project(50, 160, 120, 250);
+        facing.project(50, {160, 120}, 250);
         const std::vector <std::uint8_t> threes(256 * 256, 3);
         std::vector <std::uint8_t> shades(256 * 128);
         for (std::size_t i = 0; i < shades.size(); ++i) {
@@ -333,7 +333,7 @@ TEST_SUITE("demoscene::lib::retro_model") {
         model.set_face_color(0, 1);
         model.set_face_color(1, 2);
         model.rotate({});
-        model.project(50, 160, 120, 250);
+        model.project(50, {160, 120}, 250);
         std::vector <std::uint8_t> screen(320 * 240, 0);
         model.render_wireframe(screen);
         CHECK(screen[120 * 320 + 185] == 2);
@@ -345,11 +345,11 @@ TEST_SUITE("demoscene::lib::retro_model") {
 
     TEST_CASE("RETRO's vertex projection: the centre plus scale·eye·r / (scale·z + eye)") {
         demoscene::retro_model::vertex v{.turned = {10, -20, 50}};
-        demoscene::project_vertex(v, 2, 160, 120, 250);
+        demoscene::project_vertex(v, 2, {160, 120}, 250);
         CHECK(v.screen.x == 160.0f + (2.0f * 10.0f * 250.0f) / (2.0f * 50.0f + 250.0f));
         CHECK(v.screen.y == 120.0f + (2.0f * -20.0f * 250.0f) / (2.0f * 50.0f + 250.0f));
         demoscene::retro_model::vertex near{.turned = {1, 1, -125}};
-        demoscene::project_vertex(near, 2, 0, 0, 250);
+        demoscene::project_vertex(near, 2, {0, 0}, 250);
         CHECK(std::isinf(near.screen.x));               // by the eye's plane
     }
 }

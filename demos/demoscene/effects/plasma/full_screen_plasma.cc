@@ -55,7 +55,7 @@ void full_screen_plasma::frame() {
         const auto row = screen().row(y);
         const std::uint8_t i2 = stab1[static_cast <std::size_t>((y + m_i1) % 255)];
         const std::uint8_t j2 = stab1[static_cast <std::size_t>(m_j1 % 255)];
-        for (int x = 0; x <= 79; ++x) {
+        for (int x = 0; x < screen().width(); ++x) {
             // c is a byte: the sum wraps at 256 before the mod 255
             const auto c = static_cast <std::uint8_t>(stab1[static_cast <std::size_t>((x + i2) % 255)] +
                                                        stab2[static_cast <std::size_t>((y + j2) % 255)]);

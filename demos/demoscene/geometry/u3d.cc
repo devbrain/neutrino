@@ -5,6 +5,7 @@
 #include <euler/vector/vector_ops.hh>
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 
@@ -89,6 +90,13 @@ euler::vec3d u3d_rotate_real(const euler::vec3d& p, u3d_angles a) noexcept {
     const double j = c[a.z] * p.y() - s[a.z] * i;
     const double k = c[a.y] * p.z() + s[a.y] * p.x();
     return {c[a.z] * i + s[a.z] * p.y(), c[a.x] * j + s[a.x] * k, c[a.x] * k - s[a.x] * j};
+}
+
+u3d_tmap_corner u3d_tmap_project(const euler::vec3d& r, int depth, neutrino::point centre) noexcept {
+    const double z = r.z() + 60;
+    return {.screen = {centre.x + static_cast <int>(std::lround((r.x() * depth) / z)),
+                       centre.y + static_cast <int>(std::lround((r.y() * depth * 0.8333) / z))},
+            .shade = 15 + static_cast <int>(std::lround(r.z() / 1.2))};
 }
 
 neutrino::point u3d_project(const euler::vec3i& p, int distance, neutrino::point centre) noexcept {

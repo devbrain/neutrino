@@ -45,9 +45,9 @@ private:
 
 void xfade::clear_text(std::uint8_t color, std::uint8_t new_color) {
     const auto pixels = screen().pixels();
-    for (int x = 0; x < 320; ++x) {
+    for (int x = 0; x < screen_width; ++x) {
         for (int y = 100; y <= 107; ++y) {
-            std::uint8_t& pixel = pixels[static_cast <std::size_t>(y * 320 + x)];
+            std::uint8_t& pixel = pixels[static_cast <std::size_t>(y * screen_width + x)];
             if (pixel == color) {
                 pixel = 0;
             } else if (pixel != 0) {
@@ -59,9 +59,9 @@ void xfade::clear_text(std::uint8_t color, std::uint8_t new_color) {
 
 void xfade::write_text(std::uint8_t color, std::uint8_t current, std::string_view text) {
     const auto pixels = screen().pixels();
-    const int x = centred(320, 8 * static_cast <int>(text.size()));
+    const int x = centred(screen_width, 8 * static_cast <int>(text.size()));
     for_each_text_pixel(m_font, text, {x + 8, 100}, [&](int px, int py) {
-        std::uint8_t& pixel = pixels[static_cast <std::size_t>(py * 320 + px)];
+        std::uint8_t& pixel = pixels[static_cast <std::size_t>(py * screen_width + px)];
         pixel = pixel == current ? static_cast <std::uint8_t>(color + current) : color;
     });
 }

@@ -47,7 +47,7 @@ struct u3d_tables {
 /// THREEDEE's tables, which 3DCUBE and 3DL4A carry too: the sine, and the cosine negated.
 [[nodiscard]] const u3d_tables& threedee_tables();
 
-/// The tables of 3DCUBESH and 3DHOLESH: the sine, and wrapped_cos of it.
+/// The tables of 3DCUBESH, 3DHOLESH and ROT2: the sine, and wrapped_cos of it.
 [[nodiscard]] const u3d_tables& wrapped_cos_tables();
 
 /// Byte angles about the three axes.
@@ -55,6 +55,13 @@ struct u3d_angles {
     std::uint8_t x = 0;
     std::uint8_t y = 0;
     std::uint8_t z = 0;
+
+    /// Each angle moved on by its step, round 256, as the programs' byte angles wrap.
+    constexpr void advance(int dx, int dy, int dz) noexcept {
+        x = static_cast <std::uint8_t>(x + dx);
+        y = static_cast <std::uint8_t>(y + dy);
+        z = static_cast <std::uint8_t>(z + dz);
+    }
 };
 
 /// u_3d's rotate: turns @p p by a.y about the y axis, then by a.z about z, then by a.x about x,
@@ -67,6 +74,18 @@ struct u3d_angles {
 /// entries: step 255 is a whole turn, as step 0 is. The unit's reals are Pascal's 6-byte ones;
 /// in double, 3D_TMAP1's corners round to the same pixels as in them.
 [[nodiscard]] euler::vec3d u3d_rotate_real(const euler::vec3d& p, u3d_angles a) noexcept;
+
+/// A corner of the cubes of 3D_TMAP1 and 3D_TMAP3 on the screen, and its shade.
+struct u3d_tmap_corner {
+    neutrino::point screen{};
+    int shade = 0;
+};
+
+/// The projection 3D_TMAP1 and 3D_TMAP3 carry in their own code, of a corner @p r turned by
+/// u3d_rotate_real: the shade is 15 + round(z / 1.2), and the corner lands at @p centre +
+/// (round(x·depth / (z + 60)), round(y·depth·0.8333 / (z + 60))), its y squeezed by 0.8333, the
+/// programs' number, not 5/6. Pascal's round takes halves away from 0.
+[[nodiscard]] u3d_tmap_corner u3d_tmap_project(const euler::vec3d& r, int depth, neutrino::point centre) noexcept;
 
 /// u_3d's conv3dto2d, moved to @p centre: projects @p p through an eye @p distance away,
 /// x·distance / (z - distance) and y likewise, so a point with a larger z is nearer and the

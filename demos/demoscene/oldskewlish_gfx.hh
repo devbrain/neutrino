@@ -1,6 +1,7 @@
 #pragma once
 
 #include "assets/picture.hh"
+#include "screen/display.hh"
 #include "screen/screen.hh"
 
 #include <neutrino/video/color.hh>
@@ -19,8 +20,8 @@
  */
 namespace demoscene::oldskewlish_gfx {
 
-inline constexpr int width = 320;
-inline constexpr int height = 200;
+inline constexpr int width = oldskewlish_x86.size.width;
+inline constexpr int height = oldskewlish_x86.size.height;
 
 /// The colour 0xRRGGBB names, as SetColorPalette sets an entry from it.
 [[nodiscard]] constexpr neutrino::color to_color(std::uint32_t rgb) noexcept {

@@ -2,7 +2,6 @@
 #include "../gallery/effect_base.hh"
 #include "../gallery/effects.hh"
 #include "../geometry/retro_model.hh"
-#include "../raster/retro_gfx.hh"
 #include "../screen/retro_color.hh"
 #include "../screen/screen_effect.hh"
 #include "../text/rom_glyphs.hh"
@@ -206,7 +205,7 @@ void mask_effect::frame() {
     }
 
     m_model.rotate(m_angles);
-    m_model.project(m_distance);
+    m_model.project(m_distance, screen().centre());
     const std::span <std::uint8_t> pixels = screen().pixels();
     const std::span <const std::uint8_t> texmap = m_texmap.pixels;
     switch (m_rendertype) {
@@ -264,9 +263,7 @@ void mask_effect::frame() {
         // which the help does not use
         const rom_glyphs font = rom_glyphs::of(neutrino::bios_font::cga_8x8);
         for (const auto& [line, y] : usage) {
-            for_each_text_pixel(font, line, {0, y}, [&](int px, int py) {
-                retro_gfx::draw_point_wrapped(pixels, px, py, 255);
-            });
+            for_each_text_pixel(font, line, {0, y}, [this](int px, int py) { screen().draw_point(px, py, 255); });
         }
     }
 }

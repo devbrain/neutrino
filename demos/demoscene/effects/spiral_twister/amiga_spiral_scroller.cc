@@ -45,7 +45,7 @@ private:
     rom_glyphs m_font = rom_glyphs::of(neutrino::bios_font::cga_8x8);
     std::array <std::uint8_t, 256> m_stab{};
     std::array <std::uint8_t, 256> m_ctab{};
-    std::array <std::uint8_t, 320> m_bitmap{};
+    std::array <std::uint8_t, mode_13h.size.width> m_bitmap{};     // a row of the screen
     scroll_text m_text{txt};
     std::uint8_t m_j = 0;
     // The character coming in. Pascal's index 0 is the string's length byte, so that comes in
@@ -66,16 +66,16 @@ amiga_spiral_scroller::amiga_spiral_scroller()
 
 void amiga_spiral_scroller::frame() {
     scroll_left(m_bitmap, 1);
-    m_bitmap[319] = m_font.row(m_ch, m_row.column());
+    m_bitmap.back() = m_font.row(m_ch, m_row.column());
     const auto at = [this](std::size_t x) { return (x + m_j) % 255; };
-    for (std::size_t x = 0; x <= 319 - 8; ++x) {
+    for (std::size_t x = 0; x + 8 < m_bitmap.size(); ++x) {
         const auto row = screen().row(m_stab[at(x)]);
         for (std::size_t i = 0; i <= 7; ++i) {
             row[x + i] = 0;
         }
     }
     --m_j;
-    for (std::size_t x = 0; x <= 319 - 8; ++x) {
+    for (std::size_t x = 0; x + 8 < m_bitmap.size(); ++x) {
         const auto row = screen().row(m_stab[at(x)]);
         for (std::size_t i = 0; i <= 7; ++i) {
             row[x + i] = ((m_bitmap[x] << i) & 128) == 128 ? m_ctab[at(x)] : std::uint8_t{0};

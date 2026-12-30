@@ -61,11 +61,13 @@ sine_curve::sine_curve()
 void sine_curve::frame() {
     ++m_a1;
     const auto pixels = screen().pixels();
+    const auto centre_x = static_cast <float>(screen().centre().x);
+    const auto centre_y = static_cast <float>(screen().centre().y);
     for (int b1 = 0; b1 < 360; ++b1) {
         const auto a2 = static_cast <float>(euler::to_radians(euler::degree <double>(m_a1)).value());
         const auto b2 = static_cast <float>(euler::to_radians(euler::degree <double>(b1)).value());
-        const float x = 160 + 50 * std::sin(b2 + a2 * 2) + 25 * std::sin(a2 + b2 * 2) - 50 * std::sin(a2 + b2);
-        const float y = 120 + 20 * std::sin(a2 + b2 * 2) + 15 * std::sin(b2 + a2 * 2) + 20 * std::sin(a2 + b2);
+        const float x = centre_x + 50 * std::sin(b2 + a2 * 2) + 25 * std::sin(a2 + b2 * 2) - 50 * std::sin(a2 + b2);
+        const float y = centre_y + 20 * std::sin(a2 + b2 * 2) + 15 * std::sin(b2 + a2 * 2) + 20 * std::sin(a2 + b2);
         // x stays within 35 to 285 and y within 65 to 175: on the screen
         pixels[static_cast <std::size_t>(static_cast <int>(y) * width + static_cast <int>(x))] =
             static_cast <std::uint8_t>(50 + x / 2);

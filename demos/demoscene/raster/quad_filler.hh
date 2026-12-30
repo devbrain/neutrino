@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../screen/display.hh"
+
 #include <array>
 #include <cstdint>
 #include <span>
@@ -9,9 +11,9 @@ namespace demoscene {
 /// Where a quad_filler fills, and how it reads its rows' ends.
 struct quad_fill_rule {
     int left = 0;                   ///< the ends are held to left .. right
-    int right = 319;
+    int right = screen_width - 1;
     int top = 0;                    ///< the rows filled are held to top .. bottom
-    int bottom = 199;
+    int bottom = screen_height - 1;
     bool corners_on_screen = false; ///< a corner off the screen throws, where the routine writes past it
     bool from_left_of_end = false;  ///< a row is filled from one pixel left of its smaller end
     bool skip_zero_end = false;     ///< a row whose smaller end is 0 is not filled
@@ -65,7 +67,7 @@ public:
 
 private:
     quad_fill_rule m_rule;
-    std::array <std::array <int, 2>, 200> m_ends{};
+    std::array <std::array <int, 2>, screen_height> m_ends{};
 };
 
 } // namespace demoscene

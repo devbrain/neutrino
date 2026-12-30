@@ -326,9 +326,9 @@ void retro_model::rotate(const retro_angles& a) {
     }
 }
 
-void retro_model::project(float scale, int x, int y, int eye) {
+void retro_model::project(float scale, neutrino::point centre, int eye) {
     for (vertex& v : m_vertices) {
-        project_vertex(v, scale, x, y, eye);
+        project_vertex(v, scale, centre, eye);
     }
 }
 
@@ -620,11 +620,11 @@ void rotate_vertex(retro_model::vertex& v, const retro_turn& t) noexcept {
     v.turned = euler::point3f(t.about_z * (t.about_y * (t.about_x * v.position.vec())));
 }
 
-void project_vertex(retro_model::vertex& v, float scale, int x, int y, int eye) noexcept {
+void project_vertex(retro_model::vertex& v, float scale, neutrino::point centre, int eye) noexcept {
     const auto e = static_cast <float>(eye);
     const euler::point3f& r = v.turned;
-    v.screen = {static_cast <float>(x) + (scale * r.x * e) / (scale * r.z + e),
-                static_cast <float>(y) + (scale * r.y * e) / (scale * r.z + e)};
+    v.screen = {static_cast <float>(centre.x) + (scale * r.x * e) / (scale * r.z + e),
+                static_cast <float>(centre.y) + (scale * r.y * e) / (scale * r.z + e)};
 }
 
 } // namespace demoscene

@@ -48,9 +48,7 @@ private:
     std::array <int, 8> m_yp{};
     std::vector <face_depth> m_order = std::vector <face_depth>(bas_cube_faces.size());
     quad_filler m_polygon = quad_filler::unclipped();
-    std::uint8_t m_phix = 0;
-    std::uint8_t m_phiy = 0;
-    std::uint8_t m_phiz = 0;
+    u3d_angles m_angles{};
 };
 
 shaded_cube::shaded_cube()
@@ -71,20 +69,19 @@ void shaded_cube::frame() {
         fill_face(n, 0);
     }
     std::array <int, 8> zp{};
+    const neutrino::point centre = screen().centre();
     for (std::size_t n = 0; n < bas_cube_points.size(); ++n) {
-        const euler::vec3i r = u3d_rotate(bas_cube_points[n], {m_phix, m_phiy, m_phiz}, wrapped_cos_tables());
+        const euler::vec3i r = u3d_rotate(bas_cube_points[n], m_angles, wrapped_cos_tables());
         const neutrino::point s = u3d_project(r, dist);
-        m_xp[n] = 160 - s.x;
-        m_yp[n] = 100 - s.y;
+        m_xp[n] = centre.x - s.x;
+        m_yp[n] = centre.y - s.y;
         zp[n] = r.z();
     }
     m_order = sort_faces(bas_cube_faces, zp);
     for (std::size_t n = 3; n < 6; ++n) {
         fill_face(n, static_cast <std::uint8_t>(m_order[n].depth + 25));
     }
-    ++m_phix;
-    ++m_phiy;
-    --m_phiz;
+    m_angles.advance(1, 1, -1);
 }
 
 } // namespace

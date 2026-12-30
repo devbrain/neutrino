@@ -97,7 +97,7 @@ void credits_roll::frame() {
         const auto c = static_cast <unsigned char>(line[static_cast <std::size_t>(i - 1)]);
         for (int j = 0; j <= 7; ++j) {
             if (m_font.lit(c, m_row.column(), j)) {
-                const int at = 0xfe00 + i * 8 + centred(256, 8 * length) + j;
+                const int at = 0xfe00 + i * 8 + centred(size, 8 * length) + j;
                 const auto hue = 32 + m_txtidx + static_cast <std::size_t>(m_row.column() + j);
                 pixels[static_cast <std::size_t>(at)] = static_cast <std::uint8_t>(hue);
             }

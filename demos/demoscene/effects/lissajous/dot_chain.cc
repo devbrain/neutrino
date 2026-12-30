@@ -91,10 +91,10 @@ retrace_task dot_chain::run() {
         for (int j = 0; j < 10; ++j) {
             const int on = shade_step * j;
             for (int i = 0; i < dot_count; ++i) {
-                const int clear_at = (s1(y1 + i * y1_step) + s2(y2 + i * y2_step)) * 320 + s1(x1 + i * x1_step) +
-                                     s2(x2 + i * x2_step) + 60;
+                const int clear_at = (s1(y1 + i * y1_step) + s2(y2 + i * y2_step)) * screen_width +
+                                     s1(x1 + i * x1_step) + s2(x2 + i * x2_step) + 60;
                 const int draw_at =
-                    (s1(y1 + y1_speed * on + i * y1_step) + s2(y2 + y2_speed * on + i * y2_step)) * 320 +
+                    (s1(y1 + y1_speed * on + i * y1_step) + s2(y2 + y2_speed * on + i * y2_step)) * screen_width +
                     s1(x1 + x1_speed * on + i * x1_step) + s2(x2 + x2_speed * on + i * x2_step) + 60;
                 pixels[static_cast <std::size_t>(clear_at)] = 0;
                 pixels[static_cast <std::size_t>(draw_at)] = static_cast <std::uint8_t>(18 + 5 * j);

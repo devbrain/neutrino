@@ -45,7 +45,6 @@ public:
 
 private:
     static constexpr int lines = 8;
-    static constexpr int first_row = 25 - lines;
 
     void start();
     void keys(const neutrino::input_snapshot& in) override;
@@ -81,6 +80,7 @@ void band_scroller::frame() {
     screen().set_pel_panning(m_x);
     m_x = (3 + m_x) % 9;
     if (m_x == 3) {
+        const int first_row = screen().rows() - lines;
         for (int y = 0; y < lines; ++y) {
             scroll_left(screen().row(first_row + y).subspan(1), 1);
         }

@@ -57,14 +57,11 @@ parallax_stars::parallax_stars()
 }
 
 void parallax_stars::frame() {
-    const auto pixels = screen().pixels();
     for (std::size_t i = 1; i < m_stars.size(); ++i) {
         euler::point3i& s = m_stars[i];
         s.x = static_cast <int>(static_cast <unsigned>(s.x + s.z) % static_cast <unsigned>(width));
-        if (s.x >= 0 && s.x < width && s.y >= 0 && s.y < height) {
-            const auto color = static_cast <int>(s.z * (63.0 / (z_max + z_min)));
-            pixels[static_cast <std::size_t>(s.y * width + s.x)] = static_cast <std::uint8_t>(color);
-        }
+        const auto color = static_cast <int>(s.z * (63.0 / (z_max + z_min)));
+        screen().draw_point(s.x, s.y, static_cast <std::uint8_t>(color));
     }
 }
 

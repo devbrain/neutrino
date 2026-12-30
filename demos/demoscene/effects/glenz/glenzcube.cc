@@ -60,7 +60,7 @@ void glenzcube::frame() {
     const double deltatime = retro_deltatime(time());
     m_angles.advance(deltatime);
     m_model.rotate(m_angles);
-    m_model.project(1);
+    m_model.project(1, screen().centre());
     m_model.render_glenz(screen().pixels());
 }
 

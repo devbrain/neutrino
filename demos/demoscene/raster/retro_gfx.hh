@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../runtime/glibc_random.hh"
+#include "../screen/display.hh"
 
 #include <array>
 #include <cstdint>
@@ -12,8 +13,8 @@
  */
 namespace demoscene::retro_gfx {
 
-inline constexpr int width = 320;
-inline constexpr int height = 240;
+inline constexpr int width = retro_320x240.size.width;
+inline constexpr int height = retro_320x240.size.height;
 
 /// RETRO_PutPixel: @p color at y · 320 + x, so an x off a row's end lands on the row next to it.
 /// Nothing is drawn where y is no row of the 240 or the pixel is outside the buffer, where the

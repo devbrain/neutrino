@@ -1097,6 +1097,63 @@ do not change.
    - Turn hand-written clip-and-plot into `draw_point`.
    - Move the keys onto the `keys()` hook.
    - Replace the RETRO-cube and mode-13h-3D boilerplate with the shared helpers.
+
+   Done 2026-12-30, decided without the user, as the goal asked.
+   - Sizes and centres. A literal that is the screen becomes the screen's own number:
+     - The `screen_effect` ports ask their screen: `screen().centre()`, `width()`, `rows()`.
+     - The Bas ports name the mode-13h constants, `screen_width` and `screen_height`, as their
+       Turbo Pascal layer does: their pages are sized by them, and `random` takes a word. Their
+       centres come from `screen().centre()`.
+     - The libraries name their presets: `retro_gfx` and `retro_poly` are `retro_320x240`'s
+       size, `oldskewlish_gfx` is `oldskewlish_x86`'s, and `quad_filler` and `lines` are mode
+       13h's.
+     - Kept: the named sizes the ports already had, `width = <preset>.size.width` and the
+       mode-13h constants, since they name the screen and several are compile-time sizes;
+       `checker_plasma`'s assembler offsets, where 320 is inside other numbers; `credits_roll`'s
+       `0xfe00`, row 254 of Mode Q; and every number that is the program's own, its formulas,
+       coordinates, tables, pictures, rates and colours.
+   - Clip-and-plot:
+     - `draw_point` takes twelve sites: `jelly_ball`'s outline, the dweets' `SetPixel_c`,
+       `tumbling_stars`, `parallax_stars`, ROT2's two, `word_scroll`'s words, `logo_zoom`, the
+       mask's help and the text pixels of `dycp` and `dot_figures`.
+     - Three take another shared form, each exact: `logo_stars` draws only where
+       `get_index(at) < 40`, so the stars go behind the logo; `exploding_particles` takes
+       RETRO's put pixel, `retro_gfx::draw_point_wrapped`, since an explosion at x = 320
+       starts on the next row; `knot_splats`' 3x3 splat and `additive_blobs`' blob go through
+       `draw_picture` with `add_saturated`, inside the tests that keep them on the screen.
+     - Kept: `dot_wormhole`'s clip on its back page, the wormholes' map generators,
+       `hidden_lines`' 16-bit offsets, `trail_stars`' whole-line rule, the loops whose stores
+       never leave the screen (`pixels()` and `row(y)` serve loops), `oldskewlish_gfx`'s
+       circle on a span, whose one caller would change three signatures, and RETRO's lines
+       and dots.
+   - Keys: done in step 1. No port overrides `update()`; 29 override `keys()`. Bas's
+     `key_pressed` and `wait_key` stay, the Turbo Pascal layer's, fed by `bas_program::keys`.
+   - Boilerplate:
+     - `retro_model::project(scale, centre, eye = 250)` and `project_vertex(v, scale, centre,
+       eye)` take the centre as a point, in RETRO's order, the 160, 120 default gone; the ten
+       cubes, the mask, `tumbling_stars` and `glowing_torus` pass `screen().centre()`.
+     - `u3d_angles` gains `advance(dx, dy, dz)`, each byte angle wrapping; the ten Bas ports'
+       three byte members are one `u3d_angles`.
+     - ROT2 turns through `u3d_rotate` on `wrapped_cos_tables()`, its SinTab being
+       `u3d_sine_table()` entry for entry, and projects through `u3d_project`.
+     - `u3d_tmap_project` is the projection 3D_TMAP1 and 3D_TMAP3 both carried, with the
+       shade, in doubles and Pascal's round, as they had it.
+     - Not done: a base for the RETRO cubes. Each is the five lines of a RETRO program on the
+       shared `retro_angles` and `retro_model`, and stays a whole program.
+   - Tests: 276 cases, every port's hashes unchanged. The review found no frame changed. It
+     checked each preset against the literal it replaced, each clip test's rectangle against
+     `draw_point`'s, ROT2's table against `u3d_sine_table()` and its turn term for term, and
+     bounded ROT2's z below its eye on all 256³ angles. Fixed from it: `sine_curve`'s centre
+     cast to float as the code around it casts, `retro_poly`'s row width checked against mode
+     13h's, whose rows it also fills, and two doc comments. Of 47 mutations 43 are caught. Four
+     survive, and none is a defect:
+     - `logo_stars`' threshold of 40 against 39, 41 or 60: the stars' colours reach 33 and no
+       logo pixel the stars cross lies between, while drawing over every pixel is caught.
+     - `exploding_particles` through `draw_point`: the two differ only for an explosion at
+       x = 320, which takes glibc's `rand()` at `RAND_MAX`.
+     - `glyph_sine_scroller`'s last column and SCALE's last column, each exact by its size:
+       the scroller has no reference frames, and SCALE's frames to the first Enter never show
+       its picture's right edge leaving column 319.
 6. **The gallery's own effects.**
    - Add `canvas_effect` (U12) and the `gallery/` rows of §3.9, and move the 46 effects onto
      them.

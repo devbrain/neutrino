@@ -7,17 +7,10 @@
 
 namespace demoscene {
 
-namespace {
-
-constexpr int screen_columns = 320;
-constexpr int screen_rows = 200;
-
-} // namespace
-
 quad_filler::quad_filler(const quad_fill_rule& rule)
     : m_rule(rule) {
-    if (rule.left < 0 || rule.left > rule.right || rule.right >= screen_columns ||
-        rule.top < 0 || rule.top > rule.bottom || rule.bottom >= screen_rows) {
+    if (rule.left < 0 || rule.left > rule.right || rule.right >= screen_width ||
+        rule.top < 0 || rule.top > rule.bottom || rule.bottom >= screen_height) {
         throw std::invalid_argument("quad_filler: ends or rows off a 320x200 screen");
     }
     if (rule.from_left_of_end && rule.left == 0 && !rule.skip_zero_end) {
@@ -27,12 +20,12 @@ quad_filler::quad_filler(const quad_fill_rule& rule)
 
 void quad_filler::fill(std::span <std::uint8_t> screen, const std::array <int, 4>& xs,
                        const std::array <int, 4>& ys, std::uint8_t c) {
-    if (screen.size() < static_cast <std::size_t>(screen_columns * screen_rows)) {
+    if (screen.size() < static_cast <std::size_t>(screen_width * screen_height)) {
         throw std::invalid_argument("quad_filler: a screen of fewer than 320x200 pixels");
     }
     if (m_rule.corners_on_screen) {
         for (std::size_t i = 0; i < 4; ++i) {
-            if (xs[i] < 0 || xs[i] >= screen_columns || ys[i] < 0 || ys[i] >= screen_rows) {
+            if (xs[i] < 0 || xs[i] >= screen_width || ys[i] < 0 || ys[i] >= screen_height) {
                 throw std::out_of_range("quad_filler: a corner off the screen");
             }
         }
@@ -71,7 +64,7 @@ void quad_filler::fill(std::span <std::uint8_t> screen, const std::array <int, 4
         if (m_rule.skip_zero_end && xb == 0) {
             continue;
         }
-        const auto row = screen.subspan(static_cast <std::size_t>(y) * screen_columns, screen_columns);
+        const auto row = screen.subspan(static_cast <std::size_t>(y) * screen_width, screen_width);
         std::fill(row.begin() + (m_rule.from_left_of_end ? xb - 1 : xb), row.begin() + xe + 1, c);
     }
 }

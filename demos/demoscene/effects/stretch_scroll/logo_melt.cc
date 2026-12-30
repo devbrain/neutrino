@@ -50,7 +50,7 @@ retrace_task logo_melt::run() {
     bas_logo::put(pixels, left, 150);
     co_await delay(1000);
     std::array <int, strips> top{};
-    top.fill(199);
+    top.fill(screen_height - 1);
     bool escape = false;
     int after = 0;
     do {

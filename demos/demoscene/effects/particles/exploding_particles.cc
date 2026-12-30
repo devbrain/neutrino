@@ -9,8 +9,6 @@
 #include <euler/vector/vector_ops.hh>
 
 #include <array>
-#include <cmath>
-#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string_view>
@@ -101,10 +99,9 @@ void exploding_particles::create_explosion() {
 void exploding_particles::draw_particles() {
     const auto fb = screen().pixels();
     for (particle& p : m_particles) {
-        const int index = static_cast <int>(p.position.y) * width + static_cast <int>(p.position.x);
-        if (index >= 0 && index < width * height) {
-            fb[static_cast <std::size_t>(index)] = static_cast <std::uint8_t>(p.col);
-        }
+        // RETRO's put pixel: an explosion at x = 320 starts on the next row's first pixel
+        retro_gfx::draw_point_wrapped(fb, static_cast <int>(p.position.x), static_cast <int>(p.position.y),
+                                      static_cast <std::uint8_t>(p.col));
         p.position += p.direction;
         if (p.position.y > height - 1) {
             p.position.y = height - 1;

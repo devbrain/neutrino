@@ -47,8 +47,8 @@ private:
 retrace_task julia_zoom::run() {
     constexpr double cx = 0.3;
     constexpr double cy = -0.5;
-    constexpr int last_x = 319;
-    constexpr int last_y = 199;
+    constexpr int last_x = screen_width - 1;
+    constexpr int last_y = screen_height - 1;
     set_mode_13h();
     for (int i = 1; i <= 64; ++i) {
         // Round, on the 80x87: the nearest, halves to even

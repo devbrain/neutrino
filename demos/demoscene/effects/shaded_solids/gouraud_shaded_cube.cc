@@ -5,7 +5,6 @@
 #include "../../screen/screen_effect.hh"
 
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -43,9 +42,7 @@ private:
 
     static constexpr int depth = 400;
 
-    std::uint8_t m_phix = 0;
-    std::uint8_t m_phiy = 0;
-    std::uint8_t m_phiz = 0;
+    u3d_angles m_angles{};
 };
 
 gouraud_shaded_cube::gouraud_shaded_cube()
@@ -56,34 +53,26 @@ gouraud_shaded_cube::gouraud_shaded_cube()
 }
 
 void gouraud_shaded_cube::frame() {
-    std::array <int, 8> bx{};
-    std::array <int, 8> by{};
-    std::array <int, 8> bz{};
+    const neutrino::point centre = screen().centre();
+    std::array <u3d_tmap_corner, 8> corners{};
     for (std::size_t i = 0; i < bas_tmap_cube_points.size(); ++i) {
         const mesh_point& p = bas_tmap_cube_points[i];
-        const euler::vec3d r = u3d_rotate_real({double(p.x()), double(p.y()), double(p.z())}, {m_phix, m_phiy, m_phiz});
-        const double xt = r.x();
-        const double yt = r.y();
-        double zt = r.z();
-        // Pascal's round: halves away from 0
-        bz[i] = 15 + static_cast <int>(std::lround(zt / 1.2));
-        zt = zt + 60;
-        bx[i] = 160 + static_cast <int>(std::lround((xt * depth) / zt));
-        by[i] = 100 + static_cast <int>(std::lround((yt * depth * 0.8333) / zt));
+        const euler::vec3d r = u3d_rotate_real({double(p.x()), double(p.y()), double(p.z())}, m_angles);
+        corners[i] = u3d_tmap_project(r, depth, centre);
     }
     for (const auto& [p0, p1, p2] : bas_tmap_cube_faces) {
-        if (u3d_faces_front({bx[p0], by[p0]}, {bx[p1], by[p1]}, {bx[p2], by[p2]})) {
-            const auto corner = [&bx, &by, &bz](std::size_t p) {
-                return retro_poly::polygon_point{.screen = {static_cast <float>(bx[p]), static_cast <float>(by[p])},
-                                                 .c = static_cast <float>(bz[p])};
+        if (u3d_faces_front(corners[p0].screen, corners[p1].screen, corners[p2].screen)) {
+            const auto corner = [&corners](std::size_t p) {
+                const u3d_tmap_corner& k = corners[p];
+                return retro_poly::polygon_point{
+                    .screen = {static_cast <float>(k.screen.x), static_cast <float>(k.screen.y)},
+                    .c = static_cast <float>(k.shade)};
             };
             const std::array <retro_poly::polygon_point, 3> triangle{corner(p0), corner(p1), corner(p2)};
             retro_poly::draw_gouraud_polygon(screen().pixels(), triangle);
         }
     }
-    m_phix = static_cast <std::uint8_t>(m_phix + 1);
-    m_phiy = static_cast <std::uint8_t>(m_phiy + 2);
-    m_phiz = static_cast <std::uint8_t>(m_phiz - 3);
+    m_angles.advance(1, 2, -3);
 }
 
 } // namespace

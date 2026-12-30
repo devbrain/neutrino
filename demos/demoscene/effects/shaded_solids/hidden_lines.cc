@@ -77,9 +77,7 @@ private:
     void frame() override;
 
     std::size_t m_object = 0;
-    std::uint8_t m_phix = 0;
-    std::uint8_t m_phiy = 128;
-    std::uint8_t m_phiz = 0;
+    u3d_angles m_angles{0, 128, 0};
 };
 
 hidden_lines::hidden_lines()
@@ -101,8 +99,8 @@ void hidden_lines::frame() {
     std::array <int, most_points> yp{};
     std::array <int, most_points> z{};
     for (std::size_t n = 0; n < object.mesh.points.size(); ++n) {
-        const euler::vec3i r = u3d_rotate(object.mesh.points[n], {m_phix, m_phiy, m_phiz}, u3d_unit_tables());
-        const neutrino::point s = u3d_project(r, u3d_eye_distance, {160, 100});
+        const euler::vec3i r = u3d_rotate(object.mesh.points[n], m_angles, u3d_unit_tables());
+        const neutrino::point s = u3d_project(r, u3d_eye_distance, screen().centre());
         xp[n] = s.x;
         yp[n] = s.y;
         z[n] = r.z();
@@ -122,9 +120,7 @@ void hidden_lines::frame() {
             }
         }
     }
-    m_phix = static_cast <std::uint8_t>(m_phix + 1);
-    m_phiy = static_cast <std::uint8_t>(m_phiy + 1);
-    m_phiz = static_cast <std::uint8_t>(m_phiz - 2);
+    m_angles.advance(1, 1, -2);
 }
 
 } // namespace

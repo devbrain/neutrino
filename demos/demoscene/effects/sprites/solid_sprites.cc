@@ -70,10 +70,10 @@ retrace_task solid_sprites::run() {
     fill_sine_table(s2, {.amplitude = 50, .offset = 50, .period = 255, .shape = wave::cosine});
     std::vector <std::uint8_t> page(screen_pixel_count);
     std::vector <std::uint8_t> background(screen_pixel_count);
-    for (int i = 0; i <= 319; ++i) {
-        for (int j = 0; j <= 199; ++j) {
+    for (int i = 0; i < screen_width; ++i) {
+        for (int j = 0; j < screen_height; ++j) {
             const int band = 4 + std::abs(i - j - 60) % 250;
-            background[static_cast <std::size_t>(j * 320 + i)] = static_cast <std::uint8_t>(band);
+            background[static_cast <std::size_t>(j * screen_width + i)] = static_cast <std::uint8_t>(band);
         }
     }
     flip(background, page);

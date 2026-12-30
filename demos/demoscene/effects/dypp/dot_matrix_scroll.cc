@@ -99,7 +99,8 @@ retrace_task dot_matrix_scroll::run() {
                     const int angle = static_cast <std::uint16_t>(phase + x) + curve * y;
                     const std::uint16_t rise = m_sine[static_cast <std::size_t>(angle % sine_length)];
                     const std::uint16_t slant = m_sine[static_cast <std::size_t>((x + y) % sine_length)];
-                    at = static_cast <std::uint16_t>((spacing * y + rise) * 320 + spacing * x + slant - sine_offset);
+                    at = static_cast <std::uint16_t>((spacing * y + rise) * screen_width + spacing * x + slant -
+                                                     sine_offset);
                     pixels[at] = m_bitmap[dot];
                 }
             }

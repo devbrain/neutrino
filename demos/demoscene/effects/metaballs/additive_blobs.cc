@@ -1,4 +1,5 @@
 #include "metaballs.hh"
+#include "../../raster/pictures.hh"
 #include "../../runtime/glibc_random.hh"
 #include "../../screen/screen_effect.hh"
 
@@ -6,7 +7,6 @@
 #include <euler/vector/vector.hh>
 #include <euler/vector/vector_ops.hh>
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -85,14 +85,7 @@ void additive_blobs::frame() {
     const auto fb = screen().pixels();
     for (euler::point2i& b : m_blobs) {
         if (b.x > 0 && b.x < width - diameter && b.y > 0 && b.y < height - diameter) {
-            for (int y = 0; y < diameter; ++y) {
-                const auto row = fb.subspan(static_cast <std::size_t>((b.y + y) * width));
-                for (int x = 0; x < diameter; ++x) {
-                    auto& pixel = row[static_cast <std::size_t>(b.x + x)];
-                    pixel = static_cast <std::uint8_t>(
-                        std::min(pixel + m_blob[static_cast <std::size_t>(y * diameter + x)], 255));
-                }
-            }
+            draw_picture(fb, width, b.x, b.y, {diameter, diameter, m_blob}, {.op = picture_op::add_saturated});
         } else {
             b = euler::point2i{width / 2 - radius, height / 2 - radius};
         }

@@ -8,7 +8,6 @@
 #include "../../screen/screen_effect.hh"
 
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -59,9 +58,7 @@ private:
     std::array <std::array <int, 3>, 12> m_vt{};
     std::array <std::uint8_t, 256> m_magntab{};     // the breathing's sine
     std::uint8_t m_magidx = 0;
-    std::uint8_t m_phix = 0;
-    std::uint8_t m_phiy = 0;
-    std::uint8_t m_phiz = 0;
+    u3d_angles m_angles{};
 };
 
 gouraud_texture_cube::gouraud_texture_cube()
@@ -88,28 +85,21 @@ void gouraud_texture_cube::set_uv(int low, int high) {
 }
 
 void gouraud_texture_cube::frame() {
-    std::array <int, 8> bx{};
-    std::array <int, 8> by{};
-    std::array <int, 8> bz{};
+    const neutrino::point centre = screen().centre();
+    std::array <u3d_tmap_corner, 8> corners{};
     for (std::size_t i = 0; i < bas_tmap_cube_points.size(); ++i) {
         const mesh_point& p = bas_tmap_cube_points[i];
-        const euler::vec3d r = u3d_rotate_real({double(p.x()), double(p.y()), double(p.z())}, {m_phix, m_phiy, m_phiz});
-        const double xt = r.x();
-        const double yt = r.y();
-        double zt = r.z();
-        // Pascal's round: halves away from 0
-        bz[i] = 15 + static_cast <int>(std::lround(zt / 1.2));
-        zt = zt + 60;
-        bx[i] = 160 + static_cast <int>(std::lround((xt * depth) / zt));
-        by[i] = 100 + static_cast <int>(std::lround((yt * depth * 0.8333) / zt));
+        const euler::vec3d r = u3d_rotate_real({double(p.x()), double(p.y()), double(p.z())}, m_angles);
+        corners[i] = u3d_tmap_project(r, depth, centre);
     }
     for (std::size_t i = 0; i < bas_tmap_cube_faces.size(); ++i) {
         const auto& [p0, p1, p2] = bas_tmap_cube_faces[i];
-        if (u3d_faces_front({bx[p0], by[p0]}, {bx[p1], by[p1]}, {bx[p2], by[p2]})) {
+        if (u3d_faces_front(corners[p0].screen, corners[p1].screen, corners[p2].screen)) {
             const auto corner = [&](std::size_t p, std::size_t n) {
+                const u3d_tmap_corner& k = corners[p];
                 return retro_poly::polygon_point{
-                    .screen = {static_cast <float>(bx[p]), static_cast <float>(by[p])},
-                    .c = static_cast <float>(bz[p]),
+                    .screen = {static_cast <float>(k.screen.x), static_cast <float>(k.screen.y)},
+                    .c = static_cast <float>(k.shade),
                     .uv = {static_cast <float>(m_ut[i][n]), static_cast <float>(m_vt[i][n])}};
             };
             const std::array <retro_poly::polygon_point, 3> triangle{corner(p0, 0), corner(p1, 1), corner(p2, 2)};
@@ -118,9 +108,7 @@ void gouraud_texture_cube::frame() {
     }
     m_magidx = static_cast <std::uint8_t>(m_magidx + 5);
     set_uv(45 - m_magntab[m_magidx], 45 + m_magntab[m_magidx]);
-    m_phix = static_cast <std::uint8_t>(m_phix + 1);
-    m_phiy = static_cast <std::uint8_t>(m_phiy + 2);
-    m_phiz = static_cast <std::uint8_t>(m_phiz + 2);
+    m_angles.advance(1, 2, 2);
 }
 
 } // namespace

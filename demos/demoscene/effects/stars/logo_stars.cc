@@ -9,7 +9,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <span>
 #include <string_view>
 
 namespace demoscene {
@@ -56,7 +55,7 @@ retrace_task logo_stars::run() {
     const picture& logo = gfxfx2_logo();
     set_mode_13h();
     set_palette(dac_palette(logo.palette));
-    draw_image(319 - logo.width, 199 - logo.height, logo);
+    draw_image(screen_width - 1 - logo.width, screen_height - 1 - logo.height, logo);
     randomize();
     std::array <euler::point3i, star_count> stars{};
     for (euler::point3i& p : stars) {
@@ -67,35 +66,27 @@ retrace_task logo_stars::run() {
         } while (p.x == 0 || p.y == 0);
     }
     // dostars
-    std::array <int, star_count> drawn_x{};
-    std::array <int, star_count> drawn_y{};
-    const std::span <std::uint8_t> pixels = screen().pixels();
-    const auto dark_at = [&](int x, int y) -> std::uint8_t* {
-        if (x < 0 || x > 319 || y < 0 || y > 199) {
-            return nullptr;
+    std::array <neutrino::point, star_count> drawn{};
+    // the stars go behind the logo: only a pixel below colour 40 takes one
+    const auto draw_dark = [this](neutrino::point at, std::uint8_t c) {
+        if (screen().get_index(at) < 40) {
+            screen().draw_point(at, c);
         }
-        std::uint8_t& c = pixels[static_cast <std::size_t>(y * screen_width + x)];
-        return c < 40 ? &c : nullptr;
     };
+    const neutrino::point centre = screen().centre();
     do {
         co_await wait_retrace();
         for (std::size_t i = 0; i < star_count; ++i) {
             euler::point3i& p = stars[i];
-            if (std::uint8_t* c = dark_at(drawn_x[i], drawn_y[i])) {
-                *c = 0;
-            }
+            draw_dark(drawn[i], 0);
             if (p.z < 200 - speed) {
                 p.z += speed;
             } else {
                 p.z = -100;
                 place(p);
             }
-            const neutrino::point s = u3d_project(p.vec(), u3d_eye_distance, {160, 100});
-            drawn_x[i] = s.x;
-            drawn_y[i] = s.y;
-            if (std::uint8_t* c = dark_at(drawn_x[i], drawn_y[i])) {
-                *c = static_cast <std::uint8_t>((p.z + 100) / 9);
-            }
+            drawn[i] = u3d_project(p.vec(), u3d_eye_distance, centre);
+            draw_dark(drawn[i], static_cast <std::uint8_t>((p.z + 100) / 9));
         }
     } while (!key_pressed());
 }

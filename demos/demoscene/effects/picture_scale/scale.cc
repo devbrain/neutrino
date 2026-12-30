@@ -83,14 +83,14 @@ retrace_task scale_program::run() {
         const int top = 25 + bounce[bounce_at];
         const int bottom = top + 100;
         bounce_at = static_cast <std::uint8_t>(bounce_at + 4);
-        if (bottom < 200) {
+        if (bottom < screen_height) {
             left += dir;
         }
         const int right = left + 100;
         const int x1 = euler::max(left, 0);
-        const int x2 = euler::min(right, 319);
+        const int x2 = euler::min(right, screen_width - 1);
         const int y1 = top;
-        const int y2 = euler::min(bottom, 199);
+        const int y2 = euler::min(bottom, screen_height - 1);
         last_x1 = x1;
         last_x2 = x2;
         last_y1 = y1;
@@ -129,7 +129,7 @@ retrace_task scale_program::run() {
         right += 3;
         ++bottom;
         co_await wait_retrace();
-    } while (!key_pressed() && bottom <= 200);
+    } while (!key_pressed() && bottom <= screen_height);
     co_await wait_key(5);
 
     // mirror to four directions
@@ -144,10 +144,10 @@ retrace_task scale_program::run() {
     clear(video);
     randomize();
     do {
-        const int x1 = random(320);
-        const int y1 = random(200);
-        const int x2 = random(320);
-        const int y2 = random(200);
+        const int x1 = random(screen_width);
+        const int y1 = random(screen_height);
+        const int x2 = random(screen_width);
+        const int y2 = random(screen_height);
         draw_image_scaled(bots, x1, y1, x2, y2, video);
         co_await wait_retrace();
     } while (!key_pressed());

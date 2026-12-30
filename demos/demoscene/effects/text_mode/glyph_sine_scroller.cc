@@ -40,7 +40,7 @@ private:
     unsigned char m_char = 0;                   // the character coming in
     glyph_cursor m_column;                      // its column coming in
     int m_phase = 0;                            // the sine's phase
-    std::array <std::array <bool, 8>, 80> m_bitmap{};  // the font pixels on screen
+    std::array <std::array <bool, 8>, text_mode_canvas::columns> m_bitmap{};   // the font pixels on screen
     std::vector <int> m_dashes;                 // the cells holding a dash
 };
 
@@ -74,7 +74,7 @@ void glyph_sine_scroller::frame() {
     // The font pixels move a column left; the character's next column comes in.
     scroll_left(m_bitmap, 1);
     for (int l = 0; l < 8; ++l) {
-        m_bitmap[79][static_cast <std::size_t>(l)] = m_rom.lit(m_char, l, m_column.column());
+        m_bitmap.back()[static_cast <std::size_t>(l)] = m_rom.lit(m_char, l, m_column.column());
     }
     text_mode_canvas& s = screen();
     for (const int address : m_dashes) {

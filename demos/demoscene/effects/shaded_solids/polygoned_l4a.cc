@@ -45,9 +45,7 @@ private:
     static constexpr int dist = 200;
 
     quad_filler m_polygon = quad_filler::clipped();
-    std::uint8_t m_phix = 30;
-    std::uint8_t m_phiy = 0;
-    std::uint8_t m_phiz = 0;
+    u3d_angles m_angles{30, 0, 0};
 };
 
 polygoned_l4a::polygoned_l4a()
@@ -60,12 +58,13 @@ void polygoned_l4a::frame() {
     std::array <int, 28> xp{};
     std::array <int, 28> yp{};
     std::array <int, 28> z{};
+    const neutrino::point centre = screen().centre();
     for (std::size_t n = 0; n < bas_l4a_points.size(); ++n) {
-        const euler::vec3i r = u3d_rotate(bas_l4a_points[n], {m_phix, m_phiy, m_phiz}, tables);
-        const euler::vec3i moved{r.x() + tables.cosine[m_phix] / 2, r.y() + tables.sine[m_phix] / 3, r.z()};
+        const euler::vec3i r = u3d_rotate(bas_l4a_points[n], m_angles, tables);
+        const euler::vec3i moved{r.x() + tables.cosine[m_angles.x] / 2, r.y() + tables.sine[m_angles.x] / 3, r.z()};
         const neutrino::point s = u3d_project(moved, dist);
-        xp[n] = 160 - s.x;
-        yp[n] = 100 - s.y;
+        xp[n] = centre.x - s.x;
+        yp[n] = centre.y - s.y;
         z[n] = r.z();
     }
     for (const face_depth& f : sort_faces(bas_l4a_faces, z)) {
@@ -73,9 +72,7 @@ void polygoned_l4a::frame() {
         m_polygon.fill(screen().pixels(), {xp[p[0]], xp[p[1]], xp[p[2]], xp[p[3]]},
                        {yp[p[0]], yp[p[1]], yp[p[2]], yp[p[3]]}, 1);
     }
-    m_phix = static_cast <std::uint8_t>(m_phix - 1);
-    m_phiy = static_cast <std::uint8_t>(m_phiy - 2);
-    m_phiz = static_cast <std::uint8_t>(m_phiz + 2);
+    m_angles.advance(-1, -2, 2);
 }
 
 } // namespace
