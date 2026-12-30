@@ -2,6 +2,15 @@
 
 Status: **agreed**, 2026-12-28. The user answered every question (§11).
 
+Since 2026-12-30 the code is laid out by concept, as `docs/demoscene_unification_plan.md`
+describes and the gallery's README (§5, "How a Port Is Written") shows. The names below are
+those of the time: the bases `mode13h_program`, `retro_program` and `oldskewlish_program` are
+`screen_effect` on a display (`mode_13h`, `retro_320x240`, `oldskewlish_x86`, ...);
+`effects/variants_effect.hh` is `gallery/variants_effect.hh`; `bas_3d` went into
+`geometry/u3d` and `raster/`; `retro_random` is `runtime/glibc_random`; `retro_gfx` is in
+`raster/`; and `oldskewlish_gfx` is split into `raster/oldskewlish_gfx`,
+`screen/oldskewlish_color` and `runtime/oldskewlish_timeline`.
+
 The gallery (`demos/demoscene`) had 48 cards when this plan was written; it has 58 now, every
 milestone done. This
 plan covers every source in the three collections it ports, and says for each one whether it

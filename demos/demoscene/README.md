@@ -31,25 +31,31 @@ The **Neutrino Demoscene Gallery** ports these routines into expressive, modern 
 
 ### How `euler` Transforms Demoscene Math
 
-The [`euler`](https://github.com/devbrain/euler) mathematics library is deeply integrated into every scene:
+The [`euler`](https://github.com/devbrain/euler) mathematics library does the gallery's math where it
+is the same arithmetic the programs did:
 
 | 1994 DOS Technique | Why It Was Done That Way | Modern `euler` Equivalent | Educational Benefit |
 | :--- | :--- | :--- | :--- |
 | `stab[angle mod 255]` | Trig tables avoided 386 FPU penalties. | `euler::degree<float>`, `euler::radian<float>` | **Type safety**: Angle arithmetic is explicit. Radians and degrees can never be accidentally mixed or misused. |
 | Ad-hoc integers `x, y, z` | Grouping data in structs had compiler overhead. | `euler::vec2<float>`, `euler::vec3<float>` | Clean vector algebra (`+`, `-`, `*`, `dot`, `cross`, `normalize`). |
-| Manual Euler rotation matrices | Trig lookups multiplied across 3 Euler angles. | `euler::quaternion<float>` | **No Gimbal Lock**: Quaternions provide smooth, artifact-free 3D spherical rotations with SLERP interpolation. |
-| Nested polar loops | Manual conversion: $x = r \cos \theta$, $y = r \sin \theta$. | `euler::dda::make_polar_curve` & coord transforms | Unifies mathematical definition of polar curves with raster iterators. |
+| Manual Euler rotation matrices | Trig lookups multiplied across 3 Euler angles. | `euler::quaternion<float>` | **No Gimbal Lock**: the gallery's own 3D effects keep their orientation as a quaternion the arrows steer, turned into a matrix once a frame. |
+| Hand-written clamps, minimums and lerps | Each program wrote its own, for its own integers. | `euler::clamp`, `euler::min`, `euler::max`, `euler::lerp` | One name for one operation across every effect. |
+
+The ports keep their programs' own arithmetic where euler's would change a pixel: integer sine
+tables, 16-bit wraps, Turbo Pascal's `Real`, x87's `long double` and the programs' random
+sequences stay as the programs computed them, and so do their calls of the C library's `sin`
+and `cos`.
 
 ### How Neutrino Powers the Presentation
 
-- **`vga_canvas` (Faithful Software Framebuffer):**
-  A modern, high-performance C++ implementation of the Mode 13h display model. It maintains a $320 \times 200$ 8-bit index buffer alongside a 256-color DAC palette. It supports genuine palette cycling and color arithmetic (`add`, `blend`, `dim`), then uploads the buffer to a streaming texture for single-draw-call presentation with crisp pixel scaling.
+- **`screen` and `screen_effect` (The Program's Display):**
+  A port draws on a `screen` of palette indices made from its program's display: VGA mode 13h, its unchained 80x400 form, Mode Q, the VGA's 640x480, Johan Gardhage's 320x240 or Pierre-Jean Turpeau's frameworks. Its palette is set in the DAC's 6 bits or in 8, so palette cycling and fades are writes to the palette, as on the VGA. The screen is scanned out to a Neutrino indexed canvas, each row on the scanlines the mode gave it, and shown scaled to the window.
 - **`text_mode_canvas` (Emulated VGA Text Screen):**
   The text modes behind the 1994 scrollers: 80x25 or 80x50 character cells scanned out to $640 \times 400$ pixels, with video memory, a redefinable character generator built from the BIOS fonts, and the registers the scrollers programmed — start address, pel panning, line compare, horizontal blanking, the blinking cursor, the attribute palette and a DAC a horizontal-retrace hook can rewrite between scanlines.
 - **Modern Vector Primitives:**
-  For 3D wireframe scenes, stars, and UI gizmos, the gallery uses Neutrino's sub-pixel anti-aliased primitives (`draw_line_aa`, `draw_circle_fill`), elevating vintage demoscene visuals to silky smooth modern displays.
-- **Deterministic Fixed-Timestep Loop:**
-  Neutrino's `fixed_update(dt, in)` provides frame-rate-independent simulation, ensuring smooth physics and rotations regardless of whether your monitor runs at 60 Hz, 144 Hz, or 240 Hz.
+  Two of the gallery's own effects, the rotating polyhedra and the warp starfield, draw their edges and streaks with Neutrino's sub-pixel anti-aliased primitives (`draw_line_aa`, `draw_circle_fill`).
+- **The Program's Own Pace:**
+  The gallery runs on Neutrino's fixed step (`fixed_update`), and each port counts its display's vertical retraces from that time: a program written for the VGA's 70 retraces a second does 70 frames a second, whether the monitor runs at 60 Hz, 144 Hz or 240 Hz.
 
 ---
 
@@ -456,21 +462,133 @@ The [`euler`](https://github.com/devbrain/euler) mathematics library is deeply i
 
 ## 4. Controls & Interactive HUD
 
+The gallery opens on its cards, one for each effect:
+
 | Key | Action |
 | :--- | :--- |
-| <kbd>Tab</kbd> / <kbd>PageDown</kbd> | Cycle next demoscene effect (1 to 58) |
-| <kbd>Backspace</kbd> / <kbd>PageUp</kbd> | Cycle previous demoscene effect |
-| <kbd>1</kbd> – <kbd>9</kbd>, <kbd>0</kbd>, <kbd>-</kbd>, <kbd>=</kbd>, <kbd>[</kbd>, <kbd>]</kbd>, <kbd>\</kbd>, <kbd>;</kbd>, <kbd>'</kbd>, <kbd>,</kbd>, <kbd>.</kbd>, <kbd>/</kbd> | Direct jump to effect 1 through 20 |
-| <kbd>F1</kbd> | Toggle educational HUD (shows math formulas, 1994 notes, live FPS) |
-| <kbd>Up</kbd> / <kbd>Down</kbd> / <kbd>Left</kbd> / <kbd>Right</kbd> | Interactive effect controls (pitch/speed/warp/pan/freq/rotation) |
-| <kbd>W</kbd> / <kbd>S</kbd> | Speed throttle or 3D camera zoom in / out |
-| <kbd>Space</kbd> | Primary effect action (geometry toggle / palette cycle / morph / spawn) |
-| <kbd>C</kbd> | Color theme switch (in supported effects) |
-| <kbd>R</kbd> | Reset effect state / camera to defaults |
+| <kbd>Tab</kbd> / <kbd>Left</kbd> / <kbd>Right</kbd> / <kbd>Up</kbd> / <kbd>Down</kbd> | Move between the cards |
+| <kbd>Home</kbd> / <kbd>End</kbd> | The first or the last card |
+| <kbd>Enter</kbd> or a click | Open the card's effect |
+| Mouse wheel | Scroll the cards |
+
+While an effect is shown:
+
+| Key | Action |
+| :--- | :--- |
+| <kbd>Tab</kbd> / <kbd>PageDown</kbd> | Next effect (1 to 58) |
+| <kbd>Backspace</kbd> / <kbd>PageUp</kbd> | Previous effect |
+| <kbd>F1</kbd> | Toggle the educational HUD (formula, description, the effect's own keys, FPS) |
+| <kbd>Escape</kbd> | Back to the cards |
+
+Each effect has its own keys, which its HUD lists. Most use the arrows (pitch, speed, warp, pan,
+frequency or rotation), <kbd>W</kbd> / <kbd>S</kbd> (speed or zoom), <kbd>Space</kbd> (the next
+variant, geometry or palette), <kbd>C</kbd> (the colour theme) and <kbd>R</kbd> (reset).
 
 ---
 
-## 5. Building & Running
+## 5. How a Port Is Written
+
+### Where the code lives
+
+```text
+demos/demoscene/
+  main.cc     the gallery's program
+  gallery/    the effect base, the cards' registry, the launcher and the gallery scene, and the
+              own effects' base and helpers (canvas_effect, keys, themes, pixels, spin, view3d,
+              surfaces, orbit, tunnel_texture)
+  screen/     the screen, the display presets, screen_effect, the retrace clock and each family's
+              time, palettes and fades (RETRO's and Turpeau's colours among them), copper lists
+  raster/     lines, polygon fills, circles, sprites and blits, blurs and decays, scrolls
+  geometry/   sine tables, Bas's u_3d turns and projections, RETRO's models, depth sorts, meshes
+  text/       the VGA text screen, the ROM fonts and the glyph writers
+  runtime/    the programs' own arithmetic and clocks: Turbo Pascal's Real, random and clock, the
+              Bas programs' layer, glibc's rand, the x86 conversions and Turpeau's timeline
+  pictures/   one picture type, decoded through onyx_image, and Bas's pictures and logo
+  assets/     the embedded files only: the HUD's font, the pictures, the models and the data a
+              program included
+  effects/    the cards: a directory for a card that shows several programs, a source a program
+  tests/      the suite, mirroring the layout: lib/ for the libraries, effects/ a file a card
+```
+
+Each routine has one home, named after what it does, and every port calls it there. Where two
+programs did a thing differently, both rules are kept and named after the difference, and the
+doc comment names the program each one reproduces.
+
+### A port
+
+A port is the program's own frames, pixel for pixel. It is a `screen_effect` on its program's
+display:
+
+- **The display** (`screen/display.hh`) is the screen the program set up: `mode_13h`,
+  `unchained_80x400`, `mode_q`, `vga_640x480` (Bas's and the BGI's VGA modes, 70 or 60 retraces
+  a second), `retro_320x240` (Johan Gardhage's RETRO library) or `oldskewlish_x86` and
+  `oldskewlish_x` (Pierre-Jean Turpeau's frameworks). It gives the screen's size, its scanlines,
+  the palette it starts with and how its DAC values show. A text-mode program is a
+  `text_screen_effect` on its text mode.
+- **`frame()`** is the program's work for one vertical retrace, on `screen()`: palette indices
+  and a DAC. The base calls it as many times as the frame's time brings retraces, clearing the
+  screen first when the program's framework did (`frame_start::clear`). **`keys(in)`** is called
+  once a frame, before the retraces, with the keys the program read.
+- **`time()`** counts the retraces; each family's clock is made from it (`screen/frame_time.hh`),
+  so a program that read a timer reads the time its frames would have read.
+- **Bas's programs that ran from start to end** are a `bas_program` (`runtime/`): the program's
+  body runs as written, waiting where it waited for the retrace, and calls the routines of his
+  units under neutrino's names: `set_mode_13h`, `wait_retrace`, `set_palette`, `cycle_palette`,
+  `draw_image`, `draw_sprite`, `random` and the others, with Turbo Pascal's `Real` and random
+  sequence.
+
+The shared routines do what the programs did, in their order, so the frames stay the same.
+euler does the math where it is the same arithmetic in the same order; a program's integer
+tables, its 16-bit wraps, Turbo Pascal's `Real`, x87's `long double` and the programs' random
+sequences stay as the programs computed them.
+
+### A card
+
+A card is a `registration` in its source: its number, name, original files, authors, formula,
+description, controls and the function that makes its effect. A card that shows several programs
+makes a `variants_effect` over their effects, in the order Space shows them:
+
+```cpp
+const registration card{{
+    .number = 5,
+    .name = "Sine Plasma",
+    // ...
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
+            make_full_screen_plasma, make_window_plasma, /* ... */ make_multi_wave_plasma});
+    }}};
+```
+
+The sources are listed in `demos/demoscene/CMakeLists.txt`, the tests in
+`demos/demoscene/tests/CMakeLists.txt`.
+
+### The tests
+
+Every port's frames are checked against its program's. Bas's programs were built with Borland
+Pascal 7 and his units and run in an emulated PC; Gardhage's and Turpeau's were built from their
+sources on a fixed clock of 60 and 70 frames a second. Each wrote the frames the tests check, and
+`tests/effects/test_<card>.cc` holds their hashes:
+
+```cpp
+check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0x3d6afa59}, {250, 0xc17c2dc5}, {492, 0xbeb15629}});
+```
+
+runs the effect a frame a step at 70 frames a second, presses the keys the reference run
+pressed, and compares FNV-1a over the red, green and blue of each listed frame.
+
+### The gallery's own effects
+
+The effects that are no port draw on a `canvas_effect` (`gallery/`): a canvas of palette indices
+that the base presents, `time()` from the frames' seconds, and `step(delta, in)` and `draw()` in
+place of update and render. They share the gallery's helpers: `keys.hh` (held keys, `cycle`),
+`themes` (palettes from gradients and curves), `pixels` (shading, rows, stamps, triangle spans),
+`spin` (an orientation the arrows steer), `view3d` (perspective, the painter's order, normals and
+culling), `surfaces` (shaded spheres, Blinn-Phong, floors, height maps) and `orbit`. Their frames
+are the gallery's own and are not pinned by hashes; their helpers have tests in `tests/lib/`.
+
+---
+
+## 6. Building & Running
 
 ### Prerequisites
 - C++20 compatible compiler (GCC 12+, Clang 15+, or Apple Clang)

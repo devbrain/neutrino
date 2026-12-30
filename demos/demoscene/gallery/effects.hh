@@ -37,7 +37,9 @@ struct effect_info {
 ///     .number = 7,
 ///     .name = "Spherical Refraction Lens",
 ///     ...
-///     .make_effect = []() -> std::unique_ptr<demoscene::effect_base> { return std::make_unique<lens_effect>(); }}};
+///     .make_effect = []() -> std::unique_ptr <demoscene::effect_base> {
+///         return std::make_unique <lens_effect>();
+///     }}};
 /// @endcode
 ///
 /// The launcher shows the cards in the order of their numbers (all()); two effects with one

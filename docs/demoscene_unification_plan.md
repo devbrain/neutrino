@@ -11,8 +11,10 @@ shared functions (§3.9), the list of euler's uses (§3.10) and the new defects 
 decided U12–U14 as recommended the same day: a `canvas_effect` base for the own effects, the
 engine's gradient and font rows (not `uniform`), and euler's additions with both `lerp`
 formulas documented. For U11 the user chose one name for both scales: `set_palette_color`,
-overloaded on `color` (8 bits) and `dac_color` (6 bits). §6 is fixed and steps 0 to 3 are done
-(§5); steps 4 to 7 are not started. Paths are relative to `demos/demoscene/`.
+overloaded on `color` (8 bits) and `dac_color` (6 bits). §6 is fixed, and every step of §5,
+0 to 7, is done (2026-12-30); from step 4 on the user asked for the rest to be decided without
+asking, and each such decision is recorded with its step. Paths are relative to
+`demos/demoscene/`.
 
 The gallery works: 58 cards and 169 effect classes, all 174 test cases passing. The code, though,
 is still a pile of ports, each written the way its own framework was. There are nine base
@@ -1546,6 +1548,16 @@ do not change.
 7. **Docs.**
    - Add a "how a port is written" section to `demos/demoscene/README.md`.
    - Point `docs/demoscene_plan.md` at the new layout. The website is left for its own cycle.
+
+   Done 2026-12-30. The README's §5, "How a Port Is Written", shows where the code lives, how
+   a port is a `screen_effect` on its display (or a `bas_program`), how a card registers its
+   effect, what the hash tests check, and the own effects' `canvas_effect` and helpers. The
+   rest of the README was corrected to the code: §2 named a `vga_canvas` that no longer
+   exists, euler's `make_polar_curve` and SLERP, which no effect calls, and anti-aliased
+   primitives for the whole gallery where two effects use them; the controls named number
+   keys that jump to an effect, which the gallery does not read, and left out the cards'
+   keys and Escape. `docs/demoscene_plan.md` says which of its names are gone and where
+   their code is now.
 
 ## 6. Defects found by the reviews
 
