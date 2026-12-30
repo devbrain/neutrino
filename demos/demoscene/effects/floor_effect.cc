@@ -1,7 +1,7 @@
 #include "../gallery/effect_base.hh"
 #include "../gallery/effects.hh"
-#include "../oldskewlish_gfx.hh"
 #include "../runtime/x86_conversion.hh"
+#include "../screen/oldskewlish_color.hh"
 #include "../screen/screen_effect.hh"
 
 #include <euler/angles/angle_ops.hh>
@@ -65,8 +65,8 @@ std::array <std::uint8_t, texture_size * texture_size> make_texture() {
 /// The texture's 16 colours.
 std::array <neutrino::color, texture_colors> texture_palette() {
     std::array <neutrino::color, texture_colors> colors{};
-    colors[0] = oldskewlish_gfx::to_color(0x000000);
-    colors[1] = oldskewlish_gfx::to_color(0x1e1814);
+    colors[0] = oldskewlish_color::to_color(0x000000);
+    colors[1] = oldskewlish_color::to_color(0x1e1814);
     constexpr std::array <int, 3> dark{70, 56, 44};
     constexpr std::array <int, 3> light{236, 214, 170};
     for (int i = 2; i < texture_colors; ++i) {

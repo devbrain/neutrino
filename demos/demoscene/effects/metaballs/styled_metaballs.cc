@@ -1,6 +1,6 @@
 #include "metaballs.hh"
-#include "../../oldskewlish_gfx.hh"
 #include "../../runtime/glibc_random.hh"
+#include "../../screen/oldskewlish_color.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <euler/coordinates/point2.hh>
@@ -79,7 +79,7 @@ styled_metaballs::styled_metaballs()
 }
 
 void styled_metaballs::init_palette() {
-    screen().set_palette(0, oldskewlish_gfx::lighting_gradient(0, 255, {0, 0, 0.05f}, {0.8f, 0.2f, 0.8f},
+    screen().set_palette(0, oldskewlish_color::lighting_gradient(0, 255, {0, 0, 0.05f}, {0.8f, 0.2f, 0.8f},
                                                                {0.8f, 0.8f, 0.9f}, m_shininess));
 }
 

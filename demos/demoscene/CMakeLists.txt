@@ -45,6 +45,8 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         screen/copper_list.cc
         screen/retro_color.hh
         screen/retro_color.cc
+        screen/oldskewlish_color.hh
+        screen/oldskewlish_color.cc
         raster/circles.hh
         raster/lines.hh
         raster/lines.cc
@@ -58,6 +60,8 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         raster/retro_gfx.cc
         raster/retro_poly.hh
         raster/retro_poly.cc
+        raster/oldskewlish_gfx.hh
+        raster/oldskewlish_gfx.cc
         geometry/depth_sort.hh
         geometry/meshes.hh
         geometry/retro_model.hh
@@ -81,14 +85,14 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         runtime/bas_program.hh
         runtime/bas_program.cc
         runtime/x86_conversion.hh
+        runtime/oldskewlish_timeline.hh
+        runtime/oldskewlish_timeline.cc
         pictures/picture.hh
         pictures/picture.cc
         pictures/bas_pictures.hh
         pictures/bas_pictures.cc
         pictures/bas_logo.hh
         pictures/bas_logo.cc
-        oldskewlish_gfx.hh
-        oldskewlish_gfx.cc
         effects/wormhole/wormholes.hh
         effects/wormhole/second_reality_wormhole.cc
         effects/wormhole/dot_wormhole.cc

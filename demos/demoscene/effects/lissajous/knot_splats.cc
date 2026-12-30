@@ -1,7 +1,7 @@
 #include "lissajous.hh"
-#include "../../oldskewlish_gfx.hh"
 #include "../../raster/pictures.hh"
 #include "../../raster/pixel_passes.hh"
+#include "../../screen/oldskewlish_color.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <neutrino/input/input_snapshot.hh>
@@ -151,7 +151,7 @@ private:
 
 knot_splats::knot_splats()
     : screen_effect(oldskewlish_x86, frame_start::keep) {
-    screen().set_palette(0, oldskewlish_gfx::lighting_gradient(0, 255, euler::vec3f{0.1f, 0, 0.05f},
+    screen().set_palette(0, oldskewlish_color::lighting_gradient(0, 255, euler::vec3f{0.1f, 0, 0.05f},
                                                                euler::vec3f{0.8f, 0.2f, 0.2f},
                                                                euler::vec3f{0.9f, 0.8f, 0.8f}, 1));
     init_z(0);

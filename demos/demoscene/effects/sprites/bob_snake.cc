@@ -1,8 +1,9 @@
 #include "sprites.hh"
-#include "../../oldskewlish_gfx.hh"
 #include "../../pictures/picture.hh"
+#include "../../raster/oldskewlish_gfx.hh"
 #include "../../raster/pictures.hh"
 #include "../../runtime/glibc_random.hh"
+#include "../../screen/oldskewlish_color.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <euler/core/types.hh>
@@ -62,7 +63,7 @@ private:
 bob_snake::bob_snake()
     : screen_effect(oldskewlish_x86, frame_start::keep) {
     screen().set_palette_color(0, neutrino::color(0x00, 0x8e, 0x8e));
-    screen().set_palette(1, oldskewlish_gfx::lighting_gradient(1, 128, {0.3f, 0.1f, 0.1f}, {1.f, 0, 0},
+    screen().set_palette(1, oldskewlish_color::lighting_gradient(1, 128, {0.3f, 0.1f, 0.1f}, {1.f, 0, 0},
                                                                {1.f, 0.9f, 0.9f}, 10));
     // ConfigureIntSineLUT: bias + amplitude·sin, the angle in double, the result truncated
     for (int i = 0; i < nmax; ++i) {

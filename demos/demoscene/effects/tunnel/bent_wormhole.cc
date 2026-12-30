@@ -1,6 +1,7 @@
 #include "tunnels.hh"
-#include "../../oldskewlish_gfx.hh"
 #include "../../raster/pixel_passes.hh"
+#include "../../runtime/oldskewlish_timeline.hh"
+#include "../../screen/oldskewlish_color.hh"
 #include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 
@@ -24,7 +25,7 @@ namespace demoscene {
 namespace {
 
 constexpr int texture_width = 16;
-using oldskewlish_gfx::palette;
+using oldskewlish_color::palette;
 
 /**
  * GenerateWormholeMap: each of @p divs rings, @p spokes points round, at the ring's share of the
@@ -34,8 +35,8 @@ using oldskewlish_gfx::palette;
  * have it.
  */
 std::vector <std::uint8_t> wormhole_map(int stretch, bool vertical) {
-    constexpr int width = oldskewlish_gfx::width;
-    constexpr int height = oldskewlish_gfx::height;
+    constexpr int width = oldskewlish_x86.size.width;
+    constexpr int height = oldskewlish_x86.size.height;
     constexpr int spokes = 2304;
     constexpr int divs = 2304;
     constexpr int divisor = 8;
@@ -141,7 +142,7 @@ private:
     std::uint32_t m_startv = 0;
     float m_previous_time = 0;
     bool m_display_map = false;
-    oldskewlish_gfx::timeline m_timeline;
+    oldskewlish_timeline m_timeline;
 };
 
 bent_wormhole::bent_wormhole()
@@ -167,12 +168,12 @@ void bent_wormhole::switch_map_and_texture() {
 
 void bent_wormhole::animate_timeline(std::uint32_t system_time) {
     m_timeline.update(system_time);
-    oldskewlish_gfx::fade_palette_time(screen(), m_timeline, 3000, 250,
+    oldskewlish_color::fade_palette_time(screen(), m_timeline, 3000, 250,
                                        m_textures[static_cast <std::size_t>(m_texture)].colors, m_black);
     if (m_timeline.reached(3250)) {
         switch_map_and_texture();
     }
-    oldskewlish_gfx::fade_palette_time(screen(), m_timeline, 3250, 250, m_black,
+    oldskewlish_color::fade_palette_time(screen(), m_timeline, 3250, 250, m_black,
                                        m_textures[static_cast <std::size_t>(m_texture)].colors);
     m_timeline.jump(3000, 3000 + 2500 * 4);
 }

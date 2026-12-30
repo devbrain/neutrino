@@ -1,7 +1,7 @@
 #include "fires.hh"
-#include "../../oldskewlish_gfx.hh"
 #include "../../raster/pixel_passes.hh"
 #include "../../runtime/glibc_random.hh"
+#include "../../screen/oldskewlish_color.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <array>
@@ -78,7 +78,7 @@ taller_fire::taller_fire()
                                                   {96, 0xFF8C00, 128, 0xFFFFA0},
                                                   {128, 0xFFFFA0, 255, 0xFFFFA0}}};
     for (const auto& [from_index, from_rgb, to_index, to_rgb] : gradients) {
-        screen().set_palette(from_index, oldskewlish_gfx::linear_gradient(from_index, from_rgb, to_index, to_rgb));
+        screen().set_palette(from_index, oldskewlish_color::linear_gradient(from_index, from_rgb, to_index, to_rgb));
     }
 }
 

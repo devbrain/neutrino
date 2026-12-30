@@ -1,6 +1,6 @@
 #include "spirals.hh"
-#include "../../oldskewlish_gfx.hh"
 #include "../../runtime/x86_conversion.hh"
+#include "../../screen/oldskewlish_color.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <euler/core/types.hh>
@@ -71,7 +71,7 @@ outlined_twister::outlined_twister()
     for (int i = 0; i < 4; ++i) {
         const int i1 = gradient_first_index + gradient_size * i;
         const int i2 = gradient_first_index + gradient_size * (i + 1) - 1;
-        screen().set_palette(i1, oldskewlish_gfx::linear_gradient(i1, colors[static_cast <std::size_t>(i)], i2, 0));
+        screen().set_palette(i1, oldskewlish_color::linear_gradient(i1, colors[static_cast <std::size_t>(i)], i2, 0));
     }
 }
 

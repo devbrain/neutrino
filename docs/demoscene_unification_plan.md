@@ -1096,6 +1096,34 @@ do not change.
      and the model's turn takes each angle about its own axis, where the ports turn all three
      alike. One is equivalent: `raycast_tunnel`'s hit does not depend on the ray's length,
      since its quadratic takes the length in, and a longer ray meets the wall at a smaller t.
+
+   4g, done 2026-12-30: `oldskewlish_gfx`, the last library at the root beside `main.cc`, split
+   by concept, as 4a said it would be once its parts moved, decided without the user, as the
+   goal asked:
+   - `raster/oldskewlish_gfx`: the backbuffer's `width` and `height`, `draw_circle`,
+     `add_circle`, `draw_circle_outline` and `quadratic_sprite`.
+   - `screen/oldskewlish_color`, namespace `oldskewlish_color` beside `retro_color`:
+     `to_color`, `int_lerp`, the `palette`, the three gradients, `fade_palette_lerp` and
+     `fade_palette_time`.
+   - `runtime/oldskewlish_timeline`: the timeline. §3.9 calls it `timeline`, but out of the
+     framework's namespace that would claim a general name in `demoscene`, so it takes the
+     family's prefix, as `glibc_random` and `oldskewlish_int_random` do.
+   The ten ports that used it include the parts they use; `bent_wormhole` takes the screen's
+   size from `oldskewlish_x86`, as `particle_flows` and `bob_snake` do. Otherwise the code is
+   unchanged.
+   `test_oldskewlish_gfx` is split the same way, into `test_oldskewlish_gfx`,
+   `test_oldskewlish_color` and `test_oldskewlish_timeline`, the same checks in 7 cases. The
+   full suite passes, every port's hashes unchanged.
+
+   The ports' scalar `std::sin`, `cos`, `sqrt`, `exp`, `round`, `fabs` and `atan2` stay, about
+   100 calls, decided without the user after their question. euler's run-time forms of these
+   forward to the standard library's, so the change would buy nothing, and it would cost:
+   `euler::sin` of an `int` gives an `int`; euler checks `sqrt`'s, `log`'s and `pow`'s
+   arguments in Debug, where the C programs took what libm gave; GCC folds `std::sin` of a
+   constant at compile time and not `euler::sin`, which moved a pixel in `moire` (6e); and the
+   ports read as the C they come from. §3.10's rows, where euler names the operation
+   (vectors, rotations, `dot`, `length`, `clamp`, `wrap`, the constants), are done (4f).
+
 5. **The ports' own code.**
    - Replace magic sizes and centres with the screen's size.
    - Turn hand-written clip-and-plot into `draw_point`.

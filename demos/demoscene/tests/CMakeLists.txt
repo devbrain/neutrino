@@ -19,7 +19,9 @@ add_executable(neutrino_demoscene_tests
         lib/test_glibc_random.cc
         lib/test_keys.cc
         lib/test_lines.cc
+        lib/test_oldskewlish_color.cc
         lib/test_oldskewlish_gfx.cc
+        lib/test_oldskewlish_timeline.cc
         lib/test_orbit.cc
         lib/test_palette.cc
         lib/test_pictures.cc

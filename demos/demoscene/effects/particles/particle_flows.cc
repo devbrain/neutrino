@@ -1,8 +1,9 @@
 #include "particles.hh"
-#include "../../oldskewlish_gfx.hh"
 #include "../../pictures/picture.hh"
+#include "../../raster/oldskewlish_gfx.hh"
 #include "../../raster/pictures.hh"
 #include "../../runtime/glibc_random.hh"
+#include "../../screen/oldskewlish_color.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <neutrino/input/input_snapshot.hh>
@@ -90,7 +91,7 @@ private:
 
 particle_flows::particle_flows()
     : screen_effect(oldskewlish_x86, frame_start::keep) {
-    screen().set_palette(0, oldskewlish_gfx::lighting_gradient(0, 255, {0.05f, 0.05f, 0.05f}, {0.8f, 0.2f, 0.2f},
+    screen().set_palette(0, oldskewlish_color::lighting_gradient(0, 255, {0.05f, 0.05f, 0.05f}, {0.8f, 0.2f, 0.2f},
                                                                {0.9f, 0.9f, 0.9f}, 20));
     configure_liquid_flow();
 }

@@ -1,9 +1,9 @@
 #include "../gallery/effect_base.hh"
 #include "../gallery/effects.hh"
-#include "../oldskewlish_gfx.hh"
 #include "../pictures/picture.hh"
 #include "../raster/pictures.hh"
 #include "../runtime/glibc_random.hh"
+#include "../screen/oldskewlish_color.hh"
 #include "../screen/screen_effect.hh"
 
 #include <neutrino/input/input_snapshot.hh>
@@ -69,7 +69,7 @@ void chaos_zoom_effect::swap_palette() {
                                                     {f(1.0), f(1.0), f(0.5)}, {f(0.0), f(0.9), f(0.3)}}}
                     : std::array <euler::vec3f, 4>{{{f(0.5), f(0.5), f(0.5)}, {f(0.5), f(0.5), f(0.5)},
                                                     {f(1.0), f(1.0), f(1.0)}, {f(0.0), f(0.1), f(0.2)}}};
-    screen().set_palette(0, oldskewlish_gfx::trigonometric_gradient(0, 255, params));
+    screen().set_palette(0, oldskewlish_color::trigonometric_gradient(0, 255, params));
     screen().set_palette_color(0, neutrino::color(0x00, 0x00, 0x00));
 }
 
