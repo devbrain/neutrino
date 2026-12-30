@@ -148,8 +148,9 @@ void uv_deformations_effect::step(float delta, const neutrino::input_snapshot& i
     m_pan_x += 0.8f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
     m_pan_y += 0.8f * delta * held_axis(in, neutrino::key::up, neutrino::key::down);
 
-    m_scroll_v += 35.0f * m_fly_speed * delta;
-    m_scroll_u += 12.0f * m_fly_speed * delta;
+    // The scrolls are read through the texture's repeat of 64, so they wrap by it
+    m_scroll_v = euler::mod(m_scroll_v + 35.0f * m_fly_speed * delta, static_cast<float>(tex_size));
+    m_scroll_u = euler::mod(m_scroll_u + 12.0f * m_fly_speed * delta, static_cast<float>(tex_size));
 }
 
 void uv_deformations_effect::draw() {
@@ -190,8 +191,12 @@ void uv_deformations_effect::draw() {
                 }
                 const float a = std::atan2(py, px) + 0.15f * std::sin(r * 8.0f - time() * 2.0f);
                 const float s = 0.8f * std::cos(6.0f * a);
-                u = (0.85f / (r + 0.2f * s)) * 28.0f + m_scroll_v;
-                v = (3.0f * a / pi) * 20.0f + m_scroll_u;
+                // The depth r + 0.2·s reaches 0 and below near the centre; held above a minimum
+                // so small that u there is far past the texture's repeats but well within an int
+                const float depth = euler::max(r + 0.2f * s, 1e-7f);
+                u = (0.85f / depth) * 28.0f + m_scroll_v;
+                // Two texture widths a turn, so the texture meets itself across the angle's cut
+                v = (a / pi) * 64.0f + m_scroll_u;
                 fog = std::clamp(r / 0.45f, 0.2f, 1.0f);
                 break;
             }

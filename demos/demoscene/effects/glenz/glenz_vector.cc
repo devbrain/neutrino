@@ -205,8 +205,10 @@ void glenz_vector_effect::step(float delta, const neutrino::input_snapshot& in) 
 
     m_zoom = euler::clamp(m_zoom + 80.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 60.0f, 300.0f);
 
-    m_angular_velocity[1] += 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
-    m_angular_velocity[0] += 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down);
+    m_angular_velocity[1] = euler::clamp(
+        m_angular_velocity[1] + 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
+    m_angular_velocity[0] = euler::clamp(
+        m_angular_velocity[0] + 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down), -8.0f, 8.0f);
 
     // Quaternion auto-rotation
     const float speed = m_angular_velocity.length();
@@ -281,9 +283,10 @@ void glenz_vector_effect::draw() {
         const float inv_z = (pz > 10.0f) ? (m_zoom / pz) : 1.0f;
         const float sx = (r00 * x + r01 * y + r02 * z) * inv_z;
         const float sy = (r10 * x + r11 * y + r12 * z) * inv_z;
-        screen_pts[i].first = 160 + static_cast<int>(sx);
-        screen_pts[i].second = 100 + static_cast<int>(sy);
         screen_pos[i] = {160.0f + sx, 100.0f + sy};
+        // The edge lines run through the pixels the facets' corners fall in
+        screen_pts[i].first = static_cast<int>(euler::floor(screen_pos[i].x));
+        screen_pts[i].second = static_cast<int>(euler::floor(screen_pos[i].y));
     }
 
     // Sort all faces by average Z (Painter's algorithm back-to-front so back-faces blend through)

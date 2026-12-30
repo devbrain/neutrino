@@ -158,11 +158,12 @@ void strscr_stretcher::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::b)) {
         m_show_backdrop = !m_show_backdrop;
     }
+    // The wobble cycles 1 -> 2 -> 0 -> 0.5 -> 1
     if (in.pressed(neutrino::key::w)) {
-        if (m_wobble_scale < 0.6f) m_wobble_scale = 1.0f;
+        if (m_wobble_scale < 0.25f) m_wobble_scale = 0.5f;
+        else if (m_wobble_scale < 0.6f) m_wobble_scale = 1.0f;
         else if (m_wobble_scale < 1.4f) m_wobble_scale = 2.0f;
-        else if (m_wobble_scale < 2.5f) m_wobble_scale = 0.0f;
-        else m_wobble_scale = 0.5f;
+        else m_wobble_scale = 0.0f;
     }
 
     m_stretch_mult = euler::clamp(

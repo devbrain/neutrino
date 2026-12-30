@@ -80,11 +80,11 @@ void second_reality_wormhole::step(float delta, const neutrino::input_snapshot& 
         reset();
     }
 
-    // Advance Lissajous orbit phases using euler::radian
+    // Advance Lissajous orbit phases using euler::radian, each within one turn
     constexpr float omega_x = 2.4f;
     constexpr float omega_y = 3.0f;
-    m_phase_x += euler::radian<float>(omega_x * m_speed * delta);
-    m_phase_y += euler::radian<float>(omega_y * m_speed * delta);
+    m_phase_x = euler::wrap_positive(m_phase_x + euler::radian<float>(omega_x * m_speed * delta));
+    m_phase_y = euler::wrap_positive(m_phase_y + euler::radian<float>(omega_y * m_speed * delta));
 }
 
 void second_reality_wormhole::draw() {

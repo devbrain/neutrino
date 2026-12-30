@@ -150,8 +150,10 @@ void checkerboard3d_effect::step(float delta, const neutrino::input_snapshot& in
     m_zoom = euler::clamp(m_zoom + 100.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 100.0f, 400.0f);
 
     // Interactive Manual Rotation Bias
-    m_angular_velocity[1] += 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
-    m_angular_velocity[0] += 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down);
+    m_angular_velocity[1] = euler::clamp(
+        m_angular_velocity[1] + 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
+    m_angular_velocity[0] = euler::clamp(
+        m_angular_velocity[0] + 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down), -8.0f, 8.0f);
 
     if (in.pressed(neutrino::key::r)) {
         reset();

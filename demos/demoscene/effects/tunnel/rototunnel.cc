@@ -100,8 +100,10 @@ void rototunnel::reset() {
 }
 
 void rototunnel::step(float delta, const neutrino::input_snapshot& in) {
-    m_tunnel_pos += m_speed * delta;
-    m_tunnel_rot += m_roll_speed * delta;
+    // Both are read through the texture's 256 texels, the roll at 40 texels a unit, so each wraps
+    // by one texture's worth
+    m_tunnel_pos = euler::mod(m_tunnel_pos + m_speed * delta, 256.0f);
+    m_tunnel_rot = euler::mod(m_tunnel_rot + m_roll_speed * delta, 256.0f / 40.0f);
 
     // Lissajous camera sway through tunnel interior
     m_cam_x = 160.0f + 48.0f * std::cos(time() * 1.3f);
@@ -110,7 +112,8 @@ void rototunnel::step(float delta, const neutrino::input_snapshot& in) {
     // Controls
     m_speed = euler::clamp(
         m_speed + 80.0f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 20.0f, 300.0f);
-    m_roll_speed += 1.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
+    m_roll_speed = euler::clamp(
+        m_roll_speed + 1.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
 
     if (in.pressed(neutrino::key::p)) {
         m_pattern_idx = cycle(m_pattern_idx, 3);

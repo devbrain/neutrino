@@ -112,6 +112,8 @@ void lens_effect::build_background() {
 void lens_effect::reset() {
     m_lens_x = 160.0f;
     m_lens_y = 100.0f;
+    m_bounce_phase_x = euler::radian<float>(0.0f);
+    m_bounce_phase_y = euler::radian<float>(1.5f);
     m_auto_bounce = true;
     precompute_lens();
     build_background();
@@ -151,8 +153,9 @@ void lens_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (m_auto_bounce) {
-        m_bounce_phase_x += euler::radian<float>(1.5f * delta);
-        m_bounce_phase_y += euler::radian<float>(2.1f * delta);
+        // Each phase within one turn
+        m_bounce_phase_x = euler::wrap_positive(m_bounce_phase_x + euler::radian<float>(1.5f * delta));
+        m_bounce_phase_y = euler::wrap_positive(m_bounce_phase_y + euler::radian<float>(2.1f * delta));
 
         m_lens_x = 160.0f + 110.0f * std::cos(m_bounce_phase_x.value());
         m_lens_y = 100.0f + 55.0f * std::sin(m_bounce_phase_y.value());
@@ -205,7 +208,7 @@ const registration card{{
     .name = "Spherical Refraction Lens",
     .original_file = "LENS.PAS (1994)",
     .author = "Bas van Gaalen",
-    .math_formula = "z = √(R² - x² - y²); Δp = (R - z)/2; P_screen(p) = P_bg(p + Δp)",
+    .math_formula = "z = √(R² - x² - y²); Δp = 0.45·(R - z); P_screen(p) = P_bg(p + Δp)",
     .description = "Hemispherical optical distortion map refracting and magnifying the background scene in real time.",
     .controls_hint = "Arrows: Steer Lens | Space: Toggle Auto-Bounce | R: Reset",
     .make_effect = []() -> std::unique_ptr<effect_base> {

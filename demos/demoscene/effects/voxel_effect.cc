@@ -105,24 +105,27 @@ void voxel_effect::reset() {
 }
 
 float voxel_effect::sample_height(float x, float y) const noexcept {
-    // Wrap to [0, map_size)
+    // Wrap to [0, map_size]: a value just below 0 rounds up to map_size itself
     float wx = std::fmod(x, static_cast<float>(map_size));
     if (wx < 0.0f) wx += static_cast<float>(map_size);
     float wy = std::fmod(y, static_cast<float>(map_size));
     if (wy < 0.0f) wy += static_cast<float>(map_size);
 
+    // Every row and column is masked, so map_size reads row or column 0
     const int x0 = static_cast<int>(wx);
     const int y0 = static_cast<int>(wy);
     const int x1 = (x0 + 1) & map_mask;
     const int y1 = (y0 + 1) & map_mask;
+    const int row0 = (y0 & map_mask) * map_size;
+    const int row1 = y1 * map_size;
 
     const float tx = wx - static_cast<float>(x0);
     const float ty = wy - static_cast<float>(y0);
 
-    const float h00 = static_cast<float>(m_heightmap[static_cast<size_t>(y0 * map_size + (x0 & map_mask))]);
-    const float h10 = static_cast<float>(m_heightmap[static_cast<size_t>(y0 * map_size + x1)]);
-    const float h01 = static_cast<float>(m_heightmap[static_cast<size_t>(y1 * map_size + (x0 & map_mask))]);
-    const float h11 = static_cast<float>(m_heightmap[static_cast<size_t>(y1 * map_size + x1)]);
+    const float h00 = static_cast<float>(m_heightmap[static_cast<size_t>(row0 + (x0 & map_mask))]);
+    const float h10 = static_cast<float>(m_heightmap[static_cast<size_t>(row0 + x1)]);
+    const float h01 = static_cast<float>(m_heightmap[static_cast<size_t>(row1 + (x0 & map_mask))]);
+    const float h11 = static_cast<float>(m_heightmap[static_cast<size_t>(row1 + x1)]);
 
     const float h0 = h00 * (1.0f - tx) + h10 * tx;
     const float h1 = h01 * (1.0f - tx) + h11 * tx;
@@ -130,9 +133,9 @@ float voxel_effect::sample_height(float x, float y) const noexcept {
 }
 
 void voxel_effect::step(float delta, const neutrino::input_snapshot& in) {
-    // Continuous flight along current heading
-    m_cam_x += std::cos(m_cam_angle) * m_speed * delta;
-    m_cam_y += std::sin(m_cam_angle) * m_speed * delta;
+    // Continuous flight along current heading, over the map's one period
+    m_cam_x = euler::mod(m_cam_x + std::cos(m_cam_angle) * m_speed * delta, static_cast<float>(map_size));
+    m_cam_y = euler::mod(m_cam_y + std::sin(m_cam_angle) * m_speed * delta, static_cast<float>(map_size));
 
     // Interactive flight controls
     m_cam_altitude = euler::clamp(
@@ -208,7 +211,8 @@ void voxel_effect::draw() {
                 // Perspective projection of height
                 // When terrain is below camera (cam_h > height_val), proj_y is below horizon (> horizon_y)
                 // When terrain is above camera (height_val > cam_h), proj_y is above horizon (< horizon_y)
-                const int proj_y = horizon_y + static_cast<int>((cam_h - static_cast<float>(height_val)) * inv_depth);
+                const int proj_y =
+                    horizon_y + static_cast<int>(euler::floor((cam_h - static_cast<float>(height_val)) * inv_depth));
 
                 // Front-to-back occlusion check: only draw if taller than closer terrain
                 if (proj_y < old_y[static_cast<size_t>(x)]) {

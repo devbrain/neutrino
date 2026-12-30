@@ -141,7 +141,7 @@ void gravitational_well_effect::init_particles() {
             .radius = r,
             .angle = angle,
             .speed = speed,
-            .z_offset = (i % 7 - 3) * 0.8f,
+            .z_offset = (static_cast<int>(i % 7) - 3) * 0.8f,
             .color = static_cast<uint8_t>(40 + (i % 23))
         };
     }
@@ -197,7 +197,8 @@ void gravitational_well_effect::step(float delta, const neutrino::input_snapshot
     m_well_depth = euler::clamp(
         m_well_depth + 1.2f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.1f, 2.5f);
 
-    m_angular_velocity[1] += 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
+    m_angular_velocity[1] = euler::clamp(
+        m_angular_velocity[1] + 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
 
     // Apply 3D quaternion rotation
     const float speed = m_angular_velocity.length();
@@ -208,9 +209,9 @@ void gravitational_well_effect::step(float delta, const neutrino::input_snapshot
         m_orientation = (delta_rot * m_orientation).normalized();
     }
 
-    // Advance orbiting accretion particles
+    // Advance orbiting accretion particles, each angle kept within one turn
     for (auto& p : m_particles) {
-        p.angle += p.speed * delta * 2.5f;
+        p.angle = euler::mod(p.angle + p.speed * delta * 2.5f, euler::constants<float>::two_pi);
     }
 }
 
@@ -236,8 +237,10 @@ void gravitational_well_effect::draw() {
         const float z = rot.z();
         const float denom = z - static_cast<float>(zc);
         if (std::abs(denom) > 1.0f) {
-            const int sx = 160 + static_cast<int>((-rot.x() * static_cast<float>(zc) * (m_zoom / 140.0f)) / denom);
-            const int sy = 100 + static_cast<int>((-rot.y() * static_cast<float>(zc) * (m_zoom / 140.0f)) / denom);
+            const int sx = static_cast<int>(
+                euler::floor(160.0f + (-rot.x() * static_cast<float>(zc) * (m_zoom / 140.0f)) / denom));
+            const int sy = static_cast<int>(
+                euler::floor(100.0f + (-rot.y() * static_cast<float>(zc) * (m_zoom / 140.0f)) / denom));
 
             px[i] = sx;
             py[i] = sy;
@@ -335,10 +338,10 @@ void gravitational_well_effect::draw() {
                 const float z = rot.z();
                 const float denom = z - static_cast<float>(zc);
                 if (std::abs(denom) > 1.0f) {
-                    const int sx = 160 + static_cast<int>(
-                        (-rot.x() * static_cast<float>(zc) * (m_zoom / 140.0f)) / denom);
-                    const int sy = 100 + static_cast<int>(
-                        (-rot.y() * static_cast<float>(zc) * (m_zoom / 140.0f)) / denom);
+                    const int sx = static_cast<int>(
+                        euler::floor(160.0f + (-rot.x() * static_cast<float>(zc) * (m_zoom / 140.0f)) / denom));
+                    const int sy = static_cast<int>(
+                        euler::floor(100.0f + (-rot.y() * static_cast<float>(zc) * (m_zoom / 140.0f)) / denom));
 
                     const uint8_t c = static_cast<uint8_t>(std::clamp(35 + static_cast<int>(z * 0.15f), 10, 63));
                     stamp(pixels, {sx, sy}, glowing_dot, [c](uint8_t, uint8_t weight) {

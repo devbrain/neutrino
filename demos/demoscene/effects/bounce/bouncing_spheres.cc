@@ -157,8 +157,8 @@ void bouncing_spheres::step(float delta, const neutrino::input_snapshot& in) {
             // Floor friction
             b.vx *= 0.985f;
 
-            // Keep alive threshold
-            if (std::abs(b.vy) < 25.0f && (m_floor_y - b.y - b.radius) < 2.0f) {
+            // Keep alive threshold: the ball is on the floor here, so a weak rebound is enough
+            if (std::abs(b.vy) < 25.0f) {
                 b.vy = -260.0f; // Re-bounce when nearly stopped for continuous demoscene loop
             }
         }

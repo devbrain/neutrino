@@ -154,8 +154,10 @@ void rotate3d_effect::update(neutrino::sim_duration dt, const neutrino::input_sn
     m_zoom = euler::clamp(m_zoom + 100.0f * dt_sec * held_axis(in, neutrino::key::s, neutrino::key::w), 120.0f, 450.0f);
 
     // Interactive Manual Rotation Bias
-    m_angular_velocity[1] += 2.0f * dt_sec * held_axis(in, neutrino::key::left, neutrino::key::right);
-    m_angular_velocity[0] += 2.0f * dt_sec * held_axis(in, neutrino::key::up, neutrino::key::down);
+    m_angular_velocity[1] = euler::clamp(
+        m_angular_velocity[1] + 2.0f * dt_sec * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
+    m_angular_velocity[0] = euler::clamp(
+        m_angular_velocity[0] + 2.0f * dt_sec * held_axis(in, neutrino::key::up, neutrino::key::down), -8.0f, 8.0f);
 
     if (in.pressed(neutrino::key::r)) {
         reset();
@@ -199,9 +201,10 @@ void rotate3d_effect::render(const neutrino::rect& viewport) {
             center_y + rot_v.y() * inv_z
         };
 
-        // Draw vertex glowing dots with depth-based sizing
-        const float radius = std::max(2.0f, 4.0f + rot_v.z() * 1.5f);
-        const uint8_t alpha = static_cast<uint8_t>(std::clamp(180.0f + rot_v.z() * 50.0f, 60.0f, 255.0f));
+        // Draw vertex glowing dots with depth-based sizing: z grows away from the camera, so the
+        // nearer a dot, the larger and brighter
+        const float radius = std::max(2.0f, 4.0f - rot_v.z() * 1.5f);
+        const uint8_t alpha = static_cast<uint8_t>(std::clamp(180.0f - rot_v.z() * 50.0f, 60.0f, 255.0f));
         neutrino::draw_circle_fill(projected[i], radius, neutrino::color{100, 220, 255, alpha});
     }
 
@@ -210,7 +213,7 @@ void rotate3d_effect::render(const neutrino::rect& viewport) {
         const float avg_z = (transformed_z[e.a] + transformed_z[e.b]) * 0.5f;
 
         // Depth cueing: foreground edges are bright turquoise/cyan; background are dimmed navy
-        const float depth_t = std::clamp((avg_z + 1.2f) / 2.4f, 0.0f, 1.0f);
+        const float depth_t = std::clamp((1.2f - avg_z) / 2.4f, 0.0f, 1.0f);
         const uint8_t r = static_cast<uint8_t>(20 + depth_t * 60);
         const uint8_t g = static_cast<uint8_t>(80 + depth_t * 160);
         const uint8_t b = static_cast<uint8_t>(140 + depth_t * 115);

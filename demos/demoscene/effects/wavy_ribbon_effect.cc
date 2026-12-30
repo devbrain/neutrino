@@ -150,13 +150,13 @@ void wavy_ribbon_effect::step(float delta, const neutrino::input_snapshot& in) {
     m_speed = euler::clamp(
         m_speed + 1.2f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), 0.2f, 3.0f);
 
-    // Phase increment stepping (Authentic WAVY.PAS: add1=1, add2=-1, add3=-1)
+    // Phase increment stepping (Authentic WAVY.PAS: add1=1, add2=-1, add3=-1), once a frame of
+    // the 60 Hz display, as WAVY.PAS stepped once a retrace
     const int step = std::max(1, static_cast<int>(std::round(m_speed)));
-    m_i1 = cycle(m_i1, 255, step);
-    m_i2 = cycle(m_i2, 255, -step);
-    m_i3 = cycle(m_i3, 255, -step);
-
     for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
+        m_i1 = cycle(m_i1, 255, step);
+        m_i2 = cycle(m_i2, 255, -step);
+        m_i3 = cycle(m_i3, 255, -step);
         draw_frame();
     }
 }

@@ -12,6 +12,7 @@ add_executable(neutrino_demoscene_tests
         lib/test_bas_logo.cc
         lib/test_bas_pictures.cc
         lib/test_bas_program.cc
+        lib/test_canvas_effect.cc
         lib/test_circles.cc
         lib/test_copper_list.cc
         lib/test_depth_sort.cc
@@ -52,6 +53,7 @@ add_executable(neutrino_demoscene_tests
         effects/test_floor.cc
         effects/test_glenz.cc
         effects/test_julia.cc
+        effects/test_lens.cc
         effects/test_lissajous.cc
         effects/test_mask.cc
         effects/test_metaballs.cc

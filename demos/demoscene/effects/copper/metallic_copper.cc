@@ -126,7 +126,9 @@ void metallic_copper::reset() {
 }
 
 void metallic_copper::step(float delta, const neutrino::input_snapshot& in) {
-    m_time += delta * m_speed;
+    // The bars' rates, each one and 0.6 of it, are all whole multiples of 0.02 rad/s, so the
+    // clock they read repeats after 2π / 0.02 = 100π and wraps by that
+    m_time = euler::mod(m_time + delta * m_speed, 50.0f * euler::constants<float>::two_pi);
 
     if (in.pressed(neutrino::key::up))   m_bar_count = std::min(10, m_bar_count + 1);
     if (in.pressed(neutrino::key::down)) m_bar_count = std::max(2, m_bar_count - 1);
@@ -166,7 +168,7 @@ void metallic_copper::draw() {
         const float bar_y = mid_y + bar.amp * std::sin(bar.freq * m_time + bar.phase)
                                   + (bar.amp * 0.25f) * std::cos(bar.freq * 0.6f * m_time);
 
-        const int top_y = static_cast<int>(bar_y - static_cast<float>(bar.height) * 0.5f);
+        const int top_y = static_cast<int>(euler::floor(bar_y - static_cast<float>(bar.height) * 0.5f));
         const int bot_y = top_y + bar.height;
 
         for (int y = top_y; y < bot_y; ++y) {

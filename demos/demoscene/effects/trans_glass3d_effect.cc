@@ -191,8 +191,10 @@ void trans_glass3d_effect::step(float delta, const neutrino::input_snapshot& in)
     m_zoom = euler::clamp(m_zoom + 100.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 120.0f, 450.0f);
 
     // Interactive Manual Rotation Bias
-    m_angular_velocity[1] += 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
-    m_angular_velocity[0] += 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down);
+    m_angular_velocity[1] = euler::clamp(
+        m_angular_velocity[1] + 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
+    m_angular_velocity[0] = euler::clamp(
+        m_angular_velocity[0] + 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down), -8.0f, 8.0f);
 
     if (in.pressed(neutrino::key::r)) {
         reset();
@@ -241,8 +243,8 @@ void trans_glass3d_effect::draw() {
         const float pz = rot.z() + camera_z;
         const float inv_z = (pz > 1.0f) ? (m_zoom / pz) : 1.0f;
 
-        screen_x[i] = 160 + static_cast<int>(rot.x() * inv_z);
-        screen_y[i] = 100 + static_cast<int>(rot.y() * inv_z);
+        screen_x[i] = static_cast<int>(euler::floor(160.0f + rot.x() * inv_z));
+        screen_y[i] = static_cast<int>(euler::floor(100.0f + rot.y() * inv_z));
     }
 
     // 2. Rasterize translucent faces with additive glass blending: a saturating add, so no order

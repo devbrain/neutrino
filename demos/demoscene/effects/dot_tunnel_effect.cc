@@ -43,6 +43,8 @@ private:
 
     static constexpr int num_rings = 48;
     static constexpr int dots_per_ring = 64;
+    static constexpr float ring_spacing = 6.0f;
+    static constexpr float total_depth = static_cast<float>(num_rings) * ring_spacing; // the tunnel's length
 
     void init_palette();
     void init_ring_coords();
@@ -122,14 +124,13 @@ void dot_tunnel_effect::step(float delta, const neutrino::input_snapshot& in) {
     m_sway_amp = euler::clamp(
         m_sway_amp + 1.0f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.0f, 2.5f);
 
-    m_flight_z += m_flight_speed * delta;
+    // The rings' depths read the flight only round the tunnel's length, so it wraps by that
+    m_flight_z = euler::mod(m_flight_z + m_flight_speed * delta, total_depth);
 }
 
 void dot_tunnel_effect::draw() {
     canvas().clear(0);
     WITH_PIXELS(canvas(), px) {
-        constexpr float ring_spacing = 6.0f;
-        constexpr float total_depth = static_cast<float>(num_rings) * ring_spacing;
         constexpr float tunnel_radius = 85.0f;
         constexpr float fov_scale = 165.0f;
 
@@ -178,8 +179,8 @@ void dot_tunnel_effect::draw() {
                 const float world_x = rot_x * tunnel_radius + sway_x;
                 const float world_y = rot_y * tunnel_radius + sway_y;
 
-                const int sx = 160 + static_cast<int>(world_x * inv_z);
-                const int sy = 100 + static_cast<int>(world_y * inv_z);
+                const int sx = static_cast<int>(euler::floor(160.0f + world_x * inv_z));
+                const int sy = static_cast<int>(euler::floor(100.0f + world_y * inv_z));
 
                 stamp(px, {sx, sy}, shape, [dot_color](uint8_t, uint8_t) { return dot_color; });
             }

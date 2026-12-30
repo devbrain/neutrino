@@ -153,10 +153,10 @@ void water_effect::reset() {
 }
 
 void water_effect::step(float delta, const neutrino::input_snapshot& in) {
-    // Auto-rain droplets
+    // Auto-rain droplets, one every 0.25 s; the time past a drop counts towards the next
     m_rain_timer += delta;
     if (m_rain_timer >= 0.25f) {
-        m_rain_timer = 0.0f;
+        m_rain_timer -= 0.25f;
         const int rx = m_rng.between(20, screen_width - 21);
         const int ry = m_rng.between(20, screen_height - 21);
         drop_splash(rx, ry, 280.0f, 4);

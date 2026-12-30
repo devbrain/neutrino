@@ -192,8 +192,10 @@ void vectorballs_effect::step(float delta, const neutrino::input_snapshot& in) {
     m_zoom = euler::clamp(m_zoom + 100.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 100.0f, 400.0f);
 
     // Interactive Rotation Bias
-    m_angular_velocity[1] += 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
-    m_angular_velocity[0] += 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down);
+    m_angular_velocity[1] = euler::clamp(
+        m_angular_velocity[1] + 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
+    m_angular_velocity[0] = euler::clamp(
+        m_angular_velocity[0] + 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down), -8.0f, 8.0f);
 
     if (in.pressed(neutrino::key::r)) {
         reset();
@@ -279,8 +281,8 @@ void vectorballs_effect::draw() {
         if (pz <= 1.0f) continue;
         const float inv_z = m_zoom / pz;
 
-        const int sx = 160 + static_cast<int>(rot_pos.x() * inv_z);
-        const int sy = 100 + static_cast<int>(rot_pos.y() * inv_z);
+        const int sx = static_cast<int>(euler::floor(160.0f + rot_pos.x() * inv_z));
+        const int sy = static_cast<int>(euler::floor(100.0f + rot_pos.y() * inv_z));
         const float sr = b.radius * inv_z;
 
         proj_balls.push_back({sx, sy, sr, rot_pos.z()});

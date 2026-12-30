@@ -171,8 +171,10 @@ void bouncing_sphere3d_effect::step(float delta, const neutrino::input_snapshot&
 
     m_bounce_speed = euler::clamp(m_bounce_speed + 0.8f * delta * held_plus_minus(in), 0.4f, 2.5f);
 
-    m_angular_velocity[1] += 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
-    m_angular_velocity[0] += 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down);
+    m_angular_velocity[1] = euler::clamp(
+        m_angular_velocity[1] + 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
+    m_angular_velocity[0] = euler::clamp(
+        m_angular_velocity[0] + 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down), -8.0f, 8.0f);
 
     // Quaternion auto-rotation
     const float speed = m_angular_velocity.length();

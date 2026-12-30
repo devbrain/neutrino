@@ -20,6 +20,8 @@
 
 #include <memory>
 
+#include <euler/math/basic.hh>
+
 namespace demoscene {
 
 namespace {
@@ -285,12 +287,12 @@ void multi_sprites::step(float, const neutrino::input_snapshot& in) {
         } else if (m_formation == 1) { // Swirling Gravitational Whirlpool
             const float angle = time() * 2.0f + static_cast<float>(i) * 0.12f;
             const float r = 30.0f + static_cast<float>(i % 40) * 2.5f;
-            s.x = 160 + static_cast<int>(std::cos(angle) * r);
-            s.y = 100 + static_cast<int>(std::sin(angle) * (r * 0.65f));
+            s.x = static_cast<int>(euler::floor(160.0f + std::cos(angle) * r));
+            s.y = static_cast<int>(euler::floor(100.0f + std::sin(angle) * (r * 0.65f)));
         } else { // Sinusoidal Undulating Wave Ribbon
             const float phase = time() * 3.0f + static_cast<float>(i) * 0.15f;
             s.x = static_cast<int>((i * 320) / m_active_sprites);
-            s.y = 100 + static_cast<int>(std::sin(phase) * 55.0f + std::cos(phase * 1.5f) * 25.0f);
+            s.y = static_cast<int>(euler::floor(100.0f + (std::sin(phase) * 55.0f + std::cos(phase * 1.5f) * 25.0f)));
         }
     }
 }

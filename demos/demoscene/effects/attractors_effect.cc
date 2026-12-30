@@ -32,7 +32,7 @@ namespace {
  *
  * Demonstrates:
  * - Numerical integration of non-linear differential systems (Lorenz, Pickover 3D, Rössler, Aizawa).
- * - Full 3D quaternion rotation (euler::quaternion<float>) and depth-cued perspective projection.
+ * - Full 3D quaternion rotation (euler::quaternion<float>) and perspective projection.
  * - Mode 13h phosphor trail attenuation simulation (CRT persistence glow).
  * - Additive density accumulation splatting (white-hot energetic convergence).
  */
@@ -120,6 +120,8 @@ std::string_view attractors_effect::description() const noexcept {
 void attractors_effect::reset() {
     canvas().clear(0);
     init_palette();
+    m_orientation = euler::quaternion<float>::identity();
+    m_angular_velocity = euler::vec3<float>{0.15f, 0.45f, 0.1f};
     reset_simulation();
 }
 
@@ -255,8 +257,10 @@ void attractors_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     m_zoom = euler::clamp(m_zoom + 120.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 60.0f, 400.0f);
 
-    m_angular_velocity[1] += 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
-    m_angular_velocity[0] += 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down);
+    m_angular_velocity[1] = euler::clamp(
+        m_angular_velocity[1] + 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
+    m_angular_velocity[0] = euler::clamp(
+        m_angular_velocity[0] + 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down), -8.0f, 8.0f);
 
     // Quaternion auto-tumble and interactive orientation
     const float speed = m_angular_velocity.length();
@@ -346,8 +350,8 @@ void attractors_effect::draw_frame() {
             if (pz < 10.0f) continue;
 
             const float inv_z = m_zoom / pz;
-            const int sx = 160 + static_cast<int>((r00 * px + r01 * py + r02 * pz_raw + tx) * inv_z);
-            const int sy = 100 + static_cast<int>((r10 * px + r11 * py + r12 * pz_raw + ty) * inv_z);
+            const int sx = static_cast<int>(euler::floor(160.0f + (r00 * px + r01 * py + r02 * pz_raw + tx) * inv_z));
+            const int sy = static_cast<int>(euler::floor(100.0f + (r10 * px + r11 * py + r12 * pz_raw + ty) * inv_z));
 
             stamp(pixels, {sx, sy}, splat, saturating_add);
         }

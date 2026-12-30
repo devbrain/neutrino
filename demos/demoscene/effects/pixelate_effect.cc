@@ -19,6 +19,8 @@
 #include <optional>
 #include <span>
 
+#include <euler/math/basic.hh>
+
 namespace demoscene {
 
 namespace {
@@ -394,15 +396,17 @@ void pixelate_effect::render_scene(int scene_id, float time, uint8_t* dst) {
             const float r2 = dx * dx + dy * dy;
             if (r2 <= 1.0f) {
                 const float dz = std::sqrt(1.0f - r2);
-                // Light vector (-0.577, -0.577, 0.577)
-                constexpr float lx = -0.577f;
-                constexpr float ly = -0.577f;
-                constexpr float lz = 0.577f;
+                // Light vector (-1, -1, 1) / √3, of unit length, so a normal facing it lights 1
+                constexpr float lx = -euler::constants<float>::inv_sqrt3;
+                constexpr float ly = -euler::constants<float>::inv_sqrt3;
+                constexpr float lz = euler::constants<float>::inv_sqrt3;
                 const float diff = std::max(0.0f, dx * lx + dy * ly + dz * lz);
                 // Specular highlight
                 const float spec = std::pow(diff, 12.0f);
 
-                const int chrome_val = static_cast<int>(diff * 35.0f + spec * 12.0f);
+                // The shade runs from 0 to 47 and is cut into the ramp's 48 entries in equal
+                // bands, so the brightest entry is drawn as widely as the others
+                const int chrome_val = static_cast<int>((diff * 35.0f + spec * 12.0f) * (48.0f / 47.0f));
                 return static_cast<uint8_t>(208 + std::clamp(chrome_val, 0, 47));
             }
             return std::nullopt;

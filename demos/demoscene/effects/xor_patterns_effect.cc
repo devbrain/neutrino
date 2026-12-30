@@ -154,7 +154,9 @@ void xor_patterns_effect::draw() {
 
                 const int p1 = (ix + shift_t) ^ iy;
                 const int p2 = ix ^ (iy + shift_t);
-                const int prod = (ix * iy) >> 7;
+                // Bits 7..14 of ix·iy are read, which depend on ix and iy only modulo 2^15: so
+                // they are reduced first, and the product never overflows an int
+                const int prod = ((ix & 0x7fff) * (iy & 0x7fff)) >> 7;
 
                 const int result = (p1 ^ p2 ^ prod) & 0xFF;
                 return static_cast<uint8_t>(result);

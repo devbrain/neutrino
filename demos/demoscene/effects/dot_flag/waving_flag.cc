@@ -202,14 +202,15 @@ void waving_flag_effect::draw() {
 
             if (world_z < 10.0f) continue;
 
+            // The perspective divides about the screen's centre, where the camera looks
             const float inv_z = 240.0f / world_z;
-            const int sx = static_cast<int>(world_x * inv_z);
-            const int sy = static_cast<int>(world_y * inv_z);
+            const int sx = static_cast<int>(euler::floor(160.0f + (world_x - 160.0f) * inv_z));
+            const int sy = static_cast<int>(euler::floor(100.0f + (world_y - 100.0f) * inv_z));
 
             if (sx >= 0 && sx < screen_width && sy >= 0 && sy < screen_height) {
                 // Specular wind crest highlight based on wave derivative
                 const float crest_derivative = std::cos(u * 9.5f - time() * m_wind_speed);
-                const int highlight = static_cast<int>(crest_derivative * 8.0f);
+                const int highlight = static_cast<int>(euler::floor(crest_derivative * 8.0f));
 
                 // The highlight moves along the colour's own ramp: 32 entries below 192, the rainbow's 64 above
                 const int base_c = p.color[m_flag_theme];

@@ -9,6 +9,7 @@
 #include <neutrino/video/with_blocks.hh>
 
 #include <euler/complex/complex.hh>
+#include <euler/math/basic.hh>
 #include <string_view>
 #include <cmath>
 
@@ -90,9 +91,10 @@ void julia_effect::step(float delta, const neutrino::input_snapshot& in) {
         reset();
     }
 
-    // Continuous parameter morphing orbit
+    // Continuous parameter morphing orbit; its clock is read at rates 1 and 1.3, which repeat
+    // together after 20π, so it wraps by that
     if (m_animating_c) {
-        m_orbit_time += delta * 0.5f;
+        m_orbit_time = euler::mod(m_orbit_time + delta * 0.5f, 10.0f * euler::constants<float>::two_pi);
         m_c = euler::complex<float>{
             -0.8f + 0.16f * std::cos(m_orbit_time),
             0.156f + 0.14f * std::sin(m_orbit_time * 1.3f)

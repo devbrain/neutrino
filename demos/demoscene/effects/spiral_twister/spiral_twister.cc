@@ -52,6 +52,7 @@ private:
     void render_sine_ribbon();
 
     float m_rot_speed = 2.4f;
+    float m_angle = 0.0f; // the column's turn, m_rot_speed summed, within one turn
     float m_twist_rate = 0.035f;
 
     int m_mode = 0;         // 0 = 3D Twister Column, 1 = Polar Spiral Vortex, 2 = Amiga Sine Ribbon
@@ -88,6 +89,7 @@ void spiral_twister::init_palette() {
 
 void spiral_twister::reset() {
     m_rot_speed = 2.4f;
+    m_angle = 0.0f;
     m_twist_rate = 0.035f;
     m_mode = 0;
     m_palette_theme = 0;
@@ -97,6 +99,9 @@ void spiral_twister::reset() {
 }
 
 void spiral_twister::step(float delta, const neutrino::input_snapshot& in) {
+    // The column turns at its speed; a change of speed changes how fast it turns, not where it is
+    m_angle = euler::mod(m_angle + m_rot_speed * delta, euler::constants<float>::two_pi);
+
     // Cycle Display Mode
     if (in.pressed(neutrino::key::m)) {
         m_mode = cycle(m_mode, 3);
@@ -114,7 +119,8 @@ void spiral_twister::step(float delta, const neutrino::input_snapshot& in) {
         m_twist_rate + 0.04f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.005f, 0.09f);
 
     // Rotation Speed Controls
-    m_rot_speed += 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
+    m_rot_speed = euler::clamp(
+        m_rot_speed + 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
 
     if (in.pressed(neutrino::key::r)) {
         reset();
@@ -139,7 +145,7 @@ void spiral_twister::render_twister_column() {
             const float radius = 55.0f + 16.0f * std::cos(fy * 0.032f - time() * 1.4f);
 
             // Twist angle at scanline y
-            const float angle = time() * m_rot_speed + fy * m_twist_rate
+            const float angle = m_angle + fy * m_twist_rate
                               + 0.45f * std::sin(fy * 0.028f + time() * 2.1f);
 
             // 4 corners of the twisting square column

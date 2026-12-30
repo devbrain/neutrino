@@ -27,9 +27,9 @@ protected:
     [[nodiscard]] neutrino::indexed_canvas& canvas() noexcept { return m_canvas; }
     [[nodiscard]] const neutrino::indexed_canvas& canvas() const noexcept { return m_canvas; }
     /// Seconds since the effect started, or since reset_time().
-    [[nodiscard]] float time() const noexcept { return m_time; }
+    [[nodiscard]] float time() const noexcept { return static_cast<float>(m_time); }
     /// Starts time() again from 0.
-    void reset_time() noexcept { m_time = 0.0f; }
+    void reset_time() noexcept { m_time = 0.0; }
 
 private:
     /// The effect's keys and motion over @p delta seconds.
@@ -38,7 +38,9 @@ private:
     virtual void draw() = 0;
 
     neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
-    float m_time = 0.0f;
+    /// The frames' seconds summed in a double: a float's sum rounds each step by percents after a
+    /// few hours and stops after three days, a double's stays far below a millisecond off for days.
+    double m_time = 0.0;
 };
 
 } // namespace demoscene

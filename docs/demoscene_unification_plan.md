@@ -1371,6 +1371,61 @@ do not change.
      first row reflects where the copper reaches it), the light shallow water, the streak
      behind the meteor and the line dance's curve leaving the top. The full suite passes.
 
+   6e's survey of the own effects' math found more defects, fixed 2026-12-30 in a commit of their
+   own before 6e, so that 6e's helpers are exact against them. All are in own effects; no port
+   changed. Where a fix left a choice, it was made without the user, as the goal asked:
+   - Projections: the `160 + int(v·inv_z)` sites, eleven effects' columns and rows, truncated
+     toward 0, so everything left of or above the centre sat a pixel off; they take the floor of
+     the sum. `glenz`'s edge lines now run through the pixels its facets' corners fall in.
+   - `voxel` read past its height map when the camera crossed y = 0 going -y: its rows are masked
+     as its columns were.
+   - `gravitational_well`: 69 of its 160 particles had a z offset of 1.5e19 (an unsigned
+     subtraction) and drew on one pixel, through an undefined conversion; they are in the disk.
+   - `environcube` culled on the view-space normal, an orthographic test under a perspective
+     projection, and drew back faces on top in 112 of 900 orientations; it culls on the winding
+     of the projected corners, as `texture_cube` does.
+   - `uv_deformations`' swirl: its depth reached 0 and below near the centre, which mirrored the
+     texture and passed 2³¹ in an undefined conversion; it is held above 1e-7, which changes only
+     those pixels. Its angle map gave 120 texels a turn of a 64-texel texture, a seam at the
+     angle's cut; it gives 128.
+   - Depth cues ran backwards in `rotate3d` (the far dots larger and brighter) and `dots_wave`;
+     now the nearer, the larger and brighter.
+   - `dotmorph` showed the first half of each shape (a hemisphere at its 2048 dots, a quarter at
+     1024), its cube had 192 distinct dots, and its glow never fired. Each shape spreads its
+     parameter over the active dots and is rebuilt when + or - changes their number, the cube's
+     dots lie on a lattice inside each face, and the depth's palette reaches 255 at the nearest.
+   - `waving_flag`'s perspective divided about the top-left corner; it divides about the centre.
+   - `water_reflection`'s and `spiral_twister`'s speed keys scaled the whole phase, `time()·speed`,
+     so a key jumped the picture more the longer the effect had run; each phase is integrated.
+   - `xor_patterns`' product overflowed an int after a minute or two of panning; the factors are
+     reduced modulo 2¹⁵ first, which keeps every bit the picture reads.
+   - Clocks: `canvas_effect::time()` summed the frames' seconds in a float, which ran 5.5% fast
+     from 2.3 hours and stopped at 72.8; it sums in a double and still returns a float. The 18
+     phases, scrolls and positions that grew without bound wrap by the period they are read at
+     (`linedance`'s rates share none, so its clock is a double too), and so does `rotozoom`'s
+     pan, which the survey missed.
+   - The steered spins and three speeds (`rotozoom`'s and `spiral_twister`'s turn, `rototunnel`'s
+     roll) grew without bound while a key was held; each is bounded at ±8 a second, at most a
+     7.6° turn a frame on each axis.
+   - Truncations where the floor is meant: `fractal_landscape`'s texel 0 two texels wide, its
+     horizon held on row 100 and its heights near the horizon on its row; `voxel`'s heights;
+     `metallic_copper`'s bar tops; `blinking_stars`' tail; `waving_flag`'s highlight; the rows of
+     `linedance`'s transposed copy.
+   - `pixelate`'s light had length 0.9994 and its shade was truncated, so the chrome's top entry
+     was never drawn: the light is a unit vector, and the shade is cut into the ramp's 48 entries
+     in equal bands.
+   - `wavy_ribbon` stepped its waves on the 120 Hz update, two entries a displayed frame; it steps
+     once a 60 Hz frame, as WAVY.PAS stepped once a retrace.
+   - R: `lens`, `shade_bobs` and `attractors` kept their phases or spin; they reset them. Also
+     `strscr`'s W cycle never reached 0.5; `water`'s rain lost the time past each drop; the lens
+     card gave Δp as (R - z)/2 where the code uses 0.45; `attractors` claimed a depth cueing it
+     does not do; a condition in `bouncing_spheres` that was always true is gone.
+   - Tests: `time()` after three hours of 1/120 s steps, 114.7 s off before; the lens card's
+     formula. The probe against 379ca331: 28 of the 48 effects changed in its frames, 35 with keys
+     held and 35 in the key sweep. Every change traces to a fix; a build with the old clock
+     separated the clock's share. The pictures, before and after, are in the
+     scratch area. The full suite passes.
+
 7. **Docs.**
    - Add a "how a port is written" section to `demos/demoscene/README.md`.
    - Point `docs/demoscene_plan.md` at the new layout. The website is left for its own cycle.

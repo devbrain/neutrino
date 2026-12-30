@@ -49,6 +49,10 @@ private:
 
     void reset();
     void init_palette();
+    /// The current message's width in screen pixels: each 8 px character drawn 2x wide, 16 px.
+    [[nodiscard]] int text_pixel_width() const noexcept {
+        return static_cast<int>(m_messages[m_current_text_idx].size() * 16);
+    }
 
     float m_scroll_pos = 0.0f;
     float m_scroll_speed = 90.0f;
@@ -123,8 +127,8 @@ void dypp_effect::reset() {
 }
 
 void dypp_effect::step(float delta, const neutrino::input_snapshot& in) {
-    // Advance horizontal text scroll
-    m_scroll_pos += m_scroll_speed * delta;
+    // Advance horizontal text scroll, which the text's own width wraps
+    m_scroll_pos = euler::mod(m_scroll_pos + m_scroll_speed * delta, static_cast<float>(text_pixel_width()));
 
     // Starfield drift
     for (auto& s : m_stars) {
@@ -157,9 +161,8 @@ void dypp_effect::draw() {
         canvas().draw_point(static_cast<int>(s.x), static_cast<int>(s.y), s.color);
     }
 
-    const auto& msg = m_messages[m_current_text_idx];
     const auto& mask = m_masks[m_current_text_idx];
-    const int total_pixel_width = static_cast<int>(msg.size() * 16); // 2x scaled character width (16 px)
+    const int total_pixel_width = text_pixel_width();
 
     constexpr int glyph_scale_y = 3;  // 8x8 font scaled 3x vertically = 24 pixels tall ribbon
     constexpr int ribbon_height = 8 * glyph_scale_y;

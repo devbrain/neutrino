@@ -53,6 +53,8 @@ private:
     int m_theme = 0;         // 0 = Twilight Indigo, 1 = Golden Amber Sunset, 2 = Emerald Aurora
     float m_wave_amp = 1.0f;
     float m_wind_speed = 1.0f;
+    float m_vertical_phase = 0.0f;   // the vertical wave's phase, the wind's 2.8 rad/s summed
+    float m_horizontal_phase = 0.0f; // the horizontal ripple's, its 3.5 rad/s summed
 };
 
 } // namespace
@@ -168,7 +170,8 @@ void water_reflection_effect::reset() {
     init_palette();
     m_wave_amp = 1.0f;
     m_wind_speed = 1.0f;
-    reset_time();
+    m_vertical_phase = 0.0f;
+    m_horizontal_phase = 0.0f;
 }
 
 void water_reflection_effect::init_palette() {
@@ -194,6 +197,12 @@ void water_reflection_effect::init_palette() {
 }
 
 void water_reflection_effect::step(float delta, const neutrino::input_snapshot& in) {
+    // The wind sets the waves' rates, so a change of wind changes how fast they move, not where
+    // they are; each phase within one turn
+    constexpr float two_pi = euler::constants<float>::two_pi;
+    m_vertical_phase = euler::mod(m_vertical_phase + 2.8f * m_wind_speed * delta, two_pi);
+    m_horizontal_phase = euler::mod(m_horizontal_phase + 3.5f * m_wind_speed * delta, two_pi);
+
     if (in.pressed(neutrino::key::space)) {
         m_skyline_type = cycle(m_skyline_type, 3);
         generate_skyline();
@@ -225,8 +234,8 @@ void water_reflection_effect::draw() {
         copy_rows(px, m_skyline_buffer);
 
         // 2. Render rippling water mirror reflection (reflet.c compound waves)
-        const float vt = time() * 2.8f * m_wind_speed;
-        const float ht = time() * 3.5f * m_wind_speed;
+        const float vt = m_vertical_phase;
+        const float ht = m_horizontal_phase;
         const float amp = m_wave_amp;
 
         for (int j = 0; j < water_h; ++j) {

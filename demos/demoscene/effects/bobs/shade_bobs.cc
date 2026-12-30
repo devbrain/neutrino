@@ -82,6 +82,10 @@ shade_bobs::shade_bobs() {
 }
 
 void shade_bobs::reset() {
+    m_phase_a = euler::radian<float>(0.0f);
+    m_phase_b = euler::radian<float>(1.2f);
+    m_phase_c = euler::radian<float>(2.4f);
+    m_phase_d = euler::radian<float>(3.6f);
     m_speed = 1.0f;
     m_decay_enabled = false;
     canvas().clear(0);
@@ -126,11 +130,13 @@ void shade_bobs::step(float delta, const neutrino::input_snapshot& in) {
         }
     }
 
-    // Update 4 harmonic phases using euler::radian
-    m_phase_a += euler::radian<float>(1.8f * m_speed * delta);
-    m_phase_b += euler::radian<float>(2.4f * m_speed * delta);
-    m_phase_c += euler::radian<float>(1.3f * m_speed * delta);
-    m_phase_d += euler::radian<float>(2.9f * m_speed * delta);
+    // Update 4 harmonic phases using euler::radian, each within the period it is read at: a is
+    // also read at 1.2 times and b at 0.8 times, which repeat with the whole after five turns
+    constexpr float five_turns = 5.0f * euler::constants<float>::two_pi;
+    m_phase_a = euler::radian<float>(euler::mod(m_phase_a.value() + 1.8f * m_speed * delta, five_turns));
+    m_phase_b = euler::radian<float>(euler::mod(m_phase_b.value() + 2.4f * m_speed * delta, five_turns));
+    m_phase_c = euler::wrap_positive(m_phase_c + euler::radian<float>(1.3f * m_speed * delta));
+    m_phase_d = euler::wrap_positive(m_phase_d + euler::radian<float>(2.9f * m_speed * delta));
 
     // Compute bob positions along multi-frequency Lissajous paths
     constexpr float mid_x = 160.0f;

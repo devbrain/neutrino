@@ -4,7 +4,7 @@ namespace demoscene {
 
 void canvas_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
     const float delta = dt.count();
-    m_time += delta;
+    m_time += static_cast<double>(delta);
     step(delta, in);
 }
 

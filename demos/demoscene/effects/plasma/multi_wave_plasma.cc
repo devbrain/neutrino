@@ -7,6 +7,7 @@
 #include <neutrino/video/with_blocks.hh>
 
 #include <euler/angles/radian.hh>
+#include <euler/math/basic.hh>
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -84,10 +85,12 @@ void multi_wave_plasma::step(float delta, const neutrino::input_snapshot& in) {
         reset();
     }
 
-    // Advance wave phases using euler::radian
-    m_phase_x += euler::radian<float>(1.2f * delta);
-    m_phase_y += euler::radian<float>(1.6f * delta);
-    m_phase_rad += euler::radian<float>(2.0f * delta);
+    // Advance wave phases using euler::radian, each within the period it is read at: the x phase
+    // also enters at half rate, so it wraps by two turns, the others by one
+    constexpr float two_turns = 2.0f * euler::constants<float>::two_pi;
+    m_phase_x = euler::radian<float>(euler::mod(m_phase_x.value() + 1.2f * delta, two_turns));
+    m_phase_y = euler::wrap_positive(m_phase_y + euler::radian<float>(1.6f * delta));
+    m_phase_rad = euler::wrap_positive(m_phase_rad + euler::radian<float>(2.0f * delta));
 
     // 1990s Hardware Palette Cycling: rotate colors in DAC registers, each entry taking the
     // colour of the entry m_cycle_speed above it

@@ -112,7 +112,9 @@ void liquid_metaballs::reset() {
 }
 
 void liquid_metaballs::step(float delta, const neutrino::input_snapshot& in) {
-    m_time += delta * m_speed;
+    // The orbits' rates are all whole multiples of 0.1 rad/s, so the clock they read repeats
+    // after 2π / 0.1 = 20π and wraps by that
+    m_time = euler::mod(m_time + delta * m_speed, 10.0f * euler::constants<float>::two_pi);
 
     // Harmonically orbit the 5 metaballs in organic paths
     const float t = m_time;

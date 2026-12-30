@@ -147,15 +147,17 @@ void rotozoom_effect::reset() {
 }
 
 void rotozoom_effect::step(float delta, const neutrino::input_snapshot& in) {
-    // Continuous rotation; the zoom oscillates with time() in draw()
-    m_angle += m_rot_speed * delta;
+    // Continuous rotation; the zoom oscillates with time() in draw(). The angle is read whole, at
+    // a half and at 0.7, which all repeat after 20π, so it wraps by that
+    m_angle = euler::mod(m_angle + m_rot_speed * delta, 10.0f * euler::constants<float>::two_pi);
 
-    // Pan across texture
-    m_pos_u += 45.0f * delta * std::cos(m_angle * 0.5f);
-    m_pos_v += 35.0f * delta * std::sin(m_angle * 0.7f);
+    // Pan across texture, which repeats every 256 texels, so the position wraps by that
+    m_pos_u = euler::mod(m_pos_u + 45.0f * delta * std::cos(m_angle * 0.5f), 256.0f);
+    m_pos_v = euler::mod(m_pos_v + 35.0f * delta * std::sin(m_angle * 0.7f), 256.0f);
 
     // Controls
-    m_rot_speed += 1.5f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
+    m_rot_speed = euler::clamp(
+        m_rot_speed + 1.5f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
     m_zoom = euler::clamp(m_zoom + 1.2f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.2f, 4.0f);
 
     if (in.pressed(neutrino::key::space)) {

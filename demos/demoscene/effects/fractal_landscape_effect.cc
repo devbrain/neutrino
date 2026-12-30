@@ -211,13 +211,13 @@ void fractal_landscape_effect::step(float delta, const neutrino::input_snapshot&
 
     m_speed = euler::clamp(m_speed + 25.0f * delta * held_plus_minus(in), 5.0f, 90.0f);
 
-    // Advance flight position along yaw direction
-    m_cam_x += std::sin(m_cam_yaw) * m_speed * delta;
-    m_cam_y += std::cos(m_cam_yaw) * m_speed * delta;
+    // Advance flight position along yaw direction, over the toroidal terrain's one period
+    m_cam_x = euler::mod(m_cam_x + std::sin(m_cam_yaw) * m_speed * delta, static_cast<float>(map_size));
+    m_cam_y = euler::mod(m_cam_y + std::cos(m_cam_yaw) * m_speed * delta, static_cast<float>(map_size));
 
     // Minimum camera altitude above terrain
-    const int u = static_cast<int>(m_cam_x) & map_mask;
-    const int v = static_cast<int>(m_cam_y) & map_mask;
+    const int u = static_cast<int>(euler::floor(m_cam_x)) & map_mask;
+    const int v = static_cast<int>(euler::floor(m_cam_y)) & map_mask;
     const float ground = static_cast<float>(m_heightmap[v * map_size + u]);
     if (m_cam_z < ground + 14.0f) {
         m_cam_z = ground + 14.0f;
@@ -230,7 +230,7 @@ void fractal_landscape_effect::draw() {
     constexpr float fov = 1.15f; // Field of view in radians (~66 degrees)
     const float fov_step = fov / static_cast<float>(w);
 
-    const int horizon_y = 100 + static_cast<int>(m_cam_pitch);
+    const int horizon_y = 100 + static_cast<int>(euler::floor(m_cam_pitch));
 
     WITH_PIXELS(canvas(), pixels) {
         // The sky, which each column's terrain then covers up to its highest peak
@@ -251,12 +251,13 @@ void fractal_landscape_effect::draw() {
                 const float px = m_cam_x + sin_a * d;
                 const float py = m_cam_y + cos_a * d;
 
-                const int u = static_cast<int>(px) & map_mask;
-                const int v = static_cast<int>(py) & map_mask;
+                const int u = static_cast<int>(euler::floor(px)) & map_mask;
+                const int v = static_cast<int>(euler::floor(py)) & map_mask;
                 const uint8_t height = m_heightmap[v * map_size + u];
 
-                // Perspective height projection
-                const int screen_y = horizon_y - static_cast<int>((static_cast<float>(height) - m_cam_z) * 115.0f / d);
+                // Perspective height projection, a height on the row its projection falls in
+                const int screen_y =
+                    horizon_y + static_cast<int>(euler::floor((m_cam_z - static_cast<float>(height)) * 115.0f / d));
 
                 if (screen_y < old_y) {
                     const int draw_top = std::max(0, screen_y);

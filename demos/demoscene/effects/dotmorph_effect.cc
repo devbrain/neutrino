@@ -59,7 +59,8 @@ private:
 
     void reset();
     void init_palette();
-    void generate_shapes();
+    /// Each shape as @p count points, its parameter spread over them all.
+    void generate_shapes(size_t count);
 
     static constexpr size_t max_particles = 4096;
     enum shape_type { SHAPE_SPHERE = 0, SHAPE_TORUS, SHAPE_CUBE, SHAPE_HELIX, SHAPE_TREFOIL, SHAPE_COUNT };
@@ -84,19 +85,20 @@ private:
 dotmorph_effect::dotmorph_effect()
     : m_shapes(SHAPE_COUNT, std::vector<point3f>(max_particles))
 {
-    generate_shapes();
+    generate_shapes(m_active_particles);
     reset();
 }
 
-void dotmorph_effect::generate_shapes() {
+void dotmorph_effect::generate_shapes(size_t count) {
     constexpr float pi = static_cast<float>(std::numbers::pi);
     constexpr float pi2 = pi * 2.0f;
     const float golden_angle = pi * (3.0f - std::sqrt(5.0f));
+    const float golden_ratio_conjugate = (std::sqrt(5.0f) - 1.0f) * 0.5f;
 
     // 1. Sphere (Fibonacci Spiral)
     constexpr float sphere_radius = 65.0f;
-    for (size_t i = 0; i < max_particles; ++i) {
-        const float y = 1.0f - (static_cast<float>(i) / static_cast<float>(max_particles - 1)) * 2.0f;
+    for (size_t i = 0; i < count; ++i) {
+        const float y = 1.0f - (static_cast<float>(i) / static_cast<float>(count - 1)) * 2.0f;
         const float radius_at_y = std::sqrt(std::max(0.0f, 1.0f - y * y));
         const float theta = golden_angle * static_cast<float>(i);
 
@@ -108,9 +110,9 @@ void dotmorph_effect::generate_shapes() {
     // 2. Torus (Donut)
     constexpr float major_r = 52.0f;
     constexpr float minor_r = 22.0f;
-    for (size_t i = 0; i < max_particles; ++i) {
+    for (size_t i = 0; i < count; ++i) {
         const float u = static_cast<float>(i % 64) / 64.0f * pi2;
-        const float v = static_cast<float>(i / 64) / static_cast<float>(max_particles / 64) * pi2;
+        const float v = static_cast<float>(i / 64) / static_cast<float>(count / 64) * pi2;
 
         const float x = (major_r + minor_r * std::cos(u)) * std::cos(v);
         const float y = (major_r + minor_r * std::cos(u)) * std::sin(v);
@@ -118,12 +120,15 @@ void dotmorph_effect::generate_shapes() {
         m_shapes[SHAPE_TORUS][i] = point3f{x, y, z};
     }
 
-    // 3. Cube
+    // 3. Cube: point i on face i % 6, the face's points a Fibonacci lattice over the face,
+    //    strictly inside it, so no two points meet, not even on an edge
     constexpr float s = 48.0f;
-    for (size_t i = 0; i < max_particles; ++i) {
+    for (size_t i = 0; i < count; ++i) {
         const int face = static_cast<int>(i % 6);
-        const float u = ((static_cast<float>((i * 7) % 64) / 63.0f) * 2.0f - 1.0f) * s;
-        const float v = ((static_cast<float>((i * 13) % 64) / 63.0f) * 2.0f - 1.0f) * s;
+        const size_t on_face = (count - i % 6 + 5) / 6;
+        const float k = static_cast<float>(i / 6) + 0.5f;
+        const float u = ((k / static_cast<float>(on_face)) * 2.0f - 1.0f) * s;
+        const float v = (euler::fract(k * golden_ratio_conjugate) * 2.0f - 1.0f) * s;
 
         switch (face) {
         case 0: m_shapes[SHAPE_CUBE][i] = point3f{ s,  u,  v}; break;
@@ -136,8 +141,8 @@ void dotmorph_effect::generate_shapes() {
     }
 
     // 4. Double Helix (DNA Strand)
-    for (size_t i = 0; i < max_particles; ++i) {
-        const float t = (static_cast<float>(i) / static_cast<float>(max_particles)) * pi * 8.0f - (pi * 4.0f);
+    for (size_t i = 0; i < count; ++i) {
+        const float t = (static_cast<float>(i) / static_cast<float>(count)) * pi * 8.0f - (pi * 4.0f);
         const float strand = (i % 2 == 0) ? 0.0f : pi;
         constexpr float helix_r = 38.0f;
 
@@ -148,8 +153,8 @@ void dotmorph_effect::generate_shapes() {
     }
 
     // 5. Trefoil Knot
-    for (size_t i = 0; i < max_particles; ++i) {
-        const float t = (static_cast<float>(i) / static_cast<float>(max_particles)) * pi2;
+    for (size_t i = 0; i < count; ++i) {
+        const float t = (static_cast<float>(i) / static_cast<float>(count)) * pi2;
         const float x = (std::sin(t) + 2.0f * std::sin(2.0f * t)) * 24.0f;
         const float y = (std::cos(t) - 2.0f * std::cos(2.0f * t)) * 24.0f;
         const float z = (-std::sin(3.0f * t)) * 32.0f;
@@ -193,11 +198,15 @@ void dotmorph_effect::step(float delta, const neutrino::input_snapshot& in) {
         m_morph_progress = 0.0f;
     }
 
+    const size_t particles = m_active_particles;
     if (in.pressed(neutrino::key::equals) || in.pressed(neutrino::key::kp_plus)) {
         m_active_particles = std::min(max_particles, m_active_particles + 1024);
     }
     if (in.pressed(neutrino::key::minus) || in.pressed(neutrino::key::kp_minus)) {
         m_active_particles = std::max(size_t{1024}, m_active_particles - 1024);
+    }
+    if (m_active_particles != particles) {
+        generate_shapes(m_active_particles);
     }
 
     if (in.pressed(neutrino::key::rightbracket)) {
@@ -222,8 +231,10 @@ void dotmorph_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     m_zoom = euler::clamp(m_zoom + 80.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 60.0f, 300.0f);
 
-    m_angular_velocity[1] += 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
-    m_angular_velocity[0] += 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down);
+    m_angular_velocity[1] = euler::clamp(
+        m_angular_velocity[1] + 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
+    m_angular_velocity[0] = euler::clamp(
+        m_angular_velocity[0] + 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down), -8.0f, 8.0f);
 
     // Automatic morph cycle: morph (0..1) -> hold shape (1..2) -> next
     m_morph_progress += delta * m_morph_speed;
@@ -295,10 +306,12 @@ void dotmorph_effect::draw_frame() {
             if (pz < 10.0f) continue;
 
             const float inv_z = m_zoom / pz;
-            const int sx = 160 + static_cast<int>((r00 * x + r01 * y + r02 * z) * inv_z);
-            const int sy = 100 + static_cast<int>((r10 * x + r11 * y + r12 * z) * inv_z);
+            const int sx = static_cast<int>(euler::floor(160.0f + (r00 * x + r01 * y + r02 * z) * inv_z));
+            const int sy = static_cast<int>(euler::floor(100.0f + (r10 * x + r11 * y + r12 * z) * inv_z));
 
-            const int depth_col = static_cast<int>((280.0f - pz) * 1.6f);
+            // The palette spans the depths from 280 (entry 0) to 160 (255), about the nearest any
+            // shape's dots come, so the nearest dots pass 220 and glow
+            const int depth_col = static_cast<int>((280.0f - pz) * 2.125f);
             const uint8_t col = static_cast<uint8_t>(std::clamp(depth_col, 20, 255));
 
             // Highlight specular foreground point

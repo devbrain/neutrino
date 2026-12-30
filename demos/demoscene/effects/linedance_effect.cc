@@ -59,7 +59,9 @@ private:
     bool m_motion_blur = true;
 
     float m_damping = 0.85f;
-    float m_time = 0.0f;
+    /// The clock, at twice the seconds. Its rates share no period short of years, so it is kept
+    /// as a double, whose rounding stays far below a float's step over days, and read as a float.
+    double m_time = 0.0;
 };
 
 } // namespace
@@ -78,7 +80,7 @@ void linedance_effect::reset() {
     }
     m_damping = 0.85f;
     m_motion_blur = true;
-    m_time = 0.0f;
+    m_time = 0.0;
 }
 
 void linedance_effect::init_palette() {
@@ -101,7 +103,7 @@ void linedance_effect::init_palette() {
 }
 
 void linedance_effect::step(float delta, const neutrino::input_snapshot& in) {
-    m_time += delta * 2.0f;
+    m_time += static_cast<double>(delta * 2.0f);
 
     if (in.pressed(neutrino::key::space)) {
         m_mode = cycle(m_mode, 3);
@@ -124,11 +126,12 @@ void linedance_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     // Lissajous multi-harmonic orbital head
     constexpr float pi = static_cast<float>(std::numbers::pi);
-    const float aa = m_time / 1.37f;
-    const float rx = std::abs(std::sin(std::sin(m_time / 4.1f) * pi) * 90.0f) + 12.0f;
-    const float ry = std::abs(std::cos(std::cos(m_time / 1.3f) * pi) * 90.0f) + 12.0f;
-    const float xx = std::cos(std::cos(m_time / 2.0f) * pi) * rx;
-    const float yy = std::sin(std::cos(m_time / 2.7f) * pi) * ry;
+    const float t = static_cast<float>(m_time);
+    const float aa = t / 1.37f;
+    const float rx = std::abs(std::sin(std::sin(t / 4.1f) * pi) * 90.0f) + 12.0f;
+    const float ry = std::abs(std::cos(std::cos(t / 1.3f) * pi) * 90.0f) + 12.0f;
+    const float xx = std::cos(std::cos(t / 2.0f) * pi) * rx;
+    const float yy = std::sin(std::cos(t / 2.7f) * pi) * ry;
 
     const float hx = 160.0f + xx * std::cos(aa) + yy * std::sin(aa);
     const float hy = 100.0f - xx * std::sin(aa) + yy * std::cos(aa);
@@ -136,7 +139,7 @@ void linedance_effect::step(float delta, const neutrino::input_snapshot& in) {
     m_points[0] = {hx, hy};
 
     // Coupled spring relaxation
-    const float k = std::sin(m_time / 15.0f) * 0.8f + m_damping;
+    const float k = std::sin(t / 15.0f) * 0.8f + m_damping;
     for (size_t i = 1; i < chain_nodes; ++i) {
         const float div = 2.0f + k / static_cast<float>(chain_nodes);
         m_points[i] = (m_points[i] + m_points[i - 1]) / div;
@@ -193,11 +196,12 @@ void linedance_effect::draw_frame() {
                 draw_line((w - 1) - x1, y1, (w - 1) - x2, y2, col);
                 draw_line((w - 1) - x1, (h - 1) - y1, (w - 1) - x2, (h - 1) - y2, col);
 
-                // Diagonal transpose mapping
+                // Diagonal transpose mapping, the columns scaled onto the rows floored, so each
+                // row takes the same share of columns on either side of the centre
                 const int tx1 = 160 + (y1 - 100);
-                const int ty1 = 100 + (x1 - 160) * 100 / 160;
+                const int ty1 = 100 + static_cast<int>(euler::floor(static_cast<float>((x1 - 160) * 100) / 160.0f));
                 const int tx2 = 160 + (y2 - 100);
-                const int ty2 = 100 + (x2 - 160) * 100 / 160;
+                const int ty2 = 100 + static_cast<int>(euler::floor(static_cast<float>((x2 - 160) * 100) / 160.0f));
 
                 draw_line(tx1, ty1, tx2, ty2, static_cast<uint8_t>(col * 3 / 4));
                 draw_line((w - 1) - tx1, (h - 1) - ty1, (w - 1) - tx2, (h - 1) - ty2,

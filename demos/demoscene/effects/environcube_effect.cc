@@ -247,8 +247,10 @@ void environcube_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     m_zoom = euler::clamp(m_zoom + 100.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 120.0f, 450.0f);
 
-    m_angular_velocity[1] += 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
-    m_angular_velocity[0] += 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down);
+    m_angular_velocity[1] = euler::clamp(
+        m_angular_velocity[1] + 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
+    m_angular_velocity[0] = euler::clamp(
+        m_angular_velocity[0] + 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down), -8.0f, 8.0f);
 
     if (in.pressed(neutrino::key::r)) {
         reset();
@@ -299,6 +301,7 @@ void environcube_effect::draw() {
     std::vector<euler::vec3<float>> rotated_v;
     rotated_v.reserve(m_vertices.size());
 
+    std::vector<neutrino::render_pos> screen_pos(m_vertices.size());
     std::vector<int> screen_x(m_vertices.size());
     std::vector<int> screen_y(m_vertices.size());
     std::vector<float> env_u(m_vertices.size());
@@ -311,8 +314,9 @@ void environcube_effect::draw() {
         const float pz = rot.z() + camera_z;
         const float inv_z = (pz > 1.0f) ? (m_zoom / pz) : 1.0f;
 
-        screen_x[i] = 160 + static_cast<int>(rot.x() * inv_z);
-        screen_y[i] = 100 + static_cast<int>(rot.y() * inv_z);
+        screen_pos[i] = {160.0f + rot.x() * inv_z, 100.0f + rot.y() * inv_z};
+        screen_x[i] = static_cast<int>(euler::floor(screen_pos[i].x));
+        screen_y[i] = static_cast<int>(euler::floor(screen_pos[i].y));
 
         // Spherical reflection at the vertex: R = 2(N·V)N - V where V = (0, 0, -1)
         const euler::vec3<float> normal = m_orientation.rotate(m_normals[i]);
@@ -337,21 +341,13 @@ void environcube_effect::draw() {
     for (size_t face_idx : sorted_indices) {
         const auto& face = m_faces[face_idx];
 
-        const auto& p0 = rotated_v[face.v0];
-        const auto& p1 = rotated_v[face.v1];
-        const auto& p2 = rotated_v[face.v2];
-
-        // Face normal in view space
-        const euler::vec3<float> e1 = p1 - p0;
-        const euler::vec3<float> e2 = p2 - p0;
-        const euler::vec3<float> cross_prod = euler::cross(e1, e2);
-        const float norm_len = cross_prod.length();
-        if (norm_len < 1e-4f) continue;
-        const euler::vec3<float> normal = cross_prod / norm_len;
-
-        // Backface culling: keep only faces whose normal points toward the viewer (z < 0)
-        // The camera sits at z = -camera_z and looks along +Z
-        if (normal.z() >= 0.0f) continue;
+        // Backface culling on the projected corners: the faces are wound so that a face the
+        // camera sees has a negative 2D screen cross product (y down)
+        const neutrino::render_pos& p0 = screen_pos[face.v0];
+        const neutrino::render_pos& p1 = screen_pos[face.v1];
+        const neutrino::render_pos& p2 = screen_pos[face.v2];
+        const float cross = (p1.x - p0.x) * (p2.y - p0.y) - (p1.y - p0.y) * (p2.x - p0.x);
+        if (cross >= 0.0f) continue;
 
         rasterize_env_triangle(
             screen_x[face.v0], screen_y[face.v0], env_u[face.v0], env_v[face.v0],
