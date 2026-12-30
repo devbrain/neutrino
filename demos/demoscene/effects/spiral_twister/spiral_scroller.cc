@@ -3,12 +3,13 @@
 #include "../../screen/screen_effect.hh"
 #include "../../text/scroll_text.hh"
 
+#include <euler/core/types.hh>
+
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 
 namespace demoscene {
@@ -54,7 +55,7 @@ private:
 
 spiral_scroller::spiral_scroller()
     : screen_effect(mode_13h, frame_start::keep) {
-    constexpr double step = 5.0 * std::numbers::pi / 320.0;
+    constexpr double step = 5.0 * euler::constants <double>::pi / 320.0;
     for (std::size_t i = 0; i <= 320; ++i) {
         const double angle = static_cast <double>(i) * step;
         m_sin_tab[i] = static_cast <int>(std::lround(std::sin(angle) * amp)) + amp;

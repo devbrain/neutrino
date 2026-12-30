@@ -2,12 +2,13 @@
 #include "../../runtime/bas_program.hh"
 #include "../../runtime/turbo_pascal_real.hh"
 
+#include <euler/core/types.hh>
+
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 
 namespace demoscene {
@@ -61,11 +62,13 @@ dot_chain::dot_chain() {
     // Reals of the software arithmetic: a sine of a half times 49 is 24.5, which rounds to 25
     using turbo_pascal::software_real;
     for (int i = 0; i < sine1_length; ++i) {
-        const double v = software_real(software_real(std::sin(i * (4 * std::numbers::pi) / sine1_length)) * 49);
+        const double v =
+            software_real(software_real(std::sin(i * (4 * euler::constants <double>::pi) / sine1_length)) * 49);
         m_sine1[static_cast <std::size_t>(i)] = static_cast <std::uint8_t>(std::lround(v) + 50);
     }
     for (int i = 0; i < sine2_length; ++i) {
-        const double v = software_real(software_real(std::sin(i * (4 * std::numbers::pi) / sine2_length)) * 39);
+        const double v =
+            software_real(software_real(std::sin(i * (4 * euler::constants <double>::pi) / sine2_length)) * 39);
         m_sine2[static_cast <std::size_t>(i)] = static_cast <std::uint8_t>(std::lround(v) + 50);
     }
 }

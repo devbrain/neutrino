@@ -7,13 +7,17 @@
 
 #include <neutrino/input/input_snapshot.hh>
 
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
+#include <euler/core/types.hh>
+#include <euler/vector/vector.hh>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 
 namespace demoscene {
@@ -52,17 +56,15 @@ public:
     }
 
 private:
-    struct vec2 {
-        float x, y;
-    };
     struct particle {
-        vec2 position, velocity, acceleration;
+        euler::point2f position;
+        euler::vec2f velocity, acceleration;
         float speed, angle, lifespan, remaining_life, mass;
     };
     struct particles {
         float angle_min, angle_max, speed_min, speed_max, mass_min, mass_max;
         float deathrate, emitter_rate;
-        vec2 acceleration;
+        euler::vec2f acceleration;
         int pos_min_x, pos_min_y, pos_max_x, pos_max_y;
     };
 
@@ -95,8 +97,8 @@ particle_flows::particle_flows()
 
 void particle_flows::configure_liquid_flow() {
     m_count = 0;
-    m_fx.angle_min = static_cast <float>(std::numbers::pi / 2 - std::numbers::pi / 8);
-    m_fx.angle_max = static_cast <float>(std::numbers::pi / 2 + std::numbers::pi / 8);
+    m_fx.angle_min = static_cast <float>(euler::constants <double>::half_pi - euler::constants <double>::pi / 8);
+    m_fx.angle_max = static_cast <float>(euler::constants <double>::half_pi + euler::constants <double>::pi / 8);
     m_fx.speed_min = 2;
     m_fx.speed_max = 4;
     m_fx.mass_min = 4;
@@ -110,8 +112,8 @@ void particle_flows::configure_liquid_flow() {
 
 void particle_flows::configure_steady_wind() {
     m_count = 0;
-    m_fx.angle_min = static_cast <float>(std::numbers::pi / 2 - std::numbers::pi / 8);
-    m_fx.angle_max = static_cast <float>(std::numbers::pi / 2 + std::numbers::pi / 8);
+    m_fx.angle_min = static_cast <float>(euler::constants <double>::half_pi - euler::constants <double>::pi / 8);
+    m_fx.angle_max = static_cast <float>(euler::constants <double>::half_pi + euler::constants <double>::pi / 8);
     m_fx.speed_min = 3;
     m_fx.speed_max = 5;
     m_fx.mass_min = 4;
@@ -152,10 +154,8 @@ void particle_flows::update_particles(float dt) {
         particle& p = m_particles[i];
         p.remaining_life -= m_fx.deathrate * dt;
         if (p.remaining_life > 0) {
-            p.velocity.x += p.acceleration.x * dt;
-            p.velocity.y += p.acceleration.y * dt;
-            p.position.x += p.velocity.x * dt;
-            p.position.y += p.velocity.y * dt;
+            p.velocity += p.acceleration * dt;
+            p.position += p.velocity * dt;
         } else {
             --m_count;
             if (i < m_count) {

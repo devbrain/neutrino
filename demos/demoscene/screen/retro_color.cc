@@ -1,10 +1,12 @@
 #include "retro_color.hh"
 
+#include <euler/core/types.hh>
+#include <euler/math/basic.hh>
+
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <numbers>
 #include <span>
 #include <stdexcept>
 #include <vector>
@@ -31,18 +33,13 @@ float phong_illumination(float diffusecolor, float specularcolor, float lightcol
     constexpr double k_attenuation = 1.0;
     constexpr int k_falloff = 150;
     float phongcolor = static_cast <float>(k_diffuse * diffusecolor * std::cos(theta));
-    if (theta < std::numbers::pi / 4) {
+    if (theta < euler::constants <double>::quarter_pi) {
         const double specular = std::pow(static_cast <double>(std::cos(theta * 2)), static_cast <double>(k_falloff));
         phongcolor = static_cast <float>(phongcolor + k_specular * specularcolor * specular);
     }
     phongcolor = static_cast <float>(phongcolor * (k_attenuation * lightcolor));
     phongcolor = static_cast <float>(phongcolor + ambientcolor * k_ambient * diffusecolor);
-    if (phongcolor > 1.0) {
-        phongcolor = 1.0f;
-    } else if (phongcolor < 0.0) {
-        phongcolor = 0.0f;
-    }
-    return phongcolor;
+    return euler::saturate(phongcolor);
 }
 
 /// RETRO_Color: the lit colours and the palette the cuts choose.
@@ -60,7 +57,7 @@ std::vector <rgb> base_colors(std::span <const dac_color> colors) {
     for (const dac_color& texcolor : colors) {
         for (int shade = 0; shade < 128; ++shade) {
             const auto incedent = static_cast <float>(
-                (static_cast <float>(128 - (shade + 1)) / 128) * (std::numbers::pi / 2));
+                (static_cast <float>(128 - (shade + 1)) / 128) * euler::constants <double>::half_pi);
             const auto lit = [&](std::uint8_t component) {
                 const float phong = phong_illumination(static_cast <float>(component / 63.0), 1.0f, light, ambient,
                                                        incedent);

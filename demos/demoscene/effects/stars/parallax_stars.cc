@@ -1,6 +1,8 @@
 #include "stars.hh"
-#include "../../screen/screen_effect.hh"
 #include "../../runtime/glibc_random.hh"
+#include "../../screen/screen_effect.hh"
+
+#include <euler/coordinates/point3.hh>
 
 #include <array>
 #include <cstddef>
@@ -32,12 +34,6 @@ public:
     }
 
 private:
-    struct star {
-        int x = 0;
-        int y = 0;
-        int z = 0;
-    };
-
     static constexpr int count = 1000;
     static constexpr int z_min = 1;
     static constexpr int z_max = 3;
@@ -45,7 +41,7 @@ private:
     void frame() override;
 
     glibc_random m_random;
-    std::array <star, count> m_stars{};          // the first is never used, as in the program
+    std::array <euler::point3i, count> m_stars{};  // the first is never used, as in the program
 };
 
 parallax_stars::parallax_stars()
@@ -63,7 +59,7 @@ parallax_stars::parallax_stars()
 void parallax_stars::frame() {
     const auto pixels = screen().pixels();
     for (std::size_t i = 1; i < m_stars.size(); ++i) {
-        star& s = m_stars[i];
+        euler::point3i& s = m_stars[i];
         s.x = static_cast <int>(static_cast <unsigned>(s.x + s.z) % static_cast <unsigned>(width));
         if (s.x >= 0 && s.x < width && s.y >= 0 && s.y < height) {
             const auto color = static_cast <int>(s.z * (63.0 / (z_max + z_min)));

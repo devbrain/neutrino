@@ -1,7 +1,8 @@
 #include "dwitters.hh"
 #include "dwitter_program.hh"
 
-#include <cmath>
+#include <euler/math/basic.hh>
+
 #include <memory>
 #include <string_view>
 
@@ -28,7 +29,7 @@ private:
         c.width = 1920;
         for (i = 0; i < 100; i++) {
             a = M(i, 10);
-            b = std::floor(static_cast <double>(i / 10));
+            b = euler::floor(static_cast <double>(i / 10));
             fill_rect(600 + a * 80, 140 + b * 80, 60 * C((a + b + 1) * t), 60 * S((a - b) * t));
         }
     }

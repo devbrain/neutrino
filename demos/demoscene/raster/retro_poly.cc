@@ -1,15 +1,19 @@
 #include "retro_poly.hh"
 #include "../runtime/x86_conversion.hh"
 
+#include <euler/coordinates/point_ops.hh>
+#include <euler/math/basic.hh>
+#include <euler/vector/vector_ops.hh>
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
-#include <cstdint>
-#include <span>
 
 namespace demoscene::retro_poly {
 
@@ -26,8 +30,8 @@ struct edge_span {
 std::vector <edge_span> empty_rows(std::span <const std::uint8_t> buffer) {
     std::vector <edge_span> span(buffer.size() / static_cast <std::size_t>(width));
     for (edge_span& row : span) {
-        row.p1.x = static_cast <float>(width);
-        row.p2.x = 0;
+        row.p1.screen.x = static_cast <float>(width);
+        row.p2.screen.x = 0;
     }
     return span;
 }
@@ -66,41 +70,33 @@ void walk(float from, float to, int count, Visit&& visit, Step&& step) {
 
 /// RETRO_ScanEdge: the edge from @p p1 to @p p2 into the rows of @p span.
 void scan_edge(polygon_point p1, polygon_point p2, std::span <edge_span> span) {
-    if (p2.y < p1.y) {
+    if (p2.screen.y < p1.screen.y) {
         std::swap(p1, p2);
     }
-    const float ydiff = (p2.y - p1.y) != 0 ? p2.y - p1.y : 1;
-    const float dx = (p2.x - p1.x) / ydiff;
+    const float ydiff = (p2.screen.y - p1.screen.y) != 0 ? p2.screen.y - p1.screen.y : 1;
+    const float dx = (p2.screen.x - p1.screen.x) / ydiff;
     const float dc = (p2.c - p1.c) / ydiff;
-    const float du = (p2.u - p1.u) / ydiff;
-    const float dv = (p2.v - p1.v) / ydiff;
-    const float de = (p2.e - p1.e) / ydiff;
-    const float dw = (p2.w - p1.w) / ydiff;
-    const float dnx = (p2.nx - p1.nx) / ydiff;
-    const float dny = (p2.ny - p1.ny) / ydiff;
-    const float dnz = (p2.nz - p1.nz) / ydiff;
+    const euler::vec2f duv = (p2.uv - p1.uv) / ydiff;
+    const euler::vec2f denvironment = (p2.environment - p1.environment) / ydiff;
+    const euler::vec3f dnormal = (p2.normal - p1.normal) / ydiff;
     polygon_point at = p1;
-    walk(p1.y, p2.y, static_cast <int>(span.size()),
+    walk(p1.screen.y, p2.screen.y, static_cast <int>(span.size()),
          [&at, span](int y) {
              edge_span& row = span[static_cast <std::size_t>(y)];
              // A row's ends keep the edge's values; their y is not read
-             if (at.x < row.p1.x) {
+             if (at.screen.x < row.p1.screen.x) {
                  row.p1 = at;
              }
-             if (at.x > row.p2.x) {
+             if (at.screen.x > row.p2.screen.x) {
                  row.p2 = at;
              }
          },
          [&](float times) {
-              at.x += dx * times;
+              at.screen.x += dx * times;
               at.c += dc * times;
-              at.u += du * times;
-              at.v += dv * times;
-              at.e += de * times;
-              at.w += dw * times;
-              at.nx += dnx * times;
-              at.ny += dny * times;
-              at.nz += dnz * times;
+              at.uv += duv * times;
+              at.environment += denvironment * times;
+              at.normal += dnormal * times;
          });
 }
 
@@ -113,30 +109,28 @@ std::vector <edge_span> scanned(std::span <const std::uint8_t> buffer, std::span
     return span;
 }
 
-/// The step across a row of a value from its left end's @p left to its right end's @p right:
-/// over the row's width, or over 1 where it has none.
-[[nodiscard]] float row_step(const edge_span& row, float left, float right) {
-    const float xdiff = (row.p2.x - row.p1.x) != 0 ? row.p2.x - row.p1.x : 1;
-    return (right - left) / xdiff;
+/// The row's width, the right end's x less the left's, or 1 where it has none: what the values'
+/// steps across it are over.
+[[nodiscard]] float row_width(const edge_span& row) {
+    return (row.p2.screen.x - row.p1.screen.x) != 0 ? row.p2.screen.x - row.p1.screen.x : 1;
 }
-
 
 /// CLAMP256: @p n held to 0 .. 255, the rest truncated; no number is the lowest int.
 [[nodiscard]] int clamp256(float n) noexcept {
-    return n < 0 ? 0 : n > 255 ? 255 : x86_int(n);
+    return x86_clamp(n, 0, 255);
 }
 
 /// CLAMP128: @p n held to 0 .. 127, the rest truncated; no number is the lowest int.
 [[nodiscard]] int clamp128(float n) noexcept {
-    return n < 0 ? 0 : n > 127 ? 127 : x86_int(n);
+    return x86_clamp(n, 0, 127);
 }
 
-/// The 256x256 @p map's pixel at (@p u, @p v), each held to 0 .. 255 and truncated, at RETRO's
+/// The 256x256 @p map's pixel at (u, v) = @p at, each held to 0 .. 255 and truncated, at RETRO's
 /// index v · 256 + u in 32 unsigned bits: a coordinate of no number is 2^31 there, so a row of
 /// no number wraps to row 0 and a column of no number is past the map.
 /// @throws std::out_of_range for an index past the map, which RETRO reads outside its own.
-[[nodiscard]] std::uint8_t texel(std::span <const std::uint8_t> map, float u, float v) {
-    const unsigned index = static_cast <unsigned>(clamp256(v)) * 256u + static_cast <unsigned>(clamp256(u));
+[[nodiscard]] std::uint8_t texel(std::span <const std::uint8_t> map, const euler::point2f& at) {
+    const unsigned index = static_cast <unsigned>(clamp256(at.y)) * 256u + static_cast <unsigned>(clamp256(at.x));
     if (index >= map.size()) {
         throw std::out_of_range("retro_poly: a map coordinate of no number, past the map");
     }
@@ -161,25 +155,25 @@ struct bumped_point {
     [[nodiscard]] bool on_map() const noexcept { return e >= 0 && w >= 0; }
     [[nodiscard]] std::size_t at() const noexcept { return static_cast <std::size_t>(w * 256 + e); }
 };
-/// The environment coordinates @p at's (e, w), moved by the slope of the 256x256 @p bumpmap at
-/// its texture coordinates, a step (@p dudx, @p dvdx) either way along the row and (@p dudy,
-/// @p dvdy) down the polygon, each held to 0 .. 255 and truncated. The bump map is read at
-/// RETRO's index u + v · 256 in ints that wrap as x86's do.
+/// The environment coordinates @p at's, moved by the slope of the 256x256 @p bumpmap at its
+/// texture coordinates, a step @p along either way along the row and @p down either way down
+/// the polygon, each held to 0 .. 255 and truncated. The bump map is read at RETRO's index
+/// u + v · 256 in ints that wrap as x86's do.
 /// @throws std::out_of_range for an index outside the bump map, from a texture coordinate of no
 ///         number, where RETRO reads outside its own.
-[[nodiscard]] bumped_point bumped(std::span <const std::uint8_t> bumpmap, const polygon_point& at, float dudx,
-                                  float dvdx, float dudy, float dvdy) {
-    const auto height = [bumpmap](float u, float v) -> int {
-        const int index = x86_sum(clamp256(u), x86_product(clamp256(v), 256));
+[[nodiscard]] bumped_point bumped(std::span <const std::uint8_t> bumpmap, const polygon_point& at,
+                                  const euler::vec2f& along, const euler::vec2f& down) {
+    const auto height = [bumpmap](const euler::point2f& uv) -> int {
+        const int index = x86_sum(clamp256(uv.x), x86_product(clamp256(uv.y), 256));
         if (index < 0 || static_cast <std::size_t>(index) >= bumpmap.size()) {
             throw std::out_of_range("retro_poly: a texture coordinate of no number, outside the bump map");
         }
         return bumpmap[static_cast <std::size_t>(index)];
     };
-    const int across = height(at.u + dudx, at.v + dvdx) - height(at.u - dudx, at.v - dvdx);
-    const int down = height(at.u + dudy, at.v + dvdy) - height(at.u - dudy, at.v - dvdy);
-    return bumped_point{.e = clamp256(static_cast <float>(across) + at.e),
-                        .w = clamp256(static_cast <float>(down) + at.w)};
+    const int across = height(at.uv + along) - height(at.uv - along);
+    const int downwards = height(at.uv + down) - height(at.uv - down);
+    return bumped_point{.e = clamp256(static_cast <float>(across) + at.environment.x),
+                        .w = clamp256(static_cast <float>(downwards) + at.environment.y)};
 }
 
 /// The polygon's height in whole rows, as the bump fills step down it: the truncated row of its
@@ -189,8 +183,8 @@ struct bumped_point {
     int ymin = rows;
     int ymax = 0;
     for (const polygon_point& p : vertices) {
-        ymin = p.y < static_cast <float>(ymin) ? x86_int(p.y) : ymin;
-        ymax = p.y > static_cast <float>(ymax) ? x86_int(p.y) : ymax;
+        ymin = p.screen.y < static_cast <float>(ymin) ? x86_int(p.screen.y) : ymin;
+        ymax = p.screen.y > static_cast <float>(ymax) ? x86_int(p.screen.y) : ymax;
     }
     const int height = x86_difference(ymax, ymin);
     return height != 0 ? static_cast <float>(height) : 1.0f;
@@ -206,13 +200,9 @@ struct bumped_point {
 struct polygon_row {
     const edge_span& ends;
     float dc;
-    float du;
-    float dv;
-    float de;
-    float dw;
-    float dnx;
-    float dny;
-    float dnz;
+    euler::vec2f duv;
+    euler::vec2f denvironment;
+    euler::vec3f dnormal;
 };
 
 /**
@@ -226,32 +216,25 @@ void fill_rows(std::span <std::uint8_t> buffer, std::span <const polygon_point> 
     const std::vector <edge_span> span = scanned(buffer, vertices);
     for (std::size_t y = 0; y < span.size(); ++y) {
         const edge_span& ends = span[y];
-        if (ends.p1.x > ends.p2.x) {
+        if (ends.p1.screen.x > ends.p2.screen.x) {
             continue;
         }
+        const float xdiff = row_width(ends);
         const polygon_row row{ends,
-                              row_step(ends, ends.p1.c, ends.p2.c),
-                              row_step(ends, ends.p1.u, ends.p2.u),
-                              row_step(ends, ends.p1.v, ends.p2.v),
-                              row_step(ends, ends.p1.e, ends.p2.e),
-                              row_step(ends, ends.p1.w, ends.p2.w),
-                              row_step(ends, ends.p1.nx, ends.p2.nx),
-                              row_step(ends, ends.p1.ny, ends.p2.ny),
-                              row_step(ends, ends.p1.nz, ends.p2.nz)};
+                              (ends.p2.c - ends.p1.c) / xdiff,
+                              (ends.p2.uv - ends.p1.uv) / xdiff,
+                              (ends.p2.environment - ends.p1.environment) / xdiff,
+                              (ends.p2.normal - ends.p1.normal) / xdiff};
         polygon_point at = ends.p1;
-        walk(ends.p1.x, ends.p2.x, width,
+        walk(ends.p1.screen.x, ends.p2.screen.x, width,
              [&](int x) {
                  shade(pixel(buffer, y, x), static_cast <const polygon_point&>(at), row);
              },
              [&](float times) {
                  at.c += row.dc * times;
-                 at.u += row.du * times;
-                 at.v += row.dv * times;
-                 at.e += row.de * times;
-                 at.w += row.dw * times;
-                 at.nx += row.dnx * times;
-                 at.ny += row.dny * times;
-                 at.nz += row.dnz * times;
+                 at.uv += row.duv * times;
+                 at.environment += row.denvironment * times;
+                 at.normal += row.dnormal * times;
              });
     }
 }
@@ -275,7 +258,7 @@ void draw_texmap_polygon(std::span <std::uint8_t> buffer, std::span <const polyg
                          std::span <const std::uint8_t> texmap) {
     check_map_256(texmap, "draw_texmap_polygon");
     fill_rows(buffer, vertices, [texmap](std::uint8_t& pixel, const polygon_point& at, const polygon_row&) {
-        pixel = texel(texmap, at.u, at.v);
+        pixel = texel(texmap, at.uv);
     });
 }
 
@@ -290,10 +273,10 @@ void draw_gouraud_texture_polygon(std::span <std::uint8_t> buffer, std::span <co
         if (std::isnan(n)) {
             throw std::out_of_range("draw_gouraud_texture_polygon: a texture coordinate of no number");
         }
-        return n < 0 ? 0u : n > static_cast <float>(size - 1) ? size - 1 : static_cast <unsigned>(n);
+        return static_cast <unsigned>(x86_clamp(n, 0, static_cast <int>(size - 1)));
     };
     fill_rows(buffer, vertices, [&](std::uint8_t& pixel, const polygon_point& at, const polygon_row&) {
-        const std::uint8_t texel = texture[held(at.v, rows) * columns + held(at.u, columns)];
+        const std::uint8_t texel = texture[held(at.uv.y, rows) * columns + held(at.uv.x, columns)];
         pixel = static_cast <std::uint8_t>(texel + x86_int(at.c));
     });
 }
@@ -316,11 +299,9 @@ void draw_phong_polygon(std::span <std::uint8_t> buffer, std::span <const polygo
     const int cmin = light.c;
     const int cmax = light.c + light.cintensity;
     fill_rows(buffer, vertices, [&light, cmin, cmax](std::uint8_t& pixel, const polygon_point& n, const polygon_row&) {
-        const float angle = (n.nx * light.nx + n.ny * light.ny + n.nz * light.nz) /
-                            (std::sqrt(n.nx * n.nx + n.ny * n.ny + n.nz * n.nz) * light.nn);
+        const float angle = euler::dot(n.normal, light.direction) / (euler::length(n.normal) * light.length);
         const int color = x86_int(static_cast <float>(light.c) + static_cast <float>(light.cintensity) * angle);
-        const int held = color < cmin ? cmin : (color > cmax - 1 ? cmax - 1 : color);
-        pixel = static_cast <std::uint8_t>(held);
+        pixel = static_cast <std::uint8_t>(euler::clamp(color, cmin, cmax - 1));
     });
 }
 
@@ -328,7 +309,7 @@ void draw_texmap_gouraud_polygon(std::span <std::uint8_t> buffer, std::span <con
                                  std::span <const std::uint8_t> texmap, std::span <const std::uint8_t> shadetable) {
     check_map_256(texmap, "draw_texmap_gouraud_polygon");
     fill_rows(buffer, vertices, [texmap, shadetable](std::uint8_t& pixel, const polygon_point& at, const polygon_row&) {
-        const int t = clamp128(texel(texmap, at.u, at.v));
+        const int t = clamp128(texel(texmap, at.uv));
         pixel = shaded(shadetable, t, x86_int(at.c));
     });
 }
@@ -341,8 +322,8 @@ void draw_texmap_envmap_polygon(std::span <std::uint8_t> buffer, std::span <cons
         check_map_256(envmap, "draw_texmap_envmap_polygon");
     }
     fill_rows(buffer, vertices, [&](std::uint8_t& pixel, const polygon_point& at, const polygon_row&) {
-        const int t = clamp128(texel(texmap, at.u, at.v));
-        const int s = envmap.empty() ? shade : clamp128(texel(envmap, at.e, at.w));
+        const int t = clamp128(texel(texmap, at.uv));
+        const int s = envmap.empty() ? shade : clamp128(texel(envmap, at.environment));
         pixel = shaded(shadetable, t, s);
     });
 }
@@ -358,14 +339,12 @@ void draw_texmap_envmap_bump_polygon(std::span <std::uint8_t> buffer, std::span 
     }
     const float ydiff = bump_height(vertices, static_cast <int>(buffer.size() / static_cast <std::size_t>(width)));
     fill_rows(buffer, vertices, [&](std::uint8_t& pixel, const polygon_point& at, const polygon_row& row) {
-        const float dudy = (row.ends.p2.u - row.ends.p1.u) / ydiff;
-        const float dvdy = (row.ends.p2.v - row.ends.p1.v) / ydiff;
-        const bumped_point b = bumped(bumpmap, at, row.du, row.dv, dudy, dvdy);
+        const bumped_point b = bumped(bumpmap, at, row.duv, (row.ends.p2.uv - row.ends.p1.uv) / ydiff);
         if (!b.on_map()) {
             pixel = 0;
             return;
         }
-        const int t = clamp128(texel(texmap, at.u, at.v));
+        const int t = clamp128(texel(texmap, at.uv));
         const int s = envmap.empty() ? shade : clamp128(envmap[b.at()]);
         pixel = shaded(shadetable, t, s);
     });
@@ -375,7 +354,7 @@ void draw_envmap_polygon(std::span <std::uint8_t> buffer, std::span <const polyg
                          std::span <const std::uint8_t> envmap) {
     check_map_256(envmap, "draw_envmap_polygon");
     fill_rows(buffer, vertices, [envmap](std::uint8_t& pixel, const polygon_point& at, const polygon_row&) {
-        pixel = texel(envmap, at.e, at.w);
+        pixel = texel(envmap, at.environment);
     });
 }
 
@@ -385,9 +364,7 @@ void draw_envmap_bump_polygon(std::span <std::uint8_t> buffer, std::span <const 
     check_map_256(bumpmap, "draw_envmap_bump_polygon");
     const float ydiff = bump_height(vertices, static_cast <int>(buffer.size() / static_cast <std::size_t>(width)));
     fill_rows(buffer, vertices, [&](std::uint8_t& pixel, const polygon_point& at, const polygon_row& row) {
-        const float dudy = (row.ends.p2.u - row.ends.p1.u) / ydiff;
-        const float dvdy = (row.ends.p2.v - row.ends.p1.v) / ydiff;
-        const bumped_point b = bumped(bumpmap, at, row.du, row.dv, dudy, dvdy);
+        const bumped_point b = bumped(bumpmap, at, row.duv, (row.ends.p2.uv - row.ends.p1.uv) / ydiff);
         pixel = b.on_map() ? envmap[b.at()] : std::uint8_t{0};
     });
 }

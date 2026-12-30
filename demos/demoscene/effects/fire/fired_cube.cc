@@ -47,7 +47,7 @@ private:
     void fadeout();
 
     // The corners, and the faces by their corners, from 0 where the program counts from 1
-    static constexpr std::array <std::array <int, 3>, 8> points{{
+    static constexpr std::array <mesh_point, 8> points{{
         {-20, -20, -20}, {-20, -20, 20}, {20, -20, 20}, {20, -20, -20},
         {-20, 20, -20}, {-20, 20, 20}, {20, 20, 20}, {20, 20, -20}}};
 
@@ -74,8 +74,7 @@ void fired_cube::frame() {
     std::array <int, 8> z{};
     const u3d_tables& tables = u3d_unit_tables();
     for (std::size_t n = 0; n < points.size(); ++n) {
-        const auto& [px, py, pz] = points[n];
-        const euler::vec3i r = u3d_rotate({px, py, pz}, {m_phix, m_phiy, m_phiz}, tables);
+        const euler::vec3i r = u3d_rotate(points[n], {m_phix, m_phiy, m_phiz}, tables);
         const neutrino::point s = u3d_project(r, u3d_eye_distance, {160, 100});
         xp[n] = s.x;
         yp[n] = s.y;

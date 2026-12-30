@@ -46,6 +46,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         geometry/meshes.hh
         geometry/retro_model.hh
         geometry/retro_model.cc
+        geometry/rotations.hh
         geometry/sine_table.hh
         geometry/u3d.hh
         geometry/u3d.cc

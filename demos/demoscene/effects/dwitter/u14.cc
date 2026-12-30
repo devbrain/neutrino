@@ -1,7 +1,8 @@
 #include "dwitters.hh"
 #include "dwitter_program.hh"
 
-#include <array>
+#include <euler/vector/vector.hh>
+
 #include <memory>
 #include <string_view>
 
@@ -32,7 +33,7 @@ private:
         r = 4;
         for (i = -r; i < r; i += d) {
             for (j = -r; j < r; j += d) {
-                const std::array <float, 3> point{i, j, static_cast <float>(C(i + t) + S(j + t))};
+                const euler::vec3f point(i, j, static_cast <float>(C(i + t) + S(j + t)));
                 fill_rect(960 + 150 * (C(0) * point[0] + S(t) * point[1]), 540 - 150 * point[2], 7, 7);
             }
         }

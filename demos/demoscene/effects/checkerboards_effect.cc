@@ -1,8 +1,12 @@
 #include "../gallery/effect_base.hh"
 #include "../gallery/effects.hh"
+#include "../runtime/x86_conversion.hh"
 #include "../screen/screen_effect.hh"
 
 #include <neutrino/input/input_snapshot.hh>
+
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
 
 #include <array>
 #include <cmath>
@@ -135,23 +139,22 @@ void checkerboards_effect::draw_rotozoom(float elapsed_time) {
     // DrawRotaryCheckerBoard
     const float scale = static_cast <float>(1 << 16) * scale_factor;
     const double s = static_cast <double>(scale);
-    const auto axr = static_cast <float>(s * ((position_x - (width >> 1)) * std::cos(a) +
-                                               (position_y - (height >> 1)) * std::sin(a)));
-    const auto ayr = static_cast <float>(-s * ((position_x - (width >> 1)) * std::sin(a) +
-                                                (position_y - (height >> 1)) * std::cos(a)));
+    const euler::vec2d from_centre(position_x - (width >> 1), position_y - (height >> 1));
+    const auto axr = static_cast <float>(s * euler::dot(from_centre, euler::vec2d(std::cos(a), std::sin(a))));
+    const auto ayr = static_cast <float>(-s * euler::dot(from_centre, euler::vec2d(std::sin(a), std::cos(a))));
     const auto dx_dxr = static_cast <float>(static_cast <double>(scale * width) * std::cos(a) / width);
     const auto dy_dxr = static_cast <float>(static_cast <double>(-scale * width) * std::sin(a) / width);
     const auto dx_dyr = static_cast <float>(static_cast <double>(scale * height) * std::sin(a) / height);
     const auto dy_dyr = static_cast <float>(static_cast <double>(scale * height) * std::cos(a) / height);
 
     // The layers' positions in 16.16, wrapping as the sample's ints do on x86.
-    std::array <std::uint32_t, layers> ax{};
-    std::array <std::uint32_t, layers> ay{};
-    std::array <std::uint32_t, layers> dx_dx{};
-    std::array <std::uint32_t, layers> dy_dx{};
-    std::array <std::uint32_t, layers> dx_dy{};
-    std::array <std::uint32_t, layers> dy_dy{};
-    const auto bits = [](float v) { return static_cast <std::uint32_t>(static_cast <std::int32_t>(v)); };
+    std::array <fixed16, layers> ax{};
+    std::array <fixed16, layers> ay{};
+    std::array <fixed16, layers> dx_dx{};
+    std::array <fixed16, layers> dy_dx{};
+    std::array <fixed16, layers> dx_dy{};
+    std::array <fixed16, layers> dy_dy{};
+    const auto bits = [](float v) { return fixed16::from_bits(x86_int(v)); };
     float zoom_factor = 1.f;
     for (std::size_t k = 0; k < layers; ++k) {
         ax[k] = bits(axr);
@@ -165,12 +168,12 @@ void checkerboards_effect::draw_rotozoom(float elapsed_time) {
     const auto pixels = screen().pixels();
     std::size_t to = 0;
     for (int j = 0; j < height; ++j) {
-        std::array <std::uint32_t, layers> x = ax;
-        std::array <std::uint32_t, layers> y = ay;
+        std::array <fixed16, layers> x = ax;
+        std::array <fixed16, layers> y = ay;
         for (int i = 0; i < width; ++i) {
             std::uint8_t c = 0;
             for (std::size_t k = 0; k < layers; ++k) {
-                if (texture_lit(static_cast <int>((x[k] >> 16) & 0xFF), static_cast <int>((y[k] >> 16) & 0xFF))) {
+                if (texture_lit(x[k].floor() & 0xFF, y[k].floor() & 0xFF)) {
                     c = static_cast <std::uint8_t>(k + 1);
                     break;
                 }

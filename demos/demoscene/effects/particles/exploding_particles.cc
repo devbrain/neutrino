@@ -3,6 +3,11 @@
 #include "../../runtime/glibc_random.hh"
 #include "../../screen/screen_effect.hh"
 
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
+
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -48,7 +53,8 @@ public:
 
 private:
     struct particle {
-        float x, y, xdir, ydir;
+        euler::point2f position;
+        euler::vec2f direction;
         int col;
     };
 
@@ -80,15 +86,14 @@ void exploding_particles::create_explosion() {
     const int x = retro_below(m_random, width);
     const int y = retro_below(m_random, height);
     for (particle& p : m_particles) {
-        p.x = static_cast <float>(x);
-        p.y = static_cast <float>(y);
-        p.xdir = static_cast <float>(static_cast <double>(retro_below(m_random, 5.0f)) - 1.5);
-        p.ydir = static_cast <float>(static_cast <double>(retro_below(m_random, 5.0f)) - 1.5);
+        p.position.x = static_cast <float>(x);
+        p.position.y = static_cast <float>(y);
+        p.direction.x() = static_cast <float>(static_cast <double>(retro_below(m_random, 5.0f)) - 1.5);
+        p.direction.y() = static_cast <float>(static_cast <double>(retro_below(m_random, 5.0f)) - 1.5);
         const float dist = retro_below(m_random, 5.0f);
-        auto len = static_cast <float>(std::sqrt(static_cast <double>(p.xdir * p.xdir + p.ydir * p.ydir)));
+        float len = euler::length(p.direction);
         len = len == 0.0f ? 0.0f : static_cast <float>(1.0 / static_cast <double>(len));
-        p.xdir *= len * dist;
-        p.ydir *= len * dist;
+        p.direction *= len * dist;
         p.col = 255;
     }
 }
@@ -96,33 +101,32 @@ void exploding_particles::create_explosion() {
 void exploding_particles::draw_particles() {
     const auto fb = screen().pixels();
     for (particle& p : m_particles) {
-        const int index = static_cast <int>(p.y) * width + static_cast <int>(p.x);
+        const int index = static_cast <int>(p.position.y) * width + static_cast <int>(p.position.x);
         if (index >= 0 && index < width * height) {
             fb[static_cast <std::size_t>(index)] = static_cast <std::uint8_t>(p.col);
         }
-        p.x += p.xdir;
-        p.y += p.ydir;
-        if (p.y > height - 1) {
-            p.y = height - 1;
-            p.xdir /= 4;
-            p.ydir = -p.ydir / 2;
-        } else if (p.y < 1) {
-            p.y = 1;
-            p.xdir /= 4;
-            p.ydir = -p.ydir / 2;
+        p.position += p.direction;
+        if (p.position.y > height - 1) {
+            p.position.y = height - 1;
+            p.direction.x() /= 4;
+            p.direction.y() = -p.direction.y() / 2;
+        } else if (p.position.y < 1) {
+            p.position.y = 1;
+            p.direction.x() /= 4;
+            p.direction.y() = -p.direction.y() / 2;
         } else {
-            p.ydir = static_cast <float>(static_cast <double>(p.ydir) + gravity);
+            p.direction.y() = static_cast <float>(static_cast <double>(p.direction.y()) + gravity);
         }
-        if (p.x < 0) {
-            p.x = 1;
-            p.xdir = -p.xdir / 2;
-            p.ydir /= 4;
-        } else if (p.x > width - 1) {
-            p.x = width - 1;
-            p.xdir = -p.xdir / 2;
-            p.ydir /= 4;
+        if (p.position.x < 0) {
+            p.position.x = 1;
+            p.direction.x() = -p.direction.x() / 2;
+            p.direction.y() /= 4;
+        } else if (p.position.x > width - 1) {
+            p.position.x = width - 1;
+            p.direction.x() = -p.direction.x() / 2;
+            p.direction.y() /= 4;
         }
-        if (p.y >= 219) {
+        if (p.position.y >= 219) {
             p.col = retro_below(m_random, 128) + 128;
         }
     }

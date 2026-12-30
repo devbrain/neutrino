@@ -74,8 +74,7 @@ void polygoned_cube::frame() {
     }
     std::array <int, 8> z{};
     for (std::size_t n = 0; n < bas_cube_points.size(); ++n) {
-        const auto& [px, py, pz] = bas_cube_points[n];
-        const euler::vec3i r = u3d_rotate({px, py, pz}, {m_phix, m_phiy, m_phiz}, threedee_tables());
+        const euler::vec3i r = u3d_rotate(bas_cube_points[n], {m_phix, m_phiy, m_phiz}, threedee_tables());
         const neutrino::point s = u3d_project(r, dist);
         m_xp[n] = 160 - s.x;
         m_yp[n] = 100 - s.y;

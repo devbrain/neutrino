@@ -1,12 +1,18 @@
 #include "metaballs.hh"
+#include "../../runtime/x86_conversion.hh"
 #include "../../screen/screen_effect.hh"
+
+#include <euler/angles/angle_ops.hh>
+#include <euler/angles/degree.hh>
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
+#include <euler/core/types.hh>
 
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 
 namespace demoscene {
@@ -40,7 +46,8 @@ private:
     static constexpr int sine_values = 360;
 
     struct ball {
-        float x, y, r;
+        euler::point2f at;
+        float r;
     };
 
     void frame() override;
@@ -51,22 +58,22 @@ private:
 };
 
 // CLAMP256 as the library has it: below 0 is 0, above 255 is 255, else cut to an int.
-template <typename T>
-std::uint8_t clamp256(T n) {
-    return static_cast <std::uint8_t>(n < 0 ? 0 : (n > 255 ? 255 : static_cast <int>(n)));
+std::uint8_t clamp256(double n) noexcept {
+    return static_cast <std::uint8_t>(x86_clamp(n, 0, 255));
 }
 
 lit_metaballs::lit_metaballs()
     : screen_effect(retro_320x240, frame_start::clear) {
     for (int i = 0; i < sine_values; ++i) {
-        m_sin[static_cast <std::size_t>(i)] = static_cast <float>(std::sin(i / 180.0 * std::numbers::pi));
-        m_cos[static_cast <std::size_t>(i)] = static_cast <float>(std::cos(i / 180.0 * std::numbers::pi));
+        const double angle = euler::to_radians(euler::degree <double>(i)).value();
+        m_sin[static_cast <std::size_t>(i)] = static_cast <float>(std::sin(angle));
+        m_cos[static_cast <std::size_t>(i)] = static_cast <float>(std::cos(angle));
     }
     constexpr int light = 350;
     constexpr int reflect = 130;
     constexpr int ambient = 0;
     for (int i = 0; i < 256; ++i) {
-        const double intensity = std::cos((255 - i) / 512.0 * std::numbers::pi);
+        const double intensity = std::cos((255 - i) / 512.0 * euler::constants <double>::pi);
         const double shine = std::pow(intensity, reflect) * light;
         screen().set_palette_color(i, neutrino::color(clamp256(63 * ambient / 255.0 + 63 * intensity + shine),
                                                       clamp256(72 * ambient / 255.0 + 72 * intensity + shine),
@@ -81,20 +88,18 @@ void lit_metaballs::frame() {
     const float c = m_cos[f];
     const float s = m_sin[f];
     const std::array <ball, balls> ring{{
-        {c * -100 + (width / 2), s * -10 + (height / 2), 1000},
-        {c * 10 + (width / 2), s * 60 + (height / 2), 4000},
-        {c * -130 + (width / 2), s * -80 + (height / 2), 7000},
-        {c * -80 + (width / 2), s * 70 + (height / 2), 10000},
+        {{c * -100 + (width / 2), s * -10 + (height / 2)}, 1000},
+        {{c * 10 + (width / 2), s * 60 + (height / 2)}, 4000},
+        {{c * -130 + (width / 2), s * -80 + (height / 2)}, 7000},
+        {{c * -80 + (width / 2), s * 70 + (height / 2)}, 10000},
     }};
     const auto pixels = screen().pixels();
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
             float sum = 0;
+            const euler::point2f p(static_cast <float>(x), static_cast <float>(y));
             for (const ball& b : ring) {
-                const float dx = static_cast <float>(x) - b.x;
-                const float dy = static_cast <float>(y) - b.y;
-                const float d = dx * dx + dy * dy;
-                sum += b.r / d;
+                sum += b.r / euler::distance_squared(p, b.at);
             }
             pixels[static_cast <std::size_t>(y * width + x)] = clamp256(20 * sum);
         }

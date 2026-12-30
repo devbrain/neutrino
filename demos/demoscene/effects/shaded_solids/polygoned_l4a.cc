@@ -61,8 +61,7 @@ void polygoned_l4a::frame() {
     std::array <int, 28> yp{};
     std::array <int, 28> z{};
     for (std::size_t n = 0; n < bas_l4a_points.size(); ++n) {
-        const auto& [px, py, pz] = bas_l4a_points[n];
-        const euler::vec3i r = u3d_rotate({px, py, pz}, {m_phix, m_phiy, m_phiz}, tables);
+        const euler::vec3i r = u3d_rotate(bas_l4a_points[n], {m_phix, m_phiy, m_phiz}, tables);
         const euler::vec3i moved{r.x() + tables.cosine[m_phix] / 2, r.y() + tables.sine[m_phix] / 3, r.z()};
         const neutrino::point s = u3d_project(moved, dist);
         xp[n] = 160 - s.x;

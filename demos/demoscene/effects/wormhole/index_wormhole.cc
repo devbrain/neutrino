@@ -1,6 +1,7 @@
 #include "wormholes.hh"
 #include "../../geometry/sine_table.hh"
 #include "../../raster/pixel_passes.hh"
+#include "../../runtime/x86_conversion.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <algorithm>
@@ -93,8 +94,8 @@ void index_wormhole::frame() {
     const double deltatime = retro_deltatime(time());
     m_frame_counter += deltatime * 100;
     // WORM_XDIR is -1 and WORM_YDIR 1
-    const auto xframe = static_cast <unsigned>(static_cast <long long>(m_frame_counter * -1));
-    const auto yframe = static_cast <unsigned>(static_cast <long long>(m_frame_counter));
+    const unsigned xframe = x86_unsigned(m_frame_counter * -1);
+    const unsigned yframe = x86_unsigned(m_frame_counter);
     std::array <std::uint8_t, tile * tile> scrolled{};
     for (unsigned y = 0; y < tile; ++y) {
         for (unsigned x = 0; x < tile; ++x) {

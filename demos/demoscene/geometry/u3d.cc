@@ -1,6 +1,9 @@
 #include "u3d.hh"
 #include "sine_table.hh"
 
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -96,7 +99,8 @@ neutrino::point u3d_project(const euler::vec3i& p, int distance, neutrino::point
 }
 
 bool u3d_faces_front(neutrino::point a, neutrino::point b, neutrino::point c) noexcept {
-    return static_cast <std::int16_t>((c.x - a.x) * (b.y - a.y) - (b.x - a.x) * (c.y - a.y)) <= 0;
+    return static_cast <std::int16_t>(euler::cross(euler::vec2i{c.x - a.x, c.y - a.y},
+                                                   euler::vec2i{b.x - a.x, b.y - a.y})) <= 0;
 }
 
 } // namespace demoscene

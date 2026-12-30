@@ -1,19 +1,26 @@
 #include "retro_model.hh"
 #include "depth_sort.hh"
+#include "rotations.hh"
 #include "../raster/retro_gfx.hh"
 #include "../raster/retro_poly.hh"
 #include "../runtime/x86_conversion.hh"
 
+#include <euler/angles/radian.hh>
+#include <euler/coordinates/coord_transform.hh>
+#include <euler/coordinates/point_ops.hh>
+#include <euler/matrix/matrix_ops.hh>
+#include <euler/vector/vector_ops.hh>
+
+#include <array>
 #include <charconv>
 #include <cmath>
 #include <cstddef>
-#include <stdexcept>
-#include <string>
-#include <system_error>
-#include <array>
 #include <cstdint>
 #include <span>
+#include <stdexcept>
+#include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 namespace demoscene {
@@ -183,16 +190,9 @@ private:
     std::size_t m_at = 0;
 };
 
-/// The length of (@p x, @p y, @p z), in float as the library works it out.
-[[nodiscard]] float length(float x, float y, float z) {
-    return std::sqrt(x * x + y * y + z * z);
-}
-
-/// The library's turning of a normal by @p m, into its turned coordinates.
-void turn(retro_model::normal_vector& n, const std::array <std::array <float, 3>, 3>& m) {
-    n.rnx = n.nx * m[0][0] + n.ny * m[1][0] + n.nz * m[2][0];
-    n.rny = n.nx * m[0][1] + n.ny * m[1][1] + n.nz * m[2][1];
-    n.rnz = n.nx * m[0][2] + n.ny * m[1][2] + n.nz * m[2][2];
+/// The normal in @p direction, with its length as the library works it out, in float.
+[[nodiscard]] retro_model::normal_vector normal_to(const euler::vec3f& direction) {
+    return {.direction = direction, .length = euler::length(direction)};
 }
 
 /// The library's points of face @p f: its corners on the screen, the rest of each point 0.
@@ -201,8 +201,7 @@ void turn(retro_model::normal_vector& n, const std::array <std::array <float, 3>
     std::array <retro_poly::polygon_point, 5> points{};
     for (std::size_t j = 0; j < static_cast <std::size_t>(f.vertices); ++j) {
         const retro_model::vertex& v = vertices[static_cast <std::size_t>(f.vertex[j])];
-        points[j].x = v.sx;
-        points[j].y = v.sy;
+        points[j].screen = v.screen;
     }
     return points;
 }
@@ -215,16 +214,13 @@ void draw_edges(const std::vector <retro_model::vertex>& vertices, const retro_m
     for (std::size_t j = 0; j < corners; ++j) {
         const retro_model::vertex& p1 = vertices[static_cast <std::size_t>(f.vertex[j])];
         const retro_model::vertex& p2 = vertices[static_cast <std::size_t>(f.vertex[(j + 1) % corners])];
-        line(x86_int(p1.sx), x86_int(p1.sy), x86_int(p2.sx), x86_int(p2.sy));
+        line(x86_int(p1.screen.x), x86_int(p1.screen.y), x86_int(p2.screen.x), x86_int(p2.screen.y));
     }
 }
 
 /// CLAMP: @p n held to @p l .. @p h - 1, the rest truncated; no number is the lowest int.
-[[nodiscard]] int held(float n, int l, int h) {
-    if (n < static_cast <float>(l)) {
-        return l;
-    }
-    return n > static_cast <float>(h - 1) ? h - 1 : x86_int(n);
+[[nodiscard]] int held(float n, int l, int h) noexcept {
+    return x86_clamp(n, l, h - 1);
 }
 
 /// A map that @p render reads where it is not empty.
@@ -243,13 +239,13 @@ retro_model retro_model::load(std::string_view obj, int scale) {
     for (std::string_view word = text.word(); !word.empty(); word = text.word()) {
         if (word == "v") {
             const auto [x, y, z] = text.coordinates();
-            model.m_vertices.push_back(vertex{.x = x, .y = y, .z = z});
+            model.m_vertices.push_back(vertex{.position = {x, y, z}});
         } else if (word == "vt") {
             const auto [u, v] = text.uv();
-            model.m_uvs.push_back(uv_point{.u = u * static_cast <float>(scale), .v = v * static_cast <float>(scale)});
+            model.m_uvs.push_back(euler::point2f(u, v) * static_cast <float>(scale));
         } else if (word == "vn") {
             const auto [x, y, z] = text.normal();
-            model.m_normals.push_back(normal_vector{.nx = x, .ny = y, .nz = z, .nn = length(x, y, z)});
+            model.m_normals.push_back(normal_to({x, y, z}));
         } else if (word == "f") {
             std::array <int, 4> corners{};
             std::array <int, 4> uvs{};
@@ -284,8 +280,7 @@ retro_model retro_model::load(std::string_view obj, int scale) {
     // whatever normals the corners name
     if (model.m_normals.empty()) {
         for (const vertex& v : model.m_vertices) {
-            model.m_normals.push_back(
-                normal_vector{.nx = v.x, .ny = v.y, .nz = v.z, .nn = length(v.x, v.y, v.z)});
+            model.m_normals.push_back(normal_to(v.position.vec()));
         }
         for (face& f : model.m_faces) {
             f.normal = f.vertex;
@@ -308,48 +303,26 @@ retro_model retro_model::load(std::string_view obj, int scale) {
     }
     // RETRO_InitializeFaceNormals: the cross product of the edges from the first corner
     for (face& f : model.m_faces) {
-        const vertex& v0 = model.corner(f, 0);
-        const vertex& v1 = model.corner(f, 1);
-        const vertex& v2 = model.corner(f, 2);
-        const float x1 = v0.x - v1.x;
-        const float y1 = v0.y - v1.y;
-        const float z1 = v0.z - v1.z;
-        const float x2 = v0.x - v2.x;
-        const float y2 = v0.y - v2.y;
-        const float z2 = v0.z - v2.z;
-        normal_vector& n = f.facenormal;
-        n.nx = y1 * z2 - z1 * y2;
-        n.ny = z1 * x2 - x1 * z2;
-        n.nz = x1 * y2 - y1 * x2;
-        n.nn = length(n.nx, n.ny, n.nz);
+        const euler::point3f& p0 = model.corner(f, 0).position;
+        f.facenormal = normal_to(euler::cross(p0 - model.corner(f, 1).position, p0 - model.corner(f, 2).position));
     }
     return model;
 }
 
 void retro_model::rotate(const retro_angles& a) {
-    const float ax = a.x;
-    const float ay = a.y;
-    const float az = a.z;
-    auto& m = m_matrix;
-    m[0][0] = std::cos(az) * std::cos(ay);
-    m[1][0] = std::sin(az) * std::cos(ay);
-    m[2][0] = -std::sin(ay);
-    m[0][1] = std::cos(az) * std::sin(ay) * std::sin(ax) - std::sin(az) * std::cos(ax);
-    m[1][1] = std::sin(az) * std::sin(ay) * std::sin(ax) + std::cos(ax) * std::cos(az);
-    m[2][1] = std::sin(ax) * std::cos(ay);
-    m[0][2] = std::cos(az) * std::sin(ay) * std::cos(ax) + std::sin(az) * std::sin(ax);
-    m[1][2] = std::sin(az) * std::sin(ay) * std::cos(ax) - std::cos(az) * std::sin(ax);
-    m[2][2] = std::cos(ax) * std::cos(ay);
+    // The library's matrix, Rz · Ry · Rx multiplied in that order, its entries the same products
+    const euler::matrix <float, 4, 4> m = (euler::rotation_matrix3_z(euler::radianf(a.z)) *
+                                           euler::rotation_matrix3_y(euler::radianf(a.y))) *
+                                          euler::rotation_matrix3_x(euler::radianf(a.x));
+    const euler::matrix <float, 3, 3> back = euler::transpose(without_translation(m));
     for (vertex& v : m_vertices) {
-        v.rx = v.x * m[0][0] + v.y * m[1][0] + v.z * m[2][0];
-        v.ry = v.x * m[0][1] + v.y * m[1][1] + v.z * m[2][1];
-        v.rz = v.x * m[0][2] + v.y * m[1][2] + v.z * m[2][2];
+        v.turned = euler::point3f(back * v.position.vec());
     }
     for (normal_vector& n : m_normals) {
-        turn(n, m);
+        n.turned = back * n.direction;
     }
     for (face& f : m_faces) {
-        turn(f.facenormal, m);
+        f.facenormal.turned = back * f.facenormal.direction;
     }
 }
 
@@ -365,21 +338,23 @@ const retro_model::vertex& retro_model::corner(const face& f, std::size_t k) con
     return index < m_vertices.size() ? m_vertices[index] : none;
 }
 
+euler::point2f retro_model::corner_uv(const face& f, std::size_t k) const noexcept {
+    const auto at = static_cast <std::size_t>(f.uv[k]);
+    return f.uv[k] >= 0 && at < m_uvs.size() ? m_uvs[at] : euler::point2f{};
+}
+
 void retro_model::sort_faces(bool all) {
     m_visible.clear();
     for (std::size_t i = 0; i < m_faces.size(); ++i) {
         face& f = m_faces[i];
-        const vertex& v0 = corner(f, 0);
-        const vertex& v1 = corner(f, 1);
-        const vertex& v2 = corner(f, 2);
-        const float visible = (v1.sx - v0.sx) * (v0.sy - v2.sy) - (v1.sy - v0.sy) * (v0.sx - v2.sx);
-        f.visible = visible > 0;
+        const euler::point2f& s0 = corner(f, 0).screen;
+        f.visible = euler::cross(corner(f, 1).screen - s0, s0 - corner(f, 2).screen) > 0;
         if (!f.visible && !all) {
             continue;
         }
         f.z = 0;
         for (std::size_t j = 0; j < static_cast <std::size_t>(f.vertices); ++j) {
-            f.z = x86_int(static_cast <float>(f.z) + m_vertices[static_cast <std::size_t>(f.vertex[j])].rz);
+            f.z = x86_int(static_cast <float>(f.z) + m_vertices[static_cast <std::size_t>(f.vertex[j])].turned.z);
         }
         m_visible.push_back(static_cast <int>(i));
     }
@@ -402,7 +377,7 @@ void retro_model::render_fire_wireframe(std::span <std::uint8_t> buffer, glibc_r
 
 void retro_model::render_dots(std::span <std::uint8_t> buffer) {
     for (const vertex& v : m_vertices) {
-        retro_gfx::draw_point_wrapped(buffer, x86_int(v.sx), x86_int(v.sy), static_cast <std::uint8_t>(c));
+        retro_gfx::draw_point_wrapped(buffer, x86_int(v.screen.x), x86_int(v.screen.y), static_cast <std::uint8_t>(c));
     }
 }
 
@@ -419,7 +394,8 @@ void retro_model::render_wireframe(std::span <std::uint8_t> buffer) {
 
 void retro_model::set_light_source(float x, float y, float z) {
     // Turned by 0 about each axis, which leaves it as it is
-    m_light = normal_vector{.nx = x, .ny = y, .nz = z, .nn = length(x, y, z), .rnx = x, .rny = y, .rnz = z};
+    m_light = normal_to({x, y, z});
+    m_light.turned = m_light.direction;
 }
 
 void retro_model::render_hidden_lines(std::span <std::uint8_t> buffer) {
@@ -472,16 +448,13 @@ void retro_model::render_gouraud(std::span <std::uint8_t> buffer) {
 
 void retro_model::render_phong(std::span <std::uint8_t> buffer) {
     sort_faces(false);
-    const retro_poly::light_point light{.nx = m_light.rnx, .ny = m_light.rny, .nz = m_light.rnz, .nn = m_light.nn,
-                                        .c = c, .cintensity = cintensity};
+    const retro_poly::light_point light{.direction = m_light.turned, .length = m_light.length, .c = c,
+                                        .cintensity = cintensity};
     for (const int index : m_visible) {
         const face& f = m_faces[static_cast <std::size_t>(index)];
         auto points = screen_points(m_vertices, f);
         for (std::size_t j = 0; j < static_cast <std::size_t>(f.vertices); ++j) {
-            const normal_vector& n = m_normals[static_cast <std::size_t>(f.normal[j])];
-            points[j].nx = n.rnx;
-            points[j].ny = n.rny;
-            points[j].nz = n.rnz;
+            points[j].normal = m_normals[static_cast <std::size_t>(f.normal[j])].turned;
         }
         retro_poly::draw_phong_polygon(buffer, std::span(points.data(), static_cast <std::size_t>(f.vertices)),
                                        light);
@@ -521,10 +494,7 @@ void retro_model::render_texture(std::span <std::uint8_t> buffer, std::span <con
         const face& f = m_faces[static_cast <std::size_t>(index)];
         auto points = screen_points(m_vertices, f);
         for (std::size_t j = 0; j < static_cast <std::size_t>(f.vertices); ++j) {
-            const auto at = static_cast <std::size_t>(f.uv[j]);
-            const uv_point uv = f.uv[j] >= 0 && at < m_uvs.size() ? m_uvs[at] : uv_point{};
-            points[j].u = uv.u;
-            points[j].v = uv.v;
+            points[j].uv = corner_uv(f, j);
         }
         retro_poly::draw_texmap_polygon(buffer, std::span(points.data(), static_cast <std::size_t>(f.vertices)),
                                         texmap);
@@ -534,13 +504,10 @@ void retro_model::render_texture(std::span <std::uint8_t> buffer, std::span <con
 std::array <retro_poly::polygon_point, 5> retro_model::mapped_points(const face& f) const noexcept {
     auto points = screen_points(m_vertices, f);
     for (std::size_t j = 0; j < static_cast <std::size_t>(f.vertices); ++j) {
-        const auto at = static_cast <std::size_t>(f.uv[j]);
-        const uv_point uv = f.uv[j] >= 0 && at < m_uvs.size() ? m_uvs[at] : uv_point{};
         const normal_vector& n = m_normals[static_cast <std::size_t>(f.normal[j])];
-        points[j].u = uv.u;
-        points[j].v = uv.v;
-        points[j].e = static_cast <float>(c) + static_cast <float>(cintensity) * n.rnx / n.nn;
-        points[j].w = static_cast <float>(c) + static_cast <float>(cintensity) * n.rny / n.nn;
+        points[j].uv = corner_uv(f, j);
+        points[j].environment = {static_cast <float>(c) + static_cast <float>(cintensity) * n.turned.x() / n.length,
+                                 static_cast <float>(c) + static_cast <float>(cintensity) * n.turned.y() / n.length};
     }
     return points;
 }
@@ -628,7 +595,7 @@ void retro_model::render_environment(std::span <std::uint8_t> buffer, std::span 
 }
 
 float retro_model::lit(const normal_vector& n) const noexcept {
-    return (n.rnx * m_light.rnx + n.rny * m_light.rny + n.rnz * m_light.rnz) / (n.nn * m_light.nn);
+    return euler::dot(n.turned, m_light.turned) / (n.length * m_light.length);
 }
 
 void retro_angles::advance(double deltatime, double rate) noexcept {
@@ -637,24 +604,27 @@ void retro_angles::advance(double deltatime, double rate) noexcept {
     z = static_cast <float>(static_cast <double>(z) + deltatime * rate);
 }
 
-retro_turn retro_turn::of(const retro_angles& a) noexcept {
-    return {std::cos(a.x), std::sin(a.x), std::cos(a.y), std::sin(a.y), std::cos(a.z), std::sin(a.z)};
+retro_turn retro_turn::of(const retro_angles& a) {
+    return {without_translation(euler::rotation_matrix3_x(euler::radianf(a.x))),
+            without_translation(euler::rotation_matrix3_y(euler::radianf(a.y))),
+            without_translation(euler::rotation_matrix3_z(euler::radianf(a.z)))};
+}
+
+retro_turn retro_turn::about_each(float cosine, float sine) {
+    return {euler::matrix <float, 3, 3>{{1, 0, 0}, {0, cosine, -sine}, {0, sine, cosine}},
+            euler::matrix <float, 3, 3>{{cosine, 0, sine}, {0, 1, 0}, {-sine, 0, cosine}},
+            euler::matrix <float, 3, 3>{{cosine, -sine, 0}, {sine, cosine, 0}, {0, 0, 1}}};
 }
 
 void rotate_vertex(retro_model::vertex& v, const retro_turn& t) noexcept {
-    v.ry = v.y * t.cos_x - v.z * t.sin_x;
-    v.rz = v.y * t.sin_x + v.z * t.cos_x;
-    v.rx = v.x * t.cos_y + v.rz * t.sin_y;
-    v.rz = v.x * -t.sin_y + v.rz * t.cos_y;
-    const float rx = v.rx * t.cos_z - v.ry * t.sin_z;
-    v.ry = v.rx * t.sin_z + v.ry * t.cos_z;
-    v.rx = rx;
+    v.turned = euler::point3f(t.about_z * (t.about_y * (t.about_x * v.position.vec())));
 }
 
 void project_vertex(retro_model::vertex& v, float scale, int x, int y, int eye) noexcept {
     const auto e = static_cast <float>(eye);
-    v.sx = static_cast <float>(x) + (scale * v.rx * e) / (scale * v.rz + e);
-    v.sy = static_cast <float>(y) + (scale * v.ry * e) / (scale * v.rz + e);
+    const euler::point3f& r = v.turned;
+    v.screen = {static_cast <float>(x) + (scale * r.x * e) / (scale * r.z + e),
+                static_cast <float>(y) + (scale * r.y * e) / (scale * r.z + e)};
 }
 
 } // namespace demoscene

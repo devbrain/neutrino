@@ -3,12 +3,16 @@
 #include "../../runtime/glibc_random.hh"
 #include "../../screen/screen_effect.hh"
 
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
+#include <euler/core/types.hh>
+#include <euler/vector/vector.hh>
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 
 namespace demoscene {
@@ -41,11 +45,6 @@ public:
     }
 
 private:
-    struct v2f {
-        float x = 0;
-        float y = 0;
-    };
-
     enum class state {
         bounce_up_and_down,
         compress
@@ -60,10 +59,10 @@ private:
 
     glibc_random m_random;
     state m_state = state::bounce_up_and_down;
-    v2f m_pos{static_cast <float>(width / 2), 80};
-    v2f m_velocity{0.5f, 0};
-    v2f m_acceleration{0, 0.1f};
-    v2f m_radius{50, 50};
+    euler::point2f m_pos{static_cast <float>(width / 2), 80};
+    euler::vec2f m_velocity{0.5f, 0};
+    euler::vec2f m_acceleration{0, 0.1f};
+    euler::vec2f m_radius{50, 50};             // the semi-axes
     float m_mass = 50;
     float m_dt = 0;
     float m_stiffness = 12.0f;
@@ -90,12 +89,12 @@ void jelly_ball::frame() {
     std::fill(pixels.begin() + width * (height >> 1), pixels.end(), std::uint8_t{1});
     const std::uint32_t milliseconds = oldskewlish_milliseconds(time());
     update_ball(static_cast <float>(static_cast <double>(static_cast <float>(milliseconds)) * 0.05));
-    draw_ellipse(static_cast <int>(m_pos.x + 10), static_cast <int>(m_pos.y - 3), static_cast <int>(m_radius.x),
-                 static_cast <int>(m_radius.y), 4);
-    draw_ellipse(static_cast <int>(m_pos.x), static_cast <int>(m_pos.y), static_cast <int>(m_radius.x),
-                 static_cast <int>(m_radius.y), 2);
-    draw_ellipse_outline(static_cast <int>(m_pos.x), static_cast <int>(m_pos.y), static_cast <int>(m_radius.x),
-                         static_cast <int>(m_radius.y), 3);
+    draw_ellipse(static_cast <int>(m_pos.x + 10), static_cast <int>(m_pos.y - 3), static_cast <int>(m_radius.x()),
+                 static_cast <int>(m_radius.y()), 4);
+    draw_ellipse(static_cast <int>(m_pos.x), static_cast <int>(m_pos.y), static_cast <int>(m_radius.x()),
+                 static_cast <int>(m_radius.y()), 2);
+    draw_ellipse_outline(static_cast <int>(m_pos.x), static_cast <int>(m_pos.y), static_cast <int>(m_radius.x()),
+                         static_cast <int>(m_radius.y()), 3);
 }
 
 void jelly_ball::update_ball(float elapsed_time) {
@@ -104,27 +103,27 @@ void jelly_ball::update_ball(float elapsed_time) {
     if (m_state == state::bounce_up_and_down) {
         animate_spring();
         move_ball();
-        if (m_velocity.y > 0 && m_pos.y + m_radius.y >= height - 1) {
+        if (m_velocity.y() > 0 && m_pos.y + m_radius.y() >= height - 1) {
             // the compression's parameters
             m_state = state::compress;
             m_elapsed_time = 0;
-            m_max_elasticity = m_velocity.y * m_mass / m_stiffness;
-            const double period = std::numbers::pi * std::sqrt(static_cast <double>(m_mass / m_stiffness));
+            m_max_elasticity = m_velocity.y() * m_mass / m_stiffness;
+            const double period = euler::constants <double>::pi * std::sqrt(static_cast <double>(m_mass / m_stiffness));
             m_duration_time = static_cast <float>(period);
-            m_elasticity = m_pos.y + m_radius.y - (height - 1);
-            m_radius.x = m_mass + m_elasticity;
-            m_radius.y = m_mass - m_elasticity;
+            m_elasticity = m_pos.y + m_radius.y() - (height - 1);
+            m_radius.x() = m_mass + m_elasticity;
+            m_radius.y() = m_mass - m_elasticity;
         }
     } else {
         const float ratio = m_elapsed_time / m_duration_time;
         const float eased = -ratio * (ratio - 2);
         const float elasticity = m_elasticity + (m_max_elasticity - m_elasticity) * eased;
-        m_radius.x = m_mass + elasticity;
-        m_radius.y = m_mass - elasticity;
-        m_pos.y = (height - 1) - m_radius.y;
+        m_radius.x() = m_mass + elasticity;
+        m_radius.y() = m_mass - elasticity;
+        m_pos.y = (height - 1) - m_radius.y();
         if (m_elapsed_time >= m_duration_time) {
             // the stretch up: a speed that keeps the bounces going for ever
-            m_velocity.y = -oldskewlish_float_random(m_random, 4.5f, 6.2f);
+            m_velocity.y() = -oldskewlish_float_random(m_random, 4.5f, 6.2f);
             m_elapsed_time = 0;
             m_duration_time = 150;
             m_state = state::bounce_up_and_down;
@@ -139,23 +138,21 @@ void jelly_ball::animate_spring() {
         const float t = m_elapsed_time / m_duration_time;
         elasticity = static_cast <float>(static_cast <double>(m_max_elasticity) *
                                          std::exp(static_cast <double>(-t * 6)) *
-                                         std::cos(8 * 2 * std::numbers::pi * static_cast <double>(t)));
+                                         std::cos(8 * euler::constants <double>::two_pi * static_cast <double>(t)));
     }
-    m_radius.x = m_mass + elasticity;
-    m_radius.y = m_mass - elasticity;
+    m_radius.x() = m_mass + elasticity;
+    m_radius.y() = m_mass - elasticity;
 }
 
 void jelly_ball::move_ball() {
-    m_velocity.x += m_acceleration.x * m_dt;
-    m_velocity.y += m_acceleration.y * m_dt;
-    m_pos.x += m_velocity.x * m_dt;
-    m_pos.y += m_velocity.y * m_dt;
-    if (m_velocity.x > 0 && m_pos.x + m_radius.x >= width - 1) {
-        m_pos.x = width - 1 - m_radius.x;
-        m_velocity.x = -m_velocity.x;
-    } else if (m_velocity.x < 0 && m_pos.x - m_radius.x <= 0) {
-        m_pos.x = m_radius.x;
-        m_velocity.x = -m_velocity.x;
+    m_velocity += m_acceleration * m_dt;
+    m_pos += m_velocity * m_dt;
+    if (m_velocity.x() > 0 && m_pos.x + m_radius.x() >= width - 1) {
+        m_pos.x = width - 1 - m_radius.x();
+        m_velocity.x() = -m_velocity.x();
+    } else if (m_velocity.x() < 0 && m_pos.x - m_radius.x() <= 0) {
+        m_pos.x = m_radius.x();
+        m_velocity.x() = -m_velocity.x();
     }
 }
 

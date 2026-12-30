@@ -3,7 +3,9 @@
 
 #include <neutrino/video/image/palette.hh>
 
-#include <algorithm>
+#include <euler/complex/complex.hh>
+#include <euler/math/basic.hh>
+
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -56,23 +58,19 @@ void mandelbrot::frame() {
     const auto pixels = screen().pixels();
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
-            const double pr = 1.5 * (x - width / 2) / (0.5 * m_zoom * width) + m_move_x;
-            const double pi = (y - height / 2) / (0.5 * m_zoom * height) + m_move_y;
-            double re = 0;
-            double im = 0;
+            const euler::complex <double> c(1.5 * (x - width / 2) / (0.5 * m_zoom * width) + m_move_x,
+                                            (y - height / 2) / (0.5 * m_zoom * height) + m_move_y);
+            euler::complex <double> z;
             int iterations = 0;
             for (int i = 0; i < max_iterations; ++i) {
-                const double old_re = re;
-                const double old_im = im;
-                re = old_re * old_re - old_im * old_im + pr;
-                im = 2 * old_re * old_im + pi;
-                if (re * re + im * im > 4) {
+                z = z * z + c;
+                if (z.norm() > 4) {
                     break;
                 }
                 ++iterations;
             }
             pixels[static_cast <std::size_t>(y * width + x)] =
-                static_cast <std::uint8_t>(std::min(iterations + 32, 255));
+                static_cast <std::uint8_t>(euler::min(iterations + 32, 255));
         }
     }
     m_zoom += m_zoom_speed;

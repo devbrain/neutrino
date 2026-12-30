@@ -1,15 +1,19 @@
 #include "oldskewlish_gfx.hh"
 #include "raster/circles.hh"
 
+#include <euler/coordinates/point3.hh>
+#include <euler/coordinates/point_ops.hh>
+#include <euler/core/types.hh>
+#include <euler/vector/vector.hh>
+
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
-#include <numbers>
-#include <stdexcept>
-#include <utility>
-#include <array>
 #include <cstdint>
 #include <span>
+#include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace demoscene::oldskewlish_gfx {
@@ -124,49 +128,49 @@ std::uint8_t wrapped_byte(double value) {
 
 } // namespace
 
-std::vector <neutrino::color> lighting_gradient(int from_index, int to_index, color3 ambient, color3 diffuse,
-                                                color3 specular, float shininess) {
+std::vector <neutrino::color> lighting_gradient(int from_index, int to_index, const euler::vec3f& ambient,
+                                                const euler::vec3f& diffuse, const euler::vec3f& specular,
+                                                float shininess) {
     std::vector <neutrino::color> colors;
     for (int i = from_index; i <= to_index; ++i) {
         const float t = gradient_position(i, from_index, to_index);
-        const auto d = static_cast <float>(std::sin(static_cast <double>(t) * (std::numbers::pi / 2)));
+        const auto d = static_cast <float>(std::sin(static_cast <double>(t) * euler::constants <double>::half_pi));
         const auto s = static_cast <float>(std::pow(static_cast <double>(d), static_cast <double>(shininess)));
-        const auto component = [&](float dc, float sc, float ac) {
-            const float c = dc * d + sc * s + ac;
-            return wrapped_byte(std::min(c, 1.f) * 255.f);
-        };
-        colors.emplace_back(component(diffuse.r, specular.r, ambient.r), component(diffuse.g, specular.g, ambient.g),
-                            component(diffuse.b, specular.b, ambient.b));
+        const euler::vec3f c = diffuse * d + specular * s + ambient;
+        const auto component = [](float value) { return wrapped_byte(std::min(value, 1.f) * 255.f); };
+        colors.emplace_back(component(c.r()), component(c.g()), component(c.b()));
     }
     return colors;
 }
 
 std::vector <neutrino::color> trigonometric_gradient(int from_index, int to_index,
-                                                     const std::array <color3, 4>& params) {
+                                                     const std::array <euler::vec3f, 4>& params) {
     const auto& [bias, scale, oscillations, phase] = params;
     std::vector <neutrino::color> colors;
     for (int i = from_index; i <= to_index; ++i) {
         const float t = gradient_position(i, from_index, to_index);
         const auto component = [&](float b, float s, float o, float p) {
-            const double c = std::cos(2 * std::numbers::pi * static_cast <double>(o * t + p));
+            const double c = std::cos(euler::constants <double>::two_pi * static_cast <double>(o * t + p));
             return wrapped_byte(255 * (static_cast <double>(b) + static_cast <double>(s) * c));
         };
-        colors.emplace_back(component(bias.r, scale.r, oscillations.r, phase.r),
-                            component(bias.g, scale.g, oscillations.g, phase.g),
-                            component(bias.b, scale.b, oscillations.b, phase.b));
+        colors.emplace_back(component(bias.r(), scale.r(), oscillations.r(), phase.r()),
+                            component(bias.g(), scale.g(), oscillations.g(), phase.g()),
+                            component(bias.b(), scale.b(), oscillations.b(), phase.b()));
     }
     return colors;
 }
 
 namespace {
 
-// IntLerp of each component, its s32 kept to a pix32_t's 8 bits; the components are bytes, so
-// the result stays in a byte
+// IntLerp of each component, its s32 kept to a pix32_t's 8 bits: a point's lerp is IntLerp's
+// from + (to - from)·ratio in floats, and the components are bytes, so the result stays in a byte
 neutrino::color lerped_color(const neutrino::color& from, const neutrino::color& to, float ratio) {
-    const auto component = [ratio](std::uint8_t f, std::uint8_t t) {
-        return static_cast <std::uint8_t>(int_lerp(f, t, ratio) & 0xff);
+    const euler::point3f c = euler::lerp(euler::point3f(from.r, from.g, from.b), euler::point3f(to.r, to.g, to.b),
+                                         ratio);
+    const auto component = [](float value) {
+        return static_cast <std::uint8_t>(static_cast <int>(value) & 0xff);
     };
-    return {component(from.r, to.r), component(from.g, to.g), component(from.b, to.b)};
+    return {component(c.x), component(c.y), component(c.z)};
 }
 
 } // namespace

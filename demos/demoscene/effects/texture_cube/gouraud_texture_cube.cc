@@ -1,11 +1,11 @@
 #include "texture_cubes.hh"
-#include "../../geometry/meshes.hh"
-#include "../../geometry/u3d.hh"
 #include "../../assets/bas_pictures.hh"
-#include "../../raster/pictures.hh"
+#include "../../geometry/meshes.hh"
 #include "../../geometry/sine_table.hh"
-#include "../../screen/screen_effect.hh"
+#include "../../geometry/u3d.hh"
+#include "../../raster/pictures.hh"
 #include "../../raster/retro_poly.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <array>
 #include <cmath>
@@ -92,8 +92,8 @@ void gouraud_texture_cube::frame() {
     std::array <int, 8> by{};
     std::array <int, 8> bz{};
     for (std::size_t i = 0; i < bas_tmap_cube_points.size(); ++i) {
-        const auto& [px, py, pz] = bas_tmap_cube_points[i];
-        const euler::vec3d r = u3d_rotate_real({double(px), double(py), double(pz)}, {m_phix, m_phiy, m_phiz});
+        const mesh_point& p = bas_tmap_cube_points[i];
+        const euler::vec3d r = u3d_rotate_real({double(p.x()), double(p.y()), double(p.z())}, {m_phix, m_phiy, m_phiz});
         const double xt = r.x();
         const double yt = r.y();
         double zt = r.z();
@@ -107,10 +107,10 @@ void gouraud_texture_cube::frame() {
         const auto& [p0, p1, p2] = bas_tmap_cube_faces[i];
         if (u3d_faces_front({bx[p0], by[p0]}, {bx[p1], by[p1]}, {bx[p2], by[p2]})) {
             const auto corner = [&](std::size_t p, std::size_t n) {
-                return retro_poly::polygon_point{.x = static_cast <float>(bx[p]), .y = static_cast <float>(by[p]),
-                                                 .c = static_cast <float>(bz[p]),
-                                                 .u = static_cast <float>(m_ut[i][n]),
-                                                 .v = static_cast <float>(m_vt[i][n])};
+                return retro_poly::polygon_point{
+                    .screen = {static_cast <float>(bx[p]), static_cast <float>(by[p])},
+                    .c = static_cast <float>(bz[p]),
+                    .uv = {static_cast <float>(m_ut[i][n]), static_cast <float>(m_vt[i][n])}};
             };
             const std::array <retro_poly::polygon_point, 3> triangle{corner(p0, 0), corner(p1, 1), corner(p2, 2)};
             retro_poly::draw_gouraud_texture_polygon(screen().pixels(), triangle, m_picture, texture_width);

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../runtime/x86_conversion.hh"
+
 #include <algorithm>
 #include <array>
 #include <concepts>
@@ -33,10 +35,10 @@ inline void remap_indices(std::span <std::uint8_t> pixels, const index_table& ta
     if (denominator == 0 || numerator < 0 || numerator > denominator) {
         throw std::invalid_argument("attenuate_table: a factor outside 0 to 1");
     }
-    const int factor = numerator * (1 << 16) / denominator;
+    const fixed16 factor = fixed16::of(numerator) / denominator;
     index_table table{};
     for (std::size_t c = 0; c < table.size(); ++c) {
-        table[c] = static_cast <std::uint8_t>((static_cast <int>(c) * factor) >> 16);
+        table[c] = static_cast <std::uint8_t>((factor * static_cast <int>(c)).floor());
     }
     return table;
 }

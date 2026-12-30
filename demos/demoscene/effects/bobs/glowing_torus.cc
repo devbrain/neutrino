@@ -84,14 +84,14 @@ void glowing_torus::frame() {
         const float cosa = m_cos[static_cast <std::size_t>((step + b) % sine_values)];
         const float sina = m_sin[static_cast <std::size_t>((step + b) % sine_values)];
         // the one angle about all three axes
-        const retro_turn turn{cosa, sina, cosa, sina, cosa, sina};
+        const retro_turn turn = retro_turn::about_each(cosa, sina);
         for (retro_model::vertex& v : m_vertices) {
             rotate_vertex(v, turn);
             project_vertex(v, 1, width / 2, height / 2, 250);
             for (int y = 0; y < torus; ++y) {
                 for (int x = 0; x < torus; ++x) {
-                    const auto px = static_cast <int>(v.sx + static_cast <float>(x));
-                    const auto py = static_cast <int>(v.sy + static_cast <float>(y));
+                    const auto px = static_cast <int>(v.screen.x + static_cast <float>(x));
+                    const auto py = static_cast <int>(v.screen.y + static_cast <float>(y));
                     std::uint8_t& pixel = pixels[static_cast <std::size_t>(py * width + px)];
                     const std::uint8_t shade = form[static_cast <std::size_t>(x)][static_cast <std::size_t>(y)];
                     auto color = static_cast <std::uint8_t>(pixel + shade);

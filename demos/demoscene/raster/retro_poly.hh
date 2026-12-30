@@ -1,5 +1,8 @@
 #pragma once
 
+#include <euler/coordinates/point2.hh>
+#include <euler/vector/vector.hh>
+
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -29,24 +32,17 @@ inline constexpr int width = 320;
 
 /// PolygonPoint, with the values the ported fills step along the edges and rows.
 struct polygon_point {
-    float x = 0;                            ///< on the screen
-    float y = 0;
+    euler::point2f screen{};                ///< on the screen
     float c = 0;                            ///< colour, for the Gouraud fill
-    float u = 0;                            ///< texture coordinates, for the texture fills
-    float v = 0;
-    float e = 0;                            ///< environment map coordinates, for its fills
-    float w = 0;
-    float nx = 0;                           ///< normal, for the Phong fill
-    float ny = 0;
-    float nz = 0;
+    euler::point2f uv{};                    ///< texture coordinates, for the texture fills
+    euler::point2f environment{};           ///< environment map coordinates, for its fills
+    euler::vec3f normal{};                  ///< for the Phong fill
 };
 
 /// LightSourcePoint: the light the Phong fill shades by.
 struct light_point {
-    float nx = 0;                           ///< its direction
-    float ny = 0;
-    float nz = 0;
-    float nn = 0;                           ///< its length
+    euler::vec3f direction{};
+    float length = 0;                       ///< the direction's
     int c = 0;                              ///< the darkest colour
     int cintensity = 0;                     ///< how many colours from it up, it included
 };

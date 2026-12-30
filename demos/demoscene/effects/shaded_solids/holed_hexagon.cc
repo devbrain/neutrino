@@ -76,8 +76,7 @@ void holed_hexagon::frame() {
     std::array <int, 12> yp{};
     std::array <int, 12> z{};
     for (std::size_t n = 0; n < bas_hexagon_points.size(); ++n) {
-        const auto& [px, py, pz] = bas_hexagon_points[n];
-        const euler::vec3i r = u3d_rotate({px, py, pz}, {m_phix, m_phiy, m_phiz}, tables);
+        const euler::vec3i r = u3d_rotate(bas_hexagon_points[n], {m_phix, m_phiy, m_phiz}, tables);
         z[n] = r.z() + tables.cosine[m_phix] / 3;
         const neutrino::point s = u3d_project({r.x(), r.y(), z[n]}, dist);
         xp[n] = 160 + tables.sine[m_phix] / 2 - s.x;

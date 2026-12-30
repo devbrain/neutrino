@@ -20,12 +20,12 @@ namespace {
 
 // The program's two objects, one chosen by a $define when it is built, the cube by default. It
 // numbers the corners from 1; here they count from 0.
-constexpr std::array <std::array <int, 3>, 8> cube_points{{
+constexpr std::array <mesh_point, 8> cube_points{{
     {-30, -30, 30}, {30, -30, 30}, {30, 30, 30}, {-30, 30, 30}, {-30, -30, -30}, {30, -30, -30}, {30, 30, -30},
     {-30, 30, -30}}};
 constexpr std::array <std::array <std::size_t, 4>, 6> cube_planes{{
     {0, 1, 2, 3}, {1, 5, 6, 2}, {5, 4, 7, 6}, {4, 0, 3, 7}, {4, 5, 1, 0}, {3, 2, 6, 7}}};
-constexpr std::array <std::array <int, 3>, 12> deca_points{{
+constexpr std::array <mesh_point, 12> deca_points{{
     {-20, -30, 20}, {20, -30, 20}, {40, 0, 40}, {-40, 0, 40}, {20, 30, 20}, {-20, 30, 20}, {-20, -30, -20},
     {20, -30, -20}, {40, 0, -40}, {-40, 0, -40}, {20, 30, -20}, {-20, 30, -20}}};
 constexpr std::array <std::array <std::size_t, 4>, 10> deca_planes{{
@@ -101,8 +101,7 @@ void hidden_lines::frame() {
     std::array <int, most_points> yp{};
     std::array <int, most_points> z{};
     for (std::size_t n = 0; n < object.mesh.points.size(); ++n) {
-        const auto& [px, py, pz] = object.mesh.points[n];
-        const euler::vec3i r = u3d_rotate({px, py, pz}, {m_phix, m_phiy, m_phiz}, u3d_unit_tables());
+        const euler::vec3i r = u3d_rotate(object.mesh.points[n], {m_phix, m_phiy, m_phiz}, u3d_unit_tables());
         const neutrino::point s = u3d_project(r, u3d_eye_distance, {160, 100});
         xp[n] = s.x;
         yp[n] = s.y;

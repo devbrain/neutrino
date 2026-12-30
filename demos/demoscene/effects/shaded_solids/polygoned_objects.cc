@@ -21,7 +21,7 @@ namespace {
 
 // The program's nine objects, one chosen by a $define when it is built. It numbers the corners
 // from 1; here they count from 0.
-constexpr std::array <std::array <int, 3>, 38> loes_points{{
+constexpr std::array <mesh_point, 38> loes_points{{
     {-70, -25, -15}, {-40, -25, -15}, {-40, -15, -15}, {-60, -15, -15}, {-60, 25, -15}, {-70, 25, -15},
     {-35, -25, -5}, {-5, -25, -5}, {-5, 25, -5}, {-35, 25, -5}, {-25, -15, -5}, {-15, -15, -5}, {-15, 15, -5},
     {-25, 15, -5}, {0, -25, 5}, {30, -25, 5}, {30, -15, 5}, {10, -15, 5}, {8, -5, 5}, {20, -5, 5}, {20, 5, 5},
@@ -32,13 +32,13 @@ constexpr std::array <std::array <std::size_t, 4>, 15> loes_planes{{
     {0, 1, 2, 3}, {0, 3, 4, 5}, {6, 7, 11, 10}, {7, 8, 12, 11}, {13, 12, 8, 9}, {6, 10, 13, 9},
     {14, 15, 16, 17}, {14, 17, 22, 25}, {18, 19, 20, 21}, {22, 23, 24, 25}, {26, 27, 36, 37}, {27, 28, 35, 36},
     {34, 35, 28, 29}, {34, 29, 30, 33}, {30, 31, 32, 33}}};
-constexpr std::array <std::array <int, 3>, 8> bar_points{{
+constexpr std::array <mesh_point, 8> bar_points{{
     {-20, -40, 20}, {20, -40, 20}, {20, -40, -20}, {-20, -40, -20}, {-20, 40, 20}, {20, 40, 20}, {20, 40, -20},
     {-20, 40, -20}}};
-constexpr std::array <std::array <int, 3>, 8> tri_points{{
+constexpr std::array <mesh_point, 8> tri_points{{
     {-40, -40, -20}, {-10, -10, 20}, {10, -10, 20}, {40, -40, -20}, {-40, 40, -20}, {-10, 10, 20}, {10, 10, 20},
     {40, 40, -20}}};
-constexpr std::array <std::array <int, 3>, 40> bas_points{{
+constexpr std::array <mesh_point, 40> bas_points{{
     {-55, -25, 0}, {-30, -25, 0}, {-25, -20, 0}, {-25, -5, 0}, {-30, 0, 0}, {-25, 5, 0}, {-25, 20, 0},
     {-30, 25, 0}, {-55, 25, 0}, {-45, -15, 0}, {-35, -15, 0}, {-35, -5, 0}, {-47, -5, 0}, {-47, 5, 0},
     {-35, 5, 0}, {-35, 15, 0}, {-45, 15, 0}, {-15, -25, 0}, {-5, -25, 0}, {-5, -15, 0}, {5, -15, 0},
@@ -49,7 +49,7 @@ constexpr std::array <std::array <std::size_t, 4>, 16> bas_planes{{
     {0, 1, 10, 9}, {1, 2, 3, 10}, {3, 4, 11, 10}, {11, 5, 6, 14}, {14, 6, 7, 15}, {15, 7, 8, 16}, {0, 9, 16, 8},
     {12, 11, 14, 13}, {17, 18, 23, 24}, {21, 22, 23, 27}, {19, 20, 26, 25}, {28, 29, 38, 39}, {29, 30, 37, 38},
     {30, 31, 36, 37}, {31, 32, 35, 36}, {32, 33, 34, 35}}};
-constexpr std::array <std::array <int, 3>, 36> check_points{{
+constexpr std::array <mesh_point, 36> check_points{{
     {-50, -50, 20}, {-30, -50, 20}, {-10, -50, 20}, {10, -50, 20}, {30, -50, 20}, {50, -50, 20}, {-50, -30, 20},
     {-30, -30, 20}, {-10, -30, 20}, {10, -30, 20}, {30, -30, 20}, {50, -30, 20}, {-50, -10, 20}, {-30, -10, 20},
     {-10, -10, 20}, {10, -10, 20}, {30, -10, 20}, {50, -10, 20}, {-50, 10, 20}, {-30, 10, 20}, {-10, 10, 20},
@@ -60,7 +60,7 @@ constexpr std::array <std::array <std::size_t, 4>, 13> check_planes{{
     {0, 1, 7, 6}, {2, 3, 9, 8}, {4, 5, 11, 10}, {7, 8, 14, 13}, {9, 10, 16, 15}, {12, 13, 19, 18},
     {14, 15, 21, 20}, {16, 17, 23, 22}, {19, 20, 26, 25}, {21, 22, 28, 27}, {24, 25, 31, 30}, {26, 27, 33, 32},
     {28, 29, 35, 34}}};
-constexpr std::array <std::array <int, 3>, 41> sven_points{{
+constexpr std::array <mesh_point, 41> sven_points{{
     {-75, -25, 0}, {-45, -25, 0}, {-45, 5, 0}, {-65, 5, 0}, {-65, 15, 0}, {-45, 15, 0}, {-45, 25, 0},
     {-75, 25, 0}, {-75, -5, 0}, {-55, -5, 0}, {-55, -15, 0}, {-75, -15, 0}, {-25, -25, 0}, {-15, -25, 0},
     {-5, 25, 0}, {-15, 25, 0}, {-20, -15, 0}, {-25, 25, 0}, {-35, 25, 0}, {5, -25, 0}, {35, -25, 0},
@@ -150,8 +150,7 @@ void polygoned_objects::frame() {
     std::array <int, most_points> z{};
     const u3d_tables& tables = u3d_unit_tables();
     for (std::size_t n = 0; n < object.mesh.points.size(); ++n) {
-        const auto& [px, py, pz] = object.mesh.points[n];
-        const euler::vec3i r = u3d_rotate({px, py, pz}, {m_phix, m_phiy, m_phiz}, tables);
+        const euler::vec3i r = u3d_rotate(object.mesh.points[n], {m_phix, m_phiy, m_phiz}, tables);
         const neutrino::point s = u3d_project(r);
         xp[n] = s.x;
         yp[n] = s.y;

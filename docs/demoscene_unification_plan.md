@@ -996,6 +996,102 @@ do not change.
      maps make the same), and two missing tests. Of 34 mutations, 32 are caught, three only
      after sharper tests; one is equivalent (a run of no pixels is drawn or skipped alike), and
      one changes `particle_flows`' own ceiling of 255, which no hashed frame's sums reach.
+
+   4f, done 2026-12-30: euler, every row of §3.10 for the ports, decided without the user, as
+   the goal asked.
+   - Types as storage:
+     - Bas's meshes: `mesh_point` is `euler::vec3i`, passed whole to `u3d_rotate`.
+     - RETRO's model: a vertex is `{position, turned, screen}`, two `point3f`s and a `point2f`;
+       a normal is `{direction, length, turned}` in `vec3f`s; the texture coordinates are
+       `point2f`s. Its fills take `polygon_point{screen, c, uv, environment, normal}` and
+       `light_point{direction, length, c, cintensity}`, and step their edges and rows as
+       vectors, `at.uv += duv·times`.
+     - `retro_turn` holds three `matrix<float, 3, 3>`: `of(angles)` takes each from
+       `rotation_matrix3_x/y/z`, and `about_each(cosine, sine)` builds them from a cosine and a
+       sine for `glowing_torus`, whose 0.7·sin is no angle's.
+     - `oldskewlish_gfx`'s gradient colours are `vec3f`s. The positions and steps of
+       `jelly_ball`, `particle_flows`, `exploding_particles`, the four metaball ports,
+       `ring_sprites` and the stars (`trail_stars`, `logo_stars`, `rotating_starfield`,
+       `parallax_stars`) are euler points and vectors, the steps `p += v·dt`.
+   - Arithmetic:
+     - RETRO's `rotate` is (Rz·Ry)·Rx, turned back by its transpose; `rotate_vertex` is
+       Rz·(Ry·(Rx·v)); the face normals are a `cross`, the back-face test a 2D `cross`, the
+       lighting a `dot` over the `length`s.
+     - `raycast_tunnel`'s camera is (Ry·Rx)·Rz(−z), kept as a 3x3 matrix, its rays
+       `rotation * initial`.
+     - `dot`, `cross`, `length`, `length_squared` and `distance` in the metaballs,
+       `cycled_plasma`, `palette_fade_plasma`, `checkerboards`, `bent_wormhole`, `ring_sprites`
+       and `u3d_faces_front`, whose int16 cast stays outside.
+     - `mandelbrot` iterates `z = z·z + c` in `euler::complex`; `chaos_zoom`'s turn is
+       `complex::polar`; `bent_wormhole`'s spokes take `sincos`.
+     - Gardhage's fire gradient (`retro_gradient`) and oldskewlish's `lerped_color` are the lerp
+       of two points, a + t(b − a), IntLerp's own order.
+     - `euler::clamp` under `x86_clamp`; `euler::min` and `max` in `mandelbrot` and `scale`;
+       `saturate` in `retro_color`.
+     - `std::numbers::pi` and its multiples are `euler::constants`' `pi`, `two_pi`, `half_pi`
+       and `quarter_pi` in 22 files. The three degree sites (`floor_effect`'s field of view,
+       `sine_curve`'s phases, `lit_metaballs`' ring) take `to_radians(degree)`.
+     - The dweets' `A`, `C`, `S`, `T` and `N`, `mode_q_plasma`'s `abs` and `trunc`, and dweet
+       uu16's `floor` are euler's scalar forms.
+   - The runtime's x86 results, a row of §3.9 that 4a to 4e had left:
+     - `x86_unsigned`: a double through a 64-bit int to its low 32 bits, as an unsigned cast
+       gives on x86-64, 0 for no number or one past 64 bits;
+     - `x86_clamp`: RETRO's `CLAMP`, `CLAMP128` and `CLAMP256`, both ends included;
+     - `fixed16`: a 16.16 number in 32 bits, made by `of(whole)` or `from_bits`, its `+`, `-`
+       and `*` wrapping as x86's ints wrap, its `/` truncating and throwing for 0 and for the
+       one quotient past the range, its whole part by `floor()` or `truncated()`; and
+       `float_to_fp16`.
+     They replace the hand-written casts and shifts of `floor_effect`, `checkerboards`,
+     `outlined_twister`, `index_wormhole`, `twist_scroller`, `lit_metaballs` and
+     `attenuate_table`.
+   - Kept, and why:
+     - `twist_scroller`'s vertex `{y, z}` and `outlined_twister`'s `{x, y, color}`: a point's x
+       and y would misname them; in the second, y is a shade.
+     - `twist_scroller`'s circle, `rad·retro_sin(at)` and `rad·retro_cos(at)`: the program
+       spells every angle through its own sine of 256ths, and one `polar` would split that.
+     - The dweets' own expressions: u05's cross, the squared lengths of u07, u13 and u21, u24's
+       dot, u20's polar steps, and the three dweets' turns. Each dweet transcribes its
+       one-liner, which its card shows; only the shortcuts and u14's array, now a `vec3f`,
+       changed. `M` and `P` stay `std::fmod` and `std::pow`: euler's check for a zero divisor
+       and a negative base with a fraction, and throw in a checked build, where the dweets
+       need C's result.
+     - `knot_splats`' `std::min`, and `std::min` and `max` on indices and bounds: euler's differ
+       on ties of ±0 and on NaN. u17's `std::fmin`: its NaN rule.
+     - `raycast_tunnel`'s 16.16 in 64 bits, chosen against overflow; `dot_matrix_scroll`'s
+       16-bit wraps.
+     - `int_lerp`: euler's scalar `lerp` is `mix`, (1 − t)a + tb.
+     - `tunnel_texture`'s theme ramps are the gallery's own, and step 6's.
+   - The Debug cost. At -O0 every euler operation is a call, and the pixel loops make many.
+     - The suite's Debug run took 6m55s at HEAD and 10m17s with these changes. The most was
+       metaballs (9.8 s to 88 s) and FRACZOOM with `mandelbrot` (18.5 s to 75 s), then RETRO's
+       fills (maskdemo +25 s, glenz +10 s) and `raycast_tunnel` (+7 s).
+     - Part was a defect in euler, fixed there first (ddccdac). `x()` to `w()`, the variadic
+       constructor and the conversions between vector kinds went through the checked
+       `operator[]`, an `ENFORCE` per element, though their indices are in range by the
+       vector's size. With the fix the run takes 9m21s: metaballs 46 s, maskdemo 47 s,
+       FRACZOOM with `mandelbrot` 75 s.
+     - The rest is the calls themselves. `mandelbrot`'s loop on its own takes 0.65 s in
+       scalars, 3.0 s on `euler::complex` and 1.35 s with complex's functions forced inline,
+       at -O0; at -O3 all three take 0.36 s.
+     - Kept as decided: frames, not Debug speed, are what the plan holds the ports to (U1),
+       and Release pays nothing. Whether euler should be cheaper at -O0, by forcing its small
+       functions inline and reaching its storage without calls, is euler's question, open for
+       the user.
+   - Tests: `tests/lib/test_x86_conversion.cc`, new; `test_retro_model` and `test_retro_poly`
+     moved onto the new types, with new cases for `retro_turn`. 276 cases, every port's
+     hashes unchanged, the hash-check rows among them. The review found no frame changed: it
+     compared the old rotations, products, crosses, dots and lengths with the new on 2M random
+     cases, `mandelbrot`'s iterations over 100 frames, `retro_gradient` on 2.2·10^9 inputs, the
+     constants' regroupings, and the degree sites over every angle the programs reach. Fixed
+     from it: five long lines and two unused includes; `x86_unsigned`'s doc; `x86_clamp`'s
+     order with its bounds crossed, now stated and tested; the 3x3 part of a 4x4 turn, written
+     twice, now `without_translation` in `geometry/rotations.hh`; `fixed_point_time` through
+     `float_to_fp16`; and doc nits. Of 55 mutations 54 are caught, five of them only after two
+     new tests: a fill whose walk jumps the steps far off the screen draws what the steps one by
+     one draw, for the texture, environment and normal fills along an edge and along a row;
+     and the model's turn takes each angle about its own axis, where the ports turn all three
+     alike. One is equivalent: `raycast_tunnel`'s hit does not depend on the ray's length,
+     since its quadratic takes the length in, and a longer ray meets the wall at a smaller t.
 5. **The ports' own code.**
    - Replace magic sizes and centres with the screen's size.
    - Turn hand-written clip-and-plot into `draw_point`.

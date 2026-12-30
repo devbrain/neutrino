@@ -1,8 +1,12 @@
 #include "plasmas.hh"
 #include "../../geometry/sine_table.hh"
 #include "../../oldskewlish_gfx.hh"
-#include "../../screen/screen_effect.hh"
 #include "../../runtime/x86_conversion.hh"
+#include "../../screen/screen_effect.hh"
+
+#include <euler/core/types.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
 
 #include <algorithm>
 #include <array>
@@ -10,7 +14,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 
 namespace demoscene {
@@ -47,9 +50,9 @@ private:
     static constexpr int sine_value_bits = 12;
     static constexpr int sine_value_range = 1 << sine_value_bits;
     // the steps the fixed-point versions add to their int angles
-    static constexpr double step_1 = sine_pi / std::numbers::pi * 0.01;
-    static constexpr double step_2 = sine_pi / std::numbers::pi * 0.02;
-    static constexpr double step_3 = sine_pi / std::numbers::pi * 0.03;
+    static constexpr double step_1 = sine_pi / euler::constants <double>::pi * 0.01;
+    static constexpr double step_2 = sine_pi / euler::constants <double>::pi * 0.02;
+    static constexpr double step_3 = sine_pi / euler::constants <double>::pi * 0.03;
 
     void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
@@ -62,7 +65,7 @@ private:
     [[nodiscard]] int lerp_sine(std::uint32_t angle) const noexcept;
     // FloatToFP16 of the time over 100, past an int's range after 55 minutes as x86 converts it
     [[nodiscard]] std::uint32_t fixed_point_time() const noexcept {
-        return static_cast <std::uint32_t>(x86_int(m_elapsed_time / 100 * 65536));
+        return static_cast <std::uint32_t>(float_to_fp16(m_elapsed_time / 100).bits());
     }
     void draw_fixed_point_lerp_plasma();
     void draw_fixed_point_plasma();
@@ -240,7 +243,7 @@ void palette_fade_plasma::draw_complexe_plasma() {
                 std::sin(10 * (x * std::sin(static_cast <double>(m_elapsed_time * 0.5f)) +
                                y * std::cos(static_cast <double>(m_elapsed_time * 0.33f))) + t) +
                 // moving round stripes
-                std::sin(std::sqrt(static_cast <double>(100 * (cx * cx + cy * cy) + 1)) + t));
+                std::sin(std::sqrt(static_cast <double>(100 * euler::length_squared(euler::vec2f(cx, cy)) + 1)) + t));
             c *= 0.3f;
             *video++ = static_cast <std::uint8_t>(static_cast <int>(128 + 128 * c) & 0xff);
         }

@@ -4,6 +4,11 @@
 #include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 
+#include <euler/core/types.hh>
+#include <euler/math/trigonometry.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -11,7 +16,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
-#include <numbers>
 #include <string_view>
 #include <vector>
 
@@ -43,9 +47,10 @@ std::vector <std::uint8_t> wormhole_map(int stretch, bool vertical) {
         const float div_calc_x = static_cast <float>(width) * static_cast <float>(j) / static_cast <float>(divs);
         const float div_calc_y = static_cast <float>(height) * static_cast <float>(j) / static_cast <float>(divs);
         for (int i = 0; i < spokes; ++i) {
-            const auto angle = static_cast <float>(2.0f * std::numbers::pi * i / spokes);
-            auto x = static_cast <float>(div_calc_x * std::cos(static_cast <double>(angle)));
-            auto y = static_cast <float>(div_calc_y * std::sin(static_cast <double>(angle)));
+            const auto angle = static_cast <float>(euler::constants <double>::two_pi * i / spokes);
+            const auto [sine, cosine] = euler::sincos(static_cast <double>(angle));
+            auto x = static_cast <float>(div_calc_x * cosine);
+            auto y = static_cast <float>(div_calc_y * sine);
             if (vertical) {
                 y -= static_cast <float>(stretch) * z;
             } else {
@@ -81,7 +86,7 @@ texture make_texture(int kind) {
             if (kind == 0) {
                 shade = std::max(0, 15 - (dx + dy) / 2);
             } else if (kind == 1) {
-                const auto r = static_cast <int>(std::sqrt(dx * dx + dy * dy));
+                const int r = euler::length(euler::vec2i{dx, dy});
                 shade = std::max(0, 15 - 2 * std::abs(r - 10));
             } else {
                 shade = 15 - std::min(dx, dy);

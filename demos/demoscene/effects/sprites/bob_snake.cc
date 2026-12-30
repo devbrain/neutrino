@@ -5,12 +5,13 @@
 #include "../../runtime/glibc_random.hh"
 #include "../../screen/screen_effect.hh"
 
+#include <euler/core/types.hh>
+
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstring>
 #include <memory>
-#include <numbers>
 #include <string_view>
 
 namespace demoscene {
@@ -65,7 +66,8 @@ bob_snake::bob_snake()
                                                                {1.f, 0.9f, 0.9f}, 10));
     // ConfigureIntSineLUT: bias + amplitude·sin, the angle in double, the result truncated
     for (int i = 0; i < nmax; ++i) {
-        const double s = std::sin(static_cast <float>(i) * (2 * std::numbers::pi) / static_cast <float>(nmax));
+        const double s =
+            std::sin(static_cast <float>(i) * euler::constants <double>::two_pi / static_cast <float>(nmax));
         m_sine_x[static_cast <std::size_t>(i)] = static_cast <int>(w4 + w4 * s);
         m_sine_y[static_cast <std::size_t>(i)] = static_cast <int>(h4 + h4 * s);
     }

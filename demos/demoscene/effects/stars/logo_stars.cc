@@ -1,7 +1,9 @@
 #include "stars.hh"
-#include "../../geometry/u3d.hh"
 #include "../../assets/bas_pictures.hh"
+#include "../../geometry/u3d.hh"
 #include "../../runtime/bas_program.hh"
+
+#include <euler/coordinates/point3.hh>
 
 #include <array>
 #include <cstddef>
@@ -37,16 +39,12 @@ private:
     static constexpr int speed = 2;
     static constexpr std::size_t star_count = 300;
 
-    struct point {
-        int x = 0, y = 0, z = 0;
-    };
-
     retrace_task run() override;
-    void place(point& p);
+    void place(euler::point3i& p);
 };
 
 // A new place off the axis: x and y from -100 to 99, neither of them 0.
-void logo_stars::place(point& p) {
+void logo_stars::place(euler::point3i& p) {
     do {
         p.x = random(200) - 100;
         p.y = random(200) - 100;
@@ -60,8 +58,8 @@ retrace_task logo_stars::run() {
     set_palette(dac_palette(logo.palette));
     draw_image(319 - logo.width, 199 - logo.height, logo);
     randomize();
-    std::array <point, star_count> stars{};
-    for (point& p : stars) {
+    std::array <euler::point3i, star_count> stars{};
+    for (euler::point3i& p : stars) {
         do {
             p.x = random(200) - 100;
             p.y = random(200) - 100;
@@ -82,7 +80,7 @@ retrace_task logo_stars::run() {
     do {
         co_await wait_retrace();
         for (std::size_t i = 0; i < star_count; ++i) {
-            point& p = stars[i];
+            euler::point3i& p = stars[i];
             if (std::uint8_t* c = dark_at(drawn_x[i], drawn_y[i])) {
                 *c = 0;
             }
@@ -92,7 +90,7 @@ retrace_task logo_stars::run() {
                 p.z = -100;
                 place(p);
             }
-            const neutrino::point s = u3d_project({p.x, p.y, p.z}, u3d_eye_distance, {160, 100});
+            const neutrino::point s = u3d_project(p.vec(), u3d_eye_distance, {160, 100});
             drawn_x[i] = s.x;
             drawn_y[i] = s.y;
             if (std::uint8_t* c = dark_at(drawn_x[i], drawn_y[i])) {

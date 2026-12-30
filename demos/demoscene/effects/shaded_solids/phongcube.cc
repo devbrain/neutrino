@@ -1,13 +1,14 @@
 #include "solids.hh"
 #include "../../assets/retro_assets.hh"
 #include "../../geometry/retro_model.hh"
-#include "../../screen/screen_effect.hh"
 #include "../../runtime/glibc_random.hh"
+#include "../../screen/screen_effect.hh"
+
+#include <euler/core/types.hh>
 
 #include <algorithm>
 #include <cmath>
 #include <memory>
-#include <numbers>
 #include <string_view>
 
 namespace demoscene {
@@ -67,8 +68,8 @@ void phongcube::set_random_phong_palette() {
     const float gspec = next(50);
     const float bdiff = next(20);
     const float bspec = next(50);
-    float angle = static_cast <float>(std::numbers::pi / 2);
-    const auto angledelta = static_cast <float>(std::numbers::pi / 2 / 64);
+    float angle = static_cast <float>(euler::constants <double>::half_pi);
+    const auto angledelta = static_cast <float>(euler::constants <double>::half_pi / 64);
     for (int i = 0; i < 64; ++i) {
         const float cosine = std::cos(angle);
         // The diffuse part in float, the highlight in double, their sum truncated

@@ -38,6 +38,7 @@ add_executable(neutrino_demoscene_tests
         lib/test_turbo_pascal_real.cc
         lib/test_u3d.cc
         lib/test_variants_effect.cc
+        lib/test_x86_conversion.cc
         effects/test_bobs.cc
         effects/test_bounce.cc
         effects/test_chaos_zoom.cc

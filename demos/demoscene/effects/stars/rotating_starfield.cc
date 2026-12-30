@@ -1,6 +1,8 @@
 #include "stars.hh"
 #include "../../runtime/bas_program.hh"
 
+#include <euler/coordinates/point3.hh>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -50,10 +52,6 @@ public:
     }
 
 private:
-    struct point {
-        int x = 0, y = 0, z = 0;
-    };
-
     static constexpr std::size_t star_count = 101;  // NofPoints is 100: the stars are 0 to 100
     static constexpr int speed = 2;
     static constexpr int distance = 250;
@@ -65,8 +63,8 @@ retrace_task rotating_starfield::run() {
     set_mode_13h();
     // Init
     randomize();
-    std::array <point, star_count> stars{};
-    for (point& p : stars) {
+    std::array <euler::point3i, star_count> stars{};
+    for (euler::point3i& p : stars) {
         p.x = random(250) - 125;
         p.y = random(250) - 125;
         p.z = random(250) - 125;
@@ -90,7 +88,7 @@ retrace_task rotating_starfield::run() {
             if (drawn_y[i] < 200 && drawn_x[i] < 320) {
                 pixels[static_cast <std::size_t>(drawn_y[i] * 320 + drawn_x[i])] = 0;
             }
-            point& p = stars[i];
+            euler::point3i& p = stars[i];
             const int x1 = (cosine(phi_y) * p.x - sine(phi_y) * p.z) / 128;
             const int y1 = (cosine(phi_z) * p.y - sine(phi_z) * x1) / 128;
             const int z1 = (cosine(phi_y) * p.z + sine(phi_y) * p.x) / 128;

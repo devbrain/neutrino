@@ -1,6 +1,10 @@
 #include "metaballs.hh"
-#include "../../screen/screen_effect.hh"
 #include "../../runtime/glibc_random.hh"
+#include "../../screen/screen_effect.hh"
+
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
+#include <euler/vector/vector.hh>
 
 #include <array>
 #include <cmath>
@@ -37,8 +41,8 @@ public:
 
 private:
     struct ball {
-        float x, y;
-        float vx, vy;
+        euler::point2f at;
+        euler::vec2f velocity;
         float radius;
     };
 
@@ -53,10 +57,10 @@ threshold_metaballs::threshold_metaballs()
     : screen_effect(retro_320x240, frame_start::clear) {
     screen().set_palette_color(255, neutrino::color(255, 255, 255));
     for (ball& b : m_balls) {
-        b.x = static_cast <float>(retro_below(m_random, width));
-        b.y = static_cast <float>(retro_below(m_random, height));
-        b.vx = retro_below(m_random, 2.0f);
-        b.vy = retro_below(m_random, 2.0f);
+        b.at.x = static_cast <float>(retro_below(m_random, width));
+        b.at.y = static_cast <float>(retro_below(m_random, height));
+        b.velocity.x() = retro_below(m_random, 2.0f);
+        b.velocity.y() = retro_below(m_random, 2.0f);
         b.radius = static_cast <float>(retro_below(m_random, 10) + 10);
     }
 }
@@ -67,10 +71,9 @@ void threshold_metaballs::frame() {
         const auto row = fb.subspan(static_cast <std::size_t>(y * width), static_cast <std::size_t>(width));
         for (int x = 0; x < width; ++x) {
             float sum = 0;
+            const euler::point2f p(static_cast <float>(x), static_cast <float>(y));
             for (const ball& b : m_balls) {
-                const float a = static_cast <float>(x) - b.x;
-                const float c = static_cast <float>(y) - b.y;
-                sum += 50 * b.radius / std::sqrt(a * a + c * c);
+                sum += 50 * b.radius / euler::distance(p, b.at);
             }
             if (sum >= threshold) {
                 row[static_cast <std::size_t>(x)] = 255;
@@ -78,14 +81,13 @@ void threshold_metaballs::frame() {
         }
     }
     for (ball& b : m_balls) {
-        if (b.x < 0 || b.x > width) {
-            b.vx *= -1;
+        if (b.at.x < 0 || b.at.x > width) {
+            b.velocity.x() *= -1;
         }
-        if (b.y < 0 || b.y > height) {
-            b.vy *= -1;
+        if (b.at.y < 0 || b.at.y > height) {
+            b.velocity.y() *= -1;
         }
-        b.x += b.vx;
-        b.y += b.vy;
+        b.at += b.velocity;
     }
 }
 

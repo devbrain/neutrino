@@ -3,7 +3,8 @@
 #include "../../geometry/sine_table.hh"
 #include "../../runtime/bas_program.hh"
 
-#include <algorithm>
+#include <euler/math/basic.hh>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -86,10 +87,10 @@ retrace_task scale_program::run() {
             left += dir;
         }
         const int right = left + 100;
-        const int x1 = std::max(left, 0);
-        const int x2 = std::min(right, 319);
+        const int x1 = euler::max(left, 0);
+        const int x2 = euler::min(right, 319);
         const int y1 = top;
-        const int y2 = std::min(bottom, 199);
+        const int y2 = euler::min(bottom, 199);
         last_x1 = x1;
         last_x2 = x2;
         last_y1 = y1;

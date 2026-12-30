@@ -1,6 +1,9 @@
 #include "spirals.hh"
 #include "../../oldskewlish_gfx.hh"
+#include "../../runtime/x86_conversion.hh"
 #include "../../screen/screen_effect.hh"
+
+#include <euler/core/types.hh>
 
 #include <algorithm>
 #include <array>
@@ -8,7 +11,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 
 namespace demoscene {
@@ -102,14 +104,12 @@ void outlined_twister::draw_face_row(const vertex& v1, const vertex& v2, int y) 
         if (dx == 0) {
             return;
         }
-        int delta_lum = static_cast <int>(gradient_size * v2.y - gradient_size * v1.y);
-        delta_lum = static_cast <int>(static_cast <unsigned>(delta_lum) << 16);
-        delta_lum /= dx;
-        int color = static_cast <int>(static_cast <float>(v1.color) + gradient_size * v1.y) << 16;
+        const fixed16 delta_lum = fixed16::of(x86_int(gradient_size * v2.y - gradient_size * v1.y)) / dx;
+        fixed16 color = fixed16::of(x86_int(static_cast <float>(v1.color) + gradient_size * v1.y));
         const auto pixels = screen().pixels();
         for (int i = 0; i < dx; ++i, color += delta_lum) {
             const auto x = static_cast <int>(v1.x + static_cast <float>(i));
-            pixels[static_cast <std::size_t>(y * width + x)] = static_cast <std::uint8_t>(color >> 16);
+            pixels[static_cast <std::size_t>(y * width + x)] = static_cast <std::uint8_t>(color.floor());
         }
         break;
     }
@@ -132,12 +132,12 @@ void outlined_twister::frame() {
         const auto x_position = static_cast <int>(
             center_x - half_width * std::sin(static_cast <double>(elapsed_time * 0.5f + vertical_step)) +
             half_width * std::cos(static_cast <double>(elapsed_time + vertical_step)));
-        const auto torsion_angle = static_cast <float>(2 * std::numbers::pi *
+        const auto torsion_angle = static_cast <float>(euler::constants <double>::two_pi *
                                                        std::sin(static_cast <double>(elapsed_time + vertical_step)) *
                                                        std::cos(static_cast <double>(elapsed_time * 0.25f)));
         for (int i = 0; i < 4; ++i) {
             vertex& p = v[static_cast <std::size_t>(i)];
-            const double angle = static_cast <double>(torsion_angle) + i * (std::numbers::pi / 2);
+            const double angle = static_cast <double>(torsion_angle) + i * euler::constants <double>::half_pi;
             p.x = static_cast <float>(std::cos(angle));
             p.y = static_cast <float>(0.5 + 0.5 * std::sin(angle));
         }

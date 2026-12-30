@@ -1,8 +1,8 @@
 #include "stars.hh"
 #include "../../geometry/retro_model.hh"
-#include "../../screen/screen_effect.hh"
 #include "../../runtime/glibc_random.hh"
 #include "../../runtime/x86_conversion.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <array>
 #include <cmath>
@@ -59,9 +59,9 @@ tumbling_stars::tumbling_stars()
         screen().set_palette_color(i, dac_color(i, i, i));
     }
     for (std::size_t i = 1; i < m_stars.size(); ++i) {
-        m_stars[i].x = static_cast <float>(retro_below(m_random, width * 2) - width);
-        m_stars[i].y = static_cast <float>(retro_below(m_random, height * 2) - height);
-        m_stars[i].z = static_cast <float>(retro_below(m_random, zmax * 2) - zmax);
+        m_stars[i].position.x = static_cast <float>(retro_below(m_random, width * 2) - width);
+        m_stars[i].position.y = static_cast <float>(retro_below(m_random, height * 2) - height);
+        m_stars[i].position.z = static_cast <float>(retro_below(m_random, zmax * 2) - zmax);
     }
 }
 
@@ -74,9 +74,9 @@ void tumbling_stars::frame() {
         retro_model::vertex& v = m_stars[i];
         rotate_vertex(v, turn);
         project_vertex(v, m_distance, width / 2, height / 2, 250);
-        const int x = x86_int(v.sx);
-        const int y = x86_int(v.sy);
-        const auto z = static_cast <int>(-std::round(v.rz));
+        const int x = x86_int(v.screen.x);
+        const int y = x86_int(v.screen.y);
+        const auto z = static_cast <int>(-std::round(v.turned.z));
         if (x >= 0 && x < width && y >= 0 && y < height && z < 150) {
             const auto color = static_cast <int>((z + std::abs(zmin)) * (63.0 / (std::abs(zmin) + zmax)));
             pixels[static_cast <std::size_t>(y * width + x)] = static_cast <std::uint8_t>(color);

@@ -1,6 +1,10 @@
 #include "metaballs.hh"
-#include "../../screen/screen_effect.hh"
 #include "../../runtime/glibc_random.hh"
+#include "../../screen/screen_effect.hh"
+
+#include <euler/coordinates/point2.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
 
 #include <algorithm>
 #include <array>
@@ -39,10 +43,6 @@ public:
     }
 
 private:
-    struct point {
-        int x, y;
-    };
-
     void frame() override;
 
     static constexpr int count = 160;
@@ -50,7 +50,7 @@ private:
     static constexpr int diameter = radius * 2;
     glibc_random m_random;
     std::array <std::uint8_t, diameter * diameter> m_blob{};
-    std::array <point, count> m_blobs{};
+    std::array <euler::point2i, count> m_blobs{};
 };
 
 additive_blobs::additive_blobs()
@@ -60,10 +60,10 @@ additive_blobs::additive_blobs()
                                                       static_cast <std::uint8_t>(i / 1.5),
                                                       static_cast <std::uint8_t>(i)));
     }
-    m_blobs.fill(point{width / 2 - radius, height / 2 - radius});
+    m_blobs.fill(euler::point2i{width / 2 - radius, height / 2 - radius});
     for (int y = 0; y < diameter; ++y) {
         for (int x = 0; x < diameter; ++x) {
-            const auto distance = static_cast <float>((y - radius) * (y - radius) + (x - radius) * (x - radius));
+            const auto distance = static_cast <float>(euler::length_squared(euler::vec2i{y - radius, x - radius}));
             std::uint8_t value = 0;
             if (distance <= radius * radius) {
                 const float fraction = distance / (radius * radius);
@@ -78,12 +78,12 @@ additive_blobs::additive_blobs()
 }
 
 void additive_blobs::frame() {
-    for (point& b : m_blobs) {
+    for (euler::point2i& b : m_blobs) {
         b.x += retro_below(m_random, 5) - 2;
         b.y += retro_below(m_random, 5) - 2;
     }
     const auto fb = screen().pixels();
-    for (point& b : m_blobs) {
+    for (euler::point2i& b : m_blobs) {
         if (b.x > 0 && b.x < width - diameter && b.y > 0 && b.y < height - diameter) {
             for (int y = 0; y < diameter; ++y) {
                 const auto row = fb.subspan(static_cast <std::size_t>((b.y + y) * width));
@@ -94,7 +94,7 @@ void additive_blobs::frame() {
                 }
             }
         } else {
-            b = point{width / 2 - radius, height / 2 - radius};
+            b = euler::point2i{width / 2 - radius, height / 2 - radius};
         }
     }
 }

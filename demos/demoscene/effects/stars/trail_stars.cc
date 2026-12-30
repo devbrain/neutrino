@@ -5,6 +5,9 @@
 #include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point3.hh>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -40,11 +43,11 @@ public:
 
 private:
     struct star {
-        int x = 0, y = 0;                   // on the screen, from the middle
-        float px = 0, py = 0, pz = 0;       // in space
+        euler::point2i screen;              // from the middle
+        euler::point3f position;            // in space
         float z_speed = 0;
         float proj = 0;
-        int prev_x = 0, prev_y = 0;
+        euler::point2i previous;            // on the screen, the frame before
     };
 
     static constexpr int count = 500;
@@ -74,8 +77,8 @@ trail_stars::trail_stars()
     for (star& s : m_stars) {
         init_star(s);
     }
-    m_stars[0].px = 1;
-    m_stars[0].py = 1;
+    m_stars[0].position.x = 1;
+    m_stars[0].position.y = 1;
 }
 
 std::string_view trail_stars::description() const noexcept {
@@ -93,28 +96,27 @@ void trail_stars::keys(const neutrino::input_snapshot& in) {
 }
 
 void trail_stars::init_star(star& s) {
-    s.px = oldskewlish_float_random(m_random, -width / 2, width / 2);
-    s.py = oldskewlish_float_random(m_random, -height / 2, height / 2);
-    s.pz = oldskewlish_float_random(m_random, far_length, far_length * 2);
+    s.position.x = oldskewlish_float_random(m_random, -width / 2, width / 2);
+    s.position.y = oldskewlish_float_random(m_random, -height / 2, height / 2);
+    s.position.z = oldskewlish_float_random(m_random, far_length, far_length * 2);
     s.z_speed = 2;
-    s.proj = focal_length / s.pz;
-    s.x = static_cast <int>(s.px * s.proj);
-    s.y = static_cast <int>(s.py * s.proj);
+    s.proj = focal_length / s.position.z;
+    s.screen.x = static_cast <int>(s.position.x * s.proj);
+    s.screen.y = static_cast <int>(s.position.y * s.proj);
 }
 
 void trail_stars::move_star(star& s) {
-    s.pz -= s.z_speed;
-    if (s.pz <= 0) {
-        s.pz += far_length;
-        s.proj = focal_length / s.pz;
-        s.x = static_cast <int>(s.px * s.proj);
-        s.y = static_cast <int>(s.py * s.proj);
+    s.position.z -= s.z_speed;
+    if (s.position.z <= 0) {
+        s.position.z += far_length;
+        s.proj = focal_length / s.position.z;
+        s.screen.x = static_cast <int>(s.position.x * s.proj);
+        s.screen.y = static_cast <int>(s.position.y * s.proj);
     }
-    s.proj = focal_length / s.pz;
-    s.prev_x = s.x;
-    s.prev_y = s.y;
-    s.x = static_cast <int>(s.px * s.proj);
-    s.y = static_cast <int>(s.py * s.proj);
+    s.proj = focal_length / s.position.z;
+    s.previous = s.screen;
+    s.screen.x = static_cast <int>(s.position.x * s.proj);
+    s.screen.y = static_cast <int>(s.position.y * s.proj);
 }
 
 void trail_stars::attenuate_screen() {
@@ -158,10 +160,11 @@ void trail_stars::frame() {
         move_star(s);
     }
     for (const star& s : m_stars) {
-        if (s.pz <= far_length) {
+        if (s.position.z <= far_length) {
             // the colour's float kept to its low byte, as the conversion to u8 kept it on x86
-            const float c = 256 - color_scale * s.pz;
-            draw_line(s.x + width / 2, s.y + height / 2, s.prev_x + width / 2, s.prev_y + height / 2,
+            const float c = 256 - color_scale * s.position.z;
+            draw_line(s.screen.x + width / 2, s.screen.y + height / 2,
+                      s.previous.x + width / 2, s.previous.y + height / 2,
                       static_cast <std::uint8_t>(static_cast <int>(c)));
         }
     }

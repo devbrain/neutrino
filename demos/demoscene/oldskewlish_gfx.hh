@@ -5,6 +5,8 @@
 
 #include <neutrino/video/color.hh>
 
+#include <euler/vector/vector.hh>
+
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -28,11 +30,6 @@ inline constexpr int height = 200;
 
 /// IntLerp: @p from + (@p to - @p from)·@p ratio, worked out in floats, its fraction dropped.
 [[nodiscard]] int int_lerp(int from, int to, float ratio) noexcept;
-
-/// A v3f colour, each component 0 to 1.
-struct color3 {
-    float r = 0, g = 0, b = 0;
-};
 
 /// DrawCircle: a disc of @p radius about (xc, yc) in @p color, its rows clipped to the screen,
 /// by Bresenham's steps. Its middle row is drawn only on rows 1 to 199, as the framework draws it.
@@ -62,8 +59,9 @@ void draw_circle_outline(std::span <std::uint8_t> buffer, int xc, int yc, int ra
  * below 0 wraps to the top, as the original's conversion did on x86. The colours from
  * @p from_index on.
  */
-[[nodiscard]] std::vector <neutrino::color> lighting_gradient(int from_index, int to_index, color3 ambient,
-                                                              color3 diffuse, color3 specular, float shininess);
+[[nodiscard]] std::vector <neutrino::color> lighting_gradient(int from_index, int to_index, const euler::vec3f& ambient,
+                                                              const euler::vec3f& diffuse, const euler::vec3f& specular,
+                                                              float shininess);
 
 /**
  * TrigonometricGradientPalette: entries @p from_index to @p to_index from cosines: at t, 0 to 1
@@ -73,7 +71,7 @@ void draw_circle_outline(std::span <std::uint8_t> buffer, int xc, int yc, int ra
  * @p from_index on.
  */
 [[nodiscard]] std::vector <neutrino::color> trigonometric_gradient(int from_index, int to_index,
-                                                                   const std::array <color3, 4>& params);
+                                                                   const std::array <euler::vec3f, 4>& params);
 
 /**
  * LinearGradientPalette: entries @p from_index to @p to_index from @p from_rgb to @p to_rgb,

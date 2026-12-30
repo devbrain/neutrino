@@ -2,6 +2,10 @@
 #include "../../raster/pictures.hh"
 #include "../../runtime/bas_program.hh"
 
+#include <euler/coordinates/point2.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -44,8 +48,7 @@ private:
     static constexpr int ring_height = 17;
 
     struct ring {
-        int x = 0;
-        int y = 0;
+        euler::point2i at{};
         std::size_t picture = 0;    // where in the heap its picture starts
     };
 
@@ -105,12 +108,12 @@ retrace_task ring_sprites::run() {
             speed_y[at] = 1;
         }
         ring& r = rings[at];
-        r.x = 20 + random(280 - ring_width);
-        r.y = 20 + random(160 - ring_height);
+        r.at.x = 20 + random(280 - ring_width);
+        r.at.y = 20 + random(160 - ring_height);
         r.picture = (screen_pixel_count + at * granule) / 16 * 16;
         for (int i = 0; i < ring_width; ++i) {
             for (int j = 0; j < ring_height; ++j) {
-                const int squared_distance = (i - centre_x) * (i - centre_x) + (j - centre_y) * (j - centre_y);
+                const int squared_distance = euler::length_squared(euler::vec2i(i - centre_x, j - centre_y));
                 const bool on_ring = squared_distance < centre_x * centre_x &&
                                      squared_distance > centre_x * centre_x / 8;
                 background[r.picture + static_cast <std::size_t>(j * ring_width + i)] =
@@ -128,13 +131,13 @@ retrace_task ring_sprites::run() {
             const picture_view ring_picture{
                 ring_width, ring_height,
                 std::span <const std::uint8_t>(background).subspan(r.picture, ring_width * ring_height)};
-            draw_picture(page, 320, r.x, r.y, ring_picture, {.op = picture_op::keyed, .key = 0});
-            r.x += speed_x[i];
-            if (r.x < 10 || r.x > 310 - ring_width) {
+            draw_picture(page, 320, r.at.x, r.at.y, ring_picture, {.op = picture_op::keyed, .key = 0});
+            r.at.x += speed_x[i];
+            if (r.at.x < 10 || r.at.x > 310 - ring_width) {
                 speed_x[i] = -speed_x[i];
             }
-            r.y += speed_y[i];
-            if (r.y < 10 || r.y > 190 - ring_height) {
+            r.at.y += speed_y[i];
+            if (r.at.y < 10 || r.at.y > 190 - ring_height) {
                 speed_y[i] = -speed_y[i];
             }
         }

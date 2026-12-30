@@ -1,7 +1,10 @@
 #pragma once
 
-#include "../../screen/screen_effect.hh"
 #include "../../runtime/x86_conversion.hh"
+#include "../../screen/screen_effect.hh"
+
+#include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
 
 #include <cmath>
 #include <cstdint>
@@ -52,11 +55,11 @@ protected:
     };
 
     // The dwitter shortcuts, as the sample binds them
-    [[nodiscard]] static double A(double value) noexcept { return std::fabs(value); }
-    [[nodiscard]] static double C(double value) noexcept { return std::cos(value); }
-    [[nodiscard]] static double S(double value) noexcept { return std::sin(value); }
-    [[nodiscard]] static double T(double value) noexcept { return std::tan(value); }
-    [[nodiscard]] static double N(double value) noexcept { return std::trunc(value); }
+    [[nodiscard]] static double A(double value) noexcept { return euler::abs(value); }
+    [[nodiscard]] static double C(double value) noexcept { return euler::cos(value); }
+    [[nodiscard]] static double S(double value) noexcept { return euler::sin(value); }
+    [[nodiscard]] static double T(double value) noexcept { return euler::tan(value); }
+    [[nodiscard]] static double N(double value) noexcept { return euler::trunc(value); }
     [[nodiscard]] static double M(double value, double by) noexcept { return std::fmod(value, by); }
     [[nodiscard]] static double P(double value, double by) noexcept { return std::pow(value, by); }
     /// colorIndex: the palette index of @p value, its int's low byte.

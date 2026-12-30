@@ -5,6 +5,9 @@
 
 #include <neutrino/input/input_snapshot.hh>
 
+#include <euler/core/types.hh>
+#include <euler/vector/vector.hh>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -147,14 +150,14 @@ private:
 
 knot_splats::knot_splats()
     : screen_effect(oldskewlish_x86, frame_start::keep) {
-    screen().set_palette(0, oldskewlish_gfx::lighting_gradient(0, 255, oldskewlish_gfx::color3{0.1f, 0, 0.05f},
-                                                               oldskewlish_gfx::color3{0.8f, 0.2f, 0.2f},
-                                                               oldskewlish_gfx::color3{0.9f, 0.8f, 0.8f}, 1));
+    screen().set_palette(0, oldskewlish_gfx::lighting_gradient(0, 255, euler::vec3f{0.1f, 0, 0.05f},
+                                                               euler::vec3f{0.8f, 0.2f, 0.2f},
+                                                               euler::vec3f{0.9f, 0.8f, 0.8f}, 1));
     init_z(0);
 }
 
 void knot_splats::init_z(std::size_t eq) {
-    constexpr double tau = 6.28318530717958647692;
+    constexpr double tau = euler::constants <double>::two_pi;
     float zmin = 0;
     for (int i = 0; i < count; ++i) {
         const auto t = static_cast <float>(tau * static_cast <float>(i) / count);
@@ -190,7 +193,7 @@ void knot_splats::frame() {
 }
 
 void knot_splats::draw(float elapsed_time) {
-    constexpr double tau = 6.28318530717958647692;
+    constexpr double tau = euler::constants <double>::two_pi;
     if (!m_pause_time) {
         m_time = static_cast <float>(static_cast <double>(elapsed_time) * 0.001);
     }

@@ -1,14 +1,19 @@
 #include "metaballs.hh"
 #include "../../oldskewlish_gfx.hh"
-#include "../../screen/screen_effect.hh"
 #include "../../runtime/glibc_random.hh"
+#include "../../screen/screen_effect.hh"
+
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
+#include <euler/core/types.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
 
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 
 namespace demoscene {
@@ -37,11 +42,11 @@ public:
 
 private:
     struct metaball {
-        int x = 0, y = 0;
+        euler::point2i at;
         int mass = 0;
-        float speed_x = 0, speed_y = 0;
-        float shift_x = 0, shift_y = 0;
-        int amplitude_x = 0, amplitude_y = 0;
+        euler::vec2f speed;
+        euler::vec2f shift;
+        euler::vec2i amplitude;
     };
 
     enum style : std::uint8_t { basic, brut, black, outline, elevations, lines, last };
@@ -61,14 +66,14 @@ styled_metaballs::styled_metaballs()
     : screen_effect(oldskewlish_x86, frame_start::keep) {
     for (metaball& m : m_metaballs) {
         m.mass = 150 + m_random.rand() % 450;
-        m.x = oldskewlish_int_random(m_random, 0, width);
-        m.y = oldskewlish_int_random(m_random, 0, height);
-        m.speed_x = oldskewlish_float_random(m_random, 0, 2.0f);
-        m.speed_y = oldskewlish_float_random(m_random, 0, 2.0f);
-        m.shift_x = oldskewlish_float_random(m_random, 0, static_cast <float>(std::numbers::pi));
-        m.shift_y = oldskewlish_float_random(m_random, 0, static_cast <float>(std::numbers::pi));
-        m.amplitude_x = width / 2 - oldskewlish_int_random(m_random, 0, 50);
-        m.amplitude_y = height / 2 - oldskewlish_int_random(m_random, 0, 50);
+        m.at.x = oldskewlish_int_random(m_random, 0, width);
+        m.at.y = oldskewlish_int_random(m_random, 0, height);
+        m.speed.x() = oldskewlish_float_random(m_random, 0, 2.0f);
+        m.speed.y() = oldskewlish_float_random(m_random, 0, 2.0f);
+        m.shift.x() = oldskewlish_float_random(m_random, 0, euler::constants <float>::pi);
+        m.shift.y() = oldskewlish_float_random(m_random, 0, euler::constants <float>::pi);
+        m.amplitude.x() = width / 2 - oldskewlish_int_random(m_random, 0, 50);
+        m.amplitude.y() = height / 2 - oldskewlish_int_random(m_random, 0, 50);
     }
     init_palette();
 }
@@ -100,20 +105,21 @@ void styled_metaballs::keys(const neutrino::input_snapshot& in) {
 }
 
 std::uint32_t styled_metaballs::potential(const metaball& m, int x, int y) noexcept {
-    const int xx = x - m.x;
-    const int yy = y - m.y;
-    if (xx == 0 && yy == 0) {
+    const euler::vec2i d = euler::point2i(x, y) - m.at;
+    if (d.x() == 0 && d.y() == 0) {
         return 255;
     }
-    return static_cast <std::uint32_t>(((m.mass * m.mass) << 12) / (xx * xx + yy * yy) >> 12);
+    return static_cast <std::uint32_t>(((m.mass * m.mass) << 12) / euler::length_squared(d) >> 12);
 }
 
 void styled_metaballs::frame() {
     // MoveMetaballs, its time in seconds as a float, the cosines in double as C has them
     const float t = static_cast <float>(oldskewlish_milliseconds(time())) * 0.001f;
     for (metaball& m : m_metaballs) {
-        m.x = static_cast <int>(width / 2 + m.amplitude_x * std::cos(static_cast <double>(m.speed_x * t + m.shift_x)));
-        m.y = static_cast <int>(height / 2 + m.amplitude_y * std::sin(static_cast <double>(m.speed_y * t + m.shift_y)));
+        m.at.x = static_cast <int>(width / 2 +
+                                   m.amplitude.x() * std::cos(static_cast <double>(m.speed.x() * t + m.shift.x())));
+        m.at.y = static_cast <int>(height / 2 +
+                                   m.amplitude.y() * std::sin(static_cast <double>(m.speed.y() * t + m.shift.y())));
     }
     const auto video = screen().pixels();
     std::size_t at = 0;

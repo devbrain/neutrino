@@ -1,9 +1,10 @@
 #pragma once
 
+#include <euler/core/types.hh>
+
 #include <cmath>
 #include <concepts>
 #include <cstddef>
-#include <numbers>
 #include <ranges>
 #include <stdexcept>
 
@@ -57,7 +58,7 @@ void fill_sine_table(Table&& table, const sine_table_params& params) {
     const auto period = static_cast <double>(params.period == 0 ? size : params.period);
     const auto entries = std::ranges::begin(table);
     for (std::size_t i = 0; i < size; ++i) {
-        const double angle = static_cast <double>(twice_turns * i) * std::numbers::pi / period;
+        const double angle = static_cast <double>(twice_turns * i) * euler::constants <double>::pi / period;
         const double value = params.amplitude * (params.shape == wave::sine ? std::sin(angle) : std::cos(angle));
         auto& entry = entries[static_cast <std::ranges::range_difference_t <Table>>(i)];
         if constexpr (std::floating_point <T>) {

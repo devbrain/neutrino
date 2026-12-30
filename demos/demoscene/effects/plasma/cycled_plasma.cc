@@ -1,11 +1,14 @@
 #include "plasmas.hh"
 #include "../../screen/screen_effect.hh"
 
+#include <euler/core/types.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
+
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 #include <vector>
 
@@ -41,7 +44,7 @@ private:
 
 cycled_plasma::cycled_plasma()
     : screen_effect(retro_320x240, frame_start::clear) {
-    constexpr double pi = std::numbers::pi;
+    constexpr double pi = euler::constants <double>::pi;
     for (int i = 0; i < 256; ++i) {
         const auto wave = [i](double period) {
             const double wave_at = 128.0 + 128 * std::sin(static_cast <float>(pi) * i / period);
@@ -51,7 +54,7 @@ cycled_plasma::cycled_plasma()
     }
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
-            const double r = std::sqrt(static_cast <double>(x * x + y * y));
+            const double r = euler::length(euler::vec2d(x, y));
             const auto color = static_cast <int>((128.0 + (128.0 * std::sin(x / 32.0)) + 128.0 +
                                                   (128.0 * std::sin(y / 16.0)) + 128.0 +
                                                   (128.0 * std::sin((x + y) / 32.0)) + 128.0 +

@@ -1,13 +1,15 @@
 #include "spirals.hh"
+#include "../../runtime/x86_conversion.hh"
 #include "../../screen/screen_effect.hh"
 #include "../../text/rom_glyphs.hh"
+
+#include <euler/core/types.hh>
 
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 #include <vector>
 
@@ -28,7 +30,6 @@ namespace {
  */
 class twist_scroller final : public screen_effect {
     static constexpr int width = retro_320x240.size.width;
-    static constexpr int height = retro_320x240.size.height;
 
 public:
     twist_scroller();
@@ -63,11 +64,11 @@ private:
 
 // SIN and COS: an angle of 256 steps a turn
 [[nodiscard]] double retro_sin(double x) {
-    return std::sin(x * 2.0 * std::numbers::pi / 256);
+    return std::sin(x * euler::constants <double>::two_pi / 256);
 }
 
 [[nodiscard]] double retro_cos(double x) {
-    return std::cos(x * 2.0 * std::numbers::pi / 256);
+    return std::cos(x * euler::constants <double>::two_pi / 256);
 }
 
 twist_scroller::twist_scroller()
@@ -93,7 +94,7 @@ void twist_scroller::frame() {
     ++m_amul;
     for (int x = 0; x < width; ++x) {
         const double turn = 100 * retro_cos(m_amul) + 80 * retro_sin(x / 4 + m_amul * 2) * retro_cos(retro_sin(m_amul));
-        const auto angle = static_cast <int>(static_cast <unsigned>(static_cast <long long>(turn)) % 256u);
+        const auto angle = static_cast <int>(x86_unsigned(turn) % 256u);
         const auto& face = visible[static_cast <std::size_t>(angle / image_height)];
         for (const std::size_t v : face) {
             const int at = angle + static_cast <int>(v) * 64;

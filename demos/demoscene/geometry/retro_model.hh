@@ -3,6 +3,11 @@
 #include "../raster/retro_poly.hh"
 #include "../runtime/glibc_random.hh"
 
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point3.hh>
+#include <euler/matrix/matrix.hh>
+#include <euler/vector/vector.hh>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -22,14 +27,19 @@ struct retro_angles {
     void advance(double deltatime, double rate = 2) noexcept;
 };
 
-/// The cosines and sines RETRO_RotateVertex turns by, floats.
+/// The turns RETRO_RotateVertex makes, about x, then y, then z, from the floats' cosines and
+/// sines it is given.
 struct retro_turn {
-    float cos_x = 1, sin_x = 0;
-    float cos_y = 1, sin_y = 0;
-    float cos_z = 1, sin_z = 0;
+    euler::matrix <float, 3, 3> about_x = euler::matrix <float, 3, 3>::identity();
+    euler::matrix <float, 3, 3> about_y = euler::matrix <float, 3, 3>::identity();
+    euler::matrix <float, 3, 3> about_z = euler::matrix <float, 3, 3>::identity();
 
-    /// The float cosines and sines of @p a, as the library, which is C++, takes them.
-    [[nodiscard]] static retro_turn of(const retro_angles& a) noexcept;
+    /// The turns by @p a's angles, their float cosines and sines as the library, which is C++,
+    /// takes them.
+    [[nodiscard]] static retro_turn of(const retro_angles& a);
+    /// The turns a program makes about each axis from one @p cosine and one @p sine of its
+    /// tables, which need not be an angle's.
+    [[nodiscard]] static retro_turn about_each(float cosine, float sine);
 };
 
 /**
@@ -44,20 +54,15 @@ struct retro_turn {
 class retro_model {
 public:
     struct vertex {
-        float x = 0, y = 0, z = 0;          ///< as loaded
-        float rx = 0, ry = 0, rz = 0;       ///< turned
-        float sx = 0, sy = 0;               ///< on the screen
+        euler::point3f position{};          ///< as loaded
+        euler::point3f turned{};            ///< turned by the model's rotation
+        euler::point2f screen{};            ///< projected on the screen
     };
     /// Normal: a direction a face or a corner faces, for the shading.
     struct normal_vector {
-        float nx = 0, ny = 0, nz = 0;       ///< as loaded or worked out
-        float nn = 0;                       ///< its length
-        float rnx = 0, rny = 0, rnz = 0;    ///< turned
-    };
-    /// UV: a texture coordinate pair, the file's times the loader's scale.
-    struct uv_point {
-        float u = 0;
-        float v = 0;
+        euler::vec3f direction{};           ///< as loaded or worked out
+        float length = 0;                   ///< the direction's
+        euler::vec3f turned{};              ///< the direction turned
     };
     struct face {
         int vertices = 0;                   ///< corners: the loader reads up to 4
@@ -190,7 +195,8 @@ public:
 
     [[nodiscard]] const std::vector <vertex>& vertices() const noexcept { return m_vertices; }
     [[nodiscard]] const std::vector <normal_vector>& normals() const noexcept { return m_normals; }
-    [[nodiscard]] const std::vector <uv_point>& uvs() const noexcept { return m_uvs; }
+    /// The texture coordinate pairs (u, v), the file's times the loader's scale.
+    [[nodiscard]] const std::vector <euler::point2f>& uvs() const noexcept { return m_uvs; }
     [[nodiscard]] const std::vector <face>& faces() const noexcept { return m_faces; }
     /// Face @p index's colour, added to the model's, as a program sets model->face[index].c.
     void set_face_color(std::size_t index, int color) { m_faces.at(index).c = color; }
@@ -202,6 +208,9 @@ private:
     /// Face @p f's corner @p k, as the library reads it for every face: one the face lacks is
     /// vertex 0, or the allocation's zeros where the model has no vertex.
     [[nodiscard]] const vertex& corner(const face& f, std::size_t k) const noexcept;
+    /// Face @p f's corner @p k's texture coordinates: (0, 0) where it names none of the model's,
+    /// where the library reads its allocation's zeros.
+    [[nodiscard]] euler::point2f corner_uv(const face& f, std::size_t k) const noexcept;
     /// RETRO_SortVisibleFaces: the faces facing the screen, or @p all of them, far to near.
     void sort_faces(bool all);
     /// RETRO_DotProduct of @p n and the light: the cosine between them.
@@ -212,14 +221,13 @@ private:
 
     std::vector <vertex> m_vertices;
     std::vector <normal_vector> m_normals;
-    std::vector <uv_point> m_uvs;
+    std::vector <euler::point2f> m_uvs;
     std::vector <face> m_faces;
     normal_vector m_light;
     std::vector <int> m_visible;            ///< the faces in drawing order
-    std::array <std::array <float, 3>, 3> m_matrix{};
 };
 
-/// RETRO_RotateVertex: turns @p v by @p t about x, then y, then z, into its rx, ry and rz.
+/// RETRO_RotateVertex: turns @p v's position by @p t about x, then y, then z, into its turned one.
 void rotate_vertex(retro_model::vertex& v, const retro_turn& t) noexcept;
 
 /// RETRO_ProjectVertex: puts @p v's turned position on the screen, @p scale times its size,

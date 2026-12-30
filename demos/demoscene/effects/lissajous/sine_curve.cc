@@ -1,11 +1,13 @@
 #include "lissajous.hh"
 #include "../../screen/screen_effect.hh"
 
+#include <euler/angles/angle_ops.hh>
+#include <euler/angles/degree.hh>
+
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 
 namespace demoscene {
@@ -22,7 +24,6 @@ namespace {
  */
 class sine_curve final : public screen_effect {
     static constexpr int width = retro_320x240.size.width;
-    static constexpr int height = retro_320x240.size.height;
 
 public:
     sine_curve();
@@ -61,8 +62,8 @@ void sine_curve::frame() {
     ++m_a1;
     const auto pixels = screen().pixels();
     for (int b1 = 0; b1 < 360; ++b1) {
-        const auto a2 = static_cast <float>(m_a1 * std::numbers::pi / 180);
-        const auto b2 = static_cast <float>(b1 * std::numbers::pi / 180);
+        const auto a2 = static_cast <float>(euler::to_radians(euler::degree <double>(m_a1)).value());
+        const auto b2 = static_cast <float>(euler::to_radians(euler::degree <double>(b1)).value());
         const float x = 160 + 50 * std::sin(b2 + a2 * 2) + 25 * std::sin(a2 + b2 * 2) - 50 * std::sin(a2 + b2);
         const float y = 120 + 20 * std::sin(a2 + b2 * 2) + 15 * std::sin(b2 + a2 * 2) + 20 * std::sin(a2 + b2);
         // x stays within 35 to 285 and y within 65 to 175: on the screen

@@ -2,6 +2,9 @@
 
 #include <neutrino/video/image/palette_builder.hh>
 
+#include <euler/coordinates/point3.hh>
+#include <euler/coordinates/point_ops.hh>
+
 #include <cstddef>
 #include <cstdint>
 #include <stdexcept>
@@ -14,14 +17,14 @@ std::vector <neutrino::color> retro_gradient(int count, dac_color from, dac_colo
     if (count < 0) {
         throw std::invalid_argument("retro_gradient: a count of " + std::to_string(count));
     }
+    const euler::point3f first(from.r, from.g, from.b);
+    const euler::point3f last(to.r, to.g, to.b);
+    const auto part = [](float value) { return static_cast <std::uint8_t>(value * 4); };
     std::vector <neutrino::color> colors;
     colors.reserve(static_cast <std::size_t>(count));
     for (int i = 0; i < count; ++i) {
-        const float k = static_cast <float>(i) / static_cast <float>(count);
-        const auto part = [k](int a, int b) {
-            return static_cast <std::uint8_t>((static_cast <float>(a) + static_cast <float>(b - a) * k) * 4);
-        };
-        colors.emplace_back(part(from.r, to.r), part(from.g, to.g), part(from.b, to.b));
+        const euler::point3f c = euler::lerp(first, last, static_cast <float>(i) / static_cast <float>(count));
+        colors.emplace_back(part(c.x), part(c.y), part(c.z));
     }
     return colors;
 }

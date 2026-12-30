@@ -1,9 +1,17 @@
+#include "../assets/tunnel_texture.hh"
 #include "../gallery/effect_base.hh"
 #include "../gallery/effects.hh"
+#include "../geometry/rotations.hh"
 #include "../screen/screen_effect.hh"
-#include "../assets/tunnel_texture.hh"
 
 #include <neutrino/input/input_snapshot.hh>
+
+#include <euler/angles/radian.hh>
+#include <euler/coordinates/coord_transform.hh>
+#include <euler/core/types.hh>
+#include <euler/matrix/matrix.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
 
 #include <array>
 #include <bit>
@@ -11,7 +19,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -53,14 +60,11 @@ public:
     }
 
 private:
-    struct vec3 {
-        float x, y, z;
-    };
     // An algorithm's own state: each of the sample's sources keeps its own
     struct camera {
         float posangle = 0;
-        vec3 origin{0, 0, 0};
-        std::array <float, 9> rotation{};
+        euler::vec3f origin;
+        euler::matrix <float, 3, 3> rotation;
     };
     enum class precision {
         floats,                             ///< rt_interpolation's sqrtf and atan2f
@@ -98,49 +102,39 @@ void raycast_tunnel_effect::keys(const neutrino::input_snapshot& in) {
 
 void raycast_tunnel_effect::move(camera& c, float delta_time) {
     c.posangle += delta_time * 0.0005f;
-    c.origin.x = 30 * std::cos(c.posangle - 0.25f) + 90 * std::sin(c.posangle * 2.f);
-    c.origin.y = 60 * std::sin(c.posangle + 0.25f) - 110 * std::cos(c.posangle + 0.75f);
-    c.origin.z -= delta_time * 0.5f;
+    c.origin.x() = 30 * std::cos(c.posangle - 0.25f) + 90 * std::sin(c.posangle * 2.f);
+    c.origin.y() = 60 * std::sin(c.posangle + 0.25f) - 110 * std::cos(c.posangle + 0.75f);
+    c.origin.z() -= delta_time * 0.5f;
     const float xrotangle = std::sin(c.posangle * 2) * 0.5f;
     const float zrotangle = std::cos(c.posangle);
     const float yrotangle = xrotangle * zrotangle * 1.25f;
-    // m3f_rotation(xrotangle, yrotangle, -zrotangle): R(y)·R(x)·R(z)
-    const float csx = std::cos(xrotangle);
-    const float snx = std::sin(xrotangle);
-    const float csy = std::cos(yrotangle);
-    const float sny = std::sin(yrotangle);
-    const float csz = std::cos(-zrotangle);
-    const float snz = std::sin(-zrotangle);
-    const float snx_sny = snx * sny;
-    const float csy_snx = csy * snx;
-    c.rotation = {csy * csz + snx_sny * snz, -csy * snz + snx_sny * csz, csx * sny,
-                  csx * snz, csx * csz, -snx,
-                  -sny * csz + csy_snx * snz, sny * snz + csy_snx * csz, csy * csx};
+    // m3f_rotation(xrotangle, yrotangle, -zrotangle): R(y)·R(x)·R(z), its entries the same products
+    const euler::matrix <float, 4, 4> turn = (euler::rotation_matrix3_y(euler::radianf(yrotangle)) *
+                                              euler::rotation_matrix3_x(euler::radianf(xrotangle))) *
+                                             euler::rotation_matrix3_z(euler::radianf(-zrotangle));
+    c.rotation = without_translation(turn);
 }
 
 std::pair <int, int> raycast_tunnel_effect::uv(const camera& c, int x, int y, precision p) {
-    const vec3 initial{static_cast <float>(x - width / 2), static_cast <float>(y - height / 2), 256.f};
-    const auto& m = c.rotation;
-    vec3 d{m[0] * initial.x + m[1] * initial.y + m[2] * initial.z,
-           m[3] * initial.x + m[4] * initial.y + m[5] * initial.z,
-           m[6] * initial.x + m[7] * initial.y + m[8] * initial.z};
+    const euler::vec3f initial{static_cast <float>(x - width / 2), static_cast <float>(y - height / 2), 256.f};
+    euler::vec3f d = c.rotation * initial;
     // Vector3fNormalize, by the fast inverse square root
-    const float number = d.x * d.x + d.y * d.y + d.z * d.z;
+    const float number = euler::length_squared(d);
     const float x2 = number * 0.5F;
     auto inverse_length = std::bit_cast <float>(0x5f3759df - (std::bit_cast <std::uint32_t>(number) >> 1));
     inverse_length *= 1.5F - (x2 * inverse_length * inverse_length);
-    d = {d.x * inverse_length, d.y * inverse_length, d.z * inverse_length};
+    d = d * inverse_length;
 
     constexpr float radius = 256.0f;
-    const vec3& o = c.origin;
-    const float a = d.x * d.x + d.y * d.y;
+    const euler::vec3f& o = c.origin;
+    const float a = d.x() * d.x() + d.y() * d.y();
     if (a == 0.0f) {
         // A ray along the axis meets no wall: the sample divides 0 by 0 there, and its build
         // for x86 reads texel 0 from the result.
         return {0, 0};
     }
-    const float b = 2 * (o.x * d.x + o.y * d.y);
-    const float cc = o.x * o.x + o.y * o.y - radius * radius;
+    const float b = 2 * (o.x() * d.x() + o.y() * d.y());
+    const float cc = o.x() * o.x() + o.y() * o.y() - radius * radius;
     float delta = b * b - 4 * a * cc;
     float t = 0;
     if (delta < 0) {
@@ -156,12 +150,12 @@ std::pair <int, int> raycast_tunnel_effect::uv(const camera& c, int x, int y, pr
         t = t1 <= t2 ? t1 : t2;
         t /= 2 * a;
     }
-    const vec3 hit{d.x * t + o.x, d.y * t + o.y, d.z * t + o.z};
-    const auto u = static_cast <int>(std::fabs(static_cast <double>(hit.z)) * static_cast <double>(0.15f));
+    const euler::vec3f hit = d * t + o;
+    const auto u = static_cast <int>(std::fabs(static_cast <double>(hit.z())) * static_cast <double>(0.15f));
     const double angle = p == precision::floats
-        ? static_cast <double>(std::atan2(hit.y, hit.x) * 256)
-        : std::atan2(static_cast <double>(hit.y), static_cast <double>(hit.x)) * 256;
-    const auto v = static_cast <int>(std::fabs(angle / std::numbers::pi));
+        ? static_cast <double>(std::atan2(hit.y(), hit.x()) * 256)
+        : std::atan2(static_cast <double>(hit.y()), static_cast <double>(hit.x())) * 256;
+    const auto v = static_cast <int>(std::fabs(angle / euler::constants <double>::pi));
     return {u, v};
 }
 

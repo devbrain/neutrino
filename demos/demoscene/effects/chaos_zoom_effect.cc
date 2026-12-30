@@ -8,13 +8,16 @@
 
 #include <neutrino/input/input_snapshot.hh>
 
+#include <euler/complex/complex.hh>
+#include <euler/core/types.hh>
+#include <euler/vector/vector.hh>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <vector>
 
 namespace demoscene {
@@ -61,11 +64,11 @@ chaos_zoom_effect::chaos_zoom_effect()
 void chaos_zoom_effect::swap_palette() {
     const auto f = [](double v) { return static_cast <float>(v); };
     m_alternate = !m_alternate;
-    const std::array <oldskewlish_gfx::color3, 4> params =
-        m_alternate ? std::array <oldskewlish_gfx::color3, 4>{{{f(0.5), f(0.5), f(0.5)}, {f(0.5), f(0.5), f(0.5)},
-                                                                {f(1.0), f(1.0), f(0.5)}, {f(0.0), f(0.9), f(0.3)}}}
-                    : std::array <oldskewlish_gfx::color3, 4>{{{f(0.5), f(0.5), f(0.5)}, {f(0.5), f(0.5), f(0.5)},
-                                                                {f(1.0), f(1.0), f(1.0)}, {f(0.0), f(0.1), f(0.2)}}};
+    const std::array <euler::vec3f, 4> params =
+        m_alternate ? std::array <euler::vec3f, 4>{{{f(0.5), f(0.5), f(0.5)}, {f(0.5), f(0.5), f(0.5)},
+                                                    {f(1.0), f(1.0), f(0.5)}, {f(0.0), f(0.9), f(0.3)}}}
+                    : std::array <euler::vec3f, 4>{{{f(0.5), f(0.5), f(0.5)}, {f(0.5), f(0.5), f(0.5)},
+                                                    {f(1.0), f(1.0), f(1.0)}, {f(0.0), f(0.1), f(0.2)}}};
     screen().set_palette(0, oldskewlish_gfx::trigonometric_gradient(0, 255, params));
     screen().set_palette_color(0, neutrino::color(0x00, 0x00, 0x00));
 }
@@ -91,10 +94,12 @@ void chaos_zoom_effect::frame() {
     const auto d = [](float v) { return static_cast <double>(v); };
     const auto scale = static_cast <float>(d(.98f) + d(.02f) * std::sin(d(elapsed_time * .75f)) +
                                            d(.01f) * std::cos(d(elapsed_time * 1.5f)));
-    const auto rotation = static_cast <float>(std::numbers::pi + d(0.1f) * std::sin(d(elapsed_time * 0.6f)) *
-                                                                     std::cos(d(elapsed_time * 0.9f)));
-    const auto scaled_cos = static_cast <float>(d(scale) * std::cos(d(rotation)));
-    const auto scaled_sin = static_cast <float>(d(scale) * std::sin(d(rotation)));
+    const auto rotation = static_cast <float>(euler::constants <double>::pi +
+                                              d(0.1f) * std::sin(d(elapsed_time * 0.6f)) *
+                                                  std::cos(d(elapsed_time * 0.9f)));
+    const auto turn = euler::complex <double>::polar(d(scale), d(rotation));
+    const auto scaled_cos = static_cast <float>(turn.real());
+    const auto scaled_sin = static_cast <float>(turn.imag());
     constexpr int center_x = width >> 1;
     constexpr int center_y = height >> 1;
     for (int j = 0; j < height; ++j) {

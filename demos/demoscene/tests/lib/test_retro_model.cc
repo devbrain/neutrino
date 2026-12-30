@@ -10,10 +10,13 @@
 #include <cstdint>
 #include <span>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 #include <geometry/retro_model.hh>
 #include <runtime/glibc_random.hh>
+
+#include <euler/matrix/matrix.hh>
 
 TEST_SUITE("demoscene::lib::retro_model") {
     TEST_CASE("RETRO's OBJ loader reads vertices and faces of v/vt/vn corners, and skips the rest") {
@@ -22,9 +25,9 @@ TEST_SUITE("demoscene::lib::retro_model") {
             "v 1 2 3\nv -1.5 0.25 4\nv 0 0 -2\nv 7 8 9\n"
             "f 1/1/1 2/1/1 3/1/1 4/1/1\nf 4/1/1 3/1/1 2/1/1\nf 1/1/1 2//1 3/1/1\n");
         REQUIRE(model.vertices().size() == 4);
-        CHECK(model.vertices()[1].x == -1.5f);
-        CHECK(model.vertices()[1].y == 0.25f);
-        CHECK(model.vertices()[3].z == 9.0f);
+        CHECK(model.vertices()[1].position.x == -1.5f);
+        CHECK(model.vertices()[1].position.y == 0.25f);
+        CHECK(model.vertices()[3].position.z == 9.0f);
         REQUIRE(model.faces().size() == 3);
         CHECK(model.faces()[0].vertices == 4);
         CHECK(model.faces()[0].vertex[3] == 3);
@@ -40,9 +43,9 @@ TEST_SUITE("demoscene::lib::retro_model") {
             "f 1/ 1/ 2 2/1/1x 3/1/1\nf 3/1/1 1/1/1 2/1/1 3/1/1 1/1/1\nv +1 2 3\nv 4 5\n6\n#" +
             std::string(127, ' ') + "v 7 8 9\n#" + std::string(126, ' ') + "v 1 1 1\n");
         REQUIRE(model.vertices().size() == 3);
-        CHECK(model.vertices()[0].x == 1.0f);  // a number may start with +
-        CHECK(model.vertices()[1].z == 6.0f);  // a vertex's numbers may go on to the next line
-        CHECK(model.vertices()[2].x == 7.0f);  // 127 characters of a line skipped, the rest read on
+        CHECK(model.vertices()[0].position.x == 1.0f);  // a number may start with +
+        CHECK(model.vertices()[1].position.z == 6.0f);  // a vertex's numbers may go on to the next line
+        CHECK(model.vertices()[2].position.x == 7.0f);  // 127 characters of a line skipped, the rest read on
         REQUIRE(model.faces().size() == 2);
         CHECK(model.faces()[0].vertices == 2); // a corner's numbers may have space after a /
         CHECK(model.faces()[0].vertex[1] == 1);
@@ -56,9 +59,9 @@ TEST_SUITE("demoscene::lib::retro_model") {
         const demoscene::retro_model numbers = demoscene::retro_model::load(
             "vn\tv 1 2 3\nvt 0.5\nf 1 /2/3\nv 1 2 3\nf +v 4 5 6\nf 1/1/1 2/1/1 3/1/1\nvn 1 2 -v 7 8 9\n");
         REQUIRE(numbers.vertices().size() == 4);
-        CHECK(numbers.vertices()[0].x == 1.0f);
-        CHECK(numbers.vertices()[2].x == 4.0f);
-        CHECK(numbers.vertices()[3].z == 9.0f);
+        CHECK(numbers.vertices()[0].position.x == 1.0f);
+        CHECK(numbers.vertices()[2].position.x == 4.0f);
+        CHECK(numbers.vertices()[3].position.z == 9.0f);
         REQUIRE(numbers.faces().size() == 3);
         CHECK(numbers.faces()[0].vertices == 0);
         CHECK(numbers.faces()[1].vertices == 0);
@@ -66,7 +69,7 @@ TEST_SUITE("demoscene::lib::retro_model") {
         // A vt line's two numbers read, the rest of its line read on: the library loads vertex (3, 4, 5)
         const demoscene::retro_model after_vt = demoscene::retro_model::load("vt 1 2 v 3 4 5\n");
         REQUIRE(after_vt.vertices().size() == 1);
-        CHECK(after_vt.vertices()[0].x == 3.0f);
+        CHECK(after_vt.vertices()[0].position.x == 3.0f);
 
         // A model with no faces draws nothing
         demoscene::retro_model bare = demoscene::retro_model::load("v 0 0 0\n");
@@ -108,39 +111,39 @@ TEST_SUITE("demoscene::lib::retro_model") {
         const demoscene::retro_model model = demoscene::retro_model::load(
             "v 0 0 0\nv 2 0 0\nv 0 3 0\nvn 0 0 2\nvn 1 2\nf 1/1/1 2/1/2 3/1/1\n");
         REQUIRE(model.normals().size() == 2);
-        CHECK(model.normals()[0].nz == 2.0f);
-        CHECK(model.normals()[0].nn == 2.0f);
-        CHECK(model.normals()[1].ny == 2.0f);
-        CHECK(model.normals()[1].nz == 0.0f);
-        CHECK(model.normals()[1].nn == std::sqrt(5.0f));
+        CHECK(model.normals()[0].direction.z() == 2.0f);
+        CHECK(model.normals()[0].length == 2.0f);
+        CHECK(model.normals()[1].direction.y() == 2.0f);
+        CHECK(model.normals()[1].direction.z() == 0.0f);
+        CHECK(model.normals()[1].length == std::sqrt(5.0f));
         REQUIRE(model.faces().size() == 1);
         CHECK(model.faces()[0].normal == std::array <int, 5>{0, 1, 0, 0, 0});
         // (v0 - v1) × (v0 - v2)
-        CHECK(model.faces()[0].facenormal.nx == 0.0f);
-        CHECK(model.faces()[0].facenormal.ny == 0.0f);
-        CHECK(model.faces()[0].facenormal.nz == 6.0f);
-        CHECK(model.faces()[0].facenormal.nn == 6.0f);
+        CHECK(model.faces()[0].facenormal.direction.x() == 0.0f);
+        CHECK(model.faces()[0].facenormal.direction.y() == 0.0f);
+        CHECK(model.faces()[0].facenormal.direction.z() == 6.0f);
+        CHECK(model.faces()[0].facenormal.length == 6.0f);
 
         // No vn line: each vertex's own normal, from the origin, and the corners' vertices' normals,
         // whatever the face's lines name
         const demoscene::retro_model own = demoscene::retro_model::load(
             "v 3 4 0\nv 0 0 0\nv 1 0 0\nf 3/1/9 1/1/9 2/1/9\n");
         REQUIRE(own.normals().size() == 3);
-        CHECK(own.normals()[0].nx == 3.0f);
-        CHECK(own.normals()[0].ny == 4.0f);
-        CHECK(own.normals()[0].nn == 5.0f);
-        CHECK(own.normals()[2].nn == 1.0f);
+        CHECK(own.normals()[0].direction.x() == 3.0f);
+        CHECK(own.normals()[0].direction.y() == 4.0f);
+        CHECK(own.normals()[0].length == 5.0f);
+        CHECK(own.normals()[2].length == 1.0f);
         CHECK(own.faces()[0].normal == std::array <int, 5>{2, 0, 1, 0, 0});
-        CHECK(own.faces()[0].facenormal.nz == 4.0f);
+        CHECK(own.faces()[0].facenormal.direction.z() == 4.0f);
 
         // A face short of corners has vertex 0 for them: (0, 1, 0), (0, 0, 1) and (1, 0, 0) here; or
         // zeros where there is no vertex
         const demoscene::retro_model short_face = demoscene::retro_model::load(
             "v 1 0 0\nv 0 1 0\nv 0 0 1\nf 2/1/1 3/1/1\n");
-        CHECK(short_face.faces()[0].facenormal.nx == 1.0f);
-        CHECK(short_face.faces()[0].facenormal.ny == 1.0f);
-        CHECK(short_face.faces()[0].facenormal.nz == 1.0f);
-        CHECK(demoscene::retro_model::load("f\n").faces()[0].facenormal.nn == 0.0f);
+        CHECK(short_face.faces()[0].facenormal.direction.x() == 1.0f);
+        CHECK(short_face.faces()[0].facenormal.direction.y() == 1.0f);
+        CHECK(short_face.faces()[0].facenormal.direction.z() == 1.0f);
+        CHECK(demoscene::retro_model::load("f\n").faces()[0].facenormal.length == 0.0f);
 
         // With no vn line the corners' normals are not used: 0 names none, and is no error
         const demoscene::retro_model unnamed = demoscene::retro_model::load("v 0 0 0\nv 1 0 0\nf 2/1/0 1/1/0\n");
@@ -157,11 +160,11 @@ TEST_SUITE("demoscene::lib::retro_model") {
     TEST_CASE("RETRO's OBJ loader scales texture coordinates by the program's scale; dots and wireframes") {
         const demoscene::retro_model own = demoscene::retro_model::load("vt 0.5 2\n", 1);
         REQUIRE(own.uvs().size() == 1);
-        CHECK(own.uvs()[0].u == 0.5f);
-        CHECK(own.uvs()[0].v == 2.0f);
+        CHECK(own.uvs()[0].x == 0.5f);
+        CHECK(own.uvs()[0].y == 2.0f);
         const demoscene::retro_model scaled = demoscene::retro_model::load("vt 0.5 2\n");
-        CHECK(scaled.uvs()[0].u == 128.0f);
-        CHECK(scaled.uvs()[0].v == 512.0f);
+        CHECK(scaled.uvs()[0].x == 128.0f);
+        CHECK(scaled.uvs()[0].y == 512.0f);
 
         // a triangle facing away: drawn as a wireframe, which sorts all faces, but not as hidden
         // lines; its vertices as dots in colour c
@@ -231,11 +234,11 @@ TEST_SUITE("demoscene::lib::retro_model") {
         const demoscene::retro_model model = demoscene::retro_model::load(
             "v 0 0 0\nv 2 0 0\nv 0 3 0\nvt 0.5 0.25\nvt 1\nvt\nf 1/1/1 2/2/1 3/3/1\n");
         REQUIRE(model.uvs().size() == 3);
-        CHECK(model.uvs()[0].u == 128.0f);
-        CHECK(model.uvs()[0].v == 64.0f);
-        CHECK(model.uvs()[1].u == 256.0f);
-        CHECK(model.uvs()[1].v == 0.0f);
-        CHECK(model.uvs()[2].u == 0.0f);
+        CHECK(model.uvs()[0].x == 128.0f);
+        CHECK(model.uvs()[0].y == 64.0f);
+        CHECK(model.uvs()[1].x == 256.0f);
+        CHECK(model.uvs()[1].y == 0.0f);
+        CHECK(model.uvs()[2].x == 0.0f);
         REQUIRE(model.faces().size() == 1);
         CHECK(model.faces()[0].uv == std::array <int, 5>{0, 1, 2, 0, 0});
         CHECK_THROWS_AS((void) demoscene::retro_model::load("vt nan 0\n"), std::invalid_argument);
@@ -261,34 +264,65 @@ TEST_SUITE("demoscene::lib::retro_model") {
         CHECK(b.x == static_cast <float>(static_cast <double>(start) + 0.016 * 2));
         CHECK(b.x != start + static_cast <float>(0.016 * 2));
 
+        // Each turn's matrix: about x, about y and about z, of the float cosines and sines
         const demoscene::retro_turn t = demoscene::retro_turn::of({0.5f, 1, 2});
-        CHECK(t.cos_x == std::cos(0.5f));
-        CHECK(t.sin_x == std::sin(0.5f));
-        CHECK(t.cos_y == std::cos(1.0f));
-        CHECK(t.sin_y == std::sin(1.0f));
-        CHECK(t.cos_z == std::cos(2.0f));
-        CHECK(t.sin_z == std::sin(2.0f));
+        CHECK(t.about_x(1, 1) == std::cos(0.5f));
+        CHECK(t.about_x(2, 1) == std::sin(0.5f));
+        CHECK(t.about_x(1, 2) == -std::sin(0.5f));
+        CHECK(t.about_y(0, 0) == std::cos(1.0f));
+        CHECK(t.about_y(0, 2) == std::sin(1.0f));
+        CHECK(t.about_y(2, 0) == -std::sin(1.0f));
+        CHECK(t.about_z(0, 0) == std::cos(2.0f));
+        CHECK(t.about_z(1, 0) == std::sin(2.0f));
+        CHECK(t.about_z(0, 1) == -std::sin(2.0f));
         // An angle whose float cosine and sine are a step from the double ones rounded to float
         constexpr float odd = 0.501378357f;
         const demoscene::retro_turn u = demoscene::retro_turn::of({odd, odd, odd});
-        CHECK(u.cos_x == std::cos(odd));
-        CHECK(u.sin_x == std::sin(odd));
-        CHECK(u.cos_y == std::cos(odd));
-        CHECK(u.sin_y == std::sin(odd));
-        CHECK(u.cos_z == std::cos(odd));
-        CHECK(u.sin_z == std::sin(odd));
+        CHECK(u.about_x(1, 1) == std::cos(odd));
+        CHECK(u.about_y(0, 0) == std::cos(odd));
+        CHECK(u.about_z(0, 0) == std::cos(odd));
+        CHECK(u.about_x(2, 1) == std::sin(odd));
+        CHECK(u.about_y(0, 2) == std::sin(odd));
+        CHECK(u.about_z(1, 0) == std::sin(odd));
+        // One cosine and one sine of a program's tables about each axis, a sine no angle's
+        const demoscene::retro_turn each = demoscene::retro_turn::about_each(0.6f, 0.7f);
+        CHECK(each.about_x == euler::matrix <float, 3, 3>{{1, 0, 0}, {0, 0.6f, -0.7f}, {0, 0.7f, 0.6f}});
+        CHECK(each.about_y == euler::matrix <float, 3, 3>{{0.6f, 0, 0.7f}, {0, 1, 0}, {-0.7f, 0, 0.6f}});
+        CHECK(each.about_z == euler::matrix <float, 3, 3>{{0.6f, -0.7f, 0}, {0.7f, 0.6f, 0}, {0, 0, 1}});
 
         const auto turned = [](const demoscene::retro_turn& by) {
-            demoscene::retro_model::vertex v{.x = 1, .y = 2, .z = 3};
+            demoscene::retro_model::vertex v{.position = {1, 2, 3}};
             demoscene::rotate_vertex(v, by);
-            return std::array <float, 3>{v.rx, v.ry, v.rz};
+            return std::array <float, 3>{v.turned.x, v.turned.y, v.turned.z};
         };
+        const demoscene::retro_turn quarter = demoscene::retro_turn::about_each(0, 1);
         CHECK(turned({}) == std::array <float, 3>{1, 2, 3});
-        CHECK(turned({.cos_x = 0, .sin_x = 1}) == std::array <float, 3>{1, -3, 2});
-        CHECK(turned({.cos_y = 0, .sin_y = 1}) == std::array <float, 3>{3, 2, -1});
-        CHECK(turned({.cos_z = 0, .sin_z = 1}) == std::array <float, 3>{-2, 1, 3});
-        // x first, then y: (1, -3, 2), then about y to (2, -3, -1)
-        CHECK(turned({.cos_x = 0, .sin_x = 1, .cos_y = 0, .sin_y = 1}) == std::array <float, 3>{2, -3, -1});
+        CHECK(turned({.about_x = quarter.about_x}) == std::array <float, 3>{1, -3, 2});
+        CHECK(turned({.about_y = quarter.about_y}) == std::array <float, 3>{3, 2, -1});
+        CHECK(turned({.about_z = quarter.about_z}) == std::array <float, 3>{-2, 1, 3});
+        // x first, then y: (1, -3, 2), then about y to (2, -3, -1); then about z to (3, 2, -1)
+        CHECK(turned({.about_x = quarter.about_x, .about_y = quarter.about_y}) == std::array <float, 3>{2, -3, -1});
+        CHECK(turned(quarter) == std::array <float, 3>{3, 2, -1});
+    }
+
+    TEST_CASE("RETRO's model turn takes each angle about its own axis, back through z, y and x") {
+        demoscene::retro_model model = demoscene::retro_model::load("v 1 2 3\n");
+        model.rotate({0.3f, 0.5f, 0.7f});
+        // The transpose of Rz·Ry·Rx: back about z, then about y, then about x
+        const auto [cx, sx] = std::pair{std::cos(0.3), std::sin(0.3)};
+        const auto [cy, sy] = std::pair{std::cos(0.5), std::sin(0.5)};
+        const auto [cz, sz] = std::pair{std::cos(0.7), std::sin(0.7)};
+        const double x1 = cz * 1 + sz * 2;
+        const double y1 = -sz * 1 + cz * 2;
+        const double z1 = 3;
+        const double x2 = cy * x1 - sy * z1;
+        const double z2 = sy * x1 + cy * z1;
+        const double y3 = cx * y1 + sx * z2;
+        const double z3 = -sx * y1 + cx * z2;
+        const demoscene::retro_model::vertex& v = model.vertices()[0];
+        CHECK(v.turned.x == doctest::Approx(x2).epsilon(1e-5));
+        CHECK(v.turned.y == doctest::Approx(y3).epsilon(1e-5));
+        CHECK(v.turned.z == doctest::Approx(z3).epsilon(1e-5));
     }
 
     TEST_CASE("RETRO's sort draws the far faces first, so a nearer one's edge is drawn over theirs") {
@@ -310,12 +344,12 @@ TEST_SUITE("demoscene::lib::retro_model") {
     }
 
     TEST_CASE("RETRO's vertex projection: the centre plus scale·eye·r / (scale·z + eye)") {
-        demoscene::retro_model::vertex v{.rx = 10, .ry = -20, .rz = 50};
+        demoscene::retro_model::vertex v{.turned = {10, -20, 50}};
         demoscene::project_vertex(v, 2, 160, 120, 250);
-        CHECK(v.sx == 160.0f + (2.0f * 10.0f * 250.0f) / (2.0f * 50.0f + 250.0f));
-        CHECK(v.sy == 120.0f + (2.0f * -20.0f * 250.0f) / (2.0f * 50.0f + 250.0f));
-        demoscene::retro_model::vertex near{.rx = 1, .ry = 1, .rz = -125};
+        CHECK(v.screen.x == 160.0f + (2.0f * 10.0f * 250.0f) / (2.0f * 50.0f + 250.0f));
+        CHECK(v.screen.y == 120.0f + (2.0f * -20.0f * 250.0f) / (2.0f * 50.0f + 250.0f));
+        demoscene::retro_model::vertex near{.turned = {1, 1, -125}};
         demoscene::project_vertex(near, 2, 0, 0, 250);
-        CHECK(std::isinf(near.sx));                     // by the eye's plane
+        CHECK(std::isinf(near.screen.x));               // by the eye's plane
     }
 }

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <euler/vector/vector.hh>
+
 #include <array>
 #include <cstddef>
 #include <span>
@@ -12,7 +14,7 @@
 namespace demoscene {
 
 /// A mesh's point: integer x, y and z.
-using mesh_point = std::array <int, 3>;
+using mesh_point = euler::vec3i;
 
 /// A face: its corners' indices into the mesh's points.
 template <std::size_t Corners>

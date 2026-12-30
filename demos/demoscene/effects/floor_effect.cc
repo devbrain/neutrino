@@ -1,7 +1,12 @@
 #include "../gallery/effect_base.hh"
 #include "../gallery/effects.hh"
 #include "../oldskewlish_gfx.hh"
+#include "../runtime/x86_conversion.hh"
 #include "../screen/screen_effect.hh"
+
+#include <euler/angles/angle_ops.hh>
+#include <euler/angles/degree.hh>
+#include <euler/core/types.hh>
 
 #include <algorithm>
 #include <array>
@@ -9,7 +14,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 
 namespace demoscene {
 
@@ -121,14 +125,13 @@ void floor_effect::frame() {
     const auto user_x = static_cast <int>(256 * std::cos(t));
     const auto user_y = static_cast <int>(256 * std::sin(t));
     const auto camera_height = static_cast <int>(150 + 100 * std::sin(t * 0.5) * std::sin(t * 1.25));
-    const auto user_angle = static_cast <float>(std::numbers::pi * std::sin(static_cast <double>(seconds * 0.25f)) *
-                                                std::sin(t * 0.15));
-    constexpr double fov = 60 * std::numbers::pi / 180;
+    const auto user_angle = static_cast <float>(euler::constants <double>::pi *
+                                                std::sin(static_cast <double>(seconds * 0.25f)) * std::sin(t * 0.15));
+    constexpr double fov = euler::to_radians(euler::degree <double>(60)).value();
     const auto angle_left = static_cast <float>(static_cast <double>(user_angle) - fov / 2);
     const auto angle_right = static_cast <float>(static_cast <double>(user_angle) + fov / 2);
     const float rendering_height_inv = 1.0f / static_cast <float>(height - sky_rows - 1);
-    // FloatToFP16, of a float
-    const auto fp16 = [](double v) { return static_cast <std::int32_t>(static_cast <float>(v) * 65536.0f); };
+    const auto fp16 = [](double v) { return float_to_fp16(static_cast <float>(v)); };
 
     const auto pixels = screen().pixels();
     std::size_t to = static_cast <std::size_t>(sky_rows) * width;
@@ -139,24 +142,24 @@ void floor_effect::frame() {
         int shading_level = static_cast <int>(static_cast <float>(shading_levels - 1) *
                                               (height_ratio * height_ratio * height_ratio));
         shading_level *= texture_colors;
-        const std::int32_t start_x = fp16(ray_length * std::sin(static_cast <double>(angle_left)));
-        const std::int32_t start_y = fp16(ray_length * std::cos(static_cast <double>(angle_left)));
-        const std::int32_t end_x = fp16(ray_length * std::sin(static_cast <double>(angle_right)));
-        const std::int32_t end_y = fp16(ray_length * std::cos(static_cast <double>(angle_right)));
+        const fixed16 start_x = fp16(ray_length * std::sin(static_cast <double>(angle_left)));
+        const fixed16 start_y = fp16(ray_length * std::cos(static_cast <double>(angle_left)));
+        const fixed16 end_x = fp16(ray_length * std::sin(static_cast <double>(angle_right)));
+        const fixed16 end_y = fp16(ray_length * std::cos(static_cast <double>(angle_right)));
         // as the sample steps: the y step over the screen's height
-        const std::int32_t add_x = (end_x - start_x) / width;
-        const std::int32_t add_y = (end_y - start_y) / height;
+        const fixed16 add_x = (end_x - start_x) / width;
+        const fixed16 add_y = (end_y - start_y) / height;
         // a row runs 320 steps of a step over 200, so its sum can pass an int's range: it wraps, as
         // the sample's ints do on x86
-        auto tex_x = static_cast <std::uint32_t>(start_x);
-        auto tex_y = static_cast <std::uint32_t>(start_y);
+        fixed16 tex_x = start_x;
+        fixed16 tex_y = start_y;
         for (int i = 0; i < width; ++i) {
-            const int itx = static_cast <std::int32_t>(tex_x) / 65536 + user_x;
-            const int ity = static_cast <std::int32_t>(tex_y) / 65536 + user_y;
+            const int itx = tex_x.truncated() + user_x;
+            const int ity = tex_y.truncated() + user_y;
             const int texel = m_texture[static_cast <std::size_t>((itx & 0xFF) + ((ity & 0xFF) << 8))];
             pixels[to++] = static_cast <std::uint8_t>(texel + shading_level);
-            tex_x += static_cast <std::uint32_t>(add_x);
-            tex_y += static_cast <std::uint32_t>(add_y);
+            tex_x += add_x;
+            tex_y += add_y;
         }
     }
     std::fill_n(pixels.begin(), sky_rows * width, std::uint8_t{0});
