@@ -203,8 +203,8 @@ void rotozoom_effect::draw() {
             uint8_t* row = px.row(y).data();
 
             for (int x = 0; x < w; ++x) {
-                const int iu = static_cast<int>(u) & 255;
-                const int iv = static_cast<int>(v) & 255;
+                const int iu = static_cast<int>(euler::floor(u)) & 255;
+                const int iv = static_cast<int>(euler::floor(v)) & 255;
 
                 row[x] = tex[(iv << 8) | iu];
 

@@ -10,6 +10,7 @@
 
 #include <array>
 #include <vector>
+#include <euler/math/basic.hh>
 #include <euler/vector/vector.hh>
 #include <algorithm>
 #include <cmath>
@@ -155,8 +156,8 @@ void field_lines_effect::trace_line(float start_x, float start_y, float sign) {
 
     WITH_PIXELS(canvas(), px) {
         for (int step = 0; step < max_steps; ++step) {
-            const int ix = static_cast<int>(cur_x);
-            const int iy = static_cast<int>(cur_y);
+            const int ix = static_cast<int>(euler::floor(cur_x));
+            const int iy = static_cast<int>(euler::floor(cur_y));
 
             if (static_cast<unsigned>(ix) >= screen_width ||
                 static_cast<unsigned>(iy) >= screen_height) break;

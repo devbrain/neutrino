@@ -208,9 +208,10 @@ void metallic_copper::draw() {
         if (m_mirror_floor) {
             shade_pixels(px, neutrino::rect{0, horizon_y, screen_width, screen_height - horizon_y},
                          [&scanline_intensity](int x, int y) -> std::optional<uint8_t> {
-                // Mirror source Y with perspective compression
                 const float depth = static_cast<float>(y - horizon_y + 1);
-                const int src_y = horizon_y - static_cast<int>(depth * 0.95f);
+                // Mirror source Y with perspective compression: the row below the horizon
+                // reflects the row above it
+                const int src_y = horizon_y - 1 - static_cast<int>(static_cast<float>(y - horizon_y) * 0.95f);
 
                 float reflect_intensity = 0.0f;
                 if (src_y >= 0 && src_y < horizon_y) {

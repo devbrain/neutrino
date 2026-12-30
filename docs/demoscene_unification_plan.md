@@ -1339,6 +1339,34 @@ do not change.
      taken from its height and `dotmorph`'s decay, are caught by a non-square block case and
      by the key sweep. The full suite passes.
 
+   The survey's defects, fixed 2026-12-30 in a commit of their own, each in an own effect. The
+   ones in the loops 6d replaced (the double add, the stray column 0, the nearly flat row, the
+   stamps' clips, a dead guard) went with 6d.
+   - `lens`: the rim's right column and bottom row, 34 of its 200 pixels, were never drawn; its
+     area now reaches the radius on every side.
+   - Truncation toward 0 where the floor is meant: `rotozoom`'s and `rototunnel`'s texel 0 was
+     two texels wide where u or v crosses 0; `xor_patterns`' column and row 0 too, under a
+     negative pan; `field_lines`' traces were plotted on row or column 0 between -1 and 0
+     instead of stopping; `sinmap`'s texture went one pixel past its left and top edges; the
+     wormhole's dots piled onto column or row 0.
+   - `metallic_copper`: the floor's first row reflects the copper's last, as a mirror does.
+   - `liquid_metaballs`: the balls' cache held 8, whatever their number; it holds them all.
+   - `linedance`: each end was clamped to the screen, which bent the segments that leave it;
+     the line is clipped pixel by pixel.
+   - `blinking_stars`: the meteor's streak pointed ahead of its head.
+   - `multi_sprites`: the sine table's lap was 255 steps, so each sprite stalled a step a lap.
+   - `fractal_landscape`: a band's highest heights wrapped to its darkest colour (the shallow
+     water, the tops of the grass and the rock, the snow above 229); they take its last.
+   - Kept as cosmetic: `vectorballs`' 8 boundary pixels at whole radii (float rounding) and
+     `spiral_twister`'s 27 rows for a thickness of 26. The `160 + int(v·inv_z)` projections go
+     with 6e.
+   - Tests: the probe's three cases and the key sweep against 6d's: ten of the effects changed,
+     the other 38 the same, `liquid_metaballs` among them, and `rototunnel` and `xor_patterns`,
+     whose coordinates stay above 0 in the probe's frames. The pictures, before and after in
+     the scratch area, show the lens's 34 rim pixels, the copper floor's rows 155 and 175 (the
+     first row reflects where the copper reaches it), the light shallow water, the streak
+     behind the meteor and the line dance's curve leaving the top. The full suite passes.
+
 7. **Docs.**
    - Add a "how a port is written" section to `demos/demoscene/README.md`.
    - Point `docs/demoscene_plan.md` at the new layout. The website is left for its own cycle.

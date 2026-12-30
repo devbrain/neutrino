@@ -114,7 +114,7 @@ multi_sprites::multi_sprites()
 void multi_sprites::init_tables() {
     constexpr float pi2 = static_cast<float>(std::numbers::pi * 2.0);
     for (int i = 0; i < 256; ++i) {
-        const float t = static_cast<float>(i) / 255.0f;
+        const float t = static_cast<float>(i) / 256.0f;
         m_stab1[i] = static_cast<int>(std::round(std::sin(t * pi2) * 100.0f)) + 100;
         m_stab2[i] = static_cast<int>(std::round(std::cos(t * pi2) * 50.0f)) + 50;
     }

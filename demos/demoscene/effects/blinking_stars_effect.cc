@@ -355,8 +355,8 @@ void blinking_stars_effect::draw() {
 
         const int x0 = static_cast<int>(m.x);
         const int y0 = static_cast<int>(m.y);
-        const int x1 = static_cast<int>(m.x - dx);
-        const int y1 = static_cast<int>(m.y - dy);
+        const int x1 = static_cast<int>(m.x + dx);
+        const int y1 = static_cast<int>(m.y + dy);
 
         canvas().draw_line(x0, y0, x1, y1, static_cast<uint8_t>(210 + static_cast<int>(m.life * 10.0f)));
         canvas().draw_point(x0, y0, 180); // White-hot meteor head

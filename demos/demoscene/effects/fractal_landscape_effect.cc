@@ -264,16 +264,18 @@ void fractal_landscape_effect::draw() {
 
                     // Determine altitude color with distance fog
                     uint8_t col = 80;
+                    // Each band's colours from its lowest height up, its last for the heights
+                    // past them
                     if (height < 35) {
-                        col = static_cast<uint8_t>(32 + (height % 32)); // Water
+                        col = static_cast<uint8_t>(32 + euler::min(static_cast<int>(height), 31)); // Water
                     } else if (height < 50) {
-                        col = static_cast<uint8_t>(64 + ((height - 35) % 16)); // Sand
+                        col = static_cast<uint8_t>(64 + euler::min(height - 35, 15)); // Sand
                     } else if (height < 115) {
-                        col = static_cast<uint8_t>(80 + ((height - 50) % 64)); // Grass
+                        col = static_cast<uint8_t>(80 + euler::min(height - 50, 63)); // Grass
                     } else if (height < 165) {
-                        col = static_cast<uint8_t>(144 + ((height - 115) % 48)); // Rock
+                        col = static_cast<uint8_t>(144 + euler::min(height - 115, 47)); // Rock
                     } else {
-                        col = static_cast<uint8_t>(192 + ((height - 165) % 64)); // Snow
+                        col = static_cast<uint8_t>(192 + euler::min(height - 165, 63)); // Snow
                     }
 
                     // Fog fade for distant terrain

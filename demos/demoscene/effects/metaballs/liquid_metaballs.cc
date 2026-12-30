@@ -144,13 +144,16 @@ void liquid_metaballs::step(float delta, const neutrino::input_snapshot& in) {
 void liquid_metaballs::draw() {
     canvas().clear(0);
 
-    // Cache ball positions and radius squared
-    const size_t num_balls = m_balls.size();
-    float bx[8], by[8], r2[8];
-    for (size_t i = 0; i < num_balls; ++i) {
-        bx[i] = m_balls[i].pos.x();
-        by[i] = m_balls[i].pos.y();
-        r2[i] = (m_balls[i].radius * m_balls[i].radius) * m_threshold;
+    // Each ball's position and radius squared
+    struct source {
+        float x;
+        float y;
+        float r2;
+    };
+    std::vector<source> sources;
+    sources.reserve(m_balls.size());
+    for (const metaball& ball : m_balls) {
+        sources.push_back({ball.pos.x(), ball.pos.y(), (ball.radius * ball.radius) * m_threshold});
     }
 
     constexpr float eps = 16.0f;
@@ -163,11 +166,11 @@ void liquid_metaballs::draw() {
 
             // Potential summation: V(x, y) = Σ R_i² / (dx² + dy² + ε)
             float potential = 0.0f;
-            for (size_t i = 0; i < num_balls; ++i) {
-                const float dy = fy - by[i];
+            for (const source& s : sources) {
+                const float dy = fy - s.y;
                 const float dy_sq = dy * dy + eps;
-                const float dx = fx - bx[i];
-                potential += r2[i] / (dx * dx + dy_sq);
+                const float dx = fx - s.x;
+                potential += s.r2 / (dx * dx + dy_sq);
             }
 
             uint8_t col = 0;

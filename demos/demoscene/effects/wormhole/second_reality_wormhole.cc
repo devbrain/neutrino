@@ -115,8 +115,10 @@ void second_reality_wormhole::draw() {
 
             // Aspect ratio correction: Mode 13h had rectangular 5:6 pixels (320x200 on 4:3 CRT)
             const float aspect_scale_x = 1.15f;
-            const int px = static_cast<int>(ring_center_x + r * aspect_scale_x * std::cos(theta.value()));
-            const int py = static_cast<int>(ring_center_y + r * std::sin(theta.value()));
+            const float fx = ring_center_x + r * aspect_scale_x * std::cos(theta.value());
+            const float fy = ring_center_y + r * std::sin(theta.value());
+            const int px = static_cast<int>(euler::floor(fx));
+            const int py = static_cast<int>(euler::floor(fy));
 
             canvas().draw_point(px, py, color_idx);
         }

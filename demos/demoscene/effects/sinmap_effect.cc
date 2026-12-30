@@ -161,8 +161,8 @@ void sinmap_effect::draw() {
             const float dy = m_amp_y * wave2 + (m_amp_y * 0.30f) * wave3;
 
             // Map screen coords back to texture coords (u, v)
-            const int u = static_cast<int>(fsx - static_cast<float>(offset_x) - dx);
-            const int v = static_cast<int>(fsy - static_cast<float>(offset_y) - dy);
+            const int u = static_cast<int>(euler::floor(fsx - static_cast<float>(offset_x) - dx));
+            const int v = static_cast<int>(euler::floor(fsy - static_cast<float>(offset_y) - dy));
 
             if (u >= 0 && u < tex_w && v >= 0 && v < tex_h) {
                 const uint8_t base_color = m_texture[static_cast<size_t>(v * tex_w + u)];

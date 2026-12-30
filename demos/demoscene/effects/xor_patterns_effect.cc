@@ -136,8 +136,8 @@ void xor_patterns_effect::draw() {
             const float oy = m_pan_y + t_shift * 0.5f;
 
             shade_pixels(px, [scale, ox, oy](int x, int y) -> uint8_t {
-                const int iy = static_cast<int>((static_cast<float>(y) + oy) * scale);
-                const int ix = static_cast<int>((static_cast<float>(x) + ox) * scale);
+                const int iy = static_cast<int>(euler::floor((static_cast<float>(y) + oy) * scale));
+                const int ix = static_cast<int>(euler::floor((static_cast<float>(x) + ox) * scale));
                 return static_cast<uint8_t>((ix ^ iy) & 0xFF);
             });
         }
@@ -149,8 +149,8 @@ void xor_patterns_effect::draw() {
             const float oy = m_pan_y;
 
             shade_pixels(px, [shift_t, scale, ox, oy](int x, int y) -> uint8_t {
-                const int iy = static_cast<int>((static_cast<float>(y) + oy) * scale);
-                const int ix = static_cast<int>((static_cast<float>(x) + ox) * scale);
+                const int iy = static_cast<int>(euler::floor((static_cast<float>(y) + oy) * scale));
+                const int ix = static_cast<int>(euler::floor((static_cast<float>(x) + ox) * scale));
 
                 const int p1 = (ix + shift_t) ^ iy;
                 const int p2 = ix ^ (iy + shift_t);

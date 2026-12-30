@@ -174,10 +174,10 @@ void linedance_effect::draw_frame() {
         constexpr int h = screen_height;
 
         for (size_t i = 1; i < chain_nodes; ++i) {
-            const int x1 = std::clamp(static_cast<int>(m_points[i].x()), 0, w - 1);
-            const int y1 = std::clamp(static_cast<int>(m_points[i].y()), 0, h - 1);
-            const int x2 = std::clamp(static_cast<int>(m_points[i - 1].x()), 0, w - 1);
-            const int y2 = std::clamp(static_cast<int>(m_points[i - 1].y()), 0, h - 1);
+            const int x1 = static_cast<int>(euler::floor(m_points[i].x()));
+            const int y1 = static_cast<int>(euler::floor(m_points[i].y()));
+            const int x2 = static_cast<int>(euler::floor(m_points[i - 1].x()));
+            const int y2 = static_cast<int>(euler::floor(m_points[i - 1].y()));
 
             // Color graded along chain nodes: head is bright 254, tail fades to 67
             const uint8_t col = static_cast<uint8_t>(255 - (i * 190) / chain_nodes);
@@ -194,10 +194,10 @@ void linedance_effect::draw_frame() {
                 draw_line((w - 1) - x1, (h - 1) - y1, (w - 1) - x2, (h - 1) - y2, col);
 
                 // Diagonal transpose mapping
-                const int tx1 = std::clamp(160 + (y1 - 100), 0, w - 1);
-                const int ty1 = std::clamp(100 + (x1 - 160) * 100 / 160, 0, h - 1);
-                const int tx2 = std::clamp(160 + (y2 - 100), 0, w - 1);
-                const int ty2 = std::clamp(100 + (x2 - 160) * 100 / 160, 0, h - 1);
+                const int tx1 = 160 + (y1 - 100);
+                const int ty1 = 100 + (x1 - 160) * 100 / 160;
+                const int tx2 = 160 + (y2 - 100);
+                const int ty2 = 100 + (x2 - 160) * 100 / 160;
 
                 draw_line(tx1, ty1, tx2, ty2, static_cast<uint8_t>(col * 3 / 4));
                 draw_line((w - 1) - tx1, (h - 1) - ty1, (w - 1) - tx2, (h - 1) - ty2,

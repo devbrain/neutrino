@@ -156,8 +156,8 @@ void rototunnel::draw() {
             const float u = (angle + std::numbers::pi_v<float>) * angle_scale + m_tunnel_rot * 40.0f;
             const float v = (tunnel_depth_c / r) + m_tunnel_pos;
 
-            const int iu = static_cast<int>(u) & 255;
-            const int iv = static_cast<int>(v) & 255;
+            const int iu = static_cast<int>(euler::floor(u)) & 255;
+            const int iv = static_cast<int>(euler::floor(v)) & 255;
 
             uint8_t col = tex[(iv << 8) | iu];
 

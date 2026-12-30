@@ -173,7 +173,8 @@ void lens_effect::draw() {
         // 2. Refract pixels within the lens bounds
         constexpr int r_sq = radius * radius;
 
-        shade_pixels(pixels, neutrino::rect{origin_x, origin_y, diameter, diameter},
+        // The rim reaches radius on every side: one column and row past the disc's table
+        shade_pixels(pixels, neutrino::rect{origin_x, origin_y, diameter + 1, diameter + 1},
                      [&](int px, int py) -> std::optional<uint8_t> {
             const int dx = px - origin_x;
             const int dy = py - origin_y;
