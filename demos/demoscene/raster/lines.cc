@@ -148,4 +148,33 @@ zingl_line_iterator& zingl_line_iterator::operator++() noexcept {
     return *this;
 }
 
+dahl_line_iterator::dahl_line_iterator(neutrino::point a, neutrino::point b) noexcept
+    : m_x(a.x), m_y(a.y), m_length_x(std::abs(b.x - a.x)), m_length_y(std::abs(b.y - a.y)),
+      m_longer(std::max(m_length_x, m_length_y)), m_step_x(a.x < b.x ? 1 : -1), m_step_y(a.y < b.y ? 1 : -1) {
+}
+
+dahl_line_iterator& dahl_line_iterator::operator++() noexcept {
+    while (m_steps <= m_longer) {
+        ++m_steps;
+        m_sum_x += m_length_x;
+        m_sum_y += m_length_y;
+        bool moved = false;
+        if (m_sum_x > m_longer) {
+            m_sum_x -= m_longer;
+            m_x += m_step_x;
+            moved = true;
+        }
+        if (m_sum_y > m_longer) {
+            m_sum_y -= m_longer;
+            m_y += m_step_y;
+            moved = true;
+        }
+        if (moved) {
+            return *this;
+        }
+    }
+    done_ = true;
+    return *this;
+}
+
 } // namespace demoscene

@@ -7,7 +7,7 @@
 #include <cstdint>
 
 /**
- * The three line rules the ports draw by, each the pixels or offsets of one line as an iterator
+ * The four line rules the ports draw by, each the pixels or offsets of one line as an iterator
  * with euler's interface: `for (auto p : ..._pixels(a, b))`, ended by euler::dda::dda_sentinel. The
  * rules disagree with one another and with euler's own line on most lines, so each port keeps
  * its own.
@@ -140,6 +140,48 @@ struct zingl_line_range {
 
 /// oldskewlish's line from @p a to @p b.
 [[nodiscard]] inline zingl_line_range zingl_line_pixels(neutrino::point a, neutrino::point b) noexcept {
+    return {a, b};
+}
+
+/**
+ * @brief David Dahl's DrawLine (TRNSVECT): the pixels from @p a to @p b, both ends included.
+ *
+ * Its lengths count one end. It takes one step more than the longer length; each step adds each
+ * axis's length to that axis's sum, and an axis moves where its sum passes the longer length,
+ * which it then loses. A step that moves neither axis puts out nothing, so the longer axis
+ * waits one step at the start, and the shorter moves later than it does in the other rules.
+ */
+class dahl_line_iterator : public euler::dda::dda_iterator_base <dahl_line_iterator, euler::dda::pixel <int>, int> {
+public:
+    dahl_line_iterator(neutrino::point a, neutrino::point b) noexcept;
+
+    [[nodiscard]] euler::dda::pixel <int> operator*() const noexcept { return {{m_x, m_y}}; }
+    dahl_line_iterator& operator++() noexcept;
+
+private:
+    int m_x;
+    int m_y;
+    int m_length_x;
+    int m_length_y;
+    int m_longer;
+    int m_step_x;
+    int m_step_y;
+    int m_sum_x = 0;
+    int m_sum_y = 0;
+    int m_steps = 0;                // the steps taken
+};
+
+/// The range of dahl_line_iterator.
+struct dahl_line_range {
+    neutrino::point a;
+    neutrino::point b;
+
+    [[nodiscard]] dahl_line_iterator begin() const noexcept { return {a, b}; }
+    [[nodiscard]] static euler::dda::dda_sentinel end() noexcept { return {}; }
+};
+
+/// David Dahl's line from @p a to @p b.
+[[nodiscard]] inline dahl_line_range dahl_line_pixels(neutrino::point a, neutrino::point b) noexcept {
     return {a, b};
 }
 

@@ -1,6 +1,6 @@
 //
-// The ports' three line rules: RETRO's walk, u_vga's wrapped line and oldskewlish's Zingl line,
-// against what the originals drew.
+// The ports' four line rules: RETRO's walk, u_vga's wrapped line, oldskewlish's Zingl line and
+// David Dahl's line, against what the originals drew.
 //
 #include <doctest/doctest.h>
 
@@ -45,6 +45,15 @@ pixels wrapped(neutrino::point a, neutrino::point b) {
 pixels zingl(neutrino::point a, neutrino::point b) {
     pixels found;
     for (const auto p : demoscene::zingl_line_pixels(a, b)) {
+        found.emplace_back(p.x(), p.y());
+    }
+    return found;
+}
+
+/// The pixels of David Dahl's line from @p a to @p b.
+pixels dahl(neutrino::point a, neutrino::point b) {
+    pixels found;
+    for (const auto p : demoscene::dahl_line_pixels(a, b)) {
         found.emplace_back(p.x(), p.y());
     }
     return found;
@@ -97,5 +106,14 @@ TEST_SUITE("demoscene::lib::lines") {
         CHECK(zingl({3, 3}, {0, 0}) == pixels{{3, 3}, {2, 2}, {1, 1}, {0, 0}});
         CHECK(zingl({0, 0}, {5, 1}) == pixels{{0, 0}, {1, 0}, {2, 0}, {3, 1}, {4, 1}, {5, 1}});
         CHECK(zingl({5, 5}, {5, 5}) == pixels{{5, 5}});
+    }
+
+    TEST_CASE("Dahl's line moves an axis where its sum passes the longer length, the shorter one late") {
+        CHECK(dahl({0, 0}, {4, 2}) == pixels{{0, 0}, {1, 0}, {2, 1}, {3, 1}, {4, 2}});
+        CHECK(dahl({0, 0}, {5, 1}) == pixels{{0, 0}, {1, 0}, {2, 0}, {3, 0}, {4, 0}, {5, 1}});
+        CHECK(dahl({0, 0}, {0, 3}) == pixels{{0, 0}, {0, 1}, {0, 2}, {0, 3}});
+        CHECK(dahl({3, 3}, {0, 0}) == pixels{{3, 3}, {2, 2}, {1, 1}, {0, 0}});
+        CHECK(dahl({2, 0}, {0, 5}) == pixels{{2, 0}, {2, 1}, {1, 2}, {1, 3}, {1, 4}, {0, 5}});
+        CHECK(dahl({5, 5}, {5, 5}) == pixels{{5, 5}});
     }
 }
