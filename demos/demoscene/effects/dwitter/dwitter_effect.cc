@@ -1,6 +1,6 @@
 #include "dwitters.hh"
-#include "../../gallery/variants_effect.hh"
 #include "../../gallery/effects.hh"
+#include "../../gallery/variants_effect.hh"
 
 #include <memory>
 #include <vector>
@@ -19,8 +19,8 @@ const registration card{{
     .description = "Size-coding: 27 dweets, each a demo of at most 140 characters from dwitter.net, in Pierre-Jean "
                    "Turpeau's C, drawn through a fillRect on a canvas scaled to the screen.",
     .controls_hint = "Space: Next Dweet",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_dweet_u26, make_dweet_u00, make_dweet_u01, make_dweet_u02, make_dweet_u03,
             make_dweet_u04, make_dweet_u05, make_dweet_u06, make_dweet_u07, make_dweet_u08,
             make_dweet_u09, make_dweet_u10, make_dweet_u11, make_dweet_u12, make_dweet_u13,

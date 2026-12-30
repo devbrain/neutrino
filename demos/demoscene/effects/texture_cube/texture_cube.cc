@@ -20,6 +20,8 @@
 #include <euler/vector/vector_ops.hh>
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -61,19 +63,19 @@ private:
     void reset();
 
     struct VertexUV {
-        euler::vec3<float> pos;
-        euler::vec2<float> uv;
+        euler::vec3 <float> pos;
+        euler::vec2 <float> uv;
     };
 
     /// A vertex on the screen, with its texture coordinates.
     struct screen_vertex {
-        euler::point2<float> position;
-        euler::vec2<float> uv;
+        euler::point2 <float> position;
+        euler::vec2 <float> uv;
     };
 
     struct Triangle {
         int v0, v1, v2;
-        euler::vec3<float> normal;
+        euler::vec3 <float> normal;
     };
 
     static constexpr int tex_size = 64;
@@ -82,19 +84,19 @@ private:
     void generate_textures();
     void draw_textured_triangle(const screen_vertex& c0, const screen_vertex& c1, const screen_vertex& c2,
                                 float light_intensity,
-                                const neutrino::canvas_lock<neutrino::image_kind::indexed>& px);
+                                const neutrino::canvas_lock <neutrino::image_kind::indexed>& px);
 
-    std::vector<VertexUV> m_vertices;
-    std::vector<Triangle> m_triangles;
+    std::vector <VertexUV> m_vertices;
+    std::vector <Triangle> m_triangles;
 
     // 3 procedural 64x64 textures
     static constexpr int num_textures = 3;
-    std::array<std::array<uint8_t, tex_size * tex_size>, num_textures> m_textures{};
+    std::array <std::array <std::uint8_t, tex_size * tex_size>, num_textures> m_textures{};
 
     int m_texture_idx = 0;
     bool m_enable_lighting = true;
 
-    spin m_spin{euler::vec3<float>{0.7f, 1.1f, 0.45f}};
+    spin m_spin{euler::vec3 <float>{0.7f, 1.1f, 0.45f}};
     float m_zoom = 150.0f;
 };
 
@@ -109,10 +111,10 @@ texture_cube_effect::texture_cube_effect() {
     constexpr float uv_max = 63.0f;
 
     auto add_face = [this](
-        const euler::vec3<float>& p0, const euler::vec3<float>& p1,
-        const euler::vec3<float>& p2, const euler::vec3<float>& p3,
-        const euler::vec3<float>& normal) {
-        const int base = static_cast<int>(m_vertices.size());
+        const euler::vec3 <float>& p0, const euler::vec3 <float>& p1,
+        const euler::vec3 <float>& p2, const euler::vec3 <float>& p3,
+        const euler::vec3 <float>& normal) {
+        const int base = static_cast <int>(m_vertices.size());
         m_vertices.push_back({p0, {0.0f, 0.0f}});
         m_vertices.push_back({p1, {uv_max, 0.0f}});
         m_vertices.push_back({p2, {uv_max, uv_max}});
@@ -157,7 +159,7 @@ void texture_cube_effect::generate_textures() {
     // ------------------------------------------------------------------------
     // Texture 0: Checkerboard with Gold Bevel Frame
     // ------------------------------------------------------------------------
-    shade_pixels(pixel_rows(m_textures[0], tex_size), [](int x, int y) -> uint8_t {
+    shade_pixels(pixel_rows(m_textures[0], tex_size), [](int x, int y) -> std::uint8_t {
         const bool border = (x < 3 || x >= tex_size - 3 || y < 3 || y >= tex_size - 3);
         return border ? 58 : (checker(x, y, 8) ? 48 : 18);
     });
@@ -165,10 +167,10 @@ void texture_cube_effect::generate_textures() {
     // ------------------------------------------------------------------------
     // Texture 1: Cyber Grid with Circuit Traces
     // ------------------------------------------------------------------------
-    shade_pixels(pixel_rows(m_textures[1], tex_size), [](int x, int y) -> uint8_t {
+    shade_pixels(pixel_rows(m_textures[1], tex_size), [](int x, int y) -> std::uint8_t {
         const bool grid = (x % 16 == 0 || y % 16 == 0);
         const bool center_chip = (x >= 24 && x < 40 && y >= 24 && y < 40);
-        uint8_t val = 70; // Dark cyber blue
+        std::uint8_t val = 70; // Dark cyber blue
         if (grid) val = 110; // Bright trace
         if (center_chip) val = 125; // Core chip
         return val;
@@ -177,9 +179,9 @@ void texture_cube_effect::generate_textures() {
     // ------------------------------------------------------------------------
     // Texture 2: Concentric Target Mandala
     // ------------------------------------------------------------------------
-    shade_pixels(pixel_rows(m_textures[2], tex_size), [](int x, int y) -> uint8_t {
-        const float r = euler::length(euler::vec2<float>{static_cast<float>(x - 32), static_cast<float>(y - 32)});
-        const int ring = static_cast<int>(r / 5.0f) % 2;
+    shade_pixels(pixel_rows(m_textures[2], tex_size), [](int x, int y) -> std::uint8_t {
+        const float r = euler::length(euler::vec2 <float>{static_cast <float>(x - 32), static_cast <float>(y - 32)});
+        const int ring = static_cast <int>(r / 5.0f) % 2;
         return (ring == 0) ? 180 : 140;
     });
 }
@@ -213,31 +215,31 @@ void texture_cube_effect::step(float delta, const neutrino::input_snapshot& in) 
 
 void texture_cube_effect::draw_textured_triangle(const screen_vertex& c0, const screen_vertex& c1,
                                                  const screen_vertex& c2, float light_intensity,
-                                                 const neutrino::canvas_lock<neutrino::image_kind::indexed>& px) {
+                                                 const neutrino::canvas_lock <neutrino::image_kind::indexed>& px) {
     const neutrino::render_pos a{c0.position.x, c0.position.y};
     const neutrino::render_pos b{c1.position.x, c1.position.y};
     const neutrino::render_pos c{c2.position.x, c2.position.y};
     const triangle_plane u_plane(a, b, c, c0.uv.x(), c1.uv.x(), c2.uv.x());
     const triangle_plane v_plane(a, b, c, c0.uv.y(), c1.uv.y(), c2.uv.y());
 
-    const uint8_t* tex = m_textures[m_texture_idx].data();
+    const std::uint8_t* tex = m_textures[m_texture_idx].data();
     const float light_mult = m_enable_lighting ? light_intensity : 1.0f;
 
     for_each_triangle_span(a, b, c, neutrino::rect{0, 0, px.width(), px.height()},
                            [&](int y, int x_begin, int x_end) {
         const auto row = px.row(y);
-        const float yc = static_cast<float>(y) + 0.5f;
+        const float yc = static_cast <float>(y) + 0.5f;
         for (int x = x_begin; x < x_end; ++x) {
             // The texel under the pixel's centre
-            const float xc = static_cast<float>(x) + 0.5f;
-            const int u = static_cast<int>(u_plane.at(xc, yc)) & 63;
-            const int v = static_cast<int>(v_plane.at(xc, yc)) & 63;
+            const float xc = static_cast <float>(x) + 0.5f;
+            const int u = static_cast <int>(u_plane.at(xc, yc)) & 63;
+            const int v = static_cast <int>(v_plane.at(xc, yc)) & 63;
 
             // Lit inside the texel's bank of 64, a darker shade of its own colour; 0 is the background
-            const uint8_t tex_col = tex[v * tex_size + u];
+            const std::uint8_t tex_col = tex[v * tex_size + u];
             const int bank = tex_col & 0xc0;
-            const int level = static_cast<int>(static_cast<float>(tex_col & 0x3f) * light_mult);
-            row[static_cast<size_t>(x)] = static_cast<uint8_t>(euler::max(bank + euler::min(level, 63), 1));
+            const int level = static_cast <int>(static_cast <float>(tex_col & 0x3f) * light_mult);
+            row[static_cast <std::size_t>(x)] = static_cast <std::uint8_t>(euler::max(bank + euler::min(level, 63), 1));
         }
     });
 }
@@ -251,9 +253,9 @@ void texture_cube_effect::draw() {
     const auto mat = m_spin.orientation().to_matrix3();
 
     // Transform vertices to screen coordinates
-    std::vector<std::optional<screen_vertex>> tv(m_vertices.size());
-    for (size_t i = 0; i < m_vertices.size(); ++i) {
-        if (const std::optional<projected_point> p = perspective(mat * m_vertices[i].pos, view)) {
+    std::vector <std::optional <screen_vertex>> tv(m_vertices.size());
+    for (std::size_t i = 0; i < m_vertices.size(); ++i) {
+        if (const std::optional <projected_point> p = perspective(mat * m_vertices[i].pos, view)) {
             tv[i] = screen_vertex{p->position, m_vertices[i].uv};
         }
     }
@@ -264,9 +266,9 @@ void texture_cube_effect::draw() {
     // Render triangles with backface culling
     WITH_PIXELS(canvas(), px) {
         for (const auto& tri : m_triangles) {
-            const std::optional<screen_vertex>& p0 = tv[static_cast<size_t>(tri.v0)];
-            const std::optional<screen_vertex>& p1 = tv[static_cast<size_t>(tri.v1)];
-            const std::optional<screen_vertex>& p2 = tv[static_cast<size_t>(tri.v2)];
+            const std::optional <screen_vertex>& p0 = tv[static_cast <std::size_t>(tri.v0)];
+            const std::optional <screen_vertex>& p1 = tv[static_cast <std::size_t>(tri.v1)];
+            const std::optional <screen_vertex>& p2 = tv[static_cast <std::size_t>(tri.v2)];
             if (!p0 || !p1 || !p2) {
                 continue;
             }

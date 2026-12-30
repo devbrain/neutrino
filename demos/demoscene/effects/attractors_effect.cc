@@ -19,6 +19,8 @@
 #include <euler/vector/vector.hh>
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -61,18 +63,18 @@ private:
     void reset_simulation();
     void step_simulation(int steps);
 
-    static constexpr size_t max_points = 8192;
-    std::vector<euler::vec3<float>> m_points;
-    euler::vec3<float> m_current_pos{0.1f, 0.0f, 0.0f};
-    size_t m_write_head = 0;
-    size_t m_valid_points = 0;
-    size_t m_active_points = 4096;
+    static constexpr std::size_t max_points = 8192;
+    std::vector <euler::vec3 <float>> m_points;
+    euler::vec3 <float> m_current_pos{0.1f, 0.0f, 0.0f};
+    std::size_t m_write_head = 0;
+    std::size_t m_valid_points = 0;
+    std::size_t m_active_points = 4096;
 
     int m_attractor_type = 0; // 0=Lorenz, 1=Pickover, 2=Rossler, 3=Aizawa
     int m_palette_theme = 0;  // 0=Neon Cyan, 1=Phosphor Green, 2=Solar Amber, 3=Cyberpunk
     bool m_attenuate = true;
 
-    spin m_spin{euler::vec3<float>{0.15f, 0.45f, 0.1f}};
+    spin m_spin{euler::vec3 <float>{0.15f, 0.45f, 0.1f}};
     float m_zoom = 180.0f;
 };
 
@@ -89,12 +91,12 @@ constexpr neutrino::palette_stop solar_amber[] = {
 constexpr neutrino::palette_stop cyberpunk[] = {
     {0, {0, 0, 60}}, {127, {229, 30, 239}}, {128, {230, 31, 255}}, {255, {255, 255, 255}}};
 
-constexpr std::array<palette_theme, 4> themes{neon_cyan, phosphor_green, solar_amber, cyberpunk};
+constexpr std::array <palette_theme, 4> themes{neon_cyan, phosphor_green, solar_amber, cyberpunk};
 
 } // namespace
 
 attractors_effect::attractors_effect()
-    : m_points(max_points, euler::vec3<float>{0.0f, 0.0f, 0.0f})
+    : m_points(max_points, euler::vec3 <float>{0.0f, 0.0f, 0.0f})
 {
     reset();
 }
@@ -112,7 +114,8 @@ std::string_view attractors_effect::math_formula() const noexcept {
 std::string_view attractors_effect::description() const noexcept {
     switch (m_attractor_type) {
     case 0: return "Lorenz Strange Attractor: The classic butterfly effect discovered in atmospheric convection.";
-    case 1: return "Pickover 3D Attractor: Discrete non-linear trigonometric iterative map with folded fractal geometry.";
+    case 1: return "Pickover 3D Attractor: Discrete non-linear trigonometric iterative map with folded "
+                   "fractal geometry.";
     case 2: return "Rössler Attractor: Continuous dynamical spiral band with a chaotic topological fold.";
     case 3: return "Aizawa Attractor: Toroidal spiral attractor modeling non-linear vortex sphere turbulence.";
     default: return "3D Strange Attractor";
@@ -153,13 +156,13 @@ void attractors_effect::reset_simulation() {
 
     m_write_head = 0;
     m_valid_points = 0;
-    step_simulation(static_cast<int>(max_points));
+    step_simulation(static_cast <int>(max_points));
 }
 
 void attractors_effect::step_simulation(int steps) {
     for (int s = 0; s < steps; ++s) {
-        euler::vec3<float> p = m_current_pos;
-        euler::vec3<float> next_p = p;
+        euler::vec3 <float> p = m_current_pos;
+        euler::vec3 <float> next_p = p;
 
         switch (m_attractor_type) {
         case 0: { // Lorenz
@@ -168,7 +171,7 @@ void attractors_effect::step_simulation(int steps) {
             constexpr float beta = 8.0f / 3.0f;
             constexpr float dt = 0.008f;
 
-            const euler::vec3<float> d{sigma * (p.y() - p.x()),
+            const euler::vec3 <float> d{sigma * (p.y() - p.x()),
                                        p.x() * (rho - p.z()) - p.y(),
                                        p.x() * p.y() - beta * p.z()};
 
@@ -194,7 +197,7 @@ void attractors_effect::step_simulation(int steps) {
             constexpr float c = 5.7f;
             constexpr float dt = 0.02f;
 
-            const euler::vec3<float> d{-p.y() - p.z(),
+            const euler::vec3 <float> d{-p.y() - p.z(),
                                        p.x() + a * p.y(),
                                        b + p.z() * (p.x() - c)};
 
@@ -211,7 +214,7 @@ void attractors_effect::step_simulation(int steps) {
             constexpr float dt = 0.01f;
 
             const float x = p.x(), y = p.y(), z = p.z();
-            const euler::vec3<float> dp{
+            const euler::vec3 <float> dp{
                 (z - b) * x - d * y,
                 d * x + (z - b) * y,
                 c + a * z - (z * z * z) / 3.0f - (x * x + y * y) * (1.0f + e * z) + f * z * (x * x * x)};
@@ -242,7 +245,7 @@ void attractors_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_palette_theme = cycle(m_palette_theme, static_cast<int>(themes.size()));
+        m_palette_theme = cycle(m_palette_theme, static_cast <int>(themes.size()));
         init_palette();
     }
 
@@ -254,7 +257,7 @@ void attractors_effect::step(float delta, const neutrino::input_snapshot& in) {
         m_active_points = euler::min(max_points, m_active_points + 1024);
     }
     if (in.pressed(neutrino::key::minus) || in.pressed(neutrino::key::kp_minus)) {
-        m_active_points = euler::max(size_t{1024}, m_active_points - 1024);
+        m_active_points = euler::max(std::size_t{1024}, m_active_points - 1024);
     }
 
     m_zoom = euler::clamp(m_zoom + 120.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 60.0f, 400.0f);
@@ -285,7 +288,7 @@ void attractors_effect::draw_frame() {
     }
 
     // 2. Attractor centering and scale normalization
-    euler::vec3<float> center_offset{0.0f, 0.0f, 0.0f};
+    euler::vec3 <float> center_offset{0.0f, 0.0f, 0.0f};
     float scale = 1.0f;
     constexpr float camera_z = 240.0f;
 
@@ -311,11 +314,11 @@ void attractors_effect::draw_frame() {
     // 3. Hoist 3D Rotation Matrix & Pre-fold scaling & translation: the camera is in the
     //    translation, so the projection adds no depth of its own
     const auto mat = m_spin.orientation().to_matrix3() * scale;
-    const euler::vec3<float> translation = mat * center_offset + euler::vec3<float>{0.0f, 0.0f, camera_z};
+    const euler::vec3 <float> translation = mat * center_offset + euler::vec3 <float>{0.0f, 0.0f, camera_z};
     const perspective_params view{.focal = m_zoom, .min_depth = 10.0f};
 
     // The splat round each point, added to what is there up to 255
-    static constexpr std::array<uint8_t, 9> splat_weights{
+    static constexpr std::array <std::uint8_t, 9> splat_weights{
         8, 16, 8,
         16, 32, 16,
         8, 16, 8
@@ -323,13 +326,13 @@ void attractors_effect::draw_frame() {
     const footprint splat{3, 3, {1, 1}, splat_weights};
 
     // 4. Render particle trajectory, a splat at each point
-    const size_t total = euler::min(m_valid_points, m_active_points);
+    const std::size_t total = euler::min(m_valid_points, m_active_points);
     WITH_PIXELS(canvas(), pixels) {
-        for (size_t k = 0; k < total; ++k) {
-            const std::optional<projected_point> projected = perspective(mat * m_points[k] + translation, view);
+        for (std::size_t k = 0; k < total; ++k) {
+            const std::optional <projected_point> projected = perspective(mat * m_points[k] + translation, view);
             if (!projected) continue;
 
-            const euler::point2<int> at = euler::floor(projected->position);
+            const euler::point2 <int> at = euler::floor(projected->position);
             stamp(pixels, {at.x, at.y}, splat, saturating_add);
         }
     }
@@ -348,8 +351,8 @@ const registration card{{
     .math_formula = "dx/dt = f(x, y, z): the Lorenz, Pickover, Rössler and Aizawa systems",
     .description = "Four 3D strange attractors traced point by point with phosphor decay; Space switches between them.",
     .controls_hint = "Space: Attractor Type | +/-: Density | Arrows: Rotate 3D | W/S: Zoom | A: Phosphor | C: Theme",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<attractors_effect>();
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <attractors_effect>();
     }}};
 } // namespace
 

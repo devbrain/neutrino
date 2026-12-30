@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -51,10 +52,10 @@ private:
     void generate_lightmap();
     void generate_heightmap(int map_idx);
 
-    std::vector<uint8_t> m_heightmap;
-    std::vector<uint8_t> m_lightmap;
+    std::vector <std::uint8_t> m_heightmap;
+    std::vector <std::uint8_t> m_lightmap;
 
-    euler::point2<float> m_light{160.0f, 100.0f};
+    euler::point2 <float> m_light{160.0f, 100.0f};
     bool m_manual_control = false;
 
     int m_map_idx = 0;      // 0 = Demoscene Emblem, 1 = Cyber Circuit, 2 = Greek Maze
@@ -71,7 +72,7 @@ constexpr neutrino::palette_stop synthwave_violet[] = {
 // Polished Silver & Steel: Deep gunmetal -> Pure silver -> Blinding specular white
 constexpr neutrino::palette_stop silver_steel[] = {{0, {30, 30, 30}}, {255, {255, 255, 255}}};
 
-constexpr std::array<palette_theme, 3> themes{copper_gold, synthwave_violet, silver_steel};
+constexpr std::array <palette_theme, 3> themes{copper_gold, synthwave_violet, silver_steel};
 
 // The spotlight's own path while no arrow has moved it
 constexpr orbit_params light_path{
@@ -94,13 +95,13 @@ void bump_effect::generate_lightmap() {
 
     // A hemisphere filling the map's disc, lit and seen from straight above; the corners
     // outside the disc are 0
-    std::fill(m_lightmap.begin(), m_lightmap.end(), uint8_t{0});
+    std::fill(m_lightmap.begin(), m_lightmap.end(), std::uint8_t{0});
     const pixel_rows rows(m_lightmap, size);
     shade_sphere(rows, neutrino::rect{0, 0, size, size}, {128.0f, 128.0f}, {128.0f, 128.0f},
-                 [](const euler::vec3<float>& n) {
+                 [](const euler::vec3 <float>& n) {
         // Diffuse + sharp specular highlight
         const float total = blinn_phong(n, {.diffuse = 0.15f, .specular = 0.85f, .exponent = 16.0f});
-        return static_cast<uint8_t>(total * 254.0f + 1.0f);
+        return static_cast <std::uint8_t>(total * 254.0f + 1.0f);
     });
 }
 
@@ -112,7 +113,7 @@ void bump_effect::generate_heightmap(int map_idx) {
     switch (map_idx) {
     case 0: { // Demoscene Emblem: Concentric beveled rings & radial spokes
         shade_pixels(heights, [](int x, int y) {
-            const euler::vec2<float> d{static_cast<float>(x - 160), static_cast<float>(y - 100)};
+            const euler::vec2 <float> d{static_cast <float>(x - 160), static_cast <float>(y - 100)};
             const float r = euler::length(d);
             const float angle = euler::atan2(d.y(), d.x()).value();
 
@@ -131,7 +132,7 @@ void bump_effect::generate_heightmap(int map_idx) {
                 height += (18.0f - r) * 3.0f;
             }
 
-            return static_cast<uint8_t>(euler::clamp(height, 0.0f, 255.0f));
+            return static_cast <std::uint8_t>(euler::clamp(height, 0.0f, 255.0f));
         });
         break;
     }
@@ -147,7 +148,7 @@ void bump_effect::generate_heightmap(int map_idx) {
             if (x >= 210 && x <= 260 && y >= 110 && y <= 150) height = 90.0f;
             if (x >= 130 && x <= 190 && y >= 80 && y <= 120) height = 110.0f;
 
-            return static_cast<uint8_t>(euler::clamp(height, 0.0f, 255.0f));
+            return static_cast <std::uint8_t>(euler::clamp(height, 0.0f, 255.0f));
         });
         break;
     }
@@ -161,9 +162,9 @@ void bump_effect::generate_heightmap(int map_idx) {
             float height = 0.0f;
             if (wall) {
                 const int border_dist = std::min({bx, 15 - bx, by, 15 - by});
-                height = static_cast<float>(border_dist * 14);
+                height = static_cast <float>(border_dist * 14);
             }
-            return static_cast<uint8_t>(euler::clamp(height, 0.0f, 255.0f));
+            return static_cast <std::uint8_t>(euler::clamp(height, 0.0f, 255.0f));
         });
         break;
     }
@@ -181,7 +182,7 @@ void bump_effect::reset() {
     m_color_theme = 0;
     init_palette();
     canvas().clear(0);
-    m_light = euler::point2<float>{160.0f, 100.0f};
+    m_light = euler::point2 <float>{160.0f, 100.0f};
     reset_time();
     m_manual_control = false;
     m_map_idx = 0;
@@ -190,7 +191,7 @@ void bump_effect::reset() {
 
 void bump_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Manual light position control
-    if (const euler::vec2<float> arrows = held_arrows(in); arrows != euler::vec2<float>{0.0f, 0.0f}) {
+    if (const euler::vec2 <float> arrows = held_arrows(in); arrows != euler::vec2 <float>{0.0f, 0.0f}) {
         m_light += 140.0f * delta * arrows;
         m_manual_control = true;
         m_light.x = euler::clamp(m_light.x, 20.0f, 300.0f);
@@ -208,7 +209,7 @@ void bump_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     // Cycle theme
     if (in.pressed(neutrino::key::c)) {
-        m_color_theme = cycle(m_color_theme, static_cast<int>(themes.size()));
+        m_color_theme = cycle(m_color_theme, static_cast <int>(themes.size()));
         init_palette();
     }
 
@@ -221,11 +222,11 @@ void bump_effect::draw() {
     constexpr int w = screen_width;
     constexpr int h = screen_height;
 
-    const uint8_t* hmap = m_heightmap.data();
-    const uint8_t* lmap = m_lightmap.data();
+    const std::uint8_t* hmap = m_heightmap.data();
+    const std::uint8_t* lmap = m_lightmap.data();
 
-    const int ilx = static_cast<int>(m_light.x);
-    const int ily = static_cast<int>(m_light.y);
+    const int ilx = static_cast <int>(m_light.x);
+    const int ily = static_cast <int>(m_light.y);
 
     constexpr int bump_depth = 1;
 
@@ -236,8 +237,8 @@ void bump_effect::draw() {
             const int dy = ily - y + 128;
 
             // Surface gradient: (H[x+1] - H[x-1], H[y+1] - H[y-1])
-            const int nx = static_cast<int>(hmap[idx + 1]) - static_cast<int>(hmap[idx - 1]);
-            const int ny = static_cast<int>(hmap[idx + w]) - static_cast<int>(hmap[idx - w]);
+            const int nx = static_cast <int>(hmap[idx + 1]) - static_cast <int>(hmap[idx - 1]);
+            const int ny = static_cast <int>(hmap[idx + w]) - static_cast <int>(hmap[idx - w]);
 
             // Lightmap coordinate lookup
             int lx = (ilx - x + 128) - nx * bump_depth;
@@ -260,8 +261,8 @@ const registration card{{
     .math_formula = "I(x,y) = LightMap(L_x - x + k·∇H_x, L_y - y + k·∇H_y)",
     .description = "Real-time 2D Phong bump mapping with normal gradient displacement and dynamic specular spotlight.",
     .controls_hint = "Arrows: Move Light | Space: Heightmap (Emblem, Circuit, Maze) | C: Theme | R: Reset",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<bump_effect>();
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <bump_effect>();
     }}};
 } // namespace
 

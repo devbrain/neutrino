@@ -16,6 +16,7 @@
 #include <euler/vector/vector.hh>
 
 #include <cmath>
+#include <cstdint>
 #include <memory>
 
 namespace demoscene {
@@ -48,7 +49,7 @@ private:
     int m_mode = 0;          // 0 = Orbital XOR Circles, 1 = Sierpinski Fractal Carpet, 2 = Bitwise Automata Mandala
     int m_theme = 0;         // 0 = Neon Amethyst, 1 = Amber Flame, 2 = Laser Cyan, 3 = Phosphor Green
     float m_scale = 1.0f;
-    euler::vec2<float> m_pan{0.0f, 0.0f};
+    euler::vec2 <float> m_pan{0.0f, 0.0f};
 };
 
 } // namespace
@@ -61,7 +62,7 @@ void xor_patterns_effect::reset() {
     canvas().clear(0);
     init_palette();
     m_scale = 1.0f;
-    m_pan = euler::vec2<float>{0.0f, 0.0f};
+    m_pan = euler::vec2 <float>{0.0f, 0.0f};
     reset_time();
 }
 
@@ -69,11 +70,11 @@ void xor_patterns_effect::init_palette() {
     switch (m_theme) {
     case 0: // Neon Amethyst / Violet Pink (Authentic xorcircles style)
         set_palette_curve(canvas(), 0, 255, [](float t) {
-            constexpr float pi = euler::constants<float>::pi;
-            constexpr float two_pi = euler::constants<float>::two_pi;
-            return neutrino::color(static_cast<uint8_t>(std::lround(140.0f + euler::sin(t * two_pi) * 110.0f)),
-                                   static_cast<uint8_t>(std::lround(30.0f + euler::cos(t * pi) * 30.0f)),
-                                   static_cast<uint8_t>(std::lround(180.0f + euler::cos(t * two_pi) * 75.0f)));
+            constexpr float pi = euler::constants <float>::pi;
+            constexpr float two_pi = euler::constants <float>::two_pi;
+            return neutrino::color(static_cast <std::uint8_t>(std::lround(140.0f + euler::sin(t * two_pi) * 110.0f)),
+                                   static_cast <std::uint8_t>(std::lround(30.0f + euler::cos(t * pi) * 30.0f)),
+                                   static_cast <std::uint8_t>(std::lround(180.0f + euler::cos(t * two_pi) * 75.0f)));
         });
         break;
     case 1: // Amber Cyberpunk Flame
@@ -105,7 +106,7 @@ void xor_patterns_effect::step(float delta, const neutrino::input_snapshot& in) 
     m_scale = euler::clamp(m_scale + 1.2f * delta * held_plus_minus(in), 0.25f, 4.0f);
 
     // 120 pixels a second across, 100 down
-    m_pan += euler::vec2<float>{120.0f, 100.0f} * delta * held_arrows(in);
+    m_pan += euler::vec2 <float>{120.0f, 100.0f} * delta * held_arrows(in);
 }
 
 void xor_patterns_effect::draw() {
@@ -116,15 +117,15 @@ void xor_patterns_effect::draw() {
             constexpr orbit_params path{.x = {.centre = 160.0f, .amplitude = 85.0f, .shape = wave::cosine},
                                         .y = {.centre = 100.0f, .amplitude = 50.0f, .rate = 3.3f}};
             const float frame = time() * 1.5f;
-            const euler::point2<float> c1 = orbit(frame, path);
-            const euler::point2<float> c2 = orbit(frame + 1.66f, path);
+            const euler::point2 <float> c1 = orbit(frame, path);
+            const euler::point2 <float> c2 = orbit(frame + 1.66f, path);
 
-            shade_pixels(px, [&](int x, int y) -> uint8_t {
-                const euler::point2<float> p{static_cast<float>(x), static_cast<float>(y)};
-                const int r1 = static_cast<int>(euler::distance(c1, p) * (1.6f * m_scale));
-                const int r2 = static_cast<int>(euler::distance(c2, p) * (1.6f * m_scale));
+            shade_pixels(px, [&](int x, int y) -> std::uint8_t {
+                const euler::point2 <float> p{static_cast <float>(x), static_cast <float>(y)};
+                const int r1 = static_cast <int>(euler::distance(c1, p) * (1.6f * m_scale));
+                const int r2 = static_cast <int>(euler::distance(c2, p) * (1.6f * m_scale));
 
-                return static_cast<uint8_t>((r1 ^ r2) & 0xFF);
+                return static_cast <std::uint8_t>((r1 ^ r2) & 0xFF);
             });
         }
         // Mode 1: Classic Sierpinski Fractal Carpet (x ⊕ y)
@@ -132,24 +133,24 @@ void xor_patterns_effect::draw() {
             // The carpet drifts 30 pixels a second across and 15 down
             const float t_shift = time() * 30.0f;
             const float scale = m_scale;
-            const euler::vec2<float> offset = m_pan + euler::vec2<float>{1.0f, 0.5f} * t_shift;
+            const euler::vec2 <float> offset = m_pan + euler::vec2 <float>{1.0f, 0.5f} * t_shift;
 
-            shade_pixels(px, [scale, offset](int x, int y) -> uint8_t {
-                const int iy = static_cast<int>(euler::floor((static_cast<float>(y) + offset.y()) * scale));
-                const int ix = static_cast<int>(euler::floor((static_cast<float>(x) + offset.x()) * scale));
-                return static_cast<uint8_t>((ix ^ iy) & 0xFF);
+            shade_pixels(px, [scale, offset](int x, int y) -> std::uint8_t {
+                const int iy = static_cast <int>(euler::floor((static_cast <float>(y) + offset.y()) * scale));
+                const int ix = static_cast <int>(euler::floor((static_cast <float>(x) + offset.x()) * scale));
+                return static_cast <std::uint8_t>((ix ^ iy) & 0xFF);
             });
         }
         // Mode 2: Multi-Layer Bitwise Automata Mandala
         else {
-            const int shift_t = static_cast<int>(time() * 45.0f);
+            const int shift_t = static_cast <int>(time() * 45.0f);
             const float scale = m_scale;
             const float ox = m_pan.x();
             const float oy = m_pan.y();
 
-            shade_pixels(px, [shift_t, scale, ox, oy](int x, int y) -> uint8_t {
-                const int iy = static_cast<int>(euler::floor((static_cast<float>(y) + oy) * scale));
-                const int ix = static_cast<int>(euler::floor((static_cast<float>(x) + ox) * scale));
+            shade_pixels(px, [shift_t, scale, ox, oy](int x, int y) -> std::uint8_t {
+                const int iy = static_cast <int>(euler::floor((static_cast <float>(y) + oy) * scale));
+                const int ix = static_cast <int>(euler::floor((static_cast <float>(x) + ox) * scale));
 
                 const int p1 = (ix + shift_t) ^ iy;
                 const int p2 = ix ^ (iy + shift_t);
@@ -158,7 +159,7 @@ void xor_patterns_effect::draw() {
                 const int prod = ((ix & 0x7fff) * (iy & 0x7fff)) >> 7;
 
                 const int result = (p1 ^ p2 ^ prod) & 0xFF;
-                return static_cast<uint8_t>(result);
+                return static_cast <std::uint8_t>(result);
             });
         }
     }
@@ -174,8 +175,8 @@ const registration card{{
     .description = "Bitwise coordinate superposition and orbital concentric circle XOR generating infinite Sierpinski "
                    "fractals.",
     .controls_hint = "Space: Pattern Mode | +/-: Scale / Zoom | Arrows: Pan (Carpet, Mandala) | C: Theme | R: Reset",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<xor_patterns_effect>();
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <xor_patterns_effect>();
     }}};
 } // namespace
 

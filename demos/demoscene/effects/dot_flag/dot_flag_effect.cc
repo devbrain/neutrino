@@ -1,6 +1,6 @@
 #include "flags.hh"
-#include "../../gallery/variants_effect.hh"
 #include "../../gallery/effects.hh"
+#include "../../gallery/variants_effect.hh"
 
 #include <memory>
 #include <vector>
@@ -18,8 +18,8 @@ const registration card{{
                    "Swedish flag as dots on a sine, and a logo of dots smeared into ribbons by two sines.",
     .controls_hint = "Space: Next Flag | P: Flag Pattern | Up/Down: Wind Speed | +/-: Wave Amplitude | "
                      "R: Reset (the cloth) | Enter: a Key (EFFECT)",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_waving_flag, make_dotflag, make_logo_smear});
     }}};
 } // namespace

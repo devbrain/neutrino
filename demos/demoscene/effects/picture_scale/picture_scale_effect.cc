@@ -1,6 +1,6 @@
 #include "picture_scale.hh"
-#include "../../gallery/variants_effect.hh"
 #include "../../gallery/effects.hh"
+#include "../../gallery/variants_effect.hh"
 
 #include <memory>
 #include <vector>
@@ -17,8 +17,8 @@ const registration card{{
     .description = "Pictures drawn into any rectangle by nearest pixels: BOTS.PCX bounced, turned, zoomed and "
                    "mirrored, and the 102x32 logo blown up and scaled.",
     .controls_hint = "Space: Next Program | Enter: a Key",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_scale, make_logo_zoom, make_logo_scaling});
     }}};
 } // namespace

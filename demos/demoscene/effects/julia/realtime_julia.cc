@@ -15,6 +15,7 @@
 #include <euler/math/basic.hh>
 #include <euler/vector/vector.hh>
 
+#include <cstdint>
 #include <memory>
 #include <string_view>
 
@@ -50,11 +51,11 @@ private:
     void reset();
     void init_palette();
 
-    euler::vec2<float> m_center{0.0f, 0.0f}; // the point of the plane at the screen's centre
+    euler::vec2 <float> m_center{0.0f, 0.0f}; // the point of the plane at the screen's centre
     float m_zoom = 1.0f;
 
     // Complex parameter c = cr + i * ci
-    euler::complex<float> m_c{-0.7f, 0.27015f};
+    euler::complex <float> m_c{-0.7f, 0.27015f};
 
     bool m_animating_c = true;
     float m_orbit_time = 0.0f;
@@ -78,9 +79,9 @@ void julia_effect::init_palette() {
 }
 
 void julia_effect::reset() {
-    m_center = euler::vec2<float>{0.0f, 0.0f};
+    m_center = euler::vec2 <float>{0.0f, 0.0f};
     m_zoom = 1.0f;
-    m_c = euler::complex<float>{-0.7f, 0.27015f};
+    m_c = euler::complex <float>{-0.7f, 0.27015f};
     m_animating_c = true;
     m_orbit_time = 0.0f;
     m_palette_timer = 0.0f;
@@ -95,11 +96,11 @@ void julia_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Continuous parameter morphing orbit; its clock is read at rates 1 and 1.3, which repeat
     // together after 20π, so it wraps by that
     if (m_animating_c) {
-        m_orbit_time = euler::mod(m_orbit_time + delta * 0.5f, 10.0f * euler::constants<float>::two_pi);
+        m_orbit_time = euler::mod(m_orbit_time + delta * 0.5f, 10.0f * euler::constants <float>::two_pi);
         constexpr orbit_params c_path{.x = {.centre = -0.8f, .amplitude = 0.16f, .shape = wave::cosine},
                                       .y = {.centre = 0.156f, .amplitude = 0.14f, .rate = 1.3f}};
-        const euler::point2<float> c = orbit(m_orbit_time, c_path);
-        m_c = euler::complex<float>{c.x, c.y};
+        const euler::point2 <float> c = orbit(m_orbit_time, c_path);
+        m_c = euler::complex <float>{c.x, c.y};
     }
 
     // Interactive panning
@@ -118,19 +119,19 @@ void julia_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Classic Julia seed presets
     if (in.pressed(neutrino::key::num_1)) {
         m_animating_c = false;
-        m_c = euler::complex<float>{-0.7f, 0.27015f}; // Feathery Frost Dendrite
+        m_c = euler::complex <float>{-0.7f, 0.27015f}; // Feathery Frost Dendrite
     }
     if (in.pressed(neutrino::key::num_2)) {
         m_animating_c = false;
-        m_c = euler::complex<float>{-0.4f, 0.6f};     // Douady's Classic Rabbit
+        m_c = euler::complex <float>{-0.4f, 0.6f};     // Douady's Classic Rabbit
     }
     if (in.pressed(neutrino::key::num_3)) {
         m_animating_c = false;
-        m_c = euler::complex<float>{-0.8f, 0.156f};   // Dragon & Cauliflower
+        m_c = euler::complex <float>{-0.8f, 0.156f};   // Dragon & Cauliflower
     }
     if (in.pressed(neutrino::key::num_4)) {
         m_animating_c = false;
-        m_c = euler::complex<float>{0.285f, 0.01f};    // San Marco Cathedral
+        m_c = euler::complex <float>{0.285f, 0.01f};    // San Marco Cathedral
     }
 
     // Rotate palette in-place for fluid motion
@@ -143,17 +144,17 @@ void julia_effect::step(float delta, const neutrino::input_snapshot& in) {
 }
 
 void julia_effect::draw() {
-    constexpr float aspect = static_cast<float>(screen_width) / static_cast<float>(screen_height);
+    constexpr float aspect = static_cast <float>(screen_width) / static_cast <float>(screen_height);
     const float base_scale = 1.5f / (100.0f * m_zoom);
-    const euler::vec2<float> step{base_scale * aspect, base_scale}; // the plane across a pixel
-    const euler::vec2<float> screen_centre{160.0f, 100.0f};
+    const euler::vec2 <float> step{base_scale * aspect, base_scale}; // the plane across a pixel
+    const euler::vec2 <float> screen_centre{160.0f, 100.0f};
 
     WITH_PIXELS(canvas(), px) {
-        shade_pixels(px, [&](int x, int y) -> uint8_t {
-            const euler::vec2<float> start =
-                m_center + (euler::vec2<float>{static_cast<float>(x), static_cast<float>(y)} - screen_centre) * step;
+        shade_pixels(px, [&](int x, int y) -> std::uint8_t {
+            const euler::vec2 <float> start =
+                m_center + (euler::vec2 <float>{static_cast <float>(x), static_cast <float>(y)} - screen_centre) * step;
 
-            euler::complex<float> z{start.x(), start.y()};
+            euler::complex <float> z{start.x(), start.y()};
             int iter = 0;
 
             // Julia iteration loop: z_{n+1} = z_n^2 + c using euler::complex
@@ -166,7 +167,7 @@ void julia_effect::draw() {
                 return 0; // Interior
             }
             // Map escape iteration count to dynamic palette index
-            return static_cast<uint8_t>(1 + (iter * 253 / max_iterations));
+            return static_cast <std::uint8_t>(1 + (iter * 253 / max_iterations));
         });
     }
 }

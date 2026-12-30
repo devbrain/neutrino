@@ -4,6 +4,12 @@
 // columns of character cells scanned out to 640x400 pixels -- twice the 320x200 screen, shown
 // over the same viewport -- with the registers the old scrollers programmed.
 
+#include "../screen/display.hh"
+
+#include <neutrino/geometry_types.hh>
+#include <neutrino/video/canvas/canvas.hh>
+#include <neutrino/video/color.hh>
+
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -11,12 +17,6 @@
 #include <string>
 #include <string_view>
 #include <vector>
-
-#include "../screen/display.hh"
-
-#include <neutrino/geometry_types.hh>
-#include <neutrino/video/canvas/canvas.hh>
-#include <neutrino/video/color.hh>
 
 namespace demoscene {
 

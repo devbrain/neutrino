@@ -19,6 +19,8 @@
 #include <euler/vector/vector.hh>
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -53,24 +55,24 @@ private:
 
     static constexpr int grid_size = 13;
     static constexpr int total_grid_points = grid_size * grid_size; // 169 points
-    std::array<euler::vec3<float>, total_grid_points> m_base_points{};
+    std::array <euler::vec3 <float>, total_grid_points> m_base_points{};
 
     struct particle {
         float radius;
-        euler::radian<float> angle;
+        euler::radian <float> angle;
         float speed;
         float z_offset;
-        uint8_t color;
+        std::uint8_t color;
     };
-    static constexpr size_t particle_count = 160;
-    std::vector<particle> m_particles;
+    static constexpr std::size_t particle_count = 160;
+    std::vector <particle> m_particles;
 
     int m_mode = 0;          // 0 = Authentic Points, 1 = Wireframe Mesh, 2 = Gravitational Vortex + Accretion Disk
     int m_theme = 0;         // 0 = Emerald Cyan (Authentic 1994), 1 = Event Horizon Violet, 2 = Solar Flare
     float m_well_depth = 1.0f;
     float m_zoom = 140.0f;
 
-    spin m_spin{euler::vec3<float>{-0.25f, 0.5f, 0.25f}};
+    spin m_spin{euler::vec3 <float>{-0.25f, 0.5f, 0.25f}};
 };
 
 } // namespace
@@ -78,7 +80,7 @@ private:
 namespace {
 
 // Authentic 169 coordinates from Bas van Gaalen's ROT7.PAS (1994)
-constexpr std::array<std::array<int, 3>, 169> k_coor_tab = {{
+constexpr std::array <std::array <int, 3>, 169> k_coor_tab = {{
     {-75,-75,1},{-75,-63,2},{-75,-51,4},{-75,-39,6},
     {-75,-27,8},{-75,-15,10},{-75,-3,11},{-75,9,10},{-75,21,9},
     {-75,33,7},{-75,45,5},{-75,57,3},{-75,69,2},{-63,-75,2},
@@ -124,27 +126,27 @@ gravitational_well_effect::gravitational_well_effect() {
 }
 
 void gravitational_well_effect::init_grid() {
-    for (size_t i = 0; i < total_grid_points; ++i) {
-        m_base_points[i] = euler::vec3<float>{
-            static_cast<float>(k_coor_tab[i][0]),
-            static_cast<float>(k_coor_tab[i][1]),
-            static_cast<float>(k_coor_tab[i][2]) - 40.0f // center around vortex throat
+    for (std::size_t i = 0; i < total_grid_points; ++i) {
+        m_base_points[i] = euler::vec3 <float>{
+            static_cast <float>(k_coor_tab[i][0]),
+            static_cast <float>(k_coor_tab[i][1]),
+            static_cast <float>(k_coor_tab[i][2]) - 40.0f // center around vortex throat
         };
     }
 }
 
 void gravitational_well_effect::init_particles() {
     m_particles.resize(particle_count);
-    for (size_t i = 0; i < particle_count; ++i) {
-        const float r = 12.0f + static_cast<float>(i % 30) * 2.8f + (i * 0.15f);
-        const float angle = (static_cast<float>(i) * 2.39996f); // golden angle
+    for (std::size_t i = 0; i < particle_count; ++i) {
+        const float r = 12.0f + static_cast <float>(i % 30) * 2.8f + (i * 0.15f);
+        const float angle = (static_cast <float>(i) * 2.39996f); // golden angle
         const float speed = 18.0f / euler::sqrt(r);             // Keplerian orbital speed
         m_particles[i] = particle{
             .radius = r,
-            .angle = euler::radian<float>(angle),
+            .angle = euler::radian <float>(angle),
             .speed = speed,
-            .z_offset = (static_cast<int>(i % 7) - 3) * 0.8f,
-            .color = static_cast<uint8_t>(40 + (i % 23))
+            .z_offset = (static_cast <int>(i % 7) - 3) * 0.8f,
+            .color = static_cast <std::uint8_t>(40 + (i % 23))
         };
     }
 }
@@ -162,10 +164,10 @@ void gravitational_well_effect::init_palette() {
     case 0: { // Authentic 1994 ROT7.PAS Emerald / Cyan Gradient
         for (int i = 0; i < 64; ++i) {
             // port[$3C9] := I div 3; I; I div 2;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::from_vga6(static_cast<uint8_t>(i / 3),
-                                                           static_cast<uint8_t>(i),
-                                                           static_cast<uint8_t>(i / 2)));
+            canvas().set_palette_color(static_cast <std::uint8_t>(i),
+                                       neutrino::from_vga6(static_cast <std::uint8_t>(i / 3),
+                                                           static_cast <std::uint8_t>(i),
+                                                           static_cast <std::uint8_t>(i / 2)));
         }
         set_palette_gradient(canvas(), {{64, {0, 180, 120}}, {255, {180, 255, 255}}});
         break;
@@ -196,17 +198,17 @@ void gravitational_well_effect::step(float delta, const neutrino::input_snapshot
     m_zoom = euler::clamp(m_zoom + 80.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 60.0f, 280.0f);
 
     // Up deepens the well and Down flattens it; Left and Right turn it
-    const euler::vec2<float> arrows = held_arrows(in);
+    const euler::vec2 <float> arrows = held_arrows(in);
     m_well_depth = euler::clamp(m_well_depth + 1.2f * delta * -arrows.y(), 0.1f, 2.5f);
-    m_spin.steer(euler::vec2<float>{arrows.x(), 0.0f}, delta);
+    m_spin.steer(euler::vec2 <float>{arrows.x(), 0.0f}, delta);
 
     // Apply 3D quaternion rotation
     m_spin.advance(delta);
 
     // Advance orbiting accretion particles, each angle kept within one turn
     for (auto& p : m_particles) {
-        p.angle = euler::radian<float>(
-            euler::mod(p.angle.value() + p.speed * delta * 2.5f, euler::constants<float>::two_pi));
+        p.angle = euler::radian <float>(
+            euler::mod(p.angle.value() + p.speed * delta * 2.5f, euler::constants <float>::two_pi));
     }
 }
 
@@ -216,31 +218,31 @@ void gravitational_well_effect::draw() {
     constexpr int zc = 300; // ROT7.PAS camera distance
 
     // Transform and project grid points
-    std::array<neutrino::point, total_grid_points> pos{};
-    std::array<uint8_t, total_grid_points> col{};
-    std::array<bool, total_grid_points> visible{};
+    std::array <neutrino::point, total_grid_points> pos{};
+    std::array <std::uint8_t, total_grid_points> col{};
+    std::array <bool, total_grid_points> visible{};
 
-    for (size_t i = 0; i < total_grid_points; ++i) {
-        euler::vec3<float> pt = m_base_points[i];
+    for (std::size_t i = 0; i < total_grid_points; ++i) {
+        euler::vec3 <float> pt = m_base_points[i];
         pt[2] *= m_well_depth; // Dynamic gravity well throat depth
 
-        const euler::vec3<float> rot = m_spin.orientation().rotate(pt);
+        const euler::vec3 <float> rot = m_spin.orientation().rotate(pt);
 
         // ROT7.PAS style perspective calculation:
         // Xp := (Xc*Z - X*Zc) div (Z - Zc)
         const float z = rot.z();
-        const float denom = z - static_cast<float>(zc);
+        const float denom = z - static_cast <float>(zc);
         if (euler::abs(denom) > 1.0f) {
-            const int sx = static_cast<int>(
-                euler::floor(160.0f + (-rot.x() * static_cast<float>(zc) * (m_zoom / 140.0f)) / denom));
-            const int sy = static_cast<int>(
-                euler::floor(100.0f + (-rot.y() * static_cast<float>(zc) * (m_zoom / 140.0f)) / denom));
+            const int sx = static_cast <int>(
+                euler::floor(160.0f + (-rot.x() * static_cast <float>(zc) * (m_zoom / 140.0f)) / denom));
+            const int sy = static_cast <int>(
+                euler::floor(100.0f + (-rot.y() * static_cast <float>(zc) * (m_zoom / 140.0f)) / denom));
 
             pos[i] = neutrino::point{sx, sy};
 
             // Depth colouring after ROT7's 30 + round(Z / 8), here truncated
-            const int base_c = 30 + static_cast<int>(z * 0.125f);
-            col[i] = static_cast<uint8_t>(euler::clamp(base_c, 4, 62));
+            const int base_c = 30 + static_cast <int>(z * 0.125f);
+            col[i] = static_cast <std::uint8_t>(euler::clamp(base_c, 4, 62));
 
             visible[i] = (sx >= 0 && sx < screen_width && sy >= 0 && sy < screen_height);
         } else {
@@ -249,21 +251,21 @@ void gravitational_well_effect::draw() {
     }
 
     // A dot, 1, and one with arms to its right and below, 2
-    static constexpr std::array<uint8_t, 1> dot_weights{1};
-    static constexpr std::array<uint8_t, 4> glowing_dot_weights{1, 2, 2, 0};
+    static constexpr std::array <std::uint8_t, 1> dot_weights{1};
+    static constexpr std::array <std::uint8_t, 4> glowing_dot_weights{1, 2, 2, 0};
     const footprint dot{1, 1, {0, 0}, dot_weights};
     const footprint glowing_dot{2, 2, {0, 0}, glowing_dot_weights};
 
     // Mode 0: Authentic 1994 Point Cloud
     if (m_mode == 0) {
         WITH_PIXELS(canvas(), pixels) {
-            for (size_t i = 0; i < total_grid_points; ++i) {
+            for (std::size_t i = 0; i < total_grid_points; ++i) {
                 if (visible[i]) {
                     // Highlight vortex throat
                     const footprint& shape = k_coor_tab[i][2] > 70 ? glowing_dot : dot;
-                    const uint8_t c = col[i];
-                    stamp(pixels, pos[i], shape, [c](uint8_t, uint8_t weight) {
-                        return weight == 1 ? c : static_cast<uint8_t>(c + 1);
+                    const std::uint8_t c = col[i];
+                    stamp(pixels, pos[i], shape, [c](std::uint8_t, std::uint8_t weight) {
+                        return weight == 1 ? c : static_cast <std::uint8_t>(c + 1);
                     });
                 }
             }
@@ -292,7 +294,7 @@ void gravitational_well_effect::draw() {
                 }
 
                 // Grid nodes
-                canvas().draw_point(pos[idx], static_cast<uint8_t>(col[idx] + 2));
+                canvas().draw_point(pos[idx], static_cast <std::uint8_t>(col[idx] + 2));
             }
         }
     }
@@ -303,7 +305,7 @@ void gravitational_well_effect::draw() {
             for (int c = 0; c < grid_size; ++c) {
                 const int idx = r * grid_size + c;
                 if (c + 1 < grid_size && visible[idx] && visible[idx + 1]) {
-                    canvas().draw_line(pos[idx], pos[idx + 1], static_cast<uint8_t>(col[idx] / 2));
+                    canvas().draw_line(pos[idx], pos[idx + 1], static_cast <std::uint8_t>(col[idx] / 2));
                 }
             }
         }
@@ -312,7 +314,7 @@ void gravitational_well_effect::draw() {
                 const int idx = r * grid_size + c;
                 const int next_r = (r + 1) * grid_size + c;
                 if (r + 1 < grid_size && visible[idx] && visible[next_r]) {
-                    canvas().draw_line(pos[idx], pos[next_r], static_cast<uint8_t>(col[idx] / 2));
+                    canvas().draw_line(pos[idx], pos[next_r], static_cast <std::uint8_t>(col[idx] / 2));
                 }
             }
         }
@@ -320,24 +322,24 @@ void gravitational_well_effect::draw() {
         // Draw swirling relativistic particle accretion disk
         WITH_PIXELS(canvas(), pixels) {
             for (const auto& p : m_particles) {
-                const auto on_disk = euler::point2<float>::polar(p.radius, p.angle);
+                const auto on_disk = euler::point2 <float>::polar(p.radius, p.angle);
                 // Height in gravity well: z = -M / (r + eps)
                 const float pz_pos = (55.0f - (320.0f / (p.radius + 6.0f))) * m_well_depth + p.z_offset;
 
-                const euler::vec3<float> pt{on_disk.x, on_disk.y, pz_pos};
-                const euler::vec3<float> rot = m_spin.orientation().rotate(pt);
+                const euler::vec3 <float> pt{on_disk.x, on_disk.y, pz_pos};
+                const euler::vec3 <float> rot = m_spin.orientation().rotate(pt);
 
                 const float z = rot.z();
-                const float denom = z - static_cast<float>(zc);
+                const float denom = z - static_cast <float>(zc);
                 if (euler::abs(denom) > 1.0f) {
-                    const int sx = static_cast<int>(
-                        euler::floor(160.0f + (-rot.x() * static_cast<float>(zc) * (m_zoom / 140.0f)) / denom));
-                    const int sy = static_cast<int>(
-                        euler::floor(100.0f + (-rot.y() * static_cast<float>(zc) * (m_zoom / 140.0f)) / denom));
+                    const int sx = static_cast <int>(
+                        euler::floor(160.0f + (-rot.x() * static_cast <float>(zc) * (m_zoom / 140.0f)) / denom));
+                    const int sy = static_cast <int>(
+                        euler::floor(100.0f + (-rot.y() * static_cast <float>(zc) * (m_zoom / 140.0f)) / denom));
 
-                    const uint8_t c = static_cast<uint8_t>(euler::clamp(35 + static_cast<int>(z * 0.15f), 10, 63));
-                    stamp(pixels, {sx, sy}, glowing_dot, [c](uint8_t, uint8_t weight) {
-                        return weight == 1 ? c : static_cast<uint8_t>(c / 2);
+                    const auto c = static_cast <std::uint8_t>(euler::clamp(35 + static_cast <int>(z * 0.15f), 10, 63));
+                    stamp(pixels, {sx, sy}, glowing_dot, [c](std::uint8_t, std::uint8_t weight) {
+                        return weight == 1 ? c : static_cast <std::uint8_t>(c / 2);
                     });
                 }
             }
@@ -355,8 +357,8 @@ const registration card{{
     .description = "3D warped gravitational potential well and orbiting accretion disk with perspective "
                    "transformation.",
     .controls_hint = "Space: Display Mode | Left/Right: Orbit | W/S: Zoom | Up/Down: Depth | C: Theme | R: Reset",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<gravitational_well_effect>();
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <gravitational_well_effect>();
     }}};
 } // namespace
 

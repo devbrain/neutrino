@@ -1,8 +1,11 @@
 //
-// The gallery's keys: the arrows held as a direction on the screen.
+// The gallery's keys: a pair of keys held as an axis, the arrows as a direction on the screen, and
+// a value stepped round its range.
 //
 #include <doctest/doctest.h>
 
+#include <cstddef>
+#include <cstdint>
 #include <initializer_list>
 
 #include <euler/vector/vector.hh>
@@ -37,5 +40,49 @@ TEST_SUITE("demoscene::lib::keys") {
         CHECK(is(demoscene::held_arrows(holding({key::right, key::up})), 1.0f, -1.0f));
         // The other keys are no arrows
         CHECK(is(demoscene::held_arrows(holding({key::w, key::s, key::a, key::d})), 0.0f, 0.0f));
+    }
+
+    TEST_CASE("held_axis: 1 while only plus is held, -1 while only minus is, 0 for both or neither") {
+        using neutrino::key;
+        CHECK(demoscene::held_axis(holding({}), key::s, key::w) == 0.0f);
+        CHECK(demoscene::held_axis(holding({key::w}), key::s, key::w) == 1.0f);
+        CHECK(demoscene::held_axis(holding({key::s}), key::s, key::w) == -1.0f);
+        CHECK(demoscene::held_axis(holding({key::s, key::w}), key::s, key::w) == 0.0f);
+        CHECK(demoscene::held_axis(holding({key::a, key::d}), key::s, key::w) == 0.0f);
+        // A key pressed or released this frame but not held moves nothing
+        neutrino::input_snapshot pressed;
+        pressed.set_key(key::w, neutrino::button_state{.pressed = true, .released = false, .held = false});
+        CHECK(demoscene::held_axis(pressed, key::s, key::w) == 0.0f);
+    }
+
+    TEST_CASE("held_plus_minus: + and - on the main row or the keypad") {
+        using neutrino::key;
+        CHECK(demoscene::held_plus_minus(holding({})) == 0.0f);
+        CHECK(demoscene::held_plus_minus(holding({key::equals})) == 1.0f);
+        CHECK(demoscene::held_plus_minus(holding({key::kp_plus})) == 1.0f);
+        CHECK(demoscene::held_plus_minus(holding({key::equals, key::kp_plus})) == 1.0f);
+        CHECK(demoscene::held_plus_minus(holding({key::minus})) == -1.0f);
+        CHECK(demoscene::held_plus_minus(holding({key::kp_minus})) == -1.0f);
+        CHECK(demoscene::held_plus_minus(holding({key::equals, key::kp_minus})) == 0.0f);
+        CHECK(demoscene::held_plus_minus(holding({key::kp_plus, key::minus})) == 0.0f);
+    }
+
+    TEST_CASE("cycle: the next value of 0 to count - 1, wrapping at both ends, for integers and enumerations") {
+        static_assert(demoscene::cycle(1, 3) == 2);
+        CHECK(demoscene::cycle(0, 3) == 1);
+        CHECK(demoscene::cycle(2, 3) == 0);
+        CHECK(demoscene::cycle(0, 3, -1) == 2);
+        CHECK(demoscene::cycle(2, 3, -1) == 1);
+        CHECK(demoscene::cycle(1, 4, 2) == 3);
+        CHECK(demoscene::cycle(3, 4, 2) == 1);
+        CHECK(demoscene::cycle(0, 1) == 0);
+        // Unsigned: stepping back from 0 wraps to the last value, not past it
+        CHECK(demoscene::cycle(std::size_t{0}, 4, -1) == 3u);
+        CHECK(demoscene::cycle(std::uint8_t{3}, 4) == 0u);
+
+        enum class mode { first, second, third, count };
+        static_assert(demoscene::cycle(mode::first, mode::count) == mode::second);
+        CHECK(demoscene::cycle(mode::third, mode::count) == mode::first);
+        CHECK(demoscene::cycle(mode::first, mode::count, -1) == mode::third);
     }
 }

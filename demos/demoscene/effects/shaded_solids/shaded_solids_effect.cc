@@ -1,6 +1,6 @@
 #include "solids.hh"
-#include "../../gallery/variants_effect.hh"
 #include "../../gallery/effects.hh"
+#include "../../gallery/variants_effect.hh"
 
 #include <memory>
 #include <vector>
@@ -20,8 +20,8 @@ const registration card{{
                    "shaded corner to corner, and Johan Gardhage's cube from hidden lines through flat, Gouraud "
                    "and Phong shading.",
     .controls_hint = "Space: Next Solid, M: Next Object (3D_13H, 3D_LINE)",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_polygoned_cube, make_shaded_cube, make_shaded_hexagon, make_holed_hexagon, make_polygoned_l4a,
             make_polygoned_objects, make_hidden_lines, make_gouraud_shaded_cube, make_hiddenlinecube,
             make_flatcube, make_flatshadedcube, make_gouraudcube, make_phongcube});

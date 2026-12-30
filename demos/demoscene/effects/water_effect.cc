@@ -58,13 +58,13 @@ private:
     void generate_background();
     void drop_splash(int x, int y, float depth, int radius);
 
-    std::vector<float> m_height1;
-    std::vector<float> m_height2;
-    std::vector<uint8_t> m_background;
+    std::vector <float> m_height1;
+    std::vector <float> m_height2;
+    std::vector <std::uint8_t> m_background;
 
     float m_damping = 0.985f;
     float m_refraction = 16.0f;
-    euler::point2<float> m_ripple{160.0f, 100.0f};
+    euler::point2 <float> m_ripple{160.0f, 100.0f};
     int m_theme = 0; // 0 = Azure Pool, 1 = Emerald Lagoon, 2 = Molten Lava
     static constexpr std::uint64_t rain_seed = 1994;
     neutrino::random_generator m_rng{rain_seed}; // the same raindrops every run, and after R
@@ -83,7 +83,7 @@ constexpr neutrino::palette_stop emerald_lagoon[] = {
 // Molten Magma Pool: Obsidian black -> Crimson lava -> Blinding yellow heat
 constexpr neutrino::palette_stop molten_magma[] = {{0, {60, 0, 0}}, {140, {255, 50, 15}}, {255, {255, 255, 195}}};
 
-constexpr std::array<palette_theme, 3> themes{azure_pool, emerald_lagoon, molten_magma};
+constexpr std::array <palette_theme, 3> themes{azure_pool, emerald_lagoon, molten_magma};
 
 } // namespace
 
@@ -98,7 +98,7 @@ water_effect::water_effect()
 
 void water_effect::generate_background() {
     // Generate procedural pool tile floor mosaic
-    shade_pixels(pixel_rows(m_background, screen_width), [](int x, int y) -> uint8_t {
+    shade_pixels(pixel_rows(m_background, screen_width), [](int x, int y) -> std::uint8_t {
         const bool border = (x % 16 == 0) || (y % 16 == 0);
 
         // Grout line
@@ -107,11 +107,11 @@ void water_effect::generate_background() {
         }
 
         // Tile shade with subtle radial medallion
-        const float r = euler::length(euler::vec2<float>{static_cast<float>(x - 160), static_cast<float>(y - 100)});
+        const float r = euler::length(euler::vec2 <float>{static_cast <float>(x - 160), static_cast <float>(y - 100)});
         const int tile_var = checker(x, y, 16) ? 20 : 35;
-        const int pattern = static_cast<int>(euler::sin(r * 0.12f) * 12.0f);
+        const int pattern = static_cast <int>(euler::sin(r * 0.12f) * 12.0f);
 
-        return static_cast<uint8_t>(euler::clamp(tile_var + pattern + 40, 20, 180));
+        return static_cast <std::uint8_t>(euler::clamp(tile_var + pattern + 40, 20, 180));
     });
 }
 
@@ -128,11 +128,11 @@ void water_effect::drop_splash(int cx, int cy, float depth, int radius) {
             const int px = cx + dx;
             if (px < 1 || px >= screen_width - 1) continue;
 
-            const float dist2 = static_cast<float>(euler::length_squared(euler::vec2i{dx, dy}));
-            const float r2 = static_cast<float>(radius * radius);
+            const float dist2 = static_cast <float>(euler::length_squared(euler::vec2i{dx, dy}));
+            const float r2 = static_cast <float>(radius * radius);
             if (dist2 <= r2) {
                 const float falloff =
-                    euler::cos(euler::sqrt(dist2) / static_cast<float>(radius) * euler::constants<float>::half_pi);
+                    euler::cos(euler::sqrt(dist2) / static_cast <float>(radius) * euler::constants <float>::half_pi);
                 m_height1[py * screen_width + px] -= depth * falloff;
             }
         }
@@ -146,7 +146,7 @@ void water_effect::reset() {
     std::fill(m_height2.begin(), m_height2.end(), 0.0f);
     m_damping = 0.985f;
     m_refraction = 16.0f;
-    m_ripple = euler::point2<float>{160.0f, 100.0f};
+    m_ripple = euler::point2 <float>{160.0f, 100.0f};
     reset_time();
     m_rain_timer = 0.0f;
     m_rng.seed(rain_seed);
@@ -166,20 +166,20 @@ void water_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     // Interactive ripple controls
-    if (const euler::vec2<float> arrows = held_arrows(in); arrows != euler::vec2<float>{0.0f, 0.0f}) {
-        const euler::point2<float> moved_to = m_ripple + 120.0f * delta * arrows;
-        m_ripple = euler::point2<float>{euler::clamp(moved_to.x, 10.0f, 310.0f),
+    if (const euler::vec2 <float> arrows = held_arrows(in); arrows != euler::vec2 <float>{0.0f, 0.0f}) {
+        const euler::point2 <float> moved_to = m_ripple + 120.0f * delta * arrows;
+        m_ripple = euler::point2 <float>{euler::clamp(moved_to.x, 10.0f, 310.0f),
                                         euler::clamp(moved_to.y, 10.0f, 190.0f)};
-        drop_splash(static_cast<int>(m_ripple.x), static_cast<int>(m_ripple.y), 180.0f, 3);
+        drop_splash(static_cast <int>(m_ripple.x), static_cast <int>(m_ripple.y), 180.0f, 3);
     }
 
     if (in.pressed(neutrino::key::space)) {
-        drop_splash(static_cast<int>(m_ripple.x), static_cast<int>(m_ripple.y), 450.0f, 7);
+        drop_splash(static_cast <int>(m_ripple.x), static_cast <int>(m_ripple.y), 450.0f, 7);
     }
 
     // Theme cycle
     if (in.pressed(neutrino::key::c)) {
-        m_theme = cycle(m_theme, static_cast<int>(themes.size()));
+        m_theme = cycle(m_theme, static_cast <int>(themes.size()));
         init_palette();
     }
 
@@ -214,27 +214,27 @@ void water_effect::draw_frame() {
     }
 
     // 2. Optical refraction & caustic rendering pass:
-    const uint8_t* bg = m_background.data();
+    const std::uint8_t* bg = m_background.data();
 
     WITH_PIXELS(canvas(), px) {
         // Inside the one-pixel border, whose pixels lack a neighbour on a side
-        shade_pixels(px, neutrino::rect{1, 1, w - 2, h - 2}, [&](int x, int y) -> uint8_t {
+        shade_pixels(px, neutrino::rect{1, 1, w - 2, h - 2}, [&](int x, int y) -> std::uint8_t {
             const int idx = y * w + x;
 
             // Surface gradient normal components
-            const euler::vec2<float> gradient{h2[idx + 1] - h2[idx - 1], h2[idx + w] - h2[idx - w]};
+            const euler::vec2 <float> gradient{h2[idx + 1] - h2[idx - 1], h2[idx + w] - h2[idx - w]};
 
             // Snell's law refractive displacement, each component truncated
-            const euler::vec2<float> shift = gradient * m_refraction;
-            const int rx = euler::clamp(x - static_cast<int>(shift.x()), 0, w - 1);
-            const int ry = euler::clamp(y - static_cast<int>(shift.y()), 0, h - 1);
+            const euler::vec2 <float> shift = gradient * m_refraction;
+            const int rx = euler::clamp(x - static_cast <int>(shift.x()), 0, w - 1);
+            const int ry = euler::clamp(y - static_cast <int>(shift.y()), 0, h - 1);
 
-            uint8_t col = bg[ry * w + rx];
+            std::uint8_t col = bg[ry * w + rx];
 
             // Specular caustic crest glint
             const float crest = euler::length_squared(gradient);
             if (crest > 0.08f) {
-                col = static_cast<uint8_t>(euler::min(255, col + static_cast<int>(crest * 90.0f)));
+                col = static_cast <std::uint8_t>(euler::min(255, col + static_cast <int>(crest * 90.0f)));
             }
 
             return col;
@@ -259,8 +259,8 @@ const registration card{{
     .description = "Real-time discrete wave equation fluid simulation with caustics, wave propagation, and refractive "
                    "ray-bending.",
     .controls_hint = "Space: Splash Drops | Arrows: Move Ripple | W/S: Viscosity | C: Pool Theme | R: Reset",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<water_effect>();
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <water_effect>();
     }}};
 } // namespace
 

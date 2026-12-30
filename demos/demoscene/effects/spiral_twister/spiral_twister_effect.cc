@@ -1,6 +1,6 @@
 #include "spirals.hh"
-#include "../../gallery/variants_effect.hh"
 #include "../../gallery/effects.hh"
+#include "../../gallery/variants_effect.hh"
 
 #include <memory>
 #include <vector>
@@ -20,8 +20,8 @@ const registration card{{
                    "gallery's own twisting column, polar spiral and sine ribbon.",
     .controls_hint = "Space: Next Spiral | T: Style (twister) | M: Mode, C: Palette, Up/Down: Twist, "
                      "Left/Right: Speed, R: Reset (the gallery's own)",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_spiral_scroller, make_amiga_spiral_scroller, make_twist_scroller, make_outlined_twister,
             make_spiral_twister});
     }}};

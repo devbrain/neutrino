@@ -1,6 +1,6 @@
 #include "picture_scale.hh"
-#include "../../pictures/bas_pictures.hh"
 #include "../../geometry/sine_table.hh"
+#include "../../pictures/bas_pictures.hh"
 #include "../../runtime/bas_program.hh"
 
 #include <euler/math/basic.hh>
@@ -9,8 +9,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <string_view>
 #include <span>
+#include <string_view>
 
 namespace demoscene {
 

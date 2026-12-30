@@ -1,6 +1,6 @@
 #include "stretchers.hh"
-#include "../../gallery/variants_effect.hh"
 #include "../../gallery/effects.hh"
+#include "../../gallery/variants_effect.hh"
 
 #include <memory>
 #include <vector>
@@ -19,8 +19,8 @@ const registration card{{
                    "plain credits scroll.",
     .controls_hint = "Space: Next Stretcher | B: Copper Backdrop | W: Wobble Amp, Up/Down: Stretch, "
                      "Left/Right: Speed (STRSCR) | Enter: a Key (STRETCH, SCR_UP)",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_strscr_stretcher, make_effect4_stretcher, make_harmonic_stretcher, make_logo_melt,
             make_explorer_stretch, make_credits_roll});
     }}};

@@ -16,6 +16,8 @@
 #include <euler/vector/vector_ops.hh>
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -48,7 +50,7 @@ private:
     void reset();
 
     struct charge {
-        euler::vec2<float> pos;
+        euler::vec2 <float> pos;
         float q; // Positive (+1) or Negative (-1)
         float radius = 6.0f;
     };
@@ -56,16 +58,16 @@ private:
     void init_palette();
     void reset_charges();
     /// The field at @p p: each charge's pull along the way from it, softened near it.
-    [[nodiscard]] euler::vec2<float> field_at(euler::vec2<float> p) const noexcept;
-    void trace_line(euler::vec2<float> start, float sign);
+    [[nodiscard]] euler::vec2 <float> field_at(euler::vec2 <float> p) const noexcept;
+    void trace_line(euler::vec2 <float> start, float sign);
 
     void render_heatmap();
     void render_retro_grid();
     void render_field_lines();
     void render_charges();
 
-    std::vector<charge> m_charges;
-    std::array<float, 1024> m_sin_lut{};
+    std::vector <charge> m_charges;
+    std::array <float, 1024> m_sin_lut{};
 
     int m_display_mode = 0; // 0 = Heatmap + Lines, 1 = Retro Grid + Lines (FIELD.PAS), 2 = Lines Only
     int m_color_theme = 0;
@@ -85,10 +87,10 @@ constexpr neutrino::palette_stop violet_magenta[] = {
     {0, {60, 0, 100}}, {100, {180, 30, 255}}, {101, {180, 20, 120}}, {200, {255, 80, 220}},
     {201, {255, 240, 100}}, {240, {255, 240, 100}}, {241, {255, 255, 255}}, {255, {255, 255, 255}}};
 
-constexpr std::array<palette_theme, 2> themes{cyan_amber, violet_magenta};
+constexpr std::array <palette_theme, 2> themes{cyan_amber, violet_magenta};
 
 // The charges' paths: the second and the fourth mirror the first and the third through the centre
-constexpr std::array<orbit_params, 4> charge_paths{{
+constexpr std::array <orbit_params, 4> charge_paths{{
     {.x = {.centre = 160.0f, .amplitude = 70.0f, .rate = 0.9f, .shape = wave::cosine},
      .y = {.centre = 100.0f, .amplitude = 45.0f, .rate = 0.9f}},
     {.x = {.centre = 160.0f, .amplitude = -70.0f, .rate = 0.9f, .shape = wave::cosine},
@@ -103,9 +105,9 @@ constexpr std::array<orbit_params, 4> charge_paths{{
 
 field_lines_effect::field_lines_effect() {
     // Precompute 1024-entry sine LUT for fast potential contour calculation
-    constexpr float two_pi = euler::constants<float>::two_pi;
-    for (size_t i = 0; i < m_sin_lut.size(); ++i) {
-        const float angle = static_cast<float>(i) * (two_pi / static_cast<float>(m_sin_lut.size()));
+    constexpr float two_pi = euler::constants <float>::two_pi;
+    for (std::size_t i = 0; i < m_sin_lut.size(); ++i) {
+        const float angle = static_cast <float>(i) * (two_pi / static_cast <float>(m_sin_lut.size()));
         m_sin_lut[i] = euler::sin(angle);
     }
 
@@ -120,10 +122,10 @@ void field_lines_effect::init_palette() {
 void field_lines_effect::reset_charges() {
     m_charges.clear();
     // 4 dynamic point charges: 2 positive, 2 negative
-    m_charges.push_back({euler::vec2<float>{100.0f,  70.0f}, +1.0f, 6.0f});
-    m_charges.push_back({euler::vec2<float>{220.0f, 130.0f}, -1.0f, 6.0f});
-    m_charges.push_back({euler::vec2<float>{220.0f,  70.0f}, +1.0f, 6.0f});
-    m_charges.push_back({euler::vec2<float>{100.0f, 130.0f}, -1.0f, 6.0f});
+    m_charges.push_back({euler::vec2 <float>{100.0f,  70.0f}, +1.0f, 6.0f});
+    m_charges.push_back({euler::vec2 <float>{220.0f, 130.0f}, -1.0f, 6.0f});
+    m_charges.push_back({euler::vec2 <float>{220.0f,  70.0f}, +1.0f, 6.0f});
+    m_charges.push_back({euler::vec2 <float>{100.0f, 130.0f}, -1.0f, 6.0f});
 }
 
 void field_lines_effect::reset() {
@@ -134,11 +136,11 @@ void field_lines_effect::reset() {
     m_display_mode = 0;
 }
 
-euler::vec2<float> field_lines_effect::field_at(euler::vec2<float> p) const noexcept {
-    euler::vec2<float> field{0.0f, 0.0f};
+euler::vec2 <float> field_lines_effect::field_at(euler::vec2 <float> p) const noexcept {
+    euler::vec2 <float> field{0.0f, 0.0f};
 
     for (const auto& c : m_charges) {
-        const euler::vec2<float> d = p - c.pos;
+        const euler::vec2 <float> d = p - c.pos;
         const float r2 = euler::length_squared(d) + 4.0f; // Softening epsilon
         const float inv_r = euler::rcp(euler::sqrt(r2));
         const float scale = c.q * 1000.0f * (inv_r / r2);
@@ -148,14 +150,14 @@ euler::vec2<float> field_lines_effect::field_at(euler::vec2<float> p) const noex
     return field;
 }
 
-void field_lines_effect::trace_line(euler::vec2<float> start, float sign) {
+void field_lines_effect::trace_line(euler::vec2 <float> start, float sign) {
     constexpr int max_steps = 140;
     constexpr float step_size = 1.5f;
 
-    euler::vec2<float> cur = start;
+    euler::vec2 <float> cur = start;
 
     // A line ends inside a negative charge, a sink
-    const auto in_sink = [this](euler::vec2<float> p) {
+    const auto in_sink = [this](euler::vec2 <float> p) {
         for (const auto& c : m_charges) {
             if (c.q < 0.0f && euler::distance_squared(p, c.pos) < c.radius * c.radius) {
                 return true;
@@ -166,19 +168,19 @@ void field_lines_effect::trace_line(euler::vec2<float> start, float sign) {
 
     WITH_PIXELS(canvas(), px) {
         for (int step = 0; step < max_steps; ++step) {
-            const int ix = static_cast<int>(euler::floor(cur.x()));
-            const int iy = static_cast<int>(euler::floor(cur.y()));
+            const int ix = static_cast <int>(euler::floor(cur.x()));
+            const int iy = static_cast <int>(euler::floor(cur.y()));
 
-            if (static_cast<unsigned>(ix) >= screen_width ||
-                static_cast<unsigned>(iy) >= screen_height) break;
+            if (static_cast <unsigned>(ix) >= screen_width ||
+                static_cast <unsigned>(iy) >= screen_height) break;
 
             if (in_sink(cur)) break;
 
-            const uint8_t line_color = static_cast<uint8_t>(201 + (step * 39 / max_steps));
-            px.row(iy)[static_cast<size_t>(ix)] = line_color;
+            const std::uint8_t line_color = static_cast <std::uint8_t>(201 + (step * 39 / max_steps));
+            px.row(iy)[static_cast <std::size_t>(ix)] = line_color;
 
             // A step of step_size along the field, or against it for a negative sign
-            const euler::vec2<float> field = field_at(cur);
+            const euler::vec2 <float> field = field_at(cur);
             const float len2 = euler::length_squared(field);
             if (len2 < 1e-6f) break;
 
@@ -190,7 +192,7 @@ void field_lines_effect::trace_line(euler::vec2<float> start, float sign) {
 
 void field_lines_effect::render_heatmap() {
     auto pixels = canvas().lock(); // until the heatmap is drawn
-    constexpr float rad_to_lut = 1024.0f / euler::constants<float>::two_pi;
+    constexpr float rad_to_lut = 1024.0f / euler::constants <float>::two_pi;
 
     const float cx0 = m_charges[0].pos.x(), cy0 = m_charges[0].pos.y(), q0_scaled = m_charges[0].q * 120.0f;
     const float cx1 = m_charges[1].pos.x(), cy1 = m_charges[1].pos.y(), q1_scaled = m_charges[1].q * 120.0f;
@@ -199,11 +201,11 @@ void field_lines_effect::render_heatmap() {
 
     // A potential's colour: banded by the sine table, 101.. for positive, 1.. for negative
     const auto potential_color = [this](float potential) {
-        const int lut_idx = static_cast<int>(potential * (1.5f * rad_to_lut)) & 1023;
+        const int lut_idx = static_cast <int>(potential * (1.5f * rad_to_lut)) & 1023;
         const float band = m_sin_lut[lut_idx];
         const int base = potential > 0.0f ? 101 : 1;
-        const int level = static_cast<int>((euler::abs(potential) * 3.0f) + band * 15.0f);
-        return static_cast<uint8_t>(base + euler::clamp(level, 0, 98));
+        const int level = static_cast <int>((euler::abs(potential) * 3.0f) + band * 15.0f);
+        return static_cast <std::uint8_t>(base + euler::clamp(level, 0, 98));
     };
 
 #if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
@@ -216,7 +218,7 @@ void field_lines_effect::render_heatmap() {
     const __m128 eps = _mm_set1_ps(4.0f);
 
     for (int y = 0; y < screen_height; y += 2) {
-        const __m128 fy = _mm_set1_ps(static_cast<float>(y));
+        const __m128 fy = _mm_set1_ps(static_cast <float>(y));
         const __m128 dy0 = _mm_sub_ps(fy, v_cy0);
         const __m128 dy1 = _mm_sub_ps(fy, v_cy1);
         const __m128 dy2 = _mm_sub_ps(fy, v_cy2);
@@ -227,11 +229,11 @@ void field_lines_effect::render_heatmap() {
         const __m128 dy2_sq = _mm_add_ps(_mm_mul_ps(dy2, dy2), eps);
         const __m128 dy3_sq = _mm_add_ps(_mm_mul_ps(dy3, dy3), eps);
 
-        uint8_t* row0 = pixels.row(y).data();
-        uint8_t* row1 = pixels.row(y + 1).data();
+        std::uint8_t* row0 = pixels.row(y).data();
+        std::uint8_t* row1 = pixels.row(y + 1).data();
 
         for (int x = 0; x < screen_width; x += 8) {
-            const __m128 fx = _mm_add_ps(_mm_set1_ps(static_cast<float>(x)), x_offsets);
+            const __m128 fx = _mm_add_ps(_mm_set1_ps(static_cast <float>(x)), x_offsets);
 
             const __m128 dx0 = _mm_sub_ps(fx, v_cx0);
             const __m128 dx1 = _mm_sub_ps(fx, v_cx1);
@@ -259,7 +261,7 @@ void field_lines_effect::render_heatmap() {
             _mm_store_ps(p, pot);
 
             for (int k = 0; k < 4; ++k) {
-                const uint8_t col = potential_color(p[k]);
+                const std::uint8_t col = potential_color(p[k]);
                 const int px = x + k * 2;
                 row0[px] = row0[px + 1] = col;
                 row1[px] = row1[px + 1] = col;
@@ -269,13 +271,13 @@ void field_lines_effect::render_heatmap() {
 #else
     // Portable scalar fallback, the potential at each 2x2 block's top left pixel
     shade_blocks(pixels, neutrino::dim{2, 2}, [&](int x, int y) {
-        const float fy = static_cast<float>(y);
+        const float fy = static_cast <float>(y);
         const float dy0_sq = (fy - cy0) * (fy - cy0) + 4.0f;
         const float dy1_sq = (fy - cy1) * (fy - cy1) + 4.0f;
         const float dy2_sq = (fy - cy2) * (fy - cy2) + 4.0f;
         const float dy3_sq = (fy - cy3) * (fy - cy3) + 4.0f;
 
-        const float fx = static_cast<float>(x);
+        const float fx = static_cast <float>(x);
         const float dx0 = fx - cx0;
         const float dx1 = fx - cx1;
         const float dx2 = fx - cx2;
@@ -299,7 +301,7 @@ void field_lines_effect::render_retro_grid() {
     constexpr int step = 10;
     constexpr int mid_x = 160;
     constexpr int mid_y = 100;
-    constexpr uint8_t grid_col = 25; // Subtle laboratory grid
+    constexpr std::uint8_t grid_col = 25; // Subtle laboratory grid
 
     // Dots at grid intersections
     for (int y = mid_y - 8 * step; y <= mid_y + 8 * step; y += step) {
@@ -328,11 +330,11 @@ void field_lines_effect::render_field_lines() {
     for (const auto& c : m_charges) {
         if (c.q > 0.0f) {
             for (int i = 0; i < rays_per_charge; ++i) {
-                const float angle = static_cast<float>(i) * (euler::constants<float>::two_pi
-                                                             / static_cast<float>(rays_per_charge));
+                const float angle = static_cast <float>(i) * (euler::constants <float>::two_pi
+                                                             / static_cast <float>(rays_per_charge));
                 // From just outside the charge's rim
                 const auto [sin_a, cos_a] = euler::sincos(angle);
-                trace_line(c.pos + euler::vec2<float>{cos_a, sin_a} * (c.radius + 1.0f), +1.0f);
+                trace_line(c.pos + euler::vec2 <float>{cos_a, sin_a} * (c.radius + 1.0f), +1.0f);
             }
         }
     }
@@ -340,11 +342,11 @@ void field_lines_effect::render_field_lines() {
 
 void field_lines_effect::render_charges() {
     for (const auto& c : m_charges) {
-        const int cx = static_cast<int>(c.pos.x());
-        const int cy = static_cast<int>(c.pos.y());
-        const int ir = static_cast<int>(c.radius);
+        const int cx = static_cast <int>(c.pos.x());
+        const int cy = static_cast <int>(c.pos.y());
+        const int ir = static_cast <int>(c.radius);
 
-        const uint8_t core_col = (c.q > 0.0f) ? 190 : 80;
+        const std::uint8_t core_col = (c.q > 0.0f) ? 190 : 80;
 
         canvas().draw_circle_fill(cx, cy, ir, core_col);
         // White center spark
@@ -354,7 +356,7 @@ void field_lines_effect::render_charges() {
 
 void field_lines_effect::step(float, const neutrino::input_snapshot& in) {
     // Orbit charges continuously
-    for (size_t i = 0; i < charge_paths.size(); ++i) {
+    for (std::size_t i = 0; i < charge_paths.size(); ++i) {
         m_charges[i].pos = orbit(time(), charge_paths[i]).vec();
     }
 
@@ -364,7 +366,7 @@ void field_lines_effect::step(float, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_color_theme = cycle(m_color_theme, static_cast<int>(themes.size()));
+        m_color_theme = cycle(m_color_theme, static_cast <int>(themes.size()));
         init_palette();
     }
 
@@ -400,8 +402,8 @@ const registration card{{
     .description = "High-performance electrostatic field line simulation with SIMD equipotential contours and retro "
                    "grid.",
     .controls_hint = "M: Mode (Heatmap / Retro Grid / Lines Only) | C: Theme | R: Reset",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<field_lines_effect>();
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <field_lines_effect>();
     }}};
 } // namespace
 

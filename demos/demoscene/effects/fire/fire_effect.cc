@@ -1,6 +1,6 @@
 #include "fires.hh"
-#include "../../gallery/variants_effect.hh"
 #include "../../gallery/effects.hh"
+#include "../../gallery/variants_effect.hh"
 
 #include <memory>
 #include <vector>
@@ -20,8 +20,8 @@ const registration card{{
                    "fire, then the gallery's own convection fire.",
     .controls_hint = "Space: Next Fire | A: Algorithm (fire) | B: Ignition Burst, Left/Right: Wind, "
                      "Up/Down: Cooling, 1..3: Emitter, R: Reset (the gallery's own)",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_fired_cube, make_firecube, make_firelogo, make_gardhage_fire, make_taller_fire,
             make_convection_fire});
     }}};

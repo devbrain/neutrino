@@ -15,6 +15,8 @@
 #include <euler/math/trigonometry.hh>
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string_view>
 
@@ -53,9 +55,9 @@ private:
     // 2 within 4 pixels of the centre, 1 out to 8
     static constexpr int bob_radius = 8;
     static constexpr int bob_side = 2 * bob_radius + 1;
-    static constexpr std::array<uint8_t, bob_side * bob_side> bob_weights = [] {
-        std::array<uint8_t, bob_side * bob_side> weights{};
-        size_t i = 0;
+    static constexpr std::array <std::uint8_t, bob_side * bob_side> bob_weights = [] {
+        std::array <std::uint8_t, bob_side * bob_side> weights{};
+        std::size_t i = 0;
         for (int dy = -bob_radius; dy <= bob_radius; ++dy) {
             for (int dx = -bob_radius; dx <= bob_radius; ++dx) {
                 const int dist_sq = dx * dx + dy * dy;
@@ -66,10 +68,10 @@ private:
     }();
     static constexpr footprint bob{bob_side, bob_side, {bob_radius, bob_radius}, bob_weights};
 
-    euler::radian<float> m_phase_a{0.0f};
-    euler::radian<float> m_phase_b{1.2f};
-    euler::radian<float> m_phase_c{2.4f};
-    euler::radian<float> m_phase_d{3.6f};
+    euler::radian <float> m_phase_a{0.0f};
+    euler::radian <float> m_phase_b{1.2f};
+    euler::radian <float> m_phase_c{2.4f};
+    euler::radian <float> m_phase_d{3.6f};
 
     float m_speed = 1.0f;
     bool m_decay_enabled = false;
@@ -83,10 +85,10 @@ shade_bobs::shade_bobs() {
 }
 
 void shade_bobs::reset() {
-    m_phase_a = euler::radian<float>(0.0f);
-    m_phase_b = euler::radian<float>(1.2f);
-    m_phase_c = euler::radian<float>(2.4f);
-    m_phase_d = euler::radian<float>(3.6f);
+    m_phase_a = euler::radian <float>(0.0f);
+    m_phase_b = euler::radian <float>(1.2f);
+    m_phase_c = euler::radian <float>(2.4f);
+    m_phase_d = euler::radian <float>(3.6f);
     m_speed = 1.0f;
     m_decay_enabled = false;
     canvas().clear(0);
@@ -101,8 +103,8 @@ void shade_bobs::reset() {
 
 void shade_bobs::stamp_bob(neutrino::point centre) {
     WITH_PIXELS(canvas(), pixels) {
-        stamp(pixels, centre, bob, [](uint8_t v, uint8_t delta) {
-            return static_cast<uint8_t>((v + delta) & 63);
+        stamp(pixels, centre, bob, [](std::uint8_t v, std::uint8_t delta) {
+            return static_cast <std::uint8_t>((v + delta) & 63);
         });
     }
 }
@@ -133,11 +135,11 @@ void shade_bobs::step(float delta, const neutrino::input_snapshot& in) {
 
     // Update 4 harmonic phases using euler::radian, each within the period it is read at: a is
     // also read at 1.2 times and b at 0.8 times, which repeat with the whole after five turns
-    constexpr float five_turns = 5.0f * euler::constants<float>::two_pi;
-    m_phase_a = euler::radian<float>(euler::mod(m_phase_a.value() + 1.8f * m_speed * delta, five_turns));
-    m_phase_b = euler::radian<float>(euler::mod(m_phase_b.value() + 2.4f * m_speed * delta, five_turns));
-    m_phase_c = euler::wrap_positive(m_phase_c + euler::radian<float>(1.3f * m_speed * delta));
-    m_phase_d = euler::wrap_positive(m_phase_d + euler::radian<float>(2.9f * m_speed * delta));
+    constexpr float five_turns = 5.0f * euler::constants <float>::two_pi;
+    m_phase_a = euler::radian <float>(euler::mod(m_phase_a.value() + 1.8f * m_speed * delta, five_turns));
+    m_phase_b = euler::radian <float>(euler::mod(m_phase_b.value() + 2.4f * m_speed * delta, five_turns));
+    m_phase_c = euler::wrap_positive(m_phase_c + euler::radian <float>(1.3f * m_speed * delta));
+    m_phase_d = euler::wrap_positive(m_phase_d + euler::radian <float>(2.9f * m_speed * delta));
 
     // Compute bob positions along multi-frequency Lissajous paths
     constexpr float mid_x = 160.0f;
@@ -145,13 +147,13 @@ void shade_bobs::step(float delta, const neutrino::input_snapshot& in) {
 
     // Bob 1
     stamp_bob(neutrino::point{
-        static_cast<int>(mid_x + 95.0f * euler::sin(m_phase_a) + 30.0f * euler::cos(m_phase_c)),
-        static_cast<int>(mid_y + 65.0f * euler::cos(m_phase_b) + 20.0f * euler::sin(m_phase_d))});
+        static_cast <int>(mid_x + 95.0f * euler::sin(m_phase_a) + 30.0f * euler::cos(m_phase_c)),
+        static_cast <int>(mid_y + 65.0f * euler::cos(m_phase_b) + 20.0f * euler::sin(m_phase_d))});
 
     // Bob 2 (counter-rotating harmonic)
     stamp_bob(neutrino::point{
-        static_cast<int>(mid_x + 95.0f * euler::cos(m_phase_b * 0.8f) - 30.0f * euler::sin(m_phase_a)),
-        static_cast<int>(mid_y + 65.0f * euler::sin(m_phase_a * 1.2f) - 20.0f * euler::cos(m_phase_c))});
+        static_cast <int>(mid_x + 95.0f * euler::cos(m_phase_b * 0.8f) - 30.0f * euler::sin(m_phase_a)),
+        static_cast <int>(mid_y + 65.0f * euler::sin(m_phase_a * 1.2f) - 20.0f * euler::cos(m_phase_c))});
 }
 
 void shade_bobs::draw() {

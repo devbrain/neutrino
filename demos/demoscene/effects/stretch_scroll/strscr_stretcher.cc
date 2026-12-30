@@ -19,6 +19,7 @@
 
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <memory>
@@ -69,18 +70,18 @@ private:
     void scroll_text(float delta);
 
     // Authentic tables from STRSCR.PAS
-    static constexpr std::array<uint8_t, 64> s_diffsin = {
+    static constexpr std::array <std::uint8_t, 64> s_diffsin = {
         0,0,0,1,0,1,1,2,1,2,2,3,2,3,3,4,3,4,4,5,
         4,5,5,4,5,4,4,3,4,3,3,2,3,2,2,1,2,1,1,0,
         1,0,0,0,0,1,2,2,3,3,3,4,4,4,4,3,3,3,2,2,1,0,0,0
     };
-    std::array<int8_t, 256> m_stab{};
+    std::array <std::int8_t, 256> m_stab{};
 
     // 41 rows x 160 columns bitmap buffer from STRSCR.PAS
     static constexpr int bitmap_rows = 41;
     static constexpr int bitmap_cols = 160;
     static_assert(bitmap_cols * 2 <= screen_width, "a doubled column fits the screen");
-    std::array<std::array<uint8_t, bitmap_cols>, bitmap_rows> m_bitmap{};
+    std::array <std::array <std::uint8_t, bitmap_cols>, bitmap_rows> m_bitmap{};
 
     bool m_harmonic;
     float m_wobble_scale = 1.0f;
@@ -94,8 +95,8 @@ private:
     float m_subpixel_scroll = 0.0f;
 
     // Text scroll messages, and each one's pixels (1x)
-    std::vector<std::string> m_messages;
-    std::vector<neutrino::bitmask> m_message_masks;
+    std::vector <std::string> m_messages;
+    std::vector <neutrino::bitmask> m_message_masks;
 
     neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8);    // the CGA's 8x8
     bool m_show_backdrop = true;
@@ -116,9 +117,10 @@ strscr_stretcher::strscr_stretcher(bool harmonic)
 
     // 96..191: Cyan to Magenta Neon Gradient (96 colors)
     set_palette_curve(canvas(), 96, 191, [](float t) {
-        return neutrino::color(static_cast<uint8_t>(std::lround(euler::sin(t * euler::constants<float>::pi) * 255.0f)),
-                               static_cast<uint8_t>(std::lround((1.0f - t) * 230.0f)),
-                               static_cast<uint8_t>(std::lround(100.0f + t * 155.0f)));
+        return neutrino::color(
+            static_cast <std::uint8_t>(std::lround(euler::sin(t * euler::constants <float>::pi) * 255.0f)),
+            static_cast <std::uint8_t>(std::lround((1.0f - t) * 230.0f)),
+            static_cast <std::uint8_t>(std::lround(100.0f + t * 155.0f)));
     });
 
     // 192..255: Metallic Chrome & Gold Ramp (64 colors)
@@ -127,8 +129,8 @@ strscr_stretcher::strscr_stretcher(bool harmonic)
 
     // Authentic STRSCR.PAS sine wobble table: stab[i] = round(sin(pi*i/128) * 20)
     for (int i = 0; i < 256; ++i) {
-        const float a = euler::constants<float>::pi * static_cast<float>(i) / 128.0f;
-        m_stab[i] = static_cast<int8_t>(euler::round(euler::sin(a) * 20.0f));
+        const float a = euler::constants <float>::pi * static_cast <float>(i) / 128.0f;
+        m_stab[i] = static_cast <std::int8_t>(euler::round(euler::sin(a) * 20.0f));
     }
 
     m_messages = {
@@ -197,7 +199,7 @@ void strscr_stretcher::scroll_text(float delta) {
                 const int char_idx = bx / 8;
                 const int i = bx % 8;
                 // Authentic STRSCR.PAS color formula: 32 + (x + i + idx1) and $3f
-                const uint8_t col = static_cast<uint8_t>(32 + ((char_idx + i + m_idx1) & 0x3f));
+                const std::uint8_t col = static_cast <std::uint8_t>(32 + ((char_idx + i + m_idx1) & 0x3f));
                 m_bitmap[bitmap_rows - 1][bx] = col;
             }
         }
@@ -217,12 +219,12 @@ void strscr_stretcher::draw_backdrop() {
 
     WITH_PIXELS(canvas(), pixels) {
         fill_rows(pixels, 0, h, [this](int y) {
-            const float fy = static_cast<float>(y);
+            const float fy = static_cast <float>(y);
             const float copper1 = euler::sin(fy * 0.04f + time() * 2.0f);
             const float copper2 = euler::cos(fy * 0.07f - time() * 1.5f);
             const float val = 0.5f + 0.5f * (copper1 * 0.6f + copper2 * 0.4f);
 
-            return static_cast<uint8_t>(1 + static_cast<int>(val * 28.0f));
+            return static_cast <std::uint8_t>(1 + static_cast <int>(val * 28.0f));
         });
     }
 }
@@ -240,7 +242,7 @@ void strscr_stretcher::draw() {
     WITH_PIXELS(canvas(), pixels) {
         const auto row_step = [this](int y) {
             const int offset = s_diffsin[(y + m_idx1 + m_idx2) & 0x3f];
-            return static_cast<int>(euler::round(static_cast<float>(offset) * m_stretch_mult));
+            return static_cast <int>(euler::round(static_cast <float>(offset) * m_stretch_mult));
         };
         stretch_rows(bitmap_rows, 12, row_step, [&](int y, int add, int offset) {
             int repy = 0;
@@ -248,19 +250,19 @@ void strscr_stretcher::draw() {
                 const int cur_y = add + repy;
 
                 for (int x = 0; x < bitmap_cols; ++x) {
-                    const uint8_t col = m_bitmap[y][x];
+                    const std::uint8_t col = m_bitmap[y][x];
                     if (col == 0) continue;
 
                     // Sine wobble lookup
                     int wobble = m_stab[(m_idx2 + add + x) & 0xff];
                     if (m_harmonic) {
-                        wobble += static_cast<int>(euler::sin(time() * 4.0f + static_cast<float>(x) * 0.12f) * 6.0f);
+                        wobble += static_cast <int>(euler::sin(time() * 4.0f + static_cast <float>(x) * 0.12f) * 6.0f);
                     }
-                    const int pos_y = cur_y + static_cast<int>(static_cast<float>(wobble) * m_wobble_scale);
+                    const int pos_y = cur_y + static_cast <int>(static_cast <float>(wobble) * m_wobble_scale);
 
                     if (pos_y >= 0 && pos_y < h) {
                         // Horizontal pixel doubling (160 columns -> 320 canvas pixels)
-                        const auto px = static_cast<size_t>(x * 2);
+                        const auto px = static_cast <std::size_t>(x * 2);
                         const auto row = pixels.row(pos_y);
                         row[px] = col;
                         row[px + 1] = col;

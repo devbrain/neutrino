@@ -1,6 +1,6 @@
 #include "tunnels.hh"
-#include "../../gallery/variants_effect.hh"
 #include "../../gallery/effects.hh"
+#include "../../gallery/variants_effect.hh"
 
 #include <memory>
 #include <vector>
@@ -18,8 +18,8 @@ const registration card{{
                    "Turpeau's bent wormhole fading between textures.",
     .controls_hint = "Space: Next Tunnel | P: Pattern (Stone, Hex, Organic), C: Theme, Up/Down: Speed, "
                      "Left/Right: Roll, R: Reset (rototunnel.cpp) | M: Map (wormhole)",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_rototunnel, make_bent_wormhole});
     }}};
 } // namespace

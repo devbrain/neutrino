@@ -16,6 +16,8 @@
 #include <euler/vector/vector.hh>
 #include <euler/vector/vector_ops.hh>
 
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -59,14 +61,14 @@ private:
     static constexpr int num_particles = flag_cols * flag_rows;
 
     struct Particle {
-        euler::vec2<float> base; // from the flag's corner at the pole
-        uint8_t color[4]; // Colors for 4 flag themes
+        euler::vec2 <float> base; // from the flag's corner at the pole
+        std::uint8_t color[4]; // Colors for 4 flag themes
     };
 
     void init_palette();
     void build_flag();
 
-    std::vector<Particle> m_particles;
+    std::vector <Particle> m_particles;
 
     int m_flag_theme = 0; // 0=Swedish Flag, 1=Jolly Roger, 2=Demoscene, 3=Holographic
     float m_wave_amp = 22.0f;
@@ -110,10 +112,10 @@ void waving_flag_effect::build_flag() {
 
     for (int y = 0; y < flag_rows; ++y) {
         for (int x = 0; x < flag_cols; ++x) {
-            const size_t idx = static_cast<size_t>(y * flag_cols + x);
+            const std::size_t idx = static_cast <std::size_t>(y * flag_cols + x);
             auto& p = m_particles[idx];
 
-            p.base = euler::vec2<float>{static_cast<float>(x) * 2.8f, static_cast<float>(y) * 2.4f - 60.0f};
+            p.base = euler::vec2 <float>{static_cast <float>(x) * 2.8f, static_cast <float>(y) * 2.4f - 60.0f};
 
             // Theme 0: Swedish Flag (Blue field with yellow cross)
             const bool swedish_cross = (x >= 24 && x <= 33) || (y >= 20 && y <= 27);
@@ -133,7 +135,7 @@ void waving_flag_effect::build_flag() {
             p.color[2] = check ? 175 : 110;
 
             // Theme 3: Holographic Pride Rainbow
-            p.color[3] = static_cast<uint8_t>(192 + ((x + y * 2) % 64));
+            p.color[3] = static_cast <std::uint8_t>(192 + ((x + y * 2) % 64));
         }
     }
 }
@@ -166,7 +168,7 @@ void waving_flag_effect::draw() {
     constexpr int pole_x = 38;
     WITH_PIXELS(canvas(), px) {
         // 1. Draw subtle background vignette
-        fill_rows(px, 0, screen_height, [](int y) { return static_cast<uint8_t>(1 + (y * 20 / screen_height)); });
+        fill_rows(px, 0, screen_height, [](int y) { return static_cast <std::uint8_t>(1 + (y * 20 / screen_height)); });
 
         // 2. Draw vertical flagpole on left (x = 37..39)
         for (int y = 18; y < 192; ++y) {
@@ -182,11 +184,11 @@ void waving_flag_effect::draw() {
     WITH_PIXELS(canvas(), px) {
         // The camera 240 from the flag's plane, looking at the screen's centre
         const perspective_params view{.focal = 240.0f, .camera = 240.0f, .min_depth = 10.0f};
-        constexpr euler::point2<float> origin{42.0f, 100.0f};
+        constexpr euler::point2 <float> origin{42.0f, 100.0f};
 
         // 3. Render Billowing Cloth Lattice
         for (const auto& p : m_particles) {
-            const float u = p.base.x() / (static_cast<float>(flag_cols) * 2.8f);
+            const float u = p.base.x() / (static_cast <float>(flag_cols) * 2.8f);
             const float v = (p.base.y() + 60.0f) / 120.0f;
 
             // Wave amplitude scales with distance from pole: u^0.75 (zero at the pole)
@@ -201,33 +203,34 @@ void waving_flag_effect::draw() {
             const float x_offset = -flutter * 0.28f * (wave1 * wave1);
             const float y_offset = euler::sin(u * 5.0f - time() * 2.8f) * (u * 10.0f);
 
-            const euler::point2<float> world = origin + p.base + euler::vec2<float>{x_offset, y_offset};
+            const euler::point2 <float> world = origin + p.base + euler::vec2 <float>{x_offset, y_offset};
 
             // The perspective divides about the screen's centre, where the camera looks
-            const euler::vec2<float> from_centre = world - view.centre;
-            const std::optional<projected_point> projected =
-                perspective(euler::vec3<float>{from_centre.x(), from_centre.y(), z}, view);
+            const euler::vec2 <float> from_centre = world - view.centre;
+            const std::optional <projected_point> projected =
+                perspective(euler::vec3 <float>{from_centre.x(), from_centre.y(), z}, view);
             if (!projected) continue;
-            const euler::point2<int> at = euler::floor(projected->position);
+            const euler::point2 <int> at = euler::floor(projected->position);
             const int sx = at.x;
             const int sy = at.y;
 
             if (sx >= 0 && sx < screen_width && sy >= 0 && sy < screen_height) {
                 // Specular wind crest highlight based on wave derivative
-                const int highlight = static_cast<int>(euler::floor(crest_derivative * 8.0f));
+                const int highlight = static_cast <int>(euler::floor(crest_derivative * 8.0f));
 
                 // The highlight moves along the colour's own ramp: 32 entries below 192, the rainbow's 64 above
                 const int base_c = p.color[m_flag_theme];
                 const int first = base_c < 192 ? base_c & ~31 : 192;
                 const int last = base_c < 192 ? first + 31 : 255;
-                const auto final_c = static_cast<uint8_t>(euler::clamp(base_c + highlight, euler::max(first, 1), last));
+                const auto final_c =
+                    static_cast <std::uint8_t>(euler::clamp(base_c + highlight, euler::max(first, 1), last));
 
                 const auto row = px.row(sy);
-                row[static_cast<size_t>(sx)] = final_c;
+                row[static_cast <std::size_t>(sx)] = final_c;
 
                 // Draw 2x1 particle for foreground nodes
                 if (u > 0.4f && crest_derivative > 0.5f && sx + 1 < screen_width) {
-                    row[static_cast<size_t>(sx + 1)] = final_c;
+                    row[static_cast <std::size_t>(sx + 1)] = final_c;
                 }
             }
         }

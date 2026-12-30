@@ -15,6 +15,8 @@
 #include <euler/vector/vector_ops.hh>
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -43,7 +45,7 @@ private:
     void reset();
 
     struct quad_face {
-        size_t v0, v1, v2, v3;
+        std::size_t v0, v1, v2, v3;
         bool is_white;
     };
 
@@ -53,10 +55,10 @@ private:
     static constexpr int grid_size = 7; // 7x7 vertices = 6x6 = 36 quad tiles
     static constexpr int vertex_count = grid_size * grid_size;
 
-    std::vector<euler::vec3<float>> m_base_vertices;
-    std::vector<quad_face> m_faces;
+    std::vector <euler::vec3 <float>> m_base_vertices;
+    std::vector <quad_face> m_faces;
 
-    spin m_spin{euler::vec3<float>{0.6f, 0.9f, 0.4f}};
+    spin m_spin{euler::vec3 <float>{0.6f, 0.9f, 0.4f}};
     float m_zoom = 220.0f;
 
     int m_wave_mode = 1;     // 0 = Flat Rigid Plane, 1 = Undulating Ripple Wave, 2 = Hyperbolic Twist
@@ -75,24 +77,24 @@ void checkerboard3d_effect::build_mesh() {
     m_faces.clear();
 
     constexpr float step = 14.0f;
-    constexpr float half_span = (static_cast<float>(grid_size - 1) * step) * 0.5f;
+    constexpr float half_span = (static_cast <float>(grid_size - 1) * step) * 0.5f;
 
     // Generate 7x7 vertex grid in the XY plane
     for (int j = 0; j < grid_size; ++j) {
         for (int i = 0; i < grid_size; ++i) {
-            const float x = static_cast<float>(i) * step - half_span;
-            const float y = static_cast<float>(j) * step - half_span;
-            m_base_vertices.push_back(euler::vec3<float>{x, y, 0.0f});
+            const float x = static_cast <float>(i) * step - half_span;
+            const float y = static_cast <float>(j) * step - half_span;
+            m_base_vertices.push_back(euler::vec3 <float>{x, y, 0.0f});
         }
     }
 
     // Generate 6x6 = 36 quad faces with alternating checkerboard pattern
     for (int j = 0; j < grid_size - 1; ++j) {
         for (int i = 0; i < grid_size - 1; ++i) {
-            const size_t v0 = static_cast<size_t>(j * grid_size + i);
-            const size_t v1 = static_cast<size_t>(j * grid_size + (i + 1));
-            const size_t v2 = static_cast<size_t>((j + 1) * grid_size + (i + 1));
-            const size_t v3 = static_cast<size_t>((j + 1) * grid_size + i);
+            const std::size_t v0 = static_cast <std::size_t>(j * grid_size + i);
+            const std::size_t v1 = static_cast <std::size_t>(j * grid_size + (i + 1));
+            const std::size_t v2 = static_cast <std::size_t>((j + 1) * grid_size + (i + 1));
+            const std::size_t v3 = static_cast <std::size_t>((j + 1) * grid_size + i);
 
             const bool is_white = !checker(i, j);
             m_faces.push_back({v0, v1, v2, v3, is_white});
@@ -162,15 +164,15 @@ void checkerboard3d_effect::draw() {
 
     // The camera 180 from the plane's centre: the plane, within 62 of it, stays in front
     const perspective_params view{.focal = m_zoom, .camera = 180.0f};
-    const euler::vec3<float> light_dir = euler::vec3<float>{0.4f, 0.7f, -1.0f}.normalized();
+    const euler::vec3 <float> light_dir = euler::vec3 <float>{0.4f, 0.7f, -1.0f}.normalized();
 
     // 1. Calculate dynamic wave deformation & rotate vertices
-    std::vector<euler::vec3<float>> rotated_vertices;
+    std::vector <euler::vec3 <float>> rotated_vertices;
     rotated_vertices.reserve(vertex_count);
 
-    std::vector<std::optional<neutrino::render_pos>> screen_pos(vertex_count);
+    std::vector <std::optional <neutrino::render_pos>> screen_pos(vertex_count);
 
-    for (size_t idx = 0; idx < m_base_vertices.size(); ++idx) {
+    for (std::size_t idx = 0; idx < m_base_vertices.size(); ++idx) {
         const auto& base = m_base_vertices[idx];
 
         // Wave deformation
@@ -182,19 +184,19 @@ void checkerboard3d_effect::draw() {
             z_disp = 12.0f * euler::sin((base.x() * base.y()) * 0.002f + time() * 2.8f);
         }
 
-        const euler::vec3<float> local_pos{base.x(), base.y(), z_disp};
-        const euler::vec3<float> rot_pos = m_spin.orientation().rotate(local_pos);
+        const euler::vec3 <float> local_pos{base.x(), base.y(), z_disp};
+        const euler::vec3 <float> rot_pos = m_spin.orientation().rotate(local_pos);
         rotated_vertices.push_back(rot_pos);
 
         // Perspective projection
-        if (const std::optional<projected_point> p = perspective(rot_pos, view)) {
+        if (const std::optional <projected_point> p = perspective(rot_pos, view)) {
             screen_pos[idx] = neutrino::render_pos{p->position.x, p->position.y};
         }
     }
 
     // 2. Compute face depth for Painter's Algorithm sorting
-    std::vector<float> depths(m_faces.size());
-    for (size_t i = 0; i < m_faces.size(); ++i) {
+    std::vector <float> depths(m_faces.size());
+    for (std::size_t i = 0; i < m_faces.size(); ++i) {
         const quad_face& face = m_faces[i];
         depths[i] = (rotated_vertices[face.v0].z() +
                      rotated_vertices[face.v1].z() +
@@ -204,13 +206,13 @@ void checkerboard3d_effect::draw() {
 
     // 3. Rasterize faces from back to front (largest depth first) with two-sided Lambertian
     //    diffuse shading
-    for (const size_t face_idx : back_to_front(depths)) {
+    for (const std::size_t face_idx : back_to_front(depths)) {
         const auto& face = m_faces[face_idx];
         if (!screen_pos[face.v0] || !screen_pos[face.v1] || !screen_pos[face.v2] || !screen_pos[face.v3]) {
             continue;
         }
 
-        const euler::vec3<float> normal =
+        const euler::vec3 <float> normal =
             face_normal(rotated_vertices[face.v0], rotated_vertices[face.v1], rotated_vertices[face.v2]);
 
         // Two-sided Lambertian diffuse reflection: |N · L|
@@ -218,24 +220,24 @@ void checkerboard3d_effect::draw() {
         const float intensity = euler::saturate(0.20f + 0.80f * diffuse);
 
         // Color index calculation based on tile type and active theme
-        uint8_t color_idx = 0;
-        const int shade_offset = static_cast<int>(intensity * 38.0f);
+        std::uint8_t color_idx = 0;
+        const int shade_offset = static_cast <int>(intensity * 38.0f);
 
         switch (m_color_theme) {
         case 0:
             color_idx = face.is_white
-                ? static_cast<uint8_t>(41 + shade_offset)  // Ivory White
-                : static_cast<uint8_t>(1 + shade_offset);   // Dark Slate
+                ? static_cast <std::uint8_t>(41 + shade_offset)  // Ivory White
+                : static_cast <std::uint8_t>(1 + shade_offset);   // Dark Slate
             break;
         case 1:
             color_idx = face.is_white
-                ? static_cast<uint8_t>(81 + shade_offset)  // Neon Cyan
-                : static_cast<uint8_t>(121 + shade_offset); // Hot Magenta
+                ? static_cast <std::uint8_t>(81 + shade_offset)  // Neon Cyan
+                : static_cast <std::uint8_t>(121 + shade_offset); // Hot Magenta
             break;
         case 2:
             color_idx = face.is_white
-                ? static_cast<uint8_t>(201 + shade_offset) // Brilliant Gold
-                : static_cast<uint8_t>(161 + shade_offset); // Emerald Green
+                ? static_cast <std::uint8_t>(201 + shade_offset) // Brilliant Gold
+                : static_cast <std::uint8_t>(161 + shade_offset); // Emerald Green
             break;
         default:
             break;
@@ -245,8 +247,8 @@ void checkerboard3d_effect::draw() {
         // quad's outline crosses itself
         const neutrino::render_pos c0 = *screen_pos[face.v0];
         const neutrino::render_pos c2 = *screen_pos[face.v2];
-        const std::array<neutrino::render_pos, 3> first{c0, *screen_pos[face.v1], c2};
-        const std::array<neutrino::render_pos, 3> second{c0, c2, *screen_pos[face.v3]};
+        const std::array <neutrino::render_pos, 3> first{c0, *screen_pos[face.v1], c2};
+        const std::array <neutrino::render_pos, 3> second{c0, c2, *screen_pos[face.v3]};
         canvas().fill_polygon(first, color_idx);
         canvas().fill_polygon(second, color_idx);
     }
@@ -261,8 +263,8 @@ const registration card{{
     .math_formula = "v' = q · (u, v, z) · q⁻¹; z = A · sin(ω₁u + t) · cos(ω₂v + t)",
     .description = "Tumbling 3D checkerboard surface with dynamic undulating ripples and diffuse lighting.",
     .controls_hint = "Arrows: Rotate | W/S: Zoom | Space: Wave Mode | C: Color Theme | R: Reset",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<checkerboard3d_effect>();
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <checkerboard3d_effect>();
     }}};
 } // namespace
 

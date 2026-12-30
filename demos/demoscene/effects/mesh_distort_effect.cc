@@ -22,6 +22,8 @@
 #include <euler/vector/vector_ops.hh>
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <span>
 
@@ -61,10 +63,10 @@ private:
 
     void reset();
     void init_palette();
-    void render_source_scene(int scene_id, uint8_t* dst);
+    void render_source_scene(int scene_id, std::uint8_t* dst);
 
     // Internal 320x200 pristine source scene buffer
-    std::array<uint8_t, screen_pixel_count> m_source_buffer{};
+    std::array <std::uint8_t, screen_pixel_count> m_source_buffer{};
 
     // Scene 0's title lines, the BIOS font at 3x, as pixel masks
     neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8);
@@ -129,10 +131,10 @@ void mesh_distort_effect::step(float delta, const neutrino::input_snapshot& in) 
         m_frequency + 0.8f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.3f, 2.5f);
 }
 
-void mesh_distort_effect::render_source_scene(int scene_id, uint8_t* dst) {
+void mesh_distort_effect::render_source_scene(int scene_id, std::uint8_t* dst) {
     constexpr int w = screen_width;
     constexpr int h = screen_height;
-    const pixel_rows rows(std::span<uint8_t>(dst, screen_pixel_count), w);
+    const pixel_rows rows(std::span <std::uint8_t>(dst, screen_pixel_count), w);
 
     switch (scene_id) {
     // ------------------------------------------------------------------------
@@ -140,13 +142,13 @@ void mesh_distort_effect::render_source_scene(int scene_id, uint8_t* dst) {
     // ------------------------------------------------------------------------
     case 0: {
         fill_rows(rows, 0, h, [](int y) {
-            const float fy = static_cast<float>(y);
+            const float fy = static_cast <float>(y);
             const float copper = euler::sin(fy * 0.06f) * 0.5f + 0.5f;
-            return static_cast<uint8_t>(copper * 25.0f);
+            return static_cast <std::uint8_t>(copper * 25.0f);
         });
 
         // Writes the pixels of a text mask into the source buffer in one palette index.
-        auto put_text = [dst](const neutrino::bitmask& text, int cx, int cy, uint8_t color) {
+        auto put_text = [dst](const neutrino::bitmask& text, int cx, int cy, std::uint8_t color) {
             for (int ty = 0; ty < text.height(); ++ty) {
                 for (int tx = 0; tx < text.width(); ++tx) {
                     const int x = cx + tx;
@@ -173,13 +175,13 @@ void mesh_distort_effect::render_source_scene(int scene_id, uint8_t* dst) {
     case 1: {
         constexpr int horizon_y = 95;
         fill_rows(rows, 0, horizon_y, [](int y) {
-            const float t = static_cast<float>(y) / static_cast<float>(horizon_y);
-            return static_cast<uint8_t>(64 + static_cast<int>(t * 40.0f));
+            const float t = static_cast <float>(y) / static_cast <float>(horizon_y);
+            return static_cast <std::uint8_t>(64 + static_cast <int>(t * 40.0f));
         });
 
         const floor_params ground{.horizon = horizon_y, .centre_x = 160, .depth = 140.0f};
-        shade_pixels(rows, neutrino::rect{0, horizon_y, w, h - horizon_y}, [&ground](int x, int y) -> uint8_t {
-            const euler::vec2<float> uv = floor_uv(x, y, ground).uv;
+        shade_pixels(rows, neutrino::rect{0, horizon_y, w, h - horizon_y}, [&ground](int x, int y) -> std::uint8_t {
+            const euler::vec2 <float> uv = floor_uv(x, y, ground).uv;
             return checker(uv.x(), uv.y()) ? 175 : 135;
         });
         break;
@@ -193,7 +195,7 @@ void mesh_distort_effect::render_source_scene(int scene_id, uint8_t* dst) {
         shade_pixels(rows, [](int x, int y) {
             const bool grid = (x % 20 == 0 || y % 20 == 0);
             const bool node = (x % 60 == 0 && y % 60 == 0);
-            uint8_t col = 70;
+            std::uint8_t col = 70;
             if (grid) col = 105;
             if (node) col = 250;
             return col;
@@ -210,9 +212,9 @@ void mesh_distort_effect::draw() {
     // The source scene, displaced by a 2D non-linear distortion
     WITH_PIXELS(canvas(), pixels) {
         shade_pixels(pixels, [this](int x, int y) {
-            const float fy = static_cast<float>(y);
-            const float fx = static_cast<float>(x);
-            const euler::point2<float> p{fx, fy};
+            const float fy = static_cast <float>(y);
+            const float fx = static_cast <float>(x);
+            const euler::point2 <float> p{fx, fy};
             float dx = 0.0f;
             float dy = 0.0f;
 
@@ -237,13 +239,13 @@ void mesh_distort_effect::draw() {
                 constexpr orbit_params centre_path{.x = {.centre = 160.0f, .amplitude = 35.0f, .rate = 1.6f},
                                                    .y = {.centre = 100.0f, .amplitude = 25.0f, .rate = 1.9f,
                                                          .shape = wave::cosine}};
-                const euler::point2<float> c = orbit(time(), centre_path);
-                const euler::vec2<float> from_centre = p - c;
+                const euler::point2 <float> c = orbit(time(), centre_path);
+                const euler::vec2 <float> from_centre = p - c;
                 const float r = euler::length(from_centre);
-                const euler::radian<float> theta{
+                const euler::radian <float> theta{
                     euler::atan2(from_centre.y(), from_centre.x()).value() +
                     (m_amplitude * 0.075f) * euler::sin(r * 0.045f * m_frequency - time() * 3.0f)};
-                const euler::vec2<float> shift = (c + euler::point2<float>::polar(r, theta).vec()) - p;
+                const euler::vec2 <float> shift = (c + euler::point2 <float>::polar(r, theta).vec()) - p;
                 dx = shift.x();
                 dy = shift.y();
                 break;
@@ -262,9 +264,9 @@ void mesh_distort_effect::draw() {
                 break;
             }
 
-            const int sx = euler::clamp(static_cast<int>(fx + dx), 0, w - 1);
-            const int sy = euler::clamp(static_cast<int>(fy + dy), 0, h - 1);
-            return m_source_buffer[static_cast<size_t>(sy * w + sx)];
+            const int sx = euler::clamp(static_cast <int>(fx + dx), 0, w - 1);
+            const int sy = euler::clamp(static_cast <int>(fy + dy), 0, h - 1);
+            return m_source_buffer[static_cast <std::size_t>(sy * w + sx)];
         });
     }
 }
@@ -278,8 +280,8 @@ const registration card{{
     .math_formula = "x' = x + Δx(x,y,t); y' = y + Δy(x,y,t); fb[y, x] = src[y', x']",
     .description = "Full-screen non-linear 2D coordinate displacement warping procedural scenes like liquid rubber.",
     .controls_hint = "Space: Distort Engine | M: Scene Image | +/-: Amplitude | Up/Down: Frequency | R: Reset",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<mesh_distort_effect>();
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <mesh_distort_effect>();
     }}};
 } // namespace
 

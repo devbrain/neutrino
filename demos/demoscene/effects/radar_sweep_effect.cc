@@ -20,6 +20,8 @@
 #include <euler/vector/vector_ops.hh>
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -52,17 +54,17 @@ private:
     void reset();
 
     struct target_blip {
-        euler::vec2<float> pos;
-        euler::vec2<float> vel;
+        euler::vec2 <float> pos;
+        euler::vec2 <float> vel;
         float intensity = 0.0f;
     };
 
     void init_palette();
     void reset_targets();
 
-    std::vector<target_blip> m_targets;
+    std::vector <target_blip> m_targets;
 
-    euler::radian<float> m_angle{0.0f}; // the beam's, in [0, 2π)
+    euler::radian <float> m_angle{0.0f}; // the beam's, in [0, 2π)
     float m_sweep_speed = 2.0f; // Radians per second
 
     bool m_show_grid = true;
@@ -88,7 +90,7 @@ constexpr neutrino::palette_stop sonar_blue[] = {
     {31, {0, 60, 90}}, {230, {40, 210, 250}},
     {231, {100, 210, 255}}, {255, {255, 255, 255}}
 };
-constexpr std::array<palette_theme, 3> themes{p31_green, p20_amber, sonar_blue};
+constexpr std::array <palette_theme, 3> themes{p31_green, p20_amber, sonar_blue};
 
 } // namespace
 
@@ -119,7 +121,7 @@ void radar_sweep_effect::reset() {
     init_palette();
     canvas().clear(0);
     reset_targets();
-    m_angle = euler::radian<float>(0.0f);
+    m_angle = euler::radian <float>(0.0f);
     m_sweep_speed = 2.0f;
     reset_time();
     m_show_grid = true;
@@ -127,7 +129,7 @@ void radar_sweep_effect::reset() {
 
 void radar_sweep_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Advance sweeping radar beam angle
-    m_angle = euler::wrap_positive(m_angle + euler::radian<float>(m_sweep_speed * delta));
+    m_angle = euler::wrap_positive(m_angle + euler::radian <float>(m_sweep_speed * delta));
 
     // Controls
     if (in.pressed(neutrino::key::space)) {
@@ -135,7 +137,7 @@ void radar_sweep_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_color_theme = cycle(m_color_theme, static_cast<int>(themes.size()));
+        m_color_theme = cycle(m_color_theme, static_cast <int>(themes.size()));
         init_palette();
     }
 
@@ -151,14 +153,14 @@ void radar_sweep_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     // Step target positions and detect beam intersections
-    const euler::vec2<float> centre{160.0f, 100.0f};
+    const euler::vec2 <float> centre{160.0f, 100.0f};
     constexpr float max_radius = 90.0f;
 
     for (auto& t : m_targets) {
         t.pos += t.vel * delta;
 
         // Bounce back if drifting outside radar scope circle
-        const euler::vec2<float> d = t.pos - centre;
+        const euler::vec2 <float> d = t.pos - centre;
         const float dist = euler::length(d);
         if (dist > max_radius - 4.0f) {
             t.vel = -t.vel;
@@ -166,10 +168,10 @@ void radar_sweep_effect::step(float delta, const neutrino::input_snapshot& in) {
         }
 
         // Target azimuth angle in [0, 2pi)
-        const euler::radian<float> target_angle = euler::wrap_positive(euler::atan2(d.y(), d.x()));
+        const euler::radian <float> target_angle = euler::wrap_positive(euler::atan2(d.y(), d.x()));
 
         // Check if the sweeping beam is within 0.12 rad of the target angle, either way round
-        const euler::radian<float> diff = euler::wrap(m_angle - target_angle);
+        const euler::radian <float> diff = euler::wrap(m_angle - target_angle);
 
         if (euler::abs(diff.value()) < 0.12f) {
             t.intensity = 1.0f; // Illuminate target with maximum brightness!
@@ -192,11 +194,11 @@ void radar_sweep_effect::draw_frame() {
     // 1. Phosphor Persistence Decay: fade previous frame pixels; the reticle, 1 to 30, stays while the grid shows
     static constexpr auto decay_of = [](bool show_grid) {
         index_table table{};
-        for (size_t i = 0; i < table.size(); ++i) {
-            uint8_t p = static_cast<uint8_t>(i);
+        for (std::size_t i = 0; i < table.size(); ++i) {
+            std::uint8_t p = static_cast <std::uint8_t>(i);
             if (p > 30) {
                 // Decay trail pixels down toward baseline
-                p = (p > 33) ? static_cast<uint8_t>(p - 3) : 0;
+                p = (p > 33) ? static_cast <std::uint8_t>(p - 3) : 0;
             } else if (p > 0 && !show_grid) {
                 p = 0;
             }
@@ -218,11 +220,11 @@ void radar_sweep_effect::draw_frame() {
         for (int r : ring_radii) {
             constexpr int steps = 180;
             for (int s = 0; s < steps; ++s) {
-                const euler::radian<float> a{
-                    static_cast<float>(s) * (euler::constants<float>::two_pi / static_cast<float>(steps))};
-                const euler::point2<float> on_ring = euler::point2<float>::polar(static_cast<float>(r), a);
-                const int px = cx + static_cast<int>(on_ring.x);
-                const int py = cy + static_cast<int>(on_ring.y);
+                const euler::radian <float> a{
+                    static_cast <float>(s) * (euler::constants <float>::two_pi / static_cast <float>(steps))};
+                const euler::point2 <float> on_ring = euler::point2 <float>::polar(static_cast <float>(r), a);
+                const int px = cx + static_cast <int>(on_ring.x);
+                const int py = cy + static_cast <int>(on_ring.y);
                 // Only overwrite if background (do not overwrite bright phosphor trails)
                 if (canvas().get_index(px, py) <= 30) {
                     canvas().draw_point(px, py, 18);
@@ -242,33 +244,34 @@ void radar_sweep_effect::draw_frame() {
     // 3. Render Target Blips with glowing halos
     for (const auto& t : m_targets) {
         if (t.intensity > 0.05f) {
-            const neutrino::point blip{static_cast<int>(t.pos.x()), static_cast<int>(t.pos.y())};
-            const uint8_t blip_val = static_cast<uint8_t>(200.0f + t.intensity * 55.0f);
+            const neutrino::point blip{static_cast <int>(t.pos.x()), static_cast <int>(t.pos.y())};
+            const std::uint8_t blip_val = static_cast <std::uint8_t>(200.0f + t.intensity * 55.0f);
 
             // Core dot
             canvas().draw_circle_fill(blip.x, blip.y, 1, blip_val);
 
             // Heading vector velocity line, the distance of a second and a half
-            const euler::vec2<float> heading = t.vel * 1.5f;
-            const neutrino::point head{blip.x + static_cast<int>(heading.x()), blip.y + static_cast<int>(heading.y())};
-            canvas().draw_line(blip, head, static_cast<uint8_t>(160.0f * t.intensity));
+            const euler::vec2 <float> heading = t.vel * 1.5f;
+            const neutrino::point head{blip.x + static_cast <int>(heading.x()),
+                                       blip.y + static_cast <int>(heading.y())};
+            canvas().draw_line(blip, head, static_cast <std::uint8_t>(160.0f * t.intensity));
         }
     }
 
     // 4. Render Sweeping Radar Beam (SWEEP.PAS polar line sweep): a ray from the centre to the
     // scope's edge at an angle, each coordinate cut toward the centre
     const neutrino::point scope_centre{cx, cy};
-    const auto ray_end = [](euler::radian<float> angle) {
-        const euler::point2<float> end = euler::point2<float>::polar(static_cast<float>(scope_radius), angle);
-        return neutrino::point{cx + static_cast<int>(end.x), cy + static_cast<int>(end.y)};
+    const auto ray_end = [](euler::radian <float> angle) {
+        const euler::point2 <float> end = euler::point2 <float>::polar(static_cast <float>(scope_radius), angle);
+        return neutrino::point{cx + static_cast <int>(end.x), cy + static_cast <int>(end.y)};
     };
 
     // Draw main bright beam
     canvas().draw_line(scope_centre, ray_end(m_angle), 255);
 
     // Draw trailing soft edge rays for realistic beam thickness
-    canvas().draw_line(scope_centre, ray_end(m_angle - euler::radian<float>(0.035f)), 210);
-    canvas().draw_line(scope_centre, ray_end(m_angle - euler::radian<float>(0.070f)), 160);
+    canvas().draw_line(scope_centre, ray_end(m_angle - euler::radian <float>(0.035f)), 210);
+    canvas().draw_line(scope_centre, ray_end(m_angle - euler::radian <float>(0.070f)), 160);
 }
 
 void radar_sweep_effect::draw() {
@@ -285,8 +288,8 @@ const registration card{{
     .description = "Rotating radar beam sweep with CRT phosphor persistence decay, range rings, and dynamic target "
                    "blips.",
     .controls_hint = "Space: Reset Contacts | C: Phosphor Theme | Up/Down: Sweep Speed | M: Grid Toggle | R: Reset",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<radar_sweep_effect>();
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <radar_sweep_effect>();
     }}};
 } // namespace
 

@@ -2,8 +2,8 @@
 
 #include <bit>
 #include <cmath>
-#include <stdexcept>
 #include <cstdint>
+#include <stdexcept>
 
 namespace demoscene::turbo_pascal {
 

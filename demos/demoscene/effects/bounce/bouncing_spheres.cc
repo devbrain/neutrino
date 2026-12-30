@@ -16,6 +16,7 @@
 #include <euler/vector/vector.hh>
 #include <euler/vector/vector_ops.hh>
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -53,19 +54,19 @@ private:
     void reset();
 
     struct ball {
-        euler::point2<float> pos{0.0f, 0.0f};
-        euler::vec2<float> vel{0.0f, 0.0f};    // pixels a second
+        euler::point2 <float> pos{0.0f, 0.0f};
+        euler::vec2 <float> vel{0.0f, 0.0f};    // pixels a second
         float radius = 16.0f;
         float squash = 0.0f;
-        uint8_t base_color_idx = 40;
+        std::uint8_t base_color_idx = 40;
     };
 
     void init_palette();
     void reset_balls();
-    void render_shaded_sphere(const neutrino::canvas_lock<neutrino::image_kind::indexed>& pixels,
-                              int cx, int cy, float rx, float ry, uint8_t base_col);
+    void render_shaded_sphere(const neutrino::canvas_lock <neutrino::image_kind::indexed>& pixels,
+                              int cx, int cy, float rx, float ry, std::uint8_t base_col);
 
-    std::vector<ball> m_balls;
+    std::vector <ball> m_balls;
 
     float m_gravity = 480.0f;
     float m_restitution = 0.82f;
@@ -126,8 +127,8 @@ void bouncing_spheres::reset() {
 void bouncing_spheres::step(float delta, const neutrino::input_snapshot& in) {
     // Interactive Drop New Ball
     if (in.pressed(neutrino::key::d)) {
-        const uint8_t colors[] = {41, 81, 121, 161, 201};
-        const uint8_t col = colors[m_balls.size() % 5];
+        const std::uint8_t colors[] = {41, 81, 121, 161, 201};
+        const std::uint8_t col = colors[m_balls.size() % 5];
         m_balls.push_back({{160.0f, 20.0f}, {(m_balls.size() % 2 == 0 ? 100.0f : -100.0f), 0.0f}, 16.0f, 0.0f, col});
     }
 
@@ -177,19 +178,19 @@ void bouncing_spheres::step(float delta, const neutrino::input_snapshot& in) {
     }
 }
 
-void bouncing_spheres::render_shaded_sphere(const neutrino::canvas_lock<neutrino::image_kind::indexed>& pixels,
-                                         int cx, int cy, float rx, float ry, uint8_t base_col) {
-    const int irx = static_cast<int>(rx);
-    const int iry = static_cast<int>(ry);
+void bouncing_spheres::render_shaded_sphere(const neutrino::canvas_lock <neutrino::image_kind::indexed>& pixels,
+                                         int cx, int cy, float rx, float ry, std::uint8_t base_col) {
+    const int irx = static_cast <int>(rx);
+    const int iry = static_cast <int>(ry);
 
     // Lambertian diffuse and a Blinn-Phong specular highlight, the light from the top left front
     const blinn_phong_params lighting{.light = {-0.45f, -0.55f, 0.70f}, .ambient = 0.20f, .diffuse = 0.65f,
                                       .specular = 0.40f, .exponent = 14.0f};
 
-    const euler::point2<float> centre{static_cast<float>(cx), static_cast<float>(cy)};
+    const euler::point2 <float> centre{static_cast <float>(cx), static_cast <float>(cy)};
     shade_sphere(pixels, neutrino::rect{cx - irx, cy - iry, 2 * irx + 1, 2 * iry + 1}, centre, {rx, ry},
-                 [&lighting, base_col](const euler::vec3<float>& n) {
-        return static_cast<uint8_t>(base_col + static_cast<int>(blinn_phong(n, lighting) * 38.0f));
+                 [&lighting, base_col](const euler::vec3 <float>& n) {
+        return static_cast <std::uint8_t>(base_col + static_cast <int>(blinn_phong(n, lighting) * 38.0f));
     });
 }
 
@@ -198,9 +199,9 @@ void bouncing_spheres::draw() {
 
     WITH_PIXELS(canvas(), pixels) {
         // 1. Draw Checkerboard Floor
-        const int floor_start_y = static_cast<int>(m_floor_y - 12.0f);
+        const int floor_start_y = static_cast <int>(m_floor_y - 12.0f);
         shade_pixels(pixels, neutrino::rect{0, floor_start_y, screen_width, screen_height - floor_start_y},
-                     [floor_start_y](int x, int y) -> uint8_t {
+                     [floor_start_y](int x, int y) -> std::uint8_t {
             return checker(x, y - floor_start_y, 16, 8) ? 10 : 25;
         });
 
@@ -210,19 +211,19 @@ void bouncing_spheres::draw() {
             const float shadow_rx = b.radius * (1.0f + altitude * 0.005f);
             const float shadow_ry = 5.0f * (1.0f / (1.0f + altitude * 0.02f));
 
-            const int scx = static_cast<int>(b.pos.x);
-            const int scy = static_cast<int>(m_floor_y + 2.0f);
-            const int isrx = static_cast<int>(shadow_rx);
-            const int isry = static_cast<int>(shadow_ry);
+            const int scx = static_cast <int>(b.pos.x);
+            const int scy = static_cast <int>(m_floor_y + 2.0f);
+            const int isrx = static_cast <int>(shadow_rx);
+            const int isry = static_cast <int>(shadow_ry);
 
             // The shadow stays on the floor
             const int top = euler::max(scy - isry, floor_start_y);
             shade_pixels(pixels, neutrino::rect{scx - isrx, top, 2 * isrx + 1, scy + isry + 1 - top},
-                         [&](int x, int y) -> std::optional<uint8_t> {
-                const euler::vec2<float> rel{static_cast<float>(x - scx) / shadow_rx,
-                                             static_cast<float>(y - scy) / shadow_ry};
+                         [&](int x, int y) -> std::optional <std::uint8_t> {
+                const euler::vec2 <float> rel{static_cast <float>(x - scx) / shadow_rx,
+                                             static_cast <float>(y - scy) / shadow_ry};
                 if (euler::length_squared(rel) <= 1.0f) {
-                    return uint8_t{35}; // Shadow color
+                    return std::uint8_t{35}; // Shadow color
                 }
                 return std::nullopt;
             });
@@ -234,7 +235,7 @@ void bouncing_spheres::draw() {
             const float rx = b.radius * (1.0f + b.squash);
             const float ry = b.radius * (1.0f - b.squash * 0.75f);
 
-            render_shaded_sphere(pixels, static_cast<int>(b.pos.x), static_cast<int>(b.pos.y), rx, ry,
+            render_shaded_sphere(pixels, static_cast <int>(b.pos.x), static_cast <int>(b.pos.y), rx, ry,
                                  b.base_color_idx);
         }
     }

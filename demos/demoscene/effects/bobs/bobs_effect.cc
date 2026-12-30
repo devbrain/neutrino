@@ -1,6 +1,6 @@
 #include "bobs.hh"
-#include "../../gallery/variants_effect.hh"
 #include "../../gallery/effects.hh"
+#include "../../gallery/variants_effect.hh"
 
 #include <memory>
 #include <vector>
@@ -18,8 +18,8 @@ const registration card{{
                    "bobs glowing through a blur.",
     .controls_hint = "Space: Next Bobs | C: Clear Canvas, D: Toggle Decay, Up/Down: Speed, R: Reset "
                      "(SHADEBOB)",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_shade_bobs, make_glowing_torus});
     }}};
 } // namespace

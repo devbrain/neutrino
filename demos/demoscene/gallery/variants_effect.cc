@@ -1,11 +1,11 @@
 #include "variants_effect.hh"
 
 #include <algorithm>
-#include <stdexcept>
-#include <utility>
 #include <cstddef>
 #include <memory>
+#include <stdexcept>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace demoscene {

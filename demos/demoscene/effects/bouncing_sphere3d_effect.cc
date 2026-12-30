@@ -19,6 +19,8 @@
 #include <euler/vector/vector.hh>
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 
@@ -50,8 +52,8 @@ private:
     void init_palette();
     void init_points();
 
-    static constexpr size_t dots_count = 100;
-    std::array<euler::vec3<float>, dots_count> m_dots{};
+    static constexpr std::size_t dots_count = 100;
+    std::array <euler::vec3 <float>, dots_count> m_dots{};
 
     int m_mode = 0;          // 0 = Authentic Points, 1 = Wireframe Rings, 2 = Multi-Sphere Cascade
     int m_theme = 0;         // 0 = Authentic Copper/Cyan, 1 = Emerald Neon, 2 = Magma Amber
@@ -61,7 +63,7 @@ private:
     float m_pc = 128.0f;
     float m_bounce_speed = 1.0f;
 
-    spin m_spin{euler::vec3<float>{0.8f, 1.2f, -0.6f}};
+    spin m_spin{euler::vec3 <float>{0.8f, 1.2f, -0.6f}};
 };
 
 } // namespace
@@ -69,7 +71,7 @@ private:
 namespace {
 
 // Authentic parabolic bounce table from ROT10.PAS (1994)
-constexpr std::array<uint8_t, 256> k_ptab = {{
+constexpr std::array <std::uint8_t, 256> k_ptab = {{
     123,121,119,117,115,114,112,110,108,106,104,103,101,99,97,96,94,92,91,
     89,87,86,84,82,81,79,78,76,75,73,72,70,69,67,66,64,63,62,60,59,58,56,
     55,54,52,51,50,49,48,46,45,44,43,42,41,39,38,37,36,35,34,33,32,31,30,
@@ -84,7 +86,7 @@ constexpr std::array<uint8_t, 256> k_ptab = {{
 }};
 
 // Authentic 100 spherical coordinates from ROT10.PAS
-constexpr std::array<std::array<int, 3>, 100> k_ctab = {{
+constexpr std::array <std::array <int, 3>, 100> k_ctab = {{
     {-18,24,2},{14,-19,19},{23,14,-13},{-1,22,-20},{-3,1,30},{-1,5,30},
     {-11,-27,-4},{-1,0,-30},{-12,-11,25},{-18,-13,20},{-3,12,27},
     {-27,6,-13},{-30,-1,1},{-6,-9,-28},{4,-28,11},{2,22,-20},{-5,1,-30},
@@ -112,11 +114,11 @@ bouncing_sphere3d_effect::bouncing_sphere3d_effect() {
 }
 
 void bouncing_sphere3d_effect::init_points() {
-    for (size_t i = 0; i < dots_count; ++i) {
-        m_dots[i] = euler::vec3<float>{
-            static_cast<float>(k_ctab[i][0]),
-            static_cast<float>(k_ctab[i][1]),
-            static_cast<float>(k_ctab[i][2])
+    for (std::size_t i = 0; i < dots_count; ++i) {
+        m_dots[i] = euler::vec3 <float>{
+            static_cast <float>(k_ctab[i][0]),
+            static_cast <float>(k_ctab[i][1]),
+            static_cast <float>(k_ctab[i][2])
         };
     }
 }
@@ -137,10 +139,10 @@ void bouncing_sphere3d_effect::init_palette() {
         // for i := 1 to 64 do setpal(i, 10+i div 3, 10+i div 2, i);
         // The DAC keeps a channel's low 6 bits: entry 64's blue of 64 shows as 0, as on a VGA.
         for (int i = 1; i <= 64; ++i) {
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::from_vga6(static_cast<uint8_t>(10 + i / 3),
-                                                           static_cast<uint8_t>(10 + i / 2),
-                                                           static_cast<uint8_t>(i & 63)));
+            canvas().set_palette_color(static_cast <std::uint8_t>(i),
+                                       neutrino::from_vga6(static_cast <std::uint8_t>(10 + i / 3),
+                                                           static_cast <std::uint8_t>(10 + i / 2),
+                                                           static_cast <std::uint8_t>(i & 63)));
         }
         set_palette_gradient(canvas(), {{65, {120, 180, 255}}, {255, {255, 255, 255}}});
         break;
@@ -197,29 +199,29 @@ void bouncing_sphere3d_effect::draw() {
     // Hoist 3D rotation matrix
     const auto mat = m_spin.orientation().to_matrix3();
 
-    const int bounce_y = 35 + k_ptab[static_cast<size_t>(m_pc) & 255];
+    const int bounce_y = 35 + k_ptab[static_cast <std::size_t>(m_pc) & 255];
     const float center_x = m_obj_x;
 
     WITH_PIXELS(canvas(), pixels) {
         // Render floor shadow
         const int shadow_y = 175;
-        const int shadow_x = static_cast<int>(center_x);
+        const int shadow_x = static_cast <int>(center_x);
         const int shadow_r = euler::max(6, 32 - (175 - bounce_y) / 4);
 
         const neutrino::rect shadow_box{shadow_x - shadow_r, shadow_y - 4, 2 * shadow_r + 1, 9};
-        shade_pixels(pixels, shadow_box, [&](int px, int py) -> std::optional<uint8_t> {
+        shade_pixels(pixels, shadow_box, [&](int px, int py) -> std::optional <std::uint8_t> {
             const int dx = px - shadow_x;
             const int dy = py - shadow_y;
-            if ((dx * dx) / static_cast<float>(shadow_r * shadow_r) + (dy * dy) / 16.0f <= 1.0f) {
-                return uint8_t{12}; // Subtle shadow
+            if ((dx * dx) / static_cast <float>(shadow_r * shadow_r) + (dy * dy) / 16.0f <= 1.0f) {
+                return std::uint8_t{12}; // Subtle shadow
             }
             return std::nullopt;
         });
 
         // Mode 0: Authentic 1994 Point Cloud
         if (m_mode == 0) {
-            for (size_t n = 0; n < dots_count; ++n) {
-                const euler::vec3<float> r = mat * m_dots[n];
+            for (std::size_t n = 0; n < dots_count; ++n) {
+                const euler::vec3 <float> r = mat * m_dots[n];
                 const float rx = r.x();
                 const float ry = r.y();
                 const float rz = r.z();
@@ -229,16 +231,16 @@ void bouncing_sphere3d_effect::draw() {
                     // ROT10.PAS perspective formula:
                     // xp := objx + (-x*dist) div (z-dist)
                     // yp := 50 + ptab[pc] + (-y*dist) div (z-dist)
-                    const int sx = static_cast<int>(center_x + (-rx * dist) / denom);
-                    const int sy = static_cast<int>(static_cast<float>(bounce_y) + (-ry * dist) / denom);
+                    const int sx = static_cast <int>(center_x + (-rx * dist) / denom);
+                    const int sy = static_cast <int>(static_cast <float>(bounce_y) + (-ry * dist) / denom);
 
                     if (sx >= 0 && sx < screen_width && sy >= 0 && sy < screen_height) {
                         // ROT10 color: z div 2 + 32 (clamped to 1..64)
-                        const int col_val = euler::clamp(static_cast<int>(rz * 0.5f) + 32, 1, 64);
-                        pixels.row(sy)[static_cast<size_t>(sx)] = static_cast<uint8_t>(col_val);
+                        const int col_val = euler::clamp(static_cast <int>(rz * 0.5f) + 32, 1, 64);
+                        pixels.row(sy)[static_cast <std::size_t>(sx)] = static_cast <std::uint8_t>(col_val);
 
                         if (col_val > 45 && sx + 1 < screen_width) {
-                            pixels.row(sy)[static_cast<size_t>(sx + 1)] = static_cast<uint8_t>(col_val / 2);
+                            pixels.row(sy)[static_cast <std::size_t>(sx + 1)] = static_cast <std::uint8_t>(col_val / 2);
                         }
                     }
                 }
@@ -246,26 +248,26 @@ void bouncing_sphere3d_effect::draw() {
         }
         // Mode 2: Multi-Sphere Cascade
         else if (m_mode != 1) {
-            constexpr std::array<float, 3> x_offsets = {-45.0f, 0.0f, 45.0f};
-            constexpr std::array<int, 3> pc_offsets = {0, 64, 128};
+            constexpr std::array <float, 3> x_offsets = {-45.0f, 0.0f, 45.0f};
+            constexpr std::array <int, 3> pc_offsets = {0, 64, 128};
 
-            for (size_t s = 0; s < 3; ++s) {
-                const int s_bounce_y = 35 + k_ptab[(static_cast<size_t>(m_pc) + pc_offsets[s]) & 255];
+            for (std::size_t s = 0; s < 3; ++s) {
+                const int s_bounce_y = 35 + k_ptab[(static_cast <std::size_t>(m_pc) + pc_offsets[s]) & 255];
                 const float s_center_x = euler::clamp(center_x + x_offsets[s], 35.0f, 285.0f);
 
-                for (size_t n = 0; n < dots_count; n += 2) {
-                    const euler::vec3<float> r = mat * (m_dots[n] * 0.75f);
+                for (std::size_t n = 0; n < dots_count; n += 2) {
+                    const euler::vec3 <float> r = mat * (m_dots[n] * 0.75f);
                     const float rx = r.x();
                     const float ry = r.y();
                     const float rz = r.z();
 
                     const float denom = rz - dist;
-                    const int sx = static_cast<int>(s_center_x + (-rx * dist) / denom);
-                    const int sy = static_cast<int>(static_cast<float>(s_bounce_y) + (-ry * dist) / denom);
+                    const int sx = static_cast <int>(s_center_x + (-rx * dist) / denom);
+                    const int sy = static_cast <int>(static_cast <float>(s_bounce_y) + (-ry * dist) / denom);
 
                     if (sx >= 0 && sx < screen_width && sy >= 0 && sy < screen_height) {
-                        const int col = euler::clamp(static_cast<int>(rz * 0.5f) + 32, 1, 64);
-                        pixels.row(sy)[static_cast<size_t>(sx)] = static_cast<uint8_t>(col);
+                        const int col = euler::clamp(static_cast <int>(rz * 0.5f) + 32, 1, 64);
+                        pixels.row(sy)[static_cast <std::size_t>(sx)] = static_cast <std::uint8_t>(col);
                     }
                 }
             }
@@ -279,26 +281,27 @@ void bouncing_sphere3d_effect::draw() {
         constexpr float radius = 30.0f;
 
         for (int ring = -2; ring <= 2; ++ring) {
-            const float lat_y = (static_cast<float>(ring) / 3.0f) * radius;
+            const float lat_y = (static_cast <float>(ring) / 3.0f) * radius;
             const float lat_r = euler::sqrt(euler::max(0.0f, radius * radius - lat_y * lat_y));
 
             int prev_sx = -1, prev_sy = -1;
             for (int s = 0; s <= ring_steps; ++s) {
-                const euler::radian<float> angle{(static_cast<float>(s) / static_cast<float>(ring_steps))
-                                                 * euler::constants<float>::two_pi};
+                const euler::radian <float> angle{(static_cast <float>(s) / static_cast <float>(ring_steps))
+                                                 * euler::constants <float>::two_pi};
                 // The ring's point in x and z
-                const auto ring_point = euler::point2<float>::polar(lat_r, angle);
-                const euler::vec3<float> r = mat * euler::vec3<float>{ring_point.x, lat_y, ring_point.y};
+                const auto ring_point = euler::point2 <float>::polar(lat_r, angle);
+                const euler::vec3 <float> r = mat * euler::vec3 <float>{ring_point.x, lat_y, ring_point.y};
                 const float rx = r.x();
                 const float ry = r.y();
                 const float rz = r.z();
 
                 const float denom = rz - dist;
-                const int sx = static_cast<int>(center_x + (-rx * dist) / denom);
-                const int sy = static_cast<int>(static_cast<float>(bounce_y) + (-ry * dist) / denom);
+                const int sx = static_cast <int>(center_x + (-rx * dist) / denom);
+                const int sy = static_cast <int>(static_cast <float>(bounce_y) + (-ry * dist) / denom);
 
                 if (prev_sx >= 0) {
-                    const uint8_t col = static_cast<uint8_t>(euler::clamp(static_cast<int>(rz * 0.5f) + 36, 10, 64));
+                    const auto col =
+                        static_cast <std::uint8_t>(euler::clamp(static_cast <int>(rz * 0.5f) + 36, 10, 64));
                     canvas().draw_line(prev_sx, prev_sy, sx, sy, col);
                 }
                 prev_sx = sx; prev_sy = sy;
@@ -316,8 +319,8 @@ const registration card{{
     .math_formula = "Xp = obj_x + (-x·D)/(z-D); Yp = 50 + ptab[pc] + (-y·D)/(z-D)",
     .description = "3D sphere bouncing off walls and floor along a parabolic gravity trajectory with 3-axis rotation.",
     .controls_hint = "Space: Sphere Mode | Arrows: Pitch/Yaw | +/-: Bounce Speed | C: Theme | R: Reset",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<bouncing_sphere3d_effect>();
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <bouncing_sphere3d_effect>();
     }}};
 } // namespace
 

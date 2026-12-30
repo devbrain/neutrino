@@ -7,7 +7,6 @@
 #include <euler/core/types.hh>
 #include <euler/math/basic.hh>
 
-#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>

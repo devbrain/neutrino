@@ -17,6 +17,8 @@
 #include <euler/vector/vector_ops.hh>
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -46,18 +48,19 @@ private:
     void reset();
 
     struct glass_face {
-        size_t v0, v1, v2;
+        std::size_t v0, v1, v2;
     };
 
     void init_palette();
     void build_shape(int shape_idx);
-    void rasterize_glass_triangle(euler::point2<int> c0, euler::point2<int> c1, euler::point2<int> c2, uint8_t tint_val,
-                                  const neutrino::canvas_lock<neutrino::image_kind::indexed>& px);
+    void rasterize_glass_triangle(euler::point2 <int> c0, euler::point2 <int> c1, euler::point2 <int> c2,
+                                  std::uint8_t tint_val,
+                                  const neutrino::canvas_lock <neutrino::image_kind::indexed>& px);
 
-    std::vector<euler::vec3<float>> m_vertices;
-    std::vector<glass_face> m_faces;
+    std::vector <euler::vec3 <float>> m_vertices;
+    std::vector <glass_face> m_faces;
 
-    spin m_spin{euler::vec3<float>{0.5f, 0.8f, 0.3f}};
+    spin m_spin{euler::vec3 <float>{0.5f, 0.8f, 0.3f}};
     float m_zoom = 240.0f;
 
     int m_shape_mode = 0;   // 0 = Glass Cube, 1 = Diamond Octahedron, 2 = Hollow Hex Torus
@@ -81,7 +84,7 @@ constexpr neutrino::palette_stop amber_sun_glass[] = {
     {0, {70, 20, 0}}, {152, {244, 169, 20}}, {153, {255, 170, 20}}, {255, {255, 255, 255}}
 };
 
-constexpr std::array<palette_theme, 3> themes{emerald_cyan_glass, amethyst_ruby_glass, amber_sun_glass};
+constexpr std::array <palette_theme, 3> themes{emerald_cyan_glass, amethyst_ruby_glass, amber_sun_glass};
 
 } // namespace
 
@@ -104,7 +107,7 @@ void trans_glass3d_effect::build_shape(int shape_idx) {
         };
 
         // 12 triangles
-        const std::array<std::array<size_t, 3>, 12> tris = {{
+        const std::array <std::array <std::size_t, 3>, 12> tris = {{
             {0, 1, 2}, {0, 2, 3}, // Back
             {5, 4, 7}, {5, 7, 6}, // Front
             {4, 0, 3}, {4, 3, 7}, // Left
@@ -125,7 +128,7 @@ void trans_glass3d_effect::build_shape(int shape_idx) {
             {-s,  0,  0}, { 0,  0, -s}, { 0,  s,  0}
         };
 
-        const std::array<std::array<size_t, 3>, 8> tris = {{
+        const std::array <std::array <std::size_t, 3>, 8> tris = {{
             {0, 1, 2}, {0, 2, 3}, {0, 3, 4}, {0, 4, 1},
             {5, 2, 1}, {5, 3, 2}, {5, 4, 3}, {5, 1, 4}
         }};
@@ -142,7 +145,7 @@ void trans_glass3d_effect::build_shape(int shape_idx) {
             { 50,  50,   0}, { 25,  25, -35}, {-25,  25, -35}, {-50,  50,   0}
         };
 
-        const std::array<std::array<size_t, 3>, 16> tris = {{
+        const std::array <std::array <std::size_t, 3>, 16> tris = {{
             {0, 1, 7}, {0, 7, 6}, {1, 2, 8}, {1, 8, 7},
             {2, 3, 9}, {2, 9, 8}, {3, 4, 10}, {3, 10, 9},
             {4, 5, 11}, {4, 11, 10}, {5, 0, 6}, {5, 6, 11},
@@ -182,7 +185,7 @@ void trans_glass3d_effect::step(float delta, const neutrino::input_snapshot& in)
 
     // Switch Glass Color Tint Theme
     if (in.pressed(neutrino::key::c)) {
-        m_tint_theme = cycle(m_tint_theme, static_cast<int>(themes.size()));
+        m_tint_theme = cycle(m_tint_theme, static_cast <int>(themes.size()));
         init_palette();
     }
 
@@ -200,18 +203,18 @@ void trans_glass3d_effect::step(float delta, const neutrino::input_snapshot& in)
     m_spin.advance(delta);
 }
 
-void trans_glass3d_effect::rasterize_glass_triangle(euler::point2<int> c0, euler::point2<int> c1,
-                                                    euler::point2<int> c2, uint8_t tint_val,
-                                                    const neutrino::canvas_lock<neutrino::image_kind::indexed>& px) {
-    const auto at = [](euler::point2<int> c) {
-        return neutrino::render_pos{static_cast<float>(c.x), static_cast<float>(c.y)};
+void trans_glass3d_effect::rasterize_glass_triangle(euler::point2 <int> c0, euler::point2 <int> c1,
+                                                    euler::point2 <int> c2, std::uint8_t tint_val,
+                                                    const neutrino::canvas_lock <neutrino::image_kind::indexed>& px) {
+    const auto at = [](euler::point2 <int> c) {
+        return neutrino::render_pos{static_cast <float>(c.x), static_cast <float>(c.y)};
     };
     const neutrino::rect clip{0, 0, px.width(), px.height()};
     for_each_triangle_span(at(c0), at(c1), at(c2), clip, [&px, tint_val](int y, int x_begin, int x_end) {
         // Additive translucent blending: mem[es:di] += tint_val
         const auto row = px.row(y);
         for (int x = x_begin; x < x_end; ++x) {
-            row[static_cast<size_t>(x)] = saturating_add(row[static_cast<size_t>(x)], tint_val);
+            row[static_cast <std::size_t>(x)] = saturating_add(row[static_cast <std::size_t>(x)], tint_val);
         }
     });
 }
@@ -221,18 +224,18 @@ void trans_glass3d_effect::draw() {
 
     // The camera 220 from the origin: the shapes, within 80 of it, stay in front
     const perspective_params view{.focal = m_zoom, .camera = 220.0f};
-    const euler::vec3<float> light_dir = euler::vec3<float>{0.4f, 0.7f, -1.0f}.normalized();
+    const euler::vec3 <float> light_dir = euler::vec3 <float>{0.4f, 0.7f, -1.0f}.normalized();
 
     // 1. Rotate all vertices with quaternion
-    std::vector<euler::vec3<float>> rotated_v;
+    std::vector <euler::vec3 <float>> rotated_v;
     rotated_v.reserve(m_vertices.size());
 
-    std::vector<std::optional<euler::point2<int>>> screen_pos(m_vertices.size());
+    std::vector <std::optional <euler::point2 <int>>> screen_pos(m_vertices.size());
 
-    for (size_t i = 0; i < m_vertices.size(); ++i) {
-        const euler::vec3<float> rot = m_spin.orientation().rotate(m_vertices[i]);
+    for (std::size_t i = 0; i < m_vertices.size(); ++i) {
+        const euler::vec3 <float> rot = m_spin.orientation().rotate(m_vertices[i]);
         rotated_v.push_back(rot);
-        if (const std::optional<projected_point> p = perspective(rot, view)) {
+        if (const std::optional <projected_point> p = perspective(rot, view)) {
             screen_pos[i] = euler::floor(p->position);
         }
     }
@@ -240,14 +243,14 @@ void trans_glass3d_effect::draw() {
     // 2. Rasterize translucent faces with additive glass blending: a saturating add, so no order
     WITH_PIXELS(canvas(), px) {
         for (const auto& face : m_faces) {
-            const std::optional<euler::point2<int>>& s0 = screen_pos[face.v0];
-            const std::optional<euler::point2<int>>& s1 = screen_pos[face.v1];
-            const std::optional<euler::point2<int>>& s2 = screen_pos[face.v2];
+            const std::optional <euler::point2 <int>>& s0 = screen_pos[face.v0];
+            const std::optional <euler::point2 <int>>& s1 = screen_pos[face.v1];
+            const std::optional <euler::point2 <int>>& s2 = screen_pos[face.v2];
             if (!s0 || !s1 || !s2) {
                 continue;
             }
 
-            const euler::vec3<float> normal = face_normal(rotated_v[face.v0], rotated_v[face.v1], rotated_v[face.v2]);
+            const euler::vec3 <float> normal = face_normal(rotated_v[face.v0], rotated_v[face.v1], rotated_v[face.v2]);
 
             // Two-sided Fresnel / diffuse reflection for glass
             const float diffuse = euler::abs(euler::dot(normal, light_dir));
@@ -255,7 +258,7 @@ void trans_glass3d_effect::draw() {
             const float intensity = euler::saturate(0.25f * diffuse + 0.75f * fresnel);
 
             // Glass tint intensity (45..90 per face) so multiple overlapping faces add to full saturation!
-            const uint8_t tint = static_cast<uint8_t>(45.0f + intensity * 45.0f);
+            const std::uint8_t tint = static_cast <std::uint8_t>(45.0f + intensity * 45.0f);
 
             rasterize_glass_triangle(*s0, *s1, *s2, tint, px);
         }
@@ -271,8 +274,8 @@ const registration card{{
     .math_formula = "I(x, y) = min(255, I + I_poly); v' = q · v · q⁻¹",
     .description = "Additive translucent glass polyhedra with glowing edge highlights and specular shine.",
     .controls_hint = "Arrows: Rotate | W/S: Zoom | Space: Shape (Cube, Octahedron, Torus) | C: Tint | R: Reset",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<trans_glass3d_effect>();
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <trans_glass3d_effect>();
     }}};
 } // namespace
 

@@ -3,10 +3,10 @@
 #include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string_view>
-#include <cstddef>
 
 namespace demoscene {
 

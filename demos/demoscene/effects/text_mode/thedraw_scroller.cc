@@ -6,8 +6,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <string_view>
 #include <memory>
+#include <string_view>
 
 namespace demoscene {
 

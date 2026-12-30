@@ -27,7 +27,7 @@ protected:
     [[nodiscard]] neutrino::indexed_canvas& canvas() noexcept { return m_canvas; }
     [[nodiscard]] const neutrino::indexed_canvas& canvas() const noexcept { return m_canvas; }
     /// Seconds since the effect started, or since reset_time().
-    [[nodiscard]] float time() const noexcept { return static_cast<float>(m_time); }
+    [[nodiscard]] float time() const noexcept { return static_cast <float>(m_time); }
     /// Starts time() again from 0.
     void reset_time() noexcept { m_time = 0.0; }
 

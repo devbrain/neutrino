@@ -1,6 +1,6 @@
 #include "bounces.hh"
-#include "../../gallery/variants_effect.hh"
 #include "../../gallery/effects.hh"
+#include "../../gallery/variants_effect.hh"
 
 #include <memory>
 #include <vector>
@@ -18,8 +18,8 @@ const registration card{{
                    "Gaalen, then Pierre-Jean Turpeau's jelly ball wobbling as a damped spring.",
     .controls_hint = "Space: Next Ball | D: Drop Ball, Up/Down: Gravity, Left/Right: Restitution, "
                      "R: Reset (BOUNCE)",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_bouncing_spheres, make_jelly_ball});
     }}};
 } // namespace

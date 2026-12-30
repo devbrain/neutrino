@@ -1,6 +1,6 @@
 #include "coppers.hh"
-#include "../../gallery/variants_effect.hh"
 #include "../../gallery/effects.hh"
+#include "../../gallery/variants_effect.hh"
 
 #include <memory>
 #include <vector>
@@ -20,8 +20,8 @@ const registration card{{
     .controls_hint = "Space: Next Copper | T: Next Program (COPPER, COPPER2, COPPER3) | Enter: a Key (COPPER4) | "
                      "Up/Down: Bar Count, Left/Right: Speed, P: Palette, M: Floor Mirror, R: Reset (the gallery's "
                      "own)",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_color_mix_copper, make_growing_bands_copper, make_dithered_copper, make_metallic_copper});
     }}};
 } // namespace

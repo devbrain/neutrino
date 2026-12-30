@@ -1,6 +1,6 @@
 #include "particles.hh"
-#include "../../pictures/picture.hh"
 #include "../../oldskewlish_gfx.hh"
+#include "../../pictures/picture.hh"
 #include "../../raster/pictures.hh"
 #include "../../runtime/glibc_random.hh"
 #include "../../screen/screen_effect.hh"

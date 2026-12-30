@@ -13,6 +13,8 @@
 #include <euler/vector/vector.hh>
 #include <euler/vector/vector_ops.hh>
 
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -43,7 +45,7 @@ private:
 
     static constexpr int tex_w = 160;
     static constexpr int tex_h = 100;
-    std::vector<uint8_t> m_texture;
+    std::vector <std::uint8_t> m_texture;
 
     float m_amp_x = 18.0f;
     float m_amp_y = 14.0f;
@@ -91,16 +93,16 @@ void sinmap_effect::generate_texture_pattern() {
         break;
     case 1:
         // Demoscene Cyan / Purple Checkerboard
-        shade_pixels(rows, [](int x, int y) -> uint8_t {
+        shade_pixels(rows, [](int x, int y) -> std::uint8_t {
             return checker(x, y, 16) ? 112 : 144;
         });
         break;
     case 2:
         // Concentric Ripple Bullseye Rings
-        shade_pixels(rows, [](int x, int y) -> uint8_t {
+        shade_pixels(rows, [](int x, int y) -> std::uint8_t {
             const float r = euler::length(
-                euler::vec2<float>{static_cast<float>(x - tex_w / 2), static_cast<float>(y - tex_h / 2)});
-            const bool ring = (static_cast<int>(r / 8.0f) & 1) != 0;
+                euler::vec2 <float>{static_cast <float>(x - tex_w / 2), static_cast <float>(y - tex_h / 2)});
+            const bool ring = (static_cast <int>(r / 8.0f) & 1) != 0;
             return ring ? 176 : 112;
         });
         break;
@@ -149,9 +151,9 @@ void sinmap_effect::draw() {
     // Inverse mapping: For each screen pixel, evaluate the sinusoidal displacement field and
     // sample the texture; the backdrop's entry 0 where it falls outside the texture.
     WITH_PIXELS(canvas(), px) {
-        shade_pixels(px, [&](int sx, int sy) -> uint8_t {
-            const float fsy = static_cast<float>(sy);
-            const float fsx = static_cast<float>(sx);
+        shade_pixels(px, [&](int sx, int sy) -> std::uint8_t {
+            const float fsy = static_cast <float>(sy);
+            const float fsx = static_cast <float>(sx);
 
             // Compound sinusoidal 2D displacement; the first wave's slope shades the silk
             const auto [wave1, slope] = euler::sincos(fsy * 0.045f * m_freq + time() * 2.8f);
@@ -162,16 +164,16 @@ void sinmap_effect::draw() {
             const float dy = m_amp_y * wave2 + (m_amp_y * 0.30f) * wave3;
 
             // Map screen coords back to texture coords (u, v)
-            const int u = static_cast<int>(euler::floor(fsx - static_cast<float>(offset_x) - dx));
-            const int v = static_cast<int>(euler::floor(fsy - static_cast<float>(offset_y) - dy));
+            const int u = static_cast <int>(euler::floor(fsx - static_cast <float>(offset_x) - dx));
+            const int v = static_cast <int>(euler::floor(fsy - static_cast <float>(offset_y) - dy));
 
             if (u >= 0 && u < tex_w && v >= 0 && v < tex_h) {
-                const uint8_t base_color = m_texture[static_cast<size_t>(v * tex_w + u)];
+                const std::uint8_t base_color = m_texture[static_cast <std::size_t>(v * tex_w + u)];
 
                 // Calculate surface normal / silk specular highlight from wave derivative
-                const int shade_offset = static_cast<int>(slope * 12.0f);
+                const int shade_offset = static_cast <int>(slope * 12.0f);
 
-                return static_cast<uint8_t>(euler::clamp(static_cast<int>(base_color) + shade_offset, 1, 255));
+                return static_cast <std::uint8_t>(euler::clamp(static_cast <int>(base_color) + shade_offset, 1, 255));
             }
             return 0;
         });
@@ -187,8 +189,8 @@ const registration card{{
     .math_formula = "x' = x + Ax · sin(ky·y + ωt); y' = y + Ay · cos(kx·x - ωt)",
     .description = "Real-time 2D procedural texture mesh deformation with compound sinusoidal ripples.",
     .controls_hint = "Up/Down: Amplitude | Left/Right: Frequency | Space: Pattern | R: Reset",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<sinmap_effect>();
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <sinmap_effect>();
     }}};
 } // namespace
 

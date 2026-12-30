@@ -3,9 +3,8 @@
 #include "../../screen/screen_effect.hh"
 #include "../../text/scroll_text.hh"
 
-#include <cstdint>
-#include <string_view>
 #include <memory>
+#include <string_view>
 
 namespace demoscene {
 

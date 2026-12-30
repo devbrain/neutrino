@@ -1,6 +1,6 @@
 #include "stars.hh"
-#include "../../gallery/variants_effect.hh"
 #include "../../gallery/effects.hh"
+#include "../../gallery/variants_effect.hh"
 
 #include <memory>
 #include <vector>
@@ -20,8 +20,8 @@ const registration card{{
                    "Turpeau's star trails.",
     .controls_hint = "Space: Next Starfield | Up/Down: Warp Speed, H: Hyperdrive Burst, R: Reset (STARS) | "
                      "Enter: a Key (ROT2, 3D_STARS) | T: Trails (starfld)",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_warp_starfield, make_rotating_starfield, make_logo_stars, make_parallax_stars, make_tumbling_stars,
             make_trail_stars});
     }}};

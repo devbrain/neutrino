@@ -174,8 +174,8 @@ const registration card{{
     .description = "A floor plane in perspective, a row at a time, under a camera that circles, bobs and turns, "
                    "fading into the distance through 16 darker copies of its 16 colours.",
     .controls_hint = "",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<floor_effect>();
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <floor_effect>();
     }}};
 
 } // namespace

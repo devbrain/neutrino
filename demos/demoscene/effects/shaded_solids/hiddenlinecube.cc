@@ -1,8 +1,8 @@
 #include "solids.hh"
 #include "cube4_obj.hh"
 #include "../../geometry/retro_model.hh"
-#include "../../screen/screen_effect.hh"
 #include "../../runtime/glibc_random.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <cstdint>
 #include <memory>

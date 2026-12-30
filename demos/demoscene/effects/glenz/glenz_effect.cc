@@ -1,6 +1,6 @@
 #include "glenzes.hh"
-#include "../../gallery/variants_effect.hh"
 #include "../../gallery/effects.hh"
+#include "../../gallery/variants_effect.hh"
 
 #include <memory>
 #include <vector>
@@ -19,8 +19,8 @@ const registration card{{
                    "and a glenz cube lit from the viewer, its back faces at half the light.",
     .controls_hint = "Space: Next Glenz | P: Polyhedron Type | C: Palette Theme | Arrows: Rotate 3D | W/S: Zoom | "
                      "R: Reset (the polyhedra)",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_glenz_vector, make_glenzcube, make_glenzshadedcube});
     }}};
 } // namespace

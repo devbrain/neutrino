@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string_view>
@@ -51,7 +52,7 @@ private:
     void step_simulation();
     void seed_fuel();
 
-    std::array<uint8_t, screen_pixel_count> m_fire_buffer{};
+    std::array <std::uint8_t, screen_pixel_count> m_fire_buffer{};
 
     int m_wind = 0;              // Wind offset (-2 to +2 pixels shift)
     int m_cooling = 2;           // Heat loss per convection step
@@ -94,8 +95,8 @@ void convection_fire::seed_fuel() {
         // Full ignition blast across entire bottom 4 rows
         for (int y = screen_height - 4; y < screen_height; ++y) {
             for (int x = 0; x < screen_width; ++x) {
-                m_fire_buffer[static_cast<size_t>(y * screen_width + x)] =
-                    static_cast<uint8_t>(m_rng.between(190, 255));
+                m_fire_buffer[static_cast <std::size_t>(y * screen_width + x)] =
+                    static_cast <std::uint8_t>(m_rng.between(190, 255));
             }
         }
         return;
@@ -105,49 +106,50 @@ void convection_fire::seed_fuel() {
     case 0: {
         // Full floor inferno: continuous turbulent spark line
         for (int x = 0; x < screen_width; ++x) {
-            const uint8_t heat = (m_rng.between(0, 100) < 78) ? static_cast<uint8_t>(m_rng.between(190, 255)) : 0;
-            m_fire_buffer[static_cast<size_t>(last_row * screen_width + x)] = heat;
-            m_fire_buffer[static_cast<size_t>(prev_row * screen_width + x)] = heat;
+            const std::uint8_t heat =
+                (m_rng.between(0, 100) < 78) ? static_cast <std::uint8_t>(m_rng.between(190, 255)) : 0;
+            m_fire_buffer[static_cast <std::size_t>(last_row * screen_width + x)] = heat;
+            m_fire_buffer[static_cast <std::size_t>(prev_row * screen_width + x)] = heat;
         }
         break;
     }
     case 1: {
         // Center Campfire / Pyre: bell-shaped heat distribution
         for (int x = 0; x < screen_width; ++x) {
-            const float dx = static_cast<float>(x - 160) / 45.0f;
+            const float dx = static_cast <float>(x - 160) / 45.0f;
             const float bell = euler::exp(-dx * dx);
-            uint8_t heat = 0;
-            if (m_rng.between(0, 100) < static_cast<int>(bell * 95.0f)) {
-                heat = static_cast<uint8_t>(180.0f + bell * 75.0f);
+            std::uint8_t heat = 0;
+            if (m_rng.between(0, 100) < static_cast <int>(bell * 95.0f)) {
+                heat = static_cast <std::uint8_t>(180.0f + bell * 75.0f);
             }
-            m_fire_buffer[static_cast<size_t>(last_row * screen_width + x)] = heat;
-            m_fire_buffer[static_cast<size_t>(prev_row * screen_width + x)] = heat;
+            m_fire_buffer[static_cast <std::size_t>(last_row * screen_width + x)] = heat;
+            m_fire_buffer[static_cast <std::size_t>(prev_row * screen_width + x)] = heat;
         }
         break;
     }
     case 2: {
         // Dancing Torches: 3 oscillating fire emitters
-        std::fill(m_fire_buffer.begin() + static_cast<size_t>(prev_row * screen_width), m_fire_buffer.end(), 0);
+        std::fill(m_fire_buffer.begin() + static_cast <std::size_t>(prev_row * screen_width), m_fire_buffer.end(), 0);
 
         // The torches swing across the screen, the third against the first
-        constexpr std::array<orbit_axis, 3> swings{{
+        constexpr std::array <orbit_axis, 3> swings{{
             {.centre = 160.0f, .amplitude = 110.0f, .rate = 1.5f},
             {.centre = 160.0f, .amplitude = 85.0f, .rate = 2.2f, .shape = wave::cosine},
             {.centre = 160.0f, .amplitude = -95.0f, .rate = 0.9f},
         }};
-        std::array<int, 3> torches{};
-        for (size_t i = 0; i < torches.size(); ++i) {
-            torches[i] = static_cast<int>(orbit(time(), swings[i]));
+        std::array <int, 3> torches{};
+        for (std::size_t i = 0; i < torches.size(); ++i) {
+            torches[i] = static_cast <int>(orbit(time(), swings[i]));
         }
         for (int center_x : torches) {
             for (int dx = -14; dx <= 14; ++dx) {
                 const int px = center_x + dx;
                 if (px < 0 || px >= screen_width) continue;
-                const float intensity = 1.0f - euler::abs(static_cast<float>(dx)) / 15.0f;
-                if (m_rng.between(0, 100) < static_cast<int>(intensity * 90.0f)) {
-                    const uint8_t heat = static_cast<uint8_t>(180.0f + intensity * 75.0f);
-                    m_fire_buffer[static_cast<size_t>(last_row * screen_width + px)] = heat;
-                    m_fire_buffer[static_cast<size_t>(prev_row * screen_width + px)] = heat;
+                const float intensity = 1.0f - euler::abs(static_cast <float>(dx)) / 15.0f;
+                if (m_rng.between(0, 100) < static_cast <int>(intensity * 90.0f)) {
+                    const std::uint8_t heat = static_cast <std::uint8_t>(180.0f + intensity * 75.0f);
+                    m_fire_buffer[static_cast <std::size_t>(last_row * screen_width + px)] = heat;
+                    m_fire_buffer[static_cast <std::size_t>(prev_row * screen_width + px)] = heat;
                 }
             }
         }
@@ -173,10 +175,10 @@ void convection_fire::step_simulation() {
             const int sample_left = euler::mod(sample_center - 1, screen_width);
             const int sample_right = euler::mod(sample_center + 1, screen_width);
 
-            const int p0 = m_fire_buffer[static_cast<size_t>(row_next1 + sample_left)];
-            const int p1 = m_fire_buffer[static_cast<size_t>(row_next1 + sample_center)];
-            const int p2 = m_fire_buffer[static_cast<size_t>(row_next1 + sample_right)];
-            const int p3 = m_fire_buffer[static_cast<size_t>(row_next2 + sample_center)];
+            const int p0 = m_fire_buffer[static_cast <std::size_t>(row_next1 + sample_left)];
+            const int p1 = m_fire_buffer[static_cast <std::size_t>(row_next1 + sample_center)];
+            const int p2 = m_fire_buffer[static_cast <std::size_t>(row_next1 + sample_right)];
+            const int p3 = m_fire_buffer[static_cast <std::size_t>(row_next2 + sample_center)];
 
             // Heat convection average: (p0 + p1 + p2 + p3) / 4
             const int avg = (p0 + p1 + p2 + p3) >> 2;
@@ -185,7 +187,7 @@ void convection_fire::step_simulation() {
             const int decay = m_cooling + m_rng.between(0, 1);
             const int new_heat = euler::max(0, avg - decay);
 
-            m_fire_buffer[static_cast<size_t>(row_y + x)] = static_cast<uint8_t>(new_heat);
+            m_fire_buffer[static_cast <std::size_t>(row_y + x)] = static_cast <std::uint8_t>(new_heat);
         }
     }
 }

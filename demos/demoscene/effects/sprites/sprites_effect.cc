@@ -1,6 +1,6 @@
 #include "sprites.hh"
-#include "../../gallery/variants_effect.hh"
 #include "../../gallery/effects.hh"
+#include "../../gallery/variants_effect.hh"
 
 #include <memory>
 #include <vector>
@@ -20,8 +20,8 @@ const registration card{{
                    "growing snake of shaded bobs.",
     .controls_hint = "Space: Next Sprites | F: Swarm Formation, +/-: Sprite Count, B: Backdrop Mode, C: Palette, "
                      "R: Reset (SPRITES2) | Enter: a Key (SPRITES, SPRITES1, SPRITES3) | R: Reset (bobs)",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_multi_sprites, make_ring_sprites, make_ball_sprites, make_solid_sprites, make_bob_snake});
     }}};
 } // namespace

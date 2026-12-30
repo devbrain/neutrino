@@ -1,6 +1,6 @@
-#include "../gallery/tunnel_texture.hh"
 #include "../gallery/effect_base.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/tunnel_texture.hh"
 #include "../geometry/rotations.hh"
 #include "../screen/screen_effect.hh"
 
@@ -232,8 +232,8 @@ const registration card{{
     .description = "A free-direction tunnel: a camera wandering inside a cylinder under pitch, yaw and roll, each "
                    "ray meeting the wall at a quadratic's root, cast on an 8x8 grid or at every pixel.",
     .controls_hint = "Space: Grid / Every Pixel",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<raycast_tunnel_effect>();
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <raycast_tunnel_effect>();
     }}};
 
 } // namespace

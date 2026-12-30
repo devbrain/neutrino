@@ -6,7 +6,6 @@
 #include <neutrino/video/image/palette.hh>
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>

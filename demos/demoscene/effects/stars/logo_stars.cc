@@ -1,6 +1,6 @@
 #include "stars.hh"
-#include "../../pictures/bas_pictures.hh"
 #include "../../geometry/u3d.hh"
+#include "../../pictures/bas_pictures.hh"
 #include "../../runtime/bas_program.hh"
 
 #include <euler/coordinates/point3.hh>

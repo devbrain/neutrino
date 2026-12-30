@@ -1,6 +1,6 @@
 #include "metaballs.hh"
-#include "../../gallery/variants_effect.hh"
 #include "../../gallery/effects.hh"
+#include "../../gallery/variants_effect.hh"
 
 #include <memory>
 #include <vector>
@@ -19,8 +19,8 @@ const registration card{{
                    "iridescent potential field.",
     .controls_hint = "Space: Next Metaballs | T: Style, L: Shininess (metaball) | M: Mode, C: Theme, Up/Down: Size, "
                      "W/S: Speed, R: Reset (the gallery's own)",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_threshold_metaballs, make_additive_blobs, make_lit_metaballs, make_styled_metaballs,
             make_liquid_metaballs});
     }}};

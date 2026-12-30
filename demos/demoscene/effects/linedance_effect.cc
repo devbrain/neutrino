@@ -17,6 +17,8 @@
 #include <euler/math/trigonometry.hh>
 #include <euler/vector/vector.hh>
 
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -51,8 +53,8 @@ private:
     void reset();
     void init_palette();
 
-    static constexpr size_t chain_nodes = 180;
-    std::vector<euler::vec2<float>> m_points;
+    static constexpr std::size_t chain_nodes = 180;
+    std::vector <euler::vec2 <float>> m_points;
 
     int m_mode = 0;          // 0 = 4-Way Kaleidoscope, 1 = 8-Way Mandala, 2 = Dual Ribbon DNA
     int m_theme = 0;         // 0 = Electric Cyan, 1 = Sunset Flame, 2 = Aurora Emerald, 3 = Amiga Copper
@@ -67,7 +69,7 @@ private:
 } // namespace
 
 linedance_effect::linedance_effect()
-    : m_points(chain_nodes, euler::vec2<float>{160.0f, 100.0f})
+    : m_points(chain_nodes, euler::vec2 <float>{160.0f, 100.0f})
 {
     reset();
 }
@@ -103,7 +105,7 @@ void linedance_effect::init_palette() {
 }
 
 void linedance_effect::step(float delta, const neutrino::input_snapshot& in) {
-    m_time += static_cast<double>(delta * 2.0f);
+    m_time += static_cast <double>(delta * 2.0f);
 
     if (in.pressed(neutrino::key::space)) {
         m_mode = cycle(m_mode, 3);
@@ -125,23 +127,23 @@ void linedance_effect::step(float delta, const neutrino::input_snapshot& in) {
     m_damping = euler::clamp(m_damping + 0.5f * delta * held_plus_minus(in), 0.2f, 1.8f);
 
     // Lissajous multi-harmonic orbital head
-    constexpr float pi = euler::constants<float>::pi;
-    const float t = static_cast<float>(m_time);
+    constexpr float pi = euler::constants <float>::pi;
+    const float t = static_cast <float>(m_time);
     const float aa = t / 1.37f;
     const float rx = euler::abs(euler::sin(euler::sin(t / 4.1f) * pi) * 90.0f) + 12.0f;
     const float ry = euler::abs(euler::cos(euler::cos(t / 1.3f) * pi) * 90.0f) + 12.0f;
-    const euler::vec2<float> swing{euler::cos(euler::cos(t / 2.0f) * pi) * rx,
+    const euler::vec2 <float> swing{euler::cos(euler::cos(t / 2.0f) * pi) * rx,
                                    euler::sin(euler::cos(t / 2.7f) * pi) * ry};
 
     // The swing turned by aa about the screen's centre
     const auto [sin_aa, cos_aa] = euler::sincos(aa);
-    m_points[0] = euler::vec2<float>{160.0f + swing.x() * cos_aa + swing.y() * sin_aa,
+    m_points[0] = euler::vec2 <float>{160.0f + swing.x() * cos_aa + swing.y() * sin_aa,
                                      100.0f - swing.x() * sin_aa + swing.y() * cos_aa};
 
     // Coupled spring relaxation
     const float k = euler::sin(t / 15.0f) * 0.8f + m_damping;
-    for (size_t i = 1; i < chain_nodes; ++i) {
-        const float div = 2.0f + k / static_cast<float>(chain_nodes);
+    for (std::size_t i = 1; i < chain_nodes; ++i) {
+        const float div = 2.0f + k / static_cast <float>(chain_nodes);
         m_points[i] = (m_points[i] + m_points[i - 1]) / div;
     }
 
@@ -163,10 +165,10 @@ void linedance_effect::draw_frame() {
 
     WITH_PIXELS(canvas(), px) {
         // Bresenham line drawing helper: each pixel the brighter of the line and what is there
-        auto draw_line = [&px](int x0, int y0, int x1, int y1, uint8_t col) {
+        auto draw_line = [&px](int x0, int y0, int x1, int y1, std::uint8_t col) {
             for (const auto p : zingl_line_pixels({x0, y0}, {x1, y1})) {
                 if (p.x() >= 0 && p.x() < screen_width && p.y() >= 0 && p.y() < screen_height) {
-                    uint8_t& pixel = px.row(p.y())[static_cast<size_t>(p.x())];
+                    std::uint8_t& pixel = px.row(p.y())[static_cast <std::size_t>(p.x())];
                     pixel = euler::max(pixel, col);
                 }
             }
@@ -176,14 +178,14 @@ void linedance_effect::draw_frame() {
         constexpr int w = screen_width;
         constexpr int h = screen_height;
 
-        for (size_t i = 1; i < chain_nodes; ++i) {
-            const int x1 = static_cast<int>(euler::floor(m_points[i].x()));
-            const int y1 = static_cast<int>(euler::floor(m_points[i].y()));
-            const int x2 = static_cast<int>(euler::floor(m_points[i - 1].x()));
-            const int y2 = static_cast<int>(euler::floor(m_points[i - 1].y()));
+        for (std::size_t i = 1; i < chain_nodes; ++i) {
+            const int x1 = static_cast <int>(euler::floor(m_points[i].x()));
+            const int y1 = static_cast <int>(euler::floor(m_points[i].y()));
+            const int x2 = static_cast <int>(euler::floor(m_points[i - 1].x()));
+            const int y2 = static_cast <int>(euler::floor(m_points[i - 1].y()));
 
             // Color graded along chain nodes: head is bright 254, tail fades to 67
-            const uint8_t col = static_cast<uint8_t>(255 - (i * 190) / chain_nodes);
+            const std::uint8_t col = static_cast <std::uint8_t>(255 - (i * 190) / chain_nodes);
 
             if (m_mode == 0) { // 4-Way Kaleidoscope Mirror Symmetry
                 draw_line(x1, y1, x2, y2, col);
@@ -199,19 +201,19 @@ void linedance_effect::draw_frame() {
                 // Diagonal transpose mapping, the columns scaled onto the rows floored, so each
                 // row takes the same share of columns on either side of the centre
                 const int tx1 = 160 + (y1 - 100);
-                const int ty1 = 100 + static_cast<int>(euler::floor(static_cast<float>((x1 - 160) * 100) / 160.0f));
+                const int ty1 = 100 + static_cast <int>(euler::floor(static_cast <float>((x1 - 160) * 100) / 160.0f));
                 const int tx2 = 160 + (y2 - 100);
-                const int ty2 = 100 + static_cast<int>(euler::floor(static_cast<float>((x2 - 160) * 100) / 160.0f));
+                const int ty2 = 100 + static_cast <int>(euler::floor(static_cast <float>((x2 - 160) * 100) / 160.0f));
 
-                draw_line(tx1, ty1, tx2, ty2, static_cast<uint8_t>(col * 3 / 4));
+                draw_line(tx1, ty1, tx2, ty2, static_cast <std::uint8_t>(col * 3 / 4));
                 draw_line((w - 1) - tx1, (h - 1) - ty1, (w - 1) - tx2, (h - 1) - ty2,
-                          static_cast<uint8_t>(col * 3 / 4));
+                          static_cast <std::uint8_t>(col * 3 / 4));
             } else { // Dual Ribbon Cross-Wave
                 draw_line(x1, y1, x2, y2, col);
                 draw_line((w - 1) - x1, (h - 1) - y1, (w - 1) - x2, (h - 1) - y2, col);
                 // Connecting cross struts every 8 nodes
                 if (i % 8 == 0) {
-                    draw_line(x1, y1, (w - 1) - x1, (h - 1) - y1, static_cast<uint8_t>(col / 2));
+                    draw_line(x1, y1, (w - 1) - x1, (h - 1) - y1, static_cast <std::uint8_t>(col / 2));
                 }
             }
         }
@@ -231,8 +233,8 @@ const registration card{{
     .math_formula = "P_i = (P_i + P_{i-1}) / (2 + k/N); Sym: (x, y), (W-x, y), (x, H-y), (W-x, H-y)",
     .description = "Coupled harmonic spring chain driven by Lissajous orbits with 4-way kaleidoscopic mirror symmetry.",
     .controls_hint = "Space: Symmetry Mode | +/-: Damping/Elasticity | A: Motion Blur | C: Theme | R: Reset",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<linedance_effect>();
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <linedance_effect>();
     }}};
 } // namespace
 

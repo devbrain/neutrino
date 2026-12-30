@@ -1,9 +1,10 @@
 #pragma once
 
-#include <string_view>
+#include <neutrino/geometry_types.hh>
 #include <neutrino/input/input_snapshot.hh>
 #include <neutrino/scene/base_scene.hh>
-#include <neutrino/geometry_types.hh>
+
+#include <string_view>
 
 namespace demoscene {
 

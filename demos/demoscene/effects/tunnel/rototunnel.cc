@@ -56,9 +56,9 @@ private:
     void init_palette();
     void generate_texture(int pattern_idx);
 
-    std::vector<uint8_t> m_texture;
+    std::vector <std::uint8_t> m_texture;
 
-    euler::point2<float> m_cam{160.0f, 100.0f}; // the vanishing point on the screen
+    euler::point2 <float> m_cam{160.0f, 100.0f}; // the vanishing point on the screen
     float m_speed = 120.0f;
     float m_roll_speed = 0.5f;
     float m_tunnel_pos = 0.0f;
@@ -90,7 +90,7 @@ void rototunnel::reset() {
     m_color_theme = 0;
     init_palette();
     canvas().clear(0);
-    m_cam = euler::point2<float>{160.0f, 100.0f};
+    m_cam = euler::point2 <float>{160.0f, 100.0f};
     m_speed = 120.0f;
     m_roll_speed = 0.5f;
     m_tunnel_pos = 0.0f;
@@ -133,17 +133,17 @@ void rototunnel::step(float delta, const neutrino::input_snapshot& in) {
 }
 
 void rototunnel::draw() {
-    const uint8_t* tex = m_texture.data();
+    const std::uint8_t* tex = m_texture.data();
 
-    constexpr float two_pi = euler::constants<float>::two_pi;
+    constexpr float two_pi = euler::constants <float>::two_pi;
     constexpr float angle_scale = 256.0f / two_pi;
     constexpr float tunnel_depth_c = 4200.0f;
 
-    const euler::point2<float> cam = m_cam;
+    const euler::point2 <float> cam = m_cam;
 
     WITH_PIXELS(canvas(), px) {
-        shade_pixels(px, [&](int x, int y) -> uint8_t {
-            const euler::vec2<float> d = euler::point2<float>{static_cast<float>(x), static_cast<float>(y)} - cam;
+        shade_pixels(px, [&](int x, int y) -> std::uint8_t {
+            const euler::vec2 <float> d = euler::point2 <float>{static_cast <float>(x), static_cast <float>(y)} - cam;
             const float r2 = euler::length_squared(d);
 
             if (r2 < 4.0f) {
@@ -154,17 +154,17 @@ void rototunnel::draw() {
             const float angle = euler::atan2(d.y(), d.x()).value();
 
             // Polar coordinates
-            const float u = (angle + euler::constants<float>::pi) * angle_scale + m_tunnel_rot * 40.0f;
+            const float u = (angle + euler::constants <float>::pi) * angle_scale + m_tunnel_rot * 40.0f;
             const float v = (tunnel_depth_c / r) + m_tunnel_pos;
 
-            const int iu = static_cast<int>(euler::floor(u)) & 255;
-            const int iv = static_cast<int>(euler::floor(v)) & 255;
+            const int iu = static_cast <int>(euler::floor(u)) & 255;
+            const int iv = static_cast <int>(euler::floor(v)) & 255;
 
-            uint8_t col = tex[(iv << 8) | iu];
+            std::uint8_t col = tex[(iv << 8) | iu];
 
             // Linear depth fog towards center
             const float fog = euler::saturate((r - 6.0f) / 55.0f);
-            col = static_cast<uint8_t>(static_cast<float>(col) * fog);
+            col = static_cast <std::uint8_t>(static_cast <float>(col) * fog);
 
             return col;
         });

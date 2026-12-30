@@ -7,7 +7,6 @@
 #include <euler/vector/vector.hh>
 
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <memory>
 #include <string_view>

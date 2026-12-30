@@ -126,8 +126,8 @@ const registration card{{
     .description = "A feedback zoom: each frame the screen turned half round and scaled back into itself, fed "
                    "with noise at its middle in colours running round a cosine palette.",
     .controls_hint = "Space: Palette",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<chaos_zoom_effect>();
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <chaos_zoom_effect>();
     }}};
 
 } // namespace

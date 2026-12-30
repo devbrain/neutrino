@@ -10,6 +10,8 @@
 #include <euler/math/basic.hh>
 #include <euler/vector/vector.hh>
 
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -44,7 +46,7 @@ private:
     void reset();
 
     struct star {
-        euler::vec3<float> pos;
+        euler::vec3 <float> pos;
         float speed_scale = 1.0f;
     };
 
@@ -54,8 +56,8 @@ private:
     // A streak covers the way a star goes in a 60th of a second
     static constexpr float streak_seconds = 1.0f / 60.0f;
 
-    static constexpr size_t star_count = 250;
-    std::vector<star> m_stars;
+    static constexpr std::size_t star_count = 250;
+    std::vector <star> m_stars;
     float m_warp_speed = 350.0f;
     bool m_hyperdrive = false;
     neutrino::random_generator m_rng{1994}; // the same sky every run
@@ -70,12 +72,12 @@ warp_starfield::warp_starfield()
 }
 
 void warp_starfield::respawn_star(star& s, bool random_z) {
-    const float rx = static_cast<float>(m_rng.between(-400, 399));
-    const float ry = static_cast<float>(m_rng.between(-300, 299));
-    const float rz = random_z ? static_cast<float>(m_rng.between(100, 999)) : 1000.0f;
+    const float rx = static_cast <float>(m_rng.between(-400, 399));
+    const float ry = static_cast <float>(m_rng.between(-300, 299));
+    const float rz = random_z ? static_cast <float>(m_rng.between(100, 999)) : 1000.0f;
 
-    s.pos = euler::vec3<float>{rx, ry, rz};
-    s.speed_scale = 0.8f + static_cast<float>(m_rng.between(0, 39)) * 0.01f;
+    s.pos = euler::vec3 <float>{rx, ry, rz};
+    s.speed_scale = 0.8f + static_cast <float>(m_rng.between(0, 39)) * 0.01f;
 }
 
 void warp_starfield::reset() {
@@ -86,7 +88,7 @@ void warp_starfield::reset() {
 }
 
 void warp_starfield::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
+    const float dt_sec = static_cast <float>(dt.count());
 
     // Interactive controls
     m_warp_speed = euler::clamp(
@@ -114,23 +116,23 @@ void warp_starfield::render(const neutrino::rect& viewport) {
     // Fill deep interstellar black
     neutrino::draw_rect_fill(viewport, neutrino::color{2, 4, 8, 255});
 
-    const euler::point2<float> centre =
-        euler::point2<float>{static_cast<float>(viewport.x), static_cast<float>(viewport.y)}
-        + euler::vec2<float>{static_cast<float>(viewport.w), static_cast<float>(viewport.h)} * 0.5f;
+    const euler::point2 <float> centre =
+        euler::point2 <float>{static_cast <float>(viewport.x), static_cast <float>(viewport.y)}
+        + euler::vec2 <float>{static_cast <float>(viewport.w), static_cast <float>(viewport.h)} * 0.5f;
     // The camera at the stars' origin; update() respawns every star by depth 10, so none is skipped
     const perspective_params view{.centre = centre, .focal = 260.0f, .min_depth = 10.0f};
     const float speed = effective_speed();
 
     for (const auto& s : m_stars) {
         // Perspective divide: screen = center + (world * focal) / z
-        const std::optional<projected_point> head = perspective(s.pos, view);
+        const std::optional <projected_point> head = perspective(s.pos, view);
         if (!head) continue;
-        const euler::point2<float> curr = head->position;
+        const euler::point2 <float> curr = head->position;
 
         // Depth cueing: nearby stars are brighter and slightly larger
         const float z_factor = euler::saturate(1.0f - s.pos.z() / 1000.0f);
-        const uint8_t brightness = static_cast<uint8_t>(50 + z_factor * 205);
-        const uint8_t alpha = static_cast<uint8_t>(80 + z_factor * 175);
+        const std::uint8_t brightness = static_cast <std::uint8_t>(50 + z_factor * 205);
+        const std::uint8_t alpha = static_cast <std::uint8_t>(80 + z_factor * 175);
 
         // Check if inside screen boundaries
         if (curr.x >= viewport.x && curr.x < viewport.x + viewport.w &&
@@ -140,14 +142,14 @@ void warp_starfield::render(const neutrino::rect& viewport) {
             // star seen from a camera that much further back
             perspective_params tail_view = view;
             tail_view.camera = speed * s.speed_scale * streak_seconds;
-            const euler::point2<float> prev = perspective(s.pos, tail_view).value().position;
+            const euler::point2 <float> prev = perspective(s.pos, tail_view).value().position;
             const neutrino::render_pos p_prev{prev.x, prev.y};
             const neutrino::render_pos p_curr{curr.x, curr.y};
 
             // Electric blue/white streak
             neutrino::color streak_color{
                 brightness,
-                static_cast<uint8_t>(brightness * 0.95f),
+                static_cast <std::uint8_t>(brightness * 0.95f),
                 255,
                 alpha
             };

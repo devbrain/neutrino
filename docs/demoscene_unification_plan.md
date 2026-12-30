@@ -1495,6 +1495,26 @@ do not change.
      catalogue's missed calls and `moire`'s table onto euler, and corrected two comments. The
      full suite passes.
 
+   6f, done 2026-12-30: the style pass, decided without the user, as the goal asked. The own
+   effects, their cards' registrations and the gallery's sources are written as neutrino and the
+   ports write:
+   - A template's name and its `<` take a space, `static_cast <std::uint8_t>(...)`, about 1,600
+     of them in 83 files; the fixed-width integers and `size_t` are `std::`'s, about 630.
+   - Every source's includes run its own header, the other quoted headers, then neutrino's,
+     euler's and the standard library's, each group sorted; 57 files, the ports' among them, had
+     a group out of order or two kinds in one. 43 files gained the 72 standard headers whose
+     names they use (`<cstdint>` and `<cstddef>` above all), and 19 included headers they no
+     longer used. `field_lines` takes `<cstddef>` and `<cstdint>` outside its x86 block, where
+     its scalar path sees them too.
+   - 19 lines past 120 characters are wrapped; none is left in the demo.
+   - Tests: `test_keys.cc` covers `held_axis`, `held_plus_minus` and `cycle` (integers,
+     unsigned and enumerations), and a new `test_themes.cc` the gradients (the entries written
+     and kept, the refusals), the curves, `power_ramp`, `sine_rainbow` and `hue_wheel`. Of 12
+     mutations of the two helpers, all are caught. The probe's frames and themes are the same as
+     6e's, byte for byte; a script checked that outside comments and strings nothing changed but
+     spacing and `std::`, apart from the wrapped lines, three declarations that became
+     `const auto` of the same type and the includes. The full suite passes.
+
 7. **Docs.**
    - Add a "how a port is written" section to `demos/demoscene/README.md`.
    - Point `docs/demoscene_plan.md` at the new layout. The website is left for its own cycle.

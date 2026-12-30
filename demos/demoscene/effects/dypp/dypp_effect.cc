@@ -1,6 +1,6 @@
 #include "dypps.hh"
-#include "../../gallery/variants_effect.hh"
 #include "../../gallery/effects.hh"
+#include "../../gallery/variants_effect.hh"
 
 #include <memory>
 #include <vector>
@@ -18,8 +18,8 @@ const registration card{{
                    "(DYCP), and loose dots after Future Crew's Unreal; then three of his plain scrollers.",
     .controls_hint = "Space: Next Scroller | Up/Down: Amplitude, Left/Right: Speed, T: Text, R: Reset "
                      "(SCR_DYPP) | Enter: a Key (the others)",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_dypp_scroller, make_dycp, make_dot_matrix_scroll, make_word_scroll, make_pixel_scroll,
             make_hue_scroll});
     }}};

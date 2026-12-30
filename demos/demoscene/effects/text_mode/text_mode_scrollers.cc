@@ -1,6 +1,6 @@
 #include "scrollers.hh"
-#include "../../gallery/variants_effect.hh"
 #include "../../gallery/effects.hh"
+#include "../../gallery/variants_effect.hh"
 
 #include <memory>
 #include <vector>
@@ -20,8 +20,8 @@ const registration card{{
                    "ROM fonts in blocks of other sizes and speeds.",
     .controls_hint = "Space: Next Scroller | C: Raster Bars (TheDraw) | T: Next Program (SCROLL, SCROLL2) | "
                      "R: Restart",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_thedraw_scroller, make_huge_scroller, make_smooth_scroller, make_glyph_sine_scroller,
             make_oldy_scroller, make_big_scroller, make_chartest_scroller, make_band_scroller, make_bump_scroller});
     }}};

@@ -1,9 +1,9 @@
 #pragma once
 
-#include "../raster/pictures.hh"
-#include "../screen/screen_effect.hh"
 #include "retrace_task.hh"
 #include "turbo_pascal.hh"
+#include "../raster/pictures.hh"
+#include "../screen/screen_effect.hh"
 
 #include <neutrino/input/keys.hh>
 

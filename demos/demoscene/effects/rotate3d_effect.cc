@@ -14,6 +14,8 @@
 #include <euler/vector/vector.hh>
 #include <euler/vector/vector_ops.hh>
 
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -42,16 +44,16 @@ private:
     void reset();
 
     struct edge {
-        size_t a;
-        size_t b;
+        std::size_t a;
+        std::size_t b;
     };
 
     void build_mesh(int model_index);
 
-    std::vector<euler::vec3<float>> m_base_vertices;
-    std::vector<edge> m_edges;
+    std::vector <euler::vec3 <float>> m_base_vertices;
+    std::vector <edge> m_edges;
 
-    spin m_spin{euler::vec3<float>{0.5f, 0.8f, 0.3f}};
+    spin m_spin{euler::vec3 <float>{0.5f, 0.8f, 0.3f}};
     float m_zoom = 280.0f;
     int m_current_model = 0; // 0 = Octahedron, 1 = Icosahedron, 2 = Cube
 };
@@ -72,12 +74,12 @@ void rotate3d_effect::build_mesh(int model_index) {
         // --------------------------------------------------------------------
         constexpr float s = 1.0f;
         m_base_vertices = {
-            euler::vec3<float>{ s,  0,  0}, // 0: +X
-            euler::vec3<float>{-s,  0,  0}, // 1: -X
-            euler::vec3<float>{ 0,  s,  0}, // 2: +Y
-            euler::vec3<float>{ 0, -s,  0}, // 3: -Y
-            euler::vec3<float>{ 0,  0,  s}, // 4: +Z
-            euler::vec3<float>{ 0,  0, -s}  // 5: -Z
+            euler::vec3 <float>{ s,  0,  0}, // 0: +X
+            euler::vec3 <float>{-s,  0,  0}, // 1: -X
+            euler::vec3 <float>{ 0,  s,  0}, // 2: +Y
+            euler::vec3 <float>{ 0, -s,  0}, // 3: -Y
+            euler::vec3 <float>{ 0,  0,  s}, // 4: +Z
+            euler::vec3 <float>{ 0,  0, -s}  // 5: -Z
         };
 
         m_edges = {
@@ -91,17 +93,17 @@ void rotate3d_effect::build_mesh(int model_index) {
         // Based on Golden Ratio φ = (1 + √5)/2
         // --------------------------------------------------------------------
         const float phi = (1.0f + euler::sqrt(5.0f)) * 0.5f;
-        const euler::vec3<float> unit = euler::normalize(euler::vec3<float>{1.0f, phi, 0.0f});
+        const euler::vec3 <float> unit = euler::normalize(euler::vec3 <float>{1.0f, phi, 0.0f});
         const float a = unit.x();
         const float b = unit.y();
 
         m_base_vertices = {
-            euler::vec3<float>{-a,  b,  0}, euler::vec3<float>{ a,  b,  0},
-            euler::vec3<float>{-a, -b,  0}, euler::vec3<float>{ a, -b,  0},
-            euler::vec3<float>{ 0, -a,  b}, euler::vec3<float>{ 0,  a,  b},
-            euler::vec3<float>{ 0, -a, -b}, euler::vec3<float>{ 0,  a, -b},
-            euler::vec3<float>{ b,  0, -a}, euler::vec3<float>{ b,  0,  a},
-            euler::vec3<float>{-b,  0, -a}, euler::vec3<float>{-b,  0,  a}
+            euler::vec3 <float>{-a,  b,  0}, euler::vec3 <float>{ a,  b,  0},
+            euler::vec3 <float>{-a, -b,  0}, euler::vec3 <float>{ a, -b,  0},
+            euler::vec3 <float>{ 0, -a,  b}, euler::vec3 <float>{ 0,  a,  b},
+            euler::vec3 <float>{ 0, -a, -b}, euler::vec3 <float>{ 0,  a, -b},
+            euler::vec3 <float>{ b,  0, -a}, euler::vec3 <float>{ b,  0,  a},
+            euler::vec3 <float>{-b,  0, -a}, euler::vec3 <float>{-b,  0,  a}
         };
 
         m_edges = {
@@ -118,14 +120,14 @@ void rotate3d_effect::build_mesh(int model_index) {
         // --------------------------------------------------------------------
         constexpr float c = 0.75f;
         m_base_vertices = {
-            euler::vec3<float>{-c, -c, -c}, // 0
-            euler::vec3<float>{ c, -c, -c}, // 1
-            euler::vec3<float>{ c,  c, -c}, // 2
-            euler::vec3<float>{-c,  c, -c}, // 3
-            euler::vec3<float>{-c, -c,  c}, // 4
-            euler::vec3<float>{ c, -c,  c}, // 5
-            euler::vec3<float>{ c,  c,  c}, // 6
-            euler::vec3<float>{-c,  c,  c}  // 7
+            euler::vec3 <float>{-c, -c, -c}, // 0
+            euler::vec3 <float>{ c, -c, -c}, // 1
+            euler::vec3 <float>{ c,  c, -c}, // 2
+            euler::vec3 <float>{-c,  c, -c}, // 3
+            euler::vec3 <float>{-c, -c,  c}, // 4
+            euler::vec3 <float>{ c, -c,  c}, // 5
+            euler::vec3 <float>{ c,  c,  c}, // 6
+            euler::vec3 <float>{-c,  c,  c}  // 7
         };
 
         m_edges = {
@@ -143,7 +145,7 @@ void rotate3d_effect::reset() {
 }
 
 void rotate3d_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
+    const float dt_sec = static_cast <float>(dt.count());
 
     // Interactive Model Switch
     if (in.pressed(neutrino::key::m)) {
@@ -171,19 +173,19 @@ void rotate3d_effect::render(const neutrino::rect& viewport) {
 
     // 3D Perspective Projection: x' = xc + x·D / (z + z0), the camera 3.5 from the meshes'
     // centre and the meshes within 1.3 of it
-    const euler::point2<float> corner{static_cast<float>(viewport.x), static_cast<float>(viewport.y)};
-    const euler::vec2<float> size{static_cast<float>(viewport.w), static_cast<float>(viewport.h)};
+    const euler::point2 <float> corner{static_cast <float>(viewport.x), static_cast <float>(viewport.y)};
+    const euler::vec2 <float> size{static_cast <float>(viewport.w), static_cast <float>(viewport.h)};
     const perspective_params view{.centre = corner + size * 0.5f, .focal = m_zoom, .camera = 3.5f};
 
     // 1. Rotate vertices by quaternion and project to 2D screen coordinates
-    std::vector<std::optional<neutrino::render_pos>> projected(m_base_vertices.size());
-    std::vector<float> transformed_z(m_base_vertices.size());
+    std::vector <std::optional <neutrino::render_pos>> projected(m_base_vertices.size());
+    std::vector <float> transformed_z(m_base_vertices.size());
 
-    for (size_t i = 0; i < m_base_vertices.size(); ++i) {
+    for (std::size_t i = 0; i < m_base_vertices.size(); ++i) {
         // Rotate vector: v' = q.rotate(v)
-        const euler::vec3<float> rot_v = m_spin.orientation().rotate(m_base_vertices[i]);
+        const euler::vec3 <float> rot_v = m_spin.orientation().rotate(m_base_vertices[i]);
         transformed_z[i] = rot_v.z();
-        const std::optional<projected_point> p = perspective(rot_v, view);
+        const std::optional <projected_point> p = perspective(rot_v, view);
         if (!p) {
             continue;
         }
@@ -192,7 +194,7 @@ void rotate3d_effect::render(const neutrino::rect& viewport) {
         // Draw vertex glowing dots with depth-based sizing: z grows away from the camera, so the
         // nearer a dot, the larger and brighter
         const float radius = euler::max(2.0f, 4.0f - rot_v.z() * 1.5f);
-        const uint8_t alpha = static_cast<uint8_t>(euler::clamp(180.0f - rot_v.z() * 50.0f, 60.0f, 255.0f));
+        const std::uint8_t alpha = static_cast <std::uint8_t>(euler::clamp(180.0f - rot_v.z() * 50.0f, 60.0f, 255.0f));
         neutrino::draw_circle_fill(*projected[i], radius, neutrino::color{100, 220, 255, alpha});
     }
 
@@ -205,10 +207,10 @@ void rotate3d_effect::render(const neutrino::rect& viewport) {
 
         // Depth cueing: foreground edges are bright turquoise/cyan; background are dimmed navy
         const float depth_t = euler::saturate((1.2f - avg_z) / 2.4f);
-        const uint8_t r = static_cast<uint8_t>(20 + depth_t * 60);
-        const uint8_t g = static_cast<uint8_t>(80 + depth_t * 160);
-        const uint8_t b = static_cast<uint8_t>(140 + depth_t * 115);
-        const uint8_t a = static_cast<uint8_t>(80 + depth_t * 175);
+        const std::uint8_t r = static_cast <std::uint8_t>(20 + depth_t * 60);
+        const std::uint8_t g = static_cast <std::uint8_t>(80 + depth_t * 160);
+        const std::uint8_t b = static_cast <std::uint8_t>(140 + depth_t * 115);
+        const std::uint8_t a = static_cast <std::uint8_t>(80 + depth_t * 175);
 
         neutrino::draw_line_aa(*projected[edge.a], *projected[edge.b], neutrino::color{r, g, b, a});
     }
@@ -223,8 +225,8 @@ const registration card{{
     .math_formula = "v' = q · v · q⁻¹; x' = xc + x·D / (z + z0)",
     .description = "Multi-axis 3D solid rotation using unit quaternions and anti-aliased vector rasterization.",
     .controls_hint = "Arrows: Rotate | W/S: Zoom | M: Toggle Mesh Model | R: Reset",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<rotate3d_effect>();
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <rotate3d_effect>();
     }}};
 } // namespace
 

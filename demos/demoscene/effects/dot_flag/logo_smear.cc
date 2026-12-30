@@ -1,11 +1,10 @@
 #include "flags.hh"
-#include "../../pictures/bas_logo.hh"
 #include "../../geometry/sine_table.hh"
+#include "../../pictures/bas_logo.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <array>
 #include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <string_view>
 

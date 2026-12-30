@@ -3,10 +3,10 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <stdexcept>
-#include <string>
 #include <cstdint>
 #include <span>
+#include <stdexcept>
+#include <string>
 
 namespace demoscene::retro_gfx {
 

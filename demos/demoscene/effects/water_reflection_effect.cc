@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -50,7 +51,7 @@ private:
     void generate_skyline();
 
     static constexpr int horizon_y = 100;
-    std::vector<uint8_t> m_skyline_buffer;
+    std::vector <std::uint8_t> m_skyline_buffer;
 
     int m_skyline_type = 0;  // 0 = Cyberpunk Metropolis, 1 = Alpine Sunset Peaks, 2 = Cosmic Citadel
     int m_theme = 0;         // 0 = Twilight Indigo, 1 = Golden Amber Sunset, 2 = Emerald Aurora
@@ -78,7 +79,7 @@ void water_reflection_effect::generate_skyline() {
     if (m_skyline_type == 0) { // Cyberpunk Metropolis
         // Sky gradient
         fill_rows(rows, 0, h, [](int y) {
-            return static_cast<uint8_t>(euler::clamp((y * 25) / h + 5, 5, 30));
+            return static_cast <std::uint8_t>(euler::clamp((y * 25) / h + 5, 5, 30));
         });
 
         // Stars & Moon
@@ -94,8 +95,8 @@ void water_reflection_effect::generate_skyline() {
         }
 
         // Skyscrapers
-        struct building { int x, width, height; uint8_t col; };
-        const std::array<building, 16> towers = {{
+        struct building { int x, width, height; std::uint8_t col; };
+        const std::array <building, 16> towers = {{
             {0, 25, 45, 35}, {20, 22, 60, 38}, {38, 28, 75, 40}, {62, 18, 50, 36},
             {76, 32, 85, 42}, {104, 24, 65, 39}, {124, 30, 92, 44}, {150, 22, 55, 37},
             {168, 35, 80, 41}, {198, 26, 68, 39}, {220, 32, 88, 43}, {248, 20, 58, 38},
@@ -104,8 +105,8 @@ void water_reflection_effect::generate_skyline() {
 
         for (const auto& b : towers) {
             const int top_y = h - b.height;
-            shade_pixels(rows, neutrino::rect{b.x, top_y, b.width, h - top_y}, [&](int x, int y) -> uint8_t {
-                uint8_t pixel_col = b.col;
+            shade_pixels(rows, neutrino::rect{b.x, top_y, b.width, h - top_y}, [&](int x, int y) -> std::uint8_t {
+                std::uint8_t pixel_col = b.col;
                 // Illuminated office windows
                 if (y > top_y + 4 && y < h - 4) {
                     if ((x % 4 == 1 || x % 4 == 2) && (y % 5 == 1 || y % 5 == 2)) {
@@ -126,34 +127,34 @@ void water_reflection_effect::generate_skyline() {
     } else if (m_skyline_type == 1) { // Alpine Sunset Peaks
         // Sunset sky gradient
         fill_rows(rows, 0, h, [](int y) {
-            const float t = static_cast<float>(y) / static_cast<float>(h);
-            return static_cast<uint8_t>(10 + t * 45.0f);
+            const float t = static_cast <float>(y) / static_cast <float>(h);
+            return static_cast <std::uint8_t>(10 + t * 45.0f);
         });
 
         // Sun disc at horizon
-        shade_pixels(rows, neutrino::rect{135, 35, 50, 50}, [](int x, int y) -> std::optional<uint8_t> {
+        shade_pixels(rows, neutrino::rect{135, 35, 50, 50}, [](int x, int y) -> std::optional <std::uint8_t> {
             if (euler::length_squared(euler::vec2i{x - 160, y - 60}) < 20 * 20) {
-                return uint8_t{63};
+                return std::uint8_t{63};
             }
             return std::nullopt;
         });
 
         // Mountain silhouettes
         for (int x = 0; x < w; ++x) {
-            const float fx = static_cast<float>(x);
-            const int m1 = 50 + static_cast<int>(euler::sin(fx * 0.02f) * 20.0f + euler::sin(fx * 0.05f) * 12.0f);
+            const float fx = static_cast <float>(x);
+            const int m1 = 50 + static_cast <int>(euler::sin(fx * 0.02f) * 20.0f + euler::sin(fx * 0.05f) * 12.0f);
             const int m2 =
-                65 + static_cast<int>(euler::sin(fx * 0.035f + 1.2f) * 16.0f + euler::sin(fx * 0.08f) * 8.0f);
+                65 + static_cast <int>(euler::sin(fx * 0.035f + 1.2f) * 16.0f + euler::sin(fx * 0.08f) * 8.0f);
 
             for (int y = m1; y < h; ++y) m_skyline_buffer[y * w + x] = 32;
             for (int y = m2; y < h; ++y) m_skyline_buffer[y * w + x] = 22;
         }
     } else { // Cosmic Citadel
         fill_rows(rows, 0, h, [](int y) {
-            return static_cast<uint8_t>(5 + (y * 20) / h);
+            return static_cast <std::uint8_t>(5 + (y * 20) / h);
         });
         // Floating monoliths
-        shade_pixels(rows, neutrino::rect{140, 20, 40, 45}, [](int, int) -> uint8_t {
+        shade_pixels(rows, neutrino::rect{140, 20, 40, 45}, [](int, int) -> std::uint8_t {
             return 45;
         });
         // Spire
@@ -191,17 +192,17 @@ void water_reflection_effect::init_palette() {
     // 128..255: Tinted Water Surface Reflection bank (reflet.c style: R / 3, G / 2, B / 2 + water cyan tint)
     for (int k = 0; k < 128; ++k) {
         const neutrino::color col = canvas().get_palette_color(k);
-        const uint8_t wr = col.r / 3;
-        const uint8_t wg = col.g / 2 + 10;
-        const uint8_t wb = col.b / 2 + 35;
-        canvas().set_palette_color(static_cast<uint8_t>(k + 128), neutrino::color(wr, wg, wb));
+        const std::uint8_t wr = col.r / 3;
+        const std::uint8_t wg = col.g / 2 + 10;
+        const std::uint8_t wb = col.b / 2 + 35;
+        canvas().set_palette_color(static_cast <std::uint8_t>(k + 128), neutrino::color(wr, wg, wb));
     }
 }
 
 void water_reflection_effect::step(float delta, const neutrino::input_snapshot& in) {
     // The wind sets the waves' rates, so a change of wind changes how fast they move, not where
     // they are; each phase within one turn
-    constexpr float two_pi = euler::constants<float>::two_pi;
+    constexpr float two_pi = euler::constants <float>::two_pi;
     m_vertical_phase = euler::mod(m_vertical_phase + 2.8f * m_wind_speed * delta, two_pi);
     m_horizontal_phase = euler::mod(m_horizontal_phase + 3.5f * m_wind_speed * delta, two_pi);
 
@@ -241,24 +242,24 @@ void water_reflection_effect::draw() {
         const float amp = m_wave_amp;
 
         for (int j = 0; j < water_h; ++j) {
-            const float fj = static_cast<float>(j);
+            const float fj = static_cast <float>(j);
 
             // Vertical wave movement with distance perspective factor (j / 18.0f)
             const int sample_y = euler::clamp(
-                horizon_y - 1 - j + static_cast<int>(euler::sin(fj / 3.0f + vt) * (fj / 18.0f) * amp),
+                horizon_y - 1 - j + static_cast <int>(euler::sin(fj / 3.0f + vt) * (fj / 18.0f) * amp),
                 0, horizon_y - 1
             );
 
             // Horizontal ripple oscillation
-            const int offset_x = static_cast<int>(euler::cos(fj / 4.0f + ht) * (fj / 22.0f) * amp);
+            const int offset_x = static_cast <int>(euler::cos(fj / 4.0f + ht) * (fj / 22.0f) * amp);
 
-            const uint8_t* src_row = m_skyline_buffer.data() + sample_y * w;
-            uint8_t* dst_row = px.row(horizon_y + j).data();
+            const std::uint8_t* src_row = m_skyline_buffer.data() + sample_y * w;
+            std::uint8_t* dst_row = px.row(horizon_y + j).data();
 
             for (int x = 0; x < w; ++x) {
                 const int src_x = euler::clamp(x + offset_x, 0, w - 1);
                 // reflet.c palette mapping: bit 7 (128) maps into tinted watery reflection palette bank
-                dst_row[x] = static_cast<uint8_t>(src_row[src_x] | 0x80);
+                dst_row[x] = static_cast <std::uint8_t>(src_row[src_x] | 0x80);
             }
         }
 
@@ -277,8 +278,8 @@ const registration card{{
     .description = "City skyline & horizon reflected across an undulating perspective water plane with wave "
                    "refraction.",
     .controls_hint = "Space: Skyline Theme | Up/Down: Wave Amplitude | Left/Right: Wind Speed | C: Palette | R: Reset",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<water_reflection_effect>();
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <water_reflection_effect>();
     }}};
 } // namespace
 

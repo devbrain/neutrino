@@ -1,18 +1,18 @@
 #include "text_mode_canvas.hh"
 #include "rom_glyphs.hh"
 
-#include <algorithm>
-#include <stdexcept>
-#include <string>
-#include <utility>
-
 #include <neutrino/video/image/palette.hh>
 #include <neutrino/video/with_blocks.hh>
+
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <stdexcept>
+#include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace demoscene {

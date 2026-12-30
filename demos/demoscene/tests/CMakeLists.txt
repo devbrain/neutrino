@@ -40,6 +40,7 @@ add_executable(neutrino_demoscene_tests
         lib/test_spin.cc
         lib/test_surfaces.cc
         lib/test_text_mode_canvas.cc
+        lib/test_themes.cc
         lib/test_turbo_pascal.cc
         lib/test_turbo_pascal_real.cc
         lib/test_u3d.cc

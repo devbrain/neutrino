@@ -23,6 +23,8 @@
 #include <euler/vector/vector.hh>
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -59,14 +61,14 @@ private:
     void reset();
     void init_palette();
     /// Each shape as @p count points, its parameter spread over them all.
-    void generate_shapes(size_t count);
+    void generate_shapes(std::size_t count);
 
-    static constexpr size_t max_particles = 4096;
+    static constexpr std::size_t max_particles = 4096;
     enum shape_type { SHAPE_SPHERE = 0, SHAPE_TORUS, SHAPE_CUBE, SHAPE_HELIX, SHAPE_TREFOIL, SHAPE_COUNT };
 
-    std::vector<std::vector<euler::point3<float>>> m_shapes;
+    std::vector <std::vector <euler::point3 <float>>> m_shapes;
 
-    size_t m_active_particles = 2048;
+    std::size_t m_active_particles = 2048;
     int m_source_shape = 0;
     int m_target_shape = 1;
     float m_morph_progress = 0.0f; // 0.0 -> 2.0 (0..1 morphing, 1..2 holding)
@@ -74,89 +76,89 @@ private:
     bool m_phosphor_trails = false;
 
     int m_theme = 0; // 0=Chrome Cyan, 1=Gold Amber, 2=Neon Magenta, 3=Emerald Matrix
-    spin m_spin{euler::vec3<float>{0.5f, 1.1f, 0.35f}};
+    spin m_spin{euler::vec3 <float>{0.5f, 1.1f, 0.35f}};
     float m_zoom = 150.0f;
 };
 
 } // namespace
 
 dotmorph_effect::dotmorph_effect()
-    : m_shapes(SHAPE_COUNT, std::vector<euler::point3<float>>(max_particles))
+    : m_shapes(SHAPE_COUNT, std::vector <euler::point3 <float>>(max_particles))
 {
     generate_shapes(m_active_particles);
     reset();
 }
 
-void dotmorph_effect::generate_shapes(size_t count) {
-    constexpr float pi = euler::constants<float>::pi;
-    constexpr float pi2 = euler::constants<float>::two_pi;
+void dotmorph_effect::generate_shapes(std::size_t count) {
+    constexpr float pi = euler::constants <float>::pi;
+    constexpr float pi2 = euler::constants <float>::two_pi;
     const float golden_angle = pi * (3.0f - euler::sqrt(5.0f));
     const float golden_ratio_conjugate = (euler::sqrt(5.0f) - 1.0f) * 0.5f;
 
     // 1. Sphere (Fibonacci Spiral)
     constexpr float sphere_radius = 65.0f;
-    for (size_t i = 0; i < count; ++i) {
-        const float y = 1.0f - (static_cast<float>(i) / static_cast<float>(count - 1)) * 2.0f;
+    for (std::size_t i = 0; i < count; ++i) {
+        const float y = 1.0f - (static_cast <float>(i) / static_cast <float>(count - 1)) * 2.0f;
         const float radius_at_y = euler::sqrt(euler::max(0.0f, 1.0f - y * y));
-        const float theta = golden_angle * static_cast<float>(i);
+        const float theta = golden_angle * static_cast <float>(i);
 
         const float x = euler::cos(theta) * radius_at_y * sphere_radius;
         const float z = euler::sin(theta) * radius_at_y * sphere_radius;
-        m_shapes[SHAPE_SPHERE][i] = euler::point3<float>{x, y * sphere_radius, z};
+        m_shapes[SHAPE_SPHERE][i] = euler::point3 <float>{x, y * sphere_radius, z};
     }
 
     // 2. Torus (Donut)
     constexpr float major_r = 52.0f;
     constexpr float minor_r = 22.0f;
-    for (size_t i = 0; i < count; ++i) {
-        const float u = static_cast<float>(i % 64) / 64.0f * pi2;
-        const float v = static_cast<float>(i / 64) / static_cast<float>(count / 64) * pi2;
+    for (std::size_t i = 0; i < count; ++i) {
+        const float u = static_cast <float>(i % 64) / 64.0f * pi2;
+        const float v = static_cast <float>(i / 64) / static_cast <float>(count / 64) * pi2;
 
         const float x = (major_r + minor_r * euler::cos(u)) * euler::cos(v);
         const float y = (major_r + minor_r * euler::cos(u)) * euler::sin(v);
         const float z = minor_r * euler::sin(u);
-        m_shapes[SHAPE_TORUS][i] = euler::point3<float>{x, y, z};
+        m_shapes[SHAPE_TORUS][i] = euler::point3 <float>{x, y, z};
     }
 
     // 3. Cube: point i on face i % 6, the face's points a Fibonacci lattice over the face,
     //    strictly inside it, so no two points meet, not even on an edge
     constexpr float s = 48.0f;
-    for (size_t i = 0; i < count; ++i) {
-        const int face = static_cast<int>(i % 6);
-        const size_t on_face = (count - i % 6 + 5) / 6;
-        const float k = static_cast<float>(i / 6) + 0.5f;
-        const float u = ((k / static_cast<float>(on_face)) * 2.0f - 1.0f) * s;
+    for (std::size_t i = 0; i < count; ++i) {
+        const int face = static_cast <int>(i % 6);
+        const std::size_t on_face = (count - i % 6 + 5) / 6;
+        const float k = static_cast <float>(i / 6) + 0.5f;
+        const float u = ((k / static_cast <float>(on_face)) * 2.0f - 1.0f) * s;
         const float v = (euler::fract(k * golden_ratio_conjugate) * 2.0f - 1.0f) * s;
 
         switch (face) {
-        case 0: m_shapes[SHAPE_CUBE][i] = euler::point3<float>{ s,  u,  v}; break;
-        case 1: m_shapes[SHAPE_CUBE][i] = euler::point3<float>{-s,  u,  v}; break;
-        case 2: m_shapes[SHAPE_CUBE][i] = euler::point3<float>{ u,  s,  v}; break;
-        case 3: m_shapes[SHAPE_CUBE][i] = euler::point3<float>{ u, -s,  v}; break;
-        case 4: m_shapes[SHAPE_CUBE][i] = euler::point3<float>{ u,  v,  s}; break;
-        default:m_shapes[SHAPE_CUBE][i] = euler::point3<float>{ u,  v, -s}; break;
+        case 0: m_shapes[SHAPE_CUBE][i] = euler::point3 <float>{ s,  u,  v}; break;
+        case 1: m_shapes[SHAPE_CUBE][i] = euler::point3 <float>{-s,  u,  v}; break;
+        case 2: m_shapes[SHAPE_CUBE][i] = euler::point3 <float>{ u,  s,  v}; break;
+        case 3: m_shapes[SHAPE_CUBE][i] = euler::point3 <float>{ u, -s,  v}; break;
+        case 4: m_shapes[SHAPE_CUBE][i] = euler::point3 <float>{ u,  v,  s}; break;
+        default:m_shapes[SHAPE_CUBE][i] = euler::point3 <float>{ u,  v, -s}; break;
         }
     }
 
     // 4. Double Helix (DNA Strand)
-    for (size_t i = 0; i < count; ++i) {
-        const float t = (static_cast<float>(i) / static_cast<float>(count)) * pi * 8.0f - (pi * 4.0f);
+    for (std::size_t i = 0; i < count; ++i) {
+        const float t = (static_cast <float>(i) / static_cast <float>(count)) * pi * 8.0f - (pi * 4.0f);
         const float strand = (i % 2 == 0) ? 0.0f : pi;
         constexpr float helix_r = 38.0f;
 
         const float x = euler::cos(t + strand) * helix_r;
         const float y = (t / (pi * 4.0f)) * 75.0f;
         const float z = euler::sin(t + strand) * helix_r;
-        m_shapes[SHAPE_HELIX][i] = euler::point3<float>{x, y, z};
+        m_shapes[SHAPE_HELIX][i] = euler::point3 <float>{x, y, z};
     }
 
     // 5. Trefoil Knot
-    for (size_t i = 0; i < count; ++i) {
-        const float t = (static_cast<float>(i) / static_cast<float>(count)) * pi2;
+    for (std::size_t i = 0; i < count; ++i) {
+        const float t = (static_cast <float>(i) / static_cast <float>(count)) * pi2;
         const float x = (euler::sin(t) + 2.0f * euler::sin(2.0f * t)) * 24.0f;
         const float y = (euler::cos(t) - 2.0f * euler::cos(2.0f * t)) * 24.0f;
         const float z = (-euler::sin(3.0f * t)) * 32.0f;
-        m_shapes[SHAPE_TREFOIL][i] = euler::point3<float>{x, y, z};
+        m_shapes[SHAPE_TREFOIL][i] = euler::point3 <float>{x, y, z};
     }
 }
 
@@ -195,12 +197,12 @@ void dotmorph_effect::step(float delta, const neutrino::input_snapshot& in) {
         m_morph_progress = 0.0f;
     }
 
-    const size_t particles = m_active_particles;
+    const std::size_t particles = m_active_particles;
     if (in.pressed(neutrino::key::equals) || in.pressed(neutrino::key::kp_plus)) {
         m_active_particles = euler::min(max_particles, m_active_particles + 1024);
     }
     if (in.pressed(neutrino::key::minus) || in.pressed(neutrino::key::kp_minus)) {
-        m_active_particles = euler::max(size_t{1024}, m_active_particles - 1024);
+        m_active_particles = euler::max(std::size_t{1024}, m_active_particles - 1024);
     }
     if (m_active_particles != particles) {
         generate_shapes(m_active_particles);
@@ -264,36 +266,36 @@ void dotmorph_effect::draw_frame() {
 
     const bool is_morphing = (m_morph_progress < 1.0f);
     const float alpha_clamped = euler::saturate(m_morph_progress);
-    const float smooth_alpha = 0.5f * (1.0f - euler::cos(alpha_clamped * euler::constants<float>::pi));
+    const float smooth_alpha = 0.5f * (1.0f - euler::cos(alpha_clamped * euler::constants <float>::pi));
 
     const auto* src = m_shapes[m_source_shape].data();
     const auto* dst = m_shapes[m_target_shape].data();
-    const size_t total_pts = m_active_particles;
+    const std::size_t total_pts = m_active_particles;
 
     // A dot, 1, and a glowing one with half its colour to the right and below, 2
-    static constexpr std::array<uint8_t, 1> dot_weights{1};
-    static constexpr std::array<uint8_t, 4> glowing_dot_weights{1, 2, 2, 0};
+    static constexpr std::array <std::uint8_t, 1> dot_weights{1};
+    static constexpr std::array <std::uint8_t, 4> glowing_dot_weights{1, 2, 2, 0};
     const footprint dot{1, 1, {0, 0}, dot_weights};
     const footprint glowing_dot{2, 2, {0, 0}, glowing_dot_weights};
 
     WITH_PIXELS(canvas(), pixels) {
-        for (size_t i = 0; i < total_pts; ++i) {
-            const euler::point3<float> p = is_morphing ? euler::lerp(src[i], dst[i], smooth_alpha) : src[i];
-            const euler::vec3<float> rotated = mat * p.vec();
-            const std::optional<projected_point> projected = perspective(rotated, view);
+        for (std::size_t i = 0; i < total_pts; ++i) {
+            const euler::point3 <float> p = is_morphing ? euler::lerp(src[i], dst[i], smooth_alpha) : src[i];
+            const euler::vec3 <float> rotated = mat * p.vec();
+            const std::optional <projected_point> projected = perspective(rotated, view);
             if (!projected) continue;
 
-            const euler::point2<int> at = euler::floor(projected->position);
+            const euler::point2 <int> at = euler::floor(projected->position);
             const float pz = rotated.z() + view.camera;
 
             // The palette spans the depths from 280 (entry 0) to 160 (255), about the nearest any
             // shape's dots come, so the nearest dots pass 220 and glow
-            const int depth_col = static_cast<int>((280.0f - pz) * 2.125f);
-            const uint8_t col = static_cast<uint8_t>(euler::clamp(depth_col, 20, 255));
+            const int depth_col = static_cast <int>((280.0f - pz) * 2.125f);
+            const std::uint8_t col = static_cast <std::uint8_t>(euler::clamp(depth_col, 20, 255));
 
             // Highlight specular foreground point
-            stamp(pixels, {at.x, at.y}, col > 220 ? glowing_dot : dot, [col](uint8_t, uint8_t weight) {
-                return weight == 1 ? col : static_cast<uint8_t>(col / 2);
+            stamp(pixels, {at.x, at.y}, col > 220 ? glowing_dot : dot, [col](std::uint8_t, std::uint8_t weight) {
+                return weight == 1 ? col : static_cast <std::uint8_t>(col / 2);
             });
         }
     }
@@ -313,8 +315,8 @@ const registration card{{
     .description = "3D points morphing smoothly between Sphere, Torus, Cube, Double Helix, and Trefoil Knot.",
     .controls_hint = "Space: Morph Next | +/-: Points (1k..4k) | [/]: Speed | Arrows: Rotate | W/S: Zoom | A: "
                      "Phosphor Trails | C: Theme | R: Reset",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<dotmorph_effect>();
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <dotmorph_effect>();
     }}};
 } // namespace
 

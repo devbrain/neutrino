@@ -5,11 +5,11 @@
 #include "../../text/scroll_text.hh"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string_view>
 #include <vector>
-#include <cstddef>
-#include <memory>
 
 namespace demoscene {
 

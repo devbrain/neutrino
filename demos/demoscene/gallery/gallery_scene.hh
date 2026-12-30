@@ -1,12 +1,13 @@
 #pragma once
 
-#include <cstddef>
-#include <memory>
-#include <optional>
+#include "effect_base.hh"
 
 #include <neutrino/neutrino.hh>
 #include <neutrino/video/text/font.hh>
-#include "effect_base.hh"
+
+#include <cstddef>
+#include <memory>
+#include <optional>
 
 namespace demoscene {
 
@@ -26,7 +27,7 @@ class gallery_scene final : public neutrino::base_scene {
 public:
     /// Shows effect @p first (its index in all()). @p shown is kept as the index of the
     /// effect on screen, for the cards to focus its card when Escape brings them back.
-    gallery_scene(std::size_t first, std::optional<std::size_t>& shown);
+    gallery_scene(std::size_t first, std::optional <std::size_t>& shown);
     ~gallery_scene() override = default;
 
     void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
@@ -40,8 +41,8 @@ private:
     void render_hud(const neutrino::rect& viewport);
 
     neutrino::font m_font = make_hud_font();
-    std::optional<std::size_t>& m_shown;
-    std::unique_ptr<effect_base> m_effect; // the one shown
+    std::optional <std::size_t>& m_shown;
+    std::unique_ptr <effect_base> m_effect; // the one shown
     std::size_t m_active_index = 0;
     bool m_show_hud = true;
 };

@@ -15,6 +15,8 @@
 #include <euler/vector/vector_ops.hh>
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string_view>
 #include <vector>
@@ -51,14 +53,14 @@ private:
     void reset();
 
     struct metaball {
-        euler::vec2<float> pos;
+        euler::vec2 <float> pos;
         float radius = 28.0f;
     };
 
     void init_palette();
     void reset_balls();
 
-    std::vector<metaball> m_balls;
+    std::vector <metaball> m_balls;
 
     float m_time = 0.0f;
     float m_speed = 1.0f;
@@ -80,10 +82,10 @@ constexpr neutrino::palette_stop synthwave_magenta[] = {
 constexpr neutrino::palette_stop emerald_acid[] = {
     {0, {0, 40, 20}}, {152, {40, 229, 70}}, {153, {40, 255, 70}}, {255, {255, 255, 255}}
 };
-constexpr std::array<palette_theme, 3> themes{liquid_chrome, synthwave_magenta, emerald_acid};
+constexpr std::array <palette_theme, 3> themes{liquid_chrome, synthwave_magenta, emerald_acid};
 
 // The five balls' organic paths about the screen's centre
-constexpr std::array<orbit_params, 5> ball_paths{{
+constexpr std::array <orbit_params, 5> ball_paths{{
     {.x = {.centre = 160.0f, .amplitude = 70.0f, .rate = 1.3f},
      .y = {.centre = 100.0f, .amplitude = 45.0f, .rate = 1.7f, .shape = wave::cosine}},
     {.x = {.centre = 160.0f, .amplitude = 80.0f, .rate = 0.9f, .shape = wave::cosine},
@@ -131,10 +133,10 @@ void liquid_metaballs::reset() {
 void liquid_metaballs::step(float delta, const neutrino::input_snapshot& in) {
     // The orbits' rates are all whole multiples of 0.1 rad/s, so the clock they read repeats
     // after 2π / 0.1 = 20π and wraps by that
-    m_time = euler::mod(m_time + delta * m_speed, 10.0f * euler::constants<float>::two_pi);
+    m_time = euler::mod(m_time + delta * m_speed, 10.0f * euler::constants <float>::two_pi);
 
     // Harmonically orbit the 5 metaballs in organic paths
-    for (size_t i = 0; i < ball_paths.size(); ++i) {
+    for (std::size_t i = 0; i < ball_paths.size(); ++i) {
         m_balls[i].pos = orbit(m_time, ball_paths[i]).vec();
     }
 
@@ -143,7 +145,7 @@ void liquid_metaballs::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_color_theme = cycle(m_color_theme, static_cast<int>(themes.size()));
+        m_color_theme = cycle(m_color_theme, static_cast <int>(themes.size()));
         init_palette();
     }
 
@@ -162,10 +164,10 @@ void liquid_metaballs::draw() {
 
     // Each ball's position and radius squared
     struct source {
-        euler::vec2<float> pos;
+        euler::vec2 <float> pos;
         float r2;
     };
-    std::vector<source> sources;
+    std::vector <source> sources;
     sources.reserve(m_balls.size());
     for (const metaball& ball : m_balls) {
         sources.push_back({ball.pos, (ball.radius * ball.radius) * m_threshold});
@@ -176,7 +178,7 @@ void liquid_metaballs::draw() {
     // The field at each 2x2 block's top left pixel
     WITH_PIXELS(canvas(), px) {
         shade_blocks(px, neutrino::dim{2, 2}, [&](int x, int y) {
-            const euler::vec2<float> p{static_cast<float>(x), static_cast<float>(y)};
+            const euler::vec2 <float> p{static_cast <float>(x), static_cast <float>(y)};
 
             // Potential summation: V(x, y) = Σ R_i² / (dx² + dy² + ε)
             float potential = 0.0f;
@@ -184,14 +186,14 @@ void liquid_metaballs::draw() {
                 potential += s.r2 / (euler::distance_squared(s.pos, p) + eps);
             }
 
-            uint8_t col = 0;
+            std::uint8_t col = 0;
 
             switch (m_mode) {
             case 0: {
                 // Continuous Iridescent Isosurface
                 if (potential > 0.35f) {
-                    const int val = static_cast<int>((potential - 0.35f) * 110.0f);
-                    col = static_cast<uint8_t>(euler::clamp(val + 1, 1, 255));
+                    const int val = static_cast <int>((potential - 0.35f) * 110.0f);
+                    col = static_cast <std::uint8_t>(euler::clamp(val + 1, 1, 255));
                 }
                 break;
             }
@@ -203,8 +205,8 @@ void liquid_metaballs::draw() {
                         col = 255; // Specular edge rim
                     } else {
                         const int interior =
-                            static_cast<int>(140.0f + euler::min(115.0f, (potential - 1.0f) * 40.0f));
-                        col = static_cast<uint8_t>(interior);
+                            static_cast <int>(140.0f + euler::min(115.0f, (potential - 1.0f) * 40.0f));
+                        col = static_cast <std::uint8_t>(interior);
                     }
                 }
                 break;
@@ -213,8 +215,8 @@ void liquid_metaballs::draw() {
                 // Equipotential Contour Rings
                 const float ring = euler::sin(potential * 7.0f);
                 if (potential > 0.4f && ring > 0.4f) {
-                    const int val = static_cast<int>(ring * 200.0f + 40.0f);
-                    col = static_cast<uint8_t>(euler::clamp(val, 1, 255));
+                    const int val = static_cast <int>(ring * 200.0f + 40.0f);
+                    col = static_cast <std::uint8_t>(euler::clamp(val, 1, 255));
                 }
                 break;
             }

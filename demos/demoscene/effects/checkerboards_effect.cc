@@ -200,8 +200,8 @@ const registration card{{
     .description = "Four checkerboards in parallax, each half the size and speed of the one in front; then each row "
                    "pushed by a sine, then four rotozoomed checkers.",
     .controls_hint = "Space: Next Mode",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<checkerboards_effect>();
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <checkerboards_effect>();
     }}};
 
 } // namespace

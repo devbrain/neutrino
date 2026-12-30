@@ -13,6 +13,7 @@
 #include <euler/vector/vector.hh>
 #include <euler/vector/vector_ops.hh>
 
+#include <cstdint>
 #include <memory>
 #include <string_view>
 
@@ -48,9 +49,9 @@ private:
     void reset();
     void rebuild_palette();
 
-    euler::radian<float> m_phase_x{0.0f};
-    euler::radian<float> m_phase_y{0.0f};
-    euler::radian<float> m_phase_rad{0.0f};
+    euler::radian <float> m_phase_x{0.0f};
+    euler::radian <float> m_phase_y{0.0f};
+    euler::radian <float> m_phase_rad{0.0f};
 
     int m_cycle_speed = 2;
     bool m_cycling_enabled = true;
@@ -90,10 +91,10 @@ void multi_wave_plasma::step(float delta, const neutrino::input_snapshot& in) {
 
     // Advance wave phases using euler::radian, each within the period it is read at: the x phase
     // also enters at half rate, so it wraps by two turns, the others by one
-    constexpr float two_turns = 2.0f * euler::constants<float>::two_pi;
-    m_phase_x = euler::radian<float>(euler::mod(m_phase_x.value() + 1.2f * delta, two_turns));
-    m_phase_y = euler::wrap_positive(m_phase_y + euler::radian<float>(1.6f * delta));
-    m_phase_rad = euler::wrap_positive(m_phase_rad + euler::radian<float>(2.0f * delta));
+    constexpr float two_turns = 2.0f * euler::constants <float>::two_pi;
+    m_phase_x = euler::radian <float>(euler::mod(m_phase_x.value() + 1.2f * delta, two_turns));
+    m_phase_y = euler::wrap_positive(m_phase_y + euler::radian <float>(1.6f * delta));
+    m_phase_rad = euler::wrap_positive(m_phase_rad + euler::radian <float>(2.0f * delta));
 
     // 1990s Hardware Palette Cycling: rotate colors in DAC registers, each entry taking the
     // colour of the entry m_cycle_speed above it
@@ -104,29 +105,29 @@ void multi_wave_plasma::step(float delta, const neutrino::input_snapshot& in) {
 
 void multi_wave_plasma::draw() {
     // 2D Trigonometric Superposition Field
-    const euler::vec2<float> centre{160.0f, 100.0f};
+    const euler::vec2 <float> centre{160.0f, 100.0f};
 
     const float ph_x = m_phase_x.value();
     const float ph_y = m_phase_y.value();
     const float ph_rad = m_phase_rad.value();
 
     WITH_PIXELS(canvas(), px) {
-        shade_pixels(px, [ph_x, ph_y, ph_rad, centre](int x, int y) -> uint8_t {
-            const float fy = static_cast<float>(y);
-            const float fx = static_cast<float>(x);
+        shade_pixels(px, [ph_x, ph_y, ph_rad, centre](int x, int y) -> std::uint8_t {
+            const float fy = static_cast <float>(y);
+            const float fx = static_cast <float>(x);
 
             const float wave_y = euler::sin(fy * 0.05f + ph_y);
             const float wave_x = euler::sin(fx * 0.04f + ph_x);
             const float wave_diag = euler::sin((fx + fy) * 0.03f + ph_x * 0.5f);
-            const float dist = euler::length(euler::vec2<float>{fx, fy} - centre);
+            const float dist = euler::length(euler::vec2 <float>{fx, fy} - centre);
             const float wave_radial = euler::sin(dist * 0.07f - ph_rad);
 
             // Sum of 4 sinusoidal fields: range [-4.0, 4.0]
             const float sum = wave_x + wave_y + wave_diag + wave_radial;
 
             // Map [-4, 4] to palette indices [1, 255]
-            const int color_idx = 1 + static_cast<int>((sum + 4.0f) * 31.75f);
-            return static_cast<uint8_t>(euler::clamp(color_idx, 1, 255));
+            const int color_idx = 1 + static_cast <int>((sum + 4.0f) * 31.75f);
+            return static_cast <std::uint8_t>(euler::clamp(color_idx, 1, 255));
         });
     }
 }

@@ -2,11 +2,11 @@
 
 // The effects the launcher and the gallery show: each one's card, and how an effect puts its card there.
 
+#include "effect_base.hh"
+
 #include <memory>
 #include <span>
 #include <string_view>
-
-#include "effect_base.hh"
 
 namespace demoscene {
 
@@ -26,7 +26,7 @@ struct effect_info {
     std::string_view math_formula;        ///< The formula it draws: the HUD only.
     std::string_view description;         ///< What it shows, in a sentence.
     std::string_view controls_hint = "None"; ///< Its own keys: the HUD only.
-    std::unique_ptr<effect_base> (*make_effect)(); ///< Makes it.
+    std::unique_ptr <effect_base> (*make_effect)(); ///< Makes it.
 };
 
 /// @brief Puts an effect among the gallery's. An effect's file
@@ -57,6 +57,6 @@ private:
 
 /// @brief The effects registered, in the order of their numbers. @throws std::logic_error for
 ///        two effects with one number.
-[[nodiscard]] std::span<const effect_info* const> all();
+[[nodiscard]] std::span <const effect_info* const> all();
 
 } // namespace demoscene

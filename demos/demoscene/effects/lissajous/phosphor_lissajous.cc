@@ -20,6 +20,7 @@
 #include <euler/vector/vector.hh>
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -59,9 +60,9 @@ private:
 
     void reset();
     void init_palette();
-    [[nodiscard]] euler::vec3<float> evaluate_curve(float t) const;
+    [[nodiscard]] euler::vec3 <float> evaluate_curve(float t) const;
 
-    spin m_spin{euler::vec3<float>{0.4f, 0.7f, 0.2f}};
+    spin m_spin{euler::vec3 <float>{0.4f, 0.7f, 0.2f}};
     float m_zoom = 220.0f;
     float m_time = 0.0f;
 
@@ -83,7 +84,7 @@ constexpr neutrino::palette_stop p3_amber[] = {
 constexpr neutrino::palette_stop ice_cyan[] = {
     {0, {0, 20, 40}}, {165, {20, 219, 254}}, {166, {21, 220, 255}}, {255, {255, 255, 255}}
 };
-constexpr std::array<palette_theme, 3> themes{p1_green, p3_amber, ice_cyan};
+constexpr std::array <palette_theme, 3> themes{p1_green, p3_amber, ice_cyan};
 
 } // namespace
 
@@ -107,21 +108,21 @@ void fadeplot_effect::reset() {
     canvas().clear(0);
 }
 
-euler::vec3<float> fadeplot_effect::evaluate_curve(float t) const {
+euler::vec3 <float> fadeplot_effect::evaluate_curve(float t) const {
     switch (m_curve_mode) {
     case 0: {
         // Trefoil Knot
         const float x = 25.0f * (euler::sin(t) + 2.0f * euler::sin(2.0f * t));
         const float y = 25.0f * (euler::cos(t) - 2.0f * euler::cos(2.0f * t));
         const float z = 25.0f * (-euler::sin(3.0f * t));
-        return euler::vec3<float>{x, y, z};
+        return euler::vec3 <float>{x, y, z};
     }
     case 1: {
         // 3:4:5 Harmonic Lissajous Knot
         const float x = 65.0f * euler::sin(3.0f * t);
         const float y = 60.0f * euler::sin(4.0f * t + 0.7f);
         const float z = 60.0f * euler::cos(5.0f * t + 1.2f);
-        return euler::vec3<float>{x, y, z};
+        return euler::vec3 <float>{x, y, z};
     }
     case 2: {
         // Torus Knot (p = 3, q = 5)
@@ -129,7 +130,7 @@ euler::vec3<float> fadeplot_effect::evaluate_curve(float t) const {
         const float x = r * euler::cos(3.0f * t);
         const float y = r * euler::sin(3.0f * t);
         const float z = 24.0f * euler::sin(5.0f * t);
-        return euler::vec3<float>{x, y, z};
+        return euler::vec3 <float>{x, y, z};
     }
     case 3: {
         // 3D Lemniscate of Gerono (Figure-8)
@@ -137,16 +138,16 @@ euler::vec3<float> fadeplot_effect::evaluate_curve(float t) const {
         const float x = 65.0f * cos_t;
         const float y = 65.0f * sin_t * cos_t;
         const float z = 40.0f * euler::sin(2.0f * t);
-        return euler::vec3<float>{x, y, z};
+        return euler::vec3 <float>{x, y, z};
     }
     default:
-        return euler::vec3<float>{0.0f, 0.0f, 0.0f};
+        return euler::vec3 <float>{0.0f, 0.0f, 0.0f};
     }
 }
 
 void fadeplot_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Every curve is a sum of whole multiples of t, so the clock wraps by one turn
-    m_time = euler::mod(m_time + delta * 1.5f, euler::constants<float>::two_pi);
+    m_time = euler::mod(m_time + delta * 1.5f, euler::constants <float>::two_pi);
 
     // Switch Knot Curve
     if (in.pressed(neutrino::key::k)) {
@@ -156,7 +157,7 @@ void fadeplot_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     // Switch Phosphor Theme
     if (in.pressed(neutrino::key::c)) {
-        m_phosphor_theme = cycle(m_phosphor_theme, static_cast<int>(themes.size()));
+        m_phosphor_theme = cycle(m_phosphor_theme, static_cast <int>(themes.size()));
         init_palette();
     }
 
@@ -168,7 +169,7 @@ void fadeplot_effect::step(float delta, const neutrino::input_snapshot& in) {
     m_zoom = euler::clamp(m_zoom + 100.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 100.0f, 400.0f);
 
     // Interactive Manual Rotation Bias: Left and Right only, Up and Down set the decay
-    m_spin.steer(euler::vec2<float>{held_arrows(in).x(), 0.0f}, delta);
+    m_spin.steer(euler::vec2 <float>{held_arrows(in).x(), 0.0f}, delta);
 
     if (in.pressed(neutrino::key::r)) {
         reset();
@@ -187,7 +188,7 @@ void fadeplot_effect::draw_frame() {
     const perspective_params view{.focal = m_zoom, .camera = 200.0f};
 
     // 1. Simulate CRT phosphor decay across existing pixels
-    const index_table decayed = decay_table(static_cast<uint8_t>(m_decay_rate));
+    const index_table decayed = decay_table(static_cast <std::uint8_t>(m_decay_rate));
 
     WITH_PIXELS(canvas(), px) {
         remap_indices(px, decayed);
@@ -198,16 +199,16 @@ void fadeplot_effect::draw_frame() {
     constexpr float step_dt = 0.007f;
 
     for (int i = 0; i < sample_steps; ++i) {
-        const float t = m_time + static_cast<float>(i) * step_dt;
-        const euler::vec3<float> local_pos = evaluate_curve(t);
+        const float t = m_time + static_cast <float>(i) * step_dt;
+        const euler::vec3 <float> local_pos = evaluate_curve(t);
 
         // 3D Quaternion rotation
-        const euler::vec3<float> rot_pos = m_spin.orientation().rotate(local_pos);
+        const euler::vec3 <float> rot_pos = m_spin.orientation().rotate(local_pos);
 
         // Perspective divide
-        const std::optional<projected_point> projected = perspective(rot_pos, view);
+        const std::optional <projected_point> projected = perspective(rot_pos, view);
         if (!projected) continue;
-        const euler::point2<int> at = euler::floor(projected->position);
+        const euler::point2 <int> at = euler::floor(projected->position);
 
         // Plot glowing core and soft halo
         canvas().draw_circle_fill(at.x, at.y, 1, 230);

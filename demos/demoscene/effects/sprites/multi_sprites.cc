@@ -19,6 +19,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -64,24 +66,24 @@ private:
 
     neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8); // the split screen's text
 
-    using bob_template = std::array<uint8_t, 64>;
-    std::array<bob_template, 3> m_bobs{};
+    using bob_template = std::array <std::uint8_t, 64>;
+    std::array <bob_template, 3> m_bobs{};
 
-    std::array<int, 256> m_stab1{};
-    std::array<int, 256> m_stab2{};
+    std::array <int, 256> m_stab1{};
+    std::array <int, 256> m_stab2{};
 
     struct sprite_state {
         neutrino::point pos;
-        uint8_t idx1;
-        uint8_t idx2;
-        uint8_t bob_type;
+        std::uint8_t idx1;
+        std::uint8_t idx2;
+        std::uint8_t bob_type;
     };
 
-    static constexpr size_t max_sprites = 150;
-    std::vector<sprite_state> m_sprites;
-    size_t m_active_sprites = 100;
+    static constexpr std::size_t max_sprites = 150;
+    std::vector <sprite_state> m_sprites;
+    std::size_t m_active_sprites = 100;
 
-    std::vector<uint8_t> m_background;
+    std::vector <std::uint8_t> m_background;
 
     int m_formation = 0;   // 0 = Authentic Lissajous Swarm, 1 = Gravitational Vortex, 2 = Sine Wave Ribbon
     int m_backdrop_mode = 0; // 0 = Authentic Split Screen, 1 = Checkerboard, 2 = Pure Black
@@ -92,7 +94,7 @@ private:
 
 namespace {
 
-constexpr std::array<uint8_t, 64> k_bob_template = {{
+constexpr std::array <std::uint8_t, 64> k_bob_template = {{
     0,0,0,7,6,0,0,0,
     0,7,7,3,3,5,4,0,
     0,7,3,3,3,3,3,0,
@@ -120,10 +122,10 @@ void multi_sprites::init_tables() {
 }
 
 void multi_sprites::init_bobs() {
-    constexpr std::array<uint8_t, 3> tbl = {8, 16, 32};
-    for (size_t b = 0; b < 3; ++b) {
-        for (size_t i = 0; i < 64; ++i) {
-            const uint8_t val = k_bob_template[i];
+    constexpr std::array <std::uint8_t, 3> tbl = {8, 16, 32};
+    for (std::size_t b = 0; b < 3; ++b) {
+        for (std::size_t i = 0; i < 64; ++i) {
+            const std::uint8_t val = k_bob_template[i];
             m_bobs[b][i] = (val > 0) ? (val | tbl[b]) : 0;
         }
     }
@@ -133,12 +135,12 @@ void multi_sprites::init_palette() {
     // 0 = Void black
     canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
 
-    struct rgb6 { uint8_t r, g, b; };
-    std::array<rgb6, 256> pal6{};
+    struct rgb6 { std::uint8_t r, g, b; };
+    std::array <rgb6, 256> pal6{};
 
     if (m_palette_theme == 0) { // Authentic 1995 RGB Additive Mixing
         for (int i = 0; i <= 7; ++i) {
-            const uint8_t c = static_cast<uint8_t>(21 + i * 6); // 21..63
+            const std::uint8_t c = static_cast <std::uint8_t>(21 + i * 6); // 21..63
 
             pal6[i | 8] = {c, 0, 0};                 // Red
             pal6[i | 16] = {0, c, 0};                // Green
@@ -151,25 +153,25 @@ void multi_sprites::init_palette() {
         }
     } else if (m_palette_theme == 1) { // Pastel CMY Mode
         for (int i = 0; i <= 7; ++i) {
-            const uint8_t c = static_cast<uint8_t>(18 + i * 6);
+            const std::uint8_t c = static_cast <std::uint8_t>(18 + i * 6);
             pal6[i | 8] = {0, c, c};                 // Cyan
             pal6[i | 16] = {c, 0, c};                // Magenta
             pal6[i | 32] = {c, c, 0};                // Yellow
 
-            pal6[i | 8 | 16] = {c, c, static_cast<uint8_t>(c / 2)};
-            pal6[i | 8 | 32] = {static_cast<uint8_t>(c / 2), c, c};
-            pal6[i | 16 | 32] = {c, static_cast<uint8_t>(c / 2), c};
+            pal6[i | 8 | 16] = {c, c, static_cast <std::uint8_t>(c / 2)};
+            pal6[i | 8 | 32] = {static_cast <std::uint8_t>(c / 2), c, c};
+            pal6[i | 16 | 32] = {c, static_cast <std::uint8_t>(c / 2), c};
             pal6[i | 8 | 16 | 32] = {c, c, c};
         }
     } else { // Cyberpunk Neon
         for (int i = 0; i <= 7; ++i) {
-            const uint8_t c = static_cast<uint8_t>(20 + i * 6);
-            pal6[i | 8] = {c, 0, static_cast<uint8_t>(c / 2)};     // Hot Pink
-            pal6[i | 16] = {0, c, static_cast<uint8_t>(c * 3 / 4)};// Electric Aqua
-            pal6[i | 32] = {static_cast<uint8_t>(c / 2), 0, c};    // Neon Purple
+            const std::uint8_t c = static_cast <std::uint8_t>(20 + i * 6);
+            pal6[i | 8] = {c, 0, static_cast <std::uint8_t>(c / 2)};     // Hot Pink
+            pal6[i | 16] = {0, c, static_cast <std::uint8_t>(c * 3 / 4)};// Electric Aqua
+            pal6[i | 32] = {static_cast <std::uint8_t>(c / 2), 0, c};    // Neon Purple
 
-            pal6[i | 8 | 16] = {static_cast<uint8_t>(c / 2), c, c};
-            pal6[i | 8 | 32] = {c, static_cast<uint8_t>(c / 3), c};
+            pal6[i | 8 | 16] = {static_cast <std::uint8_t>(c / 2), c, c};
+            pal6[i | 8 | 32] = {c, static_cast <std::uint8_t>(c / 3), c};
             pal6[i | 16 | 32] = {0, c, c};
             pal6[i | 8 | 16 | 32] = {c, c, c};
         }
@@ -177,14 +179,14 @@ void multi_sprites::init_palette() {
 
     // Overlap with grey translucent backdrop (Bit 7 / index 128..255)
     for (int i = 128; i < 256; ++i) {
-        pal6[i].r = static_cast<uint8_t>((pal6[i - 128].r / 3) + 14);
-        pal6[i].g = static_cast<uint8_t>((pal6[i - 128].g / 3) + 14);
-        pal6[i].b = static_cast<uint8_t>((pal6[i - 128].b / 3) + 14);
+        pal6[i].r = static_cast <std::uint8_t>((pal6[i - 128].r / 3) + 14);
+        pal6[i].g = static_cast <std::uint8_t>((pal6[i - 128].g / 3) + 14);
+        pal6[i].b = static_cast <std::uint8_t>((pal6[i - 128].b / 3) + 14);
     }
 
     // Set DAC registers
     for (int i = 0; i < 256; ++i) {
-        canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::from_vga6(pal6[i].r, pal6[i].g, pal6[i].b));
+        canvas().set_palette_color(static_cast <std::uint8_t>(i), neutrino::from_vga6(pal6[i].r, pal6[i].g, pal6[i].b));
     }
 
     // Highlight text color (255)
@@ -202,7 +204,7 @@ void multi_sprites::init_background() {
         }
 
         // Draw authentic retro 1995 text: "Apparently this is possible"
-        auto write_text = [this](std::string_view txt, int px, int py, uint8_t col) {
+        auto write_text = [this](std::string_view txt, int px, int py, std::uint8_t col) {
             const auto text = neutrino::text_mask(txt, m_font);
             for (int y = 0; y < text.height(); ++y) {
                 for (int x = 0; x < text.width(); ++x) {
@@ -219,9 +221,9 @@ void multi_sprites::init_background() {
         write_text("this is", 185, 100, 255);
         write_text("possible", 182, 120, 255);
     } else if (m_backdrop_mode == 1) { // Checkered Translucent Grid
-        shade_pixels(pixel_rows(m_background, screen_width), [](int x, int y) -> std::optional<uint8_t> {
+        shade_pixels(pixel_rows(m_background, screen_width), [](int x, int y) -> std::optional <std::uint8_t> {
             if (checker(x, y, 32, 25)) {
-                return uint8_t{128};
+                return std::uint8_t{128};
             }
             return std::nullopt;
         });
@@ -233,12 +235,12 @@ void multi_sprites::reset() {
     init_background();
 
     m_sprites.resize(max_sprites);
-    for (size_t i = 0; i < max_sprites; ++i) {
+    for (std::size_t i = 0; i < max_sprites; ++i) {
         m_sprites[i] = sprite_state{
             .pos = {0, 0},
-            .idx1 = static_cast<uint8_t>((20 + i * 3) & 255),
-            .idx2 = static_cast<uint8_t>((50 - i * 5) & 255),
-            .bob_type = static_cast<uint8_t>(i % 3)
+            .idx1 = static_cast <std::uint8_t>((20 + i * 3) & 255),
+            .idx2 = static_cast <std::uint8_t>((50 - i * 5) & 255),
+            .bob_type = static_cast <std::uint8_t>(i % 3)
         };
     }
     m_active_sprites = 100;
@@ -267,33 +269,33 @@ void multi_sprites::step(float, const neutrino::input_snapshot& in) {
         m_active_sprites = euler::min(max_sprites, m_active_sprites + 10);
     }
     if (in.pressed(neutrino::key::minus) || in.pressed(neutrino::key::kp_minus)) {
-        m_active_sprites = euler::max(size_t{20}, m_active_sprites - 10);
+        m_active_sprites = euler::max(std::size_t{20}, m_active_sprites - 10);
     }
 
     // Step sprite trajectories
-    for (size_t i = 0; i < m_active_sprites; ++i) {
+    for (std::size_t i = 0; i < m_active_sprites; ++i) {
         auto& s = m_sprites[i];
 
         if (m_formation == 0) { // Authentic Lissajous Figure-8 Swarm
             s.pos = neutrino::point{m_stab1[s.idx1] + m_stab2[s.idx2] - 30,
                                     105 + ((m_stab2[s.idx1] - m_stab1[s.idx2]) >> 1)};
 
-            s.idx1 = static_cast<uint8_t>((s.idx1 + 1) & 255);
-            s.idx2 = static_cast<uint8_t>((s.idx2 + 2) & 255);
+            s.idx1 = static_cast <std::uint8_t>((s.idx1 + 1) & 255);
+            s.idx2 = static_cast <std::uint8_t>((s.idx2 + 2) & 255);
         } else if (m_formation == 1) { // Swirling Gravitational Whirlpool
             // Each sprite 0.12 radians behind the one before, on an ellipse of its own
-            const float phase = static_cast<float>(i) * 0.12f;
-            const float r = 30.0f + static_cast<float>(i % 40) * 2.5f;
+            const float phase = static_cast <float>(i) * 0.12f;
+            const float r = 30.0f + static_cast <float>(i % 40) * 2.5f;
             const orbit_params path{
                 .x = {.centre = 160.0f, .amplitude = r, .rate = 2.0f, .phase = phase, .shape = wave::cosine},
                 .y = {.centre = 100.0f, .amplitude = r * 0.65f, .rate = 2.0f, .phase = phase}};
-            const euler::point2<int> at = euler::floor(orbit(time(), path));
+            const euler::point2 <int> at = euler::floor(orbit(time(), path));
             s.pos = neutrino::point{at.x, at.y};
         } else { // Sinusoidal Undulating Wave Ribbon
-            const float phase = time() * 3.0f + static_cast<float>(i) * 0.15f;
+            const float phase = time() * 3.0f + static_cast <float>(i) * 0.15f;
             const float swing = euler::sin(phase) * 55.0f + euler::cos(phase * 1.5f) * 25.0f;
-            s.pos = neutrino::point{static_cast<int>((i * 320) / m_active_sprites),
-                                    static_cast<int>(euler::floor(100.0f + swing))};
+            s.pos = neutrino::point{static_cast <int>((i * 320) / m_active_sprites),
+                                    static_cast <int>(euler::floor(100.0f + swing))};
         }
     }
 }
@@ -304,14 +306,14 @@ void multi_sprites::draw() {
         copy_rows(pixels, m_background);
 
         // 2. Draw the active transparent sprites (100 by default) with bitwise OR
-        for (size_t i = 0; i < m_active_sprites; ++i) {
+        for (std::size_t i = 0; i < m_active_sprites; ++i) {
             const auto& s = m_sprites[i];
             const footprint bob{8, 8, {0, 0}, m_bobs[s.bob_type]};
 
             // Bitwise additive transparent combination:
             // Pixels OR together across channels (8 | 16 | 32 | 128)
-            stamp(pixels, s.pos, bob, [](uint8_t pixel, uint8_t sprite) {
-                return static_cast<uint8_t>(pixel | sprite);
+            stamp(pixels, s.pos, bob, [](std::uint8_t pixel, std::uint8_t sprite) {
+                return static_cast <std::uint8_t>(pixel | sprite);
             });
         }
     }

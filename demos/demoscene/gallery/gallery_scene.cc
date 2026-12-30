@@ -1,22 +1,22 @@
 #include "gallery_scene.hh"
 
-#include <format>
-#include <initializer_list>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+#include "DejaVuSansMono_ttf.hh"
+#include "effects.hh"
+
 #include <neutrino/scene/scene_stack.hh>
 #include <neutrino/video/painter/primitives.hh>
 #include <neutrino/video/text/draw_text.hh>
 #include <neutrino/video/text/text_layout.hh>
 #include <neutrino/window.hh>
 
-#include "effects.hh"
-#include "DejaVuSansMono_ttf.hh"
 #include <cstddef>
+#include <format>
 #include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 namespace demoscene {
 
@@ -36,17 +36,17 @@ struct hud_text {
 
 /// A panel across the screen holding @p texts one under the other, each wrapped to its width,
 /// and as tall as they are: its top at @p y, or its bottom when @p from_bottom.
-void draw_panel(const neutrino::rect& viewport, int y, bool from_bottom, std::span<const hud_text> texts,
+void draw_panel(const neutrino::rect& viewport, int y, bool from_bottom, std::span <const hud_text> texts,
                 const neutrino::font& font) {
     const int width = viewport.w - 2 * panel_margin;
     const int text_width = width - 2 * panel_padding;
-    std::vector<int> heights;
+    std::vector <int> heights;
     int height = 2 * panel_padding;
     for (const hud_text& t : texts) {
         heights.push_back(neutrino::measure(t.text, font, {}, text_width).height);
         height += heights.back();
     }
-    height += text_gap * (static_cast<int>(texts.size()) - 1);
+    height += text_gap * (static_cast <int>(texts.size()) - 1);
 
     const neutrino::rect panel{viewport.x + panel_margin, from_bottom ? y - height : y, width, height};
     neutrino::draw_rect_fill(panel, panel_fill);
@@ -80,7 +80,7 @@ neutrino::font make_hud_font() {
                                   {.pixel_size = hud_font_size, .extra_glyphs = extra});
 }
 
-gallery_scene::gallery_scene(std::size_t first, std::optional<std::size_t>& shown)
+gallery_scene::gallery_scene(std::size_t first, std::optional <std::size_t>& shown)
     : m_shown(shown) {
     switch_effect(first);
 }

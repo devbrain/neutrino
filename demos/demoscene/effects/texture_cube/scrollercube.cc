@@ -1,7 +1,7 @@
 #include "texture_cubes.hh"
 #include "cube3_obj.hh"
-#include "../../raster/retro_gfx.hh"
 #include "../../geometry/retro_model.hh"
+#include "../../raster/retro_gfx.hh"
 #include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 

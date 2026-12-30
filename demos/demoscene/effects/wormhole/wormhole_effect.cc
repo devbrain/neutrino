@@ -1,6 +1,6 @@
 #include "wormholes.hh"
-#include "../../gallery/variants_effect.hh"
 #include "../../gallery/effects.hh"
+#include "../../gallery/variants_effect.hh"
 
 #include <memory>
 #include <vector>
@@ -17,8 +17,8 @@ const registration card{{
     .description = "Bas van Gaalen's wormholes, rings swept along a curve and rings of dots on his sines, "
                    "then Johan Gardhage's tile scrolled through a ring map.",
     .controls_hint = "Space: Next Wormhole | Arrows: Sway & Speed, R: Reset (WORMHOLE) | Enter: a Key (WORMHOL1)",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<variants_effect>(std::vector<variants_effect::make_variant>{
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_second_reality_wormhole, make_dot_wormhole, make_index_wormhole});
     }}};
 } // namespace

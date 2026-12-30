@@ -13,6 +13,8 @@
 #include <euler/math/basic.hh>
 #include <euler/math/trigonometry.hh>
 
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -51,7 +53,7 @@ private:
     void init_palette();
     /// The current message's width in screen pixels: each 8 px character drawn 2x wide, 16 px.
     [[nodiscard]] int text_pixel_width() const noexcept {
-        return static_cast<int>(m_messages[m_current_text_idx].size() * 16);
+        return static_cast <int>(m_messages[m_current_text_idx].size() * 16);
     }
 
     float m_scroll_pos = 0.0f;
@@ -59,17 +61,17 @@ private:
     float m_amp1 = 28.0f;
     float m_amp2 = 14.0f;
 
-    size_t m_current_text_idx = 0;
-    std::vector<std::string> m_messages;
+    std::size_t m_current_text_idx = 0;
+    std::vector <std::string> m_messages;
     neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8);
-    std::vector<neutrino::bitmask> m_masks; // each message's pixels, 1x
+    std::vector <neutrino::bitmask> m_masks; // each message's pixels, 1x
 
     struct star {
-        euler::point2<float> pos;
+        euler::point2 <float> pos;
         float speed; // pixels a second to the left
-        uint8_t color;
+        std::uint8_t color;
     };
-    std::vector<star> m_stars;
+    std::vector <star> m_stars;
 };
 
 } // namespace
@@ -87,10 +89,10 @@ dypp_effect::dypp_effect() {
 
     // Initialize 60 starry backdrop particles
     for (int i = 0; i < 60; ++i) {
-        const float sx = static_cast<float>((i * 73 + 19) % screen_width);
-        const float sy = static_cast<float>((i * 47 + 11) % screen_height);
-        const float spd = 20.0f + static_cast<float>((i % 3) * 25);
-        const uint8_t col = static_cast<uint8_t>(1 + (i % 5));
+        const float sx = static_cast <float>((i * 73 + 19) % screen_width);
+        const float sy = static_cast <float>((i * 47 + 11) % screen_height);
+        const float spd = 20.0f + static_cast <float>((i % 3) * 25);
+        const std::uint8_t col = static_cast <std::uint8_t>(1 + (i % 5));
         m_stars.push_back({{sx, sy}, spd, col});
     }
 
@@ -129,11 +131,11 @@ void dypp_effect::reset() {
 
 void dypp_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Advance horizontal text scroll, which the text's own width wraps
-    m_scroll_pos = euler::mod(m_scroll_pos + m_scroll_speed * delta, static_cast<float>(text_pixel_width()));
+    m_scroll_pos = euler::mod(m_scroll_pos + m_scroll_speed * delta, static_cast <float>(text_pixel_width()));
 
     // Starfield drift
     for (auto& s : m_stars) {
-        s.pos.x = euler::mod(s.pos.x - s.speed * delta, static_cast<float>(screen_width));
+        s.pos.x = euler::mod(s.pos.x - s.speed * delta, static_cast <float>(screen_width));
     }
 
     // Interactive controls
@@ -158,7 +160,7 @@ void dypp_effect::draw() {
     canvas().clear(0);
 
     for (const auto& s : m_stars) {
-        canvas().draw_point(static_cast<int>(s.pos.x), static_cast<int>(s.pos.y), s.color);
+        canvas().draw_point(static_cast <int>(s.pos.x), static_cast <int>(s.pos.y), s.color);
     }
 
     const auto& mask = m_masks[m_current_text_idx];
@@ -171,16 +173,16 @@ void dypp_effect::draw() {
     // 2. Render DYPP Sine Wave Ribbon per column
     for (int x = 0; x < screen_width; ++x) {
         // Compound harmonic vertical sine displacement
-        const float fx = static_cast<float>(x);
+        const float fx = static_cast <float>(x);
         const float wave_y = mid_y
             + m_amp1 * euler::sin(fx * 0.024f + time() * 2.5f)
             + m_amp2 * euler::cos(fx * 0.045f - time() * 1.6f);
 
-        const int col_y = static_cast<int>(wave_y - static_cast<float>(ribbon_height) * 0.5f);
+        const int col_y = static_cast <int>(wave_y - static_cast <float>(ribbon_height) * 0.5f);
 
         // The text's pixel column under this screen column (unscale 2x horizontally). The
         // trailing spaces are not in the mask: get() is false past its edge.
-        const int global_x = (static_cast<int>(m_scroll_pos) + x) % total_pixel_width;
+        const int global_x = (static_cast <int>(m_scroll_pos) + x) % total_pixel_width;
         const int text_x = global_x / 2;
 
         // Draw Ribbon Drop Shadow (shifted by +5, +5)
@@ -197,7 +199,7 @@ void dypp_effect::draw() {
             if (mask.get(text_x, gy)) {
                 for (int sy = 0; sy < glyph_scale_y; ++sy) {
                     const int ribbon_y_idx = gy * glyph_scale_y + sy;
-                    const uint8_t color_idx = static_cast<uint8_t>(10 + ribbon_y_idx);
+                    const std::uint8_t color_idx = static_cast <std::uint8_t>(10 + ribbon_y_idx);
                     canvas().draw_point(x, col_y + ribbon_y_idx, color_idx);
                 }
             }

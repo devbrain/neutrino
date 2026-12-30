@@ -1,7 +1,7 @@
-#include "../pictures/picture.hh"
 #include "../gallery/effect_base.hh"
 #include "../gallery/effects.hh"
 #include "../geometry/retro_model.hh"
+#include "../pictures/picture.hh"
 #include "../screen/retro_color.hh"
 #include "../screen/screen_effect.hh"
 #include "../text/rom_glyphs.hh"
@@ -274,8 +274,8 @@ const registration card{{
                    "Gouraud or Phong through a median-cut shade table, metal or Phong environment maps, bump maps.",
     .controls_hint = "D/W/T/1/2/3/M/P/O: Modes, B: Bump Map, R: Rotate, I/K, J/L, Z/X: Turn, ,/.: Distance, "
                      "H: Help",
-    .make_effect = []() -> std::unique_ptr<effect_base> {
-        return std::make_unique<mask_effect>();
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <mask_effect>();
     }}};
 
 } // namespace
