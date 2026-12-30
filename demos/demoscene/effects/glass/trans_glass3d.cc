@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 namespace demoscene {
@@ -40,6 +41,14 @@ namespace {
 class trans_glass3d_effect final : public canvas_effect {
 public:
     trans_glass3d_effect();
+
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return "I(x, y) = min(255, I + I_poly); v' = q · v · q⁻¹";
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return "The gallery's own: additive translucent glass polyhedra with glowing edge highlights and "
+               "specular shine.";
+    }
 
 private:
     void step(float delta, const neutrino::input_snapshot& in) override;
@@ -178,7 +187,7 @@ void trans_glass3d_effect::reset() {
 
 void trans_glass3d_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Switch 3D Glass Geometry
-    if (in.pressed(neutrino::key::space)) {
+    if (in.pressed(neutrino::key::p)) {
         m_shape_mode = cycle(m_shape_mode, 3);
         build_shape(m_shape_mode);
     }

@@ -59,6 +59,7 @@ add_executable(neutrino_demoscene_tests
         effects/test_dypp.cc
         effects/test_fire.cc
         effects/test_floor.cc
+        effects/test_glass.cc
         effects/test_glenz.cc
         effects/test_julia.cc
         effects/test_lens.cc

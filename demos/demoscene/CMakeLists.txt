@@ -165,6 +165,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/glass/glass.hh
         effects/glass/glass_effect.cc
         effects/glass/trans_glass3d.cc
+        effects/glass/transparent_vectors.cc
         effects/dots_wave_effect.cc
         effects/bounce/bounces.hh
         effects/bounce/bouncing_spheres.cc

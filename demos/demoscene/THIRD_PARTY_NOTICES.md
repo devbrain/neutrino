@@ -1,7 +1,8 @@
 # Third-party notices
 
-The demoscene gallery ports effects from three collections. Bas van Gaalen's GFXFX2 routines
-(with Jeroen Bouwens and Sven van Heel) and its picture BOTS.PCX are public domain. The two
+The demoscene gallery ports effects from three collections and from single programs. Bas van
+Gaalen's GFXFX2 routines (with Jeroen Bouwens and Sven van Heel) and its picture BOTS.PCX are
+public domain, and so is David Dahl's TRNSVECT (1994, effect 15), as its source says. The two
 collections below are under the MIT licence (oldskewlish's copy is titled "X11 License"; its
 text is the same). Each lists the gallery's effects whose credits name it or its programs, and
 its licence text follows, as the licences require. The dweets of effect 58, from dwitter.net,
