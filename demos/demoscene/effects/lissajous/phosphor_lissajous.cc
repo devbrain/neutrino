@@ -2,7 +2,9 @@
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
 #include "../../gallery/pixels.hh"
+#include "../../gallery/spin.hh"
 #include "../../gallery/themes.hh"
+#include "../../gallery/view3d.hh"
 #include "../../raster/pixel_passes.hh"
 #include "../../screen/display.hh"
 #include "../../screen/retrace_clock.hh"
@@ -10,18 +12,17 @@
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <euler/angles/radian.hh>
-#include <euler/quaternion/quaternion.hh>
-#include <euler/quaternion/quaternion_ops.hh>
-#include <euler/vector/vector.hh>
-#include <algorithm>
-#include <array>
-#include <cmath>
-
-#include <string_view>
-
-#include <memory>
+#include <euler/coordinates/point2.hh>
+#include <euler/core/types.hh>
 #include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+#include <euler/quaternion/quaternion.hh>
+#include <euler/vector/vector.hh>
+
+#include <array>
+#include <memory>
+#include <optional>
+#include <string_view>
 
 namespace demoscene {
 
@@ -60,8 +61,7 @@ private:
     void init_palette();
     [[nodiscard]] euler::vec3<float> evaluate_curve(float t) const;
 
-    euler::quaternion<float> m_orientation;
-    euler::vec3<float> m_angular_velocity{0.4f, 0.7f, 0.2f};
+    spin m_spin{euler::vec3<float>{0.4f, 0.7f, 0.2f}};
     float m_zoom = 220.0f;
     float m_time = 0.0f;
 
@@ -97,8 +97,7 @@ void fadeplot_effect::init_palette() {
 }
 
 void fadeplot_effect::reset() {
-    m_orientation = euler::quaternion<float>::identity();
-    m_angular_velocity = euler::vec3<float>{0.4f, 0.7f, 0.2f};
+    m_spin.reset();
     m_zoom = 220.0f;
     m_time = 0.0f;
     m_curve_mode = 0;
@@ -112,31 +111,32 @@ euler::vec3<float> fadeplot_effect::evaluate_curve(float t) const {
     switch (m_curve_mode) {
     case 0: {
         // Trefoil Knot
-        const float x = 25.0f * (std::sin(t) + 2.0f * std::sin(2.0f * t));
-        const float y = 25.0f * (std::cos(t) - 2.0f * std::cos(2.0f * t));
-        const float z = 25.0f * (-std::sin(3.0f * t));
+        const float x = 25.0f * (euler::sin(t) + 2.0f * euler::sin(2.0f * t));
+        const float y = 25.0f * (euler::cos(t) - 2.0f * euler::cos(2.0f * t));
+        const float z = 25.0f * (-euler::sin(3.0f * t));
         return euler::vec3<float>{x, y, z};
     }
     case 1: {
         // 3:4:5 Harmonic Lissajous Knot
-        const float x = 65.0f * std::sin(3.0f * t);
-        const float y = 60.0f * std::sin(4.0f * t + 0.7f);
-        const float z = 60.0f * std::cos(5.0f * t + 1.2f);
+        const float x = 65.0f * euler::sin(3.0f * t);
+        const float y = 60.0f * euler::sin(4.0f * t + 0.7f);
+        const float z = 60.0f * euler::cos(5.0f * t + 1.2f);
         return euler::vec3<float>{x, y, z};
     }
     case 2: {
         // Torus Knot (p = 3, q = 5)
-        const float r = 48.0f + 20.0f * std::cos(5.0f * t);
-        const float x = r * std::cos(3.0f * t);
-        const float y = r * std::sin(3.0f * t);
-        const float z = 24.0f * std::sin(5.0f * t);
+        const float r = 48.0f + 20.0f * euler::cos(5.0f * t);
+        const float x = r * euler::cos(3.0f * t);
+        const float y = r * euler::sin(3.0f * t);
+        const float z = 24.0f * euler::sin(5.0f * t);
         return euler::vec3<float>{x, y, z};
     }
     case 3: {
         // 3D Lemniscate of Gerono (Figure-8)
-        const float x = 65.0f * std::cos(t);
-        const float y = 65.0f * std::sin(t) * std::cos(t);
-        const float z = 40.0f * std::sin(2.0f * t);
+        const auto [sin_t, cos_t] = euler::sincos(t);
+        const float x = 65.0f * cos_t;
+        const float y = 65.0f * sin_t * cos_t;
+        const float z = 40.0f * euler::sin(2.0f * t);
         return euler::vec3<float>{x, y, z};
     }
     default:
@@ -161,28 +161,21 @@ void fadeplot_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     // Decay rate (persistence length)
-    if (in.pressed(neutrino::key::up))   m_decay_rate = std::max(1, m_decay_rate - 1);
-    if (in.pressed(neutrino::key::down)) m_decay_rate = std::min(8, m_decay_rate + 1);
+    if (in.pressed(neutrino::key::up))   m_decay_rate = euler::max(1, m_decay_rate - 1);
+    if (in.pressed(neutrino::key::down)) m_decay_rate = euler::min(8, m_decay_rate + 1);
 
     // Zoom Controls
     m_zoom = euler::clamp(m_zoom + 100.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 100.0f, 400.0f);
 
-    // Interactive Manual Rotation Bias
-    m_angular_velocity[1] = euler::clamp(
-        m_angular_velocity[1] + 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
+    // Interactive Manual Rotation Bias: Left and Right only, Up and Down set the decay
+    m_spin.steer(euler::vec2<float>{held_arrows(in).x(), 0.0f}, delta);
 
     if (in.pressed(neutrino::key::r)) {
         reset();
     }
 
     // Increment 3D rotation using euler::quaternion
-    const float speed = m_angular_velocity.length();
-    if (speed > 1e-4f) {
-        const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * delta);
-        const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
-        m_orientation = (delta_rot * m_orientation).normalized();
-    }
+    m_spin.advance(delta);
 
     for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
         draw_frame();
@@ -190,7 +183,8 @@ void fadeplot_effect::step(float delta, const neutrino::input_snapshot& in) {
 }
 
 void fadeplot_effect::draw_frame() {
-    constexpr float camera_z = 200.0f;
+    // The camera 200 from the curve's centre
+    const perspective_params view{.focal = m_zoom, .camera = 200.0f};
 
     // 1. Simulate CRT phosphor decay across existing pixels
     const index_table decayed = decay_table(static_cast<uint8_t>(m_decay_rate));
@@ -208,19 +202,16 @@ void fadeplot_effect::draw_frame() {
         const euler::vec3<float> local_pos = evaluate_curve(t);
 
         // 3D Quaternion rotation
-        const euler::vec3<float> rot_pos = m_orientation.rotate(local_pos);
+        const euler::vec3<float> rot_pos = m_spin.orientation().rotate(local_pos);
 
         // Perspective divide
-        const float pz = rot_pos.z() + camera_z;
-        if (pz <= 1.0f) continue;
-        const float inv_z = m_zoom / pz;
-
-        const int sx = static_cast<int>(euler::floor(160.0f + rot_pos.x() * inv_z));
-        const int sy = static_cast<int>(euler::floor(100.0f + rot_pos.y() * inv_z));
+        const std::optional<projected_point> projected = perspective(rot_pos, view);
+        if (!projected) continue;
+        const euler::point2<int> at = euler::floor(projected->position);
 
         // Plot glowing core and soft halo
-        canvas().draw_circle_fill(sx, sy, 1, 230);
-        canvas().draw_point(sx, sy, 255); // Blinding specular tip
+        canvas().draw_circle_fill(at.x, at.y, 1, 230);
+        canvas().draw_point(at.x, at.y, 255); // Blinding specular tip
     }
 }
 

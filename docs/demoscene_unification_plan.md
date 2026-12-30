@@ -1426,6 +1426,75 @@ do not change.
      separated the clock's share. The pictures, before and after, are in the
      scratch area. The full suite passes.
 
+   6e, done 2026-12-30: euler and the 3D and surface helpers. The own effects' hand-written math
+   is euler's, and the code that the effects repeated is one helper each:
+   - `spin` (`gallery/spin`): an orientation turned each step by an angular velocity about the
+     velocity's axis, the arrows steering it 2 a second for each second held and each component
+     kept within ±8. The 13 spin blocks were one block verbatim, the initial velocity aside.
+   - `gallery/view3d`: `perspective(p, perspective_params)` gives `centre + (x, y) · scale`,
+     `scale = focal / (z + camera)`, and nothing below `min_depth` (14 effects);
+     `back_to_front(depths)`, the painter's order as `std::sort` gives it (5); `face_normal`
+     (3) and `faces_viewer`, a screen triangle's winding (2).
+   - `gallery/surfaces`: `shade_sphere(grid, area, centre, radii, colour_of)`, each pixel of an
+     ellipse coloured from a sphere's normal there (5); `blinn_phong(n, blinn_phong_params)` (5);
+     `floor_uv`, a floor below a horizon (2); `height_map`, 256 by 256 cells that repeat, with
+     `nearest` and `bilinear` (2).
+   - `orbit(t, orbit_params)` (`gallery/orbit`): a point whose coordinates each swing on a wave of
+     their own (14 effects); and `held_arrows(in)` in `gallery/keys.hh` (20).
+   - The rest is euler's own: `sin`, `cos`, `sincos`, `atan2`, `sqrt`, `pow`, `exp`, `round`,
+     `abs`, `min`, `max`, `clamp`, `saturate`, `mod`, `wrap`, `wrap_positive`, `lerp`, `mix`,
+     its constants and angles, `vec2`, `vec3`, `point2`, `point3`, `complex`, `length`,
+     `distance`, `normalize`, `reflect`, `cross`, `dot` and the rotation matrices. A survey
+     catalogued 489 sites; 422 are replaced, and 20 calls it missed (`lens`' and the field lines'
+     square roots, `dotmorph`'s √5, `environcube`'s powers, the fire's bell, the stretchers'
+     rounding), with the gallery's own helpers, which it did not survey: the themes' sines,
+     powers, floor and 2π, the tunnel texture's sines and clamps, and the launcher's two bounds.
+   - Deviations from §3.9, decided without the user, as the goal asked:
+     - `orbit` takes two `orbit_axis` of a centre, an amplitude, a rate, a phase and a wave,
+       instead of `orbit(t, centre, amplitude, rate, phase)`: a cosine is not a shifted sine in
+       floats, so each axis names its wave.
+     - `perspective` does not pass through `euler::projective3`, whose `point()` divides
+       `(x·f)/z` where every site multiplies `x·(f/z)`.
+     - `for_each_sphere_normal` became `shade_sphere`: each of its five users writes one entry a
+       pixel from the normal, and three of them cut the area to the screen by hand. As a
+       `shade_pixels` over the ellipse it clips to the grid as the other writers do, and takes
+       their name.
+     - `depth_shade` and `ring_index` are not added. The 15 depth-to-colour maps have no two
+       forms alike (truncating the product or the sum, a fog, a bank's level, a ring count), and
+       each is one `euler::clamp` line already; the 14 ring patterns share only `int(d · k)`.
+   - Left as they are, 64 of the survey's sites: the integer ROT7 and ROT10 projections, the
+     terrain column maps, the mixes, floors and orbits that would round, pairs of unrelated
+     scalars, `std::lround` (euler has none) and `std::min` of a list.
+   - The survey was wrong in three places: it counted `moire`'s table as exact (above); it put
+     `floor_uv`'s horizon on the row above the floor, where both users start the floor on it;
+     and it kept `multi_sprites`' truncated centre, which the defect fixes had already floored.
+   - Changed, for the user to look at, with the pictures before and after in the scratch area:
+     - `metallic_copper`'s bar profile reads `half_pi` where it read 1.5708: 2 to 14 pixels a frame
+       on the bars' edges, a palette step each; in the neon theme, whose palette jumps from cyan
+       to magenta, two pixels of one sweep frame change colour.
+     - `vectorballs`' normals divide by the radius where they multiplied by its reciprocal: one
+       pixel in 3 of the held frames.
+     - `moire`'s sine table: GCC filled it at compile time with correctly rounded sines,
+       libstdc++'s `std::sin` being a builtin, and other compilers at run time; through
+       `euler::sin` it is the C library's under every compiler. In the mode only the key sweep
+       reaches, one pixel of 7 sweep frames is the next palette entry, cyan (0, 246, 255) to
+       (0, 252, 255).
+     - Corners nearer than a projection's `min_depth` are left out with their faces, where five
+       effects drew them at a scale of 1 and `rotate3d` divided by any depth; a point at
+       `min_depth` itself is projected, where four effects skipped it (`dots_wave`,
+       `phosphor_lissajous`, `vectorballs`, `warp_starfield`). Their cameras keep every shape far
+       behind those depths, so no frame has one.
+   - Tests: `tests/lib/test_keys.cc`, `test_orbit.cc`, `test_spin.cc`, `test_surfaces.cc` and
+     `test_view3d.cc`, 25 cases with values checkable by hand, and a static check that an
+     unqualified `perspective` call picks the gallery's over `euler::perspective`. Of 19
+     mutations of the helpers, all are caught. The probe against 93962f76: the three effects
+     above change, `metallic_copper` in all three cases, `vectorballs` in its held keys and
+     `moire` in the sweep; the other 45 are the same in every frame, held key and swept key, and
+     the themes case is the same before and after the gallery helpers moved onto euler. The
+     review replaced `for_each_sphere_normal`'s hand-cut boxes with `shade_sphere`, took the
+     catalogue's missed calls and `moire`'s table onto euler, and corrected two comments. The
+     full suite passes.
+
 7. **Docs.**
    - Add a "how a port is written" section to `demos/demoscene/README.md`.
    - Point `docs/demoscene_plan.md` at the new layout. The website is left for its own cycle.

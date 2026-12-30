@@ -1,0 +1,189 @@
+//
+// The own effects' lit surfaces: a sphere shaded by its normals, Blinn-Phong lighting, a floor in
+// perspective and a repeating map of heights.
+//
+#include <doctest/doctest.h>
+
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+#include <euler/coordinates/point2.hh>
+#include <euler/vector/vector.hh>
+#include <gallery/pixels.hh>
+#include <gallery/surfaces.hh>
+#include <neutrino/geometry_types.hh>
+
+namespace {
+    using vec3 = euler::vec3 <float>;
+
+    constexpr std::uint8_t untouched = 99;
+
+    // A grid of untouched pixels that shade_sphere() wrote: each pixel it shaded holds its visit's
+    // number, from 1, and normals[number - 1] the normal it was shaded by
+    struct shaded_sphere {
+        int width;
+        std::vector <std::uint8_t> pixels;
+        std::vector <vec3> normals;
+
+        [[nodiscard]] std::uint8_t at(int x, int y) const {
+            return pixels[static_cast <std::size_t>(y * width + x)];
+        }
+
+        // The normal pixel (x, y) was shaded by, or nullptr when it was left untouched
+        [[nodiscard]] const vec3* normal(int x, int y) const {
+            const std::uint8_t number = at(x, y);
+            return number == untouched ? nullptr : &normals[number - 1u];
+        }
+    };
+
+    shaded_sphere shade(int width, int height, const neutrino::rect& area, euler::point2 <float> centre,
+                        euler::vec2 <float> radii) {
+        shaded_sphere s{width, std::vector <std::uint8_t>(static_cast <std::size_t>(width * height), untouched), {}};
+        const demoscene::pixel_rows grid(s.pixels, width);
+        demoscene::shade_sphere(grid, area, centre, radii, [&s](const vec3& n) {
+            s.normals.push_back(n);
+            return static_cast <std::uint8_t>(s.normals.size());
+        });
+        return s;
+    }
+}
+
+TEST_SUITE("demoscene::lib::surfaces") {
+    TEST_CASE("shade_sphere: the disc's pixels in reading order, the rim at length 1 inside") {
+        const shaded_sphere s = shade(5, 5, {0, 0, 5, 5}, {2.0f, 2.0f}, {2.0f, 2.0f});
+        // dx² + dy² ≤ 4 over the 5 by 5 square: the centre, 4 at distance 1, 4 diagonals, 4 at 2
+        CHECK(s.normals.size() == 13);
+        CHECK(s.at(2, 0) == 1);
+        CHECK(s.at(2, 4) == 13);
+        // The numbers run 1, 2, 3... through the shaded pixels in reading order
+        std::uint8_t next = 1;
+        for (int y = 0; y < 5; ++y) {
+            for (int x = 0; x < 5; ++x) {
+                if (s.at(x, y) != untouched) {
+                    CHECK(s.at(x, y) == next);
+                    ++next;
+                }
+            }
+        }
+        const vec3* centre = s.normal(2, 2);
+        REQUIRE(centre != nullptr);
+        CHECK((centre->x() == 0.0f && centre->y() == 0.0f && centre->z() == 1.0f));
+        const vec3* rim = s.normal(4, 2);
+        REQUIRE(rim != nullptr);
+        CHECK((rim->x() == 1.0f && rim->y() == 0.0f && rim->z() == 0.0f));
+        const vec3* up = s.normal(2, 0);
+        REQUIRE(up != nullptr);
+        CHECK((up->x() == 0.0f && up->y() == -1.0f));
+        const vec3* diagonal = s.normal(3, 3);
+        REQUIRE(diagonal != nullptr);
+        CHECK((diagonal->x() == 0.5f && diagonal->y() == 0.5f && diagonal->z() == std::sqrt(0.5f)));
+        CHECK(s.normal(4, 3) == nullptr);                     // 1 + 0.25 outside
+    }
+
+    TEST_CASE("shade_sphere: an ellipse divides each axis by its own radius") {
+        const shaded_sphere wide = shade(9, 3, {0, 0, 9, 3}, {4.0f, 1.0f}, {4.0f, 1.0f});
+        const vec3* rim = wide.normal(8, 1);
+        REQUIRE(rim != nullptr);
+        CHECK((rim->x() == 1.0f && rim->z() == 0.0f));
+        const vec3* half = wide.normal(6, 1);
+        REQUIRE(half != nullptr);
+        CHECK((half->x() == 0.5f && half->y() == 0.0f));
+        CHECK(wide.normal(4, 2) != nullptr);                  // dy / 1 = 1: on the rim
+        CHECK(wide.normal(5, 2) == nullptr);
+    }
+
+    TEST_CASE("shade_sphere: only the area's pixels on the grid are shaded") {
+        // A part of the disc: the area's pixels only
+        const shaded_sphere part = shade(5, 5, {2, 2, 3, 1}, {2.0f, 2.0f}, {2.0f, 2.0f});
+        CHECK(part.normals.size() == 3);
+        CHECK(part.at(2, 2) == 1);
+        CHECK(part.at(4, 2) == 3);
+        CHECK(part.normal(2, 1) == nullptr);
+        // A disc about the grid's corner, its area reaching past the grid: the quarter on the grid,
+        // x² + y² ≤ 4 at (0, 0), (1, 0), (2, 0), (0, 1), (1, 1) and (0, 2)
+        const shaded_sphere corner = shade(3, 3, {-2, -2, 5, 5}, {0.0f, 0.0f}, {2.0f, 2.0f});
+        CHECK(corner.normals.size() == 6);
+        CHECK(corner.at(0, 0) == 1);
+        CHECK(corner.at(0, 2) == 6);
+        CHECK(corner.normal(2, 1) == nullptr);
+        CHECK(corner.normal(2, 2) == nullptr);
+    }
+
+    TEST_CASE("blinn_phong: ambient + diffuse + specular at n = L, the ambient alone at n ⟂ L or facing away") {
+        const demoscene::blinn_phong_params lit{.light = {0.0f, 0.0f, 1.0f}, .ambient = 0.125f, .diffuse = 0.5f,
+                                                .specular = 0.25f, .exponent = 8.0f};
+        CHECK(demoscene::blinn_phong(vec3{0.0f, 0.0f, 1.0f}, lit) == 0.875f);
+        CHECK(demoscene::blinn_phong(vec3{1.0f, 0.0f, 0.0f}, lit) == 0.125f);
+        CHECK(demoscene::blinn_phong(vec3{0.0f, 0.0f, -1.0f}, lit) == 0.125f);
+        // Kept within 0 to 1
+        CHECK(demoscene::blinn_phong(vec3{0.0f, 0.0f, 1.0f}, {.ambient = 0.5f, .diffuse = 1.0f}) == 1.0f);
+    }
+
+    TEST_CASE("blinn_phong: the highlight is n·H / |H|, H halfway between the light and the viewer") {
+        // L at 36.87° from the viewer: at n = L the highlight is cos(18.43°), 3 / sqrt(10)
+        const vec3 light{0.6f, 0.0f, 0.8f};
+        const float highlight = demoscene::blinn_phong(light, {.light = light, .diffuse = 0.0f, .specular = 1.0f});
+        CHECK(highlight == doctest::Approx(3.0 / std::sqrt(10.0)).epsilon(1e-6));
+        // At n = H itself the highlight is 1; the light is used as given, so a longer one lights more
+        const float along_half = demoscene::blinn_phong(vec3{0.316227766f, 0.0f, 0.948683298f},
+                                                        {.light = light, .diffuse = 0.0f, .specular = 1.0f});
+        CHECK(along_half == doctest::Approx(1.0).epsilon(1e-6));
+        CHECK(demoscene::blinn_phong(vec3{0.0f, 0.0f, 1.0f}, {.light = {0.0f, 0.0f, 0.5f}}) == 0.5f);
+    }
+
+    TEST_CASE("floor_uv: row y at depth / (y - horizon + 1), u and v from the vanishing column") {
+        const demoscene::floor_point first = demoscene::floor_uv(160, 100, {});
+        CHECK(first.depth == 160.0f);
+        CHECK((first.uv.x() == 0.0f && first.uv.y() == 160.0f * 0.25f));
+        const demoscene::floor_point p = demoscene::floor_uv(170, 103, {.depth = 40.0f, .scale = {0.5f, 0.25f}});
+        CHECK(p.depth == 10.0f);                               // row 4 of the floor
+        CHECK((p.uv.x() == 50.0f && p.uv.y() == 2.5f));       // 10 · 10 · 0.5, 10 · 0.25
+        const demoscene::floor_point left = demoscene::floor_uv(150, 103, {.depth = 40.0f, .scale = {0.5f, 0.25f}});
+        CHECK(left.uv.x() == -50.0f);
+        const demoscene::floor_point moved = demoscene::floor_uv(10, 51, {.horizon = 50, .centre_x = 20});
+        CHECK(moved.depth == 80.0f);
+        CHECK(moved.uv.x() == -10.0f * 80.0f * 0.08f);
+    }
+
+    TEST_CASE("height_map: all 0 at first; at() repeats the square both ways") {
+        demoscene::height_map map;
+        CHECK(map.at(17, 200) == 0);
+        map.at(3, 5) = 42;
+        CHECK(map.at(3 + 256, 5 - 512) == 42);
+        CHECK(map.at(-253, 261) == 42);
+        CHECK(map.cells()[5 * 256 + 3] == 42);
+        map.at(-1, -1) = 7;
+        CHECK(map.at(255, 255) == 7);
+    }
+
+    TEST_CASE("height_map: nearest is the cell under the point, rounded down") {
+        demoscene::height_map map;
+        map.at(255, 3) = 9;
+        map.at(0, 3) = 1;
+        CHECK(map.nearest({-0.5f, 3.7f}) == 9);               // column -1, not 0
+        CHECK(map.nearest({0.0f, 3.0f}) == 1);
+        CHECK(map.nearest({255.99f, 3.5f}) == 9);
+        CHECK(map.nearest({256.0f, 3.5f}) == 1);
+    }
+
+    TEST_CASE("height_map: bilinear midpoints and cells, across the square's edges") {
+        demoscene::height_map map;
+        map.at(0, 0) = 0;
+        map.at(1, 0) = 100;
+        map.at(0, 1) = 40;
+        map.at(1, 1) = 200;
+        CHECK(map.bilinear({0.0f, 0.0f}) == 0.0f);
+        CHECK(map.bilinear({1.0f, 1.0f}) == 200.0f);
+        CHECK(map.bilinear({0.5f, 0.0f}) == 50.0f);
+        CHECK(map.bilinear({0.0f, 0.5f}) == 20.0f);
+        CHECK(map.bilinear({0.5f, 0.5f}) == 85.0f);           // between 50 and 120
+        CHECK(map.bilinear({256.5f, -255.5f}) == 85.0f);
+        CHECK(map.bilinear({0.25f, 0.0f}) == 25.0f);
+        // Column 255 and the next, column 0 again
+        map.at(255, 0) = 80;
+        CHECK(map.bilinear({255.5f, 0.0f}) == 40.0f);
+        CHECK(map.bilinear({-0.5f, 0.0f}) == 40.0f);
+    }
+}

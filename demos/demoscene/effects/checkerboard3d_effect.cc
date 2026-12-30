@@ -2,22 +2,22 @@
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
 #include "../gallery/pixels.hh"
+#include "../gallery/spin.hh"
 #include "../gallery/themes.hh"
+#include "../gallery/view3d.hh"
 
 #include <neutrino/coordinates.hh>
 #include <neutrino/video/canvas/canvas.hh>
 
-#include <array>
-#include <vector>
-#include <euler/angles/radian.hh>
-#include <euler/quaternion/quaternion.hh>
-#include <euler/quaternion/quaternion_ops.hh>
+#include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
 #include <euler/vector/vector.hh>
 #include <euler/vector/vector_ops.hh>
-#include <algorithm>
-#include <cmath>
+
+#include <array>
 #include <memory>
-#include <euler/math/basic.hh>
+#include <optional>
+#include <vector>
 
 namespace demoscene {
 
@@ -45,7 +45,6 @@ private:
     struct quad_face {
         size_t v0, v1, v2, v3;
         bool is_white;
-        float depth = 0.0f;
     };
 
     void init_palette();
@@ -57,8 +56,7 @@ private:
     std::vector<euler::vec3<float>> m_base_vertices;
     std::vector<quad_face> m_faces;
 
-    euler::quaternion<float> m_orientation;
-    euler::vec3<float> m_angular_velocity{0.6f, 0.9f, 0.4f};
+    spin m_spin{euler::vec3<float>{0.6f, 0.9f, 0.4f}};
     float m_zoom = 220.0f;
 
     int m_wave_mode = 1;     // 0 = Flat Rigid Plane, 1 = Undulating Ripple Wave, 2 = Hyperbolic Twist
@@ -97,7 +95,7 @@ void checkerboard3d_effect::build_mesh() {
             const size_t v3 = static_cast<size_t>((j + 1) * grid_size + i);
 
             const bool is_white = !checker(i, j);
-            m_faces.push_back({v0, v1, v2, v3, is_white, 0.0f});
+            m_faces.push_back({v0, v1, v2, v3, is_white});
         }
     }
 }
@@ -126,8 +124,7 @@ void checkerboard3d_effect::init_palette() {
 }
 
 void checkerboard3d_effect::reset() {
-    m_orientation = euler::quaternion<float>::identity();
-    m_angular_velocity = euler::vec3<float>{0.6f, 0.9f, 0.4f};
+    m_spin.reset();
     m_zoom = 220.0f;
     m_wave_mode = 1;
     m_color_theme = 0;
@@ -150,36 +147,28 @@ void checkerboard3d_effect::step(float delta, const neutrino::input_snapshot& in
     m_zoom = euler::clamp(m_zoom + 100.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 100.0f, 400.0f);
 
     // Interactive Manual Rotation Bias
-    m_angular_velocity[1] = euler::clamp(
-        m_angular_velocity[1] + 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
-    m_angular_velocity[0] = euler::clamp(
-        m_angular_velocity[0] + 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down), -8.0f, 8.0f);
+    m_spin.steer(held_arrows(in), delta);
 
     if (in.pressed(neutrino::key::r)) {
         reset();
     }
 
     // Increment 3D rotation using euler::quaternion
-    const float speed = m_angular_velocity.length();
-    if (speed > 1e-4f) {
-        const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * delta);
-        const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
-        m_orientation = (delta_rot * m_orientation).normalized();
-    }
+    m_spin.advance(delta);
 }
 
 void checkerboard3d_effect::draw() {
     canvas().clear(0);
 
-    constexpr float camera_z = 180.0f;
+    // The camera 180 from the plane's centre: the plane, within 62 of it, stays in front
+    const perspective_params view{.focal = m_zoom, .camera = 180.0f};
     const euler::vec3<float> light_dir = euler::vec3<float>{0.4f, 0.7f, -1.0f}.normalized();
 
     // 1. Calculate dynamic wave deformation & rotate vertices
     std::vector<euler::vec3<float>> rotated_vertices;
     rotated_vertices.reserve(vertex_count);
 
-    std::vector<neutrino::render_pos> screen_pos(vertex_count);
+    std::vector<std::optional<neutrino::render_pos>> screen_pos(vertex_count);
 
     for (size_t idx = 0; idx < m_base_vertices.size(); ++idx) {
         const auto& base = m_base_vertices[idx];
@@ -187,55 +176,46 @@ void checkerboard3d_effect::draw() {
         // Wave deformation
         float z_disp = 0.0f;
         if (m_wave_mode == 1) {
-            z_disp = 16.0f * std::sin(base.x() * 0.07f + time() * 3.2f) * std::cos(base.y() * 0.07f + time() * 2.4f);
+            z_disp = 16.0f * euler::sin(base.x() * 0.07f + time() * 3.2f)
+                     * euler::cos(base.y() * 0.07f + time() * 2.4f);
         } else if (m_wave_mode == 2) {
-            z_disp = 12.0f * std::sin((base.x() * base.y()) * 0.002f + time() * 2.8f);
+            z_disp = 12.0f * euler::sin((base.x() * base.y()) * 0.002f + time() * 2.8f);
         }
 
         const euler::vec3<float> local_pos{base.x(), base.y(), z_disp};
-        const euler::vec3<float> rot_pos = m_orientation.rotate(local_pos);
+        const euler::vec3<float> rot_pos = m_spin.orientation().rotate(local_pos);
         rotated_vertices.push_back(rot_pos);
 
         // Perspective projection
-        const float pz = rot_pos.z() + camera_z;
-        const float inv_z = (pz > 1.0f) ? (m_zoom / pz) : 1.0f;
-
-        screen_pos[idx] = neutrino::render_pos{160.0f + rot_pos.x() * inv_z, 100.0f + rot_pos.y() * inv_z};
+        if (const std::optional<projected_point> p = perspective(rot_pos, view)) {
+            screen_pos[idx] = neutrino::render_pos{p->position.x, p->position.y};
+        }
     }
 
     // 2. Compute face depth for Painter's Algorithm sorting
-    for (auto& face : m_faces) {
-        face.depth = (rotated_vertices[face.v0].z() +
-                      rotated_vertices[face.v1].z() +
-                      rotated_vertices[face.v2].z() +
-                      rotated_vertices[face.v3].z()) * 0.25f;
+    std::vector<float> depths(m_faces.size());
+    for (size_t i = 0; i < m_faces.size(); ++i) {
+        const quad_face& face = m_faces[i];
+        depths[i] = (rotated_vertices[face.v0].z() +
+                     rotated_vertices[face.v1].z() +
+                     rotated_vertices[face.v2].z() +
+                     rotated_vertices[face.v3].z()) * 0.25f;
     }
 
-    // Sort faces from back to front (largest depth first)
-    std::vector<size_t> sorted_indices(m_faces.size());
-    for (size_t i = 0; i < sorted_indices.size(); ++i) sorted_indices[i] = i;
-
-    std::sort(sorted_indices.begin(), sorted_indices.end(), [&](size_t a, size_t b) {
-        return m_faces[a].depth > m_faces[b].depth;
-    });
-
-    // 3. Rasterize faces with two-sided Lambertian diffuse shading
-    for (size_t face_idx : sorted_indices) {
+    // 3. Rasterize faces from back to front (largest depth first) with two-sided Lambertian
+    //    diffuse shading
+    for (const size_t face_idx : back_to_front(depths)) {
         const auto& face = m_faces[face_idx];
+        if (!screen_pos[face.v0] || !screen_pos[face.v1] || !screen_pos[face.v2] || !screen_pos[face.v3]) {
+            continue;
+        }
 
-        const auto& p0 = rotated_vertices[face.v0];
-        const auto& p1 = rotated_vertices[face.v1];
-        const auto& p2 = rotated_vertices[face.v2];
-
-        // Face normal via cross product
-        const euler::vec3<float> e1 = p1 - p0;
-        const euler::vec3<float> e2 = p2 - p0;
-        const euler::vec3<float> cross_prod = euler::cross(e1, e2);
-        const euler::vec3<float> normal = cross_prod.normalized();
+        const euler::vec3<float> normal =
+            face_normal(rotated_vertices[face.v0], rotated_vertices[face.v1], rotated_vertices[face.v2]);
 
         // Two-sided Lambertian diffuse reflection: |N · L|
-        const float diffuse = std::abs(euler::dot(normal, light_dir));
-        const float intensity = std::clamp(0.20f + 0.80f * diffuse, 0.0f, 1.0f);
+        const float diffuse = euler::abs(euler::dot(normal, light_dir));
+        const float intensity = euler::saturate(0.20f + 0.80f * diffuse);
 
         // Color index calculation based on tile type and active theme
         uint8_t color_idx = 0;
@@ -263,8 +243,10 @@ void checkerboard3d_effect::draw() {
 
         // Draw the quad as its two triangles: the wave bends it, and seen nearly edge on a bent
         // quad's outline crosses itself
-        const std::array<neutrino::render_pos, 3> first{screen_pos[face.v0], screen_pos[face.v1], screen_pos[face.v2]};
-        const std::array<neutrino::render_pos, 3> second{screen_pos[face.v0], screen_pos[face.v2], screen_pos[face.v3]};
+        const neutrino::render_pos c0 = *screen_pos[face.v0];
+        const neutrino::render_pos c2 = *screen_pos[face.v2];
+        const std::array<neutrino::render_pos, 3> first{c0, *screen_pos[face.v1], c2};
+        const std::array<neutrino::render_pos, 3> second{c0, c2, *screen_pos[face.v3]};
         canvas().fill_polygon(first, color_idx);
         canvas().fill_polygon(second, color_idx);
     }

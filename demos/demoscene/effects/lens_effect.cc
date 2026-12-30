@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/orbit.hh"
 #include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
@@ -8,12 +9,16 @@
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <vector>
 #include <euler/angles/radian.hh>
-#include <cmath>
-#include <algorithm>
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
+#include <euler/math/basic.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
+
 #include <memory>
 #include <optional>
+#include <vector>
 
 namespace demoscene {
 
@@ -45,12 +50,15 @@ private:
     std::vector<int8_t> m_displacement_map; // diameter x diameter (Δx, Δy) pairs
     std::vector<uint8_t> m_background;      // (320 x 200)
 
-    float m_lens_x = 160.0f;
-    float m_lens_y = 100.0f;
+    euler::point2<float> m_lens{160.0f, 100.0f};
     euler::radian<float> m_bounce_phase_x{0.0f};
     euler::radian<float> m_bounce_phase_y{1.5f};
     bool m_auto_bounce = true;
 };
+
+// The lens's own bounce, each coordinate on a phase of its own
+constexpr orbit_axis bounce_x{.centre = 160.0f, .amplitude = 110.0f, .shape = wave::cosine};
+constexpr orbit_axis bounce_y{.centre = 100.0f, .amplitude = 55.0f};
 
 } // namespace
 
@@ -67,21 +75,17 @@ void lens_effect::precompute_lens() {
 
     for (int dy = -radius; dy < radius; ++dy) {
         for (int dx = -radius; dx < radius; ++dx) {
-            const float dist_sq = static_cast<float>(dx * dx + dy * dy);
+            const float dist_sq = static_cast<float>(euler::length_squared(euler::vec2i{dx, dy}));
             const size_t idx = static_cast<size_t>((dy + radius) * diameter + (dx + radius)) * 2;
 
             if (dist_sq < r_sq) {
-                const float z = std::sqrt(r_sq - dist_sq);
-                // Displacement vector pointing outward/magnifying
+                const float z = euler::sqrt(r_sq - dist_sq);
+                // Displacement vector pointing outward/magnifying, none at the centre
                 const float factor = (static_cast<float>(radius) - z) * 0.45f;
-                const float dist = std::sqrt(dist_sq);
-
-                if (dist > 1e-3f) {
-                    const int8_t disp_x = static_cast<int8_t>((static_cast<float>(dx) / dist) * factor);
-                    const int8_t disp_y = static_cast<int8_t>((static_cast<float>(dy) / dist) * factor);
-                    m_displacement_map[idx + 0] = disp_x;
-                    m_displacement_map[idx + 1] = disp_y;
-                }
+                const euler::vec2<float> disp =
+                    euler::normalize(euler::vec2<float>{static_cast<float>(dx), static_cast<float>(dy)}) * factor;
+                m_displacement_map[idx + 0] = static_cast<int8_t>(disp.x());
+                m_displacement_map[idx + 1] = static_cast<int8_t>(disp.y());
             } else {
                 m_displacement_map[idx + 0] = 0;
                 m_displacement_map[idx + 1] = 0;
@@ -94,9 +98,8 @@ void lens_effect::build_background() {
     // Generate a vibrant retro checkerboard backdrop with embedded geometric rings
     shade_pixels(pixel_rows(m_background, screen_width), [](int x, int y) {
         const bool check = checker(x, y, 20);
-        const float dx = static_cast<float>(x - 160);
-        const float dy = static_cast<float>(y - 100);
-        const float dist = std::sqrt(dx * dx + dy * dy);
+        const float dist = euler::distance(euler::point2<float>{160.0f, 100.0f},
+                                           euler::point2<float>{static_cast<float>(x), static_cast<float>(y)});
 
         uint8_t color_idx = check ? 20 : 10;
 
@@ -110,8 +113,7 @@ void lens_effect::build_background() {
 }
 
 void lens_effect::reset() {
-    m_lens_x = 160.0f;
-    m_lens_y = 100.0f;
+    m_lens = euler::point2<float>{160.0f, 100.0f};
     m_bounce_phase_x = euler::radian<float>(0.0f);
     m_bounce_phase_y = euler::radian<float>(1.5f);
     m_auto_bounce = true;
@@ -139,12 +141,8 @@ void lens_effect::step(float delta, const neutrino::input_snapshot& in) {
         m_auto_bounce = !m_auto_bounce;
     }
 
-    if (const float axis = held_axis(in, neutrino::key::left, neutrino::key::right); axis != 0.0f) {
-        m_lens_x += 120.0f * delta * axis;
-        m_auto_bounce = false;
-    }
-    if (const float axis = held_axis(in, neutrino::key::up, neutrino::key::down); axis != 0.0f) {
-        m_lens_y += 120.0f * delta * axis;
+    if (const euler::vec2<float> arrows = held_arrows(in); arrows != euler::vec2<float>{0.0f, 0.0f}) {
+        m_lens += 120.0f * delta * arrows;
         m_auto_bounce = false;
     }
 
@@ -157,12 +155,12 @@ void lens_effect::step(float delta, const neutrino::input_snapshot& in) {
         m_bounce_phase_x = euler::wrap_positive(m_bounce_phase_x + euler::radian<float>(1.5f * delta));
         m_bounce_phase_y = euler::wrap_positive(m_bounce_phase_y + euler::radian<float>(2.1f * delta));
 
-        m_lens_x = 160.0f + 110.0f * std::cos(m_bounce_phase_x.value());
-        m_lens_y = 100.0f + 55.0f * std::sin(m_bounce_phase_y.value());
+        m_lens = euler::point2<float>{orbit(m_bounce_phase_x.value(), bounce_x),
+                                      orbit(m_bounce_phase_y.value(), bounce_y)};
     }
 
-    m_lens_x = std::clamp(m_lens_x, static_cast<float>(radius), static_cast<float>(screen_width - radius));
-    m_lens_y = std::clamp(m_lens_y, static_cast<float>(radius), static_cast<float>(screen_height - radius));
+    m_lens.x = euler::clamp(m_lens.x, static_cast<float>(radius), static_cast<float>(screen_width - radius));
+    m_lens.y = euler::clamp(m_lens.y, static_cast<float>(radius), static_cast<float>(screen_height - radius));
 }
 
 void lens_effect::draw() {
@@ -170,8 +168,8 @@ void lens_effect::draw() {
         // 1. Copy unmodified background to canvas
         copy_rows(pixels, m_background);
 
-        const int origin_x = static_cast<int>(m_lens_x) - radius;
-        const int origin_y = static_cast<int>(m_lens_y) - radius;
+        const int origin_x = static_cast<int>(m_lens.x) - radius;
+        const int origin_y = static_cast<int>(m_lens.y) - radius;
 
         // 2. Refract pixels within the lens bounds
         constexpr int r_sq = radius * radius;
@@ -183,12 +181,12 @@ void lens_effect::draw() {
             const int dy = py - origin_y;
             const int rel_x = dx - radius;
             const int rel_y = dy - radius;
-            const int dist_sq = rel_x * rel_x + rel_y * rel_y;
+            const int dist_sq = euler::length_squared(euler::vec2i{rel_x, rel_y});
 
             if (dist_sq < r_sq) {
                 const size_t disp_idx = static_cast<size_t>(dy * diameter + dx) * 2;
-                const int sample_x = std::clamp(px - m_displacement_map[disp_idx + 0], 0, screen_width - 1);
-                const int sample_y = std::clamp(py - m_displacement_map[disp_idx + 1], 0, screen_height - 1);
+                const int sample_x = euler::clamp(px - m_displacement_map[disp_idx + 0], 0, screen_width - 1);
+                const int sample_y = euler::clamp(py - m_displacement_map[disp_idx + 1], 0, screen_height - 1);
 
                 const auto sample = static_cast<size_t>(sample_y * screen_width + sample_x);
                 return m_background[sample];

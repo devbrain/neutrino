@@ -9,13 +9,16 @@
 #include <neutrino/video/image/palette.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <vector>
+#include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
+
 #include <algorithm>
-#include <cmath>
 #include <array>
 #include <memory>
 #include <optional>
-#include <euler/math/basic.hh>
+#include <vector>
 
 namespace demoscene {
 
@@ -75,7 +78,7 @@ void water_reflection_effect::generate_skyline() {
     if (m_skyline_type == 0) { // Cyberpunk Metropolis
         // Sky gradient
         fill_rows(rows, 0, h, [](int y) {
-            return static_cast<uint8_t>(std::clamp((y * 25) / h + 5, 5, 30));
+            return static_cast<uint8_t>(euler::clamp((y * 25) / h + 5, 5, 30));
         });
 
         // Stars & Moon
@@ -115,7 +118,7 @@ void water_reflection_effect::generate_skyline() {
             });
             // Antenna on top
             const int ant_x = b.x + b.width / 2;
-            for (int y = std::max(0, top_y - 8); y < top_y; ++y) {
+            for (int y = euler::max(0, top_y - 8); y < top_y; ++y) {
                 if (ant_x < w) m_skyline_buffer[y * w + ant_x] = 55;
             }
             if (top_y >= 8 && ant_x < w) m_skyline_buffer[(top_y - 8) * w + ant_x] = 62; // Red beacon
@@ -129,9 +132,7 @@ void water_reflection_effect::generate_skyline() {
 
         // Sun disc at horizon
         shade_pixels(rows, neutrino::rect{135, 35, 50, 50}, [](int x, int y) -> std::optional<uint8_t> {
-            const int dx = x - 160;
-            const int dy = y - 60;
-            if (dx * dx + dy * dy < 20 * 20) {
+            if (euler::length_squared(euler::vec2i{x - 160, y - 60}) < 20 * 20) {
                 return uint8_t{63};
             }
             return std::nullopt;
@@ -140,8 +141,9 @@ void water_reflection_effect::generate_skyline() {
         // Mountain silhouettes
         for (int x = 0; x < w; ++x) {
             const float fx = static_cast<float>(x);
-            const int m1 = 50 + static_cast<int>(std::sin(fx * 0.02f) * 20.0f + std::sin(fx * 0.05f) * 12.0f);
-            const int m2 = 65 + static_cast<int>(std::sin(fx * 0.035f + 1.2f) * 16.0f + std::sin(fx * 0.08f) * 8.0f);
+            const int m1 = 50 + static_cast<int>(euler::sin(fx * 0.02f) * 20.0f + euler::sin(fx * 0.05f) * 12.0f);
+            const int m2 =
+                65 + static_cast<int>(euler::sin(fx * 0.035f + 1.2f) * 16.0f + euler::sin(fx * 0.08f) * 8.0f);
 
             for (int y = m1; y < h; ++y) m_skyline_buffer[y * w + x] = 32;
             for (int y = m2; y < h; ++y) m_skyline_buffer[y * w + x] = 22;
@@ -242,19 +244,19 @@ void water_reflection_effect::draw() {
             const float fj = static_cast<float>(j);
 
             // Vertical wave movement with distance perspective factor (j / 18.0f)
-            const int sample_y = std::clamp(
-                horizon_y - 1 - j + static_cast<int>(std::sin(fj / 3.0f + vt) * (fj / 18.0f) * amp),
+            const int sample_y = euler::clamp(
+                horizon_y - 1 - j + static_cast<int>(euler::sin(fj / 3.0f + vt) * (fj / 18.0f) * amp),
                 0, horizon_y - 1
             );
 
             // Horizontal ripple oscillation
-            const int offset_x = static_cast<int>(std::cos(fj / 4.0f + ht) * (fj / 22.0f) * amp);
+            const int offset_x = static_cast<int>(euler::cos(fj / 4.0f + ht) * (fj / 22.0f) * amp);
 
             const uint8_t* src_row = m_skyline_buffer.data() + sample_y * w;
             uint8_t* dst_row = px.row(horizon_y + j).data();
 
             for (int x = 0; x < w; ++x) {
-                const int src_x = std::clamp(x + offset_x, 0, w - 1);
+                const int src_x = euler::clamp(x + offset_x, 0, w - 1);
                 // reflet.c palette mapping: bit 7 (128) maps into tinted watery reflection palette bank
                 dst_row[x] = static_cast<uint8_t>(src_row[src_x] | 0x80);
             }

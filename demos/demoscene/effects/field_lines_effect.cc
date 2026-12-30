@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/orbit.hh"
 #include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
@@ -8,14 +9,15 @@
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <array>
-#include <vector>
+#include <euler/core/types.hh>
 #include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
 #include <euler/vector/vector.hh>
-#include <algorithm>
-#include <cmath>
-#include <numbers>
+#include <euler/vector/vector_ops.hh>
+
+#include <array>
 #include <memory>
+#include <vector>
 
 #if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
 #include <emmintrin.h>
@@ -53,8 +55,9 @@ private:
 
     void init_palette();
     void reset_charges();
-    void compute_field_fast(float px, float py, float& ex, float& ey) const noexcept;
-    void trace_line(float start_x, float start_y, float sign);
+    /// The field at @p p: each charge's pull along the way from it, softened near it.
+    [[nodiscard]] euler::vec2<float> field_at(euler::vec2<float> p) const noexcept;
+    void trace_line(euler::vec2<float> start, float sign);
 
     void render_heatmap();
     void render_retro_grid();
@@ -84,14 +87,26 @@ constexpr neutrino::palette_stop violet_magenta[] = {
 
 constexpr std::array<palette_theme, 2> themes{cyan_amber, violet_magenta};
 
+// The charges' paths: the second and the fourth mirror the first and the third through the centre
+constexpr std::array<orbit_params, 4> charge_paths{{
+    {.x = {.centre = 160.0f, .amplitude = 70.0f, .rate = 0.9f, .shape = wave::cosine},
+     .y = {.centre = 100.0f, .amplitude = 45.0f, .rate = 0.9f}},
+    {.x = {.centre = 160.0f, .amplitude = -70.0f, .rate = 0.9f, .shape = wave::cosine},
+     .y = {.centre = 100.0f, .amplitude = -45.0f, .rate = 0.9f}},
+    {.x = {.centre = 160.0f, .amplitude = 50.0f, .rate = 1.4f},
+     .y = {.centre = 100.0f, .amplitude = 40.0f, .rate = 1.1f, .shape = wave::cosine}},
+    {.x = {.centre = 160.0f, .amplitude = -50.0f, .rate = 1.4f},
+     .y = {.centre = 100.0f, .amplitude = -40.0f, .rate = 1.1f, .shape = wave::cosine}},
+}};
+
 } // namespace
 
 field_lines_effect::field_lines_effect() {
     // Precompute 1024-entry sine LUT for fast potential contour calculation
-    constexpr float two_pi = 2.0f * std::numbers::pi_v<float>;
+    constexpr float two_pi = euler::constants<float>::two_pi;
     for (size_t i = 0; i < m_sin_lut.size(); ++i) {
         const float angle = static_cast<float>(i) * (two_pi / static_cast<float>(m_sin_lut.size()));
-        m_sin_lut[i] = std::sin(angle);
+        m_sin_lut[i] = euler::sin(angle);
     }
 
     reset();
@@ -119,35 +134,30 @@ void field_lines_effect::reset() {
     m_display_mode = 0;
 }
 
-void field_lines_effect::compute_field_fast(float px, float py, float& ex, float& ey) const noexcept {
-    ex = 0.0f;
-    ey = 0.0f;
+euler::vec2<float> field_lines_effect::field_at(euler::vec2<float> p) const noexcept {
+    euler::vec2<float> field{0.0f, 0.0f};
 
     for (const auto& c : m_charges) {
-        const float dx = px - c.pos.x();
-        const float dy = py - c.pos.y();
-        const float r2 = dx * dx + dy * dy + 4.0f; // Softening epsilon
-        const float inv_r = 1.0f / std::sqrt(r2);
+        const euler::vec2<float> d = p - c.pos;
+        const float r2 = euler::length_squared(d) + 4.0f; // Softening epsilon
+        const float inv_r = euler::rcp(euler::sqrt(r2));
         const float scale = c.q * 1000.0f * (inv_r / r2);
 
-        ex += dx * scale;
-        ey += dy * scale;
+        field += d * scale;
     }
+    return field;
 }
 
-void field_lines_effect::trace_line(float start_x, float start_y, float sign) {
+void field_lines_effect::trace_line(euler::vec2<float> start, float sign) {
     constexpr int max_steps = 140;
     constexpr float step_size = 1.5f;
 
-    float cur_x = start_x;
-    float cur_y = start_y;
+    euler::vec2<float> cur = start;
 
     // A line ends inside a negative charge, a sink
-    const auto in_sink = [this](float x, float y) {
+    const auto in_sink = [this](euler::vec2<float> p) {
         for (const auto& c : m_charges) {
-            const float dx = x - c.pos.x();
-            const float dy = y - c.pos.y();
-            if (c.q < 0.0f && dx * dx + dy * dy < c.radius * c.radius) {
+            if (c.q < 0.0f && euler::distance_squared(p, c.pos) < c.radius * c.radius) {
                 return true;
             }
         }
@@ -156,33 +166,31 @@ void field_lines_effect::trace_line(float start_x, float start_y, float sign) {
 
     WITH_PIXELS(canvas(), px) {
         for (int step = 0; step < max_steps; ++step) {
-            const int ix = static_cast<int>(euler::floor(cur_x));
-            const int iy = static_cast<int>(euler::floor(cur_y));
+            const int ix = static_cast<int>(euler::floor(cur.x()));
+            const int iy = static_cast<int>(euler::floor(cur.y()));
 
             if (static_cast<unsigned>(ix) >= screen_width ||
                 static_cast<unsigned>(iy) >= screen_height) break;
 
-            if (in_sink(cur_x, cur_y)) break;
+            if (in_sink(cur)) break;
 
             const uint8_t line_color = static_cast<uint8_t>(201 + (step * 39 / max_steps));
             px.row(iy)[static_cast<size_t>(ix)] = line_color;
 
-            float ex = 0.0f, ey = 0.0f;
-            compute_field_fast(cur_x, cur_y, ex, ey);
-
-            const float len2 = ex * ex + ey * ey;
+            // A step of step_size along the field, or against it for a negative sign
+            const euler::vec2<float> field = field_at(cur);
+            const float len2 = euler::length_squared(field);
             if (len2 < 1e-6f) break;
 
-            const float inv_len = (1.0f / std::sqrt(len2)) * (sign * step_size);
-            cur_x += ex * inv_len;
-            cur_y += ey * inv_len;
+            const float inv_len = euler::rcp(euler::sqrt(len2)) * (sign * step_size);
+            cur += field * inv_len;
         }
     }
 }
 
 void field_lines_effect::render_heatmap() {
     auto pixels = canvas().lock(); // until the heatmap is drawn
-    constexpr float rad_to_lut = 1024.0f / (2.0f * std::numbers::pi_v<float>);
+    constexpr float rad_to_lut = 1024.0f / euler::constants<float>::two_pi;
 
     const float cx0 = m_charges[0].pos.x(), cy0 = m_charges[0].pos.y(), q0_scaled = m_charges[0].q * 120.0f;
     const float cx1 = m_charges[1].pos.x(), cy1 = m_charges[1].pos.y(), q1_scaled = m_charges[1].q * 120.0f;
@@ -194,8 +202,8 @@ void field_lines_effect::render_heatmap() {
         const int lut_idx = static_cast<int>(potential * (1.5f * rad_to_lut)) & 1023;
         const float band = m_sin_lut[lut_idx];
         const int base = potential > 0.0f ? 101 : 1;
-        const int level = static_cast<int>((std::abs(potential) * 3.0f) + band * 15.0f);
-        return static_cast<uint8_t>(base + std::clamp(level, 0, 98));
+        const int level = static_cast<int>((euler::abs(potential) * 3.0f) + band * 15.0f);
+        return static_cast<uint8_t>(base + euler::clamp(level, 0, 98));
     };
 
 #if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
@@ -273,10 +281,10 @@ void field_lines_effect::render_heatmap() {
         const float dx2 = fx - cx2;
         const float dx3 = fx - cx3;
 
-        const float inv_r0 = 1.0f / std::sqrt(dx0 * dx0 + dy0_sq);
-        const float inv_r1 = 1.0f / std::sqrt(dx1 * dx1 + dy1_sq);
-        const float inv_r2 = 1.0f / std::sqrt(dx2 * dx2 + dy2_sq);
-        const float inv_r3 = 1.0f / std::sqrt(dx3 * dx3 + dy3_sq);
+        const float inv_r0 = 1.0f / euler::sqrt(dx0 * dx0 + dy0_sq);
+        const float inv_r1 = 1.0f / euler::sqrt(dx1 * dx1 + dy1_sq);
+        const float inv_r2 = 1.0f / euler::sqrt(dx2 * dx2 + dy2_sq);
+        const float inv_r3 = 1.0f / euler::sqrt(dx3 * dx3 + dy3_sq);
 
         // Summed in the SSE path's order
         const float potential = (q0_scaled * inv_r0 + q1_scaled * inv_r1)
@@ -320,11 +328,11 @@ void field_lines_effect::render_field_lines() {
     for (const auto& c : m_charges) {
         if (c.q > 0.0f) {
             for (int i = 0; i < rays_per_charge; ++i) {
-                const float angle = static_cast<float>(i) * (2.0f * std::numbers::pi_v<float>
+                const float angle = static_cast<float>(i) * (euler::constants<float>::two_pi
                                                              / static_cast<float>(rays_per_charge));
-                const float sx = c.pos.x() + std::cos(angle) * (c.radius + 1.0f);
-                const float sy = c.pos.y() + std::sin(angle) * (c.radius + 1.0f);
-                trace_line(sx, sy, +1.0f);
+                // From just outside the charge's rim
+                const auto [sin_a, cos_a] = euler::sincos(angle);
+                trace_line(c.pos + euler::vec2<float>{cos_a, sin_a} * (c.radius + 1.0f), +1.0f);
             }
         }
     }
@@ -346,10 +354,9 @@ void field_lines_effect::render_charges() {
 
 void field_lines_effect::step(float, const neutrino::input_snapshot& in) {
     // Orbit charges continuously
-    m_charges[0].pos = euler::vec2<float>{160.0f + 70.0f * std::cos(time() * 0.9f), 100.0f + 45.0f * std::sin(time() * 0.9f)};
-    m_charges[1].pos = euler::vec2<float>{160.0f - 70.0f * std::cos(time() * 0.9f), 100.0f - 45.0f * std::sin(time() * 0.9f)};
-    m_charges[2].pos = euler::vec2<float>{160.0f + 50.0f * std::sin(time() * 1.4f), 100.0f + 40.0f * std::cos(time() * 1.1f)};
-    m_charges[3].pos = euler::vec2<float>{160.0f - 50.0f * std::sin(time() * 1.4f), 100.0f - 40.0f * std::cos(time() * 1.1f)};
+    for (size_t i = 0; i < charge_paths.size(); ++i) {
+        m_charges[i].pos = orbit(time(), charge_paths[i]).vec();
+    }
 
     // Toggle display modes: 0 = Heatmap + Lines, 1 = Retro Grid + Lines, 2 = Lines Only
     if (in.pressed(neutrino::key::m)) {

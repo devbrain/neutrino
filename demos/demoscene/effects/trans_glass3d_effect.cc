@@ -2,23 +2,24 @@
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
 #include "../gallery/pixels.hh"
+#include "../gallery/spin.hh"
 #include "../gallery/themes.hh"
+#include "../gallery/view3d.hh"
 
 #include <neutrino/coordinates.hh>
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <array>
-#include <vector>
-#include <euler/angles/radian.hh>
-#include <euler/quaternion/quaternion.hh>
-#include <euler/quaternion/quaternion_ops.hh>
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
+#include <euler/math/basic.hh>
 #include <euler/vector/vector.hh>
 #include <euler/vector/vector_ops.hh>
-#include <algorithm>
-#include <cmath>
+
+#include <array>
 #include <memory>
-#include <euler/math/basic.hh>
+#include <optional>
+#include <vector>
 
 namespace demoscene {
 
@@ -50,14 +51,13 @@ private:
 
     void init_palette();
     void build_shape(int shape_idx);
-    void rasterize_glass_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint8_t tint_val,
+    void rasterize_glass_triangle(euler::point2<int> c0, euler::point2<int> c1, euler::point2<int> c2, uint8_t tint_val,
                                   const neutrino::canvas_lock<neutrino::image_kind::indexed>& px);
 
     std::vector<euler::vec3<float>> m_vertices;
     std::vector<glass_face> m_faces;
 
-    euler::quaternion<float> m_orientation;
-    euler::vec3<float> m_angular_velocity{0.5f, 0.8f, 0.3f};
+    spin m_spin{euler::vec3<float>{0.5f, 0.8f, 0.3f}};
     float m_zoom = 240.0f;
 
     int m_shape_mode = 0;   // 0 = Glass Cube, 1 = Diamond Octahedron, 2 = Hollow Hex Torus
@@ -164,8 +164,7 @@ void trans_glass3d_effect::init_palette() {
 }
 
 void trans_glass3d_effect::reset() {
-    m_orientation = euler::quaternion<float>::identity();
-    m_angular_velocity = euler::vec3<float>{0.5f, 0.8f, 0.3f};
+    m_spin.reset();
     m_zoom = 240.0f;
     m_shape_mode = 0;
     m_tint_theme = 0;
@@ -191,30 +190,24 @@ void trans_glass3d_effect::step(float delta, const neutrino::input_snapshot& in)
     m_zoom = euler::clamp(m_zoom + 100.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 120.0f, 450.0f);
 
     // Interactive Manual Rotation Bias
-    m_angular_velocity[1] = euler::clamp(
-        m_angular_velocity[1] + 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
-    m_angular_velocity[0] = euler::clamp(
-        m_angular_velocity[0] + 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down), -8.0f, 8.0f);
+    m_spin.steer(held_arrows(in), delta);
 
     if (in.pressed(neutrino::key::r)) {
         reset();
     }
 
     // Increment 3D rotation using euler::quaternion
-    const float speed = m_angular_velocity.length();
-    if (speed > 1e-4f) {
-        const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * delta);
-        const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
-        m_orientation = (delta_rot * m_orientation).normalized();
-    }
+    m_spin.advance(delta);
 }
 
-void trans_glass3d_effect::rasterize_glass_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint8_t tint_val,
+void trans_glass3d_effect::rasterize_glass_triangle(euler::point2<int> c0, euler::point2<int> c1,
+                                                    euler::point2<int> c2, uint8_t tint_val,
                                                     const neutrino::canvas_lock<neutrino::image_kind::indexed>& px) {
-    const auto at = [](int x, int y) { return neutrino::render_pos{static_cast<float>(x), static_cast<float>(y)}; };
+    const auto at = [](euler::point2<int> c) {
+        return neutrino::render_pos{static_cast<float>(c.x), static_cast<float>(c.y)};
+    };
     const neutrino::rect clip{0, 0, px.width(), px.height()};
-    for_each_triangle_span(at(x0, y0), at(x1, y1), at(x2, y2), clip, [&px, tint_val](int y, int x_begin, int x_end) {
+    for_each_triangle_span(at(c0), at(c1), at(c2), clip, [&px, tint_val](int y, int x_begin, int x_end) {
         // Additive translucent blending: mem[es:di] += tint_val
         const auto row = px.row(y);
         for (int x = x_begin; x < x_end; ++x) {
@@ -226,56 +219,45 @@ void trans_glass3d_effect::rasterize_glass_triangle(int x0, int y0, int x1, int 
 void trans_glass3d_effect::draw() {
     canvas().clear(0);
 
-    constexpr float camera_z = 220.0f;
+    // The camera 220 from the origin: the shapes, within 80 of it, stay in front
+    const perspective_params view{.focal = m_zoom, .camera = 220.0f};
     const euler::vec3<float> light_dir = euler::vec3<float>{0.4f, 0.7f, -1.0f}.normalized();
 
     // 1. Rotate all vertices with quaternion
     std::vector<euler::vec3<float>> rotated_v;
     rotated_v.reserve(m_vertices.size());
 
-    std::vector<int> screen_x(m_vertices.size());
-    std::vector<int> screen_y(m_vertices.size());
+    std::vector<std::optional<euler::point2<int>>> screen_pos(m_vertices.size());
 
     for (size_t i = 0; i < m_vertices.size(); ++i) {
-        const euler::vec3<float> rot = m_orientation.rotate(m_vertices[i]);
+        const euler::vec3<float> rot = m_spin.orientation().rotate(m_vertices[i]);
         rotated_v.push_back(rot);
-
-        const float pz = rot.z() + camera_z;
-        const float inv_z = (pz > 1.0f) ? (m_zoom / pz) : 1.0f;
-
-        screen_x[i] = static_cast<int>(euler::floor(160.0f + rot.x() * inv_z));
-        screen_y[i] = static_cast<int>(euler::floor(100.0f + rot.y() * inv_z));
+        if (const std::optional<projected_point> p = perspective(rot, view)) {
+            screen_pos[i] = euler::floor(p->position);
+        }
     }
 
     // 2. Rasterize translucent faces with additive glass blending: a saturating add, so no order
     WITH_PIXELS(canvas(), px) {
         for (const auto& face : m_faces) {
-            const auto& p0 = rotated_v[face.v0];
-            const auto& p1 = rotated_v[face.v1];
-            const auto& p2 = rotated_v[face.v2];
+            const std::optional<euler::point2<int>>& s0 = screen_pos[face.v0];
+            const std::optional<euler::point2<int>>& s1 = screen_pos[face.v1];
+            const std::optional<euler::point2<int>>& s2 = screen_pos[face.v2];
+            if (!s0 || !s1 || !s2) {
+                continue;
+            }
 
-            // Face normal via cross product
-            const euler::vec3<float> e1 = p1 - p0;
-            const euler::vec3<float> e2 = p2 - p0;
-            const euler::vec3<float> cross_prod = euler::cross(e1, e2);
-            const euler::vec3<float> normal = cross_prod.normalized();
+            const euler::vec3<float> normal = face_normal(rotated_v[face.v0], rotated_v[face.v1], rotated_v[face.v2]);
 
             // Two-sided Fresnel / diffuse reflection for glass
-            const float diffuse = std::abs(euler::dot(normal, light_dir));
-            const float fresnel = 1.0f - std::abs(normal.z()); // Edge brightening (Fresnel effect)
-            const float intensity = std::clamp(0.25f * diffuse + 0.75f * fresnel, 0.0f, 1.0f);
+            const float diffuse = euler::abs(euler::dot(normal, light_dir));
+            const float fresnel = 1.0f - euler::abs(normal.z()); // Edge brightening (Fresnel effect)
+            const float intensity = euler::saturate(0.25f * diffuse + 0.75f * fresnel);
 
             // Glass tint intensity (45..90 per face) so multiple overlapping faces add to full saturation!
             const uint8_t tint = static_cast<uint8_t>(45.0f + intensity * 45.0f);
 
-            const int sx0 = screen_x[face.v0];
-            const int sy0 = screen_y[face.v0];
-            const int sx1 = screen_x[face.v1];
-            const int sy1 = screen_y[face.v1];
-            const int sx2 = screen_x[face.v2];
-            const int sy2 = screen_y[face.v2];
-
-            rasterize_glass_triangle(sx0, sy0, sx1, sy1, sx2, sy2, tint, px);
+            rasterize_glass_triangle(*s0, *s1, *s2, tint, px);
         }
     }
 }

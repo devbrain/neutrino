@@ -1,20 +1,23 @@
 #include "wormholes.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/orbit.hh"
 #include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 
-#include <euler/angles/radian.hh>
-#include <cmath>
 #include <euler/angles/degree.hh>
-
-#include <string_view>
-
-#include <memory>
-#include <algorithm>
+#include <euler/angles/radian.hh>
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
 #include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+#include <euler/vector/vector.hh>
+
+#include <cstdint>
+#include <memory>
+#include <string_view>
 
 namespace demoscene {
 
@@ -48,8 +51,7 @@ private:
     euler::radian<float> m_phase_x{0.0f};
     euler::radian<float> m_phase_y{0.0f};
     float m_speed = 1.0f;
-    float m_sway_amp_x = 60.0f;
-    float m_sway_amp_y = 45.0f;
+    euler::vec2<float> m_sway{60.0f, 45.0f}; // how far the rings' centres swing across and down
 };
 
 } // namespace
@@ -60,8 +62,7 @@ second_reality_wormhole::second_reality_wormhole() {
 
 void second_reality_wormhole::reset() {
     m_speed = 1.0f;
-    m_sway_amp_x = 60.0f;
-    m_sway_amp_y = 45.0f;
+    m_sway = euler::vec2<float>{60.0f, 45.0f};
     // Reconstruct the deep twilight-to-electric-blue demoscene gradient
     canvas().clear(0);
 
@@ -73,8 +74,8 @@ void second_reality_wormhole::reset() {
 void second_reality_wormhole::step(float delta, const neutrino::input_snapshot& in) {
     // Interactive controls
     m_speed = euler::clamp(m_speed + 1.0f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.2f, 3.0f);
-    m_sway_amp_x = euler::clamp(
-        m_sway_amp_x + 20.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), 10.0f, 100.0f);
+    m_sway.x() = euler::clamp(
+        m_sway.x() + 20.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), 10.0f, 100.0f);
 
     if (in.pressed(neutrino::key::r)) {
         reset();
@@ -90,23 +91,27 @@ void second_reality_wormhole::step(float delta, const neutrino::input_snapshot& 
 void second_reality_wormhole::draw() {
     canvas().clear(0);
 
-    constexpr float center_screen_x = 160.0f;
-    constexpr float center_screen_y = 100.0f;
+    // The rings' centres swing round the screen's centre, across on a cosine of their phase and
+    // down on a sine
+    const orbit_params ring_path{.x = {.centre = 160.0f, .amplitude = m_sway.x(), .shape = wave::cosine},
+                                 .y = {.centre = 100.0f, .amplitude = m_sway.y()}};
 
-    // Render concentric tunnel rings from distant center (r=10) outward to near screen (r=220)
+    // Render concentric tunnel rings from distant center (r=10) outward to near screen (r=220),
+    // brighter as they come nearer
     float r = 10.0f;
     float r_step = 2.0f;
-    uint8_t color_idx = 10;
 
-    while (r < 220.0f) {
+    for (int ring = 0; r < 220.0f; ++ring) {
+        const auto color_idx = static_cast<uint8_t>(euler::min(10 + ring, 31));
+
         // Compute center of this specific depth ring using euler::radian
         // Rings further down the tunnel lag behind in phase, creating the twist
         const float depth_factor = (220.0f - r) * 0.02f;
         const euler::radian<float> ring_angle_x = m_phase_x + euler::radian<float>(depth_factor);
         const euler::radian<float> ring_angle_y = m_phase_y + euler::radian<float>(depth_factor * 1.25f);
 
-        const float ring_center_x = center_screen_x + m_sway_amp_x * std::cos(ring_angle_x.value());
-        const float ring_center_y = center_screen_y + m_sway_amp_y * std::sin(ring_angle_y.value());
+        const euler::point2<float> ring_centre{orbit(ring_angle_x.value(), ring_path.x),
+                                               orbit(ring_angle_y.value(), ring_path.y)};
 
         // Sweep polar circle in steps
         constexpr int angle_step_deg = 4;
@@ -115,19 +120,15 @@ void second_reality_wormhole::draw() {
 
             // Aspect ratio correction: Mode 13h had rectangular 5:6 pixels (320x200 on 4:3 CRT)
             const float aspect_scale_x = 1.15f;
-            const float fx = ring_center_x + r * aspect_scale_x * std::cos(theta.value());
-            const float fy = ring_center_y + r * std::sin(theta.value());
-            const int px = static_cast<int>(euler::floor(fx));
-            const int py = static_cast<int>(euler::floor(fy));
+            const auto [sin_theta, cos_theta] = euler::sincos(theta);
+            const euler::point2<int> at =
+                euler::floor(ring_centre + euler::vec2<float>{r * aspect_scale_x * cos_theta, r * sin_theta});
 
-            canvas().draw_point(px, py, color_idx);
+            canvas().draw_point(at.x, at.y, color_idx);
         }
 
         r += r_step;
         r_step += 0.25f; // Ring spacing grows linearly as the rings approach the camera
-        if (color_idx < 31) {
-            color_idx++;
-        }
     }
 }
 

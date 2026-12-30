@@ -1,18 +1,27 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/orbit.hh"
 #include "../gallery/pixels.hh"
+#include "../gallery/surfaces.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
+#include <neutrino/geometry_types.hh>
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <array>
-#include <vector>
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
+#include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
+
 #include <algorithm>
-#include <cmath>
+#include <array>
 #include <memory>
+#include <vector>
 
 namespace demoscene {
 
@@ -45,8 +54,7 @@ private:
     std::vector<uint8_t> m_heightmap;
     std::vector<uint8_t> m_lightmap;
 
-    float m_light_x = 160.0f;
-    float m_light_y = 100.0f;
+    euler::point2<float> m_light{160.0f, 100.0f};
     bool m_manual_control = false;
 
     int m_map_idx = 0;      // 0 = Demoscene Emblem, 1 = Cyber Circuit, 2 = Greek Maze
@@ -65,6 +73,11 @@ constexpr neutrino::palette_stop silver_steel[] = {{0, {30, 30, 30}}, {255, {255
 
 constexpr std::array<palette_theme, 3> themes{copper_gold, synthwave_violet, silver_steel};
 
+// The spotlight's own path while no arrow has moved it
+constexpr orbit_params light_path{
+    .x = {.centre = 160.0f, .amplitude = 85.0f, .rate = 1.8f, .shape = wave::cosine},
+    .y = {.centre = 100.0f, .amplitude = 55.0f, .rate = 2.6f}};
+
 } // namespace
 
 bump_effect::bump_effect()
@@ -78,24 +91,16 @@ bump_effect::bump_effect()
 
 void bump_effect::generate_lightmap() {
     constexpr int size = 256;
-    constexpr float half_size = 128.0f;
 
-    shade_pixels(pixel_rows(m_lightmap, size), [](int x, int y) {
-        const float ny = (static_cast<float>(y) - half_size) / half_size;
-        const float ny2 = ny * ny;
-        const float nx = (static_cast<float>(x) - half_size) / half_size;
-        const float r2 = nx * nx + ny2;
-
-        uint8_t val = 0;
-        if (r2 <= 1.0f) {
-            const float nz = std::sqrt(1.0f - r2);
-            // Diffuse + sharp specular highlight
-            const float diffuse = nz;
-            const float specular = std::pow(nz, 16.0f);
-            const float total = std::clamp(0.15f * diffuse + 0.85f * specular, 0.0f, 1.0f);
-            val = static_cast<uint8_t>(total * 254.0f + 1.0f);
-        }
-        return val;
+    // A hemisphere filling the map's disc, lit and seen from straight above; the corners
+    // outside the disc are 0
+    std::fill(m_lightmap.begin(), m_lightmap.end(), uint8_t{0});
+    const pixel_rows rows(m_lightmap, size);
+    shade_sphere(rows, neutrino::rect{0, 0, size, size}, {128.0f, 128.0f}, {128.0f, 128.0f},
+                 [](const euler::vec3<float>& n) {
+        // Diffuse + sharp specular highlight
+        const float total = blinn_phong(n, {.diffuse = 0.15f, .specular = 0.85f, .exponent = 16.0f});
+        return static_cast<uint8_t>(total * 254.0f + 1.0f);
     });
 }
 
@@ -107,18 +112,17 @@ void bump_effect::generate_heightmap(int map_idx) {
     switch (map_idx) {
     case 0: { // Demoscene Emblem: Concentric beveled rings & radial spokes
         shade_pixels(heights, [](int x, int y) {
-            const float dy = static_cast<float>(y - 100);
-            const float dx = static_cast<float>(x - 160);
-            const float r = std::sqrt(dx * dx + dy * dy);
-            const float angle = std::atan2(dy, dx);
+            const euler::vec2<float> d{static_cast<float>(x - 160), static_cast<float>(y - 100)};
+            const float r = euler::length(d);
+            const float angle = euler::atan2(d.y(), d.x()).value();
 
             float height = 0.0f;
             // Beveled rings
             if (r > 20.0f && r < 85.0f) {
-                height += 40.0f * std::sin(r * 0.25f);
+                height += 40.0f * euler::sin(r * 0.25f);
             }
             // Star spokes
-            const float spoke = std::cos(angle * 8.0f);
+            const float spoke = euler::cos(angle * 8.0f);
             if (r < 75.0f && spoke > 0.0f) {
                 height += spoke * 35.0f;
             }
@@ -127,7 +131,7 @@ void bump_effect::generate_heightmap(int map_idx) {
                 height += (18.0f - r) * 3.0f;
             }
 
-            return static_cast<uint8_t>(std::clamp(height, 0.0f, 255.0f));
+            return static_cast<uint8_t>(euler::clamp(height, 0.0f, 255.0f));
         });
         break;
     }
@@ -143,7 +147,7 @@ void bump_effect::generate_heightmap(int map_idx) {
             if (x >= 210 && x <= 260 && y >= 110 && y <= 150) height = 90.0f;
             if (x >= 130 && x <= 190 && y >= 80 && y <= 120) height = 110.0f;
 
-            return static_cast<uint8_t>(std::clamp(height, 0.0f, 255.0f));
+            return static_cast<uint8_t>(euler::clamp(height, 0.0f, 255.0f));
         });
         break;
     }
@@ -159,7 +163,7 @@ void bump_effect::generate_heightmap(int map_idx) {
                 const int border_dist = std::min({bx, 15 - bx, by, 15 - by});
                 height = static_cast<float>(border_dist * 14);
             }
-            return static_cast<uint8_t>(std::clamp(height, 0.0f, 255.0f));
+            return static_cast<uint8_t>(euler::clamp(height, 0.0f, 255.0f));
         });
         break;
     }
@@ -177,8 +181,7 @@ void bump_effect::reset() {
     m_color_theme = 0;
     init_palette();
     canvas().clear(0);
-    m_light_x = 160.0f;
-    m_light_y = 100.0f;
+    m_light = euler::point2<float>{160.0f, 100.0f};
     reset_time();
     m_manual_control = false;
     m_map_idx = 0;
@@ -187,24 +190,14 @@ void bump_effect::reset() {
 
 void bump_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Manual light position control
-    bool moved = false;
-    if (const float axis = held_axis(in, neutrino::key::left, neutrino::key::right); axis != 0.0f) {
-        m_light_x += 140.0f * delta * axis;
-        moved = true;
-    }
-    if (const float axis = held_axis(in, neutrino::key::up, neutrino::key::down); axis != 0.0f) {
-        m_light_y += 140.0f * delta * axis;
-        moved = true;
-    }
-
-    if (moved) {
+    if (const euler::vec2<float> arrows = held_arrows(in); arrows != euler::vec2<float>{0.0f, 0.0f}) {
+        m_light += 140.0f * delta * arrows;
         m_manual_control = true;
-        m_light_x = std::clamp(m_light_x, 20.0f, 300.0f);
-        m_light_y = std::clamp(m_light_y, 20.0f, 180.0f);
+        m_light.x = euler::clamp(m_light.x, 20.0f, 300.0f);
+        m_light.y = euler::clamp(m_light.y, 20.0f, 180.0f);
     } else if (!m_manual_control) {
         // Automatic Lissajous orbit of spotlight
-        m_light_x = 160.0f + 85.0f * std::cos(time() * 1.8f);
-        m_light_y = 100.0f + 55.0f * std::sin(time() * 2.6f);
+        m_light = orbit(time(), light_path);
     }
 
     // Cycle heightmap pattern
@@ -231,8 +224,8 @@ void bump_effect::draw() {
     const uint8_t* hmap = m_heightmap.data();
     const uint8_t* lmap = m_lightmap.data();
 
-    const int ilx = static_cast<int>(m_light_x);
-    const int ily = static_cast<int>(m_light_y);
+    const int ilx = static_cast<int>(m_light.x);
+    const int ily = static_cast<int>(m_light.y);
 
     constexpr int bump_depth = 1;
 
@@ -250,8 +243,8 @@ void bump_effect::draw() {
             int lx = (ilx - x + 128) - nx * bump_depth;
             int ly = dy - ny * bump_depth;
 
-            lx = std::clamp(lx, 0, 255);
-            ly = std::clamp(ly, 0, 255);
+            lx = euler::clamp(lx, 0, 255);
+            ly = euler::clamp(ly, 0, 255);
 
             return lmap[ly * 256 + lx];
         });

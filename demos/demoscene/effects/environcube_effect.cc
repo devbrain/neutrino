@@ -2,25 +2,29 @@
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
 #include "../gallery/pixels.hh"
+#include "../gallery/spin.hh"
+#include "../gallery/surfaces.hh"
 #include "../gallery/themes.hh"
+#include "../gallery/view3d.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/coordinates.hh>
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <vector>
-#include <euler/angles/radian.hh>
-#include <euler/quaternion/quaternion.hh>
-#include <euler/quaternion/quaternion_ops.hh>
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
+#include <euler/core/types.hh>
+#include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
 #include <euler/vector/vector.hh>
 #include <euler/vector/vector_ops.hh>
+
 #include <algorithm>
-#include <cmath>
-#include <numbers>
 #include <array>
 #include <memory>
-#include <euler/math/basic.hh>
+#include <optional>
+#include <vector>
 
 namespace demoscene {
 
@@ -50,15 +54,18 @@ private:
 
     struct tri_face {
         size_t v0, v1, v2;
-        float depth = 0.0f;
+    };
+
+    /// A triangle's corner: its pixel and its envmap coordinates there.
+    struct env_corner {
+        euler::point2<int> pixel;
+        euler::vec2<float> uv;
     };
 
     void init_palette();
     void generate_envmap(int theme_idx);
     void build_shape(int shape_idx);
-    void rasterize_env_triangle(int x0, int y0, float u0, float v0,
-                                int x1, int y1, float u1, float v1,
-                                int x2, int y2, float u2, float v2);
+    void rasterize_env_triangle(const env_corner& c0, const env_corner& c1, const env_corner& c2);
 
     // Convex about the origin, each face wound so that its normal points out
     std::vector<euler::vec3<float>> m_vertices;
@@ -66,8 +73,7 @@ private:
     std::vector<euler::vec3<float>> m_normals;  // each vertex's: the mean of its faces' unit normals
     std::vector<uint8_t> m_envmap;
 
-    euler::quaternion<float> m_orientation;
-    euler::vec3<float> m_angular_velocity{0.5f, 0.8f, 0.3f};
+    spin m_spin{euler::vec3<float>{0.5f, 0.8f, 0.3f}};
     float m_zoom = 240.0f;
 
     int m_shape_idx = 0;   // 0 = Chrome Cube, 1 = Diamond Octahedron, 2 = Hex Prism
@@ -116,7 +122,7 @@ void environcube_effect::build_shape(int shape_idx) {
             {0, 1, 5}, {0, 5, 4}  // Bottom
         }};
         for (const auto& t : tris) {
-            m_faces.push_back({t[0], t[1], t[2], 0.0f});
+            m_faces.push_back({t[0], t[1], t[2]});
         }
         break;
     }
@@ -132,7 +138,7 @@ void environcube_effect::build_shape(int shape_idx) {
             {5, 2, 1}, {5, 3, 2}, {5, 4, 3}, {5, 1, 4}
         }};
         for (const auto& t : tris) {
-            m_faces.push_back({t[0], t[1], t[2], 0.0f});
+            m_faces.push_back({t[0], t[1], t[2]});
         }
         break;
     }
@@ -151,7 +157,7 @@ void environcube_effect::build_shape(int shape_idx) {
             {6, 7, 8}, {8, 9, 10}, {6, 8, 11}, {8, 10, 11}  // the top cap
         }};
         for (const auto& t : tris) {
-            m_faces.push_back({t[0], t[1], t[2], 0.0f});
+            m_faces.push_back({t[0], t[1], t[2]});
         }
         break;
     }
@@ -161,11 +167,10 @@ void environcube_effect::build_shape(int shape_idx) {
 
     m_normals.assign(m_vertices.size(), euler::vec3<float>{0.0f, 0.0f, 0.0f});
     for (const auto& f : m_faces) {
-        const euler::vec3<float> n =
-            euler::cross(m_vertices[f.v1] - m_vertices[f.v0], m_vertices[f.v2] - m_vertices[f.v0]).normalized();
-        m_normals[f.v0] = m_normals[f.v0] + n;
-        m_normals[f.v1] = m_normals[f.v1] + n;
-        m_normals[f.v2] = m_normals[f.v2] + n;
+        const euler::vec3<float> n = face_normal(m_vertices[f.v0], m_vertices[f.v1], m_vertices[f.v2]);
+        m_normals[f.v0] += n;
+        m_normals[f.v1] += n;
+        m_normals[f.v2] += n;
     }
     for (auto& n : m_normals) {
         n = n.normalized();
@@ -174,43 +179,38 @@ void environcube_effect::build_shape(int shape_idx) {
 
 void environcube_effect::generate_envmap(int theme_idx) {
     constexpr int size = 256;
-    constexpr float half_size = 128.0f;
 
-    shade_pixels(pixel_rows(m_envmap, size), [theme_idx](int x, int y) {
-        const float ny = (static_cast<float>(y) - half_size) / half_size;
-        const float nx = (static_cast<float>(x) - half_size) / half_size;
-        const float r2 = nx * nx + ny * ny;
-
+    // The sphere seen from the front fills the map's disc, and the corners outside it are 0
+    std::fill(m_envmap.begin(), m_envmap.end(), uint8_t{0});
+    const pixel_rows rows(m_envmap, size);
+    shade_sphere(rows, neutrino::rect{0, 0, size, size}, {128.0f, 128.0f}, {128.0f, 128.0f},
+                 [theme_idx](const euler::vec3<float>& n) {
         uint8_t col = 0;
-        if (r2 <= 1.0f) {
-            const float nz = std::sqrt(1.0f - r2);
-
-            switch (theme_idx) {
-            case 0: { // Studio Chrome Sphere (dual softbox lights)
-                const float s1 = std::pow(std::max(0.0f, nx * 0.5f + ny * 0.7f + nz * 0.5f), 12.0f);
-                const float s2 = std::pow(std::max(0.0f, -nx * 0.6f - ny * 0.4f + nz * 0.7f), 8.0f);
-                const float base = nz * 0.45f + 0.10f;
-                col = static_cast<uint8_t>(std::clamp((base + s1 * 0.65f + s2 * 0.35f) * 254.0f + 1.0f, 1.0f, 255.0f));
-                break;
-            }
-            case 1: { // Sunset Horizon
-                const float horizon = std::sin(ny * std::numbers::pi_v<float> * 0.5f);
-                const float sun = std::pow(std::max(0.0f, nx * 0.2f + ny * 0.2f + nz * 0.95f), 16.0f);
-                const float val = std::abs(horizon) * 0.5f + sun * 0.5f;
-                col = static_cast<uint8_t>(std::clamp(val * 254.0f + 1.0f, 1.0f, 255.0f));
-                break;
-            }
-            case 2: { // Cyber Matrix Grid Reflection
-                const int gx = static_cast<int>(std::abs(nx) * 12.0f);
-                const int gy = static_cast<int>(std::abs(ny) * 12.0f);
-                const bool grid = (gx % 2 == 0) || (gy % 2 == 0);
-                const float val = grid ? (0.7f + 0.3f * nz) : (0.2f * nz);
-                col = static_cast<uint8_t>(std::clamp(val * 254.0f + 1.0f, 1.0f, 255.0f));
-                break;
-            }
-            default:
-                break;
-            }
+        switch (theme_idx) {
+        case 0: { // Studio Chrome Sphere (dual softbox lights)
+            const float s1 = euler::pow(euler::max(0.0f, euler::dot(n, euler::vec3<float>{0.5f, 0.7f, 0.5f})), 12.0f);
+            const float s2 = euler::pow(euler::max(0.0f, euler::dot(n, euler::vec3<float>{-0.6f, -0.4f, 0.7f})), 8.0f);
+            const float base = n.z() * 0.45f + 0.10f;
+            col = static_cast<uint8_t>(euler::clamp((base + s1 * 0.65f + s2 * 0.35f) * 254.0f + 1.0f, 1.0f, 255.0f));
+            break;
+        }
+        case 1: { // Sunset Horizon
+            const float horizon = euler::sin(n.y() * euler::constants<float>::half_pi);
+            const float sun = euler::pow(euler::max(0.0f, euler::dot(n, euler::vec3<float>{0.2f, 0.2f, 0.95f})), 16.0f);
+            const float val = euler::abs(horizon) * 0.5f + sun * 0.5f;
+            col = static_cast<uint8_t>(euler::clamp(val * 254.0f + 1.0f, 1.0f, 255.0f));
+            break;
+        }
+        case 2: { // Cyber Matrix Grid Reflection
+            const int gx = static_cast<int>(euler::abs(n.x()) * 12.0f);
+            const int gy = static_cast<int>(euler::abs(n.y()) * 12.0f);
+            const bool grid = (gx % 2 == 0) || (gy % 2 == 0);
+            const float val = grid ? (0.7f + 0.3f * n.z()) : (0.2f * n.z());
+            col = static_cast<uint8_t>(euler::clamp(val * 254.0f + 1.0f, 1.0f, 255.0f));
+            break;
+        }
+        default:
+            break;
         }
         return col;
     });
@@ -222,8 +222,7 @@ void environcube_effect::init_palette() {
 }
 
 void environcube_effect::reset() {
-    m_orientation = euler::quaternion<float>::identity();
-    m_angular_velocity = euler::vec3<float>{0.5f, 0.8f, 0.3f};
+    m_spin.reset();
     m_zoom = 240.0f;
     m_shape_idx = 0;
     m_theme_idx = 0;
@@ -247,33 +246,25 @@ void environcube_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     m_zoom = euler::clamp(m_zoom + 100.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 120.0f, 450.0f);
 
-    m_angular_velocity[1] = euler::clamp(
-        m_angular_velocity[1] + 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
-    m_angular_velocity[0] = euler::clamp(
-        m_angular_velocity[0] + 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down), -8.0f, 8.0f);
+    m_spin.steer(held_arrows(in), delta);
 
     if (in.pressed(neutrino::key::r)) {
         reset();
     }
 
-    const float speed = m_angular_velocity.length();
-    if (speed > 1e-4f) {
-        const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * delta);
-        const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
-        m_orientation = (delta_rot * m_orientation).normalized();
-    }
+    m_spin.advance(delta);
 }
 
-void environcube_effect::rasterize_env_triangle(int x0, int y0, float u0, float v0,
-                                                int x1, int y1, float u1, float v1,
-                                                int x2, int y2, float u2, float v2) {
-    const neutrino::render_pos a{static_cast<float>(x0), static_cast<float>(y0)};
-    const neutrino::render_pos b{static_cast<float>(x1), static_cast<float>(y1)};
-    const neutrino::render_pos c{static_cast<float>(x2), static_cast<float>(y2)};
+void environcube_effect::rasterize_env_triangle(const env_corner& c0, const env_corner& c1, const env_corner& c2) {
+    const auto position = [](const env_corner& c) {
+        return neutrino::render_pos{static_cast<float>(c.pixel.x), static_cast<float>(c.pixel.y)};
+    };
+    const neutrino::render_pos a = position(c0);
+    const neutrino::render_pos b = position(c1);
+    const neutrino::render_pos c = position(c2);
     // The envmap coordinates, affine across the triangle and read at each pixel's centre
-    const triangle_plane u_plane(a, b, c, u0, u1, u2);
-    const triangle_plane v_plane(a, b, c, v0, v1, v2);
+    const triangle_plane u_plane(a, b, c, c0.uv.x(), c1.uv.x(), c2.uv.x());
+    const triangle_plane v_plane(a, b, c, c0.uv.y(), c1.uv.y(), c2.uv.y());
     const uint8_t* env = m_envmap.data();
 
     WITH_PIXELS(canvas(), px) {
@@ -283,8 +274,8 @@ void environcube_effect::rasterize_env_triangle(int x0, int y0, float u0, float 
             const float yc = static_cast<float>(y) + 0.5f;
             for (int x = x_begin; x < x_end; ++x) {
                 const float xc = static_cast<float>(x) + 0.5f;
-                const int iu = std::clamp(static_cast<int>(u_plane.at(xc, yc)), 0, 255);
-                const int iv = std::clamp(static_cast<int>(v_plane.at(xc, yc)), 0, 255);
+                const int iu = euler::clamp(static_cast<int>(u_plane.at(xc, yc)), 0, 255);
+                const int iv = euler::clamp(static_cast<int>(v_plane.at(xc, yc)), 0, 255);
 
                 row[static_cast<size_t>(x)] = env[(iv << 8) | iu];
             }
@@ -295,65 +286,52 @@ void environcube_effect::rasterize_env_triangle(int x0, int y0, float u0, float 
 void environcube_effect::draw() {
     canvas().clear(0);
 
-    constexpr float camera_z = 220.0f;
+    // The camera 220 from the origin: the shapes, within 80 of it, stay in front
+    const perspective_params view{.focal = m_zoom, .camera = 220.0f};
+    const euler::vec3<float> to_viewer{0.0f, 0.0f, -1.0f};
 
     // 1. Rotate all vertices and compute screen coordinates
-    std::vector<euler::vec3<float>> rotated_v;
-    rotated_v.reserve(m_vertices.size());
-
-    std::vector<neutrino::render_pos> screen_pos(m_vertices.size());
-    std::vector<int> screen_x(m_vertices.size());
-    std::vector<int> screen_y(m_vertices.size());
-    std::vector<float> env_u(m_vertices.size());
-    std::vector<float> env_v(m_vertices.size());
+    std::vector<float> rotated_z(m_vertices.size());
+    std::vector<std::optional<euler::point2<float>>> screen_pos(m_vertices.size());
+    std::vector<euler::vec2<float>> env_uv(m_vertices.size());
 
     for (size_t i = 0; i < m_vertices.size(); ++i) {
-        const euler::vec3<float> rot = m_orientation.rotate(m_vertices[i]);
-        rotated_v.push_back(rot);
-
-        const float pz = rot.z() + camera_z;
-        const float inv_z = (pz > 1.0f) ? (m_zoom / pz) : 1.0f;
-
-        screen_pos[i] = {160.0f + rot.x() * inv_z, 100.0f + rot.y() * inv_z};
-        screen_x[i] = static_cast<int>(euler::floor(screen_pos[i].x));
-        screen_y[i] = static_cast<int>(euler::floor(screen_pos[i].y));
+        const euler::vec3<float> rot = m_spin.orientation().rotate(m_vertices[i]);
+        rotated_z[i] = rot.z();
+        if (const std::optional<projected_point> p = perspective(rot, view)) {
+            screen_pos[i] = p->position;
+        }
 
         // Spherical reflection at the vertex: R = 2(N·V)N - V where V = (0, 0, -1)
-        const euler::vec3<float> normal = m_orientation.rotate(m_normals[i]);
-        const float dot_nv = -normal.z();
-        env_u[i] = 2.0f * dot_nv * normal.x() * 115.0f + 128.0f;
-        env_v[i] = 2.0f * dot_nv * normal.y() * 115.0f + 128.0f;
+        const euler::vec3<float> r = -euler::reflect(to_viewer, m_spin.orientation().rotate(m_normals[i]));
+        env_uv[i] = euler::vec2<float>{r.x(), r.y()} * 115.0f + 128.0f;
     }
 
     // 2. Compute face depth for Painter's algorithm
-    for (auto& face : m_faces) {
-        face.depth = (rotated_v[face.v0].z() + rotated_v[face.v1].z() + rotated_v[face.v2].z()) / 3.0f;
+    std::vector<float> face_depths(m_faces.size());
+    for (size_t i = 0; i < m_faces.size(); ++i) {
+        const tri_face& face = m_faces[i];
+        face_depths[i] = (rotated_z[face.v0] + rotated_z[face.v1] + rotated_z[face.v2]) / 3.0f;
     }
 
-    std::vector<size_t> sorted_indices(m_faces.size());
-    for (size_t i = 0; i < sorted_indices.size(); ++i) sorted_indices[i] = i;
-
-    std::sort(sorted_indices.begin(), sorted_indices.end(), [&](size_t a, size_t b) {
-        return m_faces[a].depth > m_faces[b].depth;
-    });
-
     // 3. Rasterize environment-mapped triangles
-    for (size_t face_idx : sorted_indices) {
+    for (const size_t face_idx : back_to_front(face_depths)) {
         const auto& face = m_faces[face_idx];
+        const std::optional<euler::point2<float>>& p0 = screen_pos[face.v0];
+        const std::optional<euler::point2<float>>& p1 = screen_pos[face.v1];
+        const std::optional<euler::point2<float>>& p2 = screen_pos[face.v2];
+        if (!p0 || !p1 || !p2) {
+            continue;
+        }
 
         // Backface culling on the projected corners: the faces are wound so that a face the
-        // camera sees has a negative 2D screen cross product (y down)
-        const neutrino::render_pos& p0 = screen_pos[face.v0];
-        const neutrino::render_pos& p1 = screen_pos[face.v1];
-        const neutrino::render_pos& p2 = screen_pos[face.v2];
-        const float cross = (p1.x - p0.x) * (p2.y - p0.y) - (p1.y - p0.y) * (p2.x - p0.x);
-        if (cross >= 0.0f) continue;
+        // camera sees runs counterclockwise on the screen (y down), its corners reversed clockwise
+        if (!faces_viewer(*p0, *p2, *p1)) {
+            continue;
+        }
 
-        rasterize_env_triangle(
-            screen_x[face.v0], screen_y[face.v0], env_u[face.v0], env_v[face.v0],
-            screen_x[face.v1], screen_y[face.v1], env_u[face.v1], env_v[face.v1],
-            screen_x[face.v2], screen_y[face.v2], env_u[face.v2], env_v[face.v2]
-        );
+        rasterize_env_triangle({euler::floor(*p0), env_uv[face.v0]}, {euler::floor(*p1), env_uv[face.v1]},
+                               {euler::floor(*p2), env_uv[face.v2]});
     }
 }
 

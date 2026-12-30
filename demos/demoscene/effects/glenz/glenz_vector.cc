@@ -2,24 +2,28 @@
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
 #include "../../gallery/pixels.hh"
+#include "../../gallery/spin.hh"
 #include "../../gallery/themes.hh"
+#include "../../gallery/view3d.hh"
 #include "../../raster/lines.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/coordinates.hh>
+#include <neutrino/geometry_types.hh>
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <vector>
-#include <euler/vector/vector.hh>
-#include <euler/quaternion/quaternion.hh>
-#include <euler/quaternion/quaternion_ops.hh>
-#include <algorithm>
-#include <cstring>
-#include <memory>
-#include <string_view>
-#include <utility>
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
 #include <euler/math/basic.hh>
+#include <euler/matrix/matrix.hh>
+#include <euler/quaternion/quaternion.hh>
+#include <euler/vector/vector.hh>
+
+#include <memory>
+#include <optional>
+#include <string_view>
+#include <vector>
 
 namespace demoscene {
 
@@ -74,7 +78,7 @@ private:
 
     void init_palette();
     void build_models();
-    void draw_glenz_polygon(const std::vector<std::pair<int, int>>& pts,
+    void draw_glenz_polygon(const std::vector<neutrino::point>& pts,
                             const std::vector<neutrino::render_pos>& corners, uint8_t color,
                             const neutrino::canvas_lock<neutrino::image_kind::indexed>& px);
 
@@ -82,8 +86,7 @@ private:
     PolyType m_poly_type = PolyType::Cube;
     int m_theme = 0; // 0=Ruby Crystal, 1=Emerald Gem, 2=Sapphire Neon, 3=Amethyst Violet
 
-    euler::quaternion<float> m_orientation{euler::quaternion<float>::identity()};
-    euler::vec3<float> m_angular_velocity{0.6f, 0.9f, 0.4f};
+    spin m_spin{euler::vec3<float>{0.6f, 0.9f, 0.4f}};
     float m_zoom = 160.0f;
 };
 
@@ -184,8 +187,7 @@ void glenz_vector_effect::init_palette() {
 void glenz_vector_effect::reset() {
     canvas().clear(0);
     init_palette();
-    m_orientation = euler::quaternion<float>::identity();
-    m_angular_velocity = {0.6f, 0.9f, 0.4f};
+    m_spin.reset();
     m_zoom = 160.0f;
 }
 
@@ -205,22 +207,13 @@ void glenz_vector_effect::step(float delta, const neutrino::input_snapshot& in) 
 
     m_zoom = euler::clamp(m_zoom + 80.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 60.0f, 300.0f);
 
-    m_angular_velocity[1] = euler::clamp(
-        m_angular_velocity[1] + 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
-    m_angular_velocity[0] = euler::clamp(
-        m_angular_velocity[0] + 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down), -8.0f, 8.0f);
+    m_spin.steer(held_arrows(in), delta);
 
     // Quaternion auto-rotation
-    const float speed = m_angular_velocity.length();
-    if (speed > 1e-4f) {
-        const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * delta);
-        const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
-        m_orientation = (delta_rot * m_orientation).normalized();
-    }
+    m_spin.advance(delta);
 }
 
-void glenz_vector_effect::draw_glenz_polygon(const std::vector<std::pair<int, int>>& pts,
+void glenz_vector_effect::draw_glenz_polygon(const std::vector<neutrino::point>& pts,
                                              const std::vector<neutrino::render_pos>& corners, uint8_t color,
                                              const neutrino::canvas_lock<neutrino::image_kind::indexed>& px) {
     if (pts.size() < 3) return;
@@ -239,8 +232,8 @@ void glenz_vector_effect::draw_glenz_polygon(const std::vector<std::pair<int, in
     }
 
     // Draw bright Glenz wireframe facet borders
-    auto draw_line = [&px](int x0, int y0, int x1, int y1, uint8_t border_col) {
-        for (const auto p : zingl_line_pixels({x0, y0}, {x1, y1})) {
+    auto draw_line = [&px](neutrino::point from, neutrino::point to, uint8_t border_col) {
+        for (const auto p : zingl_line_pixels(from, to)) {
             if (p.x() >= 0 && p.x() < px.width() && p.y() >= 0 && p.y() < px.height()) {
                 uint8_t& pixel = px.row(p.y())[static_cast<size_t>(p.x())];
                 pixel = saturating_add(pixel, border_col);
@@ -249,9 +242,7 @@ void glenz_vector_effect::draw_glenz_polygon(const std::vector<std::pair<int, in
     };
 
     for (size_t i = 0; i < n; ++i) {
-        const auto& p1 = pts[i];
-        const auto& p2 = pts[(i + 1) % n];
-        draw_line(p1.first, p1.second, p2.first, p2.second, 70);
+        draw_line(pts[i], pts[(i + 1) % n], 70);
     }
 }
 
@@ -259,69 +250,55 @@ void glenz_vector_effect::draw() {
     canvas().clear(0);
 
     const auto& model = m_models[static_cast<size_t>(m_poly_type)];
-    constexpr float camera_z = 220.0f;
+    // The camera 220 from the origin: the shapes stay in front
+    const perspective_params view{.focal = m_zoom, .camera = 220.0f, .min_depth = 10.0f};
 
-    const auto mat = m_orientation.to_matrix3();
-    const float r00 = mat(0, 0), r01 = mat(0, 1), r02 = mat(0, 2);
-    const float r10 = mat(1, 0), r11 = mat(1, 1), r12 = mat(1, 2);
-    const float r20 = mat(2, 0), r21 = mat(2, 1), r22 = mat(2, 2);
+    const auto mat = m_spin.orientation().to_matrix3();
 
     // Transform and project all vertices
-    std::vector<std::pair<int, int>> screen_pts(model.vertices.size());
+    std::vector<std::optional<neutrino::point>> screen_pts(model.vertices.size());
     std::vector<neutrino::render_pos> screen_pos(model.vertices.size());
     std::vector<float> vertex_z(model.vertices.size());
 
     for (size_t i = 0; i < model.vertices.size(); ++i) {
-        const auto& pt = model.vertices[i];
-        const float x = pt.x();
-        const float y = pt.y();
-        const float z = pt.z();
-
-        const float pz = r20 * x + r21 * y + r22 * z + camera_z;
-        vertex_z[i] = pz;
-
-        const float inv_z = (pz > 10.0f) ? (m_zoom / pz) : 1.0f;
-        const float sx = (r00 * x + r01 * y + r02 * z) * inv_z;
-        const float sy = (r10 * x + r11 * y + r12 * z) * inv_z;
-        screen_pos[i] = {160.0f + sx, 100.0f + sy};
-        // The edge lines run through the pixels the facets' corners fall in
-        screen_pts[i].first = static_cast<int>(euler::floor(screen_pos[i].x));
-        screen_pts[i].second = static_cast<int>(euler::floor(screen_pos[i].y));
+        const euler::vec3<float> p = mat * model.vertices[i];
+        vertex_z[i] = p.z() + view.camera;
+        if (const std::optional<projected_point> projected = perspective(p, view)) {
+            screen_pos[i] = {projected->position.x, projected->position.y};
+            // The edge lines run through the pixels the facets' corners fall in
+            const euler::point2<int> pixel = euler::floor(projected->position);
+            screen_pts[i] = neutrino::point{pixel.x, pixel.y};
+        }
     }
 
     // Sort all faces by average Z (Painter's algorithm back-to-front so back-faces blend through)
-    struct FaceZ {
-        size_t face_index;
-        float avg_z;
-    };
-    std::vector<FaceZ> sorted_faces(model.faces.size());
-
+    std::vector<float> face_z(model.faces.size());
     for (size_t fi = 0; fi < model.faces.size(); ++fi) {
         const auto& face = model.faces[fi];
         float sum_z = 0.0f;
         for (int vi : face.vertex_indices) {
             sum_z += vertex_z[static_cast<size_t>(vi)];
         }
-        sorted_faces[fi] = {fi, sum_z / static_cast<float>(face.vertex_indices.size())};
+        face_z[fi] = sum_z / static_cast<float>(face.vertex_indices.size());
     }
-
-    std::sort(sorted_faces.begin(), sorted_faces.end(), [](const FaceZ& a, const FaceZ& b) {
-        return a.avg_z > b.avg_z; // Back faces first
-    });
 
     // Render each translucent face with additive blending!
     WITH_PIXELS(canvas(), px) {
-        std::vector<std::pair<int, int>> poly_pts;
+        std::vector<neutrino::point> poly_pts;
         std::vector<neutrino::render_pos> poly_corners;
-        for (const auto& fz : sorted_faces) {
-            const auto& face = model.faces[fz.face_index];
+        for (const size_t face_index : back_to_front(face_z)) {
+            const auto& face = model.faces[face_index];
             poly_pts.clear();
             poly_corners.clear();
             for (int vi : face.vertex_indices) {
-                poly_pts.push_back(screen_pts[static_cast<size_t>(vi)]);
-                poly_corners.push_back(screen_pos[static_cast<size_t>(vi)]);
+                if (const std::optional<neutrino::point>& pixel = screen_pts[static_cast<size_t>(vi)]) {
+                    poly_pts.push_back(*pixel);
+                    poly_corners.push_back(screen_pos[static_cast<size_t>(vi)]);
+                }
             }
-            draw_glenz_polygon(poly_pts, poly_corners, face.base_color, px);
+            if (poly_pts.size() == face.vertex_indices.size()) {
+                draw_glenz_polygon(poly_pts, poly_corners, face.base_color, px);
+            }
         }
     }
 }

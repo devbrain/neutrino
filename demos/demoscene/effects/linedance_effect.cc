@@ -12,13 +12,13 @@
 #include <neutrino/video/image/palette.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <vector>
-#include <euler/vector/vector.hh>
-#include <algorithm>
-#include <cmath>
-#include <numbers>
-#include <memory>
+#include <euler/core/types.hh>
 #include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+#include <euler/vector/vector.hh>
+
+#include <memory>
+#include <vector>
 
 namespace demoscene {
 
@@ -125,21 +125,21 @@ void linedance_effect::step(float delta, const neutrino::input_snapshot& in) {
     m_damping = euler::clamp(m_damping + 0.5f * delta * held_plus_minus(in), 0.2f, 1.8f);
 
     // Lissajous multi-harmonic orbital head
-    constexpr float pi = static_cast<float>(std::numbers::pi);
+    constexpr float pi = euler::constants<float>::pi;
     const float t = static_cast<float>(m_time);
     const float aa = t / 1.37f;
-    const float rx = std::abs(std::sin(std::sin(t / 4.1f) * pi) * 90.0f) + 12.0f;
-    const float ry = std::abs(std::cos(std::cos(t / 1.3f) * pi) * 90.0f) + 12.0f;
-    const float xx = std::cos(std::cos(t / 2.0f) * pi) * rx;
-    const float yy = std::sin(std::cos(t / 2.7f) * pi) * ry;
+    const float rx = euler::abs(euler::sin(euler::sin(t / 4.1f) * pi) * 90.0f) + 12.0f;
+    const float ry = euler::abs(euler::cos(euler::cos(t / 1.3f) * pi) * 90.0f) + 12.0f;
+    const euler::vec2<float> swing{euler::cos(euler::cos(t / 2.0f) * pi) * rx,
+                                   euler::sin(euler::cos(t / 2.7f) * pi) * ry};
 
-    const float hx = 160.0f + xx * std::cos(aa) + yy * std::sin(aa);
-    const float hy = 100.0f - xx * std::sin(aa) + yy * std::cos(aa);
-
-    m_points[0] = {hx, hy};
+    // The swing turned by aa about the screen's centre
+    const auto [sin_aa, cos_aa] = euler::sincos(aa);
+    m_points[0] = euler::vec2<float>{160.0f + swing.x() * cos_aa + swing.y() * sin_aa,
+                                     100.0f - swing.x() * sin_aa + swing.y() * cos_aa};
 
     // Coupled spring relaxation
-    const float k = std::sin(t / 15.0f) * 0.8f + m_damping;
+    const float k = euler::sin(t / 15.0f) * 0.8f + m_damping;
     for (size_t i = 1; i < chain_nodes; ++i) {
         const float div = 2.0f + k / static_cast<float>(chain_nodes);
         m_points[i] = (m_points[i] + m_points[i - 1]) / div;
@@ -167,7 +167,7 @@ void linedance_effect::draw_frame() {
             for (const auto p : zingl_line_pixels({x0, y0}, {x1, y1})) {
                 if (p.x() >= 0 && p.x() < screen_width && p.y() >= 0 && p.y() < screen_height) {
                     uint8_t& pixel = px.row(p.y())[static_cast<size_t>(p.x())];
-                    pixel = std::max(pixel, col);
+                    pixel = euler::max(pixel, col);
                 }
             }
         };

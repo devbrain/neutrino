@@ -3,6 +3,8 @@
 #include <neutrino/input/input_snapshot.hh>
 #include <neutrino/input/keys.hh>
 
+#include <euler/vector/vector.hh>
+
 #include <concepts>
 #include <type_traits>
 
@@ -13,6 +15,14 @@ namespace demoscene {
 [[nodiscard]] inline float held_axis(const neutrino::input_snapshot& in, neutrino::key minus,
                                      neutrino::key plus) noexcept {
     return (in.held(plus) ? 1.0f : 0.0f) - (in.held(minus) ? 1.0f : 0.0f);
+}
+
+/// held_axis() of the arrow keys: x is 1 while only Right is held and -1 while only Left is, y is
+/// 1 while only Down is held and -1 while only Up is, so a point on the screen moves by
+/// `rate * delta * held_arrows(in)`.
+[[nodiscard]] inline euler::vec2 <float> held_arrows(const neutrino::input_snapshot& in) noexcept {
+    return {held_axis(in, neutrino::key::left, neutrino::key::right),
+            held_axis(in, neutrino::key::up, neutrino::key::down)};
 }
 
 /// held_axis() of the + and - keys, each either the main row's (= and -) or the keypad's.

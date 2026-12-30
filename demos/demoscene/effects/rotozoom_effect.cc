@@ -8,12 +8,18 @@
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <vector>
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <memory>
+#include <euler/angles/radian.hh>
+#include <euler/coordinates/coord_transform.hh>
+#include <euler/core/types.hh>
 #include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+#include <euler/matrix/matrix.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
+
+#include <array>
+#include <memory>
+#include <vector>
 
 namespace demoscene {
 
@@ -44,11 +50,10 @@ private:
 
     std::vector<uint8_t> m_texture;
 
-    float m_angle = 0.0f;
+    euler::radian<float> m_angle{0.0f};
     float m_rot_speed = 0.8f;
     float m_zoom = 1.0f;
-    float m_pos_u = 0.0f;
-    float m_pos_v = 0.0f;
+    euler::vec2<float> m_pos{0.0f, 0.0f}; // the texel at the screen's centre
 
     int m_pattern_idx = 0; // 0 = Checker Rosette, 1 = Cyber Circuit, 2 = Geometric Labyrinth
     int m_color_theme = 0; // 0 = Copper Spectrum, 1 = Synthwave Neon, 2 = Electric Lime
@@ -85,17 +90,16 @@ void rotozoom_effect::generate_texture(int pattern_idx) {
     switch (pattern_idx) {
     case 0: { // Checkerboard Rosette: 16x16 alternating tiles with concentric radial rosette
         shade_pixels(rows, [](int x, int y) -> uint8_t {
-            const float dy = static_cast<float>(y - 128);
-            const float dx = static_cast<float>(x - 128);
+            const euler::vec2<float> d{static_cast<float>(x - 128), static_cast<float>(y - 128)};
             const bool check = !checker(x, y, 16);
 
-            const float r = std::sqrt(dx * dx + dy * dy);
-            const float angle = std::atan2(dy, dx);
-            const float rosette = std::cos(angle * 6.0f + r * 0.15f);
+            const float r = euler::length(d);
+            const float angle = euler::atan2(d.y(), d.x()).value();
+            const float rosette = euler::cos(angle * 6.0f + r * 0.15f);
 
             int val = check ? 180 : 60;
             val += static_cast<int>(rosette * 40.0f);
-            return static_cast<uint8_t>(std::clamp(val, 10, 250));
+            return static_cast<uint8_t>(euler::clamp(val, 10, 250));
         });
         break;
     }
@@ -113,12 +117,12 @@ void rotozoom_effect::generate_texture(int pattern_idx) {
     }
     case 2: { // Geometric Greek Labyrinth / Concentric Diamond Maze
         shade_pixels(rows, [](int x, int y) -> uint8_t {
-            const int dy = std::abs(y - 128);
-            const int dx = std::abs(x - 128);
+            const int dy = euler::abs(y - 128);
+            const int dx = euler::abs(x - 128);
             const int diamond = dx + dy;
             const int ring = diamond % 24;
             const int val = (ring < 12) ? (40 + ring * 12) : (220 - (ring - 12) * 12);
-            return static_cast<uint8_t>(std::clamp(val, 15, 245));
+            return static_cast<uint8_t>(euler::clamp(val, 15, 245));
         });
         break;
     }
@@ -136,11 +140,10 @@ void rotozoom_effect::reset() {
     m_color_theme = 0;
     init_palette();
     canvas().clear(0);
-    m_angle = 0.0f;
+    m_angle = euler::radian<float>(0.0f);
     m_rot_speed = 0.8f;
     m_zoom = 1.0f;
-    m_pos_u = 128.0f;
-    m_pos_v = 128.0f;
+    m_pos = euler::vec2<float>{128.0f, 128.0f};
     reset_time();
     m_pattern_idx = 0;
     generate_texture(0);
@@ -149,11 +152,13 @@ void rotozoom_effect::reset() {
 void rotozoom_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Continuous rotation; the zoom oscillates with time() in draw(). The angle is read whole, at
     // a half and at 0.7, which all repeat after 20π, so it wraps by that
-    m_angle = euler::mod(m_angle + m_rot_speed * delta, 10.0f * euler::constants<float>::two_pi);
+    m_angle = euler::radian<float>(
+        euler::mod(m_angle.value() + m_rot_speed * delta, 10.0f * euler::constants<float>::two_pi));
 
-    // Pan across texture, which repeats every 256 texels, so the position wraps by that
-    m_pos_u = euler::mod(m_pos_u + 45.0f * delta * std::cos(m_angle * 0.5f), 256.0f);
-    m_pos_v = euler::mod(m_pos_v + 35.0f * delta * std::sin(m_angle * 0.7f), 256.0f);
+    // Pan across texture, 45 texels a second across and 35 down at most; the texture repeats
+    // every 256 texels, so the position wraps by that
+    const euler::vec2<float> heading{euler::cos(m_angle * 0.5f), euler::sin(m_angle * 0.7f)};
+    m_pos = euler::mod(m_pos + euler::vec2<float>{45.0f, 35.0f} * delta * heading, 256.0f);
 
     // Controls
     m_rot_speed = euler::clamp(
@@ -181,17 +186,15 @@ void rotozoom_effect::draw() {
 
     const uint8_t* tex = m_texture.data();
 
-    const float dyn_zoom = m_zoom * (1.2f + 0.5f * std::sin(time() * 1.5f));
-    const float inv_zoom = 1.0f / dyn_zoom;
+    const float dyn_zoom = m_zoom * (1.2f + 0.5f * euler::sin(time() * 1.5f));
+    const float inv_zoom = euler::rcp(dyn_zoom);
 
-    const float cos_a = std::cos(m_angle) * inv_zoom;
-    const float sin_a = std::sin(m_angle) * inv_zoom;
+    // Screen offsets from the centre to texels: turned by the angle, shrunk by the zoom
+    const euler::matrix<float, 3, 3> to_texels = euler::rotation_matrix2(m_angle) * inv_zoom;
 
-    // Scanline differential steps
-    const float du_x = cos_a;
-    const float dv_x = sin_a;
-    const float du_y = -sin_a;
-    const float dv_y = cos_a;
+    // The texels a pixel to the right is away
+    const float du_x = to_texels(0, 0);
+    const float dv_x = to_texels(1, 0);
 
     constexpr float half_w = static_cast<float>(w) * 0.5f;
     constexpr float half_h = static_cast<float>(h) * 0.5f;
@@ -199,8 +202,9 @@ void rotozoom_effect::draw() {
     WITH_PIXELS(canvas(), px) {
         for (int y = 0; y < h; ++y) {
             const float dy = static_cast<float>(y) - half_h;
-            float u = m_pos_u + (-half_w * du_x + dy * du_y);
-            float v = m_pos_v + (-half_w * dv_x + dy * dv_y);
+            const euler::vec3<float> row_start = to_texels * euler::vec3<float>{-half_w, dy, 0.0f};
+            float u = m_pos.x() + row_start.x();
+            float v = m_pos.y() + row_start.y();
 
             uint8_t* row = px.row(y).data();
 

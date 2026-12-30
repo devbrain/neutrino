@@ -13,16 +13,18 @@
 #include <neutrino/video/text/font.hh>
 #include <neutrino/video/with_blocks.hh>
 
+#include <euler/core/types.hh>
+#include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <numbers>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
-#include <memory>
-#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -114,7 +116,7 @@ strscr_stretcher::strscr_stretcher(bool harmonic)
 
     // 96..191: Cyan to Magenta Neon Gradient (96 colors)
     set_palette_curve(canvas(), 96, 191, [](float t) {
-        return neutrino::color(static_cast<uint8_t>(std::lround(std::sin(t * std::numbers::pi_v<float>) * 255.0f)),
+        return neutrino::color(static_cast<uint8_t>(std::lround(euler::sin(t * euler::constants<float>::pi) * 255.0f)),
                                static_cast<uint8_t>(std::lround((1.0f - t) * 230.0f)),
                                static_cast<uint8_t>(std::lround(100.0f + t * 155.0f)));
     });
@@ -125,8 +127,8 @@ strscr_stretcher::strscr_stretcher(bool harmonic)
 
     // Authentic STRSCR.PAS sine wobble table: stab[i] = round(sin(pi*i/128) * 20)
     for (int i = 0; i < 256; ++i) {
-        const float a = std::numbers::pi_v<float> * static_cast<float>(i) / 128.0f;
-        m_stab[i] = static_cast<int8_t>(std::round(std::sin(a) * 20.0f));
+        const float a = euler::constants<float>::pi * static_cast<float>(i) / 128.0f;
+        m_stab[i] = static_cast<int8_t>(euler::round(euler::sin(a) * 20.0f));
     }
 
     m_messages = {
@@ -216,8 +218,8 @@ void strscr_stretcher::draw_backdrop() {
     WITH_PIXELS(canvas(), pixels) {
         fill_rows(pixels, 0, h, [this](int y) {
             const float fy = static_cast<float>(y);
-            const float copper1 = std::sin(fy * 0.04f + time() * 2.0f);
-            const float copper2 = std::cos(fy * 0.07f - time() * 1.5f);
+            const float copper1 = euler::sin(fy * 0.04f + time() * 2.0f);
+            const float copper2 = euler::cos(fy * 0.07f - time() * 1.5f);
             const float val = 0.5f + 0.5f * (copper1 * 0.6f + copper2 * 0.4f);
 
             return static_cast<uint8_t>(1 + static_cast<int>(val * 28.0f));
@@ -238,7 +240,7 @@ void strscr_stretcher::draw() {
     WITH_PIXELS(canvas(), pixels) {
         const auto row_step = [this](int y) {
             const int offset = s_diffsin[(y + m_idx1 + m_idx2) & 0x3f];
-            return static_cast<int>(std::round(static_cast<float>(offset) * m_stretch_mult));
+            return static_cast<int>(euler::round(static_cast<float>(offset) * m_stretch_mult));
         };
         stretch_rows(bitmap_rows, 12, row_step, [&](int y, int add, int offset) {
             int repy = 0;
@@ -252,7 +254,7 @@ void strscr_stretcher::draw() {
                     // Sine wobble lookup
                     int wobble = m_stab[(m_idx2 + add + x) & 0xff];
                     if (m_harmonic) {
-                        wobble += static_cast<int>(std::sin(time() * 4.0f + static_cast<float>(x) * 0.12f) * 6.0f);
+                        wobble += static_cast<int>(euler::sin(time() * 4.0f + static_cast<float>(x) * 0.12f) * 6.0f);
                     }
                     const int pos_y = cur_y + static_cast<int>(static_cast<float>(wobble) * m_wobble_scale);
 

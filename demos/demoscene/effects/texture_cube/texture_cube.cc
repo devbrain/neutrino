@@ -2,24 +2,28 @@
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
 #include "../../gallery/pixels.hh"
+#include "../../gallery/spin.hh"
+#include "../../gallery/surfaces.hh"
 #include "../../gallery/themes.hh"
+#include "../../gallery/view3d.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/coordinates.hh>
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <array>
-#include <vector>
-#include <euler/vector/vector.hh>
-#include <euler/quaternion/quaternion.hh>
-#include <euler/quaternion/quaternion_ops.hh>
-#include <algorithm>
-#include <cmath>
-#include <cstring>
-#include <memory>
-#include <string_view>
+#include <euler/coordinates/point2.hh>
 #include <euler/math/basic.hh>
+#include <euler/matrix/matrix.hh>
+#include <euler/quaternion/quaternion.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
+
+#include <array>
+#include <memory>
+#include <optional>
+#include <string_view>
+#include <vector>
 
 namespace demoscene {
 
@@ -58,8 +62,13 @@ private:
 
     struct VertexUV {
         euler::vec3<float> pos;
-        float u;
-        float v;
+        euler::vec2<float> uv;
+    };
+
+    /// A vertex on the screen, with its texture coordinates.
+    struct screen_vertex {
+        euler::point2<float> position;
+        euler::vec2<float> uv;
     };
 
     struct Triangle {
@@ -71,11 +80,9 @@ private:
 
     void init_palette();
     void generate_textures();
-    void draw_textured_triangle(
-        float x0, float y0, float u0, float v0,
-        float x1, float y1, float u1, float v1,
-        float x2, float y2, float u2, float v2,
-        float light_intensity, const neutrino::canvas_lock<neutrino::image_kind::indexed>& px);
+    void draw_textured_triangle(const screen_vertex& c0, const screen_vertex& c1, const screen_vertex& c2,
+                                float light_intensity,
+                                const neutrino::canvas_lock<neutrino::image_kind::indexed>& px);
 
     std::vector<VertexUV> m_vertices;
     std::vector<Triangle> m_triangles;
@@ -87,8 +94,7 @@ private:
     int m_texture_idx = 0;
     bool m_enable_lighting = true;
 
-    euler::quaternion<float> m_orientation{euler::quaternion<float>::identity()};
-    euler::vec3<float> m_angular_velocity{0.7f, 1.1f, 0.45f};
+    spin m_spin{euler::vec3<float>{0.7f, 1.1f, 0.45f}};
     float m_zoom = 150.0f;
 };
 
@@ -107,10 +113,10 @@ texture_cube_effect::texture_cube_effect() {
         const euler::vec3<float>& p2, const euler::vec3<float>& p3,
         const euler::vec3<float>& normal) {
         const int base = static_cast<int>(m_vertices.size());
-        m_vertices.push_back({p0, 0.0f, 0.0f});
-        m_vertices.push_back({p1, uv_max, 0.0f});
-        m_vertices.push_back({p2, uv_max, uv_max});
-        m_vertices.push_back({p3, 0.0f, uv_max});
+        m_vertices.push_back({p0, {0.0f, 0.0f}});
+        m_vertices.push_back({p1, {uv_max, 0.0f}});
+        m_vertices.push_back({p2, {uv_max, uv_max}});
+        m_vertices.push_back({p3, {0.0f, uv_max}});
 
         m_triangles.push_back({base + 0, base + 1, base + 2, normal});
         m_triangles.push_back({base + 0, base + 2, base + 3, normal});
@@ -172,9 +178,7 @@ void texture_cube_effect::generate_textures() {
     // Texture 2: Concentric Target Mandala
     // ------------------------------------------------------------------------
     shade_pixels(pixel_rows(m_textures[2], tex_size), [](int x, int y) -> uint8_t {
-        const float dy = static_cast<float>(y - 32);
-        const float dx = static_cast<float>(x - 32);
-        const float r = std::sqrt(dx * dx + dy * dy);
+        const float r = euler::length(euler::vec2<float>{static_cast<float>(x - 32), static_cast<float>(y - 32)});
         const int ring = static_cast<int>(r / 5.0f) % 2;
         return (ring == 0) ? 180 : 140;
     });
@@ -182,8 +186,7 @@ void texture_cube_effect::generate_textures() {
 
 void texture_cube_effect::reset() {
     canvas().clear(0);
-    m_orientation = euler::quaternion<float>::identity();
-    m_angular_velocity = {0.7f, 1.1f, 0.45f};
+    m_spin.reset();
     m_zoom = 150.0f;
 }
 
@@ -202,32 +205,20 @@ void texture_cube_effect::step(float delta, const neutrino::input_snapshot& in) 
 
     m_zoom = euler::clamp(m_zoom + 80.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 60.0f, 300.0f);
 
-    m_angular_velocity[1] = euler::clamp(
-        m_angular_velocity[1] + 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
-    m_angular_velocity[0] = euler::clamp(
-        m_angular_velocity[0] + 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down), -8.0f, 8.0f);
+    m_spin.steer(held_arrows(in), delta);
 
     // Quaternion auto-rotation
-    const float speed = m_angular_velocity.length();
-    if (speed > 1e-4f) {
-        const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * delta);
-        const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
-        m_orientation = (delta_rot * m_orientation).normalized();
-    }
+    m_spin.advance(delta);
 }
 
-void texture_cube_effect::draw_textured_triangle(
-    float x0, float y0, float u0, float v0,
-    float x1, float y1, float u1, float v1,
-    float x2, float y2, float u2, float v2,
-    float light_intensity, const neutrino::canvas_lock<neutrino::image_kind::indexed>& px)
-{
-    const neutrino::render_pos a{x0, y0};
-    const neutrino::render_pos b{x1, y1};
-    const neutrino::render_pos c{x2, y2};
-    const triangle_plane u_plane(a, b, c, u0, u1, u2);
-    const triangle_plane v_plane(a, b, c, v0, v1, v2);
+void texture_cube_effect::draw_textured_triangle(const screen_vertex& c0, const screen_vertex& c1,
+                                                 const screen_vertex& c2, float light_intensity,
+                                                 const neutrino::canvas_lock<neutrino::image_kind::indexed>& px) {
+    const neutrino::render_pos a{c0.position.x, c0.position.y};
+    const neutrino::render_pos b{c1.position.x, c1.position.y};
+    const neutrino::render_pos c{c2.position.x, c2.position.y};
+    const triangle_plane u_plane(a, b, c, c0.uv.x(), c1.uv.x(), c2.uv.x());
+    const triangle_plane v_plane(a, b, c, c0.uv.y(), c1.uv.y(), c2.uv.y());
 
     const uint8_t* tex = m_textures[m_texture_idx].data();
     const float light_mult = m_enable_lighting ? light_intensity : 1.0f;
@@ -246,7 +237,7 @@ void texture_cube_effect::draw_textured_triangle(
             const uint8_t tex_col = tex[v * tex_size + u];
             const int bank = tex_col & 0xc0;
             const int level = static_cast<int>(static_cast<float>(tex_col & 0x3f) * light_mult);
-            row[static_cast<size_t>(x)] = static_cast<uint8_t>(std::max(bank + std::min(level, 63), 1));
+            row[static_cast<size_t>(x)] = static_cast<uint8_t>(euler::max(bank + euler::min(level, 63), 1));
         }
     });
 }
@@ -254,66 +245,39 @@ void texture_cube_effect::draw_textured_triangle(
 void texture_cube_effect::draw() {
     canvas().clear(0);
 
-    constexpr float camera_z = 210.0f;
+    // The camera 210 from the origin: the cube, within 70 of it, stays in front
+    const perspective_params view{.focal = m_zoom, .camera = 210.0f, .min_depth = 10.0f};
 
-    const auto mat = m_orientation.to_matrix3();
-    const float r00 = mat(0, 0), r01 = mat(0, 1), r02 = mat(0, 2);
-    const float r10 = mat(1, 0), r11 = mat(1, 1), r12 = mat(1, 2);
-    const float r20 = mat(2, 0), r21 = mat(2, 1), r22 = mat(2, 2);
+    const auto mat = m_spin.orientation().to_matrix3();
 
     // Transform vertices to screen coordinates
-    struct TransformedVertex {
-        float sx, sy;
-        float u, v;
-    };
-    std::vector<TransformedVertex> tv(m_vertices.size());
-
+    std::vector<std::optional<screen_vertex>> tv(m_vertices.size());
     for (size_t i = 0; i < m_vertices.size(); ++i) {
-        const auto& pt = m_vertices[i].pos;
-        const float x = pt.x();
-        const float y = pt.y();
-        const float z = pt.z();
-
-        const float pz = r20 * x + r21 * y + r22 * z + camera_z;
-        const float inv_z = (pz > 10.0f) ? (m_zoom / pz) : 1.0f;
-
-        tv[i].sx = 160.0f + (r00 * x + r01 * y + r02 * z) * inv_z;
-        tv[i].sy = 100.0f + (r10 * x + r11 * y + r12 * z) * inv_z;
-        tv[i].u = m_vertices[i].u;
-        tv[i].v = m_vertices[i].v;
+        if (const std::optional<projected_point> p = perspective(mat * m_vertices[i].pos, view)) {
+            tv[i] = screen_vertex{p->position, m_vertices[i].uv};
+        }
     }
 
-    // Directional light vector normalized (top-right-front)
-    constexpr float lx = 0.577f;
-    constexpr float ly = 0.577f;
-    constexpr float lz = 0.577f;
+    // Directional light (top-right-front), of length 0.999
+    const blinn_phong_params lambert{.light = {0.577f, 0.577f, 0.577f}, .ambient = 0.35f, .diffuse = 0.65f};
 
     // Render triangles with backface culling
     WITH_PIXELS(canvas(), px) {
         for (const auto& tri : m_triangles) {
-            const auto& p0 = tv[static_cast<size_t>(tri.v0)];
-            const auto& p1 = tv[static_cast<size_t>(tri.v1)];
-            const auto& p2 = tv[static_cast<size_t>(tri.v2)];
+            const std::optional<screen_vertex>& p0 = tv[static_cast<size_t>(tri.v0)];
+            const std::optional<screen_vertex>& p1 = tv[static_cast<size_t>(tri.v1)];
+            const std::optional<screen_vertex>& p2 = tv[static_cast<size_t>(tri.v2)];
+            if (!p0 || !p1 || !p2) {
+                continue;
+            }
 
             // Backface culling: 2D screen cross product
-            const float cross = (p1.sx - p0.sx) * (p2.sy - p0.sy) - (p1.sy - p0.sy) * (p2.sx - p0.sx);
-            if (cross <= 0.0f) continue; // Face points away from viewer
+            if (!faces_viewer(p0->position, p1->position, p2->position)) continue; // Face points away from viewer
 
-            // Rotated face normal
-            const auto& norm = tri.normal;
-            const float nx = r00 * norm.x() + r01 * norm.y() + r02 * norm.z();
-            const float ny = r10 * norm.x() + r11 * norm.y() + r12 * norm.z();
-            const float nz = r20 * norm.x() + r21 * norm.y() + r22 * norm.z();
+            // Lambertian lighting of the rotated face normal: ambient 0.35 + diffuse 0.65
+            const float light_intensity = blinn_phong(mat * tri.normal, lambert);
 
-            // Lambertian lighting: ambient 0.35 + diffuse 0.65
-            const float dot = std::max(0.0f, nx * lx + ny * ly + nz * lz);
-            const float light_intensity = 0.35f + 0.65f * dot;
-
-            draw_textured_triangle(
-                p0.sx, p0.sy, p0.u, p0.v,
-                p1.sx, p1.sy, p1.u, p1.v,
-                p2.sx, p2.sy, p2.u, p2.v,
-                light_intensity, px);
+            draw_textured_triangle(*p0, *p1, *p2, light_intensity, px);
         }
     }
 }

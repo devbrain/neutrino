@@ -1,9 +1,10 @@
 #include "tunnel_texture.hh"
 
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
+#include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -28,7 +29,7 @@ std::vector <std::uint8_t> make(int pattern) {
                 const bool check = ((tx ^ ty) & 1) == 0;
                 const int grain = (x * 13 + y * 17) % 25;
                 const int val = check ? (190 + grain) : (60 + grain);
-                texture[static_cast <std::size_t>(y * size + x)] = static_cast<uint8_t>(std::clamp(val, 10, 250));
+                texture[static_cast <std::size_t>(y * size + x)] = static_cast<uint8_t>(euler::clamp(val, 10, 250));
             }
         }
         break;
@@ -53,9 +54,9 @@ std::vector <std::uint8_t> make(int pattern) {
             const float fy = static_cast<float>(y);
             for (int x = 0; x < size; ++x) {
                 const float fx = static_cast<float>(x);
-                const float rib = std::sin(fy * 0.15f) + 0.5f * std::cos(fx * 0.18f);
+                const float rib = euler::sin(fy * 0.15f) + 0.5f * euler::cos(fx * 0.18f);
                 const int val = static_cast<int>(130.0f + rib * 90.0f);
-                texture[static_cast <std::size_t>(y * size + x)] = static_cast<uint8_t>(std::clamp(val, 15, 245));
+                texture[static_cast <std::size_t>(y * size + x)] = static_cast<uint8_t>(euler::clamp(val, 15, 245));
             }
         }
         break;

@@ -4,18 +4,19 @@
 #include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
 
-#include <euler/angles/radian.hh>
+#include <neutrino/geometry_types.hh>
 #include <neutrino/random.hh>
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
-#include <array>
-#include <cmath>
-#include <algorithm>
 
-#include <string_view>
-
-#include <memory>
+#include <euler/angles/radian.hh>
+#include <euler/core/types.hh>
 #include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+
+#include <array>
+#include <memory>
+#include <string_view>
 
 namespace demoscene {
 
@@ -46,7 +47,7 @@ private:
     void draw() override;
 
     void reset();
-    void stamp_bob(int center_x, int center_y);
+    void stamp_bob(neutrino::point centre);
 
     // The bob: 17 by 17 weights round its centre, added to the pixels under them, wrapping at 64;
     // 2 within 4 pixels of the centre, 1 out to 8
@@ -98,9 +99,9 @@ void shade_bobs::reset() {
     canvas().set_palette_color(0, neutrino::color(0, 0, 0));
 }
 
-void shade_bobs::stamp_bob(int center_x, int center_y) {
+void shade_bobs::stamp_bob(neutrino::point centre) {
     WITH_PIXELS(canvas(), pixels) {
-        stamp(pixels, {center_x, center_y}, bob, [](uint8_t v, uint8_t delta) {
+        stamp(pixels, centre, bob, [](uint8_t v, uint8_t delta) {
             return static_cast<uint8_t>((v + delta) & 63);
         });
     }
@@ -143,16 +144,14 @@ void shade_bobs::step(float delta, const neutrino::input_snapshot& in) {
     constexpr float mid_y = 100.0f;
 
     // Bob 1
-    const int x1 = static_cast<int>(mid_x + 95.0f * std::sin(m_phase_a.value()) + 30.0f * std::cos(m_phase_c.value()));
-    const int y1 = static_cast<int>(mid_y + 65.0f * std::cos(m_phase_b.value()) + 20.0f * std::sin(m_phase_d.value()));
-    stamp_bob(x1, y1);
+    stamp_bob(neutrino::point{
+        static_cast<int>(mid_x + 95.0f * euler::sin(m_phase_a) + 30.0f * euler::cos(m_phase_c)),
+        static_cast<int>(mid_y + 65.0f * euler::cos(m_phase_b) + 20.0f * euler::sin(m_phase_d))});
 
     // Bob 2 (counter-rotating harmonic)
-    const int x2 = static_cast<int>(mid_x + 95.0f * std::cos(m_phase_b.value() * 0.8f) -
-                                    30.0f * std::sin(m_phase_a.value()));
-    const int y2 = static_cast<int>(mid_y + 65.0f * std::sin(m_phase_a.value() * 1.2f) -
-                                    20.0f * std::cos(m_phase_c.value()));
-    stamp_bob(x2, y2);
+    stamp_bob(neutrino::point{
+        static_cast<int>(mid_x + 95.0f * euler::cos(m_phase_b * 0.8f) - 30.0f * euler::sin(m_phase_a)),
+        static_cast<int>(mid_y + 65.0f * euler::sin(m_phase_a * 1.2f) - 20.0f * euler::cos(m_phase_c))});
 }
 
 void shade_bobs::draw() {

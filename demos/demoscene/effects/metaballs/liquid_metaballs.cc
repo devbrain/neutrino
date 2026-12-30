@@ -1,20 +1,23 @@
 #include "metaballs.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/orbit.hh"
 #include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
+#include <euler/core/types.hh>
+#include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
 #include <euler/vector/vector.hh>
-#include <algorithm>
+#include <euler/vector/vector_ops.hh>
+
 #include <array>
-#include <cmath>
 #include <memory>
 #include <string_view>
 #include <vector>
-#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -79,6 +82,20 @@ constexpr neutrino::palette_stop emerald_acid[] = {
 };
 constexpr std::array<palette_theme, 3> themes{liquid_chrome, synthwave_magenta, emerald_acid};
 
+// The five balls' organic paths about the screen's centre
+constexpr std::array<orbit_params, 5> ball_paths{{
+    {.x = {.centre = 160.0f, .amplitude = 70.0f, .rate = 1.3f},
+     .y = {.centre = 100.0f, .amplitude = 45.0f, .rate = 1.7f, .shape = wave::cosine}},
+    {.x = {.centre = 160.0f, .amplitude = 80.0f, .rate = 0.9f, .shape = wave::cosine},
+     .y = {.centre = 100.0f, .amplitude = 40.0f, .rate = 1.4f}},
+    {.x = {.centre = 160.0f, .amplitude = 65.0f, .rate = 1.8f, .phase = 1.2f},
+     .y = {.centre = 100.0f, .amplitude = 50.0f, .rate = 1.1f, .phase = 0.8f, .shape = wave::cosine}},
+    {.x = {.centre = 160.0f, .amplitude = 85.0f, .rate = 1.5f, .phase = -0.5f, .shape = wave::cosine},
+     .y = {.centre = 100.0f, .amplitude = 35.0f, .rate = 2.1f, .phase = 1.4f}},
+    {.x = {.centre = 160.0f, .amplitude = 55.0f, .rate = 2.3f, .phase = -1.0f},
+     .y = {.centre = 100.0f, .amplitude = 55.0f, .rate = 0.8f, .phase = -0.4f, .shape = wave::cosine}},
+}};
+
 } // namespace
 
 liquid_metaballs::liquid_metaballs() {
@@ -117,12 +134,9 @@ void liquid_metaballs::step(float delta, const neutrino::input_snapshot& in) {
     m_time = euler::mod(m_time + delta * m_speed, 10.0f * euler::constants<float>::two_pi);
 
     // Harmonically orbit the 5 metaballs in organic paths
-    const float t = m_time;
-    m_balls[0].pos = euler::vec2<float>{160.0f + 70.0f * std::sin(t * 1.3f), 100.0f + 45.0f * std::cos(t * 1.7f)};
-    m_balls[1].pos = euler::vec2<float>{160.0f + 80.0f * std::cos(t * 0.9f), 100.0f + 40.0f * std::sin(t * 1.4f)};
-    m_balls[2].pos = euler::vec2<float>{160.0f + 65.0f * std::sin(t * 1.8f + 1.2f), 100.0f + 50.0f * std::cos(t * 1.1f + 0.8f)};
-    m_balls[3].pos = euler::vec2<float>{160.0f + 85.0f * std::cos(t * 1.5f - 0.5f), 100.0f + 35.0f * std::sin(t * 2.1f + 1.4f)};
-    m_balls[4].pos = euler::vec2<float>{160.0f + 55.0f * std::sin(t * 2.3f - 1.0f), 100.0f + 55.0f * std::cos(t * 0.8f - 0.4f)};
+    for (size_t i = 0; i < ball_paths.size(); ++i) {
+        m_balls[i].pos = orbit(m_time, ball_paths[i]).vec();
+    }
 
     if (in.pressed(neutrino::key::m)) {
         m_mode = cycle(m_mode, 3);
@@ -148,14 +162,13 @@ void liquid_metaballs::draw() {
 
     // Each ball's position and radius squared
     struct source {
-        float x;
-        float y;
+        euler::vec2<float> pos;
         float r2;
     };
     std::vector<source> sources;
     sources.reserve(m_balls.size());
     for (const metaball& ball : m_balls) {
-        sources.push_back({ball.pos.x(), ball.pos.y(), (ball.radius * ball.radius) * m_threshold});
+        sources.push_back({ball.pos, (ball.radius * ball.radius) * m_threshold});
     }
 
     constexpr float eps = 16.0f;
@@ -163,16 +176,12 @@ void liquid_metaballs::draw() {
     // The field at each 2x2 block's top left pixel
     WITH_PIXELS(canvas(), px) {
         shade_blocks(px, neutrino::dim{2, 2}, [&](int x, int y) {
-            const float fy = static_cast<float>(y);
-            const float fx = static_cast<float>(x);
+            const euler::vec2<float> p{static_cast<float>(x), static_cast<float>(y)};
 
             // Potential summation: V(x, y) = Σ R_i² / (dx² + dy² + ε)
             float potential = 0.0f;
             for (const source& s : sources) {
-                const float dy = fy - s.y;
-                const float dy_sq = dy * dy + eps;
-                const float dx = fx - s.x;
-                potential += s.r2 / (dx * dx + dy_sq);
+                potential += s.r2 / (euler::distance_squared(s.pos, p) + eps);
             }
 
             uint8_t col = 0;
@@ -182,19 +191,19 @@ void liquid_metaballs::draw() {
                 // Continuous Iridescent Isosurface
                 if (potential > 0.35f) {
                     const int val = static_cast<int>((potential - 0.35f) * 110.0f);
-                    col = static_cast<uint8_t>(std::clamp(val + 1, 1, 255));
+                    col = static_cast<uint8_t>(euler::clamp(val + 1, 1, 255));
                 }
                 break;
             }
             case 1: {
                 // Solid Organic Blob with Specular Rim
                 if (potential >= 1.0f) {
-                    const float rim = std::abs(potential - 1.0f);
+                    const float rim = euler::abs(potential - 1.0f);
                     if (rim < 0.12f) {
                         col = 255; // Specular edge rim
                     } else {
                         const int interior =
-                            static_cast<int>(140.0f + std::min(115.0f, (potential - 1.0f) * 40.0f));
+                            static_cast<int>(140.0f + euler::min(115.0f, (potential - 1.0f) * 40.0f));
                         col = static_cast<uint8_t>(interior);
                     }
                 }
@@ -202,10 +211,10 @@ void liquid_metaballs::draw() {
             }
             case 2: {
                 // Equipotential Contour Rings
-                const float ring = std::sin(potential * 7.0f);
+                const float ring = euler::sin(potential * 7.0f);
                 if (potential > 0.4f && ring > 0.4f) {
                     const int val = static_cast<int>(ring * 200.0f + 40.0f);
-                    col = static_cast<uint8_t>(std::clamp(val, 1, 255));
+                    col = static_cast<uint8_t>(euler::clamp(val, 1, 255));
                 }
                 break;
             }

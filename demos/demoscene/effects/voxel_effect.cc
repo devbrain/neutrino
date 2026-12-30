@@ -2,19 +2,23 @@
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
 #include "../gallery/pixels.hh"
+#include "../gallery/surfaces.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <array>
-#include <numbers>
-#include <vector>
-#include <algorithm>
-#include <cmath>
-#include <memory>
+#include <euler/angles/radian.hh>
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
+#include <euler/core/types.hh>
 #include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+#include <euler/vector/vector.hh>
+
+#include <array>
+#include <memory>
 
 namespace demoscene {
 
@@ -39,52 +43,46 @@ private:
 
     void reset();
     void generate_heightmap();
-    [[nodiscard]] float sample_height(float x, float y) const noexcept;
 
-    static constexpr int map_size = 256;
-    static constexpr int map_mask = map_size - 1;
+    static constexpr int map_size = height_map::size;
 
-    std::vector<uint8_t> m_heightmap;
+    height_map m_heightmap;
 
-    float m_cam_x = 128.0f;
-    float m_cam_y = 0.0f;
+    euler::point2<float> m_cam{128.0f, 0.0f};
     float m_cam_altitude = 35.0f;
-    float m_cam_angle = std::numbers::pi_v<float> / 2.0f; // facing +Y
+    euler::radian<float> m_cam_angle = euler::angle_constants::half_pi_rad<float>; // facing +Y
     float m_speed = 45.0f;
 };
 
 } // namespace
 
-voxel_effect::voxel_effect()
-    : m_heightmap(map_size * map_size, 0)
-{
+voxel_effect::voxel_effect() {
     reset();
 }
 
 void voxel_effect::generate_heightmap() {
-    constexpr float two_pi = 2.0f * std::numbers::pi_v<float>;
+    constexpr float two_pi = euler::constants<float>::two_pi;
     // Generate organic landscape using multi-octave sinusoidal synthesis
-    shade_pixels(pixel_rows(m_heightmap, map_size), [](int x, int y) -> uint8_t {
+    shade_pixels(pixel_rows(m_heightmap.cells(), map_size), [](int x, int y) -> uint8_t {
         const float fx = static_cast<float>(x) / static_cast<float>(map_size);
         const float fy = static_cast<float>(y) / static_cast<float>(map_size);
 
         float val = 0.0f;
-        val += 0.500f * (std::sin(fx * two_pi * 1.0f) * std::cos(fy * two_pi * 1.0f));
-        val += 0.250f * (std::sin(fx * two_pi * 2.0f + 1.2f) * std::sin(fy * two_pi * 2.0f + 0.7f));
-        val += 0.125f * (std::cos(fx * two_pi * 4.0f) * std::sin(fy * two_pi * 4.0f));
-        val += 0.065f * (std::sin((fx + fy) * two_pi * 8.0f));
+        val += 0.500f * (euler::sin(fx * two_pi * 1.0f) * euler::cos(fy * two_pi * 1.0f));
+        val += 0.250f * (euler::sin(fx * two_pi * 2.0f + 1.2f) * euler::sin(fy * two_pi * 2.0f + 0.7f));
+        val += 0.125f * (euler::cos(fx * two_pi * 4.0f) * euler::sin(fy * two_pi * 4.0f));
+        val += 0.065f * (euler::sin((fx + fy) * two_pi * 8.0f));
 
         // Normalize from [-0.94, 0.94] to about [27, 233]
         const float normalized = (val + 1.0f) * 0.5f;
-        return static_cast<uint8_t>(std::clamp(normalized * 220.0f + 20.0f, 10.0f, 250.0f));
+        return static_cast<uint8_t>(euler::clamp(normalized * 220.0f + 20.0f, 10.0f, 250.0f));
     });
 }
 
 void voxel_effect::reset() {
-    m_cam_x = 128.0f;
-    m_cam_y = 0.0f;
+    m_cam = euler::point2<float>{128.0f, 0.0f};
     m_cam_altitude = 35.0f;
-    m_cam_angle = std::numbers::pi_v<float> / 2.0f; // facing +Y
+    m_cam_angle = euler::angle_constants::half_pi_rad<float>; // facing +Y
     m_speed = 45.0f;
     generate_heightmap();
 
@@ -104,43 +102,17 @@ void voxel_effect::reset() {
     canvas().set_palette_color(0, neutrino::color(0, 0, 0));
 }
 
-float voxel_effect::sample_height(float x, float y) const noexcept {
-    // Wrap to [0, map_size]: a value just below 0 rounds up to map_size itself
-    float wx = std::fmod(x, static_cast<float>(map_size));
-    if (wx < 0.0f) wx += static_cast<float>(map_size);
-    float wy = std::fmod(y, static_cast<float>(map_size));
-    if (wy < 0.0f) wy += static_cast<float>(map_size);
-
-    // Every row and column is masked, so map_size reads row or column 0
-    const int x0 = static_cast<int>(wx);
-    const int y0 = static_cast<int>(wy);
-    const int x1 = (x0 + 1) & map_mask;
-    const int y1 = (y0 + 1) & map_mask;
-    const int row0 = (y0 & map_mask) * map_size;
-    const int row1 = y1 * map_size;
-
-    const float tx = wx - static_cast<float>(x0);
-    const float ty = wy - static_cast<float>(y0);
-
-    const float h00 = static_cast<float>(m_heightmap[static_cast<size_t>(row0 + (x0 & map_mask))]);
-    const float h10 = static_cast<float>(m_heightmap[static_cast<size_t>(row0 + x1)]);
-    const float h01 = static_cast<float>(m_heightmap[static_cast<size_t>(row1 + (x0 & map_mask))]);
-    const float h11 = static_cast<float>(m_heightmap[static_cast<size_t>(row1 + x1)]);
-
-    const float h0 = h00 * (1.0f - tx) + h10 * tx;
-    const float h1 = h01 * (1.0f - tx) + h11 * tx;
-    return h0 * (1.0f - ty) + h1 * ty;
-}
-
 void voxel_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Continuous flight along current heading, over the map's one period
-    m_cam_x = euler::mod(m_cam_x + std::cos(m_cam_angle) * m_speed * delta, static_cast<float>(map_size));
-    m_cam_y = euler::mod(m_cam_y + std::sin(m_cam_angle) * m_speed * delta, static_cast<float>(map_size));
+    const auto [sin_a, cos_a] = euler::sincos(m_cam_angle);
+    const euler::point2<float> ahead = m_cam + euler::vec2<float>{cos_a, sin_a} * m_speed * delta;
+    m_cam = euler::point2<float>{euler::mod(ahead.x, static_cast<float>(map_size)),
+                                 euler::mod(ahead.y, static_cast<float>(map_size))};
 
     // Interactive flight controls
     m_cam_altitude = euler::clamp(
         m_cam_altitude + 40.0f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 12.0f, 150.0f);
-    m_cam_angle += 1.2f * delta * held_axis(in, neutrino::key::right, neutrino::key::left);
+    m_cam_angle += euler::radian<float>(1.2f * delta * held_axis(in, neutrino::key::right, neutrino::key::left));
 
     m_speed = euler::clamp(m_speed + 30.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 0.0f, 150.0f);
 
@@ -167,15 +139,14 @@ void voxel_effect::draw() {
         old_y.fill(screen_height);
 
         // 3. Camera state & orientation
-        const float terrain_under_cam = sample_height(m_cam_x, m_cam_y);
+        const float terrain_under_cam = m_heightmap.bilinear(m_cam);
         const float cam_h = terrain_under_cam + m_cam_altitude;
 
         // Camera forward and right vectors (Euler direction)
-        const float fwd_x = std::cos(m_cam_angle);
-        const float fwd_y = std::sin(m_cam_angle);
+        const auto [sin_a, cos_a] = euler::sincos(m_cam_angle);
+        const euler::vec2<float> fwd{cos_a, sin_a};
         // Right vector is perpendicular to forward: (sin, -cos)
-        const float right_x = std::sin(m_cam_angle);
-        const float right_y = -std::cos(m_cam_angle);
+        const euler::vec2<float> right{fwd.y(), -fwd.x()};
 
         // 4. Front-to-back raymarching: depth min_depth to max_depth
         constexpr int min_depth = 6;
@@ -189,24 +160,18 @@ void voxel_effect::draw() {
 
             // View frustum slice endpoints at this depth
             const float half_w = depth * fov_scale;
-            const float left_x = m_cam_x + depth * fwd_x - half_w * right_x;
-            const float left_y = m_cam_y + depth * fwd_y - half_w * right_y;
-            const float right_pos_x = m_cam_x + depth * fwd_x + half_w * right_x;
-            const float right_pos_y = m_cam_y + depth * fwd_y + half_w * right_y;
+            const euler::point2<float> left = m_cam + depth * fwd - half_w * right;
+            const euler::point2<float> right_end = m_cam + depth * fwd + half_w * right;
 
-            const float step_x = (right_pos_x - left_x) / static_cast<float>(screen_width);
-            const float step_y = (right_pos_y - left_y) / static_cast<float>(screen_width);
+            const euler::vec2<float> step = (right_end - left) / static_cast<float>(screen_width);
 
-            float cur_x = left_x;
-            float cur_y = left_y;
+            euler::point2<float> cur = left;
 
             // Depth-based fog shade (distant terrain blends into haze)
             const int fog_shade = (max_depth - d) * 15 / max_depth;
 
             for (int x = 0; x < screen_width; ++x) {
-                const int map_x = static_cast<int>(std::floor(cur_x)) & map_mask;
-                const int map_y = static_cast<int>(std::floor(cur_y)) & map_mask;
-                const uint8_t height_val = m_heightmap[static_cast<size_t>(map_y * map_size + map_x)];
+                const uint8_t height_val = m_heightmap.nearest(cur);
 
                 // Perspective projection of height
                 // When terrain is below camera (cam_h > height_val), proj_y is below horizon (> horizon_y)
@@ -216,12 +181,12 @@ void voxel_effect::draw() {
 
                 // Front-to-back occlusion check: only draw if taller than closer terrain
                 if (proj_y < old_y[static_cast<size_t>(x)]) {
-                    const int y_start = std::max(0, proj_y);
-                    const int y_end = std::min(screen_height, old_y[static_cast<size_t>(x)]);
+                    const int y_start = euler::max(0, proj_y);
+                    const int y_end = euler::min(screen_height, old_y[static_cast<size_t>(x)]);
 
                     if (y_start < y_end) {
                         const uint8_t color_idx = static_cast<uint8_t>(
-                            std::clamp(static_cast<int>(height_val) + fog_shade, 41, 255)
+                            euler::clamp(static_cast<int>(height_val) + fog_shade, 41, 255)
                         );
 
                         for (int y = y_start; y < y_end; ++y) {
@@ -231,8 +196,7 @@ void voxel_effect::draw() {
                     old_y[static_cast<size_t>(x)] = y_start;
                 }
 
-                cur_x += step_x;
-                cur_y += step_y;
+                cur += step;
             }
         }
     }

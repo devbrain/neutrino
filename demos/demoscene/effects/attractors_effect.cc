@@ -2,24 +2,27 @@
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
 #include "../gallery/pixels.hh"
+#include "../gallery/spin.hh"
 #include "../gallery/themes.hh"
+#include "../gallery/view3d.hh"
 #include "../raster/pixel_passes.hh"
 #include "../screen/retrace_clock.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <array>
-#include <vector>
-#include <euler/vector/vector.hh>
-#include <euler/quaternion/quaternion.hh>
-#include <euler/quaternion/quaternion_ops.hh>
-#include <algorithm>
-#include <cmath>
-#include <memory>
-#include <string_view>
-
+#include <euler/coordinates/point2.hh>
 #include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+#include <euler/matrix/matrix.hh>
+#include <euler/quaternion/quaternion.hh>
+#include <euler/vector/vector.hh>
+
+#include <array>
+#include <memory>
+#include <optional>
+#include <string_view>
+#include <vector>
 
 namespace demoscene {
 
@@ -69,8 +72,7 @@ private:
     int m_palette_theme = 0;  // 0=Neon Cyan, 1=Phosphor Green, 2=Solar Amber, 3=Cyberpunk
     bool m_attenuate = true;
 
-    euler::quaternion<float> m_orientation{euler::quaternion<float>::identity()};
-    euler::vec3<float> m_angular_velocity{0.15f, 0.45f, 0.1f};
+    spin m_spin{euler::vec3<float>{0.15f, 0.45f, 0.1f}};
     float m_zoom = 180.0f;
 };
 
@@ -120,8 +122,7 @@ std::string_view attractors_effect::description() const noexcept {
 void attractors_effect::reset() {
     canvas().clear(0);
     init_palette();
-    m_orientation = euler::quaternion<float>::identity();
-    m_angular_velocity = euler::vec3<float>{0.15f, 0.45f, 0.1f};
+    m_spin.reset();
     reset_simulation();
 }
 
@@ -167,11 +168,11 @@ void attractors_effect::step_simulation(int steps) {
             constexpr float beta = 8.0f / 3.0f;
             constexpr float dt = 0.008f;
 
-            const float dx = sigma * (p.y() - p.x());
-            const float dy = p.x() * (rho - p.z()) - p.y();
-            const float dz = p.x() * p.y() - beta * p.z();
+            const euler::vec3<float> d{sigma * (p.y() - p.x()),
+                                       p.x() * (rho - p.z()) - p.y(),
+                                       p.x() * p.y() - beta * p.z()};
 
-            next_p = {p.x() + dx * dt, p.y() + dy * dt, p.z() + dz * dt};
+            next_p = p + d * dt;
             break;
         }
         case 1: { // Pickover 3D
@@ -180,9 +181,9 @@ void attractors_effect::step_simulation(int steps) {
             constexpr float c = -0.65f;
             constexpr float d = -2.1f;
 
-            const float nx = std::sin(a * p.y()) - p.z() * std::cos(b * p.x());
-            const float ny = p.z() * std::sin(c * p.x()) - std::cos(d * p.y());
-            const float nz = std::sin(p.x());
+            const float nx = euler::sin(a * p.y()) - p.z() * euler::cos(b * p.x());
+            const float ny = p.z() * euler::sin(c * p.x()) - euler::cos(d * p.y());
+            const float nz = euler::sin(p.x());
 
             next_p = {nx, ny, nz};
             break;
@@ -193,11 +194,11 @@ void attractors_effect::step_simulation(int steps) {
             constexpr float c = 5.7f;
             constexpr float dt = 0.02f;
 
-            const float dx = -p.y() - p.z();
-            const float dy = p.x() + a * p.y();
-            const float dz = b + p.z() * (p.x() - c);
+            const euler::vec3<float> d{-p.y() - p.z(),
+                                       p.x() + a * p.y(),
+                                       b + p.z() * (p.x() - c)};
 
-            next_p = {p.x() + dx * dt, p.y() + dy * dt, p.z() + dz * dt};
+            next_p = p + d * dt;
             break;
         }
         case 3: { // Aizawa
@@ -210,11 +211,12 @@ void attractors_effect::step_simulation(int steps) {
             constexpr float dt = 0.01f;
 
             const float x = p.x(), y = p.y(), z = p.z();
-            const float dx = (z - b) * x - d * y;
-            const float dy = d * x + (z - b) * y;
-            const float dz = c + a * z - (z * z * z) / 3.0f - (x * x + y * y) * (1.0f + e * z) + f * z * (x * x * x);
+            const euler::vec3<float> dp{
+                (z - b) * x - d * y,
+                d * x + (z - b) * y,
+                c + a * z - (z * z * z) / 3.0f - (x * x + y * y) * (1.0f + e * z) + f * z * (x * x * x)};
 
-            next_p = {x + dx * dt, y + dy * dt, z + dz * dt};
+            next_p = p + dp * dt;
             break;
         }
         }
@@ -249,27 +251,18 @@ void attractors_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::equals) || in.pressed(neutrino::key::kp_plus)) {
-        m_active_points = std::min(max_points, m_active_points + 1024);
+        m_active_points = euler::min(max_points, m_active_points + 1024);
     }
     if (in.pressed(neutrino::key::minus) || in.pressed(neutrino::key::kp_minus)) {
-        m_active_points = std::max(size_t{1024}, m_active_points - 1024);
+        m_active_points = euler::max(size_t{1024}, m_active_points - 1024);
     }
 
     m_zoom = euler::clamp(m_zoom + 120.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 60.0f, 400.0f);
 
-    m_angular_velocity[1] = euler::clamp(
-        m_angular_velocity[1] + 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
-    m_angular_velocity[0] = euler::clamp(
-        m_angular_velocity[0] + 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down), -8.0f, 8.0f);
+    m_spin.steer(held_arrows(in), delta);
 
     // Quaternion auto-tumble and interactive orientation
-    const float speed = m_angular_velocity.length();
-    if (speed > 1e-4f) {
-        const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * delta);
-        const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
-        m_orientation = (delta_rot * m_orientation).normalized();
-    }
+    m_spin.advance(delta);
 
     // Step simulation in real-time
     step_simulation(80);
@@ -315,19 +308,11 @@ void attractors_effect::draw_frame() {
         break;
     }
 
-    // 3. Hoist 3D Rotation Matrix & Pre-fold scaling & translation
-    const auto mat = m_orientation.to_matrix3();
-    const float r00 = mat(0, 0) * scale, r01 = mat(0, 1) * scale, r02 = mat(0, 2) * scale;
-    const float r10 = mat(1, 0) * scale, r11 = mat(1, 1) * scale, r12 = mat(1, 2) * scale;
-    const float r20 = mat(2, 0) * scale, r21 = mat(2, 1) * scale, r22 = mat(2, 2) * scale;
-
-    const float cx = center_offset.x();
-    const float cy = center_offset.y();
-    const float cz = center_offset.z();
-
-    const float tx = r00 * cx + r01 * cy + r02 * cz;
-    const float ty = r10 * cx + r11 * cy + r12 * cz;
-    const float tz = r20 * cx + r21 * cy + r22 * cz + camera_z;
+    // 3. Hoist 3D Rotation Matrix & Pre-fold scaling & translation: the camera is in the
+    //    translation, so the projection adds no depth of its own
+    const auto mat = m_spin.orientation().to_matrix3() * scale;
+    const euler::vec3<float> translation = mat * center_offset + euler::vec3<float>{0.0f, 0.0f, camera_z};
+    const perspective_params view{.focal = m_zoom, .min_depth = 10.0f};
 
     // The splat round each point, added to what is there up to 255
     static constexpr std::array<uint8_t, 9> splat_weights{
@@ -338,22 +323,14 @@ void attractors_effect::draw_frame() {
     const footprint splat{3, 3, {1, 1}, splat_weights};
 
     // 4. Render particle trajectory, a splat at each point
-    const size_t total = std::min(m_valid_points, m_active_points);
+    const size_t total = euler::min(m_valid_points, m_active_points);
     WITH_PIXELS(canvas(), pixels) {
         for (size_t k = 0; k < total; ++k) {
-            const auto& pt = m_points[k];
-            const float px = pt.x();
-            const float py = pt.y();
-            const float pz_raw = pt.z();
+            const std::optional<projected_point> projected = perspective(mat * m_points[k] + translation, view);
+            if (!projected) continue;
 
-            const float pz = r20 * px + r21 * py + r22 * pz_raw + tz;
-            if (pz < 10.0f) continue;
-
-            const float inv_z = m_zoom / pz;
-            const int sx = static_cast<int>(euler::floor(160.0f + (r00 * px + r01 * py + r02 * pz_raw + tx) * inv_z));
-            const int sy = static_cast<int>(euler::floor(100.0f + (r10 * px + r11 * py + r12 * pz_raw + ty) * inv_z));
-
-            stamp(pixels, {sx, sy}, splat, saturating_add);
+            const euler::point2<int> at = euler::floor(projected->position);
+            stamp(pixels, {at.x, at.y}, splat, saturating_add);
         }
     }
 }

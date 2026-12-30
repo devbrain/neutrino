@@ -1,17 +1,22 @@
 #include "../gallery/effect_base.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/spin.hh"
+#include "../gallery/view3d.hh"
 
-#include <vector>
-#include <euler/quaternion/quaternion.hh>
-#include <euler/quaternion/quaternion_ops.hh>
-#include <euler/vector/vector.hh>
+#include <neutrino/coordinates.hh>
 #include <neutrino/video/color.hh>
-#include <algorithm>
-#include <cmath>
 #include <neutrino/video/painter/primitives.hh>
-#include <memory>
+
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
 #include <euler/math/basic.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
+
+#include <memory>
+#include <optional>
+#include <vector>
 
 namespace demoscene {
 
@@ -46,17 +51,14 @@ private:
     std::vector<euler::vec3<float>> m_base_vertices;
     std::vector<edge> m_edges;
 
-    euler::quaternion<float> m_orientation;
-    euler::vec3<float> m_angular_velocity{0.5f, 0.8f, 0.3f};
+    spin m_spin{euler::vec3<float>{0.5f, 0.8f, 0.3f}};
     float m_zoom = 280.0f;
     int m_current_model = 0; // 0 = Octahedron, 1 = Icosahedron, 2 = Cube
 };
 
 } // namespace
 
-rotate3d_effect::rotate3d_effect()
-    : m_orientation(euler::quaternion<float>::identity())
-{
+rotate3d_effect::rotate3d_effect() {
     reset();
 }
 
@@ -88,10 +90,10 @@ void rotate3d_effect::build_mesh(int model_index) {
         // Model 1: Regular Icosahedron (12 vertices, 30 edges)
         // Based on Golden Ratio φ = (1 + √5)/2
         // --------------------------------------------------------------------
-        const float phi = (1.0f + std::sqrt(5.0f)) * 0.5f;
-        const float inv_norm = 1.0f / std::sqrt(1.0f + phi * phi);
-        const float a = 1.0f * inv_norm;
-        const float b = phi * inv_norm;
+        const float phi = (1.0f + euler::sqrt(5.0f)) * 0.5f;
+        const euler::vec3<float> unit = euler::normalize(euler::vec3<float>{1.0f, phi, 0.0f});
+        const float a = unit.x();
+        const float b = unit.y();
 
         m_base_vertices = {
             euler::vec3<float>{-a,  b,  0}, euler::vec3<float>{ a,  b,  0},
@@ -135,8 +137,7 @@ void rotate3d_effect::build_mesh(int model_index) {
 }
 
 void rotate3d_effect::reset() {
-    m_orientation = euler::quaternion<float>::identity();
-    m_angular_velocity = euler::vec3<float>{0.5f, 0.8f, 0.3f};
+    m_spin.reset();
     m_zoom = 280.0f;
     build_mesh(m_current_model);
 }
@@ -154,72 +155,62 @@ void rotate3d_effect::update(neutrino::sim_duration dt, const neutrino::input_sn
     m_zoom = euler::clamp(m_zoom + 100.0f * dt_sec * held_axis(in, neutrino::key::s, neutrino::key::w), 120.0f, 450.0f);
 
     // Interactive Manual Rotation Bias
-    m_angular_velocity[1] = euler::clamp(
-        m_angular_velocity[1] + 2.0f * dt_sec * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
-    m_angular_velocity[0] = euler::clamp(
-        m_angular_velocity[0] + 2.0f * dt_sec * held_axis(in, neutrino::key::up, neutrino::key::down), -8.0f, 8.0f);
+    m_spin.steer(held_arrows(in), dt_sec);
 
     if (in.pressed(neutrino::key::r)) {
         reset();
     }
 
-    // Increment 3D rotation using euler::quaternion
-    const float speed = m_angular_velocity.length();
-    if (speed > 1e-4f) {
-        const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * dt_sec);
-        const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
-
-        // Quaternion multiplication rotates orientation: q_new = delta_rot * q_old
-        m_orientation = (delta_rot * m_orientation).normalized();
-    }
+    // Turn the orientation by the angular velocity
+    m_spin.advance(dt_sec);
 }
 
 void rotate3d_effect::render(const neutrino::rect& viewport) {
     // Fill deep cosmos backdrop
     neutrino::draw_rect_fill(viewport, neutrino::color{10, 12, 20, 255});
 
-    const float center_x = static_cast<float>(viewport.x) + static_cast<float>(viewport.w) * 0.5f;
-    const float center_y = static_cast<float>(viewport.y) + static_cast<float>(viewport.h) * 0.5f;
-    constexpr float camera_dist_z = 3.5f;
+    // 3D Perspective Projection: x' = xc + x·D / (z + z0), the camera 3.5 from the meshes'
+    // centre and the meshes within 1.3 of it
+    const euler::point2<float> corner{static_cast<float>(viewport.x), static_cast<float>(viewport.y)};
+    const euler::vec2<float> size{static_cast<float>(viewport.w), static_cast<float>(viewport.h)};
+    const perspective_params view{.centre = corner + size * 0.5f, .focal = m_zoom, .camera = 3.5f};
 
     // 1. Rotate vertices by quaternion and project to 2D screen coordinates
-    std::vector<neutrino::render_pos> projected(m_base_vertices.size());
+    std::vector<std::optional<neutrino::render_pos>> projected(m_base_vertices.size());
     std::vector<float> transformed_z(m_base_vertices.size());
 
     for (size_t i = 0; i < m_base_vertices.size(); ++i) {
         // Rotate vector: v' = q.rotate(v)
-        const euler::vec3<float> rot_v = m_orientation.rotate(m_base_vertices[i]);
+        const euler::vec3<float> rot_v = m_spin.orientation().rotate(m_base_vertices[i]);
         transformed_z[i] = rot_v.z();
-
-        // 3D Perspective Projection: x' = xc + x·D / (z + z0)
-        const float z_world = rot_v.z() + camera_dist_z;
-        const float inv_z = m_zoom / z_world;
-
-        projected[i] = neutrino::render_pos{
-            center_x + rot_v.x() * inv_z,
-            center_y + rot_v.y() * inv_z
-        };
+        const std::optional<projected_point> p = perspective(rot_v, view);
+        if (!p) {
+            continue;
+        }
+        projected[i] = neutrino::render_pos{p->position.x, p->position.y};
 
         // Draw vertex glowing dots with depth-based sizing: z grows away from the camera, so the
         // nearer a dot, the larger and brighter
-        const float radius = std::max(2.0f, 4.0f - rot_v.z() * 1.5f);
-        const uint8_t alpha = static_cast<uint8_t>(std::clamp(180.0f - rot_v.z() * 50.0f, 60.0f, 255.0f));
-        neutrino::draw_circle_fill(projected[i], radius, neutrino::color{100, 220, 255, alpha});
+        const float radius = euler::max(2.0f, 4.0f - rot_v.z() * 1.5f);
+        const uint8_t alpha = static_cast<uint8_t>(euler::clamp(180.0f - rot_v.z() * 50.0f, 60.0f, 255.0f));
+        neutrino::draw_circle_fill(*projected[i], radius, neutrino::color{100, 220, 255, alpha});
     }
 
     // 2. Render anti-aliased wireframe edges with depth shading
-    for (const auto& e : m_edges) {
-        const float avg_z = (transformed_z[e.a] + transformed_z[e.b]) * 0.5f;
+    for (const auto& edge : m_edges) {
+        if (!projected[edge.a] || !projected[edge.b]) {
+            continue;
+        }
+        const float avg_z = (transformed_z[edge.a] + transformed_z[edge.b]) * 0.5f;
 
         // Depth cueing: foreground edges are bright turquoise/cyan; background are dimmed navy
-        const float depth_t = std::clamp((1.2f - avg_z) / 2.4f, 0.0f, 1.0f);
+        const float depth_t = euler::saturate((1.2f - avg_z) / 2.4f);
         const uint8_t r = static_cast<uint8_t>(20 + depth_t * 60);
         const uint8_t g = static_cast<uint8_t>(80 + depth_t * 160);
         const uint8_t b = static_cast<uint8_t>(140 + depth_t * 115);
         const uint8_t a = static_cast<uint8_t>(80 + depth_t * 175);
 
-        neutrino::draw_line_aa(projected[e.a], projected[e.b], neutrino::color{r, g, b, a});
+        neutrino::draw_line_aa(*projected[edge.a], *projected[edge.b], neutrino::color{r, g, b, a});
     }
 }
 

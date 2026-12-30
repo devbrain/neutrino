@@ -2,6 +2,7 @@
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
 #include "../gallery/pixels.hh"
+#include "../gallery/spin.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
@@ -9,16 +10,17 @@
 #include <neutrino/video/image/palette.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <array>
-#include <euler/vector/vector.hh>
+#include <euler/angles/radian.hh>
+#include <euler/coordinates/point2.hh>
+#include <euler/core/types.hh>
+#include <euler/math/basic.hh>
+#include <euler/matrix/matrix.hh>
 #include <euler/quaternion/quaternion.hh>
-#include <euler/quaternion/quaternion_ops.hh>
-#include <algorithm>
-#include <cmath>
-#include <numbers>
+#include <euler/vector/vector.hh>
+
+#include <array>
 #include <memory>
 #include <optional>
-#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -59,8 +61,7 @@ private:
     float m_pc = 128.0f;
     float m_bounce_speed = 1.0f;
 
-    euler::quaternion<float> m_orientation{euler::quaternion<float>::identity()};
-    euler::vec3<float> m_angular_velocity{0.8f, 1.2f, -0.6f};
+    spin m_spin{euler::vec3<float>{0.8f, 1.2f, -0.6f}};
 };
 
 } // namespace
@@ -127,8 +128,7 @@ void bouncing_sphere3d_effect::reset() {
     m_x_vel = 75.0f;
     m_pc = 128.0f;
     m_bounce_speed = 1.0f;
-    m_orientation = euler::quaternion<float>::identity();
-    m_angular_velocity = {0.8f, 1.2f, -0.6f};
+    m_spin.reset();
 }
 
 void bouncing_sphere3d_effect::init_palette() {
@@ -171,19 +171,10 @@ void bouncing_sphere3d_effect::step(float delta, const neutrino::input_snapshot&
 
     m_bounce_speed = euler::clamp(m_bounce_speed + 0.8f * delta * held_plus_minus(in), 0.4f, 2.5f);
 
-    m_angular_velocity[1] = euler::clamp(
-        m_angular_velocity[1] + 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
-    m_angular_velocity[0] = euler::clamp(
-        m_angular_velocity[0] + 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down), -8.0f, 8.0f);
+    m_spin.steer(held_arrows(in), delta);
 
     // Quaternion auto-rotation
-    const float speed = m_angular_velocity.length();
-    if (speed > 1e-4f) {
-        const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * delta);
-        const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
-        m_orientation = (delta_rot * m_orientation).normalized();
-    }
+    m_spin.advance(delta);
 
     // Kinematics: wall-to-wall horizontal bounce
     m_obj_x += m_x_vel * delta * m_bounce_speed;
@@ -195,11 +186,8 @@ void bouncing_sphere3d_effect::step(float delta, const neutrino::input_snapshot&
         m_x_vel = -m_x_vel;
     }
 
-    // Advance parabolic bounce index
-    m_pc += delta * 120.0f * m_bounce_speed;
-    if (m_pc >= 256.0f) {
-        m_pc = std::fmod(m_pc, 256.0f);
-    }
+    // Advance parabolic bounce index, round the table's 256 entries
+    m_pc = euler::mod(m_pc + delta * 120.0f * m_bounce_speed, 256.0f);
 }
 
 void bouncing_sphere3d_effect::draw() {
@@ -207,10 +195,7 @@ void bouncing_sphere3d_effect::draw() {
     constexpr float dist = 100.0f;
 
     // Hoist 3D rotation matrix
-    const auto mat = m_orientation.to_matrix3();
-    const float r00 = mat(0, 0), r01 = mat(0, 1), r02 = mat(0, 2);
-    const float r10 = mat(1, 0), r11 = mat(1, 1), r12 = mat(1, 2);
-    const float r20 = mat(2, 0), r21 = mat(2, 1), r22 = mat(2, 2);
+    const auto mat = m_spin.orientation().to_matrix3();
 
     const int bounce_y = 35 + k_ptab[static_cast<size_t>(m_pc) & 255];
     const float center_x = m_obj_x;
@@ -219,7 +204,7 @@ void bouncing_sphere3d_effect::draw() {
         // Render floor shadow
         const int shadow_y = 175;
         const int shadow_x = static_cast<int>(center_x);
-        const int shadow_r = std::max(6, 32 - (175 - bounce_y) / 4);
+        const int shadow_r = euler::max(6, 32 - (175 - bounce_y) / 4);
 
         const neutrino::rect shadow_box{shadow_x - shadow_r, shadow_y - 4, 2 * shadow_r + 1, 9};
         shade_pixels(pixels, shadow_box, [&](int px, int py) -> std::optional<uint8_t> {
@@ -234,17 +219,13 @@ void bouncing_sphere3d_effect::draw() {
         // Mode 0: Authentic 1994 Point Cloud
         if (m_mode == 0) {
             for (size_t n = 0; n < dots_count; ++n) {
-                const auto& pt = m_dots[n];
-                const float x = pt.x();
-                const float y = pt.y();
-                const float z = pt.z();
-
-                const float rx = r00 * x + r01 * y + r02 * z;
-                const float ry = r10 * x + r11 * y + r12 * z;
-                const float rz = r20 * x + r21 * y + r22 * z;
+                const euler::vec3<float> r = mat * m_dots[n];
+                const float rx = r.x();
+                const float ry = r.y();
+                const float rz = r.z();
 
                 const float denom = rz - dist;
-                if (std::abs(denom) > 1.0f) {
+                if (euler::abs(denom) > 1.0f) {
                     // ROT10.PAS perspective formula:
                     // xp := objx + (-x*dist) div (z-dist)
                     // yp := 50 + ptab[pc] + (-y*dist) div (z-dist)
@@ -253,7 +234,7 @@ void bouncing_sphere3d_effect::draw() {
 
                     if (sx >= 0 && sx < screen_width && sy >= 0 && sy < screen_height) {
                         // ROT10 color: z div 2 + 32 (clamped to 1..64)
-                        const int col_val = std::clamp(static_cast<int>(rz * 0.5f) + 32, 1, 64);
+                        const int col_val = euler::clamp(static_cast<int>(rz * 0.5f) + 32, 1, 64);
                         pixels.row(sy)[static_cast<size_t>(sx)] = static_cast<uint8_t>(col_val);
 
                         if (col_val > 45 && sx + 1 < screen_width) {
@@ -270,24 +251,20 @@ void bouncing_sphere3d_effect::draw() {
 
             for (size_t s = 0; s < 3; ++s) {
                 const int s_bounce_y = 35 + k_ptab[(static_cast<size_t>(m_pc) + pc_offsets[s]) & 255];
-                const float s_center_x = std::clamp(center_x + x_offsets[s], 35.0f, 285.0f);
+                const float s_center_x = euler::clamp(center_x + x_offsets[s], 35.0f, 285.0f);
 
                 for (size_t n = 0; n < dots_count; n += 2) {
-                    const auto& pt = m_dots[n];
-                    const float x = pt.x() * 0.75f;
-                    const float y = pt.y() * 0.75f;
-                    const float z = pt.z() * 0.75f;
-
-                    const float rx = r00 * x + r01 * y + r02 * z;
-                    const float ry = r10 * x + r11 * y + r12 * z;
-                    const float rz = r20 * x + r21 * y + r22 * z;
+                    const euler::vec3<float> r = mat * (m_dots[n] * 0.75f);
+                    const float rx = r.x();
+                    const float ry = r.y();
+                    const float rz = r.z();
 
                     const float denom = rz - dist;
                     const int sx = static_cast<int>(s_center_x + (-rx * dist) / denom);
                     const int sy = static_cast<int>(static_cast<float>(s_bounce_y) + (-ry * dist) / denom);
 
                     if (sx >= 0 && sx < screen_width && sy >= 0 && sy < screen_height) {
-                        const int col = std::clamp(static_cast<int>(rz * 0.5f) + 32, 1, 64);
+                        const int col = euler::clamp(static_cast<int>(rz * 0.5f) + 32, 1, 64);
                         pixels.row(sy)[static_cast<size_t>(sx)] = static_cast<uint8_t>(col);
                     }
                 }
@@ -303,26 +280,25 @@ void bouncing_sphere3d_effect::draw() {
 
         for (int ring = -2; ring <= 2; ++ring) {
             const float lat_y = (static_cast<float>(ring) / 3.0f) * radius;
-            const float lat_r = std::sqrt(std::max(0.0f, radius * radius - lat_y * lat_y));
+            const float lat_r = euler::sqrt(euler::max(0.0f, radius * radius - lat_y * lat_y));
 
             int prev_sx = -1, prev_sy = -1;
             for (int s = 0; s <= ring_steps; ++s) {
-                const float angle = (static_cast<float>(s) / static_cast<float>(ring_steps)) * 2.0f
-                                    * std::numbers::pi_v<float>;
-                const float x = lat_r * std::cos(angle);
-                const float z = lat_r * std::sin(angle);
-                const float y = lat_y;
-
-                const float rx = r00 * x + r01 * y + r02 * z;
-                const float ry = r10 * x + r11 * y + r12 * z;
-                const float rz = r20 * x + r21 * y + r22 * z;
+                const euler::radian<float> angle{(static_cast<float>(s) / static_cast<float>(ring_steps))
+                                                 * euler::constants<float>::two_pi};
+                // The ring's point in x and z
+                const auto ring_point = euler::point2<float>::polar(lat_r, angle);
+                const euler::vec3<float> r = mat * euler::vec3<float>{ring_point.x, lat_y, ring_point.y};
+                const float rx = r.x();
+                const float ry = r.y();
+                const float rz = r.z();
 
                 const float denom = rz - dist;
                 const int sx = static_cast<int>(center_x + (-rx * dist) / denom);
                 const int sy = static_cast<int>(static_cast<float>(bounce_y) + (-ry * dist) / denom);
 
                 if (prev_sx >= 0) {
-                    const uint8_t col = static_cast<uint8_t>(std::clamp(static_cast<int>(rz * 0.5f) + 36, 10, 64));
+                    const uint8_t col = static_cast<uint8_t>(euler::clamp(static_cast<int>(rz * 0.5f) + 36, 10, 64));
                     canvas().draw_line(prev_sx, prev_sy, sx, sy, col);
                 }
                 prev_sx = sx; prev_sy = sy;

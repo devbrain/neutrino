@@ -20,15 +20,16 @@
 #include <neutrino/video/color.hh>
 #include <neutrino/video/text/font.hh>
 
-#include <algorithm>
+#include <euler/math/basic.hh>
+
+#include <cstddef>
 #include <iostream>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
-#include <cstddef>
-#include <memory>
 
 namespace {
     using neutrino::color;
@@ -227,7 +228,7 @@ namespace {
                     return;
                 }
                 // Nuklear keeps the scroll within the cards at their end.
-                nkx::set_group_scroll(ctx, cards_group, nkx::point{scroll.x, std::max(y, 0.0f)});
+                nkx::set_group_scroll(ctx, cards_group, nkx::point{scroll.x, euler::max(y, 0.0f)});
             }
 
             /// The arrows, Home and End move the focus between the cards, from the focused one;
@@ -248,7 +249,7 @@ namespace {
                 } else if (nkx::ui::take_key(ui, "Up")) {
                     next -= columns;
                 } else if (nkx::ui::take_key(ui, "Down")) {
-                    next = std::min(next + columns, last);
+                    next = euler::min(next + columns, last);
                 } else if (nkx::ui::take_key(ui, "Home")) {
                     next = 0;
                 } else if (nkx::ui::take_key(ui, "End")) {

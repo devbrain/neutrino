@@ -1,15 +1,18 @@
 #include "fires.hh"
 #include "../../gallery/canvas_effect.hh"
+#include "../../gallery/orbit.hh"
 #include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
-#include <array>
 #include <neutrino/random.hh>
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
+
+#include <euler/math/basic.hh>
+
 #include <algorithm>
-#include <cmath>
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <string_view>
@@ -112,7 +115,7 @@ void convection_fire::seed_fuel() {
         // Center Campfire / Pyre: bell-shaped heat distribution
         for (int x = 0; x < screen_width; ++x) {
             const float dx = static_cast<float>(x - 160) / 45.0f;
-            const float bell = std::exp(-dx * dx);
+            const float bell = euler::exp(-dx * dx);
             uint8_t heat = 0;
             if (m_rng.between(0, 100) < static_cast<int>(bell * 95.0f)) {
                 heat = static_cast<uint8_t>(180.0f + bell * 75.0f);
@@ -126,16 +129,21 @@ void convection_fire::seed_fuel() {
         // Dancing Torches: 3 oscillating fire emitters
         std::fill(m_fire_buffer.begin() + static_cast<size_t>(prev_row * screen_width), m_fire_buffer.end(), 0);
 
-        const int t1 = static_cast<int>(160.0f + 110.0f * std::sin(time() * 1.5f));
-        const int t2 = static_cast<int>(160.0f + 85.0f * std::cos(time() * 2.2f));
-        const int t3 = static_cast<int>(160.0f - 95.0f * std::sin(time() * 0.9f));
-
-        const std::array<int, 3> torches{t1, t2, t3};
+        // The torches swing across the screen, the third against the first
+        constexpr std::array<orbit_axis, 3> swings{{
+            {.centre = 160.0f, .amplitude = 110.0f, .rate = 1.5f},
+            {.centre = 160.0f, .amplitude = 85.0f, .rate = 2.2f, .shape = wave::cosine},
+            {.centre = 160.0f, .amplitude = -95.0f, .rate = 0.9f},
+        }};
+        std::array<int, 3> torches{};
+        for (size_t i = 0; i < torches.size(); ++i) {
+            torches[i] = static_cast<int>(orbit(time(), swings[i]));
+        }
         for (int center_x : torches) {
             for (int dx = -14; dx <= 14; ++dx) {
                 const int px = center_x + dx;
                 if (px < 0 || px >= screen_width) continue;
-                const float intensity = 1.0f - std::abs(static_cast<float>(dx)) / 15.0f;
+                const float intensity = 1.0f - euler::abs(static_cast<float>(dx)) / 15.0f;
                 if (m_rng.between(0, 100) < static_cast<int>(intensity * 90.0f)) {
                     const uint8_t heat = static_cast<uint8_t>(180.0f + intensity * 75.0f);
                     m_fire_buffer[static_cast<size_t>(last_row * screen_width + px)] = heat;
@@ -161,9 +169,9 @@ void convection_fire::step_simulation() {
 
         for (int x = 0; x < screen_width; ++x) {
             // Apply wind deflection to sampling coordinates
-            const int sample_center = (x + m_wind + screen_width) % screen_width;
-            const int sample_left = (sample_center - 1 + screen_width) % screen_width;
-            const int sample_right = (sample_center + 1) % screen_width;
+            const int sample_center = euler::mod(x + m_wind, screen_width);
+            const int sample_left = euler::mod(sample_center - 1, screen_width);
+            const int sample_right = euler::mod(sample_center + 1, screen_width);
 
             const int p0 = m_fire_buffer[static_cast<size_t>(row_next1 + sample_left)];
             const int p1 = m_fire_buffer[static_cast<size_t>(row_next1 + sample_center)];
@@ -175,7 +183,7 @@ void convection_fire::step_simulation() {
 
             // Stochastic flicker decay
             const int decay = m_cooling + m_rng.between(0, 1);
-            const int new_heat = std::max(0, avg - decay);
+            const int new_heat = euler::max(0, avg - decay);
 
             m_fire_buffer[static_cast<size_t>(row_y + x)] = static_cast<uint8_t>(new_heat);
         }
@@ -192,11 +200,11 @@ void convection_fire::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     // Interactive controls
-    if (in.pressed(neutrino::key::left)) m_wind = std::max(-2, m_wind - 1);
-    if (in.pressed(neutrino::key::right)) m_wind = std::min(2, m_wind + 1);
+    if (in.pressed(neutrino::key::left)) m_wind = euler::clamp(m_wind - 1, -2, 2);
+    if (in.pressed(neutrino::key::right)) m_wind = euler::clamp(m_wind + 1, -2, 2);
 
-    if (in.pressed(neutrino::key::up)) m_cooling = std::max(1, m_cooling - 1);     // Hotter, taller flames
-    if (in.pressed(neutrino::key::down)) m_cooling = std::min(5, m_cooling + 1);   // Colder, shorter flames
+    if (in.pressed(neutrino::key::up)) m_cooling = euler::clamp(m_cooling - 1, 1, 5);     // Hotter, taller flames
+    if (in.pressed(neutrino::key::down)) m_cooling = euler::clamp(m_cooling + 1, 1, 5);   // Colder, shorter flames
 
     if (in.pressed(neutrino::key::b)) {
         m_burst_active = true;

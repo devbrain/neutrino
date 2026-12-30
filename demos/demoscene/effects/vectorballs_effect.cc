@@ -1,23 +1,28 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/spin.hh"
+#include "../gallery/surfaces.hh"
 #include "../gallery/themes.hh"
+#include "../gallery/view3d.hh"
 #include "../screen/display.hh"
 
+#include <neutrino/geometry_types.hh>
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <array>
-#include <vector>
 #include <euler/angles/radian.hh>
-#include <euler/quaternion/quaternion.hh>
-#include <euler/quaternion/quaternion_ops.hh>
-#include <euler/vector/vector.hh>
-#include <algorithm>
-#include <cmath>
-#include <numbers>
-#include <memory>
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
+#include <euler/core/types.hh>
 #include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+#include <euler/vector/vector.hh>
+
+#include <array>
+#include <memory>
+#include <optional>
+#include <vector>
 
 namespace demoscene {
 
@@ -49,13 +54,12 @@ private:
 
     void init_palette();
     void build_shape(int shape_idx);
-    void draw_shaded_ball(int cx, int cy, float radius, uint8_t base_col,
+    void draw_shaded_ball(euler::point2<int> centre, float radius, uint8_t base_col,
                           const neutrino::canvas_lock<neutrino::image_kind::indexed>& pixels);
 
     std::vector<ball> m_balls;
 
-    euler::quaternion<float> m_orientation;
-    euler::vec3<float> m_angular_velocity{0.6f, 0.9f, 0.4f};
+    spin m_spin{euler::vec3<float>{0.6f, 0.9f, 0.4f}};
     float m_zoom = 220.0f;
 
     int m_shape_idx = 0;   // 0 = 3D Cube (3x3x3, hollow), 1 = Double Helix, 2 = Torus Knot
@@ -121,19 +125,13 @@ void vectorballs_effect::build_shape(int shape_idx) {
         for (int i = 0; i < pairs; ++i) {
             const float t = static_cast<float>(i) / static_cast<float>(pairs - 1);
             const float y = (t - 0.5f) * height_span;
-            const float angle = t * 4.0f * std::numbers::pi_v<float>;
+            const euler::radian<float> angle{t * (2.0f * euler::constants<float>::two_pi)};
 
-            // Strand A
-            m_balls.push_back({
-                euler::vec3<float>{radius * std::cos(angle), y, radius * std::sin(angle)},
-                ball_r
-            });
-
-            // Strand B
-            m_balls.push_back({
-                euler::vec3<float>{radius * std::cos(angle + std::numbers::pi_v<float>), y, radius * std::sin(angle + std::numbers::pi_v<float>)},
-                ball_r
-            });
+            // Strand A, and strand B across the axis from it: points of the rings in x and z
+            const auto a = euler::point2<float>::polar(radius, angle);
+            const auto b = euler::point2<float>::polar(radius, angle + euler::angle_constants::pi_rad<float>);
+            m_balls.push_back({euler::vec3<float>{a.x, y, a.y}, ball_r});
+            m_balls.push_back({euler::vec3<float>{b.x, y, b.y}, ball_r});
         }
         break;
     }
@@ -143,11 +141,11 @@ void vectorballs_effect::build_shape(int shape_idx) {
         constexpr float ball_r = 10.0f;
 
         for (int i = 0; i < count; ++i) {
-            const float phi = static_cast<float>(i) * (2.0f * std::numbers::pi_v<float> / static_cast<float>(count));
-            const float r = 50.0f + 20.0f * std::cos(3.0f * phi);
-            const float x = r * std::cos(2.0f * phi);
-            const float y = r * std::sin(2.0f * phi);
-            const float z = 25.0f * std::sin(3.0f * phi);
+            const float phi = static_cast<float>(i) * (euler::constants<float>::two_pi / static_cast<float>(count));
+            const float r = 50.0f + 20.0f * euler::cos(3.0f * phi);
+            const float x = r * euler::cos(2.0f * phi);
+            const float y = r * euler::sin(2.0f * phi);
+            const float z = 25.0f * euler::sin(3.0f * phi);
 
             m_balls.push_back({euler::vec3<float>{x, y, z}, ball_r});
         }
@@ -167,8 +165,7 @@ void vectorballs_effect::reset() {
     m_color_theme = 0;
     init_palette();
     canvas().clear(0);
-    m_orientation = euler::quaternion<float>::identity();
-    m_angular_velocity = euler::vec3<float>{0.6f, 0.9f, 0.4f};
+    m_spin.reset();
     m_zoom = 220.0f;
     reset_time();
     m_shape_idx = 0;
@@ -192,111 +189,62 @@ void vectorballs_effect::step(float delta, const neutrino::input_snapshot& in) {
     m_zoom = euler::clamp(m_zoom + 100.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 100.0f, 400.0f);
 
     // Interactive Rotation Bias
-    m_angular_velocity[1] = euler::clamp(
-        m_angular_velocity[1] + 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
-    m_angular_velocity[0] = euler::clamp(
-        m_angular_velocity[0] + 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down), -8.0f, 8.0f);
+    m_spin.steer(held_arrows(in), delta);
 
     if (in.pressed(neutrino::key::r)) {
         reset();
     }
 
     // Update quaternion orientation
-    const float speed = m_angular_velocity.length();
-    if (speed > 1e-4f) {
-        const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * delta);
-        const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
-        m_orientation = (delta_rot * m_orientation).normalized();
-    }
+    m_spin.advance(delta);
 }
 
-void vectorballs_effect::draw_shaded_ball(int cx, int cy, float radius, uint8_t base_col,
+void vectorballs_effect::draw_shaded_ball(euler::point2<int> centre, float radius, uint8_t base_col,
                                           const neutrino::canvas_lock<neutrino::image_kind::indexed>& pixels) {
     const int ir = static_cast<int>(radius);
     if (ir <= 0) return;
 
-    constexpr float lx = -0.45f;
-    constexpr float ly = -0.55f;
-    constexpr float lz = 0.70f;
-    // Blinn-Phong's half vector, between the light and the viewer on +z
-    constexpr float hz = lz + 1.0f;
-    const float h_len = std::sqrt(lx * lx + ly * ly + hz * hz);
+    // Lambertian diffuse and a Blinn-Phong specular highlight
+    const blinn_phong_params lighting{.light = {-0.45f, -0.55f, 0.70f}, .ambient = 0.20f, .diffuse = 0.60f,
+                                      .specular = 0.45f, .exponent = 14.0f};
 
-    const float inv_r = 1.0f / radius;
-
-    for (int dy = -ir; dy <= ir; ++dy) {
-        const int py = cy + dy;
-        if (py < 0 || py >= screen_height) continue;
-
-        const auto row = pixels.row(py);
-        const float ny = static_cast<float>(dy) * inv_r;
-        const float ny2 = ny * ny;
-
-        for (int dx = -ir; dx <= ir; ++dx) {
-            const int px = cx + dx;
-            if (px < 0 || px >= screen_width) continue;
-
-            const float nx = static_cast<float>(dx) * inv_r;
-            const float r2 = nx * nx + ny2;
-
-            if (r2 <= 1.0f) {
-                const float nz = std::sqrt(1.0f - r2);
-
-                // Lambertian diffuse
-                const float diffuse = std::max(0.0f, nx * lx + ny * ly + nz * lz);
-
-                // Blinn-Phong specular highlight
-                const float spec_dot = std::max(0.0f, (nx * lx + ny * ly + nz * hz) / h_len);
-                const float specular = std::pow(spec_dot, 14.0f);
-
-                const float intensity = std::clamp(0.20f + 0.60f * diffuse + 0.45f * specular, 0.0f, 1.0f);
-                const uint8_t color = static_cast<uint8_t>(base_col + static_cast<int>(intensity * 230.0f));
-
-                row[static_cast<size_t>(px)] = color;
-            }
-        }
-    }
+    const euler::point2<float> middle{static_cast<float>(centre.x), static_cast<float>(centre.y)};
+    shade_sphere(pixels, neutrino::rect{centre.x - ir, centre.y - ir, 2 * ir + 1, 2 * ir + 1}, middle,
+                 {radius, radius}, [&lighting, base_col](const euler::vec3<float>& n) {
+        return static_cast<uint8_t>(base_col + static_cast<int>(blinn_phong(n, lighting) * 230.0f));
+    });
 }
 
 void vectorballs_effect::draw() {
     canvas().clear(0);
 
-    constexpr float camera_z = 210.0f;
+    // The camera 210 from the shapes' centre: they reach 82 from it, so stay in front
+    const perspective_params view{.focal = m_zoom, .camera = 210.0f};
 
     struct projected_ball {
-        int sx, sy;
+        euler::point2<int> centre;
         float screen_radius;
-        float depth;
     };
 
     std::vector<projected_ball> proj_balls;
+    std::vector<float> depths;
     proj_balls.reserve(m_balls.size());
+    depths.reserve(m_balls.size());
 
     // 1. Rotate each ball with quaternion and project with perspective
     for (const auto& b : m_balls) {
-        const euler::vec3<float> rot_pos = m_orientation.rotate(b.local_pos);
-
-        const float pz = rot_pos.z() + camera_z;
-        if (pz <= 1.0f) continue;
-        const float inv_z = m_zoom / pz;
-
-        const int sx = static_cast<int>(euler::floor(160.0f + rot_pos.x() * inv_z));
-        const int sy = static_cast<int>(euler::floor(100.0f + rot_pos.y() * inv_z));
-        const float sr = b.radius * inv_z;
-
-        proj_balls.push_back({sx, sy, sr, rot_pos.z()});
+        const euler::vec3<float> rot_pos = m_spin.orientation().rotate(b.local_pos);
+        if (const std::optional<projected_point> p = perspective(rot_pos, view)) {
+            proj_balls.push_back({euler::floor(p->position), b.radius * p->scale});
+            depths.push_back(rot_pos.z());
+        }
     }
 
     // 2. Painter's Algorithm Depth Sort: Render from furthest to nearest
-    std::sort(proj_balls.begin(), proj_balls.end(), [](const projected_ball& a, const projected_ball& b) {
-        return a.depth > b.depth;
-    });
-
     // 3. Rasterize shaded 3D spheres
     WITH_PIXELS(canvas(), pixels) {
-        for (const auto& pb : proj_balls) {
-            draw_shaded_ball(pb.sx, pb.sy, pb.screen_radius, 20, pixels);
+        for (const size_t i : back_to_front(depths)) {
+            draw_shaded_ball(proj_balls[i].centre, proj_balls[i].screen_radius, 20, pixels);
         }
     }
 }

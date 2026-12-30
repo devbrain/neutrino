@@ -1,6 +1,7 @@
 #include "julias.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/orbit.hh"
 #include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
@@ -9,11 +10,13 @@
 #include <neutrino/video/with_blocks.hh>
 
 #include <euler/complex/complex.hh>
+#include <euler/coordinates/point2.hh>
+#include <euler/core/types.hh>
 #include <euler/math/basic.hh>
-#include <string_view>
-#include <cmath>
+#include <euler/vector/vector.hh>
 
 #include <memory>
+#include <string_view>
 
 namespace demoscene {
 
@@ -47,8 +50,7 @@ private:
     void reset();
     void init_palette();
 
-    float m_center_x = 0.0f;
-    float m_center_y = 0.0f;
+    euler::vec2<float> m_center{0.0f, 0.0f}; // the point of the plane at the screen's centre
     float m_zoom = 1.0f;
 
     // Complex parameter c = cr + i * ci
@@ -76,8 +78,7 @@ void julia_effect::init_palette() {
 }
 
 void julia_effect::reset() {
-    m_center_x = 0.0f;
-    m_center_y = 0.0f;
+    m_center = euler::vec2<float>{0.0f, 0.0f};
     m_zoom = 1.0f;
     m_c = euler::complex<float>{-0.7f, 0.27015f};
     m_animating_c = true;
@@ -95,16 +96,15 @@ void julia_effect::step(float delta, const neutrino::input_snapshot& in) {
     // together after 20π, so it wraps by that
     if (m_animating_c) {
         m_orbit_time = euler::mod(m_orbit_time + delta * 0.5f, 10.0f * euler::constants<float>::two_pi);
-        m_c = euler::complex<float>{
-            -0.8f + 0.16f * std::cos(m_orbit_time),
-            0.156f + 0.14f * std::sin(m_orbit_time * 1.3f)
-        };
+        constexpr orbit_params c_path{.x = {.centre = -0.8f, .amplitude = 0.16f, .shape = wave::cosine},
+                                      .y = {.centre = 0.156f, .amplitude = 0.14f, .rate = 1.3f}};
+        const euler::point2<float> c = orbit(m_orbit_time, c_path);
+        m_c = euler::complex<float>{c.x, c.y};
     }
 
     // Interactive panning
     const float pan_step = (0.8f / m_zoom) * delta;
-    m_center_x += pan_step * held_axis(in, neutrino::key::left, neutrino::key::right);
-    m_center_y += pan_step * held_axis(in, neutrino::key::up, neutrino::key::down);
+    m_center += pan_step * held_arrows(in);
 
     // Interactive zooming
     if (in.held(neutrino::key::w)) m_zoom *= (1.0f + 1.5f * delta);
@@ -145,15 +145,15 @@ void julia_effect::step(float delta, const neutrino::input_snapshot& in) {
 void julia_effect::draw() {
     constexpr float aspect = static_cast<float>(screen_width) / static_cast<float>(screen_height);
     const float base_scale = 1.5f / (100.0f * m_zoom);
-    const float step_x = base_scale * aspect;
-    const float step_y = base_scale;
+    const euler::vec2<float> step{base_scale * aspect, base_scale}; // the plane across a pixel
+    const euler::vec2<float> screen_centre{160.0f, 100.0f};
 
     WITH_PIXELS(canvas(), px) {
         shade_pixels(px, [&](int x, int y) -> uint8_t {
-            const float c_im = m_center_y + (static_cast<float>(y) - 100.0f) * step_y;
-            const float c_re = m_center_x + (static_cast<float>(x) - 160.0f) * step_x;
+            const euler::vec2<float> start =
+                m_center + (euler::vec2<float>{static_cast<float>(x), static_cast<float>(y)} - screen_centre) * step;
 
-            euler::complex<float> z{c_re, c_im};
+            euler::complex<float> z{start.x(), start.y()};
             int iter = 0;
 
             // Julia iteration loop: z_{n+1} = z_n^2 + c using euler::complex

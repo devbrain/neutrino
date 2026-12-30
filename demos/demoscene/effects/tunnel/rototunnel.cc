@@ -1,23 +1,26 @@
 #include "tunnels.hh"
-#include "../../gallery/tunnel_texture.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/orbit.hh"
 #include "../../gallery/pixels.hh"
+#include "../../gallery/tunnel_texture.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <vector>
-#include <algorithm>
-#include <cmath>
-#include <numbers>
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
+#include <euler/core/types.hh>
+#include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
 
-#include <string_view>
-
-#include <memory>
 #include <cstddef>
 #include <cstdint>
-#include <euler/math/basic.hh>
+#include <memory>
+#include <string_view>
+#include <vector>
 
 namespace demoscene {
 
@@ -55,8 +58,7 @@ private:
 
     std::vector<uint8_t> m_texture;
 
-    float m_cam_x = 160.0f;
-    float m_cam_y = 100.0f;
+    euler::point2<float> m_cam{160.0f, 100.0f}; // the vanishing point on the screen
     float m_speed = 120.0f;
     float m_roll_speed = 0.5f;
     float m_tunnel_pos = 0.0f;
@@ -88,8 +90,7 @@ void rototunnel::reset() {
     m_color_theme = 0;
     init_palette();
     canvas().clear(0);
-    m_cam_x = 160.0f;
-    m_cam_y = 100.0f;
+    m_cam = euler::point2<float>{160.0f, 100.0f};
     m_speed = 120.0f;
     m_roll_speed = 0.5f;
     m_tunnel_pos = 0.0f;
@@ -106,8 +107,9 @@ void rototunnel::step(float delta, const neutrino::input_snapshot& in) {
     m_tunnel_rot = euler::mod(m_tunnel_rot + m_roll_speed * delta, 256.0f / 40.0f);
 
     // Lissajous camera sway through tunnel interior
-    m_cam_x = 160.0f + 48.0f * std::cos(time() * 1.3f);
-    m_cam_y = 100.0f + 32.0f * std::sin(time() * 1.9f);
+    constexpr orbit_params sway{.x = {.centre = 160.0f, .amplitude = 48.0f, .rate = 1.3f, .shape = wave::cosine},
+                                .y = {.centre = 100.0f, .amplitude = 32.0f, .rate = 1.9f}};
+    m_cam = orbit(time(), sway);
 
     // Controls
     m_speed = euler::clamp(
@@ -133,30 +135,26 @@ void rototunnel::step(float delta, const neutrino::input_snapshot& in) {
 void rototunnel::draw() {
     const uint8_t* tex = m_texture.data();
 
-    constexpr float two_pi = 2.0f * std::numbers::pi_v<float>;
+    constexpr float two_pi = euler::constants<float>::two_pi;
     constexpr float angle_scale = 256.0f / two_pi;
     constexpr float tunnel_depth_c = 4200.0f;
 
-    const float cx = m_cam_x;
-    const float cy = m_cam_y;
+    const euler::point2<float> cam = m_cam;
 
     WITH_PIXELS(canvas(), px) {
         shade_pixels(px, [&](int x, int y) -> uint8_t {
-            const float dy = static_cast<float>(y) - cy;
-            const float dy2 = dy * dy;
-
-            const float dx = static_cast<float>(x) - cx;
-            const float r2 = dx * dx + dy2;
+            const euler::vec2<float> d = euler::point2<float>{static_cast<float>(x), static_cast<float>(y)} - cam;
+            const float r2 = euler::length_squared(d);
 
             if (r2 < 4.0f) {
                 return 0; // Vanishing point center
             }
 
-            const float r = std::sqrt(r2);
-            const float angle = std::atan2(dy, dx);
+            const float r = euler::sqrt(r2);
+            const float angle = euler::atan2(d.y(), d.x()).value();
 
             // Polar coordinates
-            const float u = (angle + std::numbers::pi_v<float>) * angle_scale + m_tunnel_rot * 40.0f;
+            const float u = (angle + euler::constants<float>::pi) * angle_scale + m_tunnel_rot * 40.0f;
             const float v = (tunnel_depth_c / r) + m_tunnel_pos;
 
             const int iu = static_cast<int>(euler::floor(u)) & 255;
@@ -165,7 +163,7 @@ void rototunnel::draw() {
             uint8_t col = tex[(iv << 8) | iu];
 
             // Linear depth fog towards center
-            const float fog = std::clamp((r - 6.0f) / 55.0f, 0.0f, 1.0f);
+            const float fog = euler::saturate((r - 6.0f) / 55.0f);
             col = static_cast<uint8_t>(static_cast<float>(col) * fog);
 
             return col;

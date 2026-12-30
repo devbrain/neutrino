@@ -1,17 +1,19 @@
 #include "stars.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/view3d.hh"
 
-#include <vector>
-#include <euler/vector/vector.hh>
 #include <neutrino/random.hh>
-#include <cmath>
-#include <algorithm>
 #include <neutrino/video/painter/primitives.hh>
 
-#include <string_view>
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
+#include <euler/math/basic.hh>
+#include <euler/vector/vector.hh>
 
 #include <memory>
-#include <euler/math/basic.hh>
+#include <optional>
+#include <string_view>
+#include <vector>
 
 namespace demoscene {
 
@@ -112,32 +114,35 @@ void warp_starfield::render(const neutrino::rect& viewport) {
     // Fill deep interstellar black
     neutrino::draw_rect_fill(viewport, neutrino::color{2, 4, 8, 255});
 
-    const float center_x = static_cast<float>(viewport.x) + static_cast<float>(viewport.w) * 0.5f;
-    const float center_y = static_cast<float>(viewport.y) + static_cast<float>(viewport.h) * 0.5f;
-    constexpr float focal_length = 260.0f;
+    const euler::point2<float> centre =
+        euler::point2<float>{static_cast<float>(viewport.x), static_cast<float>(viewport.y)}
+        + euler::vec2<float>{static_cast<float>(viewport.w), static_cast<float>(viewport.h)} * 0.5f;
+    // The camera at the stars' origin; update() respawns every star by depth 10, so none is skipped
+    const perspective_params view{.centre = centre, .focal = 260.0f, .min_depth = 10.0f};
     const float speed = effective_speed();
 
     for (const auto& s : m_stars) {
-        if (s.pos.z() <= 10.0f) continue;
-
         // Perspective divide: screen = center + (world * focal) / z
-        const float inv_z = focal_length / s.pos.z();
-        const float curr_x = center_x + s.pos.x() * inv_z;
-        const float curr_y = center_y + s.pos.y() * inv_z;
+        const std::optional<projected_point> head = perspective(s.pos, view);
+        if (!head) continue;
+        const euler::point2<float> curr = head->position;
 
         // Depth cueing: nearby stars are brighter and slightly larger
-        const float z_factor = std::clamp(1.0f - s.pos.z() / 1000.0f, 0.0f, 1.0f);
+        const float z_factor = euler::saturate(1.0f - s.pos.z() / 1000.0f);
         const uint8_t brightness = static_cast<uint8_t>(50 + z_factor * 205);
         const uint8_t alpha = static_cast<uint8_t>(80 + z_factor * 175);
 
         // Check if inside screen boundaries
-        if (curr_x >= viewport.x && curr_x < viewport.x + viewport.w &&
-            curr_y >= viewport.y && curr_y < viewport.y + viewport.h) {
+        if (curr.x >= viewport.x && curr.x < viewport.x + viewport.w &&
+            curr.y >= viewport.y && curr.y < viewport.y + viewport.h) {
 
-            // Draw anti-aliased velocity streak from where the star was a streak's time ago
-            const float tail_inv_z = focal_length / (s.pos.z() + speed * s.speed_scale * streak_seconds);
-            const neutrino::render_pos p_prev{center_x + s.pos.x() * tail_inv_z, center_y + s.pos.y() * tail_inv_z};
-            const neutrino::render_pos p_curr{curr_x, curr_y};
+            // Draw anti-aliased velocity streak from where the star was a streak's time ago: the
+            // star seen from a camera that much further back
+            perspective_params tail_view = view;
+            tail_view.camera = speed * s.speed_scale * streak_seconds;
+            const euler::point2<float> prev = perspective(s.pos, tail_view).value().position;
+            const neutrino::render_pos p_prev{prev.x, prev.y};
+            const neutrino::render_pos p_curr{curr.x, curr.y};
 
             // Electric blue/white streak
             neutrino::color streak_color{

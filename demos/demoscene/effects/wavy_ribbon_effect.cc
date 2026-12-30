@@ -11,12 +11,13 @@
 #include <neutrino/video/image/palette.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <array>
-#include <algorithm>
-#include <cmath>
-#include <numbers>
-#include <memory>
+#include <euler/core/types.hh>
 #include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+
+#include <array>
+#include <cmath>
+#include <memory>
 
 namespace demoscene {
 
@@ -76,12 +77,12 @@ wavy_ribbon_effect::wavy_ribbon_effect() {
 }
 
 void wavy_ribbon_effect::init_tables() {
-    constexpr float pi2 = static_cast<float>(std::numbers::pi * 2.0);
+    constexpr float pi2 = euler::constants<float>::two_pi;
     for (int i = 0; i < 256; ++i) {
         const float t = static_cast<float>(i) / 255.0f;
-        m_stab1[i] = static_cast<int>(std::round(std::sin(t * pi2) * 50.0f)) + 99;
-        m_stab2[i] = static_cast<int>(std::round(std::cos(t * pi2 * 2.0f) * 25.0f));
-        m_stab3[i] = static_cast<int>(std::round(std::sin(t * pi2 * 2.0f) * 25.0f));
+        m_stab1[i] = static_cast<int>(euler::round(euler::sin(t * pi2) * 50.0f)) + 99;
+        m_stab2[i] = static_cast<int>(euler::round(euler::cos(t * pi2 * 2.0f) * 25.0f));
+        m_stab3[i] = static_cast<int>(euler::round(euler::sin(t * pi2 * 2.0f) * 25.0f));
     }
 }
 
@@ -103,9 +104,9 @@ void wavy_ribbon_effect::init_palette() {
     case 0: { // Authentic 1995 WAVY.PAS Seafoam / Pastel Copper
         for (int i = 1; i <= 255; ++i) {
             // port[$3C9] := i div 4; 20 + i div 5; 10 + i div 6;
-            const uint8_t r6 = static_cast<uint8_t>(std::min(63, i / 4));
-            const uint8_t g6 = static_cast<uint8_t>(std::min(63, 20 + i / 5));
-            const uint8_t b6 = static_cast<uint8_t>(std::min(63, 10 + i / 6));
+            const uint8_t r6 = static_cast<uint8_t>(euler::min(63, i / 4));
+            const uint8_t g6 = static_cast<uint8_t>(euler::min(63, 20 + i / 5));
+            const uint8_t b6 = static_cast<uint8_t>(euler::min(63, 10 + i / 6));
             canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::from_vga6(r6, g6, b6));
         }
         break;
@@ -116,8 +117,8 @@ void wavy_ribbon_effect::init_palette() {
         break;
     case 2: // Aurora Borealis (Ethereal Emerald & Indigo)
         set_palette_curve(canvas(), 0, 255, [](float t) {
-            constexpr float pi = std::numbers::pi_v<float>;
-            return neutrino::color(static_cast<uint8_t>(std::lround(std::sin(t * pi) * 120.0f)),
+            constexpr float pi = euler::constants<float>::pi;
+            return neutrino::color(static_cast<uint8_t>(std::lround(euler::sin(t * pi) * 120.0f)),
                                    static_cast<uint8_t>(std::lround(40.0f + t * 215.0f)),
                                    static_cast<uint8_t>(std::lround(120.0f + (1.0f - t) * 135.0f)));
         });
@@ -152,7 +153,7 @@ void wavy_ribbon_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     // Phase increment stepping (Authentic WAVY.PAS: add1=1, add2=-1, add3=-1), once a frame of
     // the 60 Hz display, as WAVY.PAS stepped once a retrace
-    const int step = std::max(1, static_cast<int>(std::round(m_speed)));
+    const int step = euler::max(1, static_cast<int>(euler::round(m_speed)));
     for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
         m_i1 = cycle(m_i1, 255, step);
         m_i2 = cycle(m_i2, 255, -step);
@@ -173,8 +174,8 @@ void wavy_ribbon_effect::draw_frame() {
                               + m_stab3[(x + m_i3) % 255];
 
             // Center around 99 with amplitude scaling
-            const int scaled_val = 99 + static_cast<int>(std::round((raw_val - 99) * m_amplitude));
-            const int y = std::clamp(scaled_val, 0, 199);
+            const int scaled_val = 99 + static_cast<int>(euler::round((raw_val - 99) * m_amplitude));
+            const int y = euler::clamp(scaled_val, 0, 199);
             m_ctab[x] = static_cast<uint8_t>(y);
 
             // Erase previous point, plot current point
@@ -190,14 +191,14 @@ void wavy_ribbon_effect::draw_frame() {
             const int raw_center = m_stab1[(x + m_i1) % 255]
                                  + m_stab2[(x + m_i2) % 255]
                                  + m_stab3[(x + m_i3) % 255];
-            const int y_center = 99 + static_cast<int>(std::round((raw_center - 99) * m_amplitude));
+            const int y_center = 99 + static_cast<int>(euler::round((raw_center - 99) * m_amplitude));
 
             // Dynamic ribbon thickness simulating 3D rotation twist
-            const float twist = std::sin(static_cast<float>(x) * 0.04f + time() * 2.5f);
-            const int thickness = 8 + static_cast<int>(std::abs(twist) * 18.0f);
+            const float twist = euler::sin(static_cast<float>(x) * 0.04f + time() * 2.5f);
+            const int thickness = 8 + static_cast<int>(euler::abs(twist) * 18.0f);
 
-            const int y_top = std::clamp(y_center - thickness, 0, 199);
-            const int y_bot = std::clamp(y_center + thickness, 0, 199);
+            const int y_top = euler::clamp(y_center - thickness, 0, 199);
+            const int y_bot = euler::clamp(y_center + thickness, 0, 199);
 
             // Shaded vertical scanline gradient
             const int span = y_bot - y_top;
@@ -205,8 +206,8 @@ void wavy_ribbon_effect::draw_frame() {
                 for (int y = y_top; y <= y_bot; ++y) {
                     const float factor = static_cast<float>(y - y_top) / static_cast<float>(span);
                     // Specular highlight in the middle, dark edges
-                    const float intensity = std::sin(factor * std::numbers::pi_v<float>);
-                    const int col = std::clamp(static_cast<int>(intensity * 220.0f) + 30, 1, 255);
+                    const float intensity = euler::sin(factor * euler::constants<float>::pi);
+                    const int col = euler::clamp(static_cast<int>(intensity * 220.0f) + 30, 1, 255);
                     canvas().draw_point(x, y, static_cast<uint8_t>(col));
                 }
             }
@@ -228,7 +229,7 @@ void wavy_ribbon_effect::draw_frame() {
             const int raw_val = m_stab1[(x + m_i1) % 255]
                               + m_stab2[(x + m_i2) % 255]
                               + m_stab3[(x + m_i3) % 255];
-            const int y = std::clamp(99 + static_cast<int>(std::round((raw_val - 99) * m_amplitude)), 1, 198);
+            const int y = euler::clamp(99 + static_cast<int>(euler::round((raw_val - 99) * m_amplitude)), 1, 198);
 
             // Glowing anti-aliased wave head
             canvas().draw_line(x, y - 1, x, y + 1, 180);
@@ -246,22 +247,22 @@ void wavy_ribbon_effect::draw_frame() {
 
         for (int x = 0; x < 320; ++x) {
             // Harmonic 1 (Fundamental Sine, ω=1)
-            const int y1 = std::clamp(m_stab1[(x + m_i1) % 255], 0, 199);
+            const int y1 = euler::clamp(m_stab1[(x + m_i1) % 255], 0, 199);
             canvas().draw_point(x, y1, 60);
 
             // Harmonic 2 (Cosine, ω=2)
-            const int y2 = std::clamp(99 + m_stab2[(x + m_i2) % 255], 0, 199);
+            const int y2 = euler::clamp(99 + m_stab2[(x + m_i2) % 255], 0, 199);
             canvas().draw_point(x, y2, 100);
 
             // Harmonic 3 (Sine, ω=2)
-            const int y3 = std::clamp(99 + m_stab3[(x + m_i3) % 255], 0, 199);
+            const int y3 = euler::clamp(99 + m_stab3[(x + m_i3) % 255], 0, 199);
             canvas().draw_point(x, y3, 140);
 
             // Compound Interference Sum
             const int raw_val = m_stab1[(x + m_i1) % 255]
                               + m_stab2[(x + m_i2) % 255]
                               + m_stab3[(x + m_i3) % 255];
-            const int y_sum = std::clamp(99 + static_cast<int>(std::round((raw_val - 99) * m_amplitude)), 0, 199);
+            const int y_sum = euler::clamp(99 + static_cast<int>(euler::round((raw_val - 99) * m_amplitude)), 0, 199);
             canvas().draw_line(x, y_sum - 1, x, y_sum + 1, 230);
             canvas().draw_point(x, y_sum, 255);
         }

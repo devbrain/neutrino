@@ -1,26 +1,28 @@
 #include "sprites.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/orbit.hh"
 #include "../../gallery/pixels.hh"
+#include "../../geometry/sine_table.hh"
 #include "../../screen/display.hh"
 
-#include <neutrino/video/text/font.hh>
-#include <array>
-#include <vector>
-#include <algorithm>
-#include <cmath>
-#include <numbers>
-#include <optional>
-#include <neutrino/video/text/draw_text.hh>
+#include <neutrino/geometry_types.hh>
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/image/palette.hh>
+#include <neutrino/video/text/draw_text.hh>
+#include <neutrino/video/text/font.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <string_view>
-
-#include <memory>
-
+#include <euler/coordinates/point2.hh>
 #include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+
+#include <algorithm>
+#include <array>
+#include <memory>
+#include <optional>
+#include <string_view>
+#include <vector>
 
 namespace demoscene {
 
@@ -69,8 +71,7 @@ private:
     std::array<int, 256> m_stab2{};
 
     struct sprite_state {
-        int x;
-        int y;
+        neutrino::point pos;
         uint8_t idx1;
         uint8_t idx2;
         uint8_t bob_type;
@@ -114,12 +115,8 @@ multi_sprites::multi_sprites()
 }
 
 void multi_sprites::init_tables() {
-    constexpr float pi2 = static_cast<float>(std::numbers::pi * 2.0);
-    for (int i = 0; i < 256; ++i) {
-        const float t = static_cast<float>(i) / 256.0f;
-        m_stab1[i] = static_cast<int>(std::round(std::sin(t * pi2) * 100.0f)) + 100;
-        m_stab2[i] = static_cast<int>(std::round(std::cos(t * pi2) * 50.0f)) + 50;
-    }
+    fill_sine_table(m_stab1, {.amplitude = 100, .offset = 100});
+    fill_sine_table(m_stab2, {.amplitude = 50, .offset = 50, .shape = wave::cosine});
 }
 
 void multi_sprites::init_bobs() {
@@ -238,8 +235,7 @@ void multi_sprites::reset() {
     m_sprites.resize(max_sprites);
     for (size_t i = 0; i < max_sprites; ++i) {
         m_sprites[i] = sprite_state{
-            .x = 0,
-            .y = 0,
+            .pos = {0, 0},
             .idx1 = static_cast<uint8_t>((20 + i * 3) & 255),
             .idx2 = static_cast<uint8_t>((50 - i * 5) & 255),
             .bob_type = static_cast<uint8_t>(i % 3)
@@ -268,10 +264,10 @@ void multi_sprites::step(float, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::equals) || in.pressed(neutrino::key::kp_plus)) {
-        m_active_sprites = std::min(max_sprites, m_active_sprites + 10);
+        m_active_sprites = euler::min(max_sprites, m_active_sprites + 10);
     }
     if (in.pressed(neutrino::key::minus) || in.pressed(neutrino::key::kp_minus)) {
-        m_active_sprites = std::max(size_t{20}, m_active_sprites - 10);
+        m_active_sprites = euler::max(size_t{20}, m_active_sprites - 10);
     }
 
     // Step sprite trajectories
@@ -279,20 +275,25 @@ void multi_sprites::step(float, const neutrino::input_snapshot& in) {
         auto& s = m_sprites[i];
 
         if (m_formation == 0) { // Authentic Lissajous Figure-8 Swarm
-            s.x = m_stab1[s.idx1] + m_stab2[s.idx2] - 30;
-            s.y = 105 + ((m_stab2[s.idx1] - m_stab1[s.idx2]) >> 1);
+            s.pos = neutrino::point{m_stab1[s.idx1] + m_stab2[s.idx2] - 30,
+                                    105 + ((m_stab2[s.idx1] - m_stab1[s.idx2]) >> 1)};
 
             s.idx1 = static_cast<uint8_t>((s.idx1 + 1) & 255);
             s.idx2 = static_cast<uint8_t>((s.idx2 + 2) & 255);
         } else if (m_formation == 1) { // Swirling Gravitational Whirlpool
-            const float angle = time() * 2.0f + static_cast<float>(i) * 0.12f;
+            // Each sprite 0.12 radians behind the one before, on an ellipse of its own
+            const float phase = static_cast<float>(i) * 0.12f;
             const float r = 30.0f + static_cast<float>(i % 40) * 2.5f;
-            s.x = static_cast<int>(euler::floor(160.0f + std::cos(angle) * r));
-            s.y = static_cast<int>(euler::floor(100.0f + std::sin(angle) * (r * 0.65f)));
+            const orbit_params path{
+                .x = {.centre = 160.0f, .amplitude = r, .rate = 2.0f, .phase = phase, .shape = wave::cosine},
+                .y = {.centre = 100.0f, .amplitude = r * 0.65f, .rate = 2.0f, .phase = phase}};
+            const euler::point2<int> at = euler::floor(orbit(time(), path));
+            s.pos = neutrino::point{at.x, at.y};
         } else { // Sinusoidal Undulating Wave Ribbon
             const float phase = time() * 3.0f + static_cast<float>(i) * 0.15f;
-            s.x = static_cast<int>((i * 320) / m_active_sprites);
-            s.y = static_cast<int>(euler::floor(100.0f + (std::sin(phase) * 55.0f + std::cos(phase * 1.5f) * 25.0f)));
+            const float swing = euler::sin(phase) * 55.0f + euler::cos(phase * 1.5f) * 25.0f;
+            s.pos = neutrino::point{static_cast<int>((i * 320) / m_active_sprites),
+                                    static_cast<int>(euler::floor(100.0f + swing))};
         }
     }
 }
@@ -309,7 +310,7 @@ void multi_sprites::draw() {
 
             // Bitwise additive transparent combination:
             // Pixels OR together across channels (8 | 16 | 32 | 128)
-            stamp(pixels, {s.x, s.y}, bob, [](uint8_t pixel, uint8_t sprite) {
+            stamp(pixels, s.pos, bob, [](uint8_t pixel, uint8_t sprite) {
                 return static_cast<uint8_t>(pixel | sprite);
             });
         }

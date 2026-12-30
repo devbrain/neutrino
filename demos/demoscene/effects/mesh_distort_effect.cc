@@ -1,21 +1,29 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/orbit.hh"
 #include "../gallery/pixels.hh"
+#include "../gallery/surfaces.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
-#include <neutrino/video/image/bitmask.hh>
-#include <neutrino/video/text/font.hh>
-#include <array>
-#include <neutrino/video/text/draw_text.hh>
 #include <neutrino/video/canvas/canvas.hh>
+#include <neutrino/video/image/bitmask.hh>
+#include <neutrino/video/text/draw_text.hh>
+#include <neutrino/video/text/font.hh>
 #include <neutrino/video/with_blocks.hh>
-#include <algorithm>
-#include <cmath>
-#include <span>
-#include <memory>
+
+#include <euler/angles/radian.hh>
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
 #include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
+
+#include <array>
+#include <memory>
+#include <span>
 
 namespace demoscene {
 
@@ -133,7 +141,7 @@ void mesh_distort_effect::render_source_scene(int scene_id, uint8_t* dst) {
     case 0: {
         fill_rows(rows, 0, h, [](int y) {
             const float fy = static_cast<float>(y);
-            const float copper = std::sin(fy * 0.06f) * 0.5f + 0.5f;
+            const float copper = euler::sin(fy * 0.06f) * 0.5f + 0.5f;
             return static_cast<uint8_t>(copper * 25.0f);
         });
 
@@ -169,13 +177,10 @@ void mesh_distort_effect::render_source_scene(int scene_id, uint8_t* dst) {
             return static_cast<uint8_t>(64 + static_cast<int>(t * 40.0f));
         });
 
-        shade_pixels(rows, neutrino::rect{0, horizon_y, w, h - horizon_y}, [](int x, int y) -> uint8_t {
-            const float dy = static_cast<float>(y - horizon_y + 1);
-            const float z = 140.0f / dy;
-            const float dx = static_cast<float>(x - 160);
-            const float u = dx * z * 0.08f;
-            const float v = z * 0.25f;
-            return checker(u, v) ? 175 : 135;
+        const floor_params ground{.horizon = horizon_y, .centre_x = 160, .depth = 140.0f};
+        shade_pixels(rows, neutrino::rect{0, horizon_y, w, h - horizon_y}, [&ground](int x, int y) -> uint8_t {
+            const euler::vec2<float> uv = floor_uv(x, y, ground).uv;
+            return checker(uv.x(), uv.y()) ? 175 : 135;
         });
         break;
     }
@@ -207,44 +212,49 @@ void mesh_distort_effect::draw() {
         shade_pixels(pixels, [this](int x, int y) {
             const float fy = static_cast<float>(y);
             const float fx = static_cast<float>(x);
+            const euler::point2<float> p{fx, fy};
             float dx = 0.0f;
             float dy = 0.0f;
 
             switch (m_distort_mode) {
             case DistortMode::LiquidRubber: {
                 // Compound harmonic field from distort.cpp
-                dx = m_amplitude * (std::sin(fx * 0.045f * m_frequency + time() * 2.5f) +
-                                    std::cos((fx + fy) * 0.028f - time() * 1.8f));
-                dy = m_amplitude * (std::cos(fy * 0.055f * m_frequency - time() * 2.0f) +
-                                    std::sin((fy - fx) * 0.024f + time() * 1.5f));
+                dx = m_amplitude * (euler::sin(fx * 0.045f * m_frequency + time() * 2.5f) +
+                                    euler::cos((fx + fy) * 0.028f - time() * 1.8f));
+                dy = m_amplitude * (euler::cos(fy * 0.055f * m_frequency - time() * 2.0f) +
+                                    euler::sin((fy - fx) * 0.024f + time() * 1.5f));
                 break;
             }
 
             case DistortMode::UnderwaterFlag: {
-                dx = m_amplitude * std::sin(fy * 0.075f * m_frequency + time() * 3.5f);
-                dy = (m_amplitude * 0.5f) * std::cos(fx * 0.055f * m_frequency + time() * 2.2f);
+                dx = m_amplitude * euler::sin(fy * 0.075f * m_frequency + time() * 3.5f);
+                dy = (m_amplitude * 0.5f) * euler::cos(fx * 0.055f * m_frequency + time() * 2.2f);
                 break;
             }
 
             case DistortMode::PolarVortex: {
-                const float cx = 160.0f + 35.0f * std::sin(time() * 1.6f);
-                const float cy = 100.0f + 25.0f * std::cos(time() * 1.9f);
-                const float px = fx - cx;
-                const float py = fy - cy;
-                const float r = std::sqrt(px * px + py * py);
-                const float theta = std::atan2(py, px)
-                                    + (m_amplitude * 0.075f) * std::sin(r * 0.045f * m_frequency - time() * 3.0f);
-                dx = (cx + std::cos(theta) * r) - fx;
-                dy = (cy + std::sin(theta) * r) - fy;
+                // The vortex's centre swings on a path of its own
+                constexpr orbit_params centre_path{.x = {.centre = 160.0f, .amplitude = 35.0f, .rate = 1.6f},
+                                                   .y = {.centre = 100.0f, .amplitude = 25.0f, .rate = 1.9f,
+                                                         .shape = wave::cosine}};
+                const euler::point2<float> c = orbit(time(), centre_path);
+                const euler::vec2<float> from_centre = p - c;
+                const float r = euler::length(from_centre);
+                const euler::radian<float> theta{
+                    euler::atan2(from_centre.y(), from_centre.x()).value() +
+                    (m_amplitude * 0.075f) * euler::sin(r * 0.045f * m_frequency - time() * 3.0f)};
+                const euler::vec2<float> shift = (c + euler::point2<float>::polar(r, theta).vec()) - p;
+                dx = shift.x();
+                dy = shift.y();
                 break;
             }
 
             case DistortMode::CrtWobble: {
                 const float scanline_jitter =
-                    std::sin(fy * 0.35f * m_frequency + time() * 14.0f) * (m_amplitude * 0.3f);
+                    euler::sin(fy * 0.35f * m_frequency + time() * 14.0f) * (m_amplitude * 0.3f);
                 const float barrel = ((fy - 100.0f) * (fy - 100.0f)) * 0.0006f * m_amplitude;
-                dx = scanline_jitter + std::sin(time() * 4.5f) * barrel;
-                dy = std::cos(fx * 0.08f * m_frequency + time() * 3.5f) * (m_amplitude * 0.25f);
+                dx = scanline_jitter + euler::sin(time() * 4.5f) * barrel;
+                dy = euler::cos(fx * 0.08f * m_frequency + time() * 3.5f) * (m_amplitude * 0.25f);
                 break;
             }
 
@@ -252,8 +262,8 @@ void mesh_distort_effect::draw() {
                 break;
             }
 
-            const int sx = std::clamp(static_cast<int>(fx + dx), 0, w - 1);
-            const int sy = std::clamp(static_cast<int>(fy + dy), 0, h - 1);
+            const int sx = euler::clamp(static_cast<int>(fx + dx), 0, w - 1);
+            const int sy = euler::clamp(static_cast<int>(fy + dy), 0, h - 1);
             return m_source_buffer[static_cast<size_t>(sy * w + sx)];
         });
     }

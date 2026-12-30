@@ -1,25 +1,33 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/orbit.hh"
 #include "../gallery/pixels.hh"
+#include "../gallery/surfaces.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
-#include <neutrino/video/image/bitmask.hh>
-#include <neutrino/video/text/font.hh>
-#include <array>
-#include <neutrino/video/text/draw_text.hh>
 #include <neutrino/video/canvas/canvas.hh>
+#include <neutrino/video/image/bitmask.hh>
+#include <neutrino/video/text/draw_text.hh>
+#include <neutrino/video/text/font.hh>
 #include <neutrino/video/with_blocks.hh>
-#include <cmath>
-#include <algorithm>
+
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
+#include <euler/core/types.hh>
+#include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
+
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <memory>
 #include <optional>
 #include <span>
-
-#include <euler/math/basic.hh>
+#include <string_view>
 
 namespace demoscene {
 
@@ -207,7 +215,7 @@ void pixelate_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     case Mode::SineBreathe: {
-        const float wave = 0.5f + 0.5f * std::sin(time() * 2.0f);
+        const float wave = 0.5f + 0.5f * euler::sin(time() * 2.0f);
         m_block_size = 1.0f + 24.0f * (wave * wave);
         m_block_size_y = m_block_size;
         break;
@@ -224,8 +232,8 @@ void pixelate_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     case Mode::AnisotropicDecimation: {
-        m_block_size = 1.0f + 28.0f * (0.5f + 0.5f * std::sin(time() * 1.8f));
-        m_block_size_y = 1.0f + 8.0f * (0.5f + 0.5f * std::cos(time() * 2.4f));
+        m_block_size = 1.0f + 28.0f * (0.5f + 0.5f * euler::sin(time() * 1.8f));
+        m_block_size_y = 1.0f + 8.0f * (0.5f + 0.5f * euler::cos(time() * 2.4f));
         break;
     }
 
@@ -252,7 +260,7 @@ void pixelate_effect::render_scene(int scene_id, float time, uint8_t* dst) {
                 // Each star's phase, a thousandth of a radian at most off its hash's, kept small
                 // so that the time still moves it
                 const float phase = static_cast<float>(hash % 6283u) * 0.001f;
-                const float twinkle = 0.5f + 0.5f * std::sin(time * 6.0f + phase);
+                const float twinkle = 0.5f + 0.5f * euler::sin(time * 6.0f + phase);
                 return static_cast<uint8_t>(208 + static_cast<int>(twinkle * 45.0f));
             }
             return 0; // Black
@@ -261,16 +269,16 @@ void pixelate_effect::render_scene(int scene_id, float time, uint8_t* dst) {
         // Copper gradient sine ribbons
         for (int y = 0; y < h; ++y) {
             const float fy = static_cast<float>(y);
-            const float wave1 = std::sin(fy * 0.05f + time * 3.0f);
-            const float wave2 = std::cos(fy * 0.08f - time * 2.0f);
+            const float wave1 = euler::sin(fy * 0.05f + time * 3.0f);
+            const float wave2 = euler::cos(fy * 0.08f - time * 2.0f);
             const float copper_val = 0.5f + 0.5f * (wave1 * 0.6f + wave2 * 0.4f);
             const uint8_t copper_col = static_cast<uint8_t>(16 + static_cast<int>(copper_val * 60.0f));
 
             if (copper_val > 0.4f) {
                 for (int x = 40; x < 280; ++x) {
                     const float fx = static_cast<float>(x);
-                    const float bar_sine = std::sin(fx * 0.03f + time * 4.0f) * 12.0f;
-                    if (std::abs(fy - (100.0f + bar_sine)) < 36.0f) {
+                    const float bar_sine = euler::sin(fx * 0.03f + time * 4.0f) * 12.0f;
+                    if (euler::abs(fy - (100.0f + bar_sine)) < 36.0f) {
                         dst[y * w + x] = copper_col;
                     }
                 }
@@ -317,14 +325,13 @@ void pixelate_effect::render_scene(int scene_id, float time, uint8_t* dst) {
     // ------------------------------------------------------------------------
     case 1: {
         shade_pixels(rows, [time](int x, int y) -> uint8_t {
-            const float dy = static_cast<float>(y - 100);
-            const float dx = static_cast<float>(x - 160);
-            const float r = std::sqrt(dx * dx + dy * dy);
-            const float angle = std::atan2(dy, dx);
+            const euler::vec2<float> d{static_cast<float>(x - 160), static_cast<float>(y - 100)};
+            const float r = euler::length(d);
+            const float angle = euler::atan2(d.y(), d.x()).value();
 
-            const float v1 = std::sin(r * 0.08f - time * 4.0f);
-            const float v2 = std::cos(angle * 5.0f + time * 2.5f);
-            const float v3 = std::sin((dx + dy) * 0.04f + time * 1.5f);
+            const float v1 = euler::sin(r * 0.08f - time * 4.0f);
+            const float v2 = euler::cos(angle * 5.0f + time * 2.5f);
+            const float v3 = euler::sin((d.x() + d.y()) * 0.04f + time * 1.5f);
 
             const float sum = 0.5f + 0.5f * (v1 * 0.45f + v2 * 0.35f + v3 * 0.20f);
             return static_cast<uint8_t>(80 + static_cast<int>(sum * 63.0f));
@@ -344,72 +351,63 @@ void pixelate_effect::render_scene(int scene_id, float time, uint8_t* dst) {
             return static_cast<uint8_t>(80 + static_cast<int>(t * 40.0f));
         });
 
-        // Perspective checkered ground floor
-        shade_pixels(rows, neutrino::rect{0, horizon_y, w, h - horizon_y}, [time](int x, int y) -> uint8_t {
-            const float dy = static_cast<float>(y - horizon_y + 1);
-            const float z = 160.0f / dy;
-            const float dx = static_cast<float>(x - 160);
-            const float u = dx * z * 0.08f;
-            const float v = z * 0.25f + time * 3.0f;
+        // Perspective checkered ground floor, scrolling towards the viewer
+        const floor_params ground{.horizon = horizon_y, .centre_x = 160, .depth = 160.0f};
+        shade_pixels(rows, neutrino::rect{0, horizon_y, w, h - horizon_y}, [time, &ground](int x, int y) -> uint8_t {
+            const floor_point at = floor_uv(x, y, ground);
+            const float z = at.depth;
+            const float u = at.uv.x();
+            const float v = at.uv.y() + time * 3.0f;
 
-            const float fog = std::clamp(1.0f - (z * 0.04f), 0.1f, 1.0f);
+            const float fog = euler::clamp(1.0f - (z * 0.04f), 0.1f, 1.0f);
             return checker(u, v)
                 ? static_cast<uint8_t>(144 + static_cast<int>(fog * 55.0f))
                 : static_cast<uint8_t>(16 + static_cast<int>(fog * 45.0f));
         });
 
         // Floating 3D Orb with Shadow and Specular Highlight
-        const float orb_cx = 160.0f + 60.0f * std::sin(time * 1.6f);
-        const float orb_cy = 90.0f + 25.0f * std::cos(time * 2.2f);
+        constexpr orbit_params orb_path{.x = {.centre = 160.0f, .amplitude = 60.0f, .rate = 1.6f},
+                                        .y = {.centre = 90.0f, .amplitude = 25.0f, .rate = 2.2f,
+                                              .shape = wave::cosine}};
+        const euler::point2<float> orb = orbit(time, orb_path);
         constexpr float orb_radius = 34.0f;
 
         // Floor Shadow
-        const float shadow_cx = orb_cx;
-        const float shadow_cy = 150.0f;
-        const float shadow_rx = 40.0f;
-        const float shadow_ry = 12.0f;
+        const euler::point2<float> shadow{orb.x, 150.0f};
+        const euler::vec2<float> shadow_radii{40.0f, 12.0f};
 
         // The shadow stays below the horizon
-        const int shadow_x0 = static_cast<int>(shadow_cx - shadow_rx);
-        const int shadow_y0 = std::max(static_cast<int>(shadow_cy - shadow_ry), horizon_y);
-        const int shadow_x1 = static_cast<int>(shadow_cx + shadow_rx);
-        const int shadow_y1 = static_cast<int>(shadow_cy + shadow_ry);
+        const int shadow_x0 = static_cast<int>(shadow.x - shadow_radii.x());
+        const int shadow_y0 = euler::max(static_cast<int>(shadow.y - shadow_radii.y()), horizon_y);
+        const int shadow_x1 = static_cast<int>(shadow.x + shadow_radii.x());
+        const int shadow_y1 = static_cast<int>(shadow.y + shadow_radii.y());
         shade_pixels(rows, neutrino::rect{shadow_x0, shadow_y0, shadow_x1 - shadow_x0 + 1, shadow_y1 - shadow_y0 + 1},
                      [&](int x, int y) -> std::optional<uint8_t> {
-            const float nx = (static_cast<float>(x) - shadow_cx) / shadow_rx;
-            const float ny = (static_cast<float>(y) - shadow_cy) / shadow_ry;
-            if (nx * nx + ny * ny <= 1.0f) {
+            const euler::point2<float> p{static_cast<float>(x), static_cast<float>(y)};
+            if (euler::length_squared((p - shadow) / shadow_radii) <= 1.0f) {
                 return static_cast<uint8_t>(dst[y * w + x] / 2); // Darken shadow
             }
             return std::nullopt;
         });
 
         // 3D Sphere Body
-        const int orb_x0 = static_cast<int>(orb_cx - orb_radius);
-        const int orb_y0 = static_cast<int>(orb_cy - orb_radius);
-        const int orb_x1 = static_cast<int>(orb_cx + orb_radius);
-        const int orb_y1 = static_cast<int>(orb_cy + orb_radius);
-        shade_pixels(rows, neutrino::rect{orb_x0, orb_y0, orb_x1 - orb_x0 + 1, orb_y1 - orb_y0 + 1},
-                     [&](int x, int y) -> std::optional<uint8_t> {
-            const float dx = (static_cast<float>(x) - orb_cx) / orb_radius;
-            const float dy = (static_cast<float>(y) - orb_cy) / orb_radius;
-            const float r2 = dx * dx + dy * dy;
-            if (r2 <= 1.0f) {
-                const float dz = std::sqrt(1.0f - r2);
-                // Light vector (-1, -1, 1) / √3, of unit length, so a normal facing it lights 1
-                constexpr float lx = -euler::constants<float>::inv_sqrt3;
-                constexpr float ly = -euler::constants<float>::inv_sqrt3;
-                constexpr float lz = euler::constants<float>::inv_sqrt3;
-                const float diff = std::max(0.0f, dx * lx + dy * ly + dz * lz);
-                // Specular highlight
-                const float spec = std::pow(diff, 12.0f);
+        const int orb_x0 = static_cast<int>(orb.x - orb_radius);
+        const int orb_y0 = static_cast<int>(orb.y - orb_radius);
+        const int orb_x1 = static_cast<int>(orb.x + orb_radius);
+        const int orb_y1 = static_cast<int>(orb.y + orb_radius);
+        // Light vector (-1, -1, 1) / √3, of unit length, so a normal facing it lights 1
+        const euler::vec3<float> light{-euler::constants<float>::inv_sqrt3, -euler::constants<float>::inv_sqrt3,
+                                       euler::constants<float>::inv_sqrt3};
+        shade_sphere(rows, neutrino::rect{orb_x0, orb_y0, orb_x1 - orb_x0 + 1, orb_y1 - orb_y0 + 1}, orb,
+                     {orb_radius, orb_radius}, [&light](const euler::vec3<float>& n) {
+            const float diff = euler::max(0.0f, euler::dot(n, light));
+            // Specular highlight
+            const float spec = euler::pow(diff, 12.0f);
 
-                // The shade runs from 0 to 47 and is cut into the ramp's 48 entries in equal
-                // bands, so the brightest entry is drawn as widely as the others
-                const int chrome_val = static_cast<int>((diff * 35.0f + spec * 12.0f) * (48.0f / 47.0f));
-                return static_cast<uint8_t>(208 + std::clamp(chrome_val, 0, 47));
-            }
-            return std::nullopt;
+            // The shade runs from 0 to 47 and is cut into the ramp's 48 entries in equal
+            // bands, so the brightest entry is drawn as widely as the others
+            const int chrome_val = static_cast<int>((diff * 35.0f + spec * 12.0f) * (48.0f / 47.0f));
+            return static_cast<uint8_t>(208 + euler::clamp(chrome_val, 0, 47));
         });
         break;
     }
@@ -420,17 +418,16 @@ void pixelate_effect::render_scene(int scene_id, float time, uint8_t* dst) {
     case 3:
     default: {
         shade_pixels(rows, [time](int x, int y) -> uint8_t {
-            const float dy = static_cast<float>(y - 100);
-            const float dx = static_cast<float>(x - 160);
-            const float r = std::sqrt(dx * dx + dy * dy);
-            const float angle = std::atan2(dy, dx);
+            const euler::vec2<float> d{static_cast<float>(x - 160), static_cast<float>(y - 100)};
+            const float r = euler::length(d);
+            const float angle = euler::atan2(d.y(), d.x()).value();
 
             // Spiral galactic arms
-            const float spiral = std::sin(angle * 2.0f - (r * 0.05f) + time * 1.8f);
-            const float pulse = 0.5f + 0.5f * std::sin(time * 3.0f);
-            const float core = std::max(0.0f, 1.0f - (r / (60.0f + pulse * 15.0f)));
+            const float spiral = euler::sin(angle * 2.0f - (r * 0.05f) + time * 1.8f);
+            const float pulse = 0.5f + 0.5f * euler::sin(time * 3.0f);
+            const float core = euler::max(0.0f, 1.0f - (r / (60.0f + pulse * 15.0f)));
 
-            const float glow = std::clamp(core * 1.5f + spiral * 0.35f, 0.0f, 1.0f);
+            const float glow = euler::saturate(core * 1.5f + spiral * 0.35f);
             return static_cast<uint8_t>(16 + static_cast<int>(glow * 63.0f));
         });
         break;
@@ -450,13 +447,13 @@ void pixelate_effect::apply_pixelation(const uint8_t* src,
         return;
     }
 
-    const int bx = std::max(1, static_cast<int>(block_size_x));
-    const int by = std::max(1, static_cast<int>(block_size_y));
+    const int bx = euler::max(1, static_cast<int>(block_size_x));
+    const int by = euler::max(1, static_cast<int>(block_size_y));
 
     // Each macroblock in one colour, sampled from its pixels of the source
     shade_blocks(dst, neutrino::dim{bx, by}, [&](int x0, int y0) -> uint8_t {
-        const int x1 = std::min(w, x0 + bx);
-        const int y1 = std::min(h, y0 + by);
+        const int x1 = euler::min(w, x0 + bx);
+        const int y1 = euler::min(h, y0 + by);
 
         switch (m_sample_method) {
         case SampleMethod::TopLeft:

@@ -1,6 +1,7 @@
 #include "coppers.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/orbit.hh"
 #include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
@@ -8,14 +9,15 @@
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <algorithm>
+#include <euler/core/types.hh>
+#include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+
 #include <array>
-#include <cmath>
 #include <memory>
 #include <optional>
 #include <string_view>
 #include <vector>
-#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -130,8 +132,8 @@ void metallic_copper::step(float delta, const neutrino::input_snapshot& in) {
     // clock they read repeats after 2π / 0.02 = 100π and wraps by that
     m_time = euler::mod(m_time + delta * m_speed, 50.0f * euler::constants<float>::two_pi);
 
-    if (in.pressed(neutrino::key::up))   m_bar_count = std::min(10, m_bar_count + 1);
-    if (in.pressed(neutrino::key::down)) m_bar_count = std::max(2, m_bar_count - 1);
+    if (in.pressed(neutrino::key::up))   m_bar_count = euler::min(10, m_bar_count + 1);
+    if (in.pressed(neutrino::key::down)) m_bar_count = euler::max(2, m_bar_count - 1);
 
     m_speed = euler::clamp(
         m_speed + 0.8f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), 0.2f, 3.0f);
@@ -164,9 +166,10 @@ void metallic_copper::draw() {
     for (int i = 0; i < m_bar_count; ++i) {
         const auto& bar = m_bars[static_cast<size_t>(i)];
 
-        // Compute vertical center position with compound sine wave
-        const float bar_y = mid_y + bar.amp * std::sin(bar.freq * m_time + bar.phase)
-                                  + (bar.amp * 0.25f) * std::cos(bar.freq * 0.6f * m_time);
+        // Compute vertical center position with compound sine wave: the bar's swing round the
+        // middle, and a quarter of it again at 0.6 of its rate
+        const orbit_axis swing{.centre = mid_y, .amplitude = bar.amp, .rate = bar.freq, .phase = bar.phase};
+        const float bar_y = orbit(m_time, swing) + (bar.amp * 0.25f) * euler::cos(bar.freq * 0.6f * m_time);
 
         const int top_y = static_cast<int>(euler::floor(bar_y - static_cast<float>(bar.height) * 0.5f));
         const int bot_y = top_y + bar.height;
@@ -177,10 +180,11 @@ void metallic_copper::draw() {
                 // Peak brightness at 35% from the top (specular highlight crest)
                 const float u = static_cast<float>(y - top_y) / static_cast<float>(bar.height);
                 float profile = 0.0f;
+                constexpr float half_pi = euler::constants<float>::half_pi;
                 if (u < 0.35f) {
-                    profile = std::sin((u / 0.35f) * 1.5708f); // Fast rise to specular peak
+                    profile = euler::sin((u / 0.35f) * half_pi); // Fast rise to specular peak
                 } else {
-                    profile = std::cos(((u - 0.35f) / 0.65f) * 1.5708f); // Soft gradient falloff
+                    profile = euler::cos(((u - 0.35f) / 0.65f) * half_pi); // Soft gradient falloff
                 }
 
                 scanline_intensity[static_cast<size_t>(y)] += profile * 0.75f;
@@ -203,7 +207,7 @@ void metallic_copper::draw() {
             const float horiz_shade = 1.0f - 0.35f * (nx * nx);
             const float total = intensity * horiz_shade;
 
-            return static_cast<uint8_t>(std::clamp(total * 254.0f + 1.0f, 1.0f, 255.0f));
+            return static_cast<uint8_t>(euler::clamp(total * 254.0f + 1.0f, 1.0f, 255.0f));
         });
 
         // 3. Render Perspective Reflective Mirror Floor (below the horizon)
@@ -219,7 +223,7 @@ void metallic_copper::draw() {
                 if (src_y >= 0 && src_y < horizon_y) {
                     // Dim reflection with distance from the horizon
                     const float floor_height = static_cast<float>(screen_height - horizon_y);
-                    const float damping = std::max(0.0f, 0.55f - (depth / floor_height) * 0.35f);
+                    const float damping = euler::max(0.0f, 0.55f - (depth / floor_height) * 0.35f);
                     reflect_intensity = scanline_intensity[static_cast<size_t>(src_y)] * damping;
                 }
 
@@ -227,18 +231,18 @@ void metallic_copper::draw() {
                 const bool is_grid_h = ((y - horizon_y) % 8 == 0);
                 const float nx = static_cast<float>(x - 160);
                 const float perspective_x = nx / (depth * 0.08f + 0.5f);
-                const bool is_grid_v = (std::abs(std::fmod(perspective_x, 30.0f)) < 1.0f);
+                const bool is_grid_v = (euler::abs(euler::fmod(perspective_x, 30.0f)) < 1.0f);
 
                 float final_intensity = reflect_intensity;
                 if (is_grid_h || is_grid_v) {
-                    final_intensity = std::min(1.0f, final_intensity + 0.15f);
+                    final_intensity = euler::min(1.0f, final_intensity + 0.15f);
                 }
 
                 // Too dim a floor pixel stays dark
                 if (final_intensity <= 0.005f) {
                     return std::nullopt;
                 }
-                return static_cast<uint8_t>(std::clamp(final_intensity * 254.0f + 1.0f, 1.0f, 255.0f));
+                return static_cast<uint8_t>(euler::clamp(final_intensity * 254.0f + 1.0f, 1.0f, 255.0f));
             });
         }
     }

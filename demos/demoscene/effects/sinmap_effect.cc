@@ -8,11 +8,13 @@
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <vector>
-#include <algorithm>
-#include <cmath>
-#include <memory>
 #include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
+
+#include <memory>
+#include <vector>
 
 namespace demoscene {
 
@@ -96,9 +98,8 @@ void sinmap_effect::generate_texture_pattern() {
     case 2:
         // Concentric Ripple Bullseye Rings
         shade_pixels(rows, [](int x, int y) -> uint8_t {
-            const float dx = static_cast<float>(x - tex_w / 2);
-            const float dy = static_cast<float>(y - tex_h / 2);
-            const float r = std::sqrt(dx * dx + dy * dy);
+            const float r = euler::length(
+                euler::vec2<float>{static_cast<float>(x - tex_w / 2), static_cast<float>(y - tex_h / 2)});
             const bool ring = (static_cast<int>(r / 8.0f) & 1) != 0;
             return ring ? 176 : 112;
         });
@@ -152,10 +153,10 @@ void sinmap_effect::draw() {
             const float fsy = static_cast<float>(sy);
             const float fsx = static_cast<float>(sx);
 
-            // Compound sinusoidal 2D displacement
-            const float wave1 = std::sin(fsy * 0.045f * m_freq + time() * 2.8f);
-            const float wave2 = std::cos(fsx * 0.040f * m_freq - time() * 2.2f);
-            const float wave3 = std::sin((fsx + fsy) * 0.025f * m_freq + time() * 1.5f);
+            // Compound sinusoidal 2D displacement; the first wave's slope shades the silk
+            const auto [wave1, slope] = euler::sincos(fsy * 0.045f * m_freq + time() * 2.8f);
+            const float wave2 = euler::cos(fsx * 0.040f * m_freq - time() * 2.2f);
+            const float wave3 = euler::sin((fsx + fsy) * 0.025f * m_freq + time() * 1.5f);
 
             const float dx = m_amp_x * wave1 + (m_amp_x * 0.35f) * wave2;
             const float dy = m_amp_y * wave2 + (m_amp_y * 0.30f) * wave3;
@@ -168,10 +169,9 @@ void sinmap_effect::draw() {
                 const uint8_t base_color = m_texture[static_cast<size_t>(v * tex_w + u)];
 
                 // Calculate surface normal / silk specular highlight from wave derivative
-                const float slope = std::cos(fsy * 0.045f * m_freq + time() * 2.8f);
                 const int shade_offset = static_cast<int>(slope * 12.0f);
 
-                return static_cast<uint8_t>(std::clamp(static_cast<int>(base_color) + shade_offset, 1, 255));
+                return static_cast<uint8_t>(euler::clamp(static_cast<int>(base_color) + shade_offset, 1, 255));
             }
             return 0;
         });

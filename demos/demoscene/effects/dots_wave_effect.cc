@@ -2,7 +2,9 @@
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
 #include "../gallery/pixels.hh"
+#include "../gallery/spin.hh"
 #include "../gallery/themes.hh"
+#include "../gallery/view3d.hh"
 #include "../raster/pixel_passes.hh"
 #include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
@@ -11,14 +13,16 @@
 #include <neutrino/video/with_blocks.hh>
 
 #include <euler/angles/radian.hh>
-#include <euler/quaternion/quaternion.hh>
-#include <euler/quaternion/quaternion_ops.hh>
-#include <euler/vector/vector.hh>
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <memory>
+#include <euler/coordinates/point2.hh>
 #include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+#include <euler/quaternion/quaternion.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
+
+#include <array>
+#include <memory>
+#include <optional>
 
 namespace demoscene {
 
@@ -54,8 +58,7 @@ private:
     static constexpr int num_dots = 850;
     static constexpr int grid_dots = 9 * 9 * 9;   // the cube grid's points
 
-    euler::quaternion<float> m_orientation;
-    euler::vec3<float> m_angular_velocity{0.4f, 0.7f, 0.2f};
+    spin m_spin{euler::vec3<float>{0.4f, 0.7f, 0.2f}};
     float m_zoom = 220.0f;
 
     int m_pattern_mode = 0;   // 0 = Undulating Ribbon Wave, 1 = Rotating Torus Ring, 2 = 3D Cube Matrix Grid
@@ -89,8 +92,7 @@ void dots_wave_effect::reset() {
     m_color_theme = 0;
     init_palette();
     canvas().clear(0);
-    m_orientation = euler::quaternion<float>::identity();
-    m_angular_velocity = euler::vec3<float>{0.4f, 0.7f, 0.2f};
+    m_spin.reset();
     m_zoom = 220.0f;
     reset_time();
     m_pattern_mode = 0;
@@ -101,20 +103,19 @@ euler::vec3<float> dots_wave_effect::compute_dot_position(int index, float t) co
     case 0: {
         // Undulating Multi-Harmonic Ribbon Wave (DOTS1.PAS / DOTS2.PAS)
         const float u = static_cast<float>(index) * 0.018f;
-        const float x = 85.0f * std::sin(u * 1.6f + t * 2.2f) + 30.0f * std::cos(u * 2.8f - t * 1.4f);
-        const float y = 60.0f * std::sin(u * 2.1f - t * 1.8f) + 25.0f * std::sin(u * 3.5f + t * 2.5f);
-        const float z = 60.0f * std::cos(u * 1.8f + t * 1.6f);
+        const float x = 85.0f * euler::sin(u * 1.6f + t * 2.2f) + 30.0f * euler::cos(u * 2.8f - t * 1.4f);
+        const float y = 60.0f * euler::sin(u * 2.1f - t * 1.8f) + 25.0f * euler::sin(u * 3.5f + t * 2.5f);
+        const float z = 60.0f * euler::cos(u * 1.8f + t * 1.6f);
         return euler::vec3<float>{x, y, z};
     }
     case 1: {
         // Rotating Torus Ring Vortex
         const float u = static_cast<float>(index) * 0.038f;
         const float v = u * 3.0f + t * 2.2f;
-        const float r = 55.0f + 22.0f * std::cos(v);
-        const float x = r * std::cos(u);
-        const float y = r * std::sin(u);
-        const float z = 25.0f * std::sin(v);
-        return euler::vec3<float>{x, y, z};
+        const float r = 55.0f + 22.0f * euler::cos(v);
+        const auto ring = euler::point2<float>::polar(r, euler::radian<float>(u));
+        const float z = 25.0f * euler::sin(v);
+        return euler::vec3<float>{ring.x, ring.y, z};
     }
     case 2: {
         // 3D Cube Matrix Grid (9x9x9 = 729 points with spherical wave ripple)
@@ -122,19 +123,12 @@ euler::vec3<float> dots_wave_effect::compute_dot_position(int index, float t) co
         const int iy = ((index / 9) % 9) - 4;
         const int iz = (index / 81) - 4;
 
-        const float dx = static_cast<float>(ix) * 14.0f;
-        const float dy = static_cast<float>(iy) * 14.0f;
-        const float dz = static_cast<float>(iz) * 14.0f;
+        const euler::vec3<float> d =
+            euler::vec3<float>{static_cast<float>(ix), static_cast<float>(iy), static_cast<float>(iz)} * 14.0f;
 
-        const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
-        const float wave = std::sin(dist * 0.09f - t * 3.5f) * 12.0f;
-        const float inv_d = (dist > 1e-4f) ? (1.0f / dist) : 0.0f;
-
-        return euler::vec3<float>{
-            dx + dx * inv_d * wave,
-            dy + dy * inv_d * wave,
-            dz + dz * inv_d * wave
-        };
+        // The point moves along its direction from the centre; the centre itself stays
+        const float wave = euler::sin(euler::length(d) * 0.09f - t * 3.5f) * 12.0f;
+        return d + euler::normalize(d) * wave;
     }
     default:
         return euler::vec3<float>{0.0f, 0.0f, 0.0f};
@@ -158,23 +152,14 @@ void dots_wave_effect::step(float delta, const neutrino::input_snapshot& in) {
     m_zoom = euler::clamp(m_zoom + 100.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 100.0f, 400.0f);
 
     // Interactive Manual Rotation Bias
-    m_angular_velocity[1] = euler::clamp(
-        m_angular_velocity[1] + 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
-    m_angular_velocity[0] = euler::clamp(
-        m_angular_velocity[0] + 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down), -8.0f, 8.0f);
+    m_spin.steer(held_arrows(in), delta);
 
     if (in.pressed(neutrino::key::r)) {
         reset();
     }
 
     // Increment 3D rotation using euler::quaternion
-    const float speed = m_angular_velocity.length();
-    if (speed > 1e-4f) {
-        const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * delta);
-        const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
-        m_orientation = (delta_rot * m_orientation).normalized();
-    }
+    m_spin.advance(delta);
 
     for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
         draw_frame();
@@ -182,7 +167,8 @@ void dots_wave_effect::step(float delta, const neutrino::input_snapshot& in) {
 }
 
 void dots_wave_effect::draw_frame() {
-    constexpr float camera_z = 200.0f;
+    // The camera 200 from the field's centre
+    const perspective_params view{.focal = m_zoom, .camera = 200.0f};
 
     // 1. Phosphor decay across existing canvas buffer
     static constexpr index_table decayed = decay_table(4);
@@ -201,21 +187,19 @@ void dots_wave_effect::draw_frame() {
     WITH_PIXELS(canvas(), px) {
         for (int i = 0; i < dots; ++i) {
             const euler::vec3<float> local_pos = compute_dot_position(i, time());
-            const euler::vec3<float> rot_pos = m_orientation.rotate(local_pos);
+            const euler::vec3<float> rot_pos = m_spin.orientation().rotate(local_pos);
 
-            const float pz = rot_pos.z() + camera_z;
-            if (pz <= 1.0f) continue;
-            const float inv_z = m_zoom / pz;
-
-            const int sx = static_cast<int>(euler::floor(160.0f + rot_pos.x() * inv_z));
-            const int sy = static_cast<int>(euler::floor(100.0f + rot_pos.y() * inv_z));
+            const std::optional<projected_point> projected = perspective(rot_pos, view);
+            if (!projected) continue;
+            const euler::point2<int> at = euler::floor(projected->position);
+            const float pz = rot_pos.z() + view.camera;
 
             // Depth cueing: Closer dots (smaller z) are brighter and larger
-            const int color_val = std::clamp(static_cast<int>(180.0f - 1.1f * rot_pos.z()), 40, 255);
+            const int color_val = euler::clamp(static_cast<int>(180.0f - 1.1f * rot_pos.z()), 40, 255);
             const uint8_t color_idx = static_cast<uint8_t>(color_val);
 
             // Near plane magnification
-            stamp(px, {sx, sy}, pz < 170.0f ? glowing_dot : dot, [color_idx](uint8_t, uint8_t weight) {
+            stamp(px, {at.x, at.y}, pz < 170.0f ? glowing_dot : dot, [color_idx](uint8_t, uint8_t weight) {
                 return weight == 1 ? color_idx : static_cast<uint8_t>(color_idx * 0.75f);
             });
         }

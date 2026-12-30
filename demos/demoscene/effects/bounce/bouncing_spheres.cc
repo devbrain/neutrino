@@ -2,21 +2,24 @@
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
 #include "../../gallery/pixels.hh"
+#include "../../gallery/surfaces.hh"
 #include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
+#include <neutrino/geometry_types.hh>
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <vector>
-#include <algorithm>
-#include <cmath>
-
-#include <string_view>
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
+#include <euler/math/basic.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
 
 #include <memory>
 #include <optional>
-#include <euler/math/basic.hh>
+#include <string_view>
+#include <vector>
 
 namespace demoscene {
 
@@ -50,10 +53,8 @@ private:
     void reset();
 
     struct ball {
-        float x = 0.0f;
-        float y = 0.0f;
-        float vx = 0.0f;
-        float vy = 0.0f;
+        euler::point2<float> pos{0.0f, 0.0f};
+        euler::vec2<float> vel{0.0f, 0.0f};    // pixels a second
         float radius = 16.0f;
         float squash = 0.0f;
         uint8_t base_color_idx = 40;
@@ -107,11 +108,11 @@ void bouncing_spheres::init_palette() {
 void bouncing_spheres::reset_balls() {
     m_balls.clear();
     // Initialize 5 bouncing spheres with varied radii, initial velocities, and positions
-    m_balls.push_back({ 50.0f, 30.0f,  95.0f,  0.0f, 18.0f, 0.0f,  41}); // Red
-    m_balls.push_back({120.0f, 60.0f, -80.0f, 40.0f, 15.0f, 0.0f,  81}); // Cyan
-    m_balls.push_back({190.0f, 20.0f,  70.0f, -20.0f, 20.0f, 0.0f, 121}); // Gold
-    m_balls.push_back({260.0f, 50.0f, -90.0f, 10.0f, 14.0f, 0.0f, 161}); // Emerald
-    m_balls.push_back({160.0f, 80.0f,  60.0f, 50.0f, 16.0f, 0.0f, 201}); // Purple
+    m_balls.push_back({{ 50.0f, 30.0f}, { 95.0f,   0.0f}, 18.0f, 0.0f,  41}); // Red
+    m_balls.push_back({{120.0f, 60.0f}, {-80.0f,  40.0f}, 15.0f, 0.0f,  81}); // Cyan
+    m_balls.push_back({{190.0f, 20.0f}, { 70.0f, -20.0f}, 20.0f, 0.0f, 121}); // Gold
+    m_balls.push_back({{260.0f, 50.0f}, {-90.0f,  10.0f}, 14.0f, 0.0f, 161}); // Emerald
+    m_balls.push_back({{160.0f, 80.0f}, { 60.0f,  50.0f}, 16.0f, 0.0f, 201}); // Purple
 }
 
 void bouncing_spheres::reset() {
@@ -127,7 +128,7 @@ void bouncing_spheres::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::d)) {
         const uint8_t colors[] = {41, 81, 121, 161, 201};
         const uint8_t col = colors[m_balls.size() % 5];
-        m_balls.push_back({160.0f, 20.0f, (m_balls.size() % 2 == 0 ? 100.0f : -100.0f), 0.0f, 16.0f, 0.0f, col});
+        m_balls.push_back({{160.0f, 20.0f}, {(m_balls.size() % 2 == 0 ? 100.0f : -100.0f), 0.0f}, 16.0f, 0.0f, col});
     }
 
     // Gravity controls
@@ -144,36 +145,35 @@ void bouncing_spheres::step(float delta, const neutrino::input_snapshot& in) {
 
     // Step physics for all active spheres
     for (auto& b : m_balls) {
-        b.vy += m_gravity * delta;
-        b.x += b.vx * delta;
-        b.y += b.vy * delta;
+        b.vel.y() += m_gravity * delta;
+        b.pos += b.vel * delta;
 
         // Ground collision with restitution & squash deformation
-        if (b.y + b.radius >= m_floor_y) {
-            b.y = m_floor_y - b.radius;
-            b.vy = -b.vy * m_restitution;
-            b.squash = std::min(0.40f, std::abs(b.vy) / 500.0f);
+        if (b.pos.y + b.radius >= m_floor_y) {
+            b.pos.y = m_floor_y - b.radius;
+            b.vel.y() = -b.vel.y() * m_restitution;
+            b.squash = euler::min(0.40f, euler::abs(b.vel.y()) / 500.0f);
 
             // Floor friction
-            b.vx *= 0.985f;
+            b.vel.x() *= 0.985f;
 
             // Keep alive threshold: the ball is on the floor here, so a weak rebound is enough
-            if (std::abs(b.vy) < 25.0f) {
-                b.vy = -260.0f; // Re-bounce when nearly stopped for continuous demoscene loop
+            if (euler::abs(b.vel.y()) < 25.0f) {
+                b.vel.y() = -260.0f; // Re-bounce when nearly stopped for continuous demoscene loop
             }
         }
 
         // Sidewall collision
-        if (b.x - b.radius < 10.0f) {
-            b.x = 10.0f + b.radius;
-            b.vx = -b.vx * m_restitution;
-        } else if (b.x + b.radius > 310.0f) {
-            b.x = 310.0f - b.radius;
-            b.vx = -b.vx * m_restitution;
+        if (b.pos.x - b.radius < 10.0f) {
+            b.pos.x = 10.0f + b.radius;
+            b.vel.x() = -b.vel.x() * m_restitution;
+        } else if (b.pos.x + b.radius > 310.0f) {
+            b.pos.x = 310.0f - b.radius;
+            b.vel.x() = -b.vel.x() * m_restitution;
         }
 
         // Squash decay back to spherical rest shape
-        b.squash = std::max(0.0f, b.squash - 5.0f * delta);
+        b.squash = euler::max(0.0f, b.squash - 5.0f * delta);
     }
 }
 
@@ -182,36 +182,14 @@ void bouncing_spheres::render_shaded_sphere(const neutrino::canvas_lock<neutrino
     const int irx = static_cast<int>(rx);
     const int iry = static_cast<int>(ry);
 
-    // Directional light vector pointing from top-left front
-    constexpr float lx = -0.45f;
-    constexpr float ly = -0.55f;
-    constexpr float lz = 0.70f;
-    // Blinn-Phong's half vector, between the light and the viewer on +z
-    constexpr float hz = lz + 1.0f;
-    const float h_len = std::sqrt(lx * lx + ly * ly + hz * hz);
+    // Lambertian diffuse and a Blinn-Phong specular highlight, the light from the top left front
+    const blinn_phong_params lighting{.light = {-0.45f, -0.55f, 0.70f}, .ambient = 0.20f, .diffuse = 0.65f,
+                                      .specular = 0.40f, .exponent = 14.0f};
 
-    shade_pixels(pixels, neutrino::rect{cx - irx, cy - iry, 2 * irx + 1, 2 * iry + 1},
-                 [&](int x, int y) -> std::optional<uint8_t> {
-        const int dx = x - cx;
-        const int dy = y - cy;
-        const float ny = static_cast<float>(dy) / ry;
-        const float ny2 = ny * ny;
-        const float nx = static_cast<float>(dx) / rx;
-        const float r2 = nx * nx + ny2;
-        if (r2 > 1.0f) {
-            return std::nullopt;
-        }
-        const float nz = std::sqrt(1.0f - r2);
-
-        // Lambertian diffuse dot product: N · L
-        const float diffuse = std::max(0.0f, nx * lx + ny * ly + nz * lz);
-
-        // Specular highlight: (N · H)^14
-        const float spec_dot = std::max(0.0f, (nx * lx + ny * ly + nz * hz) / h_len);
-        const float specular = std::pow(spec_dot, 14.0f);
-
-        const float total = std::clamp(0.20f + 0.65f * diffuse + 0.40f * specular, 0.0f, 1.0f);
-        return static_cast<uint8_t>(base_col + static_cast<int>(total * 38.0f));
+    const euler::point2<float> centre{static_cast<float>(cx), static_cast<float>(cy)};
+    shade_sphere(pixels, neutrino::rect{cx - irx, cy - iry, 2 * irx + 1, 2 * iry + 1}, centre, {rx, ry},
+                 [&lighting, base_col](const euler::vec3<float>& n) {
+        return static_cast<uint8_t>(base_col + static_cast<int>(blinn_phong(n, lighting) * 38.0f));
     });
 }
 
@@ -228,22 +206,22 @@ void bouncing_spheres::draw() {
 
         // 2. Render dynamic projected shadows under each sphere on the floor
         for (const auto& b : m_balls) {
-            const float altitude = std::max(0.0f, m_floor_y - (b.y + b.radius));
+            const float altitude = euler::max(0.0f, m_floor_y - (b.pos.y + b.radius));
             const float shadow_rx = b.radius * (1.0f + altitude * 0.005f);
             const float shadow_ry = 5.0f * (1.0f / (1.0f + altitude * 0.02f));
 
-            const int scx = static_cast<int>(b.x);
+            const int scx = static_cast<int>(b.pos.x);
             const int scy = static_cast<int>(m_floor_y + 2.0f);
             const int isrx = static_cast<int>(shadow_rx);
             const int isry = static_cast<int>(shadow_ry);
 
             // The shadow stays on the floor
-            const int top = std::max(scy - isry, floor_start_y);
+            const int top = euler::max(scy - isry, floor_start_y);
             shade_pixels(pixels, neutrino::rect{scx - isrx, top, 2 * isrx + 1, scy + isry + 1 - top},
                          [&](int x, int y) -> std::optional<uint8_t> {
-                const float ex = static_cast<float>(x - scx) / shadow_rx;
-                const float ey = static_cast<float>(y - scy) / shadow_ry;
-                if (ex * ex + ey * ey <= 1.0f) {
+                const euler::vec2<float> rel{static_cast<float>(x - scx) / shadow_rx,
+                                             static_cast<float>(y - scy) / shadow_ry};
+                if (euler::length_squared(rel) <= 1.0f) {
                     return uint8_t{35}; // Shadow color
                 }
                 return std::nullopt;
@@ -256,7 +234,8 @@ void bouncing_spheres::draw() {
             const float rx = b.radius * (1.0f + b.squash);
             const float ry = b.radius * (1.0f - b.squash * 0.75f);
 
-            render_shaded_sphere(pixels, static_cast<int>(b.x), static_cast<int>(b.y), rx, ry, b.base_color_idx);
+            render_shaded_sphere(pixels, static_cast<int>(b.pos.x), static_cast<int>(b.pos.y), rx, ry,
+                                 b.base_color_idx);
         }
     }
 }

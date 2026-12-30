@@ -17,13 +17,21 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         gallery/canvas_effect.hh
         gallery/canvas_effect.cc
         gallery/keys.hh
+        gallery/orbit.hh
+        gallery/orbit.cc
         gallery/pixels.hh
+        gallery/spin.hh
+        gallery/spin.cc
+        gallery/surfaces.hh
+        gallery/surfaces.cc
         gallery/tunnel_texture.hh
         gallery/tunnel_texture.cc
         gallery/themes.hh
         gallery/themes.cc
         gallery/variants_effect.hh
         gallery/variants_effect.cc
+        gallery/view3d.hh
+        gallery/view3d.cc
         screen/display.hh
         screen/frame_time.hh
         screen/palette.hh

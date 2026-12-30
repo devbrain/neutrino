@@ -2,6 +2,7 @@
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
 #include "../../gallery/pixels.hh"
+#include "../../gallery/surfaces.hh"
 #include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
@@ -9,13 +10,14 @@
 #include <neutrino/video/with_blocks.hh>
 
 #include <euler/complex/complex.hh>
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <memory>
-#include <numbers>
-#include <string_view>
+#include <euler/core/types.hh>
 #include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+#include <euler/vector/vector.hh>
+
+#include <array>
+#include <memory>
+#include <string_view>
 
 namespace demoscene {
 
@@ -130,8 +132,7 @@ void spiral_twister::step(float delta, const neutrino::input_snapshot& in) {
 void spiral_twister::render_twister_column() {
     canvas().clear(0);
 
-    constexpr float pi = std::numbers::pi_v<float>;
-    constexpr float half_pi = pi * 0.5f;
+    constexpr float half_pi = euler::constants<float>::half_pi;
 
     // Scanline-by-scanline 3D twister column rasterization
     WITH_PIXELS(canvas(), px) {
@@ -140,19 +141,19 @@ void spiral_twister::render_twister_column() {
             const float fy = static_cast<float>(y);
 
             // Sinusoidal column centerline wobble (S-curve)
-            const float cx = 160.0f + 32.0f * std::sin(fy * 0.024f + time() * 1.8f)
-                             + 12.0f * std::cos(fy * 0.045f - time() * 2.2f);
-            const float radius = 55.0f + 16.0f * std::cos(fy * 0.032f - time() * 1.4f);
+            const float cx = 160.0f + 32.0f * euler::sin(fy * 0.024f + time() * 1.8f)
+                             + 12.0f * euler::cos(fy * 0.045f - time() * 2.2f);
+            const float radius = 55.0f + 16.0f * euler::cos(fy * 0.032f - time() * 1.4f);
 
             // Twist angle at scanline y
             const float angle = m_angle + fy * m_twist_rate
-                              + 0.45f * std::sin(fy * 0.028f + time() * 2.1f);
+                              + 0.45f * euler::sin(fy * 0.028f + time() * 2.1f);
 
             // 4 corners of the twisting square column
             float vx[4];
             for (int k = 0; k < 4; ++k) {
                 const float a = angle + static_cast<float>(k) * half_pi;
-                vx[k] = cx + radius * std::cos(a);
+                vx[k] = cx + radius * euler::cos(a);
             }
 
             // Render visible faces (normals pointing towards viewer: front-facing when vx[next] > vx[k])
@@ -163,26 +164,28 @@ void spiral_twister::render_twister_column() {
 
                 // Backface culling: face is visible to camera if x1 > x0
                 if (x1 > x0) {
-                    const int start_x = std::max(0, static_cast<int>(x0));
-                    const int end_x = std::min(screen_width - 1, static_cast<int>(x1));
+                    const int start_x = euler::max(0, static_cast<int>(x0));
+                    const int end_x = euler::min(screen_width - 1, static_cast<int>(x1));
                     const float span = x1 - x0;
                     if (span < 1e-3f) continue;
 
                     const int base_col = (m_palette_theme == 0) ? (k * 64 + 1) : 1;
                     const int col_range = (m_palette_theme == 0) ? 62 : 254;
 
-                    // Gouraud / cylindrical Lambertian shading across the face
+                    // Gouraud / cylindrical Lambertian shading across the face, the light and the
+                    // viewer straight in front
+                    const blinn_phong_params lighting{.ambient = 0.25f, .diffuse = 0.55f, .specular = 0.35f,
+                                                      .exponent = 8.0f};
                     const float nx0 = (x0 - cx) / radius;
                     const float nx1 = (x1 - cx) / radius;
 
                     for (int x = start_x; x <= end_x; ++x) {
                         const float t = static_cast<float>(x - x0) / span;
                         const float nx = nx0 + (nx1 - nx0) * t;
-                        const float nz2 = 1.0f - nx * nx;
-                        const float nz = (nz2 > 0.0f) ? std::sqrt(nz2) : 0.0f;
+                        const float nz = euler::sqrt(euler::max(1.0f - nx * nx, 0.0f));
 
                         // Specular highlight + diffuse lighting
-                        const float shade = std::clamp(0.25f + 0.55f * nz + 0.35f * std::pow(nz, 8.0f), 0.0f, 1.0f);
+                        const float shade = blinn_phong(euler::vec3<float>{nx, 0.0f, nz}, lighting);
                         const uint8_t color = static_cast<uint8_t>(base_col + static_cast<int>(shade * col_range));
 
                         row[static_cast<size_t>(x)] = color;
@@ -194,7 +197,7 @@ void spiral_twister::render_twister_column() {
 }
 
 void spiral_twister::render_polar_spiral() {
-    constexpr float pi = std::numbers::pi_v<float>;
+    constexpr float pi = euler::constants<float>::pi;
 
     WITH_PIXELS(canvas(), px) {
         shade_pixels(px, [this](int x, int y) -> uint8_t {
@@ -202,15 +205,15 @@ void spiral_twister::render_polar_spiral() {
             const float dx = static_cast<float>(x - 160);
 
             const euler::complex<float> z{dx, dy};
-            const float r = std::sqrt(z.norm());
-            const float theta = std::atan2(z.imag(), z.real());
+            const float r = z.abs();
+            const float theta = z.arg().value();
 
             // Multi-arm Archimedean spiral formula
             const float spiral_arm = theta * (4.0f / pi) + (r * 0.12f) - (time() * 4.5f);
-            const float ripple = std::sin(spiral_arm) + 0.5f * std::sin(r * 0.08f - time() * 3.0f);
-            const float wave = 0.5f + 0.5f * std::cos(theta * 3.0f + ripple * 2.0f);
+            const float ripple = euler::sin(spiral_arm) + 0.5f * euler::sin(r * 0.08f - time() * 3.0f);
+            const float wave = 0.5f + 0.5f * euler::cos(theta * 3.0f + ripple * 2.0f);
 
-            const int col_val = std::clamp(static_cast<int>(wave * 230.0f + 20.0f), 1, 255);
+            const int col_val = euler::clamp(static_cast<int>(wave * 230.0f + 20.0f), 1, 255);
             return static_cast<uint8_t>(col_val);
         });
     }
@@ -228,8 +231,8 @@ void spiral_twister::render_sine_ribbon() {
 
             // Dynamic multi-frequency sine wave path
             const float base_y = 100.0f
-                + 40.0f * std::sin(fx * 0.024f + time() * 3.2f)
-                + 18.0f * std::cos(fx * 0.055f - time() * 2.1f);
+                + 40.0f * euler::sin(fx * 0.024f + time() * 3.2f)
+                + 18.0f * euler::cos(fx * 0.055f - time() * 2.1f);
 
             const int cy = static_cast<int>(base_y);
 
@@ -238,11 +241,11 @@ void spiral_twister::render_sine_ribbon() {
                 if (py < 0 || py >= screen_height) continue;
 
                 const float v = static_cast<float>(dy + ribbon_thickness / 2) / static_cast<float>(ribbon_thickness);
-                const float shade = std::sin(v * std::numbers::pi_v<float>); // Cylindrical profile
+                const float shade = euler::sin(v * euler::constants<float>::pi); // Cylindrical profile
 
                 // Color from the cylindrical shade across the ribbon
                 const int color_idx = static_cast<int>(shade * 200.0f + 40.0f);
-                const uint8_t col = static_cast<uint8_t>(std::clamp(color_idx, 1, 255));
+                const uint8_t col = static_cast<uint8_t>(euler::clamp(color_idx, 1, 255));
 
                 px.row(py)[static_cast<size_t>(x)] = col;
             }

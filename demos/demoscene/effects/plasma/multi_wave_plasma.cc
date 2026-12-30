@@ -7,9 +7,12 @@
 #include <neutrino/video/with_blocks.hh>
 
 #include <euler/angles/radian.hh>
+#include <euler/core/types.hh>
 #include <euler/math/basic.hh>
-#include <algorithm>
-#include <cmath>
+#include <euler/math/trigonometry.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
+
 #include <memory>
 #include <string_view>
 
@@ -78,8 +81,8 @@ void multi_wave_plasma::reset() {
 void multi_wave_plasma::step(float delta, const neutrino::input_snapshot& in) {
     // Interactive controls
     if (in.pressed(neutrino::key::p)) m_cycling_enabled = !m_cycling_enabled;
-    if (in.pressed(neutrino::key::right)) m_cycle_speed = std::min(10, m_cycle_speed + 1);
-    if (in.pressed(neutrino::key::left))  m_cycle_speed = std::max(-10, m_cycle_speed - 1);
+    if (in.pressed(neutrino::key::right)) m_cycle_speed = euler::clamp(m_cycle_speed + 1, -10, 10);
+    if (in.pressed(neutrino::key::left))  m_cycle_speed = euler::clamp(m_cycle_speed - 1, -10, 10);
 
     if (in.pressed(neutrino::key::r)) {
         reset();
@@ -101,35 +104,29 @@ void multi_wave_plasma::step(float delta, const neutrino::input_snapshot& in) {
 
 void multi_wave_plasma::draw() {
     // 2D Trigonometric Superposition Field
-    constexpr float center_x = 160.0f;
-    constexpr float center_y = 100.0f;
+    const euler::vec2<float> centre{160.0f, 100.0f};
 
     const float ph_x = m_phase_x.value();
     const float ph_y = m_phase_y.value();
     const float ph_rad = m_phase_rad.value();
 
     WITH_PIXELS(canvas(), px) {
-        shade_pixels(px, [ph_x, ph_y, ph_rad](int x, int y) -> uint8_t {
+        shade_pixels(px, [ph_x, ph_y, ph_rad, centre](int x, int y) -> uint8_t {
             const float fy = static_cast<float>(y);
-            const float dy = fy - center_y;
-            const float dy_sq = dy * dy;
-
-            const float wave_y = std::sin(fy * 0.05f + ph_y);
-
             const float fx = static_cast<float>(x);
-            const float dx = fx - center_x;
 
-            const float wave_x = std::sin(fx * 0.04f + ph_x);
-            const float wave_diag = std::sin((fx + fy) * 0.03f + ph_x * 0.5f);
-            const float dist = std::sqrt(dx * dx + dy_sq);
-            const float wave_radial = std::sin(dist * 0.07f - ph_rad);
+            const float wave_y = euler::sin(fy * 0.05f + ph_y);
+            const float wave_x = euler::sin(fx * 0.04f + ph_x);
+            const float wave_diag = euler::sin((fx + fy) * 0.03f + ph_x * 0.5f);
+            const float dist = euler::length(euler::vec2<float>{fx, fy} - centre);
+            const float wave_radial = euler::sin(dist * 0.07f - ph_rad);
 
             // Sum of 4 sinusoidal fields: range [-4.0, 4.0]
             const float sum = wave_x + wave_y + wave_diag + wave_radial;
 
             // Map [-4, 4] to palette indices [1, 255]
             const int color_idx = 1 + static_cast<int>((sum + 4.0f) * 31.75f);
-            return static_cast<uint8_t>(std::clamp(color_idx, 1, 255));
+            return static_cast<uint8_t>(euler::clamp(color_idx, 1, 255));
         });
     }
 }

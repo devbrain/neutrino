@@ -2,21 +2,26 @@
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
 #include "../gallery/pixels.hh"
+#include "../gallery/surfaces.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
+#include <euler/angles/radian.hh>
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point3.hh>
+#include <euler/coordinates/point_ops.hh>
+#include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+#include <euler/vector/vector.hh>
+
 #include <array>
-#include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <limits>
 #include <memory>
-#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -44,24 +49,22 @@ private:
 
     void reset();
 
-    static constexpr int map_size = 256;
-    static constexpr int map_mask = map_size - 1;
+    static constexpr int map_size = height_map::size;
 
     void init_palette();
     void generate_terrain();
 
-    std::array<uint8_t, map_size * map_size> m_heightmap{};
+    height_map m_heightmap;
 
     // The far terrain's fog: for each of fog_levels amounts, the palette entry nearest each
     // entry's colour taken toward the horizon's haze
     static constexpr int fog_levels = 32;
     std::array<std::array<uint8_t, 256>, fog_levels> m_fog{};
 
-    // Flight camera
-    float m_cam_x = 0.0f;
-    float m_cam_y = 0.0f;
+    // Flight camera: its place over the map and its altitude; the pitch moves the horizon, in pixels
+    euler::point2<float> m_cam{0.0f, 0.0f};
     float m_cam_z = 95.0f;
-    float m_cam_yaw = 0.0f;
+    euler::radian<float> m_cam_yaw{0.0f};
     float m_cam_pitch = 0.0f;
     float m_speed = 35.0f;
 
@@ -110,27 +113,26 @@ void fractal_landscape_effect::init_palette() {
         colors[i] = canvas().get_palette_color(static_cast<int>(i));
     }
 
+    // The colours as points of the RGB cube
+    std::array<euler::point3<float>, 256> entries{};
+    for (std::size_t i = 0; i < colors.size(); ++i) {
+        entries[i] = euler::point3<float>{static_cast<float>(colors[i].r), static_cast<float>(colors[i].g),
+                                          static_cast<float>(colors[i].b)};
+    }
+
     // Fog takes a colour 60% of the way to the haze at the horizon, the sky's entry 31, at most
-    const neutrino::color haze = colors[31];
-    const auto toward = [](std::uint8_t from, std::uint8_t to, float k) {
-        return static_cast<float>(from) + (static_cast<float>(to) - static_cast<float>(from)) * k;
-    };
+    const euler::point3<float> haze = entries[31];
     for (int level = 0; level < fog_levels; ++level) {
         const float k = 0.6f * static_cast<float>(level) / static_cast<float>(fog_levels - 1);
-        for (std::size_t c = 0; c < colors.size(); ++c) {
-            const float r = toward(colors[c].r, haze.r, k);
-            const float g = toward(colors[c].g, haze.g, k);
-            const float b = toward(colors[c].b, haze.b, k);
+        for (std::size_t c = 0; c < entries.size(); ++c) {
+            const euler::point3<float> fogged = euler::lerp(entries[c], haze, k);
             std::size_t nearest = 0;
             float best = std::numeric_limits<float>::max();
-            for (std::size_t e = 0; e < colors.size(); ++e) {
-                const float dr = static_cast<float>(colors[e].r) - r;
-                const float dg = static_cast<float>(colors[e].g) - g;
-                const float db = static_cast<float>(colors[e].b) - b;
-                const float distance = dr * dr + dg * dg + db * db;
+            for (std::size_t candidate = 0; candidate < entries.size(); ++candidate) {
+                const float distance = euler::distance_squared(fogged, entries[candidate]);
                 if (distance < best) {
                     best = distance;
-                    nearest = e;
+                    nearest = candidate;
                 }
             }
             m_fog[static_cast<std::size_t>(level)][c] = static_cast<uint8_t>(nearest);
@@ -139,14 +141,14 @@ void fractal_landscape_effect::init_palette() {
 }
 
 void fractal_landscape_effect::generate_terrain() {
-    m_heightmap.fill(0);
+    m_heightmap = height_map{};
 
     // Seed 4 corners for toroidal continuity
     const float initial_corner = rand_f() * 80.0f + 20.0f;
-    m_heightmap[0] = static_cast<uint8_t>(initial_corner);
-    m_heightmap[map_size - 1] = static_cast<uint8_t>(initial_corner);
-    m_heightmap[(map_size - 1) * map_size] = static_cast<uint8_t>(initial_corner);
-    m_heightmap[(map_size - 1) * map_size + (map_size - 1)] = static_cast<uint8_t>(initial_corner);
+    m_heightmap.at(0, 0) = static_cast<uint8_t>(initial_corner);
+    m_heightmap.at(map_size - 1, 0) = static_cast<uint8_t>(initial_corner);
+    m_heightmap.at(0, map_size - 1) = static_cast<uint8_t>(initial_corner);
+    m_heightmap.at(map_size - 1, map_size - 1) = static_cast<uint8_t>(initial_corner);
 
     // Diamond-Square toroidal fractal generation
     float roughness = 70.0f;
@@ -156,26 +158,26 @@ void fractal_landscape_effect::generate_terrain() {
         // Diamond step
         for (int y = half; y < map_size; y += step) {
             for (int x = half; x < map_size; x += step) {
-                const int a = m_heightmap[((y - half) & map_mask) * map_size + ((x - half) & map_mask)];
-                const int b = m_heightmap[((y - half) & map_mask) * map_size + ((x + half) & map_mask)];
-                const int c = m_heightmap[((y + half) & map_mask) * map_size + ((x - half) & map_mask)];
-                const int d = m_heightmap[((y + half) & map_mask) * map_size + ((x + half) & map_mask)];
+                const int a = m_heightmap.at(x - half, y - half);
+                const int b = m_heightmap.at(x + half, y - half);
+                const int c = m_heightmap.at(x - half, y + half);
+                const int d = m_heightmap.at(x + half, y + half);
                 const float avg = static_cast<float>(a + b + c + d) * 0.25f;
                 const float val = avg + (rand_f() - 0.5f) * roughness;
-                m_heightmap[y * map_size + x] = static_cast<uint8_t>(std::clamp(val, 0.0f, 255.0f));
+                m_heightmap.at(x, y) = static_cast<uint8_t>(euler::clamp(val, 0.0f, 255.0f));
             }
         }
 
         // Square step
         for (int y = 0; y < map_size; y += half) {
             for (int x = (y + half) % step; x < map_size; x += step) {
-                const int a = m_heightmap[((y - half) & map_mask) * map_size + x];
-                const int b = m_heightmap[((y + half) & map_mask) * map_size + x];
-                const int c = m_heightmap[y * map_size + ((x - half) & map_mask)];
-                const int d = m_heightmap[y * map_size + ((x + half) & map_mask)];
+                const int a = m_heightmap.at(x, y - half);
+                const int b = m_heightmap.at(x, y + half);
+                const int c = m_heightmap.at(x - half, y);
+                const int d = m_heightmap.at(x + half, y);
                 const float avg = static_cast<float>(a + b + c + d) * 0.25f;
                 const float val = avg + (rand_f() - 0.5f) * roughness;
-                m_heightmap[y * map_size + x] = static_cast<uint8_t>(std::clamp(val, 0.0f, 255.0f));
+                m_heightmap.at(x, y) = static_cast<uint8_t>(euler::clamp(val, 0.0f, 255.0f));
             }
         }
 
@@ -184,10 +186,9 @@ void fractal_landscape_effect::generate_terrain() {
 }
 
 void fractal_landscape_effect::reset() {
-    m_cam_x = 0.0f;
-    m_cam_y = 0.0f;
+    m_cam = euler::point2<float>{0.0f, 0.0f};
     m_cam_z = 95.0f;
-    m_cam_yaw = 0.0f;
+    m_cam_yaw = euler::radian<float>(0.0f);
     m_cam_pitch = 0.0f;
     m_speed = 35.0f;
 }
@@ -202,66 +203,59 @@ void fractal_landscape_effect::step(float delta, const neutrino::input_snapshot&
         reset();
     }
 
-    m_cam_yaw += 1.4f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
+    m_cam_yaw += euler::radian<float>(1.4f * delta * held_axis(in, neutrino::key::left, neutrino::key::right));
     m_cam_pitch = euler::clamp(
         m_cam_pitch + 40.0f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), -35.0f, 45.0f);
 
-    if (in.held(neutrino::key::w)) m_cam_z = std::min(220.0f, m_cam_z + 45.0f * delta);
-    if (in.held(neutrino::key::s)) m_cam_z = std::max(20.0f, m_cam_z - 45.0f * delta);
+    if (in.held(neutrino::key::w)) m_cam_z = euler::min(220.0f, m_cam_z + 45.0f * delta);
+    if (in.held(neutrino::key::s)) m_cam_z = euler::max(20.0f, m_cam_z - 45.0f * delta);
 
     m_speed = euler::clamp(m_speed + 25.0f * delta * held_plus_minus(in), 5.0f, 90.0f);
 
     // Advance flight position along yaw direction, over the toroidal terrain's one period
-    m_cam_x = euler::mod(m_cam_x + std::sin(m_cam_yaw) * m_speed * delta, static_cast<float>(map_size));
-    m_cam_y = euler::mod(m_cam_y + std::cos(m_cam_yaw) * m_speed * delta, static_cast<float>(map_size));
+    const auto [sin_yaw, cos_yaw] = euler::sincos(m_cam_yaw);
+    const euler::point2<float> ahead = m_cam + euler::vec2<float>{sin_yaw, cos_yaw} * m_speed * delta;
+    m_cam = euler::point2<float>{euler::mod(ahead.x, static_cast<float>(map_size)),
+                                 euler::mod(ahead.y, static_cast<float>(map_size))};
 
     // Minimum camera altitude above terrain
-    const int u = static_cast<int>(euler::floor(m_cam_x)) & map_mask;
-    const int v = static_cast<int>(euler::floor(m_cam_y)) & map_mask;
-    const float ground = static_cast<float>(m_heightmap[v * map_size + u]);
-    if (m_cam_z < ground + 14.0f) {
-        m_cam_z = ground + 14.0f;
-    }
+    const float ground = static_cast<float>(m_heightmap.nearest(m_cam));
+    m_cam_z = euler::max(m_cam_z, ground + 14.0f);
 }
 
 void fractal_landscape_effect::draw() {
     constexpr int w = screen_width;
     constexpr int h = screen_height;
-    constexpr float fov = 1.15f; // Field of view in radians (~66 degrees)
-    const float fov_step = fov / static_cast<float>(w);
+    constexpr euler::radian<float> fov{1.15f}; // Field of view (~66 degrees)
+    const euler::radian<float> fov_step = fov / static_cast<float>(w);
 
     const int horizon_y = 100 + static_cast<int>(euler::floor(m_cam_pitch));
 
     WITH_PIXELS(canvas(), pixels) {
         // The sky, which each column's terrain then covers up to its highest peak
         fill_rows(pixels, 0, h, [horizon_y](int y) {
-            return static_cast<uint8_t>(std::clamp((y * 31) / std::max(1, horizon_y), 0, 31));
+            return static_cast<uint8_t>(euler::clamp((y * 31) / euler::max(1, horizon_y), 0, 31));
         });
 
         // Raymarch column projection
         for (int x = 0; x < w; ++x) {
-            const float ray_angle = m_cam_yaw + (static_cast<float>(x) - 160.0f) * fov_step;
-            const float sin_a = std::sin(ray_angle);
-            const float cos_a = std::cos(ray_angle);
+            const euler::radian<float> ray_angle = m_cam_yaw + (static_cast<float>(x) - 160.0f) * fov_step;
+            const auto [sin_a, cos_a] = euler::sincos(ray_angle);
+            const euler::vec2<float> ray{sin_a, cos_a};
 
             int old_y = h;
             float d = 8.0f;
 
             while (d < 260.0f) {
-                const float px = m_cam_x + sin_a * d;
-                const float py = m_cam_y + cos_a * d;
-
-                const int u = static_cast<int>(euler::floor(px)) & map_mask;
-                const int v = static_cast<int>(euler::floor(py)) & map_mask;
-                const uint8_t height = m_heightmap[v * map_size + u];
+                const uint8_t height = m_heightmap.nearest(m_cam + ray * d);
 
                 // Perspective height projection, a height on the row its projection falls in
                 const int screen_y =
                     horizon_y + static_cast<int>(euler::floor((m_cam_z - static_cast<float>(height)) * 115.0f / d));
 
                 if (screen_y < old_y) {
-                    const int draw_top = std::max(0, screen_y);
-                    const int draw_bot = std::min(h, old_y);
+                    const int draw_top = euler::max(0, screen_y);
+                    const int draw_bot = euler::min(h, old_y);
 
                     // Determine altitude color with distance fog
                     uint8_t col = 80;

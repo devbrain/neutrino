@@ -3,18 +3,24 @@
 #include "../gallery/keys.hh"
 #include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
+#include "../gallery/view3d.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <array>
-#include <algorithm>
-#include <cmath>
-#include <cstring>
-#include <functional>
-#include <numbers>
-#include <memory>
+#include <euler/angles/radian.hh>
+#include <euler/complex/complex.hh>
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
+#include <euler/core/types.hh>
 #include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+#include <euler/vector/vector.hh>
+
+#include <array>
+#include <cstddef>
+#include <memory>
+#include <optional>
 
 namespace demoscene {
 
@@ -49,8 +55,8 @@ private:
     void init_palette();
     void init_ring_coords();
 
-    std::array<float, dots_per_ring> m_cos_table{};
-    std::array<float, dots_per_ring> m_sin_table{};
+    // The dots of a ring of radius 1, from angle 0 on
+    std::array<euler::complex<float>, dots_per_ring> m_ring{};
 
     int m_theme = 0; // 0=Cyber Neon, 1=Emerald Matrix, 2=Solar Amber, 3=Deep Space Ice
     bool m_spiral_twist = true;
@@ -69,11 +75,10 @@ dot_tunnel_effect::dot_tunnel_effect() {
 }
 
 void dot_tunnel_effect::init_ring_coords() {
-    constexpr float pi2 = static_cast<float>(std::numbers::pi) * 2.0f;
+    constexpr float pi2 = euler::constants<float>::two_pi;
     for (int j = 0; j < dots_per_ring; ++j) {
         const float theta = (static_cast<float>(j) / static_cast<float>(dots_per_ring)) * pi2;
-        m_cos_table[static_cast<size_t>(j)] = std::cos(theta);
-        m_sin_table[static_cast<size_t>(j)] = std::sin(theta);
+        m_ring[static_cast<size_t>(j)] = euler::complex<float>::polar(1.0f, euler::radian<float>(theta));
     }
 }
 
@@ -132,17 +137,15 @@ void dot_tunnel_effect::draw() {
     canvas().clear(0);
     WITH_PIXELS(canvas(), px) {
         constexpr float tunnel_radius = 85.0f;
-        constexpr float fov_scale = 165.0f;
+        // Rings closer than 3.5 are behind the camera or clip it
+        const perspective_params view{.focal = 165.0f, .min_depth = 3.5f};
 
-        // The rings' depths, which the flight wraps round the tunnel's length, the farthest first
-        std::array<float, num_rings> back_to_front{};
+        // The rings' depths, which the flight wraps round the tunnel's length
+        std::array<float, num_rings> depths{};
         for (int ring_idx = 0; ring_idx < num_rings; ++ring_idx) {
             const float base_z = static_cast<float>(ring_idx) * ring_spacing;
-            float z = std::fmod(base_z - m_flight_z, total_depth);
-            if (z < 0.0f) z += total_depth;
-            back_to_front[static_cast<size_t>(ring_idx)] = z;
+            depths[static_cast<size_t>(ring_idx)] = euler::mod(base_z - m_flight_z, total_depth);
         }
-        std::sort(back_to_front.begin(), back_to_front.end(), std::greater<>());
 
         // A dot, and the larger one of the close rings
         static constexpr std::array<uint8_t, 1> dot_weights{1};
@@ -151,38 +154,33 @@ void dot_tunnel_effect::draw() {
         const footprint big_dot{2, 2, {0, 0}, big_dot_weights};
 
         // Render rings from back to front (Painter's algorithm)
-        for (const float z : back_to_front) {
-            if (z < 3.5f) continue; // Skip rings behind or clipping camera
+        for (const std::size_t ring : back_to_front(depths)) {
+            const float z = depths[ring];
 
             // Compound Lissajous camera sway along tunnel depth
-            const float sway_x = std::sin(z * 0.022f + time() * 2.2f) * 48.0f * m_sway_amp;
-            const float sway_y = std::cos(z * 0.018f - time() * 1.8f) * 36.0f * m_sway_amp;
+            const euler::vec2<float> sway{euler::sin(z * 0.022f + time() * 2.2f) * 48.0f * m_sway_amp,
+                                          euler::cos(z * 0.018f - time() * 1.8f) * 36.0f * m_sway_amp};
 
-            // Spiral rotation angle per ring
+            // Spiral rotation per ring
             const float twist = m_spiral_twist ? (z * 0.035f + time() * 1.5f) : 0.0f;
-            const float cos_twist = std::cos(twist);
-            const float sin_twist = std::sin(twist);
+            const euler::complex<float> twist_turn = euler::complex<float>::polar(1.0f, euler::radian<float>(twist));
 
-            const float inv_z = fov_scale / z;
-            const float depth_ratio = std::clamp((total_depth - z) / total_depth, 0.0f, 1.0f);
+            const float depth_ratio = euler::saturate((total_depth - z) / total_depth);
             const uint8_t dot_color = static_cast<uint8_t>(20.0f + depth_ratio * 235.0f);
             // Close particles get drawn larger (2x2)
             const footprint& shape = z < 32.0f ? big_dot : dot;
 
-            for (int j = 0; j < dots_per_ring; ++j) {
-                const float unrot_x = m_cos_table[static_cast<size_t>(j)];
-                const float unrot_y = m_sin_table[static_cast<size_t>(j)];
+            for (const euler::complex<float>& ring_dot : m_ring) {
+                const euler::complex<float> turned = ring_dot * twist_turn;
+                const euler::vec2<float> world =
+                    euler::vec2<float>{turned.real(), turned.imag()} * tunnel_radius + sway;
 
-                const float rot_x = unrot_x * cos_twist - unrot_y * sin_twist;
-                const float rot_y = unrot_x * sin_twist + unrot_y * cos_twist;
+                const std::optional<projected_point> projected =
+                    perspective(euler::vec3<float>{world.x(), world.y(), z}, view);
+                if (!projected) continue;
 
-                const float world_x = rot_x * tunnel_radius + sway_x;
-                const float world_y = rot_y * tunnel_radius + sway_y;
-
-                const int sx = static_cast<int>(euler::floor(160.0f + world_x * inv_z));
-                const int sy = static_cast<int>(euler::floor(100.0f + world_y * inv_z));
-
-                stamp(px, {sx, sy}, shape, [dot_color](uint8_t, uint8_t) { return dot_color; });
+                const euler::point2<int> at = euler::floor(projected->position);
+                stamp(px, {at.x, at.y}, shape, [dot_color](uint8_t, uint8_t) { return dot_color; });
             }
         }
     }

@@ -17,8 +17,10 @@ add_executable(neutrino_demoscene_tests
         lib/test_copper_list.cc
         lib/test_depth_sort.cc
         lib/test_glibc_random.cc
+        lib/test_keys.cc
         lib/test_lines.cc
         lib/test_oldskewlish_gfx.cc
+        lib/test_orbit.cc
         lib/test_palette.cc
         lib/test_pictures.cc
         lib/test_pixel_passes.cc
@@ -35,11 +37,14 @@ add_executable(neutrino_demoscene_tests
         lib/test_scroll.cc
         lib/test_scroll_text.cc
         lib/test_sine_table.cc
+        lib/test_spin.cc
+        lib/test_surfaces.cc
         lib/test_text_mode_canvas.cc
         lib/test_turbo_pascal.cc
         lib/test_turbo_pascal_real.cc
         lib/test_u3d.cc
         lib/test_variants_effect.cc
+        lib/test_view3d.cc
         lib/test_x86_conversion.cc
         effects/test_bobs.cc
         effects/test_bounce.cc

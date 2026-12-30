@@ -7,13 +7,15 @@
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <array>
-#include <algorithm>
-#include <cmath>
-#include <cstring>
-#include <numbers>
-#include <memory>
+#include <euler/core/types.hh>
 #include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
+
+#include <array>
+#include <cstdint>
+#include <memory>
 
 namespace demoscene {
 
@@ -61,11 +63,9 @@ private:
     DeformType m_deform_type = DeformType::SymmetricPlanes;
     int m_texture_idx = 0;
 
-    float m_scroll_u = 0.0f;
-    float m_scroll_v = 0.0f;
+    euler::vec2<float> m_scroll{0.0f, 0.0f}; // added to the texture coordinates
     float m_fly_speed = 1.0f;
-    float m_pan_x = 0.0f;
-    float m_pan_y = 0.0f;
+    euler::vec2<float> m_pan{0.0f, 0.0f};    // moves the view, in units of 100 pixels
 };
 
 } // namespace
@@ -122,11 +122,9 @@ void uv_deformations_effect::generate_textures() {
 
 void uv_deformations_effect::reset() {
     canvas().clear(0);
-    m_scroll_u = 0.0f;
-    m_scroll_v = 0.0f;
+    m_scroll = euler::vec2<float>{0.0f, 0.0f};
     m_fly_speed = 1.0f;
-    m_pan_x = 0.0f;
-    m_pan_y = 0.0f;
+    m_pan = euler::vec2<float>{0.0f, 0.0f};
     reset_time();
 }
 
@@ -145,25 +143,25 @@ void uv_deformations_effect::step(float delta, const neutrino::input_snapshot& i
 
     m_fly_speed = euler::clamp(m_fly_speed + 1.0f * delta * held_plus_minus(in), 0.1f, 3.0f);
 
-    m_pan_x += 0.8f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
-    m_pan_y += 0.8f * delta * held_axis(in, neutrino::key::up, neutrino::key::down);
+    m_pan += 0.8f * delta * held_arrows(in);
 
     // The scrolls are read through the texture's repeat of 64, so they wrap by it
-    m_scroll_v = euler::mod(m_scroll_v + 35.0f * m_fly_speed * delta, static_cast<float>(tex_size));
-    m_scroll_u = euler::mod(m_scroll_u + 12.0f * m_fly_speed * delta, static_cast<float>(tex_size));
+    m_scroll = euler::mod(m_scroll + euler::vec2<float>{12.0f, 35.0f} * m_fly_speed * delta,
+                          static_cast<float>(tex_size));
 }
 
 void uv_deformations_effect::draw() {
     const uint8_t* tex = m_textures[m_texture_idx].data();
-    constexpr float pi = static_cast<float>(std::numbers::pi);
+    constexpr float pi = euler::constants<float>::pi;
+    const euler::vec2<float> centre{160.0f, 100.0f};
 
     WITH_PIXELS(canvas(), pixels) {
         shade_pixels(pixels, [&](int x, int y) -> uint8_t {
-            const float py = (static_cast<float>(y) - 100.0f) / 100.0f + m_pan_y;
-            const float px = (static_cast<float>(x) - 160.0f) / 100.0f + m_pan_x;
+            // The pixel in units of 100 from the centre
+            const euler::vec2<float> p =
+                (euler::vec2<float>{static_cast<float>(x), static_cast<float>(y)} - centre) / 100.0f + m_pan;
 
-            float u = 0.0f;
-            float v = 0.0f;
+            euler::vec2<float> uv{0.0f, 0.0f};
             float fog = 1.0f;
 
             switch (m_deform_type) {
@@ -171,13 +169,13 @@ void uv_deformations_effect::draw() {
             // Mode 0: Dual Symmetric Infinite Planes (Floor & Ceiling)
             // ----------------------------------------------------------------
             case DeformType::SymmetricPlanes: {
-                const float abs_y = std::abs(py);
+                const float abs_y = euler::abs(p.y());
                 if (abs_y < 0.04f) {
                     return 0; // Horizon gap
                 }
-                u = (0.5f * px / abs_y) * 32.0f + m_scroll_u;
-                v = (0.5f / abs_y) * 32.0f + m_scroll_v;
-                fog = std::clamp(abs_y / 0.35f, 0.15f, 1.0f);
+                uv = euler::vec2<float>{(0.5f * p.x() / abs_y) * 32.0f + m_scroll.x(),
+                                        (0.5f / abs_y) * 32.0f + m_scroll.y()};
+                fog = euler::clamp(abs_y / 0.35f, 0.15f, 1.0f);
                 break;
             }
 
@@ -185,19 +183,19 @@ void uv_deformations_effect::draw() {
             // Mode 1: Logarithmic Swirl Tunnel
             // ----------------------------------------------------------------
             case DeformType::SwirlTunnel: {
-                const float r = std::sqrt(px * px + py * py);
+                const float r = euler::length(p);
                 if (r < 0.03f) {
                     return 0;
                 }
-                const float a = std::atan2(py, px) + 0.15f * std::sin(r * 8.0f - time() * 2.0f);
-                const float s = 0.8f * std::cos(6.0f * a);
+                const float a = euler::atan2(p.y(), p.x()).value() + 0.15f * euler::sin(r * 8.0f - time() * 2.0f);
+                const float s = 0.8f * euler::cos(6.0f * a);
                 // The depth r + 0.2·s reaches 0 and below near the centre; held above a minimum
                 // so small that u there is far past the texture's repeats but well within an int
                 const float depth = euler::max(r + 0.2f * s, 1e-7f);
-                u = (0.85f / depth) * 28.0f + m_scroll_v;
-                // Two texture widths a turn, so the texture meets itself across the angle's cut
-                v = (a / pi) * 64.0f + m_scroll_u;
-                fog = std::clamp(r / 0.45f, 0.2f, 1.0f);
+                // The depth along u, scrolled by the flight's v; two texture widths a turn along v,
+                // so the texture meets itself across the angle's cut
+                uv = euler::vec2<float>{(0.85f / depth) * 28.0f + m_scroll.y(), (a / pi) * 64.0f + m_scroll.x()};
+                fog = euler::clamp(r / 0.45f, 0.2f, 1.0f);
                 break;
             }
 
@@ -205,10 +203,10 @@ void uv_deformations_effect::draw() {
             // Mode 2: Concentric Harmonic Waves
             // ----------------------------------------------------------------
             case DeformType::ConcentricWaves: {
-                const float r = std::sqrt(px * px + py * py);
-                const float a = std::atan2(py, px);
-                u = (a / pi) * 32.0f + m_scroll_u;
-                v = (r + r * std::sin(r * 10.0f - time() * 4.0f)) * 32.0f + m_scroll_v;
+                const float r = euler::length(p);
+                const float a = euler::atan2(p.y(), p.x()).value();
+                uv = euler::vec2<float>{(a / pi) * 32.0f + m_scroll.x(),
+                                        (r + r * euler::sin(r * 10.0f - time() * 4.0f)) * 32.0f + m_scroll.y()};
                 fog = 1.0f;
                 break;
             }
@@ -218,27 +216,26 @@ void uv_deformations_effect::draw() {
             // ----------------------------------------------------------------
             case DeformType::TvBarrelWarp:
             default: {
-                const float dx = px * px;
-                const float dy = py * py;
-                const float wx = px * (1.0f + dy * 0.32f);
-                const float wy = py * (1.0f + dx * 0.42f);
+                // Each coordinate stretched by the square of the other
+                const euler::vec2<float> squares = p * p;
+                const euler::vec2<float> warped = p * euler::vec2<float>{1.0f + squares.y() * 0.32f,
+                                                                         1.0f + squares.x() * 0.42f};
 
-                u = (wx * 0.5f + 0.5f) * 64.0f + m_scroll_u;
-                v = (wy * 0.5f + 0.5f) * 64.0f + m_scroll_v;
+                uv = (warped * 0.5f + 0.5f) * 64.0f + m_scroll;
 
-                const float r2 = wx * wx + wy * wy;
+                const float r2 = euler::length_squared(warped);
                 fog = (r2 < 1.4f) ? (1.0f - r2 * 0.55f) : 0.0f;
                 break;
             }
             }
 
-            const int iu = static_cast<int>(std::floor(u)) & 63;
-            const int iv = static_cast<int>(std::floor(v)) & 63;
+            const int iu = static_cast<int>(euler::floor(uv.x())) & 63;
+            const int iv = static_cast<int>(euler::floor(uv.y())) & 63;
 
             // Fogged inside the texel's bank of 64, a darker shade of its own colour; no light is black
             const uint8_t base_c = tex[iv * tex_size + iu];
             const int level = static_cast<int>(static_cast<float>(base_c & 0x3f) * fog);
-            return fog > 0.0f ? static_cast<uint8_t>((base_c & 0xc0) + std::clamp(level, 0, 63)) : std::uint8_t{0};
+            return fog > 0.0f ? static_cast<uint8_t>((base_c & 0xc0) + euler::clamp(level, 0, 63)) : std::uint8_t{0};
         });
     }
 }

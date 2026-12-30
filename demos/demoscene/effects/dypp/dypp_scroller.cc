@@ -4,19 +4,19 @@
 #include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
-#include <neutrino/video/image/bitmask.hh>
-#include <neutrino/video/text/font.hh>
-#include <string>
-#include <vector>
-#include <algorithm>
-#include <cmath>
-#include <neutrino/video/text/draw_text.hh>
 #include <neutrino/video/canvas/canvas.hh>
+#include <neutrino/video/image/bitmask.hh>
+#include <neutrino/video/text/draw_text.hh>
+#include <neutrino/video/text/font.hh>
 
-#include <string_view>
+#include <euler/coordinates/point2.hh>
+#include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
 
 #include <memory>
-#include <euler/math/basic.hh>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace demoscene {
 
@@ -65,7 +65,8 @@ private:
     std::vector<neutrino::bitmask> m_masks; // each message's pixels, 1x
 
     struct star {
-        float x, y, speed;
+        euler::point2<float> pos;
+        float speed; // pixels a second to the left
         uint8_t color;
     };
     std::vector<star> m_stars;
@@ -90,7 +91,7 @@ dypp_effect::dypp_effect() {
         const float sy = static_cast<float>((i * 47 + 11) % screen_height);
         const float spd = 20.0f + static_cast<float>((i % 3) * 25);
         const uint8_t col = static_cast<uint8_t>(1 + (i % 5));
-        m_stars.push_back({sx, sy, spd, col});
+        m_stars.push_back({{sx, sy}, spd, col});
     }
 
     reset();
@@ -132,13 +133,12 @@ void dypp_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     // Starfield drift
     for (auto& s : m_stars) {
-        s.x -= s.speed * delta;
-        if (s.x < 0.0f) s.x += static_cast<float>(screen_width);
+        s.pos.x = euler::mod(s.pos.x - s.speed * delta, static_cast<float>(screen_width));
     }
 
     // Interactive controls
-    if (in.pressed(neutrino::key::up))   m_amp1 = std::min(45.0f, m_amp1 + 4.0f);
-    if (in.pressed(neutrino::key::down)) m_amp1 = std::max(5.0f,  m_amp1 - 4.0f);
+    if (in.pressed(neutrino::key::up))   m_amp1 = euler::min(45.0f, m_amp1 + 4.0f);
+    if (in.pressed(neutrino::key::down)) m_amp1 = euler::max(5.0f,  m_amp1 - 4.0f);
 
     m_scroll_speed = euler::clamp(
         m_scroll_speed + 40.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), 30.0f, 220.0f);
@@ -158,7 +158,7 @@ void dypp_effect::draw() {
     canvas().clear(0);
 
     for (const auto& s : m_stars) {
-        canvas().draw_point(static_cast<int>(s.x), static_cast<int>(s.y), s.color);
+        canvas().draw_point(static_cast<int>(s.pos.x), static_cast<int>(s.pos.y), s.color);
     }
 
     const auto& mask = m_masks[m_current_text_idx];
@@ -173,8 +173,8 @@ void dypp_effect::draw() {
         // Compound harmonic vertical sine displacement
         const float fx = static_cast<float>(x);
         const float wave_y = mid_y
-            + m_amp1 * std::sin(fx * 0.024f + time() * 2.5f)
-            + m_amp2 * std::cos(fx * 0.045f - time() * 1.6f);
+            + m_amp1 * euler::sin(fx * 0.024f + time() * 2.5f)
+            + m_amp2 * euler::cos(fx * 0.045f - time() * 1.6f);
 
         const int col_y = static_cast<int>(wave_y - static_cast<float>(ribbon_height) * 0.5f);
 

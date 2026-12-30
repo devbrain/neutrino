@@ -1,10 +1,13 @@
 #include "themes.hh"
 
+#include <euler/core/types.hh>
 #include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
-#include <numbers>
+#include <initializer_list>
 #include <utility>
 
 namespace demoscene {
@@ -16,7 +19,7 @@ namespace {
     }
 
     float power(const power_channel& c, float t) noexcept {
-        return c.base + c.scale * std::pow(t, c.exponent);
+        return c.base + c.scale * euler::pow(t, c.exponent);
     }
 }
 
@@ -40,15 +43,15 @@ neutrino::color power_ramp::operator()(float t) const noexcept {
 }
 
 neutrino::color sine_rainbow::operator()(float t) const noexcept {
-    constexpr float third = 2.0f * std::numbers::pi_v <float> / 3.0f;
-    const float a = 2.0f * std::numbers::pi_v <float> * turns * t;
-    return {channel(middle + amplitude * std::sin(a)), channel(middle + amplitude * std::sin(a + third)),
-            channel(middle + amplitude * std::sin(a + 2.0f * third))};
+    constexpr float third = euler::constants <float>::two_pi / 3.0f;
+    const float a = euler::constants <float>::two_pi * turns * t;
+    return {channel(middle + amplitude * euler::sin(a)), channel(middle + amplitude * euler::sin(a + third)),
+            channel(middle + amplitude * euler::sin(a + 2.0f * third))};
 }
 
 neutrino::color hue_wheel(float t) noexcept {
     const float h = t * 6.0f;
-    const float whole = std::floor(h);
+    const float whole = euler::floor(h);
     const std::uint8_t q = channel((h - whole) * 255.0f);
     const auto p = static_cast <std::uint8_t>(255 - q);
     switch ((static_cast <int>(whole) % 6 + 6) % 6) {

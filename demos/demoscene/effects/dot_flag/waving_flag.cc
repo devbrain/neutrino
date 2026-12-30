@@ -3,17 +3,23 @@
 #include "../../gallery/keys.hh"
 #include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
+#include "../../gallery/view3d.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <vector>
-#include <algorithm>
-#include <cmath>
-#include <memory>
-#include <string_view>
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
 #include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
+
+#include <memory>
+#include <optional>
+#include <string_view>
+#include <vector>
 
 namespace demoscene {
 
@@ -53,8 +59,7 @@ private:
     static constexpr int num_particles = flag_cols * flag_rows;
 
     struct Particle {
-        float base_x;
-        float base_y;
+        euler::vec2<float> base; // from the flag's corner at the pole
         uint8_t color[4]; // Colors for 4 flag themes
     };
 
@@ -108,8 +113,7 @@ void waving_flag_effect::build_flag() {
             const size_t idx = static_cast<size_t>(y * flag_cols + x);
             auto& p = m_particles[idx];
 
-            p.base_x = static_cast<float>(x) * 2.8f;
-            p.base_y = static_cast<float>(y) * 2.4f - 60.0f;
+            p.base = euler::vec2<float>{static_cast<float>(x) * 2.8f, static_cast<float>(y) * 2.4f - 60.0f};
 
             // Theme 0: Swedish Flag (Blue field with yellow cross)
             const bool swedish_cross = (x >= 24 && x <= 33) || (y >= 20 && y <= 27);
@@ -119,8 +123,9 @@ void waving_flag_effect::build_flag() {
             const int dx = x - 40;
             const int dy = y - 25;
             const bool skull = (dx * dx * 1.2f + dy * dy <= 110.0f) ||
-                               (std::abs(dx) < 6 && dy >= 8 && dy <= 15) ||
-                               (std::abs(std::abs(dx) - std::abs(dy)) <= 2 && (dx * dx + dy * dy) < 360.0f);
+                               (euler::abs(dx) < 6 && dy >= 8 && dy <= 15) ||
+                               (euler::abs(euler::abs(dx) - euler::abs(dy)) <= 2 &&
+                                euler::length_squared(euler::vec2i{dx, dy}) < 360.0f);
             p.color[1] = skull ? 115 : 135;
 
             // Theme 2: Demoscene Copper Checkerboard
@@ -175,48 +180,47 @@ void waving_flag_effect::draw() {
     canvas().draw_circle_fill(pole_x, 18, 4, 85); // Gold
 
     WITH_PIXELS(canvas(), px) {
-        constexpr float camera_z = 240.0f;
-        constexpr float origin_x = 42.0f;
-        constexpr float origin_y = 100.0f;
+        // The camera 240 from the flag's plane, looking at the screen's centre
+        const perspective_params view{.focal = 240.0f, .camera = 240.0f, .min_depth = 10.0f};
+        constexpr euler::point2<float> origin{42.0f, 100.0f};
 
         // 3. Render Billowing Cloth Lattice
         for (const auto& p : m_particles) {
-            const float u = p.base_x / (static_cast<float>(flag_cols) * 2.8f);
-            const float v = (p.base_y + 60.0f) / 120.0f;
+            const float u = p.base.x() / (static_cast<float>(flag_cols) * 2.8f);
+            const float v = (p.base.y() + 60.0f) / 120.0f;
 
             // Wave amplitude scales with distance from pole: u^0.75 (zero at the pole)
-            const float flutter = std::pow(u, 0.75f) * m_wave_amp;
+            const float flutter = euler::pow(u, 0.75f) * m_wave_amp;
 
-            // Traveling compound wave physics
-            const float wave1 = std::sin(u * 9.5f - time() * m_wind_speed);
-            const float wave2 = std::cos(v * 6.0f + u * 4.0f - time() * 2.2f);
+            // Traveling compound wave physics; the cosine of the first wave is its slope
+            const auto [wave1, crest_derivative] = euler::sincos(u * 9.5f - time() * m_wind_speed);
+            const float wave2 = euler::cos(v * 6.0f + u * 4.0f - time() * 2.2f);
             const float z = flutter * (wave1 * 0.75f + wave2 * 0.25f);
 
             // Lateral contraction due to billowing
             const float x_offset = -flutter * 0.28f * (wave1 * wave1);
-            const float y_offset = std::sin(u * 5.0f - time() * 2.8f) * (u * 10.0f);
+            const float y_offset = euler::sin(u * 5.0f - time() * 2.8f) * (u * 10.0f);
 
-            const float world_x = origin_x + p.base_x + x_offset;
-            const float world_y = origin_y + p.base_y + y_offset;
-            const float world_z = z + camera_z;
-
-            if (world_z < 10.0f) continue;
+            const euler::point2<float> world = origin + p.base + euler::vec2<float>{x_offset, y_offset};
 
             // The perspective divides about the screen's centre, where the camera looks
-            const float inv_z = 240.0f / world_z;
-            const int sx = static_cast<int>(euler::floor(160.0f + (world_x - 160.0f) * inv_z));
-            const int sy = static_cast<int>(euler::floor(100.0f + (world_y - 100.0f) * inv_z));
+            const euler::vec2<float> from_centre = world - view.centre;
+            const std::optional<projected_point> projected =
+                perspective(euler::vec3<float>{from_centre.x(), from_centre.y(), z}, view);
+            if (!projected) continue;
+            const euler::point2<int> at = euler::floor(projected->position);
+            const int sx = at.x;
+            const int sy = at.y;
 
             if (sx >= 0 && sx < screen_width && sy >= 0 && sy < screen_height) {
                 // Specular wind crest highlight based on wave derivative
-                const float crest_derivative = std::cos(u * 9.5f - time() * m_wind_speed);
                 const int highlight = static_cast<int>(euler::floor(crest_derivative * 8.0f));
 
                 // The highlight moves along the colour's own ramp: 32 entries below 192, the rainbow's 64 above
                 const int base_c = p.color[m_flag_theme];
                 const int first = base_c < 192 ? base_c & ~31 : 192;
                 const int last = base_c < 192 ? first + 31 : 255;
-                const auto final_c = static_cast<uint8_t>(std::clamp(base_c + highlight, std::max(first, 1), last));
+                const auto final_c = static_cast<uint8_t>(euler::clamp(base_c + highlight, euler::max(first, 1), last));
 
                 const auto row = px.row(sy);
                 row[static_cast<size_t>(sx)] = final_c;

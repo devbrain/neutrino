@@ -1,0 +1,104 @@
+#pragma once
+
+#include "pixels.hh"
+
+#include <neutrino/geometry_types.hh>
+
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
+#include <euler/math/basic.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
+
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <type_traits>
+#include <vector>
+
+/**
+ * The own effects' lit surfaces: a sphere shaded by its normals, Blinn-Phong lighting of a
+ * surface seen from the front, a floor in perspective below a horizon, and a map of heights that
+ * repeats.
+ */
+namespace demoscene {
+
+/// Each pixel of @p area on @p grid inside the ellipse of @p radii about @p centre takes
+/// `colour_of(n)`, in shade_pixels()' order; the other pixels are left as they are. n's x and y are
+/// ((x, y) - centre) / radii, its z sqrt(1 - their squared length): the unit normal of a sphere
+/// (an ellipsoid for unequal radii) seen from the front, z toward the viewer.
+template <pixel_grid G, typename F>
+    requires std::same_as <std::invoke_result_t <F&, const euler::vec3 <float>&>, std::uint8_t>
+void shade_sphere(const G& grid, const neutrino::rect& area, euler::point2 <float> centre, euler::vec2 <float> radii,
+                  F&& colour_of) {
+    shade_pixels(grid, area, [&](int x, int y) -> std::optional <std::uint8_t> {
+        const euler::point2 <float> p{static_cast <float>(x), static_cast <float>(y)};
+        const euler::vec2 <float> d = (p - centre) / radii;
+        const float r2 = euler::length_squared(d);
+        if (r2 > 1.0f) {
+            return std::nullopt;
+        }
+        return colour_of(euler::vec3 <float>{d.x(), d.y(), euler::sqrt(1.0f - r2)});
+    });
+}
+
+/// The lighting of a surface seen from the front, the viewer on +z.
+struct blinn_phong_params {
+    euler::vec3 <float> light{0.0f, 0.0f, 1.0f};  ///< toward the light, used as given: not normalised
+    float ambient = 0.0f;
+    float diffuse = 1.0f;
+    float specular = 0.0f;
+    float exponent = 1.0f;
+};
+
+/// saturate(ambient + diffuse * max(0, n·L) + specular * max(0, n·H / |H|)^exponent), with L the
+/// light and the half vector H = L + (0, 0, 1), summed in that order.
+[[nodiscard]] float blinn_phong(const euler::vec3 <float>& n, const blinn_phong_params& params) noexcept;
+
+/// A floor below a horizon, seen in perspective: row y lies at depth / (y - horizon + 1).
+struct floor_params {
+    int horizon = 100;                         ///< the floor's first row, the horizon itself
+    int centre_x = 160;                        ///< the vanishing point's column
+    float depth = 160.0f;                      ///< the depth of the floor's first row
+    euler::vec2 <float> scale{0.08f, 0.25f};   ///< u = (x - centre_x) · z · scale.x, v = z · scale.y
+};
+
+/// A pixel's place on a floor: its texture coordinates and the depth z of its row.
+struct floor_point {
+    euler::vec2 <float> uv;
+    float depth;
+};
+
+/// The floor under pixel (@p x, @p y), on the horizon's row or below it.
+[[nodiscard]] floor_point floor_uv(int x, int y, const floor_params& params) noexcept;
+
+/// Heights on a square of size by size cells that repeats in both directions, all 0 at first.
+class height_map {
+public:
+    static constexpr int size = 256;
+
+    height_map();
+
+    /// The cell (@p x & 255, @p y & 255): any cell of the plane, in the square's repeats.
+    [[nodiscard]] std::uint8_t& at(int x, int y) noexcept { return m_cells[index(x, y)]; }
+    [[nodiscard]] std::uint8_t at(int x, int y) const noexcept { return m_cells[index(x, y)]; }
+    /// The cells row after row, size a row.
+    [[nodiscard]] std::span <std::uint8_t> cells() noexcept { return m_cells; }
+
+    /// The height of the cell under @p p: at(floor(p.x), floor(p.y)).
+    [[nodiscard]] std::uint8_t nearest(euler::point2 <float> p) const noexcept;
+    /// Bilinear between the four cells from the one under @p p, its coordinates wrapped into the
+    /// square by euler::mod: the rows mixed along x first, then the two rows along y.
+    [[nodiscard]] float bilinear(euler::point2 <float> p) const noexcept;
+
+private:
+    [[nodiscard]] static std::size_t index(int x, int y) noexcept {
+        return static_cast <std::size_t>((y & (size - 1)) * size + (x & (size - 1)));
+    }
+
+    std::vector <std::uint8_t> m_cells;
+};
+
+} // namespace demoscene

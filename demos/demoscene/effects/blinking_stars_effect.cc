@@ -3,17 +3,22 @@
 #include "../gallery/keys.hh"
 #include "../gallery/pixels.hh"
 
-#include <array>
-#include <vector>
+#include <neutrino/geometry_types.hh>
 #include <neutrino/random.hh>
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/image/palette.hh>
 #include <neutrino/video/with_blocks.hh>
-#include <algorithm>
-#include <cmath>
-#include <memory>
 
+#include <euler/coordinates/point2.hh>
+#include <euler/coordinates/point_ops.hh>
 #include <euler/math/basic.hh>
+#include <euler/math/trigonometry.hh>
+#include <euler/vector/vector.hh>
+#include <euler/vector/vector_ops.hh>
+
+#include <array>
+#include <memory>
+#include <vector>
 
 namespace demoscene {
 
@@ -45,8 +50,7 @@ private:
     void spawn_meteor();
 
     struct star {
-        int x;
-        int y;
+        neutrino::point pos;
         int phase;
         int color_group;
         int duration;
@@ -54,10 +58,8 @@ private:
     };
 
     struct meteor {
-        float x;
-        float y;
-        float vx;
-        float vy;
+        euler::point2<float> pos;
+        euler::vec2<float> velocity;  // pixels a second
         float life;
         bool active;
     };
@@ -152,7 +154,7 @@ void blinking_stars_effect::init_palette() {
     } else if (m_theme == 1) { // Diamond White & Sirius Blue
         for (int i = 1; i <= 10; ++i) {
             const uint8_t c = static_cast<uint8_t>(f * i);
-            const uint8_t b = static_cast<uint8_t>(std::min(63, c + 3));
+            const uint8_t b = static_cast<uint8_t>(euler::min(63, c + 3));
 
             for (int g = 0; g < 6; ++g) {
                 const int base = g * 30;
@@ -205,7 +207,7 @@ void blinking_stars_effect::init_palette() {
     for (int i = 0; i <= 10; ++i) {
         const uint8_t c = static_cast<uint8_t>(i * 6);
         canvas().set_palette_color(static_cast<uint8_t>(210 + i),
-                                   neutrino::from_vga6(c, c, static_cast<uint8_t>(std::min(63, c + 3))));
+                                   neutrino::from_vga6(c, c, static_cast<uint8_t>(euler::min(63, c + 3))));
     }
 }
 
@@ -213,8 +215,7 @@ void blinking_stars_effect::reset_stars() {
     m_stars.resize(max_stars);
     for (size_t i = 0; i < max_stars; ++i) {
         m_stars[i] = star{
-            .x = 0,
-            .y = 0,
+            .pos = {0, 0},
             .phase = 0,
             .color_group = 0,
             .duration = m_rng.between(0, 30),
@@ -226,12 +227,11 @@ void blinking_stars_effect::reset_stars() {
 void blinking_stars_effect::spawn_meteor() {
     const float angle = 0.75f + m_rng.between(-0.2f, 0.2f);
     const float speed = m_rng.between(180.0f, 260.0f);
+    const auto [sin_a, cos_a] = euler::sincos(angle);
 
     m_meteors.push_back(meteor{
-        .x = m_rng.between(50.0f, 270.0f),
-        .y = m_rng.between(0.0f, 60.0f),
-        .vx = -std::cos(angle) * speed,
-        .vy = std::sin(angle) * speed,
+        .pos = {m_rng.between(50.0f, 270.0f), m_rng.between(0.0f, 60.0f)},
+        .velocity = {-cos_a * speed, sin_a * speed},
         .life = 1.0f,
         .active = true
     });
@@ -256,10 +256,10 @@ void blinking_stars_effect::step(float delta, const neutrino::input_snapshot& in
     }
 
     if (in.pressed(neutrino::key::equals) || in.pressed(neutrino::key::kp_plus)) {
-        m_star_count = std::min(max_stars, m_star_count + 20);
+        m_star_count = euler::min(max_stars, m_star_count + 20);
     }
     if (in.pressed(neutrino::key::minus) || in.pressed(neutrino::key::kp_minus)) {
-        m_star_count = std::max(size_t{40}, m_star_count - 20);
+        m_star_count = euler::max(size_t{40}, m_star_count - 20);
     }
 
     // Occasional natural shooting stars
@@ -272,10 +272,9 @@ void blinking_stars_effect::step(float delta, const neutrino::input_snapshot& in
     // Update meteors
     for (auto& m : m_meteors) {
         if (!m.active) continue;
-        m.x += m.vx * delta;
-        m.y += m.vy * delta;
+        m.pos += m.velocity * delta;
         m.life -= delta * 1.6f;
-        if (m.life <= 0.0f || m.x < 0.0f || m.y > 200.0f) {
+        if (m.life <= 0.0f || m.pos.x < 0.0f || m.pos.y > 200.0f) {
             m.active = false;
         }
     }
@@ -291,8 +290,7 @@ void blinking_stars_effect::step(float delta, const neutrino::input_snapshot& in
                 s.active = true;
                 s.phase = 0;
                 s.color_group = m_rng.between(0, 5) * 30;
-                s.x = m_rng.between(2, 312);
-                s.y = m_rng.between(2, 192);
+                s.pos = neutrino::point{m_rng.between(2, 312), m_rng.between(2, 192)};
             }
         } else {
             s.phase++;
@@ -320,12 +318,10 @@ void blinking_stars_effect::draw() {
                 const auto& s2 = m_stars[j];
                 if (!s2.active || s2.phase < 5 || s2.phase > 15) continue;
 
-                const int dx = s2.x - s1.x;
-                const int dy = s2.y - s1.y;
-                const int dist_sq = dx * dx + dy * dy;
+                const int dist_sq = euler::length_squared(euler::vec2i{s2.pos.x - s1.pos.x, s2.pos.y - s1.pos.y});
 
                 if (dist_sq < max_dist_sq && dist_sq > 16) {
-                    canvas().draw_line(s1.x + 2, s1.y + 2, s2.x + 2, s2.y + 2, 200);
+                    canvas().draw_line(s1.pos.x + 2, s1.pos.y + 2, s2.pos.x + 2, s2.pos.y + 2, 200);
                 }
             }
         }
@@ -343,7 +339,7 @@ void blinking_stars_effect::draw() {
 
             // STARS2.PAS formula: bitmask[phase > 10, x, y] + col + phase
             const int base = s.color_group + s.phase;
-            stamp(px, {s.x, s.y}, mask, [base](uint8_t, uint8_t mask_val) {
+            stamp(px, s.pos, mask, [base](uint8_t, uint8_t mask_val) {
                 return static_cast<uint8_t>((mask_val + base) & 0xFF);
             });
         }
@@ -352,16 +348,15 @@ void blinking_stars_effect::draw() {
     // Render shooting star streaks
     for (const auto& m : m_meteors) {
         if (!m.active) continue;
-        const float dx = -m.vx * 0.08f;
-        const float dy = -m.vy * 0.08f;
+        // The tail: where the meteor was 0.08 s ago
+        const euler::point2<float> tail = m.pos - m.velocity * 0.08f;
 
-        const int x0 = static_cast<int>(m.x);
-        const int y0 = static_cast<int>(m.y);
+        const int x0 = static_cast<int>(m.pos.x);
+        const int y0 = static_cast<int>(m.pos.y);
         // The tail may reach above the screen, so its end is floored, not truncated
-        const int x1 = static_cast<int>(euler::floor(m.x + dx));
-        const int y1 = static_cast<int>(euler::floor(m.y + dy));
+        const euler::point2<int> end = euler::floor(tail);
 
-        canvas().draw_line(x0, y0, x1, y1, static_cast<uint8_t>(210 + static_cast<int>(m.life * 10.0f)));
+        canvas().draw_line(x0, y0, end.x, end.y, static_cast<uint8_t>(210 + static_cast<int>(m.life * 10.0f)));
         canvas().draw_point(x0, y0, 180); // White-hot meteor head
     }
 }
