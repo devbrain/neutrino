@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -30,14 +30,14 @@ namespace {
  * - Altitude color zoning: deep water, sand shoreline, green valleys, rocky ridges, snow peaks.
  * - Distance fog atmospheric attenuation.
  */
-class fractal_landscape_effect final : public effect_base {
+class fractal_landscape_effect final : public canvas_effect {
 public:
     fractal_landscape_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
 
     static constexpr int map_size = 256;
@@ -45,8 +45,6 @@ private:
 
     void init_palette();
     void generate_terrain();
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     std::array<uint8_t, map_size * map_size> m_heightmap{};
 
@@ -142,7 +140,7 @@ void fractal_landscape_effect::init_palette() {
         colors[static_cast<size_t>(192 + i)] = neutrino::color(val, val, val);
     }
     for (std::size_t i = 0; i < colors.size(); ++i) {
-        m_canvas.set_palette_color(static_cast<int>(i), colors[i]);
+        canvas().set_palette_color(static_cast<int>(i), colors[i]);
     }
 
     // Fog takes a colour 60% of the way to the haze at the horizon, the sky's entry 31, at most
@@ -227,9 +225,7 @@ void fractal_landscape_effect::reset() {
     m_speed = 35.0f;
 }
 
-void fractal_landscape_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-
+void fractal_landscape_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
         m_rng_state += 99991;
         generate_terrain();
@@ -239,24 +235,24 @@ void fractal_landscape_effect::update(neutrino::sim_duration dt, const neutrino:
         reset();
     }
 
-    if (in.held(neutrino::key::left))  m_cam_yaw -= 1.4f * dt_sec;
-    if (in.held(neutrino::key::right)) m_cam_yaw += 1.4f * dt_sec;
-    if (in.held(neutrino::key::up))    m_cam_pitch = std::min(45.0f, m_cam_pitch + 40.0f * dt_sec);
-    if (in.held(neutrino::key::down))  m_cam_pitch = std::max(-35.0f, m_cam_pitch - 40.0f * dt_sec);
+    if (in.held(neutrino::key::left))  m_cam_yaw -= 1.4f * delta;
+    if (in.held(neutrino::key::right)) m_cam_yaw += 1.4f * delta;
+    if (in.held(neutrino::key::up))    m_cam_pitch = std::min(45.0f, m_cam_pitch + 40.0f * delta);
+    if (in.held(neutrino::key::down))  m_cam_pitch = std::max(-35.0f, m_cam_pitch - 40.0f * delta);
 
-    if (in.held(neutrino::key::w)) m_cam_z = std::min(220.0f, m_cam_z + 45.0f * dt_sec);
-    if (in.held(neutrino::key::s)) m_cam_z = std::max(20.0f, m_cam_z - 45.0f * dt_sec);
+    if (in.held(neutrino::key::w)) m_cam_z = std::min(220.0f, m_cam_z + 45.0f * delta);
+    if (in.held(neutrino::key::s)) m_cam_z = std::max(20.0f, m_cam_z - 45.0f * delta);
 
     if (in.held(neutrino::key::equals) || in.held(neutrino::key::kp_plus)) {
-        m_speed = std::min(90.0f, m_speed + 25.0f * dt_sec);
+        m_speed = std::min(90.0f, m_speed + 25.0f * delta);
     }
     if (in.held(neutrino::key::minus) || in.held(neutrino::key::kp_minus)) {
-        m_speed = std::max(5.0f, m_speed - 25.0f * dt_sec);
+        m_speed = std::max(5.0f, m_speed - 25.0f * delta);
     }
 
     // Advance flight position along yaw direction
-    m_cam_x += std::sin(m_cam_yaw) * m_speed * dt_sec;
-    m_cam_y += std::cos(m_cam_yaw) * m_speed * dt_sec;
+    m_cam_x += std::sin(m_cam_yaw) * m_speed * delta;
+    m_cam_y += std::cos(m_cam_yaw) * m_speed * delta;
 
     // Minimum camera altitude above terrain
     const int u = static_cast<int>(m_cam_x) & map_mask;
@@ -267,7 +263,7 @@ void fractal_landscape_effect::update(neutrino::sim_duration dt, const neutrino:
     }
 }
 
-void fractal_landscape_effect::render(const neutrino::rect& viewport) {
+void fractal_landscape_effect::draw() {
     constexpr int w = screen_width;
     constexpr int h = screen_height;
     constexpr float fov = 1.15f; // Field of view in radians (~66 degrees)
@@ -275,7 +271,7 @@ void fractal_landscape_effect::render(const neutrino::rect& viewport) {
 
     const int horizon_y = 100 + static_cast<int>(m_cam_pitch);
 
-    WITH_PIXELS(m_canvas, pixels) {
+    WITH_PIXELS(canvas(), pixels) {
         // Raymarch column projection
         for (int x = 0; x < w; ++x) {
             const float ray_angle = m_cam_yaw + (static_cast<float>(x) - 160.0f) * fov_step;
@@ -339,8 +335,6 @@ void fractal_landscape_effect::render(const neutrino::rect& viewport) {
             }
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 namespace {

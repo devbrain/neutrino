@@ -1,4 +1,5 @@
 #include "bounces.hh"
+#include "../../gallery/canvas_effect.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -25,12 +26,10 @@ namespace {
  * - Real-time perspective elliptical shadow projection scaling with altitude.
  * - 3D spherical Lambertian diffuse shading with specular highlight.
  */
-class bouncing_spheres final : public effect_base {
+class bouncing_spheres final : public canvas_effect {
 public:
     bouncing_spheres();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "y(t) = y₀ + v·t - ½g·t²; v' = -e·v; Squash: rx·ry = R²";
     }
@@ -40,6 +39,9 @@ public:
     }
 
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
 
     struct ball {
@@ -57,8 +59,6 @@ private:
     void render_shaded_sphere(const neutrino::canvas_lock<neutrino::image_kind::indexed>& pixels,
                               int cx, int cy, float rx, float ry, uint8_t base_col);
 
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
-
     std::vector<ball> m_balls;
 
     float m_gravity = 480.0f;
@@ -74,19 +74,19 @@ bouncing_spheres::bouncing_spheres() {
 
 void bouncing_spheres::init_palette() {
     // 0: Deep room backdrop
-    m_canvas.set_palette_color(0, neutrino::color(12, 14, 24));
+    canvas().set_palette_color(0, neutrino::color(12, 14, 24));
 
     // 1..30: Floor tile dark / light ramps
     for (int i = 1; i <= 15; ++i) {
         const float t = static_cast<float>(i) / 15.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(20 + t * 30),
                                                    static_cast<uint8_t>(22 + t * 35),
                                                    static_cast<uint8_t>(30 + t * 45)));
     }
     for (int i = 16; i <= 30; ++i) {
         const float t = static_cast<float>(i - 16) / 14.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(40 + t * 50),
                                                    static_cast<uint8_t>(45 + t * 55),
                                                    static_cast<uint8_t>(60 + t * 70)));
@@ -95,7 +95,7 @@ void bouncing_spheres::init_palette() {
     // 31..40: Floor shadow ramp (dimmed floor)
     for (int i = 31; i <= 40; ++i) {
         const float t = static_cast<float>(i - 31) / 9.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(8 + t * 12),
                                                    static_cast<uint8_t>(8 + t * 14),
                                                    static_cast<uint8_t>(14 + t * 18)));
@@ -104,7 +104,7 @@ void bouncing_spheres::init_palette() {
     // 41..80: Red Rubber Sphere ramp
     for (int i = 41; i <= 80; ++i) {
         const float t = static_cast<float>(i - 41) / 39.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(80 + t * 175),
                                                    static_cast<uint8_t>(t * 70),
                                                    static_cast<uint8_t>(t * 70)));
@@ -113,7 +113,7 @@ void bouncing_spheres::init_palette() {
     // 81..120: Cyan Glass Sphere ramp
     for (int i = 81; i <= 120; ++i) {
         const float t = static_cast<float>(i - 81) / 39.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(t * 60),
                                                    static_cast<uint8_t>(90 + t * 165),
                                                    static_cast<uint8_t>(140 + t * 115)));
@@ -122,7 +122,7 @@ void bouncing_spheres::init_palette() {
     // 121..160: Golden Yellow Sphere ramp
     for (int i = 121; i <= 160; ++i) {
         const float t = static_cast<float>(i - 121) / 39.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(140 + t * 115),
                                                    static_cast<uint8_t>(110 + t * 145),
                                                    static_cast<uint8_t>(t * 80)));
@@ -131,7 +131,7 @@ void bouncing_spheres::init_palette() {
     // 161..200: Emerald Green Sphere ramp
     for (int i = 161; i <= 200; ++i) {
         const float t = static_cast<float>(i - 161) / 39.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(t * 70),
                                                    static_cast<uint8_t>(120 + t * 135),
                                                    static_cast<uint8_t>(40 + t * 90)));
@@ -140,7 +140,7 @@ void bouncing_spheres::init_palette() {
     // 201..240: Purple Velvet Sphere ramp
     for (int i = 201; i <= 240; ++i) {
         const float t = static_cast<float>(i - 201) / 39.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(130 + t * 125),
                                                    static_cast<uint8_t>(t * 60),
                                                    static_cast<uint8_t>(160 + t * 95)));
@@ -165,9 +165,7 @@ void bouncing_spheres::reset() {
     m_floor_y = 168.0f;
 }
 
-void bouncing_spheres::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-
+void bouncing_spheres::step(float delta, const neutrino::input_snapshot& in) {
     // Interactive Drop New Ball
     if (in.pressed(neutrino::key::d)) {
         const uint8_t colors[] = {41, 81, 121, 161, 201};
@@ -176,12 +174,12 @@ void bouncing_spheres::update(neutrino::sim_duration dt, const neutrino::input_s
     }
 
     // Gravity controls
-    if (in.held(neutrino::key::up))   m_gravity = std::max(100.0f, m_gravity - 150.0f * dt_sec);
-    if (in.held(neutrino::key::down)) m_gravity = std::min(900.0f, m_gravity + 150.0f * dt_sec);
+    if (in.held(neutrino::key::up))   m_gravity = std::max(100.0f, m_gravity - 150.0f * delta);
+    if (in.held(neutrino::key::down)) m_gravity = std::min(900.0f, m_gravity + 150.0f * delta);
 
     // Elasticity / Restitution controls
-    if (in.held(neutrino::key::left))  m_restitution = std::max(0.4f, m_restitution - 0.3f * dt_sec);
-    if (in.held(neutrino::key::right)) m_restitution = std::min(0.96f, m_restitution + 0.3f * dt_sec);
+    if (in.held(neutrino::key::left))  m_restitution = std::max(0.4f, m_restitution - 0.3f * delta);
+    if (in.held(neutrino::key::right)) m_restitution = std::min(0.96f, m_restitution + 0.3f * delta);
 
     if (in.pressed(neutrino::key::r)) {
         reset_balls();
@@ -191,9 +189,9 @@ void bouncing_spheres::update(neutrino::sim_duration dt, const neutrino::input_s
 
     // Step physics for all active spheres
     for (auto& b : m_balls) {
-        b.vy += m_gravity * dt_sec;
-        b.x += b.vx * dt_sec;
-        b.y += b.vy * dt_sec;
+        b.vy += m_gravity * delta;
+        b.x += b.vx * delta;
+        b.y += b.vy * delta;
 
         // Ground collision with restitution & squash deformation
         if (b.y + b.radius >= m_floor_y) {
@@ -220,7 +218,7 @@ void bouncing_spheres::update(neutrino::sim_duration dt, const neutrino::input_s
         }
 
         // Squash decay back to spherical rest shape
-        b.squash = std::max(0.0f, b.squash - 5.0f * dt_sec);
+        b.squash = std::max(0.0f, b.squash - 5.0f * delta);
     }
 }
 
@@ -271,10 +269,10 @@ void bouncing_spheres::render_shaded_sphere(const neutrino::canvas_lock<neutrino
     }
 }
 
-void bouncing_spheres::render(const neutrino::rect& viewport) {
-    m_canvas.clear(0);
+void bouncing_spheres::draw() {
+    canvas().clear(0);
 
-    WITH_PIXELS(m_canvas, pixels) {
+    WITH_PIXELS(canvas(), pixels) {
         // 1. Draw Checkerboard Floor
         const int floor_start_y = static_cast<int>(m_floor_y - 12.0f);
         for (int y = floor_start_y; y < screen_height; ++y) {
@@ -324,8 +322,6 @@ void bouncing_spheres::render(const neutrino::rect& viewport) {
             render_shaded_sphere(pixels, static_cast<int>(b.x), static_cast<int>(b.y), rx, ry, b.base_color_idx);
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 std::unique_ptr <effect_base> make_bouncing_spheres() {

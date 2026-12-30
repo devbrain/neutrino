@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -30,14 +30,14 @@ namespace {
  * - Faces in any order, since a saturating add does not depend on it; normals via euler::cross().
  * - Specular edge highlights and glowing internal refraction layers.
  */
-class trans_glass3d_effect final : public effect_base {
+class trans_glass3d_effect final : public canvas_effect {
 public:
     trans_glass3d_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
 
     struct glass_face {
@@ -49,15 +49,12 @@ private:
     void rasterize_glass_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint8_t tint_val,
                                   const neutrino::canvas_lock<neutrino::image_kind::indexed>& px);
 
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
-
     std::vector<euler::vec3<float>> m_vertices;
     std::vector<glass_face> m_faces;
 
     euler::quaternion<float> m_orientation;
     euler::vec3<float> m_angular_velocity{0.5f, 0.8f, 0.3f};
     float m_zoom = 240.0f;
-    float m_time = 0.0f;
 
     int m_shape_mode = 0;   // 0 = Glass Cube, 1 = Diamond Octahedron, 2 = Hollow Hex Torus
     int m_tint_theme = 0;   // 0 = Emerald Cyan Glass, 1 = Amethyst Ruby Glass, 2 = Amber Sun Glass
@@ -139,7 +136,7 @@ void trans_glass3d_effect::build_shape(int shape_idx) {
 }
 
 void trans_glass3d_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::color(6, 8, 16)); // Dark space background
+    canvas().set_palette_color(0, neutrino::color(6, 8, 16)); // Dark space background
 
     switch (m_tint_theme) {
     case 0: {
@@ -159,7 +156,7 @@ void trans_glass3d_effect::init_palette() {
                 g = static_cast<uint8_t>(215 + u * 40);
                 b = 255;
             }
-            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -180,7 +177,7 @@ void trans_glass3d_effect::init_palette() {
                 g = static_cast<uint8_t>(30 + u * 225);
                 b = static_cast<uint8_t>(170 + u * 85);
             }
-            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -201,7 +198,7 @@ void trans_glass3d_effect::init_palette() {
                 g = static_cast<uint8_t>(170 + u * 85);
                 b = static_cast<uint8_t>(20 + u * 235);
             }
-            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -215,16 +212,13 @@ void trans_glass3d_effect::reset() {
     m_orientation = euler::quaternion<float>::identity();
     m_angular_velocity = euler::vec3<float>{0.5f, 0.8f, 0.3f};
     m_zoom = 240.0f;
-    m_time = 0.0f;
+    reset_time();
     m_shape_mode = 0;
     m_tint_theme = 0;
     build_shape(0);
 }
 
-void trans_glass3d_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
-
+void trans_glass3d_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Switch 3D Glass Geometry
     if (in.pressed(neutrino::key::space)) {
         m_shape_mode = (m_shape_mode + 1) % 3;
@@ -238,14 +232,14 @@ void trans_glass3d_effect::update(neutrino::sim_duration dt, const neutrino::inp
     }
 
     // Zoom Controls
-    if (in.held(neutrino::key::w)) m_zoom = std::min(450.0f, m_zoom + 100.0f * dt_sec);
-    if (in.held(neutrino::key::s)) m_zoom = std::max(120.0f, m_zoom - 100.0f * dt_sec);
+    if (in.held(neutrino::key::w)) m_zoom = std::min(450.0f, m_zoom + 100.0f * delta);
+    if (in.held(neutrino::key::s)) m_zoom = std::max(120.0f, m_zoom - 100.0f * delta);
 
     // Interactive Manual Rotation Bias
-    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * dt_sec;
-    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * dt_sec;
+    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * delta;
+    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * delta;
+    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * delta;
+    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * delta;
 
     if (in.pressed(neutrino::key::r)) {
         m_orientation = euler::quaternion<float>::identity();
@@ -261,7 +255,7 @@ void trans_glass3d_effect::update(neutrino::sim_duration dt, const neutrino::inp
     const float speed = m_angular_velocity.length();
     if (speed > 1e-4f) {
         const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * dt_sec);
+        const euler::radian<float> angle_delta = euler::radian<float>(speed * delta);
         const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
         m_orientation = (delta_rot * m_orientation).normalized();
     }
@@ -307,8 +301,8 @@ void trans_glass3d_effect::rasterize_glass_triangle(int x0, int y0, int x1, int 
     }
 }
 
-void trans_glass3d_effect::render(const neutrino::rect& viewport) {
-    m_canvas.clear(0);
+void trans_glass3d_effect::draw() {
+    canvas().clear(0);
 
     constexpr float camera_z = 220.0f;
     const euler::vec3<float> light_dir = euler::vec3<float>{0.4f, 0.7f, -1.0f}.normalized();
@@ -332,7 +326,7 @@ void trans_glass3d_effect::render(const neutrino::rect& viewport) {
     }
 
     // 2. Rasterize translucent faces with additive glass blending: a saturating add, so no order
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         for (const auto& face : m_faces) {
             const auto& p0 = rotated_v[face.v0];
             const auto& p1 = rotated_v[face.v1];
@@ -362,8 +356,6 @@ void trans_glass3d_effect::render(const neutrino::rect& viewport) {
             rasterize_glass_triangle(sx0, sy0, sx1, sy1, sx2, sy2, tint, px);
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 namespace {

@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -33,14 +33,14 @@ namespace {
  * - Affine texture-mapped triangle rasterization across 3D polyhedra.
  * - Procedural chrome studio environment maps (Liquid Chrome, Sunset Horizon, Cyber Neon).
  */
-class environcube_effect final : public effect_base {
+class environcube_effect final : public canvas_effect {
 public:
     environcube_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
 
     struct tri_face {
@@ -54,8 +54,6 @@ private:
     void rasterize_env_triangle(int x0, int y0, float u0, float v0,
                                 int x1, int y1, float u1, float v1,
                                 int x2, int y2, float u2, float v2);
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     // Convex about the origin, each face wound so that its normal points out
     std::vector<euler::vec3<float>> m_vertices;
@@ -205,7 +203,7 @@ void environcube_effect::generate_envmap(int theme_idx) {
 }
 
 void environcube_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::color(8, 10, 16)); // Deep space backdrop
+    canvas().set_palette_color(0, neutrino::color(8, 10, 16)); // Deep space backdrop
 
     switch (m_theme_idx) {
     case 0: { // Liquid Chrome: Deep metallic steel -> Bright silver -> Blinding specular white
@@ -213,13 +211,13 @@ void environcube_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.6f) {
                 const float u = t / 0.6f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(30 + u * 150),
                                                            static_cast<uint8_t>(40 + u * 165),
                                                            static_cast<uint8_t>(60 + u * 195)));
             } else {
                 const float u = (t - 0.6f) / 0.4f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(180 + u * 75),
                                                            static_cast<uint8_t>(205 + u * 50),
                                                            255));
@@ -232,13 +230,13 @@ void environcube_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.5f) {
                 const float u = t / 0.5f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(60 + u * 180),
                                                            static_cast<uint8_t>(10 + u * 60),
                                                            static_cast<uint8_t>(80 - u * 60)));
             } else {
                 const float u = (t - 0.5f) / 0.5f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(240,
                                                            static_cast<uint8_t>(70 + u * 180),
                                                            static_cast<uint8_t>(20 + u * 180)));
@@ -251,13 +249,13 @@ void environcube_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.6f) {
                 const float u = t / 0.6f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(u * 30),
                                                            static_cast<uint8_t>(30 + u * 200),
                                                            static_cast<uint8_t>(20 + u * 40)));
             } else {
                 const float u = (t - 0.6f) / 0.4f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(30 + u * 180),
                                                            230 + static_cast<uint8_t>(u * 25),
                                                            static_cast<uint8_t>(60 + u * 195)));
@@ -272,7 +270,7 @@ void environcube_effect::init_palette() {
 
 void environcube_effect::reset() {
     init_palette();
-    m_canvas.clear(0);
+    canvas().clear(0);
     m_orientation = euler::quaternion<float>::identity();
     m_angular_velocity = euler::vec3<float>{0.5f, 0.8f, 0.3f};
     m_zoom = 240.0f;
@@ -282,9 +280,7 @@ void environcube_effect::reset() {
     generate_envmap(0);
 }
 
-void environcube_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-
+void environcube_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
         m_shape_idx = (m_shape_idx + 1) % 3;
         build_shape(m_shape_idx);
@@ -296,13 +292,13 @@ void environcube_effect::update(neutrino::sim_duration dt, const neutrino::input
         init_palette();
     }
 
-    if (in.held(neutrino::key::w)) m_zoom = std::min(450.0f, m_zoom + 100.0f * dt_sec);
-    if (in.held(neutrino::key::s)) m_zoom = std::max(120.0f, m_zoom - 100.0f * dt_sec);
+    if (in.held(neutrino::key::w)) m_zoom = std::min(450.0f, m_zoom + 100.0f * delta);
+    if (in.held(neutrino::key::s)) m_zoom = std::max(120.0f, m_zoom - 100.0f * delta);
 
-    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * dt_sec;
-    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * dt_sec;
+    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * delta;
+    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * delta;
+    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * delta;
+    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * delta;
 
     if (in.pressed(neutrino::key::r)) {
         reset();
@@ -311,7 +307,7 @@ void environcube_effect::update(neutrino::sim_duration dt, const neutrino::input
     const float speed = m_angular_velocity.length();
     if (speed > 1e-4f) {
         const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * dt_sec);
+        const euler::radian<float> angle_delta = euler::radian<float>(speed * delta);
         const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
         m_orientation = (delta_rot * m_orientation).normalized();
     }
@@ -329,7 +325,7 @@ void environcube_effect::rasterize_env_triangle(int x0, int y0, float u0, float 
     const int total_height = y2 - y0;
     const uint8_t* env = m_envmap.data();
 
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         for (int y = y0; y <= y2; ++y) {
             if (y < 0 || y >= screen_height) continue;
 
@@ -376,8 +372,8 @@ void environcube_effect::rasterize_env_triangle(int x0, int y0, float u0, float 
     }
 }
 
-void environcube_effect::render(const neutrino::rect& viewport) {
-    m_canvas.clear(0);
+void environcube_effect::draw() {
+    canvas().clear(0);
 
     constexpr float camera_z = 220.0f;
 
@@ -445,8 +441,6 @@ void environcube_effect::render(const neutrino::rect& viewport) {
             screen_x[face.v2], screen_y[face.v2], env_u[face.v2], env_v[face.v2]
         );
     }
-
-    m_canvas.present(viewport);
 }
 
 namespace {

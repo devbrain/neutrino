@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -26,14 +26,14 @@ namespace {
  * - Dynamic radar targets (blips) illuminated during beam passage with heading lines.
  * - Concentric range rings, cardinal azimuth markers, and sonar/radar display modes.
  */
-class radar_sweep_effect final : public effect_base {
+class radar_sweep_effect final : public canvas_effect {
 public:
     radar_sweep_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     /// What one frame of the 60 Hz display the effect was made on drew:
     /// the phosphor's decay, the beam and the contacts.
     void draw_frame();
@@ -50,13 +50,10 @@ private:
     void init_palette();
     void reset_targets();
 
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
-
     std::vector<target_blip> m_targets;
 
     float m_angle = 0.0f;
     float m_sweep_speed = 2.0f; // Radians per second
-    float m_time = 0.0f;
 
     bool m_show_grid = true;
     int m_color_theme = 0; // 0 = P31 Green, 1 = P20 Amber, 2 = Sonar Blue
@@ -70,14 +67,14 @@ radar_sweep_effect::radar_sweep_effect() {
 
 void radar_sweep_effect::init_palette() {
     // 0: CRT tube black/dark glass
-    m_canvas.set_palette_color(0, neutrino::color(4, 6, 8));
+    canvas().set_palette_color(0, neutrino::color(4, 6, 8));
 
     // 1..30: Dim scope reticle / grid
     switch (m_color_theme) {
     case 0: { // P31 Green Phosphor
         for (int i = 1; i <= 30; ++i) {
             const float t = static_cast<float>(i) / 30.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(t * 10),
                                                        static_cast<uint8_t>(20 + t * 45),
                                                        static_cast<uint8_t>(t * 15)));
@@ -85,7 +82,7 @@ void radar_sweep_effect::init_palette() {
         // 31..230: Phosphor decay trail
         for (int i = 31; i <= 230; ++i) {
             const float t = static_cast<float>(i - 31) / 199.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(t * 60),
                                                        static_cast<uint8_t>(60 + t * 180),
                                                        static_cast<uint8_t>(t * 80)));
@@ -93,7 +90,7 @@ void radar_sweep_effect::init_palette() {
         // 231..255: Core beam & target blip saturation (bright white-green)
         for (int i = 231; i <= 255; ++i) {
             const float t = static_cast<float>(i - 231) / 24.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(80 + t * 175),
                                                        255,
                                                        static_cast<uint8_t>(100 + t * 155)));
@@ -103,21 +100,21 @@ void radar_sweep_effect::init_palette() {
     case 1: { // P20 Amber Radar
         for (int i = 1; i <= 30; ++i) {
             const float t = static_cast<float>(i) / 30.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(25 + t * 45),
                                                        static_cast<uint8_t>(10 + t * 25),
                                                        0));
         }
         for (int i = 31; i <= 230; ++i) {
             const float t = static_cast<float>(i - 31) / 199.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(80 + t * 165),
                                                        static_cast<uint8_t>(40 + t * 150),
                                                        static_cast<uint8_t>(t * 30)));
         }
         for (int i = 231; i <= 255; ++i) {
             const float t = static_cast<float>(i - 231) / 24.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(255,
                                                        static_cast<uint8_t>(190 + t * 65),
                                                        static_cast<uint8_t>(60 + t * 195)));
@@ -127,21 +124,21 @@ void radar_sweep_effect::init_palette() {
     case 2: { // Sonar Marine Blue
         for (int i = 1; i <= 30; ++i) {
             const float t = static_cast<float>(i) / 30.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(0,
                                                        static_cast<uint8_t>(15 + t * 35),
                                                        static_cast<uint8_t>(25 + t * 45)));
         }
         for (int i = 31; i <= 230; ++i) {
             const float t = static_cast<float>(i - 31) / 199.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(t * 40),
                                                        static_cast<uint8_t>(60 + t * 150),
                                                        static_cast<uint8_t>(90 + t * 160)));
         }
         for (int i = 231; i <= 255; ++i) {
             const float t = static_cast<float>(i - 231) / 24.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(100 + t * 155),
                                                        static_cast<uint8_t>(210 + t * 45),
                                                        255));
@@ -168,20 +165,17 @@ void radar_sweep_effect::reset_targets() {
 void radar_sweep_effect::reset() {
     m_color_theme = 0;
     init_palette();
-    m_canvas.clear(0);
+    canvas().clear(0);
     reset_targets();
     m_angle = 0.0f;
     m_sweep_speed = 2.0f;
-    m_time = 0.0f;
+    reset_time();
     m_show_grid = true;
 }
 
-void radar_sweep_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
-
+void radar_sweep_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Advance sweeping radar beam angle
-    m_angle += m_sweep_speed * dt_sec;
+    m_angle += m_sweep_speed * delta;
     constexpr float two_pi = 2.0f * std::numbers::pi_v<float>;
     if (m_angle >= two_pi) m_angle -= two_pi;
     if (m_angle < 0.0f) m_angle += two_pi;
@@ -200,8 +194,8 @@ void radar_sweep_effect::update(neutrino::sim_duration dt, const neutrino::input
         m_show_grid = !m_show_grid;
     }
 
-    if (in.held(neutrino::key::up))   m_sweep_speed = std::min(6.0f, m_sweep_speed + 2.0f * dt_sec);
-    if (in.held(neutrino::key::down)) m_sweep_speed = std::max(0.5f, m_sweep_speed - 2.0f * dt_sec);
+    if (in.held(neutrino::key::up))   m_sweep_speed = std::min(6.0f, m_sweep_speed + 2.0f * delta);
+    if (in.held(neutrino::key::down)) m_sweep_speed = std::max(0.5f, m_sweep_speed - 2.0f * delta);
 
     if (in.pressed(neutrino::key::r)) {
         m_angle = 0.0f;
@@ -210,7 +204,7 @@ void radar_sweep_effect::update(neutrino::sim_duration dt, const neutrino::input
         m_color_theme = 0;
         reset_targets();
         init_palette();
-        m_canvas.clear(0);
+        canvas().clear(0);
     }
 
     // Step target positions and detect beam intersections
@@ -219,8 +213,8 @@ void radar_sweep_effect::update(neutrino::sim_duration dt, const neutrino::input
     constexpr float max_radius = 90.0f;
 
     for (auto& t : m_targets) {
-        t.pos.x() += t.vel.x() * dt_sec;
-        t.pos.y() += t.vel.y() * dt_sec;
+        t.pos.x() += t.vel.x() * delta;
+        t.pos.y() += t.vel.y() * delta;
 
         // Bounce back if drifting outside radar scope circle
         const float dx = t.pos.x() - cx;
@@ -246,11 +240,11 @@ void radar_sweep_effect::update(neutrino::sim_duration dt, const neutrino::input
             t.intensity = 1.0f; // Illuminate target with maximum brightness!
         } else {
             // Gradual phosphor decay of target contact
-            t.intensity = std::max(0.0f, t.intensity - 0.45f * dt_sec);
+            t.intensity = std::max(0.0f, t.intensity - 0.45f * delta);
         }
     }
 
-    for (int i = m_frames.advance(dt); i > 0; --i) {
+    for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
         draw_frame();
     }
 }
@@ -261,7 +255,7 @@ void radar_sweep_effect::draw_frame() {
     constexpr int scope_radius = 92;
 
     // 1. Phosphor Persistence Decay: fade previous frame pixels
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         for (int y = 0; y < px.height(); ++y) {
             for (uint8_t& p : px.row(y)) {
                 if (p > 30) {
@@ -285,18 +279,18 @@ void radar_sweep_effect::draw_frame() {
                 const int px = cx + static_cast<int>(std::cos(a) * static_cast<float>(r));
                 const int py = cy + static_cast<int>(std::sin(a) * static_cast<float>(r));
                 // Only overwrite if background (do not overwrite bright phosphor trails)
-                if (m_canvas.get_index(px, py) <= 30) {
-                    m_canvas.draw_point(px, py, 18);
+                if (canvas().get_index(px, py) <= 30) {
+                    canvas().draw_point(px, py, 18);
                 }
             }
         }
 
         // Draw crosshair axes
         for (int x = cx - scope_radius; x <= cx + scope_radius; x += 2) {
-            if (m_canvas.get_index(x, cy) <= 30) m_canvas.draw_point(x, cy, 14);
+            if (canvas().get_index(x, cy) <= 30) canvas().draw_point(x, cy, 14);
         }
         for (int y = cy - scope_radius; y <= cy + scope_radius; y += 2) {
-            if (m_canvas.get_index(cx, y) <= 30) m_canvas.draw_point(cx, y, 14);
+            if (canvas().get_index(cx, y) <= 30) canvas().draw_point(cx, y, 14);
         }
     }
 
@@ -308,16 +302,16 @@ void radar_sweep_effect::draw_frame() {
             const uint8_t blip_val = static_cast<uint8_t>(200.0f + t.intensity * 55.0f);
 
             // Core dot
-            m_canvas.draw_point(tx, ty, blip_val);
-            m_canvas.draw_point(tx + 1, ty, blip_val);
-            m_canvas.draw_point(tx - 1, ty, blip_val);
-            m_canvas.draw_point(tx, ty + 1, blip_val);
-            m_canvas.draw_point(tx, ty - 1, blip_val);
+            canvas().draw_point(tx, ty, blip_val);
+            canvas().draw_point(tx + 1, ty, blip_val);
+            canvas().draw_point(tx - 1, ty, blip_val);
+            canvas().draw_point(tx, ty + 1, blip_val);
+            canvas().draw_point(tx, ty - 1, blip_val);
 
             // Heading vector velocity line
             const int hx = tx + static_cast<int>(t.vel.x() * 1.5f);
             const int hy = ty + static_cast<int>(t.vel.y() * 1.5f);
-            m_canvas.draw_line(tx, ty, hx, hy, static_cast<uint8_t>(160.0f * t.intensity));
+            canvas().draw_line(tx, ty, hx, hy, static_cast<uint8_t>(160.0f * t.intensity));
         }
     }
 
@@ -326,22 +320,22 @@ void radar_sweep_effect::draw_frame() {
     const int beam_end_y = cy + static_cast<int>(std::sin(m_angle) * static_cast<float>(scope_radius));
 
     // Draw main bright beam
-    m_canvas.draw_line(cx, cy, beam_end_x, beam_end_y, 255);
+    canvas().draw_line(cx, cy, beam_end_x, beam_end_y, 255);
 
     // Draw trailing soft edge rays for realistic beam thickness
     const float trail_angle1 = m_angle - 0.035f;
     const int trail_end_x1 = cx + static_cast<int>(std::cos(trail_angle1) * static_cast<float>(scope_radius));
     const int trail_end_y1 = cy + static_cast<int>(std::sin(trail_angle1) * static_cast<float>(scope_radius));
-    m_canvas.draw_line(cx, cy, trail_end_x1, trail_end_y1, 210);
+    canvas().draw_line(cx, cy, trail_end_x1, trail_end_y1, 210);
 
     const float trail_angle2 = m_angle - 0.070f;
     const int trail_end_x2 = cx + static_cast<int>(std::cos(trail_angle2) * static_cast<float>(scope_radius));
     const int trail_end_y2 = cy + static_cast<int>(std::sin(trail_angle2) * static_cast<float>(scope_radius));
-    m_canvas.draw_line(cx, cy, trail_end_x2, trail_end_y2, 160);
+    canvas().draw_line(cx, cy, trail_end_x2, trail_end_y2, 160);
 }
 
-void radar_sweep_effect::render(const neutrino::rect& viewport) {
-    m_canvas.present(viewport);
+void radar_sweep_effect::draw() {
+
 }
 
 namespace {

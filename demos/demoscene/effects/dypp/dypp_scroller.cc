@@ -1,4 +1,5 @@
 #include "dypps.hh"
+#include "../../gallery/canvas_effect.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/image/bitmask.hh>
@@ -27,12 +28,10 @@ namespace {
  * - 3D shaded ribbon extrusion with drop shadow and multi-gradient color ramps.
  * - Interactive wave harmonics, amplitude modulation, and text message switching.
  */
-class dypp_effect final : public effect_base {
+class dypp_effect final : public canvas_effect {
 public:
     dypp_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "y(x, t) = y_0 + A_1 · sin(k_1 x + ω_1 t) + A_2 · cos(k_2 x + ω_2 t)";
     }
@@ -42,14 +41,14 @@ public:
     }
 
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
     void init_palette();
 
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
-
     float m_scroll_pos = 0.0f;
     float m_scroll_speed = 90.0f;
-    float m_time = 0.0f;
     float m_amp1 = 28.0f;
     float m_amp2 = 14.0f;
 
@@ -92,17 +91,17 @@ dypp_effect::dypp_effect() {
 
 void dypp_effect::init_palette() {
     // 0: Deep space background
-    m_canvas.set_palette_color(0, neutrino::color(4, 4, 12));
+    canvas().set_palette_color(0, neutrino::color(4, 4, 12));
 
     // 1..5: Star brightness levels
-    m_canvas.set_palette_color(1, neutrino::color(40, 40, 70));
-    m_canvas.set_palette_color(2, neutrino::color(80, 90, 130));
-    m_canvas.set_palette_color(3, neutrino::color(140, 150, 190));
-    m_canvas.set_palette_color(4, neutrino::color(200, 210, 240));
-    m_canvas.set_palette_color(5, neutrino::color(255, 255, 255));
+    canvas().set_palette_color(1, neutrino::color(40, 40, 70));
+    canvas().set_palette_color(2, neutrino::color(80, 90, 130));
+    canvas().set_palette_color(3, neutrino::color(140, 150, 190));
+    canvas().set_palette_color(4, neutrino::color(200, 210, 240));
+    canvas().set_palette_color(5, neutrino::color(255, 255, 255));
 
     // 6: Ribbon shadow
-    m_canvas.set_palette_color(6, neutrino::color(12, 10, 25));
+    canvas().set_palette_color(6, neutrino::color(12, 10, 25));
 
     // 10..33: 24-level vertical ribbon gradient (Crest specular to deep violet base)
     for (int i = 0; i < 24; ++i) {
@@ -127,7 +126,7 @@ void dypp_effect::init_palette() {
             g = static_cast<uint8_t>(20 * (1.0f - u));
             b = static_cast<uint8_t>(160 + u * 95);
         }
-        m_canvas.set_palette_color(static_cast<uint8_t>(10 + i), neutrino::color(r, g, b));
+        canvas().set_palette_color(static_cast<uint8_t>(10 + i), neutrino::color(r, g, b));
     }
 }
 
@@ -135,21 +134,18 @@ void dypp_effect::reset() {
     init_palette();
     m_scroll_pos = 0.0f;
     m_scroll_speed = 90.0f;
-    m_time = 0.0f;
+    reset_time();
     m_amp1 = 28.0f;
     m_amp2 = 14.0f;
 }
 
-void dypp_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
-
+void dypp_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Advance horizontal text scroll
-    m_scroll_pos += m_scroll_speed * dt_sec;
+    m_scroll_pos += m_scroll_speed * delta;
 
     // Starfield drift
     for (auto& s : m_stars) {
-        s.x -= s.speed * dt_sec;
+        s.x -= s.speed * delta;
         if (s.x < 0.0f) s.x += static_cast<float>(screen_width);
     }
 
@@ -157,8 +153,8 @@ void dypp_effect::update(neutrino::sim_duration dt, const neutrino::input_snapsh
     if (in.pressed(neutrino::key::up))   m_amp1 = std::min(45.0f, m_amp1 + 4.0f);
     if (in.pressed(neutrino::key::down)) m_amp1 = std::max(5.0f,  m_amp1 - 4.0f);
 
-    if (in.held(neutrino::key::left))  m_scroll_speed = std::max(30.0f, m_scroll_speed - 40.0f * dt_sec);
-    if (in.held(neutrino::key::right)) m_scroll_speed = std::min(220.0f, m_scroll_speed + 40.0f * dt_sec);
+    if (in.held(neutrino::key::left))  m_scroll_speed = std::max(30.0f, m_scroll_speed - 40.0f * delta);
+    if (in.held(neutrino::key::right)) m_scroll_speed = std::min(220.0f, m_scroll_speed + 40.0f * delta);
 
     if (in.pressed(neutrino::key::t)) {
         m_current_text_idx = (m_current_text_idx + 1) % m_messages.size();
@@ -173,12 +169,12 @@ void dypp_effect::update(neutrino::sim_duration dt, const neutrino::input_snapsh
     }
 }
 
-void dypp_effect::render(const neutrino::rect& viewport) {
+void dypp_effect::draw() {
     // 1. Clear canvas and plot stars
-    m_canvas.clear(0);
+    canvas().clear(0);
 
     for (const auto& s : m_stars) {
-        m_canvas.draw_point(static_cast<int>(s.x), static_cast<int>(s.y), s.color);
+        canvas().draw_point(static_cast<int>(s.x), static_cast<int>(s.y), s.color);
     }
 
     const auto& msg = m_messages[m_current_text_idx];
@@ -194,8 +190,8 @@ void dypp_effect::render(const neutrino::rect& viewport) {
         // Compound harmonic vertical sine displacement
         const float fx = static_cast<float>(x);
         const float wave_y = mid_y
-            + m_amp1 * std::sin(fx * 0.024f + m_time * 2.5f)
-            + m_amp2 * std::cos(fx * 0.045f - m_time * 1.6f);
+            + m_amp1 * std::sin(fx * 0.024f + time() * 2.5f)
+            + m_amp2 * std::cos(fx * 0.045f - time() * 1.6f);
 
         const int col_y = static_cast<int>(wave_y - static_cast<float>(ribbon_height) * 0.5f);
 
@@ -208,7 +204,7 @@ void dypp_effect::render(const neutrino::rect& viewport) {
         for (int gy = 0; gy < 8; ++gy) {
             if (mask.get(text_x, gy)) {
                 for (int sy = 0; sy < glyph_scale_y; ++sy) {
-                    m_canvas.draw_point(x + 5, col_y + gy * glyph_scale_y + sy + 5, 6);
+                    canvas().draw_point(x + 5, col_y + gy * glyph_scale_y + sy + 5, 6);
                 }
             }
         }
@@ -219,13 +215,11 @@ void dypp_effect::render(const neutrino::rect& viewport) {
                 for (int sy = 0; sy < glyph_scale_y; ++sy) {
                     const int ribbon_y_idx = gy * glyph_scale_y + sy;
                     const uint8_t color_idx = static_cast<uint8_t>(10 + ribbon_y_idx);
-                    m_canvas.draw_point(x, col_y + ribbon_y_idx, color_idx);
+                    canvas().draw_point(x, col_y + ribbon_y_idx, color_idx);
                 }
             }
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 std::unique_ptr <effect_base> make_dypp_scroller() {

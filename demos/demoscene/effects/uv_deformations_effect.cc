@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -29,12 +29,9 @@ namespace {
  *   4. TV CRT Barrel Warp: Non-linear magnetic tube pincushion curvature and edge vignette.
  * - Distance fog attenuation and texture repeat wrapping.
  */
-class uv_deformations_effect final : public effect_base {
+class uv_deformations_effect final : public canvas_effect {
 public:
     uv_deformations_effect();
-
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
 
     enum class DeformType {
         SymmetricPlanes = 0,
@@ -45,14 +42,15 @@ public:
     };
 
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
 
     static constexpr int tex_size = 64;
 
     void init_palette();
     void generate_textures();
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     static constexpr int num_textures = 3;
     std::array<std::array<uint8_t, tex_size * tex_size>, num_textures> m_textures{};
@@ -65,7 +63,6 @@ private:
     float m_fly_speed = 1.0f;
     float m_pan_x = 0.0f;
     float m_pan_y = 0.0f;
-    float m_time = 0.0f;
 };
 
 } // namespace
@@ -77,7 +74,7 @@ uv_deformations_effect::uv_deformations_effect() {
 }
 
 void uv_deformations_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::color(0, 0, 0)); // Black
+    canvas().set_palette_color(0, neutrino::color(0, 0, 0)); // Black
 
     // Bank 0 (1..63): Gold / Amber Brick Gradient for Texture 0
     for (int i = 0; i < 64; ++i) {
@@ -85,7 +82,7 @@ void uv_deformations_effect::init_palette() {
         const uint8_t r = static_cast<uint8_t>(std::min(255.0f, t * 290.0f));
         const uint8_t g = static_cast<uint8_t>(t * 210.0f);
         const uint8_t b = static_cast<uint8_t>(t * t * 110.0f);
-        m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+        canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
     }
 
     // Bank 1 (64..127): Cyber Cyan Neon Gradient for Texture 1
@@ -94,7 +91,7 @@ void uv_deformations_effect::init_palette() {
         const uint8_t r = static_cast<uint8_t>(t * t * 70.0f);
         const uint8_t g = static_cast<uint8_t>(30.0f + t * 225.0f);
         const uint8_t b = static_cast<uint8_t>(100.0f + t * 155.0f);
-        m_canvas.set_palette_color(static_cast<uint8_t>(64 + i), neutrino::color(r, g, b));
+        canvas().set_palette_color(static_cast<uint8_t>(64 + i), neutrino::color(r, g, b));
     }
 
     // Bank 2 (128..191): Psychedelic Magenta / Purple Gradient for Texture 2
@@ -103,14 +100,14 @@ void uv_deformations_effect::init_palette() {
         const uint8_t r = static_cast<uint8_t>(60.0f + t * 195.0f);
         const uint8_t g = static_cast<uint8_t>(t * t * 90.0f);
         const uint8_t b = static_cast<uint8_t>(std::min(255.0f, 110.0f + t * 145.0f));
-        m_canvas.set_palette_color(static_cast<uint8_t>(128 + i), neutrino::color(r, g, b));
+        canvas().set_palette_color(static_cast<uint8_t>(128 + i), neutrino::color(r, g, b));
     }
 
     // Bank 3 (192..255): Chrome / White Ramp
     for (int i = 0; i < 64; ++i) {
         const float t = static_cast<float>(i) / 63.0f;
         const uint8_t val = static_cast<uint8_t>(t * 255.0f);
-        m_canvas.set_palette_color(static_cast<uint8_t>(192 + i), neutrino::color(val, val, val));
+        canvas().set_palette_color(static_cast<uint8_t>(192 + i), neutrino::color(val, val, val));
     }
 }
 
@@ -155,19 +152,16 @@ void uv_deformations_effect::generate_textures() {
 }
 
 void uv_deformations_effect::reset() {
-    m_canvas.clear(0);
+    canvas().clear(0);
     m_scroll_u = 0.0f;
     m_scroll_v = 0.0f;
     m_fly_speed = 1.0f;
     m_pan_x = 0.0f;
     m_pan_y = 0.0f;
-    m_time = 0.0f;
+    reset_time();
 }
 
-void uv_deformations_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
-
+void uv_deformations_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
         m_deform_type = static_cast<DeformType>((static_cast<int>(m_deform_type) + 1) % static_cast<int>(DeformType::Count));
     }
@@ -181,29 +175,29 @@ void uv_deformations_effect::update(neutrino::sim_duration dt, const neutrino::i
     }
 
     if (in.held(neutrino::key::equals) || in.held(neutrino::key::kp_plus)) {
-        m_fly_speed = std::min(3.0f, m_fly_speed + 1.0f * dt_sec);
+        m_fly_speed = std::min(3.0f, m_fly_speed + 1.0f * delta);
     }
     if (in.held(neutrino::key::minus) || in.held(neutrino::key::kp_minus)) {
-        m_fly_speed = std::max(0.1f, m_fly_speed - 1.0f * dt_sec);
+        m_fly_speed = std::max(0.1f, m_fly_speed - 1.0f * delta);
     }
 
-    if (in.held(neutrino::key::left))  m_pan_x -= 0.8f * dt_sec;
-    if (in.held(neutrino::key::right)) m_pan_x += 0.8f * dt_sec;
-    if (in.held(neutrino::key::up))    m_pan_y -= 0.8f * dt_sec;
-    if (in.held(neutrino::key::down))  m_pan_y += 0.8f * dt_sec;
+    if (in.held(neutrino::key::left))  m_pan_x -= 0.8f * delta;
+    if (in.held(neutrino::key::right)) m_pan_x += 0.8f * delta;
+    if (in.held(neutrino::key::up))    m_pan_y -= 0.8f * delta;
+    if (in.held(neutrino::key::down))  m_pan_y += 0.8f * delta;
 
-    m_scroll_v += 35.0f * m_fly_speed * dt_sec;
-    m_scroll_u += 12.0f * m_fly_speed * dt_sec;
+    m_scroll_v += 35.0f * m_fly_speed * delta;
+    m_scroll_u += 12.0f * m_fly_speed * delta;
 }
 
-void uv_deformations_effect::render(const neutrino::rect& viewport) {
+void uv_deformations_effect::draw() {
     constexpr int w = screen_width;
     constexpr int h = screen_height;
 
     const uint8_t* tex = m_textures[m_texture_idx].data();
     constexpr float pi = static_cast<float>(std::numbers::pi);
 
-    WITH_PIXELS(m_canvas, pixels) {
+    WITH_PIXELS(canvas(), pixels) {
         for (int y = 0; y < h; ++y) {
             const auto row = pixels.row(y);
             const float py = (static_cast<float>(y) - 100.0f) / 100.0f + m_pan_y;
@@ -240,7 +234,7 @@ void uv_deformations_effect::render(const neutrino::rect& viewport) {
                         row[static_cast<size_t>(x)] = 0;
                         continue;
                     }
-                    const float a = std::atan2(py, px) + 0.15f * std::sin(r * 8.0f - m_time * 2.0f);
+                    const float a = std::atan2(py, px) + 0.15f * std::sin(r * 8.0f - time() * 2.0f);
                     const float s = 0.8f * std::cos(6.0f * a);
                     u = (0.85f / (r + 0.2f * s)) * 28.0f + m_scroll_v;
                     v = (3.0f * a / pi) * 20.0f + m_scroll_u;
@@ -255,7 +249,7 @@ void uv_deformations_effect::render(const neutrino::rect& viewport) {
                     const float r = std::sqrt(px * px + py * py);
                     const float a = std::atan2(py, px);
                     u = (a / pi) * 32.0f + m_scroll_u;
-                    v = (r + r * std::sin(r * 10.0f - m_time * 4.0f)) * 32.0f + m_scroll_v;
+                    v = (r + r * std::sin(r * 10.0f - time() * 4.0f)) * 32.0f + m_scroll_v;
                     fog = 1.0f;
                     break;
                 }
@@ -290,8 +284,6 @@ void uv_deformations_effect::render(const neutrino::rect& viewport) {
             }
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 namespace {

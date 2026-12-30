@@ -1,4 +1,5 @@
 #include "spirals.hh"
+#include "../../gallery/canvas_effect.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -24,12 +25,10 @@ namespace {
  * - Amiga-style sine ribbon with a cylindrical shading profile.
  * - Switchable palette themes and real-time shading.
  */
-class spiral_twister final : public effect_base {
+class spiral_twister final : public canvas_effect {
 public:
     spiral_twister();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "θ(y,t) = ω·t + y·k_t + A·sin(k_w·y); r = |z|, θ = arg(z)";
     }
@@ -38,15 +37,15 @@ public:
     }
 
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
     void init_palette();
     void render_twister_column();
     void render_polar_spiral();
     void render_sine_ribbon();
 
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
-
-    float m_time = 0.0f;
     float m_rot_speed = 2.4f;
     float m_twist_rate = 0.035f;
 
@@ -61,7 +60,7 @@ spiral_twister::spiral_twister() {
 }
 
 void spiral_twister::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::color(4, 6, 12)); // Deep midnight backdrop
+    canvas().set_palette_color(0, neutrino::color(4, 6, 12)); // Deep midnight backdrop
 
     switch (m_palette_theme) {
     case 0: {
@@ -69,7 +68,7 @@ void spiral_twister::init_palette() {
         // Face 0: Cyan / Electric Ice Blue (1..63)
         for (int i = 1; i <= 63; ++i) {
             const float t = static_cast<float>(i) / 63.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(t * 40),
                                                        static_cast<uint8_t>(30 + t * 180),
                                                        static_cast<uint8_t>(80 + t * 175)));
@@ -77,7 +76,7 @@ void spiral_twister::init_palette() {
         // Face 1: Neon Magenta / Hot Pink (64..127)
         for (int i = 64; i <= 127; ++i) {
             const float t = static_cast<float>(i - 64) / 63.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(80 + t * 175),
                                                        static_cast<uint8_t>(t * 40),
                                                        static_cast<uint8_t>(70 + t * 140)));
@@ -85,7 +84,7 @@ void spiral_twister::init_palette() {
         // Face 2: Golden Amber / Solar Flame (128..191)
         for (int i = 128; i <= 191; ++i) {
             const float t = static_cast<float>(i - 128) / 63.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(100 + t * 155),
                                                        static_cast<uint8_t>(50 + t * 175),
                                                        static_cast<uint8_t>(t * 30)));
@@ -93,7 +92,7 @@ void spiral_twister::init_palette() {
         // Face 3: Emerald Lime Green (192..255)
         for (int i = 192; i <= 255; ++i) {
             const float t = static_cast<float>(i - 192) / 63.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(20 + t * 80),
                                                        static_cast<uint8_t>(90 + t * 165),
                                                        static_cast<uint8_t>(30 + t * 60)));
@@ -106,13 +105,13 @@ void spiral_twister::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.5f) {
                 const float u = t / 0.5f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(40 + u * 180),
                                                            static_cast<uint8_t>(u * 30),
                                                            static_cast<uint8_t>(80 + u * 150)));
             } else {
                 const float u = (t - 0.5f) / 0.5f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(220 + u * 35),
                                                            static_cast<uint8_t>(30 + u * 225),
                                                            static_cast<uint8_t>(230 + u * 25)));
@@ -126,13 +125,13 @@ void spiral_twister::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.6f) {
                 const float u = t / 0.6f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(80 + u * 175),
                                                            static_cast<uint8_t>(u * 140),
                                                            static_cast<uint8_t>(u * 15)));
             } else {
                 const float u = (t - 0.6f) / 0.4f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(255,
                                                            static_cast<uint8_t>(140 + u * 115),
                                                            static_cast<uint8_t>(15 + u * 240)));
@@ -147,22 +146,19 @@ void spiral_twister::init_palette() {
 
 void spiral_twister::reset() {
     init_palette();
-    m_canvas.clear(0);
-    m_time = 0.0f;
+    canvas().clear(0);
+    reset_time();
     m_rot_speed = 2.4f;
     m_twist_rate = 0.035f;
     m_mode = 0;
     m_palette_theme = 0;
 }
 
-void spiral_twister::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
-
+void spiral_twister::step(float delta, const neutrino::input_snapshot& in) {
     // Cycle Display Mode
     if (in.pressed(neutrino::key::m)) {
         m_mode = (m_mode + 1) % 3;
-        m_canvas.clear(0);
+        canvas().clear(0);
     }
 
     // Cycle Color Theme
@@ -172,44 +168,44 @@ void spiral_twister::update(neutrino::sim_duration dt, const neutrino::input_sna
     }
 
     // Twist Rate Controls
-    if (in.held(neutrino::key::up))   m_twist_rate = std::min(0.09f, m_twist_rate + 0.04f * dt_sec);
-    if (in.held(neutrino::key::down)) m_twist_rate = std::max(0.005f, m_twist_rate - 0.04f * dt_sec);
+    if (in.held(neutrino::key::up))   m_twist_rate = std::min(0.09f, m_twist_rate + 0.04f * delta);
+    if (in.held(neutrino::key::down)) m_twist_rate = std::max(0.005f, m_twist_rate - 0.04f * delta);
 
     // Rotation Speed Controls
-    if (in.held(neutrino::key::left))  m_rot_speed -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::right)) m_rot_speed += 2.0f * dt_sec;
+    if (in.held(neutrino::key::left))  m_rot_speed -= 2.0f * delta;
+    if (in.held(neutrino::key::right)) m_rot_speed += 2.0f * delta;
 
     if (in.pressed(neutrino::key::r)) {
-        m_time = 0.0f;
+        reset_time();
         m_rot_speed = 2.4f;
         m_twist_rate = 0.035f;
         m_mode = 0;
         m_palette_theme = 0;
         init_palette();
-        m_canvas.clear(0);
+        canvas().clear(0);
     }
 }
 
 void spiral_twister::render_twister_column() {
-    m_canvas.clear(0);
+    canvas().clear(0);
 
     constexpr float pi = std::numbers::pi_v<float>;
     constexpr float half_pi = pi * 0.5f;
 
     // Scanline-by-scanline 3D twister column rasterization
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         for (int y = 0; y < screen_height; ++y) {
             const auto row = px.row(y);
             const float fy = static_cast<float>(y);
 
             // Sinusoidal column centerline wobble (S-curve)
-            const float cx = 160.0f + 32.0f * std::sin(fy * 0.024f + m_time * 1.8f)
-                             + 12.0f * std::cos(fy * 0.045f - m_time * 2.2f);
-            const float radius = 55.0f + 16.0f * std::cos(fy * 0.032f - m_time * 1.4f);
+            const float cx = 160.0f + 32.0f * std::sin(fy * 0.024f + time() * 1.8f)
+                             + 12.0f * std::cos(fy * 0.045f - time() * 2.2f);
+            const float radius = 55.0f + 16.0f * std::cos(fy * 0.032f - time() * 1.4f);
 
             // Twist angle at scanline y
-            const float angle = m_time * m_rot_speed + fy * m_twist_rate
-                              + 0.45f * std::sin(fy * 0.028f + m_time * 2.1f);
+            const float angle = time() * m_rot_speed + fy * m_twist_rate
+                              + 0.45f * std::sin(fy * 0.028f + time() * 2.1f);
 
             // 4 corners of the twisting square column
             float vx[4];
@@ -259,7 +255,7 @@ void spiral_twister::render_twister_column() {
 void spiral_twister::render_polar_spiral() {
     constexpr float pi = std::numbers::pi_v<float>;
 
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         for (int y = 0; y < screen_height; ++y) {
             const auto row = px.row(y);
             const float dy = static_cast<float>(y - 100);
@@ -271,8 +267,8 @@ void spiral_twister::render_polar_spiral() {
                 const float theta = std::atan2(z.imag(), z.real());
 
                 // Multi-arm Archimedean spiral formula
-                const float spiral_arm = theta * (4.0f / pi) + (r * 0.12f) - (m_time * 4.5f);
-                const float ripple = std::sin(spiral_arm) + 0.5f * std::sin(r * 0.08f - m_time * 3.0f);
+                const float spiral_arm = theta * (4.0f / pi) + (r * 0.12f) - (time() * 4.5f);
+                const float ripple = std::sin(spiral_arm) + 0.5f * std::sin(r * 0.08f - time() * 3.0f);
                 const float wave = 0.5f + 0.5f * std::cos(theta * 3.0f + ripple * 2.0f);
 
                 const int col_val = std::clamp(static_cast<int>(wave * 230.0f + 20.0f), 1, 255);
@@ -283,19 +279,19 @@ void spiral_twister::render_polar_spiral() {
 }
 
 void spiral_twister::render_sine_ribbon() {
-    m_canvas.clear(0);
+    canvas().clear(0);
 
     // Amiga Sine Ribbon Scroller (SPIRAL.PAS / SCR_SPRL.PAS)
     constexpr int ribbon_thickness = 26;
 
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         for (int x = 0; x < screen_width; ++x) {
             const float fx = static_cast<float>(x);
 
             // Dynamic multi-frequency sine wave path
             const float base_y = 100.0f
-                + 40.0f * std::sin(fx * 0.024f + m_time * 3.2f)
-                + 18.0f * std::cos(fx * 0.055f - m_time * 2.1f);
+                + 40.0f * std::sin(fx * 0.024f + time() * 3.2f)
+                + 18.0f * std::cos(fx * 0.055f - time() * 2.1f);
 
             const int cy = static_cast<int>(base_y);
 
@@ -321,7 +317,7 @@ void spiral_twister::render_sine_ribbon() {
     }
 }
 
-void spiral_twister::render(const neutrino::rect& viewport) {
+void spiral_twister::draw() {
     switch (m_mode) {
     case 0:
         render_twister_column();
@@ -335,8 +331,6 @@ void spiral_twister::render(const neutrino::rect& viewport) {
     default:
         break;
     }
-
-    m_canvas.present(viewport);
 }
 
 std::unique_ptr <effect_base> make_spiral_twister() {

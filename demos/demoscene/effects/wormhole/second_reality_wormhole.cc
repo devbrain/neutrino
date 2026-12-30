@@ -1,4 +1,5 @@
 #include "wormholes.hh"
+#include "../../gallery/canvas_effect.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -24,12 +25,10 @@ namespace {
  * - Modern euler::radian<float> angle arithmetic replacing integer trig tables.
  * - Depth-cued palette gradients on a Mode 13h canvas.
  */
-class second_reality_wormhole final : public effect_base {
+class second_reality_wormhole final : public canvas_effect {
 public:
     second_reality_wormhole();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "Polar rings: P(r, θ) = Center(t, r) + (r·cos θ, r·sin θ)";
     }
@@ -38,9 +37,11 @@ public:
     }
 
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
 
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
     euler::radian<float> m_phase_x{0.0f};
     euler::radian<float> m_phase_y{0.0f};
     float m_speed = 1.0f;
@@ -56,27 +57,25 @@ second_reality_wormhole::second_reality_wormhole() {
 
 void second_reality_wormhole::reset() {
     // Reconstruct the deep twilight-to-electric-blue demoscene gradient
-    m_canvas.clear(0);
+    canvas().clear(0);
 
     // Color ramp: 0 = black, 1..31 = deep blue to cyan-white highlight
-    m_canvas.set_palette_color(0, neutrino::color(0, 0, 0));
+    canvas().set_palette_color(0, neutrino::color(0, 0, 0));
     for (int i = 1; i <= 31; ++i) {
         const float t = static_cast<float>(i) / 31.0f;
         const uint8_t r = static_cast<uint8_t>(std::pow(t, 2.5f) * 200.0f);
         const uint8_t g = static_cast<uint8_t>(std::pow(t, 1.5f) * 230.0f);
         const uint8_t b = static_cast<uint8_t>(t * 255.0f);
-        m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+        canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
     }
 }
 
-void second_reality_wormhole::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-
+void second_reality_wormhole::step(float delta, const neutrino::input_snapshot& in) {
     // Interactive controls
-    if (in.held(neutrino::key::up)) m_speed = std::min(3.0f, m_speed + 1.0f * dt_sec);
-    if (in.held(neutrino::key::down)) m_speed = std::max(0.2f, m_speed - 1.0f * dt_sec);
-    if (in.held(neutrino::key::right)) m_sway_amp_x = std::min(100.0f, m_sway_amp_x + 20.0f * dt_sec);
-    if (in.held(neutrino::key::left)) m_sway_amp_x = std::max(10.0f, m_sway_amp_x - 20.0f * dt_sec);
+    if (in.held(neutrino::key::up)) m_speed = std::min(3.0f, m_speed + 1.0f * delta);
+    if (in.held(neutrino::key::down)) m_speed = std::max(0.2f, m_speed - 1.0f * delta);
+    if (in.held(neutrino::key::right)) m_sway_amp_x = std::min(100.0f, m_sway_amp_x + 20.0f * delta);
+    if (in.held(neutrino::key::left)) m_sway_amp_x = std::max(10.0f, m_sway_amp_x - 20.0f * delta);
 
     if (in.pressed(neutrino::key::r)) {
         m_speed = 1.0f;
@@ -87,12 +86,12 @@ void second_reality_wormhole::update(neutrino::sim_duration dt, const neutrino::
     // Advance Lissajous orbit phases using euler::radian
     constexpr float omega_x = 2.4f;
     constexpr float omega_y = 3.0f;
-    m_phase_x += euler::radian<float>(omega_x * m_speed * dt_sec);
-    m_phase_y += euler::radian<float>(omega_y * m_speed * dt_sec);
+    m_phase_x += euler::radian<float>(omega_x * m_speed * delta);
+    m_phase_y += euler::radian<float>(omega_y * m_speed * delta);
 }
 
-void second_reality_wormhole::render(const neutrino::rect& viewport) {
-    m_canvas.clear(0);
+void second_reality_wormhole::draw() {
+    canvas().clear(0);
 
     constexpr float center_screen_x = 160.0f;
     constexpr float center_screen_y = 100.0f;
@@ -122,7 +121,7 @@ void second_reality_wormhole::render(const neutrino::rect& viewport) {
             const int px = static_cast<int>(ring_center_x + r * aspect_scale_x * std::cos(theta.value()));
             const int py = static_cast<int>(ring_center_y + r * std::sin(theta.value()));
 
-            m_canvas.draw_point(px, py, color_idx);
+            canvas().draw_point(px, py, color_idx);
         }
 
         r += r_step;
@@ -131,8 +130,6 @@ void second_reality_wormhole::render(const neutrino::rect& viewport) {
             color_idx++;
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 std::unique_ptr <effect_base> make_second_reality_wormhole() {

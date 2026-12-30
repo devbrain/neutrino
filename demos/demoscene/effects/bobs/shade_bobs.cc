@@ -1,4 +1,5 @@
 #include "bobs.hh"
+#include "../../gallery/canvas_effect.hh"
 #include "../../screen/display.hh"
 
 #include <euler/angles/radian.hh>
@@ -25,12 +26,10 @@ namespace {
  * - Modern euler::radian angle accumulation.
  * - Interactive trail decay and speed tuning.
  */
-class shade_bobs final : public effect_base {
+class shade_bobs final : public canvas_effect {
 public:
     shade_bobs();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "P(x, y) ← (P(x, y) + Stamp(u, v)) mod 64; Lissajous: (A·cos(ω₁t), B·sin(ω₂t))";
     }
@@ -39,10 +38,11 @@ public:
     }
 
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
     void stamp_bob(int center_x, int center_y);
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     euler::radian<float> m_phase_a{0.0f};
     euler::radian<float> m_phase_b{1.2f};
@@ -61,11 +61,11 @@ shade_bobs::shade_bobs() {
 }
 
 void shade_bobs::reset() {
-    m_canvas.clear(0);
+    canvas().clear(0);
 
     // Setup 64-color smooth translucent ramp (indices 0..63)
     // 0 = Void black
-    m_canvas.set_palette_color(0, neutrino::color(0, 0, 0));
+    canvas().set_palette_color(0, neutrino::color(0, 0, 0));
 
     for (int i = 1; i <= 63; ++i) {
         const float t = static_cast<float>(i) / 63.0f;
@@ -90,14 +90,14 @@ void shade_bobs::reset() {
             g = static_cast<uint8_t>(160 + k * 95);
             b = static_cast<uint8_t>(k * 230);
         }
-        m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+        canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
     }
 }
 
 void shade_bobs::stamp_bob(int center_x, int center_y) {
     // 17x17 circular kernel (radius 8) with soft additive falloff
     constexpr int radius = 8;
-    WITH_PIXELS(m_canvas, pixels) {
+    WITH_PIXELS(canvas(), pixels) {
         for (int dy = -radius; dy <= radius; ++dy) {
             const int py = center_y + dy;
             if (py < 0 || py >= screen_height) continue;
@@ -119,25 +119,23 @@ void shade_bobs::stamp_bob(int center_x, int center_y) {
     }
 }
 
-void shade_bobs::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-
+void shade_bobs::step(float delta, const neutrino::input_snapshot& in) {
     // Controls
-    if (in.pressed(neutrino::key::c)) m_canvas.clear(0);
+    if (in.pressed(neutrino::key::c)) canvas().clear(0);
     if (in.pressed(neutrino::key::d)) m_decay_enabled = !m_decay_enabled;
 
-    if (in.held(neutrino::key::up)) m_speed = std::min(3.0f, m_speed + 1.0f * dt_sec);
-    if (in.held(neutrino::key::down)) m_speed = std::max(0.2f, m_speed - 1.0f * dt_sec);
+    if (in.held(neutrino::key::up)) m_speed = std::min(3.0f, m_speed + 1.0f * delta);
+    if (in.held(neutrino::key::down)) m_speed = std::max(0.2f, m_speed - 1.0f * delta);
 
     if (in.pressed(neutrino::key::r)) {
-        m_canvas.clear(0);
+        canvas().clear(0);
         m_speed = 1.0f;
         m_decay_enabled = false;
     }
 
     // Optional decay simulation: gently diminish pixel values
     if (m_decay_enabled) {
-        WITH_PIXELS(m_canvas, pixels) {
+        WITH_PIXELS(canvas(), pixels) {
             for (int y = 0; y < pixels.height(); ++y) {
                 for (auto& px : pixels.row(y)) {
                     if (px > 0 && m_rng.between(0, 5) == 0) {
@@ -149,10 +147,10 @@ void shade_bobs::update(neutrino::sim_duration dt, const neutrino::input_snapsho
     }
 
     // Update 4 harmonic phases using euler::radian
-    m_phase_a += euler::radian<float>(1.8f * m_speed * dt_sec);
-    m_phase_b += euler::radian<float>(2.4f * m_speed * dt_sec);
-    m_phase_c += euler::radian<float>(1.3f * m_speed * dt_sec);
-    m_phase_d += euler::radian<float>(2.9f * m_speed * dt_sec);
+    m_phase_a += euler::radian<float>(1.8f * m_speed * delta);
+    m_phase_b += euler::radian<float>(2.4f * m_speed * delta);
+    m_phase_c += euler::radian<float>(1.3f * m_speed * delta);
+    m_phase_d += euler::radian<float>(2.9f * m_speed * delta);
 
     // Compute bob positions along multi-frequency Lissajous paths
     constexpr float mid_x = 160.0f;
@@ -171,8 +169,8 @@ void shade_bobs::update(neutrino::sim_duration dt, const neutrino::input_snapsho
     stamp_bob(x2, y2);
 }
 
-void shade_bobs::render(const neutrino::rect& viewport) {
-    m_canvas.present(viewport);
+void shade_bobs::draw() {
+
 }
 
 std::unique_ptr <effect_base> make_shade_bobs() {

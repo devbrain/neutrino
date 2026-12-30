@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -23,24 +23,22 @@ namespace {
  * - Authentic 1994 striped Dutch flag / retro demoscene checkerboard patterns.
  * - Parameterized wave harmonics and amplitude modulation.
  */
-class sinmap_effect final : public effect_base {
+class sinmap_effect final : public canvas_effect {
 public:
     sinmap_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
     void init_palette();
     void generate_texture_pattern();
 
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
     static constexpr int tex_w = 160;
     static constexpr int tex_h = 100;
     std::vector<uint8_t> m_texture;
 
-    float m_time = 0.0f;
     float m_amp_x = 18.0f;
     float m_amp_y = 14.0f;
     float m_freq = 1.0f;
@@ -57,12 +55,12 @@ sinmap_effect::sinmap_effect()
 
 void sinmap_effect::init_palette() {
     // 0: Deep backdrop
-    m_canvas.set_palette_color(0, neutrino::color(10, 12, 22));
+    canvas().set_palette_color(0, neutrino::color(10, 12, 22));
 
     // 1..32: Red ramp for Dutch Flag (shadow to specular)
     for (int i = 1; i <= 32; ++i) {
         const float t = static_cast<float>(i) / 32.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(100 + t * 155),
                                                    static_cast<uint8_t>(t * 40),
                                                    static_cast<uint8_t>(t * 40)));
@@ -72,13 +70,13 @@ void sinmap_effect::init_palette() {
     for (int i = 33; i <= 64; ++i) {
         const float t = static_cast<float>(i - 33) / 31.0f;
         const uint8_t v = static_cast<uint8_t>(130 + t * 125);
-        m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(v, v, v));
+        canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(v, v, v));
     }
 
     // 65..96: Cobalt Blue ramp for Dutch Flag
     for (int i = 65; i <= 96; ++i) {
         const float t = static_cast<float>(i - 65) / 31.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(t * 40),
                                                    static_cast<uint8_t>(40 + t * 100),
                                                    static_cast<uint8_t>(120 + t * 135)));
@@ -87,7 +85,7 @@ void sinmap_effect::init_palette() {
     // 97..128: Cyan / Violet ramp for Checkerboard
     for (int i = 97; i <= 128; ++i) {
         const float t = static_cast<float>(i - 97) / 31.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(40 + t * 80),
                                                    static_cast<uint8_t>(160 + t * 95),
                                                    static_cast<uint8_t>(200 + t * 55)));
@@ -96,7 +94,7 @@ void sinmap_effect::init_palette() {
     // 129..160: Magenta / Purple ramp for Checkerboard
     for (int i = 129; i <= 160; ++i) {
         const float t = static_cast<float>(i - 129) / 31.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(180 + t * 75),
                                                    static_cast<uint8_t>(20 + t * 40),
                                                    static_cast<uint8_t>(140 + t * 100)));
@@ -105,7 +103,7 @@ void sinmap_effect::init_palette() {
     // 161..192: Golden Sunburst ramp
     for (int i = 161; i <= 192; ++i) {
         const float t = static_cast<float>(i - 161) / 31.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(200 + t * 55),
                                                    static_cast<uint8_t>(140 + t * 100),
                                                    static_cast<uint8_t>(20 + t * 40)));
@@ -154,24 +152,21 @@ void sinmap_effect::generate_texture_pattern() {
 void sinmap_effect::reset() {
     init_palette();
     generate_texture_pattern();
-    m_time = 0.0f;
+    reset_time();
     m_amp_x = 18.0f;
     m_amp_y = 14.0f;
     m_freq = 1.0f;
 }
 
-void sinmap_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
-
+void sinmap_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Interactive Amplitude Controls
-    if (in.held(neutrino::key::up))   m_amp_x = std::min(40.0f, m_amp_x + 15.0f * dt_sec);
-    if (in.held(neutrino::key::down)) m_amp_x = std::max(2.0f,  m_amp_x - 15.0f * dt_sec);
+    if (in.held(neutrino::key::up))   m_amp_x = std::min(40.0f, m_amp_x + 15.0f * delta);
+    if (in.held(neutrino::key::down)) m_amp_x = std::max(2.0f,  m_amp_x - 15.0f * delta);
     m_amp_y = m_amp_x * 0.75f;
 
     // Interactive Wave Frequency Controls
-    if (in.held(neutrino::key::left))  m_freq = std::max(0.4f, m_freq - 0.6f * dt_sec);
-    if (in.held(neutrino::key::right)) m_freq = std::min(2.5f, m_freq + 0.6f * dt_sec);
+    if (in.held(neutrino::key::left))  m_freq = std::max(0.4f, m_freq - 0.6f * delta);
+    if (in.held(neutrino::key::right)) m_freq = std::min(2.5f, m_freq + 0.6f * delta);
 
     // Switch Texture Pattern
     if (in.pressed(neutrino::key::space)) {
@@ -188,8 +183,8 @@ void sinmap_effect::update(neutrino::sim_duration dt, const neutrino::input_snap
     }
 }
 
-void sinmap_effect::render(const neutrino::rect& viewport) {
-    m_canvas.clear(0);
+void sinmap_effect::draw() {
+    canvas().clear(0);
 
     constexpr int screen_center_x = screen_width / 2;
     constexpr int screen_center_y = screen_height / 2;
@@ -199,7 +194,7 @@ void sinmap_effect::render(const neutrino::rect& viewport) {
 
     // Inverse mapping: For each screen pixel inside bounding area,
     // evaluate the sinusoidal displacement field and sample the texture.
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         for (int sy = 0; sy < screen_height; ++sy) {
             const auto row = px.row(sy);
             const float fsy = static_cast<float>(sy);
@@ -208,9 +203,9 @@ void sinmap_effect::render(const neutrino::rect& viewport) {
                 const float fsx = static_cast<float>(sx);
 
                 // Compound sinusoidal 2D displacement
-                const float wave1 = std::sin(fsy * 0.045f * m_freq + m_time * 2.8f);
-                const float wave2 = std::cos(fsx * 0.040f * m_freq - m_time * 2.2f);
-                const float wave3 = std::sin((fsx + fsy) * 0.025f * m_freq + m_time * 1.5f);
+                const float wave1 = std::sin(fsy * 0.045f * m_freq + time() * 2.8f);
+                const float wave2 = std::cos(fsx * 0.040f * m_freq - time() * 2.2f);
+                const float wave3 = std::sin((fsx + fsy) * 0.025f * m_freq + time() * 1.5f);
 
                 const float dx = m_amp_x * wave1 + (m_amp_x * 0.35f) * wave2;
                 const float dy = m_amp_y * wave2 + (m_amp_y * 0.30f) * wave3;
@@ -223,7 +218,7 @@ void sinmap_effect::render(const neutrino::rect& viewport) {
                     const uint8_t base_color = m_texture[static_cast<size_t>(v * tex_w + u)];
 
                     // Calculate surface normal / silk specular highlight from wave derivative
-                    const float slope = std::cos(fsy * 0.045f * m_freq + m_time * 2.8f);
+                    const float slope = std::cos(fsy * 0.045f * m_freq + time() * 2.8f);
                     const int shade_offset = static_cast<int>(slope * 12.0f);
 
                     const uint8_t final_color = static_cast<uint8_t>(
@@ -235,8 +230,6 @@ void sinmap_effect::render(const neutrino::rect& viewport) {
             }
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 namespace {

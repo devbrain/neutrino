@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/image/palette.hh>
@@ -30,20 +30,18 @@ namespace {
  * - Keplerian particle accretion disk orbiting the central singularity.
  * - Authentic 1994 VGA DAC palette with cyan/emerald depth grading.
  */
-class gravitational_well_effect final : public effect_base {
+class gravitational_well_effect final : public canvas_effect {
 public:
     gravitational_well_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
     void init_palette();
     void init_grid();
     void init_particles();
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     static constexpr int grid_size = 13;
     static constexpr int total_grid_points = grid_size * grid_size; // 169 points
@@ -145,7 +143,7 @@ void gravitational_well_effect::init_particles() {
 }
 
 void gravitational_well_effect::reset() {
-    m_canvas.clear(0);
+    canvas().clear(0);
     init_palette();
     m_orientation = euler::quaternion<float>::identity();
     m_angular_velocity = {-0.25f, 0.5f, 0.25f};
@@ -154,20 +152,20 @@ void gravitational_well_effect::reset() {
 }
 
 void gravitational_well_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::color(0, 0, 0)); // Cosmic void
+    canvas().set_palette_color(0, neutrino::color(0, 0, 0)); // Cosmic void
 
     switch (m_theme) {
     case 0: { // Authentic 1994 ROT7.PAS Emerald / Cyan Gradient
         for (int i = 0; i < 64; ++i) {
             // port[$3C9] := I div 3; I; I div 2;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::from_vga6(static_cast<uint8_t>(i / 3),
                                                            static_cast<uint8_t>(i),
                                                            static_cast<uint8_t>(i / 2)));
         }
         for (int i = 64; i < 256; ++i) {
             const float t = static_cast<float>(i - 64) / 191.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(t * 180.0f),
                                                        static_cast<uint8_t>(180.0f + t * 75.0f),
                                                        static_cast<uint8_t>(120.0f + t * 135.0f)));
@@ -177,7 +175,7 @@ void gravitational_well_effect::init_palette() {
     case 1: { // Event Horizon Ultraviolet / Violet Flare
         for (int i = 0; i < 256; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(t * 220.0f),
                                                        static_cast<uint8_t>(t * t * 140.0f),
                                                        static_cast<uint8_t>(40.0f + t * 215.0f)));
@@ -187,7 +185,7 @@ void gravitational_well_effect::init_palette() {
     case 2: { // Solar Flare / Accretion Plasma Amber
         for (int i = 0; i < 256; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(std::min(255.0f, t * 320.0f)),
                                                        static_cast<uint8_t>(t * t * 230.0f),
                                                        static_cast<uint8_t>(t * t * t * 180.0f)));
@@ -197,9 +195,7 @@ void gravitational_well_effect::init_palette() {
     }
 }
 
-void gravitational_well_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-
+void gravitational_well_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
         m_mode = (m_mode + 1) % 3;
     }
@@ -213,32 +209,32 @@ void gravitational_well_effect::update(neutrino::sim_duration dt, const neutrino
         reset();
     }
 
-    if (in.held(neutrino::key::w)) m_zoom = std::min(280.0f, m_zoom + 80.0f * dt_sec);
-    if (in.held(neutrino::key::s)) m_zoom = std::max(60.0f, m_zoom - 80.0f * dt_sec);
+    if (in.held(neutrino::key::w)) m_zoom = std::min(280.0f, m_zoom + 80.0f * delta);
+    if (in.held(neutrino::key::s)) m_zoom = std::max(60.0f, m_zoom - 80.0f * delta);
 
-    if (in.held(neutrino::key::up))   m_well_depth = std::min(2.5f, m_well_depth + 1.2f * dt_sec);
-    if (in.held(neutrino::key::down)) m_well_depth = std::max(0.1f, m_well_depth - 1.2f * dt_sec);
+    if (in.held(neutrino::key::up))   m_well_depth = std::min(2.5f, m_well_depth + 1.2f * delta);
+    if (in.held(neutrino::key::down)) m_well_depth = std::max(0.1f, m_well_depth - 1.2f * delta);
 
-    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * dt_sec;
+    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * delta;
+    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * delta;
 
     // Apply 3D quaternion rotation
     const float speed = m_angular_velocity.length();
     if (speed > 1e-4f) {
         const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * dt_sec);
+        const euler::radian<float> angle_delta = euler::radian<float>(speed * delta);
         const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
         m_orientation = (delta_rot * m_orientation).normalized();
     }
 
     // Advance orbiting accretion particles
     for (auto& p : m_particles) {
-        p.angle += p.speed * dt_sec * 2.5f;
+        p.angle += p.speed * delta * 2.5f;
     }
 }
 
-void gravitational_well_effect::render(const neutrino::rect& viewport) {
-    m_canvas.clear(0);
+void gravitational_well_effect::draw() {
+    canvas().clear(0);
 
     constexpr int zc = 300; // ROT7.PAS camera distance
 
@@ -281,11 +277,11 @@ void gravitational_well_effect::render(const neutrino::rect& viewport) {
             if (visible[i]) {
                 const int sx = px[i];
                 const int sy = py[i];
-                m_canvas.draw_point(sx, sy, col[i]);
+                canvas().draw_point(sx, sy, col[i]);
                 // Highlight vortex throat
                 if (k_coor_tab[i][2] > 70) {
-                    m_canvas.draw_point(sx + 1, sy, static_cast<uint8_t>(col[i] + 1));
-                    m_canvas.draw_point(sx, sy + 1, static_cast<uint8_t>(col[i] + 1));
+                    canvas().draw_point(sx + 1, sy, static_cast<uint8_t>(col[i] + 1));
+                    canvas().draw_point(sx, sy + 1, static_cast<uint8_t>(col[i] + 1));
                 }
             }
         }
@@ -301,19 +297,19 @@ void gravitational_well_effect::render(const neutrino::rect& viewport) {
                 if (c + 1 < grid_size) {
                     const int next_c = r * grid_size + (c + 1);
                     if (visible[next_c]) {
-                        m_canvas.draw_line(px[idx], py[idx], px[next_c], py[next_c], col[idx]);
+                        canvas().draw_line(px[idx], py[idx], px[next_c], py[next_c], col[idx]);
                     }
                 }
                 // Vertical grid lines
                 if (r + 1 < grid_size) {
                     const int next_r = (r + 1) * grid_size + c;
                     if (visible[next_r]) {
-                        m_canvas.draw_line(px[idx], py[idx], px[next_r], py[next_r], col[idx]);
+                        canvas().draw_line(px[idx], py[idx], px[next_r], py[next_r], col[idx]);
                     }
                 }
 
                 // Grid nodes
-                m_canvas.draw_point(px[idx], py[idx], static_cast<uint8_t>(col[idx] + 2));
+                canvas().draw_point(px[idx], py[idx], static_cast<uint8_t>(col[idx] + 2));
             }
         }
     }
@@ -324,7 +320,7 @@ void gravitational_well_effect::render(const neutrino::rect& viewport) {
             for (int c = 0; c < grid_size; ++c) {
                 const int idx = r * grid_size + c;
                 if (c + 1 < grid_size && visible[idx] && visible[idx + 1]) {
-                    m_canvas.draw_line(px[idx], py[idx], px[idx + 1], py[idx + 1], static_cast<uint8_t>(col[idx] / 2));
+                    canvas().draw_line(px[idx], py[idx], px[idx + 1], py[idx + 1], static_cast<uint8_t>(col[idx] / 2));
                 }
             }
         }
@@ -333,7 +329,7 @@ void gravitational_well_effect::render(const neutrino::rect& viewport) {
                 const int idx = r * grid_size + c;
                 const int next_r = (r + 1) * grid_size + c;
                 if (r + 1 < grid_size && visible[idx] && visible[next_r]) {
-                    m_canvas.draw_line(px[idx], py[idx], px[next_r], py[next_r], static_cast<uint8_t>(col[idx] / 2));
+                    canvas().draw_line(px[idx], py[idx], px[next_r], py[next_r], static_cast<uint8_t>(col[idx] / 2));
                 }
             }
         }
@@ -356,15 +352,13 @@ void gravitational_well_effect::render(const neutrino::rect& viewport) {
 
                 if (sx >= 1 && sx < screen_width - 1 && sy >= 1 && sy < screen_height - 1) {
                     const uint8_t c = static_cast<uint8_t>(std::clamp(35 + static_cast<int>(z * 0.15f), 10, 63));
-                    m_canvas.draw_point(sx, sy, c);
-                    m_canvas.draw_point(sx + 1, sy, static_cast<uint8_t>(c / 2));
-                    m_canvas.draw_point(sx, sy + 1, static_cast<uint8_t>(c / 2));
+                    canvas().draw_point(sx, sy, c);
+                    canvas().draw_point(sx + 1, sy, static_cast<uint8_t>(c / 2));
+                    canvas().draw_point(sx, sy + 1, static_cast<uint8_t>(c / 2));
                 }
             }
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 namespace {

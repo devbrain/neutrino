@@ -1,4 +1,5 @@
 #include "coppers.hh"
+#include "../../gallery/canvas_effect.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -24,12 +25,10 @@ namespace {
  * - Dynamic perspective mirror reflection floor.
  * - Multiple iconic color themes (Metallic Copper, Synthwave Neon, Rainbow Spectrum).
  */
-class metallic_copper final : public effect_base {
+class metallic_copper final : public canvas_effect {
 public:
     metallic_copper();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "y_i(t) = mid_y + A_i · sin(ω_i t + φ_i); RGB(y) = Σ bar_i(y)";
     }
@@ -39,6 +38,9 @@ public:
     }
 
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
 
     struct bar_desc {
@@ -50,7 +52,6 @@ private:
 
     void init_palette();
 
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
     std::vector<bar_desc> m_bars;
 
     float m_time = 0.0f;
@@ -81,7 +82,7 @@ metallic_copper::metallic_copper() {
 }
 
 void metallic_copper::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::color(5, 5, 15)); // Deep twilight background
+    canvas().set_palette_color(0, neutrino::color(5, 5, 15)); // Deep twilight background
 
     switch (m_palette_theme) {
     case 0: {
@@ -91,21 +92,21 @@ void metallic_copper::init_palette() {
         // 181..255: Golden shine to blinding white specular highlight
         for (int i = 1; i <= 60; ++i) {
             const float t = static_cast<float>(i) / 60.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(30 + t * 90),
                                                        static_cast<uint8_t>(10 + t * 30),
                                                        static_cast<uint8_t>(5  + t * 15)));
         }
         for (int i = 61; i <= 180; ++i) {
             const float t = static_cast<float>(i - 61) / 119.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(120 + t * 135),
                                                        static_cast<uint8_t>(40  + t * 140),
                                                        static_cast<uint8_t>(20  + t * 40)));
         }
         for (int i = 181; i <= 255; ++i) {
             const float t = static_cast<float>(i - 181) / 74.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(255,
                                                        static_cast<uint8_t>(180 + t * 75),
                                                        static_cast<uint8_t>(60  + t * 195)));
@@ -119,21 +120,21 @@ void metallic_copper::init_palette() {
         // 171..255: Royal Purple to Blinding White
         for (int i = 1; i <= 85; ++i) {
             const float t = static_cast<float>(i) / 85.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(t * 40),
                                                        static_cast<uint8_t>(60 + t * 190),
                                                        static_cast<uint8_t>(120 + t * 135)));
         }
         for (int i = 86; i <= 170; ++i) {
             const float t = static_cast<float>(i - 86) / 84.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(180 + t * 75),
                                                        static_cast<uint8_t>(t * 40),
                                                        static_cast<uint8_t>(140 + t * 100)));
         }
         for (int i = 171; i <= 255; ++i) {
             const float t = static_cast<float>(i - 171) / 84.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(120 + t * 135),
                                                        static_cast<uint8_t>(80 + t * 175),
                                                        255));
@@ -154,7 +155,7 @@ void metallic_copper::init_palette() {
             else if (hue < 5.0f) { r = x; b = c; }
             else                 { r = c; b = x; }
 
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(r * 255.0f),
                                                        static_cast<uint8_t>(g * 255.0f),
                                                        static_cast<uint8_t>(b * 255.0f)));
@@ -174,15 +175,14 @@ void metallic_copper::reset() {
     m_mirror_floor = true;
 }
 
-void metallic_copper::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec * m_speed;
+void metallic_copper::step(float delta, const neutrino::input_snapshot& in) {
+    m_time += delta * m_speed;
 
     if (in.pressed(neutrino::key::up))   m_bar_count = std::min(10, m_bar_count + 1);
     if (in.pressed(neutrino::key::down)) m_bar_count = std::max(2, m_bar_count - 1);
 
-    if (in.held(neutrino::key::left))  m_speed = std::max(0.2f, m_speed - 0.8f * dt_sec);
-    if (in.held(neutrino::key::right)) m_speed = std::min(3.0f, m_speed + 0.8f * dt_sec);
+    if (in.held(neutrino::key::left))  m_speed = std::max(0.2f, m_speed - 0.8f * delta);
+    if (in.held(neutrino::key::right)) m_speed = std::min(3.0f, m_speed + 0.8f * delta);
 
     if (in.pressed(neutrino::key::p)) {
         m_palette_theme = (m_palette_theme + 1) % 3;
@@ -202,9 +202,9 @@ void metallic_copper::update(neutrino::sim_duration dt, const neutrino::input_sn
     }
 }
 
-void metallic_copper::render(const neutrino::rect& viewport) {
+void metallic_copper::draw() {
     // Clear canvas
-    m_canvas.clear(0);
+    canvas().clear(0);
 
     constexpr int horizon_y = 135;
     constexpr float mid_y = 65.0f;
@@ -240,7 +240,7 @@ void metallic_copper::render(const neutrino::rect& viewport) {
         }
     }
 
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         // 2. Render Copper Bars (above the horizon) with 3D horizontal cylindrical bulge
         for (int y = 0; y < horizon_y; ++y) {
             const float intensity = scanline_intensity[static_cast<size_t>(y)];
@@ -299,8 +299,6 @@ void metallic_copper::render(const neutrino::rect& viewport) {
             }
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 std::unique_ptr <effect_base> make_metallic_copper() {

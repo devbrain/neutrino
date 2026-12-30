@@ -1,4 +1,5 @@
 #include "metaballs.hh"
+#include "../../gallery/canvas_effect.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -24,12 +25,10 @@ namespace {
  * - Continuous iridescent equipotential mapping, thresholding, and contour bands.
  * - Multi-harmonic Lissajous orbits and liquid metal chrome shading.
  */
-class liquid_metaballs final : public effect_base {
+class liquid_metaballs final : public canvas_effect {
 public:
     liquid_metaballs();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "V(x,y) = Σ R_i² / ((x-x_i)² + (y-y_i)² + ε); V ≥ V_iso";
     }
@@ -39,6 +38,9 @@ public:
     }
 
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
 
     struct metaball {
@@ -48,8 +50,6 @@ private:
 
     void init_palette();
     void reset_balls();
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     std::vector<metaball> m_balls;
 
@@ -67,7 +67,7 @@ liquid_metaballs::liquid_metaballs() {
 }
 
 void liquid_metaballs::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::color(6, 8, 16)); // Deep space background
+    canvas().set_palette_color(0, neutrino::color(6, 8, 16)); // Deep space background
 
     switch (m_color_theme) {
     case 0: { // Liquid Chrome: Steel blue -> Shimmering silver -> Blinding specular highlight
@@ -75,13 +75,13 @@ void liquid_metaballs::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.65f) {
                 const float u = t / 0.65f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(20 + u * 160),
                                                            static_cast<uint8_t>(30 + u * 175),
                                                            static_cast<uint8_t>(50 + u * 205)));
             } else {
                 const float u = (t - 0.65f) / 0.35f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(180 + u * 75),
                                                            static_cast<uint8_t>(205 + u * 50),
                                                            255));
@@ -94,13 +94,13 @@ void liquid_metaballs::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.6f) {
                 const float u = t / 0.6f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(60 + u * 180),
                                                            static_cast<uint8_t>(u * 30),
                                                            static_cast<uint8_t>(90 + u * 140)));
             } else {
                 const float u = (t - 0.6f) / 0.4f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(255,
                                                            static_cast<uint8_t>(30 + u * 225),
                                                            static_cast<uint8_t>(230 + u * 25)));
@@ -113,13 +113,13 @@ void liquid_metaballs::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.6f) {
                 const float u = t / 0.6f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(u * 40),
                                                            static_cast<uint8_t>(40 + u * 190),
                                                            static_cast<uint8_t>(20 + u * 50)));
             } else {
                 const float u = (t - 0.6f) / 0.4f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(40 + u * 215),
                                                            255,
                                                            static_cast<uint8_t>(70 + u * 185)));
@@ -134,7 +134,7 @@ void liquid_metaballs::init_palette() {
 
 void liquid_metaballs::reset_balls() {
     m_balls.clear();
-    // 5 metaballs of varied radii; update() moves each on its own orbit
+    // 5 metaballs of varied radii; step() moves each on its own orbit
     m_balls.push_back({{160.0f, 100.0f}, 36.0f});
     m_balls.push_back({{160.0f, 100.0f}, 32.0f});
     m_balls.push_back({{160.0f, 100.0f}, 28.0f});
@@ -146,16 +146,15 @@ void liquid_metaballs::reset() {
     m_color_theme = 0;
     init_palette();
     reset_balls();
-    m_canvas.clear(0);
+    canvas().clear(0);
     m_time = 0.0f;
     m_speed = 1.0f;
     m_threshold = 1.0f;
     m_mode = 0;
 }
 
-void liquid_metaballs::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec * m_speed;
+void liquid_metaballs::step(float delta, const neutrino::input_snapshot& in) {
+    m_time += delta * m_speed;
 
     // Harmonically orbit the 5 metaballs in organic paths
     const float t = m_time;
@@ -174,19 +173,19 @@ void liquid_metaballs::update(neutrino::sim_duration dt, const neutrino::input_s
         init_palette();
     }
 
-    if (in.held(neutrino::key::up))   m_threshold = std::min(2.5f, m_threshold + 0.8f * dt_sec);
-    if (in.held(neutrino::key::down)) m_threshold = std::max(0.4f, m_threshold - 0.8f * dt_sec);
+    if (in.held(neutrino::key::up))   m_threshold = std::min(2.5f, m_threshold + 0.8f * delta);
+    if (in.held(neutrino::key::down)) m_threshold = std::max(0.4f, m_threshold - 0.8f * delta);
 
-    if (in.held(neutrino::key::w)) m_speed = std::min(3.0f, m_speed + 1.0f * dt_sec);
-    if (in.held(neutrino::key::s)) m_speed = std::max(0.2f, m_speed - 1.0f * dt_sec);
+    if (in.held(neutrino::key::w)) m_speed = std::min(3.0f, m_speed + 1.0f * delta);
+    if (in.held(neutrino::key::s)) m_speed = std::max(0.2f, m_speed - 1.0f * delta);
 
     if (in.pressed(neutrino::key::r)) {
         reset();
     }
 }
 
-void liquid_metaballs::render(const neutrino::rect& viewport) {
-    m_canvas.clear(0);
+void liquid_metaballs::draw() {
+    canvas().clear(0);
 
     // Cache ball positions and radius squared
     const size_t num_balls = m_balls.size();
@@ -199,7 +198,7 @@ void liquid_metaballs::render(const neutrino::rect& viewport) {
 
     constexpr float eps = 16.0f;
 
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         for (int y = 0; y < screen_height; y += 2) {
             const float fy = static_cast<float>(y);
             float dy_sq[8];
@@ -264,8 +263,6 @@ void liquid_metaballs::render(const neutrino::rect& viewport) {
             }
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 std::unique_ptr <effect_base> make_liquid_metaballs() {

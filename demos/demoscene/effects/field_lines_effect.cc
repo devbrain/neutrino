@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -31,14 +31,14 @@ namespace {
  * - Positive and negative point charges moving on Lissajous orbits.
  * - Authentic 1994 FIELD.PAS coordinate grid mode.
  */
-class field_lines_effect final : public effect_base {
+class field_lines_effect final : public canvas_effect {
 public:
     field_lines_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
 
     struct charge {
@@ -57,12 +57,9 @@ private:
     void render_field_lines();
     void render_charges();
 
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
-
     std::vector<charge> m_charges;
     std::array<float, 1024> m_sin_lut{};
 
-    float m_time = 0.0f;
     int m_display_mode = 0; // 0 = Heatmap + Lines, 1 = Retro Grid + Lines (FIELD.PAS), 2 = Lines Only
     int m_color_theme = 0;
 };
@@ -81,7 +78,7 @@ field_lines_effect::field_lines_effect() {
 }
 
 void field_lines_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::color(8, 10, 18)); // Dark laboratory background
+    canvas().set_palette_color(0, neutrino::color(8, 10, 18)); // Dark laboratory background
 
     switch (m_color_theme) {
     case 0: {
@@ -89,7 +86,7 @@ void field_lines_effect::init_palette() {
         // 1..100: Negative potential (Blue / Cyan)
         for (int i = 1; i <= 100; ++i) {
             const float t = static_cast<float>(i) / 100.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(t * 40),
                                                        static_cast<uint8_t>(40 + t * 140),
                                                        static_cast<uint8_t>(80 + t * 175)));
@@ -97,7 +94,7 @@ void field_lines_effect::init_palette() {
         // 101..200: Positive potential (Red / Amber Gold)
         for (int i = 101; i <= 200; ++i) {
             const float t = static_cast<float>(i - 101) / 99.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(100 + t * 155),
                                                        static_cast<uint8_t>(30 + t * 140),
                                                        static_cast<uint8_t>(t * 30)));
@@ -105,14 +102,14 @@ void field_lines_effect::init_palette() {
         // 201..240: Electric Field Lines (Blinding Neon Green/White)
         for (int i = 201; i <= 240; ++i) {
             const float t = static_cast<float>(i - 201) / 39.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(80 + t * 175),
                                                        255,
                                                        static_cast<uint8_t>(120 + t * 135)));
         }
         // 241..255: White (the charges' center sparks)
         for (int i = 241; i <= 255; ++i) {
-            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, 255, 255));
+            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, 255, 255));
         }
         break;
     }
@@ -120,23 +117,23 @@ void field_lines_effect::init_palette() {
         // Deep Space Violet & Neon Magenta:
         for (int i = 1; i <= 100; ++i) {
             const float t = static_cast<float>(i) / 100.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(60 + t * 120),
                                                        static_cast<uint8_t>(t * 30),
                                                        static_cast<uint8_t>(100 + t * 155)));
         }
         for (int i = 101; i <= 200; ++i) {
             const float t = static_cast<float>(i - 101) / 99.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(180 + t * 75),
                                                        static_cast<uint8_t>(20 + t * 60),
                                                        static_cast<uint8_t>(120 + t * 100)));
         }
         for (int i = 201; i <= 240; ++i) {
-            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, 240, 100)); // Gold lines
+            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, 240, 100)); // Gold lines
         }
         for (int i = 241; i <= 255; ++i) {
-            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, 255, 255));
+            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, 255, 255));
         }
         break;
     }
@@ -158,7 +155,7 @@ void field_lines_effect::reset() {
     m_color_theme = 0;
     init_palette();
     reset_charges();
-    m_time = 0.0f;
+    reset_time();
     m_display_mode = 0;
 }
 
@@ -197,7 +194,7 @@ void field_lines_effect::trace_line(float start_x, float start_y, float sign) {
         return false;
     };
 
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         for (int step = 0; step < max_steps; ++step) {
             const int ix = static_cast<int>(cur_x);
             const int iy = static_cast<int>(cur_y);
@@ -224,7 +221,7 @@ void field_lines_effect::trace_line(float start_x, float start_y, float sign) {
 }
 
 void field_lines_effect::render_heatmap() {
-    auto pixels = m_canvas.lock(); // until the heatmap is drawn
+    auto pixels = canvas().lock(); // until the heatmap is drawn
     constexpr float rad_to_lut = 1024.0f / (2.0f * std::numbers::pi_v<float>);
 
     const float cx0 = m_charges[0].pos.x(), cy0 = m_charges[0].pos.y(), q0_scaled = m_charges[0].q * 120.0f;
@@ -233,7 +230,7 @@ void field_lines_effect::render_heatmap() {
     const float cx3 = m_charges[3].pos.x(), cy3 = m_charges[3].pos.y(), q3_scaled = m_charges[3].q * 120.0f;
 
     // A potential's colour: banded by the sine table, 101.. for positive, 1.. for negative
-    const auto potential_color = [this, rad_to_lut](float potential) {
+    const auto potential_color = [this](float potential) {
         const int lut_idx = static_cast<int>(potential * (1.5f * rad_to_lut)) & 1023;
         const float band = m_sin_lut[lut_idx];
         const int base = potential > 0.0f ? 101 : 1;
@@ -346,26 +343,26 @@ void field_lines_effect::render_retro_grid() {
     // Dots at grid intersections
     for (int y = mid_y - 8 * step; y <= mid_y + 8 * step; y += step) {
         for (int x = mid_x - 14 * step; x <= mid_x + 14 * step; x += step) {
-            m_canvas.draw_point(x, y, grid_col);
+            canvas().draw_point(x, y, grid_col);
         }
     }
 
     // Center axes
     for (int x = mid_x - 14 * step; x <= mid_x + 14 * step; ++x) {
-        m_canvas.draw_point(x, mid_y, 45);
+        canvas().draw_point(x, mid_y, 45);
     }
     for (int y = mid_y - 8 * step; y <= mid_y + 8 * step; ++y) {
-        m_canvas.draw_point(mid_x, y, 45);
+        canvas().draw_point(mid_x, y, 45);
     }
 
     // Tick marks every 10 pixels
     for (int x = mid_x - 14 * step; x <= mid_x + 14 * step; x += step) {
-        m_canvas.draw_point(x, mid_y - 1, 60);
-        m_canvas.draw_point(x, mid_y + 1, 60);
+        canvas().draw_point(x, mid_y - 1, 60);
+        canvas().draw_point(x, mid_y + 1, 60);
     }
     for (int y = mid_y - 8 * step; y <= mid_y + 8 * step; y += step) {
-        m_canvas.draw_point(mid_x - 1, y, 60);
-        m_canvas.draw_point(mid_x + 1, y, 60);
+        canvas().draw_point(mid_x - 1, y, 60);
+        canvas().draw_point(mid_x + 1, y, 60);
     }
 }
 
@@ -395,24 +392,21 @@ void field_lines_effect::render_charges() {
         for (int dy = -ir; dy <= ir; ++dy) {
             for (int dx = -ir; dx <= ir; ++dx) {
                 if (dx * dx + dy * dy <= ir * ir) {
-                    m_canvas.draw_point(cx + dx, cy + dy, core_col);
+                    canvas().draw_point(cx + dx, cy + dy, core_col);
                 }
             }
         }
         // White center spark
-        m_canvas.draw_point(cx, cy, 255);
+        canvas().draw_point(cx, cy, 255);
     }
 }
 
-void field_lines_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
-
+void field_lines_effect::step(float, const neutrino::input_snapshot& in) {
     // Orbit charges continuously
-    m_charges[0].pos = euler::vec2<float>{160.0f + 70.0f * std::cos(m_time * 0.9f), 100.0f + 45.0f * std::sin(m_time * 0.9f)};
-    m_charges[1].pos = euler::vec2<float>{160.0f - 70.0f * std::cos(m_time * 0.9f), 100.0f - 45.0f * std::sin(m_time * 0.9f)};
-    m_charges[2].pos = euler::vec2<float>{160.0f + 50.0f * std::sin(m_time * 1.4f), 100.0f + 40.0f * std::cos(m_time * 1.1f)};
-    m_charges[3].pos = euler::vec2<float>{160.0f - 50.0f * std::sin(m_time * 1.4f), 100.0f - 40.0f * std::cos(m_time * 1.1f)};
+    m_charges[0].pos = euler::vec2<float>{160.0f + 70.0f * std::cos(time() * 0.9f), 100.0f + 45.0f * std::sin(time() * 0.9f)};
+    m_charges[1].pos = euler::vec2<float>{160.0f - 70.0f * std::cos(time() * 0.9f), 100.0f - 45.0f * std::sin(time() * 0.9f)};
+    m_charges[2].pos = euler::vec2<float>{160.0f + 50.0f * std::sin(time() * 1.4f), 100.0f + 40.0f * std::cos(time() * 1.1f)};
+    m_charges[3].pos = euler::vec2<float>{160.0f - 50.0f * std::sin(time() * 1.4f), 100.0f - 40.0f * std::cos(time() * 1.1f)};
 
     // Toggle display modes: 0 = Heatmap + Lines, 1 = Retro Grid + Lines, 2 = Lines Only
     if (in.pressed(neutrino::key::m)) {
@@ -426,15 +420,15 @@ void field_lines_effect::update(neutrino::sim_duration dt, const neutrino::input
 
     if (in.pressed(neutrino::key::r)) {
         reset_charges();
-        m_time = 0.0f;
+        reset_time();
         m_display_mode = 0;
         m_color_theme = 0;
         init_palette();
     }
 }
 
-void field_lines_effect::render(const neutrino::rect& viewport) {
-    m_canvas.clear(0);
+void field_lines_effect::draw() {
+    canvas().clear(0);
 
     // 1. Background layer (Heatmap or Retro Grid)
     if (m_display_mode == 0) {
@@ -448,8 +442,6 @@ void field_lines_effect::render(const neutrino::rect& viewport) {
 
     // 3. Point Charges
     render_charges();
-
-    m_canvas.present(viewport);
 }
 
 namespace {

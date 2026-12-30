@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/image/palette.hh>
@@ -31,19 +31,17 @@ namespace {
  * - 3D quaternion rotation via euler::quaternion<float> with hoisted matrix transforms.
  * - Depth-cued perspective projection: Xp = obj_x + (-x·dist)/(z - dist).
  */
-class bouncing_sphere3d_effect final : public effect_base {
+class bouncing_sphere3d_effect final : public canvas_effect {
 public:
     bouncing_sphere3d_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
     void init_palette();
     void init_points();
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     static constexpr size_t dots_count = 100;
     std::array<euler::vec3<float>, dots_count> m_dots{};
@@ -118,7 +116,7 @@ void bouncing_sphere3d_effect::init_points() {
 }
 
 void bouncing_sphere3d_effect::reset() {
-    m_canvas.clear(0);
+    canvas().clear(0);
     init_palette();
     m_obj_x = 160.0f;
     m_x_vel = 75.0f;
@@ -129,21 +127,21 @@ void bouncing_sphere3d_effect::reset() {
 }
 
 void bouncing_sphere3d_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::from_vga6(0, 0, 0)); // Void black
+    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0)); // Void black
 
     switch (m_theme) {
     case 0: { // Authentic ROT10.PAS Palette
         // for i := 1 to 64 do setpal(i, 10+i div 3, 10+i div 2, i);
         // The DAC keeps a channel's low 6 bits: entry 64's blue of 64 shows as 0, as on a VGA.
         for (int i = 1; i <= 64; ++i) {
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::from_vga6(static_cast<uint8_t>(10 + i / 3),
                                                            static_cast<uint8_t>(10 + i / 2),
                                                            static_cast<uint8_t>(i & 63)));
         }
         for (int i = 65; i <= 255; ++i) {
             const float t = static_cast<float>(i - 65) / 190.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(120.0f + t * 135.0f),
                                                        static_cast<uint8_t>(180.0f + t * 75.0f),
                                                        255));
@@ -153,7 +151,7 @@ void bouncing_sphere3d_effect::init_palette() {
     case 1: { // Emerald Matrix Neon
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(t * t * 60.0f),
                                                        static_cast<uint8_t>(30.0f + t * 225.0f),
                                                        static_cast<uint8_t>(t * 80.0f)));
@@ -163,7 +161,7 @@ void bouncing_sphere3d_effect::init_palette() {
     case 2: { // Magma Amber Fire
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(std::min(255.0f, t * 300.0f)),
                                                        static_cast<uint8_t>(t * t * 210.0f),
                                                        static_cast<uint8_t>(t * t * t * 70.0f)));
@@ -173,9 +171,7 @@ void bouncing_sphere3d_effect::init_palette() {
     }
 }
 
-void bouncing_sphere3d_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-
+void bouncing_sphere3d_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
         m_mode = (m_mode + 1) % 3;
     }
@@ -190,28 +186,28 @@ void bouncing_sphere3d_effect::update(neutrino::sim_duration dt, const neutrino:
     }
 
     if (in.held(neutrino::key::equals) || in.held(neutrino::key::kp_plus)) {
-        m_bounce_speed = std::min(2.5f, m_bounce_speed + 0.8f * dt_sec);
+        m_bounce_speed = std::min(2.5f, m_bounce_speed + 0.8f * delta);
     }
     if (in.held(neutrino::key::minus) || in.held(neutrino::key::kp_minus)) {
-        m_bounce_speed = std::max(0.4f, m_bounce_speed - 0.8f * dt_sec);
+        m_bounce_speed = std::max(0.4f, m_bounce_speed - 0.8f * delta);
     }
 
-    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * dt_sec;
-    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * dt_sec;
+    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * delta;
+    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * delta;
+    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * delta;
+    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * delta;
 
     // Quaternion auto-rotation
     const float speed = m_angular_velocity.length();
     if (speed > 1e-4f) {
         const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * dt_sec);
+        const euler::radian<float> angle_delta = euler::radian<float>(speed * delta);
         const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
         m_orientation = (delta_rot * m_orientation).normalized();
     }
 
     // Kinematics: wall-to-wall horizontal bounce
-    m_obj_x += m_x_vel * dt_sec * m_bounce_speed;
+    m_obj_x += m_x_vel * delta * m_bounce_speed;
     if (m_obj_x < 45.0f) {
         m_obj_x = 45.0f;
         m_x_vel = -m_x_vel;
@@ -221,14 +217,14 @@ void bouncing_sphere3d_effect::update(neutrino::sim_duration dt, const neutrino:
     }
 
     // Advance parabolic bounce index
-    m_pc += dt_sec * 120.0f * m_bounce_speed;
+    m_pc += delta * 120.0f * m_bounce_speed;
     if (m_pc >= 256.0f) {
         m_pc = std::fmod(m_pc, 256.0f);
     }
 }
 
-void bouncing_sphere3d_effect::render(const neutrino::rect& viewport) {
-    m_canvas.clear(0);
+void bouncing_sphere3d_effect::draw() {
+    canvas().clear(0);
     constexpr float dist = 100.0f;
 
     // Hoist 3D rotation matrix
@@ -240,7 +236,7 @@ void bouncing_sphere3d_effect::render(const neutrino::rect& viewport) {
     const int bounce_y = 35 + k_ptab[static_cast<size_t>(m_pc) & 255];
     const float center_x = m_obj_x;
 
-    WITH_PIXELS(m_canvas, pixels) {
+    WITH_PIXELS(canvas(), pixels) {
         // Render floor shadow
         const int shadow_y = 175;
         const int shadow_x = static_cast<int>(center_x);
@@ -350,14 +346,12 @@ void bouncing_sphere3d_effect::render(const neutrino::rect& viewport) {
 
                 if (prev_sx >= 0) {
                     const uint8_t col = static_cast<uint8_t>(std::clamp(static_cast<int>(rz * 0.5f) + 36, 10, 64));
-                    m_canvas.draw_line(prev_sx, prev_sy, sx, sy, col);
+                    canvas().draw_line(prev_sx, prev_sy, sx, sy, col);
                 }
                 prev_sx = sx; prev_sy = sy;
             }
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 namespace {

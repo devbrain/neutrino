@@ -14,6 +14,8 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         gallery/gallery_scene.hh
         gallery/gallery_scene.cc
         gallery/effect_base.hh
+        gallery/canvas_effect.hh
+        gallery/canvas_effect.cc
         gallery/variants_effect.hh
         gallery/variants_effect.cc
         screen/display.hh
@@ -194,8 +196,6 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/water_reflection_effect.cc
         effects/bouncing_sphere3d_effect.cc
         effects/pixelate_effect.cc
-        effects/stretch_scroll/copper_stretcher.hh
-        effects/stretch_scroll/copper_stretcher.cc
         effects/stretch_scroll/stretchers.hh
         effects/stretch_scroll/strscr_stretcher.cc
         effects/stretch_scroll/effect4_stretcher.cc

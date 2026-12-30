@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -28,14 +28,14 @@ namespace {
  * - Perspective 1/z ball radius scaling and 3D spherical Lambertian + specular shading.
  * - Dynamic color themes and interactive orbital controls.
  */
-class vectorballs_effect final : public effect_base {
+class vectorballs_effect final : public canvas_effect {
 public:
     vectorballs_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
 
     struct ball {
@@ -48,14 +48,11 @@ private:
     void draw_shaded_ball(int cx, int cy, float radius, uint8_t base_col,
                           const neutrino::canvas_lock<neutrino::image_kind::indexed>& pixels);
 
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
-
     std::vector<ball> m_balls;
 
     euler::quaternion<float> m_orientation;
     euler::vec3<float> m_angular_velocity{0.6f, 0.9f, 0.4f};
     float m_zoom = 220.0f;
-    float m_time = 0.0f;
 
     int m_shape_idx = 0;   // 0 = 3D Cube (3x3x3, hollow), 1 = Double Helix, 2 = Torus Knot
     int m_color_theme = 0; // 0 = Metallic Chrome, 1 = Synthwave Magenta, 2 = Emerald Gold
@@ -139,7 +136,7 @@ void vectorballs_effect::build_shape(int shape_idx) {
 }
 
 void vectorballs_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::color(6, 8, 16)); // Deep space background
+    canvas().set_palette_color(0, neutrino::color(6, 8, 16)); // Deep space background
 
     switch (m_color_theme) {
     case 0: {
@@ -159,7 +156,7 @@ void vectorballs_effect::init_palette() {
                 g = static_cast<uint8_t>(205 + u * 50);
                 b = 255;
             }
-            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -180,7 +177,7 @@ void vectorballs_effect::init_palette() {
                 g = static_cast<uint8_t>(40 + u * 215);
                 b = static_cast<uint8_t>(210 + u * 45);
             }
-            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -201,7 +198,7 @@ void vectorballs_effect::init_palette() {
                 g = 255;
                 b = static_cast<uint8_t>(80 + u * 175);
             }
-            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -213,19 +210,16 @@ void vectorballs_effect::init_palette() {
 void vectorballs_effect::reset() {
     m_color_theme = 0;
     init_palette();
-    m_canvas.clear(0);
+    canvas().clear(0);
     m_orientation = euler::quaternion<float>::identity();
     m_angular_velocity = euler::vec3<float>{0.6f, 0.9f, 0.4f};
     m_zoom = 220.0f;
-    m_time = 0.0f;
+    reset_time();
     m_shape_idx = 0;
     build_shape(0);
 }
 
-void vectorballs_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
-
+void vectorballs_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Switch Vectorball Shape
     if (in.pressed(neutrino::key::space)) {
         m_shape_idx = (m_shape_idx + 1) % 3;
@@ -239,14 +233,14 @@ void vectorballs_effect::update(neutrino::sim_duration dt, const neutrino::input
     }
 
     // Zoom Controls
-    if (in.held(neutrino::key::w)) m_zoom = std::min(400.0f, m_zoom + 100.0f * dt_sec);
-    if (in.held(neutrino::key::s)) m_zoom = std::max(100.0f, m_zoom - 100.0f * dt_sec);
+    if (in.held(neutrino::key::w)) m_zoom = std::min(400.0f, m_zoom + 100.0f * delta);
+    if (in.held(neutrino::key::s)) m_zoom = std::max(100.0f, m_zoom - 100.0f * delta);
 
     // Interactive Rotation Bias
-    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * dt_sec;
-    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * dt_sec;
+    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * delta;
+    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * delta;
+    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * delta;
+    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * delta;
 
     if (in.pressed(neutrino::key::r)) {
         m_orientation = euler::quaternion<float>::identity();
@@ -262,7 +256,7 @@ void vectorballs_effect::update(neutrino::sim_duration dt, const neutrino::input
     const float speed = m_angular_velocity.length();
     if (speed > 1e-4f) {
         const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * dt_sec);
+        const euler::radian<float> angle_delta = euler::radian<float>(speed * delta);
         const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
         m_orientation = (delta_rot * m_orientation).normalized();
     }
@@ -316,8 +310,8 @@ void vectorballs_effect::draw_shaded_ball(int cx, int cy, float radius, uint8_t 
     }
 }
 
-void vectorballs_effect::render(const neutrino::rect& viewport) {
-    m_canvas.clear(0);
+void vectorballs_effect::draw() {
+    canvas().clear(0);
 
     constexpr float camera_z = 210.0f;
 
@@ -351,13 +345,11 @@ void vectorballs_effect::render(const neutrino::rect& viewport) {
     });
 
     // 3. Rasterize shaded 3D spheres
-    WITH_PIXELS(m_canvas, pixels) {
+    WITH_PIXELS(canvas(), pixels) {
         for (const auto& pb : proj_balls) {
             draw_shaded_ball(pb.sx, pb.sy, pb.screen_radius, 20, pixels);
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 namespace {

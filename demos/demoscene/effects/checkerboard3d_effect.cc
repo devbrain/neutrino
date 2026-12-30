@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -28,14 +28,14 @@ namespace {
  * - Dynamic undulating surface wave displacement: z(u, v, t) = A·sin(ku·u + t)·cos(kv·v + t).
  * - Depth sorting (Painter's Algorithm) and Lambertian diffuse lighting with face normals.
  */
-class checkerboard3d_effect final : public effect_base {
+class checkerboard3d_effect final : public canvas_effect {
 public:
     checkerboard3d_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
 
     struct quad_face {
@@ -48,8 +48,6 @@ private:
     void build_mesh();
     void rasterize_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint8_t color);
 
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
-
     static constexpr int grid_size = 7; // 7x7 vertices = 6x6 = 36 quad tiles
     static constexpr int vertex_count = grid_size * grid_size;
 
@@ -59,7 +57,6 @@ private:
     euler::quaternion<float> m_orientation;
     euler::vec3<float> m_angular_velocity{0.6f, 0.9f, 0.4f};
     float m_zoom = 220.0f;
-    float m_time = 0.0f;
 
     int m_wave_mode = 1;     // 0 = Flat Rigid Plane, 1 = Undulating Ripple Wave, 2 = Hyperbolic Twist
     int m_color_theme = 0;   // 0 = Classic Ivory / Slate, 1 = Cyberpunk Cyan/Magenta, 2 = Emerald & Gold
@@ -104,12 +101,12 @@ void checkerboard3d_effect::build_mesh() {
 
 void checkerboard3d_effect::init_palette() {
     // 0: Deep space backdrop
-    m_canvas.set_palette_color(0, neutrino::color(8, 10, 20));
+    canvas().set_palette_color(0, neutrino::color(8, 10, 20));
 
     // 1..40: Dark tile ramp (Theme 0)
     for (int i = 1; i <= 40; ++i) {
         const float t = static_cast<float>(i) / 40.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(20 + t * 40),
                                                    static_cast<uint8_t>(25 + t * 45),
                                                    static_cast<uint8_t>(35 + t * 55)));
@@ -118,7 +115,7 @@ void checkerboard3d_effect::init_palette() {
     // 41..80: Light tile ramp (Theme 0: Ivory / Cream)
     for (int i = 41; i <= 80; ++i) {
         const float t = static_cast<float>(i - 41) / 39.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(140 + t * 115),
                                                    static_cast<uint8_t>(140 + t * 115),
                                                    static_cast<uint8_t>(125 + t * 110)));
@@ -127,7 +124,7 @@ void checkerboard3d_effect::init_palette() {
     // 81..120: Cyberpunk Neon Cyan ramp (Theme 1)
     for (int i = 81; i <= 120; ++i) {
         const float t = static_cast<float>(i - 81) / 39.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(t * 40),
                                                    static_cast<uint8_t>(120 + t * 135),
                                                    static_cast<uint8_t>(160 + t * 95)));
@@ -136,7 +133,7 @@ void checkerboard3d_effect::init_palette() {
     // 121..160: Cyberpunk Hot Magenta ramp (Theme 1)
     for (int i = 121; i <= 160; ++i) {
         const float t = static_cast<float>(i - 121) / 39.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(160 + t * 95),
                                                    static_cast<uint8_t>(t * 30),
                                                    static_cast<uint8_t>(120 + t * 100)));
@@ -145,7 +142,7 @@ void checkerboard3d_effect::init_palette() {
     // 161..200: Emerald Green ramp (Theme 2)
     for (int i = 161; i <= 200; ++i) {
         const float t = static_cast<float>(i - 161) / 39.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(t * 30),
                                                    static_cast<uint8_t>(140 + t * 115),
                                                    static_cast<uint8_t>(70 + t * 80)));
@@ -154,7 +151,7 @@ void checkerboard3d_effect::init_palette() {
     // 201..240: Brilliant Gold ramp (Theme 2)
     for (int i = 201; i <= 240; ++i) {
         const float t = static_cast<float>(i - 201) / 39.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(180 + t * 75),
                                                    static_cast<uint8_t>(140 + t * 100),
                                                    static_cast<uint8_t>(20 + t * 40)));
@@ -166,15 +163,12 @@ void checkerboard3d_effect::reset() {
     m_orientation = euler::quaternion<float>::identity();
     m_angular_velocity = euler::vec3<float>{0.6f, 0.9f, 0.4f};
     m_zoom = 220.0f;
-    m_time = 0.0f;
+    reset_time();
     m_wave_mode = 1;
     m_color_theme = 0;
 }
 
-void checkerboard3d_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
-
+void checkerboard3d_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Interactive Model Wave Mode
     if (in.pressed(neutrino::key::space)) {
         m_wave_mode = (m_wave_mode + 1) % 3;
@@ -186,14 +180,14 @@ void checkerboard3d_effect::update(neutrino::sim_duration dt, const neutrino::in
     }
 
     // Zoom Controls
-    if (in.held(neutrino::key::w)) m_zoom = std::min(400.0f, m_zoom + 100.0f * dt_sec);
-    if (in.held(neutrino::key::s)) m_zoom = std::max(100.0f, m_zoom - 100.0f * dt_sec);
+    if (in.held(neutrino::key::w)) m_zoom = std::min(400.0f, m_zoom + 100.0f * delta);
+    if (in.held(neutrino::key::s)) m_zoom = std::max(100.0f, m_zoom - 100.0f * delta);
 
     // Interactive Manual Rotation Bias
-    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * dt_sec;
-    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * dt_sec;
+    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * delta;
+    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * delta;
+    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * delta;
+    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * delta;
 
     if (in.pressed(neutrino::key::r)) {
         m_orientation = euler::quaternion<float>::identity();
@@ -207,7 +201,7 @@ void checkerboard3d_effect::update(neutrino::sim_duration dt, const neutrino::in
     const float speed = m_angular_velocity.length();
     if (speed > 1e-4f) {
         const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * dt_sec);
+        const euler::radian<float> angle_delta = euler::radian<float>(speed * delta);
         const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
         m_orientation = (delta_rot * m_orientation).normalized();
     }
@@ -223,7 +217,7 @@ void checkerboard3d_effect::rasterize_triangle(int x0, int y0, int x1, int y1, i
 
     const int total_height = y2 - y0;
 
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         for (int y = y0; y <= y2; ++y) {
             if (y < 0 || y >= screen_height) continue;
 
@@ -252,8 +246,8 @@ void checkerboard3d_effect::rasterize_triangle(int x0, int y0, int x1, int y1, i
     }
 }
 
-void checkerboard3d_effect::render(const neutrino::rect& viewport) {
-    m_canvas.clear(0);
+void checkerboard3d_effect::draw() {
+    canvas().clear(0);
 
     constexpr float camera_z = 180.0f;
     const euler::vec3<float> light_dir = euler::vec3<float>{0.4f, 0.7f, -1.0f}.normalized();
@@ -271,9 +265,9 @@ void checkerboard3d_effect::render(const neutrino::rect& viewport) {
         // Wave deformation
         float z_disp = 0.0f;
         if (m_wave_mode == 1) {
-            z_disp = 16.0f * std::sin(base.x() * 0.07f + m_time * 3.2f) * std::cos(base.y() * 0.07f + m_time * 2.4f);
+            z_disp = 16.0f * std::sin(base.x() * 0.07f + time() * 3.2f) * std::cos(base.y() * 0.07f + time() * 2.4f);
         } else if (m_wave_mode == 2) {
-            z_disp = 12.0f * std::sin((base.x() * base.y()) * 0.002f + m_time * 2.8f);
+            z_disp = 12.0f * std::sin((base.x() * base.y()) * 0.002f + time() * 2.8f);
         }
 
         const euler::vec3<float> local_pos{base.x(), base.y(), z_disp};
@@ -359,8 +353,6 @@ void checkerboard3d_effect::render(const neutrino::rect& viewport) {
         rasterize_triangle(sx0, sy0, sx1, sy1, sx2, sy2, color_idx);
         rasterize_triangle(sx0, sy0, sx2, sy2, sx3, sy3, color_idx);
     }
-
-    m_canvas.present(viewport);
 }
 
 namespace {

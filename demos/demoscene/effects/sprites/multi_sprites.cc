@@ -1,4 +1,5 @@
 #include "sprites.hh"
+#include "../../gallery/canvas_effect.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/text/font.hh>
@@ -33,12 +34,10 @@ namespace {
  * - Bit 7 (128) backdrop translucent tinting layer.
  * - 100 concurrent Lissajous orbit trajectories: x(t) = sin(t)+cos(2t), y(t) = cos(t)-sin(2t).
  */
-class multi_sprites final : public effect_base {
+class multi_sprites final : public canvas_effect {
 public:
     multi_sprites();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "P = P_bg | S_rgb; R|G=Yellow, R|B=Magenta, G|B=Cyan, R|G|B=White";
     }
@@ -48,13 +47,15 @@ public:
     }
 
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
     void init_palette();
     void init_bobs();
     void init_background();
     void init_tables();
 
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
     neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8); // the split screen's text
 
     using bob_template = std::array<uint8_t, 64>;
@@ -80,7 +81,6 @@ private:
     int m_formation = 0;   // 0 = Authentic Lissajous Swarm, 1 = Gravitational Vortex, 2 = Sine Wave Ribbon
     int m_backdrop_mode = 0; // 0 = Authentic Split Screen, 1 = Checkerboard, 2 = Pure Black
     int m_palette_theme = 0; // 0 = Authentic RGB Additive, 1 = Pastel CMY, 2 = Neon Cyber
-    float m_time = 0.0f;
 };
 
 } // namespace
@@ -130,7 +130,7 @@ void multi_sprites::init_bobs() {
 
 void multi_sprites::init_palette() {
     // 0 = Void black
-    m_canvas.set_palette_color(0, neutrino::from_vga6(0, 0, 0));
+    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
 
     struct rgb6 { uint8_t r, g, b; };
     std::array<rgb6, 256> pal6{};
@@ -183,11 +183,11 @@ void multi_sprites::init_palette() {
 
     // Set DAC registers
     for (int i = 0; i < 256; ++i) {
-        m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::from_vga6(pal6[i].r, pal6[i].g, pal6[i].b));
+        canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::from_vga6(pal6[i].r, pal6[i].g, pal6[i].b));
     }
 
     // Highlight text color (255)
-    m_canvas.set_palette_color(255, neutrino::from_vga6(63, 63, 63));
+    canvas().set_palette_color(255, neutrino::from_vga6(63, 63, 63));
 }
 
 void multi_sprites::init_background() {
@@ -245,10 +245,7 @@ void multi_sprites::reset() {
     m_active_sprites = 100;
 }
 
-void multi_sprites::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
-
+void multi_sprites::step(float, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::f)) {
         m_formation = (m_formation + 1) % 3;
     }
@@ -285,20 +282,20 @@ void multi_sprites::update(neutrino::sim_duration dt, const neutrino::input_snap
             s.idx1 = static_cast<uint8_t>((s.idx1 + 1) & 255);
             s.idx2 = static_cast<uint8_t>((s.idx2 + 2) & 255);
         } else if (m_formation == 1) { // Swirling Gravitational Whirlpool
-            const float angle = m_time * 2.0f + static_cast<float>(i) * 0.12f;
+            const float angle = time() * 2.0f + static_cast<float>(i) * 0.12f;
             const float r = 30.0f + static_cast<float>(i % 40) * 2.5f;
             s.x = 160 + static_cast<int>(std::cos(angle) * r);
             s.y = 100 + static_cast<int>(std::sin(angle) * (r * 0.65f));
         } else { // Sinusoidal Undulating Wave Ribbon
-            const float phase = m_time * 3.0f + static_cast<float>(i) * 0.15f;
+            const float phase = time() * 3.0f + static_cast<float>(i) * 0.15f;
             s.x = static_cast<int>((i * 320) / m_active_sprites);
             s.y = 100 + static_cast<int>(std::sin(phase) * 55.0f + std::cos(phase * 1.5f) * 25.0f);
         }
     }
 }
 
-void multi_sprites::render(const neutrino::rect& viewport) {
-    WITH_PIXELS(m_canvas, pixels) {
+void multi_sprites::draw() {
+    WITH_PIXELS(canvas(), pixels) {
         // 1. Copy backdrop onto canvas
         for (int y = 0; y < screen_height; ++y) {
             const uint8_t* src = m_background.data() + static_cast<size_t>(y) * screen_width;
@@ -336,8 +333,6 @@ void multi_sprites::render(const neutrino::rect& viewport) {
             }
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 std::unique_ptr <effect_base> make_multi_sprites() {

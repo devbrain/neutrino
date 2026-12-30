@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -25,27 +25,24 @@ namespace {
  * - Dynamic moving light source with specular sheen.
  * - Multiple procedural bump heightmaps (Demoscene Emblem, Cyber Circuit, Greek Maze).
  */
-class bump_effect final : public effect_base {
+class bump_effect final : public canvas_effect {
 public:
     bump_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
     void init_palette();
     void generate_lightmap();
     void generate_heightmap(int map_idx);
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     std::vector<uint8_t> m_heightmap;
     std::vector<uint8_t> m_lightmap;
 
     float m_light_x = 160.0f;
     float m_light_y = 100.0f;
-    float m_time = 0.0f;
     bool m_manual_control = false;
 
     int m_map_idx = 0;      // 0 = Demoscene Emblem, 1 = Cyber Circuit, 2 = Greek Maze
@@ -166,7 +163,7 @@ void bump_effect::generate_heightmap(int map_idx) {
 }
 
 void bump_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::color(10, 8, 14));
+    canvas().set_palette_color(0, neutrino::color(10, 8, 14));
 
     switch (m_color_theme) {
     case 0: { // Polished Copper & Gold: Deep mahogany -> Radiant copper -> Blinding gold highlight
@@ -174,13 +171,13 @@ void bump_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.6f) {
                 const float u = t / 0.6f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(60 + u * 175),
                                                            static_cast<uint8_t>(20 + u * 110),
                                                            static_cast<uint8_t>(10 + u * 40)));
             } else {
                 const float u = (t - 0.6f) / 0.4f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(255,
                                                            static_cast<uint8_t>(130 + u * 125),
                                                            static_cast<uint8_t>(50 + u * 205)));
@@ -193,13 +190,13 @@ void bump_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.6f) {
                 const float u = t / 0.6f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(40 + u * 190),
                                                            static_cast<uint8_t>(u * 30),
                                                            static_cast<uint8_t>(70 + u * 150)));
             } else {
                 const float u = (t - 0.6f) / 0.4f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(230 - u * 180),
                                                            static_cast<uint8_t>(30 + u * 225),
                                                            255));
@@ -211,7 +208,7 @@ void bump_effect::init_palette() {
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
             const uint8_t v = static_cast<uint8_t>(30 + t * 225);
-            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(v, v, v));
+            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(v, v, v));
         }
         break;
     }
@@ -223,25 +220,22 @@ void bump_effect::init_palette() {
 void bump_effect::reset() {
     m_color_theme = 0;
     init_palette();
-    m_canvas.clear(0);
+    canvas().clear(0);
     m_light_x = 160.0f;
     m_light_y = 100.0f;
-    m_time = 0.0f;
+    reset_time();
     m_manual_control = false;
     m_map_idx = 0;
     generate_heightmap(0);
 }
 
-void bump_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
-
+void bump_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Manual light position control
     bool moved = false;
-    if (in.held(neutrino::key::left))  { m_light_x -= 140.0f * dt_sec; moved = true; }
-    if (in.held(neutrino::key::right)) { m_light_x += 140.0f * dt_sec; moved = true; }
-    if (in.held(neutrino::key::up))    { m_light_y -= 140.0f * dt_sec; moved = true; }
-    if (in.held(neutrino::key::down))  { m_light_y += 140.0f * dt_sec; moved = true; }
+    if (in.held(neutrino::key::left))  { m_light_x -= 140.0f * delta; moved = true; }
+    if (in.held(neutrino::key::right)) { m_light_x += 140.0f * delta; moved = true; }
+    if (in.held(neutrino::key::up))    { m_light_y -= 140.0f * delta; moved = true; }
+    if (in.held(neutrino::key::down))  { m_light_y += 140.0f * delta; moved = true; }
 
     if (moved) {
         m_manual_control = true;
@@ -249,8 +243,8 @@ void bump_effect::update(neutrino::sim_duration dt, const neutrino::input_snapsh
         m_light_y = std::clamp(m_light_y, 20.0f, 180.0f);
     } else if (!m_manual_control) {
         // Automatic Lissajous orbit of spotlight
-        m_light_x = 160.0f + 85.0f * std::cos(m_time * 1.8f);
-        m_light_y = 100.0f + 55.0f * std::sin(m_time * 2.6f);
+        m_light_x = 160.0f + 85.0f * std::cos(time() * 1.8f);
+        m_light_y = 100.0f + 55.0f * std::sin(time() * 2.6f);
     }
 
     // Cycle heightmap pattern
@@ -270,7 +264,7 @@ void bump_effect::update(neutrino::sim_duration dt, const neutrino::input_snapsh
     }
 }
 
-void bump_effect::render(const neutrino::rect& viewport) {
+void bump_effect::draw() {
     constexpr int w = screen_width;
     constexpr int h = screen_height;
 
@@ -282,7 +276,7 @@ void bump_effect::render(const neutrino::rect& viewport) {
 
     constexpr int bump_depth = 1;
 
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         for (int y = 1; y < h - 1; ++y) {
             const int row = y * w;
             const int dy = ily - y + 128;
@@ -306,8 +300,6 @@ void bump_effect::render(const neutrino::rect& viewport) {
             }
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 namespace {

@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/image/palette.hh>
@@ -27,18 +27,16 @@ namespace {
  * - Continuous wave superposition: I(x, y) = (sin(ω₁ r₁) + sin(ω₂ r₂)) / 2.
  * - Row-invariant dy² hoisting and high-performance Mode 13h inner loop evaluation.
  */
-class moire_effect final : public effect_base {
+class moire_effect final : public canvas_effect {
 public:
     moire_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
     void init_palette();
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     float m_cx1 = 160.0f;
     float m_cy1 = 100.0f;
@@ -50,7 +48,6 @@ private:
     int m_mode = 0;          // 0 = Flat XOR Rings, 1 = Continuous Wave Superposition, 2 = 3-Center Sierpinski Lattice
     int m_theme = 0;         // 0 = Monochrome Opal, 1 = Electric Rainbow, 2 = Synthwave Neon, 3 = Thermal Infrared
     float m_frequency = 1.0f;
-    float m_time = 0.0f;
     bool m_manual_control = false;
 };
 
@@ -80,24 +77,24 @@ moire_effect::moire_effect() {
 }
 
 void moire_effect::reset() {
-    m_canvas.clear(0);
+    canvas().clear(0);
     init_palette();
     m_frequency = 1.0f;
     m_manual_control = false;
-    m_time = 0.0f;
+    reset_time();
 }
 
 void moire_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::from_vga6(0, 0, 0));
+    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
 
     switch (m_theme) {
     case 0: { // Monochrome High-Contrast Opal / Silver
-        m_canvas.set_palette_color(0, neutrino::color(5, 8, 15));
-        m_canvas.set_palette_color(1, neutrino::color(240, 245, 255));
+        canvas().set_palette_color(0, neutrino::color(5, 8, 15));
+        canvas().set_palette_color(1, neutrino::color(240, 245, 255));
         for (int i = 2; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
             const uint8_t c = static_cast<uint8_t>(t * 255.0f);
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(c, c, static_cast<uint8_t>(std::min(255, c + 20))));
         }
         break;
@@ -111,12 +108,12 @@ void moire_effect::init_palette() {
             const uint8_t p = 255 - q;
 
             switch (seg % 6) {
-            case 0: m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, q, 0)); break;
-            case 1: m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(p, 255, 0)); break;
-            case 2: m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(0, 255, q)); break;
-            case 3: m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(0, p, 255)); break;
-            case 4: m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(q, 0, 255)); break;
-            default:m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, 0, p)); break;
+            case 0: canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, q, 0)); break;
+            case 1: canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(p, 255, 0)); break;
+            case 2: canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(0, 255, q)); break;
+            case 3: canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(0, p, 255)); break;
+            case 4: canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(q, 0, 255)); break;
+            default:canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, 0, p)); break;
             }
         }
         break;
@@ -126,13 +123,13 @@ void moire_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.5f) {
                 const float u = t / 0.5f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(u * 240.0f),
                                                            static_cast<uint8_t>(u * 20.0f),
                                                            static_cast<uint8_t>(100.0f + u * 155.0f)));
             } else {
                 const float u = (t - 0.5f) / 0.5f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(240.0f - u * 240.0f),
                                                            static_cast<uint8_t>(20.0f + u * 225.0f),
                                                            255));
@@ -147,7 +144,7 @@ void moire_effect::init_palette() {
             const auto channel = [t](float third) {
                 return static_cast<uint8_t>(std::clamp(t * 3.0f - third, 0.0f, 1.0f) * 255.0f);
             };
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(channel(0.0f), channel(1.0f), channel(2.0f)));
         }
         break;
@@ -155,10 +152,7 @@ void moire_effect::init_palette() {
     }
 }
 
-void moire_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
-
+void moire_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
         m_mode = (m_mode + 1) % 3;
     }
@@ -173,20 +167,20 @@ void moire_effect::update(neutrino::sim_duration dt, const neutrino::input_snaps
     }
 
     if (in.held(neutrino::key::equals) || in.held(neutrino::key::kp_plus)) {
-        m_frequency = std::min(2.5f, m_frequency + 0.6f * dt_sec);
+        m_frequency = std::min(2.5f, m_frequency + 0.6f * delta);
     }
     if (in.held(neutrino::key::minus) || in.held(neutrino::key::kp_minus)) {
-        m_frequency = std::max(0.4f, m_frequency - 0.6f * dt_sec);
+        m_frequency = std::max(0.4f, m_frequency - 0.6f * delta);
     }
 
     // Manual control over center 1
-    if (in.held(neutrino::key::left))  { m_cx1 = std::max(10.0f, m_cx1 - 120.0f * dt_sec); m_manual_control = true; }
-    if (in.held(neutrino::key::right)) { m_cx1 = std::min(310.0f, m_cx1 + 120.0f * dt_sec); m_manual_control = true; }
-    if (in.held(neutrino::key::up))    { m_cy1 = std::max(10.0f, m_cy1 - 100.0f * dt_sec); m_manual_control = true; }
-    if (in.held(neutrino::key::down))  { m_cy1 = std::min(190.0f, m_cy1 + 100.0f * dt_sec); m_manual_control = true; }
+    if (in.held(neutrino::key::left))  { m_cx1 = std::max(10.0f, m_cx1 - 120.0f * delta); m_manual_control = true; }
+    if (in.held(neutrino::key::right)) { m_cx1 = std::min(310.0f, m_cx1 + 120.0f * delta); m_manual_control = true; }
+    if (in.held(neutrino::key::up))    { m_cy1 = std::max(10.0f, m_cy1 - 100.0f * delta); m_manual_control = true; }
+    if (in.held(neutrino::key::down))  { m_cy1 = std::min(190.0f, m_cy1 + 100.0f * delta); m_manual_control = true; }
 
     // Natural Lissajous wave orbit motion
-    const float t = m_time;
+    const float t = time();
     if (!m_manual_control) {
         m_cx1 = 160.0f + std::sin(t * 1.1f) * 95.0f;
         m_cy1 = 100.0f + std::sin(t * 0.7f) * 55.0f;
@@ -199,7 +193,7 @@ void moire_effect::update(neutrino::sim_duration dt, const neutrino::input_snaps
     m_cy3 = 100.0f + std::cos(t * 1.7f + 0.8f) * 45.0f;
 }
 
-void moire_effect::render(const neutrino::rect& viewport) {
+void moire_effect::draw() {
     const auto& sin_lut = get_sine_lut();
 
     const float cx1 = m_cx1, cy1 = m_cy1;
@@ -207,7 +201,7 @@ void moire_effect::render(const neutrino::rect& viewport) {
     const float cx3 = m_cx3, cy3 = m_cy3;
     const float freq = m_frequency;
 
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         // Mode 0: High-Contrast Flat XOR Moiré Fringes
         if (m_mode == 0) {
             for (int y = 0; y < screen_height; ++y) {
@@ -282,8 +276,6 @@ void moire_effect::render(const neutrino::rect& viewport) {
             }
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 namespace {

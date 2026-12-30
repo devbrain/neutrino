@@ -1,4 +1,5 @@
 #include "lissajous.hh"
+#include "../../gallery/canvas_effect.hh"
 #include "../../raster/pixel_passes.hh"
 #include "../../screen/display.hh"
 #include "../../screen/retrace_clock.hh"
@@ -30,12 +31,10 @@ namespace {
  * - Simulated CRT phosphor persistence and decay via in-place framebuffer fading.
  * - Multiple iconic retro phosphor color schemes (P1 Green, P3 Amber, Cyan).
  */
-class fadeplot_effect final : public effect_base {
+class fadeplot_effect final : public canvas_effect {
 public:
     fadeplot_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "x(t)=Ax·sin(ωx·t+φ); y(t)=Ay·sin(ωy·t); z(t)=Az·cos(ωz·t); P(t) ← P(t) - decay";
     }
@@ -44,6 +43,9 @@ public:
     }
 
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     /// What one frame of the 60 Hz display the effect was made on drew:
     /// the decay and the curve's dots.
     void draw_frame();
@@ -52,8 +54,6 @@ private:
     void reset();
     void init_palette();
     [[nodiscard]] euler::vec3<float> evaluate_curve(float t) const;
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     euler::quaternion<float> m_orientation;
     euler::vec3<float> m_angular_velocity{0.4f, 0.7f, 0.2f};
@@ -72,7 +72,7 @@ fadeplot_effect::fadeplot_effect() {
 }
 
 void fadeplot_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::color(4, 6, 12)); // CRT screen glass dark background
+    canvas().set_palette_color(0, neutrino::color(4, 6, 12)); // CRT screen glass dark background
 
     switch (m_phosphor_theme) {
     case 0: {
@@ -92,7 +92,7 @@ void fadeplot_effect::init_palette() {
                 g = 255;
                 b = static_cast<uint8_t>(30 + u * 225);
             }
-            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -113,7 +113,7 @@ void fadeplot_effect::init_palette() {
                 g = static_cast<uint8_t>(160 + u * 95);
                 b = static_cast<uint8_t>(15 + u * 240);
             }
-            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -134,7 +134,7 @@ void fadeplot_effect::init_palette() {
                 g = static_cast<uint8_t>(220 + u * 35);
                 b = 255;
             }
-            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -145,7 +145,7 @@ void fadeplot_effect::init_palette() {
 
 void fadeplot_effect::reset() {
     init_palette();
-    m_canvas.clear(0);
+    canvas().clear(0);
     m_orientation = euler::quaternion<float>::identity();
     m_angular_velocity = euler::vec3<float>{0.4f, 0.7f, 0.2f};
     m_zoom = 220.0f;
@@ -191,14 +191,13 @@ euler::vec3<float> fadeplot_effect::evaluate_curve(float t) const {
     }
 }
 
-void fadeplot_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec * 1.5f;
+void fadeplot_effect::step(float delta, const neutrino::input_snapshot& in) {
+    m_time += delta * 1.5f;
 
     // Switch Knot Curve
     if (in.pressed(neutrino::key::k)) {
         m_curve_mode = (m_curve_mode + 1) % 4;
-        m_canvas.clear(0);
+        canvas().clear(0);
     }
 
     // Switch Phosphor Theme
@@ -212,12 +211,12 @@ void fadeplot_effect::update(neutrino::sim_duration dt, const neutrino::input_sn
     if (in.pressed(neutrino::key::down)) m_decay_rate = std::min(8, m_decay_rate + 1);
 
     // Zoom Controls
-    if (in.held(neutrino::key::w)) m_zoom = std::min(400.0f, m_zoom + 100.0f * dt_sec);
-    if (in.held(neutrino::key::s)) m_zoom = std::max(100.0f, m_zoom - 100.0f * dt_sec);
+    if (in.held(neutrino::key::w)) m_zoom = std::min(400.0f, m_zoom + 100.0f * delta);
+    if (in.held(neutrino::key::s)) m_zoom = std::max(100.0f, m_zoom - 100.0f * delta);
 
     // Interactive Manual Rotation Bias
-    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * dt_sec;
+    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * delta;
+    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * delta;
 
     if (in.pressed(neutrino::key::r)) {
         m_orientation = euler::quaternion<float>::identity();
@@ -225,19 +224,19 @@ void fadeplot_effect::update(neutrino::sim_duration dt, const neutrino::input_sn
         m_zoom = 220.0f;
         m_decay_rate = 3;
         m_curve_mode = 0;
-        m_canvas.clear(0);
+        canvas().clear(0);
     }
 
     // Increment 3D rotation using euler::quaternion
     const float speed = m_angular_velocity.length();
     if (speed > 1e-4f) {
         const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * dt_sec);
+        const euler::radian<float> angle_delta = euler::radian<float>(speed * delta);
         const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
         m_orientation = (delta_rot * m_orientation).normalized();
     }
 
-    for (int i = m_frames.advance(dt); i > 0; --i) {
+    for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
         draw_frame();
     }
 }
@@ -248,7 +247,7 @@ void fadeplot_effect::draw_frame() {
     // 1. Simulate CRT phosphor decay across existing pixels
     const index_table decayed = decay_table(static_cast<uint8_t>(m_decay_rate));
 
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         for (int y = 0; y < px.height(); ++y) {
             remap_indices(px.row(y), decayed);
         }
@@ -274,16 +273,16 @@ void fadeplot_effect::draw_frame() {
         const int sy = 100 + static_cast<int>(rot_pos.y() * inv_z);
 
         // Plot glowing core and soft halo
-        m_canvas.draw_point(sx, sy, 255); // Blinding specular tip
-        m_canvas.draw_point(sx + 1, sy, 230);
-        m_canvas.draw_point(sx - 1, sy, 230);
-        m_canvas.draw_point(sx, sy + 1, 230);
-        m_canvas.draw_point(sx, sy - 1, 230);
+        canvas().draw_point(sx, sy, 255); // Blinding specular tip
+        canvas().draw_point(sx + 1, sy, 230);
+        canvas().draw_point(sx - 1, sy, 230);
+        canvas().draw_point(sx, sy + 1, 230);
+        canvas().draw_point(sx, sy - 1, 230);
     }
 }
 
-void fadeplot_effect::render(const neutrino::rect& viewport) {
-    m_canvas.present(viewport);
+void fadeplot_effect::draw() {
+
 }
 
 std::unique_ptr <effect_base> make_phosphor_lissajous() {

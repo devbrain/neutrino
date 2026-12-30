@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
 #include <vector>
@@ -28,14 +28,14 @@ namespace {
  * - Procedural pool mosaic background with dynamic caustic light refraction.
  * - Interactive rain drops, viscosity controls, and fluid themes.
  */
-class water_effect final : public effect_base {
+class water_effect final : public canvas_effect {
 public:
     water_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     /// What one frame of the 60 Hz display the effect was made on drew:
     /// the wave's step, and the refracted picture of it.
     void draw_frame();
@@ -46,8 +46,6 @@ private:
     void generate_background();
     void drop_splash(int x, int y, float depth, int radius);
 
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
-
     std::vector<float> m_height1;
     std::vector<float> m_height2;
     std::vector<uint8_t> m_background;
@@ -56,7 +54,6 @@ private:
     float m_refraction = 16.0f;
     float m_ripple_x = 160.0f;
     float m_ripple_y = 100.0f;
-    float m_time = 0.0f;
     int m_theme = 0; // 0 = Azure Pool, 1 = Emerald Lagoon, 2 = Molten Lava
     static constexpr std::uint64_t rain_seed = 1994;
     neutrino::random_generator m_rng{rain_seed}; // the same raindrops every run, and after R
@@ -101,7 +98,7 @@ void water_effect::generate_background() {
 }
 
 void water_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::color(4, 8, 16));
+    canvas().set_palette_color(0, neutrino::color(4, 8, 16));
 
     switch (m_theme) {
     case 0: { // Caribbean Azure Pool: Deep indigo -> Vibrant cyan -> Sparkling white
@@ -109,13 +106,13 @@ void water_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.65f) {
                 const float u = t / 0.65f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(u * 40),
                                                            static_cast<uint8_t>(30 + u * 170),
                                                            static_cast<uint8_t>(70 + u * 185)));
             } else {
                 const float u = (t - 0.65f) / 0.35f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(40 + u * 215),
                                                            static_cast<uint8_t>(200 + u * 55),
                                                            255));
@@ -128,13 +125,13 @@ void water_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.65f) {
                 const float u = t / 0.65f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(u * 50),
                                                            static_cast<uint8_t>(40 + u * 180),
                                                            static_cast<uint8_t>(30 + u * 90)));
             } else {
                 const float u = (t - 0.65f) / 0.35f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(50 + u * 205),
                                                            static_cast<uint8_t>(220 + u * 35),
                                                            static_cast<uint8_t>(120 + u * 135)));
@@ -147,13 +144,13 @@ void water_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.55f) {
                 const float u = t / 0.55f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(60 + u * 195),
                                                            static_cast<uint8_t>(u * 50),
                                                            static_cast<uint8_t>(u * 15)));
             } else {
                 const float u = (t - 0.55f) / 0.45f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(255,
                                                            static_cast<uint8_t>(50 + u * 205),
                                                            static_cast<uint8_t>(15 + u * 180)));
@@ -194,7 +191,7 @@ void water_effect::reset() {
     m_refraction = 16.0f;
     m_ripple_x = 160.0f;
     m_ripple_y = 100.0f;
-    m_time = 0.0f;
+    reset_time();
     m_rain_timer = 0.0f;
     m_rng.seed(rain_seed);
 
@@ -202,12 +199,9 @@ void water_effect::reset() {
     drop_splash(160, 100, 350.0f, 6);
 }
 
-void water_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
-
+void water_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Auto-rain droplets
-    m_rain_timer += dt_sec;
+    m_rain_timer += delta;
     if (m_rain_timer >= 0.25f) {
         m_rain_timer = 0.0f;
         const int rx = m_rng.between(20, screen_width - 21);
@@ -217,10 +211,10 @@ void water_effect::update(neutrino::sim_duration dt, const neutrino::input_snaps
 
     // Interactive ripple controls
     bool moved = false;
-    if (in.held(neutrino::key::left))  { m_ripple_x = std::max(10.0f, m_ripple_x - 120.0f * dt_sec); moved = true; }
-    if (in.held(neutrino::key::right)) { m_ripple_x = std::min(310.0f, m_ripple_x + 120.0f * dt_sec); moved = true; }
-    if (in.held(neutrino::key::up))    { m_ripple_y = std::max(10.0f, m_ripple_y - 120.0f * dt_sec); moved = true; }
-    if (in.held(neutrino::key::down))  { m_ripple_y = std::min(190.0f, m_ripple_y + 120.0f * dt_sec); moved = true; }
+    if (in.held(neutrino::key::left))  { m_ripple_x = std::max(10.0f, m_ripple_x - 120.0f * delta); moved = true; }
+    if (in.held(neutrino::key::right)) { m_ripple_x = std::min(310.0f, m_ripple_x + 120.0f * delta); moved = true; }
+    if (in.held(neutrino::key::up))    { m_ripple_y = std::max(10.0f, m_ripple_y - 120.0f * delta); moved = true; }
+    if (in.held(neutrino::key::down))  { m_ripple_y = std::min(190.0f, m_ripple_y + 120.0f * delta); moved = true; }
 
     if (moved) {
         drop_splash(static_cast<int>(m_ripple_x), static_cast<int>(m_ripple_y), 180.0f, 3);
@@ -237,14 +231,14 @@ void water_effect::update(neutrino::sim_duration dt, const neutrino::input_snaps
     }
 
     // Viscosity
-    if (in.held(neutrino::key::w)) m_damping = std::min(0.995f, m_damping + 0.01f * dt_sec);
-    if (in.held(neutrino::key::s)) m_damping = std::max(0.920f, m_damping - 0.01f * dt_sec);
+    if (in.held(neutrino::key::w)) m_damping = std::min(0.995f, m_damping + 0.01f * delta);
+    if (in.held(neutrino::key::s)) m_damping = std::max(0.920f, m_damping - 0.01f * delta);
 
     if (in.pressed(neutrino::key::r)) {
         reset();
     }
 
-    for (int i = m_frames.advance(dt); i > 0; --i) {
+    for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
         draw_frame();
     }
 }
@@ -269,7 +263,7 @@ void water_effect::draw_frame() {
     // 2. Optical refraction & caustic rendering pass:
     const uint8_t* bg = m_background.data();
 
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         for (int y = 1; y < h - 1; ++y) {
             const int row = y * w;
             const auto dst = px.row(y);
@@ -304,8 +298,8 @@ void water_effect::draw_frame() {
     std::swap(m_height1, m_height2);
 }
 
-void water_effect::render(const neutrino::rect& viewport) {
-    m_canvas.present(viewport);
+void water_effect::draw() {
+
 }
 
 namespace {

@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 
 #include <neutrino/video/image/bitmask.hh>
 #include <neutrino/video/text/font.hh>
@@ -34,12 +34,9 @@ namespace {
  * - Authentic top-left pixel block sampling vs centered vs area-averaged sampling.
  * - Dynamic animated pixelation breathing and discrete power-of-2 stepping (2, 4, 8, 16, 32, 64).
  */
-class pixelate_effect final : public effect_base {
+class pixelate_effect final : public canvas_effect {
 public:
     pixelate_effect();
-
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
 
     enum class Mode {
         AutoTransition = 0,
@@ -57,13 +54,15 @@ public:
     };
 
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
     void init_palette();
     void render_scene(int scene_id, float time, uint8_t* dst);
     void apply_pixelation(const uint8_t* src, const neutrino::canvas_lock<neutrino::image_kind::indexed>& dst,
                           float block_size_x, float block_size_y);
 
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
     neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8); // the banner and the HUD
     neutrino::bitmask m_title;  // scene 0's banner, "NEUTRINO", 1x
 
@@ -82,7 +81,6 @@ private:
     bool m_transitioning = false;
     bool m_transition_swap_done = false;
 
-    float m_time = 0.0f;
 };
 
 } // namespace
@@ -95,22 +93,22 @@ pixelate_effect::pixelate_effect()
 
 void pixelate_effect::init_palette() {
     // 0..15: Standard VGA system colors & dark backgrounds
-    m_canvas.set_palette_color(0, neutrino::color(0, 0, 0));          // Black
-    m_canvas.set_palette_color(1, neutrino::color(0, 0, 168));        // Blue
-    m_canvas.set_palette_color(2, neutrino::color(0, 168, 0));        // Green
-    m_canvas.set_palette_color(3, neutrino::color(0, 168, 168));      // Cyan
-    m_canvas.set_palette_color(4, neutrino::color(168, 0, 0));        // Red
-    m_canvas.set_palette_color(5, neutrino::color(168, 0, 168));      // Magenta
-    m_canvas.set_palette_color(6, neutrino::color(168, 84, 0));       // Brown
-    m_canvas.set_palette_color(7, neutrino::color(168, 168, 168));    // Light Gray
-    m_canvas.set_palette_color(8, neutrino::color(84, 84, 84));       // Dark Gray
-    m_canvas.set_palette_color(9, neutrino::color(84, 84, 252));      // Bright Blue
-    m_canvas.set_palette_color(10, neutrino::color(84, 252, 84));     // Bright Green
-    m_canvas.set_palette_color(11, neutrino::color(84, 252, 252));    // Bright Cyan
-    m_canvas.set_palette_color(12, neutrino::color(252, 84, 84));     // Bright Red
-    m_canvas.set_palette_color(13, neutrino::color(252, 84, 252));    // Bright Magenta
-    m_canvas.set_palette_color(14, neutrino::color(252, 252, 84));    // Yellow
-    m_canvas.set_palette_color(15, neutrino::color(252, 252, 252));   // White
+    canvas().set_palette_color(0, neutrino::color(0, 0, 0));          // Black
+    canvas().set_palette_color(1, neutrino::color(0, 0, 168));        // Blue
+    canvas().set_palette_color(2, neutrino::color(0, 168, 0));        // Green
+    canvas().set_palette_color(3, neutrino::color(0, 168, 168));      // Cyan
+    canvas().set_palette_color(4, neutrino::color(168, 0, 0));        // Red
+    canvas().set_palette_color(5, neutrino::color(168, 0, 168));      // Magenta
+    canvas().set_palette_color(6, neutrino::color(168, 84, 0));       // Brown
+    canvas().set_palette_color(7, neutrino::color(168, 168, 168));    // Light Gray
+    canvas().set_palette_color(8, neutrino::color(84, 84, 84));       // Dark Gray
+    canvas().set_palette_color(9, neutrino::color(84, 84, 252));      // Bright Blue
+    canvas().set_palette_color(10, neutrino::color(84, 252, 84));     // Bright Green
+    canvas().set_palette_color(11, neutrino::color(84, 252, 252));    // Bright Cyan
+    canvas().set_palette_color(12, neutrino::color(252, 84, 84));     // Bright Red
+    canvas().set_palette_color(13, neutrino::color(252, 84, 252));    // Bright Magenta
+    canvas().set_palette_color(14, neutrino::color(252, 252, 84));    // Yellow
+    canvas().set_palette_color(15, neutrino::color(252, 252, 252));   // White
 
     // 16..79: Copper / Fiery Red-Orange-Gold Ramp (64 colors)
     for (int i = 0; i < 64; ++i) {
@@ -132,7 +130,7 @@ void pixelate_effect::init_palette() {
             g = static_cast<uint8_t>(210.0f + k * 45.0f);
             b = static_cast<uint8_t>(40.0f + k * 215.0f);
         }
-        m_canvas.set_palette_color(static_cast<uint8_t>(16 + i), neutrino::color(r, g, b));
+        canvas().set_palette_color(static_cast<uint8_t>(16 + i), neutrino::color(r, g, b));
     }
 
     // 80..143: Electric Blue-Cyan-White Cosmic Ramp (64 colors)
@@ -150,7 +148,7 @@ void pixelate_effect::init_palette() {
             g = static_cast<uint8_t>(180.0f + k * 75.0f);
             b = 255;
         }
-        m_canvas.set_palette_color(static_cast<uint8_t>(80 + i), neutrino::color(r, g, b));
+        canvas().set_palette_color(static_cast<uint8_t>(80 + i), neutrino::color(r, g, b));
     }
 
     // 144..207: Emerald Neon Ramp (64 colors)
@@ -159,19 +157,19 @@ void pixelate_effect::init_palette() {
         const uint8_t r = static_cast<uint8_t>(t * t * 160.0f);
         const uint8_t g = static_cast<uint8_t>(t * 255.0f);
         const uint8_t b = static_cast<uint8_t>(t * 200.0f);
-        m_canvas.set_palette_color(static_cast<uint8_t>(144 + i), neutrino::color(r, g, b));
+        canvas().set_palette_color(static_cast<uint8_t>(144 + i), neutrino::color(r, g, b));
     }
 
     // 208..255: Metallic Chrome / Grayscale Ramp (48 colors)
     for (int i = 0; i < 48; ++i) {
         const float t = static_cast<float>(i) / 47.0f;
         const uint8_t val = static_cast<uint8_t>(t * 255.0f);
-        m_canvas.set_palette_color(static_cast<uint8_t>(208 + i), neutrino::color(val, val, val));
+        canvas().set_palette_color(static_cast<uint8_t>(208 + i), neutrino::color(val, val, val));
     }
 }
 
 void pixelate_effect::reset() {
-    m_time = 0.0f;
+    reset_time();
     m_transition_timer = 0.0f;
     m_transitioning = false;
     m_transition_swap_done = false;
@@ -179,10 +177,7 @@ void pixelate_effect::reset() {
     m_block_size_y = 1.0f;
 }
 
-void pixelate_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float delta = std::chrono::duration<float>(dt).count();
-    m_time += delta;
-
+void pixelate_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Handle user inputs
     if (in.pressed(neutrino::key::space)) {
         if (!m_transitioning) {
@@ -249,7 +244,7 @@ void pixelate_effect::update(neutrino::sim_duration dt, const neutrino::input_sn
     }
 
     case Mode::SineBreathe: {
-        const float wave = 0.5f + 0.5f * std::sin(m_time * 2.0f);
+        const float wave = 0.5f + 0.5f * std::sin(time() * 2.0f);
         m_block_size = 1.0f + 24.0f * (wave * wave);
         m_block_size_y = m_block_size;
         break;
@@ -259,15 +254,15 @@ void pixelate_effect::update(neutrino::sim_duration dt, const neutrino::input_sn
         // Discrete power of 2 stepping (1, 2, 4, 8, 16, 32, 64)
         static constexpr float steps[] = {1.0f, 2.0f, 4.0f, 8.0f, 16.0f, 32.0f, 64.0f, 32.0f, 16.0f, 8.0f, 4.0f, 2.0f};
         constexpr size_t step_count = sizeof(steps) / sizeof(steps[0]);
-        const size_t step_idx = static_cast<size_t>(m_time * 2.0f) % step_count;
+        const size_t step_idx = static_cast<size_t>(time() * 2.0f) % step_count;
         m_block_size = steps[step_idx];
         m_block_size_y = m_block_size;
         break;
     }
 
     case Mode::AnisotropicDecimation: {
-        m_block_size = 1.0f + 28.0f * (0.5f + 0.5f * std::sin(m_time * 1.8f));
-        m_block_size_y = 1.0f + 8.0f * (0.5f + 0.5f * std::cos(m_time * 2.4f));
+        m_block_size = 1.0f + 28.0f * (0.5f + 0.5f * std::sin(time() * 1.8f));
+        m_block_size_y = 1.0f + 8.0f * (0.5f + 0.5f * std::cos(time() * 2.4f));
         break;
     }
 
@@ -553,12 +548,12 @@ void pixelate_effect::apply_pixelation(const uint8_t* src,
     }
 }
 
-void pixelate_effect::render(const neutrino::rect& viewport) {
+void pixelate_effect::draw() {
     // 1. Render the high-resolution source scene into m_scene_buffer
-    render_scene(m_current_scene, m_time, m_scene_buffer.data());
+    render_scene(m_current_scene, time(), m_scene_buffer.data());
 
     // 2. Apply mosaic macroblock decimation to the VGA canvas
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         apply_pixelation(m_scene_buffer.data(), px, m_block_size, m_block_size_y);
     }
 
@@ -568,7 +563,7 @@ void pixelate_effect::render(const neutrino::rect& viewport) {
         for (int y = 0; y < text.height(); ++y) {
             for (int x = 0; x < text.width(); ++x) {
                 if (text.get(x, y)) {
-                    m_canvas.draw_point(px + x, py + y, color);
+                    canvas().draw_point(px + x, py + y, color);
                 }
             }
         }
@@ -588,9 +583,6 @@ void pixelate_effect::render(const neutrino::rect& viewport) {
     char buf[64];
     std::snprintf(buf, sizeof(buf), "Block: %4.1fx%4.1f | %s | %s", m_block_size, m_block_size_y, mode_str.data(), sample_str.data());
     put_text(buf, 4, 188, 15);
-
-    // Present VGA Canvas to viewport
-    m_canvas.present(viewport);
 }
 
 namespace {

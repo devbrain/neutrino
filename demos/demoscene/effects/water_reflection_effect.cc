@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/image/palette.hh>
@@ -29,19 +29,17 @@ namespace {
  * - Procedural demoscene skylines (Cyberpunk Metropolis, Alpine Sunset, Cosmic Citadel).
  * - Interactive wind agitation, wave amplitude, and palette themes.
  */
-class water_reflection_effect final : public effect_base {
+class water_reflection_effect final : public canvas_effect {
 public:
     water_reflection_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
     void init_palette();
     void generate_skyline();
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     static constexpr int horizon_y = 100;
     std::vector<uint8_t> m_skyline_buffer;
@@ -50,7 +48,6 @@ private:
     int m_theme = 0;         // 0 = Twilight Indigo, 1 = Golden Amber Sunset, 2 = Emerald Aurora
     float m_wave_amp = 1.0f;
     float m_wind_speed = 1.0f;
-    float m_time = 0.0f;
 };
 
 } // namespace
@@ -174,15 +171,15 @@ void water_reflection_effect::generate_skyline() {
 }
 
 void water_reflection_effect::reset() {
-    m_canvas.clear(0);
+    canvas().clear(0);
     init_palette();
     m_wave_amp = 1.0f;
     m_wind_speed = 1.0f;
-    m_time = 0.0f;
+    reset_time();
 }
 
 void water_reflection_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::from_vga6(0, 0, 0));
+    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
 
     // 0..127: Skyline colors
     if (m_theme == 0) { // Twilight Indigo
@@ -190,19 +187,19 @@ void water_reflection_effect::init_palette() {
             const float t = static_cast<float>(i) / 127.0f;
             if (t < 0.4f) {
                 const float u = t / 0.4f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(u * 30.0f),
                                                            static_cast<uint8_t>(10.0f + u * 40.0f),
                                                            static_cast<uint8_t>(30.0f + u * 90.0f)));
             } else if (t < 0.8f) {
                 const float u = (t - 0.4f) / 0.4f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(30.0f + u * 180.0f),
                                                            static_cast<uint8_t>(50.0f + u * 60.0f),
                                                            static_cast<uint8_t>(120.0f + u * 40.0f)));
             } else {
                 const float u = (t - 0.8f) / 0.2f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(210.0f + u * 45.0f),
                                                            static_cast<uint8_t>(110.0f + u * 135.0f),
                                                            static_cast<uint8_t>(160.0f + u * 95.0f)));
@@ -211,7 +208,7 @@ void water_reflection_effect::init_palette() {
     } else if (m_theme == 1) { // Golden Amber Sunset
         for (int i = 1; i < 128; ++i) {
             const float t = static_cast<float>(i) / 127.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(std::min(255.0f, t * 290.0f)),
                                                        static_cast<uint8_t>(t * t * 210.0f),
                                                        static_cast<uint8_t>(t * t * t * 70.0f)));
@@ -219,7 +216,7 @@ void water_reflection_effect::init_palette() {
     } else { // Emerald Aurora
         for (int i = 1; i < 128; ++i) {
             const float t = static_cast<float>(i) / 127.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(t * t * 60.0f),
                                                        static_cast<uint8_t>(40.0f + t * 215.0f),
                                                        static_cast<uint8_t>(60.0f + t * 140.0f)));
@@ -228,18 +225,15 @@ void water_reflection_effect::init_palette() {
 
     // 128..255: Tinted Water Surface Reflection bank (reflet.c style: R / 3, G / 2, B / 2 + water cyan tint)
     for (int k = 0; k < 128; ++k) {
-        const neutrino::color col = m_canvas.get_palette_color(k);
+        const neutrino::color col = canvas().get_palette_color(k);
         const uint8_t wr = col.r / 3;
         const uint8_t wg = col.g / 2 + 10;
         const uint8_t wb = col.b / 2 + 35;
-        m_canvas.set_palette_color(static_cast<uint8_t>(k + 128), neutrino::color(wr, wg, wb));
+        canvas().set_palette_color(static_cast<uint8_t>(k + 128), neutrino::color(wr, wg, wb));
     }
 }
 
-void water_reflection_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
-
+void water_reflection_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
         m_skyline_type = (m_skyline_type + 1) % 3;
         generate_skyline();
@@ -254,27 +248,27 @@ void water_reflection_effect::update(neutrino::sim_duration dt, const neutrino::
         reset();
     }
 
-    if (in.held(neutrino::key::up))   m_wave_amp = std::min(2.5f, m_wave_amp + 1.2f * dt_sec);
-    if (in.held(neutrino::key::down)) m_wave_amp = std::max(0.1f, m_wave_amp - 1.2f * dt_sec);
+    if (in.held(neutrino::key::up))   m_wave_amp = std::min(2.5f, m_wave_amp + 1.2f * delta);
+    if (in.held(neutrino::key::down)) m_wave_amp = std::max(0.1f, m_wave_amp - 1.2f * delta);
 
-    if (in.held(neutrino::key::right)) m_wind_speed = std::min(3.0f, m_wind_speed + 1.2f * dt_sec);
-    if (in.held(neutrino::key::left))  m_wind_speed = std::max(0.2f, m_wind_speed - 1.2f * dt_sec);
+    if (in.held(neutrino::key::right)) m_wind_speed = std::min(3.0f, m_wind_speed + 1.2f * delta);
+    if (in.held(neutrino::key::left))  m_wind_speed = std::max(0.2f, m_wind_speed - 1.2f * delta);
 }
 
-void water_reflection_effect::render(const neutrino::rect& viewport) {
+void water_reflection_effect::draw() {
     constexpr int w = screen_width;
     constexpr int h = screen_height;
     constexpr int water_h = h - horizon_y;
 
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         // 1. Copy skyline onto top half
         for (int y = 0; y < horizon_y; ++y) {
             std::copy_n(m_skyline_buffer.data() + y * w, w, px.row(y).data());
         }
 
         // 2. Render rippling water mirror reflection (reflet.c compound waves)
-        const float vt = m_time * 2.8f * m_wind_speed;
-        const float ht = m_time * 3.5f * m_wind_speed;
+        const float vt = time() * 2.8f * m_wind_speed;
+        const float ht = time() * 3.5f * m_wind_speed;
         const float amp = m_wave_amp;
 
         for (int j = 0; j < water_h; ++j) {
@@ -305,8 +299,6 @@ void water_reflection_effect::render(const neutrino::rect& viewport) {
             waterline[static_cast<size_t>(x)] = 220;
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 namespace {

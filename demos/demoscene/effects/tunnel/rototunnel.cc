@@ -1,6 +1,7 @@
 #include "tunnels.hh"
-#include "../../screen/display.hh"
 #include "../../assets/tunnel_texture.hh"
+#include "../../gallery/canvas_effect.hh"
+#include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -31,12 +32,10 @@ namespace {
  * - 1/z distance attenuation and linear depth fog.
  * - Seamless 256x256 procedural textures (Checkered Stone, Cyber Hex, Organic Ribs).
  */
-class rototunnel final : public effect_base {
+class rototunnel final : public canvas_effect {
 public:
     rototunnel();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "u = (atan2(dy, dx)/π)·W + roll·t; v = (D / √(dx²+dy²)) + spd·t";
     }
@@ -45,11 +44,12 @@ public:
     }
 
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
     void init_palette();
     void generate_texture(int pattern_idx);
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     std::vector<uint8_t> m_texture;
 
@@ -59,7 +59,6 @@ private:
     float m_roll_speed = 0.5f;
     float m_tunnel_pos = 0.0f;
     float m_tunnel_rot = 0.0f;
-    float m_time = 0.0f;
 
     int m_pattern_idx = 0; // 0 = Stone Checker, 1 = Cyber Hex, 2 = Organic Ribs
     int m_color_theme = 0; // 0 = Amber / Flame, 1 = Cyan / Azure, 2 = Toxic Neon
@@ -79,41 +78,38 @@ void rototunnel::generate_texture(int pattern_idx) {
 void rototunnel::init_palette() {
     const auto colors = tunnel_texture::palette(m_color_theme);
     for (std::size_t i = 0; i < colors.size(); ++i) {
-        m_canvas.set_palette_color(static_cast <int>(i), colors[i]);
+        canvas().set_palette_color(static_cast <int>(i), colors[i]);
     }
 }
 
 void rototunnel::reset() {
     m_color_theme = 0;
     init_palette();
-    m_canvas.clear(0);
+    canvas().clear(0);
     m_cam_x = 160.0f;
     m_cam_y = 100.0f;
     m_speed = 120.0f;
     m_roll_speed = 0.5f;
     m_tunnel_pos = 0.0f;
     m_tunnel_rot = 0.0f;
-    m_time = 0.0f;
+    reset_time();
     m_pattern_idx = 0;
     generate_texture(0);
 }
 
-void rototunnel::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
-
-    m_tunnel_pos += m_speed * dt_sec;
-    m_tunnel_rot += m_roll_speed * dt_sec;
+void rototunnel::step(float delta, const neutrino::input_snapshot& in) {
+    m_tunnel_pos += m_speed * delta;
+    m_tunnel_rot += m_roll_speed * delta;
 
     // Lissajous camera sway through tunnel interior
-    m_cam_x = 160.0f + 48.0f * std::cos(m_time * 1.3f);
-    m_cam_y = 100.0f + 32.0f * std::sin(m_time * 1.9f);
+    m_cam_x = 160.0f + 48.0f * std::cos(time() * 1.3f);
+    m_cam_y = 100.0f + 32.0f * std::sin(time() * 1.9f);
 
     // Controls
-    if (in.held(neutrino::key::up))   m_speed = std::min(300.0f, m_speed + 80.0f * dt_sec);
-    if (in.held(neutrino::key::down)) m_speed = std::max(20.0f, m_speed - 80.0f * dt_sec);
-    if (in.held(neutrino::key::left))  m_roll_speed -= 1.0f * dt_sec;
-    if (in.held(neutrino::key::right)) m_roll_speed += 1.0f * dt_sec;
+    if (in.held(neutrino::key::up))   m_speed = std::min(300.0f, m_speed + 80.0f * delta);
+    if (in.held(neutrino::key::down)) m_speed = std::max(20.0f, m_speed - 80.0f * delta);
+    if (in.held(neutrino::key::left))  m_roll_speed -= 1.0f * delta;
+    if (in.held(neutrino::key::right)) m_roll_speed += 1.0f * delta;
 
     if (in.pressed(neutrino::key::p)) {
         m_pattern_idx = (m_pattern_idx + 1) % 3;
@@ -130,7 +126,7 @@ void rototunnel::update(neutrino::sim_duration dt, const neutrino::input_snapsho
     }
 }
 
-void rototunnel::render(const neutrino::rect& viewport) {
+void rototunnel::draw() {
     constexpr int w = screen_width;
     constexpr int h = screen_height;
 
@@ -143,7 +139,7 @@ void rototunnel::render(const neutrino::rect& viewport) {
     const float cx = m_cam_x;
     const float cy = m_cam_y;
 
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         for (int y = 0; y < h; ++y) {
             const float dy = static_cast<float>(y) - cy;
             const float dy2 = dy * dy;
@@ -179,8 +175,6 @@ void rototunnel::render(const neutrino::rect& viewport) {
             }
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 std::unique_ptr <effect_base> make_rototunnel() {

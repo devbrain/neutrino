@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -36,7 +36,7 @@ namespace {
  * - 3D quaternion rotation via euler::quaternion<float> with hoisted rotation matrix.
  * - Perspective depth projection and depth-cued phosphor glow.
  */
-class dotmorph_effect final : public effect_base {
+class dotmorph_effect final : public canvas_effect {
 public:
     struct point3f {
         float x;
@@ -46,10 +46,10 @@ public:
 
     dotmorph_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     /// What one frame of the 60 Hz display the effect was made on drew:
     /// the phosphor's decay, or a clear, and the dots.
     void draw_frame();
@@ -58,8 +58,6 @@ private:
     void reset();
     void init_palette();
     void generate_shapes();
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     static constexpr size_t max_particles = 4096;
     enum shape_type { SHAPE_SPHERE = 0, SHAPE_TORUS, SHAPE_CUBE, SHAPE_HELIX, SHAPE_TREFOIL, SHAPE_COUNT };
@@ -158,7 +156,7 @@ void dotmorph_effect::generate_shapes() {
 }
 
 void dotmorph_effect::reset() {
-    m_canvas.clear(0);
+    canvas().clear(0);
     init_palette();
     m_source_shape = 0;
     m_target_shape = 1;
@@ -169,7 +167,7 @@ void dotmorph_effect::reset() {
 }
 
 void dotmorph_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::from_vga6(0, 0, 0)); // Cosmic void
+    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0)); // Cosmic void
 
     switch (m_theme) {
     case 0: { // Liquid Chrome Cyan
@@ -177,13 +175,13 @@ void dotmorph_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.6f) {
                 const float u = t / 0.6f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(u * 40.0f),
                                                            static_cast<uint8_t>(60.0f + u * 160.0f),
                                                            static_cast<uint8_t>(100.0f + u * 155.0f)));
             } else {
                 const float u = (t - 0.6f) / 0.4f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(40.0f + u * 215.0f),
                                                            static_cast<uint8_t>(220.0f + u * 35.0f),
                                                            255));
@@ -194,7 +192,7 @@ void dotmorph_effect::init_palette() {
     case 1: { // Solar Gold Flame
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(std::min(255.0f, t * 300.0f)),
                                                        static_cast<uint8_t>(t * t * 220.0f),
                                                        static_cast<uint8_t>(t * t * t * 100.0f)));
@@ -204,7 +202,7 @@ void dotmorph_effect::init_palette() {
     case 2: { // Cyberpunk Magenta Neon
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(t * 255.0f),
                                                        static_cast<uint8_t>(t * t * 80.0f),
                                                        static_cast<uint8_t>(80.0f + t * 175.0f)));
@@ -214,7 +212,7 @@ void dotmorph_effect::init_palette() {
     case 3: { // Matrix Phosphor Emerald
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(t * t * 120.0f),
                                                        static_cast<uint8_t>(40.0f + t * 215.0f),
                                                        static_cast<uint8_t>(t * t * 60.0f)));
@@ -224,9 +222,7 @@ void dotmorph_effect::init_palette() {
     }
 }
 
-void dotmorph_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-
+void dotmorph_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
         m_source_shape = m_target_shape;
         m_target_shape = (m_target_shape + 1) % SHAPE_COUNT;
@@ -260,16 +256,16 @@ void dotmorph_effect::update(neutrino::sim_duration dt, const neutrino::input_sn
         reset();
     }
 
-    if (in.held(neutrino::key::w)) m_zoom = std::min(300.0f, m_zoom + 80.0f * dt_sec);
-    if (in.held(neutrino::key::s)) m_zoom = std::max(60.0f, m_zoom - 80.0f * dt_sec);
+    if (in.held(neutrino::key::w)) m_zoom = std::min(300.0f, m_zoom + 80.0f * delta);
+    if (in.held(neutrino::key::s)) m_zoom = std::max(60.0f, m_zoom - 80.0f * delta);
 
-    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * dt_sec;
-    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * dt_sec;
+    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * delta;
+    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * delta;
+    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * delta;
+    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * delta;
 
     // Automatic morph cycle: morph (0..1) -> hold shape (1..2) -> next
-    m_morph_progress += dt_sec * m_morph_speed;
+    m_morph_progress += delta * m_morph_speed;
     if (m_morph_progress >= 2.0f) {
         m_source_shape = m_target_shape;
         m_target_shape = (m_target_shape + 1) % SHAPE_COUNT;
@@ -280,19 +276,19 @@ void dotmorph_effect::update(neutrino::sim_duration dt, const neutrino::input_sn
     const float speed = m_angular_velocity.length();
     if (speed > 1e-4f) {
         const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * dt_sec);
+        const euler::radian<float> angle_delta = euler::radian<float>(speed * delta);
         const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
         m_orientation = (delta_rot * m_orientation).normalized();
     }
 
-    for (int i = m_frames.advance(dt); i > 0; --i) {
+    for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
         draw_frame();
     }
 }
 
 void dotmorph_effect::draw_frame() {
     if (m_phosphor_trails) {
-        WITH_PIXELS(m_canvas, pixels) {
+        WITH_PIXELS(canvas(), pixels) {
 #if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
             static_assert(screen_width % 16 == 0);
             const __m128i factor = _mm_set1_epi16(210);
@@ -318,7 +314,7 @@ void dotmorph_effect::draw_frame() {
 #endif
         }
     } else {
-        m_canvas.clear(0);
+        canvas().clear(0);
     }
 
     constexpr float camera_z = 240.0f;
@@ -337,7 +333,7 @@ void dotmorph_effect::draw_frame() {
     const auto* dst = m_shapes[m_target_shape].data();
     const size_t total_pts = m_active_particles;
 
-    WITH_PIXELS(m_canvas, pixels) {
+    WITH_PIXELS(canvas(), pixels) {
         for (size_t i = 0; i < total_pts; ++i) {
             float x = src[i].x;
             float y = src[i].y;
@@ -372,8 +368,8 @@ void dotmorph_effect::draw_frame() {
     }
 }
 
-void dotmorph_effect::render(const neutrino::rect& viewport) {
-    m_canvas.present(viewport);
+void dotmorph_effect::draw() {
+
 }
 
 namespace {

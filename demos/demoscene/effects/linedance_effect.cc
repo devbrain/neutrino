@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -29,14 +29,14 @@ namespace {
  * - 4-way and 8-way kaleidoscopic planar mirror symmetry.
  * - CRT phosphor persistence decay and luminous line rasterization.
  */
-class linedance_effect final : public effect_base {
+class linedance_effect final : public canvas_effect {
 public:
     linedance_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     /// What one frame of the 60 Hz display the effect was made on drew:
     /// the trails' decay and the lines.
     void draw_frame();
@@ -44,8 +44,6 @@ private:
 
     void reset();
     void init_palette();
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     static constexpr size_t chain_nodes = 180;
     std::vector<euler::vec2<float>> m_points;
@@ -67,7 +65,7 @@ linedance_effect::linedance_effect()
 }
 
 void linedance_effect::reset() {
-    m_canvas.clear(0);
+    canvas().clear(0);
     init_palette();
     for (auto& p : m_points) {
         p = {160.0f, 100.0f};
@@ -78,7 +76,7 @@ void linedance_effect::reset() {
 }
 
 void linedance_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::from_vga6(0, 0, 0)); // Void black
+    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0)); // Void black
 
     switch (m_theme) {
     case 0: { // Electric Neon Cyan / Blue
@@ -86,13 +84,13 @@ void linedance_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.6f) {
                 const float u = t / 0.6f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(u * 40.0f),
                                                            static_cast<uint8_t>(40.0f + u * 180.0f),
                                                            static_cast<uint8_t>(80.0f + u * 175.0f)));
             } else {
                 const float u = (t - 0.6f) / 0.4f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(40.0f + u * 215.0f), 255, 255));
             }
         }
@@ -101,7 +99,7 @@ void linedance_effect::init_palette() {
     case 1: { // Sunset Flare / Magma Orange
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(std::min(255.0f, t * 300.0f)),
                                                        static_cast<uint8_t>(t * t * 210.0f),
                                                        static_cast<uint8_t>(t * t * t * 80.0f)));
@@ -111,7 +109,7 @@ void linedance_effect::init_palette() {
     case 2: { // Aurora Emerald Phosphor
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(t * t * 80.0f),
                                                        static_cast<uint8_t>(40.0f + t * 215.0f),
                                                        static_cast<uint8_t>(60.0f + t * 160.0f)));
@@ -127,12 +125,12 @@ void linedance_effect::init_palette() {
             const uint8_t p = 255 - q;
 
             switch (seg % 6) {
-            case 0: m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, q, 0)); break;
-            case 1: m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(p, 255, 0)); break;
-            case 2: m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(0, 255, q)); break;
-            case 3: m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(0, p, 255)); break;
-            case 4: m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(q, 0, 255)); break;
-            default:m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, 0, p)); break;
+            case 0: canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, q, 0)); break;
+            case 1: canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(p, 255, 0)); break;
+            case 2: canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(0, 255, q)); break;
+            case 3: canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(0, p, 255)); break;
+            case 4: canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(q, 0, 255)); break;
+            default:canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, 0, p)); break;
             }
         }
         break;
@@ -140,9 +138,8 @@ void linedance_effect::init_palette() {
     }
 }
 
-void linedance_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec * 2.0f;
+void linedance_effect::step(float delta, const neutrino::input_snapshot& in) {
+    m_time += delta * 2.0f;
 
     if (in.pressed(neutrino::key::space)) {
         m_mode = (m_mode + 1) % 3;
@@ -162,10 +159,10 @@ void linedance_effect::update(neutrino::sim_duration dt, const neutrino::input_s
     }
 
     if (in.held(neutrino::key::equals) || in.held(neutrino::key::kp_plus)) {
-        m_damping = std::min(1.8f, m_damping + 0.5f * dt_sec);
+        m_damping = std::min(1.8f, m_damping + 0.5f * delta);
     }
     if (in.held(neutrino::key::minus) || in.held(neutrino::key::kp_minus)) {
-        m_damping = std::max(0.2f, m_damping - 0.5f * dt_sec);
+        m_damping = std::max(0.2f, m_damping - 0.5f * delta);
     }
 
     // Lissajous multi-harmonic orbital head
@@ -188,7 +185,7 @@ void linedance_effect::update(neutrino::sim_duration dt, const neutrino::input_s
         m_points[i] = (m_points[i] + m_points[i - 1]) / div;
     }
 
-    for (int i = m_frames.advance(dt); i > 0; --i) {
+    for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
         draw_frame();
     }
 }
@@ -196,7 +193,7 @@ void linedance_effect::update(neutrino::sim_duration dt, const neutrino::input_s
 void linedance_effect::draw_frame() {
     // 1. CRT Phosphor Decay or Clear
     if (m_motion_blur) {
-        WITH_PIXELS(m_canvas, px) {
+        WITH_PIXELS(canvas(), px) {
             for (int y = 0; y < px.height(); ++y) {
                 for (uint8_t& p : px.row(y)) {
                     p = static_cast<uint8_t>((static_cast<uint32_t>(p) * 220) >> 8);
@@ -204,10 +201,10 @@ void linedance_effect::draw_frame() {
             }
         }
     } else {
-        m_canvas.clear(0);
+        canvas().clear(0);
     }
 
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         // Bresenham line drawing helper
         auto draw_line = [&px](int x0, int y0, int x1, int y1, uint8_t col) {
             int dx = std::abs(x1 - x0);
@@ -273,8 +270,8 @@ void linedance_effect::draw_frame() {
     }
 }
 
-void linedance_effect::render(const neutrino::rect& viewport) {
-    m_canvas.present(viewport);
+void linedance_effect::draw() {
+
 }
 
 namespace {

@@ -1,4 +1,5 @@
 #include "fires.hh"
+#include "../../gallery/canvas_effect.hh"
 #include "../../screen/display.hh"
 
 #include <array>
@@ -27,12 +28,10 @@ namespace {
  * - Classic 256-color heat palette (Black -> Red -> Yellow -> White).
  * - Interactive spark ignition and combustion emitters.
  */
-class convection_fire final : public effect_base {
+class convection_fire final : public canvas_effect {
 public:
     convection_fire();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "heat(x, y) = max(0, avg(heat(x±wind, y+1..2)) - decay)";
     }
@@ -42,18 +41,19 @@ public:
     }
 
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
     void step_simulation();
     void seed_fuel();
 
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
     std::array<uint8_t, screen_pixel_count> m_fire_buffer{};
 
     int m_wind = 0;              // Wind offset (-2 to +2 pixels shift)
     int m_cooling = 2;           // Heat loss per convection step
     int m_emitter_mode = 0;      // 0 = Full floor inferno, 1 = Center pyre, 2 = Dancing torches
     float m_sim_timer = 0.0f;
-    float m_time = 0.0f;
     bool m_burst_active = false;
     float m_burst_timer = 0.0f;
 
@@ -71,16 +71,16 @@ void convection_fire::reset() {
     // The fire ramp in 6-bit DAC values: black to red, red to yellow, yellow to white, white.
     for (int i = 0; i < 64; ++i) {
         const auto v = static_cast<uint8_t>(i);
-        m_canvas.set_palette_color(i, neutrino::from_vga6(v, 0, 0));
-        m_canvas.set_palette_color(64 + i, neutrino::from_vga6(63, v, 0));
-        m_canvas.set_palette_color(128 + i, neutrino::from_vga6(63, 63, v));
-        m_canvas.set_palette_color(192 + i, neutrino::from_vga6(63, 63, 63));
+        canvas().set_palette_color(i, neutrino::from_vga6(v, 0, 0));
+        canvas().set_palette_color(64 + i, neutrino::from_vga6(63, v, 0));
+        canvas().set_palette_color(128 + i, neutrino::from_vga6(63, 63, v));
+        canvas().set_palette_color(192 + i, neutrino::from_vga6(63, 63, 63));
     }
     m_fire_buffer.fill(0);
     m_wind = 0;
     m_cooling = 2;
     m_emitter_mode = 0;
-    m_time = 0.0f;
+    reset_time();
     m_burst_active = false;
     m_burst_timer = 0.0f;
     m_sim_timer = 0.0f;
@@ -130,9 +130,9 @@ void convection_fire::seed_fuel() {
         // Dancing Torches: 3 oscillating fire emitters
         std::fill(m_fire_buffer.begin() + static_cast<size_t>(prev_row * screen_width), m_fire_buffer.end(), 0);
 
-        const int t1 = static_cast<int>(160.0f + 110.0f * std::sin(m_time * 1.5f));
-        const int t2 = static_cast<int>(160.0f + 85.0f * std::cos(m_time * 2.2f));
-        const int t3 = static_cast<int>(160.0f - 95.0f * std::sin(m_time * 0.9f));
+        const int t1 = static_cast<int>(160.0f + 110.0f * std::sin(time() * 1.5f));
+        const int t2 = static_cast<int>(160.0f + 85.0f * std::cos(time() * 2.2f));
+        const int t3 = static_cast<int>(160.0f - 95.0f * std::sin(time() * 0.9f));
 
         const std::array<int, 3> torches{t1, t2, t3};
         for (int center_x : torches) {
@@ -186,13 +186,10 @@ void convection_fire::step_simulation() {
     }
 }
 
-void convection_fire::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
-
+void convection_fire::step(float delta, const neutrino::input_snapshot& in) {
     // Burst ignition timer
     if (m_burst_active) {
-        m_burst_timer -= dt_sec;
+        m_burst_timer -= delta;
         if (m_burst_timer <= 0.0f) {
             m_burst_active = false;
         }
@@ -219,7 +216,7 @@ void convection_fire::update(neutrino::sim_duration dt, const neutrino::input_sn
     }
 
     // Step cellular automata simulation
-    m_sim_timer += dt_sec;
+    m_sim_timer += delta;
     constexpr float sim_step = 1.0f / 60.0f;
     while (m_sim_timer >= sim_step) {
         seed_fuel();
@@ -228,14 +225,14 @@ void convection_fire::update(neutrino::sim_duration dt, const neutrino::input_sn
     }
 }
 
-void convection_fire::render(const neutrino::rect& viewport) {
+void convection_fire::draw() {
     // Copy the simulated 8-bit heat buffer, row by row, to the indexed canvas
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         for (int y = 0; y < screen_height; ++y) {
             std::memcpy(px.row(y).data(), m_fire_buffer.data() + static_cast<size_t>(y) * screen_width, screen_width);
         }
     }
-    m_canvas.present(viewport);
+
 }
 
 std::unique_ptr <effect_base> make_convection_fire() {

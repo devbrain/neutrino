@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -25,19 +25,17 @@ namespace {
  * - Procedural 256x256 seamless power-of-two tiled textures.
  * - Dynamic continuous rotation, multi-scale harmonic zoom, and panning.
  */
-class rotozoom_effect final : public effect_base {
+class rotozoom_effect final : public canvas_effect {
 public:
     rotozoom_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
     void init_palette();
     void generate_texture(int pattern_idx);
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     std::vector<uint8_t> m_texture;
 
@@ -46,7 +44,6 @@ private:
     float m_zoom = 1.0f;
     float m_pos_u = 0.0f;
     float m_pos_v = 0.0f;
-    float m_time = 0.0f;
 
     int m_pattern_idx = 0; // 0 = Checker Rosette, 1 = Cyber Circuit, 2 = Geometric Labyrinth
     int m_color_theme = 0; // 0 = Copper Spectrum, 1 = Synthwave Neon, 2 = Electric Lime
@@ -118,7 +115,7 @@ void rotozoom_effect::generate_texture(int pattern_idx) {
 }
 
 void rotozoom_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::color(8, 8, 14));
+    canvas().set_palette_color(0, neutrino::color(8, 8, 14));
 
     switch (m_color_theme) {
     case 0: { // Copper Rainbow Spectrum: Deep mahogany -> Amber gold -> Cyan highlight
@@ -126,13 +123,13 @@ void rotozoom_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.5f) {
                 const float u = t / 0.5f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(60 + u * 195),
                                                            static_cast<uint8_t>(20 + u * 120),
                                                            static_cast<uint8_t>(u * 30)));
             } else {
                 const float u = (t - 0.5f) / 0.5f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(255 - u * 120),
                                                            static_cast<uint8_t>(140 + u * 100),
                                                            static_cast<uint8_t>(30 + u * 225)));
@@ -145,13 +142,13 @@ void rotozoom_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.5f) {
                 const float u = t / 0.5f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(50 + u * 190),
                                                            static_cast<uint8_t>(u * 20),
                                                            static_cast<uint8_t>(80 + u * 120)));
             } else {
                 const float u = (t - 0.5f) / 0.5f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(240 - u * 200),
                                                            static_cast<uint8_t>(20 + u * 220),
                                                            255));
@@ -164,13 +161,13 @@ void rotozoom_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.6f) {
                 const float u = t / 0.6f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(u * 30),
                                                            static_cast<uint8_t>(40 + u * 190),
                                                            static_cast<uint8_t>(20 + u * 40)));
             } else {
                 const float u = (t - 0.6f) / 0.4f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(30 + u * 225),
                                                            255,
                                                            static_cast<uint8_t>(60 + u * 180)));
@@ -186,33 +183,30 @@ void rotozoom_effect::init_palette() {
 void rotozoom_effect::reset() {
     m_color_theme = 0;
     init_palette();
-    m_canvas.clear(0);
+    canvas().clear(0);
     m_angle = 0.0f;
     m_rot_speed = 0.8f;
     m_zoom = 1.0f;
     m_pos_u = 128.0f;
     m_pos_v = 128.0f;
-    m_time = 0.0f;
+    reset_time();
     m_pattern_idx = 0;
     generate_texture(0);
 }
 
-void rotozoom_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
-
-    // Continuous rotation; the zoom oscillates with m_time in render()
-    m_angle += m_rot_speed * dt_sec;
+void rotozoom_effect::step(float delta, const neutrino::input_snapshot& in) {
+    // Continuous rotation; the zoom oscillates with time() in draw()
+    m_angle += m_rot_speed * delta;
 
     // Pan across texture
-    m_pos_u += 45.0f * dt_sec * std::cos(m_angle * 0.5f);
-    m_pos_v += 35.0f * dt_sec * std::sin(m_angle * 0.7f);
+    m_pos_u += 45.0f * delta * std::cos(m_angle * 0.5f);
+    m_pos_v += 35.0f * delta * std::sin(m_angle * 0.7f);
 
     // Controls
-    if (in.held(neutrino::key::left))  m_rot_speed -= 1.5f * dt_sec;
-    if (in.held(neutrino::key::right)) m_rot_speed += 1.5f * dt_sec;
-    if (in.held(neutrino::key::up))    m_zoom = std::min(4.0f, m_zoom + 1.2f * dt_sec);
-    if (in.held(neutrino::key::down))  m_zoom = std::max(0.2f, m_zoom - 1.2f * dt_sec);
+    if (in.held(neutrino::key::left))  m_rot_speed -= 1.5f * delta;
+    if (in.held(neutrino::key::right)) m_rot_speed += 1.5f * delta;
+    if (in.held(neutrino::key::up))    m_zoom = std::min(4.0f, m_zoom + 1.2f * delta);
+    if (in.held(neutrino::key::down))  m_zoom = std::max(0.2f, m_zoom - 1.2f * delta);
 
     if (in.pressed(neutrino::key::space)) {
         m_pattern_idx = (m_pattern_idx + 1) % 3;
@@ -229,13 +223,13 @@ void rotozoom_effect::update(neutrino::sim_duration dt, const neutrino::input_sn
     }
 }
 
-void rotozoom_effect::render(const neutrino::rect& viewport) {
+void rotozoom_effect::draw() {
     constexpr int w = screen_width;
     constexpr int h = screen_height;
 
     const uint8_t* tex = m_texture.data();
 
-    const float dyn_zoom = m_zoom * (1.2f + 0.5f * std::sin(m_time * 1.5f));
+    const float dyn_zoom = m_zoom * (1.2f + 0.5f * std::sin(time() * 1.5f));
     const float inv_zoom = 1.0f / dyn_zoom;
 
     const float cos_a = std::cos(m_angle) * inv_zoom;
@@ -250,7 +244,7 @@ void rotozoom_effect::render(const neutrino::rect& viewport) {
     constexpr float half_w = static_cast<float>(w) * 0.5f;
     constexpr float half_h = static_cast<float>(h) * 0.5f;
 
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         for (int y = 0; y < h; ++y) {
             const float dy = static_cast<float>(y) - half_h;
             float u = m_pos_u + (-half_w * du_x + dy * du_y);
@@ -269,8 +263,6 @@ void rotozoom_effect::render(const neutrino::rect& viewport) {
             }
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 namespace {

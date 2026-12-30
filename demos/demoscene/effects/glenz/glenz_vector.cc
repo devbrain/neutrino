@@ -1,4 +1,5 @@
 #include "glenzes.hh"
+#include "../../gallery/canvas_effect.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -31,12 +32,10 @@ namespace {
  * - 3D quaternion rotation via euler::quaternion<float> with hoisted matrix transforms.
  * - Multiple polyhedra: Glenz Cube, Diamond Octahedron, and a Star (stellated cube).
  */
-class glenz_vector_effect final : public effect_base {
+class glenz_vector_effect final : public canvas_effect {
 public:
     glenz_vector_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "P' = M·P; fb[y, x] = min(255, fb[y, x] + facet_intensity)";
     }
@@ -53,6 +52,9 @@ public:
     };
 
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
 
     struct Face {
@@ -69,8 +71,6 @@ private:
     void build_models();
     void draw_glenz_polygon(const std::vector<std::pair<int, int>>& pts, uint8_t color,
                             const neutrino::canvas_lock<neutrino::image_kind::indexed>& px);
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     std::vector<Model> m_models;
     PolyType m_poly_type = PolyType::Cube;
@@ -158,7 +158,7 @@ void glenz_vector_effect::build_models() {
 }
 
 void glenz_vector_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::color(0, 0, 0)); // Black
+    canvas().set_palette_color(0, neutrino::color(0, 0, 0)); // Black
 
     switch (m_theme) {
     case 0: { // Ruby Crystal Flame
@@ -167,7 +167,7 @@ void glenz_vector_effect::init_palette() {
             const uint8_t r = static_cast<uint8_t>(std::min(255.0f, t * 300.0f));
             const uint8_t g = static_cast<uint8_t>(t * t * 180.0f);
             const uint8_t b = static_cast<uint8_t>(t * t * t * 240.0f);
-            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -177,7 +177,7 @@ void glenz_vector_effect::init_palette() {
             const uint8_t r = static_cast<uint8_t>(t * t * 140.0f);
             const uint8_t g = static_cast<uint8_t>(std::min(255.0f, t * 290.0f));
             const uint8_t b = static_cast<uint8_t>(t * 190.0f);
-            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -187,7 +187,7 @@ void glenz_vector_effect::init_palette() {
             const uint8_t r = static_cast<uint8_t>(t * t * 180.0f);
             const uint8_t g = static_cast<uint8_t>(t * 220.0f);
             const uint8_t b = static_cast<uint8_t>(std::min(255.0f, 60.0f + t * 240.0f));
-            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -197,7 +197,7 @@ void glenz_vector_effect::init_palette() {
             const uint8_t r = static_cast<uint8_t>(t * 255.0f);
             const uint8_t g = static_cast<uint8_t>(t * t * 110.0f);
             const uint8_t b = static_cast<uint8_t>(std::min(255.0f, t * 280.0f));
-            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -205,16 +205,14 @@ void glenz_vector_effect::init_palette() {
 }
 
 void glenz_vector_effect::reset() {
-    m_canvas.clear(0);
+    canvas().clear(0);
     init_palette();
     m_orientation = euler::quaternion<float>::identity();
     m_angular_velocity = {0.6f, 0.9f, 0.4f};
     m_zoom = 160.0f;
 }
 
-void glenz_vector_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-
+void glenz_vector_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::p)) {
         m_poly_type = static_cast<PolyType>((static_cast<int>(m_poly_type) + 1) % static_cast<int>(PolyType::Count));
     }
@@ -228,19 +226,19 @@ void glenz_vector_effect::update(neutrino::sim_duration dt, const neutrino::inpu
         reset();
     }
 
-    if (in.held(neutrino::key::w)) m_zoom = std::min(300.0f, m_zoom + 80.0f * dt_sec);
-    if (in.held(neutrino::key::s)) m_zoom = std::max(60.0f, m_zoom - 80.0f * dt_sec);
+    if (in.held(neutrino::key::w)) m_zoom = std::min(300.0f, m_zoom + 80.0f * delta);
+    if (in.held(neutrino::key::s)) m_zoom = std::max(60.0f, m_zoom - 80.0f * delta);
 
-    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * dt_sec;
-    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * dt_sec;
+    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * delta;
+    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * delta;
+    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * delta;
+    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * delta;
 
     // Quaternion auto-rotation
     const float speed = m_angular_velocity.length();
     if (speed > 1e-4f) {
         const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * dt_sec);
+        const euler::radian<float> angle_delta = euler::radian<float>(speed * delta);
         const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
         m_orientation = (delta_rot * m_orientation).normalized();
     }
@@ -323,8 +321,8 @@ void glenz_vector_effect::draw_glenz_polygon(const std::vector<std::pair<int, in
     }
 }
 
-void glenz_vector_effect::render(const neutrino::rect& viewport) {
-    m_canvas.clear(0);
+void glenz_vector_effect::draw() {
+    canvas().clear(0);
 
     const auto& model = m_models[static_cast<size_t>(m_poly_type)];
     constexpr float camera_z = 220.0f;
@@ -373,7 +371,7 @@ void glenz_vector_effect::render(const neutrino::rect& viewport) {
     });
 
     // Render each translucent face with additive blending!
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         std::vector<std::pair<int, int>> poly_pts;
         for (const auto& fz : sorted_faces) {
             const auto& face = model.faces[fz.face_index];
@@ -384,8 +382,6 @@ void glenz_vector_effect::render(const neutrino::rect& viewport) {
             draw_glenz_polygon(poly_pts, face.base_color, px);
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 std::unique_ptr <effect_base> make_glenz_vector() {

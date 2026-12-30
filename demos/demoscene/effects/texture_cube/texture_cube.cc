@@ -1,4 +1,5 @@
 #include "texture_cubes.hh"
+#include "../../gallery/canvas_effect.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -32,12 +33,10 @@ namespace {
  * - Directional Lambertian face lighting: I = ambient + diffuse · (N · L).
  * - 3 procedural 64x64 textures: Demoscene Checkerboard, Cyber Grid, and Concentric Target.
  */
-class texture_cube_effect final : public effect_base {
+class texture_cube_effect final : public canvas_effect {
 public:
     texture_cube_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "u(x) = u_L + (x - x_L)·du; v(x) = v_L + (x - x_L)·dv; c = tex[u & 63, v & 63]";
     }
@@ -47,6 +46,9 @@ public:
     }
 
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
 
     struct VertexUV {
@@ -69,8 +71,6 @@ private:
         float x1, float y1, float u1, float v1,
         float x2, float y2, float u2, float v2,
         float light_intensity, const neutrino::canvas_lock<neutrino::image_kind::indexed>& px);
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     std::vector<VertexUV> m_vertices;
     std::vector<Triangle> m_triangles;
@@ -128,7 +128,7 @@ texture_cube_effect::texture_cube_effect() {
 }
 
 void texture_cube_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::color(0, 0, 0)); // Black
+    canvas().set_palette_color(0, neutrino::color(0, 0, 0)); // Black
 
     // Palette ramp partitioned into 4 lighting banks of 64 colors
     // Bank 0 (1..63): Gold / Amber Gradient for Texture 0
@@ -137,7 +137,7 @@ void texture_cube_effect::init_palette() {
         const uint8_t r = static_cast<uint8_t>(std::min(255.0f, t * 290.0f));
         const uint8_t g = static_cast<uint8_t>(t * 220.0f);
         const uint8_t b = static_cast<uint8_t>(t * t * 120.0f);
-        m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+        canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
     }
 
     // Bank 1 (64..127): Cyber Cyan Neon Gradient for Texture 1
@@ -146,7 +146,7 @@ void texture_cube_effect::init_palette() {
         const uint8_t r = static_cast<uint8_t>(t * t * 80.0f);
         const uint8_t g = static_cast<uint8_t>(40.0f + t * 215.0f);
         const uint8_t b = static_cast<uint8_t>(100.0f + t * 155.0f);
-        m_canvas.set_palette_color(static_cast<uint8_t>(64 + i), neutrino::color(r, g, b));
+        canvas().set_palette_color(static_cast<uint8_t>(64 + i), neutrino::color(r, g, b));
     }
 
     // Bank 2 (128..191): Ruby / Magenta Gradient for Texture 2
@@ -155,14 +155,14 @@ void texture_cube_effect::init_palette() {
         const uint8_t r = static_cast<uint8_t>(60.0f + t * 195.0f);
         const uint8_t g = static_cast<uint8_t>(t * t * 90.0f);
         const uint8_t b = static_cast<uint8_t>(t * 180.0f);
-        m_canvas.set_palette_color(static_cast<uint8_t>(128 + i), neutrino::color(r, g, b));
+        canvas().set_palette_color(static_cast<uint8_t>(128 + i), neutrino::color(r, g, b));
     }
 
     // Bank 3 (192..255): Monochrome Chrome Gradient
     for (int i = 0; i < 64; ++i) {
         const float t = static_cast<float>(i) / 63.0f;
         const uint8_t val = static_cast<uint8_t>(t * 255.0f);
-        m_canvas.set_palette_color(static_cast<uint8_t>(192 + i), neutrino::color(val, val, val));
+        canvas().set_palette_color(static_cast<uint8_t>(192 + i), neutrino::color(val, val, val));
     }
 }
 
@@ -209,15 +209,13 @@ void texture_cube_effect::generate_textures() {
 }
 
 void texture_cube_effect::reset() {
-    m_canvas.clear(0);
+    canvas().clear(0);
     m_orientation = euler::quaternion<float>::identity();
     m_angular_velocity = {0.7f, 1.1f, 0.45f};
     m_zoom = 150.0f;
 }
 
-void texture_cube_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-
+void texture_cube_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::t)) {
         m_texture_idx = (m_texture_idx + 1) % num_textures;
     }
@@ -230,19 +228,19 @@ void texture_cube_effect::update(neutrino::sim_duration dt, const neutrino::inpu
         reset();
     }
 
-    if (in.held(neutrino::key::w)) m_zoom = std::min(300.0f, m_zoom + 80.0f * dt_sec);
-    if (in.held(neutrino::key::s)) m_zoom = std::max(60.0f, m_zoom - 80.0f * dt_sec);
+    if (in.held(neutrino::key::w)) m_zoom = std::min(300.0f, m_zoom + 80.0f * delta);
+    if (in.held(neutrino::key::s)) m_zoom = std::max(60.0f, m_zoom - 80.0f * delta);
 
-    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * dt_sec;
-    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * dt_sec;
+    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * delta;
+    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * delta;
+    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * delta;
+    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * delta;
 
     // Quaternion auto-rotation
     const float speed = m_angular_velocity.length();
     if (speed > 1e-4f) {
         const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * dt_sec);
+        const euler::radian<float> angle_delta = euler::radian<float>(speed * delta);
         const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
         m_orientation = (delta_rot * m_orientation).normalized();
     }
@@ -315,8 +313,8 @@ void texture_cube_effect::draw_textured_triangle(
     }
 }
 
-void texture_cube_effect::render(const neutrino::rect& viewport) {
-    m_canvas.clear(0);
+void texture_cube_effect::draw() {
+    canvas().clear(0);
 
     constexpr float camera_z = 210.0f;
 
@@ -353,7 +351,7 @@ void texture_cube_effect::render(const neutrino::rect& viewport) {
     constexpr float lz = 0.577f;
 
     // Render triangles with backface culling
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         for (const auto& tri : m_triangles) {
             const auto& p0 = tv[static_cast<size_t>(tri.v0)];
             const auto& p1 = tv[static_cast<size_t>(tri.v1)];
@@ -380,8 +378,6 @@ void texture_cube_effect::render(const neutrino::rect& viewport) {
                 light_intensity, px);
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 std::unique_ptr <effect_base> make_texture_cube() {

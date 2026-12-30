@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -34,18 +34,18 @@ namespace {
  * - Mode 13h phosphor trail attenuation simulation (CRT persistence glow).
  * - Additive density accumulation splatting (white-hot energetic convergence).
  */
-class attractors_effect final : public effect_base {
+class attractors_effect final : public canvas_effect {
 public:
     attractors_effect();
-
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
 
     // The formula and description of the attractor shown: Space switches them
     [[nodiscard]] std::string_view math_formula() const noexcept override;
     [[nodiscard]] std::string_view description() const noexcept override;
 
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     /// What one frame of the 60 Hz display the effect was made on drew:
     /// the phosphor's decay, or a clear, and the trajectory's points.
     void draw_frame();
@@ -55,8 +55,6 @@ private:
     void init_palette();
     void reset_simulation();
     void step_simulation(int steps);
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     static constexpr size_t max_points = 8192;
     std::vector<euler::vec3<float>> m_points;
@@ -103,13 +101,13 @@ std::string_view attractors_effect::description() const noexcept {
 }
 
 void attractors_effect::reset() {
-    m_canvas.clear(0);
+    canvas().clear(0);
     init_palette();
     reset_simulation();
 }
 
 void attractors_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::color(0, 0, 0)); // Background black
+    canvas().set_palette_color(0, neutrino::color(0, 0, 0)); // Background black
 
     switch (m_palette_theme) {
     case 0: { // Electric Neon Blue / Cyan CRT
@@ -117,13 +115,13 @@ void attractors_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.6f) {
                 const float u = t / 0.6f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(u * 30.0f),
                                                            static_cast<uint8_t>(40.0f + u * 180.0f),
                                                            static_cast<uint8_t>(80.0f + u * 175.0f)));
             } else {
                 const float u = (t - 0.6f) / 0.4f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(30.0f + u * 225.0f),
                                                            static_cast<uint8_t>(220.0f + u * 35.0f),
                                                            255));
@@ -136,13 +134,13 @@ void attractors_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.7f) {
                 const float u = t / 0.7f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(u * 20.0f),
                                                            static_cast<uint8_t>(30.0f + u * 225.0f),
                                                            static_cast<uint8_t>(u * 40.0f)));
             } else {
                 const float u = (t - 0.7f) / 0.3f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(20.0f + u * 235.0f),
                                                            255,
                                                            static_cast<uint8_t>(40.0f + u * 215.0f)));
@@ -155,17 +153,17 @@ void attractors_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.4f) {
                 const float u = t / 0.4f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(u * 180.0f), 0, 0));
             } else if (t < 0.8f) {
                 const float u = (t - 0.4f) / 0.4f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(180.0f + u * 75.0f),
                                                            static_cast<uint8_t>(u * 190.0f),
                                                            0));
             } else {
                 const float u = (t - 0.8f) / 0.2f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(255,
                                                            static_cast<uint8_t>(190.0f + u * 65.0f),
                                                            static_cast<uint8_t>(u * 255.0f)));
@@ -178,13 +176,13 @@ void attractors_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.5f) {
                 const float u = t / 0.5f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(u * 230.0f),
                                                            static_cast<uint8_t>(u * 30.0f),
                                                            static_cast<uint8_t>(60.0f + u * 180.0f)));
             } else {
                 const float u = (t - 0.5f) / 0.5f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(230.0f + u * 25.0f),
                                                            static_cast<uint8_t>(30.0f + u * 225.0f),
                                                            255));
@@ -293,13 +291,11 @@ void attractors_effect::step_simulation(int steps) {
     }
 }
 
-void attractors_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-
+void attractors_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
         m_attractor_type = (m_attractor_type + 1) % 4;
         reset_simulation();
-        m_canvas.clear(0);
+        canvas().clear(0);
     }
 
     if (in.pressed(neutrino::key::a)) {
@@ -322,19 +318,19 @@ void attractors_effect::update(neutrino::sim_duration dt, const neutrino::input_
         m_active_points = std::max(size_t{1024}, m_active_points - 1024);
     }
 
-    if (in.held(neutrino::key::w)) m_zoom = std::min(400.0f, m_zoom + 120.0f * dt_sec);
-    if (in.held(neutrino::key::s)) m_zoom = std::max(60.0f, m_zoom - 120.0f * dt_sec);
+    if (in.held(neutrino::key::w)) m_zoom = std::min(400.0f, m_zoom + 120.0f * delta);
+    if (in.held(neutrino::key::s)) m_zoom = std::max(60.0f, m_zoom - 120.0f * delta);
 
-    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * dt_sec;
-    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * dt_sec;
+    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * delta;
+    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * delta;
+    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * delta;
+    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * delta;
 
     // Quaternion auto-tumble and interactive orientation
     const float speed = m_angular_velocity.length();
     if (speed > 1e-4f) {
         const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * dt_sec);
+        const euler::radian<float> angle_delta = euler::radian<float>(speed * delta);
         const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
         m_orientation = (delta_rot * m_orientation).normalized();
     }
@@ -342,7 +338,7 @@ void attractors_effect::update(neutrino::sim_duration dt, const neutrino::input_
     // Step simulation in real-time
     step_simulation(80);
 
-    for (int i = m_frames.advance(dt); i > 0; --i) {
+    for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
         draw_frame();
     }
 }
@@ -350,7 +346,7 @@ void attractors_effect::update(neutrino::sim_duration dt, const neutrino::input_
 void attractors_effect::draw_frame() {
     // 1. CRT Phosphor Decay Attenuation or Clear Screen
     if (m_attenuate) {
-        WITH_PIXELS(m_canvas, px) {
+        WITH_PIXELS(canvas(), px) {
 #if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
             // Vectorized SIMD decay (~82% per frame), each row of 320 pixels in 20 16-byte steps
             static_assert(screen_width % 16 == 0);
@@ -384,7 +380,7 @@ void attractors_effect::draw_frame() {
 #endif
         }
     } else {
-        m_canvas.clear(0);
+        canvas().clear(0);
     }
 
     // 2. Attractor centering and scale normalization
@@ -432,7 +428,7 @@ void attractors_effect::draw_frame() {
 
     // 4. Render particle trajectory with fast direct pointer splatting
     const size_t total = std::min(m_valid_points, m_active_points);
-    WITH_PIXELS(m_canvas, pixels) {
+    WITH_PIXELS(canvas(), pixels) {
         for (size_t k = 0; k < total; ++k) {
             const auto& pt = m_points[k];
             const float px = pt.x();
@@ -467,8 +463,8 @@ void attractors_effect::draw_frame() {
     }
 }
 
-void attractors_effect::render(const neutrino::rect& viewport) {
-    m_canvas.present(viewport);
+void attractors_effect::draw() {
+
 }
 
 namespace {

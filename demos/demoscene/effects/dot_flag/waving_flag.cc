@@ -1,4 +1,5 @@
 #include "flags.hh"
+#include "../../gallery/canvas_effect.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -27,12 +28,10 @@ namespace {
  * - Specular crest highlighting and perspective 3D depth cues.
  * - 4 flag patterns: Swedish Flag (original homage), Jolly Roger, Demoscene Banner, Holographic Pride.
  */
-class waving_flag_effect final : public effect_base {
+class waving_flag_effect final : public canvas_effect {
 public:
     waving_flag_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "z = A·sin(k1·u - ω·t) + B·cos(k2·v + φ); I_col = col_base + crest_specular";
     }
@@ -42,6 +41,9 @@ public:
     }
 
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
 
     static constexpr int flag_cols = 80;
@@ -57,13 +59,11 @@ private:
     void init_palette();
     void build_flag();
 
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
     std::vector<Particle> m_particles;
 
     int m_flag_theme = 0; // 0=Swedish Flag, 1=Jolly Roger, 2=Demoscene, 3=Holographic
     float m_wave_amp = 22.0f;
     float m_wind_speed = 3.5f;
-    float m_time = 0.0f;
 };
 
 } // namespace
@@ -75,12 +75,12 @@ waving_flag_effect::waving_flag_effect() {
 }
 
 void waving_flag_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::color(0, 0, 0)); // Black
+    canvas().set_palette_color(0, neutrino::color(0, 0, 0)); // Black
 
     // 1..31: Dark navy background gradient
     for (int i = 1; i < 32; ++i) {
         const float t = static_cast<float>(i) / 31.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(t * 15.0f),
                                                    static_cast<uint8_t>(t * 20.0f),
                                                    static_cast<uint8_t>(30.0f + t * 45.0f)));
@@ -89,7 +89,7 @@ void waving_flag_effect::init_palette() {
     // 32..63: Swedish Flag Blue (Deep Royal Blue to Sky Cyan)
     for (int i = 0; i < 32; ++i) {
         const float t = static_cast<float>(i) / 31.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(32 + i),
+        canvas().set_palette_color(static_cast<uint8_t>(32 + i),
                                    neutrino::color(static_cast<uint8_t>(t * 50.0f),
                                                    static_cast<uint8_t>(50.0f + t * 140.0f),
                                                    static_cast<uint8_t>(140.0f + t * 115.0f)));
@@ -98,7 +98,7 @@ void waving_flag_effect::init_palette() {
     // 64..95: Swedish Flag Yellow / Gold
     for (int i = 0; i < 32; ++i) {
         const float t = static_cast<float>(i) / 31.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(64 + i),
+        canvas().set_palette_color(static_cast<uint8_t>(64 + i),
                                    neutrino::color(static_cast<uint8_t>(180.0f + t * 75.0f),
                                                    static_cast<uint8_t>(140.0f + t * 115.0f),
                                                    static_cast<uint8_t>(t * 60.0f)));
@@ -108,20 +108,20 @@ void waving_flag_effect::init_palette() {
     for (int i = 0; i < 32; ++i) {
         const float t = static_cast<float>(i) / 31.0f;
         const uint8_t val = static_cast<uint8_t>(80.0f + t * 175.0f);
-        m_canvas.set_palette_color(static_cast<uint8_t>(96 + i), neutrino::color(val, val, val));
+        canvas().set_palette_color(static_cast<uint8_t>(96 + i), neutrino::color(val, val, val));
     }
 
     // 128..159: Pirate Charcoal / Black
     for (int i = 0; i < 32; ++i) {
         const float t = static_cast<float>(i) / 31.0f;
         const uint8_t val = static_cast<uint8_t>(15.0f + t * 45.0f);
-        m_canvas.set_palette_color(static_cast<uint8_t>(128 + i), neutrino::color(val, val, val));
+        canvas().set_palette_color(static_cast<uint8_t>(128 + i), neutrino::color(val, val, val));
     }
 
     // 160..191: Copper / Fiery Orange
     for (int i = 0; i < 32; ++i) {
         const float t = static_cast<float>(i) / 31.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(160 + i),
+        canvas().set_palette_color(static_cast<uint8_t>(160 + i),
                                    neutrino::color(static_cast<uint8_t>(160.0f + t * 95.0f),
                                                    static_cast<uint8_t>(t * 140.0f),
                                                    static_cast<uint8_t>(t * 40.0f)));
@@ -134,7 +134,7 @@ void waving_flag_effect::init_palette() {
         const float r = std::sin(t * two_pi) * 127.0f + 128.0f;
         const float g = std::sin(t * two_pi + two_pi / 3.0f) * 127.0f + 128.0f;
         const float b = std::sin(t * two_pi + 2.0f * two_pi / 3.0f) * 127.0f + 128.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(192 + i),
+        canvas().set_palette_color(static_cast<uint8_t>(192 + i),
                                    neutrino::color(static_cast<uint8_t>(r),
                                                    static_cast<uint8_t>(g),
                                                    static_cast<uint8_t>(b)));
@@ -175,16 +175,13 @@ void waving_flag_effect::build_flag() {
 }
 
 void waving_flag_effect::reset() {
-    m_canvas.clear(0);
+    canvas().clear(0);
     m_wave_amp = 22.0f;
     m_wind_speed = 3.5f;
-    m_time = 0.0f;
+    reset_time();
 }
 
-void waving_flag_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
-
+void waving_flag_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::p)) {
         m_flag_theme = (m_flag_theme + 1) % 4;
     }
@@ -193,21 +190,21 @@ void waving_flag_effect::update(neutrino::sim_duration dt, const neutrino::input
         reset();
     }
 
-    if (in.held(neutrino::key::up))   m_wind_speed = std::min(8.0f, m_wind_speed + 2.0f * dt_sec);
-    if (in.held(neutrino::key::down)) m_wind_speed = std::max(1.0f, m_wind_speed - 2.0f * dt_sec);
+    if (in.held(neutrino::key::up))   m_wind_speed = std::min(8.0f, m_wind_speed + 2.0f * delta);
+    if (in.held(neutrino::key::down)) m_wind_speed = std::max(1.0f, m_wind_speed - 2.0f * delta);
 
     if (in.held(neutrino::key::equals) || in.held(neutrino::key::kp_plus)) {
-        m_wave_amp = std::min(45.0f, m_wave_amp + 15.0f * dt_sec);
+        m_wave_amp = std::min(45.0f, m_wave_amp + 15.0f * delta);
     }
     if (in.held(neutrino::key::minus) || in.held(neutrino::key::kp_minus)) {
-        m_wave_amp = std::max(5.0f, m_wave_amp - 15.0f * dt_sec);
+        m_wave_amp = std::max(5.0f, m_wave_amp - 15.0f * delta);
     }
 }
 
-void waving_flag_effect::render(const neutrino::rect& viewport) {
-    m_canvas.clear(0);
+void waving_flag_effect::draw() {
+    canvas().clear(0);
 
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         // 1. Draw subtle background vignette
         for (int y = 0; y < screen_height; ++y) {
             const uint8_t bg = static_cast<uint8_t>(1 + (y * 20 / screen_height));
@@ -244,13 +241,13 @@ void waving_flag_effect::render(const neutrino::rect& viewport) {
             const float flutter = std::pow(u, 0.75f) * m_wave_amp;
 
             // Traveling compound wave physics
-            const float wave1 = std::sin(u * 9.5f - m_time * m_wind_speed);
-            const float wave2 = std::cos(v * 6.0f + u * 4.0f - m_time * 2.2f);
+            const float wave1 = std::sin(u * 9.5f - time() * m_wind_speed);
+            const float wave2 = std::cos(v * 6.0f + u * 4.0f - time() * 2.2f);
             const float z = flutter * (wave1 * 0.75f + wave2 * 0.25f);
 
             // Lateral contraction due to billowing
             const float x_offset = -flutter * 0.28f * (wave1 * wave1);
-            const float y_offset = std::sin(u * 5.0f - m_time * 2.8f) * (u * 10.0f);
+            const float y_offset = std::sin(u * 5.0f - time() * 2.8f) * (u * 10.0f);
 
             const float world_x = origin_x + p.base_x + x_offset;
             const float world_y = origin_y + p.base_y + y_offset;
@@ -264,7 +261,7 @@ void waving_flag_effect::render(const neutrino::rect& viewport) {
 
             if (sx >= 0 && sx < screen_width && sy >= 0 && sy < screen_height) {
                 // Specular wind crest highlight based on wave derivative
-                const float crest_derivative = std::cos(u * 9.5f - m_time * m_wind_speed);
+                const float crest_derivative = std::cos(u * 9.5f - time() * m_wind_speed);
                 const int highlight = static_cast<int>(crest_derivative * 8.0f);
 
                 // The highlight moves along the colour's own ramp: 32 entries below 192, the rainbow's 64 above
@@ -283,8 +280,6 @@ void waving_flag_effect::render(const neutrino::rect& viewport) {
             }
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 std::unique_ptr <effect_base> make_waving_flag() {

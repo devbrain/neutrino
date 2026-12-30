@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -28,14 +28,14 @@ namespace {
  * - Compound harmonic Lissajous camera sway and spiral twist.
  * - Depth-cued perspective particle splatting and dynamic color banking.
  */
-class dot_tunnel_effect final : public effect_base {
+class dot_tunnel_effect final : public canvas_effect {
 public:
     dot_tunnel_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
 
     static constexpr int num_rings = 48;
@@ -43,8 +43,6 @@ private:
 
     void init_palette();
     void init_ring_coords();
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     std::array<float, dots_per_ring> m_cos_table{};
     std::array<float, dots_per_ring> m_sin_table{};
@@ -55,7 +53,6 @@ private:
     float m_flight_z = 0.0f;
     float m_flight_speed = 28.0f;
     float m_sway_amp = 1.0f;
-    float m_time = 0.0f;
 };
 
 } // namespace
@@ -76,7 +73,7 @@ void dot_tunnel_effect::init_ring_coords() {
 }
 
 void dot_tunnel_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::color(0, 0, 0)); // Black
+    canvas().set_palette_color(0, neutrino::color(0, 0, 0)); // Black
 
     switch (m_theme) {
     case 0: { // Cyber Neon (Navy -> Cyan -> Magenta -> White)
@@ -84,13 +81,13 @@ void dot_tunnel_effect::init_palette() {
             const float t = static_cast<float>(i) / 255.0f;
             if (t < 0.5f) {
                 const float u = t / 0.5f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(u * 40.0f),
                                                            static_cast<uint8_t>(40.0f + u * 180.0f),
                                                            static_cast<uint8_t>(120.0f + u * 135.0f)));
             } else {
                 const float u = (t - 0.5f) / 0.5f;
-                m_canvas.set_palette_color(static_cast<uint8_t>(i),
+                canvas().set_palette_color(static_cast<uint8_t>(i),
                                            neutrino::color(static_cast<uint8_t>(40.0f + u * 215.0f),
                                                            static_cast<uint8_t>(220.0f + u * 35.0f),
                                                            255));
@@ -101,7 +98,7 @@ void dot_tunnel_effect::init_palette() {
     case 1: { // Emerald Matrix (Deep forest to neon mint green)
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(t * t * 140.0f),
                                                        static_cast<uint8_t>(30.0f + t * 225.0f),
                                                        static_cast<uint8_t>(t * 120.0f)));
@@ -111,7 +108,7 @@ void dot_tunnel_effect::init_palette() {
     case 2: { // Solar Amber / Magma Core
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(std::min(255.0f, t * 300.0f)),
                                                        static_cast<uint8_t>(t * t * 220.0f),
                                                        static_cast<uint8_t>(t * t * t * 100.0f)));
@@ -121,7 +118,7 @@ void dot_tunnel_effect::init_palette() {
     case 3: { // Deep Space Ice (Pale Blue to Diamond White)
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(80.0f + t * 175.0f),
                                                        static_cast<uint8_t>(120.0f + t * 135.0f),
                                                        static_cast<uint8_t>(std::min(255.0f, 160.0f + t * 100.0f))));
@@ -132,18 +129,15 @@ void dot_tunnel_effect::init_palette() {
 }
 
 void dot_tunnel_effect::reset() {
-    m_canvas.clear(0);
+    canvas().clear(0);
     init_palette();
     m_flight_z = 0.0f;
     m_flight_speed = 28.0f;
     m_sway_amp = 1.0f;
-    m_time = 0.0f;
+    reset_time();
 }
 
-void dot_tunnel_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
-
+void dot_tunnel_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
         m_theme = (m_theme + 1) % 4;
         init_palette();
@@ -158,21 +152,21 @@ void dot_tunnel_effect::update(neutrino::sim_duration dt, const neutrino::input_
     }
 
     if (in.held(neutrino::key::equals) || in.held(neutrino::key::kp_plus)) {
-        m_flight_speed = std::min(80.0f, m_flight_speed + 25.0f * dt_sec);
+        m_flight_speed = std::min(80.0f, m_flight_speed + 25.0f * delta);
     }
     if (in.held(neutrino::key::minus) || in.held(neutrino::key::kp_minus)) {
-        m_flight_speed = std::max(5.0f, m_flight_speed - 25.0f * dt_sec);
+        m_flight_speed = std::max(5.0f, m_flight_speed - 25.0f * delta);
     }
 
-    if (in.held(neutrino::key::up))   m_sway_amp = std::min(2.5f, m_sway_amp + 1.0f * dt_sec);
-    if (in.held(neutrino::key::down)) m_sway_amp = std::max(0.0f, m_sway_amp - 1.0f * dt_sec);
+    if (in.held(neutrino::key::up))   m_sway_amp = std::min(2.5f, m_sway_amp + 1.0f * delta);
+    if (in.held(neutrino::key::down)) m_sway_amp = std::max(0.0f, m_sway_amp - 1.0f * delta);
 
-    m_flight_z += m_flight_speed * dt_sec;
+    m_flight_z += m_flight_speed * delta;
 }
 
-void dot_tunnel_effect::render(const neutrino::rect& viewport) {
-    m_canvas.clear(0);
-    WITH_PIXELS(m_canvas, px) {
+void dot_tunnel_effect::draw() {
+    canvas().clear(0);
+    WITH_PIXELS(canvas(), px) {
         constexpr float ring_spacing = 6.0f;
         constexpr float total_depth = static_cast<float>(num_rings) * ring_spacing;
         constexpr float tunnel_radius = 85.0f;
@@ -193,11 +187,11 @@ void dot_tunnel_effect::render(const neutrino::rect& viewport) {
             if (z < 3.5f) continue; // Skip rings behind or clipping camera
 
             // Compound Lissajous camera sway along tunnel depth
-            const float sway_x = std::sin(z * 0.022f + m_time * 2.2f) * 48.0f * m_sway_amp;
-            const float sway_y = std::cos(z * 0.018f - m_time * 1.8f) * 36.0f * m_sway_amp;
+            const float sway_x = std::sin(z * 0.022f + time() * 2.2f) * 48.0f * m_sway_amp;
+            const float sway_y = std::cos(z * 0.018f - time() * 1.8f) * 36.0f * m_sway_amp;
 
             // Spiral rotation angle per ring
-            const float twist = m_spiral_twist ? (z * 0.035f + m_time * 1.5f) : 0.0f;
+            const float twist = m_spiral_twist ? (z * 0.035f + time() * 1.5f) : 0.0f;
             const float cos_twist = std::cos(twist);
             const float sin_twist = std::sin(twist);
 
@@ -233,8 +227,6 @@ void dot_tunnel_effect::render(const neutrino::rect& viewport) {
             }
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 namespace {

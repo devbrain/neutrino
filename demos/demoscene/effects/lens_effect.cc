@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -24,14 +24,14 @@ namespace {
  * - Displacement calculation: z = √(R² - x² - y²); offset = 0.45 · (R - z).
  * - Interactive lens positioning and automated harmonic bouncing.
  */
-class lens_effect final : public effect_base {
+class lens_effect final : public canvas_effect {
 public:
     lens_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
     void precompute_lens();
     void build_background();
@@ -39,7 +39,6 @@ private:
     static constexpr int radius = 32;
     static constexpr int diameter = radius * 2;
 
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
     std::vector<int8_t> m_displacement_map; // diameter x diameter (Δx, Δy) pairs
     std::vector<uint8_t> m_background;      // (320 x 200)
 
@@ -119,33 +118,31 @@ void lens_effect::reset() {
     // 20 = warm rust orange
     // 45 = bright gold
     // 50..60 = lens metallic rim
-    m_canvas.set_palette_color(0, neutrino::color(0, 0, 0));
-    m_canvas.set_palette_color(10, neutrino::color(25, 35, 65));
-    m_canvas.set_palette_color(20, neutrino::color(180, 70, 40));
-    m_canvas.set_palette_color(45, neutrino::color(255, 200, 50));
+    canvas().set_palette_color(0, neutrino::color(0, 0, 0));
+    canvas().set_palette_color(10, neutrino::color(25, 35, 65));
+    canvas().set_palette_color(20, neutrino::color(180, 70, 40));
+    canvas().set_palette_color(45, neutrino::color(255, 200, 50));
 
     // Lens golden brass rim
     for (int i = 50; i <= 60; ++i) {
         const float t = static_cast<float>(i - 50) / 10.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(180 + t * 75),
                                                    static_cast<uint8_t>(140 + t * 90),
                                                    static_cast<uint8_t>(40 + t * 100)));
     }
 }
 
-void lens_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-
+void lens_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Interactive controls
     if (in.pressed(neutrino::key::space)) {
         m_auto_bounce = !m_auto_bounce;
     }
 
-    if (in.held(neutrino::key::left))  { m_lens_x -= 120.0f * dt_sec; m_auto_bounce = false; }
-    if (in.held(neutrino::key::right)) { m_lens_x += 120.0f * dt_sec; m_auto_bounce = false; }
-    if (in.held(neutrino::key::up))    { m_lens_y -= 120.0f * dt_sec; m_auto_bounce = false; }
-    if (in.held(neutrino::key::down))  { m_lens_y += 120.0f * dt_sec; m_auto_bounce = false; }
+    if (in.held(neutrino::key::left))  { m_lens_x -= 120.0f * delta; m_auto_bounce = false; }
+    if (in.held(neutrino::key::right)) { m_lens_x += 120.0f * delta; m_auto_bounce = false; }
+    if (in.held(neutrino::key::up))    { m_lens_y -= 120.0f * delta; m_auto_bounce = false; }
+    if (in.held(neutrino::key::down))  { m_lens_y += 120.0f * delta; m_auto_bounce = false; }
 
     if (in.pressed(neutrino::key::r)) {
         m_lens_x = 160.0f;
@@ -154,8 +151,8 @@ void lens_effect::update(neutrino::sim_duration dt, const neutrino::input_snapsh
     }
 
     if (m_auto_bounce) {
-        m_bounce_phase_x += euler::radian<float>(1.5f * dt_sec);
-        m_bounce_phase_y += euler::radian<float>(2.1f * dt_sec);
+        m_bounce_phase_x += euler::radian<float>(1.5f * delta);
+        m_bounce_phase_y += euler::radian<float>(2.1f * delta);
 
         m_lens_x = 160.0f + 110.0f * std::cos(m_bounce_phase_x.value());
         m_lens_y = 100.0f + 55.0f * std::sin(m_bounce_phase_y.value());
@@ -165,8 +162,8 @@ void lens_effect::update(neutrino::sim_duration dt, const neutrino::input_snapsh
     m_lens_y = std::clamp(m_lens_y, static_cast<float>(radius), static_cast<float>(screen_height - radius));
 }
 
-void lens_effect::render(const neutrino::rect& viewport) {
-    WITH_PIXELS(m_canvas, pixels) {
+void lens_effect::draw() {
+    WITH_PIXELS(canvas(), pixels) {
         // 1. Copy unmodified background to canvas
         for (int y = 0; y < screen_height; ++y) {
             const uint8_t* src = m_background.data() + static_cast<size_t>(y) * screen_width;
@@ -206,8 +203,6 @@ void lens_effect::render(const neutrino::rect& viewport) {
             }
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 namespace {

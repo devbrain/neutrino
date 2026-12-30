@@ -1,4 +1,5 @@
 #include "plasmas.hh"
+#include "../../gallery/canvas_effect.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -24,12 +25,10 @@ namespace {
  * - Genuine 1990s hardware palette cycling: rotating palette entries 1..255 in the DAC registers.
  * - euler::radian phase animation.
  */
-class multi_wave_plasma final : public effect_base {
+class multi_wave_plasma final : public canvas_effect {
 public:
     multi_wave_plasma();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "C(x, y) = sin(k₁x + φ₁) + sin(k₂y + φ₂) + sin(k₃·dist(x,y) + φ₃); Palette Cycle";
     }
@@ -39,10 +38,11 @@ public:
     }
 
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
     void rebuild_palette();
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     euler::radian<float> m_phase_x{0.0f};
     euler::radian<float> m_phase_y{0.0f};
@@ -61,7 +61,7 @@ multi_wave_plasma::multi_wave_plasma() {
 void multi_wave_plasma::rebuild_palette() {
     // Reconstruct the classic psychedelic 4-phase demoscene cycle palette:
     // Red -> Gold -> Cyan/Aquamarine -> Electric Violet -> Red
-    m_canvas.set_palette_color(0, neutrino::color(0, 0, 0));
+    canvas().set_palette_color(0, neutrino::color(0, 0, 0));
 
     constexpr float two_pi = 2.0f * std::numbers::pi_v<float>;
     for (int i = 1; i <= 255; ++i) {
@@ -73,18 +73,16 @@ void multi_wave_plasma::rebuild_palette() {
         const uint8_t g = static_cast<uint8_t>(127.0f + 127.0f * std::sin(angle + two_pi / 3.0f));
         const uint8_t b = static_cast<uint8_t>(127.0f + 127.0f * std::sin(angle + 2.0f * two_pi / 3.0f));
 
-        m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+        canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
     }
 }
 
 void multi_wave_plasma::reset() {
     rebuild_palette();
-    m_canvas.clear(0);
+    canvas().clear(0);
 }
 
-void multi_wave_plasma::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-
+void multi_wave_plasma::step(float delta, const neutrino::input_snapshot& in) {
     // Interactive controls
     if (in.pressed(neutrino::key::p)) m_cycling_enabled = !m_cycling_enabled;
     if (in.pressed(neutrino::key::right)) m_cycle_speed = std::min(10, m_cycle_speed + 1);
@@ -97,18 +95,18 @@ void multi_wave_plasma::update(neutrino::sim_duration dt, const neutrino::input_
     }
 
     // Advance wave phases using euler::radian
-    m_phase_x += euler::radian<float>(1.2f * dt_sec);
-    m_phase_y += euler::radian<float>(1.6f * dt_sec);
-    m_phase_rad += euler::radian<float>(2.0f * dt_sec);
+    m_phase_x += euler::radian<float>(1.2f * delta);
+    m_phase_y += euler::radian<float>(1.6f * delta);
+    m_phase_rad += euler::radian<float>(2.0f * delta);
 
     // 1990s Hardware Palette Cycling: rotate colors in DAC registers, each entry taking the
     // colour of the entry m_cycle_speed above it
     if (m_cycling_enabled && m_cycle_speed != 0) {
-        m_canvas.cycle_palette(1, 255, -m_cycle_speed);
+        canvas().cycle_palette(1, 255, -m_cycle_speed);
     }
 }
 
-void multi_wave_plasma::render(const neutrino::rect& viewport) {
+void multi_wave_plasma::draw() {
     // 2D Trigonometric Superposition Field
     constexpr float center_x = 160.0f;
     constexpr float center_y = 100.0f;
@@ -117,7 +115,7 @@ void multi_wave_plasma::render(const neutrino::rect& viewport) {
     const float ph_y = m_phase_y.value();
     const float ph_rad = m_phase_rad.value();
 
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         for (int y = 0; y < screen_height; ++y) {
             const auto row = px.row(y);
             const float fy = static_cast<float>(y);
@@ -144,8 +142,6 @@ void multi_wave_plasma::render(const neutrino::rect& viewport) {
             }
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 std::unique_ptr <effect_base> make_multi_wave_plasma() {

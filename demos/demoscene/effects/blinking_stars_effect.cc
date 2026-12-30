@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 
 #include <array>
 #include <vector>
@@ -28,20 +28,18 @@ namespace {
  * - Constellation line graph synthesis between neighboring stellar peaks.
  * - Real-time meteor / shooting star streaks.
  */
-class blinking_stars_effect final : public effect_base {
+class blinking_stars_effect final : public canvas_effect {
 public:
     blinking_stars_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
     void init_palette();
     void reset_stars();
     void spawn_meteor();
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     struct star {
         int x;
@@ -103,14 +101,14 @@ blinking_stars_effect::blinking_stars_effect() {
 }
 
 void blinking_stars_effect::reset() {
-    m_canvas.clear(0);
+    canvas().clear(0);
     init_palette();
     reset_stars();
     m_meteors.clear();
 }
 
 void blinking_stars_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::from_vga6(0, 0, 0)); // Void black
+    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0)); // Void black
 
     constexpr uint8_t f = 6; // Intensity factor from STARS2.PAS
 
@@ -119,34 +117,34 @@ void blinking_stars_effect::init_palette() {
             const uint8_t c = static_cast<uint8_t>(f * i);
 
             // Red group (1..30)
-            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::from_vga6(c, 0, 0));
-            m_canvas.set_palette_color(static_cast<uint8_t>(21 - i), neutrino::from_vga6(c, 0, 0));
-            m_canvas.set_palette_color(static_cast<uint8_t>(20 + i), neutrino::from_vga6(0, 0, 0));
+            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::from_vga6(c, 0, 0));
+            canvas().set_palette_color(static_cast<uint8_t>(21 - i), neutrino::from_vga6(c, 0, 0));
+            canvas().set_palette_color(static_cast<uint8_t>(20 + i), neutrino::from_vga6(0, 0, 0));
 
             // Green group (31..60)
-            m_canvas.set_palette_color(static_cast<uint8_t>(30 + i), neutrino::from_vga6(0, c, 0));
-            m_canvas.set_palette_color(static_cast<uint8_t>(51 - i), neutrino::from_vga6(0, c, 0));
-            m_canvas.set_palette_color(static_cast<uint8_t>(50 + i), neutrino::from_vga6(0, 0, 0));
+            canvas().set_palette_color(static_cast<uint8_t>(30 + i), neutrino::from_vga6(0, c, 0));
+            canvas().set_palette_color(static_cast<uint8_t>(51 - i), neutrino::from_vga6(0, c, 0));
+            canvas().set_palette_color(static_cast<uint8_t>(50 + i), neutrino::from_vga6(0, 0, 0));
 
             // Blue group (61..90)
-            m_canvas.set_palette_color(static_cast<uint8_t>(60 + i), neutrino::from_vga6(0, 0, c));
-            m_canvas.set_palette_color(static_cast<uint8_t>(81 - i), neutrino::from_vga6(0, 0, c));
-            m_canvas.set_palette_color(static_cast<uint8_t>(80 + i), neutrino::from_vga6(0, 0, 0));
+            canvas().set_palette_color(static_cast<uint8_t>(60 + i), neutrino::from_vga6(0, 0, c));
+            canvas().set_palette_color(static_cast<uint8_t>(81 - i), neutrino::from_vga6(0, 0, c));
+            canvas().set_palette_color(static_cast<uint8_t>(80 + i), neutrino::from_vga6(0, 0, 0));
 
             // Yellow group (91..120)
-            m_canvas.set_palette_color(static_cast<uint8_t>(90 + i), neutrino::from_vga6(c, c, 0));
-            m_canvas.set_palette_color(static_cast<uint8_t>(111 - i), neutrino::from_vga6(c, c, 0));
-            m_canvas.set_palette_color(static_cast<uint8_t>(110 + i), neutrino::from_vga6(0, 0, 0));
+            canvas().set_palette_color(static_cast<uint8_t>(90 + i), neutrino::from_vga6(c, c, 0));
+            canvas().set_palette_color(static_cast<uint8_t>(111 - i), neutrino::from_vga6(c, c, 0));
+            canvas().set_palette_color(static_cast<uint8_t>(110 + i), neutrino::from_vga6(0, 0, 0));
 
             // Cyan group (121..150)
-            m_canvas.set_palette_color(static_cast<uint8_t>(120 + i), neutrino::from_vga6(0, c, c));
-            m_canvas.set_palette_color(static_cast<uint8_t>(141 - i), neutrino::from_vga6(0, c, c));
-            m_canvas.set_palette_color(static_cast<uint8_t>(140 + i), neutrino::from_vga6(0, 0, 0));
+            canvas().set_palette_color(static_cast<uint8_t>(120 + i), neutrino::from_vga6(0, c, c));
+            canvas().set_palette_color(static_cast<uint8_t>(141 - i), neutrino::from_vga6(0, c, c));
+            canvas().set_palette_color(static_cast<uint8_t>(140 + i), neutrino::from_vga6(0, 0, 0));
 
             // White group (151..180)
-            m_canvas.set_palette_color(static_cast<uint8_t>(150 + i), neutrino::from_vga6(c, c, c));
-            m_canvas.set_palette_color(static_cast<uint8_t>(171 - i), neutrino::from_vga6(c, c, c));
-            m_canvas.set_palette_color(static_cast<uint8_t>(170 + i), neutrino::from_vga6(0, 0, 0));
+            canvas().set_palette_color(static_cast<uint8_t>(150 + i), neutrino::from_vga6(c, c, c));
+            canvas().set_palette_color(static_cast<uint8_t>(171 - i), neutrino::from_vga6(c, c, c));
+            canvas().set_palette_color(static_cast<uint8_t>(170 + i), neutrino::from_vga6(0, 0, 0));
         }
     } else if (m_theme == 1) { // Diamond White & Sirius Blue
         for (int i = 1; i <= 10; ++i) {
@@ -155,9 +153,9 @@ void blinking_stars_effect::init_palette() {
 
             for (int g = 0; g < 6; ++g) {
                 const int base = g * 30;
-                m_canvas.set_palette_color(static_cast<uint8_t>(base + i), neutrino::from_vga6(c, c, b));
-                m_canvas.set_palette_color(static_cast<uint8_t>(base + 21 - i), neutrino::from_vga6(c, c, b));
-                m_canvas.set_palette_color(static_cast<uint8_t>(base + 20 + i), neutrino::from_vga6(0, 0, 0));
+                canvas().set_palette_color(static_cast<uint8_t>(base + i), neutrino::from_vga6(c, c, b));
+                canvas().set_palette_color(static_cast<uint8_t>(base + 21 - i), neutrino::from_vga6(c, c, b));
+                canvas().set_palette_color(static_cast<uint8_t>(base + 20 + i), neutrino::from_vga6(0, 0, 0));
             }
         }
     } else { // Cyberpunk Neon
@@ -165,45 +163,45 @@ void blinking_stars_effect::init_palette() {
             const uint8_t c = static_cast<uint8_t>(f * i);
 
             // Hot Pink
-            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::from_vga6(c, 0, static_cast<uint8_t>(c / 2)));
-            m_canvas.set_palette_color(static_cast<uint8_t>(21 - i),
+            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::from_vga6(c, 0, static_cast<uint8_t>(c / 2)));
+            canvas().set_palette_color(static_cast<uint8_t>(21 - i),
                                        neutrino::from_vga6(c, 0, static_cast<uint8_t>(c / 2)));
 
             // Laser Aqua
-            m_canvas.set_palette_color(static_cast<uint8_t>(30 + i), neutrino::from_vga6(0, c, c));
-            m_canvas.set_palette_color(static_cast<uint8_t>(51 - i), neutrino::from_vga6(0, c, c));
+            canvas().set_palette_color(static_cast<uint8_t>(30 + i), neutrino::from_vga6(0, c, c));
+            canvas().set_palette_color(static_cast<uint8_t>(51 - i), neutrino::from_vga6(0, c, c));
 
             // Electric Violet
-            m_canvas.set_palette_color(static_cast<uint8_t>(60 + i),
+            canvas().set_palette_color(static_cast<uint8_t>(60 + i),
                                        neutrino::from_vga6(static_cast<uint8_t>(c / 2), 0, c));
-            m_canvas.set_palette_color(static_cast<uint8_t>(81 - i),
+            canvas().set_palette_color(static_cast<uint8_t>(81 - i),
                                        neutrino::from_vga6(static_cast<uint8_t>(c / 2), 0, c));
 
             // Amber Gold
-            m_canvas.set_palette_color(static_cast<uint8_t>(90 + i),
+            canvas().set_palette_color(static_cast<uint8_t>(90 + i),
                                        neutrino::from_vga6(c, static_cast<uint8_t>(c * 3 / 4), 0));
-            m_canvas.set_palette_color(static_cast<uint8_t>(111 - i),
+            canvas().set_palette_color(static_cast<uint8_t>(111 - i),
                                        neutrino::from_vga6(c, static_cast<uint8_t>(c * 3 / 4), 0));
 
             // Neon Mint
-            m_canvas.set_palette_color(static_cast<uint8_t>(120 + i),
+            canvas().set_palette_color(static_cast<uint8_t>(120 + i),
                                        neutrino::from_vga6(0, c, static_cast<uint8_t>(c / 2)));
-            m_canvas.set_palette_color(static_cast<uint8_t>(141 - i),
+            canvas().set_palette_color(static_cast<uint8_t>(141 - i),
                                        neutrino::from_vga6(0, c, static_cast<uint8_t>(c / 2)));
 
             // Brilliant White
-            m_canvas.set_palette_color(static_cast<uint8_t>(150 + i), neutrino::from_vga6(c, c, c));
-            m_canvas.set_palette_color(static_cast<uint8_t>(171 - i), neutrino::from_vga6(c, c, c));
+            canvas().set_palette_color(static_cast<uint8_t>(150 + i), neutrino::from_vga6(c, c, c));
+            canvas().set_palette_color(static_cast<uint8_t>(171 - i), neutrino::from_vga6(c, c, c));
         }
     }
 
     // The constellation lines' colour (index 200)
-    m_canvas.set_palette_color(200, neutrino::from_vga6(10, 15, 25));
+    canvas().set_palette_color(200, neutrino::from_vga6(10, 15, 25));
 
     // Meteor trail colors (index 210..220)
     for (int i = 0; i <= 10; ++i) {
         const uint8_t c = static_cast<uint8_t>(i * 6);
-        m_canvas.set_palette_color(static_cast<uint8_t>(210 + i),
+        canvas().set_palette_color(static_cast<uint8_t>(210 + i),
                                    neutrino::from_vga6(c, c, static_cast<uint8_t>(std::min(63, c + 3))));
     }
 }
@@ -236,9 +234,7 @@ void blinking_stars_effect::spawn_meteor() {
     });
 }
 
-void blinking_stars_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-
+void blinking_stars_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
         m_sky_mode = (m_sky_mode + 1) % 2;
     }
@@ -264,7 +260,7 @@ void blinking_stars_effect::update(neutrino::sim_duration dt, const neutrino::in
     }
 
     // Occasional natural shooting stars
-    m_meteor_timer += dt_sec;
+    m_meteor_timer += delta;
     if (m_meteor_timer > 4.5f) {
         spawn_meteor();
         m_meteor_timer = 0.0f;
@@ -273,9 +269,9 @@ void blinking_stars_effect::update(neutrino::sim_duration dt, const neutrino::in
     // Update meteors
     for (auto& m : m_meteors) {
         if (!m.active) continue;
-        m.x += m.vx * dt_sec;
-        m.y += m.vy * dt_sec;
-        m.life -= dt_sec * 1.6f;
+        m.x += m.vx * delta;
+        m.y += m.vy * delta;
+        m.life -= delta * 1.6f;
         if (m.life <= 0.0f || m.x < 0.0f || m.y > 200.0f) {
             m.active = false;
         }
@@ -305,8 +301,8 @@ void blinking_stars_effect::update(neutrino::sim_duration dt, const neutrino::in
     }
 }
 
-void blinking_stars_effect::render(const neutrino::rect& viewport) {
-    m_canvas.clear(0);
+void blinking_stars_effect::draw() {
+    canvas().clear(0);
 
     // Mode 1: Constellation Lines between nearby bright twinkling stars
     if (m_sky_mode == 1) {
@@ -326,7 +322,7 @@ void blinking_stars_effect::render(const neutrino::rect& viewport) {
                 const int dist_sq = dx * dx + dy * dy;
 
                 if (dist_sq < max_dist_sq && dist_sq > 16) {
-                    m_canvas.draw_line(s1.x + 2, s1.y + 2, s2.x + 2, s2.y + 2, 200);
+                    canvas().draw_line(s1.x + 2, s1.y + 2, s2.x + 2, s2.y + 2, 200);
                 }
             }
         }
@@ -334,7 +330,7 @@ void blinking_stars_effect::render(const neutrino::rect& viewport) {
 
     // Render active twinkling stars (Authentic bitmask stamp)
     const size_t count = m_star_count;
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         for (size_t i = 0; i < count; ++i) {
             const auto& s = m_stars[i];
             if (!s.active) continue;
@@ -373,11 +369,9 @@ void blinking_stars_effect::render(const neutrino::rect& viewport) {
         const int x1 = static_cast<int>(m.x - dx);
         const int y1 = static_cast<int>(m.y - dy);
 
-        m_canvas.draw_line(x0, y0, x1, y1, static_cast<uint8_t>(210 + static_cast<int>(m.life * 10.0f)));
-        m_canvas.draw_point(x0, y0, 180); // White-hot meteor head
+        canvas().draw_line(x0, y0, x1, y1, static_cast<uint8_t>(210 + static_cast<int>(m.life * 10.0f)));
+        canvas().draw_point(x0, y0, 180); // White-hot meteor head
     }
-
-    m_canvas.present(viewport);
 }
 
 namespace {

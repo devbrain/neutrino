@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -25,14 +25,14 @@ namespace {
  * - 1D vertical occlusion horizon buffer (oldy[320]) preventing overdraw.
  * - Interactive flight controls (altitude, heading, speed).
  */
-class voxel_effect final : public effect_base {
+class voxel_effect final : public canvas_effect {
 public:
     voxel_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
     void generate_heightmap();
     [[nodiscard]] float sample_height(float x, float y) const noexcept;
@@ -40,7 +40,6 @@ private:
     static constexpr int map_size = 256;
     static constexpr int map_mask = map_size - 1;
 
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
     std::vector<uint8_t> m_heightmap;
 
     float m_cam_x = 128.0f;
@@ -90,11 +89,11 @@ void voxel_effect::reset() {
     // 41..120 = Deep valley river blue / lowlands green
     // 121..200 = Rocky mountain hills (terracotta / canyon brown)
     // 201..255 = Mountain peaks / snow
-    m_canvas.set_palette_color(0, neutrino::color(0, 0, 0));
+    canvas().set_palette_color(0, neutrino::color(0, 0, 0));
 
     for (int i = 1; i <= 40; ++i) {
         const float t = static_cast<float>(i) / 40.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(15 + t * 40),
                                                    static_cast<uint8_t>(20 + t * 60),
                                                    static_cast<uint8_t>(40 + t * 140)));
@@ -102,7 +101,7 @@ void voxel_effect::reset() {
 
     for (int i = 41; i <= 120; ++i) {
         const float t = static_cast<float>(i - 41) / 79.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(20 + t * 50),
                                                    static_cast<uint8_t>(60 + t * 90),
                                                    static_cast<uint8_t>(30 + t * 30)));
@@ -110,7 +109,7 @@ void voxel_effect::reset() {
 
     for (int i = 121; i <= 200; ++i) {
         const float t = static_cast<float>(i - 121) / 79.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(110 + t * 70),
                                                    static_cast<uint8_t>(80 + t * 50),
                                                    static_cast<uint8_t>(40 + t * 30)));
@@ -118,7 +117,7 @@ void voxel_effect::reset() {
 
     for (int i = 201; i <= 255; ++i) {
         const float t = static_cast<float>(i - 201) / 54.0f;
-        m_canvas.set_palette_color(static_cast<uint8_t>(i),
+        canvas().set_palette_color(static_cast<uint8_t>(i),
                                    neutrino::color(static_cast<uint8_t>(180 + t * 75),
                                                    static_cast<uint8_t>(180 + t * 75),
                                                    static_cast<uint8_t>(190 + t * 65)));
@@ -150,21 +149,19 @@ float voxel_effect::sample_height(float x, float y) const noexcept {
     return h0 * (1.0f - ty) + h1 * ty;
 }
 
-void voxel_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-
+void voxel_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Continuous flight along current heading
-    m_cam_x += std::cos(m_cam_angle) * m_speed * dt_sec;
-    m_cam_y += std::sin(m_cam_angle) * m_speed * dt_sec;
+    m_cam_x += std::cos(m_cam_angle) * m_speed * delta;
+    m_cam_y += std::sin(m_cam_angle) * m_speed * delta;
 
     // Interactive flight controls
-    if (in.held(neutrino::key::up)) m_cam_altitude = std::min(150.0f, m_cam_altitude + 40.0f * dt_sec);
-    if (in.held(neutrino::key::down)) m_cam_altitude = std::max(12.0f, m_cam_altitude - 40.0f * dt_sec);
-    if (in.held(neutrino::key::left)) m_cam_angle += 1.2f * dt_sec;
-    if (in.held(neutrino::key::right)) m_cam_angle -= 1.2f * dt_sec;
+    if (in.held(neutrino::key::up)) m_cam_altitude = std::min(150.0f, m_cam_altitude + 40.0f * delta);
+    if (in.held(neutrino::key::down)) m_cam_altitude = std::max(12.0f, m_cam_altitude - 40.0f * delta);
+    if (in.held(neutrino::key::left)) m_cam_angle += 1.2f * delta;
+    if (in.held(neutrino::key::right)) m_cam_angle -= 1.2f * delta;
 
-    if (in.held(neutrino::key::w)) m_speed = std::min(150.0f, m_speed + 30.0f * dt_sec);
-    if (in.held(neutrino::key::s)) m_speed = std::max(0.0f, m_speed - 30.0f * dt_sec);
+    if (in.held(neutrino::key::w)) m_speed = std::min(150.0f, m_speed + 30.0f * delta);
+    if (in.held(neutrino::key::s)) m_speed = std::max(0.0f, m_speed - 30.0f * delta);
 
     if (in.pressed(neutrino::key::r)) {
         m_cam_x = 128.0f;
@@ -175,10 +172,10 @@ void voxel_effect::update(neutrino::sim_duration dt, const neutrino::input_snaps
     }
 }
 
-void voxel_effect::render(const neutrino::rect& viewport) {
+void voxel_effect::draw() {
     constexpr int horizon_y = 75;
 
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         // 1. Draw twilight sky gradient down to horizon
         for (int y = 0; y < horizon_y; ++y) {
             const uint8_t sky_color = static_cast<uint8_t>(1 + (y * 39) / horizon_y);
@@ -270,8 +267,6 @@ void voxel_effect::render(const neutrino::rect& viewport) {
             }
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 namespace {

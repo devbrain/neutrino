@@ -1160,6 +1160,30 @@ do not change.
    - Replace hand-written loops with engine primitives, and hand-written math with euler's own
      rows of §3.10 (U5).
    - Do the style pass.
+
+   Cut into six sub-steps, a commit each, decided without the user, as the goal asked: 6a the
+   base, 6b the keys, 6c the themes, 6d the per-pixel loops and the drawing, 6e euler, 6f the
+   style. The own effects have no reference frames, so a probe outside the suite, kept in the
+   scratch area and never committed, hashes the 48 own effects (the 46 and the two stretchers)
+   over 300 frames at 60 Hz, pressing Space, C, T, M, P, B, the arrows and R on the way. A
+   sub-step whose frames must not change is checked against it. Where U5 lets a frame change,
+   the effects that changed are listed here for the user to look at, with their pictures before
+   and after in the scratch area.
+
+   6a, done 2026-12-30: `gallery/canvas_effect`.
+   - Its shape is `copper_stretcher`'s, the one base of the kind the gallery had: the canvas,
+     `time()` and `reset_time()`; update() adds the frame's seconds to `time()` and passes them
+     with the input to `step(delta, in)`; render() calls `draw()` and presents the canvas. It
+     mirrors `screen_effect`'s update() and render(), both final.
+   - 44 of the own effects moved onto it. Their `update()` is `step()`, their `render()` is
+     `draw()` without the present, and `m_canvas` is `canvas()`. The 24 whose clock was the
+     frames' seconds from 0, reset only to 0, read `time()`; the four whose clock runs faster or
+     slower than the frames keep their own.
+   - `rotate3d` and `warp_starfield` stay on `effect_base`: they draw on the viewport, not on a
+     canvas.
+   - `copper_stretcher` had one stretcher left, so it is folded into `strscr_stretcher`: its
+     palette, its copper bars and B, and its status line, in their order.
+   - Tests: the probe's 384 lines are the same before and after; the suite is unchanged.
 7. **Docs.**
    - Add a "how a port is written" section to `demos/demoscene/README.md`.
    - Point `docs/demoscene_plan.md` at the new layout. The website is left for its own cycle.

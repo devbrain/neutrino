@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/image/palette.hh>
@@ -27,25 +27,22 @@ namespace {
  * - Animated 8-bit modular XOR automata mandala.
  * - Moving centers and time-shifted coordinates producing continuous hypnotic motion.
  */
-class xor_patterns_effect final : public effect_base {
+class xor_patterns_effect final : public canvas_effect {
 public:
     xor_patterns_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
     void init_palette();
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     int m_mode = 0;          // 0 = Orbital XOR Circles, 1 = Sierpinski Fractal Carpet, 2 = Bitwise Automata Mandala
     int m_theme = 0;         // 0 = Neon Amethyst, 1 = Amber Flame, 2 = Laser Cyan, 3 = Phosphor Green
     float m_scale = 1.0f;
     float m_pan_x = 0.0f;
     float m_pan_y = 0.0f;
-    float m_time = 0.0f;
 };
 
 } // namespace
@@ -55,23 +52,23 @@ xor_patterns_effect::xor_patterns_effect() {
 }
 
 void xor_patterns_effect::reset() {
-    m_canvas.clear(0);
+    canvas().clear(0);
     init_palette();
     m_scale = 1.0f;
     m_pan_x = 0.0f;
     m_pan_y = 0.0f;
-    m_time = 0.0f;
+    reset_time();
 }
 
 void xor_patterns_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::from_vga6(0, 0, 0));
+    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
 
     switch (m_theme) {
     case 0: { // Neon Amethyst / Violet Pink (Authentic xorcircles style)
         constexpr float pi = std::numbers::pi_v<float>;
         for (int i = 0; i < 256; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(140.0f + std::sin(t * 2.0f * pi) * 110.0f),
                                                        static_cast<uint8_t>(30.0f + std::cos(t * pi) * 30.0f),
                                                        static_cast<uint8_t>(180.0f + std::cos(t * 2.0f * pi) * 75.0f)));
@@ -81,7 +78,7 @@ void xor_patterns_effect::init_palette() {
     case 1: { // Amber Cyberpunk Flame
         for (int i = 0; i < 256; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(std::min(255.0f, t * 300.0f)),
                                                        static_cast<uint8_t>(t * t * 210.0f),
                                                        static_cast<uint8_t>(t * t * t * 80.0f)));
@@ -91,7 +88,7 @@ void xor_patterns_effect::init_palette() {
     case 2: { // Laser Cyan Matrix
         for (int i = 0; i < 256; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(t * t * 60.0f),
                                                        static_cast<uint8_t>(50.0f + t * 205.0f),
                                                        static_cast<uint8_t>(120.0f + t * 135.0f)));
@@ -101,7 +98,7 @@ void xor_patterns_effect::init_palette() {
     case 3: { // Monochromatic Phosphor Green
         for (int i = 0; i < 256; ++i) {
             const float t = static_cast<float>(i) / 255.0f;
-            m_canvas.set_palette_color(static_cast<uint8_t>(i),
+            canvas().set_palette_color(static_cast<uint8_t>(i),
                                        neutrino::color(static_cast<uint8_t>(t * 40.0f),
                                                        static_cast<uint8_t>(t * 255.0f),
                                                        static_cast<uint8_t>(t * 40.0f)));
@@ -111,10 +108,7 @@ void xor_patterns_effect::init_palette() {
     }
 }
 
-void xor_patterns_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
-
+void xor_patterns_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
         m_mode = (m_mode + 1) % 3;
     }
@@ -129,23 +123,23 @@ void xor_patterns_effect::update(neutrino::sim_duration dt, const neutrino::inpu
     }
 
     if (in.held(neutrino::key::equals) || in.held(neutrino::key::kp_plus)) {
-        m_scale = std::min(4.0f, m_scale + 1.2f * dt_sec);
+        m_scale = std::min(4.0f, m_scale + 1.2f * delta);
     }
     if (in.held(neutrino::key::minus) || in.held(neutrino::key::kp_minus)) {
-        m_scale = std::max(0.25f, m_scale - 1.2f * dt_sec);
+        m_scale = std::max(0.25f, m_scale - 1.2f * delta);
     }
 
-    if (in.held(neutrino::key::left))  m_pan_x -= 120.0f * dt_sec;
-    if (in.held(neutrino::key::right)) m_pan_x += 120.0f * dt_sec;
-    if (in.held(neutrino::key::up))    m_pan_y -= 100.0f * dt_sec;
-    if (in.held(neutrino::key::down))  m_pan_y += 100.0f * dt_sec;
+    if (in.held(neutrino::key::left))  m_pan_x -= 120.0f * delta;
+    if (in.held(neutrino::key::right)) m_pan_x += 120.0f * delta;
+    if (in.held(neutrino::key::up))    m_pan_y -= 100.0f * delta;
+    if (in.held(neutrino::key::down))  m_pan_y += 100.0f * delta;
 }
 
-void xor_patterns_effect::render(const neutrino::rect& viewport) {
-    WITH_PIXELS(m_canvas, px) {
+void xor_patterns_effect::draw() {
+    WITH_PIXELS(canvas(), px) {
         // Mode 0: Concentric Orbital XOR Circles (Authentic xorcircles.cpp)
         if (m_mode == 0) {
-            const float frame = m_time * 1.5f;
+            const float frame = time() * 1.5f;
             const float cx1 = 160.0f + 85.0f * std::cos(frame);
             const float cy1 = 100.0f + 50.0f * std::sin(frame * 3.3f);
             const float cx2 = 160.0f + 85.0f * std::cos(frame + 1.66f);
@@ -171,7 +165,7 @@ void xor_patterns_effect::render(const neutrino::rect& viewport) {
         }
         // Mode 1: Classic Sierpinski Fractal Carpet (x ⊕ y)
         else if (m_mode == 1) {
-            const float t_shift = m_time * 30.0f;
+            const float t_shift = time() * 30.0f;
             const float scale = m_scale;
             const float ox = m_pan_x + t_shift;
             const float oy = m_pan_y + t_shift * 0.5f;
@@ -188,7 +182,7 @@ void xor_patterns_effect::render(const neutrino::rect& viewport) {
         }
         // Mode 2: Multi-Layer Bitwise Automata Mandala
         else {
-            const int shift_t = static_cast<int>(m_time * 45.0f);
+            const int shift_t = static_cast<int>(time() * 45.0f);
             const float scale = m_scale;
             const float ox = m_pan_x;
             const float oy = m_pan_y;
@@ -210,8 +204,6 @@ void xor_patterns_effect::render(const neutrino::rect& viewport) {
             }
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 namespace {

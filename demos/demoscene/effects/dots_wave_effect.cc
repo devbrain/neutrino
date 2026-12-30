@@ -1,6 +1,6 @@
-#include "../gallery/effect_base.hh"
-#include "../screen/display.hh"
+#include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -28,14 +28,14 @@ namespace {
  * - Depth-cued 1/z perspective scaling and color gradient mapping.
  * - Simulated phosphor persistence and ghost particle trails.
  */
-class dots_wave_effect final : public effect_base {
+class dots_wave_effect final : public canvas_effect {
 public:
     dots_wave_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
-
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     /// What one frame of the 60 Hz display the effect was made on drew:
     /// the phosphor's decay and the dots.
     void draw_frame();
@@ -45,15 +45,12 @@ private:
     void init_palette();
     [[nodiscard]] euler::vec3<float> compute_dot_position(int index, float t) const;
 
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
-
     static constexpr int num_dots = 850;
     static constexpr int grid_dots = 9 * 9 * 9;   // the cube grid's points
 
     euler::quaternion<float> m_orientation;
     euler::vec3<float> m_angular_velocity{0.4f, 0.7f, 0.2f};
     float m_zoom = 220.0f;
-    float m_time = 0.0f;
 
     int m_pattern_mode = 0;   // 0 = Undulating Ribbon Wave, 1 = Rotating Torus Ring, 2 = 3D Cube Matrix Grid
     int m_color_theme = 0;    // 0 = Cyan/Ice Blue, 1 = Synthwave Magenta/Purple, 2 = Emerald Green
@@ -66,7 +63,7 @@ dots_wave_effect::dots_wave_effect() {
 }
 
 void dots_wave_effect::init_palette() {
-    m_canvas.set_palette_color(0, neutrino::color(6, 8, 16)); // Deep space background
+    canvas().set_palette_color(0, neutrino::color(6, 8, 16)); // Deep space background
 
     switch (m_color_theme) {
     case 0: {
@@ -85,7 +82,7 @@ void dots_wave_effect::init_palette() {
                 g = static_cast<uint8_t>(200 + u * 55);
                 b = 255;
             }
-            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -105,7 +102,7 @@ void dots_wave_effect::init_palette() {
                 g = static_cast<uint8_t>(20 + u * 235);
                 b = static_cast<uint8_t>(200 + u * 55);
             }
-            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -125,7 +122,7 @@ void dots_wave_effect::init_palette() {
                 g = 255;
                 b = static_cast<uint8_t>(40 + u * 215);
             }
-            m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
         }
         break;
     }
@@ -137,11 +134,11 @@ void dots_wave_effect::init_palette() {
 void dots_wave_effect::reset() {
     m_color_theme = 0;
     init_palette();
-    m_canvas.clear(0);
+    canvas().clear(0);
     m_orientation = euler::quaternion<float>::identity();
     m_angular_velocity = euler::vec3<float>{0.4f, 0.7f, 0.2f};
     m_zoom = 220.0f;
-    m_time = 0.0f;
+    reset_time();
     m_pattern_mode = 0;
 }
 
@@ -190,14 +187,11 @@ euler::vec3<float> dots_wave_effect::compute_dot_position(int index, float t) co
     }
 }
 
-void dots_wave_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-    m_time += dt_sec;
-
+void dots_wave_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Switch Pattern
     if (in.pressed(neutrino::key::space)) {
         m_pattern_mode = (m_pattern_mode + 1) % 3;
-        m_canvas.clear(0);
+        canvas().clear(0);
     }
 
     // Switch Color Theme
@@ -207,14 +201,14 @@ void dots_wave_effect::update(neutrino::sim_duration dt, const neutrino::input_s
     }
 
     // Zoom Controls
-    if (in.held(neutrino::key::w)) m_zoom = std::min(400.0f, m_zoom + 100.0f * dt_sec);
-    if (in.held(neutrino::key::s)) m_zoom = std::max(100.0f, m_zoom - 100.0f * dt_sec);
+    if (in.held(neutrino::key::w)) m_zoom = std::min(400.0f, m_zoom + 100.0f * delta);
+    if (in.held(neutrino::key::s)) m_zoom = std::max(100.0f, m_zoom - 100.0f * delta);
 
     // Interactive Manual Rotation Bias
-    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * dt_sec;
-    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * dt_sec;
+    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * delta;
+    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * delta;
+    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * delta;
+    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * delta;
 
     if (in.pressed(neutrino::key::r)) {
         reset();
@@ -224,12 +218,12 @@ void dots_wave_effect::update(neutrino::sim_duration dt, const neutrino::input_s
     const float speed = m_angular_velocity.length();
     if (speed > 1e-4f) {
         const euler::vec3<float> axis = m_angular_velocity.normalized();
-        const euler::radian<float> angle_delta = euler::radian<float>(speed * dt_sec);
+        const euler::radian<float> angle_delta = euler::radian<float>(speed * delta);
         const euler::quaternion<float> delta_rot = euler::quaternion<float>::from_axis_angle(axis, angle_delta);
         m_orientation = (delta_rot * m_orientation).normalized();
     }
 
-    for (int i = m_frames.advance(dt); i > 0; --i) {
+    for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
         draw_frame();
     }
 }
@@ -238,7 +232,7 @@ void dots_wave_effect::draw_frame() {
     constexpr float camera_z = 200.0f;
 
     // 1. Phosphor decay across existing canvas buffer
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         for (int y = 0; y < px.height(); ++y) {
             for (uint8_t& v : px.row(y)) {
                 if (v > 0) {
@@ -251,7 +245,7 @@ void dots_wave_effect::draw_frame() {
     // 2. Evaluate and plot the dots with depth-cued color and perspective scaling
     const int dots = m_pattern_mode == 2 ? grid_dots : num_dots;
     for (int i = 0; i < dots; ++i) {
-        const euler::vec3<float> local_pos = compute_dot_position(i, m_time);
+        const euler::vec3<float> local_pos = compute_dot_position(i, time());
         const euler::vec3<float> rot_pos = m_orientation.rotate(local_pos);
 
         const float pz = rot_pos.z() + camera_z;
@@ -265,18 +259,18 @@ void dots_wave_effect::draw_frame() {
         const int color_val = std::clamp(static_cast<int>(180.0f + (rot_pos.z() * 1.1f)), 40, 255);
         const uint8_t color_idx = static_cast<uint8_t>(color_val);
 
-        m_canvas.draw_point(sx, sy, color_idx);
+        canvas().draw_point(sx, sy, color_idx);
 
         if (pz < 170.0f) {
             // Near plane magnification: two dimmer neighbour pixels as a soft halo
-            m_canvas.draw_point(sx + 1, sy, static_cast<uint8_t>(color_idx * 0.75f));
-            m_canvas.draw_point(sx, sy + 1, static_cast<uint8_t>(color_idx * 0.75f));
+            canvas().draw_point(sx + 1, sy, static_cast<uint8_t>(color_idx * 0.75f));
+            canvas().draw_point(sx, sy + 1, static_cast<uint8_t>(color_idx * 0.75f));
         }
     }
 }
 
-void dots_wave_effect::render(const neutrino::rect& viewport) {
-    m_canvas.present(viewport);
+void dots_wave_effect::draw() {
+
 }
 
 namespace {

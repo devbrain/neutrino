@@ -1,4 +1,5 @@
 #include "julias.hh"
+#include "../../gallery/canvas_effect.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -25,12 +26,10 @@ namespace {
  * - Dynamic parameter morphing c(t) generating hypnotic continuous geometric transformations.
  * - In-place VGA DAC palette cycling for zero-overhead animation.
  */
-class julia_effect final : public effect_base {
+class julia_effect final : public canvas_effect {
 public:
     julia_effect();
 
-    void update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override;
-    void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "z_{n+1} = z_n^2 + c; z, c ∈ ℂ; euler::complex<float>; |z|² ≤ 4";
     }
@@ -40,10 +39,11 @@ public:
     }
 
 private:
+    void step(float delta, const neutrino::input_snapshot& in) override;
+    void draw() override;
+
     void reset();
     void init_palette();
-
-    neutrino::indexed_canvas m_canvas = neutrino::indexed_canvas::create(screen_size);
 
     float m_center_x = 0.0f;
     float m_center_y = 0.0f;
@@ -67,7 +67,7 @@ julia_effect::julia_effect() {
 
 void julia_effect::init_palette() {
     // 0: Deep space lake inside the Julia set
-    m_canvas.set_palette_color(0, neutrino::color(8, 6, 18));
+    canvas().set_palette_color(0, neutrino::color(8, 6, 18));
 
     // 1..255: Multi-band psychedelic electric palette
     constexpr float two_pi = 2.0f * std::numbers::pi_v<float>;
@@ -81,7 +81,7 @@ void julia_effect::init_palette() {
         const uint8_t r = channel(0.0f);
         const uint8_t g = channel(two_pi / 3.0f);
         const uint8_t b = channel(2.0f * two_pi / 3.0f);
-        m_canvas.set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
+        canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
     }
 }
 
@@ -96,12 +96,10 @@ void julia_effect::reset() {
     m_palette_timer = 0.0f;
 }
 
-void julia_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
-    const float dt_sec = static_cast<float>(dt.count());
-
+void julia_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Continuous parameter morphing orbit
     if (m_animating_c) {
-        m_orbit_time += dt_sec * 0.5f;
+        m_orbit_time += delta * 0.5f;
         m_c = euler::complex<float>{
             -0.8f + 0.16f * std::cos(m_orbit_time),
             0.156f + 0.14f * std::sin(m_orbit_time * 1.3f)
@@ -109,15 +107,15 @@ void julia_effect::update(neutrino::sim_duration dt, const neutrino::input_snaps
     }
 
     // Interactive panning
-    const float pan_step = (0.8f / m_zoom) * dt_sec;
+    const float pan_step = (0.8f / m_zoom) * delta;
     if (in.held(neutrino::key::left))  m_center_x -= pan_step;
     if (in.held(neutrino::key::right)) m_center_x += pan_step;
     if (in.held(neutrino::key::up))    m_center_y -= pan_step;
     if (in.held(neutrino::key::down))  m_center_y += pan_step;
 
     // Interactive zooming
-    if (in.held(neutrino::key::w)) m_zoom *= (1.0f + 1.5f * dt_sec);
-    if (in.held(neutrino::key::s)) m_zoom /= (1.0f + 1.5f * dt_sec);
+    if (in.held(neutrino::key::w)) m_zoom *= (1.0f + 1.5f * delta);
+    if (in.held(neutrino::key::s)) m_zoom /= (1.0f + 1.5f * delta);
 
     // Toggle continuous orbit animation
     if (in.pressed(neutrino::key::o)) {
@@ -152,20 +150,20 @@ void julia_effect::update(neutrino::sim_duration dt, const neutrino::input_snaps
 
     // Rotate palette in-place for fluid motion
     // 50 steps a second, whatever the tick
-    m_palette_timer += dt_sec;
+    m_palette_timer += delta;
     while (m_palette_timer >= 0.02f) {
-        m_canvas.cycle_palette(1, 254, -1);
+        canvas().cycle_palette(1, 254, -1);
         m_palette_timer -= 0.02f;
     }
 }
 
-void julia_effect::render(const neutrino::rect& viewport) {
+void julia_effect::draw() {
     constexpr float aspect = static_cast<float>(screen_width) / static_cast<float>(screen_height);
     const float base_scale = 1.5f / (100.0f * m_zoom);
     const float step_x = base_scale * aspect;
     const float step_y = base_scale;
 
-    WITH_PIXELS(m_canvas, px) {
+    WITH_PIXELS(canvas(), px) {
         for (int y = 0; y < screen_height; ++y) {
             const float c_im = m_center_y + (static_cast<float>(y) - 100.0f) * step_y;
             const auto row = px.row(y);
@@ -192,8 +190,6 @@ void julia_effect::render(const neutrino::rect& viewport) {
             }
         }
     }
-
-    m_canvas.present(viewport);
 }
 
 std::unique_ptr <effect_base> make_realtime_julia() {
