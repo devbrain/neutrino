@@ -37,6 +37,25 @@ TEST_SUITE("demoscene::lib::retro_model") {
         CHECK(model.faces()[0].c == 0);
     }
 
+    TEST_CASE("a face's corners count what its arrays hold, and a count they do not hold throws") {
+        demoscene::retro_model::face f;
+        CHECK(f.corners() == 0u);
+        f.vertices = 4;
+        CHECK(f.corners() == 4u);
+        f.vertices = 5;
+        CHECK(f.corners() == 5u);
+        f.vertices = 6;
+        CHECK_THROWS_AS(static_cast <void>(f.corners()), std::logic_error);
+        f.vertices = -1;
+        CHECK_THROWS_AS(static_cast <void>(f.corners()), std::logic_error);
+        // The loader's faces hold what it read
+        const demoscene::retro_model model = demoscene::retro_model::load(
+            "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 1 1 0\nf 1/1/1 2/1/1 3/1/1 4/1/1\nf 1/1/1 2/1/1 3/1/1\n");
+        REQUIRE(model.faces().size() == 2);
+        CHECK(model.faces()[0].corners() == 4u);
+        CHECK(model.faces()[1].corners() == 3u);
+    }
+
     TEST_CASE("RETRO's OBJ loader reads as the library's fscanf and fgets do, and throws on what it cannot use") {
         // What the library loads from this text: 3 vertices, faces [0 1] and [2 0 1 2]
         const demoscene::retro_model model = demoscene::retro_model::load(

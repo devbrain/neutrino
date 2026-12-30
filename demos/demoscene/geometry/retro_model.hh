@@ -14,6 +14,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <stdexcept>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -75,6 +77,17 @@ public:
         normal_vector facenormal;           ///< across its first three corners
         int z = 0;                          ///< the sum of the corners' depths, for the sort
         bool visible = false;               ///< whether it faced the screen at the last sort
+
+        /// The number of its corners, as an index count into vertex, uv and normal.
+        /// @throws std::logic_error for a count the arrays do not hold.
+        [[nodiscard]] std::size_t corners() const {
+            const auto n = static_cast <std::size_t>(vertices);
+            if (vertices < 0 || n > vertex.size()) {
+                throw std::logic_error("retro_model: a face of " + std::to_string(vertices) +
+                                       " corners, where it holds " + std::to_string(vertex.size()));
+            }
+            return n;
+        }
     };
 
     /**
@@ -221,7 +234,7 @@ private:
     [[nodiscard]] float lit(const normal_vector& n) const noexcept;
     /// The points of face @p f as the texture and environment modes set them: on the screen, the
     /// texture coordinates and the environment ones.
-    [[nodiscard]] std::array <retro_poly::polygon_point, 5> mapped_points(const face& f) const noexcept;
+    [[nodiscard]] std::array <retro_poly::polygon_point, 5> mapped_points(const face& f) const;
 
     std::vector <vertex> m_vertices;
     std::vector <normal_vector> m_normals;

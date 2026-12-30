@@ -199,7 +199,8 @@ private:
 [[nodiscard]] std::array <retro_poly::polygon_point, 5> screen_points(const std::vector <retro_model::vertex>& vertices,
                                                                       const retro_model::face& f) {
     std::array <retro_poly::polygon_point, 5> points{};
-    for (std::size_t j = 0; j < static_cast <std::size_t>(f.vertices); ++j) {
+    const std::size_t corners = f.corners();
+    for (std::size_t j = 0; j < corners; ++j) {
         const retro_model::vertex& v = vertices[static_cast <std::size_t>(f.vertex[j])];
         points[j].screen = v.screen;
     }
@@ -210,7 +211,7 @@ private:
 /// to its pixel as x86 truncates, to @p line.
 template <typename Line>
 void draw_edges(const std::vector <retro_model::vertex>& vertices, const retro_model::face& f, Line line) {
-    const auto corners = static_cast <std::size_t>(f.vertices);
+    const auto corners = f.corners();
     for (std::size_t j = 0; j < corners; ++j) {
         const retro_model::vertex& p1 = vertices[static_cast <std::size_t>(f.vertex[j])];
         const retro_model::vertex& p2 = vertices[static_cast <std::size_t>(f.vertex[(j + 1) % corners])];
@@ -256,7 +257,8 @@ retro_model retro_model::load(std::string_view obj, int scale) {
             std::array <int, 4> normals{};
             face f;
             f.vertices = text.corners(corners, uvs, normals);
-            for (std::size_t i = 0; i < static_cast <std::size_t>(f.vertices); ++i) {
+            const std::size_t read = f.corners();
+            for (std::size_t i = 0; i < read; ++i) {
                 if (corners[i] < 1) {
                     throw std::invalid_argument("retro_model: a face's corner names vertex " +
                                                 std::to_string(corners[i]) + ", where they count from 1");
@@ -273,7 +275,8 @@ retro_model retro_model::load(std::string_view obj, int scale) {
     // A face may name a vertex that comes after it
     const auto count = static_cast <int>(model.m_vertices.size());
     for (const face& f : model.m_faces) {
-        for (std::size_t i = 0; i < static_cast <std::size_t>(f.vertices); ++i) {
+        const std::size_t corners = f.corners();
+        for (std::size_t i = 0; i < corners; ++i) {
             if (f.vertex[i] >= count) {
                 throw std::invalid_argument("retro_model: a face's corner names vertex " +
                                             std::to_string(f.vertex[i] + 1) + " of " + std::to_string(count));
@@ -292,7 +295,8 @@ retro_model retro_model::load(std::string_view obj, int scale) {
     } else {
         const auto normal_count = static_cast <int>(model.m_normals.size());
         for (face& f : model.m_faces) {
-            for (std::size_t i = 0; i < static_cast <std::size_t>(f.vertices); ++i) {
+            const std::size_t corners = f.corners();
+            for (std::size_t i = 0; i < corners; ++i) {
                 if (f.normal[i] < 1) {
                     throw std::invalid_argument("retro_model: a face's corner names normal " +
                                                 std::to_string(f.normal[i]) + ", where they count from 1");
@@ -357,7 +361,8 @@ void retro_model::sort_faces(bool all) {
             continue;
         }
         f.z = 0;
-        for (std::size_t j = 0; j < static_cast <std::size_t>(f.vertices); ++j) {
+        const std::size_t corners = f.corners();
+        for (std::size_t j = 0; j < corners; ++j) {
             f.z = x86_int(static_cast <float>(f.z) + m_vertices[static_cast <std::size_t>(f.vertex[j])].turned.z);
         }
         m_visible.push_back(static_cast <int>(i));
@@ -418,7 +423,7 @@ void retro_model::render_flat(std::span <std::uint8_t> buffer) {
     for (const int index : m_visible) {
         const face& f = m_faces[static_cast <std::size_t>(index)];
         const auto points = screen_points(m_vertices, f);
-        retro_poly::draw_flat_polygon(buffer, std::span(points.data(), static_cast <std::size_t>(f.vertices)),
+        retro_poly::draw_flat_polygon(buffer, std::span(points.data(), f.corners()),
                                       static_cast <std::uint8_t>(c + f.c));
     }
 }
@@ -431,7 +436,7 @@ void retro_model::render_flat_shaded(std::span <std::uint8_t> buffer) {
         const float shade = static_cast <float>(c + f.c) + lit(f.facenormal) * static_cast <float>(cintensity) -
                             static_cast <float>(c);
         const int color = held(shade, c, c + f.c + cintensity);
-        retro_poly::draw_flat_polygon(buffer, std::span(points.data(), static_cast <std::size_t>(f.vertices)),
+        retro_poly::draw_flat_polygon(buffer, std::span(points.data(), f.corners()),
                                       static_cast <std::uint8_t>(color));
     }
 }
@@ -441,12 +446,13 @@ void retro_model::render_gouraud(std::span <std::uint8_t> buffer) {
     for (const int index : m_visible) {
         const face& f = m_faces[static_cast <std::size_t>(index)];
         auto points = screen_points(m_vertices, f);
-        for (std::size_t j = 0; j < static_cast <std::size_t>(f.vertices); ++j) {
+        const std::span corners(points.data(), f.corners());
+        for (std::size_t j = 0; j < corners.size(); ++j) {
             const float lint = lit(m_normals[static_cast <std::size_t>(f.normal[j])]);
             const float shade = static_cast <float>(c + f.c) + lint * static_cast <float>(cintensity);
-            points[j].c = static_cast <float>(held(shade, c, c + f.c + cintensity));
+            corners[j].c = static_cast <float>(held(shade, c, c + f.c + cintensity));
         }
-        retro_poly::draw_gouraud_polygon(buffer, std::span(points.data(), static_cast <std::size_t>(f.vertices)));
+        retro_poly::draw_gouraud_polygon(buffer, corners);
     }
 }
 
@@ -457,11 +463,11 @@ void retro_model::render_phong(std::span <std::uint8_t> buffer) {
     for (const int index : m_visible) {
         const face& f = m_faces[static_cast <std::size_t>(index)];
         auto points = screen_points(m_vertices, f);
-        for (std::size_t j = 0; j < static_cast <std::size_t>(f.vertices); ++j) {
-            points[j].normal = m_normals[static_cast <std::size_t>(f.normal[j])].turned;
+        const std::span corners(points.data(), f.corners());
+        for (std::size_t j = 0; j < corners.size(); ++j) {
+            corners[j].normal = m_normals[static_cast <std::size_t>(f.normal[j])].turned;
         }
-        retro_poly::draw_phong_polygon(buffer, std::span(points.data(), static_cast <std::size_t>(f.vertices)),
-                                       light);
+        retro_poly::draw_phong_polygon(buffer, corners, light);
     }
 }
 
@@ -470,7 +476,7 @@ void retro_model::render_glenz(std::span <std::uint8_t> buffer) {
     for (const int index : m_visible) {
         const face& f = m_faces[static_cast <std::size_t>(index)];
         const auto points = screen_points(m_vertices, f);
-        retro_poly::draw_glenz_polygon(buffer, std::span(points.data(), static_cast <std::size_t>(f.vertices)),
+        retro_poly::draw_glenz_polygon(buffer, std::span(points.data(), f.corners()),
                                        static_cast <std::uint8_t>(c + f.c));
     }
 }
@@ -486,7 +492,7 @@ void retro_model::render_glenz_shaded(std::span <std::uint8_t> buffer) {
         }
         const int shade = held(static_cast <float>(c + f.c) + lint * static_cast <float>(cintensity), c,
                                c + f.c + cintensity);
-        retro_poly::draw_glenz_polygon(buffer, std::span(points.data(), static_cast <std::size_t>(f.vertices)),
+        retro_poly::draw_glenz_polygon(buffer, std::span(points.data(), f.corners()),
                                        static_cast <std::uint8_t>(shade));
     }
 }
@@ -497,17 +503,18 @@ void retro_model::render_texture(std::span <std::uint8_t> buffer, std::span <con
     for (const int index : m_visible) {
         const face& f = m_faces[static_cast <std::size_t>(index)];
         auto points = screen_points(m_vertices, f);
-        for (std::size_t j = 0; j < static_cast <std::size_t>(f.vertices); ++j) {
-            points[j].uv = corner_uv(f, j);
+        const std::span corners(points.data(), f.corners());
+        for (std::size_t j = 0; j < corners.size(); ++j) {
+            corners[j].uv = corner_uv(f, j);
         }
-        retro_poly::draw_texmap_polygon(buffer, std::span(points.data(), static_cast <std::size_t>(f.vertices)),
-                                        texmap);
+        retro_poly::draw_texmap_polygon(buffer, corners, texmap);
     }
 }
 
-std::array <retro_poly::polygon_point, 5> retro_model::mapped_points(const face& f) const noexcept {
+std::array <retro_poly::polygon_point, 5> retro_model::mapped_points(const face& f) const {
     auto points = screen_points(m_vertices, f);
-    for (std::size_t j = 0; j < static_cast <std::size_t>(f.vertices); ++j) {
+    const std::size_t corners = f.corners();
+    for (std::size_t j = 0; j < corners; ++j) {
         const normal_vector& n = m_normals[static_cast <std::size_t>(f.normal[j])];
         points[j].uv = corner_uv(f, j);
         points[j].environment = {static_cast <float>(c) + static_cast <float>(cintensity) * n.turned.x() / n.length,
@@ -525,7 +532,7 @@ void retro_model::render_texture_table(std::span <std::uint8_t> buffer, std::spa
     for (const int index : m_visible) {
         const face& f = m_faces[static_cast <std::size_t>(index)];
         const auto points = mapped_points(f);
-        retro_poly::draw_texmap_envmap_polygon(buffer, std::span(points.data(), static_cast <std::size_t>(f.vertices)),
+        retro_poly::draw_texmap_envmap_polygon(buffer, std::span(points.data(), f.corners()),
                                                texmap, envmap, shadetable, static_cast <std::uint8_t>(c + f.c));
     }
 }
@@ -540,7 +547,7 @@ void retro_model::render_texture_flat_shaded(std::span <std::uint8_t> buffer, st
         const face& f = m_faces[static_cast <std::size_t>(index)];
         const auto points = mapped_points(f);
         const int shade = held(static_cast <float>(c + f.c) + lit(f.facenormal) * 128, 0, 128);
-        retro_poly::draw_texmap_envmap_polygon(buffer, std::span(points.data(), static_cast <std::size_t>(f.vertices)),
+        retro_poly::draw_texmap_envmap_polygon(buffer, std::span(points.data(), f.corners()),
                                                texmap, envmap, shadetable, static_cast <std::uint8_t>(shade));
     }
 }
@@ -552,12 +559,12 @@ void retro_model::render_texture_gouraud(std::span <std::uint8_t> buffer, std::s
     for (const int index : m_visible) {
         const face& f = m_faces[static_cast <std::size_t>(index)];
         auto points = mapped_points(f);
-        for (std::size_t j = 0; j < static_cast <std::size_t>(f.vertices); ++j) {
+        const std::span corners(points.data(), f.corners());
+        for (std::size_t j = 0; j < corners.size(); ++j) {
             const float lint = lit(m_normals[static_cast <std::size_t>(f.normal[j])]);
-            points[j].c = static_cast <float>(held(static_cast <float>(c + f.c) + lint * 128, 0, 128));
+            corners[j].c = static_cast <float>(held(static_cast <float>(c + f.c) + lint * 128, 0, 128));
         }
-        retro_poly::draw_texmap_gouraud_polygon(
-            buffer, std::span(points.data(), static_cast <std::size_t>(f.vertices)), texmap, shadetable);
+        retro_poly::draw_texmap_gouraud_polygon(buffer, corners, texmap, shadetable);
     }
 }
 
@@ -572,7 +579,7 @@ void retro_model::render_texture_environment(std::span <std::uint8_t> buffer, st
     for (const int index : m_visible) {
         const face& f = m_faces[static_cast <std::size_t>(index)];
         const auto points = mapped_points(f);
-        const auto corners = std::span(points.data(), static_cast <std::size_t>(f.vertices));
+        const auto corners = std::span(points.data(), f.corners());
         if (bumpmap.empty()) {
             retro_poly::draw_texmap_envmap_polygon(buffer, corners, texmap, envmap, shadetable, 0);
         } else {
@@ -589,7 +596,7 @@ void retro_model::render_environment(std::span <std::uint8_t> buffer, std::span 
     for (const int index : m_visible) {
         const face& f = m_faces[static_cast <std::size_t>(index)];
         const auto points = mapped_points(f);
-        const auto corners = std::span(points.data(), static_cast <std::size_t>(f.vertices));
+        const auto corners = std::span(points.data(), f.corners());
         if (bumpmap.empty()) {
             retro_poly::draw_envmap_polygon(buffer, corners, envmap);
         } else {
