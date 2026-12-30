@@ -2,7 +2,7 @@
 #include "../../assets/tunnel_texture.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
-#include "../../screen/display.hh"
+#include "../../gallery/pixels.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -128,9 +128,6 @@ void rototunnel::step(float delta, const neutrino::input_snapshot& in) {
 }
 
 void rototunnel::draw() {
-    constexpr int w = screen_width;
-    constexpr int h = screen_height;
-
     const uint8_t* tex = m_texture.data();
 
     constexpr float two_pi = 2.0f * std::numbers::pi_v<float>;
@@ -141,40 +138,35 @@ void rototunnel::draw() {
     const float cy = m_cam_y;
 
     WITH_PIXELS(canvas(), px) {
-        for (int y = 0; y < h; ++y) {
+        shade_pixels(px, [&](int x, int y) -> uint8_t {
             const float dy = static_cast<float>(y) - cy;
             const float dy2 = dy * dy;
 
-            uint8_t* row = px.row(y).data();
+            const float dx = static_cast<float>(x) - cx;
+            const float r2 = dx * dx + dy2;
 
-            for (int x = 0; x < w; ++x) {
-                const float dx = static_cast<float>(x) - cx;
-                const float r2 = dx * dx + dy2;
-
-                if (r2 < 4.0f) {
-                    row[x] = 0; // Vanishing point center
-                    continue;
-                }
-
-                const float r = std::sqrt(r2);
-                const float angle = std::atan2(dy, dx);
-
-                // Polar coordinates
-                const float u = (angle + std::numbers::pi_v<float>) * angle_scale + m_tunnel_rot * 40.0f;
-                const float v = (tunnel_depth_c / r) + m_tunnel_pos;
-
-                const int iu = static_cast<int>(u) & 255;
-                const int iv = static_cast<int>(v) & 255;
-
-                uint8_t col = tex[(iv << 8) | iu];
-
-                // Linear depth fog towards center
-                const float fog = std::clamp((r - 6.0f) / 55.0f, 0.0f, 1.0f);
-                col = static_cast<uint8_t>(static_cast<float>(col) * fog);
-
-                row[x] = col;
+            if (r2 < 4.0f) {
+                return 0; // Vanishing point center
             }
-        }
+
+            const float r = std::sqrt(r2);
+            const float angle = std::atan2(dy, dx);
+
+            // Polar coordinates
+            const float u = (angle + std::numbers::pi_v<float>) * angle_scale + m_tunnel_rot * 40.0f;
+            const float v = (tunnel_depth_c / r) + m_tunnel_pos;
+
+            const int iu = static_cast<int>(u) & 255;
+            const int iv = static_cast<int>(v) & 255;
+
+            uint8_t col = tex[(iv << 8) | iu];
+
+            // Linear depth fog towards center
+            const float fog = std::clamp((r - 6.0f) / 55.0f, 0.0f, 1.0f);
+            col = static_cast<uint8_t>(static_cast<float>(col) * fog);
+
+            return col;
+        });
     }
 }
 

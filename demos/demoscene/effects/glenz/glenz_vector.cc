@@ -1,9 +1,12 @@
 #include "glenzes.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
+#include "../../raster/lines.hh"
 #include "../../screen/display.hh"
 
+#include <neutrino/coordinates.hh>
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
@@ -12,7 +15,6 @@
 #include <euler/quaternion/quaternion.hh>
 #include <euler/quaternion/quaternion_ops.hh>
 #include <algorithm>
-#include <cmath>
 #include <cstring>
 #include <memory>
 #include <string_view>
@@ -72,7 +74,8 @@ private:
 
     void init_palette();
     void build_models();
-    void draw_glenz_polygon(const std::vector<std::pair<int, int>>& pts, uint8_t color,
+    void draw_glenz_polygon(const std::vector<std::pair<int, int>>& pts,
+                            const std::vector<neutrino::render_pos>& corners, uint8_t color,
                             const neutrino::canvas_lock<neutrino::image_kind::indexed>& px);
 
     std::vector<Model> m_models;
@@ -215,73 +218,31 @@ void glenz_vector_effect::step(float delta, const neutrino::input_snapshot& in) 
     }
 }
 
-void glenz_vector_effect::draw_glenz_polygon(const std::vector<std::pair<int, int>>& pts, uint8_t color,
+void glenz_vector_effect::draw_glenz_polygon(const std::vector<std::pair<int, int>>& pts,
+                                             const std::vector<neutrino::render_pos>& corners, uint8_t color,
                                              const neutrino::canvas_lock<neutrino::image_kind::indexed>& px) {
     if (pts.size() < 3) return;
 
-    int min_y = screen_height;
-    int max_y = -1;
-    for (const auto& [x, y] : pts) {
-        if (y < min_y) min_y = y;
-        if (y > max_y) max_y = y;
-    }
-
-    min_y = std::max(0, min_y);
-    max_y = std::min(screen_height - 1, max_y);
-    if (min_y > max_y) return;
-
-    std::vector<int> x_intersects;
-    x_intersects.reserve(8);
-
-    const size_t n = pts.size();
-    for (int y = min_y; y <= max_y; ++y) {
-        x_intersects.clear();
-        for (size_t i = 0; i < n; ++i) {
-            const auto& p1 = pts[i];
-            const auto& p2 = pts[(i + 1) % n];
-
-            if ((p1.second <= y && p2.second > y) || (p2.second <= y && p1.second > y)) {
-                const float dy = static_cast<float>(p2.second - p1.second);
-                const float t = static_cast<float>(y - p1.second) / dy;
-                const float dx = static_cast<float>(p2.first - p1.first);
-                const int intersect_x = static_cast<int>(static_cast<float>(p1.first) + t * dx);
-                x_intersects.push_back(intersect_x);
+    // The facet, a fan of triangles from its first corner at the projected positions, which keep the
+    // facet convex; its colour is added to what is under it
+    const neutrino::rect clip{0, 0, px.width(), px.height()};
+    const size_t n = corners.size();
+    for (size_t i = 1; i + 1 < n; ++i) {
+        for_each_triangle_span(corners[0], corners[i], corners[i + 1], clip, [&](int y, int x_begin, int x_end) {
+            const auto row = px.row(y);
+            for (int x = x_begin; x < x_end; ++x) {
+                row[static_cast<size_t>(x)] = saturating_add(row[static_cast<size_t>(x)], color);
             }
-        }
-
-        std::sort(x_intersects.begin(), x_intersects.end());
-
-        const auto row = px.row(y);
-        for (size_t i = 0; i + 1 < x_intersects.size(); i += 2) {
-            int x1 = std::max(0, x_intersects[i]);
-            int x2 = std::min(screen_width - 1, x_intersects[i + 1]);
-
-            for (int x = x1; x <= x2; ++x) {
-                uint8_t& pixel = row[static_cast<size_t>(x)];
-                const uint32_t val = static_cast<uint32_t>(pixel) + color;
-                pixel = static_cast<uint8_t>(val > 255 ? 255 : val);
-            }
-        }
+        });
     }
 
     // Draw bright Glenz wireframe facet borders
     auto draw_line = [&px](int x0, int y0, int x1, int y1, uint8_t border_col) {
-        int dx = std::abs(x1 - x0);
-        int dy = -std::abs(y1 - y0);
-        int sx = x0 < x1 ? 1 : -1;
-        int sy = y0 < y1 ? 1 : -1;
-        int err = dx + dy;
-
-        while (true) {
-            if (x0 >= 0 && x0 < screen_width && y0 >= 0 && y0 < screen_height) {
-                uint8_t& pixel = px.row(y0)[static_cast<size_t>(x0)];
-                const uint32_t val = static_cast<uint32_t>(pixel) + border_col;
-                pixel = static_cast<uint8_t>(val > 255 ? 255 : val);
+        for (const auto p : zingl_line_pixels({x0, y0}, {x1, y1})) {
+            if (p.x() >= 0 && p.x() < px.width() && p.y() >= 0 && p.y() < px.height()) {
+                uint8_t& pixel = px.row(p.y())[static_cast<size_t>(p.x())];
+                pixel = saturating_add(pixel, border_col);
             }
-            if (x0 == x1 && y0 == y1) break;
-            int e2 = 2 * err;
-            if (e2 >= dy) { err += dy; x0 += sx; }
-            if (e2 <= dx) { err += dx; y0 += sy; }
         }
     };
 
@@ -305,6 +266,7 @@ void glenz_vector_effect::draw() {
 
     // Transform and project all vertices
     std::vector<std::pair<int, int>> screen_pts(model.vertices.size());
+    std::vector<neutrino::render_pos> screen_pos(model.vertices.size());
     std::vector<float> vertex_z(model.vertices.size());
 
     for (size_t i = 0; i < model.vertices.size(); ++i) {
@@ -317,8 +279,11 @@ void glenz_vector_effect::draw() {
         vertex_z[i] = pz;
 
         const float inv_z = (pz > 10.0f) ? (m_zoom / pz) : 1.0f;
-        screen_pts[i].first = 160 + static_cast<int>((r00 * x + r01 * y + r02 * z) * inv_z);
-        screen_pts[i].second = 100 + static_cast<int>((r10 * x + r11 * y + r12 * z) * inv_z);
+        const float sx = (r00 * x + r01 * y + r02 * z) * inv_z;
+        const float sy = (r10 * x + r11 * y + r12 * z) * inv_z;
+        screen_pts[i].first = 160 + static_cast<int>(sx);
+        screen_pts[i].second = 100 + static_cast<int>(sy);
+        screen_pos[i] = {160.0f + sx, 100.0f + sy};
     }
 
     // Sort all faces by average Z (Painter's algorithm back-to-front so back-faces blend through)
@@ -344,13 +309,16 @@ void glenz_vector_effect::draw() {
     // Render each translucent face with additive blending!
     WITH_PIXELS(canvas(), px) {
         std::vector<std::pair<int, int>> poly_pts;
+        std::vector<neutrino::render_pos> poly_corners;
         for (const auto& fz : sorted_faces) {
             const auto& face = model.faces[fz.face_index];
             poly_pts.clear();
+            poly_corners.clear();
             for (int vi : face.vertex_indices) {
                 poly_pts.push_back(screen_pts[static_cast<size_t>(vi)]);
+                poly_corners.push_back(screen_pos[static_cast<size_t>(vi)]);
             }
-            draw_glenz_polygon(poly_pts, face.base_color, px);
+            draw_glenz_polygon(poly_pts, poly_corners, face.base_color, px);
         }
     }
 }

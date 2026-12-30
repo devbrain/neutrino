@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
@@ -13,6 +14,7 @@
 #include <cmath>
 #include <array>
 #include <memory>
+#include <optional>
 #include <euler/math/basic.hh>
 
 namespace demoscene {
@@ -66,15 +68,13 @@ void water_reflection_effect::generate_skyline() {
     std::fill(m_skyline_buffer.begin(), m_skyline_buffer.end(), 0);
     constexpr int w = screen_width;
     constexpr int h = horizon_y;
+    const pixel_rows rows(m_skyline_buffer, w);
 
     if (m_skyline_type == 0) { // Cyberpunk Metropolis
         // Sky gradient
-        for (int y = 0; y < h; ++y) {
-            const uint8_t sky_col = static_cast<uint8_t>(std::clamp((y * 25) / h + 5, 5, 30));
-            for (int x = 0; x < w; ++x) {
-                m_skyline_buffer[y * w + x] = sky_col;
-            }
-        }
+        fill_rows(rows, 0, h, [](int y) {
+            return static_cast<uint8_t>(std::clamp((y * 25) / h + 5, 5, 30));
+        });
 
         // Stars & Moon
         m_skyline_buffer[18 * w + 260] = 50; // Moon
@@ -99,20 +99,18 @@ void water_reflection_effect::generate_skyline() {
 
         for (const auto& b : towers) {
             const int top_y = h - b.height;
-            for (int y = top_y; y < h; ++y) {
-                for (int x = b.x; x < b.x + b.width && x < w; ++x) {
-                    uint8_t pixel_col = b.col;
-                    // Illuminated office windows
-                    if (y > top_y + 4 && y < h - 4) {
-                        if ((x % 4 == 1 || x % 4 == 2) && (y % 5 == 1 || y % 5 == 2)) {
-                            if (((x * 13 + y * 7) % 5) != 0) {
-                                pixel_col = 63; // Warm golden light
-                            }
+            shade_pixels(rows, neutrino::rect{b.x, top_y, b.width, h - top_y}, [&](int x, int y) -> uint8_t {
+                uint8_t pixel_col = b.col;
+                // Illuminated office windows
+                if (y > top_y + 4 && y < h - 4) {
+                    if ((x % 4 == 1 || x % 4 == 2) && (y % 5 == 1 || y % 5 == 2)) {
+                        if (((x * 13 + y * 7) % 5) != 0) {
+                            pixel_col = 63; // Warm golden light
                         }
                     }
-                    m_skyline_buffer[y * w + x] = pixel_col;
                 }
-            }
+                return pixel_col;
+            });
             // Antenna on top
             const int ant_x = b.x + b.width / 2;
             for (int y = std::max(0, top_y - 8); y < top_y; ++y) {
@@ -122,24 +120,20 @@ void water_reflection_effect::generate_skyline() {
         }
     } else if (m_skyline_type == 1) { // Alpine Sunset Peaks
         // Sunset sky gradient
-        for (int y = 0; y < h; ++y) {
+        fill_rows(rows, 0, h, [](int y) {
             const float t = static_cast<float>(y) / static_cast<float>(h);
-            const uint8_t sky_col = static_cast<uint8_t>(10 + t * 45.0f);
-            for (int x = 0; x < w; ++x) {
-                m_skyline_buffer[y * w + x] = sky_col;
-            }
-        }
+            return static_cast<uint8_t>(10 + t * 45.0f);
+        });
 
         // Sun disc at horizon
-        for (int y = 35; y < 85; ++y) {
-            for (int x = 135; x < 185; ++x) {
-                const int dx = x - 160;
-                const int dy = y - 60;
-                if (dx * dx + dy * dy < 20 * 20) {
-                    m_skyline_buffer[y * w + x] = 63;
-                }
+        shade_pixels(rows, neutrino::rect{135, 35, 50, 50}, [](int x, int y) -> std::optional<uint8_t> {
+            const int dx = x - 160;
+            const int dy = y - 60;
+            if (dx * dx + dy * dy < 20 * 20) {
+                return uint8_t{63};
             }
-        }
+            return std::nullopt;
+        });
 
         // Mountain silhouettes
         for (int x = 0; x < w; ++x) {
@@ -151,17 +145,13 @@ void water_reflection_effect::generate_skyline() {
             for (int y = m2; y < h; ++y) m_skyline_buffer[y * w + x] = 22;
         }
     } else { // Cosmic Citadel
-        for (int y = 0; y < h; ++y) {
-            for (int x = 0; x < w; ++x) {
-                m_skyline_buffer[y * w + x] = static_cast<uint8_t>(5 + (y * 20) / h);
-            }
-        }
+        fill_rows(rows, 0, h, [](int y) {
+            return static_cast<uint8_t>(5 + (y * 20) / h);
+        });
         // Floating monoliths
-        for (int y = 20; y < 65; ++y) {
-            for (int x = 140; x < 180; ++x) {
-                m_skyline_buffer[y * w + x] = 45;
-            }
-        }
+        shade_pixels(rows, neutrino::rect{140, 20, 40, 45}, [](int, int) -> uint8_t {
+            return 45;
+        });
         // Spire
         for (int y = 5; y < 80; ++y) {
             m_skyline_buffer[y * w + 160] = 60;
@@ -232,9 +222,7 @@ void water_reflection_effect::draw() {
 
     WITH_PIXELS(canvas(), px) {
         // 1. Copy skyline onto top half
-        for (int y = 0; y < horizon_y; ++y) {
-            std::copy_n(m_skyline_buffer.data() + y * w, w, px.row(y).data());
-        }
+        copy_rows(px, m_skyline_buffer);
 
         // 2. Render rippling water mirror reflection (reflet.c compound waves)
         const float vt = time() * 2.8f * m_wind_speed;
@@ -264,10 +252,7 @@ void water_reflection_effect::draw() {
         }
 
         // Waterline demarcation / specular highlight
-        const auto waterline = px.row(horizon_y);
-        for (int x = 0; x < w; ++x) {
-            waterline[static_cast<size_t>(x)] = 220;
-        }
+        fill_rows(px, horizon_y, horizon_y + 1, 220);
     }
 }
 

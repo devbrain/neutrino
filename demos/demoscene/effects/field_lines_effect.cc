@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
@@ -257,37 +258,30 @@ void field_lines_effect::render_heatmap() {
         }
     }
 #else
-    // Portable hoisted scalar fallback
-    for (int y = 0; y < screen_height; y += 2) {
+    // Portable scalar fallback, the potential at each 2x2 block's top left pixel
+    shade_blocks(pixels, neutrino::dim{2, 2}, [&](int x, int y) {
         const float fy = static_cast<float>(y);
         const float dy0_sq = (fy - cy0) * (fy - cy0) + 4.0f;
         const float dy1_sq = (fy - cy1) * (fy - cy1) + 4.0f;
         const float dy2_sq = (fy - cy2) * (fy - cy2) + 4.0f;
         const float dy3_sq = (fy - cy3) * (fy - cy3) + 4.0f;
 
-        uint8_t* row0 = pixels.row(y).data();
-        uint8_t* row1 = pixels.row(y + 1).data();
+        const float fx = static_cast<float>(x);
+        const float dx0 = fx - cx0;
+        const float dx1 = fx - cx1;
+        const float dx2 = fx - cx2;
+        const float dx3 = fx - cx3;
 
-        for (int x = 0; x < screen_width; x += 2) {
-            const float fx = static_cast<float>(x);
-            const float dx0 = fx - cx0;
-            const float dx1 = fx - cx1;
-            const float dx2 = fx - cx2;
-            const float dx3 = fx - cx3;
+        const float inv_r0 = 1.0f / std::sqrt(dx0 * dx0 + dy0_sq);
+        const float inv_r1 = 1.0f / std::sqrt(dx1 * dx1 + dy1_sq);
+        const float inv_r2 = 1.0f / std::sqrt(dx2 * dx2 + dy2_sq);
+        const float inv_r3 = 1.0f / std::sqrt(dx3 * dx3 + dy3_sq);
 
-            const float inv_r0 = 1.0f / std::sqrt(dx0 * dx0 + dy0_sq);
-            const float inv_r1 = 1.0f / std::sqrt(dx1 * dx1 + dy1_sq);
-            const float inv_r2 = 1.0f / std::sqrt(dx2 * dx2 + dy2_sq);
-            const float inv_r3 = 1.0f / std::sqrt(dx3 * dx3 + dy3_sq);
-
-            // Summed in the SSE path's order
-            const float potential = (q0_scaled * inv_r0 + q1_scaled * inv_r1)
-                                    + (q2_scaled * inv_r2 + q3_scaled * inv_r3);
-            const uint8_t col = potential_color(potential);
-            row0[x] = row0[x + 1] = col;
-            row1[x] = row1[x + 1] = col;
-        }
-    }
+        // Summed in the SSE path's order
+        const float potential = (q0_scaled * inv_r0 + q1_scaled * inv_r1)
+                                + (q2_scaled * inv_r2 + q3_scaled * inv_r3);
+        return potential_color(potential);
+    });
 #endif
 }
 
@@ -306,12 +300,8 @@ void field_lines_effect::render_retro_grid() {
     }
 
     // Center axes
-    for (int x = mid_x - 14 * step; x <= mid_x + 14 * step; ++x) {
-        canvas().draw_point(x, mid_y, 45);
-    }
-    for (int y = mid_y - 8 * step; y <= mid_y + 8 * step; ++y) {
-        canvas().draw_point(mid_x, y, 45);
-    }
+    canvas().draw_line(mid_x - 14 * step, mid_y, mid_x + 14 * step, mid_y, 45);
+    canvas().draw_line(mid_x, mid_y - 8 * step, mid_x, mid_y + 8 * step, 45);
 
     // Tick marks every 10 pixels
     for (int x = mid_x - 14 * step; x <= mid_x + 14 * step; x += step) {
@@ -347,13 +337,7 @@ void field_lines_effect::render_charges() {
 
         const uint8_t core_col = (c.q > 0.0f) ? 190 : 80;
 
-        for (int dy = -ir; dy <= ir; ++dy) {
-            for (int dx = -ir; dx <= ir; ++dx) {
-                if (dx * dx + dy * dy <= ir * ir) {
-                    canvas().draw_point(cx + dx, cy + dy, core_col);
-                }
-            }
-        }
+        canvas().draw_circle_fill(cx, cy, ir, core_col);
         // White center spark
         canvas().draw_point(cx, cy, 255);
     }

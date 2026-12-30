@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
@@ -79,53 +80,46 @@ rotozoom_effect::rotozoom_effect()
 
 void rotozoom_effect::generate_texture(int pattern_idx) {
     constexpr int size = 256;
+    const pixel_rows rows(m_texture, size);
 
     switch (pattern_idx) {
     case 0: { // Checkerboard Rosette: 16x16 alternating tiles with concentric radial rosette
-        for (int y = 0; y < size; ++y) {
+        shade_pixels(rows, [](int x, int y) -> uint8_t {
             const float dy = static_cast<float>(y - 128);
-            const int ty = y / 16;
-            for (int x = 0; x < size; ++x) {
-                const float dx = static_cast<float>(x - 128);
-                const int tx = x / 16;
-                const bool check = ((tx ^ ty) & 1) == 0;
+            const float dx = static_cast<float>(x - 128);
+            const bool check = !checker(x, y, 16);
 
-                const float r = std::sqrt(dx * dx + dy * dy);
-                const float angle = std::atan2(dy, dx);
-                const float rosette = std::cos(angle * 6.0f + r * 0.15f);
+            const float r = std::sqrt(dx * dx + dy * dy);
+            const float angle = std::atan2(dy, dx);
+            const float rosette = std::cos(angle * 6.0f + r * 0.15f);
 
-                int val = check ? 180 : 60;
-                val += static_cast<int>(rosette * 40.0f);
-                m_texture[y * size + x] = static_cast<uint8_t>(std::clamp(val, 10, 250));
-            }
-        }
+            int val = check ? 180 : 60;
+            val += static_cast<int>(rosette * 40.0f);
+            return static_cast<uint8_t>(std::clamp(val, 10, 250));
+        });
         break;
     }
     case 1: { // Cyber Circuit: Grid traces, chips, and glowing circuit nodes
-        for (int y = 0; y < size; ++y) {
-            for (int x = 0; x < size; ++x) {
-                int val = 25;
-                if (x % 32 == 0 || y % 32 == 0 || ((x + y) % 48 == 0)) val = 120;
-                if ((x % 32 < 6) && (y % 32 < 6)) val = 240; // Contact pads
-                if (x >= 40 && x <= 90 && y >= 40 && y <= 90) val = 190; // IC chip
-                if (x >= 150 && x <= 220 && y >= 140 && y <= 210) val = 210;
+        shade_pixels(rows, [](int x, int y) -> uint8_t {
+            int val = 25;
+            if (x % 32 == 0 || y % 32 == 0 || ((x + y) % 48 == 0)) val = 120;
+            if ((x % 32 < 6) && (y % 32 < 6)) val = 240; // Contact pads
+            if (x >= 40 && x <= 90 && y >= 40 && y <= 90) val = 190; // IC chip
+            if (x >= 150 && x <= 220 && y >= 140 && y <= 210) val = 210;
 
-                m_texture[y * size + x] = static_cast<uint8_t>(val);
-            }
-        }
+            return static_cast<uint8_t>(val);
+        });
         break;
     }
     case 2: { // Geometric Greek Labyrinth / Concentric Diamond Maze
-        for (int y = 0; y < size; ++y) {
+        shade_pixels(rows, [](int x, int y) -> uint8_t {
             const int dy = std::abs(y - 128);
-            for (int x = 0; x < size; ++x) {
-                const int dx = std::abs(x - 128);
-                const int diamond = dx + dy;
-                const int ring = diamond % 24;
-                const int val = (ring < 12) ? (40 + ring * 12) : (220 - (ring - 12) * 12);
-                m_texture[y * size + x] = static_cast<uint8_t>(std::clamp(val, 15, 245));
-            }
-        }
+            const int dx = std::abs(x - 128);
+            const int diamond = dx + dy;
+            const int ring = diamond % 24;
+            const int val = (ring < 12) ? (40 + ring * 12) : (220 - (ring - 12) * 12);
+            return static_cast<uint8_t>(std::clamp(val, 15, 245));
+        });
         break;
     }
     default:

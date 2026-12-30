@@ -1,6 +1,7 @@
 #include "spirals.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
@@ -190,25 +191,22 @@ void spiral_twister::render_polar_spiral() {
     constexpr float pi = std::numbers::pi_v<float>;
 
     WITH_PIXELS(canvas(), px) {
-        for (int y = 0; y < screen_height; ++y) {
-            const auto row = px.row(y);
+        shade_pixels(px, [this](int x, int y) -> uint8_t {
             const float dy = static_cast<float>(y - 100);
-            for (int x = 0; x < screen_width; ++x) {
-                const float dx = static_cast<float>(x - 160);
+            const float dx = static_cast<float>(x - 160);
 
-                const euler::complex<float> z{dx, dy};
-                const float r = std::sqrt(z.norm());
-                const float theta = std::atan2(z.imag(), z.real());
+            const euler::complex<float> z{dx, dy};
+            const float r = std::sqrt(z.norm());
+            const float theta = std::atan2(z.imag(), z.real());
 
-                // Multi-arm Archimedean spiral formula
-                const float spiral_arm = theta * (4.0f / pi) + (r * 0.12f) - (time() * 4.5f);
-                const float ripple = std::sin(spiral_arm) + 0.5f * std::sin(r * 0.08f - time() * 3.0f);
-                const float wave = 0.5f + 0.5f * std::cos(theta * 3.0f + ripple * 2.0f);
+            // Multi-arm Archimedean spiral formula
+            const float spiral_arm = theta * (4.0f / pi) + (r * 0.12f) - (time() * 4.5f);
+            const float ripple = std::sin(spiral_arm) + 0.5f * std::sin(r * 0.08f - time() * 3.0f);
+            const float wave = 0.5f + 0.5f * std::cos(theta * 3.0f + ripple * 2.0f);
 
-                const int col_val = std::clamp(static_cast<int>(wave * 230.0f + 20.0f), 1, 255);
-                row[static_cast<size_t>(x)] = static_cast<uint8_t>(col_val);
-            }
-        }
+            const int col_val = std::clamp(static_cast<int>(wave * 230.0f + 20.0f), 1, 255);
+            return static_cast<uint8_t>(col_val);
+        });
     }
 }
 

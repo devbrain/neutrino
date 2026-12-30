@@ -1,12 +1,13 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
-#include "../screen/display.hh"
 
+#include <neutrino/coordinates.hh>
 #include <neutrino/video/canvas/canvas.hh>
-#include <neutrino/video/with_blocks.hh>
 
+#include <array>
 #include <vector>
 #include <euler/angles/radian.hh>
 #include <euler/quaternion/quaternion.hh>
@@ -49,7 +50,6 @@ private:
 
     void init_palette();
     void build_mesh();
-    void rasterize_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint8_t color);
 
     static constexpr int grid_size = 7; // 7x7 vertices = 6x6 = 36 quad tiles
     static constexpr int vertex_count = grid_size * grid_size;
@@ -96,7 +96,7 @@ void checkerboard3d_effect::build_mesh() {
             const size_t v2 = static_cast<size_t>((j + 1) * grid_size + (i + 1));
             const size_t v3 = static_cast<size_t>((j + 1) * grid_size + i);
 
-            const bool is_white = ((i + j) & 1) == 0;
+            const bool is_white = !checker(i, j);
             m_faces.push_back({v0, v1, v2, v3, is_white, 0.0f});
         }
     }
@@ -167,45 +167,6 @@ void checkerboard3d_effect::step(float delta, const neutrino::input_snapshot& in
     }
 }
 
-void checkerboard3d_effect::rasterize_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint8_t color) {
-    // Sort vertices by Y: y0 <= y1 <= y2
-    if (y0 > y1) { std::swap(x0, x1); std::swap(y0, y1); }
-    if (y0 > y2) { std::swap(x0, x2); std::swap(y0, y2); }
-    if (y1 > y2) { std::swap(x1, x2); std::swap(y1, y2); }
-
-    if (y0 == y2 || y2 < 0 || y0 >= screen_height) return;
-
-    const int total_height = y2 - y0;
-
-    WITH_PIXELS(canvas(), px) {
-        for (int y = y0; y <= y2; ++y) {
-            if (y < 0 || y >= screen_height) continue;
-
-            const bool second_half = (y > y1) || (y1 == y0);
-            const int segment_height = second_half ? (y2 - y1) : (y1 - y0);
-            if (segment_height == 0) continue;
-
-            const float alpha = static_cast<float>(y - y0) / static_cast<float>(total_height);
-            const float beta = static_cast<float>(y - (second_half ? y1 : y0)) / static_cast<float>(segment_height);
-
-            int xa = static_cast<int>(static_cast<float>(x0) + static_cast<float>(x2 - x0) * alpha);
-            int xb = second_half
-                ? static_cast<int>(static_cast<float>(x1) + static_cast<float>(x2 - x1) * beta)
-                : static_cast<int>(static_cast<float>(x0) + static_cast<float>(x1 - x0) * beta);
-
-            if (xa > xb) std::swap(xa, xb);
-
-            const int cl_start = std::max(0, xa);
-            const int cl_end = std::min(screen_width - 1, xb);
-
-            const auto row = px.row(y);
-            for (int x = cl_start; x <= cl_end; ++x) {
-                row[static_cast<size_t>(x)] = color;
-            }
-        }
-    }
-}
-
 void checkerboard3d_effect::draw() {
     canvas().clear(0);
 
@@ -216,8 +177,7 @@ void checkerboard3d_effect::draw() {
     std::vector<euler::vec3<float>> rotated_vertices;
     rotated_vertices.reserve(vertex_count);
 
-    std::vector<int> screen_x(vertex_count);
-    std::vector<int> screen_y(vertex_count);
+    std::vector<neutrino::render_pos> screen_pos(vertex_count);
 
     for (size_t idx = 0; idx < m_base_vertices.size(); ++idx) {
         const auto& base = m_base_vertices[idx];
@@ -238,8 +198,7 @@ void checkerboard3d_effect::draw() {
         const float pz = rot_pos.z() + camera_z;
         const float inv_z = (pz > 1.0f) ? (m_zoom / pz) : 1.0f;
 
-        screen_x[idx] = 160 + static_cast<int>(rot_pos.x() * inv_z);
-        screen_y[idx] = 100 + static_cast<int>(rot_pos.y() * inv_z);
+        screen_pos[idx] = neutrino::render_pos{160.0f + rot_pos.x() * inv_z, 100.0f + rot_pos.y() * inv_z};
     }
 
     // 2. Compute face depth for Painter's Algorithm sorting
@@ -300,18 +259,12 @@ void checkerboard3d_effect::draw() {
             break;
         }
 
-        // Draw quad as two coplanar triangles
-        const int sx0 = screen_x[face.v0];
-        const int sy0 = screen_y[face.v0];
-        const int sx1 = screen_x[face.v1];
-        const int sy1 = screen_y[face.v1];
-        const int sx2 = screen_x[face.v2];
-        const int sy2 = screen_y[face.v2];
-        const int sx3 = screen_x[face.v3];
-        const int sy3 = screen_y[face.v3];
-
-        rasterize_triangle(sx0, sy0, sx1, sy1, sx2, sy2, color_idx);
-        rasterize_triangle(sx0, sy0, sx2, sy2, sx3, sy3, color_idx);
+        // Draw the quad as its two triangles: the wave bends it, and seen nearly edge on a bent
+        // quad's outline crosses itself
+        const std::array<neutrino::render_pos, 3> first{screen_pos[face.v0], screen_pos[face.v1], screen_pos[face.v2]};
+        const std::array<neutrino::render_pos, 3> second{screen_pos[face.v0], screen_pos[face.v2], screen_pos[face.v3]};
+        canvas().fill_polygon(first, color_idx);
+        canvas().fill_polygon(second, color_idx);
     }
 }
 

@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
@@ -12,7 +13,7 @@
 #include <neutrino/video/with_blocks.hh>
 #include <algorithm>
 #include <cmath>
-#include <cstring>
+#include <span>
 #include <memory>
 #include <euler/math/basic.hh>
 
@@ -123,18 +124,18 @@ void mesh_distort_effect::step(float delta, const neutrino::input_snapshot& in) 
 void mesh_distort_effect::render_source_scene(int scene_id, uint8_t* dst) {
     constexpr int w = screen_width;
     constexpr int h = screen_height;
+    const pixel_rows rows(std::span<uint8_t>(dst, screen_pixel_count), w);
 
     switch (scene_id) {
     // ------------------------------------------------------------------------
     // Scene 0: Classic Copper Logo with Drop Shadow
     // ------------------------------------------------------------------------
     case 0: {
-        for (int y = 0; y < h; ++y) {
+        fill_rows(rows, 0, h, [](int y) {
             const float fy = static_cast<float>(y);
             const float copper = std::sin(fy * 0.06f) * 0.5f + 0.5f;
-            const uint8_t bg = static_cast<uint8_t>(copper * 25.0f);
-            std::memset(dst + y * w, bg, w);
-        }
+            return static_cast<uint8_t>(copper * 25.0f);
+        });
 
         // Writes the pixels of a text mask into the source buffer in one palette index.
         auto put_text = [dst](const neutrino::bitmask& text, int cx, int cy, uint8_t color) {
@@ -163,23 +164,19 @@ void mesh_distort_effect::render_source_scene(int scene_id, uint8_t* dst) {
     // ------------------------------------------------------------------------
     case 1: {
         constexpr int horizon_y = 95;
-        for (int y = 0; y < horizon_y; ++y) {
+        fill_rows(rows, 0, horizon_y, [](int y) {
             const float t = static_cast<float>(y) / static_cast<float>(horizon_y);
-            const uint8_t sky_col = static_cast<uint8_t>(64 + static_cast<int>(t * 40.0f));
-            std::memset(dst + y * w, sky_col, w);
-        }
+            return static_cast<uint8_t>(64 + static_cast<int>(t * 40.0f));
+        });
 
-        for (int y = horizon_y; y < h; ++y) {
+        shade_pixels(rows, neutrino::rect{0, horizon_y, w, h - horizon_y}, [](int x, int y) -> uint8_t {
             const float dy = static_cast<float>(y - horizon_y + 1);
             const float z = 140.0f / dy;
-            for (int x = 0; x < w; ++x) {
-                const float dx = static_cast<float>(x - 160);
-                const float u = dx * z * 0.08f;
-                const float v = z * 0.25f;
-                const bool check = ((static_cast<int>(std::floor(u)) ^ static_cast<int>(std::floor(v))) & 1) != 0;
-                dst[y * w + x] = check ? 175 : 135;
-            }
-        }
+            const float dx = static_cast<float>(x - 160);
+            const float u = dx * z * 0.08f;
+            const float v = z * 0.25f;
+            return checker(u, v) ? 175 : 135;
+        });
         break;
     }
 
@@ -188,16 +185,14 @@ void mesh_distort_effect::render_source_scene(int scene_id, uint8_t* dst) {
     // ------------------------------------------------------------------------
     case 2:
     default: {
-        for (int y = 0; y < h; ++y) {
-            for (int x = 0; x < w; ++x) {
-                const bool grid = (x % 20 == 0 || y % 20 == 0);
-                const bool node = (x % 60 == 0 && y % 60 == 0);
-                uint8_t col = 70;
-                if (grid) col = 105;
-                if (node) col = 250;
-                dst[y * w + x] = col;
-            }
-        }
+        shade_pixels(rows, [](int x, int y) {
+            const bool grid = (x % 20 == 0 || y % 20 == 0);
+            const bool node = (x % 60 == 0 && y % 60 == 0);
+            uint8_t col = 70;
+            if (grid) col = 105;
+            if (node) col = 250;
+            return col;
+        });
         break;
     }
     }
@@ -209,61 +204,58 @@ void mesh_distort_effect::draw() {
 
     // The source scene, displaced by a 2D non-linear distortion
     WITH_PIXELS(canvas(), pixels) {
-        for (int y = 0; y < h; ++y) {
+        shade_pixels(pixels, [this](int x, int y) {
             const float fy = static_cast<float>(y);
-            const auto row = pixels.row(y);
-            for (int x = 0; x < w; ++x) {
-                const float fx = static_cast<float>(x);
-                float dx = 0.0f;
-                float dy = 0.0f;
+            const float fx = static_cast<float>(x);
+            float dx = 0.0f;
+            float dy = 0.0f;
 
-                switch (m_distort_mode) {
-                case DistortMode::LiquidRubber: {
-                    // Compound harmonic field from distort.cpp
-                    dx = m_amplitude * (std::sin(fx * 0.045f * m_frequency + time() * 2.5f) +
-                                        std::cos((fx + fy) * 0.028f - time() * 1.8f));
-                    dy = m_amplitude * (std::cos(fy * 0.055f * m_frequency - time() * 2.0f) +
-                                        std::sin((fy - fx) * 0.024f + time() * 1.5f));
-                    break;
-                }
-
-                case DistortMode::UnderwaterFlag: {
-                    dx = m_amplitude * std::sin(fy * 0.075f * m_frequency + time() * 3.5f);
-                    dy = (m_amplitude * 0.5f) * std::cos(fx * 0.055f * m_frequency + time() * 2.2f);
-                    break;
-                }
-
-                case DistortMode::PolarVortex: {
-                    const float cx = 160.0f + 35.0f * std::sin(time() * 1.6f);
-                    const float cy = 100.0f + 25.0f * std::cos(time() * 1.9f);
-                    const float px = fx - cx;
-                    const float py = fy - cy;
-                    const float r = std::sqrt(px * px + py * py);
-                    const float theta = std::atan2(py, px)
-                                        + (m_amplitude * 0.075f) * std::sin(r * 0.045f * m_frequency - time() * 3.0f);
-                    dx = (cx + std::cos(theta) * r) - fx;
-                    dy = (cy + std::sin(theta) * r) - fy;
-                    break;
-                }
-
-                case DistortMode::CrtWobble: {
-                    const float scanline_jitter =
-                        std::sin(fy * 0.35f * m_frequency + time() * 14.0f) * (m_amplitude * 0.3f);
-                    const float barrel = ((fy - 100.0f) * (fy - 100.0f)) * 0.0006f * m_amplitude;
-                    dx = scanline_jitter + std::sin(time() * 4.5f) * barrel;
-                    dy = std::cos(fx * 0.08f * m_frequency + time() * 3.5f) * (m_amplitude * 0.25f);
-                    break;
-                }
-
-                default:
-                    break;
-                }
-
-                const int sx = std::clamp(static_cast<int>(fx + dx), 0, w - 1);
-                const int sy = std::clamp(static_cast<int>(fy + dy), 0, h - 1);
-                row[static_cast<size_t>(x)] = m_source_buffer[static_cast<size_t>(sy * w + sx)];
+            switch (m_distort_mode) {
+            case DistortMode::LiquidRubber: {
+                // Compound harmonic field from distort.cpp
+                dx = m_amplitude * (std::sin(fx * 0.045f * m_frequency + time() * 2.5f) +
+                                    std::cos((fx + fy) * 0.028f - time() * 1.8f));
+                dy = m_amplitude * (std::cos(fy * 0.055f * m_frequency - time() * 2.0f) +
+                                    std::sin((fy - fx) * 0.024f + time() * 1.5f));
+                break;
             }
-        }
+
+            case DistortMode::UnderwaterFlag: {
+                dx = m_amplitude * std::sin(fy * 0.075f * m_frequency + time() * 3.5f);
+                dy = (m_amplitude * 0.5f) * std::cos(fx * 0.055f * m_frequency + time() * 2.2f);
+                break;
+            }
+
+            case DistortMode::PolarVortex: {
+                const float cx = 160.0f + 35.0f * std::sin(time() * 1.6f);
+                const float cy = 100.0f + 25.0f * std::cos(time() * 1.9f);
+                const float px = fx - cx;
+                const float py = fy - cy;
+                const float r = std::sqrt(px * px + py * py);
+                const float theta = std::atan2(py, px)
+                                    + (m_amplitude * 0.075f) * std::sin(r * 0.045f * m_frequency - time() * 3.0f);
+                dx = (cx + std::cos(theta) * r) - fx;
+                dy = (cy + std::sin(theta) * r) - fy;
+                break;
+            }
+
+            case DistortMode::CrtWobble: {
+                const float scanline_jitter =
+                    std::sin(fy * 0.35f * m_frequency + time() * 14.0f) * (m_amplitude * 0.3f);
+                const float barrel = ((fy - 100.0f) * (fy - 100.0f)) * 0.0006f * m_amplitude;
+                dx = scanline_jitter + std::sin(time() * 4.5f) * barrel;
+                dy = std::cos(fx * 0.08f * m_frequency + time() * 3.5f) * (m_amplitude * 0.25f);
+                break;
+            }
+
+            default:
+                break;
+            }
+
+            const int sx = std::clamp(static_cast<int>(fx + dx), 0, w - 1);
+            const int sy = std::clamp(static_cast<int>(fy + dy), 0, h - 1);
+            return m_source_buffer[static_cast<size_t>(sy * w + sx)];
+        });
     }
 }
 

@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
@@ -11,8 +12,8 @@
 #include <euler/angles/radian.hh>
 #include <cmath>
 #include <algorithm>
-#include <cstring>
 #include <memory>
+#include <optional>
 
 namespace demoscene {
 
@@ -91,23 +92,21 @@ void lens_effect::precompute_lens() {
 
 void lens_effect::build_background() {
     // Generate a vibrant retro checkerboard backdrop with embedded geometric rings
-    for (int y = 0; y < screen_height; ++y) {
-        for (int x = 0; x < screen_width; ++x) {
-            const int check = ((x / 20) + (y / 20)) % 2;
-            const float dx = static_cast<float>(x - 160);
-            const float dy = static_cast<float>(y - 100);
-            const float dist = std::sqrt(dx * dx + dy * dy);
+    shade_pixels(pixel_rows(m_background, screen_width), [](int x, int y) {
+        const bool check = checker(x, y, 20);
+        const float dx = static_cast<float>(x - 160);
+        const float dy = static_cast<float>(y - 100);
+        const float dist = std::sqrt(dx * dx + dy * dy);
 
-            uint8_t color_idx = check ? 20 : 10;
+        uint8_t color_idx = check ? 20 : 10;
 
-            // Concentric target rings across backdrop
-            if (static_cast<int>(dist) % 30 < 4) {
-                color_idx = 45; // Golden rings
-            }
-
-            m_background[static_cast<size_t>(y * screen_width + x)] = color_idx;
+        // Concentric target rings across backdrop
+        if (static_cast<int>(dist) % 30 < 4) {
+            color_idx = 45; // Golden rings
         }
-    }
+
+        return color_idx;
+    });
 }
 
 void lens_effect::reset() {
@@ -166,10 +165,7 @@ void lens_effect::step(float delta, const neutrino::input_snapshot& in) {
 void lens_effect::draw() {
     WITH_PIXELS(canvas(), pixels) {
         // 1. Copy unmodified background to canvas
-        for (int y = 0; y < screen_height; ++y) {
-            const uint8_t* src = m_background.data() + static_cast<size_t>(y) * screen_width;
-            std::memcpy(pixels.row(y).data(), src, screen_width);
-        }
+        copy_rows(pixels, m_background);
 
         const int origin_x = static_cast<int>(m_lens_x) - radius;
         const int origin_y = static_cast<int>(m_lens_y) - radius;
@@ -177,32 +173,28 @@ void lens_effect::draw() {
         // 2. Refract pixels within the lens bounds
         constexpr int r_sq = radius * radius;
 
-        for (int dy = 0; dy < diameter; ++dy) {
-            const int py = origin_y + dy;
-            if (py < 0 || py >= screen_height) continue;
-            const auto row = pixels.row(py);
+        shade_pixels(pixels, neutrino::rect{origin_x, origin_y, diameter, diameter},
+                     [&](int px, int py) -> std::optional<uint8_t> {
+            const int dx = px - origin_x;
+            const int dy = py - origin_y;
+            const int rel_x = dx - radius;
+            const int rel_y = dy - radius;
+            const int dist_sq = rel_x * rel_x + rel_y * rel_y;
 
-            for (int dx = 0; dx < diameter; ++dx) {
-                const int px = origin_x + dx;
-                if (px < 0 || px >= screen_width) continue;
+            if (dist_sq < r_sq) {
+                const size_t disp_idx = static_cast<size_t>(dy * diameter + dx) * 2;
+                const int sample_x = std::clamp(px - m_displacement_map[disp_idx + 0], 0, screen_width - 1);
+                const int sample_y = std::clamp(py - m_displacement_map[disp_idx + 1], 0, screen_height - 1);
 
-                const int rel_x = dx - radius;
-                const int rel_y = dy - radius;
-                const int dist_sq = rel_x * rel_x + rel_y * rel_y;
-
-                if (dist_sq < r_sq) {
-                    const size_t disp_idx = static_cast<size_t>(dy * diameter + dx) * 2;
-                    const int sample_x = std::clamp(px - m_displacement_map[disp_idx + 0], 0, screen_width - 1);
-                    const int sample_y = std::clamp(py - m_displacement_map[disp_idx + 1], 0, screen_height - 1);
-
-                    const auto sample = static_cast<size_t>(sample_y * screen_width + sample_x);
-                    row[static_cast<size_t>(px)] = m_background[sample];
-                } else if (dist_sq <= r_sq + (radius * 2)) {
-                    // Glass bezel rim
-                    row[static_cast<size_t>(px)] = 55;
-                }
+                const auto sample = static_cast<size_t>(sample_y * screen_width + sample_x);
+                return m_background[sample];
             }
-        }
+            if (dist_sq <= r_sq + (radius * 2)) {
+                // Glass bezel rim
+                return uint8_t{55};
+            }
+            return std::nullopt;
+        });
     }
 }
 

@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
@@ -79,97 +80,87 @@ void bump_effect::generate_lightmap() {
     constexpr int size = 256;
     constexpr float half_size = 128.0f;
 
-    for (int y = 0; y < size; ++y) {
+    shade_pixels(pixel_rows(m_lightmap, size), [](int x, int y) {
         const float ny = (static_cast<float>(y) - half_size) / half_size;
         const float ny2 = ny * ny;
+        const float nx = (static_cast<float>(x) - half_size) / half_size;
+        const float r2 = nx * nx + ny2;
 
-        for (int x = 0; x < size; ++x) {
-            const float nx = (static_cast<float>(x) - half_size) / half_size;
-            const float r2 = nx * nx + ny2;
-
-            uint8_t val = 0;
-            if (r2 <= 1.0f) {
-                const float nz = std::sqrt(1.0f - r2);
-                // Diffuse + sharp specular highlight
-                const float diffuse = nz;
-                const float specular = std::pow(nz, 16.0f);
-                const float total = std::clamp(0.15f * diffuse + 0.85f * specular, 0.0f, 1.0f);
-                val = static_cast<uint8_t>(total * 254.0f + 1.0f);
-            }
-            m_lightmap[y * size + x] = val;
+        uint8_t val = 0;
+        if (r2 <= 1.0f) {
+            const float nz = std::sqrt(1.0f - r2);
+            // Diffuse + sharp specular highlight
+            const float diffuse = nz;
+            const float specular = std::pow(nz, 16.0f);
+            const float total = std::clamp(0.15f * diffuse + 0.85f * specular, 0.0f, 1.0f);
+            val = static_cast<uint8_t>(total * 254.0f + 1.0f);
         }
-    }
+        return val;
+    });
 }
 
 void bump_effect::generate_heightmap(int map_idx) {
     std::fill(m_heightmap.begin(), m_heightmap.end(), 0);
 
-    constexpr int w = screen_width;
-    constexpr int h = screen_height;
+    const pixel_rows heights(m_heightmap, screen_width);
 
     switch (map_idx) {
     case 0: { // Demoscene Emblem: Concentric beveled rings & radial spokes
-        for (int y = 0; y < h; ++y) {
+        shade_pixels(heights, [](int x, int y) {
             const float dy = static_cast<float>(y - 100);
-            for (int x = 0; x < w; ++x) {
-                const float dx = static_cast<float>(x - 160);
-                const float r = std::sqrt(dx * dx + dy * dy);
-                const float angle = std::atan2(dy, dx);
+            const float dx = static_cast<float>(x - 160);
+            const float r = std::sqrt(dx * dx + dy * dy);
+            const float angle = std::atan2(dy, dx);
 
-                float height = 0.0f;
-                // Beveled rings
-                if (r > 20.0f && r < 85.0f) {
-                    height += 40.0f * std::sin(r * 0.25f);
-                }
-                // Star spokes
-                const float spoke = std::cos(angle * 8.0f);
-                if (r < 75.0f && spoke > 0.0f) {
-                    height += spoke * 35.0f;
-                }
-                // Center boss
-                if (r < 18.0f) {
-                    height += (18.0f - r) * 3.0f;
-                }
-
-                m_heightmap[y * w + x] = static_cast<uint8_t>(std::clamp(height, 0.0f, 255.0f));
+            float height = 0.0f;
+            // Beveled rings
+            if (r > 20.0f && r < 85.0f) {
+                height += 40.0f * std::sin(r * 0.25f);
             }
-        }
+            // Star spokes
+            const float spoke = std::cos(angle * 8.0f);
+            if (r < 75.0f && spoke > 0.0f) {
+                height += spoke * 35.0f;
+            }
+            // Center boss
+            if (r < 18.0f) {
+                height += (18.0f - r) * 3.0f;
+            }
+
+            return static_cast<uint8_t>(std::clamp(height, 0.0f, 255.0f));
+        });
         break;
     }
     case 1: { // Cyber Circuit: Grid traces and rectangular IC chips
-        for (int y = 0; y < h; ++y) {
-            for (int x = 0; x < w; ++x) {
-                float height = 0.0f;
-                // Circuit traces
-                if ((x % 24 == 0) || (y % 24 == 0) || ((x + y) % 36 == 0)) {
-                    height += 50.0f;
-                }
-                // IC Chip blocks
-                if (x >= 60 && x <= 110 && y >= 50 && y <= 90) height = 90.0f;
-                if (x >= 210 && x <= 260 && y >= 110 && y <= 150) height = 90.0f;
-                if (x >= 130 && x <= 190 && y >= 80 && y <= 120) height = 110.0f;
-
-                m_heightmap[y * w + x] = static_cast<uint8_t>(std::clamp(height, 0.0f, 255.0f));
+        shade_pixels(heights, [](int x, int y) {
+            float height = 0.0f;
+            // Circuit traces
+            if ((x % 24 == 0) || (y % 24 == 0) || ((x + y) % 36 == 0)) {
+                height += 50.0f;
             }
-        }
+            // IC Chip blocks
+            if (x >= 60 && x <= 110 && y >= 50 && y <= 90) height = 90.0f;
+            if (x >= 210 && x <= 260 && y >= 110 && y <= 150) height = 90.0f;
+            if (x >= 130 && x <= 190 && y >= 80 && y <= 120) height = 110.0f;
+
+            return static_cast<uint8_t>(std::clamp(height, 0.0f, 255.0f));
+        });
         break;
     }
     case 2: { // Greek Maze: Raised beveled stone labyrinth
-        for (int y = 0; y < h; ++y) {
+        shade_pixels(heights, [](int x, int y) {
             const int ty = y / 16;
-            for (int x = 0; x < w; ++x) {
-                const int tx = x / 16;
-                const bool wall = ((tx * 7 + ty * 13) % 5 == 0) || (tx % 3 == 0 && ty % 2 == 0);
-                const int bx = x % 16;
-                const int by = y % 16;
-                float height = 0.0f;
-                if (wall) {
-                    const int border_dist = std::min({bx, 15 - bx, by, 15 - by});
-                    height = static_cast<float>(border_dist * 14);
-                }
-                m_heightmap[y * w + x] = static_cast<uint8_t>(std::clamp(height, 0.0f, 255.0f));
+            const int tx = x / 16;
+            const bool wall = ((tx * 7 + ty * 13) % 5 == 0) || (tx % 3 == 0 && ty % 2 == 0);
+            const int bx = x % 16;
+            const int by = y % 16;
+            float height = 0.0f;
+            if (wall) {
+                const int border_dist = std::min({bx, 15 - bx, by, 15 - by});
+                height = static_cast<float>(border_dist * 14);
             }
-        }
+            return static_cast<uint8_t>(std::clamp(height, 0.0f, 255.0f));
+        });
         break;
     }
     default:
@@ -245,29 +236,25 @@ void bump_effect::draw() {
 
     constexpr int bump_depth = 1;
 
+    // The border is left as it is: the gradient needs the neighbours
     WITH_PIXELS(canvas(), px) {
-        for (int y = 1; y < h - 1; ++y) {
-            const int row = y * w;
+        shade_pixels(px, neutrino::rect{1, 1, w - 2, h - 2}, [&](int x, int y) {
+            const int idx = y * w + x;
             const int dy = ily - y + 128;
-            const auto dst = px.row(y);
 
-            for (int x = 1; x < w - 1; ++x) {
-                const int idx = row + x;
+            // Surface gradient: (H[x+1] - H[x-1], H[y+1] - H[y-1])
+            const int nx = static_cast<int>(hmap[idx + 1]) - static_cast<int>(hmap[idx - 1]);
+            const int ny = static_cast<int>(hmap[idx + w]) - static_cast<int>(hmap[idx - w]);
 
-                // Surface gradient: (H[x+1] - H[x-1], H[y+1] - H[y-1])
-                const int nx = static_cast<int>(hmap[idx + 1]) - static_cast<int>(hmap[idx - 1]);
-                const int ny = static_cast<int>(hmap[idx + w]) - static_cast<int>(hmap[idx - w]);
+            // Lightmap coordinate lookup
+            int lx = (ilx - x + 128) - nx * bump_depth;
+            int ly = dy - ny * bump_depth;
 
-                // Lightmap coordinate lookup
-                int lx = (ilx - x + 128) - nx * bump_depth;
-                int ly = dy - ny * bump_depth;
+            lx = std::clamp(lx, 0, 255);
+            ly = std::clamp(ly, 0, 255);
 
-                lx = std::clamp(lx, 0, 255);
-                ly = std::clamp(ly, 0, 255);
-
-                dst[static_cast<size_t>(x)] = lmap[ly * 256 + lx];
-            }
-        }
+            return lmap[ly * 256 + lx];
+        });
     }
 }
 

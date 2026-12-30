@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
@@ -77,41 +78,33 @@ void sinmap_effect::init_palette() {
 }
 
 void sinmap_effect::generate_texture_pattern() {
-    for (int y = 0; y < tex_h; ++y) {
-        for (int x = 0; x < tex_w; ++x) {
-            const size_t idx = static_cast<size_t>(y * tex_w + x);
+    const pixel_rows rows(m_texture, tex_w);
 
-            switch (m_pattern_mode) {
-            case 0: {
-                // Authentic 1994 Dutch Flag: Red, White, Blue horizontal tri-band
-                if (y < tex_h / 3) {
-                    m_texture[idx] = 16; // Red band base
-                } else if (y < (2 * tex_h) / 3) {
-                    m_texture[idx] = 48; // White band base
-                } else {
-                    m_texture[idx] = 80; // Blue band base
-                }
-                break;
-            }
-            case 1: {
-                // Demoscene Cyan / Purple Checkerboard
-                const bool check = (((x / 16) ^ (y / 16)) & 1) != 0;
-                m_texture[idx] = check ? 112 : 144;
-                break;
-            }
-            case 2: {
-                // Concentric Ripple Bullseye Rings
-                const float dx = static_cast<float>(x - tex_w / 2);
-                const float dy = static_cast<float>(y - tex_h / 2);
-                const float r = std::sqrt(dx * dx + dy * dy);
-                const bool ring = (static_cast<int>(r / 8.0f) & 1) != 0;
-                m_texture[idx] = ring ? 176 : 112;
-                break;
-            }
-            default:
-                break;
-            }
-        }
+    switch (m_pattern_mode) {
+    case 0:
+        // Authentic 1994 Dutch Flag: Red, White, Blue horizontal tri-band
+        fill_rows(rows, 0, tex_h / 3, 16);                  // Red band base
+        fill_rows(rows, tex_h / 3, (2 * tex_h) / 3, 48);    // White band base
+        fill_rows(rows, (2 * tex_h) / 3, tex_h, 80);        // Blue band base
+        break;
+    case 1:
+        // Demoscene Cyan / Purple Checkerboard
+        shade_pixels(rows, [](int x, int y) -> uint8_t {
+            return checker(x, y, 16) ? 112 : 144;
+        });
+        break;
+    case 2:
+        // Concentric Ripple Bullseye Rings
+        shade_pixels(rows, [](int x, int y) -> uint8_t {
+            const float dx = static_cast<float>(x - tex_w / 2);
+            const float dy = static_cast<float>(y - tex_h / 2);
+            const float r = std::sqrt(dx * dx + dy * dy);
+            const bool ring = (static_cast<int>(r / 8.0f) & 1) != 0;
+            return ring ? 176 : 112;
+        });
+        break;
+    default:
+        break;
     }
 }
 
@@ -146,51 +139,42 @@ void sinmap_effect::step(float delta, const neutrino::input_snapshot& in) {
 }
 
 void sinmap_effect::draw() {
-    canvas().clear(0);
-
     constexpr int screen_center_x = screen_width / 2;
     constexpr int screen_center_y = screen_height / 2;
 
     const int offset_x = screen_center_x - tex_w / 2;
     const int offset_y = screen_center_y - tex_h / 2;
 
-    // Inverse mapping: For each screen pixel inside bounding area,
-    // evaluate the sinusoidal displacement field and sample the texture.
+    // Inverse mapping: For each screen pixel, evaluate the sinusoidal displacement field and
+    // sample the texture; the backdrop's entry 0 where it falls outside the texture.
     WITH_PIXELS(canvas(), px) {
-        for (int sy = 0; sy < screen_height; ++sy) {
-            const auto row = px.row(sy);
+        shade_pixels(px, [&](int sx, int sy) -> uint8_t {
             const float fsy = static_cast<float>(sy);
+            const float fsx = static_cast<float>(sx);
 
-            for (int sx = 0; sx < screen_width; ++sx) {
-                const float fsx = static_cast<float>(sx);
+            // Compound sinusoidal 2D displacement
+            const float wave1 = std::sin(fsy * 0.045f * m_freq + time() * 2.8f);
+            const float wave2 = std::cos(fsx * 0.040f * m_freq - time() * 2.2f);
+            const float wave3 = std::sin((fsx + fsy) * 0.025f * m_freq + time() * 1.5f);
 
-                // Compound sinusoidal 2D displacement
-                const float wave1 = std::sin(fsy * 0.045f * m_freq + time() * 2.8f);
-                const float wave2 = std::cos(fsx * 0.040f * m_freq - time() * 2.2f);
-                const float wave3 = std::sin((fsx + fsy) * 0.025f * m_freq + time() * 1.5f);
+            const float dx = m_amp_x * wave1 + (m_amp_x * 0.35f) * wave2;
+            const float dy = m_amp_y * wave2 + (m_amp_y * 0.30f) * wave3;
 
-                const float dx = m_amp_x * wave1 + (m_amp_x * 0.35f) * wave2;
-                const float dy = m_amp_y * wave2 + (m_amp_y * 0.30f) * wave3;
+            // Map screen coords back to texture coords (u, v)
+            const int u = static_cast<int>(fsx - static_cast<float>(offset_x) - dx);
+            const int v = static_cast<int>(fsy - static_cast<float>(offset_y) - dy);
 
-                // Map screen coords back to texture coords (u, v)
-                const int u = static_cast<int>(fsx - static_cast<float>(offset_x) - dx);
-                const int v = static_cast<int>(fsy - static_cast<float>(offset_y) - dy);
+            if (u >= 0 && u < tex_w && v >= 0 && v < tex_h) {
+                const uint8_t base_color = m_texture[static_cast<size_t>(v * tex_w + u)];
 
-                if (u >= 0 && u < tex_w && v >= 0 && v < tex_h) {
-                    const uint8_t base_color = m_texture[static_cast<size_t>(v * tex_w + u)];
+                // Calculate surface normal / silk specular highlight from wave derivative
+                const float slope = std::cos(fsy * 0.045f * m_freq + time() * 2.8f);
+                const int shade_offset = static_cast<int>(slope * 12.0f);
 
-                    // Calculate surface normal / silk specular highlight from wave derivative
-                    const float slope = std::cos(fsy * 0.045f * m_freq + time() * 2.8f);
-                    const int shade_offset = static_cast<int>(slope * 12.0f);
-
-                    const uint8_t final_color = static_cast<uint8_t>(
-                        std::clamp(static_cast<int>(base_color) + shade_offset, 1, 255)
-                    );
-
-                    row[static_cast<size_t>(sx)] = final_color;
-                }
+                return static_cast<uint8_t>(std::clamp(static_cast<int>(base_color) + shade_offset, 1, 255));
             }
-        }
+            return 0;
+        });
     }
 }
 

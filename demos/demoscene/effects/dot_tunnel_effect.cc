@@ -1,8 +1,8 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
-#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -143,6 +143,12 @@ void dot_tunnel_effect::draw() {
         }
         std::sort(back_to_front.begin(), back_to_front.end(), std::greater<>());
 
+        // A dot, and the larger one of the close rings
+        static constexpr std::array<uint8_t, 1> dot_weights{1};
+        static constexpr std::array<uint8_t, 4> big_dot_weights{1, 1, 1, 1};
+        const footprint dot{1, 1, {0, 0}, dot_weights};
+        const footprint big_dot{2, 2, {0, 0}, big_dot_weights};
+
         // Render rings from back to front (Painter's algorithm)
         for (const float z : back_to_front) {
             if (z < 3.5f) continue; // Skip rings behind or clipping camera
@@ -159,6 +165,8 @@ void dot_tunnel_effect::draw() {
             const float inv_z = fov_scale / z;
             const float depth_ratio = std::clamp((total_depth - z) / total_depth, 0.0f, 1.0f);
             const uint8_t dot_color = static_cast<uint8_t>(20.0f + depth_ratio * 235.0f);
+            // Close particles get drawn larger (2x2)
+            const footprint& shape = z < 32.0f ? big_dot : dot;
 
             for (int j = 0; j < dots_per_ring; ++j) {
                 const float unrot_x = m_cos_table[static_cast<size_t>(j)];
@@ -173,18 +181,7 @@ void dot_tunnel_effect::draw() {
                 const int sx = 160 + static_cast<int>(world_x * inv_z);
                 const int sy = 100 + static_cast<int>(world_y * inv_z);
 
-                if (sx >= 0 && sx < screen_width && sy >= 0 && sy < screen_height) {
-                    px.row(sy)[static_cast<size_t>(sx)] = dot_color;
-
-                    // Close particles get drawn larger (2x2)
-                    if (z < 32.0f) {
-                        if (sx + 1 < screen_width) px.row(sy)[static_cast<size_t>(sx + 1)] = dot_color;
-                        if (sy + 1 < screen_height) px.row(sy + 1)[static_cast<size_t>(sx)] = dot_color;
-                        if (sx + 1 < screen_width && sy + 1 < screen_height) {
-                            px.row(sy + 1)[static_cast<size_t>(sx + 1)] = dot_color;
-                        }
-                    }
-                }
+                stamp(px, {sx, sy}, shape, [dot_color](uint8_t, uint8_t) { return dot_color; });
             }
         }
     }

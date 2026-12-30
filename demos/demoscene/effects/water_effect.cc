@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
@@ -91,28 +92,23 @@ water_effect::water_effect()
 
 void water_effect::generate_background() {
     // Generate procedural pool tile floor mosaic
-    for (int y = 0; y < screen_height; ++y) {
-        for (int x = 0; x < screen_width; ++x) {
-            const int tx = x / 16;
-            const int ty = y / 16;
-            const bool border = (x % 16 == 0) || (y % 16 == 0);
+    shade_pixels(pixel_rows(m_background, screen_width), [](int x, int y) -> uint8_t {
+        const bool border = (x % 16 == 0) || (y % 16 == 0);
 
-            // Grout line
-            if (border) {
-                m_background[y * screen_width + x] = 10;
-                continue;
-            }
-
-            // Tile shade with subtle radial medallion
-            const int dx = x - 160;
-            const int dy = y - 100;
-            const float r = std::sqrt(static_cast<float>(dx * dx + dy * dy));
-            const int tile_var = ((tx ^ ty) & 1) ? 20 : 35;
-            const int pattern = static_cast<int>(std::sin(r * 0.12f) * 12.0f);
-
-            m_background[y * screen_width + x] = static_cast<uint8_t>(std::clamp(tile_var + pattern + 40, 20, 180));
+        // Grout line
+        if (border) {
+            return 10;
         }
-    }
+
+        // Tile shade with subtle radial medallion
+        const int dx = x - 160;
+        const int dy = y - 100;
+        const float r = std::sqrt(static_cast<float>(dx * dx + dy * dy));
+        const int tile_var = checker(x, y, 16) ? 20 : 35;
+        const int pattern = static_cast<int>(std::sin(r * 0.12f) * 12.0f);
+
+        return static_cast<uint8_t>(std::clamp(tile_var + pattern + 40, 20, 180));
+    });
 }
 
 void water_effect::init_palette() {
@@ -225,34 +221,31 @@ void water_effect::draw_frame() {
     const uint8_t* bg = m_background.data();
 
     WITH_PIXELS(canvas(), px) {
-        for (int y = 1; y < h - 1; ++y) {
-            const int row = y * w;
-            const auto dst = px.row(y);
-            for (int x = 1; x < w - 1; ++x) {
-                const int idx = row + x;
+        // Inside the one-pixel border, whose pixels lack a neighbour on a side
+        shade_pixels(px, neutrino::rect{1, 1, w - 2, h - 2}, [&](int x, int y) -> uint8_t {
+            const int idx = y * w + x;
 
-                // Surface gradient normal components
-                const float nx = h2[idx + 1] - h2[idx - 1];
-                const float ny = h2[idx + w] - h2[idx - w];
+            // Surface gradient normal components
+            const float nx = h2[idx + 1] - h2[idx - 1];
+            const float ny = h2[idx + w] - h2[idx - w];
 
-                // Snell's law refractive displacement
-                int rx = x - static_cast<int>(nx * m_refraction);
-                int ry = y - static_cast<int>(ny * m_refraction);
+            // Snell's law refractive displacement
+            int rx = x - static_cast<int>(nx * m_refraction);
+            int ry = y - static_cast<int>(ny * m_refraction);
 
-                rx = std::clamp(rx, 0, w - 1);
-                ry = std::clamp(ry, 0, h - 1);
+            rx = std::clamp(rx, 0, w - 1);
+            ry = std::clamp(ry, 0, h - 1);
 
-                uint8_t col = bg[ry * w + rx];
+            uint8_t col = bg[ry * w + rx];
 
-                // Specular caustic crest glint
-                const float crest = (nx * nx + ny * ny);
-                if (crest > 0.08f) {
-                    col = static_cast<uint8_t>(std::min(255, col + static_cast<int>(crest * 90.0f)));
-                }
-
-                dst[static_cast<size_t>(x)] = col;
+            // Specular caustic crest glint
+            const float crest = (nx * nx + ny * ny);
+            if (crest > 0.08f) {
+                col = static_cast<uint8_t>(std::min(255, col + static_cast<int>(crest * 90.0f)));
             }
-        }
+
+            return col;
+        });
     }
 
     // 3. Swap height buffers

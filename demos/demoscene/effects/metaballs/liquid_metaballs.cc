@@ -1,8 +1,8 @@
 #include "metaballs.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
-#include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -155,70 +155,61 @@ void liquid_metaballs::draw() {
 
     constexpr float eps = 16.0f;
 
+    // The field at each 2x2 block's top left pixel
     WITH_PIXELS(canvas(), px) {
-        for (int y = 0; y < screen_height; y += 2) {
+        shade_blocks(px, neutrino::dim{2, 2}, [&](int x, int y) {
             const float fy = static_cast<float>(y);
-            float dy_sq[8];
+            const float fx = static_cast<float>(x);
+
+            // Potential summation: V(x, y) = Σ R_i² / (dx² + dy² + ε)
+            float potential = 0.0f;
             for (size_t i = 0; i < num_balls; ++i) {
                 const float dy = fy - by[i];
-                dy_sq[i] = dy * dy + eps;
+                const float dy_sq = dy * dy + eps;
+                const float dx = fx - bx[i];
+                potential += r2[i] / (dx * dx + dy_sq);
             }
 
-            uint8_t* row0 = px.row(y).data();
-            uint8_t* row1 = px.row(y + 1).data();
+            uint8_t col = 0;
 
-            for (int x = 0; x < screen_width; x += 2) {
-                const float fx = static_cast<float>(x);
-
-                // Potential summation: V(x, y) = Σ R_i² / (dx² + dy² + ε)
-                float potential = 0.0f;
-                for (size_t i = 0; i < num_balls; ++i) {
-                    const float dx = fx - bx[i];
-                    potential += r2[i] / (dx * dx + dy_sq[i]);
+            switch (m_mode) {
+            case 0: {
+                // Continuous Iridescent Isosurface
+                if (potential > 0.35f) {
+                    const int val = static_cast<int>((potential - 0.35f) * 110.0f);
+                    col = static_cast<uint8_t>(std::clamp(val + 1, 1, 255));
                 }
-
-                uint8_t col = 0;
-
-                switch (m_mode) {
-                case 0: {
-                    // Continuous Iridescent Isosurface
-                    if (potential > 0.35f) {
-                        const int val = static_cast<int>((potential - 0.35f) * 110.0f);
-                        col = static_cast<uint8_t>(std::clamp(val + 1, 1, 255));
-                    }
-                    break;
-                }
-                case 1: {
-                    // Solid Organic Blob with Specular Rim
-                    if (potential >= 1.0f) {
-                        const float rim = std::abs(potential - 1.0f);
-                        if (rim < 0.12f) {
-                            col = 255; // Specular edge rim
-                        } else {
-                            const int interior =
-                                static_cast<int>(140.0f + std::min(115.0f, (potential - 1.0f) * 40.0f));
-                            col = static_cast<uint8_t>(interior);
-                        }
-                    }
-                    break;
-                }
-                case 2: {
-                    // Equipotential Contour Rings
-                    const float ring = std::sin(potential * 7.0f);
-                    if (potential > 0.4f && ring > 0.4f) {
-                        const int val = static_cast<int>(ring * 200.0f + 40.0f);
-                        col = static_cast<uint8_t>(std::clamp(val, 1, 255));
-                    }
-                    break;
-                }
-                default:
-                    break;
-                }
-
-                row0[x] = row0[x + 1] = col;
-                row1[x] = row1[x + 1] = col;
+                break;
             }
-        }
+            case 1: {
+                // Solid Organic Blob with Specular Rim
+                if (potential >= 1.0f) {
+                    const float rim = std::abs(potential - 1.0f);
+                    if (rim < 0.12f) {
+                        col = 255; // Specular edge rim
+                    } else {
+                        const int interior =
+                            static_cast<int>(140.0f + std::min(115.0f, (potential - 1.0f) * 40.0f));
+                        col = static_cast<uint8_t>(interior);
+                    }
+                }
+                break;
+            }
+            case 2: {
+                // Equipotential Contour Rings
+                const float ring = std::sin(potential * 7.0f);
+                if (potential > 0.4f && ring > 0.4f) {
+                    const int val = static_cast<int>(ring * 200.0f + 40.0f);
+                    col = static_cast<uint8_t>(std::clamp(val, 1, 255));
+                }
+                break;
+            }
+            default:
+                break;
+            }
+
+            return col;
+        });
     }
 }
 

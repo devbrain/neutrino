@@ -1,9 +1,11 @@
 #include "texture_cubes.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
+#include <neutrino/coordinates.hh>
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
@@ -149,42 +151,33 @@ void texture_cube_effect::generate_textures() {
     // ------------------------------------------------------------------------
     // Texture 0: Checkerboard with Gold Bevel Frame
     // ------------------------------------------------------------------------
-    for (int y = 0; y < tex_size; ++y) {
-        for (int x = 0; x < tex_size; ++x) {
-            const bool border = (x < 3 || x >= tex_size - 3 || y < 3 || y >= tex_size - 3);
-            const bool check = (((x / 8) ^ (y / 8)) & 1) != 0;
-            const uint8_t val = border ? 58 : (check ? 48 : 18);
-            m_textures[0][y * tex_size + x] = val;
-        }
-    }
+    shade_pixels(pixel_rows(m_textures[0], tex_size), [](int x, int y) -> uint8_t {
+        const bool border = (x < 3 || x >= tex_size - 3 || y < 3 || y >= tex_size - 3);
+        return border ? 58 : (checker(x, y, 8) ? 48 : 18);
+    });
 
     // ------------------------------------------------------------------------
     // Texture 1: Cyber Grid with Circuit Traces
     // ------------------------------------------------------------------------
-    for (int y = 0; y < tex_size; ++y) {
-        for (int x = 0; x < tex_size; ++x) {
-            const bool grid = (x % 16 == 0 || y % 16 == 0);
-            const bool center_chip = (x >= 24 && x < 40 && y >= 24 && y < 40);
-            uint8_t val = 70; // Dark cyber blue
-            if (grid) val = 110; // Bright trace
-            if (center_chip) val = 125; // Core chip
-            m_textures[1][y * tex_size + x] = val;
-        }
-    }
+    shade_pixels(pixel_rows(m_textures[1], tex_size), [](int x, int y) -> uint8_t {
+        const bool grid = (x % 16 == 0 || y % 16 == 0);
+        const bool center_chip = (x >= 24 && x < 40 && y >= 24 && y < 40);
+        uint8_t val = 70; // Dark cyber blue
+        if (grid) val = 110; // Bright trace
+        if (center_chip) val = 125; // Core chip
+        return val;
+    });
 
     // ------------------------------------------------------------------------
     // Texture 2: Concentric Target Mandala
     // ------------------------------------------------------------------------
-    for (int y = 0; y < tex_size; ++y) {
+    shade_pixels(pixel_rows(m_textures[2], tex_size), [](int x, int y) -> uint8_t {
         const float dy = static_cast<float>(y - 32);
-        for (int x = 0; x < tex_size; ++x) {
-            const float dx = static_cast<float>(x - 32);
-            const float r = std::sqrt(dx * dx + dy * dy);
-            const int ring = static_cast<int>(r / 5.0f) % 2;
-            const uint8_t val = (ring == 0) ? 180 : 140;
-            m_textures[2][y * tex_size + x] = val;
-        }
-    }
+        const float dx = static_cast<float>(x - 32);
+        const float r = std::sqrt(dx * dx + dy * dy);
+        const int ring = static_cast<int>(r / 5.0f) % 2;
+        return (ring == 0) ? 180 : 140;
+    });
 }
 
 void texture_cube_effect::reset() {
@@ -228,65 +221,32 @@ void texture_cube_effect::draw_textured_triangle(
     float x2, float y2, float u2, float v2,
     float light_intensity, const neutrino::canvas_lock<neutrino::image_kind::indexed>& px)
 {
-    // Sort vertices by Y: p0.y <= p1.y <= p2.y
-    if (y0 > y1) { std::swap(x0, x1); std::swap(y0, y1); std::swap(u0, u1); std::swap(v0, v1); }
-    if (y0 > y2) { std::swap(x0, x2); std::swap(y0, y2); std::swap(u0, u2); std::swap(v0, v2); }
-    if (y1 > y2) { std::swap(x1, x2); std::swap(y1, y2); std::swap(u1, u2); std::swap(v1, v2); }
-
-    const int iy0 = static_cast<int>(std::ceil(y0));
-    const int iy2 = static_cast<int>(std::floor(y2));
-    if (iy0 > iy2) return;
-
-    const float total_height = y2 - y0;
-    if (total_height <= 0.001f) return;
+    const neutrino::render_pos a{x0, y0};
+    const neutrino::render_pos b{x1, y1};
+    const neutrino::render_pos c{x2, y2};
+    const triangle_plane u_plane(a, b, c, u0, u1, u2);
+    const triangle_plane v_plane(a, b, c, v0, v1, v2);
 
     const uint8_t* tex = m_textures[m_texture_idx].data();
     const float light_mult = m_enable_lighting ? light_intensity : 1.0f;
 
-    for (int y = std::max(0, iy0); y <= std::min(screen_height - 1, iy2); ++y) {
-        const bool second_half = (static_cast<float>(y) > y1) || (y1 == y0);
-        const float segment_height = second_half ? (y2 - y1) : (y1 - y0);
+    for_each_triangle_span(a, b, c, neutrino::rect{0, 0, px.width(), px.height()},
+                           [&](int y, int x_begin, int x_end) {
+        const auto row = px.row(y);
+        const float yc = static_cast<float>(y) + 0.5f;
+        for (int x = x_begin; x < x_end; ++x) {
+            // The texel under the pixel's centre
+            const float xc = static_cast<float>(x) + 0.5f;
+            const int u = static_cast<int>(u_plane.at(xc, yc)) & 63;
+            const int v = static_cast<int>(v_plane.at(xc, yc)) & 63;
 
-        if (segment_height <= 0.001f) continue;
-
-        const float alpha = (static_cast<float>(y) - y0) / total_height;
-        const float beta = second_half
-            ? (static_cast<float>(y) - y1) / (y2 - y1)
-            : (static_cast<float>(y) - y0) / (y1 - y0);
-
-        float xa = x0 + (x2 - x0) * alpha;
-        float ua = u0 + (u2 - u0) * alpha;
-        float va = v0 + (v2 - v0) * alpha;
-
-        float xb = second_half ? (x1 + (x2 - x1) * beta) : (x0 + (x1 - x0) * beta);
-        float ub = second_half ? (u1 + (u2 - u1) * beta) : (u0 + (u1 - u0) * beta);
-        float vb = second_half ? (v1 + (v2 - v1) * beta) : (v0 + (v1 - v0) * beta);
-
-        if (xa > xb) {
-            std::swap(xa, xb);
-            std::swap(ua, ub);
-            std::swap(va, vb);
+            // Lit inside the texel's bank of 64, a darker shade of its own colour; 0 is the background
+            const uint8_t tex_col = tex[v * tex_size + u];
+            const int bank = tex_col & 0xc0;
+            const int level = static_cast<int>(static_cast<float>(tex_col & 0x3f) * light_mult);
+            row[static_cast<size_t>(x)] = static_cast<uint8_t>(std::max(bank + std::min(level, 63), 1));
         }
-
-        const int ixa = static_cast<int>(std::ceil(xa));
-        const int ixb = static_cast<int>(std::floor(xb));
-        const float span_width = xb - xa;
-
-        if (span_width > 0.001f) {
-            const auto row = px.row(y);
-            for (int x = std::max(0, ixa); x <= std::min(screen_width - 1, ixb); ++x) {
-                const float t = (static_cast<float>(x) - xa) / span_width;
-                const int u = static_cast<int>(ua + (ub - ua) * t) & 63;
-                const int v = static_cast<int>(va + (vb - va) * t) & 63;
-
-                // Lit inside the texel's bank of 64, a darker shade of its own colour; 0 is the background
-                const uint8_t tex_col = tex[v * tex_size + u];
-                const int bank = tex_col & 0xc0;
-                const int level = static_cast<int>(static_cast<float>(tex_col & 0x3f) * light_mult);
-                row[static_cast<size_t>(x)] = static_cast<uint8_t>(std::max(bank + std::min(level, 63), 1));
-            }
-        }
-    }
+    });
 }
 
 void texture_cube_effect::draw() {

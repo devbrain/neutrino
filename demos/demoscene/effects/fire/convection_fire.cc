@@ -1,5 +1,6 @@
 #include "fires.hh"
 #include "../../gallery/canvas_effect.hh"
+#include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
@@ -10,7 +11,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <cstring>
 #include <memory>
 #include <string_view>
 
@@ -222,11 +222,9 @@ void convection_fire::step(float delta, const neutrino::input_snapshot& in) {
 }
 
 void convection_fire::draw() {
-    // Copy the simulated 8-bit heat buffer, row by row, to the indexed canvas
+    // Copy the simulated 8-bit heat buffer to the indexed canvas
     WITH_PIXELS(canvas(), px) {
-        for (int y = 0; y < screen_height; ++y) {
-            std::memcpy(px.row(y).data(), m_fire_buffer.data() + static_cast<size_t>(y) * screen_width, screen_width);
-        }
+        copy_rows(px, m_fire_buffer);
     }
 
 }

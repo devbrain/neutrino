@@ -1,9 +1,11 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
+#include <neutrino/coordinates.hh>
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
@@ -174,46 +176,44 @@ void environcube_effect::generate_envmap(int theme_idx) {
     constexpr int size = 256;
     constexpr float half_size = 128.0f;
 
-    for (int y = 0; y < size; ++y) {
+    shade_pixels(pixel_rows(m_envmap, size), [theme_idx](int x, int y) {
         const float ny = (static_cast<float>(y) - half_size) / half_size;
-        for (int x = 0; x < size; ++x) {
-            const float nx = (static_cast<float>(x) - half_size) / half_size;
-            const float r2 = nx * nx + ny * ny;
+        const float nx = (static_cast<float>(x) - half_size) / half_size;
+        const float r2 = nx * nx + ny * ny;
 
-            uint8_t col = 0;
-            if (r2 <= 1.0f) {
-                const float nz = std::sqrt(1.0f - r2);
+        uint8_t col = 0;
+        if (r2 <= 1.0f) {
+            const float nz = std::sqrt(1.0f - r2);
 
-                switch (theme_idx) {
-                case 0: { // Studio Chrome Sphere (dual softbox lights)
-                    const float s1 = std::pow(std::max(0.0f, nx * 0.5f + ny * 0.7f + nz * 0.5f), 12.0f);
-                    const float s2 = std::pow(std::max(0.0f, -nx * 0.6f - ny * 0.4f + nz * 0.7f), 8.0f);
-                    const float base = nz * 0.45f + 0.10f;
-                    col = static_cast<uint8_t>(std::clamp((base + s1 * 0.65f + s2 * 0.35f) * 254.0f + 1.0f, 1.0f, 255.0f));
-                    break;
-                }
-                case 1: { // Sunset Horizon
-                    const float horizon = std::sin(ny * std::numbers::pi_v<float> * 0.5f);
-                    const float sun = std::pow(std::max(0.0f, nx * 0.2f + ny * 0.2f + nz * 0.95f), 16.0f);
-                    const float val = std::abs(horizon) * 0.5f + sun * 0.5f;
-                    col = static_cast<uint8_t>(std::clamp(val * 254.0f + 1.0f, 1.0f, 255.0f));
-                    break;
-                }
-                case 2: { // Cyber Matrix Grid Reflection
-                    const int gx = static_cast<int>(std::abs(nx) * 12.0f);
-                    const int gy = static_cast<int>(std::abs(ny) * 12.0f);
-                    const bool grid = (gx % 2 == 0) || (gy % 2 == 0);
-                    const float val = grid ? (0.7f + 0.3f * nz) : (0.2f * nz);
-                    col = static_cast<uint8_t>(std::clamp(val * 254.0f + 1.0f, 1.0f, 255.0f));
-                    break;
-                }
-                default:
-                    break;
-                }
+            switch (theme_idx) {
+            case 0: { // Studio Chrome Sphere (dual softbox lights)
+                const float s1 = std::pow(std::max(0.0f, nx * 0.5f + ny * 0.7f + nz * 0.5f), 12.0f);
+                const float s2 = std::pow(std::max(0.0f, -nx * 0.6f - ny * 0.4f + nz * 0.7f), 8.0f);
+                const float base = nz * 0.45f + 0.10f;
+                col = static_cast<uint8_t>(std::clamp((base + s1 * 0.65f + s2 * 0.35f) * 254.0f + 1.0f, 1.0f, 255.0f));
+                break;
             }
-            m_envmap[y * size + x] = col;
+            case 1: { // Sunset Horizon
+                const float horizon = std::sin(ny * std::numbers::pi_v<float> * 0.5f);
+                const float sun = std::pow(std::max(0.0f, nx * 0.2f + ny * 0.2f + nz * 0.95f), 16.0f);
+                const float val = std::abs(horizon) * 0.5f + sun * 0.5f;
+                col = static_cast<uint8_t>(std::clamp(val * 254.0f + 1.0f, 1.0f, 255.0f));
+                break;
+            }
+            case 2: { // Cyber Matrix Grid Reflection
+                const int gx = static_cast<int>(std::abs(nx) * 12.0f);
+                const int gy = static_cast<int>(std::abs(ny) * 12.0f);
+                const bool grid = (gx % 2 == 0) || (gy % 2 == 0);
+                const float val = grid ? (0.7f + 0.3f * nz) : (0.2f * nz);
+                col = static_cast<uint8_t>(std::clamp(val * 254.0f + 1.0f, 1.0f, 255.0f));
+                break;
+            }
+            default:
+                break;
+            }
         }
-    }
+        return col;
+    });
 }
 
 void environcube_effect::init_palette() {
@@ -266,59 +266,27 @@ void environcube_effect::step(float delta, const neutrino::input_snapshot& in) {
 void environcube_effect::rasterize_env_triangle(int x0, int y0, float u0, float v0,
                                                 int x1, int y1, float u1, float v1,
                                                 int x2, int y2, float u2, float v2) {
-    if (y0 > y1) { std::swap(x0, x1); std::swap(y0, y1); std::swap(u0, u1); std::swap(v0, v1); }
-    if (y0 > y2) { std::swap(x0, x2); std::swap(y0, y2); std::swap(u0, u2); std::swap(v0, v2); }
-    if (y1 > y2) { std::swap(x1, x2); std::swap(y1, y2); std::swap(u1, u2); std::swap(v1, v2); }
-
-    if (y0 == y2 || y2 < 0 || y0 >= screen_height) return;
-
-    const int total_height = y2 - y0;
+    const neutrino::render_pos a{static_cast<float>(x0), static_cast<float>(y0)};
+    const neutrino::render_pos b{static_cast<float>(x1), static_cast<float>(y1)};
+    const neutrino::render_pos c{static_cast<float>(x2), static_cast<float>(y2)};
+    // The envmap coordinates, affine across the triangle and read at each pixel's centre
+    const triangle_plane u_plane(a, b, c, u0, u1, u2);
+    const triangle_plane v_plane(a, b, c, v0, v1, v2);
     const uint8_t* env = m_envmap.data();
 
     WITH_PIXELS(canvas(), px) {
-        for (int y = y0; y <= y2; ++y) {
-            if (y < 0 || y >= screen_height) continue;
-
-            const bool second_half = (y > y1) || (y1 == y0);
-            const int segment_height = second_half ? (y2 - y1) : (y1 - y0);
-            if (segment_height == 0) continue;
-
-            const float alpha = static_cast<float>(y - y0) / static_cast<float>(total_height);
-            const float beta = static_cast<float>(y - (second_half ? y1 : y0)) / static_cast<float>(segment_height);
-
-            int xa = static_cast<int>(static_cast<float>(x0) + static_cast<float>(x2 - x0) * alpha);
-            int xb = second_half
-                ? static_cast<int>(static_cast<float>(x1) + static_cast<float>(x2 - x1) * beta)
-                : static_cast<int>(static_cast<float>(x0) + static_cast<float>(x1 - x0) * beta);
-
-            float ua = u0 + (u2 - u0) * alpha;
-            float va = v0 + (v2 - v0) * alpha;
-            float ub = second_half ? (u1 + (u2 - u1) * beta) : (u0 + (u1 - u0) * beta);
-            float vb = second_half ? (v1 + (v2 - v1) * beta) : (v0 + (v1 - v0) * beta);
-
-            if (xa > xb) {
-                std::swap(xa, xb);
-                std::swap(ua, ub);
-                std::swap(va, vb);
-            }
-
-            const int cl_start = std::max(0, xa);
-            const int cl_end = std::min(screen_width - 1, xb);
-            const float span = static_cast<float>(xb - xa);
-
+        for_each_triangle_span(a, b, c, neutrino::rect{0, 0, px.width(), px.height()},
+                               [&](int y, int x_begin, int x_end) {
             const auto row = px.row(y);
-
-            for (int x = cl_start; x <= cl_end; ++x) {
-                const float t = (span > 0.0f) ? (static_cast<float>(x - xa) / span) : 0.0f;
-                const float cur_u = ua + (ub - ua) * t;
-                const float cur_v = va + (vb - va) * t;
-
-                const int iu = std::clamp(static_cast<int>(cur_u), 0, 255);
-                const int iv = std::clamp(static_cast<int>(cur_v), 0, 255);
+            const float yc = static_cast<float>(y) + 0.5f;
+            for (int x = x_begin; x < x_end; ++x) {
+                const float xc = static_cast<float>(x) + 0.5f;
+                const int iu = std::clamp(static_cast<int>(u_plane.at(xc, yc)), 0, 255);
+                const int iv = std::clamp(static_cast<int>(v_plane.at(xc, yc)), 0, 255);
 
                 row[static_cast<size_t>(x)] = env[(iv << 8) | iu];
             }
-        }
+        });
     }
 }
 

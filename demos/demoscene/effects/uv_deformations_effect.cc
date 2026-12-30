@@ -1,8 +1,8 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
-#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -94,40 +94,30 @@ void uv_deformations_effect::generate_textures() {
     // ------------------------------------------------------------------------
     // Texture 0: Aztec Stone Brick
     // ------------------------------------------------------------------------
-    for (int y = 0; y < tex_size; ++y) {
-        for (int x = 0; x < tex_size; ++x) {
-            const int brick_row = y / 16;
-            const int offset_x = (brick_row % 2 == 0) ? 0 : 16;
-            const int bx = (x + offset_x) % 32;
-            const int by = y % 16;
+    shade_pixels(pixel_rows(m_textures[0], tex_size), [](int x, int y) -> uint8_t {
+        const int brick_row = y / 16;
+        const int offset_x = (brick_row % 2 == 0) ? 0 : 16;
+        const int bx = (x + offset_x) % 32;
+        const int by = y % 16;
 
-            const bool mortar = (bx == 0 || by == 0);
-            const uint8_t col = mortar ? 15 : static_cast<uint8_t>(40 + ((x ^ y) % 20));
-            m_textures[0][y * tex_size + x] = col;
-        }
-    }
+        const bool mortar = (bx == 0 || by == 0);
+        return mortar ? 15 : static_cast<uint8_t>(40 + ((x ^ y) % 20));
+    });
 
     // ------------------------------------------------------------------------
     // Texture 1: Demoscene Checkerboard
     // ------------------------------------------------------------------------
-    for (int y = 0; y < tex_size; ++y) {
-        for (int x = 0; x < tex_size; ++x) {
-            const bool check = (((x / 8) ^ (y / 8)) & 1) != 0;
-            const uint8_t col = check ? 120 : 75;
-            m_textures[1][y * tex_size + x] = col;
-        }
-    }
+    shade_pixels(pixel_rows(m_textures[1], tex_size), [](int x, int y) -> uint8_t {
+        return checker(x, y, 8) ? 120 : 75;
+    });
 
     // ------------------------------------------------------------------------
     // Texture 2: Cyber Circuit Lattice
     // ------------------------------------------------------------------------
-    for (int y = 0; y < tex_size; ++y) {
-        for (int x = 0; x < tex_size; ++x) {
-            const bool trace = (x % 16 == 0 || y % 16 == 0 || (x + y) % 32 == 0);
-            const uint8_t col = trace ? 185 : 135;
-            m_textures[2][y * tex_size + x] = col;
-        }
-    }
+    shade_pixels(pixel_rows(m_textures[2], tex_size), [](int x, int y) -> uint8_t {
+        const bool trace = (x % 16 == 0 || y % 16 == 0 || (x + y) % 32 == 0);
+        return trace ? 185 : 135;
+    });
 }
 
 void uv_deformations_effect::reset() {
@@ -163,98 +153,88 @@ void uv_deformations_effect::step(float delta, const neutrino::input_snapshot& i
 }
 
 void uv_deformations_effect::draw() {
-    constexpr int w = screen_width;
-    constexpr int h = screen_height;
-
     const uint8_t* tex = m_textures[m_texture_idx].data();
     constexpr float pi = static_cast<float>(std::numbers::pi);
 
     WITH_PIXELS(canvas(), pixels) {
-        for (int y = 0; y < h; ++y) {
-            const auto row = pixels.row(y);
+        shade_pixels(pixels, [&](int x, int y) -> uint8_t {
             const float py = (static_cast<float>(y) - 100.0f) / 100.0f + m_pan_y;
+            const float px = (static_cast<float>(x) - 160.0f) / 100.0f + m_pan_x;
 
-            for (int x = 0; x < w; ++x) {
-                const float px = (static_cast<float>(x) - 160.0f) / 100.0f + m_pan_x;
+            float u = 0.0f;
+            float v = 0.0f;
+            float fog = 1.0f;
 
-                float u = 0.0f;
-                float v = 0.0f;
-                float fog = 1.0f;
-
-                switch (m_deform_type) {
-                // ----------------------------------------------------------------
-                // Mode 0: Dual Symmetric Infinite Planes (Floor & Ceiling)
-                // ----------------------------------------------------------------
-                case DeformType::SymmetricPlanes: {
-                    const float abs_y = std::abs(py);
-                    if (abs_y < 0.04f) {
-                        row[static_cast<size_t>(x)] = 0; // Horizon gap
-                        continue;
-                    }
-                    u = (0.5f * px / abs_y) * 32.0f + m_scroll_u;
-                    v = (0.5f / abs_y) * 32.0f + m_scroll_v;
-                    fog = std::clamp(abs_y / 0.35f, 0.15f, 1.0f);
-                    break;
+            switch (m_deform_type) {
+            // ----------------------------------------------------------------
+            // Mode 0: Dual Symmetric Infinite Planes (Floor & Ceiling)
+            // ----------------------------------------------------------------
+            case DeformType::SymmetricPlanes: {
+                const float abs_y = std::abs(py);
+                if (abs_y < 0.04f) {
+                    return 0; // Horizon gap
                 }
-
-                // ----------------------------------------------------------------
-                // Mode 1: Logarithmic Swirl Tunnel
-                // ----------------------------------------------------------------
-                case DeformType::SwirlTunnel: {
-                    const float r = std::sqrt(px * px + py * py);
-                    if (r < 0.03f) {
-                        row[static_cast<size_t>(x)] = 0;
-                        continue;
-                    }
-                    const float a = std::atan2(py, px) + 0.15f * std::sin(r * 8.0f - time() * 2.0f);
-                    const float s = 0.8f * std::cos(6.0f * a);
-                    u = (0.85f / (r + 0.2f * s)) * 28.0f + m_scroll_v;
-                    v = (3.0f * a / pi) * 20.0f + m_scroll_u;
-                    fog = std::clamp(r / 0.45f, 0.2f, 1.0f);
-                    break;
-                }
-
-                // ----------------------------------------------------------------
-                // Mode 2: Concentric Harmonic Waves
-                // ----------------------------------------------------------------
-                case DeformType::ConcentricWaves: {
-                    const float r = std::sqrt(px * px + py * py);
-                    const float a = std::atan2(py, px);
-                    u = (a / pi) * 32.0f + m_scroll_u;
-                    v = (r + r * std::sin(r * 10.0f - time() * 4.0f)) * 32.0f + m_scroll_v;
-                    fog = 1.0f;
-                    break;
-                }
-
-                // ----------------------------------------------------------------
-                // Mode 3: TV CRT Barrel Warp & Vignette
-                // ----------------------------------------------------------------
-                case DeformType::TvBarrelWarp:
-                default: {
-                    const float dx = px * px;
-                    const float dy = py * py;
-                    const float wx = px * (1.0f + dy * 0.32f);
-                    const float wy = py * (1.0f + dx * 0.42f);
-
-                    u = (wx * 0.5f + 0.5f) * 64.0f + m_scroll_u;
-                    v = (wy * 0.5f + 0.5f) * 64.0f + m_scroll_v;
-
-                    const float r2 = wx * wx + wy * wy;
-                    fog = (r2 < 1.4f) ? (1.0f - r2 * 0.55f) : 0.0f;
-                    break;
-                }
-                }
-
-                const int iu = static_cast<int>(std::floor(u)) & 63;
-                const int iv = static_cast<int>(std::floor(v)) & 63;
-
-                // Fogged inside the texel's bank of 64, a darker shade of its own colour; no light is black
-                const uint8_t base_c = tex[iv * tex_size + iu];
-                const int level = static_cast<int>(static_cast<float>(base_c & 0x3f) * fog);
-                row[static_cast<size_t>(x)] =
-                    fog > 0.0f ? static_cast<uint8_t>((base_c & 0xc0) + std::clamp(level, 0, 63)) : std::uint8_t{0};
+                u = (0.5f * px / abs_y) * 32.0f + m_scroll_u;
+                v = (0.5f / abs_y) * 32.0f + m_scroll_v;
+                fog = std::clamp(abs_y / 0.35f, 0.15f, 1.0f);
+                break;
             }
-        }
+
+            // ----------------------------------------------------------------
+            // Mode 1: Logarithmic Swirl Tunnel
+            // ----------------------------------------------------------------
+            case DeformType::SwirlTunnel: {
+                const float r = std::sqrt(px * px + py * py);
+                if (r < 0.03f) {
+                    return 0;
+                }
+                const float a = std::atan2(py, px) + 0.15f * std::sin(r * 8.0f - time() * 2.0f);
+                const float s = 0.8f * std::cos(6.0f * a);
+                u = (0.85f / (r + 0.2f * s)) * 28.0f + m_scroll_v;
+                v = (3.0f * a / pi) * 20.0f + m_scroll_u;
+                fog = std::clamp(r / 0.45f, 0.2f, 1.0f);
+                break;
+            }
+
+            // ----------------------------------------------------------------
+            // Mode 2: Concentric Harmonic Waves
+            // ----------------------------------------------------------------
+            case DeformType::ConcentricWaves: {
+                const float r = std::sqrt(px * px + py * py);
+                const float a = std::atan2(py, px);
+                u = (a / pi) * 32.0f + m_scroll_u;
+                v = (r + r * std::sin(r * 10.0f - time() * 4.0f)) * 32.0f + m_scroll_v;
+                fog = 1.0f;
+                break;
+            }
+
+            // ----------------------------------------------------------------
+            // Mode 3: TV CRT Barrel Warp & Vignette
+            // ----------------------------------------------------------------
+            case DeformType::TvBarrelWarp:
+            default: {
+                const float dx = px * px;
+                const float dy = py * py;
+                const float wx = px * (1.0f + dy * 0.32f);
+                const float wy = py * (1.0f + dx * 0.42f);
+
+                u = (wx * 0.5f + 0.5f) * 64.0f + m_scroll_u;
+                v = (wy * 0.5f + 0.5f) * 64.0f + m_scroll_v;
+
+                const float r2 = wx * wx + wy * wy;
+                fog = (r2 < 1.4f) ? (1.0f - r2 * 0.55f) : 0.0f;
+                break;
+            }
+            }
+
+            const int iu = static_cast<int>(std::floor(u)) & 63;
+            const int iv = static_cast<int>(std::floor(v)) & 63;
+
+            // Fogged inside the texel's bank of 64, a darker shade of its own colour; no light is black
+            const uint8_t base_c = tex[iv * tex_size + iu];
+            const int level = static_cast<int>(static_cast<float>(base_c & 0x3f) * fog);
+            return fog > 0.0f ? static_cast<uint8_t>((base_c & 0xc0) + std::clamp(level, 0, 63)) : std::uint8_t{0};
+        });
     }
 }
 

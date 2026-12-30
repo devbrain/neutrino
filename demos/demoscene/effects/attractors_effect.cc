@@ -1,8 +1,9 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
-#include "../screen/display.hh"
+#include "../raster/pixel_passes.hh"
 #include "../screen/retrace_clock.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -19,10 +20,6 @@
 #include <string_view>
 
 #include <euler/math/basic.hh>
-
-#if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
-#include <emmintrin.h>
-#endif
 
 namespace demoscene {
 
@@ -281,38 +278,10 @@ void attractors_effect::step(float delta, const neutrino::input_snapshot& in) {
 void attractors_effect::draw_frame() {
     // 1. CRT Phosphor Decay Attenuation or Clear Screen
     if (m_attenuate) {
+        // About 82% a frame
+        static constexpr index_table decayed = attenuate_table(210, 256);
         WITH_PIXELS(canvas(), px) {
-#if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
-            // Vectorized SIMD decay (~82% per frame), each row of 320 pixels in 20 16-byte steps
-            static_assert(screen_width % 16 == 0);
-            const __m128i factor = _mm_set1_epi16(210);
-            const __m128i zero = _mm_setzero_si128();
-            constexpr size_t count16 = screen_width / 16;
-            for (int y = 0; y < px.height(); ++y) {
-                __m128i* ptr = reinterpret_cast<__m128i*>(px.row(y).data());
-                for (size_t i = 0; i < count16; ++i) {
-                    const __m128i chunk = _mm_loadu_si128(ptr + i);
-                    __m128i lo = _mm_unpacklo_epi8(chunk, zero);
-                    __m128i hi = _mm_unpackhi_epi8(chunk, zero);
-                    lo = _mm_srli_epi16(_mm_mullo_epi16(lo, factor), 8);
-                    hi = _mm_srli_epi16(_mm_mullo_epi16(hi, factor), 8);
-                    _mm_storeu_si128(ptr + i, _mm_packus_epi16(lo, hi));
-                }
-            }
-#else
-            static const auto decay_lut = [] {
-                std::array<uint8_t, 256> lut{};
-                for (int i = 0; i < 256; ++i) {
-                    lut[i] = static_cast<uint8_t>((i * 210) >> 8);
-                }
-                return lut;
-            }();
-            for (int y = 0; y < px.height(); ++y) {
-                for (uint8_t& v : px.row(y)) {
-                    v = decay_lut[v];
-                }
-            }
-#endif
+            remap_indices(px, decayed);
         }
     } else {
         canvas().clear(0);
@@ -356,12 +325,15 @@ void attractors_effect::draw_frame() {
     const float ty = r10 * cx + r11 * cy + r12 * cz;
     const float tz = r20 * cx + r21 * cy + r22 * cz + camera_z;
 
-    auto add_sat = [](uint8_t* p, uint8_t delta) {
-        const uint32_t val = static_cast<uint32_t>(*p) + delta;
-        *p = static_cast<uint8_t>(val > 255 ? 255 : val);
+    // The splat round each point, added to what is there up to 255
+    static constexpr std::array<uint8_t, 9> splat_weights{
+        8, 16, 8,
+        16, 32, 16,
+        8, 16, 8
     };
+    const footprint splat{3, 3, {1, 1}, splat_weights};
 
-    // 4. Render particle trajectory with fast direct pointer splatting
+    // 4. Render particle trajectory, a splat at each point
     const size_t total = std::min(m_valid_points, m_active_points);
     WITH_PIXELS(canvas(), pixels) {
         for (size_t k = 0; k < total; ++k) {
@@ -377,23 +349,7 @@ void attractors_effect::draw_frame() {
             const int sx = 160 + static_cast<int>((r00 * px + r01 * py + r02 * pz_raw + tx) * inv_z);
             const int sy = 100 + static_cast<int>((r10 * px + r11 * py + r12 * pz_raw + ty) * inv_z);
 
-            if (sx >= 1 && sx < screen_width - 1 && sy >= 1 && sy < screen_height - 1) {
-                uint8_t* const p_top = pixels.row(sy - 1).data() + sx;
-                uint8_t* const p_mid = pixels.row(sy).data() + sx;
-                uint8_t* const p_bot = pixels.row(sy + 1).data() + sx;
-
-                add_sat(p_top - 1, 8);
-                add_sat(p_top,     16);
-                add_sat(p_top + 1, 8);
-
-                add_sat(p_mid - 1, 16);
-                add_sat(p_mid,     32);
-                add_sat(p_mid + 1, 16);
-
-                add_sat(p_bot - 1, 8);
-                add_sat(p_bot,     16);
-                add_sat(p_bot + 1, 8);
-            }
+            stamp(pixels, {sx, sy}, splat, saturating_add);
         }
     }
 }

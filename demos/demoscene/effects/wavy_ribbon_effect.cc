@@ -1,7 +1,9 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
+#include "../raster/pixel_passes.hh"
 #include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
@@ -217,12 +219,9 @@ void wavy_ribbon_effect::draw_frame() {
     // Mode 2: Phosphor Wave Trail / CRT Decay
     else if (m_mode == 2) {
         // Decay to ~85% each frame
+        static constexpr index_table decayed = attenuate_table(218, 256);
         WITH_PIXELS(canvas(), px) {
-            for (int y = 0; y < px.height(); ++y) {
-                for (uint8_t& p : px.row(y)) {
-                    p = static_cast<uint8_t>((static_cast<uint32_t>(p) * 218) >> 8);
-                }
-            }
+            remap_indices(px, decayed);
         }
 
         for (int x = 0; x < 320; ++x) {
@@ -232,9 +231,8 @@ void wavy_ribbon_effect::draw_frame() {
             const int y = std::clamp(99 + static_cast<int>(std::round((raw_val - 99) * m_amplitude)), 1, 198);
 
             // Glowing anti-aliased wave head
+            canvas().draw_line(x, y - 1, x, y + 1, 180);
             canvas().draw_point(x, y, 255);
-            canvas().draw_point(x, y - 1, 180);
-            canvas().draw_point(x, y + 1, 180);
         }
     }
     // Mode 3: Fourier Harmonic Decomposition
@@ -264,9 +262,8 @@ void wavy_ribbon_effect::draw_frame() {
                               + m_stab2[(x + m_i2) % 255]
                               + m_stab3[(x + m_i3) % 255];
             const int y_sum = std::clamp(99 + static_cast<int>(std::round((raw_val - 99) * m_amplitude)), 0, 199);
+            canvas().draw_line(x, y_sum - 1, x, y_sum + 1, 230);
             canvas().draw_point(x, y_sum, 255);
-            if (y_sum > 0) canvas().draw_point(x, y_sum - 1, 230);
-            if (y_sum < 199) canvas().draw_point(x, y_sum + 1, 230);
         }
     }
 }

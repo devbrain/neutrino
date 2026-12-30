@@ -1,6 +1,7 @@
 #include "bounces.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
@@ -14,6 +15,7 @@
 #include <string_view>
 
 #include <memory>
+#include <optional>
 #include <euler/math/basic.hh>
 
 namespace demoscene {
@@ -188,38 +190,29 @@ void bouncing_spheres::render_shaded_sphere(const neutrino::canvas_lock<neutrino
     constexpr float hz = lz + 1.0f;
     const float h_len = std::sqrt(lx * lx + ly * ly + hz * hz);
 
-    for (int dy = -iry; dy <= iry; ++dy) {
-        const int py = cy + dy;
-        if (py < 0 || py >= screen_height) continue;
-        const auto row = pixels.row(py);
-
+    shade_pixels(pixels, neutrino::rect{cx - irx, cy - iry, 2 * irx + 1, 2 * iry + 1},
+                 [&](int x, int y) -> std::optional<uint8_t> {
+        const int dx = x - cx;
+        const int dy = y - cy;
         const float ny = static_cast<float>(dy) / ry;
         const float ny2 = ny * ny;
-
-        for (int dx = -irx; dx <= irx; ++dx) {
-            const int px = cx + dx;
-            if (px < 0 || px >= screen_width) continue;
-
-            const float nx = static_cast<float>(dx) / rx;
-            const float r2 = nx * nx + ny2;
-
-            if (r2 <= 1.0f) {
-                const float nz = std::sqrt(1.0f - r2);
-
-                // Lambertian diffuse dot product: N · L
-                const float diffuse = std::max(0.0f, nx * lx + ny * ly + nz * lz);
-
-                // Specular highlight: (N · H)^14
-                const float spec_dot = std::max(0.0f, (nx * lx + ny * ly + nz * hz) / h_len);
-                const float specular = std::pow(spec_dot, 14.0f);
-
-                const float total = std::clamp(0.20f + 0.65f * diffuse + 0.40f * specular, 0.0f, 1.0f);
-                const uint8_t color = static_cast<uint8_t>(base_col + static_cast<int>(total * 38.0f));
-
-                row[static_cast<size_t>(px)] = color;
-            }
+        const float nx = static_cast<float>(dx) / rx;
+        const float r2 = nx * nx + ny2;
+        if (r2 > 1.0f) {
+            return std::nullopt;
         }
-    }
+        const float nz = std::sqrt(1.0f - r2);
+
+        // Lambertian diffuse dot product: N · L
+        const float diffuse = std::max(0.0f, nx * lx + ny * ly + nz * lz);
+
+        // Specular highlight: (N · H)^14
+        const float spec_dot = std::max(0.0f, (nx * lx + ny * ly + nz * hz) / h_len);
+        const float specular = std::pow(spec_dot, 14.0f);
+
+        const float total = std::clamp(0.20f + 0.65f * diffuse + 0.40f * specular, 0.0f, 1.0f);
+        return static_cast<uint8_t>(base_col + static_cast<int>(total * 38.0f));
+    });
 }
 
 void bouncing_spheres::draw() {
@@ -228,16 +221,10 @@ void bouncing_spheres::draw() {
     WITH_PIXELS(canvas(), pixels) {
         // 1. Draw Checkerboard Floor
         const int floor_start_y = static_cast<int>(m_floor_y - 12.0f);
-        for (int y = floor_start_y; y < screen_height; ++y) {
-            const int tile_y = (y - floor_start_y) / 8;
-            const auto row = pixels.row(y);
-            for (int x = 0; x < screen_width; ++x) {
-                const int tile_x = x / 16;
-                const bool tile = ((tile_x ^ tile_y) & 1) == 0;
-                const uint8_t floor_col = tile ? 25 : 10;
-                row[static_cast<size_t>(x)] = floor_col;
-            }
-        }
+        shade_pixels(pixels, neutrino::rect{0, floor_start_y, screen_width, screen_height - floor_start_y},
+                     [floor_start_y](int x, int y) -> uint8_t {
+            return checker(x, y - floor_start_y, 16, 8) ? 10 : 25;
+        });
 
         // 2. Render dynamic projected shadows under each sphere on the floor
         for (const auto& b : m_balls) {
@@ -250,20 +237,17 @@ void bouncing_spheres::draw() {
             const int isrx = static_cast<int>(shadow_rx);
             const int isry = static_cast<int>(shadow_ry);
 
-            for (int dy = -isry; dy <= isry; ++dy) {
-                const int py = scy + dy;
-                if (py < floor_start_y || py >= screen_height) continue;
-                const auto row = pixels.row(py);
-                for (int dx = -isrx; dx <= isrx; ++dx) {
-                    const int px = scx + dx;
-                    if (px < 0 || px >= screen_width) continue;
-                    const float ex = static_cast<float>(dx) / shadow_rx;
-                    const float ey = static_cast<float>(dy) / shadow_ry;
-                    if (ex * ex + ey * ey <= 1.0f) {
-                        row[static_cast<size_t>(px)] = 35; // Shadow color
-                    }
+            // The shadow stays on the floor
+            const int top = std::max(scy - isry, floor_start_y);
+            shade_pixels(pixels, neutrino::rect{scx - isrx, top, 2 * isrx + 1, scy + isry + 1 - top},
+                         [&](int x, int y) -> std::optional<uint8_t> {
+                const float ex = static_cast<float>(x - scx) / shadow_rx;
+                const float ey = static_cast<float>(y - scy) / shadow_ry;
+                if (ex * ex + ey * ey <= 1.0f) {
+                    return uint8_t{35}; // Shadow color
                 }
-            }
+                return std::nullopt;
+            });
         }
 
         // 3. Render 3D Shaded Spheres with squash & stretch deformation

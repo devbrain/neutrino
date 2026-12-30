@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
@@ -232,6 +233,11 @@ void fractal_landscape_effect::draw() {
     const int horizon_y = 100 + static_cast<int>(m_cam_pitch);
 
     WITH_PIXELS(canvas(), pixels) {
+        // The sky, which each column's terrain then covers up to its highest peak
+        fill_rows(pixels, 0, h, [horizon_y](int y) {
+            return static_cast<uint8_t>(std::clamp((y * 31) / std::max(1, horizon_y), 0, 31));
+        });
+
         // Raymarch column projection
         for (int x = 0; x < w; ++x) {
             const float ray_angle = m_cam_yaw + (static_cast<float>(x) - 160.0f) * fov_step;
@@ -286,12 +292,6 @@ void fractal_landscape_effect::draw() {
                 }
 
                 d += 1.0f + d * 0.016f; // Progressive distance step
-            }
-
-            // Draw sky above the highest terrain peak
-            for (int y = 0; y < old_y && y < h; ++y) {
-                const int sky_idx = std::clamp((y * 31) / std::max(1, horizon_y), 0, 31);
-                pixels.row(y)[static_cast<size_t>(x)] = static_cast<uint8_t>(sky_idx);
             }
         }
     }

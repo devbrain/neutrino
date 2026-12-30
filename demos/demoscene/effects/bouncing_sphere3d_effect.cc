@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
@@ -16,6 +17,7 @@
 #include <cmath>
 #include <numbers>
 #include <memory>
+#include <optional>
 #include <euler/math/basic.hh>
 
 namespace demoscene {
@@ -217,17 +219,15 @@ void bouncing_sphere3d_effect::draw() {
         const int shadow_x = static_cast<int>(center_x);
         const int shadow_r = std::max(6, 32 - (175 - bounce_y) / 4);
 
-        for (int dy = -4; dy <= 4; ++dy) {
-            for (int dx = -shadow_r; dx <= shadow_r; ++dx) {
-                if ((dx * dx) / static_cast<float>(shadow_r * shadow_r) + (dy * dy) / 16.0f <= 1.0f) {
-                    const int py = shadow_y + dy;
-                    const int px = shadow_x + dx;
-                    if (px >= 0 && px < screen_width && py >= 0 && py < screen_height) {
-                        pixels.row(py)[static_cast<size_t>(px)] = 12; // Subtle shadow
-                    }
-                }
+        const neutrino::rect shadow_box{shadow_x - shadow_r, shadow_y - 4, 2 * shadow_r + 1, 9};
+        shade_pixels(pixels, shadow_box, [&](int px, int py) -> std::optional<uint8_t> {
+            const int dx = px - shadow_x;
+            const int dy = py - shadow_y;
+            if ((dx * dx) / static_cast<float>(shadow_r * shadow_r) + (dy * dy) / 16.0f <= 1.0f) {
+                return uint8_t{12}; // Subtle shadow
             }
-        }
+            return std::nullopt;
+        });
 
         // Mode 0: Authentic 1994 Point Cloud
         if (m_mode == 0) {

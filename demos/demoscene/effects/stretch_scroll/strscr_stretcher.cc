@@ -1,6 +1,7 @@
 #include "stretchers.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
 #include "../../raster/scroll.hh"
 #include "../../screen/display.hh"
@@ -16,7 +17,6 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <cstring>
 #include <numbers>
 #include <string>
 #include <string_view>
@@ -210,19 +210,17 @@ void strscr_stretcher::scroll_text(float delta) {
 }
 
 void strscr_stretcher::draw_backdrop() {
-    constexpr int w = screen_width;
     constexpr int h = screen_height;
 
     WITH_PIXELS(canvas(), pixels) {
-        for (int y = 0; y < h; ++y) {
+        fill_rows(pixels, 0, h, [this](int y) {
             const float fy = static_cast<float>(y);
             const float copper1 = std::sin(fy * 0.04f + time() * 2.0f);
             const float copper2 = std::cos(fy * 0.07f - time() * 1.5f);
             const float val = 0.5f + 0.5f * (copper1 * 0.6f + copper2 * 0.4f);
 
-            const uint8_t bg_col = static_cast<uint8_t>(1 + static_cast<int>(val * 28.0f));
-            std::memset(pixels.row(y).data(), bg_col, w);
-        }
+            return static_cast<uint8_t>(1 + static_cast<int>(val * 28.0f));
+        });
     }
 }
 
@@ -270,14 +268,7 @@ void strscr_stretcher::draw() {
         });
     }
 
-    const auto text = neutrino::text_mask(status(), m_font);
-    for (int y = 0; y < text.height(); ++y) {
-        for (int x = 0; x < text.width(); ++x) {
-            if (text.get(x, y)) {
-                canvas().draw_point(4 + x, 188 + y, 255);
-            }
-        }
-    }
+    canvas().draw_text(4, 188, status(), 255);
 }
 
 std::string strscr_stretcher::status() const {

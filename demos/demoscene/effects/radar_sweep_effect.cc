@@ -1,7 +1,9 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
+#include "../raster/pixel_passes.hh"
 #include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
@@ -194,18 +196,26 @@ void radar_sweep_effect::draw_frame() {
     constexpr int cy = 100;
     constexpr int scope_radius = 92;
 
-    // 1. Phosphor Persistence Decay: fade previous frame pixels
-    WITH_PIXELS(canvas(), px) {
-        for (int y = 0; y < px.height(); ++y) {
-            for (uint8_t& p : px.row(y)) {
-                if (p > 30) {
-                    // Decay trail pixels down toward baseline
-                    p = (p > 33) ? static_cast<uint8_t>(p - 3) : 0;
-                } else if (p > 0 && !m_show_grid) {
-                    p = 0;
-                }
+    // 1. Phosphor Persistence Decay: fade previous frame pixels; the reticle, 1 to 30, stays while the grid shows
+    static constexpr auto decay_of = [](bool show_grid) {
+        index_table table{};
+        for (size_t i = 0; i < table.size(); ++i) {
+            uint8_t p = static_cast<uint8_t>(i);
+            if (p > 30) {
+                // Decay trail pixels down toward baseline
+                p = (p > 33) ? static_cast<uint8_t>(p - 3) : 0;
+            } else if (p > 0 && !show_grid) {
+                p = 0;
             }
+            table[i] = p;
         }
+        return table;
+    };
+    static constexpr index_table decayed_with_grid = decay_of(true);
+    static constexpr index_table decayed_without_grid = decay_of(false);
+    const index_table& decayed = m_show_grid ? decayed_with_grid : decayed_without_grid;
+    WITH_PIXELS(canvas(), px) {
+        remap_indices(px, decayed);
     }
 
     // 2. Draw Scope Range Rings & Reticle
@@ -242,11 +252,7 @@ void radar_sweep_effect::draw_frame() {
             const uint8_t blip_val = static_cast<uint8_t>(200.0f + t.intensity * 55.0f);
 
             // Core dot
-            canvas().draw_point(tx, ty, blip_val);
-            canvas().draw_point(tx + 1, ty, blip_val);
-            canvas().draw_point(tx - 1, ty, blip_val);
-            canvas().draw_point(tx, ty + 1, blip_val);
-            canvas().draw_point(tx, ty - 1, blip_val);
+            canvas().draw_circle_fill(tx, ty, 1, blip_val);
 
             // Heading vector velocity line
             const int hx = tx + static_cast<int>(t.vel.x() * 1.5f);

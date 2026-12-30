@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
@@ -63,24 +64,20 @@ voxel_effect::voxel_effect()
 void voxel_effect::generate_heightmap() {
     constexpr float two_pi = 2.0f * std::numbers::pi_v<float>;
     // Generate organic landscape using multi-octave sinusoidal synthesis
-    for (int y = 0; y < map_size; ++y) {
-        for (int x = 0; x < map_size; ++x) {
-            const float fx = static_cast<float>(x) / static_cast<float>(map_size);
-            const float fy = static_cast<float>(y) / static_cast<float>(map_size);
+    shade_pixels(pixel_rows(m_heightmap, map_size), [](int x, int y) -> uint8_t {
+        const float fx = static_cast<float>(x) / static_cast<float>(map_size);
+        const float fy = static_cast<float>(y) / static_cast<float>(map_size);
 
-            float val = 0.0f;
-            val += 0.500f * (std::sin(fx * two_pi * 1.0f) * std::cos(fy * two_pi * 1.0f));
-            val += 0.250f * (std::sin(fx * two_pi * 2.0f + 1.2f) * std::sin(fy * two_pi * 2.0f + 0.7f));
-            val += 0.125f * (std::cos(fx * two_pi * 4.0f) * std::sin(fy * two_pi * 4.0f));
-            val += 0.065f * (std::sin((fx + fy) * two_pi * 8.0f));
+        float val = 0.0f;
+        val += 0.500f * (std::sin(fx * two_pi * 1.0f) * std::cos(fy * two_pi * 1.0f));
+        val += 0.250f * (std::sin(fx * two_pi * 2.0f + 1.2f) * std::sin(fy * two_pi * 2.0f + 0.7f));
+        val += 0.125f * (std::cos(fx * two_pi * 4.0f) * std::sin(fy * two_pi * 4.0f));
+        val += 0.065f * (std::sin((fx + fy) * two_pi * 8.0f));
 
-            // Normalize from [-0.94, 0.94] to about [27, 233]
-            const float normalized = (val + 1.0f) * 0.5f;
-            m_heightmap[static_cast<size_t>(y * map_size + x)] = static_cast<uint8_t>(
-                std::clamp(normalized * 220.0f + 20.0f, 10.0f, 250.0f)
-            );
-        }
-    }
+        // Normalize from [-0.94, 0.94] to about [27, 233]
+        const float normalized = (val + 1.0f) * 0.5f;
+        return static_cast<uint8_t>(std::clamp(normalized * 220.0f + 20.0f, 10.0f, 250.0f));
+    });
 }
 
 void voxel_effect::reset() {
@@ -154,21 +151,12 @@ void voxel_effect::draw() {
 
     WITH_PIXELS(canvas(), px) {
         // 1. Draw twilight sky gradient down to horizon
-        for (int y = 0; y < horizon_y; ++y) {
-            const uint8_t sky_color = static_cast<uint8_t>(1 + (y * 39) / horizon_y);
-            const auto row = px.row(y);
-            for (int x = 0; x < screen_width; ++x) {
-                row[static_cast<size_t>(x)] = sky_color;
-            }
-        }
+        fill_rows(px, 0, horizon_y, [](int y) {
+            return static_cast<uint8_t>(1 + (y * 39) / horizon_y);
+        });
 
         // Clear terrain space below horizon to distant haze / water color
-        for (int y = horizon_y; y < screen_height; ++y) {
-            const auto row = px.row(y);
-            for (int x = 0; x < screen_width; ++x) {
-                row[static_cast<size_t>(x)] = 41;
-            }
-        }
+        fill_rows(px, horizon_y, screen_height, 41);
 
         // 2. 1D Occlusion Buffer: tracks the lowest screen Y (highest mountain point) drawn per column
         // Initialized to the screen bottom (height)

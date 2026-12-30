@@ -1,6 +1,7 @@
 #include "sprites.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/pixels.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/text/font.hh>
@@ -8,8 +9,8 @@
 #include <vector>
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 #include <numbers>
+#include <optional>
 #include <neutrino/video/text/draw_text.hh>
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/image/palette.hh>
@@ -219,13 +220,12 @@ void multi_sprites::init_background() {
         write_text("this is", 185, 100, 255);
         write_text("possible", 182, 120, 255);
     } else if (m_backdrop_mode == 1) { // Checkered Translucent Grid
-        for (int y = 0; y < 200; ++y) {
-            for (int x = 0; x < 320; ++x) {
-                if (((x / 32) ^ (y / 25)) & 1) {
-                    m_background[y * 320 + x] = 128;
-                }
+        shade_pixels(pixel_rows(m_background, screen_width), [](int x, int y) -> std::optional<uint8_t> {
+            if (checker(x, y, 32, 25)) {
+                return uint8_t{128};
             }
-        }
+            return std::nullopt;
+        });
     }
 }
 
@@ -298,40 +298,18 @@ void multi_sprites::step(float, const neutrino::input_snapshot& in) {
 void multi_sprites::draw() {
     WITH_PIXELS(canvas(), pixels) {
         // 1. Copy backdrop onto canvas
-        for (int y = 0; y < screen_height; ++y) {
-            const uint8_t* src = m_background.data() + static_cast<size_t>(y) * screen_width;
-            std::memcpy(pixels.row(y).data(), src, screen_width);
-        }
+        copy_rows(pixels, m_background);
 
         // 2. Draw the active transparent sprites (100 by default) with bitwise OR
         for (size_t i = 0; i < m_active_sprites; ++i) {
             const auto& s = m_sprites[i];
-            const int sx = s.x;
-            const int sy = s.y;
-            const auto& bob = m_bobs[s.bob_type];
+            const footprint bob{8, 8, {0, 0}, m_bobs[s.bob_type]};
 
-            // Bounds clipping
-            if (sx <= -8 || sx >= 320 || sy <= -8 || sy >= 200) continue;
-
-            const int x_start = std::max(0, -sx);
-            const int x_end   = std::min(8, 320 - sx);
-            const int y_start = std::max(0, -sy);
-            const int y_end   = std::min(8, 200 - sy);
-
-            for (int py = y_start; py < y_end; ++py) {
-                const int dst_y = sy + py;
-                uint8_t* dst_row = pixels.row(dst_y).data();
-                const uint8_t* src_row = bob.data() + py * 8;
-
-                for (int px = x_start; px < x_end; ++px) {
-                    const uint8_t pixel = src_row[px];
-                    if (pixel > 0) {
-                        // Bitwise additive transparent combination:
-                        // Pixels OR together across channels (8 | 16 | 32 | 128)
-                        dst_row[sx + px] |= pixel;
-                    }
-                }
-            }
+            // Bitwise additive transparent combination:
+            // Pixels OR together across channels (8 | 16 | 32 | 128)
+            stamp(pixels, {s.x, s.y}, bob, [](uint8_t pixel, uint8_t sprite) {
+                return static_cast<uint8_t>(pixel | sprite);
+            });
         }
     }
 }

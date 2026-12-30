@@ -1,9 +1,10 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
-#include "../screen/display.hh"
 
+#include <neutrino/coordinates.hh>
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
@@ -209,42 +210,15 @@ void trans_glass3d_effect::step(float delta, const neutrino::input_snapshot& in)
 
 void trans_glass3d_effect::rasterize_glass_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint8_t tint_val,
                                                     const neutrino::canvas_lock<neutrino::image_kind::indexed>& px) {
-    if (y0 > y1) { std::swap(x0, x1); std::swap(y0, y1); }
-    if (y0 > y2) { std::swap(x0, x2); std::swap(y0, y2); }
-    if (y1 > y2) { std::swap(x1, x2); std::swap(y1, y2); }
-
-    if (y0 == y2 || y2 < 0 || y0 >= screen_height) return;
-
-    const int total_height = y2 - y0;
-
-    for (int y = y0; y <= y2; ++y) {
-        if (y < 0 || y >= screen_height) continue;
-
-        const bool second_half = (y > y1) || (y1 == y0);
-        const int segment_height = second_half ? (y2 - y1) : (y1 - y0);
-        if (segment_height == 0) continue;
-
-        const float alpha = static_cast<float>(y - y0) / static_cast<float>(total_height);
-        const float beta = static_cast<float>(y - (second_half ? y1 : y0)) / static_cast<float>(segment_height);
-
-        int xa = static_cast<int>(static_cast<float>(x0) + static_cast<float>(x2 - x0) * alpha);
-        int xb = second_half
-            ? static_cast<int>(static_cast<float>(x1) + static_cast<float>(x2 - x1) * beta)
-            : static_cast<int>(static_cast<float>(x0) + static_cast<float>(x1 - x0) * beta);
-
-        if (xa > xb) std::swap(xa, xb);
-
-        const int cl_start = std::max(0, xa);
-        const int cl_end = std::min(screen_width - 1, xb);
-
+    const auto at = [](int x, int y) { return neutrino::render_pos{static_cast<float>(x), static_cast<float>(y)}; };
+    const neutrino::rect clip{0, 0, px.width(), px.height()};
+    for_each_triangle_span(at(x0, y0), at(x1, y1), at(x2, y2), clip, [&px, tint_val](int y, int x_begin, int x_end) {
         // Additive translucent blending: mem[es:di] += tint_val
         const auto row = px.row(y);
-        for (int x = cl_start; x <= cl_end; ++x) {
-            const uint8_t cur = row[static_cast<size_t>(x)];
-            const uint8_t add_val = static_cast<uint8_t>(std::min(255, static_cast<int>(cur) + static_cast<int>(tint_val)));
-            row[static_cast<size_t>(x)] = add_val;
+        for (int x = x_begin; x < x_end; ++x) {
+            row[static_cast<size_t>(x)] = saturating_add(row[static_cast<size_t>(x)], tint_val);
         }
-    }
+    });
 }
 
 void trans_glass3d_effect::draw() {

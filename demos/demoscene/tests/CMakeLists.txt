@@ -21,6 +21,7 @@ add_executable(neutrino_demoscene_tests
         lib/test_palette.cc
         lib/test_pictures.cc
         lib/test_pixel_passes.cc
+        lib/test_pixels.cc
         lib/test_quad_filler.cc
         lib/test_retrace_clock.cc
         lib/test_retro_color.cc

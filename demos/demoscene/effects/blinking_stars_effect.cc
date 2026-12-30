@@ -1,7 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
-#include "../screen/display.hh"
+#include "../gallery/pixels.hh"
 
 #include <array>
 #include <vector>
@@ -77,22 +77,22 @@ private:
 
 namespace {
 
-// Authentic 5x5 diffraction spike flare bitmasks from STARS2.PAS
-constexpr std::array<std::array<std::array<uint8_t, 5>, 5>, 2> k_bitmasks = {{
-    {{
-        {0, 0, 1, 0, 0},
-        {0, 0, 3, 0, 0},
-        {1, 3, 6, 3, 1},
-        {0, 0, 3, 0, 0},
-        {0, 0, 1, 0, 0}
-    }},
-    {{
-        {0, 0, 6, 0, 0},
-        {0, 0, 3, 0, 0},
-        {6, 3, 1, 3, 6},
-        {0, 0, 3, 0, 0},
-        {0, 0, 6, 0, 0}
-    }}
+// Authentic 5x5 diffraction spike flare bitmasks from STARS2.PAS, row after row
+constexpr std::array<std::array<uint8_t, 25>, 2> k_bitmasks = {{
+    {
+        0, 0, 1, 0, 0,
+        0, 0, 3, 0, 0,
+        1, 3, 6, 3, 1,
+        0, 0, 3, 0, 0,
+        0, 0, 1, 0, 0
+    },
+    {
+        0, 0, 6, 0, 0,
+        0, 0, 3, 0, 0,
+        6, 3, 1, 3, 6,
+        0, 0, 3, 0, 0,
+        0, 0, 6, 0, 0
+    }
 }};
 
 } // namespace
@@ -337,25 +337,13 @@ void blinking_stars_effect::draw() {
             if (!s.active) continue;
 
             const size_t mask_idx = (s.phase > 10) ? 1 : 0;
-            const auto& mask = k_bitmasks[mask_idx];
+            const footprint mask{5, 5, {0, 0}, k_bitmasks[mask_idx]};
 
-            for (int y = 0; y < 5; ++y) {
-                const int dst_y = s.y + y;
-                if (dst_y < 0 || dst_y >= screen_height) continue;
-                const auto dst_row = px.row(dst_y);
-
-                for (int x = 0; x < 5; ++x) {
-                    const uint8_t mask_val = mask[y][x];
-                    if (mask_val > 0) {
-                        const int dst_x = s.x + x;
-                        if (dst_x >= 0 && dst_x < screen_width) {
-                            // STARS2.PAS formula: bitmask[phase > 10, x, y] + col + phase
-                            const int col_idx = mask_val + s.color_group + s.phase;
-                            dst_row[static_cast<size_t>(dst_x)] = static_cast<uint8_t>(col_idx & 0xFF);
-                        }
-                    }
-                }
-            }
+            // STARS2.PAS formula: bitmask[phase > 10, x, y] + col + phase
+            const int base = s.color_group + s.phase;
+            stamp(px, {s.x, s.y}, mask, [base](uint8_t, uint8_t mask_val) {
+                return static_cast<uint8_t>((mask_val + base) & 0xFF);
+            });
         }
     }
 

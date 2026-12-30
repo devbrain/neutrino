@@ -1,7 +1,10 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
+#include "../raster/lines.hh"
+#include "../raster/pixel_passes.hh"
 #include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
@@ -147,35 +150,22 @@ void linedance_effect::step(float delta, const neutrino::input_snapshot& in) {
 void linedance_effect::draw_frame() {
     // 1. CRT Phosphor Decay or Clear
     if (m_motion_blur) {
+        static constexpr index_table decayed = attenuate_table(220, 256);
         WITH_PIXELS(canvas(), px) {
-            for (int y = 0; y < px.height(); ++y) {
-                for (uint8_t& p : px.row(y)) {
-                    p = static_cast<uint8_t>((static_cast<uint32_t>(p) * 220) >> 8);
-                }
-            }
+            remap_indices(px, decayed);
         }
     } else {
         canvas().clear(0);
     }
 
     WITH_PIXELS(canvas(), px) {
-        // Bresenham line drawing helper
+        // Bresenham line drawing helper: each pixel the brighter of the line and what is there
         auto draw_line = [&px](int x0, int y0, int x1, int y1, uint8_t col) {
-            int dx = std::abs(x1 - x0);
-            int sx = x0 < x1 ? 1 : -1;
-            int dy = -std::abs(y1 - y0);
-            int sy = y0 < y1 ? 1 : -1;
-            int err = dx + dy;
-
-            while (true) {
-                if (x0 >= 0 && x0 < screen_width && y0 >= 0 && y0 < screen_height) {
-                    uint8_t& p = px.row(y0)[static_cast<size_t>(x0)];
-                    p = std::max(p, col);
+            for (const auto p : zingl_line_pixels({x0, y0}, {x1, y1})) {
+                if (p.x() >= 0 && p.x() < screen_width && p.y() >= 0 && p.y() < screen_height) {
+                    uint8_t& pixel = px.row(p.y())[static_cast<size_t>(p.x())];
+                    pixel = std::max(pixel, col);
                 }
-                if (x0 == x1 && y0 == y1) break;
-                int e2 = 2 * err;
-                if (e2 >= dy) { err += dy; x0 += sx; }
-                if (e2 <= dx) { err += dx; y0 += sy; }
             }
         };
 

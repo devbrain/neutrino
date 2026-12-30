@@ -1,7 +1,7 @@
 #include "plasmas.hh"
 #include "../../gallery/canvas_effect.hh"
+#include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
-#include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -106,31 +106,28 @@ void multi_wave_plasma::draw() {
     const float ph_rad = m_phase_rad.value();
 
     WITH_PIXELS(canvas(), px) {
-        for (int y = 0; y < screen_height; ++y) {
-            const auto row = px.row(y);
+        shade_pixels(px, [ph_x, ph_y, ph_rad](int x, int y) -> uint8_t {
             const float fy = static_cast<float>(y);
             const float dy = fy - center_y;
             const float dy_sq = dy * dy;
 
             const float wave_y = std::sin(fy * 0.05f + ph_y);
 
-            for (int x = 0; x < screen_width; ++x) {
-                const float fx = static_cast<float>(x);
-                const float dx = fx - center_x;
+            const float fx = static_cast<float>(x);
+            const float dx = fx - center_x;
 
-                const float wave_x = std::sin(fx * 0.04f + ph_x);
-                const float wave_diag = std::sin((fx + fy) * 0.03f + ph_x * 0.5f);
-                const float dist = std::sqrt(dx * dx + dy_sq);
-                const float wave_radial = std::sin(dist * 0.07f - ph_rad);
+            const float wave_x = std::sin(fx * 0.04f + ph_x);
+            const float wave_diag = std::sin((fx + fy) * 0.03f + ph_x * 0.5f);
+            const float dist = std::sqrt(dx * dx + dy_sq);
+            const float wave_radial = std::sin(dist * 0.07f - ph_rad);
 
-                // Sum of 4 sinusoidal fields: range [-4.0, 4.0]
-                const float sum = wave_x + wave_y + wave_diag + wave_radial;
+            // Sum of 4 sinusoidal fields: range [-4.0, 4.0]
+            const float sum = wave_x + wave_y + wave_diag + wave_radial;
 
-                // Map [-4, 4] to palette indices [1, 255]
-                const int color_idx = 1 + static_cast<int>((sum + 4.0f) * 31.75f);
-                row[static_cast<size_t>(x)] = static_cast<uint8_t>(std::clamp(color_idx, 1, 255));
-            }
-        }
+            // Map [-4, 4] to palette indices [1, 255]
+            const int color_idx = 1 + static_cast<int>((sum + 4.0f) * 31.75f);
+            return static_cast<uint8_t>(std::clamp(color_idx, 1, 255));
+        });
     }
 }
 

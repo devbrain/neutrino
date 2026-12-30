@@ -1,8 +1,8 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
-#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -113,23 +113,20 @@ void xor_patterns_effect::draw() {
             const float cx2 = 160.0f + 85.0f * std::cos(frame + 1.66f);
             const float cy2 = 100.0f + 50.0f * std::sin((frame + 1.66f) * 3.3f);
 
-            for (int y = 0; y < screen_height; ++y) {
+            shade_pixels(px, [&](int x, int y) -> uint8_t {
                 const float dy1 = static_cast<float>(y) - cy1;
                 const float dy2 = static_cast<float>(y) - cy2;
                 const float dy1_sq = dy1 * dy1;
                 const float dy2_sq = dy2 * dy2;
-                uint8_t* row = px.row(y).data();
 
-                for (int x = 0; x < screen_width; ++x) {
-                    const float dx1 = static_cast<float>(x) - cx1;
-                    const float dx2 = static_cast<float>(x) - cx2;
+                const float dx1 = static_cast<float>(x) - cx1;
+                const float dx2 = static_cast<float>(x) - cx2;
 
-                    const int r1 = static_cast<int>(std::sqrt(dx1 * dx1 + dy1_sq) * (1.6f * m_scale));
-                    const int r2 = static_cast<int>(std::sqrt(dx2 * dx2 + dy2_sq) * (1.6f * m_scale));
+                const int r1 = static_cast<int>(std::sqrt(dx1 * dx1 + dy1_sq) * (1.6f * m_scale));
+                const int r2 = static_cast<int>(std::sqrt(dx2 * dx2 + dy2_sq) * (1.6f * m_scale));
 
-                    row[x] = static_cast<uint8_t>((r1 ^ r2) & 0xFF);
-                }
-            }
+                return static_cast<uint8_t>((r1 ^ r2) & 0xFF);
+            });
         }
         // Mode 1: Classic Sierpinski Fractal Carpet (x ⊕ y)
         else if (m_mode == 1) {
@@ -138,15 +135,11 @@ void xor_patterns_effect::draw() {
             const float ox = m_pan_x + t_shift;
             const float oy = m_pan_y + t_shift * 0.5f;
 
-            for (int y = 0; y < screen_height; ++y) {
+            shade_pixels(px, [scale, ox, oy](int x, int y) -> uint8_t {
                 const int iy = static_cast<int>((static_cast<float>(y) + oy) * scale);
-                uint8_t* row = px.row(y).data();
-
-                for (int x = 0; x < screen_width; ++x) {
-                    const int ix = static_cast<int>((static_cast<float>(x) + ox) * scale);
-                    row[x] = static_cast<uint8_t>((ix ^ iy) & 0xFF);
-                }
-            }
+                const int ix = static_cast<int>((static_cast<float>(x) + ox) * scale);
+                return static_cast<uint8_t>((ix ^ iy) & 0xFF);
+            });
         }
         // Mode 2: Multi-Layer Bitwise Automata Mandala
         else {
@@ -155,21 +148,17 @@ void xor_patterns_effect::draw() {
             const float ox = m_pan_x;
             const float oy = m_pan_y;
 
-            for (int y = 0; y < screen_height; ++y) {
+            shade_pixels(px, [shift_t, scale, ox, oy](int x, int y) -> uint8_t {
                 const int iy = static_cast<int>((static_cast<float>(y) + oy) * scale);
-                uint8_t* row = px.row(y).data();
+                const int ix = static_cast<int>((static_cast<float>(x) + ox) * scale);
 
-                for (int x = 0; x < screen_width; ++x) {
-                    const int ix = static_cast<int>((static_cast<float>(x) + ox) * scale);
+                const int p1 = (ix + shift_t) ^ iy;
+                const int p2 = ix ^ (iy + shift_t);
+                const int prod = (ix * iy) >> 7;
 
-                    const int p1 = (ix + shift_t) ^ iy;
-                    const int p2 = ix ^ (iy + shift_t);
-                    const int prod = (ix * iy) >> 7;
-
-                    const int result = (p1 ^ p2 ^ prod) & 0xFF;
-                    row[x] = static_cast<uint8_t>(result);
-                }
-            }
+                const int result = (p1 ^ p2 ^ prod) & 0xFF;
+                return static_cast<uint8_t>(result);
+            });
         }
     }
 }

@@ -1,14 +1,16 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
-#include "../screen/display.hh"
+#include "../raster/pixel_passes.hh"
 #include "../screen/retrace_clock.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/image/palette.hh>
 #include <neutrino/video/with_blocks.hh>
 
+#include <array>
 #include <vector>
 #include <euler/vector/vector.hh>
 #include <euler/quaternion/quaternion.hh>
@@ -19,10 +21,6 @@
 #include <memory>
 
 #include <euler/math/basic.hh>
-
-#if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
-#include <emmintrin.h>
-#endif
 
 namespace demoscene {
 
@@ -251,30 +249,9 @@ void dotmorph_effect::step(float delta, const neutrino::input_snapshot& in) {
 
 void dotmorph_effect::draw_frame() {
     if (m_phosphor_trails) {
+        static constexpr index_table decayed = attenuate_table(210, 256);
         WITH_PIXELS(canvas(), pixels) {
-#if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
-            static_assert(screen_width % 16 == 0);
-            const __m128i factor = _mm_set1_epi16(210);
-            const __m128i zero = _mm_setzero_si128();
-            constexpr size_t count16 = screen_width / 16;
-            for (int y = 0; y < pixels.height(); ++y) {
-                __m128i* ptr = reinterpret_cast<__m128i*>(pixels.row(y).data());
-                for (size_t i = 0; i < count16; ++i) {
-                    __m128i px = _mm_loadu_si128(ptr + i);
-                    __m128i lo = _mm_unpacklo_epi8(px, zero);
-                    __m128i hi = _mm_unpackhi_epi8(px, zero);
-                    lo = _mm_srli_epi16(_mm_mullo_epi16(lo, factor), 8);
-                    hi = _mm_srli_epi16(_mm_mullo_epi16(hi, factor), 8);
-                    _mm_storeu_si128(ptr + i, _mm_packus_epi16(lo, hi));
-                }
-            }
-#else
-            for (int y = 0; y < pixels.height(); ++y) {
-                for (uint8_t& v : pixels.row(y)) {
-                    v = static_cast<uint8_t>((static_cast<uint32_t>(v) * 210) >> 8);
-                }
-            }
-#endif
+            remap_indices(pixels, decayed);
         }
     } else {
         canvas().clear(0);
@@ -296,6 +273,12 @@ void dotmorph_effect::draw_frame() {
     const auto* dst = m_shapes[m_target_shape].data();
     const size_t total_pts = m_active_particles;
 
+    // A dot, 1, and a glowing one with half its colour to the right and below, 2
+    static constexpr std::array<uint8_t, 1> dot_weights{1};
+    static constexpr std::array<uint8_t, 4> glowing_dot_weights{1, 2, 2, 0};
+    const footprint dot{1, 1, {0, 0}, dot_weights};
+    const footprint glowing_dot{2, 2, {0, 0}, glowing_dot_weights};
+
     WITH_PIXELS(canvas(), pixels) {
         for (size_t i = 0; i < total_pts; ++i) {
             float x = src[i].x;
@@ -315,18 +298,13 @@ void dotmorph_effect::draw_frame() {
             const int sx = 160 + static_cast<int>((r00 * x + r01 * y + r02 * z) * inv_z);
             const int sy = 100 + static_cast<int>((r10 * x + r11 * y + r12 * z) * inv_z);
 
-            if (sx >= 0 && sx < screen_width && sy >= 0 && sy < screen_height) {
-                const int depth_col = static_cast<int>((280.0f - pz) * 1.6f);
-                const uint8_t col = static_cast<uint8_t>(std::clamp(depth_col, 20, 255));
+            const int depth_col = static_cast<int>((280.0f - pz) * 1.6f);
+            const uint8_t col = static_cast<uint8_t>(std::clamp(depth_col, 20, 255));
 
-                pixels.row(sy)[static_cast<size_t>(sx)] = col;
-
-                // Highlight specular foreground point
-                if (col > 220 && sx + 1 < screen_width && sy + 1 < screen_height) {
-                    pixels.row(sy)[static_cast<size_t>(sx + 1)] = static_cast<uint8_t>(col / 2);
-                    pixels.row(sy + 1)[static_cast<size_t>(sx)] = static_cast<uint8_t>(col / 2);
-                }
-            }
+            // Highlight specular foreground point
+            stamp(pixels, {sx, sy}, col > 220 ? glowing_dot : dot, [col](uint8_t, uint8_t weight) {
+                return weight == 1 ? col : static_cast<uint8_t>(col / 2);
+            });
         }
     }
 }

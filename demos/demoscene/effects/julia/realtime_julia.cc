@@ -1,6 +1,7 @@
 #include "julias.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
@@ -146,31 +147,25 @@ void julia_effect::draw() {
     const float step_y = base_scale;
 
     WITH_PIXELS(canvas(), px) {
-        for (int y = 0; y < screen_height; ++y) {
+        shade_pixels(px, [&](int x, int y) -> uint8_t {
             const float c_im = m_center_y + (static_cast<float>(y) - 100.0f) * step_y;
-            const auto row = px.row(y);
+            const float c_re = m_center_x + (static_cast<float>(x) - 160.0f) * step_x;
 
-            for (int x = 0; x < screen_width; ++x) {
-                const float c_re = m_center_x + (static_cast<float>(x) - 160.0f) * step_x;
+            euler::complex<float> z{c_re, c_im};
+            int iter = 0;
 
-                euler::complex<float> z{c_re, c_im};
-                int iter = 0;
-
-                // Julia iteration loop: z_{n+1} = z_n^2 + c using euler::complex
-                while (iter < max_iterations && z.norm() <= 4.0f) {
-                    z = z * z + m_c;
-                    ++iter;
-                }
-
-                if (iter >= max_iterations) {
-                    row[static_cast<size_t>(x)] = 0; // Interior
-                } else {
-                    // Map escape iteration count to dynamic palette index
-                    const auto color_idx = static_cast<uint8_t>(1 + (iter * 253 / max_iterations));
-                    row[static_cast<size_t>(x)] = color_idx;
-                }
+            // Julia iteration loop: z_{n+1} = z_n^2 + c using euler::complex
+            while (iter < max_iterations && z.norm() <= 4.0f) {
+                z = z * z + m_c;
+                ++iter;
             }
-        }
+
+            if (iter >= max_iterations) {
+                return 0; // Interior
+            }
+            // Map escape iteration count to dynamic palette index
+            return static_cast<uint8_t>(1 + (iter * 253 / max_iterations));
+        });
     }
 }
 

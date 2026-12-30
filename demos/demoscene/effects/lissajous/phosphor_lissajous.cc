@@ -1,6 +1,7 @@
 #include "lissajous.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
 #include "../../raster/pixel_passes.hh"
 #include "../../screen/display.hh"
@@ -193,9 +194,7 @@ void fadeplot_effect::draw_frame() {
     const index_table decayed = decay_table(static_cast<uint8_t>(m_decay_rate));
 
     WITH_PIXELS(canvas(), px) {
-        for (int y = 0; y < px.height(); ++y) {
-            remap_indices(px.row(y), decayed);
-        }
+        remap_indices(px, decayed);
     }
 
     // 2. Plot new incandescent particle trail along the parametric space curve
@@ -218,11 +217,8 @@ void fadeplot_effect::draw_frame() {
         const int sy = 100 + static_cast<int>(rot_pos.y() * inv_z);
 
         // Plot glowing core and soft halo
+        canvas().draw_circle_fill(sx, sy, 1, 230);
         canvas().draw_point(sx, sy, 255); // Blinding specular tip
-        canvas().draw_point(sx + 1, sy, 230);
-        canvas().draw_point(sx - 1, sy, 230);
-        canvas().draw_point(sx, sy + 1, 230);
-        canvas().draw_point(sx, sy - 1, 230);
     }
 }
 

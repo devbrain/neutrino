@@ -1,7 +1,9 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
+#include "../raster/pixel_passes.hh"
 #include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
@@ -181,39 +183,39 @@ void dots_wave_effect::draw_frame() {
     constexpr float camera_z = 200.0f;
 
     // 1. Phosphor decay across existing canvas buffer
+    static constexpr index_table decayed = decay_table(4);
     WITH_PIXELS(canvas(), px) {
-        for (int y = 0; y < px.height(); ++y) {
-            for (uint8_t& v : px.row(y)) {
-                if (v > 0) {
-                    v = (v > 4) ? (v - 4) : 0;
-                }
-            }
-        }
+        remap_indices(px, decayed);
     }
+
+    // A dot, 1; a near one with a dimmer neighbour to the right and below as a soft halo, 2
+    static constexpr std::array<uint8_t, 1> dot_weights{1};
+    static constexpr std::array<uint8_t, 4> glowing_dot_weights{1, 2, 2, 0};
+    const footprint dot{1, 1, {0, 0}, dot_weights};
+    const footprint glowing_dot{2, 2, {0, 0}, glowing_dot_weights};
 
     // 2. Evaluate and plot the dots with depth-cued color and perspective scaling
     const int dots = m_pattern_mode == 2 ? grid_dots : num_dots;
-    for (int i = 0; i < dots; ++i) {
-        const euler::vec3<float> local_pos = compute_dot_position(i, time());
-        const euler::vec3<float> rot_pos = m_orientation.rotate(local_pos);
+    WITH_PIXELS(canvas(), px) {
+        for (int i = 0; i < dots; ++i) {
+            const euler::vec3<float> local_pos = compute_dot_position(i, time());
+            const euler::vec3<float> rot_pos = m_orientation.rotate(local_pos);
 
-        const float pz = rot_pos.z() + camera_z;
-        if (pz <= 1.0f) continue;
-        const float inv_z = m_zoom / pz;
+            const float pz = rot_pos.z() + camera_z;
+            if (pz <= 1.0f) continue;
+            const float inv_z = m_zoom / pz;
 
-        const int sx = 160 + static_cast<int>(rot_pos.x() * inv_z);
-        const int sy = 100 + static_cast<int>(rot_pos.y() * inv_z);
+            const int sx = 160 + static_cast<int>(rot_pos.x() * inv_z);
+            const int sy = 100 + static_cast<int>(rot_pos.y() * inv_z);
 
-        // Depth cueing: Closer dots are brighter and larger
-        const int color_val = std::clamp(static_cast<int>(180.0f + (rot_pos.z() * 1.1f)), 40, 255);
-        const uint8_t color_idx = static_cast<uint8_t>(color_val);
+            // Depth cueing: Closer dots are brighter and larger
+            const int color_val = std::clamp(static_cast<int>(180.0f + (rot_pos.z() * 1.1f)), 40, 255);
+            const uint8_t color_idx = static_cast<uint8_t>(color_val);
 
-        canvas().draw_point(sx, sy, color_idx);
-
-        if (pz < 170.0f) {
-            // Near plane magnification: two dimmer neighbour pixels as a soft halo
-            canvas().draw_point(sx + 1, sy, static_cast<uint8_t>(color_idx * 0.75f));
-            canvas().draw_point(sx, sy + 1, static_cast<uint8_t>(color_idx * 0.75f));
+            // Near plane magnification
+            stamp(px, {sx, sy}, pz < 170.0f ? glowing_dot : dot, [color_idx](uint8_t, uint8_t weight) {
+                return weight == 1 ? color_idx : static_cast<uint8_t>(color_idx * 0.75f);
+            });
         }
     }
 }

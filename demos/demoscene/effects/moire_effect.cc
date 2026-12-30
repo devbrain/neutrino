@@ -1,8 +1,8 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
-#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/image/palette.hh>
@@ -164,76 +164,63 @@ void moire_effect::draw() {
     WITH_PIXELS(canvas(), px) {
         // Mode 0: High-Contrast Flat XOR Moiré Fringes
         if (m_mode == 0) {
-            for (int y = 0; y < screen_height; ++y) {
+            shade_pixels(px, [&](int x, int y) -> uint8_t {
                 const float dy1 = static_cast<float>(y) - cy1;
                 const float dy2 = static_cast<float>(y) - cy2;
                 const float dy1_sq = dy1 * dy1;
                 const float dy2_sq = dy2 * dy2;
-                uint8_t* row = px.row(y).data();
+                const float dx1 = static_cast<float>(x) - cx1;
+                const float dx2 = static_cast<float>(x) - cx2;
 
-                for (int x = 0; x < screen_width; ++x) {
-                    const float dx1 = static_cast<float>(x) - cx1;
-                    const float dx2 = static_cast<float>(x) - cx2;
+                const int r1 = static_cast<int>(std::sqrt(dx1 * dx1 + dy1_sq) * freq);
+                const int r2 = static_cast<int>(std::sqrt(dx2 * dx2 + dy2_sq) * freq);
 
-                    const int r1 = static_cast<int>(std::sqrt(dx1 * dx1 + dy1_sq) * freq);
-                    const int r2 = static_cast<int>(std::sqrt(dx2 * dx2 + dy2_sq) * freq);
-
-                    const uint8_t val = ((r1 ^ r2) >> 4) & 1 ? 1 : 0;
-                    row[x] = val;
-                }
-            }
+                return checker(r1, r2, 16) ? 1 : 0;
+            });
         }
         // Mode 1: Continuous Multi-Frequency Wave Interference
         else if (m_mode == 1) {
             constexpr float lut_scale = static_cast<float>(k_lut_size) / 28.0f;
 
-            for (int y = 0; y < screen_height; ++y) {
+            shade_pixels(px, [&](int x, int y) {
                 const float dy1 = static_cast<float>(y) - cy1;
                 const float dy2 = static_cast<float>(y) - cy2;
                 const float dy1_sq = dy1 * dy1;
                 const float dy2_sq = dy2 * dy2;
-                uint8_t* row = px.row(y).data();
+                const float dx1 = static_cast<float>(x) - cx1;
+                const float dx2 = static_cast<float>(x) - cx2;
 
-                for (int x = 0; x < screen_width; ++x) {
-                    const float dx1 = static_cast<float>(x) - cx1;
-                    const float dx2 = static_cast<float>(x) - cx2;
+                const float r1 = std::sqrt(dx1 * dx1 + dy1_sq) * freq;
+                const float r2 = std::sqrt(dx2 * dx2 + dy2_sq) * freq;
 
-                    const float r1 = std::sqrt(dx1 * dx1 + dy1_sq) * freq;
-                    const float r2 = std::sqrt(dx2 * dx2 + dy2_sq) * freq;
+                const int idx1 = static_cast<int>(r1 * lut_scale) & k_lut_mask;
+                const int idx2 = static_cast<int>(r2 * (lut_scale * 1.33f)) & k_lut_mask;
 
-                    const int idx1 = static_cast<int>(r1 * lut_scale) & k_lut_mask;
-                    const int idx2 = static_cast<int>(r2 * (lut_scale * 1.33f)) & k_lut_mask;
-
-                    const float wave = (sin_lut[idx1] + sin_lut[idx2]) * 0.5f;
-                    const int col = static_cast<int>((wave + 1.0f) * 125.0f) + 4;
-                    row[x] = static_cast<uint8_t>(std::clamp(col, 1, 255));
-                }
-            }
+                const float wave = (sin_lut[idx1] + sin_lut[idx2]) * 0.5f;
+                const int col = static_cast<int>((wave + 1.0f) * 125.0f) + 4;
+                return static_cast<uint8_t>(std::clamp(col, 1, 255));
+            });
         }
         // Mode 2: 3-Center Sierpinski Radial Lattice
         else {
-            for (int y = 0; y < screen_height; ++y) {
+            shade_pixels(px, [&](int x, int y) {
                 const float dy1 = static_cast<float>(y) - cy1;
                 const float dy2 = static_cast<float>(y) - cy2;
                 const float dy3 = static_cast<float>(y) - cy3;
                 const float dy1_sq = dy1 * dy1;
                 const float dy2_sq = dy2 * dy2;
                 const float dy3_sq = dy3 * dy3;
-                uint8_t* row = px.row(y).data();
+                const float dx1 = static_cast<float>(x) - cx1;
+                const float dx2 = static_cast<float>(x) - cx2;
+                const float dx3 = static_cast<float>(x) - cx3;
 
-                for (int x = 0; x < screen_width; ++x) {
-                    const float dx1 = static_cast<float>(x) - cx1;
-                    const float dx2 = static_cast<float>(x) - cx2;
-                    const float dx3 = static_cast<float>(x) - cx3;
+                const int r1 = static_cast<int>(std::sqrt(dx1 * dx1 + dy1_sq) * freq);
+                const int r2 = static_cast<int>(std::sqrt(dx2 * dx2 + dy2_sq) * freq);
+                const int r3 = static_cast<int>(std::sqrt(dx3 * dx3 + dy3_sq) * freq);
 
-                    const int r1 = static_cast<int>(std::sqrt(dx1 * dx1 + dy1_sq) * freq);
-                    const int r2 = static_cast<int>(std::sqrt(dx2 * dx2 + dy2_sq) * freq);
-                    const int r3 = static_cast<int>(std::sqrt(dx3 * dx3 + dy3_sq) * freq);
-
-                    const int xor_val = ((r1 ^ r2 ^ r3) >> 3) & 0x1F;
-                    row[x] = static_cast<uint8_t>(xor_val * 8 + 4);
-                }
-            }
+                const int xor_val = ((r1 ^ r2 ^ r3) >> 3) & 0x1F;
+                return static_cast<uint8_t>(xor_val * 8 + 4);
+            });
         }
     }
 }

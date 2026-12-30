@@ -1,6 +1,7 @@
 #include "coppers.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
@@ -11,6 +12,7 @@
 #include <array>
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <vector>
 #include <euler/math/basic.hh>
@@ -186,27 +188,26 @@ void metallic_copper::draw() {
 
     WITH_PIXELS(canvas(), px) {
         // 2. Render Copper Bars (above the horizon) with 3D horizontal cylindrical bulge
-        for (int y = 0; y < horizon_y; ++y) {
+        // Scanlines without a bar stay dark
+        shade_pixels(px, neutrino::rect{0, 0, screen_width, horizon_y},
+                     [&scanline_intensity](int x, int y) -> std::optional<uint8_t> {
             const float intensity = scanline_intensity[static_cast<size_t>(y)];
-            if (intensity <= 0.001f) continue;
-            const auto row = px.row(y);
-
-            for (int x = 0; x < screen_width; ++x) {
-                // Horizontal curvature shading (darker at screen edges, brighter in center)
-                const float nx = static_cast<float>(x - 160) / 160.0f;
-                const float horiz_shade = 1.0f - 0.35f * (nx * nx);
-                const float total = intensity * horiz_shade;
-
-                const uint8_t color_idx = static_cast<uint8_t>(
-                    std::clamp(total * 254.0f + 1.0f, 1.0f, 255.0f)
-                );
-                row[static_cast<size_t>(x)] = color_idx;
+            if (intensity <= 0.001f) {
+                return std::nullopt;
             }
-        }
+
+            // Horizontal curvature shading (darker at screen edges, brighter in center)
+            const float nx = static_cast<float>(x - 160) / 160.0f;
+            const float horiz_shade = 1.0f - 0.35f * (nx * nx);
+            const float total = intensity * horiz_shade;
+
+            return static_cast<uint8_t>(std::clamp(total * 254.0f + 1.0f, 1.0f, 255.0f));
+        });
 
         // 3. Render Perspective Reflective Mirror Floor (below the horizon)
         if (m_mirror_floor) {
-            for (int y = horizon_y; y < screen_height; ++y) {
+            shade_pixels(px, neutrino::rect{0, horizon_y, screen_width, screen_height - horizon_y},
+                         [&scanline_intensity](int x, int y) -> std::optional<uint8_t> {
                 // Mirror source Y with perspective compression
                 const float depth = static_cast<float>(y - horizon_y + 1);
                 const int src_y = horizon_y - static_cast<int>(depth * 0.95f);
@@ -221,26 +222,21 @@ void metallic_copper::draw() {
 
                 // Retro perspective grid lines on the floor
                 const bool is_grid_h = ((y - horizon_y) % 8 == 0);
-                const auto row = px.row(y);
+                const float nx = static_cast<float>(x - 160);
+                const float perspective_x = nx / (depth * 0.08f + 0.5f);
+                const bool is_grid_v = (std::abs(std::fmod(perspective_x, 30.0f)) < 1.0f);
 
-                for (int x = 0; x < screen_width; ++x) {
-                    const float nx = static_cast<float>(x - 160);
-                    const float perspective_x = nx / (depth * 0.08f + 0.5f);
-                    const bool is_grid_v = (std::abs(std::fmod(perspective_x, 30.0f)) < 1.0f);
-
-                    float final_intensity = reflect_intensity;
-                    if (is_grid_h || is_grid_v) {
-                        final_intensity = std::min(1.0f, final_intensity + 0.15f);
-                    }
-
-                    if (final_intensity > 0.005f) {
-                        const uint8_t color_idx = static_cast<uint8_t>(
-                            std::clamp(final_intensity * 254.0f + 1.0f, 1.0f, 255.0f)
-                        );
-                        row[static_cast<size_t>(x)] = color_idx;
-                    }
+                float final_intensity = reflect_intensity;
+                if (is_grid_h || is_grid_v) {
+                    final_intensity = std::min(1.0f, final_intensity + 0.15f);
                 }
-            }
+
+                // Too dim a floor pixel stays dark
+                if (final_intensity <= 0.005f) {
+                    return std::nullopt;
+                }
+                return static_cast<uint8_t>(std::clamp(final_intensity * 254.0f + 1.0f, 1.0f, 255.0f));
+            });
         }
     }
 }

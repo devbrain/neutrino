@@ -1,13 +1,14 @@
 #include "bobs.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
-#include "../../screen/display.hh"
 
 #include <euler/angles/radian.hh>
 #include <neutrino/random.hh>
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
+#include <array>
 #include <cmath>
 #include <algorithm>
 
@@ -47,6 +48,23 @@ private:
     void reset();
     void stamp_bob(int center_x, int center_y);
 
+    // The bob: 17 by 17 weights round its centre, added to the pixels under them, wrapping at 64;
+    // 2 within 4 pixels of the centre, 1 out to 8
+    static constexpr int bob_radius = 8;
+    static constexpr int bob_side = 2 * bob_radius + 1;
+    static constexpr std::array<uint8_t, bob_side * bob_side> bob_weights = [] {
+        std::array<uint8_t, bob_side * bob_side> weights{};
+        size_t i = 0;
+        for (int dy = -bob_radius; dy <= bob_radius; ++dy) {
+            for (int dx = -bob_radius; dx <= bob_radius; ++dx) {
+                const int dist_sq = dx * dx + dy * dy;
+                weights[i++] = (dist_sq < 16) ? 2 : (dist_sq <= bob_radius * bob_radius) ? 1 : 0;
+            }
+        }
+        return weights;
+    }();
+    static constexpr footprint bob{bob_side, bob_side, {bob_radius, bob_radius}, bob_weights};
+
     euler::radian<float> m_phase_a{0.0f};
     euler::radian<float> m_phase_b{1.2f};
     euler::radian<float> m_phase_c{2.4f};
@@ -77,27 +95,10 @@ void shade_bobs::reset() {
 }
 
 void shade_bobs::stamp_bob(int center_x, int center_y) {
-    // 17x17 circular kernel (radius 8) with soft additive falloff
-    constexpr int radius = 8;
     WITH_PIXELS(canvas(), pixels) {
-        for (int dy = -radius; dy <= radius; ++dy) {
-            const int py = center_y + dy;
-            if (py < 0 || py >= screen_height) continue;
-            const auto row = pixels.row(py);
-
-            for (int dx = -radius; dx <= radius; ++dx) {
-                const int px = center_x + dx;
-                if (px < 0 || px >= screen_width) continue;
-
-                const int dist_sq = dx * dx + dy * dy;
-                if (dist_sq <= radius * radius) {
-                    // Additive stamp value: 2 in center, 1 near boundary, wrapping at 64
-                    const uint8_t delta = (dist_sq < 16) ? 2 : 1;
-                    uint8_t& v = row[static_cast<size_t>(px)];
-                    v = static_cast<uint8_t>((v + delta) & 63);
-                }
-            }
-        }
+        stamp(pixels, {center_x, center_y}, bob, [](uint8_t v, uint8_t delta) {
+            return static_cast<uint8_t>((v + delta) & 63);
+        });
     }
 }
 

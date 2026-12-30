@@ -1,6 +1,7 @@
 #include "flags.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
@@ -10,7 +11,6 @@
 #include <vector>
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 #include <memory>
 #include <string_view>
 #include <euler/math/basic.hh>
@@ -124,7 +124,7 @@ void waving_flag_effect::build_flag() {
             p.color[1] = skull ? 115 : 135;
 
             // Theme 2: Demoscene Copper Checkerboard
-            const bool check = (((x / 8) ^ (y / 8)) & 1) != 0;
+            const bool check = checker(x, y, 8);
             p.color[2] = check ? 175 : 110;
 
             // Theme 3: Holographic Pride Rainbow
@@ -158,30 +158,23 @@ void waving_flag_effect::step(float delta, const neutrino::input_snapshot& in) {
 void waving_flag_effect::draw() {
     canvas().clear(0);
 
+    constexpr int pole_x = 38;
     WITH_PIXELS(canvas(), px) {
         // 1. Draw subtle background vignette
-        for (int y = 0; y < screen_height; ++y) {
-            const uint8_t bg = static_cast<uint8_t>(1 + (y * 20 / screen_height));
-            std::memset(px.row(y).data(), bg, screen_width);
-        }
+        fill_rows(px, 0, screen_height, [](int y) { return static_cast<uint8_t>(1 + (y * 20 / screen_height)); });
 
         // 2. Draw vertical flagpole on left (x = 37..39)
-        constexpr int pole_x = 38;
         for (int y = 18; y < 192; ++y) {
             const auto row = px.row(y);
             row[pole_x - 1] = 110; // Dark chrome
             row[pole_x]     = 125; // Bright chrome highlight
             row[pole_x + 1] = 100;
         }
-        // Pole gold finial sphere at top
-        for (int dy = -4; dy <= 4; ++dy) {
-            for (int dx = -4; dx <= 4; ++dx) {
-                if (dx * dx + dy * dy <= 16) {
-                    px.row(18 + dy)[static_cast<size_t>(pole_x + dx)] = 85; // Gold
-                }
-            }
-        }
+    }
+    // Pole gold finial sphere at top
+    canvas().draw_circle_fill(pole_x, 18, 4, 85); // Gold
 
+    WITH_PIXELS(canvas(), px) {
         constexpr float camera_z = 240.0f;
         constexpr float origin_x = 42.0f;
         constexpr float origin_y = 100.0f;

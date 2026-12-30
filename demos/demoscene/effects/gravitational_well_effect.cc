@@ -1,11 +1,13 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/image/palette.hh>
+#include <neutrino/video/with_blocks.hh>
 
 #include <vector>
 #include <array>
@@ -250,17 +252,23 @@ void gravitational_well_effect::draw() {
         }
     }
 
+    // A dot, 1, and one with arms to its right and below, 2
+    static constexpr std::array<uint8_t, 1> dot_weights{1};
+    static constexpr std::array<uint8_t, 4> glowing_dot_weights{1, 2, 2, 0};
+    const footprint dot{1, 1, {0, 0}, dot_weights};
+    const footprint glowing_dot{2, 2, {0, 0}, glowing_dot_weights};
+
     // Mode 0: Authentic 1994 Point Cloud
     if (m_mode == 0) {
-        for (size_t i = 0; i < total_grid_points; ++i) {
-            if (visible[i]) {
-                const int sx = px[i];
-                const int sy = py[i];
-                canvas().draw_point(sx, sy, col[i]);
-                // Highlight vortex throat
-                if (k_coor_tab[i][2] > 70) {
-                    canvas().draw_point(sx + 1, sy, static_cast<uint8_t>(col[i] + 1));
-                    canvas().draw_point(sx, sy + 1, static_cast<uint8_t>(col[i] + 1));
+        WITH_PIXELS(canvas(), pixels) {
+            for (size_t i = 0; i < total_grid_points; ++i) {
+                if (visible[i]) {
+                    // Highlight vortex throat
+                    const footprint& shape = k_coor_tab[i][2] > 70 ? glowing_dot : dot;
+                    const uint8_t c = col[i];
+                    stamp(pixels, {px[i], py[i]}, shape, [c](uint8_t, uint8_t weight) {
+                        return weight == 1 ? c : static_cast<uint8_t>(c + 1);
+                    });
                 }
             }
         }
@@ -314,26 +322,28 @@ void gravitational_well_effect::draw() {
         }
 
         // Draw swirling relativistic particle accretion disk
-        for (const auto& p : m_particles) {
-            const float px_pos = p.radius * std::cos(p.angle);
-            const float py_pos = p.radius * std::sin(p.angle);
-            // Height in gravity well: z = -M / (r + eps)
-            const float pz_pos = (55.0f - (320.0f / (p.radius + 6.0f))) * m_well_depth + p.z_offset;
+        WITH_PIXELS(canvas(), pixels) {
+            for (const auto& p : m_particles) {
+                const float px_pos = p.radius * std::cos(p.angle);
+                const float py_pos = p.radius * std::sin(p.angle);
+                // Height in gravity well: z = -M / (r + eps)
+                const float pz_pos = (55.0f - (320.0f / (p.radius + 6.0f))) * m_well_depth + p.z_offset;
 
-            const euler::vec3<float> pt{px_pos, py_pos, pz_pos};
-            const euler::vec3<float> rot = m_orientation.rotate(pt);
+                const euler::vec3<float> pt{px_pos, py_pos, pz_pos};
+                const euler::vec3<float> rot = m_orientation.rotate(pt);
 
-            const float z = rot.z();
-            const float denom = z - static_cast<float>(zc);
-            if (std::abs(denom) > 1.0f) {
-                const int sx = 160 + static_cast<int>((-rot.x() * static_cast<float>(zc) * (m_zoom / 140.0f)) / denom);
-                const int sy = 100 + static_cast<int>((-rot.y() * static_cast<float>(zc) * (m_zoom / 140.0f)) / denom);
+                const float z = rot.z();
+                const float denom = z - static_cast<float>(zc);
+                if (std::abs(denom) > 1.0f) {
+                    const int sx = 160 + static_cast<int>(
+                        (-rot.x() * static_cast<float>(zc) * (m_zoom / 140.0f)) / denom);
+                    const int sy = 100 + static_cast<int>(
+                        (-rot.y() * static_cast<float>(zc) * (m_zoom / 140.0f)) / denom);
 
-                if (sx >= 1 && sx < screen_width - 1 && sy >= 1 && sy < screen_height - 1) {
                     const uint8_t c = static_cast<uint8_t>(std::clamp(35 + static_cast<int>(z * 0.15f), 10, 63));
-                    canvas().draw_point(sx, sy, c);
-                    canvas().draw_point(sx + 1, sy, static_cast<uint8_t>(c / 2));
-                    canvas().draw_point(sx, sy + 1, static_cast<uint8_t>(c / 2));
+                    stamp(pixels, {sx, sy}, glowing_dot, [c](uint8_t, uint8_t weight) {
+                        return weight == 1 ? c : static_cast<uint8_t>(c / 2);
+                    });
                 }
             }
         }

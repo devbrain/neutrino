@@ -1269,6 +1269,76 @@ do not change.
      `bouncing_spheres`, which never draw that entry (caught on `waving_flag` and `pixelate`).
      The full suite passes.
 
+   6d, done 2026-12-30: `gallery/pixels`. A survey found 127 hand-written loops in the own
+   effects, far more than the review's 46; each got a decision, recorded with its pixels below.
+   - `pixel_grid` is what the helpers write: a canvas's lock, or `pixel_rows` over an effect's
+     own picture, which has the lock's `row()`, `width()` and `height()`; 47 of the loops write
+     an own picture.
+   - `shade_pixels(grid, [area], colour_at)`: every pixel of an area in reading order, the
+     colour a palette entry, or `std::nullopt` to keep the pixel; `shade_blocks(grid, block, ...)`
+     for the half-resolution fields and the mosaic. `fill_rows(grid, first_row, end_row,
+     colour)`, of a colour per row or one colour. `copy_rows(grid, picture, first_row)` for the
+     six copies of an own picture to the canvas, which copies as many rows as fit, as raster's
+     `copy_rows` does between packed pictures; `remap_indices(grid, table)` runs raster's pass
+     row by row, and `saturating_add` is the one add that stops at 255.
+     `checker(x, y, cell[, cell_height])` floors, so the board goes on left of and above 0, with
+     cells of 8, 16, 20 and 32 by 25; `checker(u, v)` on a plane.
+   - `stamp(grid, at, footprint, write)`: a footprint of weights round an anchor, 0 outside
+     the shape, each pixel under it `write(pixel, weight)`, clipped per pixel. The write rules
+     (overwrite, add, saturate, add modulo 64, OR) stay lambdas at the effects.
+   - `for_each_triangle_span(a, b, c, clip, span)` gives a triangle's rows by the canvas's
+     `fill_polygon` rule (a test checks the two agree), for the triangles that texture or blend,
+     which no canvas call does; `triangle_plane` reads a texture coordinate at a pixel's centre.
+   - Not added: `hash2`. The survey found one two-dimensional hash, `pixelate`'s stars; a helper
+     for one effect would only move its formula.
+   - The decay passes are `remap_indices` with `attenuate_table` and `decay_table`, as in the
+     ports, done here rather than in 6e since they are passes over pixels. `attractors`' and
+     `dotmorph`'s SSE2 copies of the same pass went with them.
+   - `checker` floors, throws for a cell not above 0, and refuses floats with a cell size, which
+     would be cut toward 0. euler's arithmetic scalars (`clamp`, `min`, `max`, ...) were made
+     `constexpr` upstream for `saturating_add`, at the user's word (euler 877f6fe).
+   - The canvas draws the shapes that only overwrite: the plus splats are `draw_circle_fill` of
+     radius 1, the same pixels; `waving_flag`'s and `field_lines`' discs are `draw_circle_fill`,
+     which is fuller than their `d² <= r²`; `checkerboard3d`'s quads are `fill_polygon` of their
+     two triangles each, since the wave bends a quad seen edge-on into a shape that crosses
+     itself, which `fill_polygon` refuses; the glows and axis runs are `draw_line`; `pixelate`'s
+     and `strscr`'s status lines are `draw_text`, the same pixels. `glenz_vector`'s and
+     `linedance`'s lines are `zingl_line_pixels`, the line rule they wrote by hand.
+   - Kept: loops that read back what they write in an order that matters (`shade_bobs`'
+     random decay, the fire, the water's wave pass), `rotozoom`'s stepped u and v, the water's
+     float height fields, text drawn into an own picture, `field_lines`' SSE path, and the
+     shapes whose rule no helper has (the column gradients, the dotted ring).
+   - The survey also found defects in the loops; they are fixed in the commit after this one,
+     recorded below.
+   - Changed, for the user to look at, with pictures before and after in the scratch area:
+     - `trans_glass3d` and `glenz_vector`: the shared edges of their triangles are no longer added
+       twice, which drew bright seams across the glass, and no column 0 is lit left of a shape;
+       `glenz_vector` fills its facets at the projected positions, its lines as they were.
+     - `environcube`, `texture_cube` and `checkerboard3d`: their edges follow the canvas's rule,
+       and the textures move by up to a texel; `texture_cube` no longer drops a row of a facet
+       that is nearly flat.
+     - `waving_flag`'s finial and `field_lines`' charges: the canvas's disc, 61 pixels against 49
+       and 129 against 113.
+     - `attractors`' splats, `dot_tunnel`'s and `gravitational_well`'s dots: drawn in part at
+       the screen's edges, where the old clips dropped them whole. `dotmorph`'s dots are
+       clipped the same way, though no probe frame has one at an edge.
+     The other 38 own effects are byte-identical over the probe's frames.
+   - Tests: `tests/lib/test_pixels.cc`, eleven cases, among them the triangle spans against
+     the canvas's `fill_polygon` on five triangles, pixel for pixel. The probe's frames, held
+     keys and themes, compared with 6c's: nine of the effects above changed, the other 39 the
+     same. A new probe case taps each of the 29 keys the own effects read, then again in
+     reverse, and compares 58 frames of each of the 48 effects with the same run on 6c's
+     effects: it found those nine and `gravitational_well`, a dot's two pixels on the bottom
+     row in 7 of its frames, and showed `dotmorph`'s trails, which no other case turns on, the
+     same. The review found one defect, a huge triangle's first row making the span loop run
+     for ever, now refused; from it came the doc comments, `checker`'s refusals, `glenz_vector`'s
+     corners, `copy_rows` and the grid's `remap_indices` (named and shaped as raster's), the
+     clip from the lock's size, the one `saturating_add`, the footprints' names and the
+     unused includes. `shade_pixels` and `shade_blocks` keep §3.9's names. Of 20 mutations,
+     18 are caught by the helpers' tests or the probe; the other two, a block's column step
+     taken from its height and `dotmorph`'s decay, are caught by a non-square block case and
+     by the key sweep. The full suite passes.
+
 7. **Docs.**
    - Add a "how a port is written" section to `demos/demoscene/README.md`.
    - Point `docs/demoscene_plan.md` at the new layout. The website is left for its own cycle.
