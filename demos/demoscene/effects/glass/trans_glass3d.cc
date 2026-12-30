@@ -1,10 +1,10 @@
-#include "../gallery/canvas_effect.hh"
-#include "../gallery/effects.hh"
-#include "../gallery/keys.hh"
-#include "../gallery/pixels.hh"
-#include "../gallery/spin.hh"
-#include "../gallery/themes.hh"
-#include "../gallery/view3d.hh"
+#include "glass.hh"
+#include "../../gallery/canvas_effect.hh"
+#include "../../gallery/keys.hh"
+#include "../../gallery/pixels.hh"
+#include "../../gallery/spin.hh"
+#include "../../gallery/themes.hh"
+#include "../../gallery/view3d.hh"
 
 #include <neutrino/coordinates.hh>
 #include <neutrino/video/canvas/canvas.hh>
@@ -265,18 +265,8 @@ void trans_glass3d_effect::draw() {
     }
 }
 
-namespace {
-const registration card{{
-    .number = 15,
-    .name = "3D Translucent Glass",
-    .original_file = "3D_TRANS.PAS & 3D_HOLE.PAS (1994)",
-    .author = "Bas van Gaalen",
-    .math_formula = "I(x, y) = min(255, I + I_poly); v' = q · v · q⁻¹",
-    .description = "Additive translucent glass polyhedra with glowing edge highlights and specular shine.",
-    .controls_hint = "Arrows: Rotate | W/S: Zoom | Space: Shape (Cube, Octahedron, Torus) | C: Tint | R: Reset",
-    .make_effect = []() -> std::unique_ptr <effect_base> {
-        return std::make_unique <trans_glass3d_effect>();
-    }}};
-} // namespace
+std::unique_ptr <effect_base> make_trans_glass3d() {
+    return std::make_unique <trans_glass3d_effect>();
+}
 
 } // namespace demoscene

@@ -162,7 +162,9 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/lissajous/sine_curve.cc
         effects/lissajous/knot_splats.cc
         effects/lissajous/lissajous_effect.cc
-        effects/trans_glass3d_effect.cc
+        effects/glass/glass.hh
+        effects/glass/glass_effect.cc
+        effects/glass/trans_glass3d.cc
         effects/dots_wave_effect.cc
         effects/bounce/bounces.hh
         effects/bounce/bouncing_spheres.cc
