@@ -1,6 +1,7 @@
 #include "wormholes.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -65,14 +66,8 @@ void second_reality_wormhole::reset() {
     canvas().clear(0);
 
     // Color ramp: 0 = black, 1..31 = deep blue to cyan-white highlight
+    set_palette_curve(canvas(), 0, 31, power_ramp{{200.0f, 2.5f}, {230.0f, 1.5f}, {255.0f}});
     canvas().set_palette_color(0, neutrino::color(0, 0, 0));
-    for (int i = 1; i <= 31; ++i) {
-        const float t = static_cast<float>(i) / 31.0f;
-        const uint8_t r = static_cast<uint8_t>(std::pow(t, 2.5f) * 200.0f);
-        const uint8_t g = static_cast<uint8_t>(std::pow(t, 1.5f) * 230.0f);
-        const uint8_t b = static_cast<uint8_t>(t * 255.0f);
-        canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
-    }
 }
 
 void second_reality_wormhole::step(float delta, const neutrino::input_snapshot& in) {

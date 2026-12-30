@@ -1,11 +1,13 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
+#include <array>
 #include <vector>
 #include <euler/angles/radian.hh>
 #include <euler/quaternion/quaternion.hh>
@@ -59,6 +61,25 @@ private:
     int m_shape_idx = 0;   // 0 = 3D Cube (3x3x3, hollow), 1 = Double Helix, 2 = Torus Knot
     int m_color_theme = 0; // 0 = Metallic Chrome, 1 = Synthwave Magenta, 2 = Emerald Gold
 };
+
+// The three themes, each a gradient from entry 0, which then becomes the background.
+// Metallic Chrome:
+// Deep steel blue -> Bright silver -> Blinding white specular
+constexpr neutrino::palette_stop metallic_chrome[] = {
+    {0, {30, 40, 60}}, {166, {180, 205, 255}}, {255, {255, 255, 255}}
+};
+// Synthwave Hot Magenta & Cyan:
+// Deep purple -> Electric magenta -> Ice white
+constexpr neutrino::palette_stop synthwave_magenta[] = {
+    {0, {70, 0, 90}}, {152, {239, 40, 209}}, {153, {255, 40, 210}}, {255, {255, 255, 255}}
+};
+// Emerald Gold:
+// Deep moss green -> Vivid jade -> Radiant solar gold
+constexpr neutrino::palette_stop emerald_gold[] = {
+    {0, {0, 50, 20}}, {152, {89, 219, 80}}, {153, {90, 255, 80}}, {255, {255, 255, 255}}
+};
+
+constexpr std::array<palette_theme, 3> themes{metallic_chrome, synthwave_magenta, emerald_gold};
 
 } // namespace
 
@@ -138,75 +159,8 @@ void vectorballs_effect::build_shape(int shape_idx) {
 }
 
 void vectorballs_effect::init_palette() {
+    set_palette_gradient(canvas(), themes[m_color_theme]);
     canvas().set_palette_color(0, neutrino::color(6, 8, 16)); // Deep space background
-
-    switch (m_color_theme) {
-    case 0: {
-        // Metallic Chrome:
-        // Deep steel blue -> Bright silver -> Blinding white specular
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            uint8_t r = 0, g = 0, b = 0;
-            if (t < 0.65f) {
-                const float u = t / 0.65f;
-                r = static_cast<uint8_t>(30 + u * 150);
-                g = static_cast<uint8_t>(40 + u * 165);
-                b = static_cast<uint8_t>(60 + u * 195);
-            } else {
-                const float u = (t - 0.65f) / 0.35f;
-                r = static_cast<uint8_t>(180 + u * 75);
-                g = static_cast<uint8_t>(205 + u * 50);
-                b = 255;
-            }
-            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
-        }
-        break;
-    }
-    case 1: {
-        // Synthwave Hot Magenta & Cyan:
-        // Deep purple -> Electric magenta -> Ice white
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            uint8_t r = 0, g = 0, b = 0;
-            if (t < 0.6f) {
-                const float u = t / 0.6f;
-                r = static_cast<uint8_t>(70 + u * 170);
-                g = static_cast<uint8_t>(u * 40);
-                b = static_cast<uint8_t>(90 + u * 120);
-            } else {
-                const float u = (t - 0.6f) / 0.4f;
-                r = 255;
-                g = static_cast<uint8_t>(40 + u * 215);
-                b = static_cast<uint8_t>(210 + u * 45);
-            }
-            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
-        }
-        break;
-    }
-    case 2: {
-        // Emerald Gold:
-        // Deep moss green -> Vivid jade -> Radiant solar gold
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            uint8_t r = 0, g = 0, b = 0;
-            if (t < 0.6f) {
-                const float u = t / 0.6f;
-                r = static_cast<uint8_t>(u * 90);
-                g = static_cast<uint8_t>(50 + u * 170);
-                b = static_cast<uint8_t>(20 + u * 60);
-            } else {
-                const float u = (t - 0.6f) / 0.4f;
-                r = static_cast<uint8_t>(90 + u * 165);
-                g = 255;
-                b = static_cast<uint8_t>(80 + u * 175);
-            }
-            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
-        }
-        break;
-    }
-    default:
-        break;
-    }
 }
 
 void vectorballs_effect::reset() {
@@ -230,7 +184,7 @@ void vectorballs_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     // Switch Palette Theme
     if (in.pressed(neutrino::key::c)) {
-        m_color_theme = cycle(m_color_theme, 3);
+        m_color_theme = cycle(m_color_theme, static_cast<int>(themes.size()));
         init_palette();
     }
 

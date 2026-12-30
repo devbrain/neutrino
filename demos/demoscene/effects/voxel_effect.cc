@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -96,39 +97,14 @@ void voxel_effect::reset() {
     // 41..120 = Deep valley river blue / lowlands green
     // 121..200 = Rocky mountain hills (terracotta / canyon brown)
     // 201..255 = Mountain peaks / snow
+    // The sky begins at entry 0, which black then takes.
+    set_palette_gradient(canvas(), {
+        {0, {15, 20, 40}}, {40, {55, 80, 180}},         // sky
+        {41, {20, 60, 30}}, {120, {70, 150, 60}},       // lowlands
+        {121, {110, 80, 40}}, {200, {180, 130, 70}},    // hills
+        {201, {180, 180, 190}}, {255, {255, 255, 255}}, // peaks / snow
+    });
     canvas().set_palette_color(0, neutrino::color(0, 0, 0));
-
-    for (int i = 1; i <= 40; ++i) {
-        const float t = static_cast<float>(i) / 40.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(15 + t * 40),
-                                                   static_cast<uint8_t>(20 + t * 60),
-                                                   static_cast<uint8_t>(40 + t * 140)));
-    }
-
-    for (int i = 41; i <= 120; ++i) {
-        const float t = static_cast<float>(i - 41) / 79.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(20 + t * 50),
-                                                   static_cast<uint8_t>(60 + t * 90),
-                                                   static_cast<uint8_t>(30 + t * 30)));
-    }
-
-    for (int i = 121; i <= 200; ++i) {
-        const float t = static_cast<float>(i - 121) / 79.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(110 + t * 70),
-                                                   static_cast<uint8_t>(80 + t * 50),
-                                                   static_cast<uint8_t>(40 + t * 30)));
-    }
-
-    for (int i = 201; i <= 255; ++i) {
-        const float t = static_cast<float>(i - 201) / 54.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(180 + t * 75),
-                                                   static_cast<uint8_t>(180 + t * 75),
-                                                   static_cast<uint8_t>(190 + t * 65)));
-    }
 }
 
 float voxel_effect::sample_height(float x, float y) const noexcept {

@@ -1,6 +1,7 @@
 #include "glenzes.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -160,50 +161,21 @@ void glenz_vector_effect::build_models() {
 }
 
 void glenz_vector_effect::init_palette() {
-    canvas().set_palette_color(0, neutrino::color(0, 0, 0)); // Black
-
     switch (m_theme) {
-    case 0: { // Ruby Crystal Flame
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            const uint8_t r = static_cast<uint8_t>(std::min(255.0f, t * 300.0f));
-            const uint8_t g = static_cast<uint8_t>(t * t * 180.0f);
-            const uint8_t b = static_cast<uint8_t>(t * t * t * 240.0f);
-            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
-        }
+    case 0: // Ruby Crystal Flame
+        set_palette_curve(canvas(), 0, 255, power_ramp{{300.0f}, {180.0f, 2.0f}, {240.0f, 3.0f}});
+        break;
+    case 1: // Emerald Matrix Gem
+        set_palette_curve(canvas(), 0, 255, power_ramp{{140.0f, 2.0f}, {290.0f}, {190.0f}});
+        break;
+    case 2: // Sapphire Cosmic Ice
+        set_palette_curve(canvas(), 0, 255, power_ramp{{180.0f, 2.0f}, {220.0f}, {240.0f, 1.0f, 60.0f}});
+        break;
+    case 3: // Amethyst Violet
+        set_palette_curve(canvas(), 0, 255, power_ramp{{255.0f}, {110.0f, 2.0f}, {280.0f}});
         break;
     }
-    case 1: { // Emerald Matrix Gem
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            const uint8_t r = static_cast<uint8_t>(t * t * 140.0f);
-            const uint8_t g = static_cast<uint8_t>(std::min(255.0f, t * 290.0f));
-            const uint8_t b = static_cast<uint8_t>(t * 190.0f);
-            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
-        }
-        break;
-    }
-    case 2: { // Sapphire Cosmic Ice
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            const uint8_t r = static_cast<uint8_t>(t * t * 180.0f);
-            const uint8_t g = static_cast<uint8_t>(t * 220.0f);
-            const uint8_t b = static_cast<uint8_t>(std::min(255.0f, 60.0f + t * 240.0f));
-            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
-        }
-        break;
-    }
-    case 3: { // Amethyst Violet
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            const uint8_t r = static_cast<uint8_t>(t * 255.0f);
-            const uint8_t g = static_cast<uint8_t>(t * t * 110.0f);
-            const uint8_t b = static_cast<uint8_t>(std::min(255.0f, t * 280.0f));
-            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
-        }
-        break;
-    }
-    }
+    canvas().set_palette_color(0, neutrino::color(0, 0, 0)); // Black
 }
 
 void glenz_vector_effect::reset() {

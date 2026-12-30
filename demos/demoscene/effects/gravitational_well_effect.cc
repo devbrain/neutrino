@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -154,8 +155,6 @@ void gravitational_well_effect::reset() {
 }
 
 void gravitational_well_effect::init_palette() {
-    canvas().set_palette_color(0, neutrino::color(0, 0, 0)); // Cosmic void
-
     switch (m_theme) {
     case 0: { // Authentic 1994 ROT7.PAS Emerald / Cyan Gradient
         for (int i = 0; i < 64; ++i) {
@@ -165,35 +164,15 @@ void gravitational_well_effect::init_palette() {
                                                            static_cast<uint8_t>(i),
                                                            static_cast<uint8_t>(i / 2)));
         }
-        for (int i = 64; i < 256; ++i) {
-            const float t = static_cast<float>(i - 64) / 191.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(t * 180.0f),
-                                                       static_cast<uint8_t>(180.0f + t * 75.0f),
-                                                       static_cast<uint8_t>(120.0f + t * 135.0f)));
-        }
+        set_palette_gradient(canvas(), {{64, {0, 180, 120}}, {255, {180, 255, 255}}});
         break;
     }
-    case 1: { // Event Horizon Ultraviolet / Violet Flare
-        for (int i = 0; i < 256; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(t * 220.0f),
-                                                       static_cast<uint8_t>(t * t * 140.0f),
-                                                       static_cast<uint8_t>(40.0f + t * 215.0f)));
-        }
+    case 1: // Event Horizon Ultraviolet / Violet Flare
+        set_palette_curve(canvas(), 0, 255, power_ramp{{220.0f}, {140.0f, 2.0f}, {215.0f, 1.0f, 40.0f}});
         break;
-    }
-    case 2: { // Solar Flare / Accretion Plasma Amber
-        for (int i = 0; i < 256; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(std::min(255.0f, t * 320.0f)),
-                                                       static_cast<uint8_t>(t * t * 230.0f),
-                                                       static_cast<uint8_t>(t * t * t * 180.0f)));
-        }
+    case 2: // Solar Flare / Accretion Plasma Amber
+        set_palette_curve(canvas(), 0, 255, power_ramp{{320.0f}, {230.0f, 2.0f}, {180.0f, 3.0f}});
         break;
-    }
     }
 }
 

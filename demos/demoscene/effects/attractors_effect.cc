@@ -1,12 +1,14 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
+#include <array>
 #include <vector>
 #include <euler/vector/vector.hh>
 #include <euler/quaternion/quaternion.hh>
@@ -75,6 +77,21 @@ private:
     float m_zoom = 180.0f;
 };
 
+// The four themes, each a gradient from entry 0, which then becomes the background.
+// Electric Neon Blue / Cyan CRT
+constexpr neutrino::palette_stop neon_cyan[] = {{0, {0, 40, 80}}, {153, {30, 220, 255}}, {255, {255, 255, 255}}};
+// Phosphor Emerald Oscilloscope: the knee 70% of the way, between entries 178 and 179
+constexpr neutrino::palette_stop phosphor_green[] = {
+    {0, {0, 30, 0}}, {178, {20, 254, 40}}, {179, {22, 255, 41}}, {255, {255, 255, 255}}};
+// Solar Amber / Magma Flame
+constexpr neutrino::palette_stop solar_amber[] = {
+    {0, {0, 0, 0}}, {102, {180, 0, 0}}, {204, {255, 190, 0}}, {255, {255, 255, 255}}};
+// Cyberpunk Twilight (Deep Violet -> Magenta -> White): blue jumps to 255 between entries 127 and 128
+constexpr neutrino::palette_stop cyberpunk[] = {
+    {0, {0, 0, 60}}, {127, {229, 30, 239}}, {128, {230, 31, 255}}, {255, {255, 255, 255}}};
+
+constexpr std::array<palette_theme, 4> themes{neon_cyan, phosphor_green, solar_amber, cyberpunk};
+
 } // namespace
 
 attractors_effect::attractors_effect()
@@ -110,90 +127,8 @@ void attractors_effect::reset() {
 }
 
 void attractors_effect::init_palette() {
+    set_palette_gradient(canvas(), themes[m_palette_theme]);
     canvas().set_palette_color(0, neutrino::color(0, 0, 0)); // Background black
-
-    switch (m_palette_theme) {
-    case 0: { // Electric Neon Blue / Cyan CRT
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.6f) {
-                const float u = t / 0.6f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(u * 30.0f),
-                                                           static_cast<uint8_t>(40.0f + u * 180.0f),
-                                                           static_cast<uint8_t>(80.0f + u * 175.0f)));
-            } else {
-                const float u = (t - 0.6f) / 0.4f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(30.0f + u * 225.0f),
-                                                           static_cast<uint8_t>(220.0f + u * 35.0f),
-                                                           255));
-            }
-        }
-        break;
-    }
-    case 1: { // Phosphor Emerald Oscilloscope
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.7f) {
-                const float u = t / 0.7f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(u * 20.0f),
-                                                           static_cast<uint8_t>(30.0f + u * 225.0f),
-                                                           static_cast<uint8_t>(u * 40.0f)));
-            } else {
-                const float u = (t - 0.7f) / 0.3f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(20.0f + u * 235.0f),
-                                                           255,
-                                                           static_cast<uint8_t>(40.0f + u * 215.0f)));
-            }
-        }
-        break;
-    }
-    case 2: { // Solar Amber / Magma Flame
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.4f) {
-                const float u = t / 0.4f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(u * 180.0f), 0, 0));
-            } else if (t < 0.8f) {
-                const float u = (t - 0.4f) / 0.4f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(180.0f + u * 75.0f),
-                                                           static_cast<uint8_t>(u * 190.0f),
-                                                           0));
-            } else {
-                const float u = (t - 0.8f) / 0.2f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(255,
-                                                           static_cast<uint8_t>(190.0f + u * 65.0f),
-                                                           static_cast<uint8_t>(u * 255.0f)));
-            }
-        }
-        break;
-    }
-    case 3: { // Cyberpunk Twilight (Deep Violet -> Magenta -> White)
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.5f) {
-                const float u = t / 0.5f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(u * 230.0f),
-                                                           static_cast<uint8_t>(u * 30.0f),
-                                                           static_cast<uint8_t>(60.0f + u * 180.0f)));
-            } else {
-                const float u = (t - 0.5f) / 0.5f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(230.0f + u * 25.0f),
-                                                           static_cast<uint8_t>(30.0f + u * 225.0f),
-                                                           255));
-            }
-        }
-        break;
-    }
-    }
 }
 
 void attractors_effect::reset_simulation() {
@@ -306,7 +241,7 @@ void attractors_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_palette_theme = cycle(m_palette_theme, 4);
+        m_palette_theme = cycle(m_palette_theme, static_cast<int>(themes.size()));
         init_palette();
     }
 

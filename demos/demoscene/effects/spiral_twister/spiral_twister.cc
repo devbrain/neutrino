@@ -1,6 +1,7 @@
 #include "spirals.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -8,6 +9,7 @@
 
 #include <euler/complex/complex.hh>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 #include <numbers>
@@ -55,6 +57,23 @@ private:
     int m_palette_theme = 0; // 0 = Amiga Copper Rainbow, 1 = Cyberpunk Neon, 2 = Solar Flame
 };
 
+// The three themes, each a gradient from entry 0, which then becomes the background.
+// Amiga Classic 4-Face Copper Twister Palette (4 ramps of 64 colors)
+constexpr neutrino::palette_stop amiga_four_face[] = {
+    {0, {0, 30, 80}}, {63, {40, 210, 255}},     // Face 0: Cyan / Electric Ice Blue (1..63)
+    {64, {80, 0, 70}}, {127, {255, 40, 210}},   // Face 1: Neon Magenta / Hot Pink (64..127)
+    {128, {100, 50, 0}}, {191, {255, 225, 30}}, // Face 2: Golden Amber / Solar Flame (128..191)
+    {192, {20, 90, 30}}, {255, {100, 255, 90}}, // Face 3: Emerald Lime Green (192..255)
+};
+// Cyberpunk Synthwave: Deep Violet -> Magenta -> Pure White
+constexpr neutrino::palette_stop cyberpunk_synthwave[] = {
+    {0, {40, 0, 80}}, {127, {219, 30, 229}}, {128, {220, 31, 230}}, {255, {255, 255, 255}}
+};
+// Solar Gold & Magma: Crimson -> Fiery Gold -> Blinding White
+constexpr neutrino::palette_stop solar_gold_magma[] = {{0, {80, 0, 0}}, {153, {255, 140, 15}}, {255, {255, 255, 255}}};
+
+constexpr std::array<palette_theme, 3> themes{amiga_four_face, cyberpunk_synthwave, solar_gold_magma};
+
 } // namespace
 
 spiral_twister::spiral_twister() {
@@ -62,88 +81,8 @@ spiral_twister::spiral_twister() {
 }
 
 void spiral_twister::init_palette() {
+    set_palette_gradient(canvas(), themes[m_palette_theme]);
     canvas().set_palette_color(0, neutrino::color(4, 6, 12)); // Deep midnight backdrop
-
-    switch (m_palette_theme) {
-    case 0: {
-        // Amiga Classic 4-Face Copper Twister Palette (4 ramps of 64 colors)
-        // Face 0: Cyan / Electric Ice Blue (1..63)
-        for (int i = 1; i <= 63; ++i) {
-            const float t = static_cast<float>(i) / 63.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(t * 40),
-                                                       static_cast<uint8_t>(30 + t * 180),
-                                                       static_cast<uint8_t>(80 + t * 175)));
-        }
-        // Face 1: Neon Magenta / Hot Pink (64..127)
-        for (int i = 64; i <= 127; ++i) {
-            const float t = static_cast<float>(i - 64) / 63.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(80 + t * 175),
-                                                       static_cast<uint8_t>(t * 40),
-                                                       static_cast<uint8_t>(70 + t * 140)));
-        }
-        // Face 2: Golden Amber / Solar Flame (128..191)
-        for (int i = 128; i <= 191; ++i) {
-            const float t = static_cast<float>(i - 128) / 63.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(100 + t * 155),
-                                                       static_cast<uint8_t>(50 + t * 175),
-                                                       static_cast<uint8_t>(t * 30)));
-        }
-        // Face 3: Emerald Lime Green (192..255)
-        for (int i = 192; i <= 255; ++i) {
-            const float t = static_cast<float>(i - 192) / 63.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(20 + t * 80),
-                                                       static_cast<uint8_t>(90 + t * 165),
-                                                       static_cast<uint8_t>(30 + t * 60)));
-        }
-        break;
-    }
-    case 1: {
-        // Cyberpunk Synthwave: Deep Violet -> Cyan -> Pure White
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.5f) {
-                const float u = t / 0.5f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(40 + u * 180),
-                                                           static_cast<uint8_t>(u * 30),
-                                                           static_cast<uint8_t>(80 + u * 150)));
-            } else {
-                const float u = (t - 0.5f) / 0.5f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(220 + u * 35),
-                                                           static_cast<uint8_t>(30 + u * 225),
-                                                           static_cast<uint8_t>(230 + u * 25)));
-            }
-        }
-        break;
-    }
-    case 2: {
-        // Solar Gold & Magma: Crimson -> Fiery Gold -> Blinding White
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.6f) {
-                const float u = t / 0.6f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(80 + u * 175),
-                                                           static_cast<uint8_t>(u * 140),
-                                                           static_cast<uint8_t>(u * 15)));
-            } else {
-                const float u = (t - 0.6f) / 0.4f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(255,
-                                                           static_cast<uint8_t>(140 + u * 115),
-                                                           static_cast<uint8_t>(15 + u * 240)));
-            }
-        }
-        break;
-    }
-    default:
-        break;
-    }
 }
 
 void spiral_twister::reset() {
@@ -165,7 +104,7 @@ void spiral_twister::step(float delta, const neutrino::input_snapshot& in) {
 
     // Cycle Color Theme
     if (in.pressed(neutrino::key::c)) {
-        m_palette_theme = cycle(m_palette_theme, 3);
+        m_palette_theme = cycle(m_palette_theme, static_cast<int>(themes.size()));
         init_palette();
     }
 

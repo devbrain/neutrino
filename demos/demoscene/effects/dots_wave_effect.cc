@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
@@ -12,6 +13,7 @@
 #include <euler/quaternion/quaternion_ops.hh>
 #include <euler/vector/vector.hh>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 #include <euler/math/basic.hh>
@@ -58,6 +60,18 @@ private:
     int m_color_theme = 0;    // 0 = Cyan/Ice Blue, 1 = Synthwave Magenta/Purple, 2 = Emerald Green
 };
 
+// The three themes, each a gradient from entry 0, which then becomes the background.
+// Ice Cyan / Electric Blue
+constexpr neutrino::palette_stop ice_cyan[] = {{0, {0, 30, 60}}, {153, {20, 200, 255}}, {255, {255, 255, 255}}};
+// Synthwave Hot Pink / Magenta: red jumps to 255 at entry 153
+constexpr neutrino::palette_stop synthwave_pink[] = {
+    {0, {50, 0, 60}}, {152, {239, 20, 199}}, {153, {255, 20, 200}}, {255, {255, 255, 255}}};
+// Matrix Emerald Green: green jumps to 255 at entry 153
+constexpr neutrino::palette_stop matrix_emerald[] = {
+    {0, {0, 40, 0}}, {152, {30, 239, 40}}, {153, {30, 255, 40}}, {255, {255, 255, 255}}};
+
+constexpr std::array<palette_theme, 3> themes{ice_cyan, synthwave_pink, matrix_emerald};
+
 } // namespace
 
 dots_wave_effect::dots_wave_effect() {
@@ -65,72 +79,8 @@ dots_wave_effect::dots_wave_effect() {
 }
 
 void dots_wave_effect::init_palette() {
+    set_palette_gradient(canvas(), themes[m_color_theme]);
     canvas().set_palette_color(0, neutrino::color(6, 8, 16)); // Deep space background
-
-    switch (m_color_theme) {
-    case 0: {
-        // Ice Cyan / Electric Blue:
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            uint8_t r = 0, g = 0, b = 0;
-            if (t < 0.6f) {
-                const float u = t / 0.6f;
-                r = static_cast<uint8_t>(u * 20);
-                g = static_cast<uint8_t>(30 + u * 170);
-                b = static_cast<uint8_t>(60 + u * 195);
-            } else {
-                const float u = (t - 0.6f) / 0.4f;
-                r = static_cast<uint8_t>(20 + u * 235);
-                g = static_cast<uint8_t>(200 + u * 55);
-                b = 255;
-            }
-            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
-        }
-        break;
-    }
-    case 1: {
-        // Synthwave Hot Pink / Magenta:
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            uint8_t r = 0, g = 0, b = 0;
-            if (t < 0.6f) {
-                const float u = t / 0.6f;
-                r = static_cast<uint8_t>(50 + u * 190);
-                g = static_cast<uint8_t>(u * 20);
-                b = static_cast<uint8_t>(60 + u * 140);
-            } else {
-                const float u = (t - 0.6f) / 0.4f;
-                r = 255;
-                g = static_cast<uint8_t>(20 + u * 235);
-                b = static_cast<uint8_t>(200 + u * 55);
-            }
-            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
-        }
-        break;
-    }
-    case 2: {
-        // Matrix Emerald Green:
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            uint8_t r = 0, g = 0, b = 0;
-            if (t < 0.6f) {
-                const float u = t / 0.6f;
-                r = static_cast<uint8_t>(u * 30);
-                g = static_cast<uint8_t>(40 + u * 200);
-                b = static_cast<uint8_t>(u * 40);
-            } else {
-                const float u = (t - 0.6f) / 0.4f;
-                r = static_cast<uint8_t>(30 + u * 225);
-                g = 255;
-                b = static_cast<uint8_t>(40 + u * 215);
-            }
-            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
-        }
-        break;
-    }
-    default:
-        break;
-    }
 }
 
 void dots_wave_effect::reset() {
@@ -198,7 +148,7 @@ void dots_wave_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     // Switch Color Theme
     if (in.pressed(neutrino::key::c)) {
-        m_color_theme = cycle(m_color_theme, 3);
+        m_color_theme = cycle(m_color_theme, static_cast<int>(themes.size()));
         init_palette();
     }
 

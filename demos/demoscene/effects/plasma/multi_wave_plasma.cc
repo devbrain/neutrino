@@ -1,5 +1,6 @@
 #include "plasmas.hh"
 #include "../../gallery/canvas_effect.hh"
+#include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -9,7 +10,6 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
-#include <numbers>
 #include <string_view>
 
 namespace demoscene {
@@ -63,18 +63,8 @@ void multi_wave_plasma::rebuild_palette() {
     // Red -> Gold -> Cyan/Aquamarine -> Electric Violet -> Red
     canvas().set_palette_color(0, neutrino::color(0, 0, 0));
 
-    constexpr float two_pi = 2.0f * std::numbers::pi_v<float>;
-    for (int i = 1; i <= 255; ++i) {
-        const float t = static_cast<float>(i - 1) / 254.0f;
-        const float angle = t * two_pi;
-
-        // Sinusoidal color components shifted by 120° (2π/3)
-        const uint8_t r = static_cast<uint8_t>(127.0f + 127.0f * std::sin(angle));
-        const uint8_t g = static_cast<uint8_t>(127.0f + 127.0f * std::sin(angle + two_pi / 3.0f));
-        const uint8_t b = static_cast<uint8_t>(127.0f + 127.0f * std::sin(angle + 2.0f * two_pi / 3.0f));
-
-        canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
-    }
+    // 1..255: one turn of sinusoidal color components shifted by 120° (2π/3)
+    set_palette_curve(canvas(), 1, 255, sine_rainbow{1.0f, 127.0f, 127.0f});
 }
 
 void multi_wave_plasma::reset() {

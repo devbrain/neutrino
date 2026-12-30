@@ -1,13 +1,12 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
-#include <neutrino/video/image/palette.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <memory>
@@ -63,50 +62,24 @@ void xor_patterns_effect::reset() {
 }
 
 void xor_patterns_effect::init_palette() {
-    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
-
     switch (m_theme) {
-    case 0: { // Neon Amethyst / Violet Pink (Authentic xorcircles style)
-        constexpr float pi = std::numbers::pi_v<float>;
-        for (int i = 0; i < 256; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(140.0f + std::sin(t * 2.0f * pi) * 110.0f),
-                                                       static_cast<uint8_t>(30.0f + std::cos(t * pi) * 30.0f),
-                                                       static_cast<uint8_t>(180.0f + std::cos(t * 2.0f * pi) * 75.0f)));
-        }
+    case 0: // Neon Amethyst / Violet Pink (Authentic xorcircles style)
+        set_palette_curve(canvas(), 0, 255, [](float t) {
+            constexpr float pi = std::numbers::pi_v<float>;
+            return neutrino::color(static_cast<uint8_t>(std::lround(140.0f + std::sin(t * 2.0f * pi) * 110.0f)),
+                                   static_cast<uint8_t>(std::lround(30.0f + std::cos(t * pi) * 30.0f)),
+                                   static_cast<uint8_t>(std::lround(180.0f + std::cos(t * 2.0f * pi) * 75.0f)));
+        });
         break;
-    }
-    case 1: { // Amber Cyberpunk Flame
-        for (int i = 0; i < 256; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(std::min(255.0f, t * 300.0f)),
-                                                       static_cast<uint8_t>(t * t * 210.0f),
-                                                       static_cast<uint8_t>(t * t * t * 80.0f)));
-        }
+    case 1: // Amber Cyberpunk Flame
+        set_palette_curve(canvas(), 0, 255, sunset_flame);
         break;
-    }
-    case 2: { // Laser Cyan Matrix
-        for (int i = 0; i < 256; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(t * t * 60.0f),
-                                                       static_cast<uint8_t>(50.0f + t * 205.0f),
-                                                       static_cast<uint8_t>(120.0f + t * 135.0f)));
-        }
+    case 2: // Laser Cyan Matrix
+        set_palette_curve(canvas(), 0, 255, power_ramp{{60.0f, 2.0f}, {205.0f, 1.0f, 50.0f}, {135.0f, 1.0f, 120.0f}});
         break;
-    }
-    case 3: { // Monochromatic Phosphor Green
-        for (int i = 0; i < 256; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(t * 40.0f),
-                                                       static_cast<uint8_t>(t * 255.0f),
-                                                       static_cast<uint8_t>(t * 40.0f)));
-        }
+    case 3: // Monochromatic Phosphor Green
+        set_palette_gradient(canvas(), {{0, {0, 0, 0}}, {255, {40, 255, 40}}});
         break;
-    }
     }
 }
 

@@ -1,6 +1,7 @@
 #include "coppers.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -84,89 +85,33 @@ metallic_copper::metallic_copper() {
 }
 
 void metallic_copper::init_palette() {
-    canvas().set_palette_color(0, neutrino::color(5, 5, 15)); // Deep twilight background
-
     switch (m_palette_theme) {
-    case 0: {
+    case 0:
         // Metallic Copper & Gold theme:
-        // 1..60: Bronze to rich reddish-brown copper
+        // 1..60: Bronze to rich reddish-brown copper (from entry 0, which the background then takes)
         // 61..180: Bright fiery copper to brilliant amber gold
         // 181..255: Golden shine to blinding white specular highlight
-        for (int i = 1; i <= 60; ++i) {
-            const float t = static_cast<float>(i) / 60.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(30 + t * 90),
-                                                       static_cast<uint8_t>(10 + t * 30),
-                                                       static_cast<uint8_t>(5  + t * 15)));
-        }
-        for (int i = 61; i <= 180; ++i) {
-            const float t = static_cast<float>(i - 61) / 119.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(120 + t * 135),
-                                                       static_cast<uint8_t>(40  + t * 140),
-                                                       static_cast<uint8_t>(20  + t * 40)));
-        }
-        for (int i = 181; i <= 255; ++i) {
-            const float t = static_cast<float>(i - 181) / 74.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(255,
-                                                       static_cast<uint8_t>(180 + t * 75),
-                                                       static_cast<uint8_t>(60  + t * 195)));
-        }
+        set_palette_gradient(canvas(), {{0, {30, 10, 5}}, {60, {120, 40, 20}},
+                                        {61, {120, 40, 20}}, {180, {255, 180, 60}},
+                                        {181, {255, 180, 60}}, {255, {255, 255, 255}}});
         break;
-    }
-    case 1: {
+    case 1:
         // Synthwave / Cyberpunk Neon theme:
-        // 1..85: Electric Cyan to Ice Blue
+        // 1..85: Electric Cyan to Ice Blue (from entry 0, which the background then takes)
         // 86..170: Neon Magenta to Hot Pink
         // 171..255: Royal Purple to Blinding White
-        for (int i = 1; i <= 85; ++i) {
-            const float t = static_cast<float>(i) / 85.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(t * 40),
-                                                       static_cast<uint8_t>(60 + t * 190),
-                                                       static_cast<uint8_t>(120 + t * 135)));
-        }
-        for (int i = 86; i <= 170; ++i) {
-            const float t = static_cast<float>(i - 86) / 84.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(180 + t * 75),
-                                                       static_cast<uint8_t>(t * 40),
-                                                       static_cast<uint8_t>(140 + t * 100)));
-        }
-        for (int i = 171; i <= 255; ++i) {
-            const float t = static_cast<float>(i - 171) / 84.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(120 + t * 135),
-                                                       static_cast<uint8_t>(80 + t * 175),
-                                                       255));
-        }
+        set_palette_gradient(canvas(), {{0, {0, 60, 120}}, {85, {40, 250, 255}},
+                                        {86, {180, 0, 140}}, {170, {255, 40, 240}},
+                                        {171, {120, 80, 255}}, {255, {255, 255, 255}}});
         break;
-    }
-    case 2: {
+    case 2:
         // Rainbow Spectrum theme:
-        for (int i = 1; i <= 255; ++i) {
-            const float hue = static_cast<float>(i - 1) / 254.0f * 6.0f;
-            const float c = 1.0f;
-            const float x = c * (1.0f - std::abs(std::fmod(hue, 2.0f) - 1.0f));
-            float r = 0.0f, g = 0.0f, b = 0.0f;
-            if (hue < 1.0f)      { r = c; g = x; }
-            else if (hue < 2.0f) { r = x; g = c; }
-            else if (hue < 3.0f) { g = c; b = x; }
-            else if (hue < 4.0f) { g = x; b = c; }
-            else if (hue < 5.0f) { r = x; b = c; }
-            else                 { r = c; b = x; }
-
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(r * 255.0f),
-                                                       static_cast<uint8_t>(g * 255.0f),
-                                                       static_cast<uint8_t>(b * 255.0f)));
-        }
+        set_palette_curve(canvas(), 1, 255, hue_wheel);
         break;
-    }
     default:
         break;
     }
+    canvas().set_palette_color(0, neutrino::color(5, 5, 15)); // Deep twilight background
 }
 
 void metallic_copper::reset() {

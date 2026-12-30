@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -70,6 +71,17 @@ private:
     int m_shape_idx = 0;   // 0 = Chrome Cube, 1 = Diamond Octahedron, 2 = Hex Prism
     int m_theme_idx = 0;   // 0 = Studio Chrome, 1 = Sunset Horizon, 2 = Cyber Neon
 };
+
+// The three themes, each a gradient from entry 0, which then becomes the background.
+// Liquid Chrome: Deep metallic steel -> Bright silver -> Blinding specular white
+constexpr neutrino::palette_stop liquid_chrome[] = {{0, {30, 40, 60}}, {153, {180, 205, 255}}, {255, {255, 255, 255}}};
+// Sunset Horizon: Deep violet -> Amber flame -> Radiant gold; the knee halfway, between entries 127 and 128
+constexpr neutrino::palette_stop sunset_horizon[] = {
+    {0, {60, 10, 80}}, {127, {239, 70, 20}}, {128, {240, 71, 21}}, {255, {240, 250, 200}}};
+// Cyber Matrix: Midnight black -> Toxic lime green -> Electric cyan
+constexpr neutrino::palette_stop cyber_matrix[] = {{0, {0, 30, 20}}, {153, {30, 230, 60}}, {255, {210, 255, 255}}};
+
+constexpr std::array<palette_theme, 3> themes{liquid_chrome, sunset_horizon, cyber_matrix};
 
 } // namespace
 
@@ -205,69 +217,8 @@ void environcube_effect::generate_envmap(int theme_idx) {
 }
 
 void environcube_effect::init_palette() {
+    set_palette_gradient(canvas(), themes[m_theme_idx]);
     canvas().set_palette_color(0, neutrino::color(8, 10, 16)); // Deep space backdrop
-
-    switch (m_theme_idx) {
-    case 0: { // Liquid Chrome: Deep metallic steel -> Bright silver -> Blinding specular white
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.6f) {
-                const float u = t / 0.6f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(30 + u * 150),
-                                                           static_cast<uint8_t>(40 + u * 165),
-                                                           static_cast<uint8_t>(60 + u * 195)));
-            } else {
-                const float u = (t - 0.6f) / 0.4f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(180 + u * 75),
-                                                           static_cast<uint8_t>(205 + u * 50),
-                                                           255));
-            }
-        }
-        break;
-    }
-    case 1: { // Sunset Horizon: Deep violet -> Amber flame -> Radiant gold
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.5f) {
-                const float u = t / 0.5f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(60 + u * 180),
-                                                           static_cast<uint8_t>(10 + u * 60),
-                                                           static_cast<uint8_t>(80 - u * 60)));
-            } else {
-                const float u = (t - 0.5f) / 0.5f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(240,
-                                                           static_cast<uint8_t>(70 + u * 180),
-                                                           static_cast<uint8_t>(20 + u * 180)));
-            }
-        }
-        break;
-    }
-    case 2: { // Cyber Matrix: Midnight black -> Toxic lime green -> Electric cyan
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.6f) {
-                const float u = t / 0.6f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(u * 30),
-                                                           static_cast<uint8_t>(30 + u * 200),
-                                                           static_cast<uint8_t>(20 + u * 40)));
-            } else {
-                const float u = (t - 0.6f) / 0.4f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(30 + u * 180),
-                                                           230 + static_cast<uint8_t>(u * 25),
-                                                           static_cast<uint8_t>(60 + u * 195)));
-            }
-        }
-        break;
-    }
-    default:
-        break;
-    }
 }
 
 void environcube_effect::reset() {
@@ -289,7 +240,7 @@ void environcube_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_theme_idx = cycle(m_theme_idx, 3);
+        m_theme_idx = cycle(m_theme_idx, static_cast<int>(themes.size()));
         generate_envmap(m_theme_idx);
         init_palette();
     }

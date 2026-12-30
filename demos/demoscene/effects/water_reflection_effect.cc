@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -181,49 +182,16 @@ void water_reflection_effect::reset() {
 }
 
 void water_reflection_effect::init_palette() {
-    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
-
-    // 0..127: Skyline colors
+    // 0..127: Skyline colors, each begun at entry 0, which black then takes
     if (m_theme == 0) { // Twilight Indigo
-        for (int i = 1; i < 128; ++i) {
-            const float t = static_cast<float>(i) / 127.0f;
-            if (t < 0.4f) {
-                const float u = t / 0.4f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(u * 30.0f),
-                                                           static_cast<uint8_t>(10.0f + u * 40.0f),
-                                                           static_cast<uint8_t>(30.0f + u * 90.0f)));
-            } else if (t < 0.8f) {
-                const float u = (t - 0.4f) / 0.4f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(30.0f + u * 180.0f),
-                                                           static_cast<uint8_t>(50.0f + u * 60.0f),
-                                                           static_cast<uint8_t>(120.0f + u * 40.0f)));
-            } else {
-                const float u = (t - 0.8f) / 0.2f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(210.0f + u * 45.0f),
-                                                           static_cast<uint8_t>(110.0f + u * 135.0f),
-                                                           static_cast<uint8_t>(160.0f + u * 95.0f)));
-            }
-        }
+        set_palette_gradient(canvas(), {{0, {0, 10, 30}}, {50, {30, 49, 119}}, {51, {31, 50, 120}},
+                                        {101, {208, 109, 160}}, {102, {211, 112, 161}}, {127, {255, 245, 255}}});
     } else if (m_theme == 1) { // Golden Amber Sunset
-        for (int i = 1; i < 128; ++i) {
-            const float t = static_cast<float>(i) / 127.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(std::min(255.0f, t * 290.0f)),
-                                                       static_cast<uint8_t>(t * t * 210.0f),
-                                                       static_cast<uint8_t>(t * t * t * 70.0f)));
-        }
+        set_palette_curve(canvas(), 0, 127, power_ramp{{290.0f}, {210.0f, 2.0f}, {70.0f, 3.0f}});
     } else { // Emerald Aurora
-        for (int i = 1; i < 128; ++i) {
-            const float t = static_cast<float>(i) / 127.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(t * t * 60.0f),
-                                                       static_cast<uint8_t>(40.0f + t * 215.0f),
-                                                       static_cast<uint8_t>(60.0f + t * 140.0f)));
-        }
+        set_palette_curve(canvas(), 0, 127, power_ramp{{60.0f, 2.0f}, {215.0f, 1.0f, 40.0f}, {140.0f, 1.0f, 60.0f}});
     }
+    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
 
     // 128..255: Tinted Water Surface Reflection bank (reflet.c style: R / 3, G / 2, B / 2 + water cyan tint)
     for (int k = 0; k < 128; ++k) {

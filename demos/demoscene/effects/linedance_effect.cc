@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
@@ -78,66 +79,22 @@ void linedance_effect::reset() {
 }
 
 void linedance_effect::init_palette() {
-    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0)); // Void black
-
     switch (m_theme) {
-    case 0: { // Electric Neon Cyan / Blue
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.6f) {
-                const float u = t / 0.6f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(u * 40.0f),
-                                                           static_cast<uint8_t>(40.0f + u * 180.0f),
-                                                           static_cast<uint8_t>(80.0f + u * 175.0f)));
-            } else {
-                const float u = (t - 0.6f) / 0.4f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(40.0f + u * 215.0f), 255, 255));
-            }
-        }
+    case 0: // Electric Neon Cyan / Blue
+        set_palette_gradient(canvas(), {{0, {0, 40, 80}}, {152, {40, 219, 254}}, {153, {40, 255, 255}},
+                                        {255, {255, 255, 255}}});
+        break;
+    case 1: // Sunset Flare / Magma Orange
+        set_palette_curve(canvas(), 0, 255, sunset_flame);
+        break;
+    case 2: // Aurora Emerald Phosphor
+        set_palette_curve(canvas(), 0, 255, power_ramp{{80.0f, 2.0f}, {215.0f, 1.0f, 40.0f}, {160.0f, 1.0f, 60.0f}});
+        break;
+    case 3: // Amiga Copper Rainbow
+        set_palette_curve(canvas(), 0, 255, hue_wheel);
         break;
     }
-    case 1: { // Sunset Flare / Magma Orange
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(std::min(255.0f, t * 300.0f)),
-                                                       static_cast<uint8_t>(t * t * 210.0f),
-                                                       static_cast<uint8_t>(t * t * t * 80.0f)));
-        }
-        break;
-    }
-    case 2: { // Aurora Emerald Phosphor
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(t * t * 80.0f),
-                                                       static_cast<uint8_t>(40.0f + t * 215.0f),
-                                                       static_cast<uint8_t>(60.0f + t * 160.0f)));
-        }
-        break;
-    }
-    case 3: { // Amiga Copper Rainbow
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f * 6.0f;
-            const int seg = static_cast<int>(t);
-            const float f = t - static_cast<float>(seg);
-            const uint8_t q = static_cast<uint8_t>(f * 255.0f);
-            const uint8_t p = 255 - q;
-
-            switch (seg % 6) {
-            case 0: canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, q, 0)); break;
-            case 1: canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(p, 255, 0)); break;
-            case 2: canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(0, 255, q)); break;
-            case 3: canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(0, p, 255)); break;
-            case 4: canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(q, 0, 255)); break;
-            default:canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, 0, p)); break;
-            }
-        }
-        break;
-    }
-    }
+    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0)); // Void black
 }
 
 void linedance_effect::step(float delta, const neutrino::input_snapshot& in) {

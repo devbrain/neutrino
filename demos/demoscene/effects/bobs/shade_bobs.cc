@@ -1,6 +1,7 @@
 #include "bobs.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
 #include <euler/angles/radian.hh>
@@ -67,35 +68,12 @@ void shade_bobs::reset() {
     m_decay_enabled = false;
     canvas().clear(0);
 
-    // Setup 64-color smooth translucent ramp (indices 0..63)
+    // Setup 64-color smooth translucent ramp (indices 0..63): indigo to neon purple, purple to burning orange,
+    // orange to golden white. The knees a third and two thirds of the way fall between entries 20 and 21 and 41 and 42.
+    set_palette_gradient(canvas(), {{0, {40, 0, 100}}, {20, {175, 19, 235}}, {21, {181, 21, 238}},
+                                    {41, {253, 156, 7}}, {42, {255, 162, 5}}, {63, {255, 255, 230}}});
     // 0 = Void black
     canvas().set_palette_color(0, neutrino::color(0, 0, 0));
-
-    for (int i = 1; i <= 63; ++i) {
-        const float t = static_cast<float>(i) / 63.0f;
-        uint8_t r = 0, g = 0, b = 0;
-
-        if (t < 0.33f) {
-            // Indigo to Neon Purple
-            const float k = t / 0.33f;
-            r = static_cast<uint8_t>(40 + k * 140);
-            g = static_cast<uint8_t>(k * 20);
-            b = static_cast<uint8_t>(100 + k * 140);
-        } else if (t < 0.66f) {
-            // Purple to Burning Orange
-            const float k = (t - 0.33f) / 0.33f;
-            r = static_cast<uint8_t>(180 + k * 75);
-            g = static_cast<uint8_t>(20 + k * 140);
-            b = static_cast<uint8_t>(240 * (1.0f - k));
-        } else {
-            // Orange to Golden White
-            const float k = (t - 0.66f) / 0.34f;
-            r = 255;
-            g = static_cast<uint8_t>(160 + k * 95);
-            b = static_cast<uint8_t>(k * 230);
-        }
-        canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
-    }
 }
 
 void shade_bobs::stamp_bob(int center_x, int center_y) {

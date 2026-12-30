@@ -1,6 +1,7 @@
 #include "lissajous.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/themes.hh"
 #include "../../raster/pixel_passes.hh"
 #include "../../screen/display.hh"
 #include "../../screen/retrace_clock.hh"
@@ -13,6 +14,7 @@
 #include <euler/quaternion/quaternion_ops.hh>
 #include <euler/vector/vector.hh>
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 #include <string_view>
@@ -67,6 +69,21 @@ private:
     int m_decay_rate = 3;    // Decay intensity per frame
 };
 
+// The three themes, each a gradient from entry 0, which then becomes the background.
+// P1 Classic Green CRT Phosphor: Deep forest green -> Electric neon lime -> Pure white
+constexpr neutrino::palette_stop p1_green[] = {
+    {0, {0, 20, 0}}, {165, {40, 254, 30}}, {166, {41, 255, 31}}, {255, {255, 255, 255}}
+};
+// P3 Retro Amber CRT Phosphor: Deep mahogany -> Glowing warm amber -> Incandescent white
+constexpr neutrino::palette_stop p3_amber[] = {
+    {0, {40, 10, 0}}, {165, {254, 159, 15}}, {166, {255, 160, 16}}, {255, {255, 255, 255}}
+};
+// Cyberpunk Ice Cyan Phosphor: Deep indigo -> Electric cyan -> Blinding white
+constexpr neutrino::palette_stop ice_cyan[] = {
+    {0, {0, 20, 40}}, {165, {20, 219, 254}}, {166, {21, 220, 255}}, {255, {255, 255, 255}}
+};
+constexpr std::array<palette_theme, 3> themes{p1_green, p3_amber, ice_cyan};
+
 } // namespace
 
 fadeplot_effect::fadeplot_effect() {
@@ -74,75 +91,8 @@ fadeplot_effect::fadeplot_effect() {
 }
 
 void fadeplot_effect::init_palette() {
+    set_palette_gradient(canvas(), themes[m_phosphor_theme]);
     canvas().set_palette_color(0, neutrino::color(4, 6, 12)); // CRT screen glass dark background
-
-    switch (m_phosphor_theme) {
-    case 0: {
-        // P1 Classic Green CRT Phosphor:
-        // Deep forest green -> Electric neon lime -> Pure white
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            uint8_t r = 0, g = 0, b = 0;
-            if (t < 0.65f) {
-                const float u = t / 0.65f;
-                r = static_cast<uint8_t>(u * 40);
-                g = static_cast<uint8_t>(20 + u * 235);
-                b = static_cast<uint8_t>(u * 30);
-            } else {
-                const float u = (t - 0.65f) / 0.35f;
-                r = static_cast<uint8_t>(40 + u * 215);
-                g = 255;
-                b = static_cast<uint8_t>(30 + u * 225);
-            }
-            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
-        }
-        break;
-    }
-    case 1: {
-        // P3 Retro Amber CRT Phosphor:
-        // Deep mahogany -> Glowing warm amber -> Incandescent white
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            uint8_t r = 0, g = 0, b = 0;
-            if (t < 0.65f) {
-                const float u = t / 0.65f;
-                r = static_cast<uint8_t>(40 + u * 215);
-                g = static_cast<uint8_t>(10 + u * 150);
-                b = static_cast<uint8_t>(u * 15);
-            } else {
-                const float u = (t - 0.65f) / 0.35f;
-                r = 255;
-                g = static_cast<uint8_t>(160 + u * 95);
-                b = static_cast<uint8_t>(15 + u * 240);
-            }
-            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
-        }
-        break;
-    }
-    case 2: {
-        // Cyberpunk Ice Cyan Phosphor:
-        // Deep indigo -> Electric cyan -> Blinding white
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            uint8_t r = 0, g = 0, b = 0;
-            if (t < 0.65f) {
-                const float u = t / 0.65f;
-                r = static_cast<uint8_t>(u * 20);
-                g = static_cast<uint8_t>(20 + u * 200);
-                b = static_cast<uint8_t>(40 + u * 215);
-            } else {
-                const float u = (t - 0.65f) / 0.35f;
-                r = static_cast<uint8_t>(20 + u * 235);
-                g = static_cast<uint8_t>(220 + u * 35);
-                b = 255;
-            }
-            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
-        }
-        break;
-    }
-    default:
-        break;
-    }
 }
 
 void fadeplot_effect::reset() {
@@ -204,7 +154,7 @@ void fadeplot_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     // Switch Phosphor Theme
     if (in.pressed(neutrino::key::c)) {
-        m_phosphor_theme = cycle(m_phosphor_theme, 3);
+        m_phosphor_theme = cycle(m_phosphor_theme, static_cast<int>(themes.size()));
         init_palette();
     }
 

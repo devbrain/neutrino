@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
@@ -10,6 +11,7 @@
 #include <vector>
 #include <euler/vector/vector.hh>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 #include <memory>
@@ -61,6 +63,27 @@ private:
     int m_color_theme = 0; // 0 = P31 Green, 1 = P20 Amber, 2 = Sonar Blue
 };
 
+// The three themes, each a gradient from entry 0, which then becomes the background.
+// P31 Green Phosphor
+constexpr neutrino::palette_stop p31_green[] = {
+    {0, {0, 20, 0}}, {30, {10, 65, 15}},           // 1..30: Dim scope reticle / grid
+    {31, {0, 60, 0}}, {230, {60, 240, 80}},        // 31..230: Phosphor decay trail
+    {231, {80, 255, 100}}, {255, {255, 255, 255}}  // 231..255: Core beam & target blip saturation (bright white-green)
+};
+// P20 Amber Radar
+constexpr neutrino::palette_stop p20_amber[] = {
+    {0, {25, 10, 0}}, {30, {70, 35, 0}},
+    {31, {80, 40, 0}}, {230, {245, 190, 30}},
+    {231, {255, 190, 60}}, {255, {255, 255, 255}}
+};
+// Sonar Marine Blue
+constexpr neutrino::palette_stop sonar_blue[] = {
+    {0, {0, 15, 25}}, {30, {0, 50, 70}},
+    {31, {0, 60, 90}}, {230, {40, 210, 250}},
+    {231, {100, 210, 255}}, {255, {255, 255, 255}}
+};
+constexpr std::array<palette_theme, 3> themes{p31_green, p20_amber, sonar_blue};
+
 } // namespace
 
 radar_sweep_effect::radar_sweep_effect() {
@@ -68,88 +91,9 @@ radar_sweep_effect::radar_sweep_effect() {
 }
 
 void radar_sweep_effect::init_palette() {
+    set_palette_gradient(canvas(), themes[m_color_theme]);
     // 0: CRT tube black/dark glass
     canvas().set_palette_color(0, neutrino::color(4, 6, 8));
-
-    // 1..30: Dim scope reticle / grid
-    switch (m_color_theme) {
-    case 0: { // P31 Green Phosphor
-        for (int i = 1; i <= 30; ++i) {
-            const float t = static_cast<float>(i) / 30.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(t * 10),
-                                                       static_cast<uint8_t>(20 + t * 45),
-                                                       static_cast<uint8_t>(t * 15)));
-        }
-        // 31..230: Phosphor decay trail
-        for (int i = 31; i <= 230; ++i) {
-            const float t = static_cast<float>(i - 31) / 199.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(t * 60),
-                                                       static_cast<uint8_t>(60 + t * 180),
-                                                       static_cast<uint8_t>(t * 80)));
-        }
-        // 231..255: Core beam & target blip saturation (bright white-green)
-        for (int i = 231; i <= 255; ++i) {
-            const float t = static_cast<float>(i - 231) / 24.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(80 + t * 175),
-                                                       255,
-                                                       static_cast<uint8_t>(100 + t * 155)));
-        }
-        break;
-    }
-    case 1: { // P20 Amber Radar
-        for (int i = 1; i <= 30; ++i) {
-            const float t = static_cast<float>(i) / 30.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(25 + t * 45),
-                                                       static_cast<uint8_t>(10 + t * 25),
-                                                       0));
-        }
-        for (int i = 31; i <= 230; ++i) {
-            const float t = static_cast<float>(i - 31) / 199.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(80 + t * 165),
-                                                       static_cast<uint8_t>(40 + t * 150),
-                                                       static_cast<uint8_t>(t * 30)));
-        }
-        for (int i = 231; i <= 255; ++i) {
-            const float t = static_cast<float>(i - 231) / 24.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(255,
-                                                       static_cast<uint8_t>(190 + t * 65),
-                                                       static_cast<uint8_t>(60 + t * 195)));
-        }
-        break;
-    }
-    case 2: { // Sonar Marine Blue
-        for (int i = 1; i <= 30; ++i) {
-            const float t = static_cast<float>(i) / 30.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(0,
-                                                       static_cast<uint8_t>(15 + t * 35),
-                                                       static_cast<uint8_t>(25 + t * 45)));
-        }
-        for (int i = 31; i <= 230; ++i) {
-            const float t = static_cast<float>(i - 31) / 199.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(t * 40),
-                                                       static_cast<uint8_t>(60 + t * 150),
-                                                       static_cast<uint8_t>(90 + t * 160)));
-        }
-        for (int i = 231; i <= 255; ++i) {
-            const float t = static_cast<float>(i - 231) / 24.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(100 + t * 155),
-                                                       static_cast<uint8_t>(210 + t * 45),
-                                                       255));
-        }
-        break;
-    }
-    default:
-        break;
-    }
 }
 
 void radar_sweep_effect::reset_targets() {
@@ -188,7 +132,7 @@ void radar_sweep_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_color_theme = cycle(m_color_theme, 3);
+        m_color_theme = cycle(m_color_theme, static_cast<int>(themes.size()));
         init_palette();
     }
 

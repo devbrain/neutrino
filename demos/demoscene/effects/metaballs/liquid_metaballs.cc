@@ -1,6 +1,7 @@
 #include "metaballs.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -8,6 +9,7 @@
 
 #include <euler/vector/vector.hh>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 #include <string_view>
@@ -62,6 +64,21 @@ private:
     int m_color_theme = 0;  // 0 = Liquid Chrome, 1 = Synthwave Magenta, 2 = Emerald Acid
 };
 
+// The three themes, each a gradient from entry 0, which then becomes the background.
+// Liquid Chrome: Steel blue -> Shimmering silver -> Blinding specular highlight
+constexpr neutrino::palette_stop liquid_chrome[] = {
+    {0, {20, 30, 50}}, {166, {180, 205, 255}}, {255, {255, 255, 255}}
+};
+// Synthwave Magenta: Deep violet -> Electric neon pink -> Ice white
+constexpr neutrino::palette_stop synthwave_magenta[] = {
+    {0, {60, 0, 90}}, {152, {239, 30, 229}}, {153, {255, 30, 230}}, {255, {255, 255, 255}}
+};
+// Emerald Acid / Toxic Slime: Dark moss -> Radiant lime green -> Blinding white
+constexpr neutrino::palette_stop emerald_acid[] = {
+    {0, {0, 40, 20}}, {152, {40, 229, 70}}, {153, {40, 255, 70}}, {255, {255, 255, 255}}
+};
+constexpr std::array<palette_theme, 3> themes{liquid_chrome, synthwave_magenta, emerald_acid};
+
 } // namespace
 
 liquid_metaballs::liquid_metaballs() {
@@ -69,69 +86,8 @@ liquid_metaballs::liquid_metaballs() {
 }
 
 void liquid_metaballs::init_palette() {
+    set_palette_gradient(canvas(), themes[m_color_theme]);
     canvas().set_palette_color(0, neutrino::color(6, 8, 16)); // Deep space background
-
-    switch (m_color_theme) {
-    case 0: { // Liquid Chrome: Steel blue -> Shimmering silver -> Blinding specular highlight
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.65f) {
-                const float u = t / 0.65f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(20 + u * 160),
-                                                           static_cast<uint8_t>(30 + u * 175),
-                                                           static_cast<uint8_t>(50 + u * 205)));
-            } else {
-                const float u = (t - 0.65f) / 0.35f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(180 + u * 75),
-                                                           static_cast<uint8_t>(205 + u * 50),
-                                                           255));
-            }
-        }
-        break;
-    }
-    case 1: { // Synthwave Magenta: Deep violet -> Electric neon pink -> Ice white
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.6f) {
-                const float u = t / 0.6f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(60 + u * 180),
-                                                           static_cast<uint8_t>(u * 30),
-                                                           static_cast<uint8_t>(90 + u * 140)));
-            } else {
-                const float u = (t - 0.6f) / 0.4f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(255,
-                                                           static_cast<uint8_t>(30 + u * 225),
-                                                           static_cast<uint8_t>(230 + u * 25)));
-            }
-        }
-        break;
-    }
-    case 2: { // Emerald Acid / Toxic Slime: Dark moss -> Radiant lime green -> Blinding white
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.6f) {
-                const float u = t / 0.6f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(u * 40),
-                                                           static_cast<uint8_t>(40 + u * 190),
-                                                           static_cast<uint8_t>(20 + u * 50)));
-            } else {
-                const float u = (t - 0.6f) / 0.4f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(40 + u * 215),
-                                                           255,
-                                                           static_cast<uint8_t>(70 + u * 185)));
-            }
-        }
-        break;
-    }
-    default:
-        break;
-    }
 }
 
 void liquid_metaballs::reset_balls() {
@@ -171,7 +127,7 @@ void liquid_metaballs::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_color_theme = cycle(m_color_theme, 3);
+        m_color_theme = cycle(m_color_theme, static_cast<int>(themes.size()));
         init_palette();
     }
 

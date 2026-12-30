@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -56,60 +57,23 @@ sinmap_effect::sinmap_effect()
 }
 
 void sinmap_effect::init_palette() {
+    set_palette_gradient(canvas(), {
+        // 1..32: Red ramp for Dutch Flag (shadow to specular), begun at entry 0, which the backdrop takes
+        {0, {100, 0, 0}}, {32, {255, 40, 40}},
+        // 33..64: White / Pearl ramp for Dutch Flag
+        {33, {130, 130, 130}}, {64, {255, 255, 255}},
+        // 65..96: Cobalt Blue ramp for Dutch Flag
+        {65, {0, 40, 120}}, {96, {40, 140, 255}},
+        // 97..128: Cyan / Violet ramp for Checkerboard
+        {97, {40, 160, 200}}, {128, {120, 255, 255}},
+        // 129..160: Magenta / Purple ramp for Checkerboard
+        {129, {180, 20, 140}}, {160, {255, 60, 240}},
+        // 161..192: Golden Sunburst ramp
+        {161, {200, 140, 20}}, {192, {255, 240, 60}},
+    });
+
     // 0: Deep backdrop
     canvas().set_palette_color(0, neutrino::color(10, 12, 22));
-
-    // 1..32: Red ramp for Dutch Flag (shadow to specular)
-    for (int i = 1; i <= 32; ++i) {
-        const float t = static_cast<float>(i) / 32.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(100 + t * 155),
-                                                   static_cast<uint8_t>(t * 40),
-                                                   static_cast<uint8_t>(t * 40)));
-    }
-
-    // 33..64: White / Pearl ramp for Dutch Flag
-    for (int i = 33; i <= 64; ++i) {
-        const float t = static_cast<float>(i - 33) / 31.0f;
-        const uint8_t v = static_cast<uint8_t>(130 + t * 125);
-        canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(v, v, v));
-    }
-
-    // 65..96: Cobalt Blue ramp for Dutch Flag
-    for (int i = 65; i <= 96; ++i) {
-        const float t = static_cast<float>(i - 65) / 31.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(t * 40),
-                                                   static_cast<uint8_t>(40 + t * 100),
-                                                   static_cast<uint8_t>(120 + t * 135)));
-    }
-
-    // 97..128: Cyan / Violet ramp for Checkerboard
-    for (int i = 97; i <= 128; ++i) {
-        const float t = static_cast<float>(i - 97) / 31.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(40 + t * 80),
-                                                   static_cast<uint8_t>(160 + t * 95),
-                                                   static_cast<uint8_t>(200 + t * 55)));
-    }
-
-    // 129..160: Magenta / Purple ramp for Checkerboard
-    for (int i = 129; i <= 160; ++i) {
-        const float t = static_cast<float>(i - 129) / 31.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(180 + t * 75),
-                                                   static_cast<uint8_t>(20 + t * 40),
-                                                   static_cast<uint8_t>(140 + t * 100)));
-    }
-
-    // 161..192: Golden Sunburst ramp
-    for (int i = 161; i <= 192; ++i) {
-        const float t = static_cast<float>(i - 161) / 31.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(200 + t * 55),
-                                                   static_cast<uint8_t>(140 + t * 100),
-                                                   static_cast<uint8_t>(20 + t * 40)));
-    }
 }
 
 void sinmap_effect::generate_texture_pattern() {

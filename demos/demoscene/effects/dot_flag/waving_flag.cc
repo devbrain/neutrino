@@ -1,6 +1,7 @@
 #include "flags.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -11,7 +12,6 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
-#include <numbers>
 #include <string_view>
 #include <euler/math/basic.hh>
 
@@ -77,70 +77,27 @@ waving_flag_effect::waving_flag_effect() {
 }
 
 void waving_flag_effect::init_palette() {
+    // 1..31: Dark navy background gradient, from entry 0, which then turns black
+    set_palette_gradient(canvas(), {{0, {0, 0, 30}}, {31, {15, 20, 75}}});
     canvas().set_palette_color(0, neutrino::color(0, 0, 0)); // Black
 
-    // 1..31: Dark navy background gradient
-    for (int i = 1; i < 32; ++i) {
-        const float t = static_cast<float>(i) / 31.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(t * 15.0f),
-                                                   static_cast<uint8_t>(t * 20.0f),
-                                                   static_cast<uint8_t>(30.0f + t * 45.0f)));
-    }
-
     // 32..63: Swedish Flag Blue (Deep Royal Blue to Sky Cyan)
-    for (int i = 0; i < 32; ++i) {
-        const float t = static_cast<float>(i) / 31.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(32 + i),
-                                   neutrino::color(static_cast<uint8_t>(t * 50.0f),
-                                                   static_cast<uint8_t>(50.0f + t * 140.0f),
-                                                   static_cast<uint8_t>(140.0f + t * 115.0f)));
-    }
+    set_palette_gradient(canvas(), {{32, {0, 50, 140}}, {63, {50, 190, 255}}});
 
     // 64..95: Swedish Flag Yellow / Gold
-    for (int i = 0; i < 32; ++i) {
-        const float t = static_cast<float>(i) / 31.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(64 + i),
-                                   neutrino::color(static_cast<uint8_t>(180.0f + t * 75.0f),
-                                                   static_cast<uint8_t>(140.0f + t * 115.0f),
-                                                   static_cast<uint8_t>(t * 60.0f)));
-    }
+    set_palette_gradient(canvas(), {{64, {180, 140, 0}}, {95, {255, 255, 60}}});
 
     // 96..127: Skull White / Silver
-    for (int i = 0; i < 32; ++i) {
-        const float t = static_cast<float>(i) / 31.0f;
-        const uint8_t val = static_cast<uint8_t>(80.0f + t * 175.0f);
-        canvas().set_palette_color(static_cast<uint8_t>(96 + i), neutrino::color(val, val, val));
-    }
+    set_palette_gradient(canvas(), {{96, {80, 80, 80}}, {127, {255, 255, 255}}});
 
     // 128..159: Pirate Charcoal / Black
-    for (int i = 0; i < 32; ++i) {
-        const float t = static_cast<float>(i) / 31.0f;
-        const uint8_t val = static_cast<uint8_t>(15.0f + t * 45.0f);
-        canvas().set_palette_color(static_cast<uint8_t>(128 + i), neutrino::color(val, val, val));
-    }
+    set_palette_gradient(canvas(), {{128, {15, 15, 15}}, {159, {60, 60, 60}}});
 
     // 160..191: Copper / Fiery Orange
-    for (int i = 0; i < 32; ++i) {
-        const float t = static_cast<float>(i) / 31.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(160 + i),
-                                   neutrino::color(static_cast<uint8_t>(160.0f + t * 95.0f),
-                                                   static_cast<uint8_t>(t * 140.0f),
-                                                   static_cast<uint8_t>(t * 40.0f)));
-    }
+    set_palette_gradient(canvas(), {{160, {160, 0, 0}}, {191, {255, 140, 40}}});
 
     // 192..255: Full Spectrum Rainbow Gradient, the channels a third of a turn apart
-    constexpr float two_pi = 2.0f * std::numbers::pi_v<float>;
-    for (int i = 0; i < 64; ++i) {
-        const float t = static_cast<float>(i) / 63.0f;
-        const float r = std::sin(t * two_pi) * 127.0f + 128.0f;
-        const float g = std::sin(t * two_pi + two_pi / 3.0f) * 127.0f + 128.0f;
-        const float b = std::sin(t * two_pi + 2.0f * two_pi / 3.0f) * 127.0f + 128.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(192 + i),
-                                   neutrino::color(static_cast<uint8_t>(r),
-                                                   static_cast<uint8_t>(g),
-                                                   static_cast<uint8_t>(b)));
-    }
+    set_palette_curve(canvas(), 192, 255, sine_rainbow{1.0f, 128.0f, 127.0f});
 }
 
 void waving_flag_effect::build_flag() {

@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/image/bitmask.hh>
@@ -112,61 +113,18 @@ void pixelate_effect::init_palette() {
     canvas().set_palette_color(15, neutrino::color(252, 252, 252));   // White
 
     // 16..79: Copper / Fiery Red-Orange-Gold Ramp (64 colors)
-    for (int i = 0; i < 64; ++i) {
-        const float t = static_cast<float>(i) / 63.0f;
-        uint8_t r, g, b;
-        if (t < 0.33f) {
-            const float k = t / 0.33f;
-            r = static_cast<uint8_t>(k * 220.0f);
-            g = static_cast<uint8_t>(k * 30.0f);
-            b = 0;
-        } else if (t < 0.75f) {
-            const float k = (t - 0.33f) / 0.42f;
-            r = static_cast<uint8_t>(220.0f + k * 35.0f);
-            g = static_cast<uint8_t>(30.0f + k * 180.0f);
-            b = static_cast<uint8_t>(k * 40.0f);
-        } else {
-            const float k = (t - 0.75f) / 0.25f;
-            r = 255;
-            g = static_cast<uint8_t>(210.0f + k * 45.0f);
-            b = static_cast<uint8_t>(40.0f + k * 215.0f);
-        }
-        canvas().set_palette_color(static_cast<uint8_t>(16 + i), neutrino::color(r, g, b));
-    }
+    set_palette_gradient(canvas(), {{16, {0, 0, 0}}, {36, {212, 29, 0}}, {37, {220, 31, 0}}, {63, {255, 208, 40}},
+                                    {64, {255, 212, 50}}, {79, {255, 255, 255}}});
 
     // 80..143: Electric Blue-Cyan-White Cosmic Ramp (64 colors)
-    for (int i = 0; i < 64; ++i) {
-        const float t = static_cast<float>(i) / 63.0f;
-        uint8_t r, g, b;
-        if (t < 0.5f) {
-            const float k = t / 0.5f;
-            r = static_cast<uint8_t>(k * 40.0f);
-            g = static_cast<uint8_t>(k * 180.0f);
-            b = static_cast<uint8_t>(40.0f + k * 215.0f);
-        } else {
-            const float k = (t - 0.5f) / 0.5f;
-            r = static_cast<uint8_t>(40.0f + k * 215.0f);
-            g = static_cast<uint8_t>(180.0f + k * 75.0f);
-            b = 255;
-        }
-        canvas().set_palette_color(static_cast<uint8_t>(80 + i), neutrino::color(r, g, b));
-    }
+    set_palette_gradient(canvas(), {{80, {0, 0, 40}}, {111, {39, 177, 252}}, {112, {43, 181, 255}},
+                                    {143, {255, 255, 255}}});
 
     // 144..207: Emerald Neon Ramp (64 colors)
-    for (int i = 0; i < 64; ++i) {
-        const float t = static_cast<float>(i) / 63.0f;
-        const uint8_t r = static_cast<uint8_t>(t * t * 160.0f);
-        const uint8_t g = static_cast<uint8_t>(t * 255.0f);
-        const uint8_t b = static_cast<uint8_t>(t * 200.0f);
-        canvas().set_palette_color(static_cast<uint8_t>(144 + i), neutrino::color(r, g, b));
-    }
+    set_palette_curve(canvas(), 144, 207, power_ramp{{160.0f, 2.0f}, {255.0f}, {200.0f}});
 
     // 208..255: Metallic Chrome / Grayscale Ramp (48 colors)
-    for (int i = 0; i < 48; ++i) {
-        const float t = static_cast<float>(i) / 47.0f;
-        const uint8_t val = static_cast<uint8_t>(t * 255.0f);
-        canvas().set_palette_color(static_cast<uint8_t>(208 + i), neutrino::color(val, val, val));
-    }
+    set_palette_gradient(canvas(), {{208, {0, 0, 0}}, {255, {255, 255, 255}}});
 }
 
 void pixelate_effect::reset() {

@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
@@ -170,59 +171,21 @@ void dotmorph_effect::reset() {
 }
 
 void dotmorph_effect::init_palette() {
-    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0)); // Cosmic void
-
     switch (m_theme) {
-    case 0: { // Liquid Chrome Cyan
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.6f) {
-                const float u = t / 0.6f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(u * 40.0f),
-                                                           static_cast<uint8_t>(60.0f + u * 160.0f),
-                                                           static_cast<uint8_t>(100.0f + u * 155.0f)));
-            } else {
-                const float u = (t - 0.6f) / 0.4f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(40.0f + u * 215.0f),
-                                                           static_cast<uint8_t>(220.0f + u * 35.0f),
-                                                           255));
-            }
-        }
+    case 0: // Liquid Chrome Cyan
+        set_palette_gradient(canvas(), {{0, {0, 60, 100}}, {153, {40, 220, 255}}, {255, {255, 255, 255}}});
+        break;
+    case 1: // Solar Gold Flame
+        set_palette_curve(canvas(), 0, 255, solar_gold);
+        break;
+    case 2: // Cyberpunk Magenta Neon
+        set_palette_curve(canvas(), 0, 255, power_ramp{{255.0f}, {80.0f, 2.0f}, {175.0f, 1.0f, 80.0f}});
+        break;
+    case 3: // Matrix Phosphor Emerald
+        set_palette_curve(canvas(), 0, 255, power_ramp{{120.0f, 2.0f}, {215.0f, 1.0f, 40.0f}, {60.0f, 2.0f}});
         break;
     }
-    case 1: { // Solar Gold Flame
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(std::min(255.0f, t * 300.0f)),
-                                                       static_cast<uint8_t>(t * t * 220.0f),
-                                                       static_cast<uint8_t>(t * t * t * 100.0f)));
-        }
-        break;
-    }
-    case 2: { // Cyberpunk Magenta Neon
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(t * 255.0f),
-                                                       static_cast<uint8_t>(t * t * 80.0f),
-                                                       static_cast<uint8_t>(80.0f + t * 175.0f)));
-        }
-        break;
-    }
-    case 3: { // Matrix Phosphor Emerald
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(t * t * 120.0f),
-                                                       static_cast<uint8_t>(40.0f + t * 215.0f),
-                                                       static_cast<uint8_t>(t * t * 60.0f)));
-        }
-        break;
-    }
-    }
+    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0)); // Cosmic void
 }
 
 void dotmorph_effect::step(float delta, const neutrino::input_snapshot& in) {

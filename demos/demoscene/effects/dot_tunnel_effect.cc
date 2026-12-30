@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -75,59 +76,22 @@ void dot_tunnel_effect::init_ring_coords() {
 }
 
 void dot_tunnel_effect::init_palette() {
-    canvas().set_palette_color(0, neutrino::color(0, 0, 0)); // Black
-
     switch (m_theme) {
-    case 0: { // Cyber Neon (Navy -> Cyan -> Magenta -> White)
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.5f) {
-                const float u = t / 0.5f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(u * 40.0f),
-                                                           static_cast<uint8_t>(40.0f + u * 180.0f),
-                                                           static_cast<uint8_t>(120.0f + u * 135.0f)));
-            } else {
-                const float u = (t - 0.5f) / 0.5f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(40.0f + u * 215.0f),
-                                                           static_cast<uint8_t>(220.0f + u * 35.0f),
-                                                           255));
-            }
-        }
+    case 0: // Cyber Neon (Navy -> Cyan -> White), the knee halfway, between entries 127 and 128
+        set_palette_gradient(canvas(), {{0, {0, 40, 120}}, {127, {40, 219, 254}},
+                                        {128, {41, 220, 255}}, {255, {255, 255, 255}}});
+        break;
+    case 1: // Emerald Matrix (Deep forest to neon mint green)
+        set_palette_curve(canvas(), 0, 255, power_ramp{{140.0f, 2.0f}, {225.0f, 1.0f, 30.0f}, {120.0f}});
+        break;
+    case 2: // Solar Amber / Magma Core
+        set_palette_curve(canvas(), 0, 255, solar_gold);
+        break;
+    case 3: // Deep Space Ice (Pale Blue to Diamond White), blue reaching 255 at entry 242
+        set_palette_gradient(canvas(), {{0, {80, 120, 160}}, {242, {246, 248, 255}}, {255, {255, 255, 255}}});
         break;
     }
-    case 1: { // Emerald Matrix (Deep forest to neon mint green)
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(t * t * 140.0f),
-                                                       static_cast<uint8_t>(30.0f + t * 225.0f),
-                                                       static_cast<uint8_t>(t * 120.0f)));
-        }
-        break;
-    }
-    case 2: { // Solar Amber / Magma Core
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(std::min(255.0f, t * 300.0f)),
-                                                       static_cast<uint8_t>(t * t * 220.0f),
-                                                       static_cast<uint8_t>(t * t * t * 100.0f)));
-        }
-        break;
-    }
-    case 3: { // Deep Space Ice (Pale Blue to Diamond White)
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(80.0f + t * 175.0f),
-                                                       static_cast<uint8_t>(120.0f + t * 135.0f),
-                                                       static_cast<uint8_t>(std::min(255.0f, 160.0f + t * 100.0f))));
-        }
-        break;
-    }
-    }
+    canvas().set_palette_color(0, neutrino::color(0, 0, 0)); // Black
 }
 
 void dot_tunnel_effect::reset() {

@@ -1,6 +1,7 @@
 #include "dypps.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/image/bitmask.hh>
@@ -105,31 +106,11 @@ void dypp_effect::init_palette() {
     // 6: Ribbon shadow
     canvas().set_palette_color(6, neutrino::color(12, 10, 25));
 
-    // 10..33: 24-level vertical ribbon gradient (Crest specular to deep violet base)
-    for (int i = 0; i < 24; ++i) {
-        const float t = static_cast<float>(i) / 23.0f;
-        uint8_t r = 0, g = 0, b = 0;
-        if (t < 0.25f) {
-            // Blinding white-yellow crest
-            const float u = t / 0.25f;
-            r = 255;
-            g = static_cast<uint8_t>(255 - u * 50);
-            b = static_cast<uint8_t>(220 * (1.0f - u));
-        } else if (t < 0.55f) {
-            // Hot orange-gold to magenta
-            const float u = (t - 0.25f) / 0.30f;
-            r = static_cast<uint8_t>(255 - u * 30);
-            g = static_cast<uint8_t>(205 * (1.0f - u) + 20 * u);
-            b = static_cast<uint8_t>(u * 160);
-        } else {
-            // Magenta to deep neon violet
-            const float u = (t - 0.55f) / 0.45f;
-            r = static_cast<uint8_t>(225 * (1.0f - u) + 60 * u);
-            g = static_cast<uint8_t>(20 * (1.0f - u));
-            b = static_cast<uint8_t>(160 + u * 95);
-        }
-        canvas().set_palette_color(static_cast<uint8_t>(10 + i), neutrino::color(r, g, b));
-    }
+    // 10..33: 24-level vertical ribbon gradient (Crest specular to deep violet base): blinding white-yellow crest,
+    // hot orange-gold to magenta, magenta to deep neon violet. The knees a quarter and 55% of the way fall
+    // between entries 15 and 16 and between 22 and 23.
+    set_palette_gradient(canvas(), {{10, {255, 255, 220}}, {15, {255, 212, 29}}, {16, {254, 198, 6}},
+                                    {22, {228, 37, 145}}, {23, {219, 19, 163}}, {33, {60, 0, 255}}});
 }
 
 void dypp_effect::reset() {

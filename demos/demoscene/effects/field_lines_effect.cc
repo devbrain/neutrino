@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -65,6 +66,22 @@ private:
     int m_color_theme = 0;
 };
 
+// The two themes, each a gradient from entry 0, which then becomes the background.
+// Electrostatic Cyan & Amber:
+// 1..100: Negative potential (Blue / Cyan)
+// 101..200: Positive potential (Red / Amber Gold)
+// 201..240: Electric Field Lines (Blinding Neon Green/White)
+// 241..255: White (the charges' center sparks)
+constexpr neutrino::palette_stop cyan_amber[] = {
+    {0, {0, 40, 80}}, {100, {40, 180, 255}}, {101, {100, 30, 0}}, {200, {255, 170, 30}},
+    {201, {80, 255, 120}}, {240, {255, 255, 255}}, {255, {255, 255, 255}}};
+// Deep Space Violet & Neon Magenta: the same bands, with gold lines
+constexpr neutrino::palette_stop violet_magenta[] = {
+    {0, {60, 0, 100}}, {100, {180, 30, 255}}, {101, {180, 20, 120}}, {200, {255, 80, 220}},
+    {201, {255, 240, 100}}, {240, {255, 240, 100}}, {241, {255, 255, 255}}, {255, {255, 255, 255}}};
+
+constexpr std::array<palette_theme, 2> themes{cyan_amber, violet_magenta};
+
 } // namespace
 
 field_lines_effect::field_lines_effect() {
@@ -79,68 +96,8 @@ field_lines_effect::field_lines_effect() {
 }
 
 void field_lines_effect::init_palette() {
+    set_palette_gradient(canvas(), themes[m_color_theme]);
     canvas().set_palette_color(0, neutrino::color(8, 10, 18)); // Dark laboratory background
-
-    switch (m_color_theme) {
-    case 0: {
-        // Electrostatic Cyan & Amber:
-        // 1..100: Negative potential (Blue / Cyan)
-        for (int i = 1; i <= 100; ++i) {
-            const float t = static_cast<float>(i) / 100.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(t * 40),
-                                                       static_cast<uint8_t>(40 + t * 140),
-                                                       static_cast<uint8_t>(80 + t * 175)));
-        }
-        // 101..200: Positive potential (Red / Amber Gold)
-        for (int i = 101; i <= 200; ++i) {
-            const float t = static_cast<float>(i - 101) / 99.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(100 + t * 155),
-                                                       static_cast<uint8_t>(30 + t * 140),
-                                                       static_cast<uint8_t>(t * 30)));
-        }
-        // 201..240: Electric Field Lines (Blinding Neon Green/White)
-        for (int i = 201; i <= 240; ++i) {
-            const float t = static_cast<float>(i - 201) / 39.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(80 + t * 175),
-                                                       255,
-                                                       static_cast<uint8_t>(120 + t * 135)));
-        }
-        // 241..255: White (the charges' center sparks)
-        for (int i = 241; i <= 255; ++i) {
-            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, 255, 255));
-        }
-        break;
-    }
-    case 1: {
-        // Deep Space Violet & Neon Magenta:
-        for (int i = 1; i <= 100; ++i) {
-            const float t = static_cast<float>(i) / 100.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(60 + t * 120),
-                                                       static_cast<uint8_t>(t * 30),
-                                                       static_cast<uint8_t>(100 + t * 155)));
-        }
-        for (int i = 101; i <= 200; ++i) {
-            const float t = static_cast<float>(i - 101) / 99.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(180 + t * 75),
-                                                       static_cast<uint8_t>(20 + t * 60),
-                                                       static_cast<uint8_t>(120 + t * 100)));
-        }
-        for (int i = 201; i <= 240; ++i) {
-            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, 240, 100)); // Gold lines
-        }
-        for (int i = 241; i <= 255; ++i) {
-            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, 255, 255));
-        }
-        break;
-    }
-    default:
-        break;
-    }
 }
 
 void field_lines_effect::reset_charges() {
@@ -415,7 +372,7 @@ void field_lines_effect::step(float, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_color_theme = cycle(m_color_theme, 2);
+        m_color_theme = cycle(m_color_theme, static_cast<int>(themes.size()));
         init_palette();
     }
 

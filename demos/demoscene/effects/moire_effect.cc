@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -87,70 +88,28 @@ void moire_effect::reset() {
 }
 
 void moire_effect::init_palette() {
-    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
-
     switch (m_theme) {
-    case 0: { // Monochrome High-Contrast Opal / Silver
+    case 0: // Monochrome High-Contrast Opal / Silver
         canvas().set_palette_color(0, neutrino::color(5, 8, 15));
         canvas().set_palette_color(1, neutrino::color(240, 245, 255));
-        for (int i = 2; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            const uint8_t c = static_cast<uint8_t>(t * 255.0f);
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(c, c, static_cast<uint8_t>(std::min(255, c + 20))));
-        }
+        // Grey with its blue lifted by 20, at most 255
+        set_palette_gradient(canvas(), {{2, {2, 2, 22}}, {235, {235, 235, 255}}, {255, {255, 255, 255}}});
         break;
-    }
-    case 1: { // Electric Rainbow Spectrum
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f * 6.0f;
-            const int seg = static_cast<int>(t);
-            const float f = t - static_cast<float>(seg);
-            const uint8_t q = static_cast<uint8_t>(f * 255.0f);
-            const uint8_t p = 255 - q;
-
-            switch (seg % 6) {
-            case 0: canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, q, 0)); break;
-            case 1: canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(p, 255, 0)); break;
-            case 2: canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(0, 255, q)); break;
-            case 3: canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(0, p, 255)); break;
-            case 4: canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(q, 0, 255)); break;
-            default:canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(255, 0, p)); break;
-            }
-        }
+    case 1: // Electric Rainbow Spectrum
+        set_palette_curve(canvas(), 0, 255, hue_wheel);
+        canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
         break;
-    }
-    case 2: { // Synthwave Neon (Laser Violet -> Electric Magenta -> Cyan)
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.5f) {
-                const float u = t / 0.5f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(u * 240.0f),
-                                                           static_cast<uint8_t>(u * 20.0f),
-                                                           static_cast<uint8_t>(100.0f + u * 155.0f)));
-            } else {
-                const float u = (t - 0.5f) / 0.5f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(240.0f - u * 240.0f),
-                                                           static_cast<uint8_t>(20.0f + u * 225.0f),
-                                                           255));
-            }
-        }
+    case 2: // Synthwave Neon (Laser Violet -> Electric Magenta -> Cyan)
+        set_palette_gradient(canvas(), {{0, {0, 0, 100}}, {127, {239, 20, 254}}, {128, {239, 21, 255}},
+                                        {255, {0, 245, 255}}});
+        canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
         break;
-    }
-    case 3: { // Thermal Infrared FLIR
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            // Red, then green, then blue rise in turn, each over a third of the entries
-            const auto channel = [t](float third) {
-                return static_cast<uint8_t>(std::clamp(t * 3.0f - third, 0.0f, 1.0f) * 255.0f);
-            };
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(channel(0.0f), channel(1.0f), channel(2.0f)));
-        }
+    case 3: // Thermal Infrared FLIR
+        // Red, then green, then blue rise in turn, each over a third of the entries
+        set_palette_gradient(canvas(), {{0, {0, 0, 0}}, {85, {255, 0, 0}}, {170, {255, 255, 0}},
+                                        {255, {255, 255, 255}}});
+        canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
         break;
-    }
     }
 }
 

@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -76,41 +77,17 @@ uv_deformations_effect::uv_deformations_effect() {
 }
 
 void uv_deformations_effect::init_palette() {
-    canvas().set_palette_color(0, neutrino::color(0, 0, 0)); // Black
-
-    // Bank 0 (1..63): Gold / Amber Brick Gradient for Texture 0
-    for (int i = 0; i < 64; ++i) {
-        const float t = static_cast<float>(i) / 63.0f;
-        const uint8_t r = static_cast<uint8_t>(std::min(255.0f, t * 290.0f));
-        const uint8_t g = static_cast<uint8_t>(t * 210.0f);
-        const uint8_t b = static_cast<uint8_t>(t * t * 110.0f);
-        canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
-    }
+    // Bank 0 (0..63): Gold / Amber Brick Gradient for Texture 0, black at entry 0
+    set_palette_curve(canvas(), 0, 63, power_ramp{{290.0f}, {210.0f}, {110.0f, 2.0f}});
 
     // Bank 1 (64..127): Cyber Cyan Neon Gradient for Texture 1
-    for (int i = 0; i < 64; ++i) {
-        const float t = static_cast<float>(i) / 63.0f;
-        const uint8_t r = static_cast<uint8_t>(t * t * 70.0f);
-        const uint8_t g = static_cast<uint8_t>(30.0f + t * 225.0f);
-        const uint8_t b = static_cast<uint8_t>(100.0f + t * 155.0f);
-        canvas().set_palette_color(static_cast<uint8_t>(64 + i), neutrino::color(r, g, b));
-    }
+    set_palette_curve(canvas(), 64, 127, power_ramp{{70.0f, 2.0f}, {225.0f, 1.0f, 30.0f}, {155.0f, 1.0f, 100.0f}});
 
     // Bank 2 (128..191): Psychedelic Magenta / Purple Gradient for Texture 2
-    for (int i = 0; i < 64; ++i) {
-        const float t = static_cast<float>(i) / 63.0f;
-        const uint8_t r = static_cast<uint8_t>(60.0f + t * 195.0f);
-        const uint8_t g = static_cast<uint8_t>(t * t * 90.0f);
-        const uint8_t b = static_cast<uint8_t>(std::min(255.0f, 110.0f + t * 145.0f));
-        canvas().set_palette_color(static_cast<uint8_t>(128 + i), neutrino::color(r, g, b));
-    }
+    set_palette_curve(canvas(), 128, 191, power_ramp{{195.0f, 1.0f, 60.0f}, {90.0f, 2.0f}, {145.0f, 1.0f, 110.0f}});
 
     // Bank 3 (192..255): Chrome / White Ramp
-    for (int i = 0; i < 64; ++i) {
-        const float t = static_cast<float>(i) / 63.0f;
-        const uint8_t val = static_cast<uint8_t>(t * 255.0f);
-        canvas().set_palette_color(static_cast<uint8_t>(192 + i), neutrino::color(val, val, val));
-    }
+    set_palette_gradient(canvas(), {{192, {0, 0, 0}}, {255, {255, 255, 255}}});
 }
 
 void uv_deformations_effect::generate_textures() {

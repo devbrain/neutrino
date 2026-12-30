@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
@@ -95,8 +96,7 @@ void wavy_ribbon_effect::reset() {
 }
 
 void wavy_ribbon_effect::init_palette() {
-    canvas().set_palette_color(0, neutrino::color(4, 6, 12)); // Midnight slate background
-
+    // Themes 1 to 3 begin their ramps at entry 0, which the background then takes.
     switch (m_theme) {
     case 0: { // Authentic 1995 WAVY.PAS Seafoam / Pastel Copper
         for (int i = 1; i <= 255; ++i) {
@@ -108,47 +108,23 @@ void wavy_ribbon_effect::init_palette() {
         }
         break;
     }
-    case 1: { // Cyberpunk Neon (Hot Pink -> Laser Violet -> Electric Turquoise)
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.5f) {
-                const float u = t / 0.5f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(255 - u * 60.0f),
-                                                           static_cast<uint8_t>(20.0f + u * 20.0f),
-                                                           static_cast<uint8_t>(120.0f + u * 135.0f)));
-            } else {
-                const float u = (t - 0.5f) / 0.5f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(195.0f - u * 195.0f),
-                                                           static_cast<uint8_t>(40.0f + u * 215.0f),
-                                                           255));
-            }
-        }
+    case 1: // Cyberpunk Neon (Hot Pink -> Laser Violet -> Electric Turquoise)
+        set_palette_gradient(canvas(), {{0, {255, 20, 120}}, {127, {195, 40, 254}}, {128, {194, 41, 255}},
+                                        {255, {0, 255, 255}}});
+        break;
+    case 2: // Aurora Borealis (Ethereal Emerald & Indigo)
+        set_palette_curve(canvas(), 0, 255, [](float t) {
+            constexpr float pi = std::numbers::pi_v<float>;
+            return neutrino::color(static_cast<uint8_t>(std::lround(std::sin(t * pi) * 120.0f)),
+                                   static_cast<uint8_t>(std::lround(40.0f + t * 215.0f)),
+                                   static_cast<uint8_t>(std::lround(120.0f + (1.0f - t) * 135.0f)));
+        });
+        break;
+    case 3: // Golden Sunset (Deep Crimson -> Tangerine -> Radiant Gold)
+        set_palette_curve(canvas(), 0, 255, sunset_flame);
         break;
     }
-    case 2: { // Aurora Borealis (Ethereal Emerald & Indigo)
-        constexpr float pi = std::numbers::pi_v<float>;
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(std::sin(t * pi) * 120.0f),
-                                                       static_cast<uint8_t>(40.0f + t * 215.0f),
-                                                       static_cast<uint8_t>(120.0f + (1.0f - t) * 135.0f)));
-        }
-        break;
-    }
-    case 3: { // Golden Sunset (Deep Crimson -> Tangerine -> Radiant Gold)
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(std::min(255.0f, t * 300.0f)),
-                                                       static_cast<uint8_t>(t * t * 210.0f),
-                                                       static_cast<uint8_t>(t * t * t * 80.0f)));
-        }
-        break;
-    }
-    }
+    canvas().set_palette_color(0, neutrino::color(4, 6, 12)); // Midnight slate background
 }
 
 void wavy_ribbon_effect::step(float delta, const neutrino::input_snapshot& in) {

@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -88,61 +89,24 @@ float fractal_landscape_effect::rand_f() {
 }
 
 void fractal_landscape_effect::init_palette() {
+    set_palette_gradient(canvas(), {
+        // 0..31: Sky Horizon Gradient (Navy to pale atmospheric haze)
+        {0, {20, 35, 80}}, {31, {110, 145, 220}},
+        // 32..63: Ocean / Water (Deep Azure to Turquoise)
+        {32, {0, 40, 100}}, {63, {30, 160, 240}},
+        // 64..79: Sandy Shoreline Beach
+        {64, {190, 170, 90}}, {79, {240, 210, 120}},
+        // 80..143: Green Valleys & Forests (64 colors)
+        {80, {20, 80, 25}}, {143, {80, 220, 65}},
+        // 144..191: Rocky Mountain Crags (48 colors)
+        {144, {80, 75, 70}}, {191, {165, 150, 140}},
+        // 192..255: Snow-Capped Glaciers (64 colors)
+        {192, {190, 190, 190}}, {255, {255, 255, 255}}
+    });
+    // The fog tables below match colours against the palette as set
     std::array<neutrino::color, 256> colors{};
-
-    // 0..31: Sky Horizon Gradient (Navy to pale atmospheric haze)
-    for (int i = 0; i < 32; ++i) {
-        const float t = static_cast<float>(i) / 31.0f;
-        const uint8_t r = static_cast<uint8_t>(20.0f + t * 90.0f);
-        const uint8_t g = static_cast<uint8_t>(35.0f + t * 110.0f);
-        const uint8_t b = static_cast<uint8_t>(80.0f + t * 140.0f);
-        colors[static_cast<size_t>(i)] = neutrino::color(r, g, b);
-    }
-
-    // 32..63: Ocean / Water (Deep Azure to Turquoise)
-    for (int i = 0; i < 32; ++i) {
-        const float t = static_cast<float>(i) / 31.0f;
-        const uint8_t r = static_cast<uint8_t>(t * 30.0f);
-        const uint8_t g = static_cast<uint8_t>(40.0f + t * 120.0f);
-        const uint8_t b = static_cast<uint8_t>(100.0f + t * 140.0f);
-        colors[static_cast<size_t>(32 + i)] = neutrino::color(r, g, b);
-    }
-
-    // 64..79: Sandy Shoreline Beach
-    for (int i = 0; i < 16; ++i) {
-        const float t = static_cast<float>(i) / 15.0f;
-        const uint8_t r = static_cast<uint8_t>(190.0f + t * 50.0f);
-        const uint8_t g = static_cast<uint8_t>(170.0f + t * 40.0f);
-        const uint8_t b = static_cast<uint8_t>(90.0f + t * 30.0f);
-        colors[static_cast<size_t>(64 + i)] = neutrino::color(r, g, b);
-    }
-
-    // 80..143: Green Valleys & Forests (64 colors)
-    for (int i = 0; i < 64; ++i) {
-        const float t = static_cast<float>(i) / 63.0f;
-        const uint8_t r = static_cast<uint8_t>(20.0f + t * 60.0f);
-        const uint8_t g = static_cast<uint8_t>(80.0f + t * 140.0f);
-        const uint8_t b = static_cast<uint8_t>(25.0f + t * 40.0f);
-        colors[static_cast<size_t>(80 + i)] = neutrino::color(r, g, b);
-    }
-
-    // 144..191: Rocky Mountain Crags (48 colors)
-    for (int i = 0; i < 48; ++i) {
-        const float t = static_cast<float>(i) / 47.0f;
-        const uint8_t r = static_cast<uint8_t>(80.0f + t * 85.0f);
-        const uint8_t g = static_cast<uint8_t>(75.0f + t * 75.0f);
-        const uint8_t b = static_cast<uint8_t>(70.0f + t * 70.0f);
-        colors[static_cast<size_t>(144 + i)] = neutrino::color(r, g, b);
-    }
-
-    // 192..255: Snow-Capped Glaciers (64 colors)
-    for (int i = 0; i < 64; ++i) {
-        const float t = static_cast<float>(i) / 63.0f;
-        const uint8_t val = static_cast<uint8_t>(190.0f + t * 65.0f);
-        colors[static_cast<size_t>(192 + i)] = neutrino::color(val, val, val);
-    }
     for (std::size_t i = 0; i < colors.size(); ++i) {
-        canvas().set_palette_color(static_cast<int>(i), colors[i]);
+        colors[i] = canvas().get_palette_color(static_cast<int>(i));
     }
 
     // Fog takes a colour 60% of the way to the haze at the horizon, the sky's entry 31, at most

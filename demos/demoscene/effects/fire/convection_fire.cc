@@ -1,11 +1,11 @@
 #include "fires.hh"
 #include "../../gallery/canvas_effect.hh"
+#include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
 #include <array>
 #include <neutrino/random.hh>
 #include <neutrino/video/canvas/canvas.hh>
-#include <neutrino/video/image/palette.hh>
 #include <neutrino/video/with_blocks.hh>
 #include <algorithm>
 #include <cmath>
@@ -68,14 +68,10 @@ convection_fire::convection_fire() {
 }
 
 void convection_fire::reset() {
-    // The fire ramp in 6-bit DAC values: black to red, red to yellow, yellow to white, white.
-    for (int i = 0; i < 64; ++i) {
-        const auto v = static_cast<uint8_t>(i);
-        canvas().set_palette_color(i, neutrino::from_vga6(v, 0, 0));
-        canvas().set_palette_color(64 + i, neutrino::from_vga6(63, v, 0));
-        canvas().set_palette_color(128 + i, neutrino::from_vga6(63, 63, v));
-        canvas().set_palette_color(192 + i, neutrino::from_vga6(63, 63, 63));
-    }
+    // The fire ramp: black to red over 0..63, red to yellow over 64..127, yellow to white over 128..191,
+    // then white.
+    set_palette_gradient(canvas(), {{0, {0, 0, 0}}, {63, {255, 0, 0}}, {64, {255, 0, 0}}, {127, {255, 255, 0}},
+                                    {128, {255, 255, 0}}, {191, {255, 255, 255}}, {255, {255, 255, 255}}});
     m_fire_buffer.fill(0);
     m_wind = 0;
     m_cooling = 2;

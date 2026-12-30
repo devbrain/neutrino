@@ -1,6 +1,7 @@
 #include "bounces.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/themes.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -75,78 +76,30 @@ bouncing_spheres::bouncing_spheres() {
 }
 
 void bouncing_spheres::init_palette() {
+    // 1..30: Floor tile dark / light ramps (the dark one from entry 0, which the backdrop then takes)
+    set_palette_gradient(canvas(), {{0, {20, 22, 30}}, {15, {50, 57, 75}}});
+    set_palette_gradient(canvas(), {{16, {40, 45, 60}}, {30, {90, 100, 130}}});
+
     // 0: Deep room backdrop
     canvas().set_palette_color(0, neutrino::color(12, 14, 24));
 
-    // 1..30: Floor tile dark / light ramps
-    for (int i = 1; i <= 15; ++i) {
-        const float t = static_cast<float>(i) / 15.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(20 + t * 30),
-                                                   static_cast<uint8_t>(22 + t * 35),
-                                                   static_cast<uint8_t>(30 + t * 45)));
-    }
-    for (int i = 16; i <= 30; ++i) {
-        const float t = static_cast<float>(i - 16) / 14.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(40 + t * 50),
-                                                   static_cast<uint8_t>(45 + t * 55),
-                                                   static_cast<uint8_t>(60 + t * 70)));
-    }
-
     // 31..40: Floor shadow ramp (dimmed floor)
-    for (int i = 31; i <= 40; ++i) {
-        const float t = static_cast<float>(i - 31) / 9.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(8 + t * 12),
-                                                   static_cast<uint8_t>(8 + t * 14),
-                                                   static_cast<uint8_t>(14 + t * 18)));
-    }
+    set_palette_gradient(canvas(), {{31, {8, 8, 14}}, {40, {20, 22, 32}}});
 
     // 41..80: Red Rubber Sphere ramp
-    for (int i = 41; i <= 80; ++i) {
-        const float t = static_cast<float>(i - 41) / 39.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(80 + t * 175),
-                                                   static_cast<uint8_t>(t * 70),
-                                                   static_cast<uint8_t>(t * 70)));
-    }
+    set_palette_gradient(canvas(), {{41, {80, 0, 0}}, {80, {255, 70, 70}}});
 
     // 81..120: Cyan Glass Sphere ramp
-    for (int i = 81; i <= 120; ++i) {
-        const float t = static_cast<float>(i - 81) / 39.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(t * 60),
-                                                   static_cast<uint8_t>(90 + t * 165),
-                                                   static_cast<uint8_t>(140 + t * 115)));
-    }
+    set_palette_gradient(canvas(), {{81, {0, 90, 140}}, {120, {60, 255, 255}}});
 
     // 121..160: Golden Yellow Sphere ramp
-    for (int i = 121; i <= 160; ++i) {
-        const float t = static_cast<float>(i - 121) / 39.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(140 + t * 115),
-                                                   static_cast<uint8_t>(110 + t * 145),
-                                                   static_cast<uint8_t>(t * 80)));
-    }
+    set_palette_gradient(canvas(), {{121, {140, 110, 0}}, {160, {255, 255, 80}}});
 
     // 161..200: Emerald Green Sphere ramp
-    for (int i = 161; i <= 200; ++i) {
-        const float t = static_cast<float>(i - 161) / 39.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(t * 70),
-                                                   static_cast<uint8_t>(120 + t * 135),
-                                                   static_cast<uint8_t>(40 + t * 90)));
-    }
+    set_palette_gradient(canvas(), {{161, {0, 120, 40}}, {200, {70, 255, 130}}});
 
     // 201..240: Purple Velvet Sphere ramp
-    for (int i = 201; i <= 240; ++i) {
-        const float t = static_cast<float>(i - 201) / 39.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(130 + t * 125),
-                                                   static_cast<uint8_t>(t * 60),
-                                                   static_cast<uint8_t>(160 + t * 95)));
-    }
+    set_palette_gradient(canvas(), {{201, {130, 0, 160}}, {240, {255, 60, 255}}});
 }
 
 void bouncing_spheres::reset_balls() {

@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -61,6 +62,25 @@ private:
     int m_shape_mode = 0;   // 0 = Glass Cube, 1 = Diamond Octahedron, 2 = Hollow Hex Torus
     int m_tint_theme = 0;   // 0 = Emerald Cyan Glass, 1 = Amethyst Ruby Glass, 2 = Amber Sun Glass
 };
+
+// The three themes, each a gradient from entry 0, which then becomes the background.
+// Emerald Cyan Glass:
+// Deep teal -> Vivid cyan -> Incandescent ice white
+constexpr neutrino::palette_stop emerald_cyan_glass[] = {
+    {0, {0, 40, 60}}, {152, {30, 214, 234}}, {153, {30, 215, 255}}, {255, {255, 255, 255}}
+};
+// Amethyst Ruby Glass:
+// Deep violet -> Vibrant ruby magenta -> Blinding pink-white
+constexpr neutrino::palette_stop amethyst_ruby_glass[] = {
+    {0, {60, 0, 50}}, {152, {234, 30, 169}}, {153, {255, 30, 170}}, {255, {255, 255, 255}}
+};
+// Amber Sun Glass:
+// Deep mahogany -> Rich golden amber -> Solar white
+constexpr neutrino::palette_stop amber_sun_glass[] = {
+    {0, {70, 20, 0}}, {152, {244, 169, 20}}, {153, {255, 170, 20}}, {255, {255, 255, 255}}
+};
+
+constexpr std::array<palette_theme, 3> themes{emerald_cyan_glass, amethyst_ruby_glass, amber_sun_glass};
 
 } // namespace
 
@@ -138,75 +158,8 @@ void trans_glass3d_effect::build_shape(int shape_idx) {
 }
 
 void trans_glass3d_effect::init_palette() {
+    set_palette_gradient(canvas(), themes[m_tint_theme]);
     canvas().set_palette_color(0, neutrino::color(6, 8, 16)); // Dark space background
-
-    switch (m_tint_theme) {
-    case 0: {
-        // Emerald Cyan Glass:
-        // Deep teal -> Vivid cyan -> Incandescent ice white
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            uint8_t r = 0, g = 0, b = 0;
-            if (t < 0.6f) {
-                const float u = t / 0.6f;
-                r = static_cast<uint8_t>(u * 30);
-                g = static_cast<uint8_t>(40 + u * 175);
-                b = static_cast<uint8_t>(60 + u * 175);
-            } else {
-                const float u = (t - 0.6f) / 0.4f;
-                r = static_cast<uint8_t>(30 + u * 225);
-                g = static_cast<uint8_t>(215 + u * 40);
-                b = 255;
-            }
-            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
-        }
-        break;
-    }
-    case 1: {
-        // Amethyst Ruby Glass:
-        // Deep violet -> Vibrant ruby magenta -> Blinding pink-white
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            uint8_t r = 0, g = 0, b = 0;
-            if (t < 0.6f) {
-                const float u = t / 0.6f;
-                r = static_cast<uint8_t>(60 + u * 175);
-                g = static_cast<uint8_t>(u * 30);
-                b = static_cast<uint8_t>(50 + u * 120);
-            } else {
-                const float u = (t - 0.6f) / 0.4f;
-                r = 255;
-                g = static_cast<uint8_t>(30 + u * 225);
-                b = static_cast<uint8_t>(170 + u * 85);
-            }
-            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
-        }
-        break;
-    }
-    case 2: {
-        // Amber Sun Glass:
-        // Deep mahogany -> Rich golden amber -> Solar white
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            uint8_t r = 0, g = 0, b = 0;
-            if (t < 0.6f) {
-                const float u = t / 0.6f;
-                r = static_cast<uint8_t>(70 + u * 175);
-                g = static_cast<uint8_t>(20 + u * 150);
-                b = static_cast<uint8_t>(u * 20);
-            } else {
-                const float u = (t - 0.6f) / 0.4f;
-                r = 255;
-                g = static_cast<uint8_t>(170 + u * 85);
-                b = static_cast<uint8_t>(20 + u * 235);
-            }
-            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
-        }
-        break;
-    }
-    default:
-        break;
-    }
 }
 
 void trans_glass3d_effect::reset() {
@@ -229,7 +182,7 @@ void trans_glass3d_effect::step(float delta, const neutrino::input_snapshot& in)
 
     // Switch Glass Color Tint Theme
     if (in.pressed(neutrino::key::c)) {
-        m_tint_theme = cycle(m_tint_theme, 3);
+        m_tint_theme = cycle(m_tint_theme, static_cast<int>(themes.size()));
         init_palette();
     }
 

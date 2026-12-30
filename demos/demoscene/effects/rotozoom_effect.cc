@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -8,6 +9,7 @@
 
 #include <vector>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 #include <euler/math/basic.hh>
@@ -50,6 +52,21 @@ private:
     int m_pattern_idx = 0; // 0 = Checker Rosette, 1 = Cyber Circuit, 2 = Geometric Labyrinth
     int m_color_theme = 0; // 0 = Copper Spectrum, 1 = Synthwave Neon, 2 = Electric Lime
 };
+
+// The three themes, each a gradient from entry 0, which then becomes the background.
+// Copper Rainbow Spectrum: Deep mahogany -> Amber gold -> Cyan highlight
+constexpr neutrino::palette_stop copper_rainbow[] = {
+    {0, {60, 20, 0}}, {127, {254, 140, 30}}, {128, {255, 140, 31}}, {255, {135, 240, 255}}
+};
+// Synthwave Neon: Deep purple -> Electric magenta -> Hot neon cyan
+constexpr neutrino::palette_stop synthwave_neon[] = {
+    {0, {50, 0, 80}}, {127, {239, 20, 200}}, {128, {239, 21, 255}}, {255, {40, 240, 255}}
+};
+// Matrix Emerald Lime: Dark moss -> Vivid jade -> Incandescent toxic yellow
+constexpr neutrino::palette_stop matrix_lime[] = {
+    {0, {0, 40, 20}}, {152, {30, 229, 60}}, {153, {30, 255, 60}}, {255, {255, 255, 240}}
+};
+constexpr std::array<palette_theme, 3> themes{copper_rainbow, synthwave_neon, matrix_lime};
 
 } // namespace
 
@@ -117,69 +134,8 @@ void rotozoom_effect::generate_texture(int pattern_idx) {
 }
 
 void rotozoom_effect::init_palette() {
+    set_palette_gradient(canvas(), themes[m_color_theme]);
     canvas().set_palette_color(0, neutrino::color(8, 8, 14));
-
-    switch (m_color_theme) {
-    case 0: { // Copper Rainbow Spectrum: Deep mahogany -> Amber gold -> Cyan highlight
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.5f) {
-                const float u = t / 0.5f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(60 + u * 195),
-                                                           static_cast<uint8_t>(20 + u * 120),
-                                                           static_cast<uint8_t>(u * 30)));
-            } else {
-                const float u = (t - 0.5f) / 0.5f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(255 - u * 120),
-                                                           static_cast<uint8_t>(140 + u * 100),
-                                                           static_cast<uint8_t>(30 + u * 225)));
-            }
-        }
-        break;
-    }
-    case 1: { // Synthwave Neon: Deep purple -> Electric magenta -> Hot neon cyan
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.5f) {
-                const float u = t / 0.5f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(50 + u * 190),
-                                                           static_cast<uint8_t>(u * 20),
-                                                           static_cast<uint8_t>(80 + u * 120)));
-            } else {
-                const float u = (t - 0.5f) / 0.5f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(240 - u * 200),
-                                                           static_cast<uint8_t>(20 + u * 220),
-                                                           255));
-            }
-        }
-        break;
-    }
-    case 2: { // Matrix Emerald Lime: Dark moss -> Vivid jade -> Incandescent toxic yellow
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.6f) {
-                const float u = t / 0.6f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(u * 30),
-                                                           static_cast<uint8_t>(40 + u * 190),
-                                                           static_cast<uint8_t>(20 + u * 40)));
-            } else {
-                const float u = (t - 0.6f) / 0.4f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(30 + u * 225),
-                                                           255,
-                                                           static_cast<uint8_t>(60 + u * 180)));
-            }
-        }
-        break;
-    }
-    default:
-        break;
-    }
 }
 
 void rotozoom_effect::reset() {
@@ -214,7 +170,7 @@ void rotozoom_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_color_theme = cycle(m_color_theme, 3);
+        m_color_theme = cycle(m_color_theme, static_cast<int>(themes.size()));
         init_palette();
     }
 

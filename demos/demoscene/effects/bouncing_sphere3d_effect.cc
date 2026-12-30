@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -129,8 +130,6 @@ void bouncing_sphere3d_effect::reset() {
 }
 
 void bouncing_sphere3d_effect::init_palette() {
-    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0)); // Void black
-
     switch (m_theme) {
     case 0: { // Authentic ROT10.PAS Palette
         // for i := 1 to 64 do setpal(i, 10+i div 3, 10+i div 2, i);
@@ -141,36 +140,17 @@ void bouncing_sphere3d_effect::init_palette() {
                                                            static_cast<uint8_t>(10 + i / 2),
                                                            static_cast<uint8_t>(i & 63)));
         }
-        for (int i = 65; i <= 255; ++i) {
-            const float t = static_cast<float>(i - 65) / 190.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(120.0f + t * 135.0f),
-                                                       static_cast<uint8_t>(180.0f + t * 75.0f),
-                                                       255));
-        }
+        set_palette_gradient(canvas(), {{65, {120, 180, 255}}, {255, {255, 255, 255}}});
         break;
     }
-    case 1: { // Emerald Matrix Neon
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(t * t * 60.0f),
-                                                       static_cast<uint8_t>(30.0f + t * 225.0f),
-                                                       static_cast<uint8_t>(t * 80.0f)));
-        }
+    case 1: // Emerald Matrix Neon
+        set_palette_curve(canvas(), 0, 255, power_ramp{{60.0f, 2.0f}, {225.0f, 1.0f, 30.0f}, {80.0f}});
+        break;
+    case 2: // Magma Amber Fire
+        set_palette_curve(canvas(), 0, 255, power_ramp{{300.0f}, {210.0f, 2.0f}, {70.0f, 3.0f}});
         break;
     }
-    case 2: { // Magma Amber Fire
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            canvas().set_palette_color(static_cast<uint8_t>(i),
-                                       neutrino::color(static_cast<uint8_t>(std::min(255.0f, t * 300.0f)),
-                                                       static_cast<uint8_t>(t * t * 210.0f),
-                                                       static_cast<uint8_t>(t * t * t * 70.0f)));
-        }
-        break;
-    }
-    }
+    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0)); // Void black
 }
 
 void bouncing_sphere3d_effect::step(float delta, const neutrino::input_snapshot& in) {

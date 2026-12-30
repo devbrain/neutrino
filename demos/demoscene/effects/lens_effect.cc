@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -128,13 +129,7 @@ void lens_effect::reset() {
     canvas().set_palette_color(45, neutrino::color(255, 200, 50));
 
     // Lens golden brass rim
-    for (int i = 50; i <= 60; ++i) {
-        const float t = static_cast<float>(i - 50) / 10.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(180 + t * 75),
-                                                   static_cast<uint8_t>(140 + t * 90),
-                                                   static_cast<uint8_t>(40 + t * 100)));
-    }
+    set_palette_gradient(canvas(), {{50, {180, 140, 40}}, {60, {255, 230, 140}}});
 }
 
 void lens_effect::step(float delta, const neutrino::input_snapshot& in) {

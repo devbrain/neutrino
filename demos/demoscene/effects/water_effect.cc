@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
@@ -9,6 +10,7 @@
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <numbers>
@@ -62,6 +64,20 @@ private:
     float m_rain_timer = 0.0f;
 };
 
+// The three themes, each a gradient from entry 0, which then becomes the background.
+// Caribbean Azure Pool: Deep indigo -> Vibrant cyan -> Sparkling white
+constexpr neutrino::palette_stop azure_pool[] = {
+    {0, {0, 30, 70}}, {165, {40, 199, 254}}, {166, {41, 200, 255}}, {255, {255, 255, 255}}
+};
+// Deep Emerald Lagoon: Dark moss -> Jade turquoise -> Sunlit white
+constexpr neutrino::palette_stop emerald_lagoon[] = {
+    {0, {0, 40, 30}}, {165, {50, 219, 120}}, {166, {51, 220, 120}}, {255, {255, 255, 255}}
+};
+// Molten Magma Pool: Obsidian black -> Crimson lava -> Blinding yellow heat
+constexpr neutrino::palette_stop molten_magma[] = {{0, {60, 0, 0}}, {140, {255, 50, 15}}, {255, {255, 255, 195}}};
+
+constexpr std::array<palette_theme, 3> themes{azure_pool, emerald_lagoon, molten_magma};
+
 } // namespace
 
 water_effect::water_effect()
@@ -100,69 +116,8 @@ void water_effect::generate_background() {
 }
 
 void water_effect::init_palette() {
+    set_palette_gradient(canvas(), themes[m_theme]);
     canvas().set_palette_color(0, neutrino::color(4, 8, 16));
-
-    switch (m_theme) {
-    case 0: { // Caribbean Azure Pool: Deep indigo -> Vibrant cyan -> Sparkling white
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.65f) {
-                const float u = t / 0.65f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(u * 40),
-                                                           static_cast<uint8_t>(30 + u * 170),
-                                                           static_cast<uint8_t>(70 + u * 185)));
-            } else {
-                const float u = (t - 0.65f) / 0.35f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(40 + u * 215),
-                                                           static_cast<uint8_t>(200 + u * 55),
-                                                           255));
-            }
-        }
-        break;
-    }
-    case 1: { // Deep Emerald Lagoon: Dark moss -> Jade turquoise -> Sunlit white
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.65f) {
-                const float u = t / 0.65f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(u * 50),
-                                                           static_cast<uint8_t>(40 + u * 180),
-                                                           static_cast<uint8_t>(30 + u * 90)));
-            } else {
-                const float u = (t - 0.65f) / 0.35f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(50 + u * 205),
-                                                           static_cast<uint8_t>(220 + u * 35),
-                                                           static_cast<uint8_t>(120 + u * 135)));
-            }
-        }
-        break;
-    }
-    case 2: { // Molten Magma Pool: Obsidian black -> Crimson lava -> Blinding yellow heat
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.55f) {
-                const float u = t / 0.55f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(60 + u * 195),
-                                                           static_cast<uint8_t>(u * 50),
-                                                           static_cast<uint8_t>(u * 15)));
-            } else {
-                const float u = (t - 0.55f) / 0.45f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(255,
-                                                           static_cast<uint8_t>(50 + u * 205),
-                                                           static_cast<uint8_t>(15 + u * 180)));
-            }
-        }
-        break;
-    }
-    default:
-        break;
-    }
 }
 
 void water_effect::drop_splash(int cx, int cy, float depth, int radius) {
@@ -232,7 +187,7 @@ void water_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     // Theme cycle
     if (in.pressed(neutrino::key::c)) {
-        m_theme = cycle(m_theme, 3);
+        m_theme = cycle(m_theme, static_cast<int>(themes.size()));
         init_palette();
     }
 

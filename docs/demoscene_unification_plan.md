@@ -1227,6 +1227,48 @@ do not change.
      probe, 27 are caught. Three survivors are bounds no hold reaches (`glenz_vector`'s zoom
      floor, `strscr`'s top speed, `dot_tunnel`'s slowest flight), and one is equivalent:
      `checkerboard3d`'s palette does not read its theme, which picks the entries drawn.
+
+   6c, done 2026-12-30: `gallery/themes`.
+   - `set_palette_gradient(canvas, stops)`, through `palette_builder::ramp`: the entries from the
+     first stop's to the last stop's, each band of a palette one call; the canvas's other entries
+     are kept, since the canvas starts with the VGA palette and eight effects keep entries they
+     never write. 62 calls.
+   - `set_palette_curve(canvas, first, last, colour_at)` for the bands that are not straight: 40
+     calls, with `power_ramp` (three channels `base + scale · t^exponent`; `sunset_flame` and
+     `solar_gold` are the two Solar ramps that several effects share byte for byte),
+     `sine_rainbow` and `hue_wheel`, and a lambda for the three free sines. A ramp that the loops
+     counted from t = i / 255 runs from entry 0, and the background is set after it.
+   - `palette_theme`, a span of stops: the 13 effects whose every theme is a gradient keep a
+     constexpr table, so their palette is `set_palette_gradient(canvas(), themes[m_theme])` and
+     its background; the others keep their `switch`, one call a case.
+   - Not added: `cycle_theme`. It would be `cycle()` and the palette's rebuild, two lines that
+     read plainly as they are.
+   - Kept as they are: the palettes copied from DOS programs, which are 6-bit staircases (ROT10,
+     ROT7, WAVY, STARS2 whole in `blinking_stars`, the bit-mixing tables whole in
+     `multi_sprites`); `water_reflection`'s bank, built by reading colours back; the literal
+     entries; the palette animations; and `rototunnel`'s, which a port shares.
+   - Changed, for the user to look at: every palette is within 1 per channel of before on every
+     entry, as the helpers round where the loops truncated, and writes the entries it wrote.
+     `fractal_landscape`'s fog tables pick the nearest entry, so near-ties move: 2.4% of its
+     pixels differ by more than 1, about a hundred by 40 to 73. The pairs are in the scratch area.
+   - The review asked to rename the helpers after `palette_builder::ramp`; they keep their names,
+     as `set_palette_ramp` is already the ports' integer ramp and `power_ramp` is a name decided
+     in §3.9. Each gradient builds a 256-entry palette to read its colours from; that happens on
+     a theme change only, and a way for the engine to set a canvas's entries from a builder is
+     left for later.
+   - Tests: the agents' three checks emulate the old loops and the new calls over all 106
+     palettes: every entry within 1, the same entries written. The probe's theme case, 624
+     frames of the 48 effects with c, p and space pressed, compared with 6b's: within 1 but for
+     `fractal_landscape`. The review found nothing changed in behaviour; from it came
+     `set_palette_curve`'s one-entry and reversed ranges, `hue_wheel` below 0, the empty stops
+     left to the builder, the doc comments, the two dead entry-0 writes left, one comment for
+     every theme table, and the theme count read from the table. Of 21 mutations, judged by the
+     probe's frames, 16 are caught, and every helper's on an effect that draws it. The five left
+     are two `hue_wheel` mutations on `moire`, whose hue theme the probe never shows (caught on
+     `metallic_copper`), and the first stop's entry on `lens`, `checkerboard3d` and
+     `bouncing_spheres`, which never draw that entry (caught on `waving_flag` and `pixelate`).
+     The full suite passes.
+
 7. **Docs.**
    - Add a "how a port is written" section to `demos/demoscene/README.md`.
    - Point `docs/demoscene_plan.md` at the new layout. The website is left for its own cycle.

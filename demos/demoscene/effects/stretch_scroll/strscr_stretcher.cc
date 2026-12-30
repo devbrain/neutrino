@@ -1,6 +1,7 @@
 #include "stretchers.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
+#include "../../gallery/themes.hh"
 #include "../../raster/scroll.hh"
 #include "../../screen/display.hh"
 
@@ -11,7 +12,6 @@
 #include <neutrino/video/text/font.hh>
 #include <neutrino/video/with_blocks.hh>
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -101,58 +101,27 @@ private:
 
 strscr_stretcher::strscr_stretcher(bool harmonic)
     : m_harmonic(harmonic) {
+    set_palette_gradient(canvas(), {
+        // 1..31: Background copper / dark navy, begun at entry 0, which the black backdrop takes
+        {0, {0, 0, 0}}, {31, {40, 20, 80}},
+        // 32..95: STRSCR.PAS text color cycling gradient (64 colors)
+        {32, {0, 0, 30}}, {52, {245, 58, 1}}, {53, {255, 62, 2}}, {73, {255, 250, 194}}, {74, {253, 255, 255}},
+        {95, {128, 255, 255}},
+    });
+
     // 0: Deep space black
     canvas().set_palette_color(0, neutrino::color(0, 0, 0));
 
-    // 1..31: Background copper / dark navy
-    for (int i = 1; i < 32; ++i) {
-        const float t = static_cast<float>(i) / 31.0f;
-        const uint8_t r = static_cast<uint8_t>(t * 40.0f);
-        const uint8_t g = static_cast<uint8_t>(t * 20.0f);
-        const uint8_t b = static_cast<uint8_t>(t * 80.0f);
-        canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
-    }
-
-    // 32..95: STRSCR.PAS text color cycling gradient (64 colors)
-    for (int i = 0; i < 64; ++i) {
-        const float t = static_cast<float>(i) / 63.0f;
-        uint8_t r, g, b;
-        if (t < 0.33f) {
-            const float k = t / 0.33f;
-            r = static_cast<uint8_t>(255.0f * k);
-            g = static_cast<uint8_t>(60.0f * k);
-            b = static_cast<uint8_t>(30.0f * (1.0f - k));
-        } else if (t < 0.66f) {
-            const float k = (t - 0.33f) / 0.33f;
-            r = 255;
-            g = static_cast<uint8_t>(60.0f + 195.0f * k);
-            b = static_cast<uint8_t>(200.0f * k);
-        } else {
-            const float k = (t - 0.66f) / 0.34f;
-            r = static_cast<uint8_t>(255.0f * (1.0f - k * 0.5f));
-            g = 255;
-            b = 255;
-        }
-        canvas().set_palette_color(static_cast<uint8_t>(32 + i), neutrino::color(r, g, b));
-    }
-
     // 96..191: Cyan to Magenta Neon Gradient (96 colors)
-    for (int i = 0; i < 96; ++i) {
-        const float t = static_cast<float>(i) / 95.0f;
-        const uint8_t r = static_cast<uint8_t>(std::sin(t * std::numbers::pi_v<float>) * 255.0f);
-        const uint8_t g = static_cast<uint8_t>((1.0f - t) * 230.0f);
-        const uint8_t b = static_cast<uint8_t>(100.0f + t * 155.0f);
-        canvas().set_palette_color(static_cast<uint8_t>(96 + i), neutrino::color(r, g, b));
-    }
+    set_palette_curve(canvas(), 96, 191, [](float t) {
+        return neutrino::color(static_cast<uint8_t>(std::lround(std::sin(t * std::numbers::pi_v<float>) * 255.0f)),
+                               static_cast<uint8_t>(std::lround((1.0f - t) * 230.0f)),
+                               static_cast<uint8_t>(std::lround(100.0f + t * 155.0f)));
+    });
 
     // 192..255: Metallic Chrome & Gold Ramp (64 colors)
-    for (int i = 0; i < 64; ++i) {
-        const float t = static_cast<float>(i) / 63.0f;
-        const uint8_t r = static_cast<uint8_t>(std::min(255.0f, t * 290.0f));
-        const uint8_t g = static_cast<uint8_t>(std::min(255.0f, t * 240.0f));
-        const uint8_t b = static_cast<uint8_t>(t * 160.0f);
-        canvas().set_palette_color(static_cast<uint8_t>(192 + i), neutrino::color(r, g, b));
-    }
+    set_palette_gradient(canvas(),
+                         {{192, {0, 0, 0}}, {247, {253, 210, 140}}, {248, {255, 213, 142}}, {255, {255, 240, 160}}});
 
     // Authentic STRSCR.PAS sine wobble table: stab[i] = round(sin(pi*i/128) * 20)
     for (int i = 0; i < 256; ++i) {

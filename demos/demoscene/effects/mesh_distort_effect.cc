@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/image/bitmask.hh>
@@ -79,41 +80,17 @@ mesh_distort_effect::mesh_distort_effect()
 }
 
 void mesh_distort_effect::init_palette() {
-    canvas().set_palette_color(0, neutrino::color(0, 0, 0)); // Black
-
-    // 1..63: Copper / Amber Metallic Ramp
-    for (int i = 0; i < 64; ++i) {
-        const float t = static_cast<float>(i) / 63.0f;
-        const uint8_t r = static_cast<uint8_t>(std::min(255.0f, t * 290.0f));
-        const uint8_t g = static_cast<uint8_t>(t * 190.0f);
-        const uint8_t b = static_cast<uint8_t>(t * t * 80.0f);
-        canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(r, g, b));
-    }
+    // 0..63: Copper / Amber Metallic Ramp
+    set_palette_curve(canvas(), 0, 63, power_ramp{{290.0f}, {190.0f}, {80.0f, 2.0f}});
 
     // 64..127: Cyber Neon Cyan & Blue Ramp
-    for (int i = 0; i < 64; ++i) {
-        const float t = static_cast<float>(i) / 63.0f;
-        const uint8_t r = static_cast<uint8_t>(t * t * 60.0f);
-        const uint8_t g = static_cast<uint8_t>(40.0f + t * 215.0f);
-        const uint8_t b = static_cast<uint8_t>(100.0f + t * 155.0f);
-        canvas().set_palette_color(static_cast<uint8_t>(64 + i), neutrino::color(r, g, b));
-    }
+    set_palette_curve(canvas(), 64, 127, power_ramp{{60.0f, 2.0f}, {215.0f, 1.0f, 40.0f}, {155.0f, 1.0f, 100.0f}});
 
     // 128..191: Magenta / Violet Laser Ramp
-    for (int i = 0; i < 64; ++i) {
-        const float t = static_cast<float>(i) / 63.0f;
-        const uint8_t r = static_cast<uint8_t>(80.0f + t * 175.0f);
-        const uint8_t g = static_cast<uint8_t>(t * t * 80.0f);
-        const uint8_t b = static_cast<uint8_t>(std::min(255.0f, 120.0f + t * 135.0f));
-        canvas().set_palette_color(static_cast<uint8_t>(128 + i), neutrino::color(r, g, b));
-    }
+    set_palette_curve(canvas(), 128, 191, power_ramp{{175.0f, 1.0f, 80.0f}, {80.0f, 2.0f}, {135.0f, 1.0f, 120.0f}});
 
     // 192..255: Chrome & Diamond White Ramp
-    for (int i = 0; i < 64; ++i) {
-        const float t = static_cast<float>(i) / 63.0f;
-        const uint8_t val = static_cast<uint8_t>(t * 255.0f);
-        canvas().set_palette_color(static_cast<uint8_t>(192 + i), neutrino::color(val, val, val));
-    }
+    set_palette_gradient(canvas(), {{192, {0, 0, 0}}, {255, {255, 255, 255}}});
 }
 
 void mesh_distort_effect::reset() {

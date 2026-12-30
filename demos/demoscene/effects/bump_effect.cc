@@ -1,11 +1,13 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
+#include <array>
 #include <vector>
 #include <algorithm>
 #include <cmath>
@@ -49,6 +51,18 @@ private:
     int m_map_idx = 0;      // 0 = Demoscene Emblem, 1 = Cyber Circuit, 2 = Greek Maze
     int m_color_theme = 0;  // 0 = Polished Copper & Gold, 1 = Synthwave Violet, 2 = Silver Steel
 };
+
+// The three themes, each a gradient from entry 0, which then becomes the background.
+// Polished Copper & Gold: Deep mahogany -> Radiant copper -> Blinding gold highlight; red jumps to 255 at entry 153
+constexpr neutrino::palette_stop copper_gold[] = {
+    {0, {60, 20, 10}}, {152, {234, 129, 50}}, {153, {255, 130, 50}}, {255, {255, 255, 255}}};
+// Synthwave Violet & Cyan: Deep midnight -> Hot magenta -> Electric cyan specular; blue jumps to 255 at entry 153
+constexpr neutrino::palette_stop synthwave_violet[] = {
+    {0, {40, 0, 70}}, {152, {229, 30, 219}}, {153, {230, 30, 255}}, {255, {50, 255, 255}}};
+// Polished Silver & Steel: Deep gunmetal -> Pure silver -> Blinding specular white
+constexpr neutrino::palette_stop silver_steel[] = {{0, {30, 30, 30}}, {255, {255, 255, 255}}};
+
+constexpr std::array<palette_theme, 3> themes{copper_gold, synthwave_violet, silver_steel};
 
 } // namespace
 
@@ -164,58 +178,8 @@ void bump_effect::generate_heightmap(int map_idx) {
 }
 
 void bump_effect::init_palette() {
+    set_palette_gradient(canvas(), themes[m_color_theme]);
     canvas().set_palette_color(0, neutrino::color(10, 8, 14));
-
-    switch (m_color_theme) {
-    case 0: { // Polished Copper & Gold: Deep mahogany -> Radiant copper -> Blinding gold highlight
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.6f) {
-                const float u = t / 0.6f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(60 + u * 175),
-                                                           static_cast<uint8_t>(20 + u * 110),
-                                                           static_cast<uint8_t>(10 + u * 40)));
-            } else {
-                const float u = (t - 0.6f) / 0.4f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(255,
-                                                           static_cast<uint8_t>(130 + u * 125),
-                                                           static_cast<uint8_t>(50 + u * 205)));
-            }
-        }
-        break;
-    }
-    case 1: { // Synthwave Violet & Cyan: Deep midnight -> Hot magenta -> Electric cyan specular
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            if (t < 0.6f) {
-                const float u = t / 0.6f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(40 + u * 190),
-                                                           static_cast<uint8_t>(u * 30),
-                                                           static_cast<uint8_t>(70 + u * 150)));
-            } else {
-                const float u = (t - 0.6f) / 0.4f;
-                canvas().set_palette_color(static_cast<uint8_t>(i),
-                                           neutrino::color(static_cast<uint8_t>(230 - u * 180),
-                                                           static_cast<uint8_t>(30 + u * 225),
-                                                           255));
-            }
-        }
-        break;
-    }
-    case 2: { // Polished Silver & Steel: Deep gunmetal -> Pure silver -> Blinding specular white
-        for (int i = 1; i <= 255; ++i) {
-            const float t = static_cast<float>(i) / 255.0f;
-            const uint8_t v = static_cast<uint8_t>(30 + t * 225);
-            canvas().set_palette_color(static_cast<uint8_t>(i), neutrino::color(v, v, v));
-        }
-        break;
-    }
-    default:
-        break;
-    }
 }
 
 void bump_effect::reset() {
@@ -260,7 +224,7 @@ void bump_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     // Cycle theme
     if (in.pressed(neutrino::key::c)) {
-        m_color_theme = cycle(m_color_theme, 3);
+        m_color_theme = cycle(m_color_theme, static_cast<int>(themes.size()));
         init_palette();
     }
 

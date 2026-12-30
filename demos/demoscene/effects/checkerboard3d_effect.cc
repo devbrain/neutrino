@@ -1,6 +1,7 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
+#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -102,62 +103,26 @@ void checkerboard3d_effect::build_mesh() {
 }
 
 void checkerboard3d_effect::init_palette() {
+    // 1..40: Dark tile ramp (Theme 0), from entry 0, which the backdrop then takes
+    set_palette_gradient(canvas(), {{0, {20, 25, 35}}, {40, {60, 70, 90}}});
+
     // 0: Deep space backdrop
     canvas().set_palette_color(0, neutrino::color(8, 10, 20));
 
-    // 1..40: Dark tile ramp (Theme 0)
-    for (int i = 1; i <= 40; ++i) {
-        const float t = static_cast<float>(i) / 40.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(20 + t * 40),
-                                                   static_cast<uint8_t>(25 + t * 45),
-                                                   static_cast<uint8_t>(35 + t * 55)));
-    }
-
     // 41..80: Light tile ramp (Theme 0: Ivory / Cream)
-    for (int i = 41; i <= 80; ++i) {
-        const float t = static_cast<float>(i - 41) / 39.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(140 + t * 115),
-                                                   static_cast<uint8_t>(140 + t * 115),
-                                                   static_cast<uint8_t>(125 + t * 110)));
-    }
+    set_palette_gradient(canvas(), {{41, {140, 140, 125}}, {80, {255, 255, 235}}});
 
     // 81..120: Cyberpunk Neon Cyan ramp (Theme 1)
-    for (int i = 81; i <= 120; ++i) {
-        const float t = static_cast<float>(i - 81) / 39.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(t * 40),
-                                                   static_cast<uint8_t>(120 + t * 135),
-                                                   static_cast<uint8_t>(160 + t * 95)));
-    }
+    set_palette_gradient(canvas(), {{81, {0, 120, 160}}, {120, {40, 255, 255}}});
 
     // 121..160: Cyberpunk Hot Magenta ramp (Theme 1)
-    for (int i = 121; i <= 160; ++i) {
-        const float t = static_cast<float>(i - 121) / 39.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(160 + t * 95),
-                                                   static_cast<uint8_t>(t * 30),
-                                                   static_cast<uint8_t>(120 + t * 100)));
-    }
+    set_palette_gradient(canvas(), {{121, {160, 0, 120}}, {160, {255, 30, 220}}});
 
     // 161..200: Emerald Green ramp (Theme 2)
-    for (int i = 161; i <= 200; ++i) {
-        const float t = static_cast<float>(i - 161) / 39.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(t * 30),
-                                                   static_cast<uint8_t>(140 + t * 115),
-                                                   static_cast<uint8_t>(70 + t * 80)));
-    }
+    set_palette_gradient(canvas(), {{161, {0, 140, 70}}, {200, {30, 255, 150}}});
 
     // 201..240: Brilliant Gold ramp (Theme 2)
-    for (int i = 201; i <= 240; ++i) {
-        const float t = static_cast<float>(i - 201) / 39.0f;
-        canvas().set_palette_color(static_cast<uint8_t>(i),
-                                   neutrino::color(static_cast<uint8_t>(180 + t * 75),
-                                                   static_cast<uint8_t>(140 + t * 100),
-                                                   static_cast<uint8_t>(20 + t * 40)));
-    }
+    set_palette_gradient(canvas(), {{201, {180, 140, 20}}, {240, {255, 240, 60}}});
 }
 
 void checkerboard3d_effect::reset() {
