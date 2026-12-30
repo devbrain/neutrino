@@ -1,5 +1,6 @@
 #include "flags.hh"
 #include "../../gallery/canvas_effect.hh"
+#include "../../gallery/keys.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -12,6 +13,7 @@
 #include <memory>
 #include <numbers>
 #include <string_view>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -183,22 +185,17 @@ void waving_flag_effect::reset() {
 
 void waving_flag_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::p)) {
-        m_flag_theme = (m_flag_theme + 1) % 4;
+        m_flag_theme = cycle(m_flag_theme, 4);
     }
 
     if (in.pressed(neutrino::key::r)) {
         reset();
     }
 
-    if (in.held(neutrino::key::up))   m_wind_speed = std::min(8.0f, m_wind_speed + 2.0f * delta);
-    if (in.held(neutrino::key::down)) m_wind_speed = std::max(1.0f, m_wind_speed - 2.0f * delta);
+    m_wind_speed = euler::clamp(
+        m_wind_speed + 2.0f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 1.0f, 8.0f);
 
-    if (in.held(neutrino::key::equals) || in.held(neutrino::key::kp_plus)) {
-        m_wave_amp = std::min(45.0f, m_wave_amp + 15.0f * delta);
-    }
-    if (in.held(neutrino::key::minus) || in.held(neutrino::key::kp_minus)) {
-        m_wave_amp = std::max(5.0f, m_wave_amp - 15.0f * delta);
-    }
+    m_wave_amp = euler::clamp(m_wave_amp + 15.0f * delta * held_plus_minus(in), 5.0f, 45.0f);
 }
 
 void waving_flag_effect::draw() {

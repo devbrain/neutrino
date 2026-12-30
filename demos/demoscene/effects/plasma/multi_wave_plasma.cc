@@ -78,6 +78,8 @@ void multi_wave_plasma::rebuild_palette() {
 }
 
 void multi_wave_plasma::reset() {
+    m_cycle_speed = 2;
+    m_cycling_enabled = true;
     rebuild_palette();
     canvas().clear(0);
 }
@@ -89,9 +91,7 @@ void multi_wave_plasma::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::left))  m_cycle_speed = std::max(-10, m_cycle_speed - 1);
 
     if (in.pressed(neutrino::key::r)) {
-        m_cycle_speed = 2;
-        m_cycling_enabled = true;
-        rebuild_palette();
+        reset();
     }
 
     // Advance wave phases using euler::radian

@@ -1,5 +1,6 @@
 #include "glenzes.hh"
 #include "../../gallery/canvas_effect.hh"
+#include "../../gallery/keys.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -15,6 +16,7 @@
 #include <memory>
 #include <string_view>
 #include <utility>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -214,11 +216,11 @@ void glenz_vector_effect::reset() {
 
 void glenz_vector_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::p)) {
-        m_poly_type = static_cast<PolyType>((static_cast<int>(m_poly_type) + 1) % static_cast<int>(PolyType::Count));
+        m_poly_type = cycle(m_poly_type, PolyType::Count);
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_theme = (m_theme + 1) % 4;
+        m_theme = cycle(m_theme, 4);
         init_palette();
     }
 
@@ -226,13 +228,10 @@ void glenz_vector_effect::step(float delta, const neutrino::input_snapshot& in) 
         reset();
     }
 
-    if (in.held(neutrino::key::w)) m_zoom = std::min(300.0f, m_zoom + 80.0f * delta);
-    if (in.held(neutrino::key::s)) m_zoom = std::max(60.0f, m_zoom - 80.0f * delta);
+    m_zoom = euler::clamp(m_zoom + 80.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 60.0f, 300.0f);
 
-    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * delta;
-    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * delta;
-    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * delta;
-    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * delta;
+    m_angular_velocity[1] += 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
+    m_angular_velocity[0] += 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down);
 
     // Quaternion auto-rotation
     const float speed = m_angular_velocity.length();

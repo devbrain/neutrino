@@ -1,5 +1,6 @@
 #include "stretchers.hh"
 #include "../../gallery/canvas_effect.hh"
+#include "../../gallery/keys.hh"
 #include "../../raster/scroll.hh"
 #include "../../screen/display.hh"
 
@@ -21,6 +22,7 @@
 #include <string_view>
 #include <vector>
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -194,19 +196,11 @@ void strscr_stretcher::step(float delta, const neutrino::input_snapshot& in) {
         else m_wobble_scale = 0.5f;
     }
 
-    if (in.held(neutrino::key::up)) {
-        m_stretch_mult = std::min(2.5f, m_stretch_mult + 1.2f * delta);
-    }
-    if (in.held(neutrino::key::down)) {
-        m_stretch_mult = std::max(0.2f, m_stretch_mult - 1.2f * delta);
-    }
+    m_stretch_mult = euler::clamp(
+        m_stretch_mult + 1.2f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.2f, 2.5f);
 
-    if (in.held(neutrino::key::left)) {
-        m_scroll_speed = std::max(10.0f, m_scroll_speed - 25.0f * delta);
-    }
-    if (in.held(neutrino::key::right)) {
-        m_scroll_speed = std::min(120.0f, m_scroll_speed + 25.0f * delta);
-    }
+    m_scroll_speed = euler::clamp(
+        m_scroll_speed + 25.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), 10.0f, 120.0f);
 
     scroll_text(delta);
 }
@@ -241,7 +235,7 @@ void strscr_stretcher::scroll_text(float delta) {
 
         // Advance to next text line after completing an 8-row glyph
         if ((m_idx1 % 8) == 0) {
-            m_txt_line_idx = (m_txt_line_idx + 1) % m_messages.size();
+            m_txt_line_idx = cycle(m_txt_line_idx, m_messages.size());
         }
     }
 }

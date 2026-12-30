@@ -1,5 +1,6 @@
 #include "metaballs.hh"
 #include "../../gallery/canvas_effect.hh"
+#include "../../gallery/keys.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -11,6 +12,7 @@
 #include <memory>
 #include <string_view>
 #include <vector>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -165,19 +167,18 @@ void liquid_metaballs::step(float delta, const neutrino::input_snapshot& in) {
     m_balls[4].pos = euler::vec2<float>{160.0f + 55.0f * std::sin(t * 2.3f - 1.0f), 100.0f + 55.0f * std::cos(t * 0.8f - 0.4f)};
 
     if (in.pressed(neutrino::key::m)) {
-        m_mode = (m_mode + 1) % 3;
+        m_mode = cycle(m_mode, 3);
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_color_theme = (m_color_theme + 1) % 3;
+        m_color_theme = cycle(m_color_theme, 3);
         init_palette();
     }
 
-    if (in.held(neutrino::key::up))   m_threshold = std::min(2.5f, m_threshold + 0.8f * delta);
-    if (in.held(neutrino::key::down)) m_threshold = std::max(0.4f, m_threshold - 0.8f * delta);
+    m_threshold = euler::clamp(
+        m_threshold + 0.8f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.4f, 2.5f);
 
-    if (in.held(neutrino::key::w)) m_speed = std::min(3.0f, m_speed + 1.0f * delta);
-    if (in.held(neutrino::key::s)) m_speed = std::max(0.2f, m_speed - 1.0f * delta);
+    m_speed = euler::clamp(m_speed + 1.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 0.2f, 3.0f);
 
     if (in.pressed(neutrino::key::r)) {
         reset();

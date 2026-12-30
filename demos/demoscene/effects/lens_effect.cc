@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -109,6 +110,9 @@ void lens_effect::build_background() {
 }
 
 void lens_effect::reset() {
+    m_lens_x = 160.0f;
+    m_lens_y = 100.0f;
+    m_auto_bounce = true;
     precompute_lens();
     build_background();
 
@@ -139,15 +143,17 @@ void lens_effect::step(float delta, const neutrino::input_snapshot& in) {
         m_auto_bounce = !m_auto_bounce;
     }
 
-    if (in.held(neutrino::key::left))  { m_lens_x -= 120.0f * delta; m_auto_bounce = false; }
-    if (in.held(neutrino::key::right)) { m_lens_x += 120.0f * delta; m_auto_bounce = false; }
-    if (in.held(neutrino::key::up))    { m_lens_y -= 120.0f * delta; m_auto_bounce = false; }
-    if (in.held(neutrino::key::down))  { m_lens_y += 120.0f * delta; m_auto_bounce = false; }
+    if (const float axis = held_axis(in, neutrino::key::left, neutrino::key::right); axis != 0.0f) {
+        m_lens_x += 120.0f * delta * axis;
+        m_auto_bounce = false;
+    }
+    if (const float axis = held_axis(in, neutrino::key::up, neutrino::key::down); axis != 0.0f) {
+        m_lens_y += 120.0f * delta * axis;
+        m_auto_bounce = false;
+    }
 
     if (in.pressed(neutrino::key::r)) {
-        m_lens_x = 160.0f;
-        m_lens_y = 100.0f;
-        m_auto_bounce = true;
+        reset();
     }
 
     if (m_auto_bounce) {

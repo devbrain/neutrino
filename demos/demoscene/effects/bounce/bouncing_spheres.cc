@@ -1,5 +1,6 @@
 #include "bounces.hh"
 #include "../../gallery/canvas_effect.hh"
+#include "../../gallery/keys.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -12,6 +13,7 @@
 #include <string_view>
 
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -174,17 +176,15 @@ void bouncing_spheres::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     // Gravity controls
-    if (in.held(neutrino::key::up))   m_gravity = std::max(100.0f, m_gravity - 150.0f * delta);
-    if (in.held(neutrino::key::down)) m_gravity = std::min(900.0f, m_gravity + 150.0f * delta);
+    m_gravity = euler::clamp(
+        m_gravity + 150.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down), 100.0f, 900.0f);
 
     // Elasticity / Restitution controls
-    if (in.held(neutrino::key::left))  m_restitution = std::max(0.4f, m_restitution - 0.3f * delta);
-    if (in.held(neutrino::key::right)) m_restitution = std::min(0.96f, m_restitution + 0.3f * delta);
+    m_restitution = euler::clamp(
+        m_restitution + 0.3f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), 0.4f, 0.96f);
 
     if (in.pressed(neutrino::key::r)) {
-        reset_balls();
-        m_gravity = 480.0f;
-        m_restitution = 0.82f;
+        reset();
     }
 
     // Step physics for all active spheres

@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
@@ -14,6 +15,8 @@
 #include <cmath>
 #include <memory>
 #include <string_view>
+
+#include <euler/math/basic.hh>
 
 #if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
 #include <emmintrin.h>
@@ -284,7 +287,7 @@ void attractors_effect::step_simulation(int steps) {
 
         m_current_pos = next_p;
         m_points[m_write_head] = next_p;
-        m_write_head = (m_write_head + 1) % max_points;
+        m_write_head = cycle(m_write_head, max_points);
         if (m_valid_points < max_points) {
             m_valid_points++;
         }
@@ -293,7 +296,7 @@ void attractors_effect::step_simulation(int steps) {
 
 void attractors_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_attractor_type = (m_attractor_type + 1) % 4;
+        m_attractor_type = cycle(m_attractor_type, 4);
         reset_simulation();
         canvas().clear(0);
     }
@@ -303,7 +306,7 @@ void attractors_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_palette_theme = (m_palette_theme + 1) % 4;
+        m_palette_theme = cycle(m_palette_theme, 4);
         init_palette();
     }
 
@@ -318,13 +321,10 @@ void attractors_effect::step(float delta, const neutrino::input_snapshot& in) {
         m_active_points = std::max(size_t{1024}, m_active_points - 1024);
     }
 
-    if (in.held(neutrino::key::w)) m_zoom = std::min(400.0f, m_zoom + 120.0f * delta);
-    if (in.held(neutrino::key::s)) m_zoom = std::max(60.0f, m_zoom - 120.0f * delta);
+    m_zoom = euler::clamp(m_zoom + 120.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 60.0f, 400.0f);
 
-    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * delta;
-    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * delta;
-    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * delta;
-    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * delta;
+    m_angular_velocity[1] += 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
+    m_angular_velocity[0] += 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down);
 
     // Quaternion auto-tumble and interactive orientation
     const float speed = m_angular_velocity.length();

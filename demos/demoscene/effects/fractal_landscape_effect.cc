@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -13,6 +14,7 @@
 #include <cstring>
 #include <limits>
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -235,20 +237,14 @@ void fractal_landscape_effect::step(float delta, const neutrino::input_snapshot&
         reset();
     }
 
-    if (in.held(neutrino::key::left))  m_cam_yaw -= 1.4f * delta;
-    if (in.held(neutrino::key::right)) m_cam_yaw += 1.4f * delta;
-    if (in.held(neutrino::key::up))    m_cam_pitch = std::min(45.0f, m_cam_pitch + 40.0f * delta);
-    if (in.held(neutrino::key::down))  m_cam_pitch = std::max(-35.0f, m_cam_pitch - 40.0f * delta);
+    m_cam_yaw += 1.4f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
+    m_cam_pitch = euler::clamp(
+        m_cam_pitch + 40.0f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), -35.0f, 45.0f);
 
     if (in.held(neutrino::key::w)) m_cam_z = std::min(220.0f, m_cam_z + 45.0f * delta);
     if (in.held(neutrino::key::s)) m_cam_z = std::max(20.0f, m_cam_z - 45.0f * delta);
 
-    if (in.held(neutrino::key::equals) || in.held(neutrino::key::kp_plus)) {
-        m_speed = std::min(90.0f, m_speed + 25.0f * delta);
-    }
-    if (in.held(neutrino::key::minus) || in.held(neutrino::key::kp_minus)) {
-        m_speed = std::max(5.0f, m_speed - 25.0f * delta);
-    }
+    m_speed = euler::clamp(m_speed + 25.0f * delta * held_plus_minus(in), 5.0f, 90.0f);
 
     // Advance flight position along yaw direction
     m_cam_x += std::sin(m_cam_yaw) * m_speed * delta;

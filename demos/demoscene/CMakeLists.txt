@@ -16,6 +16,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         gallery/effect_base.hh
         gallery/canvas_effect.hh
         gallery/canvas_effect.cc
+        gallery/keys.hh
         gallery/variants_effect.hh
         gallery/variants_effect.cc
         screen/display.hh

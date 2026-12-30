@@ -1,5 +1,6 @@
 #include "spirals.hh"
 #include "../../gallery/canvas_effect.hh"
+#include "../../gallery/keys.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -11,6 +12,7 @@
 #include <memory>
 #include <numbers>
 #include <string_view>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -145,44 +147,37 @@ void spiral_twister::init_palette() {
 }
 
 void spiral_twister::reset() {
-    init_palette();
-    canvas().clear(0);
-    reset_time();
     m_rot_speed = 2.4f;
     m_twist_rate = 0.035f;
     m_mode = 0;
     m_palette_theme = 0;
+    reset_time();
+    init_palette();
+    canvas().clear(0);
 }
 
 void spiral_twister::step(float delta, const neutrino::input_snapshot& in) {
     // Cycle Display Mode
     if (in.pressed(neutrino::key::m)) {
-        m_mode = (m_mode + 1) % 3;
+        m_mode = cycle(m_mode, 3);
         canvas().clear(0);
     }
 
     // Cycle Color Theme
     if (in.pressed(neutrino::key::c)) {
-        m_palette_theme = (m_palette_theme + 1) % 3;
+        m_palette_theme = cycle(m_palette_theme, 3);
         init_palette();
     }
 
     // Twist Rate Controls
-    if (in.held(neutrino::key::up))   m_twist_rate = std::min(0.09f, m_twist_rate + 0.04f * delta);
-    if (in.held(neutrino::key::down)) m_twist_rate = std::max(0.005f, m_twist_rate - 0.04f * delta);
+    m_twist_rate = euler::clamp(
+        m_twist_rate + 0.04f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.005f, 0.09f);
 
     // Rotation Speed Controls
-    if (in.held(neutrino::key::left))  m_rot_speed -= 2.0f * delta;
-    if (in.held(neutrino::key::right)) m_rot_speed += 2.0f * delta;
+    m_rot_speed += 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
 
     if (in.pressed(neutrino::key::r)) {
-        reset_time();
-        m_rot_speed = 2.4f;
-        m_twist_rate = 0.035f;
-        m_mode = 0;
-        m_palette_theme = 0;
-        init_palette();
-        canvas().clear(0);
+        reset();
     }
 }
 

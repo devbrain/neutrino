@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -15,6 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -208,47 +210,38 @@ void trans_glass3d_effect::init_palette() {
 }
 
 void trans_glass3d_effect::reset() {
-    init_palette();
     m_orientation = euler::quaternion<float>::identity();
     m_angular_velocity = euler::vec3<float>{0.5f, 0.8f, 0.3f};
     m_zoom = 240.0f;
-    reset_time();
     m_shape_mode = 0;
     m_tint_theme = 0;
+    reset_time();
+    init_palette();
     build_shape(0);
 }
 
 void trans_glass3d_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Switch 3D Glass Geometry
     if (in.pressed(neutrino::key::space)) {
-        m_shape_mode = (m_shape_mode + 1) % 3;
+        m_shape_mode = cycle(m_shape_mode, 3);
         build_shape(m_shape_mode);
     }
 
     // Switch Glass Color Tint Theme
     if (in.pressed(neutrino::key::c)) {
-        m_tint_theme = (m_tint_theme + 1) % 3;
+        m_tint_theme = cycle(m_tint_theme, 3);
         init_palette();
     }
 
     // Zoom Controls
-    if (in.held(neutrino::key::w)) m_zoom = std::min(450.0f, m_zoom + 100.0f * delta);
-    if (in.held(neutrino::key::s)) m_zoom = std::max(120.0f, m_zoom - 100.0f * delta);
+    m_zoom = euler::clamp(m_zoom + 100.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 120.0f, 450.0f);
 
     // Interactive Manual Rotation Bias
-    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * delta;
-    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * delta;
-    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * delta;
-    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * delta;
+    m_angular_velocity[1] += 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
+    m_angular_velocity[0] += 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down);
 
     if (in.pressed(neutrino::key::r)) {
-        m_orientation = euler::quaternion<float>::identity();
-        m_angular_velocity = euler::vec3<float>{0.5f, 0.8f, 0.3f};
-        m_zoom = 240.0f;
-        m_shape_mode = 0;
-        m_tint_theme = 0;
-        build_shape(0);
-        init_palette();
+        reset();
     }
 
     // Increment 3D rotation using euler::quaternion

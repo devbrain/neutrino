@@ -1,5 +1,6 @@
 #include "bobs.hh"
 #include "../../gallery/canvas_effect.hh"
+#include "../../gallery/keys.hh"
 #include "../../screen/display.hh"
 
 #include <euler/angles/radian.hh>
@@ -12,6 +13,7 @@
 #include <string_view>
 
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -61,6 +63,8 @@ shade_bobs::shade_bobs() {
 }
 
 void shade_bobs::reset() {
+    m_speed = 1.0f;
+    m_decay_enabled = false;
     canvas().clear(0);
 
     // Setup 64-color smooth translucent ramp (indices 0..63)
@@ -124,13 +128,10 @@ void shade_bobs::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::c)) canvas().clear(0);
     if (in.pressed(neutrino::key::d)) m_decay_enabled = !m_decay_enabled;
 
-    if (in.held(neutrino::key::up)) m_speed = std::min(3.0f, m_speed + 1.0f * delta);
-    if (in.held(neutrino::key::down)) m_speed = std::max(0.2f, m_speed - 1.0f * delta);
+    m_speed = euler::clamp(m_speed + 1.0f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.2f, 3.0f);
 
     if (in.pressed(neutrino::key::r)) {
-        canvas().clear(0);
-        m_speed = 1.0f;
-        m_decay_enabled = false;
+        reset();
     }
 
     // Optional decay simulation: gently diminish pixel values

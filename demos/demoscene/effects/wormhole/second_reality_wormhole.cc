@@ -1,5 +1,6 @@
 #include "wormholes.hh"
 #include "../../gallery/canvas_effect.hh"
+#include "../../gallery/keys.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -12,6 +13,7 @@
 
 #include <memory>
 #include <algorithm>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -56,6 +58,9 @@ second_reality_wormhole::second_reality_wormhole() {
 }
 
 void second_reality_wormhole::reset() {
+    m_speed = 1.0f;
+    m_sway_amp_x = 60.0f;
+    m_sway_amp_y = 45.0f;
     // Reconstruct the deep twilight-to-electric-blue demoscene gradient
     canvas().clear(0);
 
@@ -72,15 +77,12 @@ void second_reality_wormhole::reset() {
 
 void second_reality_wormhole::step(float delta, const neutrino::input_snapshot& in) {
     // Interactive controls
-    if (in.held(neutrino::key::up)) m_speed = std::min(3.0f, m_speed + 1.0f * delta);
-    if (in.held(neutrino::key::down)) m_speed = std::max(0.2f, m_speed - 1.0f * delta);
-    if (in.held(neutrino::key::right)) m_sway_amp_x = std::min(100.0f, m_sway_amp_x + 20.0f * delta);
-    if (in.held(neutrino::key::left)) m_sway_amp_x = std::max(10.0f, m_sway_amp_x - 20.0f * delta);
+    m_speed = euler::clamp(m_speed + 1.0f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.2f, 3.0f);
+    m_sway_amp_x = euler::clamp(
+        m_sway_amp_x + 20.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), 10.0f, 100.0f);
 
     if (in.pressed(neutrino::key::r)) {
-        m_speed = 1.0f;
-        m_sway_amp_x = 60.0f;
-        m_sway_amp_y = 45.0f;
+        reset();
     }
 
     // Advance Lissajous orbit phases using euler::radian

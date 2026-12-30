@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -12,6 +13,7 @@
 #include <functional>
 #include <numbers>
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -139,7 +141,7 @@ void dot_tunnel_effect::reset() {
 
 void dot_tunnel_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_theme = (m_theme + 1) % 4;
+        m_theme = cycle(m_theme, 4);
         init_palette();
     }
 
@@ -151,15 +153,10 @@ void dot_tunnel_effect::step(float delta, const neutrino::input_snapshot& in) {
         reset();
     }
 
-    if (in.held(neutrino::key::equals) || in.held(neutrino::key::kp_plus)) {
-        m_flight_speed = std::min(80.0f, m_flight_speed + 25.0f * delta);
-    }
-    if (in.held(neutrino::key::minus) || in.held(neutrino::key::kp_minus)) {
-        m_flight_speed = std::max(5.0f, m_flight_speed - 25.0f * delta);
-    }
+    m_flight_speed = euler::clamp(m_flight_speed + 25.0f * delta * held_plus_minus(in), 5.0f, 80.0f);
 
-    if (in.held(neutrino::key::up))   m_sway_amp = std::min(2.5f, m_sway_amp + 1.0f * delta);
-    if (in.held(neutrino::key::down)) m_sway_amp = std::max(0.0f, m_sway_amp - 1.0f * delta);
+    m_sway_amp = euler::clamp(
+        m_sway_amp + 1.0f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.0f, 2.5f);
 
     m_flight_z += m_flight_speed * delta;
 }

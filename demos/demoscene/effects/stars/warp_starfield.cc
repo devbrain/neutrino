@@ -1,4 +1,5 @@
 #include "stars.hh"
+#include "../../gallery/keys.hh"
 
 #include <vector>
 #include <euler/vector/vector.hh>
@@ -10,6 +11,7 @@
 #include <string_view>
 
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -75,6 +77,7 @@ void warp_starfield::respawn_star(star& s, bool random_z) {
 }
 
 void warp_starfield::reset() {
+    m_warp_speed = 350.0f;
     for (auto& s : m_stars) {
         respawn_star(s, true);
     }
@@ -84,13 +87,12 @@ void warp_starfield::update(neutrino::sim_duration dt, const neutrino::input_sna
     const float dt_sec = static_cast<float>(dt.count());
 
     // Interactive controls
-    if (in.held(neutrino::key::up))   m_warp_speed = std::min(1200.0f, m_warp_speed + 400.0f * dt_sec);
-    if (in.held(neutrino::key::down)) m_warp_speed = std::max(50.0f, m_warp_speed - 400.0f * dt_sec);
+    m_warp_speed = euler::clamp(
+        m_warp_speed + 400.0f * dt_sec * held_axis(in, neutrino::key::down, neutrino::key::up), 50.0f, 1200.0f);
 
     m_hyperdrive = in.held(neutrino::key::h);
 
     if (in.pressed(neutrino::key::r)) {
-        m_warp_speed = 350.0f;
         reset();
     }
 

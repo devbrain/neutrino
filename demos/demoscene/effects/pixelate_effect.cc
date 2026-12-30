@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/image/bitmask.hh>
@@ -188,18 +189,18 @@ void pixelate_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::m)) {
-        m_mode = static_cast<Mode>((static_cast<int>(m_mode) + 1) % static_cast<int>(Mode::Count));
+        m_mode = cycle(m_mode, Mode::Count);
     }
 
     if (in.pressed(neutrino::key::s)) {
-        m_sample_method = static_cast<SampleMethod>((static_cast<int>(m_sample_method) + 1) % static_cast<int>(SampleMethod::Count));
+        m_sample_method = cycle(m_sample_method, SampleMethod::Count);
     }
 
     if (in.pressed(neutrino::key::left)) {
-        m_current_scene = (m_current_scene + 3) % 4;
+        m_current_scene = cycle(m_current_scene, 4, -1);
     }
     if (in.pressed(neutrino::key::right)) {
-        m_current_scene = (m_current_scene + 1) % 4;
+        m_current_scene = cycle(m_current_scene, 4);
     }
 
     // Update Pixelation State based on active Mode
@@ -226,7 +227,7 @@ void pixelate_effect::step(float delta, const neutrino::input_snapshot& in) {
             } else if (m_transition_timer < ramp_time * 2.0f) {
                 // Midpoint: swap scene if not yet done
                 if (!m_transition_swap_done) {
-                    m_current_scene = (m_current_scene + 1) % 4;
+                    m_current_scene = cycle(m_current_scene, 4);
                     m_transition_swap_done = true;
                 }
                 // Ramping down: 48.0 -> 1.0

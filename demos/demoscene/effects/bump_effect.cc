@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -232,10 +233,14 @@ void bump_effect::reset() {
 void bump_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Manual light position control
     bool moved = false;
-    if (in.held(neutrino::key::left))  { m_light_x -= 140.0f * delta; moved = true; }
-    if (in.held(neutrino::key::right)) { m_light_x += 140.0f * delta; moved = true; }
-    if (in.held(neutrino::key::up))    { m_light_y -= 140.0f * delta; moved = true; }
-    if (in.held(neutrino::key::down))  { m_light_y += 140.0f * delta; moved = true; }
+    if (const float axis = held_axis(in, neutrino::key::left, neutrino::key::right); axis != 0.0f) {
+        m_light_x += 140.0f * delta * axis;
+        moved = true;
+    }
+    if (const float axis = held_axis(in, neutrino::key::up, neutrino::key::down); axis != 0.0f) {
+        m_light_y += 140.0f * delta * axis;
+        moved = true;
+    }
 
     if (moved) {
         m_manual_control = true;
@@ -249,13 +254,13 @@ void bump_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     // Cycle heightmap pattern
     if (in.pressed(neutrino::key::space)) {
-        m_map_idx = (m_map_idx + 1) % 3;
+        m_map_idx = cycle(m_map_idx, 3);
         generate_heightmap(m_map_idx);
     }
 
     // Cycle theme
     if (in.pressed(neutrino::key::c)) {
-        m_color_theme = (m_color_theme + 1) % 3;
+        m_color_theme = cycle(m_color_theme, 3);
         init_palette();
     }
 

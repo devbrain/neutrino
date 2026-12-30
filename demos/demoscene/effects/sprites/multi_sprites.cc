@@ -1,5 +1,6 @@
 #include "sprites.hh"
 #include "../../gallery/canvas_effect.hh"
+#include "../../gallery/keys.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/text/font.hh>
@@ -247,16 +248,16 @@ void multi_sprites::reset() {
 
 void multi_sprites::step(float, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::f)) {
-        m_formation = (m_formation + 1) % 3;
+        m_formation = cycle(m_formation, 3);
     }
 
     if (in.pressed(neutrino::key::b)) {
-        m_backdrop_mode = (m_backdrop_mode + 1) % 3;
+        m_backdrop_mode = cycle(m_backdrop_mode, 3);
         init_background();
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_palette_theme = (m_palette_theme + 1) % 3;
+        m_palette_theme = cycle(m_palette_theme, 3);
         init_palette();
     }
 

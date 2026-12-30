@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -9,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -150,36 +152,32 @@ void sinmap_effect::generate_texture_pattern() {
 }
 
 void sinmap_effect::reset() {
-    init_palette();
-    generate_texture_pattern();
-    reset_time();
     m_amp_x = 18.0f;
     m_amp_y = 14.0f;
     m_freq = 1.0f;
+    m_pattern_mode = 0;
+    reset_time();
+    init_palette();
+    generate_texture_pattern();
 }
 
 void sinmap_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Interactive Amplitude Controls
-    if (in.held(neutrino::key::up))   m_amp_x = std::min(40.0f, m_amp_x + 15.0f * delta);
-    if (in.held(neutrino::key::down)) m_amp_x = std::max(2.0f,  m_amp_x - 15.0f * delta);
+    m_amp_x = euler::clamp(
+        m_amp_x + 15.0f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 2.0f, 40.0f);
     m_amp_y = m_amp_x * 0.75f;
 
     // Interactive Wave Frequency Controls
-    if (in.held(neutrino::key::left))  m_freq = std::max(0.4f, m_freq - 0.6f * delta);
-    if (in.held(neutrino::key::right)) m_freq = std::min(2.5f, m_freq + 0.6f * delta);
+    m_freq = euler::clamp(m_freq + 0.6f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), 0.4f, 2.5f);
 
     // Switch Texture Pattern
     if (in.pressed(neutrino::key::space)) {
-        m_pattern_mode = (m_pattern_mode + 1) % 3;
+        m_pattern_mode = cycle(m_pattern_mode, 3);
         generate_texture_pattern();
     }
 
     if (in.pressed(neutrino::key::r)) {
-        m_amp_x = 18.0f;
-        m_amp_y = 14.0f;
-        m_freq = 1.0f;
-        m_pattern_mode = 0;
-        generate_texture_pattern();
+        reset();
     }
 }
 

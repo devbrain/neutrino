@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
@@ -15,6 +16,8 @@
 #include <cmath>
 #include <numbers>
 #include <memory>
+
+#include <euler/math/basic.hh>
 
 #if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
 #include <emmintrin.h>
@@ -225,7 +228,7 @@ void dotmorph_effect::init_palette() {
 void dotmorph_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
         m_source_shape = m_target_shape;
-        m_target_shape = (m_target_shape + 1) % SHAPE_COUNT;
+        m_target_shape = cycle(m_target_shape, SHAPE_COUNT);
         m_morph_progress = 0.0f;
     }
 
@@ -248,7 +251,7 @@ void dotmorph_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_theme = (m_theme + 1) % 4;
+        m_theme = cycle(m_theme, 4);
         init_palette();
     }
 
@@ -256,19 +259,16 @@ void dotmorph_effect::step(float delta, const neutrino::input_snapshot& in) {
         reset();
     }
 
-    if (in.held(neutrino::key::w)) m_zoom = std::min(300.0f, m_zoom + 80.0f * delta);
-    if (in.held(neutrino::key::s)) m_zoom = std::max(60.0f, m_zoom - 80.0f * delta);
+    m_zoom = euler::clamp(m_zoom + 80.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 60.0f, 300.0f);
 
-    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * delta;
-    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * delta;
-    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * delta;
-    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * delta;
+    m_angular_velocity[1] += 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
+    m_angular_velocity[0] += 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down);
 
     // Automatic morph cycle: morph (0..1) -> hold shape (1..2) -> next
     m_morph_progress += delta * m_morph_speed;
     if (m_morph_progress >= 2.0f) {
         m_source_shape = m_target_shape;
-        m_target_shape = (m_target_shape + 1) % SHAPE_COUNT;
+        m_target_shape = cycle(m_target_shape, SHAPE_COUNT);
         m_morph_progress = 0.0f;
     }
 

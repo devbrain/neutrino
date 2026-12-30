@@ -1,5 +1,6 @@
 #include "coppers.hh"
 #include "../../gallery/canvas_effect.hh"
+#include "../../gallery/keys.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -11,6 +12,7 @@
 #include <memory>
 #include <string_view>
 #include <vector>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -168,11 +170,12 @@ void metallic_copper::init_palette() {
 }
 
 void metallic_copper::reset() {
-    init_palette();
     m_time = 0.0f;
     m_speed = 1.0f;
     m_bar_count = 6;
+    m_palette_theme = 0;
     m_mirror_floor = true;
+    init_palette();
 }
 
 void metallic_copper::step(float delta, const neutrino::input_snapshot& in) {
@@ -181,11 +184,11 @@ void metallic_copper::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::up))   m_bar_count = std::min(10, m_bar_count + 1);
     if (in.pressed(neutrino::key::down)) m_bar_count = std::max(2, m_bar_count - 1);
 
-    if (in.held(neutrino::key::left))  m_speed = std::max(0.2f, m_speed - 0.8f * delta);
-    if (in.held(neutrino::key::right)) m_speed = std::min(3.0f, m_speed + 0.8f * delta);
+    m_speed = euler::clamp(
+        m_speed + 0.8f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), 0.2f, 3.0f);
 
     if (in.pressed(neutrino::key::p)) {
-        m_palette_theme = (m_palette_theme + 1) % 3;
+        m_palette_theme = cycle(m_palette_theme, 3);
         init_palette();
     }
 
@@ -194,11 +197,7 @@ void metallic_copper::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::r)) {
-        m_speed = 1.0f;
-        m_bar_count = 6;
-        m_palette_theme = 0;
-        m_mirror_floor = true;
-        init_palette();
+        reset();
     }
 }
 

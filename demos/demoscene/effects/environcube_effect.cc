@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -16,6 +17,7 @@
 #include <numbers>
 #include <array>
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -269,36 +271,33 @@ void environcube_effect::init_palette() {
 }
 
 void environcube_effect::reset() {
-    init_palette();
-    canvas().clear(0);
     m_orientation = euler::quaternion<float>::identity();
     m_angular_velocity = euler::vec3<float>{0.5f, 0.8f, 0.3f};
     m_zoom = 240.0f;
     m_shape_idx = 0;
     m_theme_idx = 0;
+    init_palette();
+    canvas().clear(0);
     build_shape(0);
     generate_envmap(0);
 }
 
 void environcube_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_shape_idx = (m_shape_idx + 1) % 3;
+        m_shape_idx = cycle(m_shape_idx, 3);
         build_shape(m_shape_idx);
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_theme_idx = (m_theme_idx + 1) % 3;
+        m_theme_idx = cycle(m_theme_idx, 3);
         generate_envmap(m_theme_idx);
         init_palette();
     }
 
-    if (in.held(neutrino::key::w)) m_zoom = std::min(450.0f, m_zoom + 100.0f * delta);
-    if (in.held(neutrino::key::s)) m_zoom = std::max(120.0f, m_zoom - 100.0f * delta);
+    m_zoom = euler::clamp(m_zoom + 100.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 120.0f, 450.0f);
 
-    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * delta;
-    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * delta;
-    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * delta;
-    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * delta;
+    m_angular_velocity[1] += 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
+    m_angular_velocity[0] += 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down);
 
     if (in.pressed(neutrino::key::r)) {
         reset();

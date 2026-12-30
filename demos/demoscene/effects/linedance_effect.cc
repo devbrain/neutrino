@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
@@ -13,6 +14,7 @@
 #include <cmath>
 #include <numbers>
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -142,7 +144,7 @@ void linedance_effect::step(float delta, const neutrino::input_snapshot& in) {
     m_time += delta * 2.0f;
 
     if (in.pressed(neutrino::key::space)) {
-        m_mode = (m_mode + 1) % 3;
+        m_mode = cycle(m_mode, 3);
     }
 
     if (in.pressed(neutrino::key::a)) {
@@ -150,7 +152,7 @@ void linedance_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_theme = (m_theme + 1) % 4;
+        m_theme = cycle(m_theme, 4);
         init_palette();
     }
 
@@ -158,12 +160,7 @@ void linedance_effect::step(float delta, const neutrino::input_snapshot& in) {
         reset();
     }
 
-    if (in.held(neutrino::key::equals) || in.held(neutrino::key::kp_plus)) {
-        m_damping = std::min(1.8f, m_damping + 0.5f * delta);
-    }
-    if (in.held(neutrino::key::minus) || in.held(neutrino::key::kp_minus)) {
-        m_damping = std::max(0.2f, m_damping - 0.5f * delta);
-    }
+    m_damping = euler::clamp(m_damping + 0.5f * delta * held_plus_minus(in), 0.2f, 1.8f);
 
     // Lissajous multi-harmonic orbital head
     constexpr float pi = static_cast<float>(std::numbers::pi);

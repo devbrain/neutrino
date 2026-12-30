@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -11,6 +12,7 @@
 #include <numbers>
 #include <array>
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -154,11 +156,11 @@ void moire_effect::init_palette() {
 
 void moire_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_mode = (m_mode + 1) % 3;
+        m_mode = cycle(m_mode, 3);
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_theme = (m_theme + 1) % 4;
+        m_theme = cycle(m_theme, 4);
         init_palette();
     }
 
@@ -166,18 +168,17 @@ void moire_effect::step(float delta, const neutrino::input_snapshot& in) {
         reset();
     }
 
-    if (in.held(neutrino::key::equals) || in.held(neutrino::key::kp_plus)) {
-        m_frequency = std::min(2.5f, m_frequency + 0.6f * delta);
-    }
-    if (in.held(neutrino::key::minus) || in.held(neutrino::key::kp_minus)) {
-        m_frequency = std::max(0.4f, m_frequency - 0.6f * delta);
-    }
+    m_frequency = euler::clamp(m_frequency + 0.6f * delta * held_plus_minus(in), 0.4f, 2.5f);
 
     // Manual control over center 1
-    if (in.held(neutrino::key::left))  { m_cx1 = std::max(10.0f, m_cx1 - 120.0f * delta); m_manual_control = true; }
-    if (in.held(neutrino::key::right)) { m_cx1 = std::min(310.0f, m_cx1 + 120.0f * delta); m_manual_control = true; }
-    if (in.held(neutrino::key::up))    { m_cy1 = std::max(10.0f, m_cy1 - 100.0f * delta); m_manual_control = true; }
-    if (in.held(neutrino::key::down))  { m_cy1 = std::min(190.0f, m_cy1 + 100.0f * delta); m_manual_control = true; }
+    if (const float axis = held_axis(in, neutrino::key::left, neutrino::key::right); axis != 0.0f) {
+        m_cx1 = euler::clamp(m_cx1 + 120.0f * delta * axis, 10.0f, 310.0f);
+        m_manual_control = true;
+    }
+    if (const float axis = held_axis(in, neutrino::key::up, neutrino::key::down); axis != 0.0f) {
+        m_cy1 = euler::clamp(m_cy1 + 100.0f * delta * axis, 10.0f, 190.0f);
+        m_manual_control = true;
+    }
 
     // Natural Lissajous wave orbit motion
     const float t = time();

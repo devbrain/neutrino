@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -410,20 +411,16 @@ void field_lines_effect::step(float, const neutrino::input_snapshot& in) {
 
     // Toggle display modes: 0 = Heatmap + Lines, 1 = Retro Grid + Lines, 2 = Lines Only
     if (in.pressed(neutrino::key::m)) {
-        m_display_mode = (m_display_mode + 1) % 3;
+        m_display_mode = cycle(m_display_mode, 3);
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_color_theme = (m_color_theme + 1) % 2;
+        m_color_theme = cycle(m_color_theme, 2);
         init_palette();
     }
 
     if (in.pressed(neutrino::key::r)) {
-        reset_charges();
-        reset_time();
-        m_display_mode = 0;
-        m_color_theme = 0;
-        init_palette();
+        reset();
     }
 }
 

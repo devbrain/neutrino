@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -13,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -197,11 +199,11 @@ void gravitational_well_effect::init_palette() {
 
 void gravitational_well_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_mode = (m_mode + 1) % 3;
+        m_mode = cycle(m_mode, 3);
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_theme = (m_theme + 1) % 3;
+        m_theme = cycle(m_theme, 3);
         init_palette();
     }
 
@@ -209,14 +211,12 @@ void gravitational_well_effect::step(float delta, const neutrino::input_snapshot
         reset();
     }
 
-    if (in.held(neutrino::key::w)) m_zoom = std::min(280.0f, m_zoom + 80.0f * delta);
-    if (in.held(neutrino::key::s)) m_zoom = std::max(60.0f, m_zoom - 80.0f * delta);
+    m_zoom = euler::clamp(m_zoom + 80.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 60.0f, 280.0f);
 
-    if (in.held(neutrino::key::up))   m_well_depth = std::min(2.5f, m_well_depth + 1.2f * delta);
-    if (in.held(neutrino::key::down)) m_well_depth = std::max(0.1f, m_well_depth - 1.2f * delta);
+    m_well_depth = euler::clamp(
+        m_well_depth + 1.2f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.1f, 2.5f);
 
-    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * delta;
-    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * delta;
+    m_angular_velocity[1] += 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
 
     // Apply 3D quaternion rotation
     const float speed = m_angular_velocity.length();

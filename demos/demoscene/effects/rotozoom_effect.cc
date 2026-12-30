@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -9,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -203,18 +205,16 @@ void rotozoom_effect::step(float delta, const neutrino::input_snapshot& in) {
     m_pos_v += 35.0f * delta * std::sin(m_angle * 0.7f);
 
     // Controls
-    if (in.held(neutrino::key::left))  m_rot_speed -= 1.5f * delta;
-    if (in.held(neutrino::key::right)) m_rot_speed += 1.5f * delta;
-    if (in.held(neutrino::key::up))    m_zoom = std::min(4.0f, m_zoom + 1.2f * delta);
-    if (in.held(neutrino::key::down))  m_zoom = std::max(0.2f, m_zoom - 1.2f * delta);
+    m_rot_speed += 1.5f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
+    m_zoom = euler::clamp(m_zoom + 1.2f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.2f, 4.0f);
 
     if (in.pressed(neutrino::key::space)) {
-        m_pattern_idx = (m_pattern_idx + 1) % 3;
+        m_pattern_idx = cycle(m_pattern_idx, 3);
         generate_texture(m_pattern_idx);
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_color_theme = (m_color_theme + 1) % 3;
+        m_color_theme = cycle(m_color_theme, 3);
         init_palette();
     }
 

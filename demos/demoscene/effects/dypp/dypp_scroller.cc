@@ -1,5 +1,6 @@
 #include "dypps.hh"
 #include "../../gallery/canvas_effect.hh"
+#include "../../gallery/keys.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/image/bitmask.hh>
@@ -14,6 +15,7 @@
 #include <string_view>
 
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -153,19 +155,16 @@ void dypp_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::up))   m_amp1 = std::min(45.0f, m_amp1 + 4.0f);
     if (in.pressed(neutrino::key::down)) m_amp1 = std::max(5.0f,  m_amp1 - 4.0f);
 
-    if (in.held(neutrino::key::left))  m_scroll_speed = std::max(30.0f, m_scroll_speed - 40.0f * delta);
-    if (in.held(neutrino::key::right)) m_scroll_speed = std::min(220.0f, m_scroll_speed + 40.0f * delta);
+    m_scroll_speed = euler::clamp(
+        m_scroll_speed + 40.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), 30.0f, 220.0f);
 
     if (in.pressed(neutrino::key::t)) {
-        m_current_text_idx = (m_current_text_idx + 1) % m_messages.size();
+        m_current_text_idx = cycle(m_current_text_idx, m_messages.size());
         m_scroll_pos = 0.0f;
     }
 
     if (in.pressed(neutrino::key::r)) {
-        m_scroll_pos = 0.0f;
-        m_scroll_speed = 90.0f;
-        m_amp1 = 28.0f;
-        m_amp2 = 14.0f;
+        reset();
     }
 }
 

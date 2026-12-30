@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -10,6 +11,7 @@
 #include <cmath>
 #include <numbers>
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -110,11 +112,11 @@ void xor_patterns_effect::init_palette() {
 
 void xor_patterns_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_mode = (m_mode + 1) % 3;
+        m_mode = cycle(m_mode, 3);
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_theme = (m_theme + 1) % 4;
+        m_theme = cycle(m_theme, 4);
         init_palette();
     }
 
@@ -122,17 +124,10 @@ void xor_patterns_effect::step(float delta, const neutrino::input_snapshot& in) 
         reset();
     }
 
-    if (in.held(neutrino::key::equals) || in.held(neutrino::key::kp_plus)) {
-        m_scale = std::min(4.0f, m_scale + 1.2f * delta);
-    }
-    if (in.held(neutrino::key::minus) || in.held(neutrino::key::kp_minus)) {
-        m_scale = std::max(0.25f, m_scale - 1.2f * delta);
-    }
+    m_scale = euler::clamp(m_scale + 1.2f * delta * held_plus_minus(in), 0.25f, 4.0f);
 
-    if (in.held(neutrino::key::left))  m_pan_x -= 120.0f * delta;
-    if (in.held(neutrino::key::right)) m_pan_x += 120.0f * delta;
-    if (in.held(neutrino::key::up))    m_pan_y -= 100.0f * delta;
-    if (in.held(neutrino::key::down))  m_pan_y += 100.0f * delta;
+    m_pan_x += 120.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
+    m_pan_y += 100.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down);
 }
 
 void xor_patterns_effect::draw() {

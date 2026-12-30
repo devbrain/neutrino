@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -11,6 +12,7 @@
 #include <cmath>
 #include <array>
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -235,12 +237,12 @@ void water_reflection_effect::init_palette() {
 
 void water_reflection_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_skyline_type = (m_skyline_type + 1) % 3;
+        m_skyline_type = cycle(m_skyline_type, 3);
         generate_skyline();
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_theme = (m_theme + 1) % 3;
+        m_theme = cycle(m_theme, 3);
         init_palette();
     }
 
@@ -248,11 +250,11 @@ void water_reflection_effect::step(float delta, const neutrino::input_snapshot& 
         reset();
     }
 
-    if (in.held(neutrino::key::up))   m_wave_amp = std::min(2.5f, m_wave_amp + 1.2f * delta);
-    if (in.held(neutrino::key::down)) m_wave_amp = std::max(0.1f, m_wave_amp - 1.2f * delta);
+    m_wave_amp = euler::clamp(
+        m_wave_amp + 1.2f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.1f, 2.5f);
 
-    if (in.held(neutrino::key::right)) m_wind_speed = std::min(3.0f, m_wind_speed + 1.2f * delta);
-    if (in.held(neutrino::key::left))  m_wind_speed = std::max(0.2f, m_wind_speed - 1.2f * delta);
+    m_wind_speed = euler::clamp(
+        m_wind_speed + 1.2f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), 0.2f, 3.0f);
 }
 
 void water_reflection_effect::draw() {

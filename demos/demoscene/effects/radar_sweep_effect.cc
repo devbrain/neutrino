@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
@@ -12,6 +13,7 @@
 #include <cmath>
 #include <numbers>
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -186,7 +188,7 @@ void radar_sweep_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_color_theme = (m_color_theme + 1) % 3;
+        m_color_theme = cycle(m_color_theme, 3);
         init_palette();
     }
 
@@ -194,17 +196,11 @@ void radar_sweep_effect::step(float delta, const neutrino::input_snapshot& in) {
         m_show_grid = !m_show_grid;
     }
 
-    if (in.held(neutrino::key::up))   m_sweep_speed = std::min(6.0f, m_sweep_speed + 2.0f * delta);
-    if (in.held(neutrino::key::down)) m_sweep_speed = std::max(0.5f, m_sweep_speed - 2.0f * delta);
+    m_sweep_speed = euler::clamp(
+        m_sweep_speed + 2.0f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.5f, 6.0f);
 
     if (in.pressed(neutrino::key::r)) {
-        m_angle = 0.0f;
-        m_sweep_speed = 2.0f;
-        m_show_grid = true;
-        m_color_theme = 0;
-        reset_targets();
-        init_palette();
-        canvas().clear(0);
+        reset();
     }
 
     // Step target positions and detect beam intersections

@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 
 #include <array>
@@ -236,11 +237,11 @@ void blinking_stars_effect::spawn_meteor() {
 
 void blinking_stars_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_sky_mode = (m_sky_mode + 1) % 2;
+        m_sky_mode = cycle(m_sky_mode, 2);
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_theme = (m_theme + 1) % 3;
+        m_theme = cycle(m_theme, 3);
         init_palette();
     }
 

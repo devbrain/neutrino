@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
@@ -12,6 +13,7 @@
 #include <cstdint>
 #include <numbers>
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -211,10 +213,14 @@ void water_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     // Interactive ripple controls
     bool moved = false;
-    if (in.held(neutrino::key::left))  { m_ripple_x = std::max(10.0f, m_ripple_x - 120.0f * delta); moved = true; }
-    if (in.held(neutrino::key::right)) { m_ripple_x = std::min(310.0f, m_ripple_x + 120.0f * delta); moved = true; }
-    if (in.held(neutrino::key::up))    { m_ripple_y = std::max(10.0f, m_ripple_y - 120.0f * delta); moved = true; }
-    if (in.held(neutrino::key::down))  { m_ripple_y = std::min(190.0f, m_ripple_y + 120.0f * delta); moved = true; }
+    if (const float axis = held_axis(in, neutrino::key::left, neutrino::key::right); axis != 0.0f) {
+        m_ripple_x = euler::clamp(m_ripple_x + 120.0f * delta * axis, 10.0f, 310.0f);
+        moved = true;
+    }
+    if (const float axis = held_axis(in, neutrino::key::up, neutrino::key::down); axis != 0.0f) {
+        m_ripple_y = euler::clamp(m_ripple_y + 120.0f * delta * axis, 10.0f, 190.0f);
+        moved = true;
+    }
 
     if (moved) {
         drop_splash(static_cast<int>(m_ripple_x), static_cast<int>(m_ripple_y), 180.0f, 3);
@@ -226,13 +232,13 @@ void water_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     // Theme cycle
     if (in.pressed(neutrino::key::c)) {
-        m_theme = (m_theme + 1) % 3;
+        m_theme = cycle(m_theme, 3);
         init_palette();
     }
 
     // Viscosity
-    if (in.held(neutrino::key::w)) m_damping = std::min(0.995f, m_damping + 0.01f * delta);
-    if (in.held(neutrino::key::s)) m_damping = std::max(0.920f, m_damping - 0.01f * delta);
+    m_damping = euler::clamp(
+        m_damping + 0.01f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 0.920f, 0.995f);
 
     if (in.pressed(neutrino::key::r)) {
         reset();

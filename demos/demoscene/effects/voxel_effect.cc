@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -11,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -81,6 +83,11 @@ void voxel_effect::generate_heightmap() {
 }
 
 void voxel_effect::reset() {
+    m_cam_x = 128.0f;
+    m_cam_y = 0.0f;
+    m_cam_altitude = 35.0f;
+    m_cam_angle = std::numbers::pi_v<float> / 2.0f; // facing +Y
+    m_speed = 45.0f;
     generate_heightmap();
 
     // Setup 256-color palette:
@@ -155,20 +162,14 @@ void voxel_effect::step(float delta, const neutrino::input_snapshot& in) {
     m_cam_y += std::sin(m_cam_angle) * m_speed * delta;
 
     // Interactive flight controls
-    if (in.held(neutrino::key::up)) m_cam_altitude = std::min(150.0f, m_cam_altitude + 40.0f * delta);
-    if (in.held(neutrino::key::down)) m_cam_altitude = std::max(12.0f, m_cam_altitude - 40.0f * delta);
-    if (in.held(neutrino::key::left)) m_cam_angle += 1.2f * delta;
-    if (in.held(neutrino::key::right)) m_cam_angle -= 1.2f * delta;
+    m_cam_altitude = euler::clamp(
+        m_cam_altitude + 40.0f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 12.0f, 150.0f);
+    m_cam_angle += 1.2f * delta * held_axis(in, neutrino::key::right, neutrino::key::left);
 
-    if (in.held(neutrino::key::w)) m_speed = std::min(150.0f, m_speed + 30.0f * delta);
-    if (in.held(neutrino::key::s)) m_speed = std::max(0.0f, m_speed - 30.0f * delta);
+    m_speed = euler::clamp(m_speed + 30.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 0.0f, 150.0f);
 
     if (in.pressed(neutrino::key::r)) {
-        m_cam_x = 128.0f;
-        m_cam_y = 0.0f;
-        m_cam_altitude = 35.0f;
-        m_cam_angle = std::numbers::pi_v<float> / 2.0f; // facing +Y
-        m_speed = 45.0f;
+        reset();
     }
 }
 

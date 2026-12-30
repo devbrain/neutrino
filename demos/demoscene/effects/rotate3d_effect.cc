@@ -1,5 +1,6 @@
 #include "../gallery/effect_base.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 
 #include <vector>
 #include <euler/quaternion/quaternion.hh>
@@ -10,6 +11,7 @@
 #include <cmath>
 #include <neutrino/video/painter/primitives.hh>
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -133,8 +135,10 @@ void rotate3d_effect::build_mesh(int model_index) {
 }
 
 void rotate3d_effect::reset() {
-    build_mesh(m_current_model);
     m_orientation = euler::quaternion<float>::identity();
+    m_angular_velocity = euler::vec3<float>{0.5f, 0.8f, 0.3f};
+    m_zoom = 280.0f;
+    build_mesh(m_current_model);
 }
 
 void rotate3d_effect::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
@@ -142,24 +146,19 @@ void rotate3d_effect::update(neutrino::sim_duration dt, const neutrino::input_sn
 
     // Interactive Model Switch
     if (in.pressed(neutrino::key::m)) {
-        m_current_model = (m_current_model + 1) % 3;
+        m_current_model = cycle(m_current_model, 3);
         build_mesh(m_current_model);
     }
 
     // Zoom Controls
-    if (in.held(neutrino::key::w)) m_zoom = std::min(450.0f, m_zoom + 100.0f * dt_sec);
-    if (in.held(neutrino::key::s)) m_zoom = std::max(120.0f, m_zoom - 100.0f * dt_sec);
+    m_zoom = euler::clamp(m_zoom + 100.0f * dt_sec * held_axis(in, neutrino::key::s, neutrino::key::w), 120.0f, 450.0f);
 
     // Interactive Manual Rotation Bias
-    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * dt_sec;
-    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * dt_sec;
-    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * dt_sec;
+    m_angular_velocity[1] += 2.0f * dt_sec * held_axis(in, neutrino::key::left, neutrino::key::right);
+    m_angular_velocity[0] += 2.0f * dt_sec * held_axis(in, neutrino::key::up, neutrino::key::down);
 
     if (in.pressed(neutrino::key::r)) {
-        m_orientation = euler::quaternion<float>::identity();
-        m_angular_velocity = euler::vec3<float>{0.5f, 0.8f, 0.3f};
-        m_zoom = 280.0f;
+        reset();
     }
 
     // Increment 3D rotation using euler::quaternion

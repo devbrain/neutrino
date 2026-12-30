@@ -1,5 +1,6 @@
 #include "lissajous.hh"
 #include "../../gallery/canvas_effect.hh"
+#include "../../gallery/keys.hh"
 #include "../../raster/pixel_passes.hh"
 #include "../../screen/display.hh"
 #include "../../screen/retrace_clock.hh"
@@ -17,6 +18,7 @@
 #include <string_view>
 
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -144,8 +146,6 @@ void fadeplot_effect::init_palette() {
 }
 
 void fadeplot_effect::reset() {
-    init_palette();
-    canvas().clear(0);
     m_orientation = euler::quaternion<float>::identity();
     m_angular_velocity = euler::vec3<float>{0.4f, 0.7f, 0.2f};
     m_zoom = 220.0f;
@@ -153,6 +153,8 @@ void fadeplot_effect::reset() {
     m_curve_mode = 0;
     m_phosphor_theme = 0;
     m_decay_rate = 3;
+    init_palette();
+    canvas().clear(0);
 }
 
 euler::vec3<float> fadeplot_effect::evaluate_curve(float t) const {
@@ -196,13 +198,13 @@ void fadeplot_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     // Switch Knot Curve
     if (in.pressed(neutrino::key::k)) {
-        m_curve_mode = (m_curve_mode + 1) % 4;
+        m_curve_mode = cycle(m_curve_mode, 4);
         canvas().clear(0);
     }
 
     // Switch Phosphor Theme
     if (in.pressed(neutrino::key::c)) {
-        m_phosphor_theme = (m_phosphor_theme + 1) % 3;
+        m_phosphor_theme = cycle(m_phosphor_theme, 3);
         init_palette();
     }
 
@@ -211,20 +213,13 @@ void fadeplot_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::down)) m_decay_rate = std::min(8, m_decay_rate + 1);
 
     // Zoom Controls
-    if (in.held(neutrino::key::w)) m_zoom = std::min(400.0f, m_zoom + 100.0f * delta);
-    if (in.held(neutrino::key::s)) m_zoom = std::max(100.0f, m_zoom - 100.0f * delta);
+    m_zoom = euler::clamp(m_zoom + 100.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 100.0f, 400.0f);
 
     // Interactive Manual Rotation Bias
-    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * delta;
-    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * delta;
+    m_angular_velocity[1] += 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
 
     if (in.pressed(neutrino::key::r)) {
-        m_orientation = euler::quaternion<float>::identity();
-        m_angular_velocity = euler::vec3<float>{0.4f, 0.7f, 0.2f};
-        m_zoom = 220.0f;
-        m_decay_rate = 3;
-        m_curve_mode = 0;
-        canvas().clear(0);
+        reset();
     }
 
     // Increment 3D rotation using euler::quaternion

@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
 
@@ -12,6 +13,7 @@
 #include <cmath>
 #include <numbers>
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -151,12 +153,12 @@ void wavy_ribbon_effect::init_palette() {
 
 void wavy_ribbon_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_mode = (m_mode + 1) % 4;
+        m_mode = cycle(m_mode, 4);
         canvas().clear(0);
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_theme = (m_theme + 1) % 4;
+        m_theme = cycle(m_theme, 4);
         init_palette();
     }
 
@@ -164,17 +166,17 @@ void wavy_ribbon_effect::step(float delta, const neutrino::input_snapshot& in) {
         reset();
     }
 
-    if (in.held(neutrino::key::up))   m_amplitude = std::min(1.8f, m_amplitude + 0.8f * delta);
-    if (in.held(neutrino::key::down)) m_amplitude = std::max(0.2f, m_amplitude - 0.8f * delta);
+    m_amplitude = euler::clamp(
+        m_amplitude + 0.8f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.2f, 1.8f);
 
-    if (in.held(neutrino::key::right)) m_speed = std::min(3.0f, m_speed + 1.2f * delta);
-    if (in.held(neutrino::key::left))  m_speed = std::max(0.2f, m_speed - 1.2f * delta);
+    m_speed = euler::clamp(
+        m_speed + 1.2f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), 0.2f, 3.0f);
 
     // Phase increment stepping (Authentic WAVY.PAS: add1=1, add2=-1, add3=-1)
     const int step = std::max(1, static_cast<int>(std::round(m_speed)));
-    m_i1 = (m_i1 + step) % 255;
-    m_i2 = (m_i2 - step + 2550) % 255;
-    m_i3 = (m_i3 - step + 2550) % 255;
+    m_i1 = cycle(m_i1, 255, step);
+    m_i2 = cycle(m_i2, 255, -step);
+    m_i3 = cycle(m_i3, 255, -step);
 
     for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
         draw_frame();

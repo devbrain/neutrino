@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -11,6 +12,7 @@
 #include <cstring>
 #include <numbers>
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -163,28 +165,21 @@ void uv_deformations_effect::reset() {
 
 void uv_deformations_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_deform_type = static_cast<DeformType>((static_cast<int>(m_deform_type) + 1) % static_cast<int>(DeformType::Count));
+        m_deform_type = cycle(m_deform_type, DeformType::Count);
     }
 
     if (in.pressed(neutrino::key::t)) {
-        m_texture_idx = (m_texture_idx + 1) % num_textures;
+        m_texture_idx = cycle(m_texture_idx, num_textures);
     }
 
     if (in.pressed(neutrino::key::r)) {
         reset();
     }
 
-    if (in.held(neutrino::key::equals) || in.held(neutrino::key::kp_plus)) {
-        m_fly_speed = std::min(3.0f, m_fly_speed + 1.0f * delta);
-    }
-    if (in.held(neutrino::key::minus) || in.held(neutrino::key::kp_minus)) {
-        m_fly_speed = std::max(0.1f, m_fly_speed - 1.0f * delta);
-    }
+    m_fly_speed = euler::clamp(m_fly_speed + 1.0f * delta * held_plus_minus(in), 0.1f, 3.0f);
 
-    if (in.held(neutrino::key::left))  m_pan_x -= 0.8f * delta;
-    if (in.held(neutrino::key::right)) m_pan_x += 0.8f * delta;
-    if (in.held(neutrino::key::up))    m_pan_y -= 0.8f * delta;
-    if (in.held(neutrino::key::down))  m_pan_y += 0.8f * delta;
+    m_pan_x += 0.8f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
+    m_pan_y += 0.8f * delta * held_axis(in, neutrino::key::up, neutrino::key::down);
 
     m_scroll_v += 35.0f * m_fly_speed * delta;
     m_scroll_u += 12.0f * m_fly_speed * delta;

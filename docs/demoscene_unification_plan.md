@@ -1184,6 +1184,49 @@ do not change.
    - `copper_stretcher` had one stretcher left, so it is folded into `strscr_stretcher`: its
      palette, its copper bars and B, and its status line, in their order.
    - Tests: the probe's 384 lines are the same before and after; the suite is unchanged.
+
+   6b, done 2026-12-30: `gallery/keys.hh`.
+   - `held_axis(in, minus, plus)` is 1, -1 or 0, so a value moves by
+     `rate * delta * held_axis(...)` while its keys are held. The own effects' 188 one-key lines
+     pair into 85 such lines, those that were bounded through `euler::clamp`; the eight pairs
+     that also set a flag (`m_manual_control`, `m_auto_bounce`) set it inside
+     `if (const float axis = held_axis(...); axis != 0.0f)`.
+   - `held_plus_minus(in)`, a name added to §3.9's: the + and - keys, each the main row's or the
+     keypad's, which nine effects read in four lines each.
+   - `cycle(value, count, step = 1)`, with an overload for enumerations counted by their last
+     value: the 73 counters written as `(v + 1) % n`, the mode and theme keys among them, and
+     three that step backwards.
+   - R calls `reset()` in every own effect that has R. 19 R handlers wrote out a part of their
+     effect's reset, each a different part. Each `reset()` now does all of both, the state first
+     and then what is built from it: four `reset()`s built the palette before they put the
+     theme back (`environcube`, `phosphor_lissajous`, `spiral_twister`, `trans_glass3d`), so R
+     through them would have kept the old theme's colours, as `environcube`'s R did. In
+     `realtime_julia` R moves to the top of `step()`, so the frame after it starts from the
+     reset `c` as the first frame does.
+   - Not done: `held_arrows`. Its users are the ten spin steerings and the positions held in two
+     floats; 6e makes the spin one helper and the positions `vec2`, and the helper comes with
+     them.
+   - Kept as they are: `fractal_landscape`'s W and S on the camera height, since the terrain
+     lifts the camera above the 220 the keys stop at, and a clamp would pull it back down; and
+     `realtime_julia`'s zoom keys, which multiply.
+   - Open for the user: neutrino's input answers gamepad axes but has no axis of two keys. One
+     there would serve games as well as the gallery; it is an engine API, so it is not added.
+   - Changed, for the user to look at: the frames after R in seven effects. `sinmap`,
+     `checkerboard3d`, `dypp_scroller` and `metallic_copper` now restart their clock on R;
+     `phosphor_lissajous` and `environcube` also go back to their first theme's colours, where
+     before R kept the theme C had picked (`phosphor_lissajous`) or its palette under theme 0
+     (`environcube`); `realtime_julia`'s palette rotation restarts. Holding two opposite keys
+     together now cancels; before, both steps ran, the second after the first's clamp.
+   - Tests: a second probe case holds each key the own effects read, alone, two axes together,
+     and for 150 frames each so that the clamped values reach their bounds; its 2256 hashes are
+     the same before and after. Of the first case's, those before R are the same. The review
+     matched all 94 new lines to their old pairs by script (keys, rates, bounds, flags), listed
+     every write to the 55 clamped values, which all stay in range, and checked the 73 cycles
+     and the 19 resets; from it came environcube's and realtime_julia's order, the include
+     that sat inside an x86 `#if`, and the cycles it found left. Of 31 mutations, judged by the
+     probe, 27 are caught. Three survivors are bounds no hold reaches (`glenz_vector`'s zoom
+     floor, `strscr`'s top speed, `dot_tunnel`'s slowest flight), and one is equivalent:
+     `checkerboard3d`'s palette does not read its theme, which picks the entries drawn.
 7. **Docs.**
    - Add a "how a port is written" section to `demos/demoscene/README.md`.
    - Point `docs/demoscene_plan.md` at the new layout. The website is left for its own cycle.

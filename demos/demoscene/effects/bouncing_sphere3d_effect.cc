@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -14,6 +15,7 @@
 #include <cmath>
 #include <numbers>
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -173,11 +175,11 @@ void bouncing_sphere3d_effect::init_palette() {
 
 void bouncing_sphere3d_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_mode = (m_mode + 1) % 3;
+        m_mode = cycle(m_mode, 3);
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_theme = (m_theme + 1) % 3;
+        m_theme = cycle(m_theme, 3);
         init_palette();
     }
 
@@ -185,17 +187,10 @@ void bouncing_sphere3d_effect::step(float delta, const neutrino::input_snapshot&
         reset();
     }
 
-    if (in.held(neutrino::key::equals) || in.held(neutrino::key::kp_plus)) {
-        m_bounce_speed = std::min(2.5f, m_bounce_speed + 0.8f * delta);
-    }
-    if (in.held(neutrino::key::minus) || in.held(neutrino::key::kp_minus)) {
-        m_bounce_speed = std::max(0.4f, m_bounce_speed - 0.8f * delta);
-    }
+    m_bounce_speed = euler::clamp(m_bounce_speed + 0.8f * delta * held_plus_minus(in), 0.4f, 2.5f);
 
-    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * delta;
-    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * delta;
-    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * delta;
-    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * delta;
+    m_angular_velocity[1] += 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
+    m_angular_velocity[0] += 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down);
 
     // Quaternion auto-rotation
     const float speed = m_angular_velocity.length();

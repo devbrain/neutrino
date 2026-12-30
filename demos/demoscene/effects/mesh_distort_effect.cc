@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/image/bitmask.hh>
@@ -12,6 +13,7 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -123,11 +125,11 @@ void mesh_distort_effect::reset() {
 
 void mesh_distort_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_distort_mode = static_cast<DistortMode>((static_cast<int>(m_distort_mode) + 1) % static_cast<int>(DistortMode::Count));
+        m_distort_mode = cycle(m_distort_mode, DistortMode::Count);
     }
 
     if (in.pressed(neutrino::key::m)) {
-        m_scene_id = (m_scene_id + 1) % 3;
+        m_scene_id = cycle(m_scene_id, 3);
         render_source_scene(m_scene_id, m_source_buffer.data());
     }
 
@@ -135,15 +137,10 @@ void mesh_distort_effect::step(float delta, const neutrino::input_snapshot& in) 
         reset();
     }
 
-    if (in.held(neutrino::key::equals) || in.held(neutrino::key::kp_plus)) {
-        m_amplitude = std::min(40.0f, m_amplitude + 15.0f * delta);
-    }
-    if (in.held(neutrino::key::minus) || in.held(neutrino::key::kp_minus)) {
-        m_amplitude = std::max(2.0f, m_amplitude - 15.0f * delta);
-    }
+    m_amplitude = euler::clamp(m_amplitude + 15.0f * delta * held_plus_minus(in), 2.0f, 40.0f);
 
-    if (in.held(neutrino::key::up))   m_frequency = std::min(2.5f, m_frequency + 0.8f * delta);
-    if (in.held(neutrino::key::down)) m_frequency = std::max(0.3f, m_frequency - 0.8f * delta);
+    m_frequency = euler::clamp(
+        m_frequency + 0.8f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.3f, 2.5f);
 }
 
 void mesh_distort_effect::render_source_scene(int scene_id, uint8_t* dst) {

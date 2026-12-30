@@ -1,5 +1,6 @@
 #include "julias.hh"
 #include "../../gallery/canvas_effect.hh"
+#include "../../gallery/keys.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -86,7 +87,6 @@ void julia_effect::init_palette() {
 }
 
 void julia_effect::reset() {
-    init_palette();
     m_center_x = 0.0f;
     m_center_y = 0.0f;
     m_zoom = 1.0f;
@@ -94,9 +94,14 @@ void julia_effect::reset() {
     m_animating_c = true;
     m_orbit_time = 0.0f;
     m_palette_timer = 0.0f;
+    init_palette();
 }
 
 void julia_effect::step(float delta, const neutrino::input_snapshot& in) {
+    if (in.pressed(neutrino::key::r)) {
+        reset();
+    }
+
     // Continuous parameter morphing orbit
     if (m_animating_c) {
         m_orbit_time += delta * 0.5f;
@@ -108,10 +113,8 @@ void julia_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     // Interactive panning
     const float pan_step = (0.8f / m_zoom) * delta;
-    if (in.held(neutrino::key::left))  m_center_x -= pan_step;
-    if (in.held(neutrino::key::right)) m_center_x += pan_step;
-    if (in.held(neutrino::key::up))    m_center_y -= pan_step;
-    if (in.held(neutrino::key::down))  m_center_y += pan_step;
+    m_center_x += pan_step * held_axis(in, neutrino::key::left, neutrino::key::right);
+    m_center_y += pan_step * held_axis(in, neutrino::key::up, neutrino::key::down);
 
     // Interactive zooming
     if (in.held(neutrino::key::w)) m_zoom *= (1.0f + 1.5f * delta);
@@ -138,14 +141,6 @@ void julia_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::num_4)) {
         m_animating_c = false;
         m_c = euler::complex<float>{0.285f, 0.01f};    // San Marco Cathedral
-    }
-
-    if (in.pressed(neutrino::key::r)) {
-        m_center_x = 0.0f;
-        m_center_y = 0.0f;
-        m_zoom = 1.0f;
-        m_animating_c = true;
-        m_orbit_time = 0.0f;
     }
 
     // Rotate palette in-place for fluid motion

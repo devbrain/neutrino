@@ -1,5 +1,6 @@
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -14,6 +15,7 @@
 #include <cmath>
 #include <numbers>
 #include <memory>
+#include <euler/math/basic.hh>
 
 namespace demoscene {
 
@@ -222,34 +224,25 @@ void vectorballs_effect::reset() {
 void vectorballs_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Switch Vectorball Shape
     if (in.pressed(neutrino::key::space)) {
-        m_shape_idx = (m_shape_idx + 1) % 3;
+        m_shape_idx = cycle(m_shape_idx, 3);
         build_shape(m_shape_idx);
     }
 
     // Switch Palette Theme
     if (in.pressed(neutrino::key::c)) {
-        m_color_theme = (m_color_theme + 1) % 3;
+        m_color_theme = cycle(m_color_theme, 3);
         init_palette();
     }
 
     // Zoom Controls
-    if (in.held(neutrino::key::w)) m_zoom = std::min(400.0f, m_zoom + 100.0f * delta);
-    if (in.held(neutrino::key::s)) m_zoom = std::max(100.0f, m_zoom - 100.0f * delta);
+    m_zoom = euler::clamp(m_zoom + 100.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 100.0f, 400.0f);
 
     // Interactive Rotation Bias
-    if (in.held(neutrino::key::left))  m_angular_velocity[1] -= 2.0f * delta;
-    if (in.held(neutrino::key::right)) m_angular_velocity[1] += 2.0f * delta;
-    if (in.held(neutrino::key::up))    m_angular_velocity[0] -= 2.0f * delta;
-    if (in.held(neutrino::key::down))  m_angular_velocity[0] += 2.0f * delta;
+    m_angular_velocity[1] += 2.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right);
+    m_angular_velocity[0] += 2.0f * delta * held_axis(in, neutrino::key::up, neutrino::key::down);
 
     if (in.pressed(neutrino::key::r)) {
-        m_orientation = euler::quaternion<float>::identity();
-        m_angular_velocity = euler::vec3<float>{0.6f, 0.9f, 0.4f};
-        m_zoom = 220.0f;
-        m_shape_idx = 0;
-        m_color_theme = 0;
-        build_shape(0);
-        init_palette();
+        reset();
     }
 
     // Update quaternion orientation
