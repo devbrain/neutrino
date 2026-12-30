@@ -1,6 +1,7 @@
 //
 // Card 9, Rainbow Copper Bars: the programs Space cycles, COPPER5's scanlines against its Pascal
-// written again, the coppers' frames against their programs', and the gallery's own palette key.
+// written again, the growing bars and their ramps, the coppers' frames against their programs',
+// and the gallery's own palette key.
 //
 #include <doctest/doctest.h>
 
@@ -15,6 +16,7 @@
 #include <vector>
 
 #include <SDL3/SDL.h>
+#include <effects/copper/copper_ramps.hh>
 #include <gallery/effect_base.hh>
 #include <neutrino/input/keys.hh>
 #include <neutrino/video/color.hh>
@@ -67,6 +69,22 @@ std::vector <neutrino::color> copper5_scanlines(int k) {
 } // namespace
 
 TEST_SUITE("demoscene::effects::copper") {
+    TEST_CASE("the growing bars are 1, 2, 3, ... lines high, each from the ramp's first colour") {
+        constexpr int expected[] = {0, 0, 1, 0, 1, 2, 0, 1, 2, 3, 0};
+        for (int line = 0; line < 11; ++line) {
+            CAPTURE(line);
+            CHECK(demoscene::growing_band_colour(line) == expected[line]);
+        }
+        CHECK(demoscene::growing_band_colour(189) == 18);          // COPPER4's last row, in bar 19
+        CHECK(demoscene::growing_band_colour(190) == 0);
+    }
+
+    TEST_CASE("the copper ramps are COPPER's, COPPER2's and COPPER3's 28 colours") {
+        CHECK(demoscene::copper_cyan_ramp.front() == demoscene::dac_color(2, 4, 4));
+        CHECK(demoscene::copper_red_ramp[19] == demoscene::dac_color(63, 33, 33));
+        CHECK(demoscene::copper_yellow_ramp.back() == demoscene::dac_color(48, 48, 24));
+    }
+
     TEST_CASE("Space cycles Bas's coppers and the gallery's own, each with its formula and description") {
         launcher_run run({});                   // the screens need the application
         CHECK(check_variants(9, {"COPPER5:", "COPPER:", "COPPER4:", "The gallery's own"}) == 4);

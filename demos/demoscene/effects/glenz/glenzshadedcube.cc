@@ -1,5 +1,5 @@
 #include "glenzes.hh"
-#include "../../assets/retro_assets.hh"
+#include "cube4_obj.hh"
 #include "../../geometry/retro_model.hh"
 #include "../../screen/screen_effect.hh"
 
@@ -40,7 +40,7 @@ public:
 private:
     void frame() override;
 
-    retro_model m_model = retro_model::load(retro_assets::cube4_obj);
+    retro_model m_model = retro_model::load(assets::cube4_obj_data());
     retro_angles m_angles;
 };
 

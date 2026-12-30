@@ -1,5 +1,5 @@
 #include "flags.hh"
-#include "../../assets/bas_logo.hh"
+#include "../../pictures/bas_logo.hh"
 #include "../../geometry/sine_table.hh"
 #include "../../screen/screen_effect.hh"
 

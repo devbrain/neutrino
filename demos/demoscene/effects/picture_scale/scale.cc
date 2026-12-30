@@ -1,5 +1,5 @@
 #include "picture_scale.hh"
-#include "../../assets/bas_pictures.hh"
+#include "../../pictures/bas_pictures.hh"
 #include "../../geometry/sine_table.hh"
 #include "../../runtime/bas_program.hh"
 

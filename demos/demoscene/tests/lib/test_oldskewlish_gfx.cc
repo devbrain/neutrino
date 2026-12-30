@@ -12,7 +12,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include <assets/picture.hh>
+#include <pictures/picture.hh>
 #include <oldskewlish_gfx.hh>
 #include <screen/display.hh>
 #include <screen/screen.hh>

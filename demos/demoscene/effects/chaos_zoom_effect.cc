@@ -1,7 +1,7 @@
-#include "../assets/picture.hh"
 #include "../gallery/effect_base.hh"
 #include "../gallery/effects.hh"
 #include "../oldskewlish_gfx.hh"
+#include "../pictures/picture.hh"
 #include "../raster/pictures.hh"
 #include "../runtime/glibc_random.hh"
 #include "../screen/screen_effect.hh"

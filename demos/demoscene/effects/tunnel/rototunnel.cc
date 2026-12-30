@@ -1,5 +1,5 @@
 #include "tunnels.hh"
-#include "../../assets/tunnel_texture.hh"
+#include "../../gallery/tunnel_texture.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
 #include "../../gallery/pixels.hh"

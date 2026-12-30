@@ -1,5 +1,5 @@
 #include "stars.hh"
-#include "../../assets/bas_pictures.hh"
+#include "../../pictures/bas_pictures.hh"
 #include "../../geometry/u3d.hh"
 #include "../../runtime/bas_program.hh"
 

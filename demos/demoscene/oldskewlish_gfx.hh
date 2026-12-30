@@ -1,6 +1,6 @@
 #pragma once
 
-#include "assets/picture.hh"
+#include "pictures/picture.hh"
 #include "screen/display.hh"
 #include "screen/screen.hh"
 

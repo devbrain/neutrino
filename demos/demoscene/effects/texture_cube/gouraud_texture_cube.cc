@@ -1,5 +1,5 @@
 #include "texture_cubes.hh"
-#include "../../assets/bas_pictures.hh"
+#include "../../pictures/bas_pictures.hh"
 #include "../../geometry/meshes.hh"
 #include "../../geometry/sine_table.hh"
 #include "../../geometry/u3d.hh"

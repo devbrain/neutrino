@@ -1,5 +1,5 @@
 #include "glenzes.hh"
-#include "../../assets/retro_assets.hh"
+#include "glenz3_obj.hh"
 #include "../../geometry/retro_model.hh"
 #include "../../screen/screen_effect.hh"
 
@@ -38,7 +38,7 @@ public:
 private:
     void frame() override;
 
-    retro_model m_model = retro_model::load(retro_assets::glenz3_obj);
+    retro_model m_model = retro_model::load(assets::glenz3_obj_data());
     retro_angles m_angles;
 };
 

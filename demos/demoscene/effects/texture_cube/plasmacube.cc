@@ -1,5 +1,5 @@
 #include "texture_cubes.hh"
-#include "../../assets/retro_assets.hh"
+#include "cube_obj.hh"
 #include "../../geometry/retro_model.hh"
 #include "../../geometry/sine_table.hh"
 #include "../../screen/screen_effect.hh"
@@ -47,7 +47,7 @@ private:
 
     std::array <float, sine_values> m_sin{};
     std::array <std::uint8_t, texture_width * texture_height> m_image{};
-    retro_model m_model = retro_model::load(retro_assets::cube_obj);
+    retro_model m_model = retro_model::load(assets::cube_obj_data());
     float m_framecounter = 0;
     retro_angles m_angles;
 };

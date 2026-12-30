@@ -1,5 +1,5 @@
 #include "stretchers.hh"
-#include "../../assets/bas_logo.hh"
+#include "../../pictures/bas_logo.hh"
 #include "../../runtime/bas_program.hh"
 
 #include <cstddef>

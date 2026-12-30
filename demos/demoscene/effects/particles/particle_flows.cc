@@ -1,5 +1,5 @@
 #include "particles.hh"
-#include "../../assets/picture.hh"
+#include "../../pictures/picture.hh"
 #include "../../oldskewlish_gfx.hh"
 #include "../../raster/pictures.hh"
 #include "../../runtime/glibc_random.hh"

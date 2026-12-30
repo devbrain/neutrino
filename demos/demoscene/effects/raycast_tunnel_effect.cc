@@ -1,4 +1,4 @@
-#include "../assets/tunnel_texture.hh"
+#include "../gallery/tunnel_texture.hh"
 #include "../gallery/effect_base.hh"
 #include "../gallery/effects.hh"
 #include "../geometry/rotations.hh"

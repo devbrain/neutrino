@@ -1,5 +1,5 @@
 #include "solids.hh"
-#include "../../assets/retro_assets.hh"
+#include "cube_obj.hh"
 #include "../../geometry/retro_model.hh"
 #include "../../runtime/glibc_random.hh"
 #include "../../screen/screen_effect.hh"
@@ -43,7 +43,7 @@ private:
     void frame() override;
     void set_random_phong_palette();
 
-    retro_model m_model = retro_model::load(retro_assets::cube_obj);
+    retro_model m_model = retro_model::load(assets::cube_obj_data());
     retro_angles m_angles;
 };
 

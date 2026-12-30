@@ -1,5 +1,5 @@
 #include "coppers.hh"
-#include "../../assets/copper_ramps.hh"
+#include "copper_ramps.hh"
 #include "../../screen/copper_list.hh"
 #include "../../screen/screen_effect.hh"
 #include "../../text/text_mode_canvas.hh"

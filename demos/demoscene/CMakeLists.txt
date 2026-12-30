@@ -18,6 +18,8 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         gallery/canvas_effect.cc
         gallery/keys.hh
         gallery/pixels.hh
+        gallery/tunnel_texture.hh
+        gallery/tunnel_texture.cc
         gallery/themes.hh
         gallery/themes.cc
         gallery/variants_effect.hh
@@ -71,16 +73,12 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         runtime/bas_program.hh
         runtime/bas_program.cc
         runtime/x86_conversion.hh
-        assets/retro_assets.hh
-        assets/picture.hh
-        assets/picture.cc
-        assets/bas_pictures.hh
-        assets/bas_pictures.cc
-        assets/bas_logo.hh
-        assets/bas_logo.cc
-        assets/copper_ramps.hh
-        assets/tunnel_texture.hh
-        assets/tunnel_texture.cc
+        pictures/picture.hh
+        pictures/picture.cc
+        pictures/bas_pictures.hh
+        pictures/bas_pictures.cc
+        pictures/bas_logo.hh
+        pictures/bas_logo.cc
         oldskewlish_gfx.hh
         oldskewlish_gfx.cc
         effects/wormhole/wormholes.hh
@@ -124,6 +122,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/fire/convection_fire.cc
         effects/fire/fire_effect.cc
         effects/copper/coppers.hh
+        effects/copper/copper_ramps.hh
         effects/copper/color_mix_copper.cc
         effects/copper/growing_bands_copper.cc
         effects/copper/dithered_copper.cc
@@ -322,6 +321,11 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
                   assets/GFXFX2.CEL
                   assets/GFXFX2.PCX
                   assets/EXPLORER.INC
+                  assets/cube4.obj
+                  assets/cube.obj
+                  assets/cube3.obj
+                  assets/glenz3.obj
+                  assets/torus.obj
                   assets/mask.obj
                   assets/mask_texmap_256x256.pcx
                   assets/mask_envmap_256x256.pcx

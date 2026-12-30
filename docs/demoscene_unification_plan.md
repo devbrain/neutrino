@@ -299,13 +299,15 @@ What happens to each of today's bases:
 
 ```text
 demos/demoscene/
-  gallery/    effect_base, variants_effect, effects registry, gallery_scene, launcher
+  gallery/    effect_base, variants_effect, effects registry, gallery_scene, launcher, and the
+              own effects' helpers (canvas_effect, keys, themes, pixels, tunnel_texture)
   screen/     screen, display presets, screen_effect, retrace_clock, palette helpers and fades
   raster/     lines, polygon fills (one edge walker), sprites and blits, blur and decay, scrolls
   geometry/   sine tables, 3D rotate/project/sort, meshes, retro_model
   text/       text_mode_canvas, ROM fonts and glyph access, glyph writers, retro_font
   runtime/    turbo_pascal (Real, random, clock, keys, retrace_task), glibc random, x86 conversion
-  assets/     pictures (bas_pictures, retro_image, bas_logo, tunnel_texture, retro_assets) + files
+  pictures/   picture and its decoding, Bas's GFXFX2 pictures (bas_pictures) and logo (bas_logo)
+  assets/     the embedded files only: the HUD's font, the pictures, the models (U15)
   effects/    as today: a directory per card with several programs, a source per program
 ```
 
@@ -583,6 +585,7 @@ The user chose the shapes of the two the engine gets (2026-12-29), each as recom
 | U12 | The boilerplate of the 46 own effects | (a) a `canvas_effect` base in `gallery/` that owns the canvas, the time and `present()`; (b) free helpers, and each effect keeps its members | **(a)**: all 46 repeat the same members and `render()`, and the base mirrors `screen_effect` for the ports |
 | U13 | The engine's gaps (§3.10) | (a) all three: a `palette_builder` gradient through stops, the BIOS rows by CP437 byte from onyx_font, and euler's `uniform(min, max)` on `random_generator`; (b) the first two, and the own effects keep `between`; (c) none: helpers in the demos | **(b)**: the gradient and the font rows are general and each removes hand-built copies; `uniform` would be a second name for `between`, for 4 one-line sites |
 | U14 | euler's gaps (§3.10) | (a) add scalar `lerp` and `smoothstep` and compound assignment on vectors and points, upstream with tests, and document the two `lerp` formulas; (b) as (a), and make the two formulas one; (c) none: the demos use `std::lerp` and `p = p + d` | **(a)**: additions change no result; one formula would change the numbers of code that uses euler today |
+| U15 | What `assets/` holds (the user, 2026-12-30: "it should be solely embedded resources there") | — | The embedded files only. The code that decodes or generates data lives in a library directory: `pictures/`, `gallery/tunnel_texture`, the copper card's `copper_ramps`. The models that were raw strings in `retro_assets` are their original OBJ files, embedded |
 
 ## 5. Steps
 
@@ -788,7 +791,8 @@ do not change.
    include rewritten. `gallery/`: the registry (`effects`), `gallery_scene`, `launcher`,
    `effect_base` and `variants_effect`. `text/`: `text_mode_canvas`, `retro_font`.
    `raster/`: `retro_gfx`, `retro_poly`. `geometry/`: `retro_model`. `assets/`, beside the
-   files: `bas_pictures`, `retro_image`, `bas_logo`, `tunnel_texture`, `retro_assets`.
+   files: `bas_pictures`, `retro_image`, `bas_logo`, `tunnel_texture`, `retro_assets` (moved
+   out again by U15).
    `runtime/`: `x86_conversion`, and `bas_program`, the Turbo Pascal layer, with its runtime.
    `screen/`: `retro_color`, RETRO's palette builder. `bas_3d` and `oldskewlish_gfx` stay at
    the root until their parts move. 213 cases, every hash unchanged.

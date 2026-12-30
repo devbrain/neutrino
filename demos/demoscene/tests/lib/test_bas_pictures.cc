@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-#include <assets/bas_pictures.hh>
+#include <pictures/bas_pictures.hh>
 
 #include "../harness.hh"
 

@@ -1,5 +1,5 @@
 #include "coppers.hh"
-#include "../../assets/copper_ramps.hh"
+#include "copper_ramps.hh"
 #include "../../runtime/bas_program.hh"
 #include "../../text/rom_glyphs.hh"
 

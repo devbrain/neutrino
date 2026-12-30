@@ -12,7 +12,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include <assets/picture.hh>
+#include <pictures/picture.hh>
 #include <raster/pictures.hh>
 
 #include <neutrino/geometry_types.hh>

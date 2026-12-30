@@ -233,6 +233,10 @@ void check_optional_map(std::span <const std::uint8_t> map, const char* render) 
 
 } // namespace
 
+retro_model retro_model::load(std::span <const std::uint8_t> file, int scale) {
+    return load(std::string_view(reinterpret_cast <const char*>(file.data()), file.size()), scale);
+}
+
 retro_model retro_model::load(std::string_view obj, int scale) {
     retro_model model;
     obj_text text(obj);

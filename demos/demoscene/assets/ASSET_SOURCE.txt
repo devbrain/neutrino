@@ -61,3 +61,22 @@ and the metal environment, Phong, small Phong and bump maps, PCX files with thei
   mask_bumpmap_256x256.pcx       4bb797cc801ffaffccdf811bcb0c6996abbafec7fd09c239336e462480d55830
 
 Card 57 shows them: maskdemo draws the mask with them in each of its modes.
+
+cube4.obj, cube.obj, cube3.obj, glenz3.obj, torus.obj
+
+The other models of Johan Gardhage's retro-demoeffects (MIT licence, (c) 2018 Johan Gardhage;
+the text is in ../THIRD_PARTY_NOTICES.md) that its programs load, copied as they are, Wavefront
+OBJ files: cube4.obj a cube of six square faces, its corners at -1 and 1; cube.obj the cube of
+twelve triangles with texture coordinates and a normal for each corner; cube3.obj the cube of
+twelve triangles, each with half the texture, and a normal for each vertex; glenz3.obj a cube
+with a pyramid on each face, twenty-four triangles; torus.obj the 100 vertices of a torus, ten
+rings of ten, and no faces.
+
+  cube4.obj   d8f4b360a75fc9b93409885c9f0414b61a9dc9f8f6c6d4eab90578eedb0ae5cf
+  cube.obj    0d6aa16dd41f39d6534d7e73a1c1507d0c6325d132fa5a5f58f6c05e9afd3668
+  cube3.obj   5859bc6127e728df6291e25b7ec65386469c57289e5aaf407c2fa87719929851
+  glenz3.obj  9fb58351a077023597945f5e99e3217bacbd5e86bcc854377dd4cfd040b253e9
+  torus.obj   e0686cbb1af9167055278e2b0a6752a106fe3afc64ac3aa823600c0362a1ec62
+
+Cards 4 (glowing torus), 8 (firecube), 41 (the glenz cubes), 42 (plasmacube and scrollercube)
+and 49 (the shaded solids) load them.

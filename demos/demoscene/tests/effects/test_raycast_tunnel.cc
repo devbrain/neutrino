@@ -9,7 +9,7 @@
 #include <gallery/effect_base.hh>
 #include <neutrino/input/keys.hh>
 #include <neutrino/video/color.hh>
-#include <assets/tunnel_texture.hh>
+#include <gallery/tunnel_texture.hh>
 
 #include "../harness.hh"
 

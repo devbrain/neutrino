@@ -1,11 +1,10 @@
 //
-// The copper list Bas's copper programs write in the horizontal retrace, and their growing bars.
+// The copper list Bas's copper programs write in the horizontal retrace.
 //
 #include <doctest/doctest.h>
 
 #include <neutrino/video/image/palette.hh>
 
-#include <assets/copper_ramps.hh>
 #include <screen/copper_list.hh>
 #include <text/text_mode_canvas.hh>
 
@@ -14,16 +13,6 @@
 using namespace demoscene::test;
 
 TEST_SUITE("demoscene::lib::copper_list") {
-    TEST_CASE("the growing bars are 1, 2, 3, ... lines high, each from the ramp's first colour") {
-        constexpr int expected[] = {0, 0, 1, 0, 1, 2, 0, 1, 2, 3, 0};
-        for (int line = 0; line < 11; ++line) {
-            CAPTURE(line);
-            CHECK(demoscene::growing_band_colour(line) == expected[line]);
-        }
-        CHECK(demoscene::growing_band_colour(189) == 18);          // COPPER4's last row, in bar 19
-        CHECK(demoscene::growing_band_colour(190) == 0);
-    }
-
     TEST_CASE("scanline s shows line s - 1, the last line to the end, and scanline 0 the frame before's") {
         launcher_run run({});                   // the screen's canvas needs the application
         demoscene::text_mode_canvas screen = demoscene::text_mode_canvas::create(demoscene::text_mode::vga_80x25);
@@ -74,11 +63,5 @@ TEST_SUITE("demoscene::lib::copper_list") {
         screen.scan_out();                      // no hook left to write the entry
         CHECK(shows(screen, 0, 0, red));
         CHECK(shows(screen, 0, 399, red));
-    }
-
-    TEST_CASE("the copper ramps are COPPER's, COPPER2's and COPPER3's 28 colours") {
-        CHECK(demoscene::copper_cyan_ramp.front() == demoscene::dac_color(2, 4, 4));
-        CHECK(demoscene::copper_red_ramp[19] == demoscene::dac_color(63, 33, 33));
-        CHECK(demoscene::copper_yellow_ramp.back() == demoscene::dac_color(48, 48, 24));
     }
 }

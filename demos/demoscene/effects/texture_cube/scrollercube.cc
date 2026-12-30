@@ -1,5 +1,5 @@
 #include "texture_cubes.hh"
-#include "../../assets/retro_assets.hh"
+#include "cube3_obj.hh"
 #include "../../raster/retro_gfx.hh"
 #include "../../geometry/retro_model.hh"
 #include "../../screen/palette.hh"
@@ -53,7 +53,7 @@ private:
 
     std::array <std::uint8_t, image_width * image_height> m_image{};
     std::array <std::array <std::uint8_t, bitmap_width>, bitmap_height> m_bitmap{};
-    retro_model m_model = retro_model::load(retro_assets::cube3_obj);
+    retro_model m_model = retro_model::load(assets::cube3_obj_data());
     float m_frame = 0;
     retro_angles m_angles;
 };

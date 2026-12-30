@@ -1,5 +1,5 @@
 #include "bobs.hh"
-#include "../../assets/retro_assets.hh"
+#include "torus_obj.hh"
 #include "../../geometry/retro_model.hh"
 #include "../../geometry/sine_table.hh"
 #include "../../raster/retro_gfx.hh"
@@ -63,7 +63,7 @@ private:
 
 glowing_torus::glowing_torus()
     : screen_effect(retro_320x240, frame_start::keep),
-      m_vertices(retro_model::load(retro_assets::torus_obj).vertices()) {
+      m_vertices(retro_model::load(assets::torus_obj_data()).vertices()) {
     fill_sine_table(m_sin, {.amplitude = 0.7});
     fill_sine_table(m_cos, {.shape = wave::cosine});
     for (int i = 0; i < colors; ++i) {

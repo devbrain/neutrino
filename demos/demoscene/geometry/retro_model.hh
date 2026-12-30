@@ -105,6 +105,8 @@ public:
      *         model; and, in a model with vn lines, where a corner names none of its normals.
      */
     [[nodiscard]] static retro_model load(std::string_view obj, int scale = 256);
+    /// load() of the text of @p file, an OBJ file's bytes as the program embeds them.
+    [[nodiscard]] static retro_model load(std::span <const std::uint8_t> file, int scale = 256);
 
     /// RETRO_RotateModel: turns the vertices, the normals and the faces' normals by -@p a.z about
     /// z, then -@p a.y about y, then -@p a.x about x, by the transpose of the matrix that turns

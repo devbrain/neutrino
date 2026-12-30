@@ -1,4 +1,4 @@
-#include "../assets/picture.hh"
+#include "../pictures/picture.hh"
 #include "../gallery/effect_base.hh"
 #include "../gallery/effects.hh"
 #include "../geometry/retro_model.hh"
@@ -26,11 +26,6 @@
 namespace demoscene {
 
 namespace {
-
-/// A span of the embedded file @p data as the text it holds.
-std::string_view text_of(std::span <const std::uint8_t> data) {
-    return {reinterpret_cast <const char*>(data.data()), data.size()};
-}
 
 /**
  * @brief maskdemo by Johan Gardhage (retro-demoeffects): a mask of 976 vertices and 1612
@@ -77,7 +72,7 @@ private:
     std::array <dac_color, 256> m_phongmap_palette = retro_color::unscaled(m_phongmap.palette);
     retro_color::optimal_palette m_optimal = retro_color::make_optimal_palette(
         std::span <const dac_color>(retro_color::unscaled(m_texmap.palette)).first(32));
-    retro_model m_model = retro_model::load(text_of(assets::mask_obj_data()), 1);
+    retro_model m_model = retro_model::load(assets::mask_obj_data(), 1);
 
     poly_type m_rendertype = poly_type::texture;
     shade_type m_shadertype = shade_type::table;
