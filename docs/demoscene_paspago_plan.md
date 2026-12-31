@@ -200,11 +200,13 @@ The unification plan is done (2026-12-30), and §1 and §5's questions are decid
    emulator moves the beam only as the program reads the VGA's status. STARWAR2 takes card 60 and
    RUBBER2 card 61 (decided 2026-12-31).
    STARWAR2 is done (2026-12-31): new card 60, Star Wars Scroller, matching all 398 passes of its
-   reference run, each shown for two retraces: its timer, seven ticks of 2.19 ms from a retrace,
-   misses the next at 70 Hz. The reference is the program without its timer, a pass a retrace, as
-   the reference tool runs no timer interrupts. SLIDE's FONT.LBM is embedded as it is and read by
-   `pictures/slide_font`. The odd last pixel of a plane its word copies left out always shows a
-   blank column of the text, so the port draws every pixel.
+   reference run, a pass a retrace. The reference is the program without its timer, waiting for each
+   retrace itself, as the reference tool runs no timer interrupts. The timer's seven ticks of 2.19
+   ms come before the next retrace, as setting it again at a retrace ticks at once; the program and
+   RUBBER2, each made to count its passes, ran 1,400 in 20 s in DOSBox. A first reading that the
+   timer missed every other retrace was wrong and fixed. SLIDE's FONT.LBM is embedded as it is and
+   read by `pictures/slide_font`. The odd last pixel of a plane its word copies left out always
+   shows a blank column of the text, so the port draws every pixel.
 4. The onyx_font XLIB decoder and fonts, once §5, 1 is decided.
 5. §4's own effects: Qix, the feedback zoom, Snow and the plasma tunnel directly. Line Art and
    Fractal Plasma through the clean room.

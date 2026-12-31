@@ -68,9 +68,10 @@ struct crawl_line {
  * columns 311 to 319, which stay black as every line of the text ends in a space, so here every
  * pixel is drawn. Its Reals are doubles here, which round the same: the scale's steps come no
  * nearer than 10^-3 to a half, and the palette's products, halves among them, are exact in both.
- * Its timer, counting seven ticks of 2.19 ms from a retrace, missed the next of a 70 Hz display, so
- * it waited for every other one: a pass every two retraces. It drew on one page while it showed the
- * other. The program ran until Esc; here it runs until the card is left.
+ * Its timer handler waited for a retrace after its seventh tick of 2.19 ms and set the timer again,
+ * which ticks at once, so the seventh came 13.1 ms on, before the next retrace of a 70 Hz display:
+ * a pass a retrace. It drew on one page while it showed the other. The program ran until Esc; here
+ * it runs until the card is left.
  */
 class star_wars_scroller_effect final : public screen_effect {
 public:
@@ -86,7 +87,6 @@ private:
     int m_scroll = 0;                       // s, the ring's row line 0 counts from
     int m_glyph_row = 0;                    // the row of the line of text it put last
     int m_text_line = 0;
-    bool m_second_retrace = false;          // the pass's first retrace has come
 };
 
 star_wars_scroller_effect::star_wars_scroller_effect()
@@ -122,10 +122,6 @@ star_wars_scroller_effect::star_wars_scroller_effect()
 }
 
 void star_wars_scroller_effect::frame() {
-    m_second_retrace = !m_second_retrace;
-    if (!m_second_retrace) {
-        return;
-    }
     draw();
     put_text_row();
 }
