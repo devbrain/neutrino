@@ -84,6 +84,10 @@ its dweets; they are shown here, with their credits, as the sample shows them.
 Programs from the archives of Paschalis Pagonidis' Pascal site (paspago.fortunecity.ws), each
 under the words its own files give:
 
+- **BURN** (effect 8), by Frank Jan Sorensen ("Frank Patxi"), its main loop in assembler by
+  Joachim Fenkes and its buffered drawing by Stefan Goehler. BURN.PAS: "use it in your code, but
+  please credit Frank Jan Sorensen ... for the fireroutine"; "If you use this code, please also
+  credit me, Joachim Fenkes"; Stefan Goehler: "Please credit me!".
 - **TRNSVECT** (effect 15), by David Dahl, 1994. TRNSVECT.PAS: "This program is PUBLIC DOMAIN".
 - **TEXTURE** (effect 25), by Stefan Ohrhallinger, "The Faker" of AARDVARK, 1993. TEXTURE.DOC:
   "Feel free to use this in your productions - Feel free to credit me". The archive ships the

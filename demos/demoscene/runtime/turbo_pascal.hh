@@ -10,11 +10,21 @@ namespace demoscene::turbo_pascal {
 /// Random takes.
 class random_generator {
 public:
-    /// Random(range): RandSeed stepped to RandSeed·134775813 + 1, then 0 to @p range - 1 from its
-    /// top bits, RandSeed·range div 2^32; 0 for a @p range of 0.
-    [[nodiscard]] int random(std::uint16_t range) noexcept {
+    /// RandSeed stepped to RandSeed·134775813 + 1, as each of Random's numbers steps it: the new
+    /// RandSeed, for a program's own numbers from System's seed.
+    [[nodiscard]] std::uint32_t next_seed() noexcept {
         m_seed = m_seed * 134775813u + 1u;
-        return static_cast <int>(static_cast <std::uint64_t>(m_seed) * range >> 32);
+        return m_seed;
+    }
+    /// Random(range): next_seed(), then 0 to @p range - 1 from its top bits, RandSeed·range div
+    /// 2^32; 0 for a @p range of 0.
+    [[nodiscard]] int random(std::uint16_t range) noexcept {
+        return static_cast <int>(static_cast <std::uint64_t>(next_seed()) * range >> 32);
+    }
+    /// Random with no range, a Real from 0 to below 1, as BP7 gave it with {$N+}: next_seed() read
+    /// as a signed 32-bit number, over 2^32, plus 1/2.
+    [[nodiscard]] double random() noexcept {
+        return static_cast <std::int32_t>(next_seed()) / 4294967296.0 + 0.5;
     }
     /// RandSeed set, as Randomize or a program sets it.
     void set_seed(std::uint32_t seed) noexcept { m_seed = seed; }

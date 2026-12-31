@@ -170,6 +170,10 @@ The unification plan is done (2026-12-30), and §1 and §5's questions are decid
    matches all 391 frames of the reference run in double precision, so no Real48 is needed.
    tf_texmp is done (2026-12-31): card 25 is `effects/rotozoom/`, the port matches all 792
    frames of its reference run (its cycle is 720), the screen size it asks for typed as keys.
+   burn is done (2026-12-31): card 8's sixth fire, matching all 1480 passes of a run with each of
+   its keys pressed, and a second run of many matches and the intensity's limits; its Space is M
+   (the card's Space), its help screen is skipped, and `random_generator` gained the seed step and
+   Random's Real form, pinned to BP7's numbers.
 3. The M ports: MODEX, RUBBER2, BALL, then STARWAR2 once §5, 2 is decided.
 4. The onyx_font XLIB decoder and fonts, once §5, 1 is decided.
 5. §4's own effects: Qix, the feedback zoom, Snow and the plasma tunnel directly. Line Art and

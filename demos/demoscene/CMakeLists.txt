@@ -133,6 +133,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/fire/firelogo.cc
         effects/fire/gardhage_fire.cc
         effects/fire/taller_fire.cc
+        effects/fire/burn.cc
         effects/fire/convection_fire.cc
         effects/fire/fire_effect.cc
         effects/copper/coppers.hh

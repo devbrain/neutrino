@@ -1,6 +1,7 @@
 //
 // Card 8, Convection Fire: the programs Space cycles, the burning cubes' and the fires' frames
-// against their programs', the cubes' pace, and the keys of the gallery's own fire and of fire.
+// against their programs', the cubes' pace, and the keys of the gallery's own fire, of fire and
+// of BURN.
 //
 #include <doctest/doctest.h>
 
@@ -125,13 +126,14 @@ constexpr std::array <std::uint32_t, 300> firecube_frames{
 } // namespace
 
 TEST_SUITE("demoscene::effects::fire") {
-    TEST_CASE("Space cycles 3D_FCUBE, Gardhage's three fires, Turpeau's and the gallery's own, each with its texts") {
+    TEST_CASE("Space cycles the card's seven fires, 3D_FCUBE to the gallery's own, each with its texts") {
         launcher_run run({});                   // the canvas needs the application
         const demoscene::effect_info* card = find_card(8);
         REQUIRE(card != nullptr);
-        CHECK(card->author == "Bas van Gaalen, Johan Gardhage & Pierre-Jean Turpeau");
-        CHECK(check_variants(8, {"3D_FCUBE:", "firecube.cpp:", "firelogo.cpp:", "fire.cpp:", "fire:",
-                                 "The gallery's own"}) == 6);
+        CHECK(card->author == "Bas van Gaalen, Johan Gardhage, Pierre-Jean Turpeau, Frank Jan Sorensen, Joachim "
+                              "Fenkes & Stefan Goehler");
+        CHECK(check_variants(8, {"3D_FCUBE:", "firecube.cpp:", "firelogo.cpp:", "fire.cpp:", "fire:", "BURN:",
+                                 "The gallery's own"}) == 7);
     }
 
     TEST_CASE("3D_FCUBE draws what its program drew, frame for frame") {
@@ -188,7 +190,7 @@ TEST_SUITE("demoscene::effects::fire") {
         launcher_run run({"8"});
         REQUIRE(run.shown() == 8);
         run.press(SDL_SCANCODE_F1);             // the HUD hides
-        for (int i = 0; i < 5; ++i) {
+        for (int i = 0; i < 6; ++i) {
             run.press(SDL_SCANCODE_SPACE);      // on to the gallery's own
         }
         // The floor's sparks leave about a fifth of the bottom two rows black; a burst fills them
@@ -225,5 +227,39 @@ TEST_SUITE("demoscene::effects::fire") {
             check_frames(run, *effect, 70, {320, 200}, {{700, neutrino::key::a}},
                          {{350, 0x9ab133a4}, {1399, 0xba9453d4}});
         }
+    }
+
+    TEST_CASE("BURN draws what its program drew, its keys pressed as the reference run pressed them") {
+        // A match on M, water, intensity up twice, burnability 9, intensity down, the fire
+        // cleared, a match and burnability 1; compared over all of the reference run's 1480
+        // passes, the port matched every one
+        launcher_run run({});
+        const std::unique_ptr <demoscene::effect_base> effect = make_variant(8, 5);
+        check_frames(run, *effect, 70, {320, 200},
+                     {{200, neutrino::key::m}, {500, neutrino::key::w}, {600, neutrino::key::equals},
+                      {620, neutrino::key::kp_plus}, {680, neutrino::key::num_9}, {880, neutrino::key::minus},
+                      {980, neutrino::key::c}, {1030, neutrino::key::m}, {1080, neutrino::key::num_1}},
+                     {{150, 0xedc42592}, {450, 0x726a47c1}, {650, 0xa52d679e}, {990, 0x9e462578},
+                      {1060, 0xb98684fc}, {1479, 0x6acf31e8}});
+    }
+
+    TEST_CASE("BURN's matches burn up to its edges, and its intensity stops at 4 and at -2") {
+        // A match every 8 passes, some by the edges, then + past 4 and - past -2; compared over
+        // all of the reference run's 780 passes, the port matched every one
+        launcher_run run({});
+        const std::unique_ptr <demoscene::effect_base> effect = make_variant(8, 5);
+        std::vector <frame_key> keys;
+        for (int frame = 80; frame <= 480; frame += 8) {
+            keys.push_back({frame, neutrino::key::m});
+        }
+        for (int frame = 500; frame <= 530; frame += 10) {
+            keys.push_back({frame, neutrino::key::equals});
+        }
+        for (int frame = 580; frame <= 660; frame += 10) {
+            keys.push_back({frame, neutrino::key::minus});
+        }
+        check_frames(run, *effect, 70, {320, 200}, keys,
+                     {{110, 0xed4671d3}, {300, 0xf02980f2}, {470, 0x847bcc17}, {545, 0x1db558bf}, {640, 0x52691c7a},
+                      {779, 0x982e5935}});
     }
 }
