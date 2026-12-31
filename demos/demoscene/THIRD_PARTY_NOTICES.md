@@ -92,6 +92,11 @@ under the words its own files give:
   please credit Frank Jan Sorensen ... for the fireroutine"; "If you use this code, please also
   credit me, Joachim Fenkes"; Stefan Goehler: "Please credit me!".
 - **TRNSVECT** (effect 15), by David Dahl, 1994. TRNSVECT.PAS: "This program is PUBLIC DOMAIN".
+- **VECTBALL** (effect 21), by Maple Leaf (Gruian Radu), 1996-97, with his units ENGINE3D and
+  XMODE, the latter his adaptation to Pascal of Kaos of Black Magic's C++. The archive's
+  !READ.ME!: "This code is freeware ... No rights reserved", and of the credit it asks: "just
+  write a 'hello' to Maple Leaf, and that's enough". Hello, Maple Leaf! The archive ships the
+  balls, forms, palette and logo the program loads, which the gallery shows under those words.
 - **TEXTURE** (effect 25), by Stefan Ohrhallinger, "The Faker" of AARDVARK, 1993. TEXTURE.DOC:
   "Feel free to use this in your productions - Feel free to credit me". The archive ships the
   picture TEXTURE loads, KEWLAARD.SPR with its palette KEWLAARD.PAL, AARDVARK's mascot signed

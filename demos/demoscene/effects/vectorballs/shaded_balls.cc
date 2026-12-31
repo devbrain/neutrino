@@ -1,11 +1,11 @@
-#include "../gallery/canvas_effect.hh"
-#include "../gallery/effects.hh"
-#include "../gallery/keys.hh"
-#include "../gallery/spin.hh"
-#include "../gallery/surfaces.hh"
-#include "../gallery/themes.hh"
-#include "../gallery/view3d.hh"
-#include "../screen/display.hh"
+#include "vectorballs.hh"
+#include "../../gallery/canvas_effect.hh"
+#include "../../gallery/keys.hh"
+#include "../../gallery/spin.hh"
+#include "../../gallery/surfaces.hh"
+#include "../../gallery/themes.hh"
+#include "../../gallery/view3d.hh"
+#include "../../screen/display.hh"
 
 #include <neutrino/geometry_types.hh>
 #include <neutrino/video/canvas/canvas.hh>
@@ -24,6 +24,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 namespace demoscene {
@@ -31,17 +32,25 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief The gallery's own, not a port: a reconstruction and expansion of Bas van Gaalen's Vectorballs (BOPS.PAS).
+ * @brief Shaded vectorballs: a hollow cube, a double helix and a torus knot of balls turned by a
+ *        quaternion, each ball a lit sphere sized by its depth.
  *
- * Demonstrates:
- * - 3D vectorball structures (rotating cube, double helix, torus knot) rotated via euler::quaternion<float>.
- * - Painter's Algorithm depth sorting for correct ball occlusion.
- * - Perspective 1/z ball radius scaling and 3D spherical Lambertian + specular shading.
- * - Dynamic color themes and interactive orbital controls.
+ * The gallery's own. The shape's balls are turned by the spin's quaternion, projected in
+ * perspective, the radius scaled as the position, and drawn far to near, each a sphere lit by a
+ * diffuse and a Blinn-Phong specular light. M changes the shape, C the colour theme; the arrows
+ * steer the spin, W and S zoom, and R starts again.
  */
 class vectorballs_effect final : public canvas_effect {
 public:
     vectorballs_effect();
+
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return "P'_i = q · P_i · q⁻¹; x_s = x·D/z, r_s = R·D/z";
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return "The gallery's own vectorballs: a cube, a double helix and a torus knot of shaded spheres turning "
+               "with a quaternion, sorted by depth.";
+    }
 
 private:
     void step(float delta, const neutrino::input_snapshot& in) override;
@@ -176,7 +185,7 @@ void vectorballs_effect::reset() {
 
 void vectorballs_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Switch Vectorball Shape
-    if (in.pressed(neutrino::key::space)) {
+    if (in.pressed(neutrino::key::m)) {
         m_shape_idx = cycle(m_shape_idx, 3);
         build_shape(m_shape_idx);
     }
@@ -251,19 +260,8 @@ void vectorballs_effect::draw() {
     }
 }
 
-namespace {
-const registration card{{
-    .number = 21,
-    .name = "3D Vectorballs",
-    .original_file = "BOPS.PAS (1994)",
-    .author = "Bas van Gaalen",
-    .math_formula = "P'_i = q · P_i · q⁻¹; x_s = x·D/z, r_s = R·D/z",
-    .description = "Classic 3D vectorballs rotating with quaternions, depth sorting, dynamic radius scaling, and "
-                   "specular highlights.",
-    .controls_hint = "Space: Shape (Cube, Double Helix, Torus) | C: Theme | Arrows: Rotate | W/S: Zoom | R: Reset",
-    .make_effect = []() -> std::unique_ptr <effect_base> {
-        return std::make_unique <vectorballs_effect>();
-    }}};
-} // namespace
+std::unique_ptr <effect_base> make_shaded_balls() {
+    return std::make_unique <vectorballs_effect>();
+}
 
 } // namespace demoscene

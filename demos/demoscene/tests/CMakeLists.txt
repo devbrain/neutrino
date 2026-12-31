@@ -86,6 +86,7 @@ add_executable(neutrino_demoscene_tests
         effects/test_text_mode.cc
         effects/test_texture_cube.cc
         effects/test_tunnel.cc
+        effects/test_vectorballs.cc
         effects/test_wormhole.cc
 )
 target_link_libraries(neutrino_demoscene_tests PRIVATE neutrino_demoscene_launcher doctest::doctest)

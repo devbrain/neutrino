@@ -186,7 +186,10 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/spiral_twister/spiral_twister.cc
         effects/spiral_twister/spiral_twister_effect.cc
         effects/radar_sweep_effect.cc
-        effects/vectorballs_effect.cc
+        effects/vectorballs/vectorballs.hh
+        effects/vectorballs/morphing_balls.cc
+        effects/vectorballs/shaded_balls.cc
+        effects/vectorballs/vectorballs_effect.cc
         effects/water_effect.cc
         effects/metaballs/metaballs.hh
         effects/metaballs/threshold_metaballs.cc
@@ -377,6 +380,18 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
                   assets/mask_phongmap_256x256.pcx
                   assets/mask_miniphongmap_256x256.pcx
                   assets/mask_bumpmap_256x256.pcx
+                  assets/REDBALL.TAB
+                  assets/BLUEBALL.TAB
+                  assets/BALLS.PAL
+                  assets/ML.BTM
+                  assets/ML_INIT.BAL
+                  assets/ML_SPHERE.BAL
+                  assets/ML_CUBE.BAL
+                  assets/ML_JUPITER.BAL
+                  assets/ML_2BLOBS.BAL
+                  assets/ML_TRIANGL.BAL
+                  assets/ML_PYRAM.BAL
+                  assets/ML_CROSS.BAL
         NAMESPACE demoscene::assets
     )
 

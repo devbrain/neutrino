@@ -226,6 +226,21 @@ The unification plan is done (2026-12-30), and §1 and §5's questions are decid
    fresh agents wrote the two effects; Line Art's first fan, rosette, ribbon and webs drew so many
    lines that they showed as solid gradients, and were thinned after a look at their frames.
 6. The L ports: ml_vectb, the TEX family, X-Sharp DEMO1 with its 320x240 display.
+   VECTBALL is done (2026-12-31): card 21 becomes a directory, VECTBALL then the gallery's own
+   vectorballs, whose shape key moves from Space, now the card's, to M; the own effect's credit to
+   BOPS.PAS, which it never ported, is dropped. The port matches all 4588 frames of its reference
+   run, both parts, the fades and the end, 340 frames of a second run with Enter pressed in part one
+   and during the fade, and 458 of a third with it pressed once. Its tables are worked out in Turbo
+   Pascal's software Reals: the runtime gained their sum, product, quotient, sine and cosine, ported
+   from the System unit and checked against BP7's own results for 8152 pairs, as doubles miss six of
+   the program's table entries, among them the fountain's top, 99 where a double makes 100. Decided
+   along the way: the logo is shown, as Maple Leaf's signature, where the program asked; its timer's
+   work is done each retrace, as STARWAR2's; its Randomize reads 12:00:00.00; the fades' steps,
+   which change mid-frame, show here as the frame's first scanline showed them, the one way the port
+   differs from a VGA; after the last fade it starts again instead of writing its credits in text
+   mode, dropping the keys left; the forms' files, _INIT.BAL and the like, are embedded as
+   ML_INIT.BAL and so on, as C++ reserves the names their leading underscore makes; the green ball,
+   loaded and never shown, is left out.
 7. The group D variants.
 
 Every port keeps the gallery's rules: exact frames, the original named in its doc comment and in

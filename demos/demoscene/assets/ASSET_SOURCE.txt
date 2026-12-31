@@ -103,3 +103,32 @@ rings of ten, and no faces.
 
 Cards 4 (glowing torus), 8 (firecube), 41 (the glenz cubes), 42 (plasmacube and scrollercube)
 and 49 (the shaded solids) load them.
+
+REDBALL.TAB, BLUEBALL.TAB, BALLS.PAL, ML.BTM, ML_INIT.BAL, ML_SPHERE.BAL, ML_CUBE.BAL,
+ML_JUPITER.BAL, ML_2BLOBS.BAL, ML_TRIANGL.BAL, ML_PYRAM.BAL, ML_CROSS.BAL
+
+The data of Maple Leaf's (Gruian Radu's) Vector Balls (1996-97), the files VECTBALL loads, from
+its archive's DATA directory, copied as they are; the forms' files, named _INIT.BAL and so on
+there, take ML before their leading underscore, as C++ reserves the names the build would
+make of them. The archive's !READ.ME!: "This code is freeware ... No rights reserved", asking
+for a "hello" to Maple Leaf (../THIRD_PARTY_NOTICES.md). They are: the red and the blue ball,
+each eleven 16x16 bitmaps of XMODE, a bitmap's width and height as words, then its pixels; the
+palette's 256 colours in the DAC's 6 bits; Maple Leaf's 93x31 logo, a bitmap as the balls'; and
+the eight forms, each its count of balls, 48, as a word, then each ball's x, y and z as words.
+The archive's green ball, which the program loads and never shows, is left out.
+
+  REDBALL.TAB     243910d4ef8d5c84d0b706f815587074e1df2a3a6c83eee06d2842bb78e40f78
+  BLUEBALL.TAB    ea99cd59d0f6831b87660ee5b9240ab3e8d68b400a23dbfd0ca789db0235d520
+  BALLS.PAL       05fea712c615a33a501a08b8221a7986e8b34b2282380635c10926ccaa4977f4
+  ML.BTM          949b151e9120bacc279defc217bc8e22a64faf5fc9a6ff5d6d68ff7ae9a04500
+  ML_INIT.BAL     001924f29c287d81b963d38e9ab11684bf9d9fff2f1756c993051e824fd6034a
+  ML_SPHERE.BAL   b24a4cbeb88b5851606950d878f420a00f0a2f09abaf287edcfd0db6d7c9a598
+  ML_CUBE.BAL     6b384d4c3777d50e49cbb6960448b85c5c3217677556c5047d39e48404d8c4e7
+  ML_JUPITER.BAL  67f96cb130f1f628c769a72d07093b351428d092bc18f1dd0cd7febd3ac06bf8
+  ML_2BLOBS.BAL   40c55cc953930987b5302bc12f1154845147ce745793ba54cbcdb3966ef8af80
+  ML_TRIANGL.BAL  f1550f09648362293e23924536d0d67606a5c8a67b6f375d65627a7e0171d868
+  ML_PYRAM.BAL    08ca9660f57bcce24815cd6c80c61b7ad7c991dc41a2365fd51fd106bcd8abd3
+  ML_CROSS.BAL    d0eb4cf4724c5bfe2d300bd82767aea404f07773a630ddeae57422b0d68ff3ee
+
+Card 21 shows them: VECTBALL morphs its balls through the forms, then sends them up in a
+fountain.
