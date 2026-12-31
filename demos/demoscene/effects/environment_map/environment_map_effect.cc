@@ -1,0 +1,28 @@
+#include "environment_maps.hh"
+#include "../../gallery/effects.hh"
+#include "../../gallery/variants_effect.hh"
+
+#include <memory>
+#include <vector>
+
+namespace demoscene {
+
+namespace {
+const registration card{{
+    .number = 27,
+    .name = "Environment-Mapped 3D Objects",
+    .original_file = "TEX.PAS (Daniel Vollmer, 1996)",
+    .author = "Daniel Vollmer",
+    .math_formula = "X = 160 + 128x/(z + 40), Y = 100 + 128y/(z + 40); environment at (n + 1)·16384; colour = "
+                    "shade[texel][environment], nearest first by the depth buffer",
+    .description = "Daniel Vollmer's objects turning, texture-mapped and lit from an environment map over a depth "
+                   "buffer, then the gallery's own chrome polyhedra, spherical reflections turning with quaternions.",
+    .controls_hint = "Space: Next Program | O: Object (TEX) | M: Shape (Cube, Octahedron, Hex Prism), C: EnvMap, "
+                     "Arrows: Rotate, W/S: Zoom, R: Reset (the gallery's own)",
+    .make_effect = []() -> std::unique_ptr <effect_base> {
+        return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
+            make_textured_objects, make_chrome_polyhedra});
+    }}};
+} // namespace
+
+} // namespace demoscene

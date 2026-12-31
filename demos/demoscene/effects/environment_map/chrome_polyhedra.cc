@@ -1,12 +1,12 @@
-#include "../gallery/canvas_effect.hh"
-#include "../gallery/effects.hh"
-#include "../gallery/keys.hh"
-#include "../gallery/pixels.hh"
-#include "../gallery/spin.hh"
-#include "../gallery/surfaces.hh"
-#include "../gallery/themes.hh"
-#include "../gallery/view3d.hh"
-#include "../screen/display.hh"
+#include "environment_maps.hh"
+#include "../../gallery/canvas_effect.hh"
+#include "../../gallery/keys.hh"
+#include "../../gallery/pixels.hh"
+#include "../../gallery/spin.hh"
+#include "../../gallery/surfaces.hh"
+#include "../../gallery/themes.hh"
+#include "../../gallery/view3d.hh"
+#include "../../screen/display.hh"
 
 #include <neutrino/coordinates.hh>
 #include <neutrino/video/canvas/canvas.hh>
@@ -26,6 +26,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 namespace demoscene {
@@ -35,7 +36,8 @@ namespace {
 /**
  * @brief Environment-Mapped 3D Chrome Polyhedra (Spherical Reflection Mapping).
  *
- * Origin: the gallery's own, not a port, after Johan Gardhage's environcube.cpp (retro-demoeffects).
+ * Origin: the gallery's own, not a port, after Johan Gardhage's environcube.cpp
+ * (retro-demoeffects).
  *
  * Demonstrates:
  * - Spherical environment reflection mapping at each vertex, from the mean normal of its faces:
@@ -47,6 +49,14 @@ namespace {
 class environcube_effect final : public canvas_effect {
 public:
     environcube_effect();
+
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return "R = 2(N·V)N - V; u = R_x/2 + ½, v = R_y/2 + ½";
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return "The gallery's own chrome polyhedra: a cube, an octahedron and a hexagonal prism turning with "
+               "quaternions, texture-mapped with spherical chrome environment reflections.";
+    }
 
 private:
     void step(float delta, const neutrino::input_snapshot& in) override;
@@ -85,7 +95,8 @@ private:
 // The three themes, each a gradient from entry 0, which then becomes the background.
 // Liquid Chrome: Deep metallic steel -> Bright silver -> Blinding specular white
 constexpr neutrino::palette_stop liquid_chrome[] = {{0, {30, 40, 60}}, {153, {180, 205, 255}}, {255, {255, 255, 255}}};
-// Sunset Horizon: Deep violet -> Amber flame -> Radiant gold; the knee halfway, between entries 127 and 128
+// Sunset Horizon: Deep violet -> Amber flame -> Radiant gold; the knee halfway, between entries 127
+// and 128
 constexpr neutrino::palette_stop sunset_horizon[] = {
     {0, {60, 10, 80}}, {127, {239, 70, 20}}, {128, {240, 71, 21}}, {255, {240, 250, 200}}};
 // Cyber Matrix: Midnight black -> Toxic lime green -> Electric cyan
@@ -237,7 +248,7 @@ void environcube_effect::reset() {
 }
 
 void environcube_effect::step(float delta, const neutrino::input_snapshot& in) {
-    if (in.pressed(neutrino::key::space)) {
+    if (in.pressed(neutrino::key::m)) {
         m_shape_idx = cycle(m_shape_idx, 3);
         build_shape(m_shape_idx);
     }
@@ -339,19 +350,8 @@ void environcube_effect::draw() {
     }
 }
 
-namespace {
-const registration card{{
-    .number = 27,
-    .name = "Environment-Mapped 3D Cube",
-    .original_file = "environcube.cpp (retro-demoeffects)",
-    .author = "Johan Gardhage",
-    .math_formula = "R = 2(N·V)N - V; u = R_x/2 + ½, v = R_y/2 + ½",
-    .description = "3D polyhedra rotating with quaternions, texture-mapped with real-time spherical chrome "
-                   "environment reflections.",
-    .controls_hint = "Space: Shape (Cube, Octahedron, Hex Prism) | C: EnvMap | Arrows: Rotate | W/S: Zoom | R: Reset",
-    .make_effect = []() -> std::unique_ptr <effect_base> {
-        return std::make_unique <environcube_effect>();
-    }}};
-} // namespace
+std::unique_ptr <effect_base> make_chrome_polyhedra() {
+    return std::make_unique <environcube_effect>();
+}
 
 } // namespace demoscene

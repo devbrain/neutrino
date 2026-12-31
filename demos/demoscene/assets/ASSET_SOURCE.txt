@@ -132,3 +132,28 @@ The archive's green ball, which the program loads and never shows, is left out.
 
 Card 21 shows them: VECTBALL morphs its balls through the forms, then sends them up in a
 fountain.
+
+BOINGTOR.666, CUBOID.666, FACE.666, TOR4.666, VDOPC.666, X.666, Y.666, TEXTURE.002,
+128X256.RAW
+
+The data of Daniel Vollmer's ("Fusion's") TEX (1996), the files it loads, from the TEX directory of
+his archive danpwsrc, copied as they are; its 3D directory holds the same files, byte for byte. The
+archive's README.TXT: "if you get anything out of it... please credit/greet me"; its COMMENT.TXT:
+"don't just rip and say it's your own" (../THIRD_PARTY_NOTICES.md). They are: the seven objects,
+each its number of points and of faces as words, a check word, the two's exclusive or with its
+bytes swapped, then each point's x, y and z as 16.16 LongInts and each face's number of corners, a
+byte, and four words, its points counted from 1; the texture, 64 rows of 64 bytes, 118 to 127, of
+which the program reads the first 2047; and the environment map, 32768 bytes of 0 to 127, which it
+reads as 128 rows of 256, their left halves.
+
+  BOINGTOR.666     b1a12ddbe2f7a390a5c877c82677af4307d1cd576a47b7fb9e0625cc6227854b
+  CUBOID.666       3fdd1f451f2d65479bfc93354ec3f537d989c81b1c3321fade5d62be2da302d1
+  FACE.666         b6e4a08cd084770feae83d49f3dc4fb979314a4da0a608ea7afcc1d0c8248f69
+  TOR4.666         62a3b7ad86cc15ab56007b5ed9cf21eff3970b63c20ab9eccb7048d801024fe0
+  VDOPC.666        58fd4f521f60f1c49841787ec00cb75e0f6c7d7593d99f060d3fde643169b63e
+  X.666            7a44f1fe6eb50db95c948915fef0c96f1b5413aef92c1526748997f5100e69fa
+  Y.666            886c8cba6277136b9a325b86a8d1126d287fdc371b036c07a0904af9fd2d6c2b
+  TEXTURE.002      4549696aeb86937a2835f93d324f9913e3ee453c36b3a87dbdb784cc6ec8d30a
+  128X256.RAW      19d9d3e7de8bb3959ec90070016cb97f13f53870b7786367fabc509abf989172
+
+Card 27 shows them: TEX turns each object, texture- and environment-mapped.

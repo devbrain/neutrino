@@ -1,7 +1,9 @@
 #include "../gallery/effects.hh"
+#include "../geometry/fixed_math.hh"
 #include "../geometry/sine_table.hh"
 #include "../raster/lines.hh"
 #include "../runtime/turbo_pascal.hh"
+#include "../runtime/x86_conversion.hh"
 #include "../screen/display.hh"
 #include "../screen/screen_effect.hh"
 
@@ -28,52 +30,10 @@ constexpr int centre_x = 159;               // XOffs and YOffs: where the projec
 constexpr int centre_y = 99;
 constexpr std::size_t key_buffer = 15;      // the keys the BIOS's buffer holds
 
-// MATH.ASM's 16.16 fixed point, as its 386 code works it out
-
-/// LMul: bits 16 to 47 of the 64-bit product.
-[[nodiscard]] std::int32_t fixed_multiply(std::int32_t a, std::int32_t b) noexcept {
-    return static_cast <std::int32_t>(static_cast <std::int64_t>(a) * b >> 16);
-}
-
-/// LDiv: a shifted up 16 bits over b, rounded toward 0.
-[[nodiscard]] std::int32_t fixed_divide(std::int32_t a, std::int32_t b) noexcept {
-    return static_cast <std::int32_t>((static_cast <std::int64_t>(a) << 16) / b);
-}
-
-/// LSqrt: Newton's steps from a itself, at most 8, until the quotient is the guess.
-[[nodiscard]] std::int32_t fixed_sqrt(std::int32_t a) noexcept {
-    if (a == 0) {
-        return 0;
-    }
-    std::int32_t guess = a;
-    for (int steps = 8;;) {
-        const auto quotient = static_cast <std::int32_t>(
-            (static_cast <std::int64_t>(static_cast <std::uint32_t>(a)) << 16) / guess);
-        if (quotient == guess) {
-            return quotient;
-        }
-        guess = static_cast <std::int32_t>(static_cast <std::uint32_t>(quotient + guess) >> 1);
-        if (--steps == 0) {
-            return guess;
-        }
-    }
-}
-
-/// LQuad: a squared, as LMul.
-[[nodiscard]] std::int32_t fixed_square(std::int32_t a) noexcept {
-    return fixed_multiply(a, a);
-}
-
-struct point3 {
-    std::int32_t x = 0;
-    std::int32_t y = 0;
-    std::int32_t z = 0;
-};
-
 /// A spike's end: where it is made, where it is turned to, and where it shows.
 struct spike_end {
-    point3 made;
-    point3 turned;
+    fixed_vector made;
+    fixed_vector turned;
     neutrino::point shown;
 };
 
@@ -124,7 +84,7 @@ private:
 
     std::array <std::int32_t, 512> m_sin{};
     std::array <std::int32_t, 512> m_cos{};
-    std::array <std::array <std::int32_t, 3>, 3> m_turn{};      // Drehmatrix
+    fixed_matrix m_turn{};                  // Drehmatrix
     std::array <spike_end, 2 * spike_count> m_ends{};
     std::array <disc_row, 200> m_disc{};    // X_Data, kept from pass to pass as the program kept it
     int m_min_y = 0;
@@ -164,14 +124,15 @@ void dragonball_effect::make_spikes() {
     const auto random_coordinate = [this] {
         return static_cast <std::int32_t>(m_random.random(65535)) * 12 - 6 * 65535;
     };
-    const auto length = [](const point3& p) {
-        return fixed_sqrt(fixed_square(p.x) + fixed_square(p.y) + fixed_square(p.z));
+    const auto length = [](const fixed_vector& p) {
+        return fixed_sqrt(x86_sum(x86_sum(fixed_square(p.x), fixed_square(p.y)), fixed_square(p.z)));
     };
-    const auto shrunk = [](const point3& p, std::int32_t by) {
-        return by == 0 ? point3{} : point3{fixed_divide(p.x, by), fixed_divide(p.y, by), fixed_divide(p.z, by)};
+    const auto shrunk = [](const fixed_vector& p, std::int32_t by) {
+        return by == 0 ? fixed_vector{}
+                       : fixed_vector{fixed_divide(p.x, by), fixed_divide(p.y, by), fixed_divide(p.z, by)};
     };
     for (std::size_t c = 0; c < spike_count; ++c) {
-        point3 p;
+        fixed_vector p;
         p.x = random_coordinate();
         p.y = random_coordinate();
         p.z = random_coordinate();
@@ -194,19 +155,8 @@ void dragonball_effect::keys(const neutrino::input_snapshot& in) {
 
 void dragonball_effect::turn(int angle) {
     // SetzeMatrix(a, a, a)
-    const std::int32_t sa = m_sin[static_cast <std::size_t>(angle)];
-    const std::int32_t ca = m_cos[static_cast <std::size_t>(angle)];
-    const std::int32_t sb = sa;
-    const std::int32_t cb = ca;
-    const std::int32_t sc = sa;
-    const std::int32_t cc = ca;
-    const std::int32_t sbcc = fixed_multiply(sb, cc);
-    const std::int32_t sbsc = fixed_multiply(sb, sc);
-    m_turn[0] = {fixed_multiply(cb, cc), fixed_multiply(sa, sbcc) - fixed_multiply(ca, sc),
-                 fixed_multiply(ca, sbcc) + fixed_multiply(sa, sc)};
-    m_turn[1] = {fixed_multiply(cb, sc), fixed_multiply(sa, sbsc) + fixed_multiply(ca, cc),
-                 fixed_multiply(ca, sbsc) - fixed_multiply(sa, cc)};
-    m_turn[2] = {-sb, fixed_multiply(sa, cb), fixed_multiply(ca, cb)};
+    const fixed_angle a{m_sin[static_cast <std::size_t>(angle)], m_cos[static_cast <std::size_t>(angle)]};
+    m_turn = fixed_turn(a, a, a);
 }
 
 void dragonball_effect::draw_disc() {
@@ -243,19 +193,13 @@ void dragonball_effect::draw() {
     std::fill_n(m_page.begin(), screen_pixel_count, std::uint8_t{0});
     turn(m_angle);
     const auto ends = static_cast <std::size_t>(2 * (m_paint + 1));
-    // RotierePunkte: each product's bits 16 to 47, summed
+    // RotierePunkte
     for (std::size_t i = 0; i < ends; ++i) {
-        const point3& p = m_ends[i].made;
-        const auto row = [&p](const std::array <std::int32_t, 3>& m) {
-            return static_cast <std::int32_t>(static_cast <std::uint32_t>(fixed_multiply(p.x, m[0])) +
-                                              static_cast <std::uint32_t>(fixed_multiply(p.y, m[1])) +
-                                              static_cast <std::uint32_t>(fixed_multiply(p.z, m[2])));
-        };
-        m_ends[i].turned = {row(m_turn[0]), row(m_turn[1]), row(m_turn[2])};
+        m_ends[i].turned = fixed_rotate(m_turn, m_ends[i].made);
     }
     // TransPunkte: x·dist / (z + 30), rounded toward 0, plus the centre, in 16 bits
     for (std::size_t i = 0; i < ends; ++i) {
-        const point3& t = m_ends[i].turned;
+        const fixed_vector& t = m_ends[i].turned;
         const std::int64_t z = static_cast <std::int64_t>(t.z) + depth;
         const auto shown = [&](std::int32_t v, int centre) {
             return static_cast <int>(static_cast <std::int16_t>(

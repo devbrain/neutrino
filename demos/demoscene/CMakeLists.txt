@@ -62,7 +62,10 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         raster/retro_poly.cc
         raster/oldskewlish_gfx.hh
         raster/oldskewlish_gfx.cc
+        raster/vollmer_spans.hh
+        raster/vollmer_spans.cc
         geometry/depth_sort.hh
+        geometry/fixed_math.hh
         geometry/meshes.hh
         geometry/retro_model.hh
         geometry/retro_model.cc
@@ -70,6 +73,8 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         geometry/sine_table.hh
         geometry/u3d.hh
         geometry/u3d.cc
+        geometry/vollmer_object.hh
+        geometry/vollmer_object.cc
         text/rom_glyphs.hh
         text/rom_glyphs.cc
         text/scroll_text.hh
@@ -209,7 +214,10 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/tunnel/bent_wormhole.cc
         effects/tunnel/plasma_tunnel.cc
         effects/tunnel/tunnel_effect.cc
-        effects/environcube_effect.cc
+        effects/environment_map/environment_maps.hh
+        effects/environment_map/textured_objects.cc
+        effects/environment_map/chrome_polyhedra.cc
+        effects/environment_map/environment_map_effect.cc
         effects/attractors_effect.cc
         effects/gravitational_well_effect.cc
         effects/wavy_ribbon_effect.cc
@@ -392,6 +400,15 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
                   assets/ML_TRIANGL.BAL
                   assets/ML_PYRAM.BAL
                   assets/ML_CROSS.BAL
+                  assets/BOINGTOR.666
+                  assets/CUBOID.666
+                  assets/FACE.666
+                  assets/TOR4.666
+                  assets/VDOPC.666
+                  assets/X.666
+                  assets/Y.666
+                  assets/TEXTURE.002
+                  assets/128X256.RAW
         NAMESPACE demoscene::assets
     )
 

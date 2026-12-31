@@ -1,0 +1,86 @@
+#pragma once
+
+#include "fixed_math.hh"
+
+#include <array>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+namespace demoscene {
+
+/// A corner of an object of Daniel Vollmer's 3D engine (TEX, TEX3 and their 3D version), its
+/// Point record.
+struct vollmer_point {
+    fixed_vector position;              ///< OrgPoints: where it is made
+    fixed_vector normal;                ///< PNormals: its faces' normals averaged, made length 1
+    fixed_vector turned;                ///< Temp: the position turned
+    fixed_vector turned_normal;         ///< PointNormals: the normal turned
+    std::uint16_t environment_x = 0;    ///< EnvCos: where the turned normal reads the environment
+    std::uint16_t environment_y = 0;
+    std::int16_t x = 0;                 ///< Coords: where it shows, and its depth
+    std::int16_t y = 0;
+    std::int16_t z = 0;
+};
+
+/// A face of an object, its Poly record.
+struct vollmer_face {
+    int corners = 0;                            ///< NumEdg: 3 or 4
+    std::array <std::uint16_t, 4> corner{};     ///< Data: its points, counted from 0, in order
+    fixed_vector normal;                        ///< OriginNormal: made length 1
+    fixed_vector turned_normal;                 ///< Normal: the normal turned
+};
+
+/// An object: its points and its faces, which name them.
+struct vollmer_object {
+    std::vector <vollmer_point> points;
+    std::vector <vollmer_face> faces;
+};
+
+/// The view TransPunkte projects through: the object's record's offsets.
+struct vollmer_view {
+    std::int16_t x = 160;                       ///< XOffs, YOffs: the screen's centre
+    std::int16_t y = 100;
+    std::int32_t x_3d = 0;                      ///< XOffs3D, YOffs3D, ZOffs3D: the object's place
+    std::int32_t y_3d = 0;
+    std::int32_t z_3d = 40 * 65536;
+    std::int32_t distance = 128;                ///< Dist
+};
+
+/**
+ * @brief An object from a .666 file, as ReadObj reads it, its normals worked out.
+ *
+ * The file holds the number of points and of faces, two words, a check word, the two's exclusive
+ * or with its bytes swapped, then each point's x, y and z, three 16.16 LongInts, and each face's
+ * number of corners, a byte, then four words, its points counted from 1.
+ *
+ * @throws std::invalid_argument for a file too short, a check word that does not match, a face
+ *         with other than 3 or 4 corners or with a point the file does not have, and for a point
+ *         in no face or in more than 15, where InitArrays fails.
+ * @throws std::domain_error where the 386's division traps in making a normal length 1
+ *         (fixed_divide(), fixed_sqrt()), as for one whose squares' sum wraps to a small
+ *         negative number; the shipped files' never do.
+ */
+[[nodiscard]] vollmer_object read_vollmer_object(std::span <const std::uint8_t> file);
+
+/// MakeCube: the cube the programs make for their C answer, 24 across, its normals worked out.
+[[nodiscard]] vollmer_object vollmer_cube();
+
+/// RotierePunkte, three times: each point's position and normal and each face's normal turned
+/// by @p by (fixed_rotate()).
+void rotate_vollmer_object(vollmer_object& object, const fixed_matrix& by);
+
+/**
+ * @brief TransPunkte and CalcEnvCos: where each turned point shows, its depth, and where its
+ *        normal reads the environment.
+ *
+ * x shows at (x + x_3d) · distance / (z + z_3d) plus @p view's x, in 16 bits: the product's low
+ * 32 bits, as IMUL keeps them, under the sign of x + x_3d, the quotient rounded toward 0; y
+ * likewise. The depth is the turned z shifted down 6 bits, unsigned, in 16 bits. The
+ * environment's x and y are the turned normal's plus 65535, shifted down 2 bits, unsigned.
+ *
+ * @throws std::domain_error where the 386's division traps (fixed_quotient()).
+ */
+void project_vollmer_object(vollmer_object& object, const vollmer_view& view);
+
+} // namespace demoscene

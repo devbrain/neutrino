@@ -16,6 +16,7 @@ add_executable(neutrino_demoscene_tests
         lib/test_circles.cc
         lib/test_copper_list.cc
         lib/test_depth_sort.cc
+        lib/test_fixed_math.cc
         lib/test_glibc_random.cc
         lib/test_keys.cc
         lib/test_kewlaard_picture.cc
@@ -49,6 +50,8 @@ add_executable(neutrino_demoscene_tests
         lib/test_u3d.cc
         lib/test_variants_effect.cc
         lib/test_view3d.cc
+        lib/test_vollmer_object.cc
+        lib/test_vollmer_spans.cc
         lib/test_x86_conversion.cc
         effects/test_bobs.cc
         effects/test_bounce.cc
@@ -59,6 +62,7 @@ add_executable(neutrino_demoscene_tests
         effects/test_dragonball.cc
         effects/test_dwitter.cc
         effects/test_dypp.cc
+        effects/test_environment_map.cc
         effects/test_fire.cc
         effects/test_floor.cc
         effects/test_glass.cc

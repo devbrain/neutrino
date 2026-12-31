@@ -98,7 +98,7 @@ becomes an `effects/<card>/` card first (S).
 | 9 | danpwsrc `ADVISORY/ADVISORY.ASM`, Vollmer | ADVISORY.ASM: "Credit me if you use something!" | card 5 | The only text-mode plasma: 80x100 out of half-block characters | S–M. Its two text lines advertise a warez BBS with a phone number: replaced by a neutral line, the one deviation, recorded on the card |
 | 10 | demostuf `STARWAR2.PAS`, Viksoe | as 6; the font: README.TXT "Font by SLIDE", no terms | **new card** "Star Wars Scroller" | A text crawl on a perspective plane | M. SLIDE's font (§5) |
 | 11 | ml_vectb `VECTBALL.PAS`, Maple Leaf (Gruian Radu) 1996-97 | !READ.ME!: "This code is freeware … No rights reserved", credit asked | card 21, its first port | 48 balls morphing through eight shapes, then a fountain; all its data shipped | L. `XImagePut` exists only in XMODE.OBJ (Kaos' library): its behaviour is read from a disassembly, not copied |
-| 12 | danpwsrc `TEX`, `TEX3`, `TEX/3D`, Vollmer | TEX/COMMENT.TXT: "don't just rip and say it's your own" | card 27 | Environment and texture mapping with a Z-buffer on a torus; a wobbling and a red/blue anaglyph version | L. His engine and `.666` models, converted once to the gallery's `.obj` |
+| 12 | danpwsrc `TEX`, `TEX3`, `TEX/3D`, Vollmer | TEX/COMMENT.TXT: "don't just rip and say it's your own" | card 27 | Environment and texture mapping with a Z-buffer on a torus; a wobbling and a red/blue anaglyph version | L. His engine in `geometry/vollmer_object` and `raster/vollmer_spans`, his `.666` models embedded as they are |
 | 13 | X-Sharp 21 `DEMO1`, Michael Abrash 1992 | README: "This material may be used freely; it is provided free of charge" | card 49 | A faceted ball under three coloured spotlights, some faces bear-textured | M–L. Needs a VGA 320x240 display |
 
 Not taken although allowed: FOM4 (FOM4.PAS: "for internal use only"), demostuf's BIGROT,
@@ -241,6 +241,27 @@ The unification plan is done (2026-12-30), and §1 and §5's questions are decid
    mode, dropping the keys left; the forms' files, _INIT.BAL and the like, are embedded as
    ML_INIT.BAL and so on, as C++ reserves the names their leading underscore makes; the green ball,
    loaded and never shown, is left out.
+   TEX is done (2026-12-31): card 27 becomes `effects/environment_map/`, renamed Environment-Mapped
+   3D Objects, TEX then the gallery's own chrome polyhedra, `environcube_effect.cc` moved to
+   `chrome_polyhedra.cc`, its shape key moved from Space, now the card's, to M. The own program
+   goes second, though it was the card's first, as on cards 21, 35 and 52: it is the gallery's
+   own, after Gardhage's `environcube.cpp`, not a port, so the card's port leads and its credits
+   list TEX only. The port matches every pass of its reference runs, answered at the start as each
+   object: 593 with BOINGTOR, 523 with each of the cube, CUBOID, TOR4, VDOPC, X and Y, and 1182
+   with FACE, each a whole cycle of 512; the shipped TEX.EXE gives the same 593. The engine goes
+   where TEX3 and 3D/TEX will share it: CALC.ASM's fixed point in `geometry/fixed_math` (BALL's
+   too, its frames the same), the objects, their normals and TransPunkte in
+   `geometry/vollmer_object`, EnvLine and ShadedXLines in `raster/vollmer_spans`. Its sine,
+   cosine and shade tables, worked out in software Reals, match BP7's own entry for entry; the
+   runtime needed nothing new. Decided along the way: it starts as after Return, N and N, with
+   BOINGTOR, and O takes the next object, the cube its C answer made and then the other files in
+   name order, starting it again; Double and Two Colours get no keys, as neither changes anything
+   in it; a pass takes a retrace, it runs until the card is left, and its frame rate at the end
+   is left out; its seven objects, texture and environment map are embedded as they are, under
+   their own names. Its texture loop copies its last rows past the segment's end, round to its
+   start; the port does so too, and its first frames differed in 70 pixels until it did. X and Y
+   each draw three pixels a cycle from the environment's segment past the file, which the program
+   never sets; the port reads 0 there and matches the reference.
 7. The group D variants.
 
 Every port keeps the gallery's rules: exact frames, the original named in its doc comment and in
