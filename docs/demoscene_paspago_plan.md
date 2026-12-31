@@ -1,0 +1,178 @@
+# What the demoscene gallery can take from the PasPaGo archives
+
+A survey of the graphics page of Paschalis Pagonidis' Pascal site
+(https://paspago.fortunecity.ws/graph.htm), done 2026-12-30, and a plan of what to borrow.
+66 links: 64 archives and documents downloaded, two (psp22, Vid101) gone from the site. The 63
+archives were unpacked and their sources and texts read; nothing was built or run. The
+archives are kept in `~/games/paspago/` (`graph/`, `anim/`, `tut/`, `docs/`, as the site sorts
+them), beside `~/games/bas/`; the survey reports, the font report and the glyph sheets in
+`~/games/paspago/notes/`.
+
+Decided by the user, 2026-12-30, as the unification plan was finished:
+- **§1, GFXFX2: left as it is.** The notice and the 25 ports stay unchanged.
+- **§5, 1, xlib: the decoder and the fonts.** An XLIB font decoder in onyx_font, and the nine
+  files embedded unmodified as built-ins, with credit.
+- **§5, 2, SLIDE's font: used, credited,** in the gallery only, so STARWAR2's frames stay exact.
+- **§7: the S ports of §3 first.**
+- **Group D: ported, last** (§7, 7), treated as the 25 GFXFX2 ports already in the gallery.
+- **The reference tooling stays in scratch:** the BP7 builds in DOSBox and the emulated PC
+  that records a program's frames at each retrace are rebuilt in a session's scratch area when
+  a port needs them.
+
+## 1. The gallery's own GFXFX2 licence: a question for the owner
+
+`THIRD_PARTY_NOTICES.md` calls Bas van Gaalen's GFXFX2 routines public domain. The files say
+something narrower:
+
+- `/home/igor/games/bas/` mixes two releases. The 1994 one (`READ.ME`, 1994-06-22: "As you might
+  have guessed: this is all public domain") has a "Holland, PD" line in most sources. The 1995
+  one, GFXFX2 proper (`GFXFX2.DOC`, 1995-02-14, the same file as PasPaGo's), says "Remember: this
+  is shareware!", asks US$10 or Hfl.20 to register, and grants nothing about changing or
+  redistributing the sources.
+- Of the 85 Bas programs the gallery's cards cite, 37 carry a "PD" line. 14 more belong to the
+  1994 release: 12 dated 1994-06-22 (the day of the PD `READ.ME`), STRETCH (1994-05-10), and
+  STARS2, which GFXFX2 renamed STARS. The other 34 are the 1995 shareware files.
+- 25 of the 34 are translated by ports: 3D_13H, 3D_FCUBE, 3D_STARS, 3D_TMAP2, 3D_TMAP3, BOUNCE,
+  DOTS3, PALTEST, PLASMA1, PLASMAT, SCALE, the eleven SCR_* scrollers, SPRITES1-3, WORMHOL1 and
+  XFADE. The other 9 (3D_HOLE, 3D_TRANS, DOTS1, DOTS2, LENS, PIXELATE, ROTATE1, VOXEL, WAVY) are
+  cited only by the gallery's own effects, which reconstruct the idea rather than translate the
+  code.
+
+So the notice is right for the 1994 files and unsupported for the 25 ports. Ways out, the first
+recommended:
+
+1. **Correct the notice now** to say what the files say (the 1994 release public domain, the
+   1995 programs shareware), and **ask Bas van Gaalen** for a statement covering GFXFX2. He
+   thanks Alexander Chalfin and others by name in `GFXFX2.DOC`, and sceners of the period are
+   often still reachable.
+2. Look for a later release or a SWAG copy of the 35 that carries a PD line.
+3. If neither works, the 25 ports would need the clean-room route of §2: the gallery's own
+   effects after the same ideas, without the exact frames.
+
+Not legal advice. This plan changes nothing about it; the owner decides.
+
+Decided 2026-12-30: left as it is. The notice and the 25 ports stay unchanged, and the group D
+variants of §3 are ported last, as those 25 are.
+
+## 2. How each archive may be used
+
+Copyright covers a program's code and data (sources, tables, palettes, pictures, fonts), not its
+idea or algorithm. Each archive falls in one of four groups:
+
+| Group | What the files say | Route |
+|---|---|---|
+| A | Permission: public domain, "free to do whatever you want", "may be used freely", "use it in your code, but please credit" | **Port**: frames exact, the original named and credited |
+| B | No terms at all. That is not permission: the author keeps every right | **Clean room**, or skip |
+| C | Terms that forbid it: "all rights reserved", "may not modify … then redistribute", "ripping any code off is not allowed" | **Clean room**, or ask the author |
+| D | GFXFX2's 1995 shareware files | Follows §1 |
+
+**The clean-room route.** An agent that read the original writes a behaviour spec in prose:
+what is on screen, the maths as formulas, the timing, the palette's character. It contains no
+code, no tables and no copied figures. I review the spec for leaked expression. A fresh agent
+that never saw the archive implements it as one of the gallery's own effects. The effect then
+has its own palettes and figures and says "after an idea in X". Its frames are not the
+original's, so U5's rule for own effects applies, not the ports' rule.
+
+**Generic techniques skip the spec.** A Qix, a spread fire or a feedback zoom is common
+knowledge, so the gallery writes its own directly and cites no one's code.
+
+**Clean rooms only where they add a look.** Where the gallery already has its own effect of the
+technique (bump on card 24, rotozoom on 25, voxel on 2 and 43), a clean-room copy of a group B
+program adds nothing, and the candidate is dropped.
+
+## 3. Ports (group A)
+
+Each is a variant on an existing card unless marked new. A card that holds one file today
+becomes an `effects/<card>/` card first (S).
+
+| # | Program | Licence (file: words) | Goes to | What it adds | Effort, blockers |
+|---|---|---|---|---|---|
+| 1 | trnsvect `TRNSVECT.PAS`, David Dahl 1994 | TRNSVECT.PAS: "This program is PUBLIC DOMAIN" | card 15, its first port | Red, green and blue squares OR-ed as glass over a palette-scrolled checker | S. Real48 rotations; the 26-entry tint rings that slip against the 25-entry checker |
+| 2 | tf_texmp `TEXTURE.PAS`, Stefan Ohrhallinger 1993 | TEXTURE.DOC: "Feel free to use this in your productions - Feel free to credit me" | card 25, its first port | Rotozoom of a real picture (the AARDVARK mascot), zoom growing with the angle | S. The packed 32-bit add whose carry spills; KEWLAARD.SPR/.PAL converted once to an embedded picture |
+| 3 | burn `BURN.PAS`, Frank Jan Sorensen, Joachim Fenkes, Stefan Goehler | BURN.PAS: "use it in your code, but please credit"; all three ask for credit | card 8 | A spread (Doom-style) fire you light with Space and water with W; every fire on card 8 averages | S. The asm's pixel order and edge columns |
+| 4 | danpwsrc `ORANGE/LABER.PAS`, Daniel Vollmer 1996 | README.TXT: "please credit/greet me" ("cardware"); after Paul H. Kahler's rotozoomer | card 25 | XOR texture rebuilt an eighth a frame (smears), two counter-rotating layers dithered together | S. Credit Kahler too |
+| 5 | bas `MODEX.PAS` (1994) | MODEX.PAS: "by Bas van Gaalen, Holland, PD" | card 34 | Two x²±y² zone plates sliding against a moving split screen | M. Start address and line compare on `unchained_80x400`'s memory |
+| 6 | demostuf `RUBBER2.PAS`, Bjarke Viksoe 1994 | RUBBER2.PAS: "YOU ARE FREE TO DO WHATEVER YOU WANT WITH THIS PIECE OF CODE" | **new card** "Rubber Vector" | A lit cube whose screen line y comes from the frame drawn y frames ago: a jelly cube | M. Mode X page flipping only, which a plain frame shows the same |
+| 7 | danpwsrc `BALL/BALL.PAS`, Vollmer | README.TXT, as 4 | **new card** "Dragonball" | Kefrens' 1024 spikes through a translucent disc | M. `randomize` gets the gallery's fixed seed |
+| 8 | danpwsrc `HIGHCOL/HICOL2.PAS`, Vollmer | README.TXT, as 4 | card 34 | Three ring patterns on red, green and blue scanlines mixing into colour | S–M. `unchained_80x400` exists |
+| 9 | danpwsrc `ADVISORY/ADVISORY.ASM`, Vollmer | ADVISORY.ASM: "Credit me if you use something!" | card 5 | The only text-mode plasma: 80x100 out of half-block characters | S–M. Its two text lines advertise a warez BBS with a phone number: replaced by a neutral line, the one deviation, recorded on the card |
+| 10 | demostuf `STARWAR2.PAS`, Viksoe | as 6; the font: README.TXT "Font by SLIDE", no terms | **new card** "Star Wars Scroller" | A text crawl on a perspective plane | M. SLIDE's font (§5) |
+| 11 | ml_vectb `VECTBALL.PAS`, Maple Leaf (Gruian Radu) 1996-97 | !READ.ME!: "This code is freeware … No rights reserved", credit asked | card 21, its first port | 48 balls morphing through eight shapes, then a fountain; all its data shipped | L. `XImagePut` exists only in XMODE.OBJ (Kaos' library): its behaviour is read from a disassembly, not copied |
+| 12 | danpwsrc `TEX`, `TEX3`, `TEX/3D`, Vollmer | TEX/COMMENT.TXT: "don't just rip and say it's your own" | card 27 | Environment and texture mapping with a Z-buffer on a torus; a wobbling and a red/blue anaglyph version | L. His engine and `.666` models, converted once to the gallery's `.obj` |
+| 13 | X-Sharp 21 `DEMO1`, Michael Abrash 1992 | README: "This material may be used freely; it is provided free of charge" | card 49 | A faceted ball under three coloured spotlights, some faces bear-textured | M–L. Needs a VGA 320x240 display |
+
+Not taken although allowed: FOM4 (FOM4.PAS: "for internal use only"), demostuf's BIGROT,
+ZLOGO, BOX1, MAGNIFY, FLAME1, PLASMA2 and STARS1, which repeat cards 25, 54, 42, 7, 8, 5 and 6.
+demostu3's Gouraud face is blocked by the unknown origin of its `.3DS` models.
+
+From GFXFX2's 1995 files (group D), ported last (decided 2026-12-30): STRETCH as a variant on card 40 (S),
+COPPER4 as a variant on card 9 (S–M), COPPER3 as a third program on `color_mix_copper.cc` (S),
+STARS as card 32's first port (S) and PLASMA2's palette as a key on PLASMA3 (S).
+
+## 4. The gallery's own effects after group B and C ideas
+
+| # | Idea, from | Route | Goes to | Effort |
+|---|---|---|---|---|
+| 1 | Palette-cycling line art: a figure drawn once, then the palette turns (cygraph's Cyest "Mathematical Art", 1svga's rosettes) | clean room, the gallery's own figures | **new card** "Line Art" | M |
+| 2 | Polar fractal plasma grown ring by ring, then palette shows (cplasma) | clean room | **new card** "Fractal Plasma" | M |
+| 3 | A logo stamped into a feedback zoom with a jittered blur (Chalfin's zoom) | generic, written directly | card 52 | S |
+| 4 | A tunnel textured with a fractal plasma, its lower half mirrored (plasma_tunnel) | generic, written directly | card 26 | S–M |
+| 5 | Qix: two bouncing end points with a fading trail (pix2's demo) | generic, written directly | card 35 | S |
+| 6 | Snow that piles up on what is drawn (Secret's `snow.txt`, a description with no code) | written from the description | **new card** "Snow" | S |
+
+Dropped: Chalfin's bump, land, voxtut, rot and Semper-Fi, fract, the VLA starfield, tpfire,
+Burn 2.0 and krush16. The gallery has its own effect of each technique (cards 24, 2, 25, 43,
+6, 8), and Burn (§3, 3) ports the spread fire with permission. Their authors can still be asked.
+A port with permission would be each card's first port.
+
+## 5. Fonts
+
+onyx_font reads raw 8xN dumps, BGI, Windows, GEM and 27 game formats today.
+
+| # | Fonts | Format | Licence | Plan |
+|---|---|---|---|---|
+| 1 | xlib's nine: TINY4 (4 px), SMALTHIN (6), FIXED6X8, VAR6X8 (8), CRISP6X9, VARSWISL, VARSWISB (9), MODERNB (10), TIMPANI (11) | XLIB user font: a 4-byte header, then per glyph its rows and a width byte, bit 0 leftmost; FIXED6X8 reads with `load_raw` today | XLIB.DOC: "placed in the public domain", every module "in the public domain"; but its title box: "I informally reserve all rights to the code in XLIB", and it asks that no modified versions be distributed | **Recommended**: an XLIB decoder in onyx_font (S), the files embedded unmodified as built-ins with credit, once the owner accepts the title box's line. Small hand-tuned proportional HUD and UI fonts, unlike the IBM faces onyx ships |
+| 2 | SLIDE's display font in demostuf `FONT.LBM`: 48 glyphs of 24x32 in 7 colours, a shaded "drip" face | a picture plus a cell map, not a font format: onyx_image reads the LBM | README.TXT: "Font by SLIDE", no terms; Viksoe's permission covers his code | The gallery only, for STARWAR2 (§3, 10), with credit, if the owner accepts. Otherwise STARWAR2 uses another font and its frames are not exact |
+| 3 | 1svga's 16x16 and 24x24 faces: blackletter (1616GTH#), script (1616HND), 1616CUT, 1616BLD#, 2424ROUD | headerless, size in the file name, MSB first; `load_raw` reads the fixed ones, the `#` ones are proportional (S) | CHEN: "Don't modify my programs and data !", no commercial use | Blocked: needs Jou-Nan Chen's permission |
+| 4 | The classic DOS 8x14/8x16 styles: 64 in cygraph's CYGRAPH.CSL, 24 in grafx14's CHS files (Frankfurt, Future, LCD, Script, Hollow, Broadway, Medieval, Cyrillic, Greek, Hebrew, Thai, Gaelic) | raw 8xN after a small header: `load_raw` reads them | "All right reserved" (cygraph), "Ripping any code off is not allowed" (GrafX); neither drew them (Dragon is the same in both), so their origin is unknown | Blocked until the original collection and its terms are found |
+| 5 | grafx14 HYENA (antialiased marker lettering) and LITTN2 (an octagonal stroke font), spx30's SFN fonts, pix2's SMALL | GrafX's CHS (M), SFN (S), pix2's (S) | GrafX needs Goehler's permission; SPX shareware; pix2: "Distributing any parts of the kernel alone is illegal" | Blocked |
+
+Not worth adding: bgi256 FNTIMG, grafx14 SYS8X16 and SYSFONT2, gx2a3 SYSFONT and cygraph's
+Font8X8/8X14/8X16 are IBM's faces or near copies; 1svga `SCRI.CHR` is Borland's script font,
+which onyx reads; gfxfx2 `CHARS.INC` is card 48's font already.
+
+Bitmap typefaces are treated differently by country. In the US a typeface design is not
+protected, and plain bitmap fonts usually go with it. Elsewhere, Germany and the UK among them,
+designs can be. The table therefore follows each file's own terms.
+
+## 6. Picture and animation formats
+
+- onyx_image and onyx_anim already read everything these archives use: PCX, LBM, BMP, GIF,
+  CEL, FLI and FLC, and Deluxe Paint ANM.
+- tf_texmp's SPR (a 4-byte size, then raw pixels) is converted once, with its PAL, into an
+  embedded picture, recorded in `ASSET_SOURCE.txt`. A reader for one file is not worth it.
+- spx30's `GUNHERO.CEL` is an Animator Pro CEL, which is an FLC. onyx_anim reads it by content
+  but does not list `.cel`: worth one line and a test with a file of its own, not SPX's
+  (shareware).
+- demostu3's DLPLAY documents the DL animation format. It could become an onyx_anim decoder,
+  written from the format, if DL files are ever wanted.
+
+## 7. Order
+
+The unification plan is done (2026-12-30), and §1 and §5's questions are decided.
+
+1. ~~§1, the owner's decision on GFXFX2.~~ Left as it is.
+2. The S ports of §3: trnsvect, tf_texmp, burn, LABER, then HICOL2 and ADVISORY. Each card
+   that holds one file becomes a directory first. trnsvect is done (2026-12-30): card 15 is
+   `effects/glass/`, Dahl's line rule is `dahl_line_pixels` in `raster/lines.hh`, and the port
+   matches all 391 frames of the reference run in double precision, so no Real48 is needed.
+3. The M ports: MODEX, RUBBER2, BALL, then STARWAR2 once §5, 2 is decided.
+4. The onyx_font XLIB decoder and fonts, once §5, 1 is decided.
+5. §4's own effects: Qix, the feedback zoom, Snow and the plasma tunnel directly. Line Art and
+   Fractal Plasma through the clean room.
+6. The L ports: ml_vectb, the TEX family, X-Sharp DEMO1 with its 320x240 display.
+7. The group D variants.
+
+Every port keeps the gallery's rules: exact frames, the original named in its doc comment and in
+`THIRD_PARTY_NOTICES.md` with the credit its author asked for, one source per program, its data
+embedded and recorded in `ASSET_SOURCE.txt`.
