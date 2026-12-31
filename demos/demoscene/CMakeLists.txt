@@ -91,6 +91,8 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         pictures/picture.cc
         pictures/bas_pictures.hh
         pictures/bas_pictures.cc
+        pictures/kewlaard_picture.hh
+        pictures/kewlaard_picture.cc
         pictures/bas_logo.hh
         pictures/bas_logo.cc
         effects/wormhole/wormholes.hh
@@ -193,6 +195,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/rotozoom/rotozooms.hh
         effects/rotozoom/rotozoom_effect.cc
         effects/rotozoom/rotozoomer.cc
+        effects/rotozoom/texture_screen.cc
         effects/tunnel/tunnels.hh
         effects/tunnel/rototunnel.cc
         effects/tunnel/bent_wormhole.cc
@@ -338,6 +341,8 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
                   assets/GFXFX2.CEL
                   assets/GFXFX2.PCX
                   assets/EXPLORER.INC
+                  assets/KEWLAARD.SPR
+                  assets/KEWLAARD.PAL
                   assets/cube4.obj
                   assets/cube.obj
                   assets/cube3.obj

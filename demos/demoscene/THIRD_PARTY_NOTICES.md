@@ -2,11 +2,10 @@
 
 The demoscene gallery ports effects from three collections and from single programs. Bas van
 Gaalen's GFXFX2 routines (with Jeroen Bouwens and Sven van Heel) and its picture BOTS.PCX are
-public domain, and so is David Dahl's TRNSVECT (1994, effect 15), as its source says. The two
-collections below are under the MIT licence (oldskewlish's copy is titled "X11 License"; its
-text is the same). Each lists the gallery's effects whose credits name it or its programs, and
-its licence text follows, as the licences require. The dweets of effect 58, from dwitter.net,
-are credited last.
+public domain. The two collections below are under the MIT licence (oldskewlish's copy is titled
+"X11 License"; its text is the same). Each lists the gallery's effects whose credits name it or
+its programs, and its licence text follows, as the licences require. The dweets of effect 58,
+from dwitter.net, and the single programs, from the PasPaGo site's archives, are credited last.
 
 ## retro-demoeffects, by Johan Gardhage
 
@@ -79,3 +78,15 @@ cantelope (a remix of d/2554), u23 d/193 by lionleaf (a remix of d/192), u24 d/7
 (a remix of d/7272) and u25 d/1978 by recursive (a remix of d/1976); the sample credits u04 to
 smtsjhr and u06 to katkip, and names no author for the others. dwitter.net states no licence for
 its dweets; they are shown here, with their credits, as the sample shows them.
+
+## Single programs
+
+Programs from the archives of Paschalis Pagonidis' Pascal site (paspago.fortunecity.ws), each
+under the words its own files give:
+
+- **TRNSVECT** (effect 15), by David Dahl, 1994. TRNSVECT.PAS: "This program is PUBLIC DOMAIN".
+- **TEXTURE** (effect 25), by Stefan Ohrhallinger, "The Faker" of AARDVARK, 1993. TEXTURE.DOC:
+  "Feel free to use this in your productions - Feel free to credit me". The archive ships the
+  picture TEXTURE loads, KEWLAARD.SPR with its palette KEWLAARD.PAL, AARDVARK's mascot signed
+  "SaNa"; those words are the only terms the archive gives, and the gallery shows the picture
+  under them, crediting its artist by that signature.

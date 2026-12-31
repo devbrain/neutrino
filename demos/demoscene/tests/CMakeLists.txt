@@ -18,6 +18,7 @@ add_executable(neutrino_demoscene_tests
         lib/test_depth_sort.cc
         lib/test_glibc_random.cc
         lib/test_keys.cc
+        lib/test_kewlaard_picture.cc
         lib/test_lines.cc
         lib/test_oldskewlish_color.cc
         lib/test_oldskewlish_gfx.cc
@@ -71,6 +72,7 @@ add_executable(neutrino_demoscene_tests
         effects/test_picture_scale.cc
         effects/test_plasma.cc
         effects/test_raycast_tunnel.cc
+        effects/test_rotozoom.cc
         effects/test_shaded_solids.cc
         effects/test_spiral_twister.cc
         effects/test_sprites.cc

@@ -191,9 +191,10 @@ namespace demoscene::test {
 
     /// A frame of a reference run, counted from 0, and FNV-1a over the red, green and blue of its
     /// pixels, row by row. The reference runs pressed the keys at the frames the tests press them
-    /// at: Bas's programs built with BP7 and his units, and David Dahl's with BP7, run in an
-    /// emulated PC, from the frame each started at; Gardhage's built from his source on a fixed
-    /// clock of 60 Hz; Turpeau's built from his source on a fixed clock of 70 Hz.
+    /// at: Bas's programs built with BP7 and his units, and the other Pascal programs with BP7 and
+    /// the units their archives hold, run in an emulated PC, from the frame each started at;
+    /// Gardhage's built from his source on a fixed clock of 60 Hz; Turpeau's built from his source
+    /// on a fixed clock of 70 Hz.
     struct frame_hash {
         int frame;
         std::uint32_t hash;

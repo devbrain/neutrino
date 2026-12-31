@@ -226,11 +226,14 @@ and `cos`.
   $$\vec{N} = \left(-\frac{\partial h}{\partial x}, -\frac{\partial h}{\partial y}, 1\right), \quad I = \vec{N} \cdot \vec{L} + (\vec{N} \cdot \vec{H})^\alpha$$
 - **Modern Twist:** Fast spherical normal lightmap lookup table, interactive spotlight tracking, and 3 procedural heightmaps (Emblem, Circuit Board, Maze Labyrinth).
 
-### 25. Infinite Plane Texture Rotozoomer (`rotozoom.cpp`)
-- **Author:** Classic demoscene effect
-- **Math Principle:** Affine 2D coordinate transformation:
+### 25. Texture Rotozoomer (`TEXTURE.PAS` & `rotozoom.cpp`)
+- **Author:** Stefan Ohrhallinger, "The Faker" of AARDVARK (1993); the procedural rotozoomer is the gallery's own, after Johan Gardhage's `rotozoom.cpp` (retro-demoeffects) and Pierre-Jean Turpeau's `rotozoom` (oldskewlish)
+- **Math Principle:** `TEXTURE` steps one 32-bit sum along each row, a texel's row the top byte of its high half and its column the top byte of its low half:
+  $$r = \frac{\text{IncX}\,(x - 159) + \text{IncY}\,y}{256}, \quad c = \frac{\text{IncY}\,(x - 99) - \text{IncX}\,y}{256}, \quad \text{IncX} = 4d \sin d^\circ, \ \text{IncY} = 4d \cos d^\circ$$
+  The gallery's own is an affine 2D transformation:
   $$\begin{pmatrix} u \\ v \end{pmatrix} = \frac{1}{s(t)} \begin{pmatrix} \cos \theta(t) & -\sin \theta(t) \\ \sin \theta(t) & \cos \theta(t) \end{pmatrix} \begin{pmatrix} x - x_c \\ y - y_c \end{pmatrix}$$
-- **Modern Twist:** Constant scanline differential stepping $(\Delta u_x, \Delta v_x)$, 3 procedural textures (Checkerboard, Plasma, Concentric rings), and interactive manual zoom and rotation.
+- **Modern Twist:** The gallery's own rotozoomer, not a port: constant scanline differential stepping $(\Delta u_x, \Delta v_x)$, 3 procedural textures (Checker Rosette, Cyber Circuit, Geometric Labyrinth: <kbd>T</kbd>), 3 colour themes (<kbd>C</kbd>), turned with <kbd>Left</kbd>/<kbd>Right</kbd> and zoomed with <kbd>Up</kbd>/<kbd>Down</kbd> (<kbd>R</kbd>: reset).
+- **Programs:** <kbd>Space</kbd> cycles two rotozoomers, a source each: Stefan Ohrhallinger's `TEXTURE`, AARDVARK's mascot from `KEWLAARD.SPR`, its first 256 columns a 256×256 texture, tiled and turned over the whole screen by a degree $d$ that goes from 0 to 360 and back, one a retrace, its steps $4d$ long, so that a texel is a pixel near $d = 64$ and the picture shrinks as it turns further, a carry from the column's half of the sum into the row's as the program's 32-bit add gives, at 70 retraces a second in mode 13h (<kbd>Enter</kbd>: a key, which ends it, and it starts again); and the gallery's own. `TEXTURE` is checked frame for frame against the program built with Borland Pascal 7 and its author's MCGA unit, run in an emulated PC, over all 720 frames of its cycle.
 
 ### 26. 3D Textured Cylinder Rototunnel (`rototunnel.cpp` & `wormhole`)
 - **Author:** Johan Gardhage (retro-demoeffects) & Pierre-Jean Turpeau (oldskewlish, after Calogiuri Enzo Antonio)

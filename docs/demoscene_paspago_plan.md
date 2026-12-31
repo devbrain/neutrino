@@ -149,8 +149,10 @@ designs can be. The table therefore follows each file's own terms.
 
 - onyx_image and onyx_anim already read everything these archives use: PCX, LBM, BMP, GIF,
   CEL, FLI and FLC, and Deluxe Paint ANM.
-- tf_texmp's SPR (a 4-byte size, then raw pixels) is converted once, with its PAL, into an
-  embedded picture, recorded in `ASSET_SOURCE.txt`. A reader for one file is not worth it.
+- tf_texmp's SPR (a 4-byte size, then raw pixels) and its PAL are embedded as they are and read
+  by `pictures/kewlaard_picture`, as EXPLORER.INC is read as it is (decided 2026-12-31, in place of
+  a conversion). The picture is signed "SaNa"; TEXTURE.DOC's words are the archive's only terms,
+  so the notice says that and credits the signature (decided 2026-12-31).
 - spx30's `GUNHERO.CEL` is an Animator Pro CEL, which is an FLC. onyx_anim reads it by content
   but does not list `.cel`: worth one line and a test with a file of its own, not SPX's
   (shareware).
@@ -166,6 +168,8 @@ The unification plan is done (2026-12-30), and §1 and §5's questions are decid
    that holds one file becomes a directory first. trnsvect is done (2026-12-30): card 15 is
    `effects/glass/`, Dahl's line rule is `dahl_line_pixels` in `raster/lines.hh`, and the port
    matches all 391 frames of the reference run in double precision, so no Real48 is needed.
+   tf_texmp is done (2026-12-31): card 25 is `effects/rotozoom/`, the port matches all 792
+   frames of its reference run (its cycle is 720), the screen size it asks for typed as keys.
 3. The M ports: MODEX, RUBBER2, BALL, then STARWAR2 once §5, 2 is decided.
 4. The onyx_font XLIB decoder and fonts, once §5, 1 is decided.
 5. §4's own effects: Qix, the feedback zoom, Snow and the plasma tunnel directly. Line Art and

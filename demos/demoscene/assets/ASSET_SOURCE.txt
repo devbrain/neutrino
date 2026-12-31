@@ -45,6 +45,19 @@ collection and under the same words (sha256
 
 Card 42 shows it: 3D_TMAP3 maps its tiles on the faces of a cube.
 
+KEWLAARD.SPR, KEWLAARD.PAL
+
+The 320x200 picture of AARDVARK's mascot, signed "SaNa", and its palette from Stefan
+Ohrhallinger's tf_texmp (1993), the files his TEXTURE loads, copied as they are: the sprite's
+last column and row as words, then its pixels; the palette's 256 colours in the DAC's 6 bits.
+The only terms the archive gives are TEXTURE.DOC's: "Feel free to use this in your productions
+- Feel free to credit me".
+
+  KEWLAARD.SPR  5dfb767f3c7aae0ec1dca7611055c20cb2af9f523e5fd164fc69de515285c08e
+  KEWLAARD.PAL  894346c7481dd841b6fbfeffe8807f4e6b4b81beb3a13053dda0087c523d1a3b
+
+Card 25 shows it: TEXTURE turns and zooms it over the screen.
+
 mask.obj, mask_texmap_256x256.pcx, mask_envmap_256x256.pcx, mask_phongmap_256x256.pcx,
 mask_miniphongmap_256x256.pcx, mask_bumpmap_256x256.pcx
 

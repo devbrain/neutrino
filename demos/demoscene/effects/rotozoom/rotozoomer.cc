@@ -20,6 +20,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <string_view>
 #include <vector>
 
 namespace demoscene {
@@ -40,6 +41,14 @@ namespace {
 class rotozoom_effect final : public canvas_effect {
 public:
     rotozoom_effect();
+
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return "[u, v]ᵀ = (1/z)·R(θ)·[x - x_c, y - y_c]ᵀ + [u₀, v₀]ᵀ";
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return "The gallery's own: an infinite plane affine texture rotozoomer with constant-differential "
+               "scanline stepping over procedural textures.";
+    }
 
 private:
     void step(float delta, const neutrino::input_snapshot& in) override;
@@ -166,7 +175,7 @@ void rotozoom_effect::step(float delta, const neutrino::input_snapshot& in) {
         m_rot_speed + 1.5f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
     m_zoom = euler::clamp(m_zoom + 1.2f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.2f, 4.0f);
 
-    if (in.pressed(neutrino::key::space)) {
+    if (in.pressed(neutrino::key::t)) {
         m_pattern_idx = cycle(m_pattern_idx, 3);
         generate_texture(m_pattern_idx);
     }
