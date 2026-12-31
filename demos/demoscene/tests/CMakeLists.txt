@@ -67,6 +67,7 @@ add_executable(neutrino_demoscene_tests
         effects/test_lissajous.cc
         effects/test_mask.cc
         effects/test_metaballs.cc
+        effects/test_moire.cc
         effects/test_palette_fades.cc
         effects/test_particles.cc
         effects/test_picture_scale.cc

@@ -97,3 +97,5 @@ under the words its own files give:
 - **LABER** (effect 25), by Daniel Vollmer, "Fusion", 1996, "based on something by Paul H.
   Kahler". The archive's README.TXT: "if you get anything out of it... please credit/greet me"
   ("REVIVE CARDWARE!"). The archive gives no terms for Kahler's part; the gallery credits him.
+- **HICOL2** (effect 34), by Daniel Vollmer, "Fusion", 1996, with his HIGHCOL.ASM. The archive's
+  README.TXT: "if you get anything out of it... please credit/greet me".

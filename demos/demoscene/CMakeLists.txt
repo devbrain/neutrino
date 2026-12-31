@@ -217,6 +217,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/dotmorph_effect.cc
         effects/moire/moires.hh
         effects/moire/moire.cc
+        effects/moire/high_colour.cc
         effects/moire/moire_effect.cc
         effects/linedance_effect.cc
         effects/xor_patterns_effect.cc

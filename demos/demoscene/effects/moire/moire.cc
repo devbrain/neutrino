@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string_view>
 
 namespace demoscene {
 
@@ -39,6 +40,14 @@ namespace {
 class moire_effect final : public canvas_effect {
 public:
     moire_effect();
+
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return "r_k = √((x-x_k)² + (y-y_k)²); val = (r₁ ⊕ r₂) or Σ sin(ω_k r_k)";
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return "The gallery's own: concentric waves about moving centres, interfering as hyperbolic and "
+               "elliptical moiré fringes.";
+    }
 
 private:
     void step(float delta, const neutrino::input_snapshot& in) override;
@@ -118,7 +127,7 @@ void moire_effect::init_palette() {
 }
 
 void moire_effect::step(float delta, const neutrino::input_snapshot& in) {
-    if (in.pressed(neutrino::key::space)) {
+    if (in.pressed(neutrino::key::m)) {
         m_mode = cycle(m_mode, 3);
     }
 
