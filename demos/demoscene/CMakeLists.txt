@@ -190,7 +190,9 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/metaballs/liquid_metaballs.cc
         effects/metaballs/metaballs_effect.cc
         effects/bump_effect.cc
-        effects/rotozoom_effect.cc
+        effects/rotozoom/rotozooms.hh
+        effects/rotozoom/rotozoom_effect.cc
+        effects/rotozoom/rotozoomer.cc
         effects/tunnel/tunnels.hh
         effects/tunnel/rototunnel.cc
         effects/tunnel/bent_wormhole.cc
