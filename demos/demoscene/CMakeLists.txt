@@ -215,7 +215,9 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/sprites/sprites_effect.cc
         effects/blinking_stars_effect.cc
         effects/dotmorph_effect.cc
-        effects/moire_effect.cc
+        effects/moire/moires.hh
+        effects/moire/moire.cc
+        effects/moire/moire_effect.cc
         effects/linedance_effect.cc
         effects/xor_patterns_effect.cc
         effects/water_reflection_effect.cc

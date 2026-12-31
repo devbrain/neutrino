@@ -1,9 +1,9 @@
-#include "../gallery/canvas_effect.hh"
-#include "../gallery/effects.hh"
-#include "../gallery/keys.hh"
-#include "../gallery/orbit.hh"
-#include "../gallery/pixels.hh"
-#include "../gallery/themes.hh"
+#include "moires.hh"
+#include "../../gallery/canvas_effect.hh"
+#include "../../gallery/keys.hh"
+#include "../../gallery/orbit.hh"
+#include "../../gallery/pixels.hh"
+#include "../../gallery/themes.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/image/palette.hh>
@@ -207,18 +207,8 @@ void moire_effect::draw() {
     }
 }
 
-namespace {
-const registration card{{
-    .number = 34,
-    .name = "Moiré Optical Interference",
-    .original_file = "moire.c (Pierre-Jean Turpeau, 2019)",
-    .author = "Pierre-Jean Turpeau",
-    .math_formula = "r_k = √((x-x_k)² + (y-y_k)²); val = (r₁ ⊕ r₂) or Σ sin(ω_k r_k)",
-    .description = "Analytical concentric wave centers generating animated hyperbolic and elliptical moiré fringes.",
-    .controls_hint = "Space: Interference Mode | Arrows: Move Center 1 | +/-: Density | C: Theme | R: Reset",
-    .make_effect = []() -> std::unique_ptr <effect_base> {
-        return std::make_unique <moire_effect>();
-    }}};
-} // namespace
+std::unique_ptr <effect_base> make_moire() {
+    return std::make_unique <moire_effect>();
+}
 
 } // namespace demoscene
