@@ -197,6 +197,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/rotozoom/rotozoom_effect.cc
         effects/rotozoom/rotozoomer.cc
         effects/rotozoom/texture_screen.cc
+        effects/rotozoom/laber.cc
         effects/tunnel/tunnels.hh
         effects/tunnel/rototunnel.cc
         effects/tunnel/bent_wormhole.cc

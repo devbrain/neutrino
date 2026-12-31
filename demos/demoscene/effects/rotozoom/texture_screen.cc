@@ -34,10 +34,9 @@ constexpr int texture_side = 256;
  * IncX above IncY, so that a carry out of the low half moves the high one, and each pixel takes
  * its texel from the top byte of each half: the high half's a row, the low half's a column. At
  * d near 64 a texel is a pixel; past it the picture shrinks, to 5.6 texels a pixel at 360. The
- * program asked
- * for the screen's size first; here it is 320x200, the one it is made for. Its sines and cosines
- * are Reals; here they are doubles, which round to the same integers, as no step comes within
- * 10^-3 of a half. The program ran until a key; Enter ends it, and it starts again.
+ * program asked for the screen's size first; here it is 320x200, the one it is made for. Its
+ * sines and cosines are Reals; here they are doubles, which round to the same integers, as no step
+ * comes within 10^-3 of a half. The program ran until a key; Enter ends it, and it starts again.
  */
 class texture_screen final : public screen_effect {
 public:

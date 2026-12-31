@@ -174,6 +174,10 @@ The unification plan is done (2026-12-30), and §1 and §5's questions are decid
    its keys pressed, and a second run of many matches and the intensity's limits; its Space is M
    (the card's Space), its help screen is skipped, and `random_generator` gained the seed step and
    Random's Real form, pinned to BP7's numbers.
+   LABER is done (2026-12-31): card 25's second program, matching a full cycle of 1024 passes in
+   two planes and 297 in one. It asked for one plane or two; it starts with two, and 1 and 2 start
+   it again (decided 2026-12-31). Its retrace wait read 3D4h, the CRTC's index, for the input
+   status; the index the mode set leaves has bit 3 on, so it never waited.
 3. The M ports: MODEX, RUBBER2, BALL, then STARWAR2 once §5, 2 is decided.
 4. The onyx_font XLIB decoder and fonts, once §5, 1 is decided.
 5. §4's own effects: Qix, the feedback zoom, Snow and the plasma tunnel directly. Line Art and

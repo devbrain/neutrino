@@ -94,3 +94,6 @@ under the words its own files give:
   picture TEXTURE loads, KEWLAARD.SPR with its palette KEWLAARD.PAL, AARDVARK's mascot signed
   "SaNa"; those words are the only terms the archive gives, and the gallery shows the picture
   under them, crediting its artist by that signature.
+- **LABER** (effect 25), by Daniel Vollmer, "Fusion", 1996, "based on something by Paul H.
+  Kahler". The archive's README.TXT: "if you get anything out of it... please credit/greet me"
+  ("REVIVE CARDWARE!"). The archive gives no terms for Kahler's part; the gallery credits him.
