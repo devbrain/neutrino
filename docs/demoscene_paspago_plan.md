@@ -192,6 +192,13 @@ The unification plan is done (2026-12-30), and §1 and §5's questions are decid
    passes of its reference run; the reference tool gained the VGA's planes for it. RUBBER2 needs
    1.6 MB and BP7's protected mode, which the reference tool does not run, so it goes after
    BALL and STARWAR2 (decided 2026-12-31).
+   BALL is done (2026-12-31): new card 59, Dragonball, matching all 899 passes of its reference run,
+   keys included; its Bresenham's rule on 16-bit offsets walks `zingl_line_pixels`' pixels on lines
+   shorter than 16384 pixels, so it adds no rule. A key held counts once, as on every card: the
+   BIOS's key repeat is modelled nowhere (decided 2026-12-31). Its reference charges the program's
+   copy to the screen most of a frame, as its retrace returns at once inside a retrace and the
+   emulator moves the beam only as the program reads the VGA's status. STARWAR2 takes card 60 and
+   RUBBER2 card 61 (decided 2026-12-31).
 4. The onyx_font XLIB decoder and fonts, once §5, 1 is decided.
 5. §4's own effects: Qix, the feedback zoom, Snow and the plasma tunnel directly. Line Art and
    Fractal Plasma through the clean room.

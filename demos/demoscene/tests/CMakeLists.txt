@@ -56,6 +56,7 @@ add_executable(neutrino_demoscene_tests
         effects/test_checkerboards.cc
         effects/test_copper.cc
         effects/test_dot_flag.cc
+        effects/test_dragonball.cc
         effects/test_dwitter.cc
         effects/test_dypp.cc
         effects/test_fire.cc

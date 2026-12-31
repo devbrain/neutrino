@@ -472,6 +472,13 @@ and `cos`.
 - **Math Principle:** Size-coding: a dweet is a demo of at most 140 characters of JavaScript, its `u(t)` called each frame with the time in seconds, drawing through `fillRect` on a canvas with the shortcuts $C = \cos$, $S = \sin$, $T = \tan$ and $R$ for a colour. Turpeau's sample turns 27 into C on a canvas 1920 wide, or as wide as the dweet sets it, scaled to 320 pixels across, a rectangle under a pixel both ways drawn as a pixel, its variables floats that keep their values from frame to frame
 - **Modern Twist:** <kbd>Space</kbd> cycles the 27 dweets in the sample's order, a source each, each starting at $t = 0$ as it is shown, where the sample's clock runs on from dweet to dweet. The sample's conversions to integers and to colours are kept as the x86 build makes them, where C leaves them undefined: a number past an int's range, or none, is $-2^{31}$, its colour the low byte. Each draws the sample's frames pixel for pixel at 70 frames a second, checked frame for frame against the sample built with Turpeau's framework on a fixed clock. The credits are the sample's and dwitter.net's: `u26` is d/11886 by katkip (a remix of d/11885); `u01` is d/15798 by smtsjhr; `u02` is d/9427 by katkip (a remix of d/9426); `u03` is d/1494 by Renaud___; `u04` is credited to smtsjhr; `u06` is credited to katkip; `u10` is d/135 by icecuber; `u18` is d/113 by icecuber; `u22` is d/2556 by cantelope (a remix of d/2554); `u23` is d/193 by lionleaf (a remix of d/192); `u24` is d/7275 by lionleaf (a remix of d/7272); `u25` is d/1978 by recursive (a remix of d/1976); the sample names no author for the others. dwitter.net states no licence for its dweets (see THIRD_PARTY_NOTICES).
 
+### 59. Dragonball (`BALL.PAS`)
+- **Author:** Daniel Vollmer, Fusion (1996), after the dragonball in Kefrens' *Desert Dreams*; its fixed-point routines after Tigerturtle (Christian Schmidt)
+- **Math Principle:** 1024 spikes from random points, each with an outer end on the unit sphere and an inner end at 2/3, the ones drawn turned by one angle about the three axes and projected in 16.16 fixed point:
+  $$\mathbf{p}' = R_z(a)\,R_y(a)\,R_x(a)\,\mathbf{p}, \qquad (x, y) = (159, 99) + \frac{\mathrm{dist}\,(p'_x, p'_y)}{p'_z + 30}$$
+  A spike whose outer end is farther than the disc's centre adds 2 to each pixel it crosses, so over the disc it shows lighter, as through glass; a nearer one is drawn over it.
+- **Modern Twist:** The program as it ran, in mode 13h on a buffer copied to the screen at each retrace: the disc a circle by the midpoint rule, its rows between edge pixels of a darker colour, and the spikes by Bresenham's rule on 16-bit screen offsets. For 379 passes the ball grows and comes nearer; then <kbd>+</kbd>/<kbd>-</kbd> draw a spike more or fewer, from 64 up to 1024 and down to 1, and <kbd>.</kbd>/<kbd>,</kbd> bring the ball nearer or take it farther, <kbd>.</kbd> growing the disc on every 7th of the two keys together and <kbd>,</kbd> shrinking it when read on a pass whose number is a multiple of 7. Keys pressed while it grows wait in the BIOS's buffer of 15, as they did; keys other than its own are not counted, and a key held counts once, where the BIOS repeated it. Its `Randomize` reads 12:00:00.00. Its fixed point is its 386 assembler's: a product keeps bits 16 to 47, a quotient rounds toward 0, a square root is at most 8 of Newton's steps. Checked frame for frame against the program built with Borland Pascal 7 and the `MATH.OBJ` its archive ships, run in an emulated PC with each of its keys pressed, over 899 passes.
+
 ## 4. Controls & Interactive HUD
 
 The gallery opens on its cards, one for each effect:
@@ -487,7 +494,7 @@ While an effect is shown:
 
 | Key | Action |
 | :--- | :--- |
-| <kbd>Tab</kbd> / <kbd>PageDown</kbd> | Next effect (1 to 58) |
+| <kbd>Tab</kbd> / <kbd>PageDown</kbd> | Next effect (1 to 59) |
 | <kbd>Backspace</kbd> / <kbd>PageUp</kbd> | Previous effect |
 | <kbd>F1</kbd> | Toggle the educational HUD (formula, description, the effect's own keys, FPS) |
 | <kbd>Escape</kbd> | Back to the cards |

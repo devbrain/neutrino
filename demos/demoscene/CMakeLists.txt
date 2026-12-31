@@ -330,6 +330,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/dwitter/u24.cc
         effects/dwitter/u25.cc
         effects/dwitter/dwitter_effect.cc
+        effects/dragonball_effect.cc
     )
 
     target_include_directories(neutrino_demoscene_launcher PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

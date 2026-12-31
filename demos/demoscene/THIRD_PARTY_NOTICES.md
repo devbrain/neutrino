@@ -102,3 +102,7 @@ under the words its own files give:
   ("REVIVE CARDWARE!"). The archive gives no terms for Kahler's part; the gallery credits him.
 - **HICOL2** (effect 34), by Daniel Vollmer, "Fusion", 1996, with his HIGHCOL.ASM. The archive's
   README.TXT: "if you get anything out of it... please credit/greet me".
+- **BALL** (effect 59), by Daniel Vollmer, "Fusion", 1996, after the dragonball of Kefrens'
+  Desert Dreams; its fixed-point routines after Christian Schmidt ("Tigerturtle"), whom its
+  COMMENT.TXT thanks for "the original math-routines". The archive's README.TXT: "if you get
+  anything out of it... please credit/greet me".
