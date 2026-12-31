@@ -1,7 +1,7 @@
 //
 // Card 5, Sine Plasma: the programs Space cycles; Bas's table plasmas against his Pascal and
 // assembler written again, with their tables; and the other plasmas' frames against their
-// programs'.
+// programs', ADVISORY's in text mode and after End.
 //
 #include <doctest/doctest.h>
 
@@ -88,10 +88,10 @@ neutrino::color plasma_color(const plasma_program& p, int c) {
 } // namespace
 
 TEST_SUITE("demoscene::effects::plasma") {
-    TEST_CASE("Space cycles Bas's five plasmas, Gardhage's, Turpeau's and the gallery's own, each with its texts") {
+    TEST_CASE("Space cycles Bas's five plasmas, Gardhage's, Turpeau's, Vollmer's and the gallery's own, with texts") {
         launcher_run run({});                   // the canvases need the application
         CHECK(check_variants(5, {"PLASMA1:", "PLASMA:", "PLASMA2:", "PLASMA3:", "PLASMAT:", "plasma2.cpp:", "plasma:",
-                                 "The gallery's own"}) == 8);
+                                 "ADVISORY:", "The gallery's own"}) == 9);
     }
 
     TEST_CASE("the tables are Bas's as Pascal stores them: what rounds to 256 wraps to 0") {
@@ -190,6 +190,39 @@ TEST_SUITE("demoscene::effects::plasma") {
             check_frames(run, *effect, 70, {320, 200}, {{600, neutrino::key::v}, {1200, neutrino::key::v},
                           {1800, neutrino::key::v}},
                          {{300, 0xeaa54708}, {900, 0x507af3f3}, {1500, 0xe10603d0}, {2399, 0xa38f396e}});
+        }
+    }
+
+    TEST_CASE("ADVISORY draws what its program drew in text mode, a pass every two retraces; Enter starts it again") {
+        // Compared over the reference run's 443 retraces after its intro, the port matched each
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(5, 7);
+            check_frames(run, *effect, 70, {640, 400}, {{300, neutrino::key::return_key}},
+                         {{0, 0xdc0680a5}, {2, 0x1be80ee5}, {200, 0x96593505}, {300, 0xdc0680a5},
+                          {302, 0x1be80ee5}});
+        }
+        // Enter in the starfield starts the plasma again too
+        const std::unique_ptr <demoscene::effect_base> effect = make_variant(5, 7);
+        check_frames(run, *effect, 70, {640, 400}, {{144, neutrino::key::end}, {200, neutrino::key::return_key}},
+                     {{200, 0xdc0680a5}, {202, 0x1be80ee5}});
+    }
+
+    TEST_CASE("ADVISORY's End goes on to its starfield after the plasma's next pass, on either of its retraces") {
+        // Compared with End at four retraces in a row, the port matched every frame the runs had;
+        // by frame 690 j has come round to 0 twice and j3 down to 128, so the sine's steps have
+        // been read at entry 0, the author's own 3
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(5, 7);
+            check_frames(run, *effect, 70, {320, 200}, {{144, neutrino::key::end}},
+                         {{144, 0xf5caf5c5}, {145, 0xb92317e6}, {200, 0xe365a42e}, {279, 0x1e749205},
+                          {690, 0xd75b3cd0}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(5, 7);
+            check_frames(run, *effect, 70, {320, 200}, {{145, neutrino::key::end}},
+                         {{146, 0xf5caf5c5}, {200, 0x62a8d5b7}, {262, 0xc0762194}});
         }
     }
 }

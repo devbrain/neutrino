@@ -116,6 +116,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/plasma/mode_q_plasma.cc
         effects/plasma/cycled_plasma.cc
         effects/plasma/palette_fade_plasma.cc
+        effects/plasma/advisory.cc
         effects/plasma/multi_wave_plasma.cc
         effects/plasma/plasma_effect.cc
         effects/stars/stars.hh
@@ -216,8 +217,8 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/blinking_stars_effect.cc
         effects/dotmorph_effect.cc
         effects/moire/moires.hh
-        effects/moire/moire.cc
         effects/moire/high_colour.cc
+        effects/moire/moire.cc
         effects/moire/moire_effect.cc
         effects/linedance_effect.cc
         effects/xor_patterns_effect.cc

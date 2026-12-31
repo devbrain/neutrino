@@ -181,6 +181,10 @@ The unification plan is done (2026-12-30), and §1 and §5's questions are decid
    HICOL2 is done (2026-12-31): card 34 is `effects/moire/`, the own moiré's mode moved to M, and
    the port matches all 1090 passes of its reference run on `unchained_80x400`, and passes 6493 to
    6692 of a longer one, across the pass where its 16-bit counter times ten wraps.
+   ADVISORY is done (2026-12-31): card 5's eighth plasma, on `text_mode_canvas`, matching all 443
+   retraces after its intro, and its starfield after End at each of four retraces in a row. Its BBS
+   lines were written through DOS, which keeps the attribute, so they were black on black: the port
+   leaves them out and needs no neutral line. Its intro is skipped (decided 2026-12-31).
 3. The M ports: MODEX, RUBBER2, BALL, then STARWAR2 once §5, 2 is decided.
 4. The onyx_font XLIB decoder and fonts, once §5, 1 is decided.
 5. §4's own effects: Qix, the feedback zoom, Snow and the plasma tunnel directly. Line Art and

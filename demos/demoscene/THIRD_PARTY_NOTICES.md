@@ -84,6 +84,9 @@ its dweets; they are shown here, with their credits, as the sample shows them.
 Programs from the archives of Paschalis Pagonidis' Pascal site (paspago.fortunecity.ws), each
 under the words its own files give:
 
+- **ADVISORY** (effect 5), by Daniel Vollmer, "FuSi0N", after the concept of KRASh, 1996.
+  ADVISORY.ASM: "Credit me if you use something!". Its two lines advertising a BBS, and the text
+  it wrote as it ended, are left out.
 - **BURN** (effect 8), by Frank Jan Sorensen ("Frank Patxi"), its main loop in assembler by
   Joachim Fenkes and its buffered drawing by Stefan Goehler. BURN.PAS: "use it in your code, but
   please credit Frank Jan Sorensen ... for the fireroutine"; "If you use this code, please also

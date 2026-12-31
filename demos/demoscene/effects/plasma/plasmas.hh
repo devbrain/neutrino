@@ -8,7 +8,7 @@ namespace demoscene {
 
 // The plasma card's effects, a source each, in the order the card shows them: Bas van Gaalen's
 // table plasmas (1994-1995), Johan Gardhage's (retro-demoeffects), Pierre-Jean Turpeau's
-// (oldskewlish), then the gallery's own.
+// (oldskewlish), Daniel Vollmer's ADVISORY, then the gallery's own.
 
 /// PLASMA1: the table plasma over the whole Mode X screen, in cells seven scanlines tall.
 [[nodiscard]] std::unique_ptr <effect_base> make_full_screen_plasma();
@@ -24,6 +24,8 @@ namespace demoscene {
 [[nodiscard]] std::unique_ptr <effect_base> make_cycled_plasma();
 /// plasma: one plasma drawn four ways, its palettes fading from one to the next.
 [[nodiscard]] std::unique_ptr <effect_base> make_palette_fade_plasma();
+/// ADVISORY: a plasma in text mode, two rows of it to a character, with a starfield on End.
+[[nodiscard]] std::unique_ptr <effect_base> make_advisory();
 /// The gallery's own: four sine fields through a rotating palette.
 [[nodiscard]] std::unique_ptr <effect_base> make_multi_wave_plasma();
 
