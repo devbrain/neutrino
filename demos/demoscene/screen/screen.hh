@@ -17,15 +17,18 @@ namespace demoscene {
  * @brief A ported program's screen memory: its display's palette indices, row after row with no
  *        padding, the palette, and the indexed canvas present() scans them out to.
  *
- * It starts as its display starts: every pixel 0, the display's palette and maximum scan
- * line. Its names are the indexed canvas's where the operation is the same; pixels() is for the
- * programs that index the screen as one array. A palette entry is set in 8 bits from a colour,
- * or in the DAC's 6 from a dac_color, which shows as the display shows 6-bit values: a bare
- * <tt>{r, g, b}</tt> names neither, so it does not compile.
+ * It starts as its display starts: every pixel 0, the display's palette and maximum scan line,
+ * start address 0 and no split. Its names are the indexed canvas's where the operation is the
+ * same; set_start_address() and set_line_compare() are named and bounded as the text mode
+ * canvas's, but where the text mode canvas wraps an address past the end of its memory to its
+ * first, as the VGA wraps its own memory, the screen shows entry 0 past the end of its pixels.
+ * pixels() is for the programs that index the screen as one array. A palette entry is set in 8
+ * bits from a colour, or in the DAC's 6 from a dac_color, which shows as the display shows 6-bit
+ * values: a bare <tt>{r, g, b}</tt> names neither, so it does not compile.
  *
- * Move-only, as the canvas is. A screen moved from is 0x0: its pixel calls do nothing, row()
- * throws std::out_of_range, present() std::logic_error, and its palette calls fail as the moved-
- * from canvas's do.
+ * Move-only, as the canvas is. A screen moved from is 0x0: its pixel calls do nothing, row() and
+ * set_start_address() throw std::out_of_range, present() std::logic_error, and its palette calls
+ * fail as the moved-from canvas's do.
  */
 class screen {
 public:
@@ -92,6 +95,14 @@ public:
     ///         partway down the scanlines a row of the picture stands for: on mode 13h's 200
     ///         rows, two scanlines each, an even one.
     void set_max_scan_line(int value);
+    /// The CRTC's start address: the pixel of memory, an index of pixels(), the display starts
+    /// at. A program's register value counts addresses: a cell each on unchained_80x400, four
+    /// pixels on unchained_320x800. @throws std::out_of_range outside memory.
+    void set_start_address(int pixel);
+    /// The CRTC's line compare: the scanlines after @p scanline show memory again from its first
+    /// pixel, their rows counted from 0; the display's last scanline or more: no split.
+    /// @throws std::out_of_range unless 0 to 1023, the register's 10 bits.
+    void set_line_compare(int scanline);
 
     /// Scans the screen out to the picture, then shows it over @p viewport as the display
     /// fills it. @throws std::logic_error on a screen moved from.
@@ -105,6 +116,8 @@ private:
     std::vector <std::uint8_t> m_pixels;
     neutrino::indexed_canvas m_canvas;
     int m_row_scanlines;                    // the scanlines a row is shown on
+    int m_start_address = 0;                // the pixel of memory the display starts at
+    int m_line_compare = 1023;              // the split starts on the scanline after it
 };
 
 } // namespace demoscene

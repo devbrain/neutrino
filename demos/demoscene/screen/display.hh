@@ -87,7 +87,8 @@ enum class screen_fit : std::uint8_t {
  * of the picture's pixels across, and each of the picture's rows stands for scanlines /
  * shown.height of the display's scanlines. Each screen row is shown on max_scan_line + 1
  * scanlines, from the first: the CRTC's maximum scan line register, as the mode sets it. The
- * scanlines past the last row show entry 0.
+ * pixels past the end of memory show entry 0. A display may hold more rows than its scanlines
+ * show; the screen's start address and line compare choose which.
  */
 struct display {
     neutrino::dim size;                     ///< the screen: pixels a row, and rows
@@ -110,6 +111,13 @@ inline constexpr display mode_13h{
 /// sets the maximum scan line to 0; it starts as mode 13h's, 1, two scanlines a row.
 inline constexpr display unchained_80x400{
     {80, 400}, {320, 400}, 400, 1, 70, start_palette::bios, dac_scale::vga, screen_fit::stretch};
+
+/// Mode 13h unchained, its map mask on one plane at a time: each pixel its own, the four planes'
+/// bytes side by side, so a row is 320 pixels and a CRTC address four of them. Memory holds 800
+/// rows, twice what the 400 scanlines show once the program sets the maximum scan line to 0; it
+/// starts as mode 13h's, 1.
+inline constexpr display unchained_320x800{
+    {320, 800}, {320, 400}, 400, 1, 70, start_palette::bios, dac_scale::vga, screen_fit::stretch};
 
 /// Mode Q: mode 13h's timing tweaked to 256x256, a row a scanline.
 inline constexpr display mode_q{

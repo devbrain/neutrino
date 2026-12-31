@@ -1,6 +1,7 @@
 //
 // The ports' screen: as each display starts it, its pixels and rows, its palette in 8 bits and in
-// the DAC's 6, the maximum scan line, and how present() scans it out and fits it.
+// the DAC's 6, the maximum scan line, the start address and line compare, and how present() scans
+// it out and fits it.
 //
 #include <doctest/doctest.h>
 
@@ -74,6 +75,7 @@ TEST_SUITE("demoscene::lib::screen") {
         };
         for (const start& s : {start{"mode_13h", demoscene::mode_13h, 320, 200},
                                start{"unchained_80x400", demoscene::unchained_80x400, 80, 400},
+                               start{"unchained_320x800", demoscene::unchained_320x800, 320, 800},
                                start{"mode_q", demoscene::mode_q, 256, 256},
                                start{"vga_640x480", demoscene::vga_640x480, 640, 480},
                                start{"retro_320x240", demoscene::retro_320x240, 320, 240},
@@ -89,8 +91,8 @@ TEST_SUITE("demoscene::lib::screen") {
             CHECK(std::ranges::all_of(screen.pixels(), [](std::uint8_t c) { return c == 0; }));
         }
         const neutrino::palette bios = neutrino::vga_palette();
-        for (const display* d : {&demoscene::mode_13h, &demoscene::unchained_80x400, &demoscene::mode_q,
-                                 &demoscene::vga_640x480}) {
+        for (const display* d : {&demoscene::mode_13h, &demoscene::unchained_80x400, &demoscene::unchained_320x800,
+                                 &demoscene::mode_q, &demoscene::vga_640x480}) {
             const demoscene::screen screen = demoscene::screen::create(*d);
             for (int i = 0; i < 256; ++i) {
                 CAPTURE(i);
@@ -329,6 +331,135 @@ TEST_SUITE("demoscene::lib::screen") {
         CHECK(at(px, 320, 319, 399) == neutrino::color(0, 0, 0));
     }
 
+    TEST_CASE("the start address picks the pixel the display starts at; after the line compare, memory's first") {
+        launcher_run run({});
+        demoscene::screen screen = demoscene::screen::create(demoscene::unchained_320x800);
+        // entry i its own colour; row y of memory entry 1 + y % 255, so entry 0 is only past memory
+        for (int i = 0; i < 256; ++i) {
+            screen.set_palette_color(i, dac_color(static_cast <std::uint8_t>(i & 63),
+                                                  static_cast <std::uint8_t>((i >> 6) * 21), 0));
+        }
+        for (int y = 0; y < 800; ++y) {
+            std::ranges::fill(screen.row(y), static_cast <std::uint8_t>(1 + y % 255));
+        }
+        screen.row(10)[319] = 0;                // the last pixel of row 10, to see a start mid-row
+        const auto colour = [&](int entry) { return screen.get_palette_color(entry); };
+        const auto row_colour = [&](int row) { return row < 800 ? colour(1 + row % 255) : colour(0); };
+        // it starts with mode 13h's maximum scan line, a row two scanlines
+        {
+            const std::vector <neutrino::color> px = shot(run, screen, {320, 400});
+            std::size_t wrong = 0;
+            for (int s = 0; s < 400; ++s) {
+                wrong += at(px, 320, 7, s) != row_colour(s / 2);
+            }
+            CHECK(wrong == 0);
+        }
+        // mid-row: each scanline starts 8 pixels on, so the next row's first pixels end it
+        screen.set_max_scan_line(0);
+        screen.set_start_address(10 * 320 + 8);
+        {
+            const std::vector <neutrino::color> px = shot(run, screen, {320, 400});
+            CHECK(at(px, 320, 0, 0) == row_colour(10));
+            CHECK(at(px, 320, 310, 0) == row_colour(10));
+            CHECK(at(px, 320, 311, 0) == colour(0));                // row 10's last pixel
+            CHECK(at(px, 320, 312, 0) == row_colour(11));
+            CHECK(at(px, 320, 312, 1) == row_colour(12));
+        }
+        // the rows past memory's end are entry 0, over what the last picture showed; with mode
+        // 13h's maximum scan line, a row is two
+        screen.set_start_address(500 * 320);
+        for (const int value : {0, 1}) {
+            CAPTURE(value);
+            screen.set_max_scan_line(value);
+            const std::vector <neutrino::color> px = shot(run, screen, {320, 400});
+            std::size_t wrong = 0;
+            for (int s = 0; s < 400; ++s) {
+                wrong += at(px, 320, 7, s) != row_colour(500 + s / (value + 1));
+            }
+            CHECK(wrong == 0);
+        }
+        // a start 5 pixels before the end: those 5, then entry 0
+        screen.set_max_scan_line(0);
+        screen.set_start_address(320 * 800 - 5);
+        {
+            const std::vector <neutrino::color> px = shot(run, screen, {320, 400});
+            CHECK(at(px, 320, 4, 0) == row_colour(799));
+            CHECK(at(px, 320, 5, 0) == colour(0));
+            CHECK(at(px, 320, 319, 0) == colour(0));
+            CHECK(at(px, 320, 0, 1) == colour(0));
+        }
+        // the line compare: scanlines past 99 from memory's first pixel, their rows from 0 again
+        screen.set_start_address(300 * 320);
+        screen.set_line_compare(99);
+        for (const int value : {0, 1}) {
+            CAPTURE(value);
+            screen.set_max_scan_line(value);
+            const std::vector <neutrino::color> px = shot(run, screen, {320, 400});
+            std::size_t wrong = 0;
+            for (int s = 0; s < 400; ++s) {
+                const int row = s <= 99 ? 300 + s / (value + 1) : (s - 100) / (value + 1);
+                wrong += at(px, 320, 100, s) != row_colour(row);
+            }
+            CHECK(wrong == 0);
+        }
+        // the last scanline or more: no split
+        screen.set_max_scan_line(0);
+        for (const int scanline : {399, 1023}) {
+            CAPTURE(scanline);
+            screen.set_line_compare(scanline);
+            CHECK(at(shot(run, screen, {320, 400}), 320, 0, 399) == row_colour(699));
+        }
+        for (const int pixel : {-1, 320 * 800}) {
+            CAPTURE(pixel);
+            CHECK_THROWS_AS(screen.set_start_address(pixel), std::out_of_range);
+        }
+        for (const int scanline : {-1, 1024}) {
+            CAPTURE(scanline);
+            CHECK_THROWS_AS(screen.set_line_compare(scanline), std::out_of_range);
+        }
+        CHECK_NOTHROW(screen.set_start_address(320 * 800 - 1));
+        CHECK_NOTHROW(screen.set_line_compare(0));
+    }
+
+    TEST_CASE("unchained_80x400's start address counts cells, and mode 13h's split falls on a row shown") {
+        launcher_run run({});
+        {
+            demoscene::screen screen = demoscene::screen::create(demoscene::unchained_80x400);
+            screen.set_palette_color(1, dac_color(63, 63, 63));
+            screen.set_max_scan_line(0);
+            std::ranges::fill(screen.row(3), std::uint8_t{1});
+            screen.set_start_address(3 * 80);
+            const std::vector <neutrino::color> px = shot(run, screen, {320, 400});
+            CHECK(at(px, 320, 0, 0) == neutrino::color(255, 255, 255));
+            CHECK(at(px, 320, 319, 0) == neutrino::color(255, 255, 255));
+            CHECK(at(px, 320, 0, 1) == neutrino::color(0, 0, 0));
+            // every cell lit, then a start mid-way along the last row: its last 40 cells, 160
+            // pixels, then entry 0 over what the picture showed
+            screen.clear(1);
+            screen.set_start_address(0);
+            CHECK(at(shot(run, screen, {320, 400}), 320, 200, 399) == neutrino::color(255, 255, 255));
+            screen.set_start_address(399 * 80 + 40);
+            const std::vector <neutrino::color> end = shot(run, screen, {320, 400});
+            CHECK(at(end, 320, 159, 0) == neutrino::color(255, 255, 255));
+            CHECK(at(end, 320, 160, 0) == neutrino::color(0, 0, 0));
+            CHECK(at(end, 320, 319, 0) == neutrino::color(0, 0, 0));
+            CHECK(at(end, 320, 0, 1) == neutrino::color(0, 0, 0));
+            CHECK(at(end, 320, 200, 399) == neutrino::color(0, 0, 0));
+        }
+        // mode 13h: 200 rows on 400 scanlines, the split after scanline 99 from picture row 50
+        demoscene::screen screen = demoscene::screen::create(demoscene::mode_13h);
+        screen.set_palette_color(1, dac_color(63, 63, 63));
+        screen.set_palette_color(2, dac_color(63, 0, 0));
+        screen.clear(2);
+        std::ranges::fill(screen.row(0), std::uint8_t{1});
+        screen.set_line_compare(99);
+        const std::vector <neutrino::color> px = shot(run, screen, {320, 200});
+        CHECK(at(px, 320, 0, 0) == neutrino::color(255, 255, 255));
+        CHECK(at(px, 320, 0, 49) == neutrino::from_vga6(63, 0, 0));
+        CHECK(at(px, 320, 0, 50) == neutrino::color(255, 255, 255));
+        CHECK(at(px, 320, 0, 51) == neutrino::from_vga6(63, 0, 0));
+    }
+
     TEST_CASE("Mode Q and 640x480 show a pixel a pixel, stretched to the viewport") {
         launcher_run run({});
         for (const display* d : {&demoscene::mode_q, &demoscene::vga_640x480}) {
@@ -383,11 +514,13 @@ TEST_SUITE("demoscene::lib::screen") {
         CHECK(lit(exact, 320, 319, 239));
     }
 
-    TEST_CASE("a screen moved keeps its pixels and palette; the one moved from is 0x0") {
+    TEST_CASE("a screen moved keeps its pixels, palette, start address and split; the one moved from is 0x0") {
         launcher_run run({});
         demoscene::screen screen = demoscene::screen::create(demoscene::mode_13h);
         screen.draw_point(10, 10, 3);
         screen.set_palette_color(3, dac_color(1, 2, 3));
+        screen.set_start_address(5 * 320);      // row 10 shows as row 5
+        screen.set_line_compare(199);           // picture rows 100 on show memory's from row 0
         demoscene::screen moved = std::move(screen);
         CHECK(moved.get_index(10, 10) == 3);
         CHECK(moved.get_palette_color(3) == neutrino::from_vga6(1, 2, 3));
@@ -398,6 +531,7 @@ TEST_SUITE("demoscene::lib::screen") {
             CHECK(s.get_index(0, 0) == 0);
             s.clear(1);
             CHECK_THROWS_AS(static_cast <void>(s.row(0)), std::out_of_range);
+            CHECK_THROWS_AS(s.set_start_address(0), std::out_of_range);
             CHECK_THROWS_AS(s.present({0, 0, 320, 200}), std::logic_error);
         };
         moved_from(screen);                     // NOLINT(bugprone-use-after-move): what a move leaves
@@ -406,8 +540,10 @@ TEST_SUITE("demoscene::lib::screen") {
         CHECK(assigned.size() == neutrino::dim{320, 200});
         CHECK(assigned.get_index(10, 10) == 3);
         moved_from(moved);                      // NOLINT(bugprone-use-after-move)
-        // the screen moved to shows
+        // the screen moved to shows, from the start address and with the split moved with it
         const std::vector <neutrino::color> px = shot(run, assigned, {320, 200});
-        CHECK(at(px, 320, 10, 10) == neutrino::from_vga6(1, 2, 3));
+        CHECK(at(px, 320, 10, 5) == neutrino::from_vga6(1, 2, 3));
+        CHECK(at(px, 320, 10, 10) == neutrino::color(0, 0, 0));
+        CHECK(at(px, 320, 10, 110) == neutrino::from_vga6(1, 2, 3));
     }
 }

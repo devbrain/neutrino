@@ -186,6 +186,12 @@ The unification plan is done (2026-12-30), and §1 and §5's questions are decid
    lines were written through DOS, which keeps the attribute, so they were black on black: the port
    leaves them out and needs no neutral line. Its intro is skipped (decided 2026-12-31).
 3. The M ports: MODEX, RUBBER2, BALL, then STARWAR2 once §5, 2 is decided.
+   MODEX is done (2026-12-31): card 34's first program, on `unchained_320x800`, a new display of
+   each pixel its own and 800 rows; the screen gained `set_start_address` and
+   `set_line_compare`, named and bounded as the text mode canvas's. The port matches all 287
+   passes of its reference run; the reference tool gained the VGA's planes for it. RUBBER2 needs
+   1.6 MB and BP7's protected mode, which the reference tool does not run, so it goes after
+   BALL and STARWAR2 (decided 2026-12-31).
 4. The onyx_font XLIB decoder and fonts, once §5, 1 is decided.
 5. §4's own effects: Qix, the feedback zoom, Snow and the plasma tunnel directly. Line Art and
    Fractal Plasma through the clean room.

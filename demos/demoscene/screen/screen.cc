@@ -130,7 +130,9 @@ screen::screen(screen&& other) noexcept
     : m_display(other.m_display),
       m_pixels(std::move(other.m_pixels)),
       m_canvas(std::move(other.m_canvas)),
-      m_row_scanlines(other.m_row_scanlines) {
+      m_row_scanlines(other.m_row_scanlines),
+      m_start_address(other.m_start_address),
+      m_line_compare(other.m_line_compare) {
     other.m_pixels.clear();
     other.m_display.size = {0, 0};
 }
@@ -141,6 +143,8 @@ screen& screen::operator=(screen&& other) noexcept {
         m_pixels = std::move(other.m_pixels);
         m_canvas = std::move(other.m_canvas);
         m_row_scanlines = other.m_row_scanlines;
+        m_start_address = other.m_start_address;
+        m_line_compare = other.m_line_compare;
         other.m_pixels.clear();
         other.m_display.size = {0, 0};
     }
@@ -228,6 +232,20 @@ void screen::set_max_scan_line(int value) {
     m_row_scanlines = value + 1;
 }
 
+void screen::set_start_address(int pixel) {
+    if (pixel < 0 || static_cast <std::size_t>(pixel) >= m_pixels.size()) {
+        throw std::out_of_range("set_start_address: pixel " + std::to_string(pixel) + " outside memory");
+    }
+    m_start_address = pixel;
+}
+
+void screen::set_line_compare(int scanline) {
+    if (scanline < 0 || scanline > 1023) {
+        throw std::out_of_range("set_line_compare: " + std::to_string(scanline) + " is not 0 to 1023");
+    }
+    m_line_compare = scanline;
+}
+
 void screen::scan_out() {
     const auto across = static_cast <std::size_t>(m_display.shown.width / width());
     const int per_row = m_display.scanlines / m_display.shown.height;
@@ -235,17 +253,23 @@ void screen::scan_out() {
     WITH_PIXELS(m_canvas, px) {
         for (int y = 0; y < m_display.shown.height; ++y) {
             const auto out = px.row(y);
-            const int source = y * per_row / m_row_scanlines;
-            if (source >= height()) {
-                std::ranges::fill(out, std::uint8_t{0});
-                continue;
-            }
-            const std::uint8_t* in = m_pixels.data() + static_cast <std::size_t>(source) * w;
+            // picture row y from its first scanline: from the start address, or after the line
+            // compare from memory's first pixel, the rows counted again from 0
+            const int scanline = y * per_row;
+            const bool split = scanline > m_line_compare;
+            const int line = split ? scanline - m_line_compare - 1 : scanline;
+            const std::size_t from = static_cast <std::size_t>(split ? 0 : m_start_address) +
+                                     static_cast <std::size_t>(line / m_row_scanlines) * w;
+            // the pixels in memory; past its end, entry 0
+            const std::size_t count = from < m_pixels.size() ? std::min(w, m_pixels.size() - from) : 0;
+            const std::uint8_t* in = count > 0 ? m_pixels.data() + from : m_pixels.data();
             if (across == 1) {
-                std::memcpy(out.data(), in, w);
+                std::memcpy(out.data(), in, count);
+                std::fill(out.begin() + static_cast <std::ptrdiff_t>(count), out.end(), std::uint8_t{0});
             } else {
                 for (std::size_t x = 0; x < out.size(); ++x) {
-                    out[x] = in[x / across];
+                    const std::size_t i = x / across;
+                    out[x] = i < count ? in[i] : std::uint8_t{0};
                 }
             }
         }
