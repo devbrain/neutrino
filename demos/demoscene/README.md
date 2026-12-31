@@ -240,11 +240,11 @@ and `cos`.
 - **Programs:** <kbd>Space</kbd> cycles three rotozoomers, a source each: Stefan Ohrhallinger's `TEXTURE`, AARDVARK's mascot from `KEWLAARD.SPR`, its first 256 columns a 256×256 texture, tiled and turned over the whole screen by a degree $d$ that goes from 0 to 360 and back, one a retrace, its steps $4d$ long, so that a texel is a pixel near $d = 64$ and the picture shrinks as it turns further, a carry from the column's half of the sum into the row's as the program's 32-bit add gives, at 70 retraces a second in mode 13h (<kbd>Enter</kbd>: a key, which ends it, and it starts again); Daniel Vollmer's `LABER`, which redraws a pass only every fourth pixel of every second row, from one of the eight offsets of a 4×2 cell, onto a buffer it never clears, so the turning, zooming, wandering pattern smears, and with two planes draws two offsets a pass, the second plane turned the other way, so the planes interleave as a dither (<kbd>1</kbd>/<kbd>2</kbd>: one plane or two, the program's question, starting it again; it starts with two). Its wait for a retrace read 3D4h, the CRTC's index, in place of the input status at 3DAh; the index the mode set leaves has bit 3 on and nothing writes it again, so it never waited; here a pass takes a retrace. Then the gallery's own. `TEXTURE` is checked frame for frame against the program built with Borland Pascal 7 and its author's MCGA unit, run in an emulated PC, over all 720 frames of its cycle; `LABER`, built with Borland Pascal 7 and run the same way, over a full cycle of 1024 passes in two planes and 297 in one.
 
 ### 26. 3D Textured Cylinder Rototunnel (`rototunnel.cpp` & `wormhole`)
-- **Author:** Johan Gardhage (retro-demoeffects) & Pierre-Jean Turpeau (oldskewlish, after Calogiuri Enzo Antonio)
+- **Author:** Johan Gardhage (retro-demoeffects) & Pierre-Jean Turpeau (oldskewlish, after Calogiuri Enzo Antonio); the plasma tunnel is the gallery's own
 - **Math Principle:** Polar-to-Cartesian cylinder coordinate mapping:
   $$u = \frac{\text{atan2}(y, x)}{\pi} \cdot 128 + u_0(t), \quad v = \frac{D}{\sqrt{x^2 + y^2}} + v_0(t)$$
 - **Modern Twist:** `rototunnel.cpp`, reconstructed as the classic effect: Lissajous camera sway displacement, $1/z$ distance attenuation with linear depth fog, and 3 seamless procedural 256×256 textures (Checkered Stone, Cyber Hex, Organic Ribs) (<kbd>P</kbd>: pattern, <kbd>C</kbd>: theme, <kbd>Up</kbd>/<kbd>Down</kbd>: speed, <kbd>Left</kbd>/<kbd>Right</kbd>: roll, <kbd>R</kbd>: reset).
-- **Programs:** <kbd>Space</kbd> cycles two tunnels, a source each: the `rototunnel.cpp` reconstruction, and Turpeau's `wormhole`, a 16×16 texture scrolled through a map of bent rings, so the tunnel's mouth sits off the middle, the palette fading to black and back every ten seconds on another of two maps and three textures, at 70 frames a second on 320×200 (<kbd>M</kbd>, the sample's <kbd>Space</kbd>: the map itself, in greys); the maps are the sample's generator's, the textures made in code in place of the sample's pictures of unknown origin, and the scroll's steps wrap in unsigned ints as on the x86. `wormhole` is checked frame for frame, on the port's textures, against the sample built with Turpeau's framework on a fixed clock, keys pressed at the same frames; the reconstruction is not a port.
+- **Programs:** <kbd>Space</kbd> cycles three tunnels, a source each: the `rototunnel.cpp` reconstruction; Turpeau's `wormhole`, a 16×16 texture scrolled through a map of bent rings, so the tunnel's mouth sits off the middle, the palette fading to black and back every ten seconds on another of two maps and three textures, at 70 frames a second on 320×200 (<kbd>M</kbd>, the sample's <kbd>Space</kbd>: the map itself, in greys); the maps are the sample's generator's, the textures made in code in place of the sample's pictures of unknown origin, and the scroll's steps wrap in unsigned ints as on the x86; and the gallery's own plasma tunnel, a fractal plasma grown by midpoint displacement (`fill_fractal`, the landscape's) lining the tunnel of the upper half, $u = 128 \cdot \text{atan2}(dy, dx)/\pi$ and $v = 6000/\sqrt{dx^2 + dy^2}$ moving with time, the far end black within 6 pixels of the middle, row $100 + k$ showing row $99 - k$ in darker, bluer colours as water would, the 127 colours turning a step every 40 ms (<kbd>P</kbd>: palette, <kbd>+</kbd>/<kbd>-</kbd>: speed, <kbd>R</kbd>: a new plasma). `wormhole` is checked frame for frame, on the port's textures, against the sample built with Turpeau's framework on a fixed clock, keys pressed at the same frames; the reconstruction is not a port.
 
 ### 27. Environment-Mapped Chrome Polyhedra (`environcube.cpp`)
 - **Author:** Classic demoscene effect
@@ -304,12 +304,13 @@ and `cos`.
 - **Modern Twist:** The gallery's own, not a port: real-time dual and triple Lissajous moving focal centres, three interference modes (flat XOR rings, continuous wave superposition and a three-centre lattice: <kbd>M</kbd>), the first centre moved with the arrows, the density with <kbd>+</kbd>/<kbd>-</kbd>, and four palettes (<kbd>C</kbd>; <kbd>R</kbd>: reset).
 - **Programs:** <kbd>Space</kbd> cycles three moirés, a source each: Bas's `MODEX`, his first mode X routines, the VGA unchained with each pixel its own and a row a scanline, the circles sliding over 160 rows while the hyperbolas of the split screen below them rise and fall over 240 scanlines; the VGA takes a new start address as a retrace begins, and the program set it as one ended, so the split moves a pass ahead of the circles, as here (it set the sync polarities of 350 lines, so a monitor stretched its 400 past the screen's edges; here all 400 show; <kbd>Enter</kbd>: a key, which it read after each turn of 100 passes, ending it there, and it starts again); Daniel Vollmer's `HICOL2`, three sets of rings worked out on 133 rows of 80 cells, each row's red on one scanline, its green on the next and its blue on the third, in mode 13h unchained with each row of memory on one scanline, so the eye mixes them into colour as the three centres wander (the program wrote them to a buffer and copied it; its retrace wait was never called, so it ran as fast as it could, here a pass a retrace); and the gallery's own. `MODEX` is checked frame for frame against the program built with Borland Pascal 7, run in an emulated PC with the VGA's four planes, over 287 passes; `HICOL2` against the program built with Borland Pascal 7 and its author's assembler, run in an emulated PC, over 1090 passes and again over passes 6493 to 6692, across the pass where ten times its counter wraps at 16 bits.
 
-### 35. Harmonic Spring Line Dance (`linedance.cpp` / `linedance3.cpp`)
-- **Author:** Classic demoscene effect
-- **Math Principle:** 180-node harmonic coupled spring chain with 4-way kaleidoscopic mirror symmetry:
-  $$x_i(t) = x_c + A \sin(\omega_x t + i \delta_x), \quad y_i(t) = y_c + B \cos(\omega_y t + i \delta_y)$$
+### 35. Harmonic Spring Line Dance (`linedance3.cpp`)
+- **Author:** Classic demoscene effect; the Qix is the gallery's own
+- **Math Principle:** A 180-node spring chain whose head runs a Lissajous orbit turned about the middle, each node then pulled toward the one before it, with 4-way kaleidoscopic mirror symmetry:
+  $$P_i \leftarrow \frac{P_i + P_{i-1}}{2 + k/N}, \quad k = 0.8 \sin\frac{2t}{15} + d$$
   Mirrored 4-way across horizontal and vertical axes: $(x, y)$, $(W - x, y)$, $(x, H - y)$, $(W - x, H - y)$.
-- **Modern Twist:** Bresenham line connectivity between consecutive nodes, CRT phosphor decay persistence, phase velocity modulation, and interactive spring damping and node density adjustment.
+- **Modern Twist:** Bresenham line connectivity between consecutive nodes, CRT phosphor decay persistence, phase velocity modulation, and interactive spring damping $d$.
+- **Programs:** <kbd>Space</kbd> cycles two line dances, a source each: the spring chain (<kbd>M</kbd>: symmetry mode, <kbd>+</kbd>/<kbd>-</kbd>: damping, <kbd>A</kbd>: motion blur, <kbd>C</kbd>: theme, <kbd>R</kbd>: reset); and the gallery's own Qix, a line whose ends move 70 steps a second and bounce off the screen's edges, each bounce drawing that axis's speed again between 1.5 and 4.5 pixels a step, so the figure never repeats, trailing its last $n$ lines, the $k$-th oldest at $k/n$ of the colour of the step it was made at, the colours running through 16 every 96 steps (<kbd>+</kbd>/<kbd>-</kbd>: $n$ from 8 to 96, <kbd>C</kbd>: theme, <kbd>R</kbd>: restart).
 
 ### 36. Bitwise XOR Distance Field Patterns (`xorcircles.cpp`)
 - **Author:** Classic demoscene effect
@@ -426,9 +427,10 @@ and `cos`.
 - **Modern Twist:** <kbd>Space</kbd> moves between the sample's two algorithms: rays cast on an 8x8 grid with $u, v$ interpolated in 16.16 fixed point, or a ray a pixel. The sample's texture is a picture of unknown origin, so the port maps card 26's organic ribs in its amber palette; on that texture each algorithm draws the sample's frames pixel for pixel, at 60 frames a second.
 
 ### 52. Chaos Zoom (`chaoszm`)
-- **Author:** Pierre-Jean Turpeau
+- **Author:** Pierre-Jean Turpeau; the feedback zoom is the gallery's own
 - **Math Principle:** Feedback: each frame every pixel takes the one it turns to under $R(\pi + 0.1 \sin 0.6t \cos 0.9t)$ scaled by $s = 0.98 + 0.02 \sin 0.75t + 0.01 \cos 1.5t$ about the middle, read in place, so what was drawn spirals and streams; 4x4 noise from the next of 64 colour segments feeds the middle, over a cosine palette $c = 255(a + b \cos 2\pi(f t + \varphi))$
-- **Modern Twist:** <kbd>Space</kbd> swaps the sample's two cosine palettes; the port draws its frames pixel for pixel at 70 frames a second.
+- **Modern Twist:** <kbd>P</kbd>, the sample's <kbd>Space</kbd>, swaps its two cosine palettes; the port draws its frames pixel for pixel at 70 frames a second.
+- **Programs:** <kbd>Space</kbd> cycles two zooms, a source each: `chaoszm`, checked frame for frame against the sample built with Turpeau's framework on a fixed clock, keys pressed at the same frames; and the gallery's own feedback zoom, each of 70 steps a second every pixel the mean of the four round the point it comes from, $c + k R(a)(x - c)$ with $k < 1$, each row's point moved by a jitter of up to a pixel drawn afresh, less 1, so a word stamped at the palette's top streams outward in glowing trails (<kbd>P</kbd>: palette, <kbd>+</kbd>/<kbd>-</kbd>: zoom, <kbd>R</kbd>: clear).
 
 ### 53. Palette Fades (`PALTEST.PAS`, `XFADE.PAS`, `COPPER7.PAS` & `fade.cpp`)
 - **Author:** Bas van Gaalen (1994–1995) & Johan Gardhage
@@ -493,6 +495,23 @@ and `cos`.
   and a face facing the viewer fills its rows with colours rising from $1 + \lfloor A/70 \rfloor$ one a pixel, $A = (p_1 - p_2) \times (p_3 - p_2)$ of its first three corners, in a palette of green ramps.
 - **Modern Twist:** The program as it ran, a pass a retrace, its fixed point included: products of a coordinate and a sine of 32767 floored to their bits from 15 up, the edges stepped in 16.16 by $\lfloor 65536/h \rfloor (\Delta x + 1)$ (<kbd>Enter</kbd>: a key, read after a pass once let go, which ends it after the next pass, and it starts again). It copied the rows into the page on show, so on a slow PC the beam could overtake the copy and show rows of the pass before last; here each pass shows whole. It needed Borland Pascal 7's protected mode for its 1.6 MB of frames; its reference run kept them in emulated EMS, one frame mapped at a time, and waited for each retrace itself, as the emulator runs no timer. Checked pass for pass against that program, built with Borland Pascal 7, run in an emulated PC with the VGA's four planes, over 327 passes, and 199 more across pass 1025, where the turn starts over. That its timer caught every retrace was measured in DOSBox: 1,400 passes in 20 seconds.
 
+### 62. Snow (the gallery's own)
+- **Author:** The gallery's own, written from Secret's description of his snow (`snow.txt`, which has no code)
+- **Math Principle:** A cellular automaton on the screen's pixels: each of 70 steps a second, $n$ flakes are planted at random places of the top row where it is free; then the rows are walked from the second from the bottom up, each the other way from the one below it, and each flake moves a row down, to the left or the right below it, chosen at random, else to the other side, else straight down, else it stays. A pixel is free when it holds neither a flake nor the scene, so the snow lies on the scene's shapes and on the ground in slopes of 45°.
+- **Modern Twist:** Three scenes drawn once, a word over hills, ledges over a funnel and a village, under a sky graded down the screen (<kbd>Space</kbd>: scene, <kbd>+</kbd>/<kbd>-</kbd>: $n$ from 1 to 40, <kbd>R</kbd>: melt).
+
+### 63. Line Art (the gallery's own)
+- **Author:** The gallery's own, after an idea in Micky Handoko's Mathematical Art (Cyest Team, 1997) and Jou-Nan Chen's SVGA/VESA Graph Demo (1994), written anew from a description of what they show
+- **Math Principle:** Figures of one-pixel lines, each drawn once in an entry of the band 1 to 255 by its place in the sweep, $c(i) = 1 + 255 i / N$; then the band turns an entry or so a retrace, so the colour streams along the lines. Six figures: two mirrored fans of 72 rays, a chord rosette $r = 60(1 + 0.45 \cos 5\varphi)(1 + 0.1 \sin 15\varphi)$ each point joined to itself turned 0.15 of a turn, a ribbon between two Lissajous-like loops, 48 swirling roses $r = 96 s (\sin 4\varphi + 0.1 \sin 20\varphi)/1.1$, a ring of 17×5 tiles and eight string-art webs whose strings make parabolic envelopes.
+- **Modern Twist:** Each figure grows over 1.5 seconds; four smooth themes whose ends meet, so the turning has no seam (<kbd>Space</kbd>: figure, <kbd>C</kbd>: theme, <kbd>+</kbd>/<kbd>-</kbd>: speed of the turn, <kbd>R</kbd>: draw it again).
+
+### 64. Fractal Plasma (the gallery's own)
+- **Author:** The gallery's own, after an idea in Jason Trowbridge's CPlasma (1995), written anew from a description of what it shows
+- **Math Principle:** A polar plasma grown ring by ring. Four spokes along the axes come first, each a midpoint displacement from the centre's value to its rim point's, a midpoint the mean of its ends $\pm s d/2 - f d$ for its distance $d$. Then each step adds a ring half a pixel out, up to $R = 92$; each quarter of it runs between the spokes' values at $r$ and is halved while its gap $\delta$ is above $0.5/R$, and an empty pixel takes
+  $$v = w\,(\bar v \pm s h/2 - f h) + (1 - w)(v_{\text{in}} \pm s k/2), \quad h = 2r \sin\frac{\delta}{4}, \quad w \in [0.5, 0.75],$$
+  $\bar v$ the mean of the two brackets, $v_{\text{in}}$ the first filled pixel inward, $k$ pixels in.
+- **Modern Twist:** A white-hot core or a random one (<kbd>C</kbd>), then palette shows of 7 ms ticks on their own: the fire ramp slides in from the core, holds and is swept black, turns outward and inward, and a hue wheel turns both ways (<kbd>P</kbd>: the next show, <kbd>Space</kbd>: a new plasma, <kbd>R</kbd>: grow it again; a plasma grown again keeps its show). A strip at the left edge shows the palette.
+
 ## 4. Controls & Interactive HUD
 
 The gallery opens on its cards, one for each effect:
@@ -508,7 +527,7 @@ While an effect is shown:
 
 | Key | Action |
 | :--- | :--- |
-| <kbd>Tab</kbd> / <kbd>PageDown</kbd> | Next effect (1 to 61) |
+| <kbd>Tab</kbd> / <kbd>PageDown</kbd> | Next effect (1 to 64) |
 | <kbd>Backspace</kbd> / <kbd>PageUp</kbd> | Previous effect |
 | <kbd>F1</kbd> | Toggle the educational HUD (formula, description, the effect's own keys, FPS) |
 | <kbd>Escape</kbd> | Back to the cards |
@@ -649,3 +668,4 @@ cmake --build cmake-build-debug --target neutrino_demo_demoscene
 - **Ported C/C++ Effects:** Johan Gardhage (*retro-demoeffects*) and Pierre-Jean Turpeau (*oldskewlish*), both under the MIT licence; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the cards and the licence texts.
 - **Modern C++20 Engine:** The Neutrino Game Engine team.
 - **Mathematical Foundations:** The `euler` mathematical library.
+- **Ideas for the gallery's own effects:** Secret (Snow), Micky Handoko and Jou-Nan Chen (Line Art) and Jason Trowbridge (Fractal Plasma); those effects are written anew and use none of their code.

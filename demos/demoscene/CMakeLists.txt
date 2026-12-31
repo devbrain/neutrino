@@ -204,6 +204,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/tunnel/tunnels.hh
         effects/tunnel/rototunnel.cc
         effects/tunnel/bent_wormhole.cc
+        effects/tunnel/plasma_tunnel.cc
         effects/tunnel/tunnel_effect.cc
         effects/environcube_effect.cc
         effects/attractors_effect.cc
@@ -223,7 +224,10 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/moire/moire.cc
         effects/moire/zone_plates.cc
         effects/moire/moire_effect.cc
-        effects/linedance_effect.cc
+        effects/line_dance/line_dances.hh
+        effects/line_dance/line_dance.cc
+        effects/line_dance/qix.cc
+        effects/line_dance/line_dance_effect.cc
         effects/xor_patterns_effect.cc
         effects/water_reflection_effect.cc
         effects/bouncing_sphere3d_effect.cc
@@ -286,7 +290,10 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/particles/particle_flows.cc
         effects/particles/particles_effect.cc
         effects/raycast_tunnel_effect.cc
-        effects/chaos_zoom_effect.cc
+        effects/chaos_zoom/chaos_zooms.hh
+        effects/chaos_zoom/chaos_zoom.cc
+        effects/chaos_zoom/feedback_zoom.cc
+        effects/chaos_zoom/chaos_zoom_effect.cc
         effects/palette_fades/palette_fades.hh
         effects/palette_fades/paltest.cc
         effects/palette_fades/xfade.cc
@@ -335,6 +342,9 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/dragonball_effect.cc
         effects/star_wars_scroller_effect.cc
         effects/rubber_vector_effect.cc
+        effects/snow_effect.cc
+        effects/line_art_effect.cc
+        effects/fractal_plasma_effect.cc
     )
 
     target_include_directories(neutrino_demoscene_launcher PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

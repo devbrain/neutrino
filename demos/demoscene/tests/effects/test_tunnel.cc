@@ -1,6 +1,6 @@
 //
-// Card 26, Textured 3D Cylinder Tunnel: the programs Space cycles, and wormhole's frames against
-// its program's.
+// Card 26, Textured 3D Cylinder Tunnel: the programs Space cycles, the gallery's plasma tunnel
+// among them, and wormhole's frames against its program's.
 //
 #include <doctest/doctest.h>
 
@@ -14,9 +14,9 @@
 using namespace demoscene::test;
 
 TEST_SUITE("demoscene::effects::tunnel") {
-    TEST_CASE("Space cycles rototunnel.cpp and wormhole, each with its formula and description") {
+    TEST_CASE("Space cycles rototunnel.cpp, wormhole and the plasma tunnel, each with its formula and text") {
         launcher_run run({});
-        CHECK(check_variants(26, {"rototunnel.cpp:", "wormhole:"}) == 2);
+        CHECK(check_variants(26, {"rototunnel.cpp:", "wormhole:", "The gallery's own plasma tunnel:"}) == 3);
     }
 
     TEST_CASE("wormhole draws what its program drew; M changes its") {

@@ -1,12 +1,12 @@
-#include "../gallery/canvas_effect.hh"
-#include "../gallery/effects.hh"
-#include "../gallery/keys.hh"
-#include "../gallery/pixels.hh"
-#include "../gallery/themes.hh"
-#include "../raster/lines.hh"
-#include "../raster/pixel_passes.hh"
-#include "../screen/display.hh"
-#include "../screen/retrace_clock.hh"
+#include "line_dances.hh"
+#include "../../gallery/canvas_effect.hh"
+#include "../../gallery/keys.hh"
+#include "../../gallery/pixels.hh"
+#include "../../gallery/themes.hh"
+#include "../../raster/lines.hh"
+#include "../../raster/pixel_passes.hh"
+#include "../../screen/display.hh"
+#include "../../screen/retrace_clock.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/image/palette.hh>
@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string_view>
 #include <vector>
 
 namespace demoscene {
@@ -40,6 +41,13 @@ namespace {
 class linedance_effect final : public canvas_effect {
 public:
     linedance_effect();
+
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return "P_i = (P_i + P_{i-1}) / (2 + k/N); Sym: (x, y), (W-x, y), (x, H-y), (W-x, H-y)";
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return "linedance3.cpp: a harmonic spring chain driven by Lissajous orbits, in kaleidoscopic mirrors.";
+    }
 
 private:
     void step(float delta, const neutrino::input_snapshot& in) override;
@@ -107,7 +115,7 @@ void linedance_effect::init_palette() {
 void linedance_effect::step(float delta, const neutrino::input_snapshot& in) {
     m_time += static_cast <double>(delta * 2.0f);
 
-    if (in.pressed(neutrino::key::space)) {
+    if (in.pressed(neutrino::key::m)) {
         m_mode = cycle(m_mode, 3);
     }
 
@@ -224,18 +232,8 @@ void linedance_effect::draw() {
 
 }
 
-namespace {
-const registration card{{
-    .number = 35,
-    .name = "Kaleidoscope Line Dance",
-    .original_file = "linedance3.cpp (Johan Gardhage, 1990s Demoresearch)",
-    .author = "Johan Gardhage",
-    .math_formula = "P_i = (P_i + P_{i-1}) / (2 + k/N); Sym: (x, y), (W-x, y), (x, H-y), (W-x, H-y)",
-    .description = "Coupled harmonic spring chain driven by Lissajous orbits with 4-way kaleidoscopic mirror symmetry.",
-    .controls_hint = "Space: Symmetry Mode | +/-: Damping/Elasticity | A: Motion Blur | C: Theme | R: Reset",
-    .make_effect = []() -> std::unique_ptr <effect_base> {
-        return std::make_unique <linedance_effect>();
-    }}};
-} // namespace
+std::unique_ptr <effect_base> make_line_dance() {
+    return std::make_unique <linedance_effect>();
+}
 
 } // namespace demoscene

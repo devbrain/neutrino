@@ -65,6 +65,7 @@ add_executable(neutrino_demoscene_tests
         effects/test_glenz.cc
         effects/test_julia.cc
         effects/test_lens.cc
+        effects/test_line_dance.cc
         effects/test_lissajous.cc
         effects/test_mask.cc
         effects/test_metaballs.cc

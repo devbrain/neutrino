@@ -1,9 +1,10 @@
 //
 // The own effects' lit surfaces: a sphere shaded by its normals, Blinn-Phong lighting, a floor in
-// perspective and a repeating map of heights.
+// perspective and a repeating map of heights, filled by midpoint displacement.
 //
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -185,5 +186,56 @@ TEST_SUITE("demoscene::lib::surfaces") {
         map.at(255, 0) = 80;
         CHECK(map.bilinear({255.5f, 0.0f}) == 40.0f);
         CHECK(map.bilinear({-0.5f, 0.0f}) == 40.0f);
+    }
+
+    TEST_CASE("fill_fractal: with no displacement every cell is the corner's height") {
+        demoscene::height_map map;
+        int calls = 0;
+        demoscene::fill_fractal(map, 77, 70.0f, 0.53f, [&calls] {
+            ++calls;
+            return 0.5f;
+        });
+        CHECK(calls == 256 * 256 - 1);                         // a value for every cell but (0, 0)
+        CHECK(std::all_of(map.cells().begin(), map.cells().end(), [](std::uint8_t h) { return h == 77; }));
+    }
+
+    TEST_CASE("fill_fractal: displaced by (random - 0.5) times the step's roughness, wrapping, truncated") {
+        // Calls in order: the square's middle (128, 128), its edges' (128, 0) and (0, 128), then the
+        // next step's first middle (64, 64)
+        const auto fill = [](std::uint8_t corner, int raised) {
+            demoscene::height_map map;
+            int call = 0;
+            demoscene::fill_fractal(map, corner, 70.0f, 0.53f, [&call, raised] {
+                return call++ == raised ? 1.0f : 0.5f;
+            });
+            return map;
+        };
+        const demoscene::height_map first = fill(20, 0);
+        CHECK(first.at(0, 0) == 20);
+        CHECK(first.at(128, 128) == 55);                       // 20 + 0.5 * 70
+        // The mean of (128, -128) = (128, 128), (128, 128), (0, 0) and (256, 0) = (0, 0): 37.5
+        CHECK(first.at(128, 0) == 37);
+        CHECK(first.at(0, 128) == 37);
+        CHECK(fill(250, 0).at(128, 128) == 255);               // kept within 255
+        CHECK(fill(20, 3).at(64, 64) == 38);                   // 20 + 0.5 * 70 * 0.53, truncated
+        CHECK(fill(20, 3).at(128, 128) == 20);
+    }
+
+    TEST_CASE("fill_fractal: each mean reads its four cells round the square's edges, the same way round") {
+        // Only the middle raised: a map mirrored in both axes and in the diagonal, as the means are
+        demoscene::height_map map;
+        int call = 0;
+        demoscene::fill_fractal(map, 20, 70.0f, 0.53f, [&call] { return call++ == 0 ? 1.0f : 0.5f; });
+        int asymmetric = 0;
+        for (int y = 0; y < demoscene::height_map::size; ++y) {
+            for (int x = 0; x < demoscene::height_map::size; ++x) {
+                const std::uint8_t h = map.at(x, y);
+                if (map.at(-x, y) != h || map.at(x, -y) != h || map.at(y, x) != h) {
+                    ++asymmetric;
+                }
+            }
+        }
+        CHECK(asymmetric == 0);
+        CHECK(map.at(64, 64) != map.at(64, 0));                // and not flat
     }
 }

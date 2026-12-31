@@ -13,6 +13,7 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <span>
 #include <type_traits>
@@ -100,5 +101,15 @@ private:
 
     std::vector <std::uint8_t> m_cells;
 };
+
+/// Fills @p map by midpoint displacement in diamond and square steps, its cells wrapping round
+/// the square's edges: cell (0, 0) is @p corner; then for steps of size, size / 2, ..., 2 cells,
+/// the middle of each square of the step, and then the middle of each of their edges, becomes
+/// the mean of the four cells half a step away plus (random() - 0.5) times the step's roughness,
+/// kept within 0 to 255 and truncated. The first step's roughness is @p roughness, each next
+/// one @p decay times the one before. @p random gives a value from 0 to 1 at each call, made
+/// cell by cell, row by row, the squares' middles before the edges'.
+void fill_fractal(height_map& map, std::uint8_t corner, float roughness, float decay,
+                  const std::function <float()>& random);
 
 } // namespace demoscene

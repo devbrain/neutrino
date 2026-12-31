@@ -141,48 +141,9 @@ void fractal_landscape_effect::init_palette() {
 }
 
 void fractal_landscape_effect::generate_terrain() {
-    m_heightmap = height_map{};
-
-    // Seed 4 corners for toroidal continuity
-    const float initial_corner = rand_f() * 80.0f + 20.0f;
-    m_heightmap.at(0, 0) = static_cast <std::uint8_t>(initial_corner);
-    m_heightmap.at(map_size - 1, 0) = static_cast <std::uint8_t>(initial_corner);
-    m_heightmap.at(0, map_size - 1) = static_cast <std::uint8_t>(initial_corner);
-    m_heightmap.at(map_size - 1, map_size - 1) = static_cast <std::uint8_t>(initial_corner);
-
-    // Diamond-Square toroidal fractal generation
-    float roughness = 70.0f;
-    for (int step = map_size; step > 1; step /= 2) {
-        const int half = step / 2;
-
-        // Diamond step
-        for (int y = half; y < map_size; y += step) {
-            for (int x = half; x < map_size; x += step) {
-                const int a = m_heightmap.at(x - half, y - half);
-                const int b = m_heightmap.at(x + half, y - half);
-                const int c = m_heightmap.at(x - half, y + half);
-                const int d = m_heightmap.at(x + half, y + half);
-                const float avg = static_cast <float>(a + b + c + d) * 0.25f;
-                const float val = avg + (rand_f() - 0.5f) * roughness;
-                m_heightmap.at(x, y) = static_cast <std::uint8_t>(euler::clamp(val, 0.0f, 255.0f));
-            }
-        }
-
-        // Square step
-        for (int y = 0; y < map_size; y += half) {
-            for (int x = (y + half) % step; x < map_size; x += step) {
-                const int a = m_heightmap.at(x, y - half);
-                const int b = m_heightmap.at(x, y + half);
-                const int c = m_heightmap.at(x - half, y);
-                const int d = m_heightmap.at(x + half, y);
-                const float avg = static_cast <float>(a + b + c + d) * 0.25f;
-                const float val = avg + (rand_f() - 0.5f) * roughness;
-                m_heightmap.at(x, y) = static_cast <std::uint8_t>(euler::clamp(val, 0.0f, 255.0f));
-            }
-        }
-
-        roughness *= 0.53f; // Fractal decay
-    }
+    // The corner 20 to 100 high, the roughness 70 and then 0.53 times the step before's
+    const auto corner = static_cast <std::uint8_t>(rand_f() * 80.0f + 20.0f);
+    fill_fractal(m_heightmap, corner, 70.0f, 0.53f, [this] { return rand_f(); });
 }
 
 void fractal_landscape_effect::reset() {

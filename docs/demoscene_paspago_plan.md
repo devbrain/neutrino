@@ -215,6 +215,16 @@ The unification plan is done (2026-12-30), and §1 and §5's questions are decid
 4. The onyx_font XLIB decoder and fonts, once §5, 1 is decided.
 5. §4's own effects: Qix, the feedback zoom, Snow and the plasma tunnel directly. Line Art and
    Fractal Plasma through the clean room.
+   Done (2026-12-31), decided along the way: card 35 becomes a directory, linedance3.cpp then
+   the Qix, and linedance3.cpp's symmetry key moves from Space, now the card's, to M; card 52
+   likewise, chaoszm then the feedback zoom, chaoszm's palette key to P; the plasma tunnel is card
+   26's third tunnel, its plasma grown by `fill_fractal`, the diamond-square steps moved out of
+   card 43 into `gallery/surfaces` (card 43's frames checked the same before and after); Snow,
+   Line Art and Fractal Plasma are new cards 62, 63 and 64. The own effects' frames are not pinned,
+   as the gallery's rule for own effects says; the variant cards' texts are tested, and
+   `fill_fractal` in `tests/lib`. The clean-room specs were reviewed for leaked expression before
+   fresh agents wrote the two effects; Line Art's first fan, rosette, ribbon and webs drew so many
+   lines that they showed as solid gradients, and were thinned after a look at their frames.
 6. The L ports: ml_vectb, the TEX family, X-Sharp DEMO1 with its 320x240 display.
 7. The group D variants.
 

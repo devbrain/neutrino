@@ -1,10 +1,10 @@
-#include "../gallery/effect_base.hh"
-#include "../gallery/effects.hh"
-#include "../pictures/picture.hh"
-#include "../raster/pictures.hh"
-#include "../runtime/glibc_random.hh"
-#include "../screen/oldskewlish_color.hh"
-#include "../screen/screen_effect.hh"
+#include "chaos_zooms.hh"
+#include "../../gallery/effect_base.hh"
+#include "../../pictures/picture.hh"
+#include "../../raster/pictures.hh"
+#include "../../runtime/glibc_random.hh"
+#include "../../screen/oldskewlish_color.hh"
+#include "../../screen/screen_effect.hh"
 
 #include <neutrino/input/input_snapshot.hh>
 
@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string_view>
 #include <vector>
 
 namespace demoscene {
@@ -34,7 +35,7 @@ namespace {
  * takes the pixel it turns to under a rotation of π + 0.1·sin(0.6t)·cos(0.9t) and a scale of
  * 0.98 + 0.02·sin(0.75t) + 0.01·cos(1.5t), at t seconds, held to the screen's edges. The pixels
  * read are partly this frame's, as the sample's are. The palette is one of two cosine
- * gradients, entry 0 black; Space swaps them.
+ * gradients, entry 0 black; P swaps them.
  */
 class chaos_zoom_effect final : public screen_effect {
     static constexpr int width = oldskewlish_x86.size.width;
@@ -42,6 +43,14 @@ class chaos_zoom_effect final : public screen_effect {
 
 public:
     chaos_zoom_effect();
+
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return "p ← p(R(π + 0.1·sin 0.6t·cos 0.9t)·s·(x, y)), s = 0.98 + 0.02·sin 0.75t + 0.01·cos 1.5t";
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return "chaoszm: each frame the screen turned half round and scaled back into itself, fed with noise "
+               "at its middle in colours running round a cosine palette.";
+    }
 
 private:
     void keys(const neutrino::input_snapshot& in) override;
@@ -74,7 +83,7 @@ void chaos_zoom_effect::swap_palette() {
 }
 
 void chaos_zoom_effect::keys(const neutrino::input_snapshot& in) {
-    if (in.pressed(neutrino::key::space)) {
+    if (in.pressed(neutrino::key::p)) {
         swap_palette();
     }
 }
@@ -117,19 +126,10 @@ void chaos_zoom_effect::frame() {
     }
 }
 
-const registration card{{
-    .number = 52,
-    .name = "Chaos Zoom",
-    .original_file = "chaoszm (oldskewlish)",
-    .author = "Pierre-Jean Turpeau",
-    .math_formula = "p ← p(R(π + 0.1·sin 0.6t·cos 0.9t)·s·(x, y)), s = 0.98 + 0.02·sin 0.75t + 0.01·cos 1.5t",
-    .description = "A feedback zoom: each frame the screen turned half round and scaled back into itself, fed "
-                   "with noise at its middle in colours running round a cosine palette.",
-    .controls_hint = "Space: Palette",
-    .make_effect = []() -> std::unique_ptr <effect_base> {
-        return std::make_unique <chaos_zoom_effect>();
-    }}};
-
 } // namespace
+
+std::unique_ptr <effect_base> make_chaos_zoom() {
+    return std::make_unique <chaos_zoom_effect>();
+}
 
 } // namespace demoscene

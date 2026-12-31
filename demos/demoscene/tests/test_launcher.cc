@@ -23,13 +23,13 @@
 using namespace demoscene::test;
 
 TEST_SUITE("demoscene::launcher") {
-    TEST_CASE("every effect's card is registered, numbered 1 to 61 in order") {
+    TEST_CASE("every effect's card is registered, numbered 1 to 64 in order") {
         std::vector <int> numbers;
         for (const demoscene::effect_info* e : demoscene::all()) {
             numbers.push_back(e->number);
         }
         std::vector <int> expected;
-        for (int n = 1; n <= 61; ++n) {
+        for (int n = 1; n <= 64; ++n) {
             expected.push_back(n);
         }
         CHECK(numbers == expected);
@@ -86,7 +86,7 @@ TEST_SUITE("demoscene::launcher") {
         run.frames(5);
         REQUIRE(run.shown() == 1);
         run.press(SDL_SCANCODE_BACKSPACE);
-        CHECK(run.shown() == 61);
+        CHECK(run.shown() == 64);
         run.press(SDL_SCANCODE_TAB);
         CHECK(run.shown() == 1);
         run.press(SDL_SCANCODE_TAB);

@@ -38,4 +38,31 @@ float height_map::bilinear(euler::point2 <float> p) const noexcept {
     return euler::mix(h0, h1, ty);
 }
 
+void fill_fractal(height_map& map, std::uint8_t corner, float roughness, float decay,
+                  const std::function <float()>& random) {
+    const auto displaced = [&](int a, int b, int c, int d) {
+        const float mean = static_cast <float>(a + b + c + d) * 0.25f;
+        return static_cast <std::uint8_t>(euler::clamp(mean + (random() - 0.5f) * roughness, 0.0f, 255.0f));
+    };
+    map.at(0, 0) = corner;
+    for (int step = height_map::size; step > 1; step /= 2) {
+        const int half = step / 2;
+        // The middles of the squares
+        for (int y = half; y < height_map::size; y += step) {
+            for (int x = half; x < height_map::size; x += step) {
+                map.at(x, y) = displaced(map.at(x - half, y - half), map.at(x + half, y - half),
+                                         map.at(x - half, y + half), map.at(x + half, y + half));
+            }
+        }
+        // The middles of their edges
+        for (int y = 0; y < height_map::size; y += half) {
+            for (int x = (y + half) % step; x < height_map::size; x += step) {
+                map.at(x, y) = displaced(map.at(x, y - half), map.at(x, y + half), map.at(x - half, y),
+                                         map.at(x + half, y));
+            }
+        }
+        roughness *= decay;
+    }
+}
+
 } // namespace demoscene
