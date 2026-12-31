@@ -79,6 +79,7 @@ add_executable(neutrino_demoscene_tests
         effects/test_spiral_twister.cc
         effects/test_sprites.cc
         effects/test_stars.cc
+        effects/test_star_wars_scroller.cc
         effects/test_stretch_scroll.cc
         effects/test_text_mode.cc
         effects/test_texture_cube.cc

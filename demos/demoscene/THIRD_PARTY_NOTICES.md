@@ -106,3 +106,8 @@ under the words its own files give:
   Desert Dreams; its fixed-point routines after Christian Schmidt ("Tigerturtle"), whom its
   COMMENT.TXT thanks for "the original math-routines". The archive's README.TXT: "if you get
   anything out of it... please credit/greet me".
+- **STARWAR2** (effect 60), by Bjarke Viksoe, 1994. STARWAR2.PAS: "YOU ARE FREE TO DO WHATEVER
+  YOU WANT WITH THIS PIECE OF CODE". The archive ships the font it loads, FONT.LBM by SLIDE; its
+  README.TXT credits it, "Font by SLIDE", and says of the archive "You can use this code in any
+  way you like. Credit me if you use it in a demo". It gives no other terms for the font, and the
+  gallery shows it under those, crediting SLIDE.

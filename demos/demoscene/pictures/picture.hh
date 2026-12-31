@@ -16,8 +16,9 @@ struct picture {
     int width = 0;
     int height = 0;
     std::vector <std::uint8_t> pixels;              ///< width·height indices, row by row
-    /// The file's colours, black past their end: a 256-colour PCX's palette bytes as stored, a
-    /// CEL's 6 bits widened as from_vga6() widens them.
+    /// The file's colours, black past their end: a 256-colour PCX's palette bytes or an IFF
+    /// picture's CMAP bytes as stored, a CEL's 6 bits widened as from_vga6() widens them. An IFF
+    /// picture whose CMAP is short of its planes' colours has greys rising to white past it.
     std::array <neutrino::color, 256> palette{};
 
     /// The picture's pixels, to draw; implicit, as a string's view is.
@@ -26,7 +27,7 @@ struct picture {
     }
 };
 
-/// The picture @p file holds, in a format the engine's load_image() reads (PCX, CEL, ...).
+/// The picture @p file holds, in a format the engine's load_image() reads (PCX, CEL, IFF, ...).
 /// @throws std::runtime_error for one that does not decode, or whose pixels are not 8-bit
 ///         palette indices.
 [[nodiscard]] picture decode_picture(std::span <const std::uint8_t> file);

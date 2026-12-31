@@ -58,6 +58,16 @@ The only terms the archive gives are TEXTURE.DOC's: "Feel free to use this in yo
 
 Card 25 shows it: TEXTURE turns and zooms it over the screen.
 
+FONT.LBM
+
+SLIDE's font of 48 characters, a 320x200 IFF picture, from Bjarke Viksoe's demostuf archive of
+demo sources (1994), the file STARWAR2 loads (sha256
+c0a44e39e6688159aa1346a6c98ace39c74b74e7adcc7653025267800bda0802). The archive's README.TXT
+credits it, "Font by SLIDE", and says of the archive "You can use this code in any way you like.
+Credit me if you use it in a demo"; it gives no other terms for the font.
+
+Card 60 shows it: STARWAR2 crawls its text away from the viewer.
+
 mask.obj, mask_texmap_256x256.pcx, mask_envmap_256x256.pcx, mask_phongmap_256x256.pcx,
 mask_miniphongmap_256x256.pcx, mask_bumpmap_256x256.pcx
 

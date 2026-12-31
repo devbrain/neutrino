@@ -479,6 +479,13 @@ and `cos`.
   A spike whose outer end is farther than the disc's centre adds 2 to each pixel it crosses, so over the disc it shows lighter, as through glass; a nearer one is drawn over it.
 - **Modern Twist:** The program as it ran, in mode 13h on a buffer copied to the screen at each retrace: the disc a circle by the midpoint rule, its rows between edge pixels of a darker colour, and the spikes by Bresenham's rule on 16-bit screen offsets. For 379 passes the ball grows and comes nearer; then <kbd>+</kbd>/<kbd>-</kbd> draw a spike more or fewer, from 64 up to 1024 and down to 1, and <kbd>.</kbd>/<kbd>,</kbd> bring the ball nearer or take it farther, <kbd>.</kbd> growing the disc on every 7th of the two keys together and <kbd>,</kbd> shrinking it when read on a pass whose number is a multiple of 7. Keys pressed while it grows wait in the BIOS's buffer of 15, as they did; keys other than its own are not counted, and a key held counts once, where the BIOS repeated it. Its `Randomize` reads 12:00:00.00. Its fixed point is its 386 assembler's: a product keeps bits 16 to 47, a quotient rounds toward 0, a square root is at most 8 of Newton's steps. Checked frame for frame against the program built with Borland Pascal 7 and the `MATH.OBJ` its archive ships, run in an emulated PC with each of its keys pressed, over 899 passes, and again with all 1024 spikes, + pressed until they showed, over 200 passes more.
 
+### 60. Star Wars Scroller (`STARWAR2.PAS`)
+- **Author:** Bjarke Viksoe (1994); font by SLIDE
+- **Math Principle:** A text crawl going away from the viewer, each of 101 screen lines a row of a ring of text scaled across. Line $i$, on screen row $90 + i$, spans the pixels from $104 - i$ to $215 + i$ and shows the ring's row and columns
+  $$r_i = s + i + \sum_{k \le i} p_k \bmod 190, \qquad x_{\text{src}} = \mathrm{round}\!\left(\frac{319\,(x - 104 + i)}{111 + 2i}\right),$$
+  the $p_k$ a table of 0, 1 and 2 that thins the rows out toward the top, its colours from the copy of the font's palette $(\lfloor i/4 \rfloor + 1)/32$ as bright.
+- **Modern Twist:** The program as it ran, in mode 13h unchained, a pass every two retraces: each pass the scroll position $s$ goes on a row and the next row of the text, 13 characters of 24 pixels from SLIDE's 32x32 cells, goes into the ring 185 rows past it. It drew each line a plane at a time as words, leaving out a plane's odd last pixel; those all show the ring's columns 311 to 319, black as every line of the text ends in a space, so here every pixel is drawn. Its Danish text: "DETTE ER EN STARWARS-SCROLLER!!!", "this is a Star Wars scroller". Checked pass for pass against the program built with Borland Pascal 7 without its timer interrupts, a pass a retrace, run in an emulated PC with the VGA's four planes, over 398 passes; the pass every two retraces is worked out from its timer.
+
 ## 4. Controls & Interactive HUD
 
 The gallery opens on its cards, one for each effect:
@@ -494,7 +501,7 @@ While an effect is shown:
 
 | Key | Action |
 | :--- | :--- |
-| <kbd>Tab</kbd> / <kbd>PageDown</kbd> | Next effect (1 to 59) |
+| <kbd>Tab</kbd> / <kbd>PageDown</kbd> | Next effect (1 to 60) |
 | <kbd>Backspace</kbd> / <kbd>PageUp</kbd> | Previous effect |
 | <kbd>F1</kbd> | Toggle the educational HUD (formula, description, the effect's own keys, FPS) |
 | <kbd>Escape</kbd> | Back to the cards |

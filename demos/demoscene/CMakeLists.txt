@@ -95,6 +95,8 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         pictures/kewlaard_picture.cc
         pictures/bas_logo.hh
         pictures/bas_logo.cc
+        pictures/slide_font.hh
+        pictures/slide_font.cc
         effects/wormhole/wormholes.hh
         effects/wormhole/second_reality_wormhole.cc
         effects/wormhole/dot_wormhole.cc
@@ -331,6 +333,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/dwitter/u25.cc
         effects/dwitter/dwitter_effect.cc
         effects/dragonball_effect.cc
+        effects/star_wars_scroller_effect.cc
     )
 
     target_include_directories(neutrino_demoscene_launcher PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -351,6 +354,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
                   assets/EXPLORER.INC
                   assets/KEWLAARD.SPR
                   assets/KEWLAARD.PAL
+                  assets/FONT.LBM
                   assets/cube4.obj
                   assets/cube.obj
                   assets/cube3.obj
