@@ -486,6 +486,13 @@ and `cos`.
   the $p_k$ a table of 0, 1 and 2 that thins the rows out toward the top, its colours from the copy of the font's palette $(\lfloor i/4 \rfloor + 1)/32$ as bright.
 - **Modern Twist:** The program as it ran, in mode 13h unchained, a pass a retrace: each pass the scroll position $s$ goes on a row and the next row of the text, 13 characters of 24 pixels from SLIDE's 32x32 cells, goes into the ring 185 rows past it. It drew each line a plane at a time as words, leaving out a plane's odd last pixel; those all show the ring's columns 311 to 319, black as every line of the text ends in a space, so here every pixel is drawn. Its Danish text: "DETTE ER EN STARWARS-SCROLLER!!!", "this is a Star Wars scroller". Checked pass for pass against the program built with Borland Pascal 7 without its timer interrupts, waiting for each retrace itself, run in an emulated PC with the VGA's four planes, over 398 passes. That its timer caught every retrace was measured in DOSBox: 1,400 passes in 20 seconds.
 
+### 61. Rubber Vector (`RUBBER2.PAS`)
+- **Author:** Bjarke Viksoe (1994)
+- **Math Principle:** A turning cube drawn each pass into a frame of 160x100, one of a ring of 101; the window's row 0, on screen row 50, shows row 0 of this pass's frame and its row $y$ row $y$ of the frame drawn $101 - y$ passes before, so from row 2 down each row shows the cube a pass later than the one above it, and it wobbles like jelly. At pass $n + 1$ the corners turn about $z$, $x$ and $y$ by $2n$, $-2n$ and $n$ of 1024 a turn and project as
+  $$(x, y) = \left(80 + \frac{256\,x'}{z' + 800},\; 50 + \frac{256\,y'}{z' + 800}\right),$$
+  and a face facing the viewer fills its rows with colours rising from $1 + \lfloor A/70 \rfloor$ one a pixel, $A = (p_1 - p_2) \times (p_3 - p_2)$ of its first three corners, in a palette of green ramps.
+- **Modern Twist:** The program as it ran, a pass a retrace, its fixed point included: products of a coordinate and a sine of 32767 floored to their bits from 15 up, the edges stepped in 16.16 by $\lfloor 65536/h \rfloor (\Delta x + 1)$ (<kbd>Enter</kbd>: a key, read after a pass once let go, which ends it after the next pass, and it starts again). It copied the rows into the page on show, so on a slow PC the beam could overtake the copy and show rows of the pass before last; here each pass shows whole. It needed Borland Pascal 7's protected mode for its 1.6 MB of frames; its reference run kept them in emulated EMS, one frame mapped at a time, and waited for each retrace itself, as the emulator runs no timer. Checked pass for pass against that program, built with Borland Pascal 7, run in an emulated PC with the VGA's four planes, over 327 passes, and 199 more across pass 1025, where the turn starts over. That its timer caught every retrace was measured in DOSBox: 1,400 passes in 20 seconds.
+
 ## 4. Controls & Interactive HUD
 
 The gallery opens on its cards, one for each effect:
@@ -501,7 +508,7 @@ While an effect is shown:
 
 | Key | Action |
 | :--- | :--- |
-| <kbd>Tab</kbd> / <kbd>PageDown</kbd> | Next effect (1 to 60) |
+| <kbd>Tab</kbd> / <kbd>PageDown</kbd> | Next effect (1 to 61) |
 | <kbd>Backspace</kbd> / <kbd>PageUp</kbd> | Previous effect |
 | <kbd>F1</kbd> | Toggle the educational HUD (formula, description, the effect's own keys, FPS) |
 | <kbd>Escape</kbd> | Back to the cards |

@@ -111,3 +111,5 @@ under the words its own files give:
   README.TXT credits it, "Font by SLIDE", and says of the archive "You can use this code in any
   way you like. Credit me if you use it in a demo". It gives no other terms for the font, and the
   gallery shows it under those, crediting SLIDE.
+- **RUBBER2** (effect 61), by Bjarke Viksoe, 1994. RUBBER2.PAS: "YOU ARE FREE TO DO WHATEVER YOU
+  WANT WITH THIS PIECE OF CODE".

@@ -130,12 +130,14 @@ namespace demoscene::test {
     /// Every character of @p text has a glyph of its own in @p font: none draws as '?'.
     void check_glyphs(neutrino::font_id font, std::string_view text);
 
-    /// One update of @p effect over @p seconds, @p k pressed in it.
-    void step(demoscene::effect_base& effect, float seconds, std::optional <neutrino::key> k = {});
+    /// One update of @p effect over @p seconds, @p k pressed in it, or let go if @p released.
+    void step(demoscene::effect_base& effect, float seconds, std::optional <neutrino::key> k = {},
+              bool released = false);
 
     /// Frame @p frame, counted from 0, of a program run at @p rate frames a second: the first a
-    /// frame and a half long, the others a frame; @p k pressed in it.
-    void step_frame(demoscene::effect_base& effect, int rate, int frame, std::optional <neutrino::key> k = {});
+    /// frame and a half long, the others a frame; @p k pressed in it, or let go if @p released.
+    void step_frame(demoscene::effect_base& effect, int rate, int frame, std::optional <neutrino::key> k = {},
+                    bool released = false);
 
     /// A second of @p effect as the application runs it: 120 fixed ticks.
     void tick_second(demoscene::effect_base& effect);
@@ -200,14 +202,16 @@ namespace demoscene::test {
         std::uint32_t hash;
     };
 
-    /// A key pressed for a frame, counted from 0.
+    /// A key pressed for a frame, counted from 0, or let go in it.
     struct frame_key {
         int frame;
         neutrino::key key;
+        bool released = false;
     };
 
     /// Runs @p effect a frame a step at @p rate frames a second, the first step a frame and a half,
-    /// pressing @p keys before their frames, and checks what it draws after each of @p frames.
+    /// pressing or letting go @p keys before their frames, and checks what it draws after each of
+    /// @p frames.
     void check_frames(launcher_run& run, demoscene::effect_base& effect, int rate, neutrino::dim size,
                       std::vector <frame_key> keys, std::vector <frame_hash> frames);
 

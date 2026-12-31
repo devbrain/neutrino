@@ -80,16 +80,17 @@ namespace demoscene::test {
         }
     }
 
-    void step(demoscene::effect_base& effect, float seconds, std::optional <neutrino::key> k) {
+    void step(demoscene::effect_base& effect, float seconds, std::optional <neutrino::key> k, bool released) {
         neutrino::input_snapshot in;
         if (k) {
-            in.set_key(*k, neutrino::button_state{.pressed = true, .released = false, .held = true});
+            in.set_key(*k, neutrino::button_state{.pressed = !released, .released = released, .held = !released});
         }
         effect.update(neutrino::sim_duration(seconds), in);
     }
 
-    void step_frame(demoscene::effect_base& effect, int rate, int frame, std::optional <neutrino::key> k) {
-        step(effect, (frame == 0 ? 1.5f : 1.0f) / static_cast <float>(rate), k);
+    void step_frame(demoscene::effect_base& effect, int rate, int frame, std::optional <neutrino::key> k,
+                    bool released) {
+        step(effect, (frame == 0 ? 1.5f : 1.0f) / static_cast <float>(rate), k, released);
     }
 
     void tick_second(demoscene::effect_base& effect) {
@@ -239,12 +240,14 @@ namespace demoscene::test {
         for (const frame_hash& f : frames) {
             for (; frame <= f.frame; ++frame) {
                 std::optional <neutrino::key> key;
+                bool released = false;
                 for (const frame_key& k : keys) {
                     if (k.frame == frame) {
                         key = k.key;
+                        released = k.released;
                     }
                 }
-                step_frame(effect, rate, frame, key);
+                step_frame(effect, rate, frame, key, released);
             }
             CAPTURE(f.frame);
             CHECK(fnv1a(drawn(run, effect, size)) == f.hash);

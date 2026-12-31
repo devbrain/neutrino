@@ -92,7 +92,7 @@ becomes an `effects/<card>/` card first (S).
 | 3 | burn `BURN.PAS`, Frank Jan Sorensen, Joachim Fenkes, Stefan Goehler | BURN.PAS: "use it in your code, but please credit"; all three ask for credit | card 8 | A spread (Doom-style) fire you light with Space and water with W; every fire on card 8 averages | S. The asm's pixel order and edge columns |
 | 4 | danpwsrc `ORANGE/LABER.PAS`, Daniel Vollmer 1996 | README.TXT: "please credit/greet me" ("cardware"); after Paul H. Kahler's rotozoomer | card 25 | XOR texture rebuilt an eighth a frame (smears), two counter-rotating layers dithered together | S. Credit Kahler too |
 | 5 | bas `MODEX.PAS` (1994) | MODEX.PAS: "by Bas van Gaalen, Holland, PD" | card 34 | Two x²±y² zone plates sliding against a moving split screen | M. Start address and line compare on `unchained_80x400`'s memory |
-| 6 | demostuf `RUBBER2.PAS`, Bjarke Viksoe 1994 | RUBBER2.PAS: "YOU ARE FREE TO DO WHATEVER YOU WANT WITH THIS PIECE OF CODE" | **new card** "Rubber Vector" | A lit cube whose screen line y comes from the frame drawn y frames ago: a jelly cube | M. Mode X page flipping only, which a plain frame shows the same |
+| 6 | demostuf `RUBBER2.PAS`, Bjarke Viksoe 1994 | RUBBER2.PAS: "YOU ARE FREE TO DO WHATEVER YOU WANT WITH THIS PIECE OF CODE" | **new card** "Rubber Vector" | A lit cube whose window row y ≥ 1 comes from the frame drawn 101 - y passes before, row 0 from this pass's: a jelly cube | M. Mode X page flipping only, which a plain frame shows the same |
 | 7 | danpwsrc `BALL/BALL.PAS`, Vollmer | README.TXT, as 4 | **new card** "Dragonball" | Kefrens' 1024 spikes through a translucent disc | M. `randomize` gets the gallery's fixed seed |
 | 8 | danpwsrc `HIGHCOL/HICOL2.PAS`, Vollmer | README.TXT, as 4 | card 34 | Three ring patterns on red, green and blue scanlines mixing into colour | S–M. `unchained_80x400` exists |
 | 9 | danpwsrc `ADVISORY/ADVISORY.ASM`, Vollmer | ADVISORY.ASM: "Credit me if you use something!" | card 5 | The only text-mode plasma: 80x100 out of half-block characters | S–M. Its two text lines advertise a warez BBS with a phone number: replaced by a neutral line, the one deviation, recorded on the card |
@@ -207,6 +207,11 @@ The unification plan is done (2026-12-30), and §1 and §5's questions are decid
    timer missed every other retrace was wrong and fixed. SLIDE's FONT.LBM is embedded as it is and
    read by `pictures/slide_font`. The odd last pixel of a plane its word copies left out always
    shows a blank column of the text, so the port draws every pixel.
+   RUBBER2 is done (2026-12-31): new card 61, Rubber Vector. Its reference is the program built
+   for real mode, each of its 101 frames of 16001 bytes kept in an EMS page and mapped before the
+   program touches it, and its timer's wait made a wait for the VGA's retrace; its drawing is
+   unchanged (decided 2026-12-31). The reference tool gained EMS for it. The port matches all
+   327 passes of one run and passes 929 to 1127 of another, across the turn's repeat at 1024.
 4. The onyx_font XLIB decoder and fonts, once §5, 1 is decided.
 5. §4's own effects: Qix, the feedback zoom, Snow and the plasma tunnel directly. Line Art and
    Fractal Plasma through the clean room.

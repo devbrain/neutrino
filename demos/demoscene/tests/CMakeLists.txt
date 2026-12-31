@@ -75,6 +75,7 @@ add_executable(neutrino_demoscene_tests
         effects/test_plasma.cc
         effects/test_raycast_tunnel.cc
         effects/test_rotozoom.cc
+        effects/test_rubber_vector.cc
         effects/test_shaded_solids.cc
         effects/test_spiral_twister.cc
         effects/test_sprites.cc
