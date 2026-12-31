@@ -1,6 +1,7 @@
 //
 // GRAPH.ASM's spans, by Daniel Vollmer: the edges that set each row's span, the pixels a span
-// steps over, the depth buffer and the maps a pixel reads.
+// steps over, the depth buffer and the maps a pixel reads, 3D/TEX's every other column, TEX3's
+// two colours, and the shade table.
 //
 #include <doctest/doctest.h>
 
@@ -220,14 +221,108 @@ TEST_SUITE("demoscene::lib::vollmer_spans") {
         square.faces[0].turned_normal = {0, 0, 13106};
         pages p;
         vollmer_spans spans;
-        spans.draw(square, p.page, p.depth, p.maps(), 0);
+        spans.draw(square, p.page, p.depth, p.maps(), {});
         CHECK(p.lit() == 11 * 11);
         CHECK(p.at(10, 10) == 1);
         CHECK(p.at(20, 20) == 1);
         square.faces[0].turned_normal.z = 13107;
         pages q;
-        spans.draw(square, q.page, q.depth, q.maps(), 0);
+        spans.draw(square, q.page, q.depth, q.maps(), {});
         CHECK(q.lit() == 0);
+    }
+
+    TEST_CASE("on every other column a span takes half its width's columns and one, from the start's side") {
+        for (const auto columns : {vollmer_columns::even, vollmer_columns::odd}) {
+            CAPTURE(static_cast <int>(columns));
+            const bool even = columns == vollmer_columns::even;
+            pages p;
+            vollmer_spans spans;
+            spans.begin_face();
+            spans.edge(corner(11, 5, 0, 256), corner(11, 5, 0, 256), 1, 4);
+            spans.edge(corner(19, 5, 0, 256), corner(19, 4, 0, 256), 2, 4);
+            spans.fill(p.page, p.depth, p.maps(), 0, columns);
+            // 11 to 19: 5 columns, from 10 or from 11
+            CHECK(p.lit() == 5);
+            CHECK(p.at(10, 5) == (even ? 1 : 0));
+            CHECK(p.at(11, 5) == (even ? 0 : 1));
+            CHECK(p.at(18, 5) == (even ? 1 : 0));
+            CHECK(p.at(19, 5) == (even ? 0 : 1));
+        }
+    }
+
+    TEST_CASE("on every other column the steps are over the half count, and columns off the row are stepped over") {
+        pages p;
+        vollmer_spans spans;
+        spans.begin_face();
+        // 0 to 20, the environment's column 0 to 20: 11 pixels, a step of 5120/11, so 18 at the
+        // last
+        spans.edge(corner(0, 5), corner(0, 5), 1, 4);
+        spans.edge(corner(20, 5, 0, 20 * 256), corner(20, 4, 0, 20 * 256), 2, 4);
+        spans.fill(p.page, p.depth, p.maps(), 0, vollmer_columns::even);
+        CHECK(p.at(2, 5) == 1);
+        CHECK(p.at(20, 5) == 18);
+        CHECK(p.lit() == 10);
+        for (const auto columns : {vollmer_columns::even, vollmer_columns::odd}) {
+            CAPTURE(static_cast <int>(columns));
+            const bool even = columns == vollmer_columns::even;
+            // -5 to 5: six columns, the even ones from -6 and the odd from -5, of which 0, 2 and 4
+            // or 1, 3 and 5 are on the row
+            pages q;
+            spans.begin_face();
+            spans.edge(corner(-5, 5, 0, 256), corner(-5, 5, 0, 256), 1, 4);
+            spans.edge(corner(5, 5, 0, 256), corner(5, 4, 0, 256), 2, 4);
+            spans.fill(q.page, q.depth, q.maps(), 0, columns);
+            CHECK(q.lit() == 3);
+            CHECK(q.at(0, 5) == (even ? 1 : 0));
+            CHECK(q.at(5, 5) == (even ? 0 : 1));
+            // 310 to 330 ends where the count passes 319: at 318, or at 319 on the odd columns
+            pages r;
+            spans.begin_face();
+            spans.edge(corner(310, 5, 0, 256), corner(310, 5, 0, 256), 1, 4);
+            spans.edge(corner(330, 5, 0, 256), corner(330, 4, 0, 256), 2, 4);
+            spans.fill(r.page, r.depth, r.maps(), 0, columns);
+            CHECK(r.lit() == 5);
+            CHECK(r.at(318, 5) == (even ? 1 : 0));
+            CHECK(r.at(319, 5) == (even ? 0 : 1));
+        }
+    }
+
+    TEST_CASE("draw adds its colour, or with two colours 128 on the first, third, ... faces and 0 on the others") {
+        vollmer_object squares;
+        // two squares side by side, wound to face the viewer
+        squares.points = {corner(10, 10, 0, 256), corner(10, 20, 0, 256), corner(20, 20, 0, 256),
+                          corner(20, 10, 0, 256), corner(30, 20, 0, 256), corner(30, 10, 0, 256)};
+        squares.faces.resize(2);
+        squares.faces[0].corners = 4;
+        squares.faces[0].corner = {0, 1, 2, 3};
+        squares.faces[1].corners = 4;
+        squares.faces[1].corner = {3, 2, 4, 5};
+        vollmer_spans spans;
+        pages p;
+        spans.draw(squares, p.page, p.depth, p.maps(), {.color_add = 5});
+        CHECK(p.at(15, 15) == 6);
+        CHECK(p.at(25, 15) == 6);
+        pages q;
+        spans.draw(squares, q.page, q.depth, q.maps(), {.color_add = 5, .two_colors = true});
+        CHECK(q.at(15, 15) == 129);
+        CHECK(q.at(25, 15) == 1);
+        pages r;
+        spans.draw(squares, r.page, r.depth, r.maps(), {.columns = vollmer_columns::odd});
+        CHECK(r.at(15, 15) == 1);
+        CHECK(r.at(16, 15) == 0);
+    }
+
+    TEST_CASE("the shade table is PalConv as BP7 worked it out") {
+        const std::vector <std::uint8_t> shades = vollmer_shades();
+        REQUIRE(shades.size() == 65536);
+        CHECK(shades[5 * 256 + 50] == 10);
+        CHECK(shades[9 * 256 + 100] == 35);
+        CHECK(shades[9 * 256 + 101] == 36);
+        CHECK(shades[3 * 256 + 120] == 32);
+        CHECK(shades[0 * 256 + 127] == 25);
+        CHECK(shades[9 * 256 + 127] == 63);
+        CHECK(shades[0] == 0);
+        CHECK(shades[10 * 256] == 0);
     }
 
     TEST_CASE("a page or map too small, or an edge of 65536 rows, throws") {

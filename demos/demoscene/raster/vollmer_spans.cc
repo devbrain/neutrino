@@ -1,7 +1,9 @@
 #include "vollmer_spans.hh"
+#include "../runtime/turbo_pascal_real.hh"
 #include "../runtime/x86_conversion.hh"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <stdexcept>
@@ -12,10 +14,13 @@ namespace {
 
 constexpr std::size_t page_bytes = 64000;
 constexpr std::size_t map_bytes = 65536;
-constexpr int columns = 320;
+constexpr int screen_columns = 320;
 constexpr int last_row = 199;
 constexpr int last_column = 319;
 constexpr std::uint16_t texture_end = 32767;
+constexpr int texels = 10;                  // a texel's values, 0 to 9
+constexpr int environment_values = 128;     // the environment's, 0 to 127
+constexpr std::size_t shade_row = 256;
 
 [[nodiscard]] constexpr std::uint16_t word_sum(std::uint16_t a, std::uint16_t b) noexcept {
     return static_cast <std::uint16_t>(a + b);
@@ -145,7 +150,7 @@ void vollmer_spans::edge(const vollmer_point& from, const vollmer_point& to, int
 }
 
 void vollmer_spans::fill(std::span <std::uint8_t> page, std::span <std::int8_t> depth, const vollmer_maps& maps,
-                         std::uint8_t color_add) const {
+                         std::uint8_t color_add, vollmer_columns columns) const {
     if (page.size() < page_bytes || depth.size() < page_bytes || maps.environment.size() < map_bytes ||
         maps.texture.size() < map_bytes || maps.shades.size() < map_bytes) {
         throw std::invalid_argument("vollmer_spans: a page or a map too small");
@@ -159,18 +164,25 @@ void vollmer_spans::fill(std::span <std::uint8_t> page, std::span <std::int8_t> 
         }
         // the span's pixels from its start, stepped whether drawn or not; a clipped span's off the
         // screen are passed over, and it ends at the screen's right edge
-        const std::int16_t count = signed_word(r.end - r.start + 1);
+        const bool every = columns == vollmer_columns::every;
+        const auto width = static_cast <std::uint16_t>(r.end - r.start);
+        const auto pixels = static_cast <std::uint16_t>(every ? width + 1 : (width >> 1) + 1);
+        const auto count = static_cast <std::int16_t>(pixels);
+        const int stride = every ? 1 : 2;
+        const int first_column = every                              ? r.start
+                                 : columns == vollmer_columns::even ? r.start & ~1
+                                                                    : r.start | 1;
         const walk from{r.start_depth, r.start_texture_x, r.start_texture_y, r.start_environment_x,
                         r.start_environment_y};
         const walk to{r.end_depth, r.end_texture_x, r.end_texture_y, r.end_environment_x, r.end_environment_y};
         const walk by = steps(from, to, count);
         walk at = from;
         // a span's start is at most its end, as an edge setting its end sets its start as far;
-        // its pixels are counted unsigned, as dec and jnz count them
-        const int pixels = static_cast <std::uint16_t>(count);
-        for (int x = r.start; x < r.start + pixels && x <= last_column; ++x) {
-            if (x >= 0) {
-                const auto at_pixel = static_cast <std::size_t>(y * columns + x);
+        // its pixels are counted unsigned, as dec and jnz count them, and the clip goes by the
+        // start, stride a pixel
+        for (int k = 0; k < pixels && r.start + stride * k <= last_column; ++k) {
+            if (r.start + stride * k >= 0) {
+                const auto at_pixel = static_cast <std::size_t>(y * screen_columns + first_column + stride * k);
                 const auto z = static_cast <std::int8_t>(at.depth >> 8);
                 if (z < depth[at_pixel]) {
                     const std::uint8_t environment =
@@ -186,8 +198,9 @@ void vollmer_spans::fill(std::span <std::uint8_t> page, std::span <std::int8_t> 
 }
 
 void vollmer_spans::draw(const vollmer_object& object, std::span <std::uint8_t> page, std::span <std::int8_t> depth,
-                         const vollmer_maps& maps, std::uint8_t color_add) {
-    for (const vollmer_face& f : object.faces) {
+                         const vollmer_maps& maps, const vollmer_draw_params& params) {
+    for (std::size_t n = 0; n < object.faces.size(); ++n) {
+        const vollmer_face& f = object.faces[n];
         if (f.turned_normal.z >= 13107) {
             continue;
         }
@@ -199,8 +212,38 @@ void vollmer_spans::draw(const vollmer_object& object, std::span <std::uint8_t> 
             edge(corner(k - 1), corner(k), k, f.corners);
         }
         edge(corner(f.corners - 1), corner(0), f.corners, f.corners);
-        fill(page, depth, maps, color_add);
+        // Two Colours: 128 on the faces counted from 1 that are odd, so the even ones counted from
+        // 0, and 0 on the others
+        const std::uint8_t add = !params.two_colors ? params.color_add
+                                 : n % 2 == 0       ? std::uint8_t{128}
+                                                    : std::uint8_t{0};
+        fill(page, depth, maps, add, params.columns);
     }
+}
+
+std::vector <std::uint8_t> vollmer_shades() {
+    namespace tp = turbo_pascal;
+    const double point_26 = tp::software_real(0.26);
+    std::vector <std::uint8_t> table(map_bytes);
+    for (int t = 0; t < texels; ++t) {
+        for (int v = 0; v < environment_values; ++v) {
+            std::uint8_t shade = 0;
+            if (v <= 100) {
+                const long r = std::lround(tp::software_product(t * 28, tp::software_ratio(v, 355)));
+                shade = static_cast <std::uint8_t>(r > 0 ? r >> 1 : 0);
+            } else {
+                const double over = tp::software_sum(355, -tp::software_ratio(v - 101, point_26));
+                const double first = tp::software_product(t * 28, tp::software_ratio(v, over));
+                const double second = tp::software_ratio(v - 101, 1.6875);
+                const double third =
+                    tp::software_product(tp::software_product(tp::software_ratio(v - 101, 27), 9 - t), 4);
+                const long r = std::lround(tp::software_sum(tp::software_sum(first, second), third));
+                shade = static_cast <std::uint8_t>(r < 127 ? r >> 1 : 63);
+            }
+            table[static_cast <std::size_t>(t) * shade_row + static_cast <std::size_t>(v)] = shade;
+        }
+    }
+    return table;
 }
 
 } // namespace demoscene

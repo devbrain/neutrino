@@ -136,15 +136,16 @@ fountain.
 BOINGTOR.666, CUBOID.666, FACE.666, TOR4.666, VDOPC.666, X.666, Y.666, TEXTURE.002,
 128X256.RAW
 
-The data of Daniel Vollmer's ("Fusion's") TEX (1996), the files it loads, from the TEX directory of
-his archive danpwsrc, copied as they are; its 3D directory holds the same files, byte for byte. The
+The data of Daniel Vollmer's ("Fusion's") TEX, TEX3 and 3D/TEX (1996), the files they load, from
+the TEX directory of his archive danpwsrc, where TEX and TEX3 load them, copied as they are; its 3D
+directory, where 3D/TEX loads them, holds the same files, byte for byte. The
 archive's README.TXT: "if you get anything out of it... please credit/greet me"; its COMMENT.TXT:
 "don't just rip and say it's your own" (../THIRD_PARTY_NOTICES.md). They are: the seven objects,
 each its number of points and of faces as words, a check word, the two's exclusive or with its
 bytes swapped, then each point's x, y and z as 16.16 LongInts and each face's number of corners, a
 byte, and four words, its points counted from 1; the texture, 64 rows of 64 bytes, 118 to 127, of
-which the program reads the first 2047; and the environment map, 32768 bytes of 0 to 127, which it
-reads as 128 rows of 256, their left halves.
+which the programs read the first 2047; and the environment map, 32768 bytes of 0 to 127, which
+they read as 128 rows of 256, their left halves.
 
   BOINGTOR.666     b1a12ddbe2f7a390a5c877c82677af4307d1cd576a47b7fb9e0625cc6227854b
   CUBOID.666       3fdd1f451f2d65479bfc93354ec3f537d989c81b1c3321fade5d62be2da302d1
@@ -156,4 +157,4 @@ reads as 128 rows of 256, their left halves.
   TEXTURE.002      4549696aeb86937a2835f93d324f9913e3ee453c36b3a87dbdb784cc6ec8d30a
   128X256.RAW      19d9d3e7de8bb3959ec90070016cb97f13f53870b7786367fabc509abf989172
 
-Card 27 shows them: TEX turns each object, texture- and environment-mapped.
+Card 27 shows them: TEX, TEX3 and 3D/TEX turn each object, texture- and environment-mapped.

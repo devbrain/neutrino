@@ -5,6 +5,7 @@
 #include <array>
 #include <cstdint>
 #include <span>
+#include <vector>
 
 namespace demoscene {
 
@@ -14,6 +15,32 @@ struct vollmer_maps {
     std::span <const std::uint8_t> texture;         ///< TexMap, at the texture's y and x high bytes
     std::span <const std::uint8_t> shades;          ///< PalConv: a texel's value · 256 + the environment's
 };
+
+/// The columns a span's pixels go on.
+enum class vollmer_columns : std::uint8_t {
+    every,      ///< ShadedXLines: each of the span's
+    even,       ///< 3D/TEX's ShadedXLines: every other, from the even column at or left of its start
+    odd,        ///< 3D/TEX's ShadedXLines2: every other, from the odd column at or right of its start
+};
+
+/// How draw() fills an object's faces.
+struct vollmer_draw_params {
+    std::uint8_t color_add = 0;                         ///< ColorAdd: added to each colour
+    bool two_colors = false;                            ///< TEX3's Two Colours: in color_add's
+                                                        ///< place, 128 added on the first, third,
+                                                        ///< ... faces and nothing on the others
+    vollmer_columns columns = vollmer_columns::every;   ///< the columns the spans' pixels go on
+};
+
+/**
+ * @brief PalConv, the shade table the programs work out at their start in Turbo Pascal's software
+ *        Reals: at a texel's value t · 256 + the environment's v, for t 0 to 9 and v 0 to 127.
+ *
+ * Round(28t · v/355) halved for v to 100 (0 where it rounds to 0 or less), and for v from 101
+ * Round(28t · v/(355 − (v − 101)/0.26) + (v − 101)/1.6875 + (v − 101)/27 · (9 − t) · 4) halved, or
+ * 63 where it rounds to 127 or more; the rest of the 65536 entries 0.
+ */
+[[nodiscard]] std::vector <std::uint8_t> vollmer_shades();
 
 /**
  * @brief GRAPH.ASM's PrepXData, EnvLine and ShadedXLines, by Daniel Vollmer: a face of an object
@@ -33,7 +60,12 @@ struct vollmer_maps {
  * depth buffer holds, its depth's high byte less, signed, takes the shade of the texel and the
  * environment under it plus the colour added, and its depth goes to the buffer. A span starting
  * at column 319 or more or ending at 0 or less is left out; one past an edge is clipped, stepped
- * from its start.
+ * from its start, its pixels counted unsigned. On every other column (3D/TEX's two routines) a
+ * span takes half its width's columns and one, the width halved unsigned, and steps over them as
+ * over pixels, from the even column at or left of its start or the odd one at or right of it,
+ * so a span from an odd start on the even columns may set the column left of it, and one from an
+ * even start an even width long on the odd columns the column right of its end; its columns off
+ * the row are stepped over as a span's pixels are.
  */
 class vollmer_spans {
 public:
@@ -46,19 +78,20 @@ public:
     void edge(const vollmer_point& from, const vollmer_point& to, int number, int corners);
     /// ShadedXLines: the face's rows from its highest corner's to its lowest's, held to the
     /// screen, on @p page and @p depth, 320 a row, through @p maps, @p color_add added to each
-    /// colour.
+    /// colour, on @p columns.
     /// @throws std::invalid_argument for a page or depth buffer under 64000 or a map under
     ///         65536.
-    /// @throws std::domain_error where the 386's division traps, which takes a span 65535
-    ///         pixels wide or more.
+    /// @throws std::domain_error where the 386's division traps: on every column for a span
+    ///         whose end is 65535 past its start, or 65534 past with a value changing by
+    ///         −32768 over it; never on every other column.
     void fill(std::span <std::uint8_t> page, std::span <std::int8_t> depth, const vollmer_maps& maps,
-              std::uint8_t color_add) const;
+              std::uint8_t color_add, vollmer_columns columns = vollmer_columns::every) const;
 
     /// RotateDraw's faces: each face of @p object whose turned normal's z is under 13107 (a fifth
-    /// of 1), its edges in order, then filled.
+    /// of 1), its edges in order, then filled as @p params says.
     /// @throws as edge() and fill().
     void draw(const vollmer_object& object, std::span <std::uint8_t> page, std::span <std::int8_t> depth,
-              const vollmer_maps& maps, std::uint8_t color_add);
+              const vollmer_maps& maps, const vollmer_draw_params& params = {});
 
 private:
     // A row's span: X_Data, Z_Data, TextureTable and EnvironmentTable's entries

@@ -1,7 +1,11 @@
 #include "vollmer_object.hh"
+#include "../runtime/turbo_pascal_real.hh"
 #include "../runtime/x86_conversion.hh"
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
+#include <numbers>
 #include <stdexcept>
 
 namespace demoscene {
@@ -12,6 +16,7 @@ constexpr std::size_t header_bytes = 6;
 constexpr std::size_t point_bytes = 12;
 constexpr std::size_t face_bytes = 9;
 constexpr std::size_t most_faces_a_point = 15;     // PointInFace's row: HowMuch less the count
+constexpr int last_angle = 511;                    // the sine tables run from -511 to 511
 
 [[nodiscard]] std::uint16_t word_at(std::span <const std::uint8_t> bytes, std::size_t at) {
     return static_cast <std::uint16_t>(bytes[at] | (bytes[at + 1] << 8));
@@ -138,6 +143,29 @@ vollmer_object vollmer_cube() {
     return cube;
 }
 
+fixed_angle vollmer_angle(int a) {
+    static const std::array <fixed_angle, 2 * last_angle + 1> table = [] {
+        namespace tp = turbo_pascal;
+        std::array <fixed_angle, 2 * last_angle + 1> angles{};
+        const double pi = tp::software_real(std::numbers::pi);
+        for (int k = -last_angle; k <= last_angle; ++k) {
+            const double x = tp::software_ratio(tp::software_product(k, pi), 256);
+            angles[static_cast <std::size_t>(k + last_angle)] = {
+                static_cast <std::int32_t>(std::lround(tp::software_product(65535, tp::software_sin(x)))),
+                static_cast <std::int32_t>(std::lround(tp::software_product(65535, tp::software_cos(x))))};
+        }
+        return angles;
+    }();
+    if (a < -last_angle || a > last_angle) {
+        throw std::out_of_range("vollmer_object: an angle past 511 512ths of a turn");
+    }
+    return table[static_cast <std::size_t>(a + last_angle)];
+}
+
+fixed_matrix vollmer_turn(int a, int b, int c) {
+    return fixed_turn(vollmer_angle(a), vollmer_angle(b), vollmer_angle(c));
+}
+
 void rotate_vollmer_object(vollmer_object& object, const fixed_matrix& by) {
     for (vollmer_point& p : object.points) {
         p.turned = fixed_rotate(by, p.position);
@@ -145,6 +173,22 @@ void rotate_vollmer_object(vollmer_object& object, const fixed_matrix& by) {
     }
     for (vollmer_face& f : object.faces) {
         f.turned_normal = fixed_rotate(by, f.normal);
+    }
+}
+
+void wobble_vollmer_object(vollmer_object& object, std::uint32_t pass) {
+    const auto turn = [](std::uint32_t a) { return static_cast <int>(a % (last_angle + 1)); };
+    const auto held = [](std::int32_t v) { return std::clamp(v, -65535, 65535); };
+    for (std::size_t n = 0; n < object.points.size(); ++n) {
+        vollmer_point& p = object.points[n];
+        const auto c = static_cast <std::uint32_t>(n + 1);
+        const std::int32_t t = vollmer_angle(turn(64 * pass + 128 * c)).sin;
+        p.turned.x = x86_sum(p.turned.x, t);
+        p.turned.y = x86_sum(p.turned.y, vollmer_angle(turn(32 * pass + 64 * c)).cos);
+        p.turned.z = x86_sum(p.turned.z, 2 * t);
+        const std::int32_t u = vollmer_angle(turn(8 * pass + 128 * c)).sin / 4;
+        p.turned_normal.x = held(x86_sum(p.turned_normal.x, u));
+        p.turned_normal.y = held(x86_difference(p.turned_normal.y, u));
     }
 }
 

@@ -50,6 +50,7 @@ add_executable(neutrino_demoscene_tests
         lib/test_u3d.cc
         lib/test_variants_effect.cc
         lib/test_view3d.cc
+        lib/test_vollmer_maps.cc
         lib/test_vollmer_object.cc
         lib/test_vollmer_spans.cc
         lib/test_x86_conversion.cc

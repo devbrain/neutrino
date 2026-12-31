@@ -102,6 +102,8 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         pictures/bas_logo.cc
         pictures/slide_font.hh
         pictures/slide_font.cc
+        pictures/vollmer_maps.hh
+        pictures/vollmer_maps.cc
         effects/wormhole/wormholes.hh
         effects/wormhole/second_reality_wormhole.cc
         effects/wormhole/dot_wormhole.cc
@@ -215,7 +217,11 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/tunnel/plasma_tunnel.cc
         effects/tunnel/tunnel_effect.cc
         effects/environment_map/environment_maps.hh
+        effects/environment_map/vollmer_program.hh
+        effects/environment_map/vollmer_program.cc
         effects/environment_map/textured_objects.cc
+        effects/environment_map/wobbling_objects.cc
+        effects/environment_map/anaglyph_objects.cc
         effects/environment_map/chrome_polyhedra.cc
         effects/environment_map/environment_map_effect.cc
         effects/attractors_effect.cc

@@ -1,6 +1,6 @@
 //
 // Daniel Vollmer's objects: the .666 files ReadObj reads, the cube MakeCube makes, their normals,
-// and TransPunkte's and CalcEnvCos's projection.
+// the sine tables and SetMatrix, TEX3's wobble, and TransPunkte's and CalcEnvCos's projection.
 //
 #include <doctest/doctest.h>
 
@@ -112,6 +112,58 @@ TEST_SUITE("demoscene::lib::vollmer_object") {
         // a corner's normal, its three faces' made length 1
         CHECK(cube.points[0].normal == fixed_vector{-37837, 37837, 37837});
         CHECK(cube.points[7].normal == fixed_vector{37837, -37837, -37837});
+    }
+
+    TEST_CASE("the tables hold 65535 times each 512th's sine and cosine, as BP7 worked them out") {
+        CHECK(vollmer_angle(0).sin == 0);
+        CHECK(vollmer_angle(0).cos == 65535);
+        CHECK(vollmer_angle(1).sin == 804);
+        CHECK(vollmer_angle(1).cos == 65530);
+        CHECK(vollmer_angle(128).sin == 65535);
+        CHECK(vollmer_angle(128).cos == 0);
+        CHECK(vollmer_angle(-128).sin == -65535);
+        CHECK(vollmer_angle(-128).cos == 0);
+        CHECK(vollmer_angle(256).sin == 0);
+        CHECK(vollmer_angle(256).cos == -65535);
+        CHECK(vollmer_angle(511).sin == -804);
+        CHECK(vollmer_angle(511).cos == 65530);
+        CHECK(vollmer_angle(-511).sin == 804);
+        CHECK(vollmer_angle(-511).cos == 65530);
+        CHECK_THROWS_AS(static_cast <void>(vollmer_angle(512)), std::out_of_range);
+        CHECK_THROWS_AS(static_cast <void>(vollmer_angle(-512)), std::out_of_range);
+    }
+
+    TEST_CASE("vollmer_turn is the turn by its angles' table entries") {
+        CHECK(vollmer_turn(5, 10, -5) == fixed_turn(vollmer_angle(5), vollmer_angle(10), vollmer_angle(-5)));
+        CHECK(vollmer_turn(0, 0, 0)[0] == std::array <std::int32_t, 3>{65534, 0, 0});
+    }
+
+    TEST_CASE("the wobble moves each turned point and bends its normal by sines of the pass and its number") {
+        vollmer_object o = read_vollmer_object(file_of(triangle_points, {{1, 2, 3}}));
+        for (vollmer_point& p : o.points) {
+            p.turned = {};
+            p.turned_normal = {};
+        }
+        o.points[2].turned_normal = {60000, -60000, 7};
+        wobble_vollmer_object(o, 0);
+        // the first point at a quarter turn, the second at a half, the third at three quarters
+        CHECK(o.points[0].turned == fixed_vector{65535, 46340, 131070});
+        CHECK(o.points[0].turned_normal == fixed_vector{16383, -16383, 0});
+        CHECK(o.points[1].turned == fixed_vector{0, 0, 0});
+        CHECK(o.points[2].turned == fixed_vector{-65535, -46340, -131070});
+        // u is -65535/4 rounded toward 0, -16383
+        CHECK(o.points[2].turned_normal == fixed_vector{43617, -43617, 7});
+        o.points[0].turned = {};
+        o.points[0].turned_normal = {60000, -60000, 0};
+        wobble_vollmer_object(o, 1);
+        CHECK(o.points[0].turned == fixed_vector{46340, 25079, 92680});
+        CHECK(o.points[0].turned_normal == fixed_vector{65535, -65535, 0});
+        // the angles modulo 512: pass 9's point 1 at 704, 352 and 200
+        o.points[0].turned = {};
+        o.points[0].turned_normal = {};
+        wobble_vollmer_object(o, 9);
+        CHECK(o.points[0].turned == fixed_vector{46340, -25079, 92680});
+        CHECK(o.points[0].turned_normal == fixed_vector{10393, -10393, 0});
     }
 
     TEST_CASE("rotate_vollmer_object turns each point, its normal and each face's normal") {

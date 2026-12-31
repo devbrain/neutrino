@@ -105,13 +105,14 @@ under the words its own files give:
 - **LABER** (effect 25), by Daniel Vollmer, "Fusion", 1996, "based on something by Paul H.
   Kahler". The archive's README.TXT: "if you get anything out of it... please credit/greet me"
   ("REVIVE CARDWARE!"). The archive gives no terms for Kahler's part; the gallery credits him.
-- **TEX** (effect 27), by Daniel Vollmer, "Fusion", 1996, his 3D engine, with his GRAPH.ASM and
-  CALC.ASM. Its COMMENT.TXT: "my 3d-engine... 2 years of continious development... so don't
-  just rip and say it's your own", and "thanx for this must go to Tigerturtle and Krash for
-  help"; the archive's README.TXT: "if you get anything out of it... please credit/greet me".
+- **TEX**, **TEX3** and **3D/TEX** (effect 27), by Daniel Vollmer, "Fusion", 1996, his 3D engine,
+  with his GRAPH.ASM and CALC.ASM, and 3D/TEX's own GRAPH.ASM, which draws every other column.
+  TEX's COMMENT.TXT: "my 3d-engine... 2 years of continious development... so don't just rip
+  and say it's your own", and "thanx for this must go to Tigerturtle and Krash for help"; the
+  archive's README.TXT: "if you get anything out of it... please credit/greet me".
   The gallery credits him for the engine, and Tigerturtle (Christian Schmidt) and Krash with him;
-  greetings to Fusion! The archive ships the objects, texture and environment map the program
-  loads, which the gallery shows under those words.
+  greetings to Fusion! The archive ships the objects, texture and environment map the programs
+  load, which the gallery shows under those words.
 - **HICOL2** (effect 34), by Daniel Vollmer, "Fusion", 1996, with his HIGHCOL.ASM. The archive's
   README.TXT: "if you get anything out of it... please credit/greet me".
 - **BALL** (effect 59), by Daniel Vollmer, "Fusion", 1996, after the dragonball of Kefrens'

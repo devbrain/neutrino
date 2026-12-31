@@ -66,9 +66,30 @@ struct vollmer_view {
 /// MakeCube: the cube the programs make for their C answer, 24 across, its normals worked out.
 [[nodiscard]] vollmer_object vollmer_cube();
 
+/// sint and cost: 65535 times the sine and the cosine of @p a 512ths of a turn, −511 to 511, as
+/// the programs work them out at their start in Turbo Pascal's software Reals, rounded.
+/// @throws std::out_of_range for @p a outside −511 to 511.
+[[nodiscard]] fixed_angle vollmer_angle(int a);
+
+/// SetMatrix: fixed_turn() by @p a, @p b and @p c 512ths of a turn, through vollmer_angle().
+/// @throws as vollmer_angle().
+[[nodiscard]] fixed_matrix vollmer_turn(int a, int b, int c);
+
 /// RotierePunkte, three times: each point's position and normal and each face's normal turned
 /// by @p by (fixed_rotate()).
 void rotate_vollmer_object(vollmer_object& object, const fixed_matrix& by);
+
+/**
+ * @brief TEX3's wobble, and 3D/TEX's Wobble answer: each turned point moved and its turned normal
+ *        bent by sines of the pass and of its number.
+ *
+ * For the point counted from 1 as c, on the program's @p pass counted from 0, with sin and cos
+ * vollmer_angle()'s, the angles in 512ths of a turn taken modulo 512: x gains sin(64·pass +
+ * 128c), y cos(32·pass + 64c) and z 2·sin(64·pass + 128c), wrapping in 32 bits; the normal's x
+ * gains u = sin(8·pass + 128c)/4, rounded toward 0, and its y loses it, each then held to −65535
+ * to 65535.
+ */
+void wobble_vollmer_object(vollmer_object& object, std::uint32_t pass);
 
 /**
  * @brief TransPunkte and CalcEnvCos: where each turned point shows, its depth, and where its
