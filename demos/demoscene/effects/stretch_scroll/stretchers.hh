@@ -6,7 +6,8 @@
 
 namespace demoscene {
 
-// Bas van Gaalen's stretchers (1994), a source for each program; their card shows them in this order.
+// Bas van Gaalen's stretchers (1994), then GFXFX2's (1995), a source for each program; their card
+// shows them in this order.
 
 /// STRSCR: a scroll text stretched scanline by scanline and wobbled by a sine.
 [[nodiscard]] std::unique_ptr <effect_base> make_strscr_stretcher();
@@ -20,5 +21,7 @@ namespace demoscene {
 [[nodiscard]] std::unique_ptr <effect_base> make_explorer_stretch();
 /// SCR_UP: a credits scroll rising up a 256x256 Mode Q screen.
 [[nodiscard]] std::unique_ptr <effect_base> make_credits_roll();
+/// GFXFX2's STRETCH (1995): a picture unrolled down the screen and up by the CRTC's offset.
+[[nodiscard]] std::unique_ptr <effect_base> make_hardware_stretch();
 
 } // namespace demoscene

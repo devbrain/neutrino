@@ -87,8 +87,9 @@ TEST_SUITE("demoscene::effects::copper") {
 
     TEST_CASE("Space cycles Bas's coppers and the gallery's own, each with its formula and description") {
         launcher_run run({});                   // the screens need the application
-        CHECK(check_variants(9, {"COPPER5:", "COPPER:", "COPPER4:", "The gallery's own"})
-              == variants_shown{.formulas = 4, .files = 4});
+        CHECK(check_variants(9, {"COPPER5:", "COPPER:", "COPPER4:", "COPPER3 (1995):", "COPPER4 (1995):",
+                                 "The gallery's own"})
+              == variants_shown{.formulas = 6, .files = 6});
     }
 
     TEST_CASE("COPPER5 sets DAC entry 0 on each scanline as the program does at one of its retraces") {
@@ -116,7 +117,7 @@ TEST_SUITE("demoscene::effects::copper") {
         launcher_run run({"9"});
         REQUIRE(run.shown() == 9);
         run.press(SDL_SCANCODE_F1);             // the HUD hides
-        for (int i = 0; i < 3; ++i) {
+        for (int i = 0; i < 5; ++i) {
             run.press(SDL_SCANCODE_SPACE);      // to the gallery's own
         }
         // The metallic copper theme has no blue bars; the neon theme that P shows has
@@ -159,6 +160,21 @@ TEST_SUITE("demoscene::effects::copper") {
         {
             const std::unique_ptr <demoscene::effect_base> effect = make_variant(9, 2);  // COPPER4
             check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0x82b39363}, {12, 0x82b39363}, {22, 0x82b39363}});
+        }
+    }
+
+    // Each frame of the two was compared pixel for pixel with what the programs' reference runs
+    // give, their cells, attributes and DAC, the copper's entries taken scanline by scanline: all
+    // 559 of GFXFX2's COPPER3 and all 552 of its COPPER4 matched; these are the port's frames
+    TEST_CASE("GFXFX2's COPPER3 and COPPER4 set their scanlines as their programs did") {
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(9, 3);  // COPPER3 (1995)
+            check_frames(run, *effect, 70, {640, 400}, {}, {{1, 0x42686685}, {128, 0x92275885}, {558, 0x49bbb7c5}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(9, 4);  // COPPER4 (1995)
+            check_frames(run, *effect, 70, {640, 400}, {}, {{1, 0x8c682f4c}, {128, 0x67b03302}, {551, 0x48b6edcb}});
         }
     }
 }

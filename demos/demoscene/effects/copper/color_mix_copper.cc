@@ -1,4 +1,5 @@
 #include "coppers.hh"
+#include "mix_bars.hh"
 #include "../../geometry/sine_table.hh"
 #include "../../screen/copper_list.hh"
 #include "../../screen/screen_effect.hh"
@@ -9,7 +10,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <span>
 #include <string_view>
 
 namespace demoscene {
@@ -49,7 +49,6 @@ private:
     static constexpr int bars = 3;
 
     void movebars();
-    void show_lines();
 
     std::array <std::uint8_t, 3 * size> m_pal{};
     std::array <int, 256> m_stab{};
@@ -69,36 +68,18 @@ color_mix_copper::color_mix_copper()
     m_pal[4] = 50;
     m_pal[5] = 50;
     fill_sine_table(m_stab, {.amplitude = 105, .offset = 112, .period = 255});
-    show_lines();
+    show_mix_table(m_pal, m_copper.lines());
 }
 
 void color_mix_copper::movebars() {
     // Clears lines 2 to 346 and line 347's red and green: the grey lines stay, the rest was black.
     std::fill(m_pal.begin() + 6, m_pal.begin() + 6 + (3 * size - 13), std::uint8_t{0});
-    for (std::size_t n = 0; n < bars; ++n) {
-        const auto line = static_cast <std::size_t>(m_stab[static_cast <std::size_t>(m_bartab[n])]);
-        const std::size_t top = n % 3 + 3 * line;
-        for (std::size_t i = 0; i <= 63; ++i) {
-            m_pal[top + 3 * i] = static_cast <std::uint8_t>(i);
-        }
-        for (std::size_t i = 0; i <= 63; ++i) {
-            m_pal[top + 3 * 64 + 3 * i] = static_cast <std::uint8_t>(63 - i);
-        }
-        m_bartab[n] = 1 + m_bartab[n] % 255;
-    }
-}
-
-// The program's table of red, green and blue a line, as the list shows it
-void color_mix_copper::show_lines() {
-    const std::span <dac_color> lines = m_copper.lines();
-    for (std::size_t l = 0; l < lines.size(); ++l) {
-        lines[l] = dac_color(m_pal[3 * l], m_pal[3 * l + 1], m_pal[3 * l + 2]);
-    }
+    draw_mix_bars(m_pal, m_stab, m_bartab, {.half = 64, .rise = 1});
 }
 
 void color_mix_copper::frame() {
     movebars();
-    show_lines();
+    show_mix_table(m_pal, m_copper.lines());
     m_copper.finish_frame();
 }
 

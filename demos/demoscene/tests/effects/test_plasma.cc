@@ -171,11 +171,23 @@ TEST_SUITE("demoscene::effects::plasma") {
         }
     }
 
-    TEST_CASE("PLASMA3, PLASMAT, plasma2.cpp and plasma draw what their programs drew; V changes plasma's") {
+    TEST_CASE("PLASMA3, PLASMA2, PLASMAT, plasma2.cpp and plasma draw what their programs drew; V changes plasma's") {
         launcher_run run({});
         {
             const std::unique_ptr <demoscene::effect_base> effect = make_variant(5, 3);  // PLASMA3
             check_frames(run, *effect, 70, {320, 200}, {}, {{1, 0x3d6afa59}, {250, 0xc17c2dc5}, {492, 0xbeb15629}});
+        }
+        {
+            // P starts PLASMA2 at once, its frames from its start on, and again PLASMA3
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(5, 3);
+            check_frames(run, *effect, 70, {320, 200}, {{0, neutrino::key::p}, {540, neutrino::key::p}},
+                         {{1, 0x6cb21b3d}, {270, 0xb0886961}, {539, 0x0958e25d}, {541, 0x3d6afa59}});
+        }
+        {
+            // Enter in PLASMA2 starts PLASMA2 again
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(5, 3);
+            check_frames(run, *effect, 70, {320, 200}, {{0, neutrino::key::p}, {100, neutrino::key::return_key}},
+                         {{1, 0x6cb21b3d}, {101, 0x6cb21b3d}});
         }
         {
             const std::unique_ptr <demoscene::effect_base> effect = make_variant(5, 4);  // PLASMAT

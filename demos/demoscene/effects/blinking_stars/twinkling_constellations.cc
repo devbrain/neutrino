@@ -1,7 +1,7 @@
-#include "../gallery/canvas_effect.hh"
-#include "../gallery/effects.hh"
-#include "../gallery/keys.hh"
-#include "../gallery/pixels.hh"
+#include "blinking_stars.hh"
+#include "../../gallery/canvas_effect.hh"
+#include "../../gallery/keys.hh"
+#include "../../gallery/pixels.hh"
 
 #include <neutrino/geometry_types.hh>
 #include <neutrino/random.hh>
@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string_view>
 #include <vector>
 
 namespace demoscene {
@@ -38,9 +39,17 @@ namespace {
  * - Constellation line graph synthesis between neighboring stellar peaks.
  * - Real-time meteor / shooting star streaks.
  */
-class blinking_stars_effect final : public canvas_effect {
+class twinkling_constellations final : public canvas_effect {
 public:
-    blinking_stars_effect();
+    twinkling_constellations();
+
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return "L(t) = f(phase); bitmask[phase > 10, x, y]; P = bitmask + col + phase";
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return "The gallery's own twinkling stars: 20-phase flares in six colours, constellation lines "
+               "between them and shooting stars.";
+    }
 
 private:
     void step(float delta, const neutrino::input_snapshot& in) override;
@@ -103,18 +112,18 @@ constexpr std::array <std::array <std::uint8_t, 25>, 2> k_bitmasks = {{
 
 } // namespace
 
-blinking_stars_effect::blinking_stars_effect() {
+twinkling_constellations::twinkling_constellations() {
     reset();
 }
 
-void blinking_stars_effect::reset() {
+void twinkling_constellations::reset() {
     canvas().clear(0);
     init_palette();
     reset_stars();
     m_meteors.clear();
 }
 
-void blinking_stars_effect::init_palette() {
+void twinkling_constellations::init_palette() {
     canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0)); // Void black
 
     constexpr std::uint8_t f = 6; // Intensity factor from STARS2.PAS
@@ -214,7 +223,7 @@ void blinking_stars_effect::init_palette() {
     }
 }
 
-void blinking_stars_effect::reset_stars() {
+void twinkling_constellations::reset_stars() {
     m_stars.resize(max_stars);
     for (std::size_t i = 0; i < max_stars; ++i) {
         m_stars[i] = star{
@@ -227,7 +236,7 @@ void blinking_stars_effect::reset_stars() {
     }
 }
 
-void blinking_stars_effect::spawn_meteor() {
+void twinkling_constellations::spawn_meteor() {
     const float angle = 0.75f + m_rng.between(-0.2f, 0.2f);
     const float speed = m_rng.between(180.0f, 260.0f);
     const auto [sin_a, cos_a] = euler::sincos(angle);
@@ -240,8 +249,8 @@ void blinking_stars_effect::spawn_meteor() {
     });
 }
 
-void blinking_stars_effect::step(float delta, const neutrino::input_snapshot& in) {
-    if (in.pressed(neutrino::key::space)) {
+void twinkling_constellations::step(float delta, const neutrino::input_snapshot& in) {
+    if (in.pressed(neutrino::key::m)) {
         m_sky_mode = cycle(m_sky_mode, 2);
     }
 
@@ -305,7 +314,7 @@ void blinking_stars_effect::step(float delta, const neutrino::input_snapshot& in
     }
 }
 
-void blinking_stars_effect::draw() {
+void twinkling_constellations::draw() {
     canvas().clear(0);
 
     // Mode 1: Constellation Lines between nearby bright twinkling stars
@@ -364,20 +373,8 @@ void blinking_stars_effect::draw() {
     }
 }
 
-namespace {
-const registration card{{
-    .number = 32,
-    .name = "Blinking / Twinkling Stars",
-    .summary = "Stars twinkling in constellations",
-    .original_file = "STARS2.PAS (Bas van Gaalen, 1995)",
-    .author = "Bas van Gaalen",
-    .math_formula = "L(t) = f(phase); bitmask[phase > 10, x, y]; P = bitmask + col + phase",
-    .description = "Asynchronous twinkling stars with 20-phase luminance envelopes, dual 5x5 flare bitmasks, and "
-                   "constellation graphs.",
-    .controls_hint = "Space: Sky Mode | +/-: Star Count | S: Shooting Star | C: Theme | R: Reset",
-    .make_effect = []() -> std::unique_ptr <effect_base> {
-        return std::make_unique <blinking_stars_effect>();
-    }}};
-} // namespace
+std::unique_ptr <effect_base> make_twinkling_constellations() {
+    return std::make_unique <twinkling_constellations>();
+}
 
 } // namespace demoscene

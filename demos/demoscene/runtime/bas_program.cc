@@ -26,7 +26,10 @@ void bas_program::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::return_key)) {
         m_key = true;
     }
+    gallery_keys(in);
 }
+
+void bas_program::gallery_keys(const neutrino::input_snapshot&) {}
 
 void bas_program::frame() {
     m_now = m_elapsed == 0 ? 0 : m_elapsed - 1;
@@ -46,6 +49,9 @@ void bas_program::frame() {
 void bas_program::set_mode_13h() {
     screen().clear();
     screen().set_max_scan_line(1);
+    screen().set_start_address(0);
+    screen().set_line_compare(1023);
+    screen().set_offset(screen().width());
     screen().set_palette(neutrino::vga_palette());
 }
 

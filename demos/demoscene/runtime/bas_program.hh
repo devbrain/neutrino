@@ -5,6 +5,7 @@
 #include "../raster/pictures.hh"
 #include "../screen/screen_effect.hh"
 
+#include <neutrino/input/input_snapshot.hh>
 #include <neutrino/input/keys.hh>
 
 #include <array>
@@ -73,11 +74,14 @@ protected:
 
     /// The program from its start.
     virtual retrace_task run() = 0;
+    /// The gallery's own keys for the program, beside Enter, the key it reads: each frame's
+    /// input, before the frame's retraces. None by default.
+    virtual void gallery_keys(const neutrino::input_snapshot& in);
 
     // ---- u_vga ----------------------------------------------------------------------------
 
-    /// u_vga's setvideo($13): the screen cleared, and the DAC and the rows' scanlines as the BIOS
-    /// sets them for the mode.
+    /// u_vga's setvideo($13): the screen cleared, and the DAC, the rows' scanlines and the CRTC's
+    /// start address, split and offset as the BIOS sets them for the mode.
     void set_mode_13h();
     /// u_vga's displaypic: @p picture with its top left at (@p x, @p y).
     /// @throws std::out_of_range for a picture that is not all on the screen, or has fewer pixels

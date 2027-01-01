@@ -30,12 +30,22 @@ Card 6 shows it: 3D_STARS draws it in the screen's corner.
 
 EXPLORER.INC
 
-The collection's 157x41 logo of the word "Explorer" and its palette, Pascal constants
-STRETCH includes, from the same GFXFX2 collection and under the same words (sha256
+The collection's 157x41 logo of the word "Explorer" and its palette, Pascal constants the
+STRETCH of 1994 includes, from the same GFXFX2 collection and under the same words (sha256
 9a60a163a5097005dcedd327831bb1a3024b9b075404904cf63646a070c7d8bd). The gallery reads the
 numbers out of the file as it is.
 
-Card 40 shows it: STRETCH stretches it scanline by scanline.
+Card 40 shows it: the STRETCH of 1994 stretches it scanline by scanline.
+
+GFXFX2_COPPER4.PAS
+
+COPPER4.PAS of GFXFX2 proper (1995), renamed so that it is not taken for the 1994 COPPER4 on the
+same card. It is not under the READ.ME's words: GFXFX2.DOC (1995-02-14), the release's own, says
+"Remember: this is shareware!" and grants nothing about redistributing its sources (sha256
+f596e397ee7c54d0439dcc1106f6ae94e1f633263bfba20388280d88ee12c7f0). The program writes the first
+49 lines of its own source behind its coppers; the gallery writes them from the file as it is.
+
+Card 9 shows it: COPPER4 of 1995 lights the text with a rainbow.
 
 GFXFX2.PCX
 
@@ -43,7 +53,8 @@ The collection's 320x200 picture of six tiles spelling GFX FX2, a PCX file, from
 collection and under the same words (sha256
 51b1c830f83fae54b93c4b5494960d053dd6749f9fbfe17ee6fd4853635fe7d4).
 
-Card 42 shows it: 3D_TMAP3 maps its tiles on the faces of a cube.
+Card 42 shows it: 3D_TMAP3 maps its tiles on the faces of a cube. Card 40 shows it too: GFXFX2's
+STRETCH unrolls it down the screen, the picture it was shipped to show.
 
 KEWLAARD.SPR, KEWLAARD.PAL
 

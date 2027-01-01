@@ -244,6 +244,22 @@ namespace demoscene::test {
         return out;
     }
 
+    std::vector <neutrino::color> screen_shot(launcher_run& run, demoscene::screen& s, neutrino::dim size) {
+        // the screen shown as an effect
+        class shown final : public demoscene::effect_base {
+        public:
+            explicit shown(demoscene::screen& shown_screen) noexcept : m_screen(shown_screen) {}
+
+            void update(neutrino::sim_duration, const neutrino::input_snapshot&) override {}
+            void render(const neutrino::rect& viewport) override { m_screen.present(viewport); }
+
+        private:
+            demoscene::screen& m_screen;
+        };
+        shown effect(s);
+        return drawn(run, effect, size);
+    }
+
     void check_frames(launcher_run& run, demoscene::effect_base& effect, int rate, neutrino::dim size,
                       std::vector <frame_key> keys, std::vector <frame_hash> frames) {
         int frame = 0;

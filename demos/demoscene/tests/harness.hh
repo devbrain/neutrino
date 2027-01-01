@@ -28,6 +28,7 @@
 #include <neutrino/video/color.hh>
 #include <neutrino/video/image/image.hh>
 #include <neutrino/video/text/font.hh>
+#include <screen/screen.hh>
 #include <sdlpp/events/events.hh>
 #include <text/text_mode_canvas.hh>
 
@@ -227,6 +228,8 @@ namespace demoscene::test {
 
     /// What @p effect draws on a target texture of @p size, filling it: its pixels row by row.
     std::vector <neutrino::color> drawn(launcher_run& run, demoscene::effect_base& effect, neutrino::dim size);
+    /// What @p s shows on a target of @p size, as drawn() gives an effect's.
+    std::vector <neutrino::color> screen_shot(launcher_run& run, demoscene::screen& s, neutrino::dim size);
 
     /// A frame of a reference run, counted from 0, and FNV-1a over the red, green and blue of its
     /// pixels, row by row. The reference runs pressed the keys at the frames the tests press them

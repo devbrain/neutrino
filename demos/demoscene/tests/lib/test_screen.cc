@@ -29,24 +29,6 @@ namespace {
 using demoscene::dac_color;
 using demoscene::display;
 
-/// A screen shown as an effect, for drawn().
-class shown final : public demoscene::effect_base {
-public:
-    explicit shown(demoscene::screen& s) noexcept : m_screen(s) {}
-
-    void update(neutrino::sim_duration, const neutrino::input_snapshot&) override {}
-    void render(const neutrino::rect& viewport) override { m_screen.present(viewport); }
-
-private:
-    demoscene::screen& m_screen;
-};
-
-/// What @p s shows on a target of @p size.
-std::vector <neutrino::color> shot(launcher_run& run, demoscene::screen& s, neutrino::dim size) {
-    shown effect(s);
-    return drawn(run, effect, size);
-}
-
 [[nodiscard]] const neutrino::color& at(const std::vector <neutrino::color>& px, int width, int x, int y) {
     return px[static_cast <std::size_t>(y * width + x)];
 }
@@ -199,7 +181,7 @@ TEST_SUITE("demoscene::lib::screen") {
         CHECK(vga.get_palette_color(255) == neutrino::color(0, 255, 0));
         // what is shown is the entry
         vga.clear(5);
-        const std::vector <neutrino::color> px = shot(run, vga, {320, 200});
+        const std::vector <neutrino::color> px = screen_shot(run, vga, {320, 200});
         CHECK(std::ranges::count(px, neutrino::color(40, 81, 255)) == 320 * 200);
     }
 
@@ -275,7 +257,7 @@ TEST_SUITE("demoscene::lib::screen") {
             for (int y = 0; y < 200; ++y) {
                 std::ranges::fill(screen.row(y), y % 2 == 0 ? 2 : 1);        // red and white by turns
             }
-            const std::vector <neutrino::color> px = shot(run, screen, {320, 200});
+            const std::vector <neutrino::color> px = screen_shot(run, screen, {320, 200});
             for (int y = 0; y < 200; ++y) {
                 CAPTURE(y);
                 // picture row y: scanlines 2y and 2y + 1
@@ -306,7 +288,7 @@ TEST_SUITE("demoscene::lib::screen") {
         for (const int value : {1, 6, 31}) {
             CAPTURE(value);
             screen.set_max_scan_line(value);
-            const std::vector <neutrino::color> px = shot(run, screen, {320, 400});
+            const std::vector <neutrino::color> px = screen_shot(run, screen, {320, 400});
             std::size_t wrong = 0;
             for (int y = 0; y < 400; ++y) {
                 for (int x = 0; x < 320; ++x) {
@@ -319,14 +301,14 @@ TEST_SUITE("demoscene::lib::screen") {
         // a row a scanline, from row 0: the screen's 400 rows fill the picture exactly; a display
         // whose rows run out before the scanlines do shows black past them
         screen.set_max_scan_line(0);
-        CHECK(at(shot(run, screen, {320, 400}), 320, 0, 399).g == 255);
+        CHECK(at(screen_shot(run, screen, {320, 400}), 320, 0, 399).g == 255);
         display shallow = demoscene::unchained_80x400;
         shallow.size = {80, 100};
         demoscene::screen short_screen = demoscene::screen::create(shallow);
         short_screen.set_palette_color(1, dac_color(63, 63, 63));
         short_screen.clear(1);
         short_screen.set_max_scan_line(0);
-        const std::vector <neutrino::color> px = shot(run, short_screen, {320, 400});
+        const std::vector <neutrino::color> px = screen_shot(run, short_screen, {320, 400});
         CHECK(at(px, 320, 0, 99) == neutrino::color(255, 255, 255));
         CHECK(at(px, 320, 0, 100) == neutrino::color(0, 0, 0));
         CHECK(at(px, 320, 319, 399) == neutrino::color(0, 0, 0));
@@ -348,7 +330,7 @@ TEST_SUITE("demoscene::lib::screen") {
         const auto row_colour = [&](int row) { return row < 800 ? colour(1 + row % 255) : colour(0); };
         // it starts with mode 13h's maximum scan line, a row two scanlines
         {
-            const std::vector <neutrino::color> px = shot(run, screen, {320, 400});
+            const std::vector <neutrino::color> px = screen_shot(run, screen, {320, 400});
             std::size_t wrong = 0;
             for (int s = 0; s < 400; ++s) {
                 wrong += at(px, 320, 7, s) != row_colour(s / 2);
@@ -359,7 +341,7 @@ TEST_SUITE("demoscene::lib::screen") {
         screen.set_max_scan_line(0);
         screen.set_start_address(10 * 320 + 8);
         {
-            const std::vector <neutrino::color> px = shot(run, screen, {320, 400});
+            const std::vector <neutrino::color> px = screen_shot(run, screen, {320, 400});
             CHECK(at(px, 320, 0, 0) == row_colour(10));
             CHECK(at(px, 320, 310, 0) == row_colour(10));
             CHECK(at(px, 320, 311, 0) == colour(0));                // row 10's last pixel
@@ -372,7 +354,7 @@ TEST_SUITE("demoscene::lib::screen") {
         for (const int value : {0, 1}) {
             CAPTURE(value);
             screen.set_max_scan_line(value);
-            const std::vector <neutrino::color> px = shot(run, screen, {320, 400});
+            const std::vector <neutrino::color> px = screen_shot(run, screen, {320, 400});
             std::size_t wrong = 0;
             for (int s = 0; s < 400; ++s) {
                 wrong += at(px, 320, 7, s) != row_colour(500 + s / (value + 1));
@@ -383,7 +365,7 @@ TEST_SUITE("demoscene::lib::screen") {
         screen.set_max_scan_line(0);
         screen.set_start_address(320 * 800 - 5);
         {
-            const std::vector <neutrino::color> px = shot(run, screen, {320, 400});
+            const std::vector <neutrino::color> px = screen_shot(run, screen, {320, 400});
             CHECK(at(px, 320, 4, 0) == row_colour(799));
             CHECK(at(px, 320, 5, 0) == colour(0));
             CHECK(at(px, 320, 319, 0) == colour(0));
@@ -395,7 +377,7 @@ TEST_SUITE("demoscene::lib::screen") {
         for (const int value : {0, 1}) {
             CAPTURE(value);
             screen.set_max_scan_line(value);
-            const std::vector <neutrino::color> px = shot(run, screen, {320, 400});
+            const std::vector <neutrino::color> px = screen_shot(run, screen, {320, 400});
             std::size_t wrong = 0;
             for (int s = 0; s < 400; ++s) {
                 const int row = s <= 99 ? 300 + s / (value + 1) : (s - 100) / (value + 1);
@@ -408,7 +390,7 @@ TEST_SUITE("demoscene::lib::screen") {
         for (const int scanline : {399, 1023}) {
             CAPTURE(scanline);
             screen.set_line_compare(scanline);
-            CHECK(at(shot(run, screen, {320, 400}), 320, 0, 399) == row_colour(699));
+            CHECK(at(screen_shot(run, screen, {320, 400}), 320, 0, 399) == row_colour(699));
         }
         for (const int pixel : {-1, 320 * 800}) {
             CAPTURE(pixel);
@@ -430,7 +412,7 @@ TEST_SUITE("demoscene::lib::screen") {
             screen.set_max_scan_line(0);
             std::ranges::fill(screen.row(3), std::uint8_t{1});
             screen.set_start_address(3 * 80);
-            const std::vector <neutrino::color> px = shot(run, screen, {320, 400});
+            const std::vector <neutrino::color> px = screen_shot(run, screen, {320, 400});
             CHECK(at(px, 320, 0, 0) == neutrino::color(255, 255, 255));
             CHECK(at(px, 320, 319, 0) == neutrino::color(255, 255, 255));
             CHECK(at(px, 320, 0, 1) == neutrino::color(0, 0, 0));
@@ -438,9 +420,9 @@ TEST_SUITE("demoscene::lib::screen") {
             // pixels, then entry 0 over what the picture showed
             screen.clear(1);
             screen.set_start_address(0);
-            CHECK(at(shot(run, screen, {320, 400}), 320, 200, 399) == neutrino::color(255, 255, 255));
+            CHECK(at(screen_shot(run, screen, {320, 400}), 320, 200, 399) == neutrino::color(255, 255, 255));
             screen.set_start_address(399 * 80 + 40);
-            const std::vector <neutrino::color> end = shot(run, screen, {320, 400});
+            const std::vector <neutrino::color> end = screen_shot(run, screen, {320, 400});
             CHECK(at(end, 320, 159, 0) == neutrino::color(255, 255, 255));
             CHECK(at(end, 320, 160, 0) == neutrino::color(0, 0, 0));
             CHECK(at(end, 320, 319, 0) == neutrino::color(0, 0, 0));
@@ -454,7 +436,7 @@ TEST_SUITE("demoscene::lib::screen") {
         screen.clear(2);
         std::ranges::fill(screen.row(0), std::uint8_t{1});
         screen.set_line_compare(99);
-        const std::vector <neutrino::color> px = shot(run, screen, {320, 200});
+        const std::vector <neutrino::color> px = screen_shot(run, screen, {320, 200});
         CHECK(at(px, 320, 0, 0) == neutrino::color(255, 255, 255));
         CHECK(at(px, 320, 0, 49) == neutrino::from_vga6(63, 0, 0));
         CHECK(at(px, 320, 0, 50) == neutrino::color(255, 255, 255));
@@ -469,13 +451,13 @@ TEST_SUITE("demoscene::lib::screen") {
             screen.set_palette_color(1, dac_color(63, 63, 63));
             screen.draw_point(1, 0, 1);
             screen.draw_point(screen.width() - 1, screen.height() - 1, 1);
-            const std::vector <neutrino::color> px = shot(run, screen, screen.size());
+            const std::vector <neutrino::color> px = screen_shot(run, screen, screen.size());
             CHECK(std::ranges::count(px, neutrino::color(255, 255, 255)) == 2);
             CHECK(at(px, screen.width(), 1, 0) == neutrino::color(255, 255, 255));
             CHECK(at(px, screen.width(), screen.width() - 1, screen.height() - 1) == neutrino::color(255, 255, 255));
             // twice the size: each pixel 2x2
             const neutrino::dim twice{2 * screen.width(), 2 * screen.height()};
-            CHECK(std::ranges::count(shot(run, screen, twice), neutrino::color(255, 255, 255)) == 8);
+            CHECK(std::ranges::count(screen_shot(run, screen, twice), neutrino::color(255, 255, 255)) == 8);
         }
     }
 
@@ -486,17 +468,17 @@ TEST_SUITE("demoscene::lib::screen") {
         screen.draw_point(5, 239, 1);           // the first page's last row
         screen.draw_point(7, 240, 1);           // the second page's first
         screen.draw_point(319, 818, 1);         // memory's last row
-        std::vector <neutrino::color> px = shot(run, screen, {320, 240});
+        std::vector <neutrino::color> px = screen_shot(run, screen, {320, 240});
         CHECK(std::ranges::count(px, neutrino::color(255, 255, 255)) == 1);
         CHECK(at(px, 320, 5, 239) == neutrino::color(255, 255, 255));
         screen.set_start_address(240 * 320);
-        px = shot(run, screen, {320, 240});
+        px = screen_shot(run, screen, {320, 240});
         CHECK(std::ranges::count(px, neutrino::color(255, 255, 255)) == 1);
         CHECK(at(px, 320, 7, 0) == neutrino::color(255, 255, 255));
         // twice the size: each pixel 2x2, a row its two scanlines
-        CHECK(std::ranges::count(shot(run, screen, {640, 480}), neutrino::color(255, 255, 255)) == 4);
+        CHECK(std::ranges::count(screen_shot(run, screen, {640, 480}), neutrino::color(255, 255, 255)) == 4);
         screen.set_start_address(579 * 320);
-        CHECK(at(shot(run, screen, {320, 240}), 320, 319, 239) == neutrino::color(255, 255, 255));
+        CHECK(at(screen_shot(run, screen, {320, 240}), 320, 319, 239) == neutrino::color(255, 255, 255));
     }
 
     TEST_CASE("RETRO's screen shows at 4:3, as large as the viewport holds, with bars at its sides or ends") {
@@ -518,19 +500,19 @@ TEST_SUITE("demoscene::lib::screen") {
             return true;
         };
         // Narrower than 4:3: 240x180 in the middle, bars above and below
-        const std::vector <neutrino::color> narrow = shot(run, screen, {240, 240});
+        const std::vector <neutrino::color> narrow = screen_shot(run, screen, {240, 240});
         CHECK(lit(narrow, 240, 0, 30));
         CHECK(lit(narrow, 240, 239, 209));
         CHECK(row_black(narrow, 240, 29));
         CHECK(row_black(narrow, 240, 210));
         // Wider: 320x240 in the middle, bars at the sides
-        const std::vector <neutrino::color> wide = shot(run, screen, {400, 240});
+        const std::vector <neutrino::color> wide = screen_shot(run, screen, {400, 240});
         CHECK(lit(wide, 400, 40, 0));
         CHECK(lit(wide, 400, 359, 239));
         CHECK_FALSE(lit(wide, 400, 39, 0));
         CHECK_FALSE(lit(wide, 400, 360, 239));
         // Exactly 4:3: the whole viewport
-        const std::vector <neutrino::color> exact = shot(run, screen, {320, 240});
+        const std::vector <neutrino::color> exact = screen_shot(run, screen, {320, 240});
         CHECK(lit(exact, 320, 0, 0));
         CHECK(lit(exact, 320, 319, 239));
     }
@@ -562,9 +544,78 @@ TEST_SUITE("demoscene::lib::screen") {
         CHECK(assigned.get_index(10, 10) == 3);
         moved_from(moved);                      // NOLINT(bugprone-use-after-move)
         // the screen moved to shows, from the start address and with the split moved with it
-        const std::vector <neutrino::color> px = shot(run, assigned, {320, 200});
+        const std::vector <neutrino::color> px = screen_shot(run, assigned, {320, 200});
         CHECK(at(px, 320, 10, 5) == neutrino::from_vga6(1, 2, 3));
         CHECK(at(px, 320, 10, 10) == neutrino::color(0, 0, 0));
         CHECK(at(px, 320, 10, 110) == neutrino::from_vga6(1, 2, 3));
+    }
+
+    TEST_CASE("the offset is what a row starts on from the one before; a hook sets it from its scanline on; "
+              "a screen moved takes both") {
+        launcher_run run({});
+        demoscene::screen screen = demoscene::screen::create(demoscene::mode_13h);
+        // row y of memory entry 1 + y
+        for (int i = 0; i < 256; ++i) {
+            screen.set_palette_color(i, dac_color(static_cast <std::uint8_t>(i & 63),
+                                                  static_cast <std::uint8_t>((i >> 6) * 21), 0));
+        }
+        for (int y = 0; y < 200; ++y) {
+            std::ranges::fill(screen.row(y), static_cast <std::uint8_t>(1 + y));
+        }
+        const auto row_colour = [&](int row) { return screen.get_palette_color(row < 200 ? 1 + row : 0); };
+        const auto rows_shown = [&] {
+            const std::vector <neutrino::color> px = screen_shot(run, screen, {320, 200});
+            std::vector <int> rows;
+            for (int y = 0; y < 200; ++y) {
+                int row = 0;
+                while (row <= 200 && at(px, 320, 5, y) != row_colour(row)) {
+                    ++row;
+                }
+                rows.push_back(row);
+            }
+            return rows;
+        };
+        std::vector <int> want(200);
+        for (int y = 0; y < 200; ++y) {
+            want[static_cast <std::size_t>(y)] = y;
+        }
+        CHECK(rows_shown() == want);            // it starts as the width
+        screen.set_offset(0);
+        CHECK(rows_shown() == std::vector <int>(200, 0));
+        screen.set_offset(640);                 // every other row; past memory, entry 0
+        for (int y = 0; y < 200; ++y) {
+            want[static_cast <std::size_t>(y)] = std::min(2 * y, 200);
+        }
+        CHECK(rows_shown() == want);
+        // a row a scanline before scanline 7, none from it: rows 1 to 3 start at scanlines 2, 4
+        // and 6, the rows after 3 repeat it
+        screen.on_horizontal_retrace([](demoscene::screen& s, int scanline) {
+            s.set_offset(scanline < 7 ? 320 : 0);
+        });
+        for (int y = 0; y < 200; ++y) {
+            want[static_cast <std::size_t>(y)] = std::min(y, 3);
+        }
+        CHECK(rows_shown() == want);
+        // from scanline 8 on: row 4 starts at scanline 8, so it repeats row 3 as well
+        screen.on_horizontal_retrace([](demoscene::screen& s, int scanline) {
+            s.set_offset(scanline < 8 ? 320 : 0);
+        });
+        CHECK(rows_shown() == want);
+        screen.on_horizontal_retrace({});       // the offset as the hook left it
+        CHECK(rows_shown() == std::vector <int>(200, 0));
+        // moved to another screen and assigned back, it keeps its offset and its hook
+        const auto moved_back = [&screen] {
+            demoscene::screen moved = std::move(screen);
+            screen = std::move(moved);
+        };
+        moved_back();
+        CHECK(rows_shown() == std::vector <int>(200, 0));
+        screen.on_horizontal_retrace([](demoscene::screen& s, int scanline) {
+            s.set_offset(scanline < 7 ? 320 : 0);
+        });
+        moved_back();
+        CHECK(rows_shown() == want);
+        screen.on_horizontal_retrace({});
+        CHECK_THROWS_AS(screen.set_offset(-1), std::out_of_range);
     }
 }

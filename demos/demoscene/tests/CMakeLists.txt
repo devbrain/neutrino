@@ -23,6 +23,7 @@ add_executable(neutrino_demoscene_tests
         lib/test_keys.cc
         lib/test_kewlaard_picture.cc
         lib/test_lines.cc
+        lib/test_offset_list.cc
         lib/test_oldskewlish_color.cc
         lib/test_oldskewlish_gfx.cc
         lib/test_oldskewlish_timeline.cc
@@ -59,6 +60,7 @@ add_executable(neutrino_demoscene_tests
         lib/test_xsharp_color.cc
         lib/test_xsharp_object.cc
         lib/test_xsharp_polygons.cc
+        effects/test_blinking_stars.cc
         effects/test_bobs.cc
         effects/test_bounce.cc
         effects/test_chaos_zoom.cc

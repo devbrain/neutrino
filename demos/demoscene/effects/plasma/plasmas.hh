@@ -16,7 +16,8 @@ namespace demoscene {
 [[nodiscard]] std::unique_ptr <effect_base> make_window_plasma();
 /// PLASMA2: the table plasma in assembler, in a taller window of cells two scanlines tall.
 [[nodiscard]] std::unique_ptr <effect_base> make_assembler_plasma();
-/// PLASMA3: the table plasma in mode 13h, each cell a 4x2 checker of two colours.
+/// PLASMA3: the table plasma in mode 13h, each cell a 4x2 checker of two colours; P starts
+/// GFXFX2's PLASMA2, the same plasma under another palette, and back.
 [[nodiscard]] std::unique_ptr <effect_base> make_checker_plasma();
 /// PLASMAT: the table plasma in Mode Q, 256x256, under a palette of three sines.
 [[nodiscard]] std::unique_ptr <effect_base> make_mode_q_plasma();

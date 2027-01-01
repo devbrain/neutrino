@@ -132,7 +132,9 @@ screen::screen(screen&& other) noexcept
       m_canvas(std::move(other.m_canvas)),
       m_row_scanlines(other.m_row_scanlines),
       m_start_address(other.m_start_address),
-      m_line_compare(other.m_line_compare) {
+      m_line_compare(other.m_line_compare),
+      m_offset(other.m_offset),
+      m_retrace(std::move(other.m_retrace)) {
     other.m_pixels.clear();
     other.m_display.size = {0, 0};
 }
@@ -145,6 +147,8 @@ screen& screen::operator=(screen&& other) noexcept {
         m_row_scanlines = other.m_row_scanlines;
         m_start_address = other.m_start_address;
         m_line_compare = other.m_line_compare;
+        m_offset = other.m_offset;
+        m_retrace = std::move(other.m_retrace);
         other.m_pixels.clear();
         other.m_display.size = {0, 0};
     }
@@ -155,7 +159,8 @@ screen::screen(const display& d, neutrino::indexed_canvas canvas)
     : m_display(d),
       m_pixels(static_cast <std::size_t>(d.size.width) * static_cast <std::size_t>(d.size.height), 0),
       m_canvas(std::move(canvas)),
-      m_row_scanlines(d.max_scan_line + 1) {}
+      m_row_scanlines(d.max_scan_line + 1),
+      m_offset(d.size.width) {}
 
 std::span <std::uint8_t> screen::row(int y) {
     if (y < 0 || y >= height()) {
@@ -246,20 +251,44 @@ void screen::set_line_compare(int scanline) {
     m_line_compare = scanline;
 }
 
+void screen::set_offset(int pixels) {
+    if (pixels < 0) {
+        throw std::out_of_range("set_offset: " + std::to_string(pixels) + " pixels");
+    }
+    m_offset = pixels;
+}
+
+void screen::on_horizontal_retrace(retrace_hook hook) {
+    m_retrace = std::move(hook);
+}
+
 void screen::scan_out() {
     const auto across = static_cast <std::size_t>(m_display.shown.width / width());
     const int per_row = m_display.scanlines / m_display.shown.height;
     const auto w = static_cast <std::size_t>(width());
+    // The rows from the start address, each the offset on from the one before at its first
+    // scanline; after the line compare from memory's first pixel, the rows counted again from 0
+    std::size_t from = static_cast <std::size_t>(m_start_address);
+    int row_line = 0;                       // the scanline's line of its row
     WITH_PIXELS(m_canvas, px) {
-        for (int y = 0; y < m_display.shown.height; ++y) {
+        for (int scanline = 0; scanline < m_display.scanlines; ++scanline) {
+            if (m_retrace) {
+                const retrace_hook hook = m_retrace;    // the hook may replace or remove itself
+                hook(*this, scanline);
+            }
+            if (scanline == m_line_compare + 1) {
+                from = 0;
+                row_line = 0;
+            } else if (scanline > 0 && ++row_line >= m_row_scanlines) {
+                from += static_cast <std::size_t>(m_offset);
+                row_line = 0;
+            }
+            // a picture row from its first scanline
+            const int y = scanline / per_row;
+            if (scanline % per_row != 0 || y >= m_display.shown.height) {
+                continue;
+            }
             const auto out = px.row(y);
-            // picture row y from its first scanline: from the start address, or after the line
-            // compare from memory's first pixel, the rows counted again from 0
-            const int scanline = y * per_row;
-            const bool split = scanline > m_line_compare;
-            const int line = split ? scanline - m_line_compare - 1 : scanline;
-            const std::size_t from = static_cast <std::size_t>(split ? 0 : m_start_address) +
-                                     static_cast <std::size_t>(line / m_row_scanlines) * w;
             // the pixels in memory; past its end, entry 0
             const std::size_t count = from < m_pixels.size() ? std::min(w, m_pixels.size() - from) : 0;
             const std::uint8_t* in = count > 0 ? m_pixels.data() + from : m_pixels.data();

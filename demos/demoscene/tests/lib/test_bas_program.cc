@@ -356,7 +356,8 @@ TEST_SUITE("demoscene::lib::bas_program") {
         CHECK(p.get_palette()[4] == entry{4, 0, 0});
     }
 
-    TEST_CASE("set_mode_13h clears the screen to the BIOS's DAC; draw_image places a picture, on the screen only") {
+    TEST_CASE("set_mode_13h clears the screen to the BIOS's DAC and CRTC; draw_image places a picture, on the screen "
+              "only") {
         launcher_run run({});
         program p([](program& self) -> demoscene::retrace_task {
             for (;;) {
@@ -385,6 +386,20 @@ TEST_SUITE("demoscene::lib::bas_program") {
             const demoscene::dac_color entry = p.get_palette()[i];
             REQUIRE(neutrino::from_vga6(entry.r, entry.g, entry.b) == c);
             REQUIRE(p.screen().get_palette_color(static_cast <int>(i)) == c);
+        }
+        // the start address, the split and the offset as the BIOS sets them: memory's rows shown
+        // one after another from its first
+        p.screen().set_start_address(320);
+        p.screen().set_line_compare(99);
+        p.screen().set_offset(0);
+        p.set_mode_13h();
+        for (int y = 0; y < 200; ++y) {
+            std::ranges::fill(p.screen().row(y), static_cast <std::uint8_t>(1 + y % 15));
+        }
+        const std::vector <neutrino::color> px = screen_shot(run, p.screen(), {320, 200});
+        for (std::size_t y = 0; y < 200; ++y) {
+            CAPTURE(y);
+            REQUIRE(px[y * 320 + 5] == bios.get_color(1 + y % 15));
         }
     }
 

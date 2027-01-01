@@ -1,0 +1,130 @@
+#include "coppers.hh"
+#include "mix_bars.hh"
+#include "GFXFX2_COPPER4_PAS.hh"
+#include "../../geometry/sine_table.hh"
+#include "../../runtime/turbo_pascal_real.hh"
+#include "../../screen/copper_list.hh"
+#include "../../screen/screen_effect.hh"
+#include "../../text/text_mode_canvas.hh"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <numbers>
+#include <span>
+#include <string_view>
+
+namespace demoscene {
+
+namespace {
+
+/// The first @p count lines of @p source, lines ending in CR LF, written as the CRT unit's writeln
+/// writes them in @p attribute from the top left of a window of the screen's first @p rows rows:
+/// a line wraps at column 80, and one that ends on the window's last row scrolls it up a row,
+/// the new row blank in @p attribute. The cursor is left where the last line left it.
+void write_lines(text_mode_canvas& screen, std::span <const std::uint8_t> source, int count, int rows,
+                 std::uint8_t attribute) {
+    int column = 0;
+    int row = 0;
+    const auto next_row = [&] {
+        column = 0;
+        if (row < rows - 1) {
+            ++row;
+            return;
+        }
+        for (int r = 1; r < rows; ++r) {
+            std::ranges::copy(screen.row(r), screen.row(r - 1).begin());
+        }
+        std::ranges::fill(screen.row(rows - 1), text_cell{' ', attribute});
+    };
+    std::size_t at = 0;
+    for (int line = 0; line < count && at < source.size(); ++line) {
+        for (; at < source.size() && source[at] != '\r' && source[at] != '\n'; ++at) {
+            screen.cell(column, row) = text_cell{source[at], attribute};
+            if (++column == text_mode_canvas::columns) {
+                next_row();
+            }
+        }
+        at += at + 1 < source.size() && source[at] == '\r' && source[at + 1] == '\n' ? 2 : 1;
+        next_row();
+    }
+    screen.set_cursor_location(row * text_mode_canvas::columns + column);
+}
+
+/**
+ * @brief GFXFX2's COPPER4 by Bas van Gaalen (1995), his "multiple copper": COPPER5's red, green
+ *        and blue bars behind 80x50 text in DAC entry 0, and a rainbow of three sines on the text
+ *        in DAC entry 1, both set on each of 350 scanlines.
+ *
+ * It sets 80x50 text, the 8x8 font in mode 3, and writes the first 49 lines of its own source in
+ * colour 1 with the CRT unit, whose window keeps the 25 rows of the screen it started on: the
+ * lines scroll up in the top 25 rows, leaving the last 24 over a blank row with the cursor, and
+ * the rest of the screen as the mode cleared it. Its bars are COPPER5's, the table cleared
+ * whole, on a sine of 100 about 100; the rainbow is line i's 32 + Trunc(31·Sin(kπi/175)) for
+ * red, green and blue, k = 1, 2, 3, in Turbo Pascal's software Reals. It writes both entries of
+ * a line in the horizontal retrace after it, as COPPER5 writes its blue, so a line shows from the
+ * scanline after it on;
+ * the first frame's scanline 0 shows the BIOS's colours. The program ran until a key; here it
+ * runs until the card is left.
+ */
+class text_copper final : public text_screen_effect {
+public:
+    text_copper();
+
+    [[nodiscard]] std::string_view math_formula() const noexcept override {
+        return "line stab[t + 25n] + i: channel n = i, then 63 - i; text line i: 32 + 31·sin(kπi/175), k = 1, 2, 3";
+    }
+    [[nodiscard]] std::string_view description() const noexcept override {
+        return "COPPER4 (1995): COPPER5's bars behind the program's own source in 80x50 text, the text in a "
+               "rainbow of three sines, both set on each scanline.";
+    }
+
+private:
+    void frame() override;
+    static constexpr int size = 350;        // the scanlines it sets
+    static constexpr int step = 25;         // the bars' distance on the sine
+    static constexpr int bars = 3;
+
+    std::array <std::uint8_t, 3 * size> m_pal1{};
+    std::array <int, 256> m_stab{};
+    std::array <int, bars> m_bartab{};
+    copper_list m_copper{screen(), 0, size, 2};
+};
+
+text_copper::text_copper()
+    : text_screen_effect(text_mode::vga_80x50) {
+    namespace tp = turbo_pascal;
+    const double pi = tp::software_real(std::numbers::pi);
+    const auto level = [](double wave) { return 32 + static_cast <int>(std::trunc(tp::software_product(31, wave))); };
+    const auto wave = [](double turn, int k) {
+        return tp::software_sin(tp::software_ratio(k == 1 ? turn : tp::software_product(turn, k), size / 2));
+    };
+    const std::span <dac_color> rainbow = m_copper.lines(1);
+    for (std::size_t i = 0; i < rainbow.size(); ++i) {
+        const double turn = tp::software_product(static_cast <double>(i), pi);
+        rainbow[i] = dac_color(level(wave(turn, 1)), level(wave(turn, 2)), level(wave(turn, 3)));
+    }
+    fill_sine_table(m_stab, {.amplitude = 100, .offset = 100, .period = 255});
+    for (int i = 0; i < bars; ++i) {
+        m_bartab[static_cast <std::size_t>(i)] = step * i;
+    }
+    write_lines(screen(), assets::GFXFX2_COPPER4_PAS_data(), 49, 25, 0x01);
+}
+
+void text_copper::frame() {
+    m_pal1.fill(0);
+    draw_mix_bars(m_pal1, m_stab, m_bartab, {.half = 64, .rise = 1});
+    show_mix_table(m_pal1, m_copper.lines(0));
+    m_copper.finish_frame();
+}
+
+} // namespace
+
+std::unique_ptr <effect_base> make_text_copper() {
+    return std::make_unique <text_copper>();
+}
+
+} // namespace demoscene

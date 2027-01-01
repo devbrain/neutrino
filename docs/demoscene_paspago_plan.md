@@ -317,7 +317,67 @@ The unification plan is done (2026-12-30), and §1 and §5's questions are decid
    buffer: here they are left out. A texel outside a bitmap, which such a face or texture corners
    past the bitmap give, leaves its pixel as it is, where the program read whatever its memory
    held there. FILLRECT is held to the page, where the library left that to its callers.
-7. The group D variants.
+7. The group D variants: all five done (2027-01-01), the migration's last item.
+   PLASMA2 is done (2027-01-01): a key on PLASMA3 in `effects/plasma/checker_plasma.cc`, as
+   planned, as its run is PLASMA3's plasma frame for frame with only its palette and its start
+   other. P starts PLASMA2 at the end of the pass it came in, as if the program were started, its
+   screen cleared, and P again PLASMA3; Enter still ends a run and starts the one shown again.
+   The palette is 32 + Trunc(31·Sin(iπ/128)), 31·Sin(2iπ/128) and 31·Cos(4iπ/128) in the
+   software Reals, whose sines of the quarter turns fall short of 1: 62 where doubles give 63, 2
+   where they give 1. PLASMA2's first pass is at its first retrace, as PLASMA3's is once the CRT
+   unit has timed its delays. A Bas program read only Enter, so
+   `bas_program` gains `gallery_keys`, the gallery's keys beside the program's. The port matches
+   all 540 passes of PLASMA2's reference run, and 500 frames of a run going from PLASMA3 to
+   PLASMA2, back, and through Enter, against both reference runs; three PLASMA2 passes are
+   pinned, and PLASMA3's first after P again. Mutations: 14 of 14 killed.
+   COPPER3 is done (2027-01-01): not a third program on `color_mix_copper.cc`, as planned, but
+   its own source, `effects/copper/sharp_bars_copper.cc`, one program a source; card 9's fourth.
+   What it shares with COPPER5 and GFXFX2's COPPER4 is the same code in all three, moved into
+   `effects/copper/mix_bars`: the bars drawn into the programs' table of bytes, and the table's
+   lines shown in the copper list; their constants stay in each program. Its constants are the
+   ones it is shipped with, for fast computers; a line's colour shows from the scanline after it,
+   as COPPER5's. The port matches the colour DAC entry 0 took on each scanline of all 559 frames
+   of its reference run, and every pixel of each, the cursor in the BIOS's grey, which the
+   emulated PC, whose DAC no mode set loaded, left black. Three frames are pinned.
+   COPPER4 of 1995 is done (2027-01-01): card 9's fifth, `effects/copper/text_copper.cc`. It
+   needed the copper list on two entries, set together, each with lines of its own, and its
+   first frame's scanline 0 as the screen held the entry, the BIOS's blue for entry 1, where the
+   list had black: for entry 0 the BIOS's colour is black, so COPPER5 and COPPER are unchanged.
+   The 49 lines go through the CRT unit's window, which keeps the 25 rows of the screen the
+   program started on: they scroll up in the top 25 rows, the last 24 showing over a blank row
+   with the cursor, and the rest of the screen as the mode set cleared it; the port writes them
+   the same way from `COPPER4.PAS` embedded as it is, renamed `GFXFX2_COPPER4.PAS`. The rainbow
+   is worked out in the software Reals, which here give what doubles give. The port matches
+   every pixel of all 552 frames of its reference run after the text was written, both entries
+   taken scanline by scanline, the cursor blinking in its place. Three frames are pinned.
+   Mutations of COPPER3, COPPER4, the bars they share and the copper list: 23 of 24 killed; the
+   one left, COPPER4's list a line shorter, is equivalent, as its bars end by line 328 and entry 1
+   lights no text below scanline 200.
+   STARS is done (2027-01-01): card 32 becomes `effects/blinking_stars/`, STARS first
+   (`starry_sky.cc`), the gallery's own stars second (`twinkling_constellations.cc`), their sky
+   mode moved from Space to M; the card names the port only, the own effect keeps "after
+   STARS2.PAS" in its doc. Its Randomize reads 12:00:00.00, as the programs' time of day starts;
+   Enter ends a run and the next is seeded from the time then. The port matches all 1200 frames
+   of its reference run, and of a run with Enter at frame 400 the 400 before it and 600 after,
+   against a reference run started at that time of day; seven frames are pinned. Mutations: 10
+   of 10 killed.
+   STRETCH is done (2027-01-01): card 40's seventh, `effects/stretch_scroll/hardware_stretch.cc`,
+   after SCR_UP. The screen gained the CRTC's offset, the memory a row starts on from the row
+   before, counted at each row's first scanline, and a horizontal retrace hook like the text mode
+   canvas's; `screen/offset_list` sets the offset scanline by scanline from its lines, shaped like
+   the copper list: line s from scanline s on, as the program writes it in the retrace before,
+   the last line's to the screen's end. So a row starting at scanline 2r counts the offset set
+   before that scanline: with 40 on the first i + 1 scanlines, row r shows memory row
+   min(r, ⌊i/2⌋). The reference frames are the emulated PC's memory shown under the offset its
+   log gives for each scanline, by the same rule. After its last roll-up pass the program leaves
+   the offset at 0 and writes it no more; the port keeps that pass's lines, 40 on scanlines 0 and
+   1: its rows are the same, as only a row's first scanline counts and no row starts on 1. The picture is GFXFX2.PCX, the
+   one it was shipped to show. The port matches all 1120 frames of its reference run to its end,
+   300 more from its start again, against a run started at 16.00 s, the second its last wait
+   went on at, and the 560 of a run with a key in its roll-down, which ended it there; thirteen
+   frames are pinned. Mutations of the port, the screen's offset and the offset list: 14 of 15
+   killed; the one left, the roll-up ending a pass early, is equivalent, as the picture's first
+   rows are the same and the wait after it ends on the same second.
 
 Every port keeps the gallery's rules: exact frames, the original named in its doc comment and in
 `THIRD_PARTY_NOTICES.md` with the credit its author asked for, one source per program, its data

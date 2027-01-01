@@ -8,6 +8,7 @@
 #include <neutrino/video/image/palette.hh>
 
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <vector>
 
@@ -32,6 +33,9 @@ namespace demoscene {
  */
 class screen {
 public:
+    /// What runs before scanline @p scanline is scanned out.
+    using retrace_hook = std::function <void(screen& s, int scanline)>;
+
     /// A screen of @p d, as it starts. Needs the application running (the canvas).
     /// @throws std::invalid_argument for a display whose picture is not a whole number of its
     ///         pixels, whose maximum scan line set_max_scan_line() would refuse, or whose
@@ -103,6 +107,16 @@ public:
     /// pixel, their rows counted from 0; the display's last scanline or more: no split.
     /// @throws std::out_of_range unless 0 to 1023, the register's 10 bits.
     void set_line_compare(int scanline);
+    /// The CRTC's offset: the pixels of memory from a row's first to the next row's, which a
+    /// row starts on from the one before at its first scanline; it starts as the width. A
+    /// program's register value counts eight pixels on mode 13h: its 40 is a row of 320.
+    /// @throws std::out_of_range for a negative @p pixels.
+    void set_offset(int pixels);
+    /// Runs @p hook before each scanline is scanned out; an empty one: none. A hook may replace
+    /// or remove itself: the new one runs from the next scanline. The offset it sets counts from
+    /// the scanline it runs before; the palette is the picture's, whatever it sets. A screen
+    /// moved takes its hook.
+    void on_horizontal_retrace(retrace_hook hook);
 
     /// Scans the screen out to the picture, then shows it over @p viewport as the display
     /// fills it. @throws std::logic_error on a screen moved from.
@@ -118,6 +132,8 @@ private:
     int m_row_scanlines;                    // the scanlines a row is shown on
     int m_start_address = 0;                // the pixel of memory the display starts at
     int m_line_compare = 1023;              // the split starts on the scanline after it
+    int m_offset;                           // the pixels from a row's first to the next's
+    retrace_hook m_retrace;
 };
 
 } // namespace demoscene

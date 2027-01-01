@@ -44,6 +44,8 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         screen/screen_effect.cc
         screen/copper_list.hh
         screen/copper_list.cc
+        screen/offset_list.hh
+        screen/offset_list.cc
         screen/retro_color.hh
         screen/retro_color.cc
         screen/oldskewlish_color.hh
@@ -155,9 +157,13 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/fire/fire_effect.cc
         effects/copper/coppers.hh
         effects/copper/copper_ramps.hh
+        effects/copper/mix_bars.hh
+        effects/copper/mix_bars.cc
         effects/copper/color_mix_copper.cc
         effects/copper/growing_bands_copper.cc
         effects/copper/dithered_copper.cc
+        effects/copper/sharp_bars_copper.cc
+        effects/copper/text_copper.cc
         effects/copper/metallic_copper.cc
         effects/copper/copper_effect.cc
         effects/dypp/dypps.hh
@@ -241,7 +247,10 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/sprites/solid_sprites.cc
         effects/sprites/bob_snake.cc
         effects/sprites/sprites_effect.cc
-        effects/blinking_stars_effect.cc
+        effects/blinking_stars/blinking_stars.hh
+        effects/blinking_stars/starry_sky.cc
+        effects/blinking_stars/twinkling_constellations.cc
+        effects/blinking_stars/blinking_stars_effect.cc
         effects/dotmorph_effect.cc
         effects/moire/moires.hh
         effects/moire/high_colour.cc
@@ -262,6 +271,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/stretch_scroll/logo_melt.cc
         effects/stretch_scroll/explorer_stretch.cc
         effects/stretch_scroll/credits_roll.cc
+        effects/stretch_scroll/hardware_stretch.cc
         effects/stretch_scroll/stretch_scroll.cc
         effects/glenz/glenzes.hh
         effects/glenz/glenz_vector.cc
@@ -391,6 +401,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
                   assets/GFXFX2.CEL
                   assets/GFXFX2.PCX
                   assets/EXPLORER.INC
+                  assets/GFXFX2_COPPER4.PAS
                   assets/KEWLAARD.SPR
                   assets/KEWLAARD.PAL
                   assets/FONT.LBM

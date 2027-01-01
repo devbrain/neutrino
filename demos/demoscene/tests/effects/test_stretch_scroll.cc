@@ -18,11 +18,11 @@
 using namespace demoscene::test;
 
 TEST_SUITE("demoscene::effects::stretch_scroll") {
-    TEST_CASE("Space cycles STRSCR, EFFECT4, its harmonic twin, EFFECT2, STRETCH and SCR_UP, each with its texts") {
+    TEST_CASE("Space cycles STRSCR, EFFECT4, its twin, EFFECT2, STRETCH, SCR_UP and STRETCH (1995), with their texts") {
         launcher_run run({});
         // STRSCR's harmonic twin is a mode of its program, in its file
         CHECK(check_variants(40, {"STRSCR:", "EFFECT4:", "The gallery's own STRSCR:", "EFFECT2:", "STRETCH:",
-                                  "SCR_UP:"}) == variants_shown{.formulas = 6, .files = 5});
+                                  "SCR_UP:", "STRETCH (1995):"}) == variants_shown{.formulas = 7, .files = 6});
     }
 
     TEST_CASE("B switches the copper backdrop of STRSCR and its harmonic twin; Space comes round to them fresh") {
@@ -45,10 +45,11 @@ TEST_SUITE("demoscene::effects::stretch_scroll") {
         const auto backdrop_shown = [] {
             return !same_rgb(pixel_at(window_image(), 0, 0), neutrino::colors::black);
         };
-        // STRSCR, EFFECT4, the harmonic STRSCR, EFFECT2, STRETCH, SCR_UP, and STRSCR again
-        const bool copper[] = {true, false, true, false, false, false, true};
+        // STRSCR, EFFECT4, the harmonic STRSCR, EFFECT2, STRETCH, SCR_UP, GFXFX2's STRETCH, and
+        // STRSCR again
+        const bool copper[] = {true, false, true, false, false, false, false, true};
         std::vector <std::vector <bool>> status;
-        for (int i = 0; i < 7; ++i) {
+        for (int i = 0; i < 8; ++i) {
             CAPTURE(i);
             if (i > 0) {
                 run.press(SDL_SCANCODE_SPACE);
@@ -101,6 +102,25 @@ TEST_SUITE("demoscene::effects::stretch_scroll") {
             // from frame 400 on, the port's own: the reference run drew the BIOS font's 'S' the engine
             // had then, not IBM's; the port reads the glyphs as the program did
             check_frames(run, *effect, 70, {256, 256}, {}, {{1, 0x795a70ab}, {400, 0x0a2eabc8}, {799, 0xe97586db}});
+        }
+    }
+
+    // Each frame of the program's reference run, shown as the offset it set on each scanline
+    // made the rows, matched the port's: all 1120, to its end, then 300 from its start again,
+    // against a run started at 16.00 s, as its last wait went on; and the 560 of a run with a key
+    // in its roll-down, which ended it there, the rolling up going on from where it was
+    TEST_CASE("GFXFX2's STRETCH unrolls its picture by the CRTC's offset and rolls it up, as its program did") {
+        launcher_run run({});
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(40, 6);
+            check_frames(run, *effect, 70, {320, 200}, {},
+                         {{0, 0x735fd815}, {200, 0x54dba3e5}, {539, 0x6ef16c8e}, {700, 0xe65fe699}, {1000, 0x41cb63a1},
+                          {1119, 0x735fd815}, {1120, 0x735fd815}, {1261, 0x735fd815}, {1300, 0x65cf781d}});
+        }
+        {
+            const std::unique_ptr <demoscene::effect_base> effect = make_variant(40, 6);
+            check_frames(run, *effect, 70, {320, 200}, {{300, neutrino::key::return_key}},
+                         {{299, 0xab0f2601}, {300, 0x6ef16c8e}, {301, 0x51de3f01}, {459, 0x735fd815}});
         }
     }
 }
