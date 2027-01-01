@@ -27,7 +27,7 @@ namespace {
  *
  * Demonstrates:
  * - 2D wave superposition combining Cartesian and circular trigonometric fields.
- * - Genuine 1990s hardware palette cycling: rotating palette entries 1..255 in the DAC registers.
+ * - Palette cycling: entries 1..255 turned round each frame, the picture itself unchanged.
  * - euler::radian phase animation.
  */
 class multi_wave_plasma final : public canvas_effect {
@@ -39,7 +39,7 @@ public:
     }
     [[nodiscard]] std::string_view description() const noexcept override {
         return "The gallery's own plasma: an interference pattern of harmonic sine waves combined with "
-               "continuous palette DAC rotation.";
+               "palette cycling.";
     }
 
 private:
@@ -65,7 +65,7 @@ multi_wave_plasma::multi_wave_plasma() {
 
 void multi_wave_plasma::rebuild_palette() {
     // Reconstruct the classic psychedelic 4-phase demoscene cycle palette:
-    // Red -> Gold -> Cyan/Aquamarine -> Electric Violet -> Red
+    // Lime -> red -> violet -> cyan -> lime
     canvas().set_palette_color(0, neutrino::color(0, 0, 0));
 
     // 1..255: one turn of sinusoidal color components shifted by 120° (2π/3)
@@ -96,7 +96,7 @@ void multi_wave_plasma::step(float delta, const neutrino::input_snapshot& in) {
     m_phase_y = euler::wrap_positive(m_phase_y + euler::radian <float>(1.6f * delta));
     m_phase_rad = euler::wrap_positive(m_phase_rad + euler::radian <float>(2.0f * delta));
 
-    // 1990s Hardware Palette Cycling: rotate colors in DAC registers, each entry taking the
+    // Palette cycling: each entry taking the
     // colour of the entry m_cycle_speed above it
     if (m_cycling_enabled && m_cycle_speed != 0) {
         canvas().cycle_palette(1, 255, -m_cycle_speed);

@@ -27,7 +27,7 @@ namespace {
  *
  * Demonstrates:
  * - Real-time 2D grid deformation using compound sinusoidal displacement fields.
- * - Dynamic texture mapping with inverse mesh warping.
+ * - Inverse mapping: each pixel shows the texture at a point moved by sines.
  * - Authentic 1994 striped Dutch flag / retro demoscene checkerboard patterns.
  * - Parameterized wave harmonics and amplitude modulation.
  */
@@ -188,7 +188,7 @@ const registration card{{
     .original_file = "SINMAP.PAS (1994)",
     .author = "Bas van Gaalen",
     .math_formula = "x' = x + Ax · sin(ky·y + ωt); y' = y + Ay · cos(kx·x - ωt)",
-    .description = "Real-time 2D procedural texture mesh deformation with compound sinusoidal ripples.",
+    .description = "A texture warped by sines: each pixel shows the texture at a point moved by them.",
     .controls_hint = "Up/Down: Amplitude | Left/Right: Frequency | Space: Pattern | R: Reset",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <sinmap_effect>();

@@ -33,7 +33,7 @@ namespace {
  * After Gardhage's dotflag.cpp.
  *
  * Demonstrates:
- * - 4,000-node 2D/3D lattice mesh simulating cloth aerodynamics and billowing wind.
+ * - An 80x50 grid of dots, each moved by travelling sine waves: nothing is simulated.
  * - Compound traveling wave equations across u and v: z = A·sin(k1·u - ω·t) + B·cos(k2·v + φ).
  * - Specular crest highlighting and perspective 3D depth cues.
  * - 4 flag patterns: Swedish Flag (original homage), Jolly Roger, Demoscene Banner, Holographic Pride.
@@ -46,8 +46,8 @@ public:
         return "z = A·sin(k1·u - ω·t) + B·cos(k2·v + φ); I_col = col_base + crest_specular";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
-        return "The gallery's own: a cloth of 4,000 dots billowing in a turbulent wind, the crests of its waves "
-               "lit.";
+        return "The gallery's own: a cloth of 80x50 dots moved by travelling sine waves, the crests of its "
+               "waves lit.";
     }
 
 private:

@@ -30,10 +30,10 @@ namespace {
  * Origin: the gallery's own, not a port, after WAVY.PAS by Bas van Gaalen (Feb 14, 1995).
  *
  * Demonstrates:
- * - 3-frequency trigonometric Fourier synthesis: y(x) = Σ A_k · sin(ω_k x + φ_k).
+ * - A sum of three sines: y(x) = Σ A_k · sin(ω_k x + φ_k).
  * - Multi-phase accumulator stepping (add1=+1, add2=-1, add3=-1).
- * - Multi-strand 3D silk ribbon rendering with vertical scanline gradient rasterization.
- * - Real-time Fourier harmonic decomposition (displaying individual wave components).
+ * - A ribbon: a column of the palette's gradient at each x, its thickness varying along it.
+ * - The three sines drawn apart, beside their sum.
  * - Authentic 1995 pastel seafoam/copper palette and CRT phosphor trails.
  */
 class wavy_ribbon_effect final : public canvas_effect {
@@ -64,7 +64,7 @@ private:
     int m_i2 = 25;
     int m_i3 = 100;
 
-    int m_mode = 1;          // 0=Authentic 1995, 1=3D Silk Ribbon, 2=Phosphor Wave, 3=Fourier Spectrum
+    int m_mode = 1;          // 0=Authentic 1995, 1=shaded ribbon, 2=phosphor wave, 3=the three sines
     int m_theme = 0;         // 0=Seafoam/Copper, 1=Cyberpunk Neon, 2=Aurora Borealis, 3=Golden Sunset
     float m_amplitude = 1.0f;
     float m_speed = 1.0f;
@@ -184,7 +184,7 @@ void wavy_ribbon_effect::draw_frame() {
             canvas().draw_point(x, m_ctab[x], m_ctab[x]);
         }
     }
-    // Mode 1: 3D Undulating Silk Ribbon with Height Spans & Shading
+    // Mode 1: a shaded ribbon, a gradient column at each x
     else if (m_mode == 1) {
         canvas().clear(0);
 
@@ -237,7 +237,7 @@ void wavy_ribbon_effect::draw_frame() {
             canvas().draw_point(x, y, 255);
         }
     }
-    // Mode 3: Fourier Harmonic Decomposition
+    // Mode 3: the three sines drawn apart
     else {
         canvas().clear(0);
 
@@ -282,8 +282,7 @@ const registration card{{
     .original_file = "WAVY.PAS (Bas van Gaalen, 1995)",
     .author = "Bas van Gaalen",
     .math_formula = "y(x) = 50·sin(x+φ₁) + 25·cos(2x+φ₂) + 25·sin(2x+φ₃) + 99",
-    .description = "Multi-harmonic sine wave interference synthesis, 3D undulating silk ribbons, and Fourier "
-                   "decomposition.",
+    .description = "A sum of three sines drawn as a wave and as a shaded ribbon, and the three sines apart.",
     .controls_hint = "Space: Ribbon Mode | Up/Down: Amplitude | Left/Right: Speed | C: Palette | R: Reset",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <wavy_ribbon_effect>();

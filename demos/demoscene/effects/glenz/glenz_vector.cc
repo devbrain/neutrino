@@ -260,11 +260,9 @@ void glenz_vector_effect::draw() {
     // Transform and project all vertices
     std::vector <std::optional <neutrino::point>> screen_pts(model.vertices.size());
     std::vector <neutrino::render_pos> screen_pos(model.vertices.size());
-    std::vector <float> vertex_z(model.vertices.size());
 
     for (std::size_t i = 0; i < model.vertices.size(); ++i) {
         const euler::vec3 <float> p = mat * model.vertices[i];
-        vertex_z[i] = p.z() + view.camera;
         if (const std::optional <projected_point> projected = perspective(p, view)) {
             screen_pos[i] = {projected->position.x, projected->position.y};
             // The edge lines run through the pixels the facets' corners fall in
@@ -273,23 +271,12 @@ void glenz_vector_effect::draw() {
         }
     }
 
-    // Sort all faces by average Z (Painter's algorithm back-to-front so back-faces blend through)
-    std::vector <float> face_z(model.faces.size());
-    for (std::size_t fi = 0; fi < model.faces.size(); ++fi) {
-        const auto& face = model.faces[fi];
-        float sum_z = 0.0f;
-        for (int vi : face.vertex_indices) {
-            sum_z += vertex_z[static_cast <std::size_t>(vi)];
-        }
-        face_z[fi] = sum_z / static_cast <float>(face.vertex_indices.size());
-    }
-
-    // Render each translucent face with additive blending!
+    // Each face adds its colour to what is under it, back faces too: a saturating add of colours
+    // gives the same sum in any order, so the faces need no sorting
     WITH_PIXELS(canvas(), px) {
         std::vector <neutrino::point> poly_pts;
         std::vector <neutrino::render_pos> poly_corners;
-        for (const std::size_t face_index : back_to_front(face_z)) {
-            const auto& face = model.faces[face_index];
+        for (const auto& face : model.faces) {
             poly_pts.clear();
             poly_corners.clear();
             for (int vi : face.vertex_indices) {

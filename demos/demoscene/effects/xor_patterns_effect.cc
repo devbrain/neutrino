@@ -24,15 +24,14 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Bitwise XOR Fractal Automata, Concentric Circles & Sierpinski Carpets.
+ * @brief The XOR texture, and XOR-ed rings about two and three centres.
  *
  * Origin: Classic 1980s-1990s demoscene staple (Johan Gardhage / xorcircles.cpp, Sean Palmer).
  *
  * Demonstrates:
- * - Bitwise coordinate superposition generating infinite self-similar Sierpinski fractal lattices:
- *   C(x, y) = (x ⊕ y) mod 256.
- * - Dynamic moving multi-center circular distance XOR: C(x, y) = r₁(x, y) ⊕ r₂(x, y).
- * - Animated 8-bit modular XOR automata mandala.
+ * - The XOR texture: C(x, y) = (x ⊕ y) mod 256.
+ * - Moving rings: C(x, y) = r₁(x, y) ⊕ r₂(x, y), the distances to two centres.
+ * - Shifted XOR: the coordinates XOR-ed with each other moved by t, and with bits of their product.
  * - Moving centers and time-shifted coordinates producing continuous hypnotic motion.
  */
 class xor_patterns_effect final : public canvas_effect {
@@ -46,7 +45,7 @@ private:
     void reset();
     void init_palette();
 
-    int m_mode = 0;          // 0 = Orbital XOR Circles, 1 = Sierpinski Fractal Carpet, 2 = Bitwise Automata Mandala
+    int m_mode = 0;          // 0 = XOR-ed rings, 1 = the XOR texture, 2 = shifted XOR
     int m_theme = 0;         // 0 = Neon Amethyst, 1 = Amber Flame, 2 = Laser Cyan, 3 = Phosphor Green
     float m_scale = 1.0f;
     euler::vec2 <float> m_pan{0.0f, 0.0f};
@@ -128,9 +127,9 @@ void xor_patterns_effect::draw() {
                 return static_cast <std::uint8_t>((r1 ^ r2) & 0xFF);
             });
         }
-        // Mode 1: Classic Sierpinski Fractal Carpet (x ⊕ y)
+        // Mode 1: the XOR texture, x ⊕ y
         else if (m_mode == 1) {
-            // The carpet drifts 30 pixels a second across and 15 down
+            // The texture drifts 30 pixels a second across and 15 down
             const float t_shift = time() * 30.0f;
             const float scale = m_scale;
             const euler::vec2 <float> offset = m_pan + euler::vec2 <float>{1.0f, 0.5f} * t_shift;
@@ -141,7 +140,7 @@ void xor_patterns_effect::draw() {
                 return static_cast <std::uint8_t>((ix ^ iy) & 0xFF);
             });
         }
-        // Mode 2: Multi-Layer Bitwise Automata Mandala
+        // Mode 2: shifted XOR
         else {
             const int shift_t = static_cast <int>(time() * 45.0f);
             const float scale = m_scale;
@@ -169,13 +168,12 @@ namespace {
 const registration card{{
     .number = 36,
     .name = "XOR Fractals & Circles",
-    .summary = "Sierpinski patterns and circles by XOR",
+    .summary = "The XOR texture and XOR-ed rings",
     .original_file = "xorcircles.cpp (Johan Gardhage, 1990s Demoresearch)",
     .author = "Johan Gardhage & Sean Palmer",
-    .math_formula = "C(x, y) = r₁(x, y) ⊕ r₂(x, y); Sierpinski: (x ⊕ y) mod 256",
-    .description = "Bitwise coordinate superposition and orbital concentric circle XOR generating infinite Sierpinski "
-                   "fractals.",
-    .controls_hint = "Space: Pattern Mode | +/-: Scale / Zoom | Arrows: Pan (Carpet, Mandala) | C: Theme | R: Reset",
+    .math_formula = "C(x, y) = r₁(x, y) ⊕ r₂(x, y); texture: (x ⊕ y) mod 256",
+    .description = "The XOR texture and the XOR of two moving rings' distances.",
+    .controls_hint = "Space: Pattern Mode | +/-: Scale / Zoom | Arrows: Pan (Texture, Shifted) | C: Theme | R: Reset",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <xor_patterns_effect>();
     }}};

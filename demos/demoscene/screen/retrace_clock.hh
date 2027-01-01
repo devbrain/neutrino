@@ -8,14 +8,14 @@ namespace demoscene {
 
 /**
  * @brief A display's vertical retraces, for an effect whose program did its work once a retrace:
- *        the VGA's 70 a second in mode 13h, Mode X and the text modes, or another display's.
+ *        the VGA's 70 a second in mode 13h and the text modes, 60 in Mode X, or another display's.
  *
  * advance() tells how many retraces a frame brings; the fraction of one waits for the next frame,
  * and a long frame catches up 8 at most.
  */
 class retrace_clock {
 public:
-    /// The VGA's retraces a second in mode 13h, Mode X and the text modes.
+    /// The VGA's retraces a second in mode 13h and the text modes.
     static constexpr int vga_per_second = 70;
 
     /// The retraces of a display that shows @p per_second frames a second.

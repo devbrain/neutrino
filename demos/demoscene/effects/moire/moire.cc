@@ -35,7 +35,6 @@ namespace {
  * - Analytical dual/triple concentric ring superpositions on moving Lissajous centers.
  * - Flat XOR distance bitmask interference: ((r1 ^ r2) >> 4) & 1.
  * - Continuous wave superposition: I(x, y) = (sin(ω₁ r₁) + sin(ω₂ r₂)) / 2.
- * - Row-invariant dy² hoisting and high-performance Mode 13h inner loop evaluation.
  */
 class moire_effect final : public canvas_effect {
 public:
@@ -61,7 +60,7 @@ private:
                                                   euler::point2 <float>{160.0f, 100.0f},
                                                   euler::point2 <float>{160.0f, 100.0f}};
 
-    int m_mode = 0;          // 0 = Flat XOR Rings, 1 = Continuous Wave Superposition, 2 = 3-Center Sierpinski Lattice
+    int m_mode = 0;          // 0 = Flat XOR Rings, 1 = Continuous Wave Superposition, 2 = three-centre XOR rings
     int m_theme = 0;         // 0 = Monochrome Opal, 1 = Electric Rainbow, 2 = Synthwave Neon, 3 = Thermal Infrared
     float m_frequency = 1.0f;
     bool m_manual_control = false;
@@ -201,7 +200,7 @@ void moire_effect::draw() {
                 return static_cast <std::uint8_t>(euler::clamp(col, 1, 255));
             });
         }
-        // Mode 2: 3-Center Sierpinski Radial Lattice
+        // Mode 2: rings about three centres, XOR-ed
         else {
             shade_pixels(px, [&](int x, int y) {
                 const euler::point2 <float> p{static_cast <float>(x), static_cast <float>(y)};

@@ -36,8 +36,8 @@ namespace {
  *
  * Demonstrates:
  * - Numerical integration of 2D discrete wave equation: h_{t+1} = (Σ h_neighbors / 2 - h_{t-1}) · damping.
- * - Real-time surface gradient normals ∇h and Snell's law optical refraction ray-bending.
- * - Procedural pool mosaic background with dynamic caustic light refraction.
+ * - Refraction as a shift: each pixel shows the floor moved against the surface's slope ∇h.
+ * - Procedural pool mosaic floor, brightened where the surface is steep.
  * - Interactive rain drops, viscosity controls, and fluid themes.
  */
 class water_effect final : public canvas_effect {
@@ -213,7 +213,7 @@ void water_effect::draw_frame() {
         }
     }
 
-    // 2. Optical refraction & caustic rendering pass:
+    // 2. Each pixel shows the floor shifted by the slope, brighter where it is steep
     const std::uint8_t* bg = m_background.data();
 
     WITH_PIXELS(canvas(), px) {
@@ -224,14 +224,14 @@ void water_effect::draw_frame() {
             // Surface gradient normal components
             const euler::vec2 <float> gradient{h2[idx + 1] - h2[idx - 1], h2[idx + w] - h2[idx - w]};
 
-            // Snell's law refractive displacement, each component truncated
+            // The shift, proportional to the slope, each component truncated
             const euler::vec2 <float> shift = gradient * m_refraction;
             const int rx = euler::clamp(x - static_cast <int>(shift.x()), 0, w - 1);
             const int ry = euler::clamp(y - static_cast <int>(shift.y()), 0, h - 1);
 
             std::uint8_t col = bg[ry * w + rx];
 
-            // Specular caustic crest glint
+            // Brighter where the slope is steep
             const float crest = euler::length_squared(gradient);
             if (crest > 0.08f) {
                 col = static_cast <std::uint8_t>(euler::min(255, col + static_cast <int>(crest * 90.0f)));

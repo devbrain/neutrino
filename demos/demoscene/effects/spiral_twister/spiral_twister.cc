@@ -29,7 +29,7 @@ namespace {
  * @brief The gallery's own twister, spiral and ribbon, not ports of SPIRAL or SCR_SPRL.
  *
  * Demonstrates:
- * - 3D Gouraud-shaded twisting column (classic demoscene twister) with harmonic wobbles.
+ * - A twisting column, Phong-shaded: each face's normal interpolated and lit per pixel.
  * - Archimedean polar spiral vortex evaluated via euler::complex<float>.
  * - Amiga-style sine ribbon with a cylindrical shading profile.
  * - Switchable palette themes and real-time shading.
@@ -174,7 +174,7 @@ void spiral_twister::render_twister_column() {
                     const int base_col = (m_palette_theme == 0) ? (k * 64 + 1) : 1;
                     const int col_range = (m_palette_theme == 0) ? 62 : 254;
 
-                    // Gouraud / cylindrical Lambertian shading across the face, the light and the
+                    // Phong shading: the normal interpolated across the face and lit per pixel, the light and the
                     // viewer straight in front
                     const blinn_phong_params lighting{.ambient = 0.25f, .diffuse = 0.55f, .specular = 0.35f,
                                                       .exponent = 8.0f};

@@ -118,7 +118,7 @@ void second_reality_wormhole::draw() {
         for (int deg = 0; deg < 360; deg += angle_step_deg) {
             const euler::radian <float> theta = euler::degree <float>(static_cast <float>(deg));
 
-            // Aspect ratio correction: Mode 13h had rectangular 5:6 pixels (320x200 on 4:3 CRT)
+            // The rings are 1.15 times as wide as tall
             const float aspect_scale_x = 1.15f;
             const auto [sin_theta, cos_theta] = euler::sincos(theta);
             const euler::point2 <int> at =

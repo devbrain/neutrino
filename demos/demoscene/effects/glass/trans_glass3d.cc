@@ -36,7 +36,7 @@ namespace {
  * - Additive translucent polygon rasterization (mem[es:di] += color) simulating tinted glass.
  * - Multi-axis quaternion orientation tracking via euler::quaternion<float>.
  * - Faces in any order, since a saturating add does not depend on it; normals via euler::cross().
- * - Specular edge highlights and glowing internal refraction layers.
+ * - Shading: diffuse light plus an edge term that brightens faces seen edge-on.
  */
 class trans_glass3d_effect final : public canvas_effect {
 public:
@@ -46,8 +46,8 @@ public:
         return "I(x, y) = min(255, I + I_poly); v' = q · v · q⁻¹";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
-        return "The gallery's own: additive translucent glass polyhedra with glowing edge highlights and "
-               "specular shine.";
+        return "The gallery's own: additive translucent glass polyhedra, their faces lit and brighter "
+               "edge-on.";
     }
 
 private:
