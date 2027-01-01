@@ -21,10 +21,6 @@
 #include <memory>
 #include <vector>
 
-#if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
-#include <emmintrin.h>
-#endif
-
 namespace demoscene {
 
 namespace {
@@ -35,7 +31,7 @@ namespace {
  * Demonstrates:
  * - Coulomb's Law vector field integration: E(r) = Σ qi · (r - ri) / |r - ri|³.
  * - Field line numerical integration using normalized Euler steps.
- * - Real-time SIMD-accelerated equipotential scalar potential field coloring.
+ * - Equipotential contours: the potential Σ qi / √(|r - ri|² + 4), banded by a sine table.
  * - Positive and negative point charges moving on Lissajous orbits.
  * - Authentic 1994 FIELD.PAS coordinate grid mode.
  */
@@ -208,68 +204,7 @@ void field_lines_effect::render_heatmap() {
         return static_cast <std::uint8_t>(base + euler::clamp(level, 0, 98));
     };
 
-#if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
-    const __m128 v_cx0 = _mm_set1_ps(cx0), v_cy0 = _mm_set1_ps(cy0), v_q0 = _mm_set1_ps(q0_scaled);
-    const __m128 v_cx1 = _mm_set1_ps(cx1), v_cy1 = _mm_set1_ps(cy1), v_q1 = _mm_set1_ps(q1_scaled);
-    const __m128 v_cx2 = _mm_set1_ps(cx2), v_cy2 = _mm_set1_ps(cy2), v_q2 = _mm_set1_ps(q2_scaled);
-    const __m128 v_cx3 = _mm_set1_ps(cx3), v_cy3 = _mm_set1_ps(cy3), v_q3 = _mm_set1_ps(q3_scaled);
-
-    const __m128 x_offsets = _mm_set_ps(6.0f, 4.0f, 2.0f, 0.0f);
-    const __m128 eps = _mm_set1_ps(4.0f);
-
-    for (int y = 0; y < screen_height; y += 2) {
-        const __m128 fy = _mm_set1_ps(static_cast <float>(y));
-        const __m128 dy0 = _mm_sub_ps(fy, v_cy0);
-        const __m128 dy1 = _mm_sub_ps(fy, v_cy1);
-        const __m128 dy2 = _mm_sub_ps(fy, v_cy2);
-        const __m128 dy3 = _mm_sub_ps(fy, v_cy3);
-
-        const __m128 dy0_sq = _mm_add_ps(_mm_mul_ps(dy0, dy0), eps);
-        const __m128 dy1_sq = _mm_add_ps(_mm_mul_ps(dy1, dy1), eps);
-        const __m128 dy2_sq = _mm_add_ps(_mm_mul_ps(dy2, dy2), eps);
-        const __m128 dy3_sq = _mm_add_ps(_mm_mul_ps(dy3, dy3), eps);
-
-        std::uint8_t* row0 = pixels.row(y).data();
-        std::uint8_t* row1 = pixels.row(y + 1).data();
-
-        for (int x = 0; x < screen_width; x += 8) {
-            const __m128 fx = _mm_add_ps(_mm_set1_ps(static_cast <float>(x)), x_offsets);
-
-            const __m128 dx0 = _mm_sub_ps(fx, v_cx0);
-            const __m128 dx1 = _mm_sub_ps(fx, v_cx1);
-            const __m128 dx2 = _mm_sub_ps(fx, v_cx2);
-            const __m128 dx3 = _mm_sub_ps(fx, v_cx3);
-
-            const __m128 r0_sq = _mm_add_ps(_mm_mul_ps(dx0, dx0), dy0_sq);
-            const __m128 r1_sq = _mm_add_ps(_mm_mul_ps(dx1, dx1), dy1_sq);
-            const __m128 r2_sq = _mm_add_ps(_mm_mul_ps(dx2, dx2), dy2_sq);
-            const __m128 r3_sq = _mm_add_ps(_mm_mul_ps(dx3, dx3), dy3_sq);
-
-            // 1/√ correctly rounded, as the scalar path computes it, so the frames are the same
-            const __m128 one = _mm_set1_ps(1.0f);
-            const __m128 inv_r0 = _mm_div_ps(one, _mm_sqrt_ps(r0_sq));
-            const __m128 inv_r1 = _mm_div_ps(one, _mm_sqrt_ps(r1_sq));
-            const __m128 inv_r2 = _mm_div_ps(one, _mm_sqrt_ps(r2_sq));
-            const __m128 inv_r3 = _mm_div_ps(one, _mm_sqrt_ps(r3_sq));
-
-            const __m128 pot = _mm_add_ps(
-                _mm_add_ps(_mm_mul_ps(v_q0, inv_r0), _mm_mul_ps(v_q1, inv_r1)),
-                _mm_add_ps(_mm_mul_ps(v_q2, inv_r2), _mm_mul_ps(v_q3, inv_r3))
-            );
-
-            alignas(16) float p[4];
-            _mm_store_ps(p, pot);
-
-            for (int k = 0; k < 4; ++k) {
-                const std::uint8_t col = potential_color(p[k]);
-                const int px = x + k * 2;
-                row0[px] = row0[px + 1] = col;
-                row1[px] = row1[px + 1] = col;
-            }
-        }
-    }
-#else
-    // Portable scalar fallback, the potential at each 2x2 block's top left pixel
+    // The potential at each 2x2 block's top left pixel
     shade_blocks(pixels, neutrino::dim{2, 2}, [&](int x, int y) {
         const float fy = static_cast <float>(y);
         const float dy0_sq = (fy - cy0) * (fy - cy0) + 4.0f;
@@ -288,12 +223,10 @@ void field_lines_effect::render_heatmap() {
         const float inv_r2 = 1.0f / euler::sqrt(dx2 * dx2 + dy2_sq);
         const float inv_r3 = 1.0f / euler::sqrt(dx3 * dx3 + dy3_sq);
 
-        // Summed in the SSE path's order
         const float potential = (q0_scaled * inv_r0 + q1_scaled * inv_r1)
                                 + (q2_scaled * inv_r2 + q3_scaled * inv_r3);
         return potential_color(potential);
     });
-#endif
 }
 
 void field_lines_effect::render_retro_grid() {
@@ -400,8 +333,7 @@ const registration card{{
     .original_file = "FIELD.PAS (1994)",
     .author = "Bas van Gaalen",
     .math_formula = "E(r) = Σ q_i · (r - r_i) / |r - r_i|³; r_{k+1} = r_k + Δs · E / |E|",
-    .description = "High-performance electrostatic field line simulation with SIMD equipotential contours and retro "
-                   "grid.",
+    .description = "Electrostatic field line simulation with equipotential contours and a retro grid.",
     .controls_hint = "M: Mode (Heatmap / Retro Grid / Lines Only) | C: Theme | R: Reset",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <field_lines_effect>();

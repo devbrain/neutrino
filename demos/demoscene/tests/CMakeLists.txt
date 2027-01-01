@@ -71,6 +71,7 @@ add_executable(neutrino_demoscene_tests
         effects/test_dwitter.cc
         effects/test_dypp.cc
         effects/test_environment_map.cc
+        effects/test_field_lines.cc
         effects/test_fire.cc
         effects/test_floor.cc
         effects/test_glass.cc
