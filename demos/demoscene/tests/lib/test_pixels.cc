@@ -1,7 +1,7 @@
 //
 // The own effects' loops over pixels: shaders, blocks, rows, columns, dots, lines, copies,
-// checkerboards, stamps, triangle spans and clamped reads, on an effect's own picture and on a
-// canvas's lock.
+// checkerboards, stamps, mask stamps, triangle spans and clamped reads, on an effect's own
+// picture and on a canvas's lock.
 //
 #include <doctest/doctest.h>
 
@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <vector>
 
@@ -17,6 +18,7 @@
 #include <neutrino/coordinates.hh>
 #include <neutrino/geometry_types.hh>
 #include <neutrino/video/canvas/canvas.hh>
+#include <neutrino/video/image/bitmask.hh>
 
 using bytes = std::vector <std::uint8_t>;
 using neutrino::render_pos;
@@ -239,6 +241,68 @@ TEST_SUITE("demoscene::lib::pixels") {
         const demoscene::footprint corner{2, 2, {0, 0}, plus};
         CHECK_THROWS_AS(demoscene::stamp(rows, {0, 0}, corner, add), std::invalid_argument);
         CHECK(count_of(pixels, 10) == 16);
+    }
+
+    TEST_CASE("stamp_mask: the set pixels, each a scale by scale block in its row's colour, cut by the edges; "
+              "a scale not above 0 refused") {
+        // An L: the left column and the bottom row of a 2 by 3 mask
+        neutrino::bitmask ell(2, 3);
+        ell.set(0, 0, true);
+        ell.set(0, 1, true);
+        ell.set(0, 2, true);
+        ell.set(1, 2, true);
+        bytes pixels(20, 0);
+        const demoscene::pixel_rows rows(pixels, 5);
+        demoscene::stamp_mask(rows, {1, 0}, ell, std::uint8_t{7});
+        CHECK(pixels == bytes{0, 7, 0, 0, 0,
+                              0, 7, 0, 0, 0,
+                              0, 7, 7, 0, 0,
+                              0, 0, 0, 0, 0});
+        // Each pixel 2 by 2, whole on the grid, each mask row its own colour
+        pixels.assign(20, 0);
+        demoscene::stamp_mask(rows, {0, 0}, ell, [](int row) { return static_cast <std::uint8_t>(1 + row); }, 2);
+        CHECK(pixels == bytes{1, 1, 0, 0, 0,
+                              1, 1, 0, 0, 0,
+                              2, 2, 0, 0, 0,
+                              2, 2, 0, 0, 0});
+        // Over the left edge: a block's right column stays
+        pixels.assign(20, 0);
+        demoscene::stamp_mask(rows, {-1, 0}, ell, std::uint8_t{5}, 2);
+        CHECK(pixels == bytes{5, 0, 0, 0, 0,
+                              5, 0, 0, 0, 0,
+                              5, 0, 0, 0, 0,
+                              5, 0, 0, 0, 0});
+        // The right and bottom edges cutting the blocks
+        pixels.assign(20, 0);
+        demoscene::stamp_mask(rows, {4, 0}, ell, [](int row) { return static_cast <std::uint8_t>(1 + row); }, 2);
+        CHECK(pixels == bytes{0, 0, 0, 0, 1,
+                              0, 0, 0, 0, 1,
+                              0, 0, 0, 0, 2,
+                              0, 0, 0, 0, 2});
+        // Above and left of the grid: only the pixels on it
+        pixels.assign(20, 0);
+        demoscene::stamp_mask(rows, {-1, -2}, ell, std::uint8_t{9});
+        CHECK(pixels == bytes{9, 0, 0, 0, 0,
+                              0, 0, 0, 0, 0,
+                              0, 0, 0, 0, 0,
+                              0, 0, 0, 0, 0});
+        pixels.assign(20, 0);
+        demoscene::stamp_mask(rows, {5, 0}, ell, std::uint8_t{9});
+        demoscene::stamp_mask(rows, {0, 4}, ell, std::uint8_t{9});
+        demoscene::stamp_mask(rows, {0, 0}, neutrino::bitmask{}, std::uint8_t{9});
+        CHECK(count_of(pixels, 0) == 20);
+        // Below a grid that is the first rows of a larger picture: the rows after it untouched
+        bytes picture(25, 0);
+        const demoscene::pixel_rows top_rows(std::span <std::uint8_t>(picture).first(20), 5);
+        demoscene::stamp_mask(top_rows, {0, 3}, ell, std::uint8_t{9}, 2);
+        CHECK(picture == bytes{0, 0, 0, 0, 0,
+                               0, 0, 0, 0, 0,
+                               0, 0, 0, 0, 0,
+                               9, 9, 0, 0, 0,
+                               0, 0, 0, 0, 0});
+        CHECK_THROWS_AS(demoscene::stamp_mask(rows, {0, 0}, ell, std::uint8_t{9}, 0), std::invalid_argument);
+        CHECK_THROWS_AS(demoscene::stamp_mask(rows, {0, 0}, ell, std::uint8_t{9}, -1), std::invalid_argument);
+        CHECK(count_of(pixels, 0) == 20);
     }
 
     TEST_CASE("for_each_triangle_span: a square's halves fill it once; cut by the clip; flat or not finite, none") {

@@ -33,7 +33,7 @@ While the mouse pointer is near the top of the screen, a status bar names the so
 
 What the programs share lives in libraries, each routine in one place:
 
-- `gallery/` — the effect bases (`effect_base`, `canvas_effect`, `variants_effect`), the cards' registry, the launcher and the gallery scene, and the own effects' helpers: keys, themes, pixels, spin, view3d, surfaces, orbit and the tunnel textures.
+- `gallery/` — the effect bases (`effect_base`, `canvas_effect`, `variants_effect`), the cards' registry, the launcher and the gallery scene, and the own effects' helpers: keys, themes, pixels, spin, view3d, surfaces, orbit and the tunnel textures; `gallery/backdrops/` holds the pictures three effects work on (skylines, mosaic scenes, warp pictures).
 - `screen/` — the screen of palette indices a port draws on, the displays the programs ran on, `screen_effect`, the retrace clock and each family's time, palettes and fades, and the copper and offset lists that change the DAC or the CRTC a scanline at a time.
 - `raster/` — lines, circles, polygon fills, pictures and blits, passes over the pixels (tables, blurs, the fires' means), scrolls, and the drawing of RETRO, oldskewlish, Vollmer's GRAPH.ASM and X-Sharp.
 - `geometry/` — sine tables, fixed point, Bas's `u_3d` turns and projections, RETRO's models, Vollmer's and X-Sharp's objects, depth sorts and the shared meshes.
@@ -563,7 +563,7 @@ demos/demoscene/
   main.cc     the gallery's program
   gallery/    the effect base, the cards' registry, the launcher and the gallery scene, and the
               own effects' base and helpers (canvas_effect, keys, themes, pixels, spin, view3d,
-              surfaces, orbit, tunnel_texture)
+              surfaces, orbit, tunnel_texture); backdrops/, the pictures three effects work on
   screen/     the screen, the display presets, screen_effect, the retrace clock and each family's
               time, palettes and fades (RETRO's and Turpeau's colours among them), copper lists
   raster/     lines, polygon fills, circles, sprites and blits, blurs and decays, scrolls
@@ -652,11 +652,15 @@ pressed, and compares FNV-1a over the red, green and blue of each listed frame.
 
 The effects that are no port draw on a `canvas_effect` (`gallery/`): a canvas of palette indices
 that the base presents, `time()` from the frames' seconds, and `step(delta, in)` and `draw()` in
-place of update and render. They share the gallery's helpers: `keys.hh` (held keys, `cycle`),
-`themes` (palettes from gradients and curves), `pixels` (shading, rows, stamps, triangle spans),
-`spin` (an orientation the arrows steer), `view3d` (perspective, the painter's order, normals and
-culling), `surfaces` (shaded spheres, Blinn-Phong, floors, height maps) and `orbit`. Their frames
-are the gallery's own and are not pinned by hashes; their helpers have tests in `tests/lib/`.
+place of update and render. An effect made for a display's rate gives the rate
+(`frame_rate{60}`) and does a frame's work in `frame()`, which the base calls that many times a
+second. They share the gallery's helpers: `keys.hh` (held keys, `cycle`), `themes` (palettes
+from gradients and curves), `pixels` (shading, rows, stamps of dots and of text masks, triangle spans), `spin`
+(an orientation the arrows steer), `view3d` (perspective, the painter's order, normals and
+culling), `surfaces` (shaded spheres, Blinn-Phong, floors, height maps) and `orbit`. The
+pictures `water_reflection`, `pixelate` and `image_warp` work on are in `gallery/backdrops/`,
+so their sources show only the technique. Their frames are the gallery's own, some pinned by
+hashes in their cards' tests; their helpers and the backdrops have tests in `tests/lib/`.
 
 ---
 

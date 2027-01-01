@@ -11,6 +11,12 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         gallery/launcher.cc
         gallery/effects.hh
         gallery/effects.cc
+        gallery/backdrops/mosaic_scenes.hh
+        gallery/backdrops/mosaic_scenes.cc
+        gallery/backdrops/skylines.hh
+        gallery/backdrops/skylines.cc
+        gallery/backdrops/warp_pictures.hh
+        gallery/backdrops/warp_pictures.cc
         gallery/gallery_scene.hh
         gallery/gallery_scene.cc
         gallery/effect_base.hh

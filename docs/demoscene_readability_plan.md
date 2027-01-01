@@ -2,8 +2,8 @@
 
 Status: decided 2027-01-01 (§4: R1, R3, R4, R5 by the user, each as recommended; R2 and R7 with
 R1). The user set the goal "perform the plan" the same day, asking for no questions: the
-catalogue's review pass (§3.2) is done without them, and its changes are listed there. Steps 0
-to 5 are done.
+catalogue's review pass (§3.2) is done without them, and its changes are listed there. All its
+steps, 0 to 6, are done.
 
 ## 0. Goal
 
@@ -517,7 +517,28 @@ a local commit. Ports' hashes never change; own effects' are re-pinned after a l
    stars and fractal_landscape's terrain changed. The new helpers have their own tests.
 5. **The own effects' clock** (§3.5), modes as enums, magic numbers, dead code. Done; what was
    built and what was left is listed under §3.5.
-6. **Backdrops** (R5).
+6. **Backdrops** (R5). Done, every frame unchanged. As built:
+   - `gallery/backdrops/`, a source each: `skylines` (`draw_skyline`, water_reflection's three
+     skylines), `mosaic_scenes` (pixelate's four scenes, redrawn each frame, and
+     `set_mosaic_palette`) and `warp_pictures` (image_warp's three pictures, and
+     `set_warp_palette`). The two classes own the font and the title masks; a picture of the
+     wrong size is refused. The palettes moved with the scenes they colour; water_reflection's
+     stays, its darker half being the reflection's technique. The skylines are named for what
+     they show; the other two sets share nothing but the effect that shows them, so they are
+     named for it. The skylines' clear went: each sky covers its whole picture.
+   - The scene ints became `mosaic_scene` and `warp_picture`, cycled by `cycle`.
+   - The three hand-written text stamps (image_warp's `put_text`, pixelate's `put_block`,
+     multi_sprites' `write_text`) are one `stamp_mask` in `pixels.hh`: a mask's set pixels, each
+     a scale by scale block in its row's colour, its arguments in `stamp`'s order (grid,
+     position, shape); a scale below 1 is refused. multi_sprites' backdrop stays in the effect:
+     it is short, and its bits are the lesson (the sprites OR into them).
+   - The two "NEUTRINO" titles and checker floors of §2.2 (pixelate's and image_warp's) now sit
+     side by side and share `stamp_mask`, `floor_uv` and `checker`; they stay two pictures, as
+     they differ in look (a 1x mask at scale 3 in a grey ramp over its shadow against a 3x mask
+     in one colour; a fogged, scrolling floor under a ball against a still two-tone one).
+   - Tested: `stamp_mask`, and each backdrop pinned by a hash, drawn whole and refusing the wrong
+     size. The recorder and a probe pressing the keys that change the pictures (Space, Right, M,
+     B) gave the same frames as before.
 
 Steps 2 and 3 touch about 2000 tokens in ~200 files; the rest are small.
 

@@ -213,22 +213,11 @@ void multi_sprites::init_background() {
             }
         }
 
-        auto write_text = [this](std::string_view txt, int px, int py, std::uint8_t col) {
-            const auto text = neutrino::text_mask(txt, m_font);
-            for (int y = 0; y < text.height(); ++y) {
-                for (int x = 0; x < text.width(); ++x) {
-                    const int tx = px + x;
-                    const int ty = py + y;
-                    if (text.get(x, y) && tx >= 0 && tx < 320 && ty >= 0 && ty < 200) {
-                        m_background[ty * 320 + tx] = col;
-                    }
-                }
-            }
-        };
-
-        write_text("Apparently", 175, 80, 255);
-        write_text("this is", 185, 100, 255);
-        write_text("possible", 182, 120, 255);
+        const pixel_rows rows(m_background, screen_width);
+        constexpr std::uint8_t white = 255;
+        stamp_mask(rows, {175, 80}, neutrino::text_mask("Apparently", m_font), white);
+        stamp_mask(rows, {185, 100}, neutrino::text_mask("this is", m_font), white);
+        stamp_mask(rows, {182, 120}, neutrino::text_mask("possible", m_font), white);
     } else if (m_backdrop_mode == backdrop::checkerboard) { // of grey
         shade_pixels(pixel_rows(m_background, screen_width), [](int x, int y) -> std::optional <std::uint8_t> {
             if (checker(x, y, 32, 25)) {

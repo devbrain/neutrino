@@ -1,3 +1,4 @@
+#include "../gallery/backdrops/skylines.hh"
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
@@ -11,14 +12,9 @@
 
 #include <euler/math/basic.hh>
 #include <euler/math/trigonometry.hh>
-#include <euler/vector/vector.hh>
-#include <euler/vector/vector_ops.hh>
 
-#include <algorithm>
-#include <array>
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <vector>
 
 namespace demoscene {
@@ -29,11 +25,11 @@ namespace {
  * @brief A reflection in water: the picture above the horizon copied upside down below it, row
  *        by row, each row moved by waves that grow towards the viewer.
  *
- * The picture above the horizon, 100 rows, uses palette entries 0 to 127; entries 128 to 255 are
- * the same colours darker and bluer (red / 3, green / 2 + 10, blue / 2 + 35). Water row j, from
- * the horizon down, copies picture row 99 - j moved up or down by A·sin(j/3 + φ)·j/18 rows and
- * sideways by A·cos(j/4 + ψ)·j/22 pixels, each pixel with bit 7 set, so it shows through the
- * darker half of the palette. The waves' size grows with j, so the water nearer the viewer
+ * The picture above the horizon, a skyline 100 rows tall, is in palette entries 0 to 127; entries
+ * 128 to 255 are the same colours darker and bluer (red / 3, green / 2 + 10, blue / 2 + 35). Water
+ * row j, from the horizon down, copies picture row 99 - j moved up or down by A·sin(j/3 + φ)·j/18
+ * rows and sideways by A·cos(j/4 + ψ)·j/22 pixels, each pixel with bit 7 set, so it shows through
+ * the darker half of the palette. The waves' size grows with j, so the water nearer the viewer
  * ripples more; φ and ψ turn at 2.8 and 3.5 radians a second times the wind. The horizon's row is
  * then drawn over with entry 220.
  *
@@ -52,13 +48,10 @@ private:
 
     void reset();
     void init_palette();
-    void generate_skyline();
 
-    static constexpr int horizon_y = 100;
+    static constexpr int horizon_y = skyline_height;
     std::vector <std::uint8_t> m_skyline_buffer;
-
-    enum class skyline { city_at_night, mountains_under_a_sun, block_and_spire, count };
-    skyline m_skyline_type = skyline::city_at_night;
+    skyline m_skyline = skyline::city_at_night;
     enum class theme { blue_to_pink, red_to_gold, teal_to_mint, count };
     theme m_theme = theme::blue_to_pink;
     float m_wave_amp = 1.0f;
@@ -72,104 +65,8 @@ private:
 water_reflection_effect::water_reflection_effect()
     : m_skyline_buffer(screen_width * horizon_y, 0)
 {
-    generate_skyline();
+    draw_skyline(m_skyline, m_skyline_buffer);
     reset();
-}
-
-void water_reflection_effect::generate_skyline() {
-    std::fill(m_skyline_buffer.begin(), m_skyline_buffer.end(), 0);
-    constexpr int w = screen_width;
-    constexpr int h = horizon_y;
-    const pixel_rows rows(m_skyline_buffer, w);
-
-    if (m_skyline_type == skyline::city_at_night) {
-        fill_rows(rows, 0, h, [](int y) {
-            return static_cast <std::uint8_t>(euler::clamp((y * 25) / h + 5, 5, 30));
-        });
-
-        // A moon of four pixels, and 40 stars
-        m_skyline_buffer[18 * w + 260] = 50;
-        m_skyline_buffer[18 * w + 261] = 55;
-        m_skyline_buffer[19 * w + 260] = 55;
-        m_skyline_buffer[19 * w + 261] = 60;
-
-        for (int i = 0; i < 40; ++i) {
-            const int sx = (i * 79 + 17) % w;
-            const int sy = (i * 43 + 7) % (h - 35);
-            m_skyline_buffer[sy * w + sx] = 45;
-        }
-
-        // Towers
-        struct building { int x, width, height; std::uint8_t col; };
-        const std::array <building, 16> towers = {{
-            {0, 25, 45, 35}, {20, 22, 60, 38}, {38, 28, 75, 40}, {62, 18, 50, 36},
-            {76, 32, 85, 42}, {104, 24, 65, 39}, {124, 30, 92, 44}, {150, 22, 55, 37},
-            {168, 35, 80, 41}, {198, 26, 68, 39}, {220, 32, 88, 43}, {248, 20, 58, 38},
-            {264, 30, 72, 40}, {290, 24, 62, 38}, {308, 20, 48, 36}, {318, 15, 40, 35}
-        }};
-
-        for (const auto& b : towers) {
-            const int top_y = h - b.height;
-            shade_pixels(rows, neutrino::rect{b.x, top_y, b.width, h - top_y}, [&](int x, int y) -> std::uint8_t {
-                std::uint8_t pixel_col = b.col;
-                // Windows of 2 by 2 pixels, most of their pixels lit
-                if (y > top_y + 4 && y < h - 4) {
-                    if ((x % 4 == 1 || x % 4 == 2) && (y % 5 == 1 || y % 5 == 2)) {
-                        if (((x * 13 + y * 7) % 5) != 0) {
-                            pixel_col = 63;
-                        }
-                    }
-                }
-                return pixel_col;
-            });
-            // An antenna on top, its tip a beacon
-            const int ant_x = b.x + b.width / 2;
-            for (int y = euler::max(0, top_y - 8); y < top_y; ++y) {
-                if (ant_x < w) m_skyline_buffer[y * w + ant_x] = 55;
-            }
-            if (top_y >= 8 && ant_x < w) m_skyline_buffer[(top_y - 8) * w + ant_x] = 62;
-        }
-    } else if (m_skyline_type == skyline::mountains_under_a_sun) {
-        fill_rows(rows, 0, h, [](int y) {
-            const float t = static_cast <float>(y) / static_cast <float>(h);
-            return static_cast <std::uint8_t>(10 + t * 45.0f);
-        });
-
-        // The sun
-        shade_pixels(rows, neutrino::rect{135, 35, 50, 50}, [](int x, int y) -> std::optional <std::uint8_t> {
-            if (euler::length_squared(euler::vec2i{x - 160, y - 60}) < 20 * 20) {
-                return std::uint8_t{63};
-            }
-            return std::nullopt;
-        });
-
-        // Two ranges, each two sines summed, the nearer one darker
-        for (int x = 0; x < w; ++x) {
-            const float fx = static_cast <float>(x);
-            const int m1 = 50 + static_cast <int>(euler::sin(fx * 0.02f) * 20.0f + euler::sin(fx * 0.05f) * 12.0f);
-            const int m2 =
-                65 + static_cast <int>(euler::sin(fx * 0.035f + 1.2f) * 16.0f + euler::sin(fx * 0.08f) * 8.0f);
-
-            for (int y = m1; y < h; ++y) m_skyline_buffer[y * w + x] = 32;
-            for (int y = m2; y < h; ++y) m_skyline_buffer[y * w + x] = 22;
-        }
-    } else { // A block and a spire
-        fill_rows(rows, 0, h, [](int y) {
-            return static_cast <std::uint8_t>(5 + (y * 20) / h);
-        });
-        // The block
-        shade_pixels(rows, neutrino::rect{140, 20, 40, 45}, [](int, int) -> std::uint8_t {
-            return 45;
-        });
-        // The spire
-        for (int y = 5; y < 80; ++y) {
-            m_skyline_buffer[y * w + 160] = 60;
-            if (y > 40) {
-                m_skyline_buffer[y * w + 159] = 55;
-                m_skyline_buffer[y * w + 161] = 55;
-            }
-        }
-    }
 }
 
 void water_reflection_effect::reset() {
@@ -211,8 +108,8 @@ void water_reflection_effect::step(float delta, const neutrino::input_snapshot& 
     m_horizontal_phase = euler::mod(m_horizontal_phase + 3.5f * m_wind_speed * delta, two_pi);
 
     if (in.pressed(neutrino::key::space)) {
-        m_skyline_type = cycle(m_skyline_type, skyline::count);
-        generate_skyline();
+        m_skyline = cycle(m_skyline, skyline::count);
+        draw_skyline(m_skyline, m_skyline_buffer);
     }
 
     if (in.pressed(neutrino::key::c)) {

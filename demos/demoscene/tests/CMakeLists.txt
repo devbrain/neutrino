@@ -11,6 +11,7 @@ add_executable(neutrino_demoscene_tests
         harness.cc
         test_launcher.cc
         lib/test_aardvark_picture.cc
+        lib/test_backdrops.cc
         lib/test_byte_angle_3d.cc
         lib/test_canvas_effect.cc
         lib/test_circles.cc

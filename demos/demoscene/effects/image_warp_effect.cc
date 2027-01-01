@@ -1,16 +1,12 @@
+#include "../gallery/backdrops/warp_pictures.hh"
 #include "../gallery/canvas_effect.hh"
 #include "../gallery/effects.hh"
 #include "../gallery/keys.hh"
 #include "../gallery/orbit.hh"
 #include "../gallery/pixels.hh"
-#include "../gallery/surfaces.hh"
-#include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
-#include <neutrino/video/image/bitmask.hh>
-#include <neutrino/video/text/draw_text.hh>
-#include <neutrino/video/text/font.hh>
 #include <neutrino/video/with_blocks.hh>
 
 #include <euler/angles/radian.hh>
@@ -24,7 +20,6 @@
 #include <array>
 #include <cstdint>
 #include <memory>
-#include <span>
 
 namespace demoscene {
 
@@ -36,13 +31,13 @@ namespace {
  *
  * Each pixel (x, y) takes the scene's pixel at (x + dx, y + dy), truncated and kept on the screen,
  * dx and dy functions of x, y and the time, scaled by the amplitude A and, inside most of their
- * sines, by the frequency. Four fields: dx and dy each a wave along its own axis plus one along a diagonal;
- * the rows swayed sideways by a wave of y and the columns up and down by a wave of x, as a flag
- * ripples; the angle about a centre that swings round turned by 0.075·A times a sine of the
+ * sines, by the frequency. Four fields: dx and dy each a wave along its own axis plus one along a
+ * diagonal; the rows swayed sideways by a wave of y and the columns up and down by a wave of x, as
+ * a flag ripples; the angle about a centre that swings round turned by 0.075·A times a sine of the
  * distance from it, a swirl; and the rows jittered by a fast wave of y, swayed sideways by an
- * amount growing with the square of the distance from row 100, and the columns rippled. The
- * scene is drawn once into a buffer of its own: a title over copper bands, a checkered floor
- * under a sky, or a grid.
+ * amount growing with the square of the distance from row 100, and the columns rippled. The scene
+ * is drawn once into a buffer of its own: a title over copper bands, a checkered floor under a
+ * sky, or a grid.
  *
  * After: the gallery's own, after the idea of distort.cpp (Johan Gardhage); not a translation.
  * Space changes the field, M the scene, + and - the amplitude from 2 to 40, Up and Down the
@@ -65,19 +60,13 @@ private:
     void draw() override;
 
     void reset();
-    void init_palette();
-    void render_source_scene(int scene_id, std::uint8_t* dst);
 
+    warp_pictures m_pictures;
     // The scene the fields sample, drawn once
     std::array <std::uint8_t, screen_pixel_count> m_source_buffer{};
 
-    // Scene 0's title lines, the BIOS font at 3x, as pixel masks
-    neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8);
-    neutrino::bitmask m_title;
-    neutrino::bitmask m_subtitle;
-
     warp m_warp = warp::rubber;
-    int m_scene_id = 0; // 0 = a title over copper bands, 1 = a checkered floor, 2 = a grid
+    warp_picture m_picture = warp_picture::copper_title;
 
     float m_amplitude = 18.0f;
     float m_frequency = 1.0f;
@@ -85,19 +74,10 @@ private:
 
 } // namespace
 
-image_warp_effect::image_warp_effect()
-    : m_title(neutrino::text_mask("NEUTRINO", m_font, {.scale = 3.0f})),
-      m_subtitle(neutrino::text_mask("DEMOSCENE", m_font, {.scale = 3.0f})) {
-    init_palette();
+image_warp_effect::image_warp_effect() {
+    set_warp_palette(canvas());
     reset();
-    render_source_scene(m_scene_id, m_source_buffer.data());
-}
-
-void image_warp_effect::init_palette() {
-    // Four banks of 64: black to amber, dark blue to pale cyan, purple to magenta, black to white
-    set_palette_banks(canvas(), {{power_ramp{{290.0f}, {190.0f}, {80.0f, 2.0f}},
-                                  power_ramp{{60.0f, 2.0f}, {215.0f, 1.0f, 40.0f}, {155.0f, 1.0f, 100.0f}},
-                                  power_ramp{{175.0f, 1.0f, 80.0f}, {80.0f, 2.0f}, {135.0f, 1.0f, 120.0f}}}});
+    m_pictures.draw(m_picture, m_source_buffer);
 }
 
 void image_warp_effect::reset() {
@@ -113,8 +93,8 @@ void image_warp_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::m)) {
-        m_scene_id = cycle(m_scene_id, 3);
-        render_source_scene(m_scene_id, m_source_buffer.data());
+        m_picture = cycle(m_picture, warp_picture::count);
+        m_pictures.draw(m_picture, m_source_buffer);
     }
 
     if (in.pressed(neutrino::key::r)) {
@@ -125,74 +105,6 @@ void image_warp_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     m_frequency = euler::clamp(
         m_frequency + 0.8f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.3f, 2.5f);
-}
-
-void image_warp_effect::render_source_scene(int scene_id, std::uint8_t* dst) {
-    constexpr int w = screen_width;
-    constexpr int h = screen_height;
-    const pixel_rows rows(std::span <std::uint8_t>(dst, screen_pixel_count), w);
-
-    switch (scene_id) {
-    // Scene 0: the title and its shadow over copper bands
-    case 0: {
-        fill_rows(rows, 0, h, [](int y) {
-            const float fy = static_cast <float>(y);
-            const float copper = euler::sin(fy * 0.06f) * 0.5f + 0.5f;
-            return static_cast <std::uint8_t>(copper * 25.0f);
-        });
-
-        // Writes the pixels of a text mask into the source buffer in one palette index.
-        auto put_text = [dst](const neutrino::bitmask& text, int cx, int cy, std::uint8_t color) {
-            for (int ty = 0; ty < text.height(); ++ty) {
-                for (int tx = 0; tx < text.width(); ++tx) {
-                    const int x = cx + tx;
-                    const int y = cy + ty;
-                    if (text.get(tx, ty) && x >= 0 && x < w && y >= 0 && y < h) {
-                        dst[y * w + x] = color;
-                    }
-                }
-            }
-        };
-
-        // Each line's shadow 4 pixels down and right, then the line
-        put_text(m_title, (w - m_title.width()) / 2 + 4, 64 + 4, 0);
-        put_text(m_title, (w - m_title.width()) / 2, 64, 55);
-
-        put_text(m_subtitle, (w - m_subtitle.width()) / 2 + 4, 104 + 4, 0);
-        put_text(m_subtitle, (w - m_subtitle.width()) / 2, 104, 115);
-        break;
-    }
-
-    // Scene 1: a sky over a checkered floor in perspective
-    case 1: {
-        constexpr int horizon_y = 95;
-        fill_rows(rows, 0, horizon_y, [](int y) {
-            const float t = static_cast <float>(y) / static_cast <float>(horizon_y);
-            return static_cast <std::uint8_t>(64 + static_cast <int>(t * 40.0f));
-        });
-
-        const floor_params ground{.horizon = horizon_y, .centre_x = 160, .depth = 140.0f};
-        shade_pixels(rows, neutrino::rect{0, horizon_y, w, h - horizon_y}, [&ground](int x, int y) -> std::uint8_t {
-            const euler::vec2 <float> uv = floor_uv(x, y, ground).uv;
-            return checker(uv.x(), uv.y()) ? 175 : 135;
-        });
-        break;
-    }
-
-    // Scene 2: lines 20 pixels apart, with a dot where every third of them cross
-    case 2:
-    default: {
-        shade_pixels(rows, [](int x, int y) {
-            const bool grid = (x % 20 == 0 || y % 20 == 0);
-            const bool node = (x % 60 == 0 && y % 60 == 0);
-            std::uint8_t col = 70;
-            if (grid) col = 105;
-            if (node) col = 250;
-            return col;
-        });
-        break;
-    }
-    }
 }
 
 void image_warp_effect::draw() {

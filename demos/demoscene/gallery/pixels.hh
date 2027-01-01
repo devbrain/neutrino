@@ -5,6 +5,7 @@
 
 #include <neutrino/coordinates.hh>
 #include <neutrino/geometry_types.hh>
+#include <neutrino/video/image/bitmask.hh>
 
 #include <euler/math/basic.hh>
 
@@ -19,11 +20,11 @@
 #include <utility>
 
 /**
- * Loops over an effect's pixels: a shader over an area or in blocks, rows of one colour,
- * a column, a copy of an own picture, a pass through an index table, a checkerboard, a dot, a line, a small
- * footprint stamped round a point, and the spans of a triangle; and a picture read with its edges
- * held. The writers take a pixel_grid, a canvas's lock or an effect's own picture through
- * pixel_rows, and write only the pixels on it.
+ * Loops over an effect's pixels: a shader over an area or in blocks, rows of one colour, a column,
+ * a copy of an own picture, a pass through an index table, a checkerboard, a dot, a line, a small
+ * footprint stamped round a point, a text's mask stamped, and the spans of a triangle; and a
+ * picture read with its edges held. The writers take a pixel_grid, a canvas's lock or an
+ * effect's own picture through pixel_rows, and write only the pixels on it.
  */
 namespace demoscene {
 
@@ -306,6 +307,46 @@ void stamp(const G& grid, neutrino::point at, const footprint& shape, W&& write)
             }
         }
     }
+}
+
+/// @p mask stamped on @p grid with its top left at @p at, each of its set pixels a @p scale by
+/// @p scale block in `colour_of_row(mask_row)`, so a text's rows can shade; pixels off the grid
+/// are left out. A mask from neutrino::text_mask() stamps a line of text.
+/// @throws std::invalid_argument when @p scale is not above 0; nothing is written then.
+template <pixel_grid G, typename F>
+    requires std::same_as <std::invoke_result_t <F&, int>, std::uint8_t>
+void stamp_mask(const G& grid, neutrino::point at, const neutrino::bitmask& mask, F&& colour_of_row, int scale = 1) {
+    if (scale <= 0) {
+        throw std::invalid_argument("stamp_mask: the scale is not above 0");
+    }
+    for (int my = 0; my < mask.height(); ++my) {
+        const std::uint8_t colour = colour_of_row(my);
+        for (int mx = 0; mx < mask.width(); ++mx) {
+            if (!mask.get(mx, my)) {
+                continue;
+            }
+            for (int by = 0; by < scale; ++by) {
+                const int y = at.y + my * scale + by;
+                if (y < 0 || y >= grid.height()) {
+                    continue;
+                }
+                const std::span <std::uint8_t> row = grid.row(y);
+                for (int bx = 0; bx < scale; ++bx) {
+                    const int x = at.x + mx * scale + bx;
+                    if (x >= 0 && x < grid.width()) {
+                        row[static_cast <std::size_t>(x)] = colour;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// @p mask stamped on @p grid in the one @p colour (stamp_mask() above).
+/// @throws std::invalid_argument when @p scale is not above 0; nothing is written then.
+template <pixel_grid G>
+void stamp_mask(const G& grid, neutrino::point at, const neutrino::bitmask& mask, std::uint8_t colour, int scale = 1) {
+    stamp_mask(grid, at, mask, [colour](int) { return colour; }, scale);
 }
 
 /**
