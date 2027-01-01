@@ -46,7 +46,6 @@ public:
 private:
     void frame() override;
 
-    static constexpr int dist = 200;
 
     std::array <std::uint8_t, screen_pixel_count> m_page{};
     quad_filler m_polygon = quad_filler::unclipped();
@@ -72,21 +71,22 @@ holed_hexagon::holed_hexagon()
 void holed_hexagon::frame() {
     std::ranges::copy(m_page, screen().pixels().begin());
     const trig_tables& tables = wrapped_cosine_tables();
-    std::array <int, 12> xp{};
-    std::array <int, 12> yp{};
+    std::array <int, 12> screen_x{};
+    std::array <int, 12> screen_y{};
     std::array <int, 12> z{};
     const neutrino::point centre = screen().centre();
     for (std::size_t n = 0; n < hexagon_ring_points.size(); ++n) {
         const euler::vec3i r = rotate_by_tables(hexagon_ring_points[n], m_angles, tables);
         z[n] = r.z() + tables.cosine[m_angles.x] / 3;
-        const neutrino::point s = perspective_project({r.x(), r.y(), z[n]}, dist);
-        xp[n] = centre.x + tables.sine[m_angles.x] / 2 - s.x;
-        yp[n] = centre.y - s.y;
+        const neutrino::point s = perspective_project({r.x(), r.y(), z[n]}, eye_distance);
+        screen_x[n] = centre.x + tables.sine[m_angles.x] / 2 - s.x;
+        screen_y[n] = centre.y - s.y;
     }
     for (const face_depth& f : sort_faces(hexagon_ring_faces, z)) {
         const auto& p = hexagon_ring_faces[f.face];
-        m_polygon.fill(screen().pixels(), {xp[p[0]], xp[p[1]], xp[p[2]], xp[p[3]]},
-                       {yp[p[0]], yp[p[1]], yp[p[2]], yp[p[3]]}, static_cast <std::uint8_t>(f.depth + 75));
+        m_polygon.fill(screen().pixels(), {screen_x[p[0]], screen_x[p[1]], screen_x[p[2]], screen_x[p[3]]},
+                       {screen_y[p[0]], screen_y[p[1]], screen_y[p[2]], screen_y[p[3]]},
+                       static_cast <std::uint8_t>(f.depth + 75));
     }
     m_angles.advance(2, 3, -4);
 }

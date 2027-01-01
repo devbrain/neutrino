@@ -26,8 +26,8 @@ namespace {
 constexpr int texture_width = 16;
 
 /**
- * GenerateWormholeMap: each of @p divs rings, @p spokes points round, at the ring's share of the
- * screen's size, bent off the middle by @p stretch·(0.5 - log(5j / divs)), down where
+ * GenerateWormholeMap: each of the 2304 rings, 2304 spokes round, at the ring's share of the
+ * screen's size, bent off the middle by @p stretch·(0.5 - log(5j / 2304)), down where
  * @p vertical and right otherwise; a point on the screen takes the texture cell of its spoke and
  * ring, both divided by 8 and wrapped to 16. What no point reaches is 0, as the sample's maps
  * have it.
@@ -36,20 +36,22 @@ std::vector <std::uint8_t> wormhole_map(int stretch, bool vertical) {
     constexpr int width = mode_13h_framework.size.width;
     constexpr int height = mode_13h_framework.size.height;
     constexpr int spokes = 2304;
-    constexpr int divs = 2304;
+    constexpr int rings = 2304;
     constexpr int divisor = 8;
     std::vector <std::uint8_t> map(width * height);
-    for (int j = 1; j < divs + 1; ++j) {
+    for (int j = 1; j < rings + 1; ++j) {
         // C's double logarithm of a float quotient, kept in a float
-        const double depth = std::log(static_cast <double>(5.0f * static_cast <float>(j) / divs));
+        const double depth = std::log(static_cast <double>(5.0f * static_cast <float>(j) / rings));
         const auto z = static_cast <float>(-0.5f + depth);
-        const float div_calc_x = static_cast <float>(width) * static_cast <float>(j) / static_cast <float>(divs);
-        const float div_calc_y = static_cast <float>(height) * static_cast <float>(j) / static_cast <float>(divs);
+        const float ring_half_width =
+            static_cast <float>(width) * static_cast <float>(j) / static_cast <float>(rings);
+        const float ring_half_height =
+            static_cast <float>(height) * static_cast <float>(j) / static_cast <float>(rings);
         for (int i = 0; i < spokes; ++i) {
             const auto angle = static_cast <float>(euler::constants <double>::two_pi * i / spokes);
             const auto [sine, cosine] = euler::sincos(static_cast <double>(angle));
-            auto x = static_cast <float>(div_calc_x * cosine);
-            auto y = static_cast <float>(div_calc_y * sine);
+            auto x = static_cast <float>(ring_half_width * cosine);
+            auto y = static_cast <float>(ring_half_height * sine);
             if (vertical) {
                 y -= static_cast <float>(stretch) * z;
             } else {
@@ -144,8 +146,8 @@ private:
     palette_colors m_black{};
     int m_map = 0;
     int m_texture = 0;
-    std::uint32_t m_startu = 0;
-    std::uint32_t m_startv = 0;
+    std::uint32_t m_scroll_u = 0;
+    std::uint32_t m_scroll_v = 0;
     float m_previous_time = 0;
     bool m_display_map = false;
     millisecond_timeline m_timeline;
@@ -187,12 +189,12 @@ void bent_wormhole::animate_timeline(std::uint32_t system_time) {
 void bent_wormhole::frame() {
     // UpdateWormhole, its float time, the steps in double added to unsigned ints
     const auto elapsed_time = static_cast <float>(static_cast <float>(milliseconds_since_start(time())) * 0.8);
-    const float dt = elapsed_time - m_previous_time;
+    const float time_step = elapsed_time - m_previous_time;
     const auto add = [](std::uint32_t to, double step) {
         return static_cast <std::uint32_t>(static_cast <std::int64_t>(static_cast <double>(to) + step));
     };
-    m_startu = add(m_startu, dt * 30 * std::cos(static_cast <double>(elapsed_time / 3024)));
-    m_startv = add(m_startv, texture_width * dt * 2 * std::sin(static_cast <double>(elapsed_time / 4024)));
+    m_scroll_u = add(m_scroll_u, time_step * 30 * std::cos(static_cast <double>(elapsed_time / 3024)));
+    m_scroll_v = add(m_scroll_v, texture_width * time_step * 2 * std::sin(static_cast <double>(elapsed_time / 4024)));
     m_previous_time = elapsed_time;
     const auto video = screen().pixels();
     if (m_display_map) {
@@ -204,7 +206,7 @@ void bent_wormhole::frame() {
     animate_timeline(milliseconds_since_start(time()));
     const std::vector <std::uint8_t>& map = m_maps[static_cast <std::size_t>(m_map)];
     const auto& pixels = m_textures[static_cast <std::size_t>(m_texture)].pixels;
-    const std::uint32_t scroll = (m_startu >> 8) + (m_startv >> 8) * texture_width;
+    const std::uint32_t scroll = (m_scroll_u >> 8) + (m_scroll_v >> 8) * texture_width;
     std::array <std::uint8_t, 256> scrolled{};
     for (std::uint32_t k = 0; k < scrolled.size(); ++k) {
         scrolled[k] = pixels[(scroll + k) & 0xffu];

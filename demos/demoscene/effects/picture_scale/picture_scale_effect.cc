@@ -20,7 +20,7 @@ const registration card{{
     .controls_hint = "Space: Next Program | Enter: a Key",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
-            make_scale, make_logo_zoom, make_logo_scaling});
+            make_scaled_picture, make_logo_zoom, make_logo_scaling});
     }}};
 } // namespace
 

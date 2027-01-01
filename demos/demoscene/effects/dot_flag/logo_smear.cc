@@ -39,34 +39,34 @@ public:
 
 private:
     static constexpr int width = vga_640x480.size.width;
-    static constexpr int len = 750;
-    static constexpr int amp = 150;
-    static constexpr int ofs = 250;
-    static constexpr int xstep = 5;
-    static constexpr int ystep = 5;
-    static constexpr int xspd = 5;
-    static constexpr int yspd = 7;
+    static constexpr int sine_length = 750;
+    static constexpr int sine_amplitude = 150;
+    static constexpr int sine_offset = 250;
+    static constexpr int row_step = 5;
+    static constexpr int column_step = 5;
+    static constexpr int row_speed = 5;
+    static constexpr int column_speed = 7;
 
     void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
     void start();
 
-    std::array <int, len + 1> m_tab{};
-    int m_xstart = 0;
-    int m_ystart = 0;
+    std::array <int, sine_length + 1> m_sine{};
+    int m_row_phase = 0;
+    int m_column_phase = 0;
 };
 
 logo_smear::logo_smear()
     : screen_effect(vga_640x480, frame_start::keep) {
-    fill_sine_table(m_tab, {.amplitude = amp, .offset = ofs, .period = len});
+    fill_sine_table(m_sine, {.amplitude = sine_amplitude, .offset = sine_offset, .period = sine_length});
     screen().set_palette(0, explorer_logo_small::palette());
     start();
 }
 
 void logo_smear::start() {
     screen().clear();
-    m_xstart = 100;
-    m_ystart = 500;
+    m_row_phase = 100;
+    m_column_phase = 500;
 }
 
 void logo_smear::keys(const neutrino::input_snapshot& in) {
@@ -78,17 +78,17 @@ void logo_smear::keys(const neutrino::input_snapshot& in) {
 void logo_smear::frame() {
     const auto& picture = explorer_logo_small::pixels();
     const auto pixels = screen().pixels();
-    m_xstart = (m_xstart + xspd) % len;
-    m_ystart = (m_ystart + yspd) % len;
-    int xidx = m_xstart;
+    m_row_phase = (m_row_phase + row_speed) % sine_length;
+    m_column_phase = (m_column_phase + column_speed) % sine_length;
+    int row_phase = m_row_phase;
     for (int y = 0; y <= 31; y += 2) {
-        const int i = m_tab[static_cast <std::size_t>(xidx)];
-        xidx = (xidx + xstep) % len;
-        int yidx = m_ystart;
+        const int shift_x = m_sine[static_cast <std::size_t>(row_phase)];
+        row_phase = (row_phase + row_step) % sine_length;
+        int column_phase = m_column_phase;
         for (int x = 101; x >= 0; x -= 2) {
-            const int j = m_tab[static_cast <std::size_t>(yidx)];
-            yidx = (yidx + ystep) % len;
-            pixels[static_cast <std::size_t>((y + j) * width + x + i)] =
+            const int shift_y = m_sine[static_cast <std::size_t>(column_phase)];
+            column_phase = (column_phase + column_step) % sine_length;
+            pixels[static_cast <std::size_t>((y + shift_y) * width + x + shift_x)] =
                 picture[static_cast <std::size_t>(y * explorer_logo_small::width + x)];
         }
     }

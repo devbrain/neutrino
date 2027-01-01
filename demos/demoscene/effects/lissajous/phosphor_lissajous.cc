@@ -44,9 +44,9 @@ namespace {
  * Left and Right steer the spin, Up and Down make the trails longer and shorter, W and S zoom, K
  * changes the curve, C the colours, and R resets.
  */
-class fadeplot_effect final : public canvas_effect {
+class phosphor_lissajous final : public canvas_effect {
 public:
-    fadeplot_effect();
+    phosphor_lissajous();
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "x(t)=Ax·sin(ωx·t+φ); y(t)=Ay·sin(ωy·t); z(t)=Az·cos(ωz·t); P(t) ← P(t) - decay";
@@ -94,16 +94,16 @@ constexpr std::array <palette_theme, 3> themes{p1_green, p3_amber, ice_cyan};
 
 } // namespace
 
-fadeplot_effect::fadeplot_effect() {
+phosphor_lissajous::phosphor_lissajous() {
     reset();
 }
 
-void fadeplot_effect::init_palette() {
+void phosphor_lissajous::init_palette() {
     set_palette_gradient(canvas(), themes[m_phosphor_theme]);
     canvas().set_palette_color(0, neutrino::color(4, 6, 12)); // the background, near black
 }
 
-void fadeplot_effect::reset() {
+void phosphor_lissajous::reset() {
     m_spin.reset();
     m_zoom = 220.0f;
     m_time = 0.0f;
@@ -114,7 +114,7 @@ void fadeplot_effect::reset() {
     canvas().clear(0);
 }
 
-euler::vec3 <float> fadeplot_effect::evaluate_curve(float t) const {
+euler::vec3 <float> phosphor_lissajous::evaluate_curve(float t) const {
     switch (m_curve_mode) {
     case 0: {
         // A trefoil knot
@@ -151,7 +151,7 @@ euler::vec3 <float> fadeplot_effect::evaluate_curve(float t) const {
     }
 }
 
-void fadeplot_effect::step(float delta, const neutrino::input_snapshot& in) {
+void phosphor_lissajous::step(float delta, const neutrino::input_snapshot& in) {
     // Every curve is a sum of whole multiples of t, so the clock wraps by one turn
     m_time = euler::mod(m_time + delta * 1.5f, euler::constants <float>::two_pi);
 
@@ -185,7 +185,7 @@ void fadeplot_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 }
 
-void fadeplot_effect::draw_frame() {
+void phosphor_lissajous::draw_frame() {
     // The camera 200 from the curve's centre
     const perspective_params view{.focal = m_zoom, .camera = 200.0f};
 
@@ -216,12 +216,12 @@ void fadeplot_effect::draw_frame() {
     }
 }
 
-void fadeplot_effect::draw() {
+void phosphor_lissajous::draw() {
 
 }
 
 std::unique_ptr <effect_base> make_phosphor_lissajous() {
-    return std::make_unique <fadeplot_effect>();
+    return std::make_unique <phosphor_lissajous>();
 }
 
 } // namespace demoscene

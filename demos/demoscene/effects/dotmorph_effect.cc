@@ -71,13 +71,18 @@ private:
     void generate_shapes(std::size_t count);
 
     static constexpr std::size_t max_particles = 4096;
-    enum shape_type { SHAPE_SPHERE = 0, SHAPE_TORUS, SHAPE_CUBE, SHAPE_HELIX, SHAPE_TREFOIL, SHAPE_COUNT };
+    enum class shape { sphere, torus, cube, helix, trefoil, count };
+
+    /// The points of shape @p s.
+    [[nodiscard]] std::vector <euler::point3 <float>>& points(shape s) {
+        return m_shapes[static_cast <std::size_t>(s)];
+    }
 
     std::vector <std::vector <euler::point3 <float>>> m_shapes;
 
     std::size_t m_active_particles = 2048;
-    int m_source_shape = 0;
-    int m_target_shape = 1;
+    shape m_source_shape = shape::sphere;
+    shape m_target_shape = shape::torus;
     float m_morph_progress = 0.0f; // 0.0 -> 2.0 (0..1 morphing, 1..2 holding)
     float m_morph_speed = 1.2f;
     bool m_phosphor_trails = false;
@@ -90,7 +95,7 @@ private:
 } // namespace
 
 dotmorph_effect::dotmorph_effect()
-    : m_shapes(SHAPE_COUNT, std::vector <euler::point3 <float>>(max_particles))
+    : m_shapes(static_cast <std::size_t>(shape::count), std::vector <euler::point3 <float>>(max_particles))
 {
     generate_shapes(m_active_particles);
     reset();
@@ -111,7 +116,7 @@ void dotmorph_effect::generate_shapes(std::size_t count) {
 
         const float x = euler::cos(theta) * radius_at_y * sphere_radius;
         const float z = euler::sin(theta) * radius_at_y * sphere_radius;
-        m_shapes[SHAPE_SPHERE][i] = euler::point3 <float>{x, y * sphere_radius, z};
+        points(shape::sphere)[i] = euler::point3 <float>{x, y * sphere_radius, z};
     }
 
     // A torus: 64 points round the tube, count / 64 round the ring
@@ -124,7 +129,7 @@ void dotmorph_effect::generate_shapes(std::size_t count) {
         const float x = (major_r + minor_r * euler::cos(u)) * euler::cos(v);
         const float y = (major_r + minor_r * euler::cos(u)) * euler::sin(v);
         const float z = minor_r * euler::sin(u);
-        m_shapes[SHAPE_TORUS][i] = euler::point3 <float>{x, y, z};
+        points(shape::torus)[i] = euler::point3 <float>{x, y, z};
     }
 
     // A cube: point i on face i % 6, the face's points a Fibonacci lattice over the face,
@@ -138,12 +143,12 @@ void dotmorph_effect::generate_shapes(std::size_t count) {
         const float v = (euler::fract(k * golden_ratio_conjugate) * 2.0f - 1.0f) * s;
 
         switch (face) {
-        case 0: m_shapes[SHAPE_CUBE][i] = euler::point3 <float>{ s,  u,  v}; break;
-        case 1: m_shapes[SHAPE_CUBE][i] = euler::point3 <float>{-s,  u,  v}; break;
-        case 2: m_shapes[SHAPE_CUBE][i] = euler::point3 <float>{ u,  s,  v}; break;
-        case 3: m_shapes[SHAPE_CUBE][i] = euler::point3 <float>{ u, -s,  v}; break;
-        case 4: m_shapes[SHAPE_CUBE][i] = euler::point3 <float>{ u,  v,  s}; break;
-        default:m_shapes[SHAPE_CUBE][i] = euler::point3 <float>{ u,  v, -s}; break;
+        case 0: points(shape::cube)[i] = euler::point3 <float>{ s,  u,  v}; break;
+        case 1: points(shape::cube)[i] = euler::point3 <float>{-s,  u,  v}; break;
+        case 2: points(shape::cube)[i] = euler::point3 <float>{ u,  s,  v}; break;
+        case 3: points(shape::cube)[i] = euler::point3 <float>{ u, -s,  v}; break;
+        case 4: points(shape::cube)[i] = euler::point3 <float>{ u,  v,  s}; break;
+        default:points(shape::cube)[i] = euler::point3 <float>{ u,  v, -s}; break;
         }
     }
 
@@ -156,7 +161,7 @@ void dotmorph_effect::generate_shapes(std::size_t count) {
         const float x = euler::cos(t + strand) * helix_r;
         const float y = (t / (pi * 4.0f)) * 75.0f;
         const float z = euler::sin(t + strand) * helix_r;
-        m_shapes[SHAPE_HELIX][i] = euler::point3 <float>{x, y, z};
+        points(shape::helix)[i] = euler::point3 <float>{x, y, z};
     }
 
     // A trefoil knot
@@ -165,15 +170,15 @@ void dotmorph_effect::generate_shapes(std::size_t count) {
         const float x = (euler::sin(t) + 2.0f * euler::sin(2.0f * t)) * 24.0f;
         const float y = (euler::cos(t) - 2.0f * euler::cos(2.0f * t)) * 24.0f;
         const float z = (-euler::sin(3.0f * t)) * 32.0f;
-        m_shapes[SHAPE_TREFOIL][i] = euler::point3 <float>{x, y, z};
+        points(shape::trefoil)[i] = euler::point3 <float>{x, y, z};
     }
 }
 
 void dotmorph_effect::reset() {
     canvas().clear(0);
     init_palette();
-    m_source_shape = 0;
-    m_target_shape = 1;
+    m_source_shape = shape::sphere;
+    m_target_shape = shape::torus;
     m_morph_progress = 0.0f;
     m_spin.reset();
     m_zoom = 150.0f;
@@ -185,7 +190,7 @@ void dotmorph_effect::init_palette() {
         set_palette_gradient(canvas(), {{0, {0, 60, 100}}, {153, {40, 220, 255}}, {255, {255, 255, 255}}});
         break;
     case 1: // black through red to gold
-        set_palette_curve(canvas(), 0, 255, solar_gold);
+        set_palette_curve(canvas(), 0, 255, pale_gold_ramp);
         break;
     case 2: // dark blue through purple to magenta
         set_palette_curve(canvas(), 0, 255, power_ramp{{255.0f}, {80.0f, 2.0f}, {175.0f, 1.0f, 80.0f}});
@@ -200,7 +205,7 @@ void dotmorph_effect::init_palette() {
 void dotmorph_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
         m_source_shape = m_target_shape;
-        m_target_shape = cycle(m_target_shape, SHAPE_COUNT);
+        m_target_shape = cycle(m_target_shape, shape::count);
         m_morph_progress = 0.0f;
     }
 
@@ -243,7 +248,7 @@ void dotmorph_effect::step(float delta, const neutrino::input_snapshot& in) {
     m_morph_progress += delta * m_morph_speed;
     if (m_morph_progress >= 2.0f) {
         m_source_shape = m_target_shape;
-        m_target_shape = cycle(m_target_shape, SHAPE_COUNT);
+        m_target_shape = cycle(m_target_shape, shape::count);
         m_morph_progress = 0.0f;
     }
 
@@ -273,8 +278,8 @@ void dotmorph_effect::draw_frame() {
     const float alpha_clamped = euler::saturate(m_morph_progress);
     const float smooth_alpha = 0.5f * (1.0f - euler::cos(alpha_clamped * euler::constants <float>::pi));
 
-    const auto* src = m_shapes[m_source_shape].data();
-    const auto* dst = m_shapes[m_target_shape].data();
+    const auto* src = points(m_source_shape).data();
+    const auto* dst = points(m_target_shape).data();
     const std::size_t total_pts = m_active_particles;
 
     // A dot, 1, and a glowing one with half its colour to the right and below, 2

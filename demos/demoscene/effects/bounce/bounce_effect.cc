@@ -18,7 +18,7 @@ const registration card{{
     .description = "The gallery's own balls after Bas van Gaalen's, bouncing under gravity, squashing as they land, "
                    "then Pierre-Jean Turpeau's jelly ball wobbling as a damped spring.",
     .controls_hint = "Space: Next Ball | D: Drop Ball, Up/Down: Gravity, Left/Right: Restitution, "
-                     "R: Reset (BOUNCE)",
+                     "R: Reset (the gallery's own)",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_bouncing_spheres, make_jelly_ball});

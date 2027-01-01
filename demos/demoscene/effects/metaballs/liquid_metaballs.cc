@@ -73,23 +73,23 @@ private:
     float m_speed = 1.0f;
     float m_threshold = 1.0f;
     int m_mode = 0;         // 0 = a ramp, 1 = a solid blob with a white edge, 2 = contour bands
-    int m_color_theme = 0;  // 0 = blue to silver, 1 = violet to pink, 2 = moss to lime
+    int m_color_theme = 0;  // 0 = blue to silver, 1 = violet to magenta, 2 = moss to lime
 };
 
 // The three themes, each a gradient from entry 0, which then becomes the background.
 // Steel blue to silver to white
-constexpr neutrino::palette_stop liquid_chrome[] = {
+constexpr neutrino::palette_stop pale_blue[] = {
     {0, {20, 30, 50}}, {166, {180, 205, 255}}, {255, {255, 255, 255}}
 };
-// Violet to pink to white
-constexpr neutrino::palette_stop synthwave_magenta[] = {
+// Violet to magenta to white
+constexpr neutrino::palette_stop magenta[] = {
     {0, {60, 0, 90}}, {152, {239, 30, 229}}, {153, {255, 30, 230}}, {255, {255, 255, 255}}
 };
 // Moss to lime to white
-constexpr neutrino::palette_stop emerald_acid[] = {
+constexpr neutrino::palette_stop green[] = {
     {0, {0, 40, 20}}, {152, {40, 229, 70}}, {153, {40, 255, 70}}, {255, {255, 255, 255}}
 };
-constexpr std::array <palette_theme, 3> themes{liquid_chrome, synthwave_magenta, emerald_acid};
+constexpr std::array <palette_theme, 3> themes{pale_blue, magenta, green};
 
 // The five balls' paths about the screen's centre
 constexpr std::array <orbit_params, 5> ball_paths{{

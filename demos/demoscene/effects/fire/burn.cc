@@ -141,37 +141,37 @@ void burn::keys(const neutrino::input_snapshot& in) {
         {neutrino::key::num_3, '3'}, {neutrino::key::num_4, '4'}, {neutrino::key::num_5, '5'},
         {neutrino::key::num_6, '6'}, {neutrino::key::num_7, '7'}, {neutrino::key::num_8, '8'},
         {neutrino::key::num_9, '9'}}};
-    for (const auto& [key, ch] : program_keys) {
+    for (const auto& [key, key_char] : program_keys) {
         if (in.pressed(key)) {
-            m_key = ch;
+            m_key = key_char;
             return;
         }
     }
 }
 
 void burn::frame() {
-    const char ch = std::exchange(m_key, '.');
+    const char key_char = std::exchange(m_key, '.');
     std::ranges::copy(m_roots, m_page.begin() + (screen_height - 1) * screen_width + x_start - 1);
     move_flames();
-    if (m_random.random(150) == 0 || ch == ' ') {
+    if (m_random.random(150) == 0 || key_char == ' ') {
         std::fill_n(m_roots.begin() + m_random.random(x_end - x_start - 5), 5, 255);
     }
-    if (ch == '-' && m_more_fire > -2) {
+    if (key_char == '-' && m_more_fire > -2) {
         --m_more_fire;
     }
-    if (ch == '+' && m_more_fire < 4) {
+    if (key_char == '+' && m_more_fire < 4) {
         ++m_more_fire;
     }
-    if (ch == 'C') {
+    if (key_char == 'C') {
         m_roots.fill(0);
     }
-    if (ch == 'W') {
+    if (key_char == 'W') {
         for (int i = 0; i < 10; ++i) {
             m_roots[static_cast <std::size_t>(m_random.random(fire_width))] = 0;
         }
     }
-    if (ch >= '1' && ch <= '9') {
-        m_fire_increase = 3 + (ch - '1') * (ch - '1');
+    if (key_char >= '1' && key_char <= '9') {
+        m_fire_increase = 3 + (key_char - '1') * (key_char - '1');
     }
     tend_roots();
     copy_rect(screen().pixels(), m_page, screen_width,

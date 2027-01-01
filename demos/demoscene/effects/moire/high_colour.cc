@@ -52,9 +52,9 @@ private:
     void frame() override;
 
     std::array <std::int16_t, 256> m_sines{};   // sini: Round(Sin(i·π/128)·31) + 32, from 1 to 63
-    std::array <std::int16_t, 3> m_x{};     // the centres, x_1 to x_3
-    std::array <std::int16_t, 3> m_y{};     // and y_1 to y_3
-    std::uint16_t m_count = 0;              // ctr, the passes drawn
+    std::array <std::int16_t, 3> m_centres_x{}; // the centres, x_1 to x_3
+    std::array <std::int16_t, 3> m_centres_y{}; // and y_1 to y_3
+    std::uint16_t m_passes = 0;                 // ctr, the passes drawn
 };
 
 high_colour::high_colour()
@@ -72,21 +72,21 @@ void high_colour::frame() {
     for (int y = 0; y < cell_rows; ++y) {
         for (std::size_t k = 0; k < 3; ++k) {
             const auto row = screen().row(3 * y + static_cast <int>(k));
-            const int dy = y - m_y[k];
-            auto sum = static_cast <std::int16_t>(dy * dy + m_x[k] * m_x[k]);
+            const int dy = y - m_centres_y[k];
+            auto sum = static_cast <std::int16_t>(dy * dy + m_centres_x[k] * m_centres_x[k]);
             for (int x = 0; x < cell_columns; ++x) {
-                sum = static_cast <std::int16_t>(sum + 2 * (x - m_x[k]));
+                sum = static_cast <std::int16_t>(sum + 2 * (x - m_centres_x[k]));
                 const auto index = static_cast <std::size_t>(static_cast <std::uint16_t>(sum) >> 3 & 0xff);
                 row[static_cast <std::size_t>(x)] =
                     static_cast <std::uint8_t>(m_sines[index] + 64 * static_cast <int>(k));
             }
         }
     }
-    m_count = static_cast <std::uint16_t>(m_count + 1);
-    const auto t = static_cast <std::uint16_t>(m_count * 10);
+    m_passes = static_cast <std::uint16_t>(m_passes + 1);
+    const auto t = static_cast <std::uint16_t>(m_passes * 10);
     const auto sine = [this](int i) { return m_sines[static_cast <std::size_t>(i & 0xff)]; };
-    m_x = {sine(t / 12), sine(t / 11), sine(m_count)};
-    m_y = {sine((t >> 3) + 64), sine(t / 7 + 64), sine(t / 12 + 64)};
+    m_centres_x = {sine(t / 12), sine(t / 11), sine(m_passes)};
+    m_centres_y = {sine((t >> 3) + 64), sine(t / 7 + 64), sine(t / 12 + 64)};
 }
 
 } // namespace

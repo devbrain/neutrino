@@ -45,8 +45,8 @@ private:
 };
 
 retrace_task julia_zoom::run() {
-    constexpr double cx = 0.3;
-    constexpr double cy = -0.5;
+    constexpr double c_real = 0.3;
+    constexpr double c_imaginary = -0.5;
     constexpr int last_x = screen_width - 1;
     constexpr int last_y = screen_height - 1;
     set_mode_13h();
@@ -63,16 +63,18 @@ retrace_task julia_zoom::run() {
             for (int row = 0; row <= last_y; ++row) {
                 const long double step_x = static_cast <long double>(last_x) / (4 + zoom);
                 const long double step_y = static_cast <long double>(last_y) / (4 + zoom);
-                auto zx = static_cast <double>(-2 - 0.5L * zoom + column / step_x);
-                auto zy = static_cast <double>(2 + 0.5L * zoom - row / step_y);
+                auto z_real = static_cast <double>(-2 - 0.5L * zoom + column / step_x);
+                auto z_imaginary = static_cast <double>(2 + 0.5L * zoom - row / step_y);
                 int i = 0;
                 bool out = false;
                 do {
-                    const auto next_x = static_cast <double>(static_cast <long double>(zx) * zx -
-                                                             static_cast <long double>(zy) * zy + cx);
-                    const auto next_y = static_cast <double>(2 * static_cast <long double>(zx) * zy + cy);
-                    zx = next_x;
-                    zy = next_y;
+                    const auto next_x =
+                        static_cast <double>(static_cast <long double>(z_real) * z_real -
+                                             static_cast <long double>(z_imaginary) * z_imaginary + c_real);
+                    const auto next_y =
+                        static_cast <double>(2 * static_cast <long double>(z_real) * z_imaginary + c_imaginary);
+                    z_real = next_x;
+                    z_imaginary = next_y;
                     ++i;
                     out = static_cast <long double>(next_x) * next_x +
                           static_cast <long double>(next_y) * next_y > 4 ||
@@ -87,13 +89,13 @@ retrace_task julia_zoom::run() {
     }
     // The pictures back and forth
     int n = 0;
-    int dir = 1;
+    int direction = 1;
     do {
         co_await wait_retrace();
         std::ranges::copy(frames[static_cast <std::size_t>(n)], pixels.begin());
-        n += dir;
+        n += direction;
         if (n == pictures - 1 || n == 0) {
-            dir = -dir;
+            direction = -direction;
         }
     } while (!key_pressed());
 }

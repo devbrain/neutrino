@@ -46,9 +46,9 @@ namespace {
  * P changes the flag, Up and Down the wind's speed ω, + and - the waves' height A, R starts
  * again.
  */
-class waving_flag_effect final : public canvas_effect {
+class waving_flag final : public canvas_effect {
 public:
-    waving_flag_effect();
+    waving_flag();
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "z = A·u^¾·(¾·sin(9.5u - ωt) + ¼·cos(6v + 4u - 2.2t)); colour = base + 8·cos(9.5u - ωt)";
@@ -66,9 +66,9 @@ private:
 
     static constexpr int flag_cols = 80;
     static constexpr int flag_rows = 50;
-    static constexpr int num_particles = flag_cols * flag_rows;
+    static constexpr int dot_count = flag_cols * flag_rows;
 
-    struct Particle {
+    struct cloth_dot {
         euler::vec2 <float> base; // from the flag's corner at the pole
         std::uint8_t color[4]; // its colour in each of the four flags
     };
@@ -76,7 +76,7 @@ private:
     void init_palette();
     void build_flag();
 
-    std::vector <Particle> m_particles;
+    std::vector <cloth_dot> m_dots;
 
     int m_flag_theme = 0; // 0 = Swedish flag, 1 = skull and bones, 2 = checkerboard, 3 = rainbow stripes
     float m_wave_amp = 22.0f;
@@ -85,13 +85,13 @@ private:
 
 } // namespace
 
-waving_flag_effect::waving_flag_effect() {
+waving_flag::waving_flag() {
     init_palette();
     build_flag();
     reset();
 }
 
-void waving_flag_effect::init_palette() {
+void waving_flag::init_palette() {
     // 1..31: the backdrop, black to navy, from entry 0, which then turns black
     set_palette_gradient(canvas(), {{0, {0, 0, 30}}, {31, {15, 20, 75}}});
     canvas().set_palette_color(0, neutrino::color(0, 0, 0));
@@ -115,13 +115,13 @@ void waving_flag_effect::init_palette() {
     set_palette_curve(canvas(), 192, 255, sine_rainbow{1.0f, 128.0f, 127.0f});
 }
 
-void waving_flag_effect::build_flag() {
-    m_particles.resize(num_particles);
+void waving_flag::build_flag() {
+    m_dots.resize(dot_count);
 
     for (int y = 0; y < flag_rows; ++y) {
         for (int x = 0; x < flag_cols; ++x) {
             const std::size_t idx = static_cast <std::size_t>(y * flag_cols + x);
-            auto& p = m_particles[idx];
+            auto& p = m_dots[idx];
 
             p.base = euler::vec2 <float>{static_cast <float>(x) * 2.8f, static_cast <float>(y) * 2.4f - 60.0f};
 
@@ -148,14 +148,14 @@ void waving_flag_effect::build_flag() {
     }
 }
 
-void waving_flag_effect::reset() {
+void waving_flag::reset() {
     canvas().clear(0);
     m_wave_amp = 22.0f;
     m_wind_speed = 3.5f;
     reset_time();
 }
 
-void waving_flag_effect::step(float delta, const neutrino::input_snapshot& in) {
+void waving_flag::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::p)) {
         m_flag_theme = cycle(m_flag_theme, 4);
     }
@@ -170,7 +170,7 @@ void waving_flag_effect::step(float delta, const neutrino::input_snapshot& in) {
     m_wave_amp = euler::clamp(m_wave_amp + 15.0f * delta * held_plus_minus(in), 5.0f, 45.0f);
 }
 
-void waving_flag_effect::draw() {
+void waving_flag::draw() {
     canvas().clear(0);
 
     constexpr int pole_x = 38;
@@ -195,7 +195,7 @@ void waving_flag_effect::draw() {
         constexpr euler::point2 <float> origin{42.0f, 100.0f};
 
         // The cloth, a dot at a time
-        for (const auto& p : m_particles) {
+        for (const auto& p : m_dots) {
             const float u = p.base.x() / (static_cast <float>(flag_cols) * 2.8f);
             const float v = (p.base.y() + 60.0f) / 120.0f;
 
@@ -246,7 +246,7 @@ void waving_flag_effect::draw() {
 }
 
 std::unique_ptr <effect_base> make_waving_flag() {
-    return std::make_unique <waving_flag_effect>();
+    return std::make_unique <waving_flag>();
 }
 
 } // namespace demoscene

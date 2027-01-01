@@ -57,19 +57,19 @@ class pixelate_effect final : public canvas_effect {
 public:
     pixelate_effect();
 
-    enum class Mode {
-        AutoTransition = 0,
-        SineBreathe,
-        SteppedPowers,
-        AnisotropicDecimation,
-        Count
+    enum class mode {
+        auto_transition = 0,
+        breathing,
+        powers_of_two,
+        separate_axes,
+        count
     };
 
-    enum class SampleMethod {
-        TopLeft = 0,  // PIXELATE.PAS's
-        Center,
-        Average,
-        Count
+    enum class sample {
+        top_left = 0,  // PIXELATE.PAS's
+        centre,
+        average,
+        count
     };
 
 private:
@@ -88,14 +88,14 @@ private:
     // The scene, drawn whole before the blocks are taken from it
     std::array <std::uint8_t, screen_pixel_count> m_scene_buffer{};
 
-    Mode m_mode = Mode::AutoTransition;
-    SampleMethod m_sample_method = SampleMethod::TopLeft;
+    mode m_mode = mode::auto_transition;
+    sample m_sample = sample::top_left;
 
     int m_current_scene = 0;
 
     // Transition state
-    float m_block_size = 1.0f;
-    float m_block_size_y = 1.0f;
+    float m_block_width = 1.0f;
+    float m_block_height = 1.0f;
     float m_transition_timer = 0.0f;
     bool m_transitioning = false;
     bool m_transition_swap_done = false;
@@ -149,8 +149,8 @@ void pixelate_effect::reset() {
     m_transition_timer = 0.0f;
     m_transitioning = false;
     m_transition_swap_done = false;
-    m_block_size = 1.0f;
-    m_block_size_y = 1.0f;
+    m_block_width = 1.0f;
+    m_block_height = 1.0f;
 }
 
 void pixelate_effect::step(float delta, const neutrino::input_snapshot& in) {
@@ -163,11 +163,11 @@ void pixelate_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::m)) {
-        m_mode = cycle(m_mode, Mode::Count);
+        m_mode = cycle(m_mode, mode::count);
     }
 
     if (in.pressed(neutrino::key::s)) {
-        m_sample_method = cycle(m_sample_method, SampleMethod::Count);
+        m_sample = cycle(m_sample, sample::count);
     }
 
     if (in.pressed(neutrino::key::left)) {
@@ -179,13 +179,13 @@ void pixelate_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     // The block size the mode gives
     switch (m_mode) {
-    case Mode::AutoTransition: {
+    case mode::auto_transition: {
         constexpr float hold_time = 3.5f;
         constexpr float ramp_time = 1.2f;
 
         if (!m_transitioning) {
-            m_block_size = 1.0f;
-            m_block_size_y = 1.0f;
+            m_block_width = 1.0f;
+            m_block_height = 1.0f;
             m_transition_timer += delta;
             if (m_transition_timer >= hold_time) {
                 m_transitioning = true;
@@ -197,7 +197,7 @@ void pixelate_effect::step(float delta, const neutrino::input_snapshot& in) {
             if (m_transition_timer < ramp_time) {
                 // Ramping up: 1.0 -> 48.0
                 const float t = m_transition_timer / ramp_time;
-                m_block_size = 1.0f + 47.0f * (t * t);
+                m_block_width = 1.0f + 47.0f * (t * t);
             } else if (m_transition_timer < ramp_time * 2.0f) {
                 // Midpoint: swap scene if not yet done
                 if (!m_transition_swap_done) {
@@ -207,37 +207,37 @@ void pixelate_effect::step(float delta, const neutrino::input_snapshot& in) {
                 // Ramping down: 48.0 -> 1.0
                 const float t = (m_transition_timer - ramp_time) / ramp_time;
                 const float inv_t = 1.0f - t;
-                m_block_size = 1.0f + 47.0f * (inv_t * inv_t);
+                m_block_width = 1.0f + 47.0f * (inv_t * inv_t);
             } else {
-                m_block_size = 1.0f;
+                m_block_width = 1.0f;
                 m_transitioning = false;
                 m_transition_timer = 0.0f;
             }
-            m_block_size_y = m_block_size;
+            m_block_height = m_block_width;
         }
         break;
     }
 
-    case Mode::SineBreathe: {
+    case mode::breathing: {
         const float wave = 0.5f + 0.5f * euler::sin(time() * 2.0f);
-        m_block_size = 1.0f + 24.0f * (wave * wave);
-        m_block_size_y = m_block_size;
+        m_block_width = 1.0f + 24.0f * (wave * wave);
+        m_block_height = m_block_width;
         break;
     }
 
-    case Mode::SteppedPowers: {
+    case mode::powers_of_two: {
         // Discrete power of 2 stepping (1, 2, 4, 8, 16, 32, 64)
         static constexpr float steps[] = {1.0f, 2.0f, 4.0f, 8.0f, 16.0f, 32.0f, 64.0f, 32.0f, 16.0f, 8.0f, 4.0f, 2.0f};
         constexpr std::size_t step_count = sizeof(steps) / sizeof(steps[0]);
         const std::size_t step_idx = static_cast <std::size_t>(time() * 2.0f) % step_count;
-        m_block_size = steps[step_idx];
-        m_block_size_y = m_block_size;
+        m_block_width = steps[step_idx];
+        m_block_height = m_block_width;
         break;
     }
 
-    case Mode::AnisotropicDecimation: {
-        m_block_size = 1.0f + 28.0f * (0.5f + 0.5f * euler::sin(time() * 1.8f));
-        m_block_size_y = 1.0f + 8.0f * (0.5f + 0.5f * euler::cos(time() * 2.4f));
+    case mode::separate_axes: {
+        m_block_width = 1.0f + 28.0f * (0.5f + 0.5f * euler::sin(time() * 1.8f));
+        m_block_height = 1.0f + 8.0f * (0.5f + 0.5f * euler::cos(time() * 2.4f));
         break;
     }
 
@@ -452,18 +452,18 @@ void pixelate_effect::apply_pixelation(const std::uint8_t* src,
         const int x1 = euler::min(w, x0 + bx);
         const int y1 = euler::min(h, y0 + by);
 
-        switch (m_sample_method) {
-        case SampleMethod::TopLeft:
+        switch (m_sample) {
+        case sample::top_left:
             // PIXELATE.PAS's: mem[u_vidseg:(j*z)*320 + i*z]
             return src[y0 * w + x0];
 
-        case SampleMethod::Center: {
+        case sample::centre: {
             const int cx = (x0 + x1) / 2;
             const int cy = (y0 + y1) / 2;
             return src[cy * w + cx];
         }
 
-        case SampleMethod::Average: {
+        case sample::average: {
             std::uint32_t sum = 0;
             std::uint32_t count = 0;
             for (int py = y0; py < y1; ++py) {
@@ -485,21 +485,21 @@ void pixelate_effect::draw() {
     render_scene(m_current_scene, time(), m_scene_buffer.data());
 
     WITH_PIXELS(canvas(), px) {
-        apply_pixelation(m_scene_buffer.data(), px, m_block_size, m_block_size_y);
+        apply_pixelation(m_scene_buffer.data(), px, m_block_width, m_block_height);
     }
 
     // The block size, the mode and the sampling, at the bottom
     std::string_view mode_str = "Auto Transition";
-    if (m_mode == Mode::SineBreathe) mode_str = "Sine Breathe";
-    else if (m_mode == Mode::SteppedPowers) mode_str = "Stepped 2^n";
-    else if (m_mode == Mode::AnisotropicDecimation) mode_str = "Anisotropic";
+    if (m_mode == mode::breathing) mode_str = "Sine Breathe";
+    else if (m_mode == mode::powers_of_two) mode_str = "Stepped 2^n";
+    else if (m_mode == mode::separate_axes) mode_str = "Anisotropic";
 
     std::string_view sample_str = "Top-Left (1994)";
-    if (m_sample_method == SampleMethod::Center) sample_str = "Center";
-    else if (m_sample_method == SampleMethod::Average) sample_str = "Average";
+    if (m_sample == sample::centre) sample_str = "Center";
+    else if (m_sample == sample::average) sample_str = "Average";
 
     char buf[64];
-    std::snprintf(buf, sizeof(buf), "Block: %4.1fx%4.1f | %s | %s", m_block_size, m_block_size_y, mode_str.data(),
+    std::snprintf(buf, sizeof(buf), "Block: %4.1fx%4.1f | %s | %s", m_block_width, m_block_height, mode_str.data(),
                   sample_str.data());
     canvas().draw_text(4, 188, buf, 15);
 }

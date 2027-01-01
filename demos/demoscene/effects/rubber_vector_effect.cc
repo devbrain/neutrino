@@ -25,7 +25,7 @@ constexpr int frame_left = 80;              // the frames' place on the screen
 constexpr int frame_top = 50;
 constexpr int box = 89;                     // the cube's half side
 constexpr int distance = 800;               // the viewer's, from the cube's centre
-constexpr int no_x = -32768;                // a row's end no edge has set
+constexpr int unset_end = -32768;           // a row's end no edge has set
 
 /// A corner of the cube.
 struct corner {
@@ -42,8 +42,8 @@ struct shown_corner {
 
 /// The x of a face's two edges on a row, in the order the edges set them.
 struct row_ends {
-    int first = no_x;
-    int second = no_x;
+    int first = unset_end;
+    int second = unset_end;
 };
 
 constexpr std::array <corner, 8> corners{{
@@ -154,19 +154,19 @@ void rubber_vector_effect::pass() {
     std::vector <std::uint8_t>& frame = m_frames[static_cast <std::size_t>(m_current)];
     std::ranges::fill(frame, std::uint8_t{0});
     const auto sine = [this](int angle) { return m_sine[static_cast <std::size_t>(angle)]; };
-    const int a1 = (2 * m_pass) & 1023;
-    const int a2 = (-2 * m_pass) & 1023;
-    const int a3 = m_pass;
+    const int z_angle = (2 * m_pass) & 1023;
+    const int x_angle = (-2 * m_pass) & 1023;
+    const int y_angle = m_pass;
     m_pass = (m_pass + 1) & 1023;
     std::array <shown_corner, 8> shown{};
     for (std::size_t i = 0; i < corners.size(); ++i) {
         const corner c = corners[i];
-        const int x1 = times(c.x, sine(a1 + 256)) - times(c.y, sine(a1));
-        const int y1 = times(c.x, sine(a1)) + times(c.y, sine(a1 + 256));
-        const int y2 = times(y1, sine(a2 + 256)) - times(c.z, sine(a2));
-        const int z2 = times(y1, sine(a2)) + times(c.z, sine(a2 + 256));
-        const int x3 = times(x1, sine(a3 + 256)) - times(z2, sine(a3));
-        const int z3 = times(x1, sine(a3)) + times(z2, sine(a3 + 256));
+        const int x1 = times(c.x, sine(z_angle + 256)) - times(c.y, sine(z_angle));
+        const int y1 = times(c.x, sine(z_angle)) + times(c.y, sine(z_angle + 256));
+        const int y2 = times(y1, sine(x_angle + 256)) - times(c.z, sine(x_angle));
+        const int z2 = times(y1, sine(x_angle)) + times(c.z, sine(x_angle + 256));
+        const int x3 = times(x1, sine(y_angle + 256)) - times(z2, sine(y_angle));
+        const int z3 = times(x1, sine(y_angle)) + times(z2, sine(y_angle + 256));
         const int depth = z3 + distance;
         shown[i] = {x3 * 256 / depth + frame_width / 2, y2 * 256 / depth + frame_height / 2};
     }
@@ -211,7 +211,7 @@ void rubber_vector_effect::add_edge(shown_corner from, shown_corner to) {
     std::int32_t x = top.x * 65536;
     for (int k = 0; k < rows; ++k) {
         row_ends& ends = m_rows[static_cast <std::size_t>(top.y + k)];
-        (ends.first == no_x ? ends.first : ends.second) = x >> 16;
+        (ends.first == unset_end ? ends.first : ends.second) = x >> 16;
         x += step;
     }
 }

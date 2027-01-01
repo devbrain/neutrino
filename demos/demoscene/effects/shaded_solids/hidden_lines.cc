@@ -20,15 +20,15 @@ namespace {
 
 // The program's two objects, one chosen by a $define when it is built, the cube by default. It
 // numbers the corners from 1; here they count from 0.
-constexpr std::array <mesh_point, 8> cube_points{{
+constexpr std::array <mesh_point, 8> program_cube_points{{
     {-30, -30, 30}, {30, -30, 30}, {30, 30, 30}, {-30, 30, 30}, {-30, -30, -30}, {30, -30, -30}, {30, 30, -30},
     {-30, 30, -30}}};
-constexpr std::array <std::array <std::size_t, 4>, 6> cube_planes{{
+constexpr std::array <std::array <std::size_t, 4>, 6> program_cube_faces{{
     {0, 1, 2, 3}, {1, 5, 6, 2}, {5, 4, 7, 6}, {4, 0, 3, 7}, {4, 5, 1, 0}, {3, 2, 6, 7}}};
-constexpr std::array <mesh_point, 12> deca_points{{
+constexpr std::array <mesh_point, 12> ten_faced_solid_points{{
     {-20, -30, 20}, {20, -30, 20}, {40, 0, 40}, {-40, 0, 40}, {20, 30, 20}, {-20, 30, 20}, {-20, -30, -20},
     {20, -30, -20}, {40, 0, -40}, {-40, 0, -40}, {20, 30, -20}, {-20, 30, -20}}};
-constexpr std::array <std::array <std::size_t, 4>, 10> deca_planes{{
+constexpr std::array <std::array <std::size_t, 4>, 10> ten_faced_solid_faces{{
     {0, 1, 2, 3}, {3, 2, 4, 5}, {1, 7, 8, 2}, {2, 8, 10, 4}, {7, 6, 9, 8}, {8, 9, 11, 10}, {6, 0, 3, 9},
     {9, 3, 5, 11}, {6, 7, 1, 0}, {5, 4, 10, 11}}};
 
@@ -41,8 +41,9 @@ struct object_mesh {
 constexpr std::size_t most_points = 12;
 
 constexpr std::array <object_mesh, 2> objects{{
-    {{cube_points, cube_planes}, "3D_LINE, cube: a cube's edges, the faces turned away left out."},
-    {{deca_points, deca_planes}, "3D_LINE, deca: a ten-faced solid's edges, the faces turned away left out."}}};
+    {{program_cube_points, program_cube_faces}, "3D_LINE, cube: a cube's edges, the faces turned away left out."},
+    {{ten_faced_solid_points, ten_faced_solid_faces},
+     "3D_LINE, deca: a ten-faced solid's edges, the faces turned away left out."}}};
 
 static_assert(std::ranges::all_of(objects, [](const object_mesh& o) {
     return o.mesh.points.size() <= most_points;
@@ -95,24 +96,26 @@ void hidden_lines::keys(const neutrino::input_snapshot& in) {
 
 void hidden_lines::frame() {
     const object_mesh& object = objects[m_object];
-    std::array <int, most_points> xp{};
-    std::array <int, most_points> yp{};
+    std::array <int, most_points> screen_x{};
+    std::array <int, most_points> screen_y{};
     std::array <int, most_points> z{};
     for (std::size_t n = 0; n < object.mesh.points.size(); ++n) {
         const euler::vec3i r = rotate_by_tables(object.mesh.points[n], m_angles, negated_trig_tables());
         const neutrino::point s = perspective_project(r, eye_distance, screen().centre());
-        xp[n] = s.x;
-        yp[n] = s.y;
+        screen_x[n] = s.x;
+        screen_y[n] = s.y;
         z[n] = r.z();
     }
     const auto pixels = screen().pixels();
     for (const face_depth& f : sort_faces(object.mesh.faces, z)) {
         const auto& p = object.mesh.faces[f.face];
-        if (faces_front({xp[p[0]], yp[p[0]]}, {xp[p[1]], yp[p[1]]}, {xp[p[2]], yp[p[2]]})) {
+        if (faces_front({screen_x[p[0]], screen_y[p[0]]}, {screen_x[p[1]], screen_y[p[1]]},
+                        {screen_x[p[2]], screen_y[p[2]]})) {
             for (std::size_t e = 0; e < 4; ++e) {
                 const std::size_t from = p[e];
                 const std::size_t to = p[(e + 1) % 4];
-                for (const std::uint16_t at : wrapped_line_offsets({xp[from], yp[from]}, {xp[to], yp[to]})) {
+                for (const std::uint16_t at :
+                     wrapped_line_offsets({screen_x[from], screen_y[from]}, {screen_x[to], screen_y[to]})) {
                     if (at < pixels.size()) {
                         pixels[at] = 200;
                     }

@@ -65,9 +65,9 @@ private:
     int m_mode = 0;          // 0 = ROT10's dots, 1 = rings of latitude, 2 = three balls
     int m_theme = 0;         // 0 = ROT10's grey to light blue, 1 = green, 2 = amber
 
-    float m_obj_x = 160.0f;
-    float m_x_vel = 75.0f;
-    float m_pc = 128.0f;
+    float m_centre_x = 160.0f;
+    float m_speed_x = 75.0f;
+    float m_bounce_phase = 128.0f;
     float m_bounce_speed = 1.0f;
 
     spin m_spin{euler::vec3 <float>{0.8f, 1.2f, -0.6f}};
@@ -78,7 +78,7 @@ private:
 namespace {
 
 // ROT10's bounce: the centre's row less 35, 123 down to 0 and back to 126 on a parabola
-constexpr std::array <std::uint8_t, 256> k_ptab = {{
+constexpr std::array <std::uint8_t, 256> bounce_heights = {{
     123,121,119,117,115,114,112,110,108,106,104,103,101,99,97,96,94,92,91,
     89,87,86,84,82,81,79,78,76,75,73,72,70,69,67,66,64,63,62,60,59,58,56,
     55,54,52,51,50,49,48,46,45,44,43,42,41,39,38,37,36,35,34,33,32,31,30,
@@ -93,7 +93,7 @@ constexpr std::array <std::uint8_t, 256> k_ptab = {{
 }};
 
 // ROT10's 100 points on a sphere of radius 30
-constexpr std::array <std::array <int, 3>, 100> k_ctab = {{
+constexpr std::array <std::array <int, 3>, 100> sphere_points = {{
     {-18,24,2},{14,-19,19},{23,14,-13},{-1,22,-20},{-3,1,30},{-1,5,30},
     {-11,-27,-4},{-1,0,-30},{-12,-11,25},{-18,-13,20},{-3,12,27},
     {-27,6,-13},{-30,-1,1},{-6,-9,-28},{4,-28,11},{2,22,-20},{-5,1,-30},
@@ -123,9 +123,9 @@ bouncing_sphere3d_effect::bouncing_sphere3d_effect() {
 void bouncing_sphere3d_effect::init_points() {
     for (std::size_t i = 0; i < dots_count; ++i) {
         m_dots[i] = euler::vec3 <float>{
-            static_cast <float>(k_ctab[i][0]),
-            static_cast <float>(k_ctab[i][1]),
-            static_cast <float>(k_ctab[i][2])
+            static_cast <float>(sphere_points[i][0]),
+            static_cast <float>(sphere_points[i][1]),
+            static_cast <float>(sphere_points[i][2])
         };
     }
 }
@@ -133,9 +133,9 @@ void bouncing_sphere3d_effect::init_points() {
 void bouncing_sphere3d_effect::reset() {
     canvas().clear(0);
     init_palette();
-    m_obj_x = 160.0f;
-    m_x_vel = 75.0f;
-    m_pc = 128.0f;
+    m_centre_x = 160.0f;
+    m_speed_x = 75.0f;
+    m_bounce_phase = 128.0f;
     m_bounce_speed = 1.0f;
     m_spin.reset();
 }
@@ -185,17 +185,17 @@ void bouncing_sphere3d_effect::step(float delta, const neutrino::input_snapshot&
     m_spin.advance(delta);
 
     // Across, turning at the walls
-    m_obj_x += m_x_vel * delta * m_bounce_speed;
-    if (m_obj_x < 45.0f) {
-        m_obj_x = 45.0f;
-        m_x_vel = -m_x_vel;
-    } else if (m_obj_x > 275.0f) {
-        m_obj_x = 275.0f;
-        m_x_vel = -m_x_vel;
+    m_centre_x += m_speed_x * delta * m_bounce_speed;
+    if (m_centre_x < 45.0f) {
+        m_centre_x = 45.0f;
+        m_speed_x = -m_speed_x;
+    } else if (m_centre_x > 275.0f) {
+        m_centre_x = 275.0f;
+        m_speed_x = -m_speed_x;
     }
 
     // On through the bounce table, round its 256 entries
-    m_pc = euler::mod(m_pc + delta * 120.0f * m_bounce_speed, 256.0f);
+    m_bounce_phase = euler::mod(m_bounce_phase + delta * 120.0f * m_bounce_speed, 256.0f);
 }
 
 void bouncing_sphere3d_effect::draw() {
@@ -204,8 +204,8 @@ void bouncing_sphere3d_effect::draw() {
 
     const auto mat = m_spin.orientation().to_matrix3();
 
-    const int bounce_y = 35 + k_ptab[static_cast <std::size_t>(m_pc) & 255];
-    const float center_x = m_obj_x;
+    const int bounce_y = 35 + bounce_heights[static_cast <std::size_t>(m_bounce_phase) & 255];
+    const float center_x = m_centre_x;
 
     WITH_PIXELS(canvas(), pixels) {
         // The shadow, narrower the higher the ball
@@ -254,10 +254,11 @@ void bouncing_sphere3d_effect::draw() {
         // Mode 2: three balls, three quarters the size, of every other dot, a quarter of the bounce apart
         else if (m_mode != 1) {
             constexpr std::array <float, 3> x_offsets = {-45.0f, 0.0f, 45.0f};
-            constexpr std::array <int, 3> pc_offsets = {0, 64, 128};
+            constexpr std::array <int, 3> phase_offsets = {0, 64, 128};
 
             for (std::size_t s = 0; s < 3; ++s) {
-                const int s_bounce_y = 35 + k_ptab[(static_cast <std::size_t>(m_pc) + pc_offsets[s]) & 255];
+                const std::size_t phase = static_cast <std::size_t>(m_bounce_phase) + phase_offsets[s];
+                const int s_bounce_y = 35 + bounce_heights[phase & 255];
                 const float s_center_x = euler::clamp(center_x + x_offsets[s], 35.0f, 285.0f);
 
                 for (std::size_t n = 0; n < dots_count; n += 2) {

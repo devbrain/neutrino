@@ -48,9 +48,9 @@ public:
     }
 
 private:
-    static constexpr int nmax = 4096;
-    static constexpr int w4 = width / 4 - 8;
-    static constexpr int h4 = height / 4 - 8;
+    static constexpr int sine_length = 4096;
+    static constexpr int x_amplitude = width / 4 - 8;
+    static constexpr int y_amplitude = height / 4 - 8;
 
     void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
@@ -58,12 +58,12 @@ private:
 
     glibc_random m_random;
     picture m_ball = radial_sprite(32, 32, 128, 3, 3);
-    std::array <int, nmax> m_sine_x{};
-    std::array <int, nmax> m_sine_y{};
-    int m_var = 0;
+    std::array <int, sine_length> m_sine_x{};
+    std::array <int, sine_length> m_sine_y{};
+    int m_frame = 0;
     int m_count = 1;
-    int m_x1inc = 0;
-    int m_y1inc = 0;
+    int m_x_speed = 0;
+    int m_y_speed = 0;
 };
 
 bob_snake::bob_snake()
@@ -72,18 +72,18 @@ bob_snake::bob_snake()
     screen().set_palette(1, lit_gradient(1, 128, {0.3f, 0.1f, 0.1f}, {1.f, 0, 0},
                                          {1.f, 0.9f, 0.9f}, 10));
     // ConfigureIntSineLUT: bias + amplitude·sin, the angle in double, the result truncated
-    for (int i = 0; i < nmax; ++i) {
+    for (int i = 0; i < sine_length; ++i) {
         const double s =
-            std::sin(static_cast <float>(i) * euler::constants <double>::two_pi / static_cast <float>(nmax));
-        m_sine_x[static_cast <std::size_t>(i)] = static_cast <int>(w4 + w4 * s);
-        m_sine_y[static_cast <std::size_t>(i)] = static_cast <int>(h4 + h4 * s);
+            std::sin(static_cast <float>(i) * euler::constants <double>::two_pi / static_cast <float>(sine_length));
+        m_sine_x[static_cast <std::size_t>(i)] = static_cast <int>(x_amplitude + x_amplitude * s);
+        m_sine_y[static_cast <std::size_t>(i)] = static_cast <int>(y_amplitude + y_amplitude * s);
     }
     init_bobs();
 }
 
 void bob_snake::init_bobs() {
-    m_x1inc = random_between(m_random, 16, 32);
-    m_y1inc = random_between(m_random, 16, 32);
+    m_x_speed = random_between(m_random, 16, 32);
+    m_y_speed = random_between(m_random, 16, 32);
     m_count = 1;
 }
 
@@ -97,16 +97,16 @@ void bob_snake::frame() {
     const auto video = screen().pixels();
     std::memset(video.data(), 0, video.size());
     // a wait before the first bob
-    if (m_var++ > 50) {
+    if (m_frame++ > 50) {
         if (m_count++ > 1024) {
             m_count = 1024;
         }
-        int x1 = m_var * m_x1inc;
-        int y1 = m_var * m_y1inc;
-        int x2 = m_var * 22;
-        int y2 = m_var * 38;
+        int x1 = m_frame * m_x_speed;
+        int y1 = m_frame * m_y_speed;
+        int x2 = m_frame * 22;
+        int y2 = m_frame * 38;
         for (int i = 0; i < m_count; ++i) {
-            const auto at = [](int n) { return static_cast <std::size_t>(n % nmax); };
+            const auto at = [](int n) { return static_cast <std::size_t>(n % sine_length); };
             const int sx = m_sine_x[at(x1)] + m_sine_x[at(x2)];
             const int sy = m_sine_y[at(y1)] + m_sine_y[at(y2)];
             draw_picture(video, width, sx, sy, m_ball, {.op = picture_op::keyed, .key = 0});

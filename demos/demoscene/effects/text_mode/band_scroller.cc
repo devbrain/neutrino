@@ -51,10 +51,10 @@ private:
     void frame() override;
 
     scroll_text m_text{band_text};
-    rom_glyphs m_rom = rom_glyphs::of(neutrino::bios_font::cga_8x8);
+    rom_glyphs m_font = rom_glyphs::of(neutrino::bios_font::cga_8x8);
     unsigned char m_char = 0;           // the character coming in
     int m_bit = 8;                      // the font bit drawn next
-    int m_x = 0;                        // the panning
+    int m_panning = 0;                  // the panning
 };
 
 void band_scroller::start() {
@@ -67,7 +67,7 @@ void band_scroller::start() {
     screen.set_cursor_location(text_mode_canvas::columns);
     m_char = m_text.next();
     m_bit = 8;
-    m_x = 0;
+    m_panning = 0;
 }
 
 void band_scroller::keys(const neutrino::input_snapshot& in) {
@@ -77,15 +77,15 @@ void band_scroller::keys(const neutrino::input_snapshot& in) {
 }
 
 void band_scroller::frame() {
-    screen().set_pel_panning(m_x);
-    m_x = (3 + m_x) % 9;
-    if (m_x == 3) {
+    screen().set_pel_panning(m_panning);
+    m_panning = (3 + m_panning) % 9;
+    if (m_panning == 3) {
         const int first_row = screen().rows() - lines;
         for (int y = 0; y < lines; ++y) {
             scroll_left(screen().row(first_row + y).subspan(1), 1);
         }
         // bit 8 is past the byte: the first character's first column is blank
-        feed_cells(screen(), first_row, 1, m_rom, m_char, 7 - m_bit, text_cell{0xDB, 0x1F}, text_cell{' ', 0x10});
+        feed_cells(screen(), first_row, 1, m_font, m_char, 7 - m_bit, text_cell{0xDB, 0x1F}, text_cell{' ', 0x10});
         // a word: from 0, 65535, whose remainder by 8 is 7
         m_bit = (m_bit + 7) % 8;
         if (m_bit == 0) {

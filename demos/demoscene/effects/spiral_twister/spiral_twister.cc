@@ -86,13 +86,13 @@ constexpr neutrino::palette_stop amiga_four_face[] = {
     {192, {20, 90, 30}}, {255, {100, 255, 90}}, // face 3: green (192..255)
 };
 // Violet to magenta to white
-constexpr neutrino::palette_stop cyberpunk_synthwave[] = {
+constexpr neutrino::palette_stop magenta[] = {
     {0, {40, 0, 80}}, {127, {219, 30, 229}}, {128, {220, 31, 230}}, {255, {255, 255, 255}}
 };
 // Crimson to gold to white
-constexpr neutrino::palette_stop solar_gold_magma[] = {{0, {80, 0, 0}}, {153, {255, 140, 15}}, {255, {255, 255, 255}}};
+constexpr neutrino::palette_stop red_orange[] = {{0, {80, 0, 0}}, {153, {255, 140, 15}}, {255, {255, 255, 255}}};
 
-constexpr std::array <palette_theme, 3> themes{amiga_four_face, cyberpunk_synthwave, solar_gold_magma};
+constexpr std::array <palette_theme, 3> themes{amiga_four_face, magenta, red_orange};
 
 } // namespace
 

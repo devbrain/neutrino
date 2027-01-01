@@ -98,8 +98,8 @@ TEST_SUITE("demoscene::effects::dwitter") {
             check_frames(run, *effect, 70, {320, 200}, {}, {dweet.frames.begin(), dweet.frames.end()});
         }
         // u13's second ball starts over where t mod 12 does, 12 seconds in
-        const std::unique_ptr <demoscene::effect_base> u13 = make_variant(58, 14);
-        check_frames(run, *u13, 70, {320, 200}, {}, {{850, 0xfa4e5689}});
+        const std::unique_ptr <demoscene::effect_base> two_metaballs = make_variant(58, 14);
+        check_frames(run, *two_metaballs, 70, {320, 200}, {}, {{850, 0xfa4e5689}});
     }
 
     TEST_CASE("Space shows the 27 dweets in the sample's order, each its own description") {

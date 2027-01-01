@@ -47,21 +47,21 @@ struct disc_row {
  * @brief A dragonball: spikes about a flat disc, turning in 3D, the far ones added into the
  *        pixels, so they show through the disc as through glass.
  *
- * The 1024 spikes come from random points in a cube from -6 to 6: a spike's outer end is its
- * point brought to length 1, its inner end the point divided by 1.5 times its length. Each pass
- * clears a buffer, turns the first Paint + 1 spikes by one angle a about all three axes, a going
- * up a 512th of a turn a pass, and puts each end at (159, 99) + dist·(x, y)/(z + 30). The disc,
- * which is not turned, is a circle of radius rad filled row by row in colour 1 with an edge
- * pixel of 31 at each end. Then the spikes are drawn as lines: a near one, its outer end at z 0
- * or less, in colour 2, purple, over the disc; a far one adds 2 to each pixel it crosses, so it
- * is purple on black, the lighter colour 3 over the disc, and 5 where two cross there. For the
- * first 379 passes dist grows by 8 while under 2950 and rad by 1 every 7th pass to 54, so the
- * ball grows and comes nearer; then the keys work. The buffer is copied to the screen.
+ * The 1024 spikes come from random points in a cube from -6 to 6: a spike's outer end is its point
+ * brought to length 1, its inner end the point divided by 1.5 times its length. Each pass clears a
+ * buffer, turns the first Paint + 1 spikes by one angle a about all three axes, a going up a 512th
+ * of a turn a pass, and puts each end at (159, 99) + d·(x, y)/(z + 30), d the focal length. The
+ * disc, which is not turned, is a circle of radius r filled row by row in colour 1 with an edge
+ * pixel of 31 at each end. Then the spikes are drawn as lines: a near one, its outer end at z 0 or
+ * less, in colour 2, purple, over the disc; a far one adds 2 to each pixel it crosses, so it is
+ * purple on black, the lighter colour 3 over the disc, and 5 where two cross there. For the first
+ * 379 passes d grows by 8 while under 2950 and r by 1 every 7th pass to 54, so the ball grows and
+ * comes nearer; then the keys work. The buffer is copied to the screen.
  *
  * Port notes: BALL.PAS by Daniel Vollmer (1996), after the ball of Kefrens' Desert Dreams. Its
  * fixed point is MATH.ASM's, after Tigerturtle's (Christian Schmidt): a product keeps bits 16
  * to 47, a quotient rounds toward 0, and a square root is at most 8 of Newton's steps from the
- * number itself. a runs from 0 to 510 and back to 0; a disc of rad 1 is one pixel of colour 1;
+ * number itself. a runs from 0 to 510 and back to 0; a disc of radius 1 is one pixel of colour 1;
  * the lines walk 16-bit screen offsets by Bresenham's rule, a pixel off the right edge the next
  * row's left. + and - draw one spike more or fewer, from 64 up to 1024 and down to 1; . and ,
  * move the ball nearer or farther by 8: . grows the disc on every 7th of the . and , keys
@@ -95,9 +95,9 @@ private:
     std::deque <char> m_keys;               // keys waiting in the BIOS's buffer
     int m_angle = 0;                        // AngleX
     int m_paint = 63;                       // Paint: the last spike drawn
-    std::int32_t m_dist = 1;
-    int m_radius = 1;                       // rad
-    std::int32_t m_pics = 0;                // Pics, the passes drawn
+    std::int32_t m_focal_length = 1;        // dist
+    int m_disc_radius = 1;                  // rad
+    std::int32_t m_passes_drawn = 0;        // Pics, the passes drawn
     std::int32_t m_counter = 0;
     int m_pass = 0;
 };
@@ -165,28 +165,28 @@ void dragonball_effect::draw_disc() {
     // then their counts from the first pixels as set, so a row set twice mixes the two
     constexpr int x = 160;
     constexpr int y = 100;
-    const int r = m_radius;
-    int xs = 0;
-    int ys = r;
+    const int r = m_disc_radius;
+    int circle_x = 0;
+    int circle_y = r;
     m_min_y = y - r + 1;
     m_max_y = y + r - 1;
     const auto row = [this](int at) -> disc_row& { return m_disc[static_cast <std::size_t>(at)]; };
     do {
-        const int da = (xs + 1) * (xs + 1) + ys * ys - r * r;
-        const int db = (xs + 1) * (xs + 1) + (ys - 1) * (ys - 1) - r * r;
-        ++xs;
-        if (da + db > 0) {
-            --ys;
+        const int error_across = (circle_x + 1) * (circle_x + 1) + circle_y * circle_y - r * r;
+        const int error_diagonal = (circle_x + 1) * (circle_x + 1) + (circle_y - 1) * (circle_y - 1) - r * r;
+        ++circle_x;
+        if (error_across + error_diagonal > 0) {
+            --circle_y;
         }
-        row(y - ys + 1).first = x - xs + 1;
-        row(y + ys - 1).first = x - xs + 1;
-        row(y - xs + 1).first = x - ys + 1;
-        row(y + xs - 1).first = x - ys + 1;
-        row(y - ys + 1).count = x + xs - 1 - row(y - ys + 1).first + 1;
-        row(y - xs + 1).count = x + ys - 1 - row(y - xs + 1).first + 1;
-        row(y + ys - 1).count = x + xs - 1 - row(y + ys - 1).first + 1;
-        row(y + xs - 1).count = x + ys - 1 - row(y + xs - 1).first + 1;
-    } while (xs < ys);
+        row(y - circle_y + 1).first = x - circle_x + 1;
+        row(y + circle_y - 1).first = x - circle_x + 1;
+        row(y - circle_x + 1).first = x - circle_y + 1;
+        row(y + circle_x - 1).first = x - circle_y + 1;
+        row(y - circle_y + 1).count = x + circle_x - 1 - row(y - circle_y + 1).first + 1;
+        row(y - circle_x + 1).count = x + circle_y - 1 - row(y - circle_x + 1).first + 1;
+        row(y + circle_y - 1).count = x + circle_x - 1 - row(y + circle_y - 1).first + 1;
+        row(y + circle_x - 1).count = x + circle_y - 1 - row(y + circle_x - 1).first + 1;
+    } while (circle_x < circle_y);
 }
 
 void dragonball_effect::draw() {
@@ -204,12 +204,12 @@ void dragonball_effect::draw() {
         const std::int64_t z = static_cast <std::int64_t>(t.z) + depth;
         const auto shown = [&](std::int32_t v, int centre) {
             return static_cast <int>(static_cast <std::int16_t>(
-                static_cast <std::uint16_t>(static_cast <std::int64_t>(v) * m_dist / z + centre)));
+                static_cast <std::uint16_t>(static_cast <std::int64_t>(v) * m_focal_length / z + centre)));
         };
         m_ends[i].shown = {shown(t.x, centre_x), shown(t.y, centre_y)};
     }
     draw_disc();
-    if (m_radius > 1) {
+    if (m_disc_radius > 1) {
         // fillcircle: each row's span in colour 1, an edge pixel of 31 at either end, the span's
         // pixels an even number, as the routine stores words
         for (int y = m_min_y; y <= m_max_y; ++y) {
@@ -245,17 +245,17 @@ void dragonball_effect::frame() {
     draw();
     if (m_pass < opening) {
         // for Pics := 0 to 378: the ball grows and comes nearer
-        m_pics = m_pass;
-        if (m_dist < 2950) {
-            m_dist += 8;
+        m_passes_drawn = m_pass;
+        if (m_focal_length < 2950) {
+            m_focal_length += 8;
         }
-        if (m_pics % 7 == 0 && m_radius < 54) {
-            ++m_radius;
+        if (m_passes_drawn % 7 == 0 && m_disc_radius < 54) {
+            ++m_disc_radius;
         }
         ++m_pass;
         return;
     }
-    ++m_pics;
+    ++m_passes_drawn;
     if (m_keys.empty()) {
         return;
     }
@@ -274,20 +274,20 @@ void dragonball_effect::frame() {
             break;
         case ',':
             ++m_counter;
-            if (m_dist > 8) {
-                m_dist -= 8;
+            if (m_focal_length > 8) {
+                m_focal_length -= 8;
             }
-            if (m_pics % 7 == 0 && m_radius > 1) {
-                --m_radius;
+            if (m_passes_drawn % 7 == 0 && m_disc_radius > 1) {
+                --m_disc_radius;
             }
             break;
         default:
             ++m_counter;
-            if (m_dist < 2950) {
-                m_dist += 8;
+            if (m_focal_length < 2950) {
+                m_focal_length += 8;
             }
-            if (m_counter % 7 == 0 && m_radius < 54) {
-                ++m_radius;
+            if (m_counter % 7 == 0 && m_disc_radius < 54) {
+                ++m_disc_radius;
             }
             break;
     }

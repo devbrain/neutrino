@@ -3,7 +3,7 @@
 Status: decided 2027-01-01 (§4: R1, R3, R4, R5 by the user, each as recommended; R2 and R7 with
 R1). The user set the goal "perform the plan" the same day, asking for no questions: the
 catalogue's review pass (§3.2) is done without them, and its changes are listed there. Steps 0
-to 2 are done.
+to 3 are done.
 
 ## 0. Goal
 
@@ -198,7 +198,7 @@ drawn apart and a gradient column; `sinmap` has no mesh; `spiral_twister`'s "Gou
 normal interpolated and lit per pixel, Phong shading; `second_reality_wormhole`'s 1.15 is not
 the 6:5 its comment's 5:6 pixels ask, and the gallery shows square pixels anyway, so the
 comment now says what the factor does and the look stays; `glenz_vector`'s `StarOctangula` is a
-stellated cube (its name is step 3's).
+cube with a pyramid on each face, flat enough to be a rhombic dodecahedron (its name is step 3's).
 
 Done in step 0: each of these docs and texts says what its code does; `glenz_vector` draws its
 faces unsorted, which gives the same pixels, as a saturating add of colours gives one sum in
@@ -316,6 +316,57 @@ Effects (file = class), proposed: `paltest` → `fade_and_cycle`, `xfade` → `c
 their picture (`pong`, `fireworks`, …), the sample's `u10` kept in the doc line. The original
 program's name stays as the first word of each description.
 
+As built in step 3, where the names differ from the proposal or it left them open:
+
+- `gardhage_fire` is `eight_neighbour_fire`: every fire blurs, and this one averages the eight
+  neighbours. `sinmap_effect` and `mesh_distort_effect` are `sine_warp_effect` and
+  `image_warp_effect`, as the flat `effects/` files keep `_effect`.
+- Bas's solids lit by depth are `depth_shaded_cube`, `depth_shaded_hexagon` and
+  `depth_shaded_objects`; `polygoned_cube` and `polygoned_l4a` are `filled_cube` and
+  `filled_letters`. Jeroen Bouwens's `gouraud_shaded_cube`, Gouraud by depth, is
+  `depth_gouraud_cube`, so that RETRO's `gouraudcube` takes `gouraud_shaded_cube`.
+- RETRO's cubes are `hidden_line_cube`, `flat_colored_cube`, `flat_shaded_cube`,
+  `phong_shaded_cube`, `glenz_cube`, `shaded_glenz_cube`, `plasma_textured_cube` and
+  `scroll_textured_cube`; `firecube` and `firelogo` are `burning_wireframe` and `burning_text`;
+  `trans_glass3d` is `lit_glass`. Their sample names stay where they name the programs: the
+  descriptions, the tests, the README and `assets/ASSET_SOURCE.txt`.
+- `advisory`'s parts are `half_block_plasma` and `sine_steered_starfield`; the harmonic
+  stretcher's factory is `make_harmonic_wobble_stretch_scroller`.
+- Outside the proposal: `chartest_scroller` and `oldy_scroller` are `rom_font_block_scroller`
+  and `block_font_scroller`, TEXTURE's `texture_screen` is `shrinking_rotozoom`.
+  `thedraw_scroller` keeps its name: TheDraw is a format a reader can look up, as PCX is.
+- The classes named apart from their files take the file's name (`chaos_zoom_effect` is
+  `chaos_zoom`, `vectorballs_effect` is `shaded_balls`, and ten more).
+- A dweet's file, class and factory are its picture (`pong.cc`, `pong`, `make_pong`); each
+  description still starts "dwitter uNN".
+- Types and modes: the CamelCase types are snake_case (`cloth_dot`, `textured_vertex`, `face`,
+  `solid_mesh`), the modes `enum class` with named values (`glenz_vector::solid`,
+  `uv_deformations_effect::deformation`, `image_warp_effect::warp`, `pixelate_effect::mode` and
+  `sample`, `dotmorph_effect::shape`, `styled_metaballs::style`). `glenz_vector`'s third solid,
+  a cube with a pyramid on each face, is `rhombic_dodecahedron`: its pyramids' tips sit at twice
+  the cube's half side, so each two triangles across a cube edge are one rhombus.
+- Palettes are named by their colours (`neon_cyan` is `cyan`, `cyberpunk` `magenta`,
+  `liquid_chrome` `pale_blue`, …), the library's ramps `sunset_flame` and `solar_gold` are
+  `red_gold_ramp` and `pale_gold_ramp`; the starfield's hyperdrive is a boost, "H: Boost".
+- Abbreviations are spelled out file by file (`m_stab` is `m_tops`, `stab1` and `stab2` are
+  `sine_table` and `cosine_table`, `m_i1` and `m_j1` are `m_x_phase` and `m_y_phase`, `xp` and
+  `yp` are `screen_x` and `screen_y`, `m_rom` is `m_font`, RETRO's `deltatime` is `seconds`, …).
+  Kept where a doc's formula uses the same letters, so code and formula read alike: `s1` and
+  `s2` in `dot_chain`, `f` in `styled_metaballs`, `d` and `s` in `index_wormhole`, `j` to `j5`
+  in `text_mode_plasma`; single-letter loop variables stay. A name says what the value holds:
+  `dragonball`'s `dist` is `m_focal_length`, the ring sizes are half-axes, the z bounds are
+  `lowest_z` and `highest_z`, and the shaded solids that used u_3d's 200 use the library's
+  `eye_distance` instead of a copy of their own.
+- The own effects' hints name the effect, not a program ("(the cylinder tunnel)", "(the
+  gallery's own)").
+- Cards say what they show: #1 is "Wormhole" (the README names Second Reality), #2 "Voxel
+  Space" (the README names NovaLogic's Comanche), #8 "Fire", #12 "Sine Warp" and #46 "Image
+  Warp".
+- `sine_warp_effect` works out its vertical amplitude, three quarters of the horizontal, where it
+  uses it. The stored 14 is gone: it held before the first update and for the frame after each
+  R, where the others used 13.5; those frames change, as an own effect's may (U5).
+- `flare_bottom`'s `chaos` is `one_in`.
+
 ### 3.3 A program's source
 
 1. `@brief`: the technique in one sentence.
@@ -366,7 +417,8 @@ a local commit. Ports' hashes never change; own effects' are re-pinned after a l
    review found 15 explanations and 7 formulas untrue of the code, fixed before the commit.
 2. **Library names and homes** (§3.2, libraries): file moves and renames, family by family.
    Mechanical; the frames prove them. Done; the names as built are listed under §3.2's table.
-3. **Effect names** (§3.2, effects): files, classes, enums, Pascal abbreviations, dweets.
+3. **Effect names** (§3.2, effects): files, classes, enums, Pascal abbreviations, dweets. Done;
+   the names as built are listed under §3.2's effects.
 4. **One function per job** (§3.4), frame-exact ones first.
 5. **The own effects' clock** (§3.5), modes as enums, magic numbers, dead code.
 6. **Backdrops** (R5).

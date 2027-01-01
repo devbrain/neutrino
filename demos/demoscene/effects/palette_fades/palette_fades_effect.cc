@@ -20,7 +20,7 @@ const registration card{{
     .controls_hint = "Space: Next Program | Enter: a Key (PALTEST, XFADE, COPPER7)",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
-            make_paltest, make_xfade, make_copper_fade_in, make_picture_fade});
+            make_fade_and_cycle, make_cross_fade, make_copper_fade_in, make_picture_fade});
     }}};
 } // namespace
 

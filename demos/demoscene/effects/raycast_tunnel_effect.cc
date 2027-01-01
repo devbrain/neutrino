@@ -62,7 +62,7 @@ public:
 private:
     // An algorithm's own state: each of the sample's sources keeps its own
     struct camera {
-        float posangle = 0;
+        float path_angle = 0;
         euler::vec3f origin;
         euler::matrix <float, 3, 3> rotation;
     };
@@ -79,13 +79,13 @@ private:
     void per_pixel(float delta_time);
 
     static constexpr int grid_size = 8;
-    static constexpr int fp_size = 16;
-    static constexpr int grid_w = width / grid_size;
-    static constexpr int grid_h = height / grid_size;
+    static constexpr int fraction_bits = 16;
+    static constexpr int grid_columns = width / grid_size;
+    static constexpr int grid_rows = height / grid_size;
     std::vector <std::uint8_t> m_texture = tunnel_texture::make(2);
     camera m_interpolated;
     camera m_per_pixel;
-    std::array <std::array <std::pair <int, int>, grid_w + 1>, grid_h + 1> m_grid{};
+    std::array <std::array <std::pair <int, int>, grid_columns + 1>, grid_rows + 1> m_grid{};
     int m_algorithm = 0;
 };
 
@@ -101,17 +101,17 @@ void raycast_tunnel_effect::keys(const neutrino::input_snapshot& in) {
 }
 
 void raycast_tunnel_effect::move(camera& c, float delta_time) {
-    c.posangle += delta_time * 0.0005f;
-    c.origin.x() = 30 * std::cos(c.posangle - 0.25f) + 90 * std::sin(c.posangle * 2.f);
-    c.origin.y() = 60 * std::sin(c.posangle + 0.25f) - 110 * std::cos(c.posangle + 0.75f);
+    c.path_angle += delta_time * 0.0005f;
+    c.origin.x() = 30 * std::cos(c.path_angle - 0.25f) + 90 * std::sin(c.path_angle * 2.f);
+    c.origin.y() = 60 * std::sin(c.path_angle + 0.25f) - 110 * std::cos(c.path_angle + 0.75f);
     c.origin.z() -= delta_time * 0.5f;
-    const float xrotangle = std::sin(c.posangle * 2) * 0.5f;
-    const float zrotangle = std::cos(c.posangle);
-    const float yrotangle = xrotangle * zrotangle * 1.25f;
-    // m3f_rotation(xrotangle, yrotangle, -zrotangle): R(y)·R(x)·R(z), its entries the same products
-    const euler::matrix <float, 4, 4> turn = (euler::rotation_matrix3_y(euler::radianf(yrotangle)) *
-                                              euler::rotation_matrix3_x(euler::radianf(xrotangle))) *
-                                             euler::rotation_matrix3_z(euler::radianf(-zrotangle));
+    const float x_turn = std::sin(c.path_angle * 2) * 0.5f;
+    const float z_turn = std::cos(c.path_angle);
+    const float y_turn = x_turn * z_turn * 1.25f;
+    // m3f_rotation(x_turn, y_turn, -z_turn): R(y)·R(x)·R(z), its entries the same products
+    const euler::matrix <float, 4, 4> turn = (euler::rotation_matrix3_y(euler::radianf(y_turn)) *
+                                              euler::rotation_matrix3_x(euler::radianf(x_turn))) *
+                                             euler::rotation_matrix3_z(euler::radianf(-z_turn));
     c.rotation = without_translation(turn);
 }
 
@@ -134,8 +134,8 @@ std::pair <int, int> raycast_tunnel_effect::uv(const camera& c, int x, int y, pr
         return {0, 0};
     }
     const float b = 2 * (o.x() * d.x() + o.y() * d.y());
-    const float cc = o.x() * o.x() + o.y() * o.y() - radius * radius;
-    float delta = b * b - 4 * a * cc;
+    const float constant_term = o.x() * o.x() + o.y() * o.y() - radius * radius;
+    float delta = b * b - 4 * a * constant_term;
     float t = 0;
     if (delta < 0) {
         return {128, 128};
@@ -161,8 +161,8 @@ std::pair <int, int> raycast_tunnel_effect::uv(const camera& c, int x, int y, pr
 
 void raycast_tunnel_effect::interpolated(float delta_time) {
     move(m_interpolated, delta_time);
-    for (int j = 0; j <= grid_h; ++j) {
-        for (int i = 0; i <= grid_w; ++i) {
+    for (int j = 0; j <= grid_rows; ++j) {
+        for (int i = 0; i <= grid_columns; ++i) {
             m_grid[static_cast <std::size_t>(j)][static_cast <std::size_t>(i)] =
                 uv(m_interpolated, i * grid_size, j * grid_size, precision::floats);
         }
@@ -171,9 +171,9 @@ void raycast_tunnel_effect::interpolated(float delta_time) {
     const auto at = [&](int j, int i) -> const std::pair <int, int>& {
         return m_grid[static_cast <std::size_t>(j)][static_cast <std::size_t>(i)];
     };
-    for (int j = 0; j < grid_h; ++j) {
-        for (int i = 0; i < grid_w; ++i) {
-            const auto fixed = [](int n) { return static_cast <std::int64_t>(n) << fp_size; };
+    for (int j = 0; j < grid_rows; ++j) {
+        for (int i = 0; i < grid_columns; ++i) {
+            const auto fixed = [](int n) { return static_cast <std::int64_t>(n) << fraction_bits; };
             const std::int64_t left_du = fixed(at(j + 1, i).first - at(j, i).first) / grid_size;
             const std::int64_t left_dv = fixed(at(j + 1, i).second - at(j, i).second) / grid_size;
             const std::int64_t right_du = fixed(at(j + 1, i + 1).first - at(j, i + 1).first) / grid_size;
@@ -189,7 +189,8 @@ void raycast_tunnel_effect::interpolated(float delta_time) {
                 const std::int64_t scanline_dv = (right_v - left_v) / grid_size;
                 const auto row = static_cast <std::size_t>((j * grid_size + n) * width + i * grid_size);
                 for (int m = 0; m < grid_size; ++m) {
-                    const std::int64_t texel = ((scanline_u >> fp_size) + ((scanline_v >> fp_size) << 8)) & 0xFFFF;
+                    const std::int64_t texel = ((scanline_u >> fraction_bits)
+                                                + ((scanline_v >> fraction_bits) << 8)) & 0xFFFF;
                     buffer[row + static_cast <std::size_t>(m)] = m_texture[static_cast <std::size_t>(texel)];
                     scanline_u += scanline_du;
                     scanline_v += scanline_dv;

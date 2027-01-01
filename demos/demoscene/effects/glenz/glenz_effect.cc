@@ -22,7 +22,7 @@ const registration card{{
                      "R: Reset (the polyhedra)",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
-            make_glenz_vector, make_glenzcube, make_glenzshadedcube});
+            make_glenz_vector, make_glenz_cube, make_shaded_glenz_cube});
     }}};
 } // namespace
 

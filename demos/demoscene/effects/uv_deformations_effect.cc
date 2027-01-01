@@ -45,12 +45,12 @@ class uv_deformations_effect final : public canvas_effect {
 public:
     uv_deformations_effect();
 
-    enum class DeformType {
-        SymmetricPlanes = 0,
-        SwirlTunnel,
-        ConcentricWaves,
-        TvBarrelWarp,
-        Count
+    enum class deformation {
+        floor_and_ceiling = 0,
+        swirling_tunnel,
+        rippling_rings,
+        picture_tube,
+        count
     };
 
 private:
@@ -67,7 +67,7 @@ private:
     static constexpr int num_textures = 3;
     std::array <std::array <std::uint8_t, tex_size * tex_size>, num_textures> m_textures{};
 
-    DeformType m_deform_type = DeformType::SymmetricPlanes;
+    deformation m_deformation = deformation::floor_and_ceiling;
     int m_texture_idx = 0;
 
     euler::vec2 <float> m_scroll{0.0f, 0.0f}; // added to the texture coordinates
@@ -132,7 +132,7 @@ void uv_deformations_effect::reset() {
 
 void uv_deformations_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_deform_type = cycle(m_deform_type, DeformType::Count);
+        m_deformation = cycle(m_deformation, deformation::count);
     }
 
     if (in.pressed(neutrino::key::t)) {
@@ -166,9 +166,9 @@ void uv_deformations_effect::draw() {
             euler::vec2 <float> uv{0.0f, 0.0f};
             float fog = 1.0f;
 
-            switch (m_deform_type) {
+            switch (m_deformation) {
             // A floor and a ceiling
-            case DeformType::SymmetricPlanes: {
+            case deformation::floor_and_ceiling: {
                 const float abs_y = euler::abs(p.y());
                 if (abs_y < 0.04f) {
                     return 0; // the horizon
@@ -180,7 +180,7 @@ void uv_deformations_effect::draw() {
             }
 
             // A tunnel of six lobes, its angle bent by a wave
-            case DeformType::SwirlTunnel: {
+            case deformation::swirling_tunnel: {
                 const float r = euler::length(p);
                 if (r < 0.03f) {
                     return 0;
@@ -198,7 +198,7 @@ void uv_deformations_effect::draw() {
             }
 
             // Rings rippling outward
-            case DeformType::ConcentricWaves: {
+            case deformation::rippling_rings: {
                 const float r = euler::length(p);
                 const float a = euler::atan2(p.y(), p.x()).value();
                 uv = euler::vec2 <float>{(a / pi) * 32.0f + m_scroll.x(),
@@ -208,7 +208,7 @@ void uv_deformations_effect::draw() {
             }
 
             // A picture tube's curve, darker toward its edge and black past it
-            case DeformType::TvBarrelWarp:
+            case deformation::picture_tube:
             default: {
                 // Each coordinate stretched by the square of the other
                 const euler::vec2 <float> squares = p * p;
@@ -245,7 +245,7 @@ const registration card{{
     .math_formula = "u = x / |y|; v = 1 / |y|; c = tex[(u + t) & 63, (v + t) & 63] · fog(y)",
     .description = "A texture read at coordinates worked out from each pixel's place: a floor and a ceiling flown "
                    "over, a swirling tunnel, rippling rings and a picture tube's curve.",
-    .controls_hint = "Space: Deformation Type | T: Texture | +/-: Fly Speed | Arrows: Pan/Tilt | R: Reset",
+    .controls_hint = "Space: Next Deformation | T: Texture | +/-: Fly Speed | Arrows: Pan/Tilt | R: Reset",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <uv_deformations_effect>();
     }}};

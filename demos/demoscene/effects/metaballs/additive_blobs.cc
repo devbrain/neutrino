@@ -87,10 +87,10 @@ void additive_blobs::frame() {
         b.x += random_scaled(m_random, 5) - 2;
         b.y += random_scaled(m_random, 5) - 2;
     }
-    const auto fb = screen().pixels();
+    const auto pixels = screen().pixels();
     for (euler::point2i& b : m_blobs) {
         if (b.x > 0 && b.x < width - diameter && b.y > 0 && b.y < height - diameter) {
-            draw_picture(fb, width, b.x, b.y, {diameter, diameter, m_blob}, {.op = picture_op::add_saturated});
+            draw_picture(pixels, width, b.x, b.y, {diameter, diameter, m_blob}, {.op = picture_op::add_saturated});
         } else {
             b = euler::point2i{width / 2 - radius, height / 2 - radius};
         }

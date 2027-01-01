@@ -76,9 +76,10 @@ retrace_task dot_wormhole::run() {
         while (radius < 220) {
             for (std::uint16_t angle = 0; angle < 255; angle = static_cast <std::uint16_t>(angle + angle_step)) {
                 const auto back = static_cast <std::uint16_t>(200 - radius);
-                const int cx = negated_trig_tables().cosine[static_cast <std::uint16_t>(x + back) % 255] / 3;
-                const int sy = negated_trig_tables().sine[static_cast <std::uint16_t>(y + back) % 255] / 3;
-                draw_polar(static_cast <std::uint16_t>(cx), static_cast <std::uint16_t>(sy), radius, angle, color);
+                const int centre_x = negated_trig_tables().cosine[static_cast <std::uint16_t>(x + back) % 255] / 3;
+                const int centre_y = negated_trig_tables().sine[static_cast <std::uint16_t>(y + back) % 255] / 3;
+                draw_polar(static_cast <std::uint16_t>(centre_x), static_cast <std::uint16_t>(centre_y), radius,
+                           angle, color);
             }
             radius = static_cast <std::uint16_t>(radius + ring_step);
             if (radius % 5 == 0) {

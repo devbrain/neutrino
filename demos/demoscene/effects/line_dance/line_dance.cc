@@ -50,9 +50,9 @@ namespace {
  * translation. M changes the mirrors, + and - the damping from 0.2 to 1.8, A turns the trails
  * off and on, C changes the theme and R starts again.
  */
-class linedance_effect final : public canvas_effect {
+class line_dance final : public canvas_effect {
 public:
-    linedance_effect();
+    line_dance();
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "P_i = (P_i + P_{i-1}) / (2 + k/N); Sym: (x, y), (W-x, y), (x, H-y), (W-x, H-y)";
@@ -89,13 +89,13 @@ private:
 
 } // namespace
 
-linedance_effect::linedance_effect()
+line_dance::line_dance()
     : m_points(chain_nodes, euler::vec2 <float>{160.0f, 100.0f})
 {
     reset();
 }
 
-void linedance_effect::reset() {
+void line_dance::reset() {
     canvas().clear(0);
     init_palette();
     for (auto& p : m_points) {
@@ -106,14 +106,14 @@ void linedance_effect::reset() {
     m_time = 0.0;
 }
 
-void linedance_effect::init_palette() {
+void line_dance::init_palette() {
     switch (m_theme) {
     case 0: // dark blue to cyan to white
         set_palette_gradient(canvas(), {{0, {0, 40, 80}}, {152, {40, 219, 254}}, {153, {40, 255, 255}},
                                         {255, {255, 255, 255}}});
         break;
     case 1: // black through red and orange to gold
-        set_palette_curve(canvas(), 0, 255, sunset_flame);
+        set_palette_curve(canvas(), 0, 255, red_gold_ramp);
         break;
     case 2: // dark teal to mint
         set_palette_curve(canvas(), 0, 255, power_ramp{{80.0f, 2.0f}, {215.0f, 1.0f, 40.0f}, {160.0f, 1.0f, 60.0f}});
@@ -125,7 +125,7 @@ void linedance_effect::init_palette() {
     canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
 }
 
-void linedance_effect::step(float delta, const neutrino::input_snapshot& in) {
+void line_dance::step(float delta, const neutrino::input_snapshot& in) {
     m_time += static_cast <double>(delta * 2.0f);
 
     if (in.pressed(neutrino::key::m)) {
@@ -172,7 +172,7 @@ void linedance_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 }
 
-void linedance_effect::draw_frame() {
+void line_dance::draw_frame() {
     // The trails dimmed, or the screen cleared
     if (m_motion_blur) {
         static constexpr index_table decayed = attenuate_table(220, 256);
@@ -239,12 +239,12 @@ void linedance_effect::draw_frame() {
     }
 }
 
-void linedance_effect::draw() {
+void line_dance::draw() {
 
 }
 
 std::unique_ptr <effect_base> make_line_dance() {
-    return std::make_unique <linedance_effect>();
+    return std::make_unique <line_dance>();
 }
 
 } // namespace demoscene

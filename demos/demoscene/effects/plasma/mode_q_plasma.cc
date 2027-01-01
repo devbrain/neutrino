@@ -35,7 +35,7 @@ public:
     mode_q_plasma();
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "c(x, y) = stab1[(x + stab1[y + i]) mod 256] + stab2[(y + stab2[j]) mod 256], i -= 2, j += 1";
+        return "c(x, y) = S1[(x + S1[y + i]) mod 256] + S2[(y + S2[j]) mod 256], i -= 2, j += 1";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
         return "PLASMAT: the table plasma in Mode Q, 256x256, under a palette of three sines.";
@@ -46,8 +46,8 @@ private:
     void frame() override;
     void start();
 
-    std::uint8_t m_i1 = 0;
-    std::uint8_t m_j1 = 0;
+    std::uint8_t m_x_phase = 0;
+    std::uint8_t m_y_phase = 0;
 };
 
 mode_q_plasma::mode_q_plasma()
@@ -68,8 +68,8 @@ mode_q_plasma::mode_q_plasma()
 
 void mode_q_plasma::start() {
     screen().clear();
-    m_i1 = 0;
-    m_j1 = 0;
+    m_x_phase = 0;
+    m_y_phase = 0;
 }
 
 void mode_q_plasma::keys(const neutrino::input_snapshot& in) {
@@ -79,30 +79,30 @@ void mode_q_plasma::keys(const neutrino::input_snapshot& in) {
 }
 
 void mode_q_plasma::frame() {
-    using table_plasma::stab1;
-    using table_plasma::stab2;
+    using table_plasma::sine_table;
+    using table_plasma::cosine_table;
     const auto pixels = screen().pixels();
-    m_i1 = static_cast <std::uint8_t>(m_i1 + 254);
-    m_j1 = static_cast <std::uint8_t>(m_j1 + 1);
+    m_x_phase = static_cast <std::uint8_t>(m_x_phase + 254);
+    m_y_phase = static_cast <std::uint8_t>(m_y_phase + 1);
     const auto width = static_cast <std::size_t>(screen().width());
-    std::size_t di = 70 * width;
-    std::uint8_t cl = 0;
+    std::size_t cell = 70 * width;
+    std::uint8_t row = 0;
     do {
-        const std::uint8_t dl = stab1[static_cast <std::uint8_t>(cl + m_i1)];
-        const std::uint8_t dh = stab2[m_j1];
-        std::uint8_t ch = 0;
+        const std::uint8_t x_shift = sine_table[static_cast <std::uint8_t>(row + m_x_phase)];
+        const std::uint8_t y_shift = cosine_table[m_y_phase];
+        std::uint8_t column = 0;
         do {
-            const auto c = static_cast <std::uint8_t>(stab1[static_cast <std::uint8_t>(ch + dl)] +
-                                                      stab2[static_cast <std::uint8_t>(cl + dh)]);
-            for (const std::size_t at : {di, di + 1, di + width, di + width + 1}) {
+            const auto c = static_cast <std::uint8_t>(sine_table[static_cast <std::uint8_t>(column + x_shift)] +
+                                                      cosine_table[static_cast <std::uint8_t>(row + y_shift)]);
+            for (const std::size_t at : {cell, cell + 1, cell + width, cell + width + 1}) {
                 pixels[at] = c;
             }
-            di += 2;
-            ch = static_cast <std::uint8_t>(ch + 2);
-        } while (ch != 0);
-        di += width;
-        cl = static_cast <std::uint8_t>(cl + 4);
-    } while (cl != 0);
+            cell += 2;
+            column = static_cast <std::uint8_t>(column + 2);
+        } while (column != 0);
+        cell += width;
+        row = static_cast <std::uint8_t>(row + 4);
+    } while (row != 0);
 }
 
 } // namespace

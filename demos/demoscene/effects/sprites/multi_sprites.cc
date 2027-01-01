@@ -77,8 +77,8 @@ private:
     using bob_template = std::array <std::uint8_t, 64>;
     std::array <bob_template, 3> m_bobs{};
 
-    std::array <int, 256> m_stab1{};
-    std::array <int, 256> m_stab2{};
+    std::array <int, 256> m_wide_sine{};
+    std::array <int, 256> m_narrow_cosine{};
 
     struct sprite_state {
         neutrino::point pos;
@@ -125,8 +125,8 @@ multi_sprites::multi_sprites()
 }
 
 void multi_sprites::init_tables() {
-    fill_sine_table(m_stab1, {.amplitude = 100, .offset = 100});
-    fill_sine_table(m_stab2, {.amplitude = 50, .offset = 50, .shape = wave::cosine});
+    fill_sine_table(m_wide_sine, {.amplitude = 100, .offset = 100});
+    fill_sine_table(m_narrow_cosine, {.amplitude = 50, .offset = 50, .shape = wave::cosine});
 }
 
 void multi_sprites::init_bobs() {
@@ -282,8 +282,8 @@ void multi_sprites::step(float, const neutrino::input_snapshot& in) {
         auto& s = m_sprites[i];
 
         if (m_formation == 0) { // on sums of the sine and cosine tables
-            s.pos = neutrino::point{m_stab1[s.idx1] + m_stab2[s.idx2] - 30,
-                                    105 + ((m_stab2[s.idx1] - m_stab1[s.idx2]) >> 1)};
+            s.pos = neutrino::point{m_wide_sine[s.idx1] + m_narrow_cosine[s.idx2] - 30,
+                                    105 + ((m_narrow_cosine[s.idx1] - m_wide_sine[s.idx2]) >> 1)};
 
             s.idx1 = static_cast <std::uint8_t>((s.idx1 + 1) & 255);
             s.idx2 = static_cast <std::uint8_t>((s.idx2 + 2) & 255);

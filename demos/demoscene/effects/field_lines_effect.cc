@@ -67,12 +67,12 @@ private:
     void trace_line(euler::vec2 <float> start, float sign);
 
     void render_heatmap();
-    void render_retro_grid();
+    void render_dot_grid();
     void render_field_lines();
     void render_charges();
 
     std::vector <charge> m_charges;
-    std::array <float, 1024> m_sin_lut{};
+    std::array <float, 1024> m_sine_table{};
 
     int m_display_mode = 0; // 0: heatmap and lines, 1: grid and lines, 2: lines alone
     int m_color_theme = 0;
@@ -111,9 +111,9 @@ constexpr std::array <orbit_params, 4> charge_paths{{
 field_lines_effect::field_lines_effect() {
     // A sine table of 1024 steps a turn, for the potential's bands
     constexpr float two_pi = euler::constants <float>::two_pi;
-    for (std::size_t i = 0; i < m_sin_lut.size(); ++i) {
-        const float angle = static_cast <float>(i) * (two_pi / static_cast <float>(m_sin_lut.size()));
-        m_sin_lut[i] = euler::sin(angle);
+    for (std::size_t i = 0; i < m_sine_table.size(); ++i) {
+        const float angle = static_cast <float>(i) * (two_pi / static_cast <float>(m_sine_table.size()));
+        m_sine_table[i] = euler::sin(angle);
     }
 
     reset();
@@ -207,7 +207,7 @@ void field_lines_effect::render_heatmap() {
     // A potential's colour: banded by the sine table, 101.. for positive, 1.. for negative
     const auto potential_color = [this](float potential) {
         const int lut_idx = static_cast <int>(potential * (1.5f * rad_to_lut)) & 1023;
-        const float band = m_sin_lut[lut_idx];
+        const float band = m_sine_table[lut_idx];
         const int base = potential > 0.0f ? 101 : 1;
         const int level = static_cast <int>((euler::abs(potential) * 3.0f) + band * 15.0f);
         return static_cast <std::uint8_t>(base + euler::clamp(level, 0, 98));
@@ -238,7 +238,7 @@ void field_lines_effect::render_heatmap() {
     });
 }
 
-void field_lines_effect::render_retro_grid() {
+void field_lines_effect::render_dot_grid() {
     // Dots 10 pixels apart, with axes through the centre
     constexpr int step = 10;
     constexpr int mid_x = 160;
@@ -322,7 +322,7 @@ void field_lines_effect::draw() {
     if (m_display_mode == 0) {
         render_heatmap();
     } else if (m_display_mode == 1) {
-        render_retro_grid();
+        render_dot_grid();
     }
 
     render_field_lines();
@@ -339,7 +339,7 @@ const registration card{{
     .math_formula = "E(r) = Σ q_i · (r - r_i) / |r - r_i|³; r_{k+1} = r_k + Δs · E / |E|",
     .description = "Field lines traced from two moving positive charges towards two negative ones, over bands "
                    "of their potential or a grid.",
-    .controls_hint = "M: Mode (Heatmap / Retro Grid / Lines Only) | C: Theme | R: Reset",
+    .controls_hint = "M: Mode (Heatmap / Dot Grid / Lines Only) | C: Theme | R: Reset",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <field_lines_effect>();
     }}};

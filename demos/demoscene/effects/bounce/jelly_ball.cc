@@ -72,7 +72,7 @@ private:
     euler::vec2f m_acceleration{0, 0.1f};
     euler::vec2f m_radius{50, 50};             // the semi-axes
     float m_mass = 50;
-    float m_dt = 0;
+    float m_time_step = 0;
     float m_stiffness = 12.0f;
     float m_elasticity = 0;
     float m_max_elasticity = 0;
@@ -106,8 +106,8 @@ void jelly_ball::frame() {
 }
 
 void jelly_ball::update_ball(float elapsed_time) {
-    m_dt = elapsed_time - m_last_time;
-    m_elapsed_time += m_dt;
+    m_time_step = elapsed_time - m_last_time;
+    m_elapsed_time += m_time_step;
     if (m_state == state::bounce_up_and_down) {
         animate_spring();
         move_ball();
@@ -153,8 +153,8 @@ void jelly_ball::animate_spring() {
 }
 
 void jelly_ball::move_ball() {
-    m_velocity += m_acceleration * m_dt;
-    m_pos += m_velocity * m_dt;
+    m_velocity += m_acceleration * m_time_step;
+    m_pos += m_velocity * m_time_step;
     if (m_velocity.x() > 0 && m_pos.x + m_radius.x() >= width - 1) {
         m_pos.x = width - 1 - m_radius.x();
         m_velocity.x() = -m_velocity.x();

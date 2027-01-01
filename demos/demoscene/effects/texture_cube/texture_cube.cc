@@ -49,9 +49,9 @@ namespace {
  * in a frame, a grid with a square in its middle, rings), L turns the light off and on, the
  * arrows steer the spin, W and S zoom, and R starts over.
  */
-class texture_cube_effect final : public canvas_effect {
+class texture_cube final : public canvas_effect {
 public:
-    texture_cube_effect();
+    texture_cube();
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "u(x) = u_L + (x - x_L)·du; v(x) = v_L + (x - x_L)·dv; c = tex[u & 63, v & 63]";
@@ -67,7 +67,7 @@ private:
 
     void reset();
 
-    struct VertexUV {
+    struct textured_vertex {
         euler::vec3 <float> pos;
         euler::vec2 <float> uv;
     };
@@ -78,7 +78,7 @@ private:
         euler::vec2 <float> uv;
     };
 
-    struct Triangle {
+    struct triangle {
         int v0, v1, v2;
         euler::vec3 <float> normal;
     };
@@ -91,8 +91,8 @@ private:
                                 float light_intensity,
                                 const neutrino::canvas_lock <neutrino::image_kind::indexed>& px);
 
-    std::vector <VertexUV> m_vertices;
-    std::vector <Triangle> m_triangles;
+    std::vector <textured_vertex> m_vertices;
+    std::vector <triangle> m_triangles;
 
     // The textures, 64x64 each
     static constexpr int num_textures = 3;
@@ -107,7 +107,7 @@ private:
 
 } // namespace
 
-texture_cube_effect::texture_cube_effect() {
+texture_cube::texture_cube() {
     init_palette();
     generate_textures();
 
@@ -145,7 +145,7 @@ texture_cube_effect::texture_cube_effect() {
     reset();
 }
 
-void texture_cube_effect::init_palette() {
+void texture_cube::init_palette() {
     // Four banks of 64 colours, each a ramp from dark to bright
     // Bank 0 (0..63): gold, for texture 0, black at entry 0
     set_palette_curve(canvas(), 0, 63, power_ramp{{290.0f}, {220.0f}, {120.0f, 2.0f}});
@@ -160,7 +160,7 @@ void texture_cube_effect::init_palette() {
     set_palette_gradient(canvas(), {{192, {0, 0, 0}}, {255, {255, 255, 255}}});
 }
 
-void texture_cube_effect::generate_textures() {
+void texture_cube::generate_textures() {
     // Texture 0: a checkerboard of 8-pixel squares in a frame 3 pixels wide
     shade_pixels(pixel_rows(m_textures[0], tex_size), [](int x, int y) -> std::uint8_t {
         const bool border = (x < 3 || x >= tex_size - 3 || y < 3 || y >= tex_size - 3);
@@ -185,13 +185,13 @@ void texture_cube_effect::generate_textures() {
     });
 }
 
-void texture_cube_effect::reset() {
+void texture_cube::reset() {
     canvas().clear(0);
     m_spin.reset();
     m_zoom = 150.0f;
 }
 
-void texture_cube_effect::step(float delta, const neutrino::input_snapshot& in) {
+void texture_cube::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::t)) {
         m_texture_idx = cycle(m_texture_idx, num_textures);
     }
@@ -211,9 +211,9 @@ void texture_cube_effect::step(float delta, const neutrino::input_snapshot& in) 
     m_spin.advance(delta);
 }
 
-void texture_cube_effect::draw_textured_triangle(const screen_vertex& c0, const screen_vertex& c1,
-                                                 const screen_vertex& c2, float light_intensity,
-                                                 const neutrino::canvas_lock <neutrino::image_kind::indexed>& px) {
+void texture_cube::draw_textured_triangle(const screen_vertex& c0, const screen_vertex& c1,
+                                          const screen_vertex& c2, float light_intensity,
+                                          const neutrino::canvas_lock <neutrino::image_kind::indexed>& px) {
     const neutrino::render_pos a{c0.position.x, c0.position.y};
     const neutrino::render_pos b{c1.position.x, c1.position.y};
     const neutrino::render_pos c{c2.position.x, c2.position.y};
@@ -242,7 +242,7 @@ void texture_cube_effect::draw_textured_triangle(const screen_vertex& c0, const 
     });
 }
 
-void texture_cube_effect::draw() {
+void texture_cube::draw() {
     canvas().clear(0);
 
     // The camera 210 from the origin: the cube, within 70 of it, stays in front
@@ -282,7 +282,7 @@ void texture_cube_effect::draw() {
 }
 
 std::unique_ptr <effect_base> make_texture_cube() {
-    return std::make_unique <texture_cube_effect>();
+    return std::make_unique <texture_cube>();
 }
 
 } // namespace demoscene

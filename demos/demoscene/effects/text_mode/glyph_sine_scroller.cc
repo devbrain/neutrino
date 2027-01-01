@@ -45,7 +45,7 @@ private:
     void frame() override;
 
     scroll_text m_text{glyph_sine_text};
-    rom_glyphs m_rom = rom_glyphs::of(neutrino::bios_font::cga_8x8);
+    rom_glyphs m_font = rom_glyphs::of(neutrino::bios_font::cga_8x8);
     std::array <int, 255> m_sine{};             // the scanline of each phase
     unsigned char m_char = 0;                   // the character coming in
     glyph_cursor m_column;                      // its column coming in
@@ -83,8 +83,8 @@ void glyph_sine_scroller::keys(const neutrino::input_snapshot& in) {
 void glyph_sine_scroller::frame() {
     // The font pixels move a column left; the character's next column comes in.
     scroll_left(m_bitmap, 1);
-    for (int l = 0; l < 8; ++l) {
-        m_bitmap.back()[static_cast <std::size_t>(l)] = m_rom.lit(m_char, l, m_column.column());
+    for (int font_row = 0; font_row < 8; ++font_row) {
+        m_bitmap.back()[static_cast <std::size_t>(font_row)] = m_font.lit(m_char, font_row, m_column.column());
     }
     text_mode_canvas& s = screen();
     for (const int address : m_dashes) {

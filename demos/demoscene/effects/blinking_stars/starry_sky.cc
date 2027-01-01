@@ -45,15 +45,15 @@ public:
     }
 
 private:
-    static constexpr int f = 6;             // the palette's step
+    static constexpr int level_step = 6;    // the palette's step
     static constexpr int star_count = 100;
 
     struct star {
-        int xp = 0;
-        int yp = 0;
+        int x = 0;
+        int y = 0;
         int phase = 0;
-        int col = 0;
-        int dur = 0;
+        int band_first = 0;
+        int wait = 0;
         bool active = false;
     };
 
@@ -63,10 +63,10 @@ private:
 retrace_task starry_sky::run() {
     set_mode_13h();
     for (int i = 1; i <= 10; ++i) {
-        const int c = f * i;
+        const int level = level_step * i;
         const std::array <dac_color, 6> bands{
-            dac_color(c, 0, 0), dac_color(0, c, 0), dac_color(0, 0, c),
-            dac_color(c, c, 0), dac_color(0, c, c), dac_color(c, c, c)};
+            dac_color(level, 0, 0), dac_color(0, level, 0), dac_color(0, 0, level),
+            dac_color(level, level, 0), dac_color(0, level, level), dac_color(level, level, level)};
         for (int band = 0; band < 6; ++band) {
             screen().set_palette_color(30 * band + i, bands[static_cast <std::size_t>(band)]);
             screen().set_palette_color(30 * band + 21 - i, bands[static_cast <std::size_t>(band)]);
@@ -76,20 +76,20 @@ retrace_task starry_sky::run() {
     randomize();
     std::array <star, star_count> stars{};
     for (star& s : stars) {
-        s.dur = random(20);
+        s.wait = random(20);
     }
     const auto pixels = screen().pixels();
     do {
         co_await wait_retrace();
         co_await wait_retrace();
         for (star& s : stars) {
-            --s.dur;
-            if (!s.active && s.dur < 0) {
+            --s.wait;
+            if (!s.active && s.wait < 0) {
                 s.active = true;
                 s.phase = 0;
-                s.col = 30 * random(6);
-                s.xp = random(315);
-                s.yp = random(195);
+                s.band_first = 30 * random(6);
+                s.x = random(315);
+                s.y = random(195);
             }
         }
         for (star& s : stars) {
@@ -100,15 +100,15 @@ retrace_task starry_sky::run() {
             for (std::size_t x = 0; x < 5; ++x) {
                 for (std::size_t y = 0; y < 5; ++y) {
                     if (mask[x][y] > 0) {
-                        const std::size_t at = (static_cast <std::size_t>(s.yp) + y) * screen_width +
-                                               static_cast <std::size_t>(s.xp) + x;
-                        pixels[at] = static_cast <std::uint8_t>(mask[x][y] + s.col + s.phase);
+                        const std::size_t at = (static_cast <std::size_t>(s.y) + y) * screen_width +
+                                               static_cast <std::size_t>(s.x) + x;
+                        pixels[at] = static_cast <std::uint8_t>(mask[x][y] + s.band_first + s.phase);
                     }
                 }
             }
             if (++s.phase == 21) {
                 s.active = false;
-                s.dur = random(20);
+                s.wait = random(20);
             }
         }
     } while (!key_pressed());

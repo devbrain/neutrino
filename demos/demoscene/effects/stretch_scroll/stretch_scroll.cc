@@ -20,11 +20,11 @@ const registration card{{
                    "accordion, a logo melting down the screen, a logo stretched row by row, a credits scroll, "
                    "and a picture unrolled by the CRTC's offset.",
     .controls_hint = "Space: Next Stretcher | B: Copper Backdrop | W: Wobble Amp, Up/Down: Stretch, "
-                     "Left/Right: Speed (STRSCR) | Enter: a Key (STRETCH, SCR_UP, GFXFX2's STRETCH)",
+                     "Left/Right: Speed (the gallery's own) | Enter: a Key (STRETCH, SCR_UP, GFXFX2's STRETCH)",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
-            make_strscr_stretcher, make_effect4_stretcher, make_harmonic_stretcher, make_logo_melt,
-            make_explorer_stretch, make_credits_roll, make_hardware_stretch});
+            make_wobble_stretch_scroller, make_accordion_stretch, make_harmonic_wobble_stretch_scroller, make_logo_melt,
+            make_sine_row_stretch, make_credits_roll, make_hardware_stretch});
     }}};
 } // namespace
 

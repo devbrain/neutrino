@@ -44,8 +44,8 @@ public:
 private:
     static constexpr int shade_step = 5;
     static constexpr int dot_count = 76;
-    static constexpr int sine1_length = 600;
-    static constexpr int sine2_length = 300;
+    static constexpr int long_sine_length = 600;
+    static constexpr int short_sine_length = 300;
     static constexpr int x1_step = 2;
     static constexpr int x2_step = 3;
     static constexpr int y1_step = 3;
@@ -57,22 +57,22 @@ private:
 
     retrace_task run() override;
 
-    std::array <std::uint8_t, sine1_length> m_sine1{};
-    std::array <std::uint8_t, sine2_length> m_sine2{};
+    std::array <std::uint8_t, long_sine_length> m_long_sine{};
+    std::array <std::uint8_t, short_sine_length> m_short_sine{};
 };
 
 dot_chain::dot_chain() {
     // Reals of the software arithmetic: a sine of a half times 49 is 24.5, which rounds to 25
     using turbo_pascal::software_real;
-    for (int i = 0; i < sine1_length; ++i) {
+    for (int i = 0; i < long_sine_length; ++i) {
         const double v =
-            software_real(software_real(std::sin(i * (4 * euler::constants <double>::pi) / sine1_length)) * 49);
-        m_sine1[static_cast <std::size_t>(i)] = static_cast <std::uint8_t>(std::lround(v) + 50);
+            software_real(software_real(std::sin(i * (4 * euler::constants <double>::pi) / long_sine_length)) * 49);
+        m_long_sine[static_cast <std::size_t>(i)] = static_cast <std::uint8_t>(std::lround(v) + 50);
     }
-    for (int i = 0; i < sine2_length; ++i) {
+    for (int i = 0; i < short_sine_length; ++i) {
         const double v =
-            software_real(software_real(std::sin(i * (4 * euler::constants <double>::pi) / sine2_length)) * 39);
-        m_sine2[static_cast <std::size_t>(i)] = static_cast <std::uint8_t>(std::lround(v) + 50);
+            software_real(software_real(std::sin(i * (4 * euler::constants <double>::pi) / short_sine_length)) * 39);
+        m_short_sine[static_cast <std::size_t>(i)] = static_cast <std::uint8_t>(std::lround(v) + 50);
     }
 }
 
@@ -86,8 +86,12 @@ retrace_task dot_chain::run() {
     int x2 = 130;
     int y1 = 0;
     int y2 = 70;
-    const auto s1 = [this](int i) { return static_cast <int>(m_sine1[static_cast <std::size_t>(i % sine1_length)]); };
-    const auto s2 = [this](int i) { return static_cast <int>(m_sine2[static_cast <std::size_t>(i % sine2_length)]); };
+    const auto s1 = [this](int i) {
+        return static_cast <int>(m_long_sine[static_cast <std::size_t>(i % long_sine_length)]);
+    };
+    const auto s2 = [this](int i) {
+        return static_cast <int>(m_short_sine[static_cast <std::size_t>(i % short_sine_length)]);
+    };
     const auto pixels = screen().pixels();
     do {
         co_await wait_retrace();
@@ -103,10 +107,10 @@ retrace_task dot_chain::run() {
                 pixels[static_cast <std::size_t>(draw_at)] = static_cast <std::uint8_t>(18 + 5 * j);
             }
         }
-        x1 = (x1 + x1_speed) % sine1_length;
-        x2 = (x2 + x2_speed) % sine2_length;
-        y1 = (y1 + y1_speed) % sine1_length;
-        y2 = (y2 + y2_speed) % sine2_length;
+        x1 = (x1 + x1_speed) % long_sine_length;
+        x2 = (x2 + x2_speed) % short_sine_length;
+        y1 = (y1 + y1_speed) % long_sine_length;
+        y2 = (y2 + y2_speed) % short_sine_length;
     } while (!key_pressed());
 }
 

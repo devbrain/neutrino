@@ -18,7 +18,7 @@ const registration card{{
     .description = "The gallery's own spring chain after Johan Gardhage's, trailing a swinging head in mirrors, "
                    "then its Qix, a line whose ends bounce round the screen, trailing fading copies.",
     .controls_hint = "Space: Next Dance | M: Symmetry Mode, +/-: Damping, A: Motion Blur, C: Theme, R: Reset "
-                     "(linedance3.cpp) | +/-: Trail, C: Theme, R: Restart (the gallery's own)",
+                     "(the line dance) | +/-: Trail, C: Theme, R: Restart (the Qix)",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_line_dance, make_qix});

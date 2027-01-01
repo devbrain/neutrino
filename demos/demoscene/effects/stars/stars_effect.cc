@@ -19,7 +19,7 @@ const registration card{{
     .description = "The gallery's own warp starfield with streaks, after Bas van Gaalen's STARS; his turning box "
                    "of stars and his stars round a logo; Johan Gardhage's three-layer parallax and tumbling cube "
                    "of stars; then Pierre-Jean Turpeau's star trails.",
-    .controls_hint = "Space: Next Starfield | Up/Down: Warp Speed, H: Hyperdrive Burst, R: Reset (STARS) | "
+    .controls_hint = "Space: Next Starfield | Up/Down: Warp Speed, H: Boost, R: Reset (the gallery's own) | "
                      "Enter: a Key (ROT2, 3D_STARS) | T: Trails (starfld)",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{

@@ -24,7 +24,8 @@ const registration card{{
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_thedraw_scroller, make_huge_scroller, make_smooth_scroller, make_glyph_sine_scroller,
-            make_oldy_scroller, make_big_scroller, make_chartest_scroller, make_band_scroller, make_bump_scroller});
+            make_block_font_scroller, make_big_scroller, make_rom_font_block_scroller, make_band_scroller,
+            make_bump_scroller});
     }}};
 } // namespace
 

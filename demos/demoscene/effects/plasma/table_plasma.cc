@@ -15,7 +15,7 @@ std::array <std::uint8_t, 256> make_table(wave shape) {
 
 } // namespace
 
-const std::array <std::uint8_t, 256> stab1 = make_table(wave::sine);
-const std::array <std::uint8_t, 256> stab2 = make_table(wave::cosine);
+const std::array <std::uint8_t, 256> sine_table = make_table(wave::sine);
+const std::array <std::uint8_t, 256> cosine_table = make_table(wave::cosine);
 
 } // namespace demoscene::table_plasma

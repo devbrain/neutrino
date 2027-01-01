@@ -12,8 +12,8 @@ namespace demoscene {
 
 namespace {
 
-using table_plasma::stab1;
-using table_plasma::stab2;
+using table_plasma::sine_table;
+using table_plasma::cosine_table;
 
 /**
  * @brief A table plasma in assembler: a sine across each row, shifted by a sine of the row,
@@ -45,8 +45,8 @@ public:
 private:
     void frame() override;
 
-    std::uint8_t m_i1 = 0;
-    std::uint8_t m_j1 = 90;
+    std::uint8_t m_x_phase = 0;
+    std::uint8_t m_y_phase = 90;
 };
 
 assembler_plasma::assembler_plasma()
@@ -57,16 +57,16 @@ assembler_plasma::assembler_plasma()
 }
 
 void assembler_plasma::frame() {
-    m_i1 = static_cast <std::uint8_t>(m_i1 + 255);
-    m_j1 = static_cast <std::uint8_t>(m_j1 + 1);
+    m_x_phase = static_cast <std::uint8_t>(m_x_phase + 255);
+    m_y_phase = static_cast <std::uint8_t>(m_y_phase + 1);
     for (int y = 25; y < 175; ++y) {
         const auto row = screen().row(y);
-        const std::uint8_t dl = stab1[static_cast <std::size_t>((y + m_i1) & 0xff)];
-        const std::uint8_t dh = stab2[m_j1];
+        const std::uint8_t x_shift = sine_table[static_cast <std::size_t>((y + m_x_phase) & 0xff)];
+        const std::uint8_t y_shift = cosine_table[m_y_phase];
         for (int x = 5; x < 75; ++x) {
             row[static_cast <std::size_t>(x)] =
-                static_cast <std::uint8_t>(stab1[static_cast <std::size_t>((x + dl) & 0xff)] +
-                                           stab2[static_cast <std::size_t>((y + dh) & 0xff)]);
+                static_cast <std::uint8_t>(sine_table[static_cast <std::size_t>((x + x_shift) & 0xff)] +
+                                           cosine_table[static_cast <std::size_t>((y + y_shift) & 0xff)]);
         }
     }
 }

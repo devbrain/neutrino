@@ -83,7 +83,7 @@ void xor_patterns_effect::init_palette() {
         });
         break;
     case 1: // Red to gold
-        set_palette_curve(canvas(), 0, 255, sunset_flame);
+        set_palette_curve(canvas(), 0, 255, red_gold_ramp);
         break;
     case 2: // Teal to cyan
         set_palette_curve(canvas(), 0, 255, power_ramp{{60.0f, 2.0f}, {205.0f, 1.0f, 50.0f}, {135.0f, 1.0f, 120.0f}});

@@ -36,7 +36,7 @@ private:
     void frame() override;
 
     scroll_text m_text{huge_text};
-    rom_glyphs m_rom = rom_glyphs::of(neutrino::bios_font::vga_8x16);
+    rom_glyphs m_font = rom_glyphs::of(neutrino::bios_font::vga_8x16);
     unsigned char m_char = 0;           // the character coming in
     glyph_cursor m_column{8, 4};        // its column coming in: each of the 8 stays 4 retraces
 };
@@ -62,7 +62,7 @@ void huge_scroller::frame() {
     for (int row = 0; row < 48; ++row) {
         scroll_left(screen().row(row), 1);
     }
-    feed_cells(screen(), 0, 3, m_rom, m_char, m_column.column(), text_cell{0xDB, 0x0A}, text_cell{' ', 0x00});
+    feed_cells(screen(), 0, 3, m_font, m_char, m_column.column(), text_cell{0xDB, 0x0A}, text_cell{' ', 0x00});
     if (m_column.advance()) {
         m_char = m_text.next();
     }

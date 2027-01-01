@@ -1,5 +1,5 @@
 //
-// Card 1, Second Reality Wormhole: the programs Space cycles, and WORMHOL1's and wormhole.cpp's
+// Card 1, Wormhole: the programs Space cycles, and WORMHOL1's and wormhole.cpp's
 // frames against their programs'.
 //
 #include <doctest/doctest.h>

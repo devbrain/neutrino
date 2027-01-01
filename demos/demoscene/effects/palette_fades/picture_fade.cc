@@ -51,7 +51,7 @@ private:
     bool fade_out(int steps, int step);
 
     std::vector <std::uint8_t> m_image = std::vector <std::uint8_t>(static_cast <std::size_t>(width * height), 0);
-    bool m_fadein = true;
+    bool m_fading_in = true;
     int m_delay = 30;
     double m_step = 0;
 };
@@ -92,24 +92,24 @@ bool picture_fade::fade_out(int steps, int step) {
 }
 
 void picture_fade::frame() {
-    const double deltatime = seconds_since_last_frame(time());
+    const double seconds = seconds_since_last_frame(time());
     std::ranges::copy(m_image, screen().pixels().begin());
-    if (m_fadein && m_delay == 0) {
+    if (m_fading_in && m_delay == 0) {
         if (fade_in(fade_in_steps, static_cast <int>(m_step))) {
-            m_fadein = false;
+            m_fading_in = false;
             m_step = 0;
             m_delay = 60;
         } else {
-            m_step += deltatime * 200;
+            m_step += seconds * 200;
         }
     }
-    if (!m_fadein && m_delay == 0) {
+    if (!m_fading_in && m_delay == 0) {
         if (fade_out(fade_out_steps, static_cast <int>(m_step))) {
-            m_fadein = true;
+            m_fading_in = true;
             m_step = 0;
             m_delay = 30;
         } else {
-            m_step += deltatime * 200;
+            m_step += seconds * 200;
         }
     }
     if (m_delay != 0) {

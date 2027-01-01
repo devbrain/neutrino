@@ -21,7 +21,7 @@ neutrino::color rgb(std::uint8_t r, std::uint8_t g, std::uint8_t b) {
 std::vector <std::uint8_t> make(int pattern) {
     std::vector <std::uint8_t> texture(static_cast <std::size_t>(size * size), 0);
     switch (pattern) {
-    case 0: { // Classic Demoscene Stone Checkerboard
+    case 0: { // Stone: light and dark squares of 16 pixels, grained by (13x + 17y) mod 25
         for (int y = 0; y < size; ++y) {
             const int ty = y / 16;
             for (int x = 0; x < size; ++x) {
@@ -35,11 +35,10 @@ std::vector <std::uint8_t> make(int pattern) {
         }
         break;
     }
-    case 1: { // Cyber Hexagon Grid
+    case 1: { // Hex: lines every 32 pixels across, down and on both diagonals
         for (int y = 0; y < size; ++y) {
             for (int x = 0; x < size; ++x) {
                 int val = 20;
-                // Hexagonal grid approximation
                 if (x % 32 < 2 || y % 32 < 2 || ((x + y) % 32 < 2) || ((x - y + 256) % 32 < 2)) {
                     val = 220;
                 } else if ((x % 32 == 16) && (y % 32 == 16)) {
@@ -50,7 +49,7 @@ std::vector <std::uint8_t> make(int pattern) {
         }
         break;
     }
-    case 2: { // Bio-Organic Ribbed Tunnel
+    case 2: { // Organic: ribs of sin(0.15y) + 0.5·cos(0.18x)
         for (int y = 0; y < size; ++y) {
             const float fy = static_cast <float>(y);
             for (int x = 0; x < size; ++x) {
@@ -72,10 +71,10 @@ std::vector <std::uint8_t> make(int pattern) {
 std::array <neutrino::color, 256> palette(int theme) {
     std::array <neutrino::color, 256> colors{};
 
-    colors[0] = rgb(4, 4, 8); // Tunnel vanishing depth black
+    colors[0] = rgb(4, 4, 8); // the tunnel's far end, near black
 
     switch (theme) {
-    case 0: { // Amber Gold / Solar Flame: Deep mahogany -> Fiery gold -> Blinding white
+    case 0: { // dark brown through gold to white
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast <float>(i) / 255.0f;
             if (t < 0.6f) {
@@ -92,7 +91,7 @@ std::array <neutrino::color, 256> palette(int theme) {
         }
         break;
     }
-    case 1: { // Electric Azure / Ice Cyan: Deep navy -> Vibrant turquoise -> Arctic white
+    case 1: { // navy through turquoise to white
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast <float>(i) / 255.0f;
             if (t < 0.6f) {
@@ -109,7 +108,7 @@ std::array <neutrino::color, 256> palette(int theme) {
         }
         break;
     }
-    case 2: { // Toxic Neon / Matrix Green: Dark moss -> Electric green -> Solar yellow
+    case 2: { // dark green through green to pale yellow
         for (int i = 1; i <= 255; ++i) {
             const float t = static_cast <float>(i) / 255.0f;
             if (t < 0.6f) {

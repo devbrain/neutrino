@@ -44,12 +44,12 @@ namespace {
  * Port notes: chaoszm by Pierre-Jean Turpeau (oldskewlish). The angle and scale are worked out
  * in the sample's mix of floats and doubles. P swaps the palette.
  */
-class chaos_zoom_effect final : public screen_effect {
+class chaos_zoom final : public screen_effect {
     static constexpr int width = mode_13h_framework.size.width;
     static constexpr int height = mode_13h_framework.size.height;
 
 public:
-    chaos_zoom_effect();
+    chaos_zoom();
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "p ← p(R(π + 0.1·sin 0.6t·cos 0.9t)·s·(x, y)), s = 0.98 + 0.02·sin 0.75t + 0.01·cos 1.5t";
@@ -72,37 +72,36 @@ private:
     int m_color_segment = 0;
 };
 
-chaos_zoom_effect::chaos_zoom_effect()
+chaos_zoom::chaos_zoom()
     : screen_effect(mode_13h_framework, frame_start::keep) {
     swap_palette();
 }
 
-void chaos_zoom_effect::swap_palette() {
-    const auto f = [](double v) { return static_cast <float>(v); };
+void chaos_zoom::swap_palette() {
     m_alternate = !m_alternate;
     const std::array <euler::vec3f, 4> params =
-        m_alternate ? std::array <euler::vec3f, 4>{{{f(0.5), f(0.5), f(0.5)}, {f(0.5), f(0.5), f(0.5)},
-                                                    {f(1.0), f(1.0), f(0.5)}, {f(0.0), f(0.9), f(0.3)}}}
-                    : std::array <euler::vec3f, 4>{{{f(0.5), f(0.5), f(0.5)}, {f(0.5), f(0.5), f(0.5)},
-                                                    {f(1.0), f(1.0), f(1.0)}, {f(0.0), f(0.1), f(0.2)}}};
+        m_alternate ? std::array <euler::vec3f, 4>{{{0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, 0.5f},
+                                                    {1.0f, 1.0f, 0.5f}, {0.0f, 0.9f, 0.3f}}}
+                    : std::array <euler::vec3f, 4>{{{0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, 0.5f},
+                                                    {1.0f, 1.0f, 1.0f}, {0.0f, 0.1f, 0.2f}}};
     screen().set_palette(0, cosine_gradient(0, 255, params));
     screen().set_palette_color(0, neutrino::color(0x00, 0x00, 0x00));
 }
 
-void chaos_zoom_effect::keys(const neutrino::input_snapshot& in) {
+void chaos_zoom::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::p)) {
         swap_palette();
     }
 }
 
-void chaos_zoom_effect::frame() {
+void chaos_zoom::frame() {
     const std::uint32_t milliseconds = milliseconds_since_start(time());
     const auto elapsed_time = static_cast <float>(static_cast <double>(static_cast <float>(milliseconds)) * 0.001);
     m_color_segment = (m_color_segment + 1) % 64;
-    const int color1 = 1 + m_color_segment * 4;
-    const int color2 = std::min(m_color_segment * 4 + 4, 255);
+    const int noise_low = 1 + m_color_segment * 4;
+    const int noise_high = std::min(m_color_segment * 4 + 4, 255);
     for (std::uint8_t& pixel : m_noise.pixels) {
-        pixel = static_cast <std::uint8_t>(random_between(m_random, color1, color2));
+        pixel = static_cast <std::uint8_t>(random_between(m_random, noise_low, noise_high));
     }
     const auto buffer = screen().pixels();
     draw_picture(buffer, width, (width - m_noise.width) / 2, (height - m_noise.height) / 2, m_noise);
@@ -136,7 +135,7 @@ void chaos_zoom_effect::frame() {
 } // namespace
 
 std::unique_ptr <effect_base> make_chaos_zoom() {
-    return std::make_unique <chaos_zoom_effect>();
+    return std::make_unique <chaos_zoom>();
 }
 
 } // namespace demoscene

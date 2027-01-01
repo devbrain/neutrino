@@ -34,27 +34,27 @@ struct solid_frames {
 /// Bas's programs of the card, and what each showed after its frames 1, 71 and 141, built with his
 /// units and run in DOSBox.
 const std::array <solid_frames, 5> solids{{
-    {"3DCUBE", demoscene::make_polygoned_cube, {0x2df3a68d, 0xad2be49e, 0x537eab3b}},
-    {"3DCUBESH", demoscene::make_shaded_cube, {0xbf282a4d, 0x7541d1c5, 0xff82f0fe}},
-    {"3DHEXASH", demoscene::make_shaded_hexagon, {0x182d1712, 0xfb9eaecf, 0xe94569d3}},
+    {"3DCUBE", demoscene::make_filled_cube, {0x2df3a68d, 0xad2be49e, 0x537eab3b}},
+    {"3DCUBESH", demoscene::make_depth_shaded_cube, {0xbf282a4d, 0x7541d1c5, 0xff82f0fe}},
+    {"3DHEXASH", demoscene::make_depth_shaded_hexagon, {0x182d1712, 0xfb9eaecf, 0xe94569d3}},
     {"3DHOLESH", demoscene::make_holed_hexagon, {0xf28030c6, 0x769f1038, 0x9377d9c8}},
-    {"3DL4A", demoscene::make_polygoned_l4a, {0x9117393d, 0xa422e550, 0x2fa69015}},
+    {"3DL4A", demoscene::make_filled_letters, {0x9117393d, 0xa422e550, 0x2fa69015}},
 }};
 
 /// 3D_TMAP1 on RETRO's Gouraud fill in place of u_vga's, and what it shows after its frames 1, 71
 /// and 141: its corners as its program turned and projected them in DOSBox, filled by the
 /// library's own RETRO_DrawGouraudPolygon.
-const solid_frames gouraud_tmap1{"3D_TMAP1", demoscene::make_gouraud_shaded_cube,
+const solid_frames gouraud_tmap1{"3D_TMAP1", demoscene::make_depth_gouraud_cube,
                                  {0x1fc61805, 0x8aa64449, 0xb1084171}};
 
 /// Johan Gardhage's programs of the card, and what each showed after its frames 1, 61 and 121,
 /// built from his source and run from seed 1, its frames cleared as his library clears them.
-const std::array <solid_frames, 5> retro_solids{{
-    {"hiddenlinecube", demoscene::make_hiddenlinecube, {0xd2e487c9, 0x704ec006, 0xb2e5c904}},
-    {"flatcube", demoscene::make_flatcube, {0x610004b6, 0x51a37ca7, 0x60195d90}},
-    {"flatshadedcube", demoscene::make_flatshadedcube, {0x3d1aa610, 0x9e15c0ca, 0x5f07e045}},
-    {"gouraudcube", demoscene::make_gouraudcube, {0xb4681adb, 0x0c8a3e06, 0xfb352229}},
-    {"phongcube", demoscene::make_phongcube, {0xd4605789, 0x36fbbee1, 0xc4897e9d}},
+const std::array <solid_frames, 5> cube_frames{{
+    {"hiddenlinecube", demoscene::make_hidden_line_cube, {0xd2e487c9, 0x704ec006, 0xb2e5c904}},
+    {"flatcube", demoscene::make_flat_colored_cube, {0x610004b6, 0x51a37ca7, 0x60195d90}},
+    {"flatshadedcube", demoscene::make_flat_shaded_cube, {0x3d1aa610, 0x9e15c0ca, 0x5f07e045}},
+    {"gouraudcube", demoscene::make_gouraud_shaded_cube, {0xb4681adb, 0x0c8a3e06, 0xfb352229}},
+    {"phongcube", demoscene::make_phong_shaded_cube, {0xd4605789, 0x36fbbee1, 0xc4897e9d}},
 }};
 
 /// Checks that @p effect shows @p frames on its screen of @p size: its frames 1, @p rate + 1 and
@@ -260,14 +260,14 @@ TEST_SUITE("demoscene::effects::shaded_solids") {
 
     TEST_CASE("each of Gardhage's solids draws what his program drew, a frame a retrace of 60 Hz") {
         launcher_run run({});
-        for (const solid_frames& solid : retro_solids) {
+        for (const solid_frames& solid : cube_frames) {
             check_solid(run, solid, 60, {320, 240});
         }
     }
 
     TEST_CASE("3D_13H draws each object as the program built with it drew it; M moves to the next") {
         launcher_run run({});
-        check_built_objects(run, demoscene::make_polygoned_objects, objects_13h);
+        check_built_objects(run, demoscene::make_depth_shaded_objects, objects_13h);
     }
 
     TEST_CASE("3D_LINE draws each object as the program built with it drew it; M moves to the next") {
@@ -277,7 +277,7 @@ TEST_SUITE("demoscene::effects::shaded_solids") {
 
     TEST_CASE("3D_13H's next object goes on with the angles, and the last object's next is the first") {
         launcher_run run({});
-        const std::unique_ptr <demoscene::effect_base> effect = demoscene::make_polygoned_objects();
+        const std::unique_ptr <demoscene::effect_base> effect = demoscene::make_depth_shaded_objects();
         step(*effect, 1.5f / 70.0f);
         tick_second(*effect);
         CHECK(fnv1a(drawn(run, *effect, {320, 200})) == objects_13h[0].frames[1]);
@@ -293,7 +293,7 @@ TEST_SUITE("demoscene::effects::shaded_solids") {
 
     TEST_CASE("3DL4A fills a letter seen edge-on, its corners on one row, to the end the polygon before left") {
         launcher_run run({});
-        const std::unique_ptr <demoscene::effect_base> effect = demoscene::make_polygoned_l4a();
+        const std::unique_ptr <demoscene::effect_base> effect = demoscene::make_filled_letters();
         step(*effect, 1.5f / 70.0f);
         for (int i = 0; i < 31; ++i) {
             step(*effect, 1.0f / 70.0f);
@@ -303,7 +303,7 @@ TEST_SUITE("demoscene::effects::shaded_solids") {
 
     TEST_CASE("3DHEXASH draws its five nearest faces only") {
         launcher_run run({});
-        const std::unique_ptr <demoscene::effect_base> effect = demoscene::make_shaded_hexagon();
+        const std::unique_ptr <demoscene::effect_base> effect = demoscene::make_depth_shaded_hexagon();
         step(*effect, 1.5f / 70.0f);
         for (int i = 0; i < 26; ++i) {
             step(*effect, 1.0f / 70.0f);

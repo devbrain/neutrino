@@ -89,7 +89,7 @@ void feedback_zoom::set_palette() {
                                             {255, {255, 255, 255}}});
             break;
         case 2:
-            set_palette_curve(canvas(), 0, 255, sunset_flame);
+            set_palette_curve(canvas(), 0, 255, red_gold_ramp);
             break;
         default:
             set_palette_gradient(canvas(), {{0, {0, 0, 0}}, {80, {50, 0, 90}}, {160, {220, 40, 140}},

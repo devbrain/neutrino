@@ -6,14 +6,14 @@
 
 namespace demoscene {
 
-void draw_mix_bars(std::span <std::uint8_t> table, std::span <const int, 256> stab, std::span <int> places,
+void draw_mix_bars(std::span <std::uint8_t> table, std::span <const int, 256> tops, std::span <int> places,
                    const mix_bars_params& params) {
     const auto half = static_cast <std::size_t>(params.half);
     for (std::size_t n = 0; n < places.size(); ++n) {
         if (places[n] < 0 || places[n] > 255) {
             throw std::out_of_range("draw_mix_bars: a place past the sine's");
         }
-        const std::size_t top = n % 3 + 3 * static_cast <std::size_t>(stab[static_cast <std::size_t>(places[n])]);
+        const std::size_t top = n % 3 + 3 * static_cast <std::size_t>(tops[static_cast <std::size_t>(places[n])]);
         if (top + 3 * (2 * half - 1) >= table.size()) {
             throw std::out_of_range("draw_mix_bars: a bar past the table's end");
         }

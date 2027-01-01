@@ -52,7 +52,7 @@ private:
         euler::point2i screen;              // from the middle
         euler::point3f position;            // in space
         float z_speed = 0;
-        float proj = 0;
+        float perspective = 0;
         euler::point2i previous;            // on the screen, the frame before
     };
 
@@ -74,7 +74,7 @@ private:
     std::array <star, count> m_stars{};
     int m_draw_type = 0;
     std::uint32_t m_start = 0;
-    std::uint32_t m_prev = 0;
+    std::uint32_t m_previous_milliseconds = 0;
 };
 
 trail_stars::trail_stars()
@@ -106,23 +106,23 @@ void trail_stars::init_star(star& s) {
     s.position.y = random_between(m_random, static_cast <float>(-height / 2), static_cast <float>(height / 2));
     s.position.z = random_between(m_random, far_length, far_length * 2);
     s.z_speed = 2;
-    s.proj = focal_length / s.position.z;
-    s.screen.x = static_cast <int>(s.position.x * s.proj);
-    s.screen.y = static_cast <int>(s.position.y * s.proj);
+    s.perspective = focal_length / s.position.z;
+    s.screen.x = static_cast <int>(s.position.x * s.perspective);
+    s.screen.y = static_cast <int>(s.position.y * s.perspective);
 }
 
 void trail_stars::move_star(star& s) {
     s.position.z -= s.z_speed;
     if (s.position.z <= 0) {
         s.position.z += far_length;
-        s.proj = focal_length / s.position.z;
-        s.screen.x = static_cast <int>(s.position.x * s.proj);
-        s.screen.y = static_cast <int>(s.position.y * s.proj);
+        s.perspective = focal_length / s.position.z;
+        s.screen.x = static_cast <int>(s.position.x * s.perspective);
+        s.screen.y = static_cast <int>(s.position.y * s.perspective);
     }
-    s.proj = focal_length / s.position.z;
+    s.perspective = focal_length / s.position.z;
     s.previous = s.screen;
-    s.screen.x = static_cast <int>(s.position.x * s.proj);
-    s.screen.y = static_cast <int>(s.position.y * s.proj);
+    s.screen.x = static_cast <int>(s.position.x * s.perspective);
+    s.screen.y = static_cast <int>(s.position.y * s.perspective);
 }
 
 void trail_stars::attenuate_screen() {
@@ -155,7 +155,7 @@ void trail_stars::draw_line(int x1, int y1, int x2, int y2, std::uint8_t color) 
 
 void trail_stars::frame() {
     const std::uint32_t elapsed = milliseconds_since_start(time()) - m_start;
-    const std::uint32_t dt = milliseconds_since_start(time()) - m_prev;
+    const std::uint32_t milliseconds = milliseconds_since_start(time()) - m_previous_milliseconds;
     switch (m_draw_type) {
         case 0: attenuate_screen(); break;
         case 1: blur_screen(); break;
@@ -176,10 +176,10 @@ void trail_stars::frame() {
     }
     if (elapsed < 5000) {
         for (star& s : m_stars) {
-            s.z_speed += static_cast <float>(dt) * 0.0005f;
+            s.z_speed += static_cast <float>(milliseconds) * 0.0005f;
         }
     }
-    m_prev = milliseconds_since_start(time());
+    m_previous_milliseconds = milliseconds_since_start(time());
 }
 
 } // namespace

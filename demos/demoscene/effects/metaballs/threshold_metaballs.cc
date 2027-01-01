@@ -69,9 +69,9 @@ threshold_metaballs::threshold_metaballs()
 }
 
 void threshold_metaballs::frame() {
-    const auto fb = screen().pixels();
+    const auto pixels = screen().pixels();
     for (int y = 0; y < height; ++y) {
-        const auto row = fb.subspan(static_cast <std::size_t>(y * width), static_cast <std::size_t>(width));
+        const auto row = pixels.subspan(static_cast <std::size_t>(y * width), static_cast <std::size_t>(width));
         for (int x = 0; x < width; ++x) {
             float sum = 0;
             const euler::point2f p(static_cast <float>(x), static_cast <float>(y));

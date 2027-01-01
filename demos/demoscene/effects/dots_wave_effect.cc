@@ -78,13 +78,13 @@ private:
 // Dark blue through cyan to white
 constexpr neutrino::palette_stop ice_cyan[] = {{0, {0, 30, 60}}, {153, {20, 200, 255}}, {255, {255, 255, 255}}};
 // Dark purple through pink to white: red jumps to 255 at entry 153
-constexpr neutrino::palette_stop synthwave_pink[] = {
+constexpr neutrino::palette_stop pink[] = {
     {0, {50, 0, 60}}, {152, {239, 20, 199}}, {153, {255, 20, 200}}, {255, {255, 255, 255}}};
 // Dark green through green to white: green jumps to 255 at entry 153
-constexpr neutrino::palette_stop matrix_emerald[] = {
+constexpr neutrino::palette_stop green[] = {
     {0, {0, 40, 0}}, {152, {30, 239, 40}}, {153, {30, 255, 40}}, {255, {255, 255, 255}}};
 
-constexpr std::array <palette_theme, 3> themes{ice_cyan, synthwave_pink, matrix_emerald};
+constexpr std::array <palette_theme, 3> themes{ice_cyan, pink, green};
 
 } // namespace
 

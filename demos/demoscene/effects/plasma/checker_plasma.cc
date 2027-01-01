@@ -24,7 +24,7 @@ namespace {
 /// 32 + Trunc(31·Cos(4iπ/128)), in Turbo Pascal's software Reals, whose sines and cosines of the
 /// quarter turns fall short of 1, so each channel peaks at 62 and bottoms at 2, where doubles give
 /// 63 and 1.
-[[nodiscard]] dac_palette gfxfx2_plasma2_palette() {
+[[nodiscard]] dac_palette three_sine_palette() {
     namespace tp = turbo_pascal;
     const double pi = tp::software_real(std::numbers::pi);
     const auto level = [](double wave) { return 32 + static_cast <int>(std::trunc(tp::software_product(31, wave))); };
@@ -61,16 +61,17 @@ public:
         return "c(x, y) = stab[(stab[i + y] + x) mod 256] + stab[(stab[j] + y) mod 256], checkered with c + 16";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
-        return m_plasma2 ? "PLASMA2 (1995): PLASMA3's plasma under a palette of three sines, the blue's four times "
-                           "the red's frequency."
-                         : "PLASMA3: the table plasma in mode 13h, each cell checkered in two shades.";
+        return m_three_sine_palette
+                   ? "PLASMA2 (1995): PLASMA3's plasma under a palette of three sines, the blue's four times the "
+                     "red's frequency."
+                   : "PLASMA3: the table plasma in mode 13h, each cell checkered in two shades.";
     }
 
 private:
     retrace_task run() override;
     void gallery_keys(const neutrino::input_snapshot& in) override;
 
-    bool m_plasma2 = false;                 // the program run: PLASMA2, or PLASMA3
+    bool m_three_sine_palette = false;      // the program run: PLASMA2, or PLASMA3
     bool m_other_asked = false;             // P: the other program starts once the pass is done
 };
 
@@ -82,12 +83,12 @@ void checker_plasma::gallery_keys(const neutrino::input_snapshot& in) {
 
 retrace_task checker_plasma::run() {
     if (m_other_asked) {
-        m_plasma2 = !m_plasma2;
+        m_three_sine_palette = !m_three_sine_palette;
         m_other_asked = false;
     }
     set_mode_13h();
-    if (m_plasma2) {
-        screen().set_palette(0, gfxfx2_plasma2_palette());
+    if (m_three_sine_palette) {
+        screen().set_palette(0, three_sine_palette());
     } else {
         set_mirrored_ramps(screen(), [](int x) { return dac_color(x / 4, x / 2, x / 2); },
                            [](int x) { return dac_color(x, x / 4, x / 2); });
@@ -95,34 +96,34 @@ retrace_task checker_plasma::run() {
     std::array <std::uint8_t, 256> sine{};
     // Pascal's Round, its 256 wrapping to 0 in the byte
     fill_sine_table(sine, {.amplitude = 128, .offset = 128, .period = 255});
-    std::uint8_t i1 = 50;
-    std::uint8_t j1 = 90;
+    std::uint8_t x_phase = 50;
+    std::uint8_t y_phase = 90;
     const std::span <std::uint8_t> pixels = screen().pixels();
     do {
         co_await wait_retrace();
-        ++i1;
-        ++j1;
-        std::size_t di = 5 * 64 + 5 * 64 * 16 + 20;
-        for (int si = 5; si < 85; ++si) {
-            const std::uint8_t dl = sine[static_cast <std::uint8_t>(i1 + si)];
-            const std::uint8_t dh = sine[j1];
-            for (int cx = 10; cx < 80; ++cx) {
-                const auto c = static_cast <std::uint8_t>(sine[static_cast <std::uint8_t>(dl + cx)] +
-                                                          sine[static_cast <std::uint8_t>(dh + si)]);
-                // ax = c:c, and ax + 0x1010 for the other shade, its carry into the high byte
-                const auto ax = static_cast <std::uint16_t>(c << 8 | c);
-                const auto bx = static_cast <std::uint16_t>(ax + 0x1010);
+        ++x_phase;
+        ++y_phase;
+        std::size_t cell = 5 * 64 + 5 * 64 * 16 + 20;
+        for (int row = 5; row < 85; ++row) {
+            const std::uint8_t x_shift = sine[static_cast <std::uint8_t>(x_phase + row)];
+            const std::uint8_t y_shift = sine[y_phase];
+            for (int column = 10; column < 80; ++column) {
+                const auto c = static_cast <std::uint8_t>(sine[static_cast <std::uint8_t>(x_shift + column)] +
+                                                          sine[static_cast <std::uint8_t>(y_shift + row)]);
+                // pair = c:c, and pair + 0x1010 for the other shade, its carry into the high byte
+                const auto pair = static_cast <std::uint16_t>(c << 8 | c);
+                const auto other_pair = static_cast <std::uint16_t>(pair + 0x1010);
                 const auto put = [&](std::size_t at, std::uint16_t v) {
                     pixels[at] = static_cast <std::uint8_t>(v);
                     pixels[at + 1] = static_cast <std::uint8_t>(v >> 8);
                 };
-                put(di, ax);
-                put(di + 2, bx);
-                put(di + 320, bx);
-                put(di + 322, ax);
-                di += 4;
+                put(cell, pair);
+                put(cell + 2, other_pair);
+                put(cell + 320, other_pair);
+                put(cell + 322, pair);
+                cell += 4;
             }
-            di += 360;
+            cell += 360;
         }
     } while (!key_pressed() && !m_other_asked);
 }

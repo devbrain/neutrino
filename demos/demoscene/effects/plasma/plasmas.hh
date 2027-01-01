@@ -26,7 +26,7 @@ namespace demoscene {
 /// plasma: one plasma drawn four ways, its palettes fading from one to the next.
 [[nodiscard]] std::unique_ptr <effect_base> make_palette_fade_plasma();
 /// ADVISORY: a plasma in text mode, two rows of it to a character, with a starfield on End.
-[[nodiscard]] std::unique_ptr <effect_base> make_advisory();
+[[nodiscard]] std::unique_ptr <effect_base> make_text_mode_plasma();
 /// The gallery's own: four sine fields through a rotating palette.
 [[nodiscard]] std::unique_ptr <effect_base> make_multi_wave_plasma();
 

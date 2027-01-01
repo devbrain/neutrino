@@ -58,13 +58,13 @@ void mean_blur(std::span <std::uint8_t> buffer, std::span <const blur_tap> taps,
     }
 }
 
-void flare_bottom(std::span <std::uint8_t> fire, int rows, int chaos, glibc_random& random) {
+void flare_bottom(std::span <std::uint8_t> fire, int rows, int one_in, glibc_random& random) {
     const auto fire_rows = static_cast <int>(fire.size() / static_cast <std::size_t>(width));
     if (rows < 0 || rows > fire_rows) {
         throw std::invalid_argument("flare_bottom: rows outside the fire");
     }
     for (int x = 0; x < width; ++x) {
-        if (random_scaled(random, chaos) == 0) {
+        if (random_scaled(random, one_in) == 0) {
             for (int y = fire_rows - rows; y < fire_rows; ++y) {
                 fire[static_cast <std::size_t>(y * width + x)] = 255;
             }

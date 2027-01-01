@@ -19,8 +19,8 @@ const registration card{{
                    "Pierre-Jean Turpeau's bent wormhole fading between textures, then the gallery's own fractal "
                    "plasma tunnel over its reflection.",
     .controls_hint = "Space: Next Tunnel | P: Pattern (Stone, Hex, Organic), C: Theme, Up/Down: Speed, "
-                     "Left/Right: Roll, R: Reset (rototunnel.cpp) | M: Map (wormhole) | P: Palette, "
-                     "+/-: Speed, R: New Plasma (the gallery's own)",
+                     "Left/Right: Roll, R: Reset (the cylinder tunnel) | M: Map (wormhole) | P: Palette, "
+                     "+/-: Speed, R: New Plasma (the plasma tunnel)",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_rototunnel, make_bent_wormhole, make_plasma_tunnel});

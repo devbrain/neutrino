@@ -67,7 +67,7 @@ private:
     void draw_face_row(const vertex& v1, const vertex& v2, int y);
     void line(int x, int y, int len, std::uint8_t color);
 
-    int m_rendering_type = 0;
+    int m_style = 0;
 };
 
 outlined_twister::outlined_twister()
@@ -77,15 +77,15 @@ outlined_twister::outlined_twister()
     screen().set_palette_color(2, neutrino::color(0x00, 0x00, 0x00));                        // outline
     constexpr std::array <std::uint32_t, 4> colors{0xFF0000, 0x00FF00, 0xFF00FF, 0x0000FF};
     for (int i = 0; i < 4; ++i) {
-        const int i1 = gradient_first_index + gradient_size * i;
-        const int i2 = gradient_first_index + gradient_size * (i + 1) - 1;
-        screen().set_palette(i1, linear_gradient(i1, colors[static_cast <std::size_t>(i)], i2, 0));
+        const int first = gradient_first_index + gradient_size * i;
+        const int last = gradient_first_index + gradient_size * (i + 1) - 1;
+        screen().set_palette(first, linear_gradient(first, colors[static_cast <std::size_t>(i)], last, 0));
     }
 }
 
 void outlined_twister::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::t)) {
-        m_rendering_type = (m_rendering_type + 1) % 3;
+        m_style = (m_style + 1) % 3;
     }
 }
 
@@ -99,7 +99,7 @@ void outlined_twister::line(int x, int y, int len, std::uint8_t color) {
 }
 
 void outlined_twister::draw_face_row(const vertex& v1, const vertex& v2, int y) {
-    switch (m_rendering_type) {
+    switch (m_style) {
     case 1:
         line(static_cast <int>(v1.x), y, static_cast <int>(v2.x - v1.x),
              static_cast <std::uint8_t>(static_cast <float>(v1.color) + gradient_size * v2.y));
@@ -153,27 +153,27 @@ void outlined_twister::frame() {
             p.x *= half_width;
             p.x += static_cast <float>(x_position);
         }
-        int outline_xmin = width;
-        int outline_xmax = 0;
-        int outline_xmed = 0;               // always set: the bar is on the screen
+        int outline_left = width;
+        int outline_right = 0;
+        int outline_middle = 0;               // always set: the bar is on the screen
         for (std::size_t i = 0; i < 4; ++i) {
             const vertex& a = v[i];
             const vertex& b = v[(i + 1) & 3];
             if (a.x < b.x) {
                 draw_face_row(a, b, y);
-                if (b.x > static_cast <float>(outline_xmax)) {
-                    outline_xmax = static_cast <int>(b.x);
-                    outline_xmed = static_cast <int>(a.x);
+                if (b.x > static_cast <float>(outline_right)) {
+                    outline_right = static_cast <int>(b.x);
+                    outline_middle = static_cast <int>(a.x);
                 }
-                if (a.x < static_cast <float>(outline_xmin)) {
-                    outline_xmin = static_cast <int>(a.x);
+                if (a.x < static_cast <float>(outline_left)) {
+                    outline_left = static_cast <int>(a.x);
                 }
             }
         }
-        line(outline_xmin - outline_size, y, outline_size, 2);
-        line(outline_xmax - 1, y, outline_size, 2);
-        line(outline_xmed - outline_size / 2, y, outline_size, 2);
-        line(outline_xmax - 1 + outline_size, y, shadow_size, 1);
+        line(outline_left - outline_size, y, outline_size, 2);
+        line(outline_right - 1, y, outline_size, 2);
+        line(outline_middle - outline_size / 2, y, outline_size, 2);
+        line(outline_right - 1 + outline_size, y, shadow_size, 1);
     }
 }
 

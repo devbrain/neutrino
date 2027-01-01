@@ -46,8 +46,8 @@ public:
 private:
     static constexpr int count = 1000;
     static constexpr float speed = 2;
-    static constexpr int zmin = -250;
-    static constexpr int zmax = 250;
+    static constexpr int lowest_z = -250;
+    static constexpr int highest_z = 250;
 
     void frame() override;
 
@@ -65,13 +65,13 @@ tumbling_stars::tumbling_stars()
     for (std::size_t i = 1; i < m_stars.size(); ++i) {
         m_stars[i].position.x = static_cast <float>(random_scaled(m_random, width * 2) - width);
         m_stars[i].position.y = static_cast <float>(random_scaled(m_random, height * 2) - height);
-        m_stars[i].position.z = static_cast <float>(random_scaled(m_random, zmax * 2) - zmax);
+        m_stars[i].position.z = static_cast <float>(random_scaled(m_random, highest_z * 2) - highest_z);
     }
 }
 
 void tumbling_stars::frame() {
-    const double deltatime = seconds_since_last_frame(time());
-    m_angles.advance(deltatime, speed);
+    const double seconds = seconds_since_last_frame(time());
+    m_angles.advance(seconds, speed);
     const axis_turns turn = axis_turns::of(m_angles);
     for (std::size_t i = 1; i < m_stars.size(); ++i) {
         obj_model::vertex& v = m_stars[i];
@@ -81,7 +81,8 @@ void tumbling_stars::frame() {
         const int y = x86_int(v.screen.y);
         const auto z = static_cast <int>(-std::round(v.turned.z));
         if (z < 150) {
-            const auto color = static_cast <int>((z + std::abs(zmin)) * (63.0 / (std::abs(zmin) + zmax)));
+            const auto color = static_cast <int>((z + std::abs(lowest_z))
+                                                 * (63.0 / (std::abs(lowest_z) + highest_z)));
             screen().draw_point(x, y, static_cast <std::uint8_t>(color));
         }
     }

@@ -68,10 +68,10 @@ retrace_task solid_sprites::run() {
         phase_a[i] = static_cast <std::uint8_t>(n * 3);
         phase_b[i] = static_cast <std::uint8_t>(60 - n * 4);
     }
-    std::array <int, 256> s1{};
-    std::array <int, 256> s2{};
-    fill_sine_table(s1, {.amplitude = 100, .offset = 100, .period = 255});
-    fill_sine_table(s2, {.amplitude = 50, .offset = 50, .period = 255, .shape = wave::cosine});
+    std::array <int, 256> wide_sine{};
+    std::array <int, 256> narrow_cosine{};
+    fill_sine_table(wide_sine, {.amplitude = 100, .offset = 100, .period = 255});
+    fill_sine_table(narrow_cosine, {.amplitude = 50, .offset = 50, .period = 255, .shape = wave::cosine});
     std::vector <std::uint8_t> page(screen_pixel_count);
     std::vector <std::uint8_t> background(screen_pixel_count);
     for (int i = 0; i < screen_width; ++i) {
@@ -85,7 +85,7 @@ retrace_task solid_sprites::run() {
         for (std::size_t i = 0; i < sprite_count; ++i) {
             const auto a = static_cast <std::size_t>(phase_a[i]);
             const auto b = static_cast <std::size_t>(phase_b[i]);
-            sprites[i].move_to(10 + s1[a] + s2[b], 20 + ((s2[a] + s1[b]) >> 1));
+            sprites[i].move_to(10 + wide_sine[a] + narrow_cosine[b], 20 + ((narrow_cosine[a] + wide_sine[b]) >> 1));
             phase_a[i] = static_cast <std::uint8_t>(phase_a[i] + 2);
             phase_b[i] = static_cast <std::uint8_t>(phase_b[i] + 1);
         }

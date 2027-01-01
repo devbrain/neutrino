@@ -22,7 +22,7 @@ const registration card{{
                      "R: Reset (the first)",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
-            make_texture_cube, make_plasmacube, make_scrollercube, make_gouraud_texture_cube});
+            make_texture_cube, make_plasma_textured_cube, make_scroll_textured_cube, make_gouraud_texture_cube});
     }}};
 } // namespace
 

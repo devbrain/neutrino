@@ -142,12 +142,12 @@ private:
 
     void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
-    // InitLissajouZLUT: the perspective's divisions for each of the curve's points
+    // InitLissajouZLUT: the perspective's factor 64 / (1.7·lowest z + z) for each of the curve's points
     void init_z(std::size_t eq);
     void draw(float elapsed_time);
     void attenuate();
 
-    std::vector <float> m_z = std::vector <float>(count);
+    std::vector <float> m_perspective = std::vector <float>(count);
     std::size_t m_equation = 0;
     bool m_pause_time = false;
     bool m_attenuate = true;
@@ -166,14 +166,14 @@ knot_splats::knot_splats()
 
 void knot_splats::init_z(std::size_t eq) {
     constexpr double tau = euler::constants <double>::two_pi;
-    float zmin = 0;
+    float lowest_z = 0;
     for (int i = 0; i < count; ++i) {
         const auto t = static_cast <float>(tau * static_cast <float>(i) / count);
-        m_z[static_cast <std::size_t>(i)] = equations[eq](t, 0, dimension::z);
-        zmin = std::min(zmin, m_z[static_cast <std::size_t>(i)]);
+        m_perspective[static_cast <std::size_t>(i)] = equations[eq](t, 0, dimension::z);
+        lowest_z = std::min(lowest_z, m_perspective[static_cast <std::size_t>(i)]);
     }
-    for (float& z : m_z) {
-        z = 64.0f / (1.7f * zmin + z);
+    for (float& z : m_perspective) {
+        z = 64.0f / (1.7f * lowest_z + z);
     }
     m_visible = 0;
 }
@@ -216,9 +216,9 @@ void knot_splats::draw(float elapsed_time) {
     for (int k = 0; k < m_visible; ++k) {
         const int i = (m_advance + k * resolution) % count;
         const auto t = static_cast <float>(tau * static_cast <float>(i) / count);
-        const float z = m_z[static_cast <std::size_t>(i)];
-        const auto u = static_cast <int>(static_cast <float>(width / 2) + eq(t, m_time, dimension::x) * z);
-        const auto v = static_cast <int>(static_cast <float>(height / 2) + eq(t, 0, dimension::y) * z);
+        const float perspective = m_perspective[static_cast <std::size_t>(i)];
+        const auto u = static_cast <int>(static_cast <float>(width / 2) + eq(t, m_time, dimension::x) * perspective);
+        const auto v = static_cast <int>(static_cast <float>(height / 2) + eq(t, 0, dimension::y) * perspective);
         if (u >= 1 && v >= 1 && u < width - 1 && v < height - 1) {
             draw_picture(video, width, u - 1, v - 1, {3, 3, splat}, {.op = picture_op::add_saturated});
         }

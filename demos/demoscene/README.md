@@ -45,19 +45,19 @@ What the programs share lives in libraries, each routine in one place:
 
 ## 3. Catalog of Effects
 
-### 1. Second Reality Wormhole (`WORMHOLE.PAS`, `WORMHOL1.PAS` & `wormhole.cpp`)
-- **Author:** Bas van Gaalen (1994), homage to Future Crew (1993), & Johan Gardhage (retro-demoeffects); the Lissajous wormhole is the gallery's own, after `WORMHOLE.PAS`
+### 1. Wormhole (`WORMHOLE.PAS`, `WORMHOL1.PAS` & `wormhole.cpp`)
+- **Author:** Bas van Gaalen (1994), homage to Future Crew's *Second Reality* (1993), & Johan Gardhage (retro-demoeffects); the Lissajous wormhole is the gallery's own, after `WORMHOLE.PAS`
 - **Math Principle:** Rings of dots from radius 10 to 220, each centred on a Lissajous curve at a point that depends on its radius:
   $$c(r) = \left(160 + a \cos(\varphi_x + k),\ 100 + 45 \sin(\varphi_y + 1.25k)\right), \quad k = 0.02\,(220 - r)$$
 - **Technique:** A tunnel drawn as rings, small and dark far in, wide and bright near the viewer; the further in a ring is, the further along a moving curve its centre lies, so the tunnel bends and the bends travel. `wormhole.cpp` instead gives each pixel, once, the cell of a small tile it shows, and scrolls the tile.
 - **Programs:** <kbd>Space</kbd> cycles three wormholes, a source each: the gallery's own, after `WORMHOLE`, rings of 90 dots centred on a Lissajous curve; Bas's `WORMHOL1`, rings of 51 dots centred along `u_3d`'s sine and cosine tables; and Gardhage's `wormhole.cpp`, a 15×15 tile scrolled through a map of rings made once.
 
-### 2. Comanche Voxel Space (`VOXEL.PAS`)
+### 2. Voxel Space (`VOXEL.PAS`)
 - **Author:** The gallery's own, after `VOXEL.PAS` by Jeroen Bouwens & Bas van Gaalen (1994)
 - **Math Principle:** A height map drawn from near to far: at distance $d$ a height $h$ shows at row
   $$y = 75 + \frac{80\,(z_{\text{cam}} - h)}{d},$$
   and each screen column keeps the topmost row drawn so far, so only terrain that rises above it is drawn.
-- **Technique:** The map is 256×256 heights, four sine terms summed, wrapping at its edges, each height also its colour's palette index. A frame walks depths from 6 to 139, reads the line across the 90° view at each at 320 points, one a column, and fills each column from its topmost row up to the new one, so nearer terrain hides what lies behind it.
+- **Technique:** The map is 256×256 heights, four sine terms summed, wrapping at its edges, each height also its colour's palette index. A frame walks depths from 6 to 139, reads the line across the 90° view at each at 320 points, one a column, and fills each column from its topmost row up to the new one, so nearer terrain hides what lies behind it. Voxel Space is the name NovaLogic gave the method in *Comanche* (1992).
 
 ### 3. 3D Quaternion Polyhedra (`ROTATE1.PAS` & `ROT3.PAS`)
 - **Author:** The gallery's own, after Bas van Gaalen's `ROTATE1.PAS` and `ROT3.PAS` (1994)
@@ -96,7 +96,7 @@ What the programs share lives in libraries, each routine in one place:
   $z$ the height of a hemisphere over the pixel: none at the centre, most at the rim.
 - **Technique:** Each frame the backdrop is copied, and each pixel inside the disc takes the backdrop's pixel that much nearer the centre, so the picture under the lens spreads outward from its middle. The lens swings on two waves, or follows the arrows.
 
-### 8. Convection Fire (`3D_FCUBE.PAS`, `firecube.cpp`, `firelogo.cpp`, `fire.cpp`, `fire` & `BURN.PAS`)
+### 8. Fire (`3D_FCUBE.PAS`, `firecube.cpp`, `firelogo.cpp`, `fire.cpp`, `fire` & `BURN.PAS`)
 - **Author:** Bas van Gaalen (1994), Johan Gardhage (retro-demoeffects), Pierre-Jean Turpeau (oldskewlish) & Frank Jan Sorensen, with Joachim Fenkes and Stefan Goehler (`BURN`); the convection fire is the gallery's own
 - **Math Principle:** Two cubes set on fire, each burning through a filter that carries colours up a screen never cleared. Bas's `3D_FCUBE` fills its faces: his `u_3d` unit turns the corners in integer steps of $\tfrac{1}{256}$ turn, projects them through an eye 200 units away, sorts the faces by the mean depth $\bar z$ of their corners and fills them far to near in colour $200 + 2\bar z$, then fades
   $$c(x, y) \leftarrow \frac{c(x, y) + c(x - 2, y + 1) + c(x + 1, y + 1) + c(x, y + 2)}{4} - 1$$
@@ -128,7 +128,7 @@ What the programs share lives in libraries, each routine in one place:
 - **Technique:** Each pixel is a point of the complex plane: a Julia set fixes $c$ and iterates from the pixel's $z$, the Mandelbrot set iterates from $z = 0$ with the pixel's $c$. The steps before $|z|$ passes 2 pick the pixel's colour, and the points that never leave are the set.
 - **Programs:** <kbd>Space</kbd> cycles three fractals, a source each: the gallery's own, after `FRACTAL3`, a Julia set worked out each frame while $c$ moves on a Lissajous path and the palette turns; Bas's `FRACZOOM`, the Julia set of $c = 0.3 - 0.5i$ drawn six times at widening windows, then played back and forth as a zoom; and Gardhage's `mandelbrot.cpp`, a zoom into the Mandelbrot set's edge until a double no longer resolves it and the picture breaks into blocks.
 
-### 12. Sinusoidal Mesh Warp (`SINMAP.PAS`)
+### 12. Sine Warp (`SINMAP.PAS`)
 - **Author:** The gallery's own, after Bas van Gaalen's `SINMAP.PAS` (1994)
 - **Math Principle:** Inverse mapping: each screen pixel $(x, y)$ shows the texel under $(x - d_x, y - d_y)$, for the amplitude $A$ and the frequency $f$,
   $$d_x = A \sin(0.045 f y + 2.8t) + 0.35 A \cos(0.040 f x - 2.2t)$$
@@ -354,7 +354,7 @@ What the programs share lives in libraries, each routine in one place:
   $$\text{fb}[y, x] \leftarrow \min(255, \text{fb}[y, x] + \text{facet\_color})$$
   so a pixel comes to the sum of the faces over it, and the sum does not depend on the order: the faces need neither sorting nor culling.
 - **Technique:** The palette turns the sums into colours. In `glenzcube.cpp` a face is colour 1 or 2 and the sums run from black through reds to white; in `glenzshadedcube.cpp` a face's shade is $30 + 64\cos\theta$ to the light, half that for a face turned away; the gallery's own gives each face a colour of its own and adds its border.
-- **Programs:** <kbd>Space</kbd> cycles three glenzes, a source each: the gallery's own, a cube, an octahedron or a cube with a pyramid on each face (<kbd>P</kbd>); Gardhage's `glenzcube.cpp`, a cube with a pyramid on each face in two colours; and `glenzshadedcube.cpp`, a cube lit from the viewer.
+- **Programs:** <kbd>Space</kbd> cycles three glenzes, a source each: the gallery's own, a cube, an octahedron or a rhombic dodecahedron (<kbd>P</kbd>); Gardhage's `glenzcube.cpp`, a cube with a pyramid on each face in two colours; and `glenzshadedcube.cpp`, a cube lit from the viewer.
 
 ### 42. 3D Texture-Mapped Cube (`3D_TMAP2.PAS`, `3D_TMAP3.PAS`, `plasmacube.cpp` & `scrollercube.cpp`)
 - **Author:** Jeroen Bouwens & Bas van Gaalen (1994) and Johan Gardhage (retro-demoeffects); the texture-mapped cube is the gallery's own, after `3D_TMAP2.PAS` and Gardhage's `texturecube.cpp`
@@ -386,7 +386,7 @@ What the programs share lives in libraries, each routine in one place:
   $s_x$ and $s_y$ sines of the ring's depth and the time.
 - **Technique:** Moving each ring aside by sines of its depth bends the tunnel, and the twist turns each ring by an angle that grows with its depth. The rings are drawn farthest first, brighter as they near.
 
-### 46. 2D Mesh Texture Distortion (`distort.cpp`)
+### 46. Image Warp (`distort.cpp`)
 - **Author:** The gallery's own, after Johan Gardhage's `distort.cpp`
 - **Math Principle:** Each pixel shows the scene's pixel at a displaced place:
   $$(x', y') = (x + \Delta x(x, y, t), y + \Delta y(x, y, t)), \quad \text{fb}[y, x] = \text{src}[y', x']$$

@@ -22,13 +22,14 @@ namespace {
  *        line of text wrapped round its faces and each face shaded by its depth.
  *
  * Column x turns the bar's square cross-section by a(x) = 100·cos t + 80·sin(x/4 + 2t)·cos(sin t),
- * in 256ths of a turn, so the twist travels along the bar. The angle picks, from a table of eight,
- * the three corners of the two faces that show; each corner's y and z are the sine and cosine of
- * the angle plus its quarter turns, at radius 40. Each face is a vertical span from one corner's y
- * to the next's, its shade 1260 / (60 - z) interpolated between the corners' and its picture row
- * stepped so the picture's 32 rows fill the face. The picture is a line of text, 320 by 32, read
- * at column (x + 2t) mod 320, so the text scrolls round the bar; a pixel is the shade plus the
- * picture's 0 or 64, a purple ramp outside the letters and a cyan one in them.
+ * in 256ths of a turn, t counting the frames, so the twist travels along the bar. The angle picks,
+ * from a table of eight, the three corners of the two faces that show; each corner's y and z are
+ * the sine and cosine of the angle plus its quarter turns, at radius 40. Each face is a vertical
+ * span from one corner's y to the next's, its shade 1260 / (60 - z) interpolated between the
+ * corners' and its picture row stepped so the picture's 32 rows fill the face. The picture is a
+ * line of text, 320 by 32, read at column (x + 2t) mod 320, so the text scrolls round the bar; a
+ * pixel is the shade plus the picture's 0 or 64, a purple ramp outside the letters and a cyan one
+ * in them.
  *
  * Port notes: twister2 by Johan Gardhage (retro-demoeffects). The program's picture of text is
  * drawn here in the VGA's 8x16 font, each row twice, in colour 64; the palette is the program's,
@@ -55,8 +56,8 @@ private:
         int z = 0;
     };
 
-    static constexpr int rad = 40;
-    static constexpr int zrate = 20;
+    static constexpr int radius = 40;
+    static constexpr int eye_gap = 20;          // the eye's distance from the bar's edge, for the shade
     static constexpr int image_width = 320;
     static constexpr int image_height = 32;
     static constexpr std::string_view text = "* Words wound round a twisting bar ... *";
@@ -66,16 +67,16 @@ private:
     void frame() override;
 
     std::vector <std::uint8_t> m_image = std::vector <std::uint8_t>(image_width * image_height);
-    std::array <vertex, 4> m_vertex{};
-    int m_amul = 0;
+    std::array <vertex, 4> m_corners{};
+    int m_step = 0;
 };
 
 // SIN and COS: an angle of 256 steps a turn
-[[nodiscard]] double retro_sin(double x) {
+[[nodiscard]] double sine_256ths(double x) {
     return std::sin(x * euler::constants <double>::two_pi / 256);
 }
 
-[[nodiscard]] double retro_cos(double x) {
+[[nodiscard]] double cosine_256ths(double x) {
     return std::cos(x * euler::constants <double>::two_pi / 256);
 }
 
@@ -99,56 +100,57 @@ twist_scroller::twist_scroller()
 
 void twist_scroller::frame() {
     const auto pixels = screen().pixels();
-    ++m_amul;
+    ++m_step;
     for (int x = 0; x < width; ++x) {
-        const double turn = 100 * retro_cos(m_amul) + 80 * retro_sin(x / 4 + m_amul * 2) * retro_cos(retro_sin(m_amul));
+        const double turn =
+            100 * cosine_256ths(m_step) + 80 * sine_256ths(x / 4 + m_step * 2) * cosine_256ths(sine_256ths(m_step));
         const auto angle = static_cast <int>(x86_unsigned(turn) % 256u);
         const auto& face = visible[static_cast <std::size_t>(angle / image_height)];
         for (const std::size_t v : face) {
             const int at = angle + static_cast <int>(v) * 64;
-            m_vertex[v].y = static_cast <int>(rad * retro_sin(at));
-            m_vertex[v].z = static_cast <int>(rad * retro_cos(at));
+            m_corners[v].y = static_cast <int>(radius * sine_256ths(at));
+            m_corners[v].z = static_cast <int>(radius * cosine_256ths(at));
         }
-        const vertex& v0 = m_vertex[face[0]];
-        const vertex& v1 = m_vertex[face[1]];
-        const vertex& v2 = m_vertex[face[2]];
-        float c0 = static_cast <float>((zrate * 63) / (rad - v0.z + zrate));
-        float c1 = static_cast <float>((zrate * 63) / (rad - v1.z + zrate));
-        const auto c2 = static_cast <float>((zrate * 63) / (rad - v2.z + zrate));
-        float dm0 = 0;
-        float dc0 = 0;
-        const auto dh0 = static_cast <float>(v1.y - v0.y);
-        if (dh0 != 0) {
-            dm0 = image_height / dh0;
-            dc0 = (c1 - c0) / dh0;
+        const vertex& v0 = m_corners[face[0]];
+        const vertex& v1 = m_corners[face[1]];
+        const vertex& v2 = m_corners[face[2]];
+        float upper_shade = static_cast <float>((eye_gap * 63) / (radius - v0.z + eye_gap));
+        float lower_shade = static_cast <float>((eye_gap * 63) / (radius - v1.z + eye_gap));
+        const auto end_shade = static_cast <float>((eye_gap * 63) / (radius - v2.z + eye_gap));
+        float upper_row_step = 0;
+        float upper_shade_step = 0;
+        const auto upper_height = static_cast <float>(v1.y - v0.y);
+        if (upper_height != 0) {
+            upper_row_step = image_height / upper_height;
+            upper_shade_step = (lower_shade - upper_shade) / upper_height;
         }
-        float dm1 = 0;
-        float dc1 = 0;
-        const auto dh1 = static_cast <float>(v2.y - v1.y);
-        if (dh1 != 0) {
-            dm1 = image_height / dh1;
-            dc1 = (c2 - c1) / dh1;
+        float lower_row_step = 0;
+        float lower_shade_step = 0;
+        const auto lower_height = static_cast <float>(v2.y - v1.y);
+        if (lower_height != 0) {
+            lower_row_step = image_height / lower_height;
+            lower_shade_step = (end_shade - lower_shade) / lower_height;
         }
-        const auto om = static_cast <float>((x + m_amul * 2) % image_width);
-        float pm0 = 0;
-        float pm1 = 0;
+        const auto picture_column = static_cast <float>((x + m_step * 2) % image_width);
+        float upper_row = 0;
+        float lower_row = 0;
         int y = 159 + v0.y;
-        auto py = static_cast <float>(v0.y);
-        const auto put = [&](float pm, float c) {
-            const std::uint8_t color = m_image[static_cast <std::size_t>(static_cast <int>(pm) * image_width +
-                                                                         static_cast <int>(om))];
-            pixels[static_cast <std::size_t>(y * width + x)] = static_cast <std::uint8_t>(c + color);
+        auto face_y = static_cast <float>(v0.y);
+        const auto put = [&](float picture_row, float shade) {
+            const std::uint8_t color = m_image[static_cast <std::size_t>(static_cast <int>(picture_row) * image_width +
+                                                                         static_cast <int>(picture_column))];
+            pixels[static_cast <std::size_t>(y * width + x)] = static_cast <std::uint8_t>(shade + color);
         };
-        for (; py < static_cast <float>(v1.y); ++py) {
-            put(pm0, c0);
-            c0 += dc0;
-            pm0 += dm0;
+        for (; face_y < static_cast <float>(v1.y); ++face_y) {
+            put(upper_row, upper_shade);
+            upper_shade += upper_shade_step;
+            upper_row += upper_row_step;
             ++y;
         }
-        for (; py < static_cast <float>(v2.y); ++py) {
-            put(pm1, c1);
-            c1 += dc1;
-            pm1 += dm1;
+        for (; face_y < static_cast <float>(v2.y); ++face_y) {
+            put(lower_row, lower_shade);
+            lower_shade += lower_shade_step;
+            lower_row += lower_row_step;
             ++y;
         }
     }

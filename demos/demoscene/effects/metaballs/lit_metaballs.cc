@@ -53,14 +53,14 @@ private:
 
     struct ball {
         euler::point2f at;
-        float r;
+        float strength;
     };
 
     void frame() override;
 
     std::array <float, sine_values> m_sin{};
     std::array <float, sine_values> m_cos{};
-    double m_frame_counter = 0;
+    double m_degrees = 0;
 };
 
 // CLAMP256 as the library has it: below 0 is 0, above 255 is 255, else cut to an int.
@@ -76,11 +76,11 @@ lit_metaballs::lit_metaballs()
         m_cos[static_cast <std::size_t>(i)] = static_cast <float>(std::cos(angle));
     }
     constexpr int light = 350;
-    constexpr int reflect = 130;
+    constexpr int highlight_exponent = 130;
     constexpr int ambient = 0;
     for (int i = 0; i < 256; ++i) {
         const double intensity = std::cos((255 - i) / 512.0 * euler::constants <double>::pi);
-        const double shine = std::pow(intensity, reflect) * light;
+        const double shine = std::pow(intensity, highlight_exponent) * light;
         screen().set_palette_color(i, neutrino::color(clamp256(63 * ambient / 255.0 + 63 * intensity + shine),
                                                       clamp256(72 * ambient / 255.0 + 72 * intensity + shine),
                                                       clamp256(128 * ambient / 255.0 + 128 * intensity + shine)));
@@ -88,9 +88,9 @@ lit_metaballs::lit_metaballs()
 }
 
 void lit_metaballs::frame() {
-    const double deltatime = seconds_since_last_frame(time());
-    m_frame_counter += deltatime * 100;
-    const auto f = static_cast <std::size_t>(static_cast <int>(m_frame_counter) % sine_values);
+    const double seconds = seconds_since_last_frame(time());
+    m_degrees += seconds * 100;
+    const auto f = static_cast <std::size_t>(static_cast <int>(m_degrees) % sine_values);
     const float c = m_cos[f];
     const float s = m_sin[f];
     const std::array <ball, balls> ring{{
@@ -105,7 +105,7 @@ void lit_metaballs::frame() {
             float sum = 0;
             const euler::point2f p(static_cast <float>(x), static_cast <float>(y));
             for (const ball& b : ring) {
-                sum += b.r / euler::distance_squared(p, b.at);
+                sum += b.strength / euler::distance_squared(p, b.at);
             }
             pixels[static_cast <std::size_t>(y * width + x)] = clamp256(20 * sum);
         }

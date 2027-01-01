@@ -38,22 +38,21 @@ namespace {
  * The palette is a ramp from black at 0 to a pale tint at 255, so an index is a brightness. Each
  * frame the screen is cleared, the corners are turned by the spin's rotation matrix and projected
  * in perspective, the camera 220 from the origin. Each face is split into a fan of triangles from
- * its first corner, and each pixel of their spans gains the face's colour, 40 to 65, saturating
- * at 255; the face's border then adds 70 more along its edges. The solids are closed, so every
- * pixel inside the outline lies behind a front face and a back face, in the star's folds behind
- * more, and shows their sum; where more faces overlap, and along the edges, it is brighter. A
- * saturating add gives the same sum in any order, so the faces are neither sorted nor culled; a
- * face with a corner too near the camera is left out.
+ * its first corner, and each pixel of their spans gains the face's colour, 40 to 65, saturating at
+ * 255; the face's border then adds 70 more along its edges. The solids are closed, so every pixel
+ * inside the outline lies behind a front face and a back face and shows their sum; along the edges,
+ * where the borders add too, it is brighter. A saturating add gives the same sum in any order, so
+ * the faces are neither sorted nor culled; a face with a corner too near the camera is left out.
  *
  * After: the gallery's own, after the idea of the glenz vectors of Red Sector's Amiga megademo
  * and glenzcube.cpp (Johan Gardhage); not a translation. Unlike the glass card's polyhedra it
  * lights no face, but gives each a colour of its own and draws its border. P changes the solid
- * (cube, octahedron, cube with a pyramid on each face), C the palette (red, green, blue, violet),
+ * (cube, octahedron, rhombic dodecahedron), C the palette (red, green, blue, violet),
  * the arrows steer the spin, W and S zoom and R resets.
  */
-class glenz_vector_effect final : public canvas_effect {
+class glenz_vector final : public canvas_effect {
 public:
-    glenz_vector_effect();
+    glenz_vector();
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "P' = M·P; fb[y, x] = min(255, fb[y, x] + facet_intensity)";
@@ -63,11 +62,11 @@ public:
                "so overlaps and edges show brighter.";
     }
 
-    enum class PolyType {
-        Cube = 0,
-        Octahedron,
-        StarOctangula,
-        Count
+    enum class solid {
+        cube = 0,
+        octahedron,
+        rhombic_dodecahedron,
+        count
     };
 
 private:
@@ -76,14 +75,14 @@ private:
 
     void reset();
 
-    struct Face {
+    struct face {
         std::vector <int> vertex_indices;
         std::uint8_t base_color;
     };
 
-    struct Model {
+    struct solid_mesh {
         std::vector <euler::vec3 <float>> vertices;
-        std::vector <Face> faces;
+        std::vector <face> faces;
     };
 
     void init_palette();
@@ -92,8 +91,8 @@ private:
                             const std::vector <neutrino::render_pos>& corners, std::uint8_t color,
                             const neutrino::canvas_lock <neutrino::image_kind::indexed>& px);
 
-    std::vector <Model> m_models;
-    PolyType m_poly_type = PolyType::Cube;
+    std::vector <solid_mesh> m_meshes;
+    solid m_solid = solid::cube;
     int m_theme = 0; // 0 = red, 1 = green, 2 = blue, 3 = violet
 
     spin m_spin{euler::vec3 <float>{0.6f, 0.9f, 0.4f}};
@@ -102,24 +101,24 @@ private:
 
 } // namespace
 
-glenz_vector_effect::glenz_vector_effect() {
+glenz_vector::glenz_vector() {
     build_models();
     init_palette();
     reset();
 }
 
-void glenz_vector_effect::build_models() {
-    m_models.resize(static_cast <std::size_t>(PolyType::Count));
+void glenz_vector::build_models() {
+    m_meshes.resize(static_cast <std::size_t>(solid::count));
 
     // A cube: 8 corners, 6 squares
     {
-        auto& model = m_models[static_cast <std::size_t>(PolyType::Cube)];
+        auto& mesh = m_meshes[static_cast <std::size_t>(solid::cube)];
         constexpr float s = 45.0f;
-        model.vertices = {
+        mesh.vertices = {
             {-s, -s, -s}, { s, -s, -s}, { s,  s, -s}, {-s,  s, -s},
             {-s, -s,  s}, { s, -s,  s}, { s,  s,  s}, {-s,  s,  s}
         };
-        model.faces = {
+        mesh.faces = {
             {{0, 1, 2, 3}, 45}, // Front
             {{5, 4, 7, 6}, 45}, // Back
             {{4, 0, 3, 7}, 55}, // Left
@@ -131,9 +130,9 @@ void glenz_vector_effect::build_models() {
 
     // An octahedron: 6 corners, 8 triangles
     {
-        auto& model = m_models[static_cast <std::size_t>(PolyType::Octahedron)];
+        auto& mesh = m_meshes[static_cast <std::size_t>(solid::octahedron)];
         constexpr float r = 60.0f;
-        model.vertices = {
+        mesh.vertices = {
             { 0,  r,  0}, // bottom, as y runs down the screen
             { 0, -r,  0}, // top
             { r,  0,  0}, // right
@@ -141,25 +140,26 @@ void glenz_vector_effect::build_models() {
             { 0,  0,  r}, // back, as z runs away from the camera
             { 0,  0, -r}  // front
         };
-        model.faces = {
+        mesh.faces = {
             {{0, 2, 4}, 50}, {{0, 4, 3}, 55}, {{0, 3, 5}, 50}, {{0, 5, 2}, 55},
             {{1, 4, 2}, 60}, {{1, 3, 4}, 65}, {{1, 5, 3}, 60}, {{1, 2, 5}, 65}
         };
     }
 
-    // A star: a cube with a pyramid on each face
+    // A rhombic dodecahedron: a cube with a pyramid on each face, the tips at twice the cube's half
+    // side, so the two triangles across each of the cube's edges lie in one plane, a rhombus
     {
-        auto& model = m_models[static_cast <std::size_t>(PolyType::StarOctangula)];
+        auto& mesh = m_meshes[static_cast <std::size_t>(solid::rhombic_dodecahedron)];
         constexpr float s = 32.0f;
         constexpr float tip = 64.0f;
         // The cube's 8 corners, then the 6 pyramids' tips
-        model.vertices = {
+        mesh.vertices = {
             {-s, -s, -s}, { s, -s, -s}, { s,  s, -s}, {-s,  s, -s},
             {-s, -s,  s}, { s, -s,  s}, { s,  s,  s}, {-s,  s,  s},
             { tip, 0, 0}, {-tip, 0, 0}, {0,  tip, 0}, {0, -tip, 0}, {0, 0,  tip}, {0, 0, -tip}
         };
         // Each tip's 4 triangles to its face's corners
-        model.faces = {
+        mesh.faces = {
             {{8, 1, 2}, 40}, {{8, 2, 6}, 45}, {{8, 6, 5}, 40}, {{8, 5, 1}, 45},
             {{9, 0, 4}, 40}, {{9, 4, 7}, 45}, {{9, 7, 3}, 40}, {{9, 3, 0}, 45},
             {{10, 3, 2}, 50}, {{10, 2, 6}, 55}, {{10, 6, 7}, 50}, {{10, 7, 3}, 55},
@@ -170,7 +170,7 @@ void glenz_vector_effect::build_models() {
     }
 }
 
-void glenz_vector_effect::init_palette() {
+void glenz_vector::init_palette() {
     switch (m_theme) {
     case 0: // black through red to pale pink
         set_palette_curve(canvas(), 0, 255, power_ramp{{300.0f}, {180.0f, 2.0f}, {240.0f, 3.0f}});
@@ -188,16 +188,16 @@ void glenz_vector_effect::init_palette() {
     canvas().set_palette_color(0, neutrino::color(0, 0, 0));
 }
 
-void glenz_vector_effect::reset() {
+void glenz_vector::reset() {
     canvas().clear(0);
     init_palette();
     m_spin.reset();
     m_zoom = 160.0f;
 }
 
-void glenz_vector_effect::step(float delta, const neutrino::input_snapshot& in) {
+void glenz_vector::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::p)) {
-        m_poly_type = cycle(m_poly_type, PolyType::Count);
+        m_solid = cycle(m_solid, solid::count);
     }
 
     if (in.pressed(neutrino::key::c)) {
@@ -216,9 +216,9 @@ void glenz_vector_effect::step(float delta, const neutrino::input_snapshot& in) 
     m_spin.advance(delta);
 }
 
-void glenz_vector_effect::draw_glenz_polygon(const std::vector <neutrino::point>& pts,
-                                             const std::vector <neutrino::render_pos>& corners, std::uint8_t color,
-                                             const neutrino::canvas_lock <neutrino::image_kind::indexed>& px) {
+void glenz_vector::draw_glenz_polygon(const std::vector <neutrino::point>& pts,
+                                      const std::vector <neutrino::render_pos>& corners, std::uint8_t color,
+                                      const neutrino::canvas_lock <neutrino::image_kind::indexed>& px) {
     if (pts.size() < 3) return;
 
     // The facet, a fan of triangles from its first corner at the projected positions, which keep the
@@ -249,21 +249,21 @@ void glenz_vector_effect::draw_glenz_polygon(const std::vector <neutrino::point>
     }
 }
 
-void glenz_vector_effect::draw() {
+void glenz_vector::draw() {
     canvas().clear(0);
 
-    const auto& model = m_models[static_cast <std::size_t>(m_poly_type)];
+    const auto& mesh = m_meshes[static_cast <std::size_t>(m_solid)];
     // The camera 220 from the origin: the shapes stay in front
     const perspective_params view{.focal = m_zoom, .camera = 220.0f, .min_depth = 10.0f};
 
     const auto mat = m_spin.orientation().to_matrix3();
 
     // The corners turned and projected; one too near the camera has no position
-    std::vector <std::optional <neutrino::point>> screen_pts(model.vertices.size());
-    std::vector <neutrino::render_pos> screen_pos(model.vertices.size());
+    std::vector <std::optional <neutrino::point>> screen_pts(mesh.vertices.size());
+    std::vector <neutrino::render_pos> screen_pos(mesh.vertices.size());
 
-    for (std::size_t i = 0; i < model.vertices.size(); ++i) {
-        const euler::vec3 <float> p = mat * model.vertices[i];
+    for (std::size_t i = 0; i < mesh.vertices.size(); ++i) {
+        const euler::vec3 <float> p = mat * mesh.vertices[i];
         if (const std::optional <projected_point> projected = perspective(p, view)) {
             screen_pos[i] = {projected->position.x, projected->position.y};
             // The edge lines run through the pixels the facets' corners fall in
@@ -277,24 +277,24 @@ void glenz_vector_effect::draw() {
     WITH_PIXELS(canvas(), px) {
         std::vector <neutrino::point> poly_pts;
         std::vector <neutrino::render_pos> poly_corners;
-        for (const auto& face : model.faces) {
+        for (const face& f : mesh.faces) {
             poly_pts.clear();
             poly_corners.clear();
-            for (int vi : face.vertex_indices) {
+            for (int vi : f.vertex_indices) {
                 if (const std::optional <neutrino::point>& pixel = screen_pts[static_cast <std::size_t>(vi)]) {
                     poly_pts.push_back(*pixel);
                     poly_corners.push_back(screen_pos[static_cast <std::size_t>(vi)]);
                 }
             }
-            if (poly_pts.size() == face.vertex_indices.size()) {
-                draw_glenz_polygon(poly_pts, poly_corners, face.base_color, px);
+            if (poly_pts.size() == f.vertex_indices.size()) {
+                draw_glenz_polygon(poly_pts, poly_corners, f.base_color, px);
             }
         }
     }
 }
 
 std::unique_ptr <effect_base> make_glenz_vector() {
-    return std::make_unique <glenz_vector_effect>();
+    return std::make_unique <glenz_vector>();
 }
 
 } // namespace demoscene

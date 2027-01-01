@@ -24,9 +24,10 @@ const registration card{{
                      "Arrows: Move, A/T: Away/Toward, S: Spin Axis (DEMO1)",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
-            make_polygoned_cube, make_shaded_cube, make_shaded_hexagon, make_holed_hexagon, make_polygoned_l4a,
-            make_polygoned_objects, make_hidden_lines, make_gouraud_shaded_cube, make_hiddenlinecube,
-            make_flatcube, make_flatshadedcube, make_gouraudcube, make_phongcube, make_spotlit_ball});
+            make_filled_cube, make_depth_shaded_cube, make_depth_shaded_hexagon, make_holed_hexagon,
+            make_filled_letters, make_depth_shaded_objects, make_hidden_lines, make_depth_gouraud_cube,
+            make_hidden_line_cube, make_flat_colored_cube, make_flat_shaded_cube, make_gouraud_shaded_cube,
+            make_phong_shaded_cube, make_spotlit_ball});
     }}};
 } // namespace
 

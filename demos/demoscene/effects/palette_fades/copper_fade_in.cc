@@ -46,13 +46,13 @@ public:
 private:
     void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
-    static constexpr int size = 20;                     // the bands, a text row each
-    static constexpr int band = 16;                     // scanlines a band
+    static constexpr int bands = 20;                    // the bands, a text row each
+    static constexpr int band_scanlines = 16;           // scanlines a band
 
     void start();
     void incbars();
 
-    std::array <std::uint8_t, 3 * size> m_pal{};
+    std::array <std::uint8_t, 3 * bands> m_band_colors{};
     dac_color m_first;                                  // DAC entry 1 as the frame's scan-out begins
 };
 
@@ -62,9 +62,11 @@ copper_fade_in::copper_fade_in()
     screen().on_horizontal_retrace([this](text_mode_canvas& screen, int scanline) {
         if (scanline == 0) {
             screen.set_palette_color(1, m_first);
-        } else if (scanline % band == 0 && scanline <= band * size) {
-            const auto cc = static_cast <std::size_t>(3 * (scanline / band - 1));
-            screen.set_palette_color(1, dac_color(m_pal[cc], m_pal[cc + 1], m_pal[cc + 2]));
+        } else if (scanline % band_scanlines == 0 && scanline <= band_scanlines * bands) {
+            const auto band_at = static_cast <std::size_t>(3 * (scanline / band_scanlines - 1));
+            screen.set_palette_color(1,
+                                     dac_color(m_band_colors[band_at], m_band_colors[band_at + 1],
+                                               m_band_colors[band_at + 2]));
         }
     });
 }
@@ -74,7 +76,7 @@ void copper_fade_in::start() {
     screen().clear();
     screen().set_palette_color(1, dac_color(0, 0, 42));
     m_first = to_dac_color(screen().get_palette_color(1));
-    m_pal.fill(0);
+    m_band_colors.fill(0);
     screen().write(0, 1, "Is this what you mean?", 0x01);
     for (int i = 1; i <= 15; ++i) {
         screen().write(0, 2 + i, "Test line " + std::to_string(i), 0x01);
@@ -83,10 +85,10 @@ void copper_fade_in::start() {
 }
 
 void copper_fade_in::incbars() {
-    if (m_pal[0] < 63) {
-        ++m_pal[0];
+    if (m_band_colors[0] < 63) {
+        ++m_band_colors[0];
     }
-    scroll_right(m_pal, 1);
+    scroll_right(m_band_colors, 1);
 }
 
 void copper_fade_in::keys(const neutrino::input_snapshot& in) {
@@ -96,7 +98,7 @@ void copper_fade_in::keys(const neutrino::input_snapshot& in) {
 }
 
 void copper_fade_in::frame() {
-    m_first = dac_color(m_pal[3 * size - 3], m_pal[3 * size - 2], m_pal[3 * size - 1]);
+    m_first = dac_color(m_band_colors[3 * bands - 3], m_band_colors[3 * bands - 2], m_band_colors[3 * bands - 1]);
     incbars();
 }
 

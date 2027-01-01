@@ -107,12 +107,12 @@ TEST_SUITE("demoscene::lib::themes") {
     }
 
     TEST_CASE("power_ramp: each channel base + scale · t^exponent, rounded and kept within 0 to 255") {
-        CHECK(same(demoscene::sunset_flame(0.0f), color{0, 0, 0}));
+        CHECK(same(demoscene::red_gold_ramp(0.0f), color{0, 0, 0}));
         // Red 300 is cut to 255
-        CHECK(same(demoscene::sunset_flame(1.0f), color{255, 210, 80}));
+        CHECK(same(demoscene::red_gold_ramp(1.0f), color{255, 210, 80}));
         // 150, 210 / 4 = 52.5 rounded away from 0, 80 / 8
-        CHECK(same(demoscene::sunset_flame(0.5f), color{150, 53, 10}));
-        CHECK(same(demoscene::solar_gold(1.0f), color{255, 220, 100}));
+        CHECK(same(demoscene::red_gold_ramp(0.5f), color{150, 53, 10}));
+        CHECK(same(demoscene::pale_gold_ramp(1.0f), color{255, 220, 100}));
         const demoscene::power_ramp below{{100.0f, 1.0f, -50.0f}, {0.0f, 1.0f, 30.0f}, {10.0f, 0.5f}};
         CHECK(same(below(0.25f), color{0, 30, 5}));
     }

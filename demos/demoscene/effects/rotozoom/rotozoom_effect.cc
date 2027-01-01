@@ -23,7 +23,7 @@ const registration card{{
                      "Up/Down: Zoom, T: Texture, C: Theme, R: Reset (the procedural one)",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
-            make_texture_screen, make_laber, make_rotozoomer});
+            make_shrinking_rotozoom, make_smeared_rotozoom, make_rotozoomer});
     }}};
 } // namespace
 

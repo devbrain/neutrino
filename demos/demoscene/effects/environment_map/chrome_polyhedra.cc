@@ -51,9 +51,9 @@ namespace {
  * retro-demoeffects); not a translation. M changes the shape, C the environment and its colours,
  * the arrows steer the spin, W and S zoom, R starts again.
  */
-class environcube_effect final : public canvas_effect {
+class chrome_polyhedra final : public canvas_effect {
 public:
-    environcube_effect();
+    chrome_polyhedra();
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "R = 2(N·V)N - V; (u, v) = 128 + 115·(R_x, R_y) on a 256x256 sphere map";
@@ -88,7 +88,7 @@ private:
     std::vector <euler::vec3 <float>> m_vertices;
     std::vector <tri_face> m_faces;
     std::vector <euler::vec3 <float>> m_normals;  // each vertex's: the mean of its faces' unit normals
-    std::vector <std::uint8_t> m_envmap;
+    std::vector <std::uint8_t> m_environment_map;
 
     spin m_spin{euler::vec3 <float>{0.5f, 0.8f, 0.3f}};
     float m_zoom = 240.0f;
@@ -99,26 +99,26 @@ private:
 
 // The three themes, each a gradient from entry 0, which then becomes the background.
 // Steel blue through silver to white
-constexpr neutrino::palette_stop liquid_chrome[] = {{0, {30, 40, 60}}, {153, {180, 205, 255}}, {255, {255, 255, 255}}};
+constexpr neutrino::palette_stop pale_blue[] = {{0, {30, 40, 60}}, {153, {180, 205, 255}}, {255, {255, 255, 255}}};
 // Violet through orange to pale yellow; the knee halfway, between entries 127 and 128
-constexpr neutrino::palette_stop sunset_horizon[] = {
+constexpr neutrino::palette_stop violet_orange[] = {
     {0, {60, 10, 80}}, {127, {239, 70, 20}}, {128, {240, 71, 21}}, {255, {240, 250, 200}}};
 // Dark green through green to pale cyan
-constexpr neutrino::palette_stop cyber_matrix[] = {{0, {0, 30, 20}}, {153, {30, 230, 60}}, {255, {210, 255, 255}}};
+constexpr neutrino::palette_stop green[] = {{0, {0, 30, 20}}, {153, {30, 230, 60}}, {255, {210, 255, 255}}};
 
-constexpr std::array <palette_theme, 3> themes{liquid_chrome, sunset_horizon, cyber_matrix};
+constexpr std::array <palette_theme, 3> themes{pale_blue, violet_orange, green};
 
 } // namespace
 
-environcube_effect::environcube_effect()
-    : m_envmap(256 * 256, 0)
+chrome_polyhedra::chrome_polyhedra()
+    : m_environment_map(256 * 256, 0)
 {
     build_shape(0);
     generate_envmap(0);
     reset();
 }
 
-void environcube_effect::build_shape(int shape_idx) {
+void chrome_polyhedra::build_shape(int shape_idx) {
     m_vertices.clear();
     m_faces.clear();
 
@@ -194,12 +194,12 @@ void environcube_effect::build_shape(int shape_idx) {
     }
 }
 
-void environcube_effect::generate_envmap(int theme_idx) {
+void chrome_polyhedra::generate_envmap(int theme_idx) {
     constexpr int size = 256;
 
     // The sphere seen from the front fills the map's disc, and the corners outside it are 0
-    std::fill(m_envmap.begin(), m_envmap.end(), std::uint8_t{0});
-    const pixel_rows rows(m_envmap, size);
+    std::fill(m_environment_map.begin(), m_environment_map.end(), std::uint8_t{0});
+    const pixel_rows rows(m_environment_map, size);
     shade_sphere(rows, neutrino::rect{0, 0, size, size}, {128.0f, 128.0f}, {128.0f, 128.0f},
                  [theme_idx](const euler::vec3 <float>& n) {
         std::uint8_t col = 0;
@@ -235,12 +235,12 @@ void environcube_effect::generate_envmap(int theme_idx) {
     });
 }
 
-void environcube_effect::init_palette() {
+void chrome_polyhedra::init_palette() {
     set_palette_gradient(canvas(), themes[m_theme_idx]);
     canvas().set_palette_color(0, neutrino::color(8, 10, 16));
 }
 
-void environcube_effect::reset() {
+void chrome_polyhedra::reset() {
     m_spin.reset();
     m_zoom = 240.0f;
     m_shape_idx = 0;
@@ -251,7 +251,7 @@ void environcube_effect::reset() {
     generate_envmap(0);
 }
 
-void environcube_effect::step(float delta, const neutrino::input_snapshot& in) {
+void chrome_polyhedra::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::m)) {
         m_shape_idx = cycle(m_shape_idx, 3);
         build_shape(m_shape_idx);
@@ -274,7 +274,7 @@ void environcube_effect::step(float delta, const neutrino::input_snapshot& in) {
     m_spin.advance(delta);
 }
 
-void environcube_effect::rasterize_env_triangle(const env_corner& c0, const env_corner& c1, const env_corner& c2) {
+void chrome_polyhedra::rasterize_env_triangle(const env_corner& c0, const env_corner& c1, const env_corner& c2) {
     const auto position = [](const env_corner& c) {
         return neutrino::render_pos{static_cast <float>(c.pixel.x), static_cast <float>(c.pixel.y)};
     };
@@ -284,7 +284,7 @@ void environcube_effect::rasterize_env_triangle(const env_corner& c0, const env_
     // The environment-map coordinates, affine across the triangle and read at each pixel's centre
     const triangle_plane u_plane(a, b, c, c0.uv.x(), c1.uv.x(), c2.uv.x());
     const triangle_plane v_plane(a, b, c, c0.uv.y(), c1.uv.y(), c2.uv.y());
-    const std::uint8_t* env = m_envmap.data();
+    const std::uint8_t* env = m_environment_map.data();
 
     WITH_PIXELS(canvas(), px) {
         for_each_triangle_span(a, b, c, neutrino::rect{0, 0, px.width(), px.height()},
@@ -302,7 +302,7 @@ void environcube_effect::rasterize_env_triangle(const env_corner& c0, const env_
     }
 }
 
-void environcube_effect::draw() {
+void chrome_polyhedra::draw() {
     canvas().clear(0);
 
     // The camera 220 from the origin: the shapes, within 80 of it, stay in front
@@ -354,7 +354,7 @@ void environcube_effect::draw() {
 }
 
 std::unique_ptr <effect_base> make_chrome_polyhedra() {
-    return std::make_unique <environcube_effect>();
+    return std::make_unique <chrome_polyhedra>();
 }
 
 } // namespace demoscene

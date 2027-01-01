@@ -45,9 +45,9 @@ namespace {
  * not a translation. Left and Right change the spin, Up and Down the zoom, T the texture, C the
  * colours, and R starts over.
  */
-class rotozoom_effect final : public canvas_effect {
+class rotozoomer final : public canvas_effect {
 public:
-    rotozoom_effect();
+    rotozoomer();
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "[u, v]ᵀ = (1/z)·R(θ)·[x - x_c, y - y_c]ᵀ + [u₀, v₀]ᵀ";
@@ -68,9 +68,9 @@ private:
     std::vector <std::uint8_t> m_texture;
 
     euler::radian <float> m_angle{0.0f};
-    float m_rot_speed = 0.8f;
+    float m_turn_speed = 0.8f;
     float m_zoom = 1.0f;
-    euler::vec2 <float> m_pos{0.0f, 0.0f}; // the texel at the screen's centre
+    euler::vec2 <float> m_centre_texel{0.0f, 0.0f}; // the texel at the screen's centre
 
     int m_pattern_idx = 0; // 0: a checkerboard under a rosette, 1: a circuit board, 2: diamonds
     int m_color_theme = 0; // 0: amber to cyan, 1: magenta to cyan, 2: green to pale yellow
@@ -78,29 +78,29 @@ private:
 
 // The three themes, each a gradient from entry 0, which then becomes the background.
 // Mahogany to amber gold to cyan
-constexpr neutrino::palette_stop copper_rainbow[] = {
+constexpr neutrino::palette_stop orange_cyan[] = {
     {0, {60, 20, 0}}, {127, {254, 140, 30}}, {128, {255, 140, 31}}, {255, {135, 240, 255}}
 };
 // Deep purple to magenta to cyan
-constexpr neutrino::palette_stop synthwave_neon[] = {
+constexpr neutrino::palette_stop magenta_cyan[] = {
     {0, {50, 0, 80}}, {127, {239, 20, 200}}, {128, {239, 21, 255}}, {255, {40, 240, 255}}
 };
 // Dark moss to jade to pale yellow
-constexpr neutrino::palette_stop matrix_lime[] = {
+constexpr neutrino::palette_stop lime[] = {
     {0, {0, 40, 20}}, {152, {30, 229, 60}}, {153, {30, 255, 60}}, {255, {255, 255, 240}}
 };
-constexpr std::array <palette_theme, 3> themes{copper_rainbow, synthwave_neon, matrix_lime};
+constexpr std::array <palette_theme, 3> themes{orange_cyan, magenta_cyan, lime};
 
 } // namespace
 
-rotozoom_effect::rotozoom_effect()
+rotozoomer::rotozoomer()
     : m_texture(256 * 256, 0)
 {
     generate_texture(0);
     reset();
 }
 
-void rotozoom_effect::generate_texture(int pattern_idx) {
+void rotozoomer::generate_texture(int pattern_idx) {
     constexpr int size = 256;
     const pixel_rows rows(m_texture, size);
 
@@ -148,37 +148,37 @@ void rotozoom_effect::generate_texture(int pattern_idx) {
     }
 }
 
-void rotozoom_effect::init_palette() {
+void rotozoomer::init_palette() {
     set_palette_gradient(canvas(), themes[m_color_theme]);
     canvas().set_palette_color(0, neutrino::color(8, 8, 14));
 }
 
-void rotozoom_effect::reset() {
+void rotozoomer::reset() {
     m_color_theme = 0;
     init_palette();
     canvas().clear(0);
     m_angle = euler::radian <float>(0.0f);
-    m_rot_speed = 0.8f;
+    m_turn_speed = 0.8f;
     m_zoom = 1.0f;
-    m_pos = euler::vec2 <float>{128.0f, 128.0f};
+    m_centre_texel = euler::vec2 <float>{128.0f, 128.0f};
     reset_time();
     m_pattern_idx = 0;
     generate_texture(0);
 }
 
-void rotozoom_effect::step(float delta, const neutrino::input_snapshot& in) {
+void rotozoomer::step(float delta, const neutrino::input_snapshot& in) {
     // The zoom breathes with time() in draw(). The angle is read whole, at a half and at 0.7,
     // which all repeat after 20π, so it wraps by that
     m_angle = euler::radian <float>(
-        euler::mod(m_angle.value() + m_rot_speed * delta, 10.0f * euler::constants <float>::two_pi));
+        euler::mod(m_angle.value() + m_turn_speed * delta, 10.0f * euler::constants <float>::two_pi));
 
     // Pan across texture, 45 texels a second across and 35 down at most; the texture repeats
     // every 256 texels, so the position wraps by that
     const euler::vec2 <float> heading{euler::cos(m_angle * 0.5f), euler::sin(m_angle * 0.7f)};
-    m_pos = euler::mod(m_pos + euler::vec2 <float>{45.0f, 35.0f} * delta * heading, 256.0f);
+    m_centre_texel = euler::mod(m_centre_texel + euler::vec2 <float>{45.0f, 35.0f} * delta * heading, 256.0f);
 
-    m_rot_speed = euler::clamp(
-        m_rot_speed + 1.5f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
+    m_turn_speed = euler::clamp(
+        m_turn_speed + 1.5f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
     m_zoom = euler::clamp(m_zoom + 1.2f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.2f, 4.0f);
 
     if (in.pressed(neutrino::key::t)) {
@@ -196,7 +196,7 @@ void rotozoom_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 }
 
-void rotozoom_effect::draw() {
+void rotozoomer::draw() {
     constexpr int w = screen_width;
     constexpr int h = screen_height;
 
@@ -219,8 +219,8 @@ void rotozoom_effect::draw() {
         for (int y = 0; y < h; ++y) {
             const float dy = static_cast <float>(y) - half_h;
             const euler::vec3 <float> row_start = to_texels * euler::vec3 <float>{-half_w, dy, 0.0f};
-            float u = m_pos.x() + row_start.x();
-            float v = m_pos.y() + row_start.y();
+            float u = m_centre_texel.x() + row_start.x();
+            float v = m_centre_texel.y() + row_start.y();
 
             std::uint8_t* row = px.row(y).data();
 
@@ -238,7 +238,7 @@ void rotozoom_effect::draw() {
 }
 
 std::unique_ptr <effect_base> make_rotozoomer() {
-    return std::make_unique <rotozoom_effect>();
+    return std::make_unique <rotozoomer>();
 }
 
 } // namespace demoscene

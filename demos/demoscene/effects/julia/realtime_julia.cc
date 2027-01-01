@@ -39,9 +39,9 @@ namespace {
  * The arrows pan, W and S zoom, O stops or starts the orbit, 1 to 4 stop it at four values of c,
  * and R resets.
  */
-class julia_effect final : public canvas_effect {
+class realtime_julia final : public canvas_effect {
 public:
-    julia_effect();
+    realtime_julia();
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "z_{n+1} = z_n^2 + c; z, c ∈ ℂ; |z|² ≤ 4";
@@ -72,11 +72,11 @@ private:
 
 } // namespace
 
-julia_effect::julia_effect() {
+realtime_julia::realtime_julia() {
     reset();
 }
 
-void julia_effect::init_palette() {
+void realtime_julia::init_palette() {
     // 0: the set itself, near black
     canvas().set_palette_color(0, neutrino::color(8, 6, 18));
 
@@ -84,7 +84,7 @@ void julia_effect::init_palette() {
     set_palette_curve(canvas(), 1, 255, sine_rainbow{3.0f, 127.5f, 127.5f});
 }
 
-void julia_effect::reset() {
+void realtime_julia::reset() {
     m_center = euler::vec2 <float>{0.0f, 0.0f};
     m_zoom = 1.0f;
     m_c = euler::complex <float>{-0.7f, 0.27015f};
@@ -94,7 +94,7 @@ void julia_effect::reset() {
     init_palette();
 }
 
-void julia_effect::step(float delta, const neutrino::input_snapshot& in) {
+void realtime_julia::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::r)) {
         reset();
     }
@@ -145,7 +145,7 @@ void julia_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 }
 
-void julia_effect::draw() {
+void realtime_julia::draw() {
     constexpr float aspect = static_cast <float>(screen_width) / static_cast <float>(screen_height);
     const float base_scale = 1.5f / (100.0f * m_zoom);
     const euler::vec2 <float> step{base_scale * aspect, base_scale}; // the plane across a pixel
@@ -173,7 +173,7 @@ void julia_effect::draw() {
 }
 
 std::unique_ptr <effect_base> make_realtime_julia() {
-    return std::make_unique <julia_effect>();
+    return std::make_unique <realtime_julia>();
 }
 
 } // namespace demoscene

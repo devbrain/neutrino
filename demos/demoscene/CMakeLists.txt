@@ -113,7 +113,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         pictures/texture_maps.hh
         pictures/texture_maps.cc
         effects/wormhole/wormholes.hh
-        effects/wormhole/second_reality_wormhole.cc
+        effects/wormhole/ring_wormhole.cc
         effects/wormhole/dot_wormhole.cc
         effects/wormhole/index_wormhole.cc
         effects/wormhole/wormhole_effect.cc
@@ -133,7 +133,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/plasma/mode_q_plasma.cc
         effects/plasma/cycled_plasma.cc
         effects/plasma/palette_fade_plasma.cc
-        effects/plasma/advisory.cc
+        effects/plasma/text_mode_plasma.cc
         effects/plasma/multi_wave_plasma.cc
         effects/plasma/plasma_effect.cc
         effects/stars/stars.hh
@@ -147,9 +147,9 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/lens_effect.cc
         effects/fire/fires.hh
         effects/fire/fired_cube.cc
-        effects/fire/firecube.cc
-        effects/fire/firelogo.cc
-        effects/fire/gardhage_fire.cc
+        effects/fire/burning_wireframe.cc
+        effects/fire/burning_text.cc
+        effects/fire/eight_neighbour_fire.cc
         effects/fire/taller_fire.cc
         effects/fire/burn.cc
         effects/fire/convection_fire.cc
@@ -178,7 +178,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/julia/julia_zoom.cc
         effects/julia/mandelbrot.cc
         effects/julia/julia_effect.cc
-        effects/sinmap_effect.cc
+        effects/sine_warp_effect.cc
         effects/checkerboard3d_effect.cc
         effects/lissajous/lissajous.hh
         effects/lissajous/phosphor_lissajous.cc
@@ -189,7 +189,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/lissajous/lissajous_effect.cc
         effects/glass/glass.hh
         effects/glass/glass_effect.cc
-        effects/glass/trans_glass3d.cc
+        effects/glass/lit_glass.cc
         effects/glass/transparent_vectors.cc
         effects/dots_wave_effect.cc
         effects/bounce/bounces.hh
@@ -221,8 +221,8 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/rotozoom/rotozooms.hh
         effects/rotozoom/rotozoom_effect.cc
         effects/rotozoom/rotozoomer.cc
-        effects/rotozoom/texture_screen.cc
-        effects/rotozoom/laber.cc
+        effects/rotozoom/shrinking_rotozoom.cc
+        effects/rotozoom/smeared_rotozoom.cc
         effects/tunnel/tunnels.hh
         effects/tunnel/rototunnel.cc
         effects/tunnel/bent_wormhole.cc
@@ -265,22 +265,22 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/bouncing_sphere3d_effect.cc
         effects/pixelate_effect.cc
         effects/stretch_scroll/stretchers.hh
-        effects/stretch_scroll/strscr_stretcher.cc
-        effects/stretch_scroll/effect4_stretcher.cc
+        effects/stretch_scroll/wobble_stretch_scroller.cc
+        effects/stretch_scroll/accordion_stretch.cc
         effects/stretch_scroll/logo_melt.cc
-        effects/stretch_scroll/explorer_stretch.cc
+        effects/stretch_scroll/sine_row_stretch.cc
         effects/stretch_scroll/credits_roll.cc
         effects/stretch_scroll/hardware_stretch.cc
         effects/stretch_scroll/stretch_scroll.cc
         effects/glenz/glenzes.hh
         effects/glenz/glenz_vector.cc
-        effects/glenz/glenzcube.cc
-        effects/glenz/glenzshadedcube.cc
+        effects/glenz/glenz_cube.cc
+        effects/glenz/shaded_glenz_cube.cc
         effects/glenz/glenz_effect.cc
         effects/texture_cube/texture_cubes.hh
         effects/texture_cube/texture_cube.cc
-        effects/texture_cube/plasmacube.cc
-        effects/texture_cube/scrollercube.cc
+        effects/texture_cube/plasma_textured_cube.cc
+        effects/texture_cube/scroll_textured_cube.cc
         effects/texture_cube/gouraud_texture_cube.cc
         effects/texture_cube/texture_cube_effect.cc
         effects/fractal_landscape_effect.cc
@@ -290,33 +290,33 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/dot_flag/logo_smear.cc
         effects/dot_flag/dot_flag_effect.cc
         effects/dot_tunnel_effect.cc
-        effects/mesh_distort_effect.cc
+        effects/image_warp_effect.cc
         effects/uv_deformations_effect.cc
         effects/text_mode/scrollers.hh
         effects/text_mode/thedraw_scroller.cc
         effects/text_mode/huge_scroller.cc
         effects/text_mode/smooth_scroller.cc
         effects/text_mode/glyph_sine_scroller.cc
-        effects/text_mode/oldy_scroller.cc
+        effects/text_mode/block_font_scroller.cc
         effects/text_mode/big_scroller.cc
-        effects/text_mode/chartest_scroller.cc
+        effects/text_mode/rom_font_block_scroller.cc
         effects/text_mode/band_scroller.cc
         effects/text_mode/bump_scroller.cc
         effects/text_mode/text_mode_scrollers.cc
         effects/shaded_solids/solids.hh
-        effects/shaded_solids/polygoned_cube.cc
-        effects/shaded_solids/shaded_cube.cc
-        effects/shaded_solids/shaded_hexagon.cc
+        effects/shaded_solids/filled_cube.cc
+        effects/shaded_solids/depth_shaded_cube.cc
+        effects/shaded_solids/depth_shaded_hexagon.cc
         effects/shaded_solids/holed_hexagon.cc
-        effects/shaded_solids/polygoned_l4a.cc
-        effects/shaded_solids/polygoned_objects.cc
+        effects/shaded_solids/filled_letters.cc
+        effects/shaded_solids/depth_shaded_objects.cc
         effects/shaded_solids/hidden_lines.cc
+        effects/shaded_solids/depth_gouraud_cube.cc
+        effects/shaded_solids/hidden_line_cube.cc
+        effects/shaded_solids/flat_colored_cube.cc
+        effects/shaded_solids/flat_shaded_cube.cc
         effects/shaded_solids/gouraud_shaded_cube.cc
-        effects/shaded_solids/hiddenlinecube.cc
-        effects/shaded_solids/flatcube.cc
-        effects/shaded_solids/flatshadedcube.cc
-        effects/shaded_solids/gouraudcube.cc
-        effects/shaded_solids/phongcube.cc
+        effects/shaded_solids/phong_shaded_cube.cc
         effects/shaded_solids/spotlit_ball.cc
         effects/shaded_solids/shaded_solids_effect.cc
         effects/particles/particles.hh
@@ -329,13 +329,13 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/chaos_zoom/feedback_zoom.cc
         effects/chaos_zoom/chaos_zoom_effect.cc
         effects/palette_fades/palette_fades.hh
-        effects/palette_fades/paltest.cc
-        effects/palette_fades/xfade.cc
+        effects/palette_fades/fade_and_cycle.cc
+        effects/palette_fades/cross_fade.cc
         effects/palette_fades/copper_fade_in.cc
         effects/palette_fades/picture_fade.cc
         effects/palette_fades/palette_fades_effect.cc
         effects/picture_scale/picture_scale.hh
-        effects/picture_scale/scale.cc
+        effects/picture_scale/scaled_picture.cc
         effects/picture_scale/logo_zoom.cc
         effects/picture_scale/logo_scaling.cc
         effects/picture_scale/picture_scale_effect.cc
@@ -345,33 +345,33 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/dwitter/dwitters.hh
         effects/dwitter/dwitter_program.hh
         effects/dwitter/dwitter_program.cc
-        effects/dwitter/u26.cc
-        effects/dwitter/u00.cc
-        effects/dwitter/u01.cc
-        effects/dwitter/u02.cc
-        effects/dwitter/u03.cc
-        effects/dwitter/u04.cc
-        effects/dwitter/u05.cc
-        effects/dwitter/u06.cc
-        effects/dwitter/u07.cc
-        effects/dwitter/u08.cc
-        effects/dwitter/u09.cc
-        effects/dwitter/u10.cc
-        effects/dwitter/u11.cc
-        effects/dwitter/u12.cc
-        effects/dwitter/u13.cc
-        effects/dwitter/u14.cc
-        effects/dwitter/u15.cc
-        effects/dwitter/uu16.cc
-        effects/dwitter/u17.cc
-        effects/dwitter/u18.cc
-        effects/dwitter/u19.cc
-        effects/dwitter/u20.cc
-        effects/dwitter/u21.cc
-        effects/dwitter/u22.cc
-        effects/dwitter/u23.cc
-        effects/dwitter/u24.cc
-        effects/dwitter/u25.cc
+        effects/dwitter/swaying_grid.cc
+        effects/dwitter/waving_field.cc
+        effects/dwitter/hyperbola_moire.cc
+        effects/dwitter/corner_rings.cc
+        effects/dwitter/splashing_drops.cc
+        effects/dwitter/turning_rectangles.cc
+        effects/dwitter/spiral_sphere.cc
+        effects/dwitter/wobbling_lissajous.cc
+        effects/dwitter/pulsing_squares.cc
+        effects/dwitter/swinging_snake.cc
+        effects/dwitter/ribbed_ring.cc
+        effects/dwitter/pong.cc
+        effects/dwitter/turning_spiral.cc
+        effects/dwitter/pole_wound_sphere.cc
+        effects/dwitter/two_metaballs.cc
+        effects/dwitter/sheared_wave_surface.cc
+        effects/dwitter/writhing_curve.cc
+        effects/dwitter/breathing_rectangles.cc
+        effects/dwitter/hopping_stairs.cc
+        effects/dwitter/rolling_hills.cc
+        effects/dwitter/dot_cube.cc
+        effects/dwitter/curling_line.cc
+        effects/dwitter/rippling_dot_grid.cc
+        effects/dwitter/rolling_waves.cc
+        effects/dwitter/fireworks.cc
+        effects/dwitter/dot_cylinder.cc
+        effects/dwitter/hill_flight.cc
         effects/dwitter/dwitter_effect.cc
         effects/dragonball_effect.cc
         effects/star_wars_scroller_effect.cc

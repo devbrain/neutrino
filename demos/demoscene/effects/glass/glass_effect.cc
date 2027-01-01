@@ -21,7 +21,7 @@ const registration card{{
                      "P: Shape (Cube, Octahedron, Torus), C: Tint, R: Reset (the polyhedra)",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
-            make_transparent_vectors, make_trans_glass3d});
+            make_transparent_vectors, make_lit_glass});
     }}};
 } // namespace
 

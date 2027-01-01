@@ -14,9 +14,9 @@
  */
 namespace demoscene::table_plasma {
 
-/// stab1[x] = round(sin(2 pi x / 255) * 128) + 128, as a byte: 256 at the top wraps to 0.
-extern const std::array <std::uint8_t, 256> stab1;
-/// stab2[x] = round(cos(2 pi x / 255) * 128) + 128, as a byte.
-extern const std::array <std::uint8_t, 256> stab2;
+/// sine_table[x] = round(sin(2 pi x / 255) * 128) + 128, as a byte: 256 at the top wraps to 0.
+extern const std::array <std::uint8_t, 256> sine_table;
+/// cosine_table[x] = round(cos(2 pi x / 255) * 128) + 128, as a byte.
+extern const std::array <std::uint8_t, 256> cosine_table;
 
 } // namespace demoscene::table_plasma

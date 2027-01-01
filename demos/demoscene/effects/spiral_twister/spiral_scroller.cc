@@ -46,14 +46,14 @@ public:
 private:
     void frame() override;
 
-    static constexpr int amp = 22;
-    static constexpr std::string_view scr_txt = "HOWDY FOLKS, THIS SEEMS TO WORK...         ";
+    static constexpr int amplitude = 22;
+    static constexpr std::string_view message = "HOWDY FOLKS, THIS SEEMS TO WORK...         ";
 
     rom_glyphs m_font = rom_glyphs::of(neutrino::bios_font::cga_8x8);
-    std::array <int, 321> m_sin_tab{};
-    std::array <std::uint8_t, 321> m_chr_tab{};
-    std::array <std::uint8_t, 321> m_col_tab{};
-    scroll_text m_text{scr_txt, last_character::hidden};
+    std::array <int, 321> m_column_heights{};
+    std::array <std::uint8_t, 321> m_glyph_rows{};
+    std::array <std::uint8_t, 321> m_column_colors{};
+    scroll_text m_text{message, last_character::hidden};
     unsigned char m_char = 0;               // the character coming in
     glyph_cursor m_row;                     // its glyph row coming in
 };
@@ -63,22 +63,22 @@ spiral_scroller::spiral_scroller()
     constexpr double step = 5.0 * euler::constants <double>::pi / 320.0;
     for (std::size_t i = 0; i <= 320; ++i) {
         const double angle = static_cast <double>(i) * step;
-        m_sin_tab[i] = static_cast <int>(std::lround(std::sin(angle) * amp)) + amp;
+        m_column_heights[i] = static_cast <int>(std::lround(std::sin(angle) * amplitude)) + amplitude;
         // cos <= 0 from a quarter period to three quarters, ends included: exactly, as the
         // formula has it, where a double would leave the cosine a hair above 0
         const int phase = static_cast <int>(i) * 5 % 640;
-        m_col_tab[i] = phase >= 160 && phase <= 480 ? 3 : 11;  // cyan, light cyan
+        m_column_colors[i] = phase >= 160 && phase <= 480 ? 3 : 11;  // cyan, light cyan
     }
     m_char = m_text.next();
 }
 
 void spiral_scroller::frame() {
-    scroll_left(m_chr_tab, 1);
-    m_chr_tab[320] = m_font.row(m_char, m_row.column());
+    scroll_left(m_glyph_rows, 1);
+    m_glyph_rows[320] = m_font.row(m_char, m_row.column());
     for (std::size_t j = 1; j <= 312; ++j) {
-        const auto row = screen().row(190 - 2 * amp + m_sin_tab[j]);
+        const auto row = screen().row(190 - 2 * amplitude + m_column_heights[j]);
         for (std::size_t k = 0; k <= 7; ++k) {
-            row[j + k] = (m_chr_tab[j] & (128u >> k)) != 0 ? m_col_tab[j] : std::uint8_t{0};
+            row[j + k] = (m_glyph_rows[j] & (128u >> k)) != 0 ? m_column_colors[j] : std::uint8_t{0};
         }
     }
     if (m_row.advance()) {

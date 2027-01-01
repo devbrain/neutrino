@@ -98,7 +98,7 @@ void dot_tunnel_effect::init_palette() {
         set_palette_curve(canvas(), 0, 255, power_ramp{{140.0f, 2.0f}, {225.0f, 1.0f, 30.0f}, {120.0f}});
         break;
     case 2: // black through red to gold
-        set_palette_curve(canvas(), 0, 255, solar_gold);
+        set_palette_curve(canvas(), 0, 255, pale_gold_ramp);
         break;
     case 3: // grey-blue to white, blue reaching 255 at entry 242
         set_palette_gradient(canvas(), {{0, {80, 120, 160}}, {242, {246, 248, 255}}, {255, {255, 255, 255}}});

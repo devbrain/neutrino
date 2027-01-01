@@ -88,18 +88,18 @@ private:
 
 // The four themes, each a gradient from dark at entry 0 to white at 255; entry 0 is then set to
 // black, the background. Dark blue through cyan to white:
-constexpr neutrino::palette_stop neon_cyan[] = {{0, {0, 40, 80}}, {153, {30, 220, 255}}, {255, {255, 255, 255}}};
+constexpr neutrino::palette_stop cyan[] = {{0, {0, 40, 80}}, {153, {30, 220, 255}}, {255, {255, 255, 255}}};
 // Dark green through green to white, the knee 70% of the way, between entries 178 and 179
 constexpr neutrino::palette_stop phosphor_green[] = {
     {0, {0, 30, 0}}, {178, {20, 254, 40}}, {179, {22, 255, 41}}, {255, {255, 255, 255}}};
 // Black through red and amber to white
-constexpr neutrino::palette_stop solar_amber[] = {
+constexpr neutrino::palette_stop red_amber[] = {
     {0, {0, 0, 0}}, {102, {180, 0, 0}}, {204, {255, 190, 0}}, {255, {255, 255, 255}}};
 // Dark blue through magenta to white: blue jumps to 255 between entries 127 and 128
-constexpr neutrino::palette_stop cyberpunk[] = {
+constexpr neutrino::palette_stop magenta[] = {
     {0, {0, 0, 60}}, {127, {229, 30, 239}}, {128, {230, 31, 255}}, {255, {255, 255, 255}}};
 
-constexpr std::array <palette_theme, 4> themes{neon_cyan, phosphor_green, solar_amber, cyberpunk};
+constexpr std::array <palette_theme, 4> themes{cyan, phosphor_green, red_amber, magenta};
 
 } // namespace
 

@@ -46,24 +46,24 @@ public:
     }
 
 private:
-    static constexpr int slen = 255;
+    static constexpr int sine_length = 255;
 
     void start();
     void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
 
     scroll_text m_text{bump_text};
-    rom_glyphs m_rom = rom_glyphs::of(neutrino::bios_font::cga_8x8);
-    std::array <int, 256> m_stab{};
-    std::array <std::array <int, 8>, text_mode_canvas::columns> m_postab{};     // where each dot was drawn
+    rom_glyphs m_font = rom_glyphs::of(neutrino::bios_font::cga_8x8);
+    std::array <int, 256> m_heights{};
+    std::array <std::array <int, 8>, text_mode_canvas::columns> m_drawn_cells{};     // where each dot was drawn
     std::array <std::array <std::uint8_t, 8>, text_mode_canvas::columns> m_bitmap{};
     unsigned char m_char = 0;                       // the character coming in
     glyph_cursor m_column;                          // its column coming in
-    std::uint8_t m_sctr = 0;
+    std::uint8_t m_phase = 0;
 };
 
 bump_scroller::bump_scroller() : text_screen_effect(text_mode::vga_80x50) {
-    fill_sine_table(m_stab, {.amplitude = 75, .offset = 250, .turns = 2, .period = slen});
+    fill_sine_table(m_heights, {.amplitude = 75, .offset = 250, .turns = 2, .period = sine_length});
     start();
 }
 
@@ -76,7 +76,7 @@ void bump_scroller::start() {
     screen.set_cursor_location(0);
     screen.cell(0, 0).attribute = 0;
     define_row_glyphs(screen, 128, 3);
-    for (auto& column : m_postab) {
+    for (auto& column : m_drawn_cells) {
         column.fill(0);
     }
     for (auto& column : m_bitmap) {
@@ -84,7 +84,7 @@ void bump_scroller::start() {
     }
     m_char = m_text.next();
     m_column.restart();
-    m_sctr = 0;
+    m_phase = 0;
 }
 
 void bump_scroller::keys(const neutrino::input_snapshot& in) {
@@ -95,29 +95,31 @@ void bump_scroller::keys(const neutrino::input_snapshot& in) {
 
 void bump_scroller::frame() {
     scroll_left(m_bitmap, 1);
-    for (std::size_t l = 0; l < 8; ++l) {
-        m_bitmap.back()[l] = m_rom.lit(m_char, static_cast <int>(l), m_column.column()) ? 1 : 0;
+    for (std::size_t font_row = 0; font_row < 8; ++font_row) {
+        m_bitmap.back()[font_row] = m_font.lit(m_char, static_cast <int>(font_row), m_column.column()) ? 1 : 0;
     }
     if (m_column.advance()) {
         m_char = m_text.next();
     }
     const std::span <text_cell> memory = screen().memory();
-    for (const auto& column : m_postab) {
+    for (const auto& column : m_drawn_cells) {
         for (const int at : column) {
             memory[static_cast <std::size_t>(at)].character = ' ';
         }
     }
     for (std::size_t x = 0; x < m_bitmap.size(); ++x) {
-        const int s = m_stab[(m_sctr + x) % slen];
+        const int height = m_heights[(m_phase + x) % sine_length];
         for (std::size_t y = 0; y < 8; ++y) {
-            m_postab[x][y] = (static_cast <int>(y) + s / 8) * text_mode_canvas::columns + static_cast <int>(x);
+            m_drawn_cells[x][y] =
+                (static_cast <int>(y) + height / 8) * text_mode_canvas::columns + static_cast <int>(x);
             if (m_bitmap[x][y] == 1) {
-                memory[static_cast <std::size_t>(m_postab[x][y])].character = static_cast <std::uint8_t>(128 + s % 8);
+                memory[static_cast <std::size_t>(m_drawn_cells[x][y])].character =
+                    static_cast <std::uint8_t>(128 + height % 8);
             }
         }
     }
     // sspd = -1: Pascal's mod keeps the sign, so 0 goes to -1, which the byte holds as 255
-    m_sctr = static_cast <std::uint8_t>((m_sctr - 1) % slen);
+    m_phase = static_cast <std::uint8_t>((m_phase - 1) % sine_length);
 }
 
 } // namespace

@@ -61,7 +61,7 @@ void write_lines(text_mode_canvas& screen, std::span <const std::uint8_t> source
  * The screen is 80x50 text, mode 3 with the 8x8 font, and the first 49 lines of the program's own
  * source are written on it in colour 1. Entry 0 gets COPPER5's bars each frame: a table of a red,
  * a green and a blue byte a scanline, cleared whole, each bar 64 lines rising from 0 to 63 and 64
- * falling back in its own channel, the three 25 steps apart on stab[t] = 100 + 100·sin(2πt/255),
+ * falling back in its own channel, the three 25 steps apart on tops[t] = 100 + 100·sin(2πt/255),
  * their colours adding where they overlap. Entry 1 gets a rainbow worked out once: line i's red,
  * green and blue are 32 + trunc(31·sin(kπi/175)), k = 1, 2, 3. From the vertical retrace on, both
  * entries are set for each of 350 scanlines as the beam draws them.
@@ -78,7 +78,7 @@ public:
     text_copper();
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "line stab[t + 25n] + i: channel n = i, then 63 - i; text line i: 32 + 31·sin(kπi/175), k = 1, 2, 3";
+        return "line tops[t + 25n] + i: channel n = i, then 63 - i; text line i: 32 + 31·sin(kπi/175), k = 1, 2, 3";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
         return "COPPER4 (1995): COPPER5's bars behind the program's own source in 80x50 text, the text in a "
@@ -87,14 +87,14 @@ public:
 
 private:
     void frame() override;
-    static constexpr int size = 350;        // the scanlines it sets
+    static constexpr int scanlines = 350;   // the scanlines it sets
     static constexpr int step = 25;         // the bars' distance on the sine
     static constexpr int bars = 3;
 
-    std::array <std::uint8_t, 3 * size> m_pal1{};
-    std::array <int, 256> m_stab{};
-    std::array <int, bars> m_bartab{};
-    copper_list m_copper{screen(), 0, size, 2};
+    std::array <std::uint8_t, 3 * scanlines> m_line_colors{};
+    std::array <int, 256> m_tops{};
+    std::array <int, bars> m_bar_places{};
+    copper_list m_copper{screen(), 0, scanlines, 2};
 };
 
 text_copper::text_copper()
@@ -103,24 +103,24 @@ text_copper::text_copper()
     const double pi = tp::software_real(std::numbers::pi);
     const auto level = [](double wave) { return 32 + static_cast <int>(std::trunc(tp::software_product(31, wave))); };
     const auto wave = [](double turn, int k) {
-        return tp::software_sin(tp::software_ratio(k == 1 ? turn : tp::software_product(turn, k), size / 2));
+        return tp::software_sin(tp::software_ratio(k == 1 ? turn : tp::software_product(turn, k), scanlines / 2));
     };
     const std::span <dac_color> rainbow = m_copper.lines(1);
     for (std::size_t i = 0; i < rainbow.size(); ++i) {
         const double turn = tp::software_product(static_cast <double>(i), pi);
         rainbow[i] = dac_color(level(wave(turn, 1)), level(wave(turn, 2)), level(wave(turn, 3)));
     }
-    fill_sine_table(m_stab, {.amplitude = 100, .offset = 100, .period = 255});
+    fill_sine_table(m_tops, {.amplitude = 100, .offset = 100, .period = 255});
     for (int i = 0; i < bars; ++i) {
-        m_bartab[static_cast <std::size_t>(i)] = step * i;
+        m_bar_places[static_cast <std::size_t>(i)] = step * i;
     }
     write_lines(screen(), assets::GFXFX2_COPPER4_PAS_data(), 49, 25, 0x01);
 }
 
 void text_copper::frame() {
-    m_pal1.fill(0);
-    draw_mix_bars(m_pal1, m_stab, m_bartab, {.half = 64, .rise = 1});
-    show_mix_table(m_pal1, m_copper.lines(0));
+    m_line_colors.fill(0);
+    draw_mix_bars(m_line_colors, m_tops, m_bar_places, {.half = 64, .rise = 1});
+    show_mix_table(m_line_colors, m_copper.lines(0));
     m_copper.finish_frame();
 }
 

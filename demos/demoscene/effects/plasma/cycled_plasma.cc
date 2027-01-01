@@ -72,8 +72,8 @@ cycled_plasma::cycled_plasma()
 }
 
 void cycled_plasma::frame() {
-    const double deltatime = seconds_since_last_frame(time());
-    m_frame += deltatime * 200;
+    const double seconds = seconds_since_last_frame(time());
+    m_frame += seconds * 200;
     const auto pixels = screen().pixels();
     for (std::size_t i = 0; i < m_plasma.size(); ++i) {
         const int color = static_cast <int>((m_plasma[i] + static_cast <unsigned>(static_cast <int>(m_frame))) % 256);

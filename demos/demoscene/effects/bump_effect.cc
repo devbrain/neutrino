@@ -65,21 +65,21 @@ private:
     euler::point2 <float> m_light{160.0f, 100.0f};
     bool m_manual_control = false;
 
-    int m_map_idx = 0;      // 0 = an emblem of rings and spokes, 1 = a circuit board, 2 = a maze
-    int m_color_theme = 0;  // 0 = copper, 1 = magenta and cyan, 2 = grey
+    int m_heightmap_kind = 0; // 0 = an emblem of rings and spokes, 1 = a circuit board, 2 = a maze
+    int m_color_theme = 0;    // 0 = copper, 1 = magenta and cyan, 2 = grey
 };
 
 // The three themes, each a gradient from dark at entry 0 to bright at 255; entry 0 then takes
 // the background's colour. Dark brown through copper to white; red jumps to 255 at entry 153:
-constexpr neutrino::palette_stop copper_gold[] = {
+constexpr neutrino::palette_stop orange[] = {
     {0, {60, 20, 10}}, {152, {234, 129, 50}}, {153, {255, 130, 50}}, {255, {255, 255, 255}}};
 // Dark purple through magenta to cyan; blue jumps to 255 at entry 153
-constexpr neutrino::palette_stop synthwave_violet[] = {
+constexpr neutrino::palette_stop magenta_cyan[] = {
     {0, {40, 0, 70}}, {152, {229, 30, 219}}, {153, {230, 30, 255}}, {255, {50, 255, 255}}};
 // Dark grey to white
-constexpr neutrino::palette_stop silver_steel[] = {{0, {30, 30, 30}}, {255, {255, 255, 255}}};
+constexpr neutrino::palette_stop grey[] = {{0, {30, 30, 30}}, {255, {255, 255, 255}}};
 
-constexpr std::array <palette_theme, 3> themes{copper_gold, synthwave_violet, silver_steel};
+constexpr std::array <palette_theme, 3> themes{orange, magenta_cyan, grey};
 
 // The spotlight's own path while no arrow has moved it
 constexpr orbit_params light_path{
@@ -192,7 +192,7 @@ void bump_effect::reset() {
     m_light = euler::point2 <float>{160.0f, 100.0f};
     reset_time();
     m_manual_control = false;
-    m_map_idx = 0;
+    m_heightmap_kind = 0;
     generate_heightmap(0);
 }
 
@@ -209,8 +209,8 @@ void bump_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::space)) {
-        m_map_idx = cycle(m_map_idx, 3);
-        generate_heightmap(m_map_idx);
+        m_heightmap_kind = cycle(m_heightmap_kind, 3);
+        generate_heightmap(m_heightmap_kind);
     }
 
     if (in.pressed(neutrino::key::c)) {
@@ -227,8 +227,8 @@ void bump_effect::draw() {
     constexpr int w = screen_width;
     constexpr int h = screen_height;
 
-    const std::uint8_t* hmap = m_heightmap.data();
-    const std::uint8_t* lmap = m_lightmap.data();
+    const std::uint8_t* heights = m_heightmap.data();
+    const std::uint8_t* light_map = m_lightmap.data();
 
     const int ilx = static_cast <int>(m_light.x);
     const int ily = static_cast <int>(m_light.y);
@@ -242,8 +242,8 @@ void bump_effect::draw() {
             const int dy = ily - y + 128;
 
             // Surface gradient: (H[x+1] - H[x-1], H[y+1] - H[y-1])
-            const int nx = static_cast <int>(hmap[idx + 1]) - static_cast <int>(hmap[idx - 1]);
-            const int ny = static_cast <int>(hmap[idx + w]) - static_cast <int>(hmap[idx - w]);
+            const int nx = static_cast <int>(heights[idx + 1]) - static_cast <int>(heights[idx - 1]);
+            const int ny = static_cast <int>(heights[idx + w]) - static_cast <int>(heights[idx - w]);
 
             // The light map at the pixel's offset from the light, shifted by the gradient
             int lx = (ilx - x + 128) - nx * bump_depth;
@@ -252,7 +252,7 @@ void bump_effect::draw() {
             lx = euler::clamp(lx, 0, 255);
             ly = euler::clamp(ly, 0, 255);
 
-            return lmap[ly * 256 + lx];
+            return light_map[ly * 256 + lx];
         });
     }
 }

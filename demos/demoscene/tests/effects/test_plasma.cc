@@ -29,15 +29,15 @@ using namespace demoscene::test;
 
 namespace {
 
-using demoscene::table_plasma::stab1;
-using demoscene::table_plasma::stab2;
+using demoscene::table_plasma::sine_table;
+using demoscene::table_plasma::cosine_table;
 
 /// Bas van Gaalen's table plasmas, written again from his Pascal and assembler.
 struct plasma_program {
     int row_scanlines;                  // the CRTC's maximum scan line, plus one
     int first_column, last_column, first_row, last_row;
-    std::uint8_t i1, j1;                // at the start
-    int j1_step;
+    std::uint8_t x_phase, y_phase;      // at the start
+    int y_phase_step;
     bool blue_rising;                   // the first ramp's blue x, not x / 2
     bool assembler;                     // PLASMA2's: S2[j] for the row, the bytes wrap at 256
 };
@@ -58,14 +58,14 @@ std::vector <std::uint8_t> plasma_memory(const plasma_program& p, int k) {
     const auto at = [](const std::array <int, 256>& t, int i) { return t[static_cast <std::size_t>(i)]; };
     const int rows = (400 + p.row_scanlines - 1) / p.row_scanlines;
     std::vector <std::uint8_t> memory(static_cast <std::size_t>(80 * rows), 0);
-    const int i1 = (p.i1 - k) & 0xff;
-    const int j1 = (p.j1 + p.j1_step * k) & 0xff;
+    const int x_phase = (p.x_phase - k) & 0xff;
+    const int y_phase = (p.y_phase + p.y_phase_step * k) & 0xff;
     for (int y = p.first_row; y <= p.last_row; ++y) {
-        const int i2 = p.assembler ? at(s1, (y + i1) & 0xff) : at(s1, (y + i1) % 255);
-        const int j2 = p.assembler ? at(s2, j1) : at(s1, j1 % 255);
+        const int x_shift = p.assembler ? at(s1, (y + x_phase) & 0xff) : at(s1, (y + x_phase) % 255);
+        const int y_shift = p.assembler ? at(s2, y_phase) : at(s1, y_phase % 255);
         for (int x = p.first_column; x <= p.last_column; ++x) {
-            const int c = p.assembler ? (at(s1, (x + i2) & 0xff) + at(s2, (y + j2) & 0xff)) & 0xff
-                                      : ((at(s1, (x + i2) % 255) + at(s2, (y + j2) % 255)) & 0xff) % 255;
+            const int c = p.assembler ? (at(s1, (x + x_shift) & 0xff) + at(s2, (y + y_shift) & 0xff)) & 0xff
+                                      : ((at(s1, (x + x_shift) % 255) + at(s2, (y + y_shift) % 255)) & 0xff) % 255;
             memory[static_cast <std::size_t>(y * 80 + x)] = static_cast <std::uint8_t>(c);
         }
     }
@@ -95,22 +95,22 @@ TEST_SUITE("demoscene::effects::plasma") {
     }
 
     TEST_CASE("the tables are Bas's as Pascal stores them: what rounds to 256 wraps to 0") {
-        CHECK(stab1[0] == 128);
-        CHECK(stab1[32] == 219);
-        CHECK(stab1[60] == 255);
+        CHECK(sine_table[0] == 128);
+        CHECK(sine_table[32] == 219);
+        CHECK(sine_table[60] == 255);
         for (const std::size_t x : {61u, 64u, 67u, 191u}) {
             CAPTURE(x);
-            CHECK(stab1[x] == 0);
+            CHECK(sine_table[x] == 0);
         }
-        CHECK(stab1[68] == 255);
-        CHECK(stab1[128] == 126);
-        CHECK(stab1[255] == 128);
+        CHECK(sine_table[68] == 255);
+        CHECK(sine_table[128] == 126);
+        CHECK(sine_table[255] == 128);
         for (const std::size_t x : {0u, 3u, 128u, 252u, 255u}) {
             CAPTURE(x);
-            CHECK(stab2[x] == 0);
+            CHECK(cosine_table[x] == 0);
         }
-        CHECK(stab2[64] == 127);
-        CHECK(stab2[200] == 155);
+        CHECK(cosine_table[64] == 127);
+        CHECK(cosine_table[200] == 155);
     }
 
     TEST_CASE("each table plasma shows its program's cells, palette and window, as at one of its retraces") {

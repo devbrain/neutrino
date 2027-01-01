@@ -128,16 +128,16 @@ void floor_effect::frame() {
     const std::uint32_t milliseconds = milliseconds_since_start(time());
     const auto seconds = static_cast <float>(static_cast <double>(static_cast <float>(milliseconds)) * 0.001);
     const double t = static_cast <double>(seconds);
-    const auto user_x = static_cast <int>(256 * std::cos(t));
-    const auto user_y = static_cast <int>(256 * std::sin(t));
+    const auto camera_x = static_cast <int>(256 * std::cos(t));
+    const auto camera_y = static_cast <int>(256 * std::sin(t));
     const auto camera_height = static_cast <int>(150 + 100 * std::sin(t * 0.5) * std::sin(t * 1.25));
-    const auto user_angle = static_cast <float>(euler::constants <double>::pi *
-                                                std::sin(static_cast <double>(seconds * 0.25f)) * std::sin(t * 0.15));
-    constexpr double fov = euler::to_radians(euler::degree <double>(60)).value();
-    const auto angle_left = static_cast <float>(static_cast <double>(user_angle) - fov / 2);
-    const auto angle_right = static_cast <float>(static_cast <double>(user_angle) + fov / 2);
+    const auto camera_heading = static_cast <float>(
+        euler::constants <double>::pi * std::sin(static_cast <double>(seconds * 0.25f)) * std::sin(t * 0.15));
+    constexpr double field_of_view = euler::to_radians(euler::degree <double>(60)).value();
+    const auto angle_left = static_cast <float>(static_cast <double>(camera_heading) - field_of_view / 2);
+    const auto angle_right = static_cast <float>(static_cast <double>(camera_heading) + field_of_view / 2);
     const float rendering_height_inv = 1.0f / static_cast <float>(height - sky_rows - 1);
-    const auto fp16 = [](double v) { return to_fixed16(static_cast <float>(v)); };
+    const auto to_fixed = [](double v) { return to_fixed16(static_cast <float>(v)); };
 
     const auto pixels = screen().pixels();
     std::size_t to = static_cast <std::size_t>(sky_rows) * width;
@@ -148,10 +148,10 @@ void floor_effect::frame() {
         int shading_level = static_cast <int>(static_cast <float>(shading_levels - 1) *
                                               (height_ratio * height_ratio * height_ratio));
         shading_level *= texture_colors;
-        const fixed16 start_x = fp16(ray_length * std::sin(static_cast <double>(angle_left)));
-        const fixed16 start_y = fp16(ray_length * std::cos(static_cast <double>(angle_left)));
-        const fixed16 end_x = fp16(ray_length * std::sin(static_cast <double>(angle_right)));
-        const fixed16 end_y = fp16(ray_length * std::cos(static_cast <double>(angle_right)));
+        const fixed16 start_x = to_fixed(ray_length * std::sin(static_cast <double>(angle_left)));
+        const fixed16 start_y = to_fixed(ray_length * std::cos(static_cast <double>(angle_left)));
+        const fixed16 end_x = to_fixed(ray_length * std::sin(static_cast <double>(angle_right)));
+        const fixed16 end_y = to_fixed(ray_length * std::cos(static_cast <double>(angle_right)));
         // as the sample steps: the y step over the screen's height
         const fixed16 add_x = (end_x - start_x) / width;
         const fixed16 add_y = (end_y - start_y) / height;
@@ -160,9 +160,9 @@ void floor_effect::frame() {
         fixed16 tex_x = start_x;
         fixed16 tex_y = start_y;
         for (int i = 0; i < width; ++i) {
-            const int itx = tex_x.truncated() + user_x;
-            const int ity = tex_y.truncated() + user_y;
-            const int texel = m_texture[static_cast <std::size_t>((itx & 0xFF) + ((ity & 0xFF) << 8))];
+            const int texel_x = tex_x.truncated() + camera_x;
+            const int texel_y = tex_y.truncated() + camera_y;
+            const int texel = m_texture[static_cast <std::size_t>((texel_x & 0xFF) + ((texel_y & 0xFF) << 8))];
             pixels[to++] = static_cast <std::uint8_t>(texel + shading_level);
             tex_x += add_x;
             tex_y += add_y;

@@ -1,5 +1,5 @@
 //
-// Card 8, Convection Fire: the programs Space cycles, the burning cubes' and the fires' frames
+// Card 8, Fire: the programs Space cycles, the burning cubes' and the fires' frames
 // against their programs', the cubes' pace, and the keys of the gallery's own fire, of fire and
 // of BURN.
 //
@@ -82,7 +82,7 @@ std::optional <int> frame_shown(std::span <const std::uint32_t> frames, const st
 /// What firecube.cpp showed after each of its first 300 frames, its program built with the RETRO
 /// library and run with rand() from seed 1, the first frame told 0 s and the others 1/60 s:
 /// FNV-1a over the red, green and blue of its 320x240 pixels, row by row.
-constexpr std::array <std::uint32_t, 300> firecube_frames{
+constexpr std::array <std::uint32_t, 300> burning_wireframe_frames{
     0x97bc59ad, 0x2899cf61, 0xa8379405, 0x7f9a24fd, 0x3a5c5585, 0x14d131c9, 0xb8f75ddd, 0xcb9af58d,
     0xccc0bbd5, 0x5b2b17fd, 0x3bb68a61, 0xba2a7aad, 0x76f2365d, 0x53e7daed, 0x1c0864e5, 0x8f64bc61,
     0xc610c36d, 0x132fff6d, 0xdb9b014d, 0x5330a741, 0x5fd98961, 0xbfdee3bd, 0xf9d3eb19, 0xe658b089,
@@ -162,9 +162,9 @@ TEST_SUITE("demoscene::effects::fire") {
         // At most 5 steps of 1/120 s a frame at 60 frames a second: 92 frames are at most 230 of the
         // program's, inside the 300 the table holds
         run.frames(60);
-        const std::optional <int> first = frame_shown(firecube_frames, window_shot({320, 240}, fit::aspect));
+        const std::optional <int> first = frame_shown(burning_wireframe_frames, window_shot({320, 240}, fit::aspect));
         run.frames(30);
-        const std::optional <int> later = frame_shown(firecube_frames, window_shot({320, 240}, fit::aspect));
+        const std::optional <int> later = frame_shown(burning_wireframe_frames, window_shot({320, 240}, fit::aspect));
         REQUIRE(first.has_value());
         REQUIRE(later.has_value());
         CAPTURE(*first);
@@ -175,14 +175,14 @@ TEST_SUITE("demoscene::effects::fire") {
     TEST_CASE("3D_FCUBE draws a frame a retrace, 70 a second, and firecube.cpp 60, each its program's frame") {
         launcher_run run({});                   // the renderer needs the application
         const std::unique_ptr <demoscene::effect_base> fcube = demoscene::make_fired_cube();
-        const std::unique_ptr <demoscene::effect_base> firecube = demoscene::make_firecube();
+        const std::unique_ptr <demoscene::effect_base> burning_wireframe = demoscene::make_burning_wireframe();
         for (const int second : {1, 2}) {
             CAPTURE(second);
             tick_second(*fcube);
-            tick_second(*firecube);
+            tick_second(*burning_wireframe);
             CHECK(fnv1a(drawn(run, *fcube, {320, 200})) == fcube_frames[static_cast <std::size_t>(70 * second - 1)]);
-            CHECK(fnv1a(drawn(run, *firecube, {320, 240})) ==
-                  firecube_frames[static_cast <std::size_t>(60 * second - 1)]);
+            CHECK(fnv1a(drawn(run, *burning_wireframe, {320, 240})) ==
+                  burning_wireframe_frames[static_cast <std::size_t>(60 * second - 1)]);
         }
     }
 

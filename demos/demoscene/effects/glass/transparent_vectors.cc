@@ -192,25 +192,25 @@ void transparent_vectors::draw_facet(const facet& f) {
     const auto radians = [](int degrees) { return degrees * std::numbers::pi / 180; };
     // Pascal's Round, halves away from 0
     const auto pascal_round = [](double v) { return static_cast <int>(std::lround(v)); };
-    const double ctx = std::cos(radians(m_angles.x()));
-    const double stx = std::sin(radians(m_angles.x()));
-    const double cty = std::cos(radians(m_angles.y()));
-    const double sty = std::sin(radians(m_angles.y()));
-    const double ctz = std::cos(radians(m_angles.z()));
-    const double stz = std::sin(radians(m_angles.z()));
+    const double cos_x = std::cos(radians(m_angles.x()));
+    const double sin_x = std::sin(radians(m_angles.x()));
+    const double cos_y = std::cos(radians(m_angles.y()));
+    const double sin_y = std::sin(radians(m_angles.y()));
+    const double cos_z = std::cos(radians(m_angles.z()));
+    const double sin_z = std::sin(radians(m_angles.z()));
     std::array <neutrino::point, 4> projected{};
     for (std::size_t n = 0; n < f.corners.size(); ++n) {
         int x = f.corners[n].x();
         int y = f.corners[n].y();
         int z = f.corners[n].z();
-        int t = pascal_round(y * ctx - z * stx);
-        z = pascal_round(y * stx + z * ctx);
+        int t = pascal_round(y * cos_x - z * sin_x);
+        z = pascal_round(y * sin_x + z * cos_x);
         y = t;
-        t = pascal_round(x * cty - z * sty);
-        z = pascal_round(x * sty + z * cty);
+        t = pascal_round(x * cos_y - z * sin_y);
+        z = pascal_round(x * sin_y + z * cos_y);
         x = t;
-        t = pascal_round(x * ctz - y * stz);
-        y = pascal_round(x * stz + y * ctz);
+        t = pascal_round(x * cos_z - y * sin_z);
+        y = pascal_round(x * sin_z + y * cos_z);
         x = t;
         x += polygon_position.x();
         y += polygon_position.y();

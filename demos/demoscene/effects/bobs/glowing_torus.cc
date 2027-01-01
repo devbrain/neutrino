@@ -39,32 +39,33 @@ public:
     glowing_torus();
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "c(x + i, y + j) ← min(c + form(i, j), 163) at each turned vertex; then blur, -3";
+        return "c(x + i, y + j) ← min(c + bob(i, j), 163) at each turned vertex; then blur, -3";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
         return "dottorus2.cpp: a torus of bobs added into a blurred, fading screen, glowing as it turns.";
     }
 
 private:
-    static constexpr int torus = 5;
-    static constexpr int k = 15;
-    static constexpr int blur = 2;
-    static constexpr int colors = 163;
+    static constexpr int bob_side = 5;
+    static constexpr int weight_step = 15;
+    static constexpr int draws_a_frame = 2;
+    static constexpr int brightest = 163;
     static constexpr int sine_values = 720;
-    // the bob, added into the screen at each vertex; indexed [x][y], as the program does
-    static constexpr std::array <std::array <std::uint8_t, torus>, torus> form{{
-        {k * 0, k * 3, k * 3, k * 3, k * 0},
-        {k * 2, k * 4, k * 4, k * 4, k * 2},
-        {k * 3, k * 4, k * 5, k * 4, k * 3},
-        {k * 2, k * 4, k * 4, k * 4, k * 2},
-        {k * 0, k * 3, k * 3, k * 3, k * 0}}};
+    // the bob's weights, in steps of weight_step, added into the screen at each vertex; indexed [x][y],
+    // as the program does
+    static constexpr std::array <std::array <std::uint8_t, bob_side>, bob_side> bob{{
+        {0, 3, 3, 3, 0},
+        {2, 4, 4, 4, 2},
+        {3, 4, 5, 4, 3},
+        {2, 4, 4, 4, 2},
+        {0, 3, 3, 3, 0}}};
 
     void frame() override;
 
     std::vector <obj_model::vertex> m_vertices;
     std::array <float, sine_values> m_sin{};
     std::array <float, sine_values> m_cos{};
-    double m_frame_counter = 0;
+    double m_steps = 0;
 };
 
 glowing_torus::glowing_torus()
@@ -72,36 +73,37 @@ glowing_torus::glowing_torus()
       m_vertices(obj_model::load(assets::torus_obj_data()).vertices()) {
     fill_sine_table(m_sin, {.amplitude = 0.7});
     fill_sine_table(m_cos, {.shape = wave::cosine});
-    for (int i = 0; i < colors; ++i) {
-        const double t = static_cast <double>(i) / (colors - 10);
-        const auto r = static_cast <std::uint8_t>(colors * std::exp(2 * std::log(t)));
-        const auto g = static_cast <std::uint8_t>(colors * std::exp(7 * std::log(t)));
+    for (int i = 0; i < brightest; ++i) {
+        const double t = static_cast <double>(i) / (brightest - 10);
+        const auto r = static_cast <std::uint8_t>(brightest * std::exp(2 * std::log(t)));
+        const auto g = static_cast <std::uint8_t>(brightest * std::exp(7 * std::log(t)));
         screen().set_palette_color(i, neutrino::color(r, g, g));
     }
 }
 
 void glowing_torus::frame() {
-    const double deltatime = seconds_since_last_frame(time());
-    m_frame_counter += deltatime * 200;
-    const auto step = static_cast <int>(m_frame_counter);
+    const double seconds = seconds_since_last_frame(time());
+    m_steps += seconds * 200;
+    const auto step = static_cast <int>(m_steps);
     const auto pixels = screen().pixels();
-    for (int b = 0; b < blur; ++b) {
-        const float cosa = m_cos[static_cast <std::size_t>((step + b) % sine_values)];
-        const float sina = m_sin[static_cast <std::size_t>((step + b) % sine_values)];
+    for (int b = 0; b < draws_a_frame; ++b) {
+        const float cosine = m_cos[static_cast <std::size_t>((step + b) % sine_values)];
+        const float sine = m_sin[static_cast <std::size_t>((step + b) % sine_values)];
         // the one angle about all three axes
-        const axis_turns turn = axis_turns::about_each(cosa, sina);
+        const axis_turns turn = axis_turns::about_each(cosine, sine);
         for (obj_model::vertex& v : m_vertices) {
             rotate_vertex(v, turn);
             project_vertex(v, 1, screen().centre(), 250);
-            for (int y = 0; y < torus; ++y) {
-                for (int x = 0; x < torus; ++x) {
+            for (int y = 0; y < bob_side; ++y) {
+                for (int x = 0; x < bob_side; ++x) {
                     const auto px = static_cast <int>(v.screen.x + static_cast <float>(x));
                     const auto py = static_cast <int>(v.screen.y + static_cast <float>(y));
                     std::uint8_t& pixel = pixels[static_cast <std::size_t>(py * width + px)];
-                    const std::uint8_t shade = form[static_cast <std::size_t>(x)][static_cast <std::size_t>(y)];
+                    const auto shade = static_cast <std::uint8_t>(
+                        bob[static_cast <std::size_t>(x)][static_cast <std::size_t>(y)] * weight_step);
                     auto color = static_cast <std::uint8_t>(pixel + shade);
-                    if (color > colors) {
-                        color = colors;
+                    if (color > brightest) {
+                        color = brightest;
                     }
                     pixel = color;
                 }

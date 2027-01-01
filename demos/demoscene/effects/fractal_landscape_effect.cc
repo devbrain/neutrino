@@ -73,10 +73,10 @@ private:
     std::array <std::array <std::uint8_t, 256>, fog_levels> m_fog{};
 
     // Flight camera: its place over the map and its altitude; the pitch moves the horizon, in pixels
-    euler::point2 <float> m_cam{0.0f, 0.0f};
-    float m_cam_z = 95.0f;
-    euler::radian <float> m_cam_yaw{0.0f};
-    float m_cam_pitch = 0.0f;
+    euler::point2 <float> m_camera{0.0f, 0.0f};
+    float m_camera_z = 95.0f;
+    euler::radian <float> m_camera_yaw{0.0f};
+    float m_camera_pitch = 0.0f;
     float m_speed = 35.0f;
 
     std::uint32_t m_rng_state = 123456789;
@@ -158,10 +158,10 @@ void fractal_landscape_effect::generate_terrain() {
 }
 
 void fractal_landscape_effect::reset() {
-    m_cam = euler::point2 <float>{0.0f, 0.0f};
-    m_cam_z = 95.0f;
-    m_cam_yaw = euler::radian <float>(0.0f);
-    m_cam_pitch = 0.0f;
+    m_camera = euler::point2 <float>{0.0f, 0.0f};
+    m_camera_z = 95.0f;
+    m_camera_yaw = euler::radian <float>(0.0f);
+    m_camera_pitch = 0.0f;
     m_speed = 35.0f;
 }
 
@@ -175,24 +175,24 @@ void fractal_landscape_effect::step(float delta, const neutrino::input_snapshot&
         reset();
     }
 
-    m_cam_yaw += euler::radian <float>(1.4f * delta * held_axis(in, neutrino::key::left, neutrino::key::right));
-    m_cam_pitch = euler::clamp(
-        m_cam_pitch + 40.0f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), -35.0f, 45.0f);
+    m_camera_yaw += euler::radian <float>(1.4f * delta * held_axis(in, neutrino::key::left, neutrino::key::right));
+    m_camera_pitch = euler::clamp(
+        m_camera_pitch + 40.0f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), -35.0f, 45.0f);
 
-    if (in.held(neutrino::key::w)) m_cam_z = euler::min(220.0f, m_cam_z + 45.0f * delta);
-    if (in.held(neutrino::key::s)) m_cam_z = euler::max(20.0f, m_cam_z - 45.0f * delta);
+    if (in.held(neutrino::key::w)) m_camera_z = euler::min(220.0f, m_camera_z + 45.0f * delta);
+    if (in.held(neutrino::key::s)) m_camera_z = euler::max(20.0f, m_camera_z - 45.0f * delta);
 
     m_speed = euler::clamp(m_speed + 25.0f * delta * held_plus_minus(in), 5.0f, 90.0f);
 
     // On along the heading, the place wrapped onto the map, which repeats
-    const auto [sin_yaw, cos_yaw] = euler::sincos(m_cam_yaw);
-    const euler::point2 <float> ahead = m_cam + euler::vec2 <float>{sin_yaw, cos_yaw} * m_speed * delta;
-    m_cam = euler::point2 <float>{euler::mod(ahead.x, static_cast <float>(map_size)),
-                                 euler::mod(ahead.y, static_cast <float>(map_size))};
+    const auto [sin_yaw, cos_yaw] = euler::sincos(m_camera_yaw);
+    const euler::point2 <float> ahead = m_camera + euler::vec2 <float>{sin_yaw, cos_yaw} * m_speed * delta;
+    m_camera = euler::point2 <float>{euler::mod(ahead.x, static_cast <float>(map_size)),
+                                     euler::mod(ahead.y, static_cast <float>(map_size))};
 
     // At least 14 above the ground under the camera
-    const float ground = static_cast <float>(m_heightmap.nearest(m_cam));
-    m_cam_z = euler::max(m_cam_z, ground + 14.0f);
+    const float ground = static_cast <float>(m_heightmap.nearest(m_camera));
+    m_camera_z = euler::max(m_camera_z, ground + 14.0f);
 }
 
 void fractal_landscape_effect::draw() {
@@ -201,7 +201,7 @@ void fractal_landscape_effect::draw() {
     constexpr euler::radian <float> fov{1.15f}; // the view's width, about 66 degrees
     const euler::radian <float> fov_step = fov / static_cast <float>(w);
 
-    const int horizon_y = 100 + static_cast <int>(euler::floor(m_cam_pitch));
+    const int horizon_y = 100 + static_cast <int>(euler::floor(m_camera_pitch));
 
     WITH_PIXELS(canvas(), pixels) {
         // The sky, which each column's terrain then covers up to its highest peak
@@ -211,7 +211,7 @@ void fractal_landscape_effect::draw() {
 
         // Each column a ray, marched out from the camera
         for (int x = 0; x < w; ++x) {
-            const euler::radian <float> ray_angle = m_cam_yaw + (static_cast <float>(x) - 160.0f) * fov_step;
+            const euler::radian <float> ray_angle = m_camera_yaw + (static_cast <float>(x) - 160.0f) * fov_step;
             const auto [sin_a, cos_a] = euler::sincos(ray_angle);
             const euler::vec2 <float> ray{sin_a, cos_a};
 
@@ -219,11 +219,12 @@ void fractal_landscape_effect::draw() {
             float d = 8.0f;
 
             while (d < 260.0f) {
-                const std::uint8_t height = m_heightmap.nearest(m_cam + ray * d);
+                const std::uint8_t height = m_heightmap.nearest(m_camera + ray * d);
 
                 // Perspective height projection, a height on the row its projection falls in
                 const int screen_y =
-                    horizon_y + static_cast <int>(euler::floor((m_cam_z - static_cast <float>(height)) * 115.0f / d));
+                    horizon_y + static_cast <int>(euler::floor((m_camera_z - static_cast <float>(height))
+                                                               * 115.0f / d));
 
                 if (screen_y < old_y) {
                     const int draw_top = euler::max(0, screen_y);

@@ -64,11 +64,11 @@ private:
 
     std::vector <std::uint8_t> m_texture;
 
-    euler::point2 <float> m_cam{160.0f, 100.0f}; // the vanishing point on the screen
+    euler::point2 <float> m_vanishing_point{160.0f, 100.0f}; // the vanishing point on the screen
     float m_speed = 120.0f;
     float m_roll_speed = 0.5f;
-    float m_tunnel_pos = 0.0f;
-    float m_tunnel_rot = 0.0f;
+    float m_depth = 0.0f;
+    float m_roll = 0.0f;
 
     int m_pattern_idx = 0; // 0 a stone checkerboard, 1 a hexagon grid, 2 ribs
     int m_color_theme = 0; // 0 amber, 1 azure, 2 green
@@ -96,11 +96,11 @@ void rototunnel::reset() {
     m_color_theme = 0;
     init_palette();
     canvas().clear(0);
-    m_cam = euler::point2 <float>{160.0f, 100.0f};
+    m_vanishing_point = euler::point2 <float>{160.0f, 100.0f};
     m_speed = 120.0f;
     m_roll_speed = 0.5f;
-    m_tunnel_pos = 0.0f;
-    m_tunnel_rot = 0.0f;
+    m_depth = 0.0f;
+    m_roll = 0.0f;
     reset_time();
     m_pattern_idx = 0;
     generate_texture(0);
@@ -109,13 +109,13 @@ void rototunnel::reset() {
 void rototunnel::step(float delta, const neutrino::input_snapshot& in) {
     // Both are read through the texture's 256 texels, the roll at 40 texels a unit, so each wraps
     // by one texture's worth
-    m_tunnel_pos = euler::mod(m_tunnel_pos + m_speed * delta, 256.0f);
-    m_tunnel_rot = euler::mod(m_tunnel_rot + m_roll_speed * delta, 256.0f / 40.0f);
+    m_depth = euler::mod(m_depth + m_speed * delta, 256.0f);
+    m_roll = euler::mod(m_roll + m_roll_speed * delta, 256.0f / 40.0f);
 
     // The vanishing point's sway, a Lissajous path
     constexpr orbit_params sway{.x = {.centre = 160.0f, .amplitude = 48.0f, .rate = 1.3f, .shape = wave::cosine},
                                 .y = {.centre = 100.0f, .amplitude = 32.0f, .rate = 1.9f}};
-    m_cam = orbit(time(), sway);
+    m_vanishing_point = orbit(time(), sway);
 
     m_speed = euler::clamp(
         m_speed + 80.0f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 20.0f, 300.0f);
@@ -144,7 +144,7 @@ void rototunnel::draw() {
     constexpr float angle_scale = 256.0f / two_pi;
     constexpr float tunnel_depth_c = 4200.0f;
 
-    const euler::point2 <float> cam = m_cam;
+    const euler::point2 <float> cam = m_vanishing_point;
 
     WITH_PIXELS(canvas(), px) {
         shade_pixels(px, [&](int x, int y) -> std::uint8_t {
@@ -159,8 +159,8 @@ void rototunnel::draw() {
             const float angle = euler::atan2(d.y(), d.x()).value();
 
             // The wall's angle and depth under the pixel
-            const float u = (angle + euler::constants <float>::pi) * angle_scale + m_tunnel_rot * 40.0f;
-            const float v = (tunnel_depth_c / r) + m_tunnel_pos;
+            const float u = (angle + euler::constants <float>::pi) * angle_scale + m_roll * 40.0f;
+            const float v = (tunnel_depth_c / r) + m_depth;
 
             const int iu = static_cast <int>(euler::floor(u)) & 255;
             const int iv = static_cast <int>(euler::floor(v)) & 255;

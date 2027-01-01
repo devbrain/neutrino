@@ -55,11 +55,11 @@ struct power_ramp {
     [[nodiscard]] neutrino::color operator()(float t) const noexcept;
 };
 
-/// A Solar ramp, red rising with t, green with t² and blue with t³: black through red and orange
-/// to gold.
-inline constexpr power_ramp sunset_flame{{300.0f}, {210.0f, 2.0f}, {80.0f, 3.0f}};
-/// The Solar ramp a little greener and bluer, to a paler gold.
-inline constexpr power_ramp solar_gold{{300.0f}, {220.0f, 2.0f}, {100.0f, 3.0f}};
+/// A ramp whose red rises with t, green with t² and blue with t³: black through red and orange to
+/// gold.
+inline constexpr power_ramp red_gold_ramp{{300.0f}, {210.0f, 2.0f}, {80.0f, 3.0f}};
+/// red_gold_ramp a little greener and bluer, to a paler gold.
+inline constexpr power_ramp pale_gold_ramp{{300.0f}, {220.0f, 2.0f}, {100.0f, 3.0f}};
 
 /// A rainbow of three sines a third of a turn apart: channel k is
 /// middle + amplitude · sin(2π · turns · t + k · 2π/3), rounded and kept within 0 to 255.

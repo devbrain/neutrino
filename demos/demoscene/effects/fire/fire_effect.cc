@@ -10,7 +10,7 @@ namespace demoscene {
 namespace {
 const registration card{{
     .number = 8,
-    .name = "Convection Fire",
+    .name = "Fire",
     .summary = "Burning cubes, words, matches and fire",
     .original_file = "3D_FCUBE.PAS (1994), firecube.cpp, firelogo.cpp & fire.cpp (retro-demoeffects), fire "
                      "(oldskewlish) & BURN.PAS",
@@ -26,8 +26,8 @@ const registration card{{
                      "1..3: Emitter, R: Reset (the gallery's own)",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
-            make_fired_cube, make_firecube, make_firelogo, make_gardhage_fire, make_taller_fire, make_burn,
-            make_convection_fire});
+            make_fired_cube, make_burning_wireframe, make_burning_text, make_eight_neighbour_fire, make_taller_fire,
+            make_burn, make_convection_fire});
     }}};
 } // namespace
 

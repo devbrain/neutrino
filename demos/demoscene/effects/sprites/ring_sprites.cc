@@ -64,8 +64,8 @@ retrace_task ring_sprites::run() {
     set_mode_13h();
     randomize();
     // The heap after the pattern: the rings' pictures, 8-byte steps of 289 bytes
-    constexpr std::size_t granule = (ring_width * ring_height + 7) / 8 * 8;
-    std::vector <std::uint8_t> background(screen_pixel_count + ring_count * granule);
+    constexpr std::size_t picture_bytes = (ring_width * ring_height + 7) / 8 * 8;
+    std::vector <std::uint8_t> background(screen_pixel_count + ring_count * picture_bytes);
     std::vector <std::uint8_t> page(screen_pixel_count);
     constexpr int shades = 128 / ring_count;
     for (int i = 0; i < ring_count; ++i) {
@@ -115,7 +115,7 @@ retrace_task ring_sprites::run() {
         ring& r = rings[at];
         r.at.x = 20 + random(280 - ring_width);
         r.at.y = 20 + random(160 - ring_height);
-        r.picture = (screen_pixel_count + at * granule) / 16 * 16;
+        r.picture = (screen_pixel_count + at * picture_bytes) / 16 * 16;
         for (int i = 0; i < ring_width; ++i) {
             for (int j = 0; j < ring_height; ++j) {
                 const int squared_distance = euler::length_squared(euler::vec2i(i - centre_x, j - centre_y));

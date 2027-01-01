@@ -41,9 +41,9 @@ namespace {
  * M changes the overlay, C the colours, + and - the density, and the arrows take the first centre
  * off its path, where it stays until R resets.
  */
-class moire_effect final : public canvas_effect {
+class moire final : public canvas_effect {
 public:
-    moire_effect();
+    moire();
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "r_k = √((x-x_k)² + (y-y_k)²); val = (r₁ ⊕ r₂) or Σ sin(ω_k r_k)";
@@ -75,28 +75,28 @@ private:
 
 namespace {
 
-constexpr int k_lut_size = 1024;
-constexpr int k_lut_mask = k_lut_size - 1;
+constexpr int sine_table_size = 1024;
+constexpr int sine_table_mask = sine_table_size - 1;
 
-const auto& get_sine_lut() {
-    static const auto lut = [] {
-        std::array <float, k_lut_size> table{};
+const auto& get_sine_table() {
+    static const auto sines = [] {
+        std::array <float, sine_table_size> table{};
         constexpr float pi2 = euler::constants <float>::two_pi;
-        for (int i = 0; i < k_lut_size; ++i) {
-            table[i] = euler::sin(static_cast <float>(i) / static_cast <float>(k_lut_size) * pi2);
+        for (int i = 0; i < sine_table_size; ++i) {
+            table[i] = euler::sin(static_cast <float>(i) / static_cast <float>(sine_table_size) * pi2);
         }
         return table;
     }();
-    return lut;
+    return sines;
 }
 
 } // namespace
 
-moire_effect::moire_effect() {
+moire::moire() {
     reset();
 }
 
-void moire_effect::reset() {
+void moire::reset() {
     canvas().clear(0);
     init_palette();
     m_frequency = 1.0f;
@@ -104,7 +104,7 @@ void moire_effect::reset() {
     reset_time();
 }
 
-void moire_effect::init_palette() {
+void moire::init_palette() {
     switch (m_theme) {
     case 0: // Near black, near white, and greys tinted blue
         canvas().set_palette_color(0, neutrino::color(5, 8, 15));
@@ -129,7 +129,7 @@ void moire_effect::init_palette() {
     }
 }
 
-void moire_effect::step(float delta, const neutrino::input_snapshot& in) {
+void moire::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::m)) {
         m_mode = cycle(m_mode, 3);
     }
@@ -168,8 +168,8 @@ void moire_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 }
 
-void moire_effect::draw() {
-    const auto& sin_lut = get_sine_lut();
+void moire::draw() {
+    const auto& sine_table = get_sine_table();
 
     const euler::point2 <float> c1 = m_centres[0];
     const euler::point2 <float> c2 = m_centres[1];
@@ -189,17 +189,17 @@ void moire_effect::draw() {
         }
         // Two waves of different wavelengths summed
         else if (m_mode == 1) {
-            constexpr float lut_scale = static_cast <float>(k_lut_size) / 28.0f;
+            constexpr float table_scale = static_cast <float>(sine_table_size) / 28.0f;
 
             shade_pixels(px, [&](int x, int y) {
                 const euler::point2 <float> p{static_cast <float>(x), static_cast <float>(y)};
                 const float r1 = euler::distance(c1, p) * freq;
                 const float r2 = euler::distance(c2, p) * freq;
 
-                const int idx1 = static_cast <int>(r1 * lut_scale) & k_lut_mask;
-                const int idx2 = static_cast <int>(r2 * (lut_scale * 1.33f)) & k_lut_mask;
+                const int idx1 = static_cast <int>(r1 * table_scale) & sine_table_mask;
+                const int idx2 = static_cast <int>(r2 * (table_scale * 1.33f)) & sine_table_mask;
 
-                const float wave = (sin_lut[idx1] + sin_lut[idx2]) * 0.5f;
+                const float wave = (sine_table[idx1] + sine_table[idx2]) * 0.5f;
                 const int col = static_cast <int>((wave + 1.0f) * 125.0f) + 4;
                 return static_cast <std::uint8_t>(euler::clamp(col, 1, 255));
             });
@@ -212,15 +212,15 @@ void moire_effect::draw() {
                 const int r2 = static_cast <int>(euler::distance(c2, p) * freq);
                 const int r3 = static_cast <int>(euler::distance(c3, p) * freq);
 
-                const int xor_val = ((r1 ^ r2 ^ r3) >> 3) & 0x1F;
-                return static_cast <std::uint8_t>(xor_val * 8 + 4);
+                const int rings_xor = ((r1 ^ r2 ^ r3) >> 3) & 0x1F;
+                return static_cast <std::uint8_t>(rings_xor * 8 + 4);
             });
         }
     }
 }
 
 std::unique_ptr <effect_base> make_moire() {
-    return std::make_unique <moire_effect>();
+    return std::make_unique <moire>();
 }
 
 } // namespace demoscene

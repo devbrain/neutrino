@@ -39,9 +39,9 @@ namespace {
  * After: the gallery's own, after the idea of SCR_DYPP.PAS (Bas van Gaalen); not a translation.
  * Up and Down change A₁, Left and Right the speed, T the text; R starts again.
  */
-class dypp_effect final : public canvas_effect {
+class dypp_scroller final : public canvas_effect {
 public:
-    dypp_effect();
+    dypp_scroller();
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "y(x, t) = y_0 + A_1 · sin(k_1 x + ω_1 t) + A_2 · cos(k_2 x + ω_2 t)";
@@ -64,8 +64,8 @@ private:
 
     float m_scroll_pos = 0.0f;
     float m_scroll_speed = 90.0f;
-    float m_amp1 = 28.0f;
-    float m_amp2 = 14.0f;
+    float m_first_amplitude = 28.0f;
+    float m_second_amplitude = 14.0f;
 
     std::size_t m_current_text_idx = 0;
     std::vector <std::string> m_messages;
@@ -82,7 +82,7 @@ private:
 
 } // namespace
 
-dypp_effect::dypp_effect() {
+dypp_scroller::dypp_scroller() {
     m_messages = {
         "THIS THING IS CALLED A DYPP: DIFFERENT-Y-PIXEL-POSITION... UH HUH HUH HUH M... "
         "HEY BEAVIS, YOU SAID 'PIXEL'!           ",
@@ -105,7 +105,7 @@ dypp_effect::dypp_effect() {
     reset();
 }
 
-void dypp_effect::init_palette() {
+void dypp_scroller::init_palette() {
     // 0: the background
     canvas().set_palette_color(0, neutrino::color(4, 4, 12));
 
@@ -125,16 +125,16 @@ void dypp_effect::init_palette() {
                                     {22, {228, 37, 145}}, {23, {219, 19, 163}}, {33, {60, 0, 255}}});
 }
 
-void dypp_effect::reset() {
+void dypp_scroller::reset() {
     init_palette();
     m_scroll_pos = 0.0f;
     m_scroll_speed = 90.0f;
     reset_time();
-    m_amp1 = 28.0f;
-    m_amp2 = 14.0f;
+    m_first_amplitude = 28.0f;
+    m_second_amplitude = 14.0f;
 }
 
-void dypp_effect::step(float delta, const neutrino::input_snapshot& in) {
+void dypp_scroller::step(float delta, const neutrino::input_snapshot& in) {
     // The scroll, which the text's own width wraps
     m_scroll_pos = euler::mod(m_scroll_pos + m_scroll_speed * delta, static_cast <float>(text_pixel_width()));
 
@@ -143,8 +143,8 @@ void dypp_effect::step(float delta, const neutrino::input_snapshot& in) {
         s.pos.x = euler::mod(s.pos.x - s.speed * delta, static_cast <float>(screen_width));
     }
 
-    if (in.pressed(neutrino::key::up))   m_amp1 = euler::min(45.0f, m_amp1 + 4.0f);
-    if (in.pressed(neutrino::key::down)) m_amp1 = euler::max(5.0f,  m_amp1 - 4.0f);
+    if (in.pressed(neutrino::key::up))   m_first_amplitude = euler::min(45.0f, m_first_amplitude + 4.0f);
+    if (in.pressed(neutrino::key::down)) m_first_amplitude = euler::max(5.0f,  m_first_amplitude - 4.0f);
 
     m_scroll_speed = euler::clamp(
         m_scroll_speed + 40.0f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), 30.0f, 220.0f);
@@ -159,7 +159,7 @@ void dypp_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 }
 
-void dypp_effect::draw() {
+void dypp_scroller::draw() {
     canvas().clear(0);
 
     for (const auto& s : m_stars) {
@@ -177,8 +177,8 @@ void dypp_effect::draw() {
     for (int x = 0; x < screen_width; ++x) {
         const float fx = static_cast <float>(x);
         const float wave_y = mid_y
-            + m_amp1 * euler::sin(fx * 0.024f + time() * 2.5f)
-            + m_amp2 * euler::cos(fx * 0.045f - time() * 1.6f);
+            + m_first_amplitude * euler::sin(fx * 0.024f + time() * 2.5f)
+            + m_second_amplitude * euler::cos(fx * 0.045f - time() * 1.6f);
 
         const int col_y = static_cast <int>(wave_y - static_cast <float>(ribbon_height) * 0.5f);
 
@@ -210,7 +210,7 @@ void dypp_effect::draw() {
 }
 
 std::unique_ptr <effect_base> make_dypp_scroller() {
-    return std::make_unique <dypp_effect>();
+    return std::make_unique <dypp_scroller>();
 }
 
 } // namespace demoscene

@@ -58,9 +58,9 @@ private:
 
     height_map m_heightmap;
 
-    euler::point2 <float> m_cam{128.0f, 0.0f};
-    float m_cam_altitude = 35.0f;
-    euler::radian <float> m_cam_angle = euler::angle_constants::half_pi_rad <float>; // facing +Y
+    euler::point2 <float> m_camera{128.0f, 0.0f};
+    float m_camera_altitude = 35.0f;
+    euler::radian <float> m_camera_angle = euler::angle_constants::half_pi_rad <float>; // facing +Y
     float m_speed = 45.0f;
 };
 
@@ -90,9 +90,9 @@ void voxel_effect::generate_heightmap() {
 }
 
 void voxel_effect::reset() {
-    m_cam = euler::point2 <float>{128.0f, 0.0f};
-    m_cam_altitude = 35.0f;
-    m_cam_angle = euler::angle_constants::half_pi_rad <float>; // facing +Y
+    m_camera = euler::point2 <float>{128.0f, 0.0f};
+    m_camera_altitude = 35.0f;
+    m_camera_angle = euler::angle_constants::half_pi_rad <float>; // facing +Y
     m_speed = 45.0f;
     generate_heightmap();
 
@@ -110,14 +110,14 @@ void voxel_effect::reset() {
 
 void voxel_effect::step(float delta, const neutrino::input_snapshot& in) {
     // On along the heading, the position wrapped into the map
-    const auto [sin_a, cos_a] = euler::sincos(m_cam_angle);
-    const euler::point2 <float> ahead = m_cam + euler::vec2 <float>{cos_a, sin_a} * m_speed * delta;
-    m_cam = euler::point2 <float>{euler::mod(ahead.x, static_cast <float>(map_size)),
-                                 euler::mod(ahead.y, static_cast <float>(map_size))};
+    const auto [sin_a, cos_a] = euler::sincos(m_camera_angle);
+    const euler::point2 <float> ahead = m_camera + euler::vec2 <float>{cos_a, sin_a} * m_speed * delta;
+    m_camera = euler::point2 <float>{euler::mod(ahead.x, static_cast <float>(map_size)),
+                                     euler::mod(ahead.y, static_cast <float>(map_size))};
 
-    m_cam_altitude = euler::clamp(
-        m_cam_altitude + 40.0f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 12.0f, 150.0f);
-    m_cam_angle += euler::radian <float>(1.2f * delta * held_axis(in, neutrino::key::right, neutrino::key::left));
+    m_camera_altitude = euler::clamp(
+        m_camera_altitude + 40.0f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 12.0f, 150.0f);
+    m_camera_angle += euler::radian <float>(1.2f * delta * held_axis(in, neutrino::key::right, neutrino::key::left));
 
     m_speed = euler::clamp(m_speed + 30.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 0.0f, 150.0f);
 
@@ -142,11 +142,11 @@ void voxel_effect::draw() {
         old_y.fill(screen_height);
 
         // The camera's height: the terrain's under it plus the altitude
-        const float terrain_under_cam = m_heightmap.bilinear(m_cam);
-        const float cam_h = terrain_under_cam + m_cam_altitude;
+        const float terrain_under_cam = m_heightmap.bilinear(m_camera);
+        const float cam_h = terrain_under_cam + m_camera_altitude;
 
         // The heading, and the direction to the right of it
-        const auto [sin_a, cos_a] = euler::sincos(m_cam_angle);
+        const auto [sin_a, cos_a] = euler::sincos(m_camera_angle);
         const euler::vec2 <float> fwd{cos_a, sin_a};
         const euler::vec2 <float> right{fwd.y(), -fwd.x()};
 
@@ -162,8 +162,8 @@ void voxel_effect::draw() {
 
             // The slice's ends: as far to each side as it is ahead
             const float half_w = depth * fov_scale;
-            const euler::point2 <float> left = m_cam + depth * fwd - half_w * right;
-            const euler::point2 <float> right_end = m_cam + depth * fwd + half_w * right;
+            const euler::point2 <float> left = m_camera + depth * fwd - half_w * right;
+            const euler::point2 <float> right_end = m_camera + depth * fwd + half_w * right;
 
             const euler::vec2 <float> step = (right_end - left) / static_cast <float>(screen_width);
 
@@ -205,7 +205,7 @@ void voxel_effect::draw() {
 namespace {
 const registration card{{
     .number = 2,
-    .name = "Comanche Voxel Space",
+    .name = "Voxel Space",
     .summary = "Flying over a voxel heightfield",
     .original_file = "the gallery's own, after VOXEL.PAS (1994)",
     .author = "the gallery, after Jeroen Bouwens & Bas van Gaalen",

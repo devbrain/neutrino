@@ -56,10 +56,10 @@ private:
     static constexpr int texture_height = 180;
 
     std::array <std::uint8_t, texture_width * texture_height> m_picture{};
-    std::array <std::array <int, 3>, 12> m_ut{};
-    std::array <std::array <int, 3>, 12> m_vt{};
-    std::array <std::uint8_t, 256> m_magntab{};     // the breathing's sine
-    std::uint8_t m_magidx = 0;
+    std::array <std::array <int, 3>, 12> m_corner_u{};
+    std::array <std::array <int, 3>, 12> m_corner_v{};
+    std::array <std::uint8_t, 256> m_zoom_sine{};     // the breathing's sine
+    std::uint8_t m_zoom_phase = 0;
     byte_angles m_angles{};
 };
 
@@ -69,18 +69,18 @@ gouraud_texture_cube::gouraud_texture_cube()
     draw_picture(m_picture, texture_width, 0, 0, pcx);      // its top left, the rest cut off
     screen().set_palette(0, to_dac_colors(pcx.palette));
     set_uv(0, 88);
-    fill_sine_table(m_magntab, {.amplitude = 20, .offset = 22, .turns = 2, .period = 255});
+    fill_sine_table(m_zoom_sine, {.amplitude = 20, .offset = 22, .turns = 2, .period = 255});
 }
 
 void gouraud_texture_cube::set_uv(int low, int high) {
     std::size_t k = 0;
     for (int i = 0; i <= 1; ++i) {
         for (int j = 0; j <= 2; ++j) {
-            m_ut[k] = {j * 89 + low, j * 89 + high, j * 89 + high};
-            m_vt[k] = {i * 89 + low, i * 89 + low, i * 89 + high};
+            m_corner_u[k] = {j * 89 + low, j * 89 + high, j * 89 + high};
+            m_corner_v[k] = {i * 89 + low, i * 89 + low, i * 89 + high};
             ++k;
-            m_ut[k] = {j * 89 + low, j * 89 + high, j * 89 + low};
-            m_vt[k] = {i * 89 + low, i * 89 + high, i * 89 + high};
+            m_corner_u[k] = {j * 89 + low, j * 89 + high, j * 89 + low};
+            m_corner_v[k] = {i * 89 + low, i * 89 + high, i * 89 + high};
             ++k;
         }
     }
@@ -102,14 +102,14 @@ void gouraud_texture_cube::frame() {
                 return polygon_fills::polygon_point{
                     .screen = {static_cast <float>(k.screen.x), static_cast <float>(k.screen.y)},
                     .color = static_cast <float>(k.shade),
-                    .uv = {static_cast <float>(m_ut[i][n]), static_cast <float>(m_vt[i][n])}};
+                    .uv = {static_cast <float>(m_corner_u[i][n]), static_cast <float>(m_corner_v[i][n])}};
             };
             const std::array <polygon_fills::polygon_point, 3> triangle{corner(p0, 0), corner(p1, 1), corner(p2, 2)};
             polygon_fills::draw_gouraud_textured_polygon(screen().pixels(), triangle, m_picture, texture_width);
         }
     }
-    m_magidx = static_cast <std::uint8_t>(m_magidx + 5);
-    set_uv(45 - m_magntab[m_magidx], 45 + m_magntab[m_magidx]);
+    m_zoom_phase = static_cast <std::uint8_t>(m_zoom_phase + 5);
+    set_uv(45 - m_zoom_sine[m_zoom_phase], 45 + m_zoom_sine[m_zoom_phase]);
     m_angles.advance(1, 2, 2);
 }
 

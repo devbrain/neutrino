@@ -1,4 +1,5 @@
 #include "metaballs.hh"
+#include "../../gallery/keys.hh"
 #include "../../runtime/glibc_random.hh"
 #include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
@@ -58,7 +59,7 @@ private:
         euler::vec2i amplitude;
     };
 
-    enum style : std::uint8_t { basic, brut, black, outline, elevations, lines, last };
+    enum class style { white_core, hard_edges, black_core, outline, terraces, contour_lines, count };
 
     void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
@@ -67,7 +68,7 @@ private:
 
     glibc_random m_random;
     std::array <metaball, 8> m_metaballs{};
-    int m_style = basic;
+    style m_style = style::white_core;
     float m_shininess = 100;
 };
 
@@ -94,18 +95,19 @@ void styled_metaballs::init_palette() {
 
 std::string_view styled_metaballs::description() const noexcept {
     switch (m_style) {
-        case brut: return "metaball: eight metaballs, their field cut hard at a threshold.";
-        case black: return "metaball: eight metaballs, their cores black.";
-        case outline: return "metaball: eight metaballs, only their outline lit.";
-        case elevations: return "metaball: eight metaballs, their field in terraces.";
-        case lines: return "metaball: eight metaballs, their field as contour lines.";
+        case style::hard_edges: return "metaball: eight metaballs, their field cut hard at a threshold.";
+        case style::black_core: return "metaball: eight metaballs, their cores black.";
+        case style::outline: return "metaball: eight metaballs, only their outline lit.";
+        case style::terraces: return "metaball: eight metaballs, their field in terraces.";
+        case style::contour_lines: return "metaball: eight metaballs, their field as contour lines.";
+        case style::white_core:
         default: return "metaball: eight metaballs, their field lit, the cores white.";
     }
 }
 
 void styled_metaballs::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::t)) {
-        m_style = (m_style + 1) % last;
+        m_style = cycle(m_style, style::count);
     }
     if (in.pressed(neutrino::key::l)) {
         m_shininess = m_shininess == 100 ? 10 : m_shininess == 10 ? 1 : 100;
@@ -139,26 +141,27 @@ void styled_metaballs::frame() {
                 f += potential(m, i, j);
             }
             switch (m_style) {
-                case basic:
+                case style::white_core:
                     if (f > 240) f = 255;
                     break;
-                case brut:
+                case style::hard_edges:
                     f = f > 225 ? 255 : 0;
                     break;
-                case black:
+                case style::black_core:
                     if (f > 225) f = 0;
                     break;
-                case outline:
+                case style::outline:
                     if (f > 255) f = 0;
                     else if (f > 220) f = 255;
                     break;
-                case elevations:
+                case style::terraces:
                     if (f > 50 && f < 90) f = 50;
                     else if (f > 90 && f < 140) f = 90;
                     else if (f > 140 && f < 200) f = 140;
                     else if (f > 200 && f < 255) f = 200;
                     else if (f > 255) f = 255;
                     break;
+                case style::contour_lines:
                 default:
                     if (f > 50 && f < 60) f = 255;
                     else if (f > 90 && f < 100) f = 255;

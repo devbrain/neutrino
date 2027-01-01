@@ -36,17 +36,17 @@ public:
     }
 
 private:
-    static constexpr int ys = 3;        // rows a font pixel is tall
-    static constexpr int xs = 5;        // retraces, and so cells, a font column stays
+    static constexpr int rows_per_dot = 3;        // rows a font pixel is tall
+    static constexpr int cells_per_column = 5;    // retraces, and so cells, a font column stays
 
     void start();
     void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
 
     scroll_text m_text{big_text};
-    rom_glyphs m_rom = rom_glyphs::of(neutrino::bios_font::vga_8x16);
-    unsigned char m_char = 0;           // the character coming in
-    glyph_cursor m_column{8, xs};       // its column coming in
+    rom_glyphs m_font = rom_glyphs::of(neutrino::bios_font::vga_8x16);
+    unsigned char m_char = 0;                   // the character coming in
+    glyph_cursor m_column{8, cells_per_column}; // its column coming in
 };
 
 void big_scroller::start() {
@@ -64,11 +64,12 @@ void big_scroller::keys(const neutrino::input_snapshot& in) {
 }
 
 void big_scroller::frame() {
-    for (int row = 0; row < 16 * ys; ++row) {
+    for (int row = 0; row < 16 * rows_per_dot; ++row) {
         scroll_left(screen().row(row), 1);
     }
     // memw 2011 or 32: the block in grey, or a space in black
-    feed_cells(screen(), 0, ys, m_rom, m_char, m_column.column(), text_cell{0xDB, 0x07}, text_cell{' ', 0x00});
+    feed_cells(screen(), 0, rows_per_dot, m_font, m_char, m_column.column(), text_cell{0xDB, 0x07},
+               text_cell{' ', 0x00});
     if (m_column.advance()) {
         m_char = m_text.next();
     }

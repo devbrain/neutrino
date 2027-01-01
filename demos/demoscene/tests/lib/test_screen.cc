@@ -83,10 +83,10 @@ TEST_SUITE("demoscene::lib::screen") {
                 REQUIRE(screen.get_palette_color(i) == bios.get_color(static_cast <std::size_t>(i)));
             }
         }
-        const demoscene::screen retro = demoscene::screen::create(demoscene::window_320x240);
+        const demoscene::screen window = demoscene::screen::create(demoscene::window_320x240);
         for (int i = 0; i < 256; ++i) {
             CAPTURE(i);
-            REQUIRE(retro.get_palette_color(i) == neutrino::color(0, 0, 0));
+            REQUIRE(window.get_palette_color(i) == neutrino::color(0, 0, 0));
         }
         // oldskewlish's own: not the BIOS's 0x0000aa, 0x00aa00 and 0xff55ff at 1, 2 and 13
         for (const display* d : {&demoscene::mode_13h_framework, &demoscene::window_320x200}) {
@@ -167,9 +167,9 @@ TEST_SUITE("demoscene::lib::screen") {
         CHECK(vga.get_palette_color(5) == neutrino::color(40, 81, 255));        // 63 is 255
         vga.set_palette_color(6, neutrino::color(1, 2, 3));
         CHECK(vga.get_palette_color(6) == neutrino::color(1, 2, 3));
-        demoscene::screen retro = demoscene::screen::create(demoscene::window_320x240);
-        retro.set_palette_color(5, dac_color(10, 20, 63));
-        CHECK(retro.get_palette_color(5) == neutrino::color(40, 80, 252));      // shifted: 63 is 252
+        demoscene::screen window = demoscene::screen::create(demoscene::window_320x240);
+        window.set_palette_color(5, dac_color(10, 20, 63));
+        CHECK(window.get_palette_color(5) == neutrino::color(40, 80, 252));     // shifted: 63 is 252
         for (const int index : {-1, 256}) {
             CAPTURE(index);
             CHECK_THROWS_AS(vga.set_palette_color(index, neutrino::color(1, 2, 3)), std::out_of_range);
@@ -189,14 +189,14 @@ TEST_SUITE("demoscene::lib::screen") {
     TEST_CASE("to_dac_color reads back the dac_color an entry was set from, on either scale") {
         launcher_run run({});
         demoscene::screen vga = demoscene::screen::create(demoscene::mode_13h);
-        demoscene::screen retro = demoscene::screen::create(demoscene::window_320x240);
+        demoscene::screen window = demoscene::screen::create(demoscene::window_320x240);
         for (int v = 0; v <= 63; ++v) {
             CAPTURE(v);
             const dac_color c(v, 63 - v, v / 2);
             vga.set_palette_color(v, c);
-            retro.set_palette_color(v, c);
+            window.set_palette_color(v, c);
             CHECK(demoscene::to_dac_color(vga.get_palette_color(v)) == c);
-            CHECK(demoscene::to_dac_color(retro.get_palette_color(v)) == c);
+            CHECK(demoscene::to_dac_color(window.get_palette_color(v)) == c);
         }
         // an 8-bit colour reads back as its top 6 bits
         CHECK(demoscene::to_dac_color(neutrino::color(255, 3, 128)) == dac_color(63, 0, 32));
@@ -223,9 +223,9 @@ TEST_SUITE("demoscene::lib::screen") {
         CHECK(vga.get_palette_color(0) == neutrino::color(255, 0, 0));
         CHECK(vga.get_palette_color(2) == neutrino::color(0, 0, 255));
         CHECK(vga.get_palette_color(3) == neutrino::vga_palette().get_color(3));
-        demoscene::screen retro = demoscene::screen::create(demoscene::window_320x240);
-        retro.set_palette(10, entries);
-        CHECK(retro.get_palette_color(10) == neutrino::color(252, 0, 0));       // shifted
+        demoscene::screen window = demoscene::screen::create(demoscene::window_320x240);
+        window.set_palette(10, entries);
+        CHECK(window.get_palette_color(10) == neutrino::color(252, 0, 0));      // shifted
         // a run that does not fit leaves the palette as it was
         CHECK_THROWS_AS(vga.set_palette(255, colors), std::out_of_range);
         CHECK_THROWS_AS(vga.set_palette(-1, colors), std::out_of_range);

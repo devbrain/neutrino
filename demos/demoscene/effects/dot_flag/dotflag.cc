@@ -40,8 +40,9 @@ public:
     }
 
 private:
-    static constexpr int curve = 125;
-    static constexpr int size = 4;
+    static constexpr int phase_step = 125;
+    static constexpr int cell_dots = 4;         // a cell's dots across and down
+    static constexpr int dot_spacing = 4;       // pixels from a dot to the next
     static constexpr int flag_width = 16;
     static constexpr int flag_height = 10;
     static constexpr int sine_values = 255;
@@ -49,7 +50,7 @@ private:
     void frame() override;
 
     std::array <float, sine_values> m_sin{};
-    double m_frame_counter = 0;
+    double m_steps = 0;
 };
 
 // 1 blue, 2 yellow
@@ -75,24 +76,25 @@ dotflag::dotflag()
 }
 
 void dotflag::frame() {
-    const double deltatime = seconds_since_last_frame(time());
-    m_frame_counter += deltatime * 100;
-    const auto frame = static_cast <int>(m_frame_counter);
+    const double seconds = seconds_since_last_frame(time());
+    m_steps += seconds * 100;
+    const auto frame = static_cast <int>(m_steps);
     const std::span <std::uint8_t> pixels = screen().pixels();
-    constexpr int xc = width / 2 - flag_width * size * size / 2;
-    constexpr int yc = height / 2 - flag_height * size * size / 2;
-    for (int y1 = 0; y1 < flag_height; ++y1) {
-        for (int x1 = 0; x1 < flag_width; ++x1) {
-            const std::uint8_t color = swedish_flag[static_cast <std::size_t>(y1)][static_cast <std::size_t>(x1)];
-            for (int y2 = 0; y2 < size; ++y2) {
-                for (int x2 = 0; x2 < size; ++x2) {
-                    const int xp = x1 * size + x2;
-                    const int yp = y1 * size + y2;
-                    const int phase = frame + xp * curve + yp * curve;
-                    const auto x = static_cast <int>(static_cast <float>(xc + xp * size)
-                                                     + m_sin[static_cast <std::size_t>((phase + xp) % sine_values)]);
-                    const auto y = static_cast <int>(static_cast <float>(yc + yp * size)
-                                                     + m_sin[static_cast <std::size_t>((phase + yp) % sine_values)]);
+    constexpr int left = width / 2 - flag_width * cell_dots * dot_spacing / 2;
+    constexpr int top = height / 2 - flag_height * cell_dots * dot_spacing / 2;
+    for (int cell_y = 0; cell_y < flag_height; ++cell_y) {
+        for (int cell_x = 0; cell_x < flag_width; ++cell_x) {
+            const std::uint8_t color =
+                swedish_flag[static_cast <std::size_t>(cell_y)][static_cast <std::size_t>(cell_x)];
+            for (int dot_y = 0; dot_y < cell_dots; ++dot_y) {
+                for (int dot_x = 0; dot_x < cell_dots; ++dot_x) {
+                    const int column = cell_x * cell_dots + dot_x;
+                    const int row = cell_y * cell_dots + dot_y;
+                    const int phase = frame + column * phase_step + row * phase_step;
+                    const float wave_x = m_sin[static_cast <std::size_t>((phase + column) % sine_values)];
+                    const float wave_y = m_sin[static_cast <std::size_t>((phase + row) % sine_values)];
+                    const auto x = static_cast <int>(static_cast <float>(left + column * dot_spacing) + wave_x);
+                    const auto y = static_cast <int>(static_cast <float>(top + row * dot_spacing) + wave_y);
                     pixels[static_cast <std::size_t>(y * width + x)] = color;
                 }
             }

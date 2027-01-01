@@ -20,7 +20,8 @@ const registration card{{
                    "random dot figures, Johan Gardhage's curve of dots, then Pierre-Jean Turpeau's knots of additive "
                    "splats.",
     .controls_hint = "Space: Next Curve | Left/Right: Rotate, Up/Down: Decay, W/S: Zoom, K: Knot, C: Phosphor, "
-                     "R: Reset (FADEPLOT) | Enter: a Key (PLOT, DOTS3) | K: Knot, Enter: Pause, A: Trails (lissajou)",
+                     "R: Reset (the phosphor knots) | Enter: a Key (PLOT, DOTS3) | K: Knot, Enter: Pause, "
+                     "A: Trails (lissajou)",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_phosphor_lissajous, make_dot_chain, make_dot_figures, make_sine_curve, make_knot_splats});

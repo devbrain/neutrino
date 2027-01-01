@@ -18,7 +18,7 @@ const registration card{{
     .description = "The gallery's own bobs after Bas van Gaalen's, added along crossing paths into bands of "
                    "colour, then Johan Gardhage's torus of bobs added into a blurred, dimming screen.",
     .controls_hint = "Space: Next Bobs | C: Clear Canvas, D: Toggle Decay, Up/Down: Speed, R: Reset "
-                     "(SHADEBOB)",
+                     "(the gallery's own)",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_shade_bobs, make_glowing_torus});

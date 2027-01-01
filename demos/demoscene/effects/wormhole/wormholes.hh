@@ -11,7 +11,7 @@ namespace demoscene {
 // (retro-demoeffects).
 
 /// WORMHOLE: rings swept along a Lissajous curve into a tunnel.
-[[nodiscard]] std::unique_ptr <effect_base> make_second_reality_wormhole();
+[[nodiscard]] std::unique_ptr <effect_base> make_ring_wormhole();
 /// WORMHOL1: rings of dots strung along u_3d's sines into a bending tunnel.
 [[nodiscard]] std::unique_ptr <effect_base> make_dot_wormhole();
 /// wormhole.cpp: a 15x15 tile scrolled through a ring map made once.

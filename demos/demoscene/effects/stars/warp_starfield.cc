@@ -58,7 +58,7 @@ private:
     };
 
     void respawn_star(star& s, bool random_z = false);
-    [[nodiscard]] float effective_speed() const noexcept { return m_warp_speed * (m_hyperdrive ? 3.5f : 1.0f); }
+    [[nodiscard]] float effective_speed() const noexcept { return m_warp_speed * (m_boosted ? 3.5f : 1.0f); }
 
     // A streak covers the way a star goes in a 60th of a second
     static constexpr float streak_seconds = 1.0f / 60.0f;
@@ -66,7 +66,7 @@ private:
     static constexpr std::size_t star_count = 250;
     std::vector <star> m_stars;
     float m_warp_speed = 350.0f;
-    bool m_hyperdrive = false;
+    bool m_boosted = false;
     neutrino::random_generator m_rng{1994}; // the same sky every run
 };
 
@@ -100,7 +100,7 @@ void warp_starfield::update(neutrino::sim_duration dt, const neutrino::input_sna
     m_warp_speed = euler::clamp(
         m_warp_speed + 400.0f * dt_sec * held_axis(in, neutrino::key::down, neutrino::key::up), 50.0f, 1200.0f);
 
-    m_hyperdrive = in.held(neutrino::key::h);
+    m_boosted = in.held(neutrino::key::h);
 
     if (in.pressed(neutrino::key::r)) {
         reset();

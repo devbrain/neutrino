@@ -51,7 +51,7 @@ public:
 
 private:
     static constexpr int spokes = 2400;
-    static constexpr int divs = 2400;
+    static constexpr int rings = 2400;
     static constexpr int tile = 15;
 
     void frame() override;
@@ -78,16 +78,16 @@ index_wormhole::index_wormhole()
     std::vector <float> sin_table(spokes);
     fill_sine_table(cos_table, {.shape = wave::cosine});
     fill_sine_table(sin_table, {});
-    for (int d = 1; d < divs; ++d) {
-        const auto xd = static_cast <float>(width * d / divs);
-        const auto yd = static_cast <float>(height * d / divs);
-        const auto zd = static_cast <float>(-10 + std::log(2.0 * d / divs) * 11);
+    for (int d = 1; d < rings; ++d) {
+        const auto half_width = static_cast <float>(width * d / rings);
+        const auto half_height = static_cast <float>(height * d / rings);
+        const auto bend = static_cast <float>(-10 + std::log(2.0 * d / rings) * 11);
         for (int s = 0; s < spokes; ++s) {
-            const float cos_s = cos_table[static_cast <std::size_t>(s)];
-            const float sin_s = sin_table[static_cast <std::size_t>(s)];
-            const auto x = static_cast <int>(xd * cos_s + static_cast <float>(width / 2));
-            const auto y = static_cast <int>(yd * sin_s + static_cast <float>(height / 2) -
-                                             static_cast <float>(height / 4) - zd);
+            const float spoke_cosine = cos_table[static_cast <std::size_t>(s)];
+            const float spoke_sine = sin_table[static_cast <std::size_t>(s)];
+            const auto x = static_cast <int>(half_width * spoke_cosine + static_cast <float>(width / 2));
+            const auto y = static_cast <int>(half_height * spoke_sine + static_cast <float>(height / 2) -
+                                             static_cast <float>(height / 4) - bend);
             if (x >= 0 && x < width && y >= 0 && y < height) {
                 m_map[static_cast <std::size_t>(y * width + x)] =
                     static_cast <std::uint8_t>((s / 8) % tile + tile * ((d / 7) % tile));
@@ -97,15 +97,15 @@ index_wormhole::index_wormhole()
 }
 
 void index_wormhole::frame() {
-    const double deltatime = seconds_since_last_frame(time());
-    m_frame_counter += deltatime * 100;
+    const double seconds = seconds_since_last_frame(time());
+    m_frame_counter += seconds * 100;
     // WORM_XDIR is -1 and WORM_YDIR 1
-    const unsigned xframe = x86_unsigned(m_frame_counter * -1);
-    const unsigned yframe = x86_unsigned(m_frame_counter);
+    const unsigned scroll_x = x86_unsigned(m_frame_counter * -1);
+    const unsigned scroll_y = x86_unsigned(m_frame_counter);
     std::array <std::uint8_t, tile * tile> scrolled{};
     for (unsigned y = 0; y < tile; ++y) {
         for (unsigned x = 0; x < tile; ++x) {
-            scrolled[tile * y + x] = m_tile[tile * ((y + yframe) % tile) + (x + xframe) % tile];
+            scrolled[tile * y + x] = m_tile[tile * ((y + scroll_y) % tile) + (x + scroll_x) % tile];
         }
     }
     gather(screen().pixels(), m_map, scrolled);

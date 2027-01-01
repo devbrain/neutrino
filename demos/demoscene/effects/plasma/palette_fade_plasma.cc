@@ -78,10 +78,10 @@ private:
     void draw_fixed_point(int t1, int t2, int t3, int t4);
 
     std::array <int, sine_period + 1> m_sine{};
-    palette_colors m_p1{};
-    palette_colors m_p2{};
-    palette_colors m_p3{};
-    palette_colors m_p4{};
+    palette_colors m_palette_1{};
+    palette_colors m_palette_2{};
+    palette_colors m_palette_3{};
+    palette_colors m_palette_4{};
     millisecond_timeline m_timeline;
     float m_elapsed_time = 0;
     int m_version = 0;
@@ -105,13 +105,13 @@ palette_fade_plasma::palette_fade_plasma()
     };
     const auto p2 = cosine_gradient(
         0, 255, {{{0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, 0.5f}, {1.0f, 1.0f, 0.5f}, {0.8f, 0.9f, 0.3f}}});
-    std::ranges::copy(p2, m_p2.begin());
-    m_p3 = make(std::array <gradient, 3>{{
+    std::ranges::copy(p2, m_palette_2.begin());
+    m_palette_3 = make(std::array <gradient, 3>{{
         {0, 0x40e0d0, 85, 0xff8c00}, {85, 0xff8c00, 170, 0xff0080}, {171, 0xff0080, 255, 0x40e0d0}}});
-    m_p4 = make(std::array <gradient, 2>{{{0, 0xff00ff, 127, 0x02fdff}, {128, 0x02fdff, 255, 0xff00ff}}});
-    m_p1 = make(std::array <gradient, 4>{{{0, 0xff007b, 80, 0xffc2f6}, {81, 0xffc2f6, 127, 0xfffa5a},
-                                          {128, 0xfffa5a, 180, 0xffca00}, {181, 0xffca00, 255, 0xff007b}}});
-    screen().set_palette(0, m_p1);
+    m_palette_4 = make(std::array <gradient, 2>{{{0, 0xff00ff, 127, 0x02fdff}, {128, 0x02fdff, 255, 0xff00ff}}});
+    m_palette_1 = make(std::array <gradient, 4>{{{0, 0xff007b, 80, 0xffc2f6}, {81, 0xffc2f6, 127, 0xfffa5a},
+                                                 {128, 0xfffa5a, 180, 0xffca00}, {181, 0xffca00, 255, 0xff007b}}});
+    screen().set_palette(0, m_palette_1);
     fill_sine_table(m_sine, {.amplitude = sine_value_range, .period = sine_period,
                                         .rounding = table_rounding::toward_zero});
 }
@@ -140,20 +140,20 @@ void palette_fade_plasma::keys(const neutrino::input_snapshot& in) {
 
 void palette_fade_plasma::animate_timeline(std::uint32_t system_time) {
     m_timeline.update(system_time);
-    fade_palettes_over_time(screen(), m_timeline, 3000, 500, m_p1, m_p2);
-    fade_palettes_over_time(screen(), m_timeline, 3000 + 2500 * 1, 500, m_p2, m_p3);
-    fade_palettes_over_time(screen(), m_timeline, 3000 + 2500 * 2, 500, m_p3, m_p4);
-    fade_palettes_over_time(screen(), m_timeline, 3000 + 2500 * 3, 500, m_p4, m_p1);
+    fade_palettes_over_time(screen(), m_timeline, 3000, 500, m_palette_1, m_palette_2);
+    fade_palettes_over_time(screen(), m_timeline, 3000 + 2500 * 1, 500, m_palette_2, m_palette_3);
+    fade_palettes_over_time(screen(), m_timeline, 3000 + 2500 * 2, 500, m_palette_3, m_palette_4);
+    fade_palettes_over_time(screen(), m_timeline, 3000 + 2500 * 3, 500, m_palette_4, m_palette_1);
     m_timeline.jump(3000, 3000 + 2500 * 4);
 }
 
 int palette_fade_plasma::lerp_sine(std::uint32_t angle) const noexcept {
     constexpr int bits = 16 - sine_period_bits;
-    const auto fp_i = static_cast <int>(angle & ((1u << 16) - 1));
-    const int xa = fp_i >> bits;
-    const int ya = m_sine[static_cast <std::size_t>(xa)];
-    const int yb = m_sine[static_cast <std::size_t>(xa + 1)];
-    return ya + ((yb - ya) * (fp_i - (xa << bits)) >> bits);
+    const auto position = static_cast <int>(angle & ((1u << 16) - 1));
+    const int index = position >> bits;
+    const int value = m_sine[static_cast <std::size_t>(index)];
+    const int next_value = m_sine[static_cast <std::size_t>(index + 1)];
+    return value + ((next_value - value) * (position - (index << bits)) >> bits);
 }
 
 void palette_fade_plasma::frame() {
@@ -190,37 +190,37 @@ void palette_fade_plasma::draw_fixed_point(int t1, int t2, int t3, int t4) {
 }
 
 void palette_fade_plasma::draw_fixed_point_lerp_plasma() {
-    const std::uint32_t tm = fixed_point_time();
+    const std::uint32_t fixed_time = fixed_point_time();
     constexpr int shift = sine_value_bits - sine_period_bits;
-    draw_fixed_point((10 * lerp_sine(tm >> 1)) >> shift, (15 * lerp_sine(tm >> 2)) >> shift,
-                     (5 * lerp_sine(tm)) >> shift, (1 * lerp_sine(tm + (tm >> 1))) >> shift);
+    draw_fixed_point((10 * lerp_sine(fixed_time >> 1)) >> shift, (15 * lerp_sine(fixed_time >> 2)) >> shift,
+                     (5 * lerp_sine(fixed_time)) >> shift, (1 * lerp_sine(fixed_time + (fixed_time >> 1))) >> shift);
 }
 
 void palette_fade_plasma::draw_fixed_point_plasma() {
-    const std::uint32_t tm = fixed_point_time() >> (16 - sine_period_bits);
+    const std::uint32_t fixed_time = fixed_point_time() >> (16 - sine_period_bits);
     constexpr int shift = sine_value_bits - sine_period_bits;
     const auto at = [](std::uint32_t angle) { return static_cast <int>(angle & (sine_period - 1)); };
-    draw_fixed_point((10 * sine(at(tm >> 1))) >> shift, (15 * sine(at(tm >> 2))) >> shift, (5 * sine(at(tm))) >> shift,
-                     (1 * sine(at(tm + (tm >> 1)))) >> shift);
+    draw_fixed_point((10 * sine(at(fixed_time >> 1))) >> shift, (15 * sine(at(fixed_time >> 2))) >> shift,
+                     (5 * sine(at(fixed_time))) >> shift, (1 * sine(at(fixed_time + (fixed_time >> 1)))) >> shift);
 }
 
 void palette_fade_plasma::draw_sine_plasma() {
     // C's sin of floats, in double, each result kept in a float
-    const auto dsin = [](float v) { return std::sin(static_cast <double>(v)); };
+    const auto sine_in_double = [](float v) { return std::sin(static_cast <double>(v)); };
     const auto t = m_elapsed_time;
-    auto t1 = static_cast <float>(10.f * dsin(t * .5f));
-    auto t2 = static_cast <float>(15.f * dsin(t * .25f));
-    const auto t3 = static_cast <float>(5.f * dsin(t));
-    const auto t4 = static_cast <float>(1.f * dsin(t * 1.5f));
+    auto t1 = static_cast <float>(10.f * sine_in_double(t * .5f));
+    auto t2 = static_cast <float>(15.f * sine_in_double(t * .25f));
+    const auto t3 = static_cast <float>(5.f * sine_in_double(t));
+    const auto t4 = static_cast <float>(1.f * sine_in_double(t * 1.5f));
     auto video = screen().pixels().begin();
     for (int j = 0; j < height; ++j) {
         float p3 = t3;
         float p4 = t4;
         for (int i = 0; i < width; ++i) {
-            auto c = static_cast <float>(dsin(t1));
-            c = static_cast <float>(c + dsin(t2 + p4 * 0.5f));
-            c = static_cast <float>(c + dsin(p3 + p4 * 0.25f));
-            c = static_cast <float>(c + dsin(p4));
+            auto c = static_cast <float>(sine_in_double(t1));
+            c = static_cast <float>(c + sine_in_double(t2 + p4 * 0.5f));
+            c = static_cast <float>(c + sine_in_double(p3 + p4 * 0.25f));
+            c = static_cast <float>(c + sine_in_double(p4));
             c *= 0.5f;
             *video++ = static_cast <std::uint8_t>(static_cast <int>(128 + 128 * c) & 0xff);
             p3 += 0.01f;

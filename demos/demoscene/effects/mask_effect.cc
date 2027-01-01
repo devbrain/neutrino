@@ -62,33 +62,33 @@ private:
 
     void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
-    /// A texture mode on the optimal palette: @p shade, the environment map @p environment_map, colour
-    /// @p color and intensity @p intensity.
-    void texture_mode(shade_type shade, std::span <const std::uint8_t> environment_map, std::uint8_t color,
-                      std::uint8_t intensity);
+    /// A texture mode on the median-cut palette: @p shade, the environment map @p environment_map,
+    /// colour @p base_color and shade count @p shade_count.
+    void texture_mode(shade_type shade, std::span <const std::uint8_t> environment_map, std::uint8_t base_color,
+                      std::uint8_t shade_count);
     /// An environment mode: the map @p environment_map, the palette @p palette.
     void environment_mode(std::span <const std::uint8_t> environment_map, const dac_palette& palette);
 
-    picture m_texmap = decode_picture(assets::mask_texmap_256x256_pcx_data());
-    picture m_envmap = decode_picture(assets::mask_envmap_256x256_pcx_data());
-    picture m_phongmap = decode_picture(assets::mask_phongmap_256x256_pcx_data());
-    picture m_miniphongmap = decode_picture(assets::mask_miniphongmap_256x256_pcx_data());
-    picture m_bumpmap = decode_picture(assets::mask_bumpmap_256x256_pcx_data());
-    dac_palette m_envmap_palette = unscaled_dac_colors(m_envmap.palette);
-    dac_palette m_phongmap_palette = unscaled_dac_colors(m_phongmap.palette);
-    median_cut_palette m_optimal = make_median_cut_palette(
-        std::span <const dac_color>(unscaled_dac_colors(m_texmap.palette)).first(32));
+    picture m_texture = decode_picture(assets::mask_texmap_256x256_pcx_data());
+    picture m_environment_map = decode_picture(assets::mask_envmap_256x256_pcx_data());
+    picture m_phong_map = decode_picture(assets::mask_phongmap_256x256_pcx_data());
+    picture m_small_phong_map = decode_picture(assets::mask_miniphongmap_256x256_pcx_data());
+    picture m_bump_map = decode_picture(assets::mask_bumpmap_256x256_pcx_data());
+    dac_palette m_environment_map_palette = unscaled_dac_colors(m_environment_map.palette);
+    dac_palette m_phong_map_palette = unscaled_dac_colors(m_phong_map.palette);
+    median_cut_palette m_median_cut = make_median_cut_palette(
+        std::span <const dac_color>(unscaled_dac_colors(m_texture.palette)).first(32));
     obj_model m_model = obj_model::load(assets::mask_obj_data(), 1);
 
-    poly_type m_rendertype = poly_type::texture;
-    shade_type m_shadertype = shade_type::table;
-    std::span <const std::uint8_t> m_envmap_used;    ///< none at first
-    std::span <const std::uint8_t> m_bumpmap_used;
-    std::uint8_t m_color = 64;
-    std::uint8_t m_colorintensity = 0;
-    bool m_bumpmapping = false;
+    poly_type m_drawing = poly_type::texture;
+    shade_type m_shading = shade_type::table;
+    std::span <const std::uint8_t> m_environment_map_used;    ///< none at first
+    std::span <const std::uint8_t> m_bump_map_used;
+    std::uint8_t m_base_color = 64;
+    std::uint8_t m_shade_count = 0;
+    bool m_bump_mapping = false;
     bool m_rotate = true;
-    bool m_usage = true;
+    bool m_show_keys = true;
     radian_angles m_angles{145, 90, 90};
     float m_distance = 0.5f;
 
@@ -98,7 +98,7 @@ private:
 
 mask_effect::mask_effect()
     : screen_effect(window_320x240, frame_start::clear) {
-    screen().set_palette(0, m_optimal.palette);
+    screen().set_palette(0, m_median_cut.palette);
     m_model.set_light_source(0, 0, -1);
 }
 
@@ -118,40 +118,40 @@ void mask_effect::keys(const neutrino::input_snapshot& in) {
     }
 }
 
-void mask_effect::texture_mode(shade_type shade, std::span <const std::uint8_t> environment_map, std::uint8_t color,
-                               std::uint8_t intensity) {
-    m_rendertype = poly_type::texture;
-    m_shadertype = shade;
-    m_envmap_used = environment_map;
-    m_color = color;
-    m_colorintensity = intensity;
-    screen().set_palette(0, m_optimal.palette);
+void mask_effect::texture_mode(shade_type shade, std::span <const std::uint8_t> environment_map,
+                               std::uint8_t base_color, std::uint8_t shade_count) {
+    m_drawing = poly_type::texture;
+    m_shading = shade;
+    m_environment_map_used = environment_map;
+    m_base_color = base_color;
+    m_shade_count = shade_count;
+    screen().set_palette(0, m_median_cut.palette);
 }
 
 void mask_effect::environment_mode(std::span <const std::uint8_t> environment_map,
                                    const dac_palette& palette) {
-    m_rendertype = poly_type::environment;
-    m_envmap_used = environment_map;
-    m_color = 128;
-    m_colorintensity = 90;
+    m_drawing = poly_type::environment;
+    m_environment_map_used = environment_map;
+    m_base_color = 128;
+    m_shade_count = 90;
     screen().set_palette(0, palette);
 }
 
 void mask_effect::frame() {
-    const double deltatime = seconds_since_last_frame(time());
+    const double seconds = seconds_since_last_frame(time());
     const std::array <bool, pressed_keys> key = m_pressed;
     m_pressed = {};
     if (key[h]) {
-        m_usage = !m_usage;
+        m_show_keys = !m_show_keys;
     }
     if (key[r]) {
         m_rotate = !m_rotate;
     }
     if (key[b]) {
-        m_bumpmapping = !m_bumpmapping;
-        m_bumpmap_used = std::span <const std::uint8_t>(m_bumpmap.pixels);
-        if (!m_bumpmapping) {
-            m_bumpmap_used = {};
+        m_bump_mapping = !m_bump_mapping;
+        m_bump_map_used = std::span <const std::uint8_t>(m_bump_map.pixels);
+        if (!m_bump_mapping) {
+            m_bump_map_used = {};
         }
     }
     if (key[t]) {
@@ -164,38 +164,38 @@ void mask_effect::frame() {
         texture_mode(shade_type::gouraud, {}, 0, 128);
     }
     if (key[three]) {
-        texture_mode(shade_type::environment, m_miniphongmap.pixels, 128, 90);
+        texture_mode(shade_type::environment, m_small_phong_map.pixels, 128, 90);
     }
     if (key[d]) {
         texture_mode(shade_type::none, {}, 255, 0);
-        m_rendertype = poly_type::dot;
+        m_drawing = poly_type::dot;
     }
     if (key[w]) {
         texture_mode(shade_type::none, {}, 255, 0);
-        m_rendertype = poly_type::wireframe;
+        m_drawing = poly_type::wireframe;
     }
     if (key[p]) {
-        environment_mode(m_phongmap.pixels, m_phongmap_palette);
+        environment_mode(m_phong_map.pixels, m_phong_map_palette);
     }
     if (key[o]) {
-        environment_mode(m_miniphongmap.pixels, m_phongmap_palette);
+        environment_mode(m_small_phong_map.pixels, m_phong_map_palette);
     }
     if (key[m]) {
-        environment_mode(m_envmap.pixels, m_envmap_palette);
+        environment_mode(m_environment_map.pixels, m_environment_map_palette);
     }
-    m_model.base_color = m_color;
-    m_model.shade_count = m_colorintensity;
+    m_model.base_color = m_base_color;
+    m_model.shade_count = m_shade_count;
 
     // The angles and the distance are floats that the frame's double time is added to
     const auto turned = [](float angle, double by) { return static_cast <float>(angle + by); };
     if (m_rotate) {
-        m_angles.advance(deltatime, 1);
+        m_angles.advance(seconds, 1);
     }
-    const std::array <std::pair <float*, double>, held_keys> moves{{{&m_angles.x, deltatime}, {&m_angles.x, -deltatime},
-                                                                    {&m_angles.y, deltatime}, {&m_angles.y, -deltatime},
-                                                                    {&m_angles.z, deltatime}, {&m_angles.z, -deltatime},
-                                                                    {&m_distance, deltatime},
-                                                                    {&m_distance, -deltatime}}};
+    const std::array <std::pair <float*, double>, held_keys> moves{{{&m_angles.x, seconds}, {&m_angles.x, -seconds},
+                                                                    {&m_angles.y, seconds}, {&m_angles.y, -seconds},
+                                                                    {&m_angles.z, seconds}, {&m_angles.z, -seconds},
+                                                                    {&m_distance, seconds},
+                                                                    {&m_distance, -seconds}}};
     for (std::size_t n = 0; n < moves.size(); ++n) {
         if (m_held[n]) {
             if (n != comma && n != period) {
@@ -208,8 +208,8 @@ void mask_effect::frame() {
     m_model.rotate(m_angles);
     m_model.project(m_distance, screen().centre());
     const std::span <std::uint8_t> pixels = screen().pixels();
-    const std::span <const std::uint8_t> texture = m_texmap.pixels;
-    switch (m_rendertype) {
+    const std::span <const std::uint8_t> texture = m_texture.pixels;
+    switch (m_drawing) {
         case poly_type::dot:
             m_model.render_dots(pixels);
             break;
@@ -217,31 +217,32 @@ void mask_effect::frame() {
             m_model.render_wireframe(pixels);
             break;
         case poly_type::texture:
-            switch (m_shadertype) {
+            switch (m_shading) {
                 case shade_type::none:
                     m_model.render_texture(pixels, texture);
                     break;
                 case shade_type::table:
-                    m_model.render_texture_table(pixels, texture, m_envmap_used, m_optimal.shade_table);
+                    m_model.render_texture_table(pixels, texture, m_environment_map_used, m_median_cut.shade_table);
                     break;
                 case shade_type::flat:
-                    m_model.render_texture_flat_shaded(pixels, texture, m_envmap_used, m_optimal.shade_table);
+                    m_model.render_texture_flat_shaded(pixels, texture, m_environment_map_used,
+                                                       m_median_cut.shade_table);
                     break;
                 case shade_type::gouraud:
-                    m_model.render_texture_gouraud(pixels, texture, m_optimal.shade_table);
+                    m_model.render_texture_gouraud(pixels, texture, m_median_cut.shade_table);
                     break;
                 case shade_type::environment:
-                    m_model.render_texture_environment(pixels, texture, m_envmap_used, m_bumpmap_used,
-                                                       m_optimal.shade_table);
+                    m_model.render_texture_environment(pixels, texture, m_environment_map_used, m_bump_map_used,
+                                                       m_median_cut.shade_table);
                     break;
             }
             break;
         case poly_type::environment:
-            m_model.render_environment(pixels, m_envmap_used, m_bumpmap_used);
+            m_model.render_environment(pixels, m_environment_map_used, m_bump_map_used);
             break;
     }
 
-    if (m_usage) {
+    if (m_show_keys) {
         static constexpr std::array <std::pair <std::string_view, int>, 16> usage{{
             {"Runtime controls:", 10},
             {"r to toggle rotation", 30},

@@ -59,16 +59,16 @@ private:
     void init_tables();
     void init_palette();
 
-    std::array <int, 256> m_stab1{};
-    std::array <int, 256> m_stab2{};
-    std::array <int, 256> m_stab3{};
+    std::array <int, 256> m_wave_1{};
+    std::array <int, 256> m_wave_2{};
+    std::array <int, 256> m_wave_3{};
 
-    std::array <std::uint8_t, 320> m_ctab{};
-    std::array <std::uint8_t, 320> m_ptab{};
+    std::array <std::uint8_t, 320> m_rows{};
+    std::array <std::uint8_t, 320> m_last_rows{};
 
-    int m_i1 = 0;
-    int m_i2 = 25;
-    int m_i3 = 100;
+    int m_phase_1 = 0;
+    int m_phase_2 = 25;
+    int m_phase_3 = 100;
 
     int m_mode = 1;          // 0 = WAVY.PAS's dots, 1 = a shaded ribbon, 2 = a fading wave, 3 = the three sines
     int m_theme = 0;         // 0 = WAVY.PAS's sea green, 1 = pink to cyan, 2 = blue to green, 3 = red to gold
@@ -87,20 +87,20 @@ void wavy_ribbon_effect::init_tables() {
     constexpr float pi2 = euler::constants <float>::two_pi;
     for (int i = 0; i < 256; ++i) {
         const float t = static_cast <float>(i) / 255.0f;
-        m_stab1[i] = static_cast <int>(euler::round(euler::sin(t * pi2) * 50.0f)) + 99;
-        m_stab2[i] = static_cast <int>(euler::round(euler::cos(t * pi2 * 2.0f) * 25.0f));
-        m_stab3[i] = static_cast <int>(euler::round(euler::sin(t * pi2 * 2.0f) * 25.0f));
+        m_wave_1[i] = static_cast <int>(euler::round(euler::sin(t * pi2) * 50.0f)) + 99;
+        m_wave_2[i] = static_cast <int>(euler::round(euler::cos(t * pi2 * 2.0f) * 25.0f));
+        m_wave_3[i] = static_cast <int>(euler::round(euler::sin(t * pi2 * 2.0f) * 25.0f));
     }
 }
 
 void wavy_ribbon_effect::reset() {
     canvas().clear(0);
     init_palette();
-    m_ctab.fill(99);
-    m_ptab.fill(99);
-    m_i1 = 0;
-    m_i2 = 25;
-    m_i3 = 100;
+    m_rows.fill(99);
+    m_last_rows.fill(99);
+    m_phase_1 = 0;
+    m_phase_2 = 25;
+    m_phase_3 = 100;
     m_amplitude = 1.0f;
     m_speed = 1.0f;
 }
@@ -131,7 +131,7 @@ void wavy_ribbon_effect::init_palette() {
         });
         break;
     case 3: // Red to gold
-        set_palette_curve(canvas(), 0, 255, sunset_flame);
+        set_palette_curve(canvas(), 0, 255, red_gold_ramp);
         break;
     }
     canvas().set_palette_color(0, neutrino::color(4, 6, 12)); // the background, near black
@@ -162,9 +162,9 @@ void wavy_ribbon_effect::step(float delta, const neutrino::input_snapshot& in) {
     // WAVY.PAS stepped them once a retrace
     const int step = euler::max(1, static_cast <int>(euler::round(m_speed)));
     for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
-        m_i1 = cycle(m_i1, 255, step);
-        m_i2 = cycle(m_i2, 255, -step);
-        m_i3 = cycle(m_i3, 255, -step);
+        m_phase_1 = cycle(m_phase_1, 255, step);
+        m_phase_2 = cycle(m_phase_2, 255, -step);
+        m_phase_3 = cycle(m_phase_3, 255, -step);
         draw_frame();
     }
 }
@@ -173,20 +173,20 @@ void wavy_ribbon_effect::draw_frame() {
     // WAVY.PAS's dots
     if (m_mode == 0) {
         // Where the dots were, to erase them
-        m_ptab = m_ctab;
+        m_last_rows = m_rows;
 
         for (int x = 0; x < 320; ++x) {
-            const int raw_val = m_stab1[(x + m_i1) % 255]
-                              + m_stab2[(x + m_i2) % 255]
-                              + m_stab3[(x + m_i3) % 255];
+            const int raw_val = m_wave_1[(x + m_phase_1) % 255]
+                              + m_wave_2[(x + m_phase_2) % 255]
+                              + m_wave_3[(x + m_phase_3) % 255];
 
             // Scaled about row 99
             const int scaled_val = 99 + static_cast <int>(euler::round((raw_val - 99) * m_amplitude));
             const int y = euler::clamp(scaled_val, 0, 199);
-            m_ctab[x] = static_cast <std::uint8_t>(y);
+            m_rows[x] = static_cast <std::uint8_t>(y);
 
-            canvas().draw_point(x, m_ptab[x], 0);
-            canvas().draw_point(x, m_ctab[x], m_ctab[x]);
+            canvas().draw_point(x, m_last_rows[x], 0);
+            canvas().draw_point(x, m_rows[x], m_rows[x]);
         }
     }
     // A shaded ribbon, a gradient column at each x
@@ -194,9 +194,9 @@ void wavy_ribbon_effect::draw_frame() {
         canvas().clear(0);
 
         for (int x = 0; x < 320; ++x) {
-            const int raw_center = m_stab1[(x + m_i1) % 255]
-                                 + m_stab2[(x + m_i2) % 255]
-                                 + m_stab3[(x + m_i3) % 255];
+            const int raw_center = m_wave_1[(x + m_phase_1) % 255]
+                                 + m_wave_2[(x + m_phase_2) % 255]
+                                 + m_wave_3[(x + m_phase_3) % 255];
             const int y_center = 99 + static_cast <int>(euler::round((raw_center - 99) * m_amplitude));
 
             // Its half-thickness, 8 to 26 rows, on a sine moving along it, as if it twisted
@@ -231,9 +231,9 @@ void wavy_ribbon_effect::draw_frame() {
         }
 
         for (int x = 0; x < 320; ++x) {
-            const int raw_val = m_stab1[(x + m_i1) % 255]
-                              + m_stab2[(x + m_i2) % 255]
-                              + m_stab3[(x + m_i3) % 255];
+            const int raw_val = m_wave_1[(x + m_phase_1) % 255]
+                              + m_wave_2[(x + m_phase_2) % 255]
+                              + m_wave_3[(x + m_phase_3) % 255];
             const int y = euler::clamp(99 + static_cast <int>(euler::round((raw_val - 99) * m_amplitude)), 1, 198);
 
             // Three pixels, the middle one brightest
@@ -252,21 +252,21 @@ void wavy_ribbon_effect::draw_frame() {
 
         for (int x = 0; x < 320; ++x) {
             // The sine of one turn
-            const int y1 = euler::clamp(m_stab1[(x + m_i1) % 255], 0, 199);
+            const int y1 = euler::clamp(m_wave_1[(x + m_phase_1) % 255], 0, 199);
             canvas().draw_point(x, y1, 60);
 
             // The cosine of two turns
-            const int y2 = euler::clamp(99 + m_stab2[(x + m_i2) % 255], 0, 199);
+            const int y2 = euler::clamp(99 + m_wave_2[(x + m_phase_2) % 255], 0, 199);
             canvas().draw_point(x, y2, 100);
 
             // The sine of two turns
-            const int y3 = euler::clamp(99 + m_stab3[(x + m_i3) % 255], 0, 199);
+            const int y3 = euler::clamp(99 + m_wave_3[(x + m_phase_3) % 255], 0, 199);
             canvas().draw_point(x, y3, 140);
 
             // Their sum
-            const int raw_val = m_stab1[(x + m_i1) % 255]
-                              + m_stab2[(x + m_i2) % 255]
-                              + m_stab3[(x + m_i3) % 255];
+            const int raw_val = m_wave_1[(x + m_phase_1) % 255]
+                              + m_wave_2[(x + m_phase_2) % 255]
+                              + m_wave_3[(x + m_phase_3) % 255];
             const int y_sum = euler::clamp(99 + static_cast <int>(euler::round((raw_val - 99) * m_amplitude)), 0, 199);
             canvas().draw_line(x, y_sum - 1, x, y_sum + 1, 230);
             canvas().draw_point(x, y_sum, 255);

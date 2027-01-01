@@ -55,7 +55,7 @@ private:
     struct particle {
         euler::point2f position;
         euler::vec2f direction;
-        int col;
+        int color;
     };
 
     void frame() override;
@@ -66,7 +66,7 @@ private:
     static constexpr double gravity = 0.13;
     glibc_random m_random;
     std::array <particle, count> m_particles{};
-    double m_frame_counter = 0;
+    double m_tenths = 0;
 };
 
 exploding_particles::exploding_particles()
@@ -90,20 +90,20 @@ void exploding_particles::create_explosion() {
         p.position.y = static_cast <float>(y);
         p.direction.x() = static_cast <float>(static_cast <double>(random_scaled(m_random, 5.0f)) - 1.5);
         p.direction.y() = static_cast <float>(static_cast <double>(random_scaled(m_random, 5.0f)) - 1.5);
-        const float dist = random_scaled(m_random, 5.0f);
+        const float speed = random_scaled(m_random, 5.0f);
         float len = euler::length(p.direction);
         len = len == 0.0f ? 0.0f : static_cast <float>(1.0 / static_cast <double>(len));
-        p.direction *= len * dist;
-        p.col = 255;
+        p.direction *= len * speed;
+        p.color = 255;
     }
 }
 
 void exploding_particles::draw_particles() {
-    const auto fb = screen().pixels();
+    const auto pixels = screen().pixels();
     for (particle& p : m_particles) {
         // RETRO's put pixel: an explosion at x = 320 starts on the next row's first pixel
-        draw_point_wrapped(fb, static_cast <int>(p.position.x), static_cast <int>(p.position.y),
-                           static_cast <std::uint8_t>(p.col));
+        draw_point_wrapped(pixels, static_cast <int>(p.position.x), static_cast <int>(p.position.y),
+                           static_cast <std::uint8_t>(p.color));
         p.position += p.direction;
         if (p.position.y > height - 1) {
             p.position.y = height - 1;
@@ -126,15 +126,15 @@ void exploding_particles::draw_particles() {
             p.direction.y() /= 4;
         }
         if (p.position.y >= 219) {
-            p.col = random_scaled(m_random, 128) + 128;
+            p.color = random_scaled(m_random, 128) + 128;
         }
     }
 }
 
 void exploding_particles::frame() {
-    const double deltatime = seconds_since_last_frame(time());
-    m_frame_counter += deltatime * 10;
-    const auto tenths = static_cast <int>(m_frame_counter);
+    const double seconds = seconds_since_last_frame(time());
+    m_tenths += seconds * 10;
+    const auto tenths = static_cast <int>(m_tenths);
     if (tenths % 15 == 0) {
         create_explosion();
     }

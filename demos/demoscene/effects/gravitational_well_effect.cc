@@ -85,7 +85,7 @@ private:
 namespace {
 
 // ROT7.PAS's 169 points: a 13 by 13 grid, 12 apart, under a bump of heights
-constexpr std::array <std::array <int, 3>, 169> k_coor_tab = {{
+constexpr std::array <std::array <int, 3>, 169> funnel_points = {{
     {-75,-75,1},{-75,-63,2},{-75,-51,4},{-75,-39,6},
     {-75,-27,8},{-75,-15,10},{-75,-3,11},{-75,9,10},{-75,21,9},
     {-75,33,7},{-75,45,5},{-75,57,3},{-75,69,2},{-63,-75,2},
@@ -133,9 +133,9 @@ gravitational_well_effect::gravitational_well_effect() {
 void gravitational_well_effect::init_grid() {
     for (std::size_t i = 0; i < total_grid_points; ++i) {
         m_base_points[i] = euler::vec3 <float>{
-            static_cast <float>(k_coor_tab[i][0]),
-            static_cast <float>(k_coor_tab[i][1]),
-            static_cast <float>(k_coor_tab[i][2]) - 40.0f // so the funnel turns about its middle
+            static_cast <float>(funnel_points[i][0]),
+            static_cast <float>(funnel_points[i][1]),
+            static_cast <float>(funnel_points[i][2]) - 40.0f // so the funnel turns about its middle
         };
     }
 }
@@ -264,7 +264,7 @@ void gravitational_well_effect::draw() {
         WITH_PIXELS(canvas(), pixels) {
             for (std::size_t i = 0; i < total_grid_points; ++i) {
                 if (visible[i]) {
-                    const footprint& shape = k_coor_tab[i][2] > 70 ? glowing_dot : dot;
+                    const footprint& shape = funnel_points[i][2] > 70 ? glowing_dot : dot;
                     const std::uint8_t c = col[i];
                     stamp(pixels, pos[i], shape, [c](std::uint8_t, std::uint8_t weight) {
                         return weight == 1 ? c : static_cast <std::uint8_t>(c + 1);

@@ -45,9 +45,9 @@ namespace {
  * a trefoil knot of 60), C the colours (steel, magenta, green), the arrows steer the spin, W and
  * S zoom, and R starts over.
  */
-class vectorballs_effect final : public canvas_effect {
+class shaded_balls final : public canvas_effect {
 public:
-    vectorballs_effect();
+    shaded_balls();
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "P'_i = q · P_i · q⁻¹; x_s = x·D/z, r_s = R·D/z";
@@ -84,28 +84,28 @@ private:
 
 // The three themes, each a gradient from entry 0, which then becomes the background.
 // Steel blue to silver to white
-constexpr neutrino::palette_stop metallic_chrome[] = {
+constexpr neutrino::palette_stop pale_blue[] = {
     {0, {30, 40, 60}}, {166, {180, 205, 255}}, {255, {255, 255, 255}}
 };
 // Purple to magenta to white
-constexpr neutrino::palette_stop synthwave_magenta[] = {
+constexpr neutrino::palette_stop magenta[] = {
     {0, {70, 0, 90}}, {152, {239, 40, 209}}, {153, {255, 40, 210}}, {255, {255, 255, 255}}
 };
 // Moss green to jade to white
-constexpr neutrino::palette_stop emerald_gold[] = {
+constexpr neutrino::palette_stop green[] = {
     {0, {0, 50, 20}}, {152, {89, 219, 80}}, {153, {90, 255, 80}}, {255, {255, 255, 255}}
 };
 
-constexpr std::array <palette_theme, 3> themes{metallic_chrome, synthwave_magenta, emerald_gold};
+constexpr std::array <palette_theme, 3> themes{pale_blue, magenta, green};
 
 } // namespace
 
-vectorballs_effect::vectorballs_effect() {
+shaded_balls::shaded_balls() {
     build_shape(0);
     reset();
 }
 
-void vectorballs_effect::build_shape(int shape_idx) {
+void shaded_balls::build_shape(int shape_idx) {
     m_balls.clear();
 
     switch (shape_idx) {
@@ -169,12 +169,12 @@ void vectorballs_effect::build_shape(int shape_idx) {
     }
 }
 
-void vectorballs_effect::init_palette() {
+void shaded_balls::init_palette() {
     set_palette_gradient(canvas(), themes[m_color_theme]);
     canvas().set_palette_color(0, neutrino::color(6, 8, 16)); // the background
 }
 
-void vectorballs_effect::reset() {
+void shaded_balls::reset() {
     m_color_theme = 0;
     init_palette();
     canvas().clear(0);
@@ -185,7 +185,7 @@ void vectorballs_effect::reset() {
     build_shape(0);
 }
 
-void vectorballs_effect::step(float delta, const neutrino::input_snapshot& in) {
+void shaded_balls::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::m)) {
         m_shape_idx = cycle(m_shape_idx, 3);
         build_shape(m_shape_idx);
@@ -207,8 +207,8 @@ void vectorballs_effect::step(float delta, const neutrino::input_snapshot& in) {
     m_spin.advance(delta);
 }
 
-void vectorballs_effect::draw_shaded_ball(euler::point2 <int> centre, float radius, std::uint8_t base_col,
-                                          const neutrino::canvas_lock <neutrino::image_kind::indexed>& pixels) {
+void shaded_balls::draw_shaded_ball(euler::point2 <int> centre, float radius, std::uint8_t base_col,
+                                    const neutrino::canvas_lock <neutrino::image_kind::indexed>& pixels) {
     const int ir = static_cast <int>(radius);
     if (ir <= 0) return;
 
@@ -223,7 +223,7 @@ void vectorballs_effect::draw_shaded_ball(euler::point2 <int> centre, float radi
     });
 }
 
-void vectorballs_effect::draw() {
+void shaded_balls::draw() {
     canvas().clear(0);
 
     // The camera 210 from the shapes' centre: they reach 82 from it, so stay in front
@@ -257,7 +257,7 @@ void vectorballs_effect::draw() {
 }
 
 std::unique_ptr <effect_base> make_shaded_balls() {
-    return std::make_unique <vectorballs_effect>();
+    return std::make_unique <shaded_balls>();
 }
 
 } // namespace demoscene

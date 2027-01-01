@@ -230,9 +230,9 @@ private:
     std::vector <std::uint8_t> m_logo;          // the 92 columns drawn of ML.BTM's 93
     int m_logo_width = 0;
     int m_logo_height = 0;
-    std::array <std::vector <std::uint8_t>, 2> m_balls;     // red, blue: 11 bitmaps each
-    dac_palette m_original{};   // origpal, BALLS.PAL
-    dac_palette m_pal{};        // the palette the fades step
+    std::array <std::vector <std::uint8_t>, 2> m_balls; // red, blue: 11 bitmaps each
+    dac_palette m_original{};                           // origpal, BALLS.PAL
+    dac_palette m_faded_palette{};                      // the palette the fades step
     turbo_pascal::random_generator m_random;
 
     part m_part = part::one;
@@ -306,8 +306,8 @@ morphing_balls::morphing_balls()
 
 void morphing_balls::start() {
     new_screen();
-    m_pal = m_original;
-    screen().set_palette(0, m_pal);
+    m_faded_palette = m_original;
+    screen().set_palette(0, m_faded_palette);
     m_rotation = 0;
     m_tilt = 0;
     m_viewer_y = 0;
@@ -383,7 +383,7 @@ void morphing_balls::frame() {
 
 void morphing_balls::fade_out() {
     // each step adds 1 to each entry, up to 63, which the entries are all done in 64
-    m_pal.fill(dac_color(63, 63, 63));
+    m_faded_palette.fill(dac_color(63, 63, 63));
 }
 
 void morphing_balls::begin_fade_in() {
@@ -396,13 +396,13 @@ bool morphing_balls::fade_in(int lines) {
     m_fade_lines += lines;
     const int after = std::min(m_fade_lines / fade_in_lines, fade_steps);
     for (int step = before; step < after; ++step) {
-        for (std::size_t i = 0; i < m_pal.size(); ++i) {
+        for (std::size_t i = 0; i < m_faded_palette.size(); ++i) {
             const dac_color o = m_original[i];
-            dac_color& c = m_pal[i];
+            dac_color& c = m_faded_palette[i];
             c = dac_color(toward(c.r, o.r), toward(c.g, o.g), toward(c.b, o.b));
         }
     }
-    screen().set_palette(0, m_pal);
+    screen().set_palette(0, m_faded_palette);
     return after == fade_steps;
 }
 
@@ -513,17 +513,17 @@ void morphing_balls::update_form_two() {
 shown_ball morphing_balls::map(const ball& b) const {
     const auto rotation = static_cast <std::size_t>(m_rotation);
     const auto tilt = static_cast <std::size_t>(m_tilt);
-    const std::int32_t xt = (b.x * m_cos[rotation] - b.y * m_sin[rotation]) >> 8;
+    const std::int32_t turned_x = (b.x * m_cos[rotation] - b.y * m_sin[rotation]) >> 8;
     const std::int32_t across = (b.x * m_sin[rotation] + b.y * m_cos[rotation]) >> 8;
-    const std::int32_t yt = (across * m_sin[tilt] + b.z * m_cos[tilt] + m_viewer_y * 256) >> 8;
-    std::int32_t zt = (across * m_cos[tilt] - b.z * m_sin[tilt] + distance * 256) >> 8;
-    if (zt == 0) {
-        zt = 1;
+    const std::int32_t turned_y = (across * m_sin[tilt] + b.z * m_cos[tilt] + m_viewer_y * 256) >> 8;
+    std::int32_t turned_z = (across * m_cos[tilt] - b.z * m_sin[tilt] + distance * 256) >> 8;
+    if (turned_z == 0) {
+        turned_z = 1;
     }
-    const auto x = static_cast <std::int32_t>(centre_x + static_cast <std::int64_t>(xt) * zoom / zt);
-    const auto up = static_cast <std::int32_t>(static_cast <std::int64_t>(yt) * zoom / zt);
+    const auto x = static_cast <std::int32_t>(centre_x + static_cast <std::int64_t>(turned_x) * zoom / turned_z);
+    const auto up = static_cast <std::int32_t>(static_cast <std::int64_t>(turned_y) * zoom / turned_z);
     const std::int32_t y = centre_y - (up * 14 >> 4);
-    return {static_cast <std::int16_t>(x), static_cast <std::int16_t>(y), zt};
+    return {static_cast <std::int16_t>(x), static_cast <std::int16_t>(y), turned_z};
 }
 
 void morphing_balls::draw_form() {

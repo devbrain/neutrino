@@ -52,7 +52,7 @@ private:
     static constexpr std::uint8_t max_color_index = 255;
     static constexpr int seed_threshold = 6;
     static constexpr int convection_threshold = 128;
-    static constexpr std::size_t rand_lookup_size = 4096;
+    static constexpr std::size_t random_byte_count = 4096;
 
     void keys(const neutrino::input_snapshot& in) override;
     void frame() override;
@@ -62,7 +62,7 @@ private:
     [[nodiscard]] bool seeded(int& index) const noexcept;
 
     glibc_random m_random;
-    std::array <std::uint8_t, rand_lookup_size> m_rand_lookup{};
+    std::array <std::uint8_t, random_byte_count> m_random_bytes{};
     int m_direct_index = 0;
     int m_pixels_index = 0;
     bool m_direct = true;
@@ -70,7 +70,7 @@ private:
 
 taller_fire::taller_fire()
     : screen_effect(mode_13h_framework, frame_start::keep) {
-    for (std::uint8_t& r : m_rand_lookup) {
+    for (std::uint8_t& r : m_random_bytes) {
         r = static_cast <std::uint8_t>(random_between(m_random, 0, 15));
     }
     struct gradient {
@@ -104,8 +104,8 @@ void taller_fire::frame() {
 }
 
 bool taller_fire::seeded(int& index) const noexcept {
-    const bool lit = m_rand_lookup[static_cast <std::size_t>(index)] < seed_threshold;
-    index = (index + 1) % static_cast <int>(rand_lookup_size);
+    const bool lit = m_random_bytes[static_cast <std::size_t>(index)] < seed_threshold;
+    index = (index + 1) % static_cast <int>(random_byte_count);
     return lit;
 }
 

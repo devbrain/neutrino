@@ -40,7 +40,7 @@ private:
     void frame() override;
 
     scroll_text m_text{smooth_text};
-    rom_glyphs m_rom = rom_glyphs::of(neutrino::bios_font::vga_8x16);
+    rom_glyphs m_font = rom_glyphs::of(neutrino::bios_font::vga_8x16);
     unsigned char m_char = 0;           // the character coming in
     glyph_cursor m_column;              // its column coming in
     int m_pixel = 0;                    // the pixels of the incoming column shown
@@ -77,7 +77,7 @@ void smooth_scroller::frame() {
         for (int y = 0; y < smooth_band_rows; ++y) {
             scroll_left(screen().row(first_row + y), 1);
         }
-        feed_cells(screen(), first_row, 1, m_rom, m_char, m_column.column(), text_cell{0xDB, 0x1F},
+        feed_cells(screen(), first_row, 1, m_font, m_char, m_column.column(), text_cell{0xDB, 0x1F},
                    text_cell{' ', 0x10});
         if (m_column.advance()) {
             m_char = m_text.next();

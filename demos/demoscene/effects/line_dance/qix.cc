@@ -118,7 +118,7 @@ void qix::set_theme() {
         const float t = static_cast <float>(c) / static_cast <float>(colours);
         switch (m_theme) {
             case 1:
-                return sunset_flame(0.45f + 0.55f * euler::abs(1.0f - 2.0f * t));
+                return red_gold_ramp(0.45f + 0.55f * euler::abs(1.0f - 2.0f * t));
             case 2:
                 return neutrino::color(static_cast <std::uint8_t>(60.0f + 120.0f * t),
                                        static_cast <std::uint8_t>(150.0f + 105.0f * t), 255);

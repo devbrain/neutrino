@@ -150,53 +150,53 @@ void checkerboards_effect::draw_rotozoom(float elapsed_time) {
     const float scale = static_cast <float>(1 << 16) * scale_factor;
     const double s = static_cast <double>(scale);
     const euler::vec2d from_centre(position_x - (width >> 1), position_y - (height >> 1));
-    const auto axr = static_cast <float>(s * euler::dot(from_centre, euler::vec2d(std::cos(a), std::sin(a))));
-    const auto ayr = static_cast <float>(-s * euler::dot(from_centre, euler::vec2d(std::sin(a), std::cos(a))));
-    const auto dx_dxr = static_cast <float>(static_cast <double>(scale * width) * std::cos(a) / width);
-    const auto dy_dxr = static_cast <float>(static_cast <double>(-scale * width) * std::sin(a) / width);
-    const auto dx_dyr = static_cast <float>(static_cast <double>(scale * height) * std::sin(a) / height);
-    const auto dy_dyr = static_cast <float>(static_cast <double>(scale * height) * std::cos(a) / height);
+    const auto start_u = static_cast <float>(s * euler::dot(from_centre, euler::vec2d(std::cos(a), std::sin(a))));
+    const auto start_v = static_cast <float>(-s * euler::dot(from_centre, euler::vec2d(std::sin(a), std::cos(a))));
+    const auto du_dx = static_cast <float>(static_cast <double>(scale * width) * std::cos(a) / width);
+    const auto dv_dx = static_cast <float>(static_cast <double>(-scale * width) * std::sin(a) / width);
+    const auto du_dy = static_cast <float>(static_cast <double>(scale * height) * std::sin(a) / height);
+    const auto dv_dy = static_cast <float>(static_cast <double>(scale * height) * std::cos(a) / height);
 
-    // The layers' positions in 16.16, wrapping as the sample's ints do on x86.
-    std::array <fixed16, layers> ax{};
-    std::array <fixed16, layers> ay{};
-    std::array <fixed16, layers> dx_dx{};
-    std::array <fixed16, layers> dy_dx{};
-    std::array <fixed16, layers> dx_dy{};
-    std::array <fixed16, layers> dy_dy{};
+    // The layers' texture positions and steps in 16.16, wrapping as the sample's ints do on x86.
+    std::array <fixed16, layers> row_u{};
+    std::array <fixed16, layers> row_v{};
+    std::array <fixed16, layers> right_u{};
+    std::array <fixed16, layers> right_v{};
+    std::array <fixed16, layers> down_u{};
+    std::array <fixed16, layers> down_v{};
     const auto bits = [](float v) { return fixed16::from_bits(x86_int(v)); };
     float zoom_factor = 1.f;
     for (std::size_t k = 0; k < layers; ++k) {
-        ax[k] = bits(axr);
-        ay[k] = bits(ayr);
-        dx_dx[k] = bits(zoom_factor * dx_dxr);
-        dy_dx[k] = bits(zoom_factor * dy_dxr);
-        dx_dy[k] = bits(zoom_factor * dx_dyr);
-        dy_dy[k] = bits(zoom_factor * dy_dyr);
+        row_u[k] = bits(start_u);
+        row_v[k] = bits(start_v);
+        right_u[k] = bits(zoom_factor * du_dx);
+        right_v[k] = bits(zoom_factor * dv_dx);
+        down_u[k] = bits(zoom_factor * du_dy);
+        down_v[k] = bits(zoom_factor * dv_dy);
         zoom_factor *= 1.5f;
     }
     const auto pixels = screen().pixels();
     std::size_t to = 0;
     for (int j = 0; j < height; ++j) {
-        std::array <fixed16, layers> x = ax;
-        std::array <fixed16, layers> y = ay;
+        std::array <fixed16, layers> u = row_u;
+        std::array <fixed16, layers> v = row_v;
         for (int i = 0; i < width; ++i) {
             std::uint8_t c = 0;
             for (std::size_t k = 0; k < layers; ++k) {
-                if (texture_lit(x[k].floor() & 0xFF, y[k].floor() & 0xFF)) {
+                if (texture_lit(u[k].floor() & 0xFF, v[k].floor() & 0xFF)) {
                     c = static_cast <std::uint8_t>(k + 1);
                     break;
                 }
             }
             pixels[to++] = c;
             for (std::size_t k = 0; k < layers; ++k) {
-                x[k] += dx_dx[k];
-                y[k] += dy_dx[k];
+                u[k] += right_u[k];
+                v[k] += right_v[k];
             }
         }
         for (std::size_t k = 0; k < layers; ++k) {
-            ax[k] += dx_dy[k];
-            ay[k] += dy_dy[k];
+            row_u[k] += down_u[k];
+            row_v[k] += down_v[k];
         }
     }
 }

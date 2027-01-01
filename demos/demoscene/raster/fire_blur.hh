@@ -50,8 +50,8 @@ inline constexpr std::array <blur_tap, 8> blur_8_taps{{
 void mean_blur(std::span <std::uint8_t> buffer, std::span <const blur_tap> taps, int decay, blur_edges edges);
 
 /// The fuel of RETRO's fires: for each column of @p fire, a screen of the library's width,
-/// one RANDOM(@p chaos); where it is 0, the column's bottom @p rows rows are 255.
+/// one RANDOM(@p one_in); where it is 0, the column's bottom @p rows rows are 255.
 /// @throws std::invalid_argument for fewer than 0 rows, or more than @p fire holds.
-void flare_bottom(std::span <std::uint8_t> fire, int rows, int chaos, glibc_random& random);
+void flare_bottom(std::span <std::uint8_t> fire, int rows, int one_in, glibc_random& random);
 
 } // namespace demoscene

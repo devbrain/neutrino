@@ -64,9 +64,9 @@ private:
         euler::vec2f velocity, acceleration;
         float speed, angle, lifespan, remaining_life, mass;
     };
-    struct particles {
+    struct emitter {
         float angle_min, angle_max, speed_min, speed_max, mass_min, mass_max;
-        float deathrate, emitter_rate;
+        float death_rate, emitter_rate;
         euler::vec2f acceleration;
         int pos_min_x, pos_min_y, pos_max_x, pos_max_y;
     };
@@ -83,7 +83,7 @@ private:
     static constexpr int brush_size = 24;
     glibc_random m_random;
     picture m_brush = radial_sprite(brush_size, brush_size, 32, 0, 0);
-    particles m_fx{};
+    emitter m_emitter{};
     std::array <particle, max_particles> m_particles{};
     std::size_t m_count = 0;
     bool m_wind = false;
@@ -100,46 +100,46 @@ particle_flows::particle_flows()
 
 void particle_flows::configure_liquid_flow() {
     m_count = 0;
-    m_fx.angle_min = static_cast <float>(euler::constants <double>::half_pi - euler::constants <double>::pi / 8);
-    m_fx.angle_max = static_cast <float>(euler::constants <double>::half_pi + euler::constants <double>::pi / 8);
-    m_fx.speed_min = 2;
-    m_fx.speed_max = 4;
-    m_fx.mass_min = 4;
-    m_fx.mass_max = 12;
-    m_fx.acceleration = {0, static_cast <float>(0.03)};
-    m_fx.pos_min_x = m_fx.pos_max_x = width / 2;
-    m_fx.pos_min_y = m_fx.pos_max_y = height - 10;
-    m_fx.deathrate = 1.2f;
-    m_fx.emitter_rate = 5.f;
+    m_emitter.angle_min = static_cast <float>(euler::constants <double>::half_pi - euler::constants <double>::pi / 8);
+    m_emitter.angle_max = static_cast <float>(euler::constants <double>::half_pi + euler::constants <double>::pi / 8);
+    m_emitter.speed_min = 2;
+    m_emitter.speed_max = 4;
+    m_emitter.mass_min = 4;
+    m_emitter.mass_max = 12;
+    m_emitter.acceleration = {0, static_cast <float>(0.03)};
+    m_emitter.pos_min_x = m_emitter.pos_max_x = width / 2;
+    m_emitter.pos_min_y = m_emitter.pos_max_y = height - 10;
+    m_emitter.death_rate = 1.2f;
+    m_emitter.emitter_rate = 5.f;
 }
 
 void particle_flows::configure_steady_wind() {
     m_count = 0;
-    m_fx.angle_min = static_cast <float>(euler::constants <double>::half_pi - euler::constants <double>::pi / 8);
-    m_fx.angle_max = static_cast <float>(euler::constants <double>::half_pi + euler::constants <double>::pi / 8);
-    m_fx.speed_min = 3;
-    m_fx.speed_max = 5;
-    m_fx.mass_min = 4;
-    m_fx.mass_max = 12;
-    m_fx.acceleration = {.2f, 0};
-    m_fx.pos_min_x = m_fx.pos_max_x = width / 4;
-    m_fx.pos_min_y = m_fx.pos_max_y = height - 10;
-    m_fx.deathrate = 3.0f;
-    m_fx.emitter_rate = 10.0f;
+    m_emitter.angle_min = static_cast <float>(euler::constants <double>::half_pi - euler::constants <double>::pi / 8);
+    m_emitter.angle_max = static_cast <float>(euler::constants <double>::half_pi + euler::constants <double>::pi / 8);
+    m_emitter.speed_min = 3;
+    m_emitter.speed_max = 5;
+    m_emitter.mass_min = 4;
+    m_emitter.mass_max = 12;
+    m_emitter.acceleration = {.2f, 0};
+    m_emitter.pos_min_x = m_emitter.pos_max_x = width / 4;
+    m_emitter.pos_min_y = m_emitter.pos_max_y = height - 10;
+    m_emitter.death_rate = 3.0f;
+    m_emitter.emitter_rate = 10.0f;
 }
 
 void particle_flows::push_particle() {
     if (m_count >= max_particles) {
         return;
     }
-    const float angle = random_between(m_random, m_fx.angle_min, m_fx.angle_max);
-    const float speed = random_between(m_random, m_fx.speed_min, m_fx.speed_max);
-    const float mass = random_between(m_random, m_fx.mass_min, m_fx.mass_max);
-    const int x = random_between(m_random, m_fx.pos_min_x, m_fx.pos_max_x);
-    const int y = random_between(m_random, m_fx.pos_min_y, m_fx.pos_max_y);
+    const float angle = random_between(m_random, m_emitter.angle_min, m_emitter.angle_max);
+    const float speed = random_between(m_random, m_emitter.speed_min, m_emitter.speed_max);
+    const float mass = random_between(m_random, m_emitter.mass_min, m_emitter.mass_max);
+    const int x = random_between(m_random, m_emitter.pos_min_x, m_emitter.pos_max_x);
+    const int y = random_between(m_random, m_emitter.pos_min_y, m_emitter.pos_max_y);
     particle& p = m_particles[m_count++];
     p.position = {static_cast <float>(x), static_cast <float>(y)};
-    p.acceleration = m_fx.acceleration;
+    p.acceleration = m_emitter.acceleration;
     p.angle = angle;
     p.speed = speed;
     p.mass = mass;
@@ -150,12 +150,12 @@ void particle_flows::push_particle() {
 }
 
 void particle_flows::update_particles(float dt) {
-    for (int i = 0; static_cast <float>(i) < dt * m_fx.emitter_rate; ++i) {
+    for (int i = 0; static_cast <float>(i) < dt * m_emitter.emitter_rate; ++i) {
         push_particle();
     }
     for (std::size_t i = 0; i < m_count; ++i) {
         particle& p = m_particles[i];
-        p.remaining_life -= m_fx.deathrate * dt;
+        p.remaining_life -= m_emitter.death_rate * dt;
         if (p.remaining_life > 0) {
             p.velocity += p.acceleration * dt;
             p.position += p.velocity * dt;

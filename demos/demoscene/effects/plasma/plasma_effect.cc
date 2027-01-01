@@ -26,7 +26,7 @@ const registration card{{
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{
             make_full_screen_plasma, make_window_plasma, make_assembler_plasma, make_checker_plasma,
-            make_mode_q_plasma, make_cycled_plasma, make_palette_fade_plasma, make_advisory,
+            make_mode_q_plasma, make_cycled_plasma, make_palette_fade_plasma, make_text_mode_plasma,
             make_multi_wave_plasma});
     }}};
 } // namespace

@@ -65,8 +65,8 @@ private:
     void generate_background();
     void drop_splash(int x, int y, float depth, int radius);
 
-    std::vector <float> m_height1;
-    std::vector <float> m_height2;
+    std::vector <float> m_heights;
+    std::vector <float> m_older_heights;
     std::vector <std::uint8_t> m_background;
 
     float m_damping = 0.985f;
@@ -80,23 +80,23 @@ private:
 
 // The three themes, each a gradient from entry 0, which then becomes the background.
 // Blue: dark blue to cyan to white
-constexpr neutrino::palette_stop azure_pool[] = {
+constexpr neutrino::palette_stop blue[] = {
     {0, {0, 30, 70}}, {165, {40, 199, 254}}, {166, {41, 200, 255}}, {255, {255, 255, 255}}
 };
 // Green: dark green to jade to white
-constexpr neutrino::palette_stop emerald_lagoon[] = {
+constexpr neutrino::palette_stop green[] = {
     {0, {0, 40, 30}}, {165, {50, 219, 120}}, {166, {51, 220, 120}}, {255, {255, 255, 255}}
 };
 // Red: dark red to orange-red to pale yellow
-constexpr neutrino::palette_stop molten_magma[] = {{0, {60, 0, 0}}, {140, {255, 50, 15}}, {255, {255, 255, 195}}};
+constexpr neutrino::palette_stop red_yellow[] = {{0, {60, 0, 0}}, {140, {255, 50, 15}}, {255, {255, 255, 195}}};
 
-constexpr std::array <palette_theme, 3> themes{azure_pool, emerald_lagoon, molten_magma};
+constexpr std::array <palette_theme, 3> themes{blue, green, red_yellow};
 
 } // namespace
 
 water_effect::water_effect()
-    : m_height1(screen_pixel_count, 0.0f)
-    , m_height2(screen_pixel_count, 0.0f)
+    : m_heights(screen_pixel_count, 0.0f)
+    , m_older_heights(screen_pixel_count, 0.0f)
     , m_background(screen_pixel_count, 0)
 {
     generate_background();
@@ -139,7 +139,7 @@ void water_effect::drop_splash(int cx, int cy, float depth, int radius) {
             if (dist2 <= r2) {
                 const float falloff =
                     euler::cos(euler::sqrt(dist2) / static_cast <float>(radius) * euler::constants <float>::half_pi);
-                m_height1[py * screen_width + px] -= depth * falloff;
+                m_heights[py * screen_width + px] -= depth * falloff;
             }
         }
     }
@@ -148,8 +148,8 @@ void water_effect::drop_splash(int cx, int cy, float depth, int radius) {
 void water_effect::reset() {
     m_theme = 0;
     init_palette();
-    std::fill(m_height1.begin(), m_height1.end(), 0.0f);
-    std::fill(m_height2.begin(), m_height2.end(), 0.0f);
+    std::fill(m_heights.begin(), m_heights.end(), 0.0f);
+    std::fill(m_older_heights.begin(), m_older_heights.end(), 0.0f);
     m_damping = 0.985f;
     m_refraction = 16.0f;
     m_ripple = euler::point2 <float>{160.0f, 100.0f};
@@ -205,8 +205,8 @@ void water_effect::draw_frame() {
     constexpr int h = screen_height;
 
     // The wave's step, the next heights written over the older ones
-    float* h1 = m_height1.data();
-    float* h2 = m_height2.data();
+    float* h1 = m_heights.data();
+    float* h2 = m_older_heights.data();
 
     for (int y = 1; y < h - 1; ++y) {
         const int row = y * w;
@@ -244,7 +244,7 @@ void water_effect::draw_frame() {
         });
     }
 
-    std::swap(m_height1, m_height2);
+    std::swap(m_heights, m_older_heights);
 }
 
 void water_effect::draw() {

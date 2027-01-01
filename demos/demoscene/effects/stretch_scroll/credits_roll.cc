@@ -41,7 +41,7 @@ public:
 private:
     static constexpr int size = mode_q.size.width;
     static constexpr int lines = 45;
-    static constexpr std::array <std::string_view, lines> txt{
+    static constexpr std::array <std::string_view, lines> credits{
         "This is a credits-scroll", "in mode-q: 256x256x256.", "That's a chained mode, with",
         "a lineair addressing sceme.", "The graphics-screen is", "initialized in the unit",
         "umodeq. It's enclosed in the", "next message (I hope).", "", "",
@@ -60,7 +60,7 @@ private:
     void start();
 
     rom_glyphs m_font = rom_glyphs::of(neutrino::bios_font::cga_8x8);
-    std::size_t m_txtidx = 0;
+    std::size_t m_line = 0;
     glyph_cursor m_row;        // the row of the line's glyphs coming in
     bool m_drawn = false;      // this retrace's row is on the screen, its move up still to come
 };
@@ -72,7 +72,7 @@ credits_roll::credits_roll()
 
 void credits_roll::start() {
     screen().clear();
-    m_txtidx = 0;
+    m_line = 0;
     m_row.restart();
     m_drawn = false;
 }
@@ -89,10 +89,10 @@ void credits_roll::frame() {
     if (m_drawn) {
         scroll_left(pixels, size);
         if (m_row.advance()) {
-            m_txtidx = (1 + m_txtidx) % lines;
+            m_line = (1 + m_line) % lines;
         }
     }
-    const std::string_view line = txt[m_txtidx];
+    const std::string_view line = credits[m_line];
     const auto length = static_cast <int>(line.size());
     // the row of the line's glyphs coming in at the foot, its first character 8 pixels in
     for (int i = 1; i <= length; ++i) {
@@ -100,7 +100,7 @@ void credits_roll::frame() {
         for (int j = 0; j <= 7; ++j) {
             if (m_font.lit(c, m_row.column(), j)) {
                 const int at = 0xfe00 + i * 8 + centred(size, 8 * length) + j;
-                const auto hue = 32 + m_txtidx + static_cast <std::size_t>(m_row.column() + j);
+                const auto hue = 32 + m_line + static_cast <std::size_t>(m_row.column() + j);
                 pixels[static_cast <std::size_t>(at)] = static_cast <std::uint8_t>(hue);
             }
         }
