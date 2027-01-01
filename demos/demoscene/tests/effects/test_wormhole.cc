@@ -15,7 +15,8 @@ using namespace demoscene::test;
 TEST_SUITE("demoscene::effects::wormhole") {
     TEST_CASE("Space cycles WORMHOLE, WORMHOL1 and wormhole.cpp, each with its formula and description") {
         launcher_run run({});
-        CHECK(check_variants(1, {"WORMHOLE:", "WORMHOL1:", "wormhole.cpp:"}) == 3);
+        CHECK(check_variants(1, {"WORMHOLE:", "WORMHOL1:", "wormhole.cpp:"})
+              == variants_shown{.formulas = 3, .files = 3});
     }
 
     TEST_CASE("WORMHOL1 and wormhole.cpp draw what their programs drew") {

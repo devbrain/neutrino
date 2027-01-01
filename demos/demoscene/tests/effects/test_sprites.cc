@@ -16,7 +16,8 @@ using namespace demoscene::test;
 TEST_SUITE("demoscene::effects::sprites") {
     TEST_CASE("Space cycles SPRITES2, SPRITES, SPRITES1, SPRITES3 and bobs, each with its formula and description") {
         launcher_run run({});
-        CHECK(check_variants(31, {"SPRITES2:", "SPRITES:", "SPRITES1:", "SPRITES3:", "bobs:"}) == 5);
+        CHECK(check_variants(31, {"SPRITES2:", "SPRITES:", "SPRITES1:", "SPRITES3:", "bobs:"})
+              == variants_shown{.formulas = 5, .files = 5});
     }
 
     TEST_CASE("SPRITES, SPRITES1, SPRITES3 and bobs draw what their programs drew; R starts bobs again") {

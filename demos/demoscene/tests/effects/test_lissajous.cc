@@ -16,7 +16,8 @@ using namespace demoscene::test;
 TEST_SUITE("demoscene::effects::lissajous") {
     TEST_CASE("Space cycles FADEPLOT, PLOT, DOTS3, linedance2.cpp and lissajou, each with its texts") {
         launcher_run run({});
-        CHECK(check_variants(14, {"FADEPLOT:", "PLOT:", "DOTS3:", "linedance2.cpp:", "lissajou:"}) == 5);
+        CHECK(check_variants(14, {"FADEPLOT:", "PLOT:", "DOTS3:", "linedance2.cpp:", "lissajou:"})
+              == variants_shown{.formulas = 5, .files = 5});
     }
 
     TEST_CASE("PLOT, DOTS3, linedance2.cpp and lissajou draw what their programs drew; K, A and Enter work lissajou") {

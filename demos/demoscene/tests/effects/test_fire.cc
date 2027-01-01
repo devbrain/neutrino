@@ -133,7 +133,7 @@ TEST_SUITE("demoscene::effects::fire") {
         CHECK(card->author == "Bas van Gaalen, Johan Gardhage, Pierre-Jean Turpeau, Frank Jan Sorensen, Joachim "
                               "Fenkes & Stefan Goehler");
         CHECK(check_variants(8, {"3D_FCUBE:", "firecube.cpp:", "firelogo.cpp:", "fire.cpp:", "fire:", "BURN:",
-                                 "The gallery's own"}) == 7);
+                                 "The gallery's own"}) == variants_shown{.formulas = 7, .files = 7});
     }
 
     TEST_CASE("3D_FCUBE draws what its program drew, frame for frame") {

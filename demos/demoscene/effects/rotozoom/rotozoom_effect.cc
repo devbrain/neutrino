@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 25,
     .name = "Texture Rotozoomer",
+    .summary = "Textures turning and zooming",
     .original_file = "TEXTURE.PAS (Stefan Ohrhallinger, 1993), LABER.PAS (Daniel Vollmer, 1996) & rotozoom.cpp "
                      "(retro-demoeffects & oldskewlish)",
     .author = "Stefan Ohrhallinger, Daniel Vollmer after Paul H. Kahler, Johan Gardhage & Pierre-Jean Turpeau",

@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 10,
     .name = "DYPP Sinus Scroller",
+    .summary = "Text scrolling along sines",
     .original_file = "SCR_DYPP.PAS, DYCP.PAS, SCR_SIN.PAS, GRAPHSCR.PAS, VGASCROL.PAS & SCR_VGA.PAS (1994-1995)",
     .author = "Bas van Gaalen",
     .math_formula = "y(x, t) = y_0 + A_1 · sin(k_1 x + ω_1 t) + A_2 · cos(k_2 x + ω_2 t)",

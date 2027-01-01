@@ -368,6 +368,7 @@ namespace {
 const registration card{{
     .number = 32,
     .name = "Blinking / Twinkling Stars",
+    .summary = "Stars twinkling in constellations",
     .original_file = "STARS2.PAS (Bas van Gaalen, 1995)",
     .author = "Bas van Gaalen",
     .math_formula = "L(t) = f(phase); bitmask[phase > 10, x, y]; P = bitmask + col + phase",

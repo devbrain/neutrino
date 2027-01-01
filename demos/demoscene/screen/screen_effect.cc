@@ -1,5 +1,6 @@
 #include "screen_effect.hh"
 
+#include <source_location>
 #include <type_traits>
 
 namespace demoscene {
@@ -17,8 +18,9 @@ namespace {
 } // namespace
 
 template <typename Screen>
-basic_screen_effect <Screen>::basic_screen_effect(display_type d, frame_start start)
-    : m_display(d),
+basic_screen_effect <Screen>::basic_screen_effect(display_type d, frame_start start, std::source_location made_in)
+    : effect_base(made_in),
+      m_display(d),
       m_screen(Screen::create(d)),
       m_clock(per_second(d)),
       m_start(start) {}

@@ -393,6 +393,7 @@ void fractal_plasma_effect::draw() {
 const registration card{{
     .number = 64,
     .name = "Fractal Plasma",
+    .summary = "A fire plasma growing ring by ring",
     .original_file = "the gallery's own, after CPlasma (1995)",
     .author = "the gallery, after Jason Trowbridge",
     .math_formula = "v = w·(mean ± s·h/2 - f·h) + (1 - w)·(v_in ± s·k/2), h = 2r·sin(δ/4), w = 0.5 to 0.75, "

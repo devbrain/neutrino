@@ -36,6 +36,7 @@ probe_log g_probes;
 
 constexpr std::array <std::string_view, 3> probe_formulas = {"f0", "f1", "f2"};
 constexpr std::array <std::string_view, 3> probe_descriptions = {"d0", "d1", "d2"};
+constexpr std::array <std::string_view, 3> probe_files = {"s0", "s1", "s2"};
 
 class probe_effect final : public demoscene::effect_base {
 public:
@@ -66,6 +67,9 @@ public:
     [[nodiscard]] std::string_view description() const noexcept override {
         return probe_descriptions[static_cast <std::size_t>(m_id)];
     }
+    [[nodiscard]] std::string_view source_file() const noexcept override {
+        return probe_files[static_cast <std::size_t>(m_id)];
+    }
 
 private:
     int m_id;
@@ -87,7 +91,7 @@ std::unique_ptr <demoscene::effect_base> make_nothing() {
 } // namespace
 
 TEST_SUITE("demoscene::lib::variants_effect") {
-    TEST_CASE("it shows the first variant and passes update, render, formula and description to it") {
+    TEST_CASE("it shows the first variant and passes update, render, formula, description and source file to it") {
         g_probes = {};
         demoscene::variants_effect variants({make_probe <0>, make_probe <1>, make_probe <2>});
         CHECK(variants.shown() == 0);
@@ -97,6 +101,7 @@ TEST_SUITE("demoscene::lib::variants_effect") {
         CHECK(g_probes.calls == std::vector <std::string>{"make 0", "update 0 0.250000", "render 0 640"});
         CHECK(variants.math_formula() == "f0");
         CHECK(variants.description() == "d0");
+        CHECK(variants.source_file() == "s0");
         step(variants, 0.5f, neutrino::key::c);   // another key is the variant's
         CHECK(variants.shown() == 0);
         CHECK(g_probes.calls.back() == "update 0 0.500000 c");
@@ -113,9 +118,11 @@ TEST_SUITE("demoscene::lib::variants_effect") {
             CHECK(g_probes.calls.back() == "render 1 320");
             CHECK(variants.math_formula() == "f1");
             CHECK(variants.description() == "d1");
+            CHECK(variants.source_file() == "s1");
             step(variants, 0.5f, neutrino::key::space);
             CHECK(variants.shown() == 2);
             CHECK(variants.math_formula() == "f2");
+            CHECK(variants.source_file() == "s2");
             step(variants, 0.5f, neutrino::key::space);
             CHECK(variants.shown() == 0);
             CHECK(variants.description() == "d0");

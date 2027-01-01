@@ -258,6 +258,7 @@ namespace {
 const registration card{{
     .number = 13,
     .name = "3D Checkerboard Plane",
+    .summary = "A checkerboard rippling in 3D",
     .original_file = "3DCHKBRD.PAS (1994)",
     .author = "Bas van Gaalen & Sean Palmer",
     .math_formula = "v' = q · (u, v, z) · q⁻¹; z = A · sin(ω₁u + t) · cos(ω₂v + t)",

@@ -114,7 +114,7 @@ TEST_SUITE("demoscene::effects::metaballs") {
     TEST_CASE("Space cycles Gardhage's three metaballs, Turpeau's and the gallery's own, each with its texts") {
         launcher_run run({});                   // the canvases need the application
         CHECK(check_variants(23, {"metaballs.cpp:", "blobs.cpp:", "metaballs2.cpp:", "metaball:",
-                                  "The gallery's own"}) == 5);
+                                  "The gallery's own"}) == variants_shown{.formulas = 5, .files = 5});
     }
 
     TEST_CASE("metaballs.cpp and blobs.cpp draw what their programs draw, as at one of their frames, at 4:3") {

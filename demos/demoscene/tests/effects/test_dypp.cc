@@ -15,7 +15,8 @@ using namespace demoscene::test;
 TEST_SUITE("demoscene::effects::dypp") {
     TEST_CASE("Space cycles SCR_DYPP, DYCP, SCR_SIN, GRAPHSCR, VGASCROL and SCR_VGA, each with its texts") {
         launcher_run run({});
-        CHECK(check_variants(10, {"SCR_DYPP:", "DYCP:", "SCR_SIN:", "GRAPHSCR:", "VGASCROL:", "SCR_VGA:"}) == 6);
+        CHECK(check_variants(10, {"SCR_DYPP:", "DYCP:", "SCR_SIN:", "GRAPHSCR:", "VGASCROL:", "SCR_VGA:"})
+              == variants_shown{.formulas = 6, .files = 6});
     }
 
     TEST_CASE("DYCP, SCR_SIN, GRAPHSCR, VGASCROL and SCR_VGA draw what their programs drew") {

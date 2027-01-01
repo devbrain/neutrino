@@ -212,6 +212,7 @@ void snow_effect::draw() {
 const registration card{{
     .number = 62,
     .name = "Snow",
+    .summary = "Snow falling and piling up on a scene",
     .original_file = "the gallery's own, after Secret's snow.txt",
     .author = "the gallery, after Secret",
     .math_formula = "each flake: down-left or down-right at random, else the other, else down, else stay",

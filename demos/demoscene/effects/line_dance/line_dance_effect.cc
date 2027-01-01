@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 35,
     .name = "Kaleidoscope Line Dance",
+    .summary = "Lines dancing in mirrors and bouncing",
     .original_file = "linedance3.cpp (Johan Gardhage, 1990s Demoresearch)",
     .author = "Johan Gardhage",
     .math_formula = "P_i = (P_i + P_{i-1}) / (2 + k/N); Sym: (x, y), (W-x, y), (x, H-y), (W-x, H-y)",

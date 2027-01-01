@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 9,
     .name = "Rainbow Copper Bars",
+    .summary = "Copper bars mixing colours as they cross",
     .original_file = "COPPER5.PAS, COPPER.PAS, COPPER2.PAS, COPPER3.PAS & COPPER4.PAS (1994)",
     .author = "Bas van Gaalen",
     .math_formula = "line stab[t + 25n] + i: channel n = i, then 63 - i",

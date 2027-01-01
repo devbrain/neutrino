@@ -16,7 +16,8 @@ using namespace demoscene::test;
 TEST_SUITE("demoscene::effects::vectorballs") {
     TEST_CASE("Space cycles VECTBALL and the gallery's vectorballs, each with its formula and description") {
         launcher_run run({});
-        CHECK(check_variants(21, {"VECTBALL:", "The gallery's own vectorballs:"}) == 2);
+        CHECK(check_variants(21, {"VECTBALL:", "The gallery's own vectorballs:"})
+              == variants_shown{.formulas = 2, .files = 2});
     }
 
     // Compared with a reference run of the program, its timer's work done at each retrace, the

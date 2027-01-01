@@ -7,6 +7,7 @@
 #include "../text/text_mode_canvas.hh"
 
 #include <cstdint>
+#include <source_location>
 
 namespace demoscene {
 
@@ -57,9 +58,10 @@ public:
     void render(const neutrino::rect& viewport) final;
 
 protected:
-    /// A program on a screen of @p d, its frames starting as @p start says. Needs the
-    /// application running (the screen).
-    explicit basic_screen_effect(display_type d, frame_start start = frame_start::keep);
+    /// A program on a screen of @p d, its frames starting as @p start says, made by the class at
+    /// @p made_in (effect_base). Needs the application running (the screen).
+    explicit basic_screen_effect(display_type d, frame_start start = frame_start::keep,
+                                 std::source_location made_in = std::source_location::current());
 
     [[nodiscard]] Screen& screen() noexcept { return m_screen; }
     [[nodiscard]] const Screen& screen() const noexcept { return m_screen; }

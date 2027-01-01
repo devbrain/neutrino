@@ -21,7 +21,7 @@ using namespace demoscene::test;
 TEST_SUITE("demoscene::effects::particles") {
     TEST_CASE("Space cycles particles.cpp and particle, each with its formula and description") {
         launcher_run run({});
-        CHECK(check_variants(50, {"particles.cpp:", "particle:"}) == 2);
+        CHECK(check_variants(50, {"particles.cpp:", "particle:"}) == variants_shown{.formulas = 2, .files = 2});
     }
 
     TEST_CASE("Gardhage's explosions draw what particles.cpp drew, a frame a retrace of 60 Hz") {

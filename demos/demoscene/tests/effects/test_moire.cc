@@ -17,7 +17,8 @@ using namespace demoscene::test;
 TEST_SUITE("demoscene::effects::moire") {
     TEST_CASE("Space cycles MODEX, HICOL2 and the gallery's own, each with its texts") {
         launcher_run run({});
-        CHECK(check_variants(34, {"MODEX:", "HICOL2:", "The gallery's own:"}) == 3);
+        CHECK(check_variants(34, {"MODEX:", "HICOL2:", "The gallery's own:"})
+              == variants_shown{.formulas = 3, .files = 3});
     }
 
     TEST_CASE("MODEX shows what its program showed, its split moving a pass ahead of its start address") {

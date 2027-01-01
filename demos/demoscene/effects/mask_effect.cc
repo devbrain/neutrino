@@ -266,6 +266,7 @@ void mask_effect::frame() {
 const registration card{{
     .number = 57,
     .name = "Mask",
+    .summary = "A 3D mask from dots to bump maps",
     .original_file = "maskdemo.cpp (retro-demoeffects)",
     .author = "Johan Gardhage",
     .math_formula = "shade(texel, s) = nearest of 256 median-cut colours to phong(texel, (127 - s)/128 · π/2); "

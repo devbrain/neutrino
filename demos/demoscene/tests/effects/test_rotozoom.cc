@@ -16,7 +16,8 @@ using namespace demoscene::test;
 TEST_SUITE("demoscene::effects::rotozoom") {
     TEST_CASE("Space cycles TEXTURE, LABER and the gallery's own, each with its texts") {
         launcher_run run({});
-        CHECK(check_variants(25, {"TEXTURE:", "LABER:", "The gallery's own:"}) == 3);
+        CHECK(check_variants(25, {"TEXTURE:", "LABER:", "The gallery's own:"})
+              == variants_shown{.formulas = 3, .files = 3});
     }
 
     TEST_CASE("TEXTURE draws what its program drew, and starts again on Enter") {

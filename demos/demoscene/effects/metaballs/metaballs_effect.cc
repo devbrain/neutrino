@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 23,
     .name = "Isosurface Metaballs",
+    .summary = "Blobs merging as they pass",
     .original_file = "metaballs.cpp, blobs.cpp & metaballs2.cpp (retro-demoeffects) & metaball (oldskewlish)",
     .author = "Johan Gardhage & Pierre-Jean Turpeau",
     .math_formula = "Σ 50·r_i / |p - p_i| ≥ 50",

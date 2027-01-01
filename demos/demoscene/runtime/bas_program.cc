@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <source_location>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -16,8 +17,8 @@
 
 namespace demoscene {
 
-bas_program::bas_program()
-    : screen_effect(mode_13h, frame_start::keep) {
+bas_program::bas_program(std::source_location made_in)
+    : screen_effect(mode_13h, frame_start::keep, made_in) {
     set_mode_13h();
 }
 

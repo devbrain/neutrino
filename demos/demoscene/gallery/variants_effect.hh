@@ -15,7 +15,8 @@ namespace demoscene {
  *
  * A variant is made when it is shown and destroyed when it is left, as the gallery makes and
  * destroys effects, so each one starts as its program did. What is shown answers update, render,
- * math_formula and description. Space is the card's: a variant's update() sees every key but it.
+ * math_formula, description and source_file. Space is the card's: a variant's update() sees every
+ * key but it.
  */
 class variants_effect final : public effect_base {
 public:
@@ -32,6 +33,7 @@ public:
     void render(const neutrino::rect& viewport) override;
     [[nodiscard]] std::string_view math_formula() const noexcept override;
     [[nodiscard]] std::string_view description() const noexcept override;
+    [[nodiscard]] std::string_view source_file() const noexcept override;
 
     /// The variant shown, counted from 0.
     [[nodiscard]] std::size_t shown() const noexcept { return m_shown; }

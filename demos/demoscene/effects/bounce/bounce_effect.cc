@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 17,
     .name = "Bouncing Physics Spheres",
+    .summary = "Balls that bounce, squash and wobble",
     .original_file = "BOUNCE.PAS (1994) & bball (oldskewlish)",
     .author = "Bas van Gaalen & Pierre-Jean Turpeau",
     .math_formula = "y(t) = y₀ + v·t - ½g·t²; v' = -e·v; Squash: rx·ry = R²",

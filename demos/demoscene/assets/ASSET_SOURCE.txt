@@ -7,9 +7,9 @@ Copied from the fonts-dejavu-mono package of Ubuntu 24.04
 Licence: DejaVuSansMono-LICENSE.txt, the text the font carries (Bitstream Vera Fonts
 licence; DejaVu's changes are in the public domain).
 
-The demoscene gallery embeds it in the program and draws its HUD with it: the effects'
-formulas use Greek letters and mathematical signs (omega, theta, nabla, subscripts, ...)
-that the BIOS fonts' code page 437 does not have.
+The demoscene gallery embeds it in the program and draws its HUD and status bar with it.
+Its glyphs include the Greek letters and mathematical signs of the effects' formulas (omega,
+theta, nabla, subscripts, ...), which the BIOS fonts' code page 437 does not have.
 
 BOTS.PCX
 

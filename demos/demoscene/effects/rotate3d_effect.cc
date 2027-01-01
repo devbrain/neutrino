@@ -220,6 +220,7 @@ namespace {
 const registration card{{
     .number = 3,
     .name = "3D Quaternion Polyhedra",
+    .summary = "Anti-aliased solids turned by quaternions",
     .original_file = "ROTATE1.PAS & ROT3.PAS (1994)",
     .author = "Bas van Gaalen",
     .math_formula = "v' = q · v · q⁻¹; x' = xc + x·D / (z + z0)",

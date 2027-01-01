@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <initializer_list>
 #include <memory>
@@ -122,24 +123,33 @@ namespace demoscene::test {
         return effect;
     }
 
-    std::size_t check_variants(int number, std::initializer_list <std::string_view> programs) {
+    void check_source_file(std::string_view file, const neutrino::font& hud) {
+        CAPTURE(file);
+        CHECK(file.starts_with("effects/"));
+        CHECK(file.ends_with(".cc"));
+        CHECK(std::filesystem::is_regular_file(std::filesystem::path(DEMOSCENE_SOURCE_DIR) / file));
+        check_glyphs(hud, file);
+    }
+
+    variants_shown check_variants(int number, std::initializer_list <std::string_view> programs) {
         const neutrino::font hud = demoscene::make_hud_font();
         const std::unique_ptr <demoscene::effect_base> effect = make_card(number);
         REQUIRE(effect != nullptr);
         std::set <std::string> formulas;
         std::set <std::string> descriptions;
+        std::set <std::string> files;
         for (const std::string_view program : programs) {
             CAPTURE(program);
             CHECK(effect->description().starts_with(program));
-            check_glyphs(hud, effect->math_formula());
-            check_glyphs(hud, effect->description());
+            check_source_file(effect->source_file(), hud);
             formulas.emplace(effect->math_formula());
             descriptions.emplace(effect->description());
+            files.emplace(effect->source_file());
             step(*effect, 1.0f / 60.0f, neutrino::key::space);
         }
         CHECK(descriptions.size() == programs.size());
         CHECK(effect->description().starts_with(*programs.begin()));
-        return formulas.size();
+        return {formulas.size(), files.size()};
     }
 
     bool same_rgb(const neutrino::color& a, const neutrino::color& b) {

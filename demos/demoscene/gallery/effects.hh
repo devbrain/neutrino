@@ -10,22 +10,24 @@
 
 namespace demoscene {
 
-/// @brief An effect as the launcher and the gallery show it: its card, what the HUD tells of
-///        it, and how it is made.
+/// @brief An effect as the launcher and the gallery show it: its card, its keys, and how it is
+///        made, with a record of where it comes from and what it draws.
 ///
 /// The effect is made when it is opened and destroyed when it is left: one at a time. The
-/// card shows its number, program, name and description in a BIOS font; the HUD shows every
-/// text in DejaVu Sans Mono, which has the Greek letters and mathematical signs the formulas
-/// use.
+/// card shows its number, name and summary in a BIOS font; the HUD shows its keys, and the
+/// status bar its program's source file (effect_base::source_file()), in DejaVu Sans Mono. The
+/// original file, author, formula and description are the effect's record: nothing shows them.
 struct effect_info {
-    int number;                           ///< Its place: "EFFECT 5" on its card, "[5/47]" in the HUD,
-                                          ///< and `neutrino_demo_demoscene 5`.
+    int number;                           ///< Its place: "EFFECT 5" on its card, and
+                                          ///< `neutrino_demo_demoscene 5`.
     std::string_view name;                ///< Its title.
+    std::string_view summary;             ///< What it shows, in a few words: two lines of its card
+                                          ///< at most.
     std::string_view original_file;       ///< The program it reconstructs, and its year.
     std::string_view author;              ///< Who wrote the original.
-    std::string_view math_formula;        ///< The formula it draws: the HUD only.
+    std::string_view math_formula;        ///< The formula it draws.
     std::string_view description;         ///< What it shows, in a sentence.
-    std::string_view controls_hint = "None"; ///< Its own keys: the HUD only.
+    std::string_view controls_hint = "None"; ///< Its own keys: the HUD's.
     std::unique_ptr <effect_base> (*make_effect)(); ///< Makes it.
 };
 

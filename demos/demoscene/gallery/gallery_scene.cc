@@ -14,7 +14,6 @@
 #include <optional>
 #include <span>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -28,6 +27,7 @@ constexpr int panel_padding = 6;  // inside a panel
 constexpr int text_gap = 2;       // between a panel's texts
 constexpr neutrino::color panel_fill{10, 15, 25, 210};
 constexpr neutrino::color panel_edge{60, 90, 140, 255};
+constexpr float status_bar_reach = 40.0f; // the pointer this near the top shows the status bar
 
 struct hud_text {
     std::string text;
@@ -62,9 +62,9 @@ void draw_panel(const neutrino::rect& viewport, int y, bool from_bottom, std::sp
 } // namespace
 
 neutrino::font make_hud_font() {
-    // Whole Unicode blocks, so a formula may use any of their signs: Greek, the modifier
+    // Whole Unicode blocks besides Latin-1, which comes with every font: Greek, the modifier
     // letters (a superscript T), super- and subscripts, letterlike symbols (a double-struck
-    // C), arrows and mathematical operators. Latin-1 comes with every font.
+    // C), arrows and mathematical operators, the signs of the effects' formulas.
     static const std::u32string extra = [] {
         std::u32string s;
         for (const auto& [first, last] : {std::pair{U'\u0370', U'\u03FF'}, std::pair{U'\u1D00', U'\u1D7F'},
@@ -111,6 +111,7 @@ void gallery_scene::fixed_update(neutrino::sim_duration dt, const neutrino::inpu
     if (in.pressed(neutrino::key::tab) || in.pressed(neutrino::key::pagedown)) next_effect();
     if (in.pressed(neutrino::key::backspace) || in.pressed(neutrino::key::pageup)) prev_effect();
     if (in.pressed(neutrino::key::f1)) m_show_hud = !m_show_hud;
+    m_pointer_at_top = in.pointer().on_screen && in.pointer().render.y < status_bar_reach;
 
     // Dispatch update to the effect shown
     if (m_effect) {
@@ -128,29 +129,24 @@ void gallery_scene::render() {
         m_effect->render(viewport);
     }
 
-    // 2. Render educational HUD overlay
+    // 2. The HUD and the status bar over it
     if (m_show_hud && m_effect) {
         render_hud(viewport);
     }
+    if (m_pointer_at_top && m_effect) {
+        render_status_bar(viewport);
+    }
+}
+
+void gallery_scene::render_status_bar(const neutrino::rect& viewport) {
+    const hud_text file[] = {{std::string(m_effect->source_file()), neutrino::color{190, 225, 255, 255}}};
+    draw_panel(viewport, viewport.y + 8, false, file, m_font);
 }
 
 void gallery_scene::render_hud(const neutrino::rect& viewport) {
     const effect_info& info = *all()[m_active_index];
-    // The effect's own text when it changes with what is shown, else its card's
-    const std::string_view formula = m_effect->math_formula().empty() ? info.math_formula : m_effect->math_formula();
-    const std::string_view description = m_effect->description().empty() ? info.description : m_effect->description();
 
-    // Header: the effect's title, provenance, formula and description
-    const hud_text header[] = {
-        {std::format("[{}/{}] {}  ({})", info.number, all().size(), info.name, info.original_file),
-         neutrino::colors::yellow},
-        {std::format("Author: {}", info.author), neutrino::color{140, 200, 255, 255}},
-        {std::format("Formula: {}", formula), neutrino::color{190, 225, 255, 255}},
-        {std::string(description), neutrino::color{200, 200, 200, 255}},
-    };
-    draw_panel(viewport, viewport.y + 8, false, header, m_font);
-
-    // Footer: the effect's keys and the gallery's
+    // The effect's keys and the gallery's
     const hud_text footer[] = {
         {std::format("Controls: {}", info.controls_hint), neutrino::color{230, 230, 230, 255}},
         {std::format("Tab/PgDn: Next | Bksp/PgUp: Previous | F1: HUD | Esc: Cards | FPS: {:.1f}",

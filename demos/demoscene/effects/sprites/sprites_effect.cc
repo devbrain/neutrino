@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 31,
     .name = "100 Additive Transparent Sprites",
+    .summary = "Translucent sprites, balls and a snake",
     .original_file = "SPRITES2.PAS, SPRITES.PAS, SPRITES1.PAS & SPRITES3.PAS (Bas van Gaalen, 1994-1995) & "
                      "bobs (oldskewlish)",
     .author = "Bas van Gaalen, David Dahl & Pierre-Jean Turpeau",

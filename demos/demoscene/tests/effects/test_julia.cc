@@ -15,7 +15,8 @@ using namespace demoscene::test;
 TEST_SUITE("demoscene::effects::julia") {
     TEST_CASE("Space cycles FRACTAL3, FRACZOOM and mandelbrot.cpp, each with its formula and description") {
         launcher_run run({});
-        CHECK(check_variants(11, {"FRACTAL3:", "FRACZOOM:", "mandelbrot.cpp:"}) == 3);
+        CHECK(check_variants(11, {"FRACTAL3:", "FRACZOOM:", "mandelbrot.cpp:"})
+              == variants_shown{.formulas = 3, .files = 3});
     }
 
     // FRACZOOM drew as fast as the PC went; here it draws a column a retrace, so its playback is

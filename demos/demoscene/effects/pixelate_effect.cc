@@ -518,6 +518,7 @@ namespace {
 const registration card{{
     .number = 39,
     .name = "Mosaic Pixelation & Decimation",
+    .summary = "Scenes dissolving through mosaics",
     .original_file = "PIXELATE.PAS (Bas van Gaalen, 1994)",
     .author = "Bas van Gaalen & Pierre-Jean Turpeau",
     .math_formula = "c = scene[(j·z)·W + i·z]; block[y, x] = c (z = 1..64)",

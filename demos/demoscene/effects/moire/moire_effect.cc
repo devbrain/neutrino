@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 34,
     .name = "Moiré Optical Interference",
+    .summary = "Rings interfering into moiré fringes",
     .original_file = "MODEX.PAS (Bas van Gaalen, 1994), HICOL2.PAS (Daniel Vollmer, 1996) & moire.c "
                      "(Pierre-Jean Turpeau, 2019)",
     .author = "Bas van Gaalen, Daniel Vollmer & Pierre-Jean Turpeau",

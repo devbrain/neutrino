@@ -208,6 +208,7 @@ namespace {
 const registration card{{
     .number = 2,
     .name = "Comanche Voxel Space",
+    .summary = "Flying over a voxel heightfield",
     .original_file = "VOXEL.PAS (1994)",
     .author = "Jeroen Bouwens & Bas van Gaalen",
     .math_formula = "y_proj = horizon + (cam_h - h_map) · scale / depth; Occlusion: y < old_y[x]",

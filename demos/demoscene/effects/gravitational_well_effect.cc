@@ -351,6 +351,7 @@ namespace {
 const registration card{{
     .number = 29,
     .name = "3D Gravitational Well",
+    .summary = "A gravity well and its accretion disk",
     .original_file = "ROT7.PAS (Bas van Gaalen, 1994)",
     .author = "Bas van Gaalen",
     .math_formula = "z = -M / √(x²+y²); Xp = (Xc·Z - X·Zc) / (Z - Zc)",

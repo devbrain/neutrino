@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 54,
     .name = "Picture Scale & Mirror",
+    .summary = "Pictures scaled, turned and mirrored",
     .original_file = "SCALE.PAS, EFFECT3.PAS & EFFECT5.PAS",
     .author = "Bas van Gaalen",
     .math_formula = "src(i, j) = (round(i·w / Δx), round(j·h / Δy))",

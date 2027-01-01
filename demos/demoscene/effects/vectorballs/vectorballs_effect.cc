@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 21,
     .name = "3D Vectorballs",
+    .summary = "Balls morphing between 3D shapes",
     .original_file = "VECTBALL.PAS (Maple Leaf, 1996-97)",
     .author = "Maple Leaf (Gruian Radu)",
     .math_formula = "X = 160 + 250x/z, Y = 100 − 14·(250y/z)/16, (x, y, z) turned by θ about z and φ about x, "

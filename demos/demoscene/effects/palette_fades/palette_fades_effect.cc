@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 53,
     .name = "Palette Fades",
+    .summary = "Pictures fading and cycling by palette",
     .original_file = "PALTEST.PAS, XFADE.PAS, COPPER7.PAS & fade.cpp (retro-demoeffects)",
     .author = "Bas van Gaalen & Johan Gardhage",
     .math_formula = "c_k = c·k / 64",

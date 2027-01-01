@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <source_location>
 
 namespace demoscene {
 
@@ -26,8 +27,8 @@ constexpr int objects = 8;                  // BOINGTOR, the cube and the other 
 
 } // namespace
 
-vollmer_program::vollmer_program()
-    : screen_effect(mode_13h),
+vollmer_program::vollmer_program(std::source_location made_in)
+    : screen_effect(mode_13h, frame_start::keep, made_in),
       m_shades(vollmer_shades()),
       m_environment(read_vollmer_environment(assets::_128X256_RAW_data())),
       m_texture(read_vollmer_texture(assets::TEXTURE_002_data())),

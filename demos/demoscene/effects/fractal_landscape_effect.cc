@@ -259,6 +259,7 @@ namespace {
 const registration card{{
     .number = 43,
     .name = "Fractal Landscape Flight",
+    .summary = "Flying over fractal mountains",
     .original_file = "SCAPE.PAS & SCAPE2.PAS (Bas van Gaalen, 1994)",
     .author = "Bas van Gaalen",
     .math_formula = "y_s = y_h - (H(u,v) - z_cam)·S_z / d; draw_col(y_s, old_y, col)",

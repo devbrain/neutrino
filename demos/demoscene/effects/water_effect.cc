@@ -253,6 +253,7 @@ namespace {
 const registration card{{
     .number = 22,
     .name = "2D Wave Equation Water",
+    .summary = "Water waves spreading and refracting",
     .original_file = "water.cpp / symwater (1990s Demoresearch)",
     .author = "Johan Gardhage & Tran",
     .math_formula = "h_{t+1} = (½∇²h_t - h_{t-1})·d; (x', y') = (x, y) - r·∇h",

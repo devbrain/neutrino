@@ -295,6 +295,7 @@ void dragonball_effect::frame() {
 const registration card{{
     .number = 59,
     .name = "Dragonball",
+    .summary = "A spiky ball turning, seen through glass",
     .original_file = "BALL.PAS (Daniel Vollmer, 1996)",
     .author = "Daniel Vollmer, after Kefrens' Desert Dreams; math routines after Tigerturtle",
     .math_formula = "p' = R(a, a, a)·p, (x, y) = (159, 99) + dist·(p'_x, p'_y) / (p'_z + 30); a far spike adds 2 "

@@ -346,6 +346,7 @@ namespace {
 const registration card{{
     .number = 28,
     .name = "3D Strange Attractors",
+    .summary = "Four 3D strange attractors traced",
     .original_file = "attractors.c (oldskewlish / Turpeau 2020)",
     .author = "Pierre-Jean Turpeau & E. Lorenz",
     .math_formula = "dx/dt = f(x, y, z): the Lorenz, Pickover, Rössler and Aizawa systems",

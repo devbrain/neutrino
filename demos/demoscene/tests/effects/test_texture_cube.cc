@@ -15,7 +15,8 @@ using namespace demoscene::test;
 TEST_SUITE("demoscene::effects::texture_cube") {
     TEST_CASE("Space cycles the gallery's own, plasmacube.cpp, scrollercube.cpp and 3D_TMAP3, each with its texts") {
         launcher_run run({});
-        CHECK(check_variants(42, {"The gallery's own:", "plasmacube.cpp:", "scrollercube.cpp:", "3D_TMAP3:"}) == 4);
+        CHECK(check_variants(42, {"The gallery's own:", "plasmacube.cpp:", "scrollercube.cpp:", "3D_TMAP3:"})
+              == variants_shown{.formulas = 4, .files = 4});
     }
 
     // 3D_TMAP3's hashes are the port's own, whose frames were checked against the program's

@@ -530,7 +530,8 @@ and `cos`.
 
 ## 4. Controls & Interactive HUD
 
-The gallery opens on its cards, one for each effect:
+The gallery opens on its cards, one for each effect, each with its number, name and a line or
+two on what it shows:
 
 | Key | Action |
 | :--- | :--- |
@@ -545,8 +546,11 @@ While an effect is shown:
 | :--- | :--- |
 | <kbd>Tab</kbd> / <kbd>PageDown</kbd> | Next effect (1 to 64) |
 | <kbd>Backspace</kbd> / <kbd>PageUp</kbd> | Previous effect |
-| <kbd>F1</kbd> | Toggle the educational HUD (formula, description, the effect's own keys, FPS) |
+| <kbd>F1</kbd> | Toggle the HUD (the effect's own keys, the gallery's keys, FPS) |
 | <kbd>Escape</kbd> | Back to the cards |
+
+While the mouse pointer is near the top of the screen, a status bar there names the source file
+of the program shown, such as `effects/shaded_solids/spotlit_ball.cc`.
 
 Each effect has its own keys, which its HUD lists. Most use the arrows (pitch, speed, warp, pan,
 frequency or rotation), <kbd>W</kbd> / <kbd>S</kbd> (speed or zoom), <kbd>Space</kbd> (the next
@@ -613,9 +617,12 @@ sequences stay as the programs computed them.
 
 ### A card
 
-A card is a `registration` in its source: its number, name, original files, authors, formula,
-description, controls and the function that makes its effect. A card that shows several programs
-makes a `variants_effect` over their effects, in the order Space shows them:
+A card is a `registration` in its source: its number, name, summary, original files, authors,
+formula, description, controls and the function that makes its effect. The card shows the number,
+name and summary, the HUD the controls; the rest is the effect's record. A card that shows several
+programs makes a `variants_effect` over their effects, in the order Space shows them. The status
+bar's source file is the one whose class makes the effect, which each base between passes on
+(`effect_base`):
 
 ```cpp
 const registration card{{

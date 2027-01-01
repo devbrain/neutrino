@@ -54,4 +54,8 @@ std::string_view variants_effect::description() const noexcept {
     return m_effect->description();
 }
 
+std::string_view variants_effect::source_file() const noexcept {
+    return m_effect->source_file();
+}
+
 } // namespace demoscene

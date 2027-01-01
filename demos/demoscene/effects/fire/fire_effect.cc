@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 8,
     .name = "Convection Fire",
+    .summary = "Burning cubes, words, matches and fire",
     .original_file = "3D_FCUBE.PAS (1994), firecube.cpp, firelogo.cpp & fire.cpp (retro-demoeffects), fire "
                      "(oldskewlish) & BURN.PAS",
     .author = "Bas van Gaalen, Johan Gardhage, Pierre-Jean Turpeau, Frank Jan Sorensen, Joachim Fenkes & "

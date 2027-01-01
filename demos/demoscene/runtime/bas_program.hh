@@ -9,6 +9,7 @@
 
 #include <array>
 #include <cstdint>
+#include <source_location>
 #include <span>
 
 namespace demoscene {
@@ -67,7 +68,8 @@ public:
     bas_program& operator=(const bas_program&) = delete;
 
 protected:
-    bas_program();
+    /// Made by the class at @p made_in (effect_base).
+    explicit bas_program(std::source_location made_in = std::source_location::current());
 
     /// The program from its start.
     virtual retrace_task run() = 0;

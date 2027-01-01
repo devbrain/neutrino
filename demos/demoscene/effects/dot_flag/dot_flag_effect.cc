@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 44,
     .name = "3D Waving Cloth & Dot Flag",
+    .summary = "Cloth and dot flags waving in the wind",
     .original_file = "dotflag.cpp (Johan Gardhage) & EFFECT.PAS (Bas van Gaalen, 1994)",
     .author = "Johan Gardhage & Bas van Gaalen",
     .math_formula = "z = A·sin(k1·u - ω·t) + B·cos(k2·v + φ); I_col = col_base + crest_specular",

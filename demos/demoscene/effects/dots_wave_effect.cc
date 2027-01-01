@@ -215,6 +215,7 @@ namespace {
 const registration card{{
     .number = 16,
     .name = "Sine Wave Dot Matrix",
+    .summary = "A 3D grid of dots waving",
     .original_file = "DOTS1.PAS & DOTS2.PAS (1994)",
     .author = "Bas van Gaalen",
     .math_formula = "P_i(t) = q · (x(i,t), y(i,t), z(i,t)) · q⁻¹; x,y,z = Σ A_k · sin(ω_k i ± t)",

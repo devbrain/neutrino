@@ -184,6 +184,7 @@ namespace {
 const registration card{{
     .number = 12,
     .name = "Sinusoidal Mesh Warp",
+    .summary = "A texture rippled by sine waves",
     .original_file = "SINMAP.PAS (1994)",
     .author = "Bas van Gaalen",
     .math_formula = "x' = x + Ax · sin(ky·y + ωt); y' = y + Ay · cos(kx·x - ωt)",

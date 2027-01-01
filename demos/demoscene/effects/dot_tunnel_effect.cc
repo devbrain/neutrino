@@ -191,6 +191,7 @@ namespace {
 const registration card{{
     .number = 45,
     .name = "3D Concentric Ring Dot Tunnel",
+    .summary = "Flying through rings of glowing dots",
     .original_file = "dottunnel.cpp (Johan Gardhage)",
     .author = "Johan Gardhage",
     .math_formula = "x_s = x_c + (R·cos θ + x_sway) / z_i; y_s = y_c + (R·sin θ + y_sway) / z_i",

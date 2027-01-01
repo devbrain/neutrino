@@ -15,7 +15,7 @@ using namespace demoscene::test;
 TEST_SUITE("demoscene::effects::bobs") {
     TEST_CASE("Space cycles SHADEBOB and dottorus2.cpp, each with its formula and description") {
         launcher_run run({});
-        CHECK(check_variants(4, {"SHADEBOB:", "dottorus2.cpp:"}) == 2);
+        CHECK(check_variants(4, {"SHADEBOB:", "dottorus2.cpp:"}) == variants_shown{.formulas = 2, .files = 2});
     }
 
     TEST_CASE("dottorus2.cpp draws what its program drew") {

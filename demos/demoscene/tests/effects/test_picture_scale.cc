@@ -16,7 +16,7 @@ using namespace demoscene::test;
 TEST_SUITE("demoscene::effects::picture_scale") {
     TEST_CASE("Space cycles SCALE, EFFECT3 and EFFECT5, each with its formula and description") {
         launcher_run run({});
-        CHECK(check_variants(54, {"SCALE:", "EFFECT3:", "EFFECT5:"}) == 3);
+        CHECK(check_variants(54, {"SCALE:", "EFFECT3:", "EFFECT5:"}) == variants_shown{.formulas = 3, .files = 3});
     }
 
     // The hashes are of the programs' pictures in a reference run: Bas's built with BP7 and his

@@ -242,7 +242,8 @@ TEST_SUITE("demoscene::effects::shaded_solids") {
         CHECK(check_variants(49, {"3DCUBE:", "3DCUBESH:", "3DHEXASH:", "3DHOLESH:", "3DL4A:",
                                                "3D_13H, deca:", "3D_LINE, cube:", "3D_TMAP1:", "hiddenlinecube.cpp:",
                                                "flatcube.cpp:", "flatshadedcube.cpp:", "gouraudcube.cpp:",
-                                               "phongcube.cpp:", "DEMO1:"}) == 14);
+                                               "phongcube.cpp:", "DEMO1:"})
+              == variants_shown{.formulas = 14, .files = 14});
     }
 
     TEST_CASE("each of Bas's solids draws what its program drew, a frame a retrace") {

@@ -422,6 +422,7 @@ void line_art_effect::string_web() {
 const registration card{{
     .number = 63,
     .name = "Line Art",
+    .summary = "Line patterns with streaming colours",
     .original_file = "the gallery's own, after Mathematical Art (1997) and SVGA/VESA Graph Demo (1994)",
     .author = "the gallery, after Micky Handoko and Jou-Nan Chen",
     .math_formula = "c(i) = 1 + i·255/N mod 255, turned an entry a retrace; r = R(1 + a·cos 5φ)(1 + b·sin 15φ)",

@@ -87,7 +87,8 @@ TEST_SUITE("demoscene::effects::copper") {
 
     TEST_CASE("Space cycles Bas's coppers and the gallery's own, each with its formula and description") {
         launcher_run run({});                   // the screens need the application
-        CHECK(check_variants(9, {"COPPER5:", "COPPER:", "COPPER4:", "The gallery's own"}) == 4);
+        CHECK(check_variants(9, {"COPPER5:", "COPPER:", "COPPER4:", "The gallery's own"})
+              == variants_shown{.formulas = 4, .files = 4});
     }
 
     TEST_CASE("COPPER5 sets DAC entry 0 on each scanline as the program does at one of its retraces") {

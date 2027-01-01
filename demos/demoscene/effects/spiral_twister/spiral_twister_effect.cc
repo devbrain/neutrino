@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 19,
     .name = "Spiral & Twister",
+    .summary = "Text on spirals and twisting bars",
     .original_file = "SPIRAL.PAS & SCR_SPRL.PAS (1994-1995), twister2.cpp (retro-demoeffects) & twister "
                      "(oldskewlish)",
     .author = "Bas van Gaalen, Johan Gardhage & Pierre-Jean Turpeau",

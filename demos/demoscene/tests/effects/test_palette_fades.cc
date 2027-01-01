@@ -17,7 +17,8 @@ TEST_SUITE("demoscene::effects::palette_fades") {
     // units, run in an emulated PC; Gardhage's built from his source on a fixed clock.
     TEST_CASE("Space cycles PALTEST, XFADE, COPPER7 and Gardhage's fade, each with its formula and description") {
         launcher_run run({});
-        CHECK(check_variants(53, {"PALTEST:", "XFADE:", "COPPER7:", "fade:"}) == 4);
+        CHECK(check_variants(53, {"PALTEST:", "XFADE:", "COPPER7:", "fade:"})
+              == variants_shown{.formulas = 4, .files = 4});
     }
 
     TEST_CASE("PALTEST fades BOTS.PCX up, to a blue scale, cycles it until Enter, to white, back and down") {

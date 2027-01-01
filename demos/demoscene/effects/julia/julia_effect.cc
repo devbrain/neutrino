@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 11,
     .name = "Realtime Julia Fractal",
+    .summary = "Julia sets morphing, a Mandelbrot zoom",
     .original_file = "FRACTAL3.PAS & FRACZOOM.PAS (1994) & mandelbrot.cpp (retro-demoeffects)",
     .author = "Bas van Gaalen & Johan Gardhage",
     .math_formula = "z_{n+1} = z_n^2 + c; z, c ∈ ℂ; euler::complex<float>; |z|² ≤ 4",

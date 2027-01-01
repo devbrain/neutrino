@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 48,
     .name = "Text-Mode Scrollers",
+    .summary = "Scrollers on a VGA text screen",
     .original_file = "SCR_TXT2, SCR_HUGE, SCR_SMTH, SCR_TXT1, SCROLL, SCROLL2, BIGSCROL, CHARTEST, SMTSCR & "
                      "SCRBUMP.PAS (1994-1995)",
     .author = "Bas van Gaalen & Sven van Heel",

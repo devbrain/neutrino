@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 42,
     .name = "3D Texture-Mapped Cube",
+    .summary = "Cubes mapped with textures and plasma",
     .original_file = "3D_TMAP2.PAS & 3D_TMAP3.PAS (Jeroen Bouwens & Bas van Gaalen, 1994) & plasmacube.cpp, "
                      "scrollercube.cpp (retro-demoeffects)",
     .author = "Jeroen Bouwens, Bas van Gaalen & Johan Gardhage",

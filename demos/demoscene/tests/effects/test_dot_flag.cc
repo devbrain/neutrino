@@ -15,7 +15,8 @@ using namespace demoscene::test;
 TEST_SUITE("demoscene::effects::dot_flag") {
     TEST_CASE("Space cycles the gallery's own, dotflag.cpp and EFFECT, each with its formula and description") {
         launcher_run run({});
-        CHECK(check_variants(44, {"The gallery's own:", "dotflag.cpp:", "EFFECT:"}) == 3);
+        CHECK(check_variants(44, {"The gallery's own:", "dotflag.cpp:", "EFFECT:"})
+              == variants_shown{.formulas = 3, .files = 3});
     }
 
     TEST_CASE("dotflag.cpp draws what its program drew") {

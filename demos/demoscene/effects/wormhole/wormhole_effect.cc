@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 1,
     .name = "Second Reality Wormhole",
+    .summary = "Rings and dots flying down a wormhole",
     .original_file = "WORMHOLE.PAS & WORMHOL1.PAS (1994) & wormhole.cpp (retro-demoeffects)",
     .author = "Bas van Gaalen (homage to Future Crew) & Johan Gardhage",
     .math_formula = "Polar rings: P(r, θ) = Center(t, r) + (r·cos θ, r·sin θ)",

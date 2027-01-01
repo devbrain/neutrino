@@ -206,6 +206,7 @@ namespace {
 const registration card{{
     .number = 7,
     .name = "Spherical Refraction Lens",
+    .summary = "A glass lens magnifying a scene",
     .original_file = "LENS.PAS (1994)",
     .author = "Bas van Gaalen",
     .math_formula = "z = √(R² - x² - y²); Δp = 0.45·(R - z); P_screen(p) = P_bg(p + Δp)",

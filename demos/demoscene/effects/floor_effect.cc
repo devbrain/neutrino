@@ -168,6 +168,7 @@ void floor_effect::frame() {
 const registration card{{
     .number = 55,
     .name = "Mode-7 Floor",
+    .summary = "A perspective floor under a flying camera",
     .original_file = "floor (oldskewlish)",
     .author = "Pierre-Jean Turpeau",
     .math_formula = "d = 100·h / (y - 40 + 1), (u, v) = d·(sin θ, cos θ) + c, shade = 15·(1 - (y - 40)/159)³",

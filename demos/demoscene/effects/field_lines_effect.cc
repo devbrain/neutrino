@@ -396,6 +396,7 @@ namespace {
 const registration card{{
     .number = 18,
     .name = "Electric Field Lines",
+    .summary = "Field lines and contours of charges",
     .original_file = "FIELD.PAS (1994)",
     .author = "Bas van Gaalen",
     .math_formula = "E(r) = Σ q_i · (r - r_i) / |r - r_i|³; r_{k+1} = r_k + Δs · E / |E|",

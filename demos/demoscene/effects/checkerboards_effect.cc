@@ -194,6 +194,7 @@ void checkerboards_effect::draw_rotozoom(float elapsed_time) {
 const registration card{{
     .number = 56,
     .name = "Layered Checkerboards",
+    .summary = "Checkerboards in parallax and waves",
     .original_file = "checkbrd (oldskewlish)",
     .author = "Pierre-Jean Turpeau",
     .math_formula = "c = 1 + min{k : floor((x + 2⁻ᵏp)/sₖ) + floor((y + 2⁻ᵏq)/sₖ) odd}, sₖ = 120·2⁻ᵏ",

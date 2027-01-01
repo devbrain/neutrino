@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 49,
     .name = "Shaded Solids",
+    .summary = "Solids filled, shaded and lit in 3D",
     .original_file = "3DCUBE.PAS, 3DCUBESH.PAS, 3DHEXASH.PAS, 3DHOLESH.PAS, 3DL4A.PAS (1994), 3D_13H.PAS, "
                      "3D_LINE.PAS, 3D_TMAP1.PAS (1995), hiddenlinecube.cpp, flatcube.cpp, flatshadedcube.cpp, "
                      "gouraudcube.cpp, phongcube.cpp (retro-demoeffects) & DEMO1.C (X-Sharp 21, 1992)",

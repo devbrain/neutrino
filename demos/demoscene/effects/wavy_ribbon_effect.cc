@@ -278,6 +278,7 @@ namespace {
 const registration card{{
     .number = 30,
     .name = "Compound Sine Wavy Ribbon",
+    .summary = "Silk ribbons waving on summed sines",
     .original_file = "WAVY.PAS (Bas van Gaalen, 1995)",
     .author = "Bas van Gaalen",
     .math_formula = "y(x) = 50·sin(x+φ₁) + 25·cos(2x+φ₂) + 25·sin(2x+φ₃) + 99",

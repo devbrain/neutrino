@@ -37,7 +37,8 @@ std::vector <frame_key> joined(std::vector <frame_key> first, const std::vector 
 TEST_SUITE("demoscene::effects::environment_map") {
     TEST_CASE("Space cycles TEX, TEX3, 3D/TEX and the gallery's chrome polyhedra, each with its formula") {
         launcher_run run({});
-        CHECK(check_variants(27, {"TEX:", "TEX3:", "3D/TEX:", "The gallery's own chrome polyhedra:"}) == 4);
+        CHECK(check_variants(27, {"TEX:", "TEX3:", "3D/TEX:", "The gallery's own chrome polyhedra:"})
+              == variants_shown{.formulas = 4, .files = 4});
     }
 
     // Compared with reference runs of the program built from its source, answered Return, N and N

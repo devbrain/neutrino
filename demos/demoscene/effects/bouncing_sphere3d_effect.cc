@@ -314,6 +314,7 @@ namespace {
 const registration card{{
     .number = 38,
     .name = "3D Bouncing & Rotating Sphere",
+    .summary = "A spinning ball bouncing in a room",
     .original_file = "ROT10.PAS (Bas van Gaalen, 1994)",
     .author = "Bas van Gaalen",
     .math_formula = "Xp = obj_x + (-x·D)/(z-D); Yp = 50 + ptab[pc] + (-y·D)/(z-D)",

@@ -16,7 +16,8 @@ using namespace demoscene::test;
 TEST_SUITE("demoscene::effects::chaos_zoom") {
     TEST_CASE("Space cycles chaoszm and the feedback zoom, each with its formula and description") {
         launcher_run run({});
-        CHECK(check_variants(52, {"chaoszm:", "The gallery's own feedback zoom:"}) == 2);
+        CHECK(check_variants(52, {"chaoszm:", "The gallery's own feedback zoom:"})
+              == variants_shown{.formulas = 2, .files = 2});
     }
 
     TEST_CASE("the chaos zoom draws what chaoszm drew; P swaps the palette") {

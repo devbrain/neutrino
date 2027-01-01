@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 58,
     .name = "Dwitter One-Liners",
+    .summary = "27 demos of 140 characters at most",
     .original_file = "dwitter (oldskewlish), after 27 dweets of dwitter.net",
     .author = "Pierre-Jean Turpeau, after smtsjhr, katkip, Renaud___, icecuber, cantelope, lionleaf, recursive "
               "and others",

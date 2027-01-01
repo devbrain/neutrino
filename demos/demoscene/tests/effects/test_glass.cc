@@ -16,7 +16,7 @@ using namespace demoscene::test;
 TEST_SUITE("demoscene::effects::glass") {
     TEST_CASE("Space cycles TRNSVECT and the gallery's own, each with its texts") {
         launcher_run run({});
-        CHECK(check_variants(15, {"TRNSVECT:", "The gallery's own:"}) == 2);
+        CHECK(check_variants(15, {"TRNSVECT:", "The gallery's own:"}) == variants_shown{.formulas = 2, .files = 2});
     }
 
     TEST_CASE("TRNSVECT draws what its program drew, and starts again on Enter") {

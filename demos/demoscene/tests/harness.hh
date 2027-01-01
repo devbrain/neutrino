@@ -10,7 +10,9 @@
 #include <initializer_list>
 #include <memory>
 #include <optional>
+#include <ostream>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -46,6 +48,13 @@ namespace demoscene::test {
                 auto* base = neutrino::detail::application_access::base(m_app);
                 base->init_sdl_();
                 base->on_init(static_cast <int>(m_arguments.size()), argv.data());
+                try {
+                    point_at(639, 399);         // away from the status bar and the cards
+                } catch (...) {
+                    base->on_quit();
+                    base->shutdown_sdl_();
+                    throw;
+                }
             }
 
             ~launcher_run() {
@@ -78,15 +87,27 @@ namespace demoscene::test {
                 frames(1);
             }
 
-            /// A left click at @p x, @p y in render units (the window is twice as large): the
-            /// mouse moves there, is pressed in one frame and let go in the next.
+            /// The pointer moved to @p x, @p y in render units (the window is twice as large)
+            /// in SDL's mouse state, which the application reads the pointer from; the motion
+            /// comes as an event in the next frame. The pointer starts at the bottom right
+            /// corner, where no card is and the status bar does not show.
+            void point_at(float x, float y) {
+                int count = 0;
+                SDL_Window** const windows = SDL_GetWindows(&count);
+                if (windows == nullptr || count == 0) {
+                    SDL_free(windows);
+                    throw std::logic_error("launcher_run: no window to point in");
+                }
+                SDL_WarpMouseInWindow(windows[0], 2 * x, 2 * y);
+                SDL_free(windows);
+            }
+
+            /// A left click at @p x, @p y in render units: the mouse moves there (point_at()) in
+            /// one frame, is pressed in the next and let go in the one after.
             void click(float x, float y) {
-                SDL_Event e{};
-                e.type = SDL_EVENT_MOUSE_MOTION;
-                e.motion.x = 2 * x;
-                e.motion.y = 2 * y;
-                feed(e);
+                point_at(x, y);
                 frames(1);
+                SDL_Event e{};
                 for (const bool down : {true, false}) {
                     e = SDL_Event{};
                     e.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
@@ -151,13 +172,29 @@ namespace demoscene::test {
     /// Card @p number's variant @p variant: Space pressed that many times, on no time.
     std::unique_ptr <demoscene::effect_base> make_variant(int number, int variant);
 
+    /// @p file, an effect's source file as the status bar names it, is a source of the gallery's
+    /// effects, there, with glyphs in @p hud, the HUD's font.
+    void check_source_file(std::string_view file, const neutrino::font& hud);
+
+    /// What check_variants() saw: how many different formulas and source files the variants
+    /// show. A program's own file each, but for variants that are modes of one program.
+    struct variants_shown {
+        std::size_t formulas = 0;
+        std::size_t files = 0;
+
+        friend bool operator==(const variants_shown&, const variants_shown&) = default;
+        friend std::ostream& operator<<(std::ostream& out, const variants_shown& v) {
+            return out << "{formulas " << v.formulas << ", files " << v.files << "}";
+        }
+    };
+
     /**
      * Shows each variant of card @p number in turn, Space moving to the next, and checks that each
-     * one's description starts with its program in @p programs, that its formula and description
-     * have glyphs in the HUD's font, that the descriptions differ, and that Space comes back round
-     * to the first. Returns how many different formulas the variants show.
+     * one's description starts with its program in @p programs, that the descriptions differ,
+     * that each names a source file (check_source_file()), and that Space comes back round to the
+     * first.
      */
-    std::size_t check_variants(int number, std::initializer_list <std::string_view> programs);
+    variants_shown check_variants(int number, std::initializer_list <std::string_view> programs);
 
     /// Whether @p a and @p b show as the same colour: their red, green and blue.
     bool same_rgb(const neutrino::color& a, const neutrino::color& b);

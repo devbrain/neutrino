@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 52,
     .name = "Chaos Zoom",
+    .summary = "The screen zoomed back into itself",
     .original_file = "chaoszm (oldskewlish)",
     .author = "Pierre-Jean Turpeau",
     .math_formula = "p ← p(R(π + 0.1·sin 0.6t·cos 0.9t)·s·(x, y)), s = 0.98 + 0.02·sin 0.75t + 0.01·cos 1.5t",

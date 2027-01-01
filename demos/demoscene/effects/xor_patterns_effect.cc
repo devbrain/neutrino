@@ -169,6 +169,7 @@ namespace {
 const registration card{{
     .number = 36,
     .name = "XOR Fractals & Circles",
+    .summary = "Sierpinski patterns and circles by XOR",
     .original_file = "xorcircles.cpp (Johan Gardhage, 1990s Demoresearch)",
     .author = "Johan Gardhage & Sean Palmer",
     .math_formula = "C(x, y) = r₁(x, y) ⊕ r₂(x, y); Sierpinski: (x ⊕ y) mod 256",

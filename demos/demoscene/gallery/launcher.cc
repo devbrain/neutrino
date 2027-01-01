@@ -47,10 +47,12 @@ namespace {
     /// What the heading and the keys leave of the screen: the cards' group, which scrolls.
     constexpr float cards_height = static_cast <float>(logical_height) - 2 * window_padding.y - heading_height
                                    - keys_height - 2 * window_spacing.y;
-    /// Room for the longest card's lines: three of its number and program, two of its name,
-    /// seven of its description.
-    constexpr float card_height = 150;
     constexpr float card_padding = 6;
+    constexpr float line_height = 10;       // the BIOS font's 8 pixels and 2 between lines
+    constexpr float name_gap = 4;           // between the number and the name
+    constexpr float summary_gap = 6;        // between the name and the summary
+    /// Room for a card's lines: its number, two of its name, two of its summary.
+    constexpr float card_height = 2 * card_padding + 5 * line_height + name_gap + summary_gap;
 
     constexpr color background{20, 26, 38, 255};
     constexpr color card_face{31, 39, 55, 255};
@@ -195,14 +197,14 @@ namespace {
                     const auto lines = [&](std::string_view text, color colour) {
                         for (const std::string_view line : nkx::wrap_text(m_text, text, inner)) {
                             c.text({.font = m_text}, nkx::rect{card_padding, y, inner, 8}, colour, line);
-                            y += 10;
+                            y += line_height;
                         }
                     };
-                    lines("EFFECT " + std::to_string(e.number) + " \u00B7 " + std::string(e.original_file), accent);
-                    y += 4;
+                    lines("EFFECT " + std::to_string(e.number), accent);
+                    y += name_gap;
                     lines(e.name, title_text);
-                    y += 6;
-                    lines(e.description, summary_text);
+                    y = card_padding + 3 * line_height + name_gap + summary_gap;   // below two lines of name
+                    lines(e.summary, summary_text);
                 }
                 return w.clicked || (focus.focused && nkx::ui::take_key(ui, "Enter"));
             }

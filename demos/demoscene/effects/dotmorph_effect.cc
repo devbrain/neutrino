@@ -309,6 +309,7 @@ namespace {
 const registration card{{
     .number = 33,
     .name = "3D Particle Morphing",
+    .summary = "Points morphing between 3D shapes",
     .original_file = "dotmorph.cpp (Johan Gardhage, 1990s Demoresearch)",
     .author = "Johan Gardhage",
     .math_formula = "P_i(t) = (1 - alpha(t))·A_i + alpha(t)·B_i; alpha(t) = 1/2(1 - cos(pi·t))",

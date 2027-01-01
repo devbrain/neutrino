@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 5,
     .name = "Sine Plasma",
+    .summary = "Plasmas from sine tables and palettes",
     .original_file = "PLASMA1, PLASMA, PLASMA2, PLASMA3 & PLASMAT.PAS (1994-1995), plasma2.cpp "
                      "(retro-demoeffects), plasma (oldskewlish) & ADVISORY.ASM (1996)",
     .author = "Bas van Gaalen, Johan Gardhage, Pierre-Jean Turpeau & Daniel Vollmer",

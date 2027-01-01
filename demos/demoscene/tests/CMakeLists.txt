@@ -1,6 +1,7 @@
 # The gallery's tests, run headless: every effect opens, runs and goes back to the cards on
-# Escape, every card's text has glyphs, each card's variants cycle and its ports draw what their
-# programs drew, and the libraries the ports share do what the originals did. A file a card under
+# Escape, every card's text has glyphs and fits, every program names its source file, each
+# card's variants cycle and its ports draw what their programs drew, and the libraries the
+# ports share do what the originals did. A file a card under
 # effects/ and a library under lib/, the helpers they share in harness.hh. They link the gallery's
 # object library, as the demo does.
 set(CMAKE_FOLDER "Tests")
@@ -16,6 +17,7 @@ add_executable(neutrino_demoscene_tests
         lib/test_circles.cc
         lib/test_copper_list.cc
         lib/test_depth_sort.cc
+        lib/test_effect_base.cc
         lib/test_fixed_math.cc
         lib/test_glibc_random.cc
         lib/test_keys.cc
@@ -98,6 +100,10 @@ add_executable(neutrino_demoscene_tests
         effects/test_wormhole.cc
 )
 target_link_libraries(neutrino_demoscene_tests PRIVATE neutrino_demoscene_launcher doctest::doctest)
+# The effects' source files the status bar names are looked for here.
+get_filename_component(demoscene_directory "${CMAKE_CURRENT_SOURCE_DIR}" DIRECTORY)
+set_source_files_properties(harness.cc PROPERTIES
+    COMPILE_DEFINITIONS "DEMOSCENE_SOURCE_DIR=\"${demoscene_directory}\"")
 target_compile_features(neutrino_demoscene_tests PRIVATE cxx_std_20)
 add_test(NAME neutrino_demoscene_tests COMMAND neutrino_demoscene_tests)
 set_tests_properties(neutrino_demoscene_tests PROPERTIES TIMEOUT 900)

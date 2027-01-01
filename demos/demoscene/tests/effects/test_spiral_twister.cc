@@ -139,7 +139,8 @@ std::optional <int> retraces_shown(const std::vector <neutrino::color>& shown, i
 TEST_SUITE("demoscene::effects::spiral_twister") {
     TEST_CASE("Space cycles SPIRAL, SCR_SPRL, twister2.cpp, twister and the gallery's own, each with its texts") {
         launcher_run run({});                   // the canvas needs the application
-        CHECK(check_variants(19, {"SPIRAL:", "SCR_SPRL:", "twister2.cpp:", "twister:", "The gallery's own"}) == 5);
+        CHECK(check_variants(19, {"SPIRAL:", "SCR_SPRL:", "twister2.cpp:", "twister:", "The gallery's own"})
+              == variants_shown{.formulas = 5, .files = 5});
     }
 
     TEST_CASE("SPIRAL and SCR_SPRL draw what their programs draw, as at one of their retraces") {

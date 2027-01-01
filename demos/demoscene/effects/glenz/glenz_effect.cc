@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 41,
     .name = "3D Glenz Vector Polyhedron",
+    .summary = "Glassy solids whose faces add up",
     .original_file = "glenzcube.cpp & glenzshadedcube.cpp (Johan Gardhage & Red Sector Amiga)",
     .author = "Red Sector & Johan Gardhage",
     .math_formula = "P' = M·P; fb[y, x] = min(255, fb[y, x] + facet_intensity)",

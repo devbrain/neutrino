@@ -245,6 +245,7 @@ namespace {
 const registration card{{
     .number = 47,
     .name = "Procedural UV Deformations",
+    .summary = "Planes, swirls, waves and a CRT barrel",
     .original_file = "uvmapgen.h (P-J Turpeau & Iñigo Quílez)",
     .author = "Iñigo Quílez & Pierre-Jean Turpeau",
     .math_formula = "u = x / |y|; v = 1 / |y|; c = tex[(u + t) & 63, (v + t) & 63] · fog(y)",

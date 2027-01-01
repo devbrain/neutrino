@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 14,
     .name = "Phosphor Lissajous Trails",
+    .summary = "Lissajous knots of glowing dots",
     .original_file = "FADEPLOT.PAS, PLOT.PAS & DOTS3.PAS (1994), linedance2.cpp (retro-demoeffects) & lissajou "
                      "(oldskewlish)",
     .author = "Bas van Gaalen, Johan Gardhage & Pierre-Jean Turpeau",

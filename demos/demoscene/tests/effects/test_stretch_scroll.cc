@@ -20,8 +20,9 @@ using namespace demoscene::test;
 TEST_SUITE("demoscene::effects::stretch_scroll") {
     TEST_CASE("Space cycles STRSCR, EFFECT4, its harmonic twin, EFFECT2, STRETCH and SCR_UP, each with its texts") {
         launcher_run run({});
+        // STRSCR's harmonic twin is a mode of its program, in its file
         CHECK(check_variants(40, {"STRSCR:", "EFFECT4:", "The gallery's own STRSCR:", "EFFECT2:", "STRETCH:",
-                                  "SCR_UP:"}) == 6);
+                                  "SCR_UP:"}) == variants_shown{.formulas = 6, .files = 5});
     }
 
     TEST_CASE("B switches the copper backdrop of STRSCR and its harmonic twin; Space comes round to them fresh") {

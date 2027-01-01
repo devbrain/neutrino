@@ -275,6 +275,7 @@ namespace {
 const registration card{{
     .number = 46,
     .name = "2D Mesh Texture Distortion",
+    .summary = "Scenes warped like liquid rubber",
     .original_file = "distort.cpp (Johan Gardhage)",
     .author = "Johan Gardhage",
     .math_formula = "x' = x + Δx(x,y,t); y' = y + Δy(x,y,t); fb[y, x] = src[y', x']",

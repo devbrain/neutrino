@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 27,
     .name = "Environment-Mapped 3D Objects",
+    .summary = "Objects lit from environment maps",
     .original_file = "TEX.PAS, TEX3.PAS & 3D/TEX.PAS (Daniel Vollmer, 1996)",
     .author = "Daniel Vollmer",
     .math_formula = "X = 160 + 128x/(z + 40), Y = 100 + 128y/(z + 40); environment at (n + 1)·16384; colour = "

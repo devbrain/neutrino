@@ -1,14 +1,18 @@
 //
 // The gallery's launcher, run headless through its real SDL lifecycle: every effect opens, runs,
 // and goes back to the cards on Escape; Tab and Backspace step between effects; the cards take keys
-// and clicks; every card's text has glyphs in the fonts that draw it.
+// and clicks; every card's text has glyphs in the fonts that draw it and fits its card; every
+// effect names its source file, which the status bar shows while the pointer is near the top.
 //
 #include <doctest/doctest.h>
 
+#include <algorithm>
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -35,33 +39,85 @@ TEST_SUITE("demoscene::launcher") {
         CHECK(numbers == expected);
     }
 
-    TEST_CASE("every card's text has glyphs: the cards' in the BIOS font, the HUD's in its font") {
-        launcher_run run({});                   // fonts and effects need the application
+    TEST_CASE("every card's text has glyphs: the cards' in the BIOS font, the HUD's keys in its font") {
+        launcher_run run({});                   // fonts need the application
         const neutrino::font cards = neutrino::font::create(neutrino::bios_font::cga_8x8);
         const neutrino::font hud = demoscene::make_hud_font();
+        check_glyphs(cards, "EFFECT 0123456789");
         for (const demoscene::effect_info* e : demoscene::all()) {
             CAPTURE(e->number);
-            // The card: its number and program, its name, its description
-            check_glyphs(cards, "EFFECT 0123456789 \u00B7 ");
-            for (const std::string_view text : {e->original_file, e->name, e->description}) {
-                check_glyphs(cards, text);
-            }
-            for (const std::string_view text : {e->name, e->original_file, e->author, e->math_formula,
-                                                e->description, e->controls_hint}) {
-                check_glyphs(hud, text);
-            }
+            check_glyphs(cards, e->name);
+            check_glyphs(cards, e->summary);
+            check_glyphs(hud, e->controls_hint);
         }
-        // The attractors' own text, which changes with the attractor shown: Space shows the next
-        std::set <std::string> formulas;
-        const std::unique_ptr <demoscene::effect_base> attractors = make_card(28);
-        REQUIRE(attractors != nullptr);
-        for (int i = 0; i < 4; ++i) {
-            check_glyphs(hud, attractors->math_formula());
-            check_glyphs(hud, attractors->description());
-            formulas.emplace(attractors->math_formula());
-            step(*attractors, 1.0f / 60.0f, neutrino::key::space);
+    }
+
+    TEST_CASE("every card's name and summary take two lines of it at most") {
+        // A card's inside holds 21 of the BIOS font's 8-pixel glyphs across, at least; a line
+        // breaks between words.
+        constexpr std::size_t across = 21;
+        const auto lines = [](std::string_view text) {
+            std::size_t count = 1;
+            std::size_t line = 0;
+            for (std::size_t at = 0; at < text.size();) {
+                const std::size_t end = std::min(text.find(' ', at), text.size());
+                const std::size_t word = end - at;
+                if (line > 0 && line + 1 + word > across) {
+                    ++count;
+                    line = 0;
+                }
+                line += (line > 0 ? 1 : 0) + word;
+                at = end + 1;
+            }
+            return count;
+        };
+        for (const demoscene::effect_info* e : demoscene::all()) {
+            CAPTURE(e->number);
+            CHECK_FALSE(e->summary.empty());
+            CHECK(lines(e->name) <= 2);
+            CHECK(lines(e->summary) <= 2);
         }
-        CHECK(formulas.size() == 4);
+        CHECK(lines("Rings and dots flying down a wormhole") == 2);
+        CHECK(lines("A checkerboard rippling in 3D and more") == 3);
+    }
+
+    TEST_CASE("every card's first program names a source file of its own") {
+        launcher_run run({});                   // the effects need the application
+        const neutrino::font hud = demoscene::make_hud_font();
+        std::set <std::string> files;
+        for (const demoscene::effect_info* e : demoscene::all()) {
+            CAPTURE(e->number);
+            const std::unique_ptr <demoscene::effect_base> effect = e->make_effect();
+            REQUIRE(effect != nullptr);
+            check_source_file(effect->source_file(), hud);
+            files.emplace(effect->source_file());
+        }
+        CHECK(files.size() == demoscene::all().size());
+    }
+
+    TEST_CASE("in an effect, the status bar shows while the pointer is near the top, and not otherwise") {
+        launcher_run run({"62"});
+        run.frames(5);
+        REQUIRE(run.shown() == 62);
+        // The bar's left edge, drawn opaque, 10 pixels in and from 8 down
+        const auto bar_shown = [] {
+            const neutrino::image rgb = window_image();
+            return same_rgb(pixel_at(rgb, 10 * rgb.width() / 640, 12 * rgb.height() / 400),
+                            neutrino::color{60, 90, 140, 255});
+        };
+        CHECK_FALSE(bar_shown());
+        run.point_at(320, 10);
+        run.frames(1);
+        CHECK(bar_shown());
+        run.point_at(320, 39);
+        run.frames(1);
+        CHECK(bar_shown());
+        run.point_at(320, 41);
+        run.frames(1);
+        CHECK_FALSE(bar_shown());
+        run.point_at(320, 5);
+        run.press(SDL_SCANCODE_F1);             // the HUD hides; the bar is the pointer's
+        CHECK(bar_shown());
     }
 
     TEST_CASE("each effect opens from the command line and runs; Escape goes back to the cards") {
@@ -152,7 +208,7 @@ TEST_SUITE("demoscene::launcher") {
         }
     }
 
-    // The cards' rows are 150 units high, 158 apart, from y 44; the group shows y 40 to 372.
+    // The cards' rows are 72 units high, 80 apart, from y 44; the group shows y 40 to 372.
     TEST_CASE("a click opens the card it hits; End scrolls to the last row") {
         SUBCASE("unscrolled: the first row's middle card, then the second row's first") {
             launcher_run run({});
@@ -162,16 +218,16 @@ TEST_SUITE("demoscene::launcher") {
             CHECK(run.shown() == 2);
             run.press(SDL_SCANCODE_ESCAPE);
             run.frames(3);
-            run.click(100, 300);
+            run.click(100, 160);
             run.frames(2);                  // the click lands on the release; the gallery opens next
             CHECK(run.shown() == 4);
         }
-        SUBCASE("End: the same click hits the last row's first card") {
+        SUBCASE("End: a click on the group's bottom row hits the last row's first card") {
             launcher_run run({});
             run.frames(5);
             run.press(SDL_SCANCODE_END);
             run.frames(5);
-            run.click(100, 300);
+            run.click(100, 330);
             run.frames(2);                  // the click lands on the release; the gallery opens next
             const auto cards = static_cast <int>(demoscene::all().size());
             CHECK(run.shown() == (cards - 1) / 3 * 3 + 1);  // three cards a row

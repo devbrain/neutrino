@@ -256,6 +256,7 @@ namespace {
 const registration card{{
     .number = 24,
     .name = "2D Phong Bump Mapping",
+    .summary = "A bumpy surface under a moving light",
     .original_file = "bump.cpp & bump2d (retro-demoeffects)",
     .author = "Johan Gardhage",
     .math_formula = "I(x,y) = LightMap(L_x - x + k·∇H_x, L_y - y + k·∇H_y)",

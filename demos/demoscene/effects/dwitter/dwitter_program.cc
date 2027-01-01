@@ -5,13 +5,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <source_location>
 #include <span>
 #include <utility>
 
 namespace demoscene {
 
-dwitter_program::dwitter_program()
-    : screen_effect(oldskewlish_x86, frame_start::clear) {
+dwitter_program::dwitter_program(std::source_location made_in)
+    : screen_effect(oldskewlish_x86, frame_start::clear, made_in) {
     screen().set_palette(grey_palette());
 }
 

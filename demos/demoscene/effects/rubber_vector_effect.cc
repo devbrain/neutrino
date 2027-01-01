@@ -236,6 +236,7 @@ void rubber_vector_effect::fill_face(std::vector <std::uint8_t>& frame, int ligh
 const registration card{{
     .number = 61,
     .name = "Rubber Vector",
+    .summary = "A cube wobbling like jelly",
     .original_file = "RUBBER2.PAS (Bjarke Viksoe, 1994)",
     .author = "Bjarke Viksoe",
     .math_formula = "window row y = frame row y of the pass (101 - y) mod 101 before; "

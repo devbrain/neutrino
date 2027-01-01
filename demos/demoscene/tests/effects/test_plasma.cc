@@ -91,7 +91,7 @@ TEST_SUITE("demoscene::effects::plasma") {
     TEST_CASE("Space cycles Bas's five plasmas, Gardhage's, Turpeau's, Vollmer's and the gallery's own, with texts") {
         launcher_run run({});                   // the canvases need the application
         CHECK(check_variants(5, {"PLASMA1:", "PLASMA:", "PLASMA2:", "PLASMA3:", "PLASMAT:", "plasma2.cpp:", "plasma:",
-                                 "ADVISORY:", "The gallery's own"}) == 9);
+                                 "ADVISORY:", "The gallery's own"}) == variants_shown{.formulas = 9, .files = 9});
     }
 
     TEST_CASE("the tables are Bas's as Pascal stores them: what rounds to 256 wraps to 0") {

@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 50,
     .name = "Particles",
+    .summary = "Particle explosions and fountains",
     .original_file = "particles.cpp (retro-demoeffects) & particle (oldskewlish)",
     .author = "Johan Gardhage & Pierre-Jean Turpeau",
     .math_formula = "v += a·dt, p += v·dt",

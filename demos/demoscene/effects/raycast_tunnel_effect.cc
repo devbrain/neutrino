@@ -226,6 +226,7 @@ void raycast_tunnel_effect::frame() {
 const registration card{{
     .number = 51,
     .name = "Raycast Tunnel",
+    .summary = "A camera wandering down a raycast tunnel",
     .original_file = "raycast-tunnel (oldskewlish)",
     .author = "Pierre-Jean Turpeau, after BlackAxe / KoLOr",
     .math_formula = "t²(dx²+dy²) + 2t(o·d) + |o|² - r² = 0: u = 0.15|z|, v = 256|θ|/π",

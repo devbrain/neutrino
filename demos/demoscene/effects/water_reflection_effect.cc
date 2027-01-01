@@ -272,6 +272,7 @@ namespace {
 const registration card{{
     .number = 37,
     .name = "Water Surface Reflection",
+    .summary = "A skyline reflected in rippling water",
     .original_file = "reflet.c (Pierre-Jean Turpeau, 2020)",
     .author = "Pierre-Jean Turpeau",
     .math_formula = "y' = H_sky - j + A·sin(j/3 + ω t)·j/18; x' = A·cos(j/4 + ω t)·j/22",

@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <source_location>
 
 namespace demoscene {
 
@@ -46,7 +47,8 @@ protected:
     static constexpr int width = oldskewlish_x86.size.width;
     static constexpr int height = oldskewlish_x86.size.height;
 
-    dwitter_program();
+    /// Made by the class at @p made_in (effect_base).
+    explicit dwitter_program(std::source_location made_in = std::source_location::current());
 
     /// The canvas a dweet draws on: its width scales what it draws; its height is not read.
     struct canvas {

@@ -15,7 +15,7 @@ using namespace demoscene::test;
 TEST_SUITE("demoscene::effects::bounce") {
     TEST_CASE("Space cycles BOUNCE and bball, each with its formula and description") {
         launcher_run run({});
-        CHECK(check_variants(17, {"BOUNCE:", "bball:"}) == 2);
+        CHECK(check_variants(17, {"BOUNCE:", "bball:"}) == variants_shown{.formulas = 2, .files = 2});
     }
 
     TEST_CASE("bball draws what its program drew") {

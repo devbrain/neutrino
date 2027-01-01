@@ -282,6 +282,7 @@ namespace {
 const registration card{{
     .number = 20,
     .name = "Radar Scope Sweep",
+    .summary = "A radar beam sweeping over blips",
     .original_file = "SWEEP.PAS (1994)",
     .author = "Bas van Gaalen",
     .math_formula = "x = x_0 + R·cos(ω·t), y = y_0 + R·sin(ω·t); I_{k+1} = max(0, I_k - δ)",

@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 26,
     .name = "Textured 3D Cylinder Tunnel",
+    .summary = "Flying down textured tunnels",
     .original_file = "rototunnel.cpp (retro-demoeffects) & wormhole (oldskewlish)",
     .author = "Johan Gardhage & Pierre-Jean Turpeau",
     .math_formula = "u = (atan2(dy, dx)/π)·W + roll·t; v = (D / √(dx²+dy²)) + spd·t",

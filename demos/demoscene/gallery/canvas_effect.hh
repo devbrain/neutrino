@@ -8,6 +8,8 @@
 #include <neutrino/input/input_snapshot.hh>
 #include <neutrino/video/canvas/canvas.hh>
 
+#include <source_location>
+
 namespace demoscene {
 
 /**
@@ -22,7 +24,9 @@ public:
     void render(const neutrino::rect& viewport) final;
 
 protected:
-    canvas_effect() = default;
+    /// Made by the class at @p made_in (effect_base).
+    explicit canvas_effect(std::source_location made_in = std::source_location::current())
+        : effect_base(made_in) {}
 
     [[nodiscard]] neutrino::indexed_canvas& canvas() noexcept { return m_canvas; }
     [[nodiscard]] const neutrino::indexed_canvas& canvas() const noexcept { return m_canvas; }

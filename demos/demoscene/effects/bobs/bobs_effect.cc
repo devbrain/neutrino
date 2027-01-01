@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 4,
     .name = "Translucent Shaded Bobs",
+    .summary = "Glowing bobs weaving ribbons and a torus",
     .original_file = "SHADEBOB.PAS (1994) & dottorus2.cpp (retro-demoeffects)",
     .author = "Bas van Gaalen & Johan Gardhage",
     .math_formula = "P(x, y) ← (P(x, y) + Stamp(u, v)) mod 64; Lissajous: (A·cos(ω₁t), B·sin(ω₂t))",

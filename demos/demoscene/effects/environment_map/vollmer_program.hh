@@ -5,6 +5,7 @@
 #include "../../screen/screen_effect.hh"
 
 #include <cstdint>
+#include <source_location>
 #include <span>
 #include <vector>
 
@@ -25,7 +26,8 @@ class vollmer_program : public screen_effect {
 protected:
     static constexpr int angles = 512;     ///< the sine table's angles a turn
 
-    vollmer_program();
+    /// Made by the class at @p made_in (effect_base).
+    explicit vollmer_program(std::source_location made_in = std::source_location::current());
 
     /// SetMatrix(AngleX, (AngleX + AngleX) and 511, −AngleX), each program's turn by @p angle.
     [[nodiscard]] static fixed_matrix turn(int angle);

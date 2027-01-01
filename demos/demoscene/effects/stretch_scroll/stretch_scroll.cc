@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 40,
     .name = "Stretch & Wobble Scroller",
+    .summary = "Logos stretched, wobbled and melted",
     .original_file = "STRSCR.PAS, EFFECT4.PAS, EFFECT2.PAS, STRETCH.PAS & SCR_UP.PAS (Bas van Gaalen, 1994)",
     .author = "Bas van Gaalen",
     .math_formula = "offset = diffsin[(y+i1+i2)&63]; pos = (add + repy + stab[(i2+add+x)&255])·320",

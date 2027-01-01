@@ -14,6 +14,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         gallery/gallery_scene.hh
         gallery/gallery_scene.cc
         gallery/effect_base.hh
+        gallery/effect_base.cc
         gallery/canvas_effect.hh
         gallery/canvas_effect.cc
         gallery/keys.hh
@@ -372,6 +373,9 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
     )
 
     target_include_directories(neutrino_demoscene_launcher PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+    # An effect's source file, which the gallery's status bar shows, is told from here.
+    set_source_files_properties(gallery/effect_base.cc PROPERTIES
+        COMPILE_DEFINITIONS "DEMOSCENE_SOURCE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\"")
     target_link_libraries(neutrino_demoscene_launcher
         PUBLIC
         neutrino::neutrino

@@ -104,13 +104,13 @@ TEST_SUITE("demoscene::effects::dwitter") {
 
     TEST_CASE("Space shows the 27 dweets in the sample's order, each its own description") {
         launcher_run run({});
-        const std::size_t formulas = check_variants(
+        const variants_shown shown = check_variants(
             58, {"dwitter u26", "dwitter u00", "dwitter u01", "dwitter u02", "dwitter u03", "dwitter u04",
                  "dwitter u05", "dwitter u06", "dwitter u07", "dwitter u08", "dwitter u09", "dwitter u10",
                  "dwitter u11", "dwitter u12", "dwitter u13", "dwitter u14", "dwitter u15", "dwitter uu16",
                  "dwitter u17", "dwitter u18", "dwitter u19", "dwitter u20", "dwitter u21", "dwitter u22",
                  "dwitter u23", "dwitter u24", "dwitter u25"});
-        CHECK(formulas == 27);
+        CHECK(shown == variants_shown{.formulas = 27, .files = 27});
     }
 
     TEST_CASE("the dwitter base converts as x86 does and fills the canvas's rectangles as the sample's fillRect") {

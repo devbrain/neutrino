@@ -167,6 +167,7 @@ void star_wars_scroller_effect::put_text_row() {
 const registration card{{
     .number = 60,
     .name = "Star Wars Scroller",
+    .summary = "A text crawl going into the distance",
     .original_file = "STARWAR2.PAS (Bjarke Viksoe, 1994)",
     .author = "Bjarke Viksoe; font by SLIDE",
     .math_formula = "line i: x_src = round((x − 104 + i)·319 / (111 + 2i)), row = s + i + Σ_{k≤i} p_k mod 190; "

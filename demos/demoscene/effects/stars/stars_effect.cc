@@ -11,6 +11,7 @@ namespace {
 const registration card{{
     .number = 6,
     .name = "3D Warp Starfield",
+    .summary = "Warp stars, star boxes and parallax",
     .original_file = "STARS.PAS, ROT2.PAS & 3D_STARS.PAS (1994-1995), stars.cpp & stars3.cpp "
                      "(retro-demoeffects) & starfld (oldskewlish)",
     .author = "Bas van Gaalen, Johan Gardhage & Pierre-Jean Turpeau",

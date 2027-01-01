@@ -15,7 +15,8 @@ using namespace demoscene::test;
 TEST_SUITE("demoscene::effects::glenz") {
     TEST_CASE("Space cycles the gallery's own, glenzcube.cpp and glenzshadedcube.cpp, each with its texts") {
         launcher_run run({});
-        CHECK(check_variants(41, {"The gallery's own:", "glenzcube.cpp:", "glenzshadedcube.cpp:"}) == 3);
+        CHECK(check_variants(41, {"The gallery's own:", "glenzcube.cpp:", "glenzshadedcube.cpp:"})
+              == variants_shown{.formulas = 3, .files = 3});
     }
 
     TEST_CASE("glenzcube.cpp and glenzshadedcube.cpp draw what their programs drew") {
