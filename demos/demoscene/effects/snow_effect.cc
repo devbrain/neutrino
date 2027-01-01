@@ -3,9 +3,7 @@
 #include "../gallery/keys.hh"
 #include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
-#include "../screen/retrace_clock.hh"
 
-#include <neutrino/durations.hh>
 #include <neutrino/geometry_types.hh>
 #include <neutrino/input/input_snapshot.hh>
 #include <neutrino/random.hh>
@@ -28,13 +26,13 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief A cellular automaton of snow: each flake moves a cell down a step, to a side if it can,
- *        so the flakes pile up in slopes on a scene.
+ * @brief A cellular automaton of snow: each frame every flake moves a cell down, to a side if it
+ *        can, so the flakes pile up in slopes on a scene.
  *
- * At 70 steps a second, n flakes are planted at random places of the top row, where it is free.
+ * At 70 frames a second, n flakes are planted at random places of the top row, where it is free.
  * Then each flake moves a row down: to the left or to the right below it, chosen at random, else
  * to the other side, else straight down, else it stays. The rows are walked from the second from
- * the bottom up to the top, so no flake moves twice in a step, and each row the other way from the
+ * the bottom up to the top, so no flake moves twice in a frame, and each row the other way from the
  * one below it, so neither side gains. A cell is free when it holds neither a flake nor the scene,
  * and the screen's sides and bottom hold flakes in, so the snow lies on the scene's shapes and on
  * the ground in slopes of 45°. The scene is one of three, drawn once: a word over hills, ledges
@@ -53,8 +51,8 @@ private:
 
     void set_scene();
     void melt();
-    /// One step: flakes planted, then every flake moved a row down where it can go
-    void fall();
+    /// A frame, 70 a second: flakes planted, then every flake moved a row down where it can go
+    void frame() override;
     [[nodiscard]] bool free(int x, int y) const noexcept;
     [[nodiscard]] std::uint8_t& cell(int x, int y) noexcept {
         return m_cells[static_cast <std::size_t>(y * m_size.width + x)];
@@ -70,19 +68,19 @@ private:
     static constexpr std::uint8_t tree = 104;
     static constexpr std::uint8_t ledge = 105;
     static constexpr std::uint8_t lit_window = 106;
-    static constexpr int scenes = 3;
 
-    retrace_clock m_steps{70};
     neutrino::random_generator m_random{62};
     neutrino::dim m_size;
     std::vector <std::uint8_t> m_cells;
     float m_flakes = 7.0f;                  // n, + and - moving it
-    int m_scene = 0;
-    int m_step = 0;
+    enum class scene { word_over_hills, ledges_and_funnel, village, count };
+    scene m_scene = scene::word_over_hills;
+    int m_frame = 0;
 };
 
 snow_effect::snow_effect()
-    : m_size(canvas().size()),
+    : canvas_effect(frame_rate{70}),
+      m_size(canvas().size()),
       m_cells(static_cast <std::size_t>(m_size.width * m_size.height), empty) {
     // The sky: two rows an entry, from a night blue at the top to a dusky violet at the bottom
     set_palette_gradient(canvas(), {{0, {4, 6, 30}}, {99, {60, 40, 90}}});
@@ -103,7 +101,7 @@ void snow_effect::set_scene() {
     const int w = m_size.width;
     const int h = m_size.height;
     switch (m_scene) {
-        case 1: {
+        case scene::ledges_and_funnel: {
             // Ledges sloping either way down the screen, and a funnel with a gap above the ground
             for (int k = 0; k < 4; ++k) {
                 const int y = 40 + k * 32;
@@ -115,7 +113,7 @@ void snow_effect::set_scene() {
             c.draw_rect_fill(0, h - 6, w - 1, h - 1, ground);
             break;
         }
-        case 2: {
+        case scene::village: {
             // A village: three houses with lit windows, two trees, on rolling ground
             c.fill_polygon(std::array <neutrino::point, 5>{{{0, 175}, {110, 168}, {220, 178}, {w - 1, 170},
                                                             {w - 1, h - 1}}}, ground);
@@ -133,6 +131,7 @@ void snow_effect::set_scene() {
             }
             break;
         }
+        case scene::word_over_hills:
         default: {
             // A word over hills
             constexpr int scale = 4;
@@ -162,7 +161,7 @@ bool snow_effect::free(int x, int y) const noexcept {
            m_cells[static_cast <std::size_t>(y * m_size.width + x)] == empty;
 }
 
-void snow_effect::fall() {
+void snow_effect::frame() {
     for (int k = static_cast <int>(m_flakes); k > 0; --k) {
         std::uint8_t& top = cell(m_random.between(0, m_size.width - 1), 0);
         if (top == empty) {
@@ -170,7 +169,7 @@ void snow_effect::fall() {
         }
     }
     for (int y = m_size.height - 2; y >= 0; --y) {
-        const bool rightwards = (y + m_step) % 2 == 0;
+        const bool rightwards = (y + m_frame) % 2 == 0;
         for (int i = 0; i < m_size.width; ++i) {
             const int x = rightwards ? i : m_size.width - 1 - i;
             if (cell(x, y) != flake) {
@@ -186,21 +185,18 @@ void snow_effect::fall() {
             }
         }
     }
-    ++m_step;
+    ++m_frame;
 }
 
 void snow_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_scene = cycle(m_scene, scenes);
+        m_scene = cycle(m_scene, scene::count);
         set_scene();
     }
     if (in.pressed(neutrino::key::r)) {
         melt();
     }
     m_flakes = euler::clamp(m_flakes + 12.0f * delta * held_plus_minus(in), 1.0f, 40.0f);
-    for (int i = m_steps.advance(neutrino::sim_duration(delta)); i > 0; --i) {
-        fall();
-    }
 }
 
 void snow_effect::draw() {

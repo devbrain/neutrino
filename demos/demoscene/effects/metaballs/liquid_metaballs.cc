@@ -66,13 +66,16 @@ private:
 
     void init_palette();
     void reset_balls();
+    /// Each ball where its orbit is at m_time.
+    void place_balls();
 
     std::vector <metaball> m_balls;
 
     float m_time = 0.0f;
     float m_speed = 1.0f;
     float m_threshold = 1.0f;
-    int m_mode = 0;         // 0 = a ramp, 1 = a solid blob with a white edge, 2 = contour bands
+    enum class look { ramp, solid_with_white_edge, contour_bands, count };
+    look m_mode = look::ramp;
     int m_color_theme = 0;  // 0 = blue to silver, 1 = violet to magenta, 2 = moss to lime
 };
 
@@ -118,12 +121,10 @@ void liquid_metaballs::init_palette() {
 
 void liquid_metaballs::reset_balls() {
     m_balls.clear();
-    // 5 metaballs of varied radii; step() moves each on its own orbit
-    m_balls.push_back({{160.0f, 100.0f}, 36.0f});
-    m_balls.push_back({{160.0f, 100.0f}, 32.0f});
-    m_balls.push_back({{160.0f, 100.0f}, 28.0f});
-    m_balls.push_back({{160.0f, 100.0f}, 34.0f});
-    m_balls.push_back({{160.0f, 100.0f}, 26.0f});
+    // 5 metaballs of varied radii, each on its own orbit, which place_balls() follows
+    for (const float radius : {36.0f, 32.0f, 28.0f, 34.0f, 26.0f}) {
+        m_balls.push_back({.pos = {}, .radius = radius});
+    }
 }
 
 void liquid_metaballs::reset() {
@@ -134,7 +135,14 @@ void liquid_metaballs::reset() {
     m_time = 0.0f;
     m_speed = 1.0f;
     m_threshold = 1.0f;
-    m_mode = 0;
+    m_mode = look::ramp;
+    place_balls();
+}
+
+void liquid_metaballs::place_balls() {
+    for (std::size_t i = 0; i < ball_paths.size(); ++i) {
+        m_balls[i].pos = orbit(m_time, ball_paths[i]).vec();
+    }
 }
 
 void liquid_metaballs::step(float delta, const neutrino::input_snapshot& in) {
@@ -142,12 +150,8 @@ void liquid_metaballs::step(float delta, const neutrino::input_snapshot& in) {
     // after 2π / 0.1 = 20π and wraps by that
     m_time = euler::mod(m_time + delta * m_speed, 10.0f * euler::constants <float>::two_pi);
 
-    for (std::size_t i = 0; i < ball_paths.size(); ++i) {
-        m_balls[i].pos = orbit(m_time, ball_paths[i]).vec();
-    }
-
     if (in.pressed(neutrino::key::m)) {
-        m_mode = cycle(m_mode, 3);
+        m_mode = cycle(m_mode, look::count);
     }
 
     if (in.pressed(neutrino::key::c)) {
@@ -163,6 +167,8 @@ void liquid_metaballs::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::r)) {
         reset();
     }
+
+    place_balls();
 }
 
 void liquid_metaballs::draw() {
@@ -194,7 +200,7 @@ void liquid_metaballs::draw() {
             std::uint8_t col = 0;
 
             switch (m_mode) {
-            case 0: {
+            case look::ramp: {
                 // A ramp over the field above 0.35
                 if (potential > 0.35f) {
                     const int val = static_cast <int>((potential - 0.35f) * 110.0f);
@@ -202,7 +208,7 @@ void liquid_metaballs::draw() {
                 }
                 break;
             }
-            case 1: {
+            case look::solid_with_white_edge: {
                 // A solid blob, white near its edge
                 if (potential >= 1.0f) {
                     const float rim = euler::abs(potential - 1.0f);
@@ -216,7 +222,7 @@ void liquid_metaballs::draw() {
                 }
                 break;
             }
-            case 2: {
+            case look::contour_bands: {
                 // Bands where V and sin(7V) are both above 0.4
                 const float ring = euler::sin(potential * 7.0f);
                 if (potential > 0.4f && ring > 0.4f) {

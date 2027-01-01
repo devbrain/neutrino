@@ -6,7 +6,6 @@
 #include "../gallery/themes.hh"
 #include "../gallery/view3d.hh"
 #include "../raster/pixel_passes.hh"
-#include "../screen/retrace_clock.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -59,12 +58,9 @@ public:
 
 private:
     void step(float delta, const neutrino::input_snapshot& in) override;
-    void draw() override;
-
-    /// What one frame of the 60 Hz display the effect was made on drew:
-    /// the phosphor's decay, or a clear, and the trajectory's points.
-    void draw_frame();
-    retrace_clock m_frames{60};                // that display's frames, a draw_frame() each
+    /// A frame, 60 a second as on the display the effect was made on: the phosphor's decay, or a
+    /// clear, and the trajectory's points.
+    void frame() override;
 
     void reset();
     void init_palette();
@@ -78,7 +74,8 @@ private:
     std::size_t m_valid_points = 0;
     std::size_t m_active_points = 4096;
 
-    int m_attractor_type = 0; // 0=Lorenz, 1=Pickover, 2=Rossler, 3=Aizawa
+    enum class attractor { lorenz, pickover, rossler, aizawa, count };
+    attractor m_attractor_type = attractor::lorenz;
     int m_palette_theme = 0;  // 0=cyan, 1=green, 2=red and amber, 3=violet and magenta
     bool m_attenuate = true;
 
@@ -104,29 +101,34 @@ constexpr std::array <palette_theme, 4> themes{cyan, phosphor_green, red_amber, 
 } // namespace
 
 attractors_effect::attractors_effect()
-    : m_points(max_points, euler::vec3 <float>{0.0f, 0.0f, 0.0f})
+    : canvas_effect(frame_rate{60}),
+      m_points(max_points, euler::vec3 <float>{0.0f, 0.0f, 0.0f})
 {
     reset();
 }
 
 std::string_view attractors_effect::math_formula() const noexcept {
     switch (m_attractor_type) {
-    case 0: return "dx/dt = σ(y-x), dy/dt = x(ρ-z)-y, dz/dt = xy-βz (Lorenz 1963)";
-    case 1: return "x' = sin(ay) - z·cos(bx), y' = z·sin(cx) - cos(dy), z' = sin x (Pickover 3D)";
-    case 2: return "dx/dt = -y-z, dy/dt = x+ay, dz/dt = b+z(x-c) (Rössler 1976)";
-    case 3: return "dx/dt = (z-b)x - dy, dy/dt = dx + (z-b)y, dz/dt = c+az-z³/3... (Aizawa)";
+    case attractor::lorenz: return "dx/dt = σ(y-x), dy/dt = x(ρ-z)-y, dz/dt = xy-βz (Lorenz 1963)";
+    case attractor::pickover: return "x' = sin(ay) - z·cos(bx), y' = z·sin(cx) - cos(dy), z' = sin x (Pickover 3D)";
+    case attractor::rossler: return "dx/dt = -y-z, dy/dt = x+ay, dz/dt = b+z(x-c) (Rössler 1976)";
+    case attractor::aizawa: return "dx/dt = (z-b)x - dy, dy/dt = dx + (z-b)y, dz/dt = c+az-z³/3... (Aizawa)";
     default: return "Chaotic Differential Dynamical System";
     }
 }
 
 std::string_view attractors_effect::description() const noexcept {
     switch (m_attractor_type) {
-    case 0: return "The gallery's own: Lorenz's attractor, a model of convection whose path winds round two "
-                   "lobes, switching between them unpredictably.";
-    case 1: return "The gallery's own: Pickover's attractor, a map of sines and cosines iterated point by point.";
-    case 2: return "The gallery's own: Rössler's attractor, a band spiralling out and folding back into itself.";
-    case 3: return "The gallery's own: Aizawa's attractor, a path spiralling round a ball and through a tube "
-                   "along its axis.";
+    case attractor::lorenz:
+        return "The gallery's own: Lorenz's attractor, a model of convection whose path winds round two "
+               "lobes, switching between them unpredictably.";
+    case attractor::pickover:
+        return "The gallery's own: Pickover's attractor, a map of sines and cosines iterated point by point.";
+    case attractor::rossler:
+        return "The gallery's own: Rössler's attractor, a band spiralling out and folding back into itself.";
+    case attractor::aizawa:
+        return "The gallery's own: Aizawa's attractor, a path spiralling round a ball and through a tube "
+               "along its axis.";
     default: return "3D Strange Attractor";
     }
 }
@@ -145,21 +147,23 @@ void attractors_effect::init_palette() {
 
 void attractors_effect::reset_simulation() {
     switch (m_attractor_type) {
-    case 0: // Lorenz
+    case attractor::lorenz:
         m_current_pos = {0.1f, 0.0f, 0.0f};
         m_zoom = 160.0f;
         break;
-    case 1: // Pickover
+    case attractor::pickover:
         m_current_pos = {0.5f, 0.5f, 0.5f};
         m_zoom = 180.0f;
         break;
-    case 2: // Rossler
+    case attractor::rossler:
         m_current_pos = {0.1f, 0.0f, 0.0f};
         m_zoom = 140.0f;
         break;
-    case 3: // Aizawa
+    case attractor::aizawa:
         m_current_pos = {0.1f, 0.0f, 0.0f};
         m_zoom = 175.0f;
+        break;
+    case attractor::count:
         break;
     }
 
@@ -174,7 +178,7 @@ void attractors_effect::step_simulation(int steps) {
         euler::vec3 <float> next_p = p;
 
         switch (m_attractor_type) {
-        case 0: { // Lorenz
+        case attractor::lorenz: {
             constexpr float sigma = 10.0f;
             constexpr float rho = 28.0f;
             constexpr float beta = 8.0f / 3.0f;
@@ -187,7 +191,7 @@ void attractors_effect::step_simulation(int steps) {
             next_p = p + d * dt;
             break;
         }
-        case 1: { // Pickover 3D
+        case attractor::pickover: {
             constexpr float a = 2.24f;
             constexpr float b = 0.43f;
             constexpr float c = -0.65f;
@@ -200,7 +204,7 @@ void attractors_effect::step_simulation(int steps) {
             next_p = {nx, ny, nz};
             break;
         }
-        case 2: { // Rossler
+        case attractor::rossler: {
             constexpr float a = 0.2f;
             constexpr float b = 0.2f;
             constexpr float c = 5.7f;
@@ -213,7 +217,7 @@ void attractors_effect::step_simulation(int steps) {
             next_p = p + d * dt;
             break;
         }
-        case 3: { // Aizawa
+        case attractor::aizawa: {
             constexpr float a = 0.95f;
             constexpr float b = 0.7f;
             constexpr float c = 0.6f;
@@ -231,6 +235,8 @@ void attractors_effect::step_simulation(int steps) {
             next_p = p + dp * dt;
             break;
         }
+        case attractor::count:
+            break;
         }
 
         m_current_pos = next_p;
@@ -244,7 +250,7 @@ void attractors_effect::step_simulation(int steps) {
 
 void attractors_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_attractor_type = cycle(m_attractor_type, 4);
+        m_attractor_type = cycle(m_attractor_type, attractor::count);
         reset_simulation();
         canvas().clear(0);
     }
@@ -270,13 +276,9 @@ void attractors_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     m_spin.advance(delta);
     step_simulation(80);
-
-    for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
-        draw_frame();
-    }
 }
 
-void attractors_effect::draw_frame() {
+void attractors_effect::frame() {
     if (m_attenuate) {
         // About 82% a frame
         static constexpr index_table decayed = attenuate_table(210, 256);
@@ -293,21 +295,23 @@ void attractors_effect::draw_frame() {
     constexpr float camera_z = 240.0f;
 
     switch (m_attractor_type) {
-    case 0: // Lorenz
+    case attractor::lorenz:
         center_offset = {0.0f, 0.0f, -25.0f};
         scale = 4.6f;
         break;
-    case 1: // Pickover
+    case attractor::pickover:
         center_offset = {0.0f, 0.0f, 0.0f};
         scale = 55.0f;
         break;
-    case 2: // Rossler
+    case attractor::rossler:
         center_offset = {0.0f, 0.0f, -12.0f};
         scale = 7.0f;
         break;
-    case 3: // Aizawa
+    case attractor::aizawa:
         center_offset = {0.0f, 0.0f, 0.0f};
         scale = 52.0f;
+        break;
+    case attractor::count:
         break;
     }
 
@@ -336,10 +340,6 @@ void attractors_effect::draw_frame() {
             stamp(pixels, {at.x, at.y}, splat, saturating_add);
         }
     }
-}
-
-void attractors_effect::draw() {
-
 }
 
 namespace {

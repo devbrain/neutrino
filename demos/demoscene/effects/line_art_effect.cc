@@ -3,9 +3,7 @@
 #include "../gallery/keys.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
-#include "../screen/retrace_clock.hh"
 
-#include <neutrino/durations.hh>
 #include <neutrino/geometry_types.hh>
 #include <neutrino/input/input_snapshot.hh>
 #include <neutrino/input/keys.hh>
@@ -165,8 +163,9 @@ private:
     void step(float delta, const neutrino::input_snapshot& in) override;
     void draw() override;
 
-    /// One retrace: the next of the figure's lines to show, and the band's turn.
-    void retrace();
+    /// A frame, a retrace of 70 a second: the next of the figure's lines to show, and the band's
+    /// turn.
+    void frame() override;
     /// The figure's lines made again and the canvas cleared to draw them.
     void start_figure();
     /// Each black pixel whose four neighbours are lit takes its left neighbour's entry: the
@@ -195,10 +194,10 @@ private:
     float m_speed = 1.0f;                   // the band's turn, entries a retrace
     float m_turn_owed = 0.0f;               // the part of an entry not turned yet
     int m_turned = 0;                       // the band's turn from the theme, 0 to 254 entries
-    retrace_clock m_steps{70};
 };
 
-line_art_effect::line_art_effect() {
+line_art_effect::line_art_effect()
+    : canvas_effect(frame_rate{70}) {
     apply_palette();
     start_figure();
 }
@@ -216,9 +215,6 @@ void line_art_effect::step(float delta, const neutrino::input_snapshot& in) {
         apply_palette();
     }
     m_speed = euler::clamp(m_speed + speed_rate * delta * held_plus_minus(in), slowest, fastest);
-    for (int n = m_steps.advance(neutrino::sim_duration(delta)); n > 0; --n) {
-        retrace();
-    }
 }
 
 void line_art_effect::draw() {
@@ -249,7 +245,7 @@ void line_art_effect::close_gaps() {
     }
 }
 
-void line_art_effect::retrace() {
+void line_art_effect::frame() {
     m_grown = euler::min(grow_retraces, m_grown + 1);
     m_shown = m_lines.size() * m_grown / grow_retraces;
     m_turn_owed += m_speed;

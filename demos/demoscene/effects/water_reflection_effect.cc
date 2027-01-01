@@ -57,8 +57,10 @@ private:
     static constexpr int horizon_y = 100;
     std::vector <std::uint8_t> m_skyline_buffer;
 
-    int m_skyline_type = 0;  // 0 = a city at night, 1 = mountains under a sun, 2 = a block and a spire
-    int m_theme = 0;         // 0 = blue to pink, 1 = red to gold, 2 = teal to mint
+    enum class skyline { city_at_night, mountains_under_a_sun, block_and_spire, count };
+    skyline m_skyline_type = skyline::city_at_night;
+    enum class theme { blue_to_pink, red_to_gold, teal_to_mint, count };
+    theme m_theme = theme::blue_to_pink;
     float m_wave_amp = 1.0f;
     float m_wind_speed = 1.0f;
     float m_vertical_phase = 0.0f;   // the vertical wave's phase, the wind's 2.8 rad/s summed
@@ -80,7 +82,7 @@ void water_reflection_effect::generate_skyline() {
     constexpr int h = horizon_y;
     const pixel_rows rows(m_skyline_buffer, w);
 
-    if (m_skyline_type == 0) { // A city at night
+    if (m_skyline_type == skyline::city_at_night) {
         fill_rows(rows, 0, h, [](int y) {
             return static_cast <std::uint8_t>(euler::clamp((y * 25) / h + 5, 5, 30));
         });
@@ -127,7 +129,7 @@ void water_reflection_effect::generate_skyline() {
             }
             if (top_y >= 8 && ant_x < w) m_skyline_buffer[(top_y - 8) * w + ant_x] = 62;
         }
-    } else if (m_skyline_type == 1) { // Mountains under a sun
+    } else if (m_skyline_type == skyline::mountains_under_a_sun) {
         fill_rows(rows, 0, h, [](int y) {
             const float t = static_cast <float>(y) / static_cast <float>(h);
             return static_cast <std::uint8_t>(10 + t * 45.0f);
@@ -181,10 +183,10 @@ void water_reflection_effect::reset() {
 
 void water_reflection_effect::init_palette() {
     // 0 to 127: the picture's colours, each theme begun at entry 0, which black then takes
-    if (m_theme == 0) { // Blue to pink
+    if (m_theme == theme::blue_to_pink) {
         set_palette_gradient(canvas(), {{0, {0, 10, 30}}, {50, {30, 49, 119}}, {51, {31, 50, 120}},
                                         {101, {208, 109, 160}}, {102, {211, 112, 161}}, {127, {255, 245, 255}}});
-    } else if (m_theme == 1) { // Red to gold
+    } else if (m_theme == theme::red_to_gold) {
         set_palette_curve(canvas(), 0, 127, power_ramp{{290.0f}, {210.0f, 2.0f}, {70.0f, 3.0f}});
     } else { // Teal to mint
         set_palette_curve(canvas(), 0, 127, power_ramp{{60.0f, 2.0f}, {215.0f, 1.0f, 40.0f}, {140.0f, 1.0f, 60.0f}});
@@ -209,12 +211,12 @@ void water_reflection_effect::step(float delta, const neutrino::input_snapshot& 
     m_horizontal_phase = euler::mod(m_horizontal_phase + 3.5f * m_wind_speed * delta, two_pi);
 
     if (in.pressed(neutrino::key::space)) {
-        m_skyline_type = cycle(m_skyline_type, 3);
+        m_skyline_type = cycle(m_skyline_type, skyline::count);
         generate_skyline();
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_theme = cycle(m_theme, 3);
+        m_theme = cycle(m_theme, theme::count);
         init_palette();
     }
 

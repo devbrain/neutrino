@@ -6,6 +6,8 @@
 #include <neutrino/geometry_types.hh>
 #include <neutrino/video/color.hh>
 
+#include <euler/coordinates/point2.hh>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -20,6 +22,8 @@ inline constexpr int screen_width = 320;
 inline constexpr int screen_height = 200;
 inline constexpr int screen_pixel_count = screen_width * screen_height;
 inline constexpr neutrino::dim screen_size{screen_width, screen_height};
+/// The screen's centre, (160, 100).
+inline constexpr euler::point2 <float> screen_centre{screen_width / 2.0f, screen_height / 2.0f};
 
 /**
  * @brief A DAC entry's red, green and blue as a program writes them to the VGA's DAC: 6 bits

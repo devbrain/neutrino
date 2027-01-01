@@ -59,7 +59,7 @@ private:
     std::vector <std::int8_t> m_displacement_map; // diameter x diameter (Δx, Δy) pairs
     std::vector <std::uint8_t> m_background;      // the backdrop, 320x200
 
-    euler::point2 <float> m_lens{160.0f, 100.0f};
+    euler::point2 <float> m_lens = screen_centre;
     euler::radian <float> m_bounce_phase_x{0.0f};
     euler::radian <float> m_bounce_phase_y{1.5f};
     bool m_auto_bounce = true;
@@ -107,7 +107,7 @@ void lens_effect::build_background() {
     // A checkerboard of 20-pixel squares with rings about the centre every 30 pixels
     shade_pixels(pixel_rows(m_background, screen_width), [](int x, int y) {
         const bool check = checker(x, y, 20);
-        const float dist = euler::distance(euler::point2 <float>{160.0f, 100.0f},
+        const float dist = euler::distance(screen_centre,
                                            euler::point2 <float>{static_cast <float>(x), static_cast <float>(y)});
 
         std::uint8_t color_idx = check ? 20 : 10;
@@ -121,7 +121,7 @@ void lens_effect::build_background() {
 }
 
 void lens_effect::reset() {
-    m_lens = euler::point2 <float>{160.0f, 100.0f};
+    m_lens = screen_centre;
     m_bounce_phase_x = euler::radian <float>(0.0f);
     m_bounce_phase_y = euler::radian <float>(1.5f);
     m_auto_bounce = true;

@@ -52,6 +52,8 @@ public:
 
 private:
     void step(float delta, const neutrino::input_snapshot& in) override;
+    /// A frame, 50 a second: the palette turned an entry.
+    void frame() override;
     void draw() override;
 
     void reset();
@@ -65,14 +67,14 @@ private:
 
     bool m_animating_c = true;
     float m_orbit_time = 0.0f;
-    float m_palette_timer = 0.0f;
 
     static constexpr int max_iterations = 48;
 };
 
 } // namespace
 
-realtime_julia::realtime_julia() {
+realtime_julia::realtime_julia()
+    : canvas_effect(frame_rate{50}) {
     reset();
 }
 
@@ -90,7 +92,7 @@ void realtime_julia::reset() {
     m_c = euler::complex <float>{-0.7f, 0.27015f};
     m_animating_c = true;
     m_orbit_time = 0.0f;
-    m_palette_timer = 0.0f;
+    reset_time();
     init_palette();
 }
 
@@ -136,25 +138,21 @@ void realtime_julia::step(float delta, const neutrino::input_snapshot& in) {
         m_animating_c = false;
         m_c = euler::complex <float>{0.285f, 0.01f};
     }
+}
 
-    // The palette turns an entry 50 times a second, whatever the tick
-    m_palette_timer += delta;
-    while (m_palette_timer >= 0.02f) {
-        canvas().cycle_palette(1, 254, -1);
-        m_palette_timer -= 0.02f;
-    }
+void realtime_julia::frame() {
+    canvas().cycle_palette(1, 254, -1);
 }
 
 void realtime_julia::draw() {
     constexpr float aspect = static_cast <float>(screen_width) / static_cast <float>(screen_height);
     const float base_scale = 1.5f / (100.0f * m_zoom);
     const euler::vec2 <float> step{base_scale * aspect, base_scale}; // the plane across a pixel
-    const euler::vec2 <float> screen_centre{160.0f, 100.0f};
 
     WITH_PIXELS(canvas(), px) {
         shade_pixels(px, [&](int x, int y) -> std::uint8_t {
-            const euler::vec2 <float> start =
-                m_center + (euler::vec2 <float>{static_cast <float>(x), static_cast <float>(y)} - screen_centre) * step;
+            const euler::point2 <float> pixel{static_cast <float>(x), static_cast <float>(y)};
+            const euler::vec2 <float> start = m_center + (pixel - screen_centre) * step;
 
             euler::complex <float> z{start.x(), start.y()};
             int iter = 0;

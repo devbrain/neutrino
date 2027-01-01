@@ -74,7 +74,8 @@ private:
     float m_time = 0.0f;
     float m_speed = 1.0f;
     int m_bar_count = 6;
-    int m_palette_theme = 0; // 0 = copper to white, 1 = blue to cyan, magenta and purple, 2 = hue wheel
+    enum class theme { copper_to_white, cyan_magenta_purple, hue_wheel, count };
+    theme m_palette_theme = theme::copper_to_white;
     bool m_mirror_floor = true;
 };
 
@@ -100,7 +101,7 @@ metallic_copper::metallic_copper() {
 
 void metallic_copper::init_palette() {
     switch (m_palette_theme) {
-    case 0:
+    case theme::copper_to_white:
         // 1..60: dark brown to copper (from entry 0, which the background then takes)
         // 61..180: copper to amber
         // 181..255: amber to white
@@ -108,7 +109,7 @@ void metallic_copper::init_palette() {
                                         {61, {120, 40, 20}}, {180, {255, 180, 60}},
                                         {181, {255, 180, 60}}, {255, {255, 255, 255}}});
         break;
-    case 1:
+    case theme::cyan_magenta_purple:
         // 1..85: dark blue to cyan (from entry 0, which the background then takes)
         // 86..170: magenta to pink
         // 171..255: purple to white
@@ -116,7 +117,7 @@ void metallic_copper::init_palette() {
                                         {86, {180, 0, 140}}, {170, {255, 40, 240}},
                                         {171, {120, 80, 255}}, {255, {255, 255, 255}}});
         break;
-    case 2:
+    case theme::hue_wheel:
         set_palette_curve(canvas(), 1, 255, hue_wheel);
         break;
     default:
@@ -129,7 +130,7 @@ void metallic_copper::reset() {
     m_time = 0.0f;
     m_speed = 1.0f;
     m_bar_count = 6;
-    m_palette_theme = 0;
+    m_palette_theme = theme::copper_to_white;
     m_mirror_floor = true;
     init_palette();
 }
@@ -146,7 +147,7 @@ void metallic_copper::step(float delta, const neutrino::input_snapshot& in) {
         m_speed + 0.8f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), 0.2f, 3.0f);
 
     if (in.pressed(neutrino::key::p)) {
-        m_palette_theme = cycle(m_palette_theme, 3);
+        m_palette_theme = cycle(m_palette_theme, theme::count);
         init_palette();
     }
 

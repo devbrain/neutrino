@@ -93,9 +93,12 @@ private:
 
     std::vector <std::uint8_t> m_background;
 
-    int m_formation = 0;   // 0 = on the sine tables, 1 = on ellipses, 2 = on a wave
-    int m_backdrop_mode = 0; // 0 = half grey under text, 1 = a checkerboard, 2 = black
-    int m_palette_theme = 0; // 0 = red, green, blue, 1 = cyan, magenta, yellow, 2 = pink, aqua, purple
+    enum class formation { sine_tables, ellipses, wave, count };
+    formation m_formation = formation::sine_tables;
+    enum class backdrop { grey_half_under_text, checkerboard, black, count };
+    backdrop m_backdrop_mode = backdrop::grey_half_under_text;
+    enum class theme { red_green_blue, cyan_magenta_yellow, pink_aqua_purple, count };
+    theme m_palette_theme = theme::red_green_blue;
 };
 
 } // namespace
@@ -146,7 +149,7 @@ void multi_sprites::init_palette() {
     struct rgb6 { std::uint8_t r, g, b; };
     std::array <rgb6, 256> pal6{};
 
-    if (m_palette_theme == 0) { // red, green and blue
+    if (m_palette_theme == theme::red_green_blue) {
         for (int i = 0; i <= 7; ++i) {
             const std::uint8_t c = static_cast <std::uint8_t>(21 + i * 6); // 21..63
 
@@ -159,7 +162,7 @@ void multi_sprites::init_palette() {
             pal6[i | 16 | 32] = {0, c, c};           // Green + Blue = Cyan
             pal6[i | 8 | 16 | 32] = {c, c, c};       // Red + Green + Blue = White
         }
-    } else if (m_palette_theme == 1) { // cyan, magenta and yellow
+    } else if (m_palette_theme == theme::cyan_magenta_yellow) {
         for (int i = 0; i <= 7; ++i) {
             const std::uint8_t c = static_cast <std::uint8_t>(18 + i * 6);
             pal6[i | 8] = {0, c, c};                 // Cyan
@@ -203,7 +206,7 @@ void multi_sprites::init_palette() {
 void multi_sprites::init_background() {
     std::fill(m_background.begin(), m_background.end(), 0);
 
-    if (m_backdrop_mode == 0) { // the right half grey, under three lines of text
+    if (m_backdrop_mode == backdrop::grey_half_under_text) { // the right half grey, under three lines of text
         for (int y = 0; y < 200; ++y) {
             for (int x = 160; x < 320; ++x) {
                 m_background[y * 320 + x] = 128;
@@ -226,7 +229,7 @@ void multi_sprites::init_background() {
         write_text("Apparently", 175, 80, 255);
         write_text("this is", 185, 100, 255);
         write_text("possible", 182, 120, 255);
-    } else if (m_backdrop_mode == 1) { // a checkerboard of grey
+    } else if (m_backdrop_mode == backdrop::checkerboard) { // of grey
         shade_pixels(pixel_rows(m_background, screen_width), [](int x, int y) -> std::optional <std::uint8_t> {
             if (checker(x, y, 32, 25)) {
                 return std::uint8_t{128};
@@ -254,16 +257,16 @@ void multi_sprites::reset() {
 
 void multi_sprites::step(float, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::f)) {
-        m_formation = cycle(m_formation, 3);
+        m_formation = cycle(m_formation, formation::count);
     }
 
     if (in.pressed(neutrino::key::b)) {
-        m_backdrop_mode = cycle(m_backdrop_mode, 3);
+        m_backdrop_mode = cycle(m_backdrop_mode, backdrop::count);
         init_background();
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_palette_theme = cycle(m_palette_theme, 3);
+        m_palette_theme = cycle(m_palette_theme, theme::count);
         init_palette();
     }
 
@@ -276,13 +279,13 @@ void multi_sprites::step(float, const neutrino::input_snapshot& in) {
     for (std::size_t i = 0; i < m_active_sprites; ++i) {
         auto& s = m_sprites[i];
 
-        if (m_formation == 0) { // on sums of the sine and cosine tables
+        if (m_formation == formation::sine_tables) { // on sums of the sine and cosine tables
             s.pos = neutrino::point{m_wide_sine[s.idx1] + m_narrow_cosine[s.idx2] - 30,
                                     105 + ((m_narrow_cosine[s.idx1] - m_wide_sine[s.idx2]) >> 1)};
 
             s.idx1 = static_cast <std::uint8_t>((s.idx1 + 1) & 255);
             s.idx2 = static_cast <std::uint8_t>((s.idx2 + 2) & 255);
-        } else if (m_formation == 1) { // on ellipses
+        } else if (m_formation == formation::ellipses) {
             // Each sprite 0.12 radians ahead of the one before, on an ellipse of its own
             const float phase = static_cast <float>(i) * 0.12f;
             const float r = 30.0f + static_cast <float>(i % 40) * 2.5f;

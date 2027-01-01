@@ -78,7 +78,7 @@ protected:
     /// input, before the frame's retraces. None by default.
     virtual void gallery_keys(const neutrino::input_snapshot& in);
 
-    // ---- u_vga ----------------------------------------------------------------------------
+    // The u_vga unit's
 
     /// u_vga's setvideo($13): the screen cleared, and the DAC, the rows' scanlines and the CRTC's
     /// start address, split and offset as the BIOS sets them for the mode.
@@ -123,7 +123,7 @@ protected:
     static void draw_image_scaled(picture_view picture, int x1, int y1, int x2, int y2,
                                   std::span <std::uint8_t> dest);
 
-    // ---- u_pal ----------------------------------------------------------------------------
+    // The u_pal unit's
 
     /// u_pal's setpal: the DAC's 256 entries from @p pal.
     void set_palette(const palette& pal);
@@ -149,7 +149,7 @@ protected:
     /// pal + (from - pal)·k / 64, the quotient truncated towards 0.
     retrace_task fade_to(palette pal);
 
-    // ---- System and crt ---------------------------------------------------------------------
+    // The System and crt units'
 
     /// System's Randomize: the random seed from the time of day, turbo_pascal::randomize_seed().
     void randomize() noexcept;
@@ -162,7 +162,7 @@ protected:
     /// a program's wait for the beam does after Delay.
     retrace_task delay(int milliseconds);
 
-    // ---- u_kb -----------------------------------------------------------------------------
+    // The u_kb unit's
 
     /// u_kb's keypressed: whether a key waits in the buffer.
     [[nodiscard]] bool key_pressed() const noexcept { return m_key; }

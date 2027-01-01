@@ -1,6 +1,7 @@
 //
 // Card 23, Isosurface Metaballs: the programs Space cycles, metaballs.cpp and blobs.cpp against
-// their sources written again, the other metaballs' frames against their programs', and the keys.
+// their sources written again, the other metaballs' frames against their programs', the keys, and
+// the gallery's own first picture.
 //
 #include <doctest/doctest.h>
 
@@ -14,6 +15,7 @@
 #include <vector>
 
 #include <SDL3/SDL.h>
+#include <effects/metaballs/metaballs.hh>
 #include <gallery/effect_base.hh>
 #include <neutrino/input/keys.hh>
 #include <neutrino/video/color.hh>
@@ -217,5 +219,13 @@ TEST_SUITE("demoscene::effects::metaballs") {
                           {650, 0xb43d8c1e}, {750, 0xd6be4709}, {850, 0x905d02ee}, {950, 0xbf694975},
                           {1199, 0xd2d54977}});
         }
+    }
+
+    TEST_CASE("the gallery's own metaballs, drawn before their first update, are already on their orbits") {
+        launcher_run run({});
+        const std::unique_ptr <demoscene::effect_base> unstepped = demoscene::make_liquid_metaballs();
+        const std::unique_ptr <demoscene::effect_base> stepped = demoscene::make_liquid_metaballs();
+        step(*stepped, 0.0f);                   // placed by step() at the orbits' start
+        CHECK(fnv1a(drawn(run, *unstepped, {320, 200})) == fnv1a(drawn(run, *stepped, {320, 200})));
     }
 }

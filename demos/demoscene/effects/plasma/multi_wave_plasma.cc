@@ -2,6 +2,7 @@
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
+#include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -105,7 +106,7 @@ void multi_wave_plasma::step(float delta, const neutrino::input_snapshot& in) {
 }
 
 void multi_wave_plasma::draw() {
-    const euler::vec2 <float> centre{160.0f, 100.0f};
+    const euler::vec2 <float> centre = screen_centre.vec();
 
     const float ph_x = m_phase_x.value();
     const float ph_y = m_phase_y.value();

@@ -7,7 +7,6 @@
 #include "../gallery/view3d.hh"
 #include "../raster/pixel_passes.hh"
 #include "../screen/display.hh"
-#include "../screen/retrace_clock.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -53,12 +52,9 @@ public:
 
 private:
     void step(float delta, const neutrino::input_snapshot& in) override;
-    void draw() override;
-
-    /// What one frame of the 60 Hz display the effect was made on drew:
-    /// the phosphor's decay and the dots.
-    void draw_frame();
-    retrace_clock m_frames{60};                // that display's frames, a draw_frame() each
+    /// A frame, 60 a second as on the display the effect was made on: the phosphor's decay and the
+    /// dots.
+    void frame() override;
 
     void reset();
     void init_palette();
@@ -70,7 +66,8 @@ private:
     spin m_spin{euler::vec3 <float>{0.4f, 0.7f, 0.2f}};
     float m_zoom = 220.0f;
 
-    int m_pattern_mode = 0;   // 0 the ribbon, 1 the ring, 2 the grid
+    enum class pattern { ribbon, ring, grid, count };
+    pattern m_pattern_mode = pattern::ribbon;
     int m_color_theme = 0;    // 0 cyan, 1 pink, 2 green
 };
 
@@ -88,7 +85,8 @@ constexpr std::array <palette_theme, 3> themes{ice_cyan, pink, green};
 
 } // namespace
 
-dots_wave_effect::dots_wave_effect() {
+dots_wave_effect::dots_wave_effect()
+    : canvas_effect(frame_rate{60}) {
     reset();
 }
 
@@ -104,12 +102,12 @@ void dots_wave_effect::reset() {
     m_spin.reset();
     m_zoom = 220.0f;
     reset_time();
-    m_pattern_mode = 0;
+    m_pattern_mode = pattern::ribbon;
 }
 
 euler::vec3 <float> dots_wave_effect::compute_dot_position(int index, float t) const {
     switch (m_pattern_mode) {
-    case 0: {
+    case pattern::ribbon: {
         // The ribbon
         const float u = static_cast <float>(index) * 0.018f;
         const float x = 85.0f * euler::sin(u * 1.6f + t * 2.2f) + 30.0f * euler::cos(u * 2.8f - t * 1.4f);
@@ -117,7 +115,7 @@ euler::vec3 <float> dots_wave_effect::compute_dot_position(int index, float t) c
         const float z = 60.0f * euler::cos(u * 1.8f + t * 1.6f);
         return euler::vec3 <float>{x, y, z};
     }
-    case 1: {
+    case pattern::ring: {
         // The ring, wound five times round
         const float u = static_cast <float>(index) * 0.038f;
         const float v = u * 3.0f + t * 2.2f;
@@ -126,7 +124,7 @@ euler::vec3 <float> dots_wave_effect::compute_dot_position(int index, float t) c
         const float z = 25.0f * euler::sin(v);
         return euler::vec3 <float>{ring.x, ring.y, z};
     }
-    case 2: {
+    case pattern::grid: {
         // The grid, 9x9x9 = 729 points, a ripple running out from its centre
         const int ix = (index % 9) - 4;
         const int iy = ((index / 9) % 9) - 4;
@@ -146,7 +144,7 @@ euler::vec3 <float> dots_wave_effect::compute_dot_position(int index, float t) c
 
 void dots_wave_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_pattern_mode = cycle(m_pattern_mode, 3);
+        m_pattern_mode = cycle(m_pattern_mode, pattern::count);
         canvas().clear(0);
     }
 
@@ -164,13 +162,9 @@ void dots_wave_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     m_spin.advance(delta);
-
-    for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
-        draw_frame();
-    }
 }
 
-void dots_wave_effect::draw_frame() {
+void dots_wave_effect::frame() {
     // The camera 200 from the field's centre
     const perspective_params view{.focal = m_zoom, .camera = 200.0f};
 
@@ -186,7 +180,7 @@ void dots_wave_effect::draw_frame() {
     const footprint dot{1, 1, {0, 0}, dot_weights};
     const footprint glowing_dot{2, 2, {0, 0}, glowing_dot_weights};
 
-    const int dots = m_pattern_mode == 2 ? grid_dots : num_dots;
+    const int dots = m_pattern_mode == pattern::grid ? grid_dots : num_dots;
     WITH_PIXELS(canvas(), px) {
         for (int i = 0; i < dots; ++i) {
             const euler::vec3 <float> local_pos = compute_dot_position(i, time());
@@ -206,10 +200,6 @@ void dots_wave_effect::draw_frame() {
             });
         }
     }
-}
-
-void dots_wave_effect::draw() {
-
 }
 
 namespace {

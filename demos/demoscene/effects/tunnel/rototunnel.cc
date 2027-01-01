@@ -4,6 +4,7 @@
 #include "../../gallery/orbit.hh"
 #include "../../gallery/pixels.hh"
 #include "../../gallery/tunnel_texture.hh"
+#include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -66,7 +67,7 @@ private:
 
     std::vector <std::uint8_t> m_texture;
 
-    euler::point2 <float> m_vanishing_point{160.0f, 100.0f}; // the vanishing point on the screen
+    euler::point2 <float> m_vanishing_point = screen_centre;
     float m_speed = 120.0f;
     float m_roll_speed = 0.5f;
     float m_depth = 0.0f;
@@ -98,7 +99,7 @@ void rototunnel::reset() {
     m_color_theme = 0;
     init_palette();
     canvas().clear(0);
-    m_vanishing_point = euler::point2 <float>{160.0f, 100.0f};
+    m_vanishing_point = screen_centre;
     m_speed = 120.0f;
     m_roll_speed = 0.5f;
     m_depth = 0.0f;

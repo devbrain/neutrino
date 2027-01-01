@@ -51,8 +51,10 @@ private:
     void reset();
     void init_palette();
 
-    int m_mode = 0;          // 0 = XOR-ed rings, 1 = the XOR texture, 2 = shifted XOR
-    int m_theme = 0;         // 0 = violet and pink, 1 = red to gold, 2 = teal to cyan, 3 = black to green
+    enum class look { xored_rings, xor_texture, shifted_xor, count };
+    look m_mode = look::xored_rings;
+    enum class theme { violet_and_pink, red_to_gold, teal_to_cyan, black_to_green, count };
+    theme m_theme = theme::violet_and_pink;
     float m_scale = 1.0f;
     euler::vec2 <float> m_pan{0.0f, 0.0f};
 };
@@ -73,7 +75,7 @@ void xor_patterns_effect::reset() {
 
 void xor_patterns_effect::init_palette() {
     switch (m_theme) {
-    case 0: // Violet and pink
+    case theme::violet_and_pink:
         set_palette_curve(canvas(), 0, 255, [](float t) {
             constexpr float pi = euler::constants <float>::pi;
             constexpr float two_pi = euler::constants <float>::two_pi;
@@ -82,25 +84,27 @@ void xor_patterns_effect::init_palette() {
                                    static_cast <std::uint8_t>(std::lround(180.0f + euler::cos(t * two_pi) * 75.0f)));
         });
         break;
-    case 1: // Red to gold
+    case theme::red_to_gold:
         set_palette_curve(canvas(), 0, 255, red_gold_ramp);
         break;
-    case 2: // Teal to cyan
+    case theme::teal_to_cyan:
         set_palette_curve(canvas(), 0, 255, power_ramp{{60.0f, 2.0f}, {205.0f, 1.0f, 50.0f}, {135.0f, 1.0f, 120.0f}});
         break;
-    case 3: // Black to green
+    case theme::black_to_green:
         set_palette_gradient(canvas(), {{0, {0, 0, 0}}, {255, {40, 255, 40}}});
+        break;
+    case theme::count:
         break;
     }
 }
 
 void xor_patterns_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_mode = cycle(m_mode, 3);
+        m_mode = cycle(m_mode, look::count);
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_theme = cycle(m_theme, 4);
+        m_theme = cycle(m_theme, theme::count);
         init_palette();
     }
 
@@ -117,7 +121,7 @@ void xor_patterns_effect::step(float delta, const neutrino::input_snapshot& in) 
 void xor_patterns_effect::draw() {
     WITH_PIXELS(canvas(), px) {
         // The XOR-ed rings
-        if (m_mode == 0) {
+        if (m_mode == look::xored_rings) {
             // Two centres on one path, the second 1.66 ahead along it
             constexpr orbit_params path{.x = {.centre = 160.0f, .amplitude = 85.0f, .shape = wave::cosine},
                                         .y = {.centre = 100.0f, .amplitude = 50.0f, .rate = 3.3f}};
@@ -134,7 +138,7 @@ void xor_patterns_effect::draw() {
             });
         }
         // The XOR texture, x ⊕ y
-        else if (m_mode == 1) {
+        else if (m_mode == look::xor_texture) {
             // The texture drifts 30 pixels a second across and 15 down
             const float t_shift = time() * 30.0f;
             const float scale = m_scale;

@@ -57,7 +57,8 @@ private:
 
     float m_amplitude = 18.0f;
     float m_frequency = 1.0f;
-    int m_pattern_mode = 0; // 0 = red, white and blue bands, 1 = squares, 2 = rings
+    enum class pattern { flag_bands, squares, rings, count };
+    pattern m_pattern_mode = pattern::flag_bands;
 };
 
 } // namespace
@@ -92,19 +93,19 @@ void sine_warp_effect::generate_texture_pattern() {
     const pixel_rows rows(m_texture, tex_w);
 
     switch (m_pattern_mode) {
-    case 0:
+    case pattern::flag_bands:
         // Red, white and blue bands, the Dutch flag's
         fill_rows(rows, 0, tex_h / 3, 16);
         fill_rows(rows, tex_h / 3, (2 * tex_h) / 3, 48);
         fill_rows(rows, (2 * tex_h) / 3, tex_h, 80);
         break;
-    case 1:
+    case pattern::squares:
         // Cyan and magenta squares
         shade_pixels(rows, [](int x, int y) -> std::uint8_t {
             return checker(x, y, 16) ? 112 : 144;
         });
         break;
-    case 2:
+    case pattern::rings:
         // Gold and cyan rings round the middle
         shade_pixels(rows, [](int x, int y) -> std::uint8_t {
             const float r = euler::length(
@@ -121,7 +122,7 @@ void sine_warp_effect::generate_texture_pattern() {
 void sine_warp_effect::reset() {
     m_amplitude = 18.0f;
     m_frequency = 1.0f;
-    m_pattern_mode = 0;
+    m_pattern_mode = pattern::flag_bands;
     reset_time();
     init_palette();
     generate_texture_pattern();
@@ -135,7 +136,7 @@ void sine_warp_effect::step(float delta, const neutrino::input_snapshot& in) {
                                0.4f, 2.5f);
 
     if (in.pressed(neutrino::key::space)) {
-        m_pattern_mode = cycle(m_pattern_mode, 3);
+        m_pattern_mode = cycle(m_pattern_mode, pattern::count);
         generate_texture_pattern();
     }
 

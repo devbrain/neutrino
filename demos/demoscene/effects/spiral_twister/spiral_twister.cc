@@ -73,7 +73,8 @@ private:
     float m_angle = 0.0f; // the column's turn, m_rot_speed summed, within one turn
     float m_twist_rate = 0.035f;
 
-    int m_mode = 0;         // 0 = the column, 1 = the spiral, 2 = the ribbon
+    enum class look { column, spiral, ribbon, count };
+    look m_mode = look::column;
     int m_palette_theme = 0; // 0 = four ramps, 1 = violet to white, 2 = crimson to white
 };
 
@@ -109,7 +110,7 @@ void spiral_twister::reset() {
     m_rot_speed = 2.4f;
     m_angle = 0.0f;
     m_twist_rate = 0.035f;
-    m_mode = 0;
+    m_mode = look::column;
     m_palette_theme = 0;
     reset_time();
     init_palette();
@@ -121,7 +122,7 @@ void spiral_twister::step(float delta, const neutrino::input_snapshot& in) {
     m_angle = euler::mod(m_angle + m_rot_speed * delta, euler::constants <float>::two_pi);
 
     if (in.pressed(neutrino::key::m)) {
-        m_mode = cycle(m_mode, 3);
+        m_mode = cycle(m_mode, look::count);
         canvas().clear(0);
     }
 
@@ -264,13 +265,13 @@ void spiral_twister::render_sine_ribbon() {
 
 void spiral_twister::draw() {
     switch (m_mode) {
-    case 0:
+    case look::column:
         render_twister_column();
         break;
-    case 1:
+    case look::spiral:
         render_polar_spiral();
         break;
-    case 2:
+    case look::ribbon:
         render_sine_ribbon();
         break;
     default:

@@ -73,7 +73,6 @@ private:
     glibc_random m_random;
     std::array <star, count> m_stars{};
     int m_draw_type = 0;
-    std::uint32_t m_start = 0;
     std::uint32_t m_previous_milliseconds = 0;
 };
 
@@ -154,7 +153,7 @@ void trail_stars::draw_line(int x1, int y1, int x2, int y2, std::uint8_t color) 
 }
 
 void trail_stars::frame() {
-    const std::uint32_t elapsed = milliseconds_since_start(time()) - m_start;
+    const std::uint32_t elapsed = milliseconds_since_start(time());
     const std::uint32_t milliseconds = milliseconds_since_start(time()) - m_previous_milliseconds;
     switch (m_draw_type) {
         case 0: attenuate_screen(); break;

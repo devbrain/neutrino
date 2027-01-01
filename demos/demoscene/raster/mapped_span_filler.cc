@@ -13,11 +13,10 @@ namespace demoscene {
 
 namespace {
 
-constexpr std::size_t page_bytes = 64000;
+constexpr std::size_t page_bytes = screen_pixel_count;
 constexpr std::size_t map_bytes = 65536;
-constexpr int screen_columns = 320;
-constexpr int last_row = 199;
-constexpr int last_column = 319;
+constexpr int last_row = screen_height - 1;
+constexpr int last_column = screen_width - 1;
 constexpr std::uint16_t texture_end = 32767;
 constexpr int texels = 10;                  // a texel's values, 0 to 9
 constexpr int environment_values = 128;     // the environment's, 0 to 127
@@ -183,7 +182,7 @@ void mapped_span_filler::fill(std::span <std::uint8_t> page, std::span <std::int
         // start, stride a pixel
         for (int k = 0; k < pixels && r.start + stride * k <= last_column; ++k) {
             if (r.start + stride * k >= 0) {
-                const auto at_pixel = static_cast <std::size_t>(y * screen_columns + first_column + stride * k);
+                const auto at_pixel = static_cast <std::size_t>(y * screen_width + first_column + stride * k);
                 const auto z = static_cast <std::int8_t>(at.depth >> 8);
                 if (z < depth[at_pixel]) {
                     const std::uint8_t environment =

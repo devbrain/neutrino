@@ -69,7 +69,8 @@ private:
     };
 
     void init_palette();
-    void build_shape(int shape_idx);
+    enum class shape { hollow_cube, double_helix, trefoil_knot, count };
+    void build_shape(shape which);
     void draw_shaded_ball(euler::point2 <int> centre, float radius, std::uint8_t base_col,
                           const neutrino::canvas_lock <neutrino::image_kind::indexed>& pixels);
 
@@ -78,7 +79,7 @@ private:
     spin m_spin{euler::vec3 <float>{0.6f, 0.9f, 0.4f}};
     float m_zoom = 220.0f;
 
-    int m_shape_idx = 0;   // 0 a hollow cube, 1 a double helix, 2 a trefoil knot
+    shape m_shape = shape::hollow_cube;
     int m_color_theme = 0; // 0 steel, 1 magenta, 2 green
 };
 
@@ -101,15 +102,14 @@ constexpr std::array <palette_theme, 3> themes{pale_blue, magenta, green};
 } // namespace
 
 shaded_balls::shaded_balls() {
-    build_shape(0);
     reset();
 }
 
-void shaded_balls::build_shape(int shape_idx) {
+void shaded_balls::build_shape(shape which) {
     m_balls.clear();
 
-    switch (shape_idx) {
-    case 0: {
+    switch (which) {
+    case shape::hollow_cube: {
         // A hollow cube: the 26 outer balls of a block of 3x3x3
         constexpr float spacing = 38.0f;
         constexpr float ball_r = 11.0f;
@@ -128,7 +128,7 @@ void shaded_balls::build_shape(int shape_idx) {
         }
         break;
     }
-    case 1: {
+    case shape::double_helix: {
         // A double helix: two strands of 32 balls, two turns
         constexpr int pairs = 32;
         constexpr float ball_r = 9.0f;
@@ -148,7 +148,7 @@ void shaded_balls::build_shape(int shape_idx) {
         }
         break;
     }
-    case 2: {
+    case shape::trefoil_knot: {
         // A trefoil knot of 60 balls on a torus
         constexpr int count = 60;
         constexpr float ball_r = 10.0f;
@@ -181,14 +181,14 @@ void shaded_balls::reset() {
     m_spin.reset();
     m_zoom = 220.0f;
     reset_time();
-    m_shape_idx = 0;
-    build_shape(0);
+    m_shape = shape::hollow_cube;
+    build_shape(shape::hollow_cube);
 }
 
 void shaded_balls::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::m)) {
-        m_shape_idx = cycle(m_shape_idx, 3);
-        build_shape(m_shape_idx);
+        m_shape = cycle(m_shape, shape::count);
+        build_shape(m_shape);
     }
 
     if (in.pressed(neutrino::key::c)) {

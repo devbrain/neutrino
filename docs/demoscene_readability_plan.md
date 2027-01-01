@@ -3,7 +3,7 @@
 Status: decided 2027-01-01 (§4: R1, R3, R4, R5 by the user, each as recommended; R2 and R7 with
 R1). The user set the goal "perform the plan" the same day, asking for no questions: the
 catalogue's review pass (§3.2) is done without them, and its changes are listed there. Steps 0
-to 4 are done.
+to 5 are done.
 
 ## 0. Goal
 
@@ -432,8 +432,59 @@ As built (step 4):
 ### 3.5 The own effects' clock
 
 `canvas_effect` takes an optional fixed rate and calls a `frame()` hook that many times a second,
-as `screen_effect::frame()` does for the ports. The 15 hand-rolled loops, accumulators and
+as `screen_effect::frame()` does for the ports. The 16 hand-rolled loops, accumulators and
 empty `draw()`s go.
+
+As built (step 5):
+
+- **The clock:** `canvas_effect(frame_rate{n})` calls `frame()` n times a second after `step()`,
+  on the ports' `retrace_clock`, catching up 8 at most; `reset_time()` starts those frames again
+  as a fresh effect's, as the accumulators' resets did; `draw()` is no longer pure, so an effect
+  that draws in `frame()` leaves it. On it: at 60, `attractors`, `dotmorph`, `dots_wave`,
+  `line_dance`, `phosphor_lissajous`, `radar_sweep`, `water`, `wavy_ribbon` (its phases' step
+  now inside `frame()`) and `convection_fire` (its accumulator); at 70, `feedback_zoom`,
+  `fractal_plasma` (the palette it shows now set in `frame()`), `line_art`, `qix` and `snow`; at
+  50, `realtime_julia`'s palette turn (its accumulator); at 25, `plasma_tunnel`'s colour turn.
+  `line_dance`'s own double clock is the base's `time()`, doubled. What these effects counted as
+  steps they now call frames (`fractal_plasma`'s `rest_frames` and the like, `m_frame` in
+  `feedback_zoom`, `snow` and `qix`), and `fractal_plasma`'s square round the disc is its border.
+  Tested in `tests/lib/test_canvas_effect.cc`.
+- **Left, with reasons:** `lens`'s bounce phases, which stop while the arrows steer the lens, as
+  the base's clock does not; the 18 own effects' `canvas().clear(0)`, kept in `draw()`, with no
+  clearing option in the base, since the visible clear says the frame starts from black.
+- **Modes as enums:** an `enum class` named for what it chooses (`look`, `theme`, `shape`,
+  `pattern`, `curve`, …), ending in `count` for `cycle`, as `uv_deformations`' `deformation` did; a
+  switch over one handles `count` in its `default:`, or, with none, in `case …::count: break;` as
+  `fractal_plasma`'s did. In `attractors`, `bouncing_sphere3d`, `bump`, `checkerboard3d`,
+  `chrome_polyhedra`, `convection_fire`, `dots_wave`, `field_lines`, `gravitational_well`,
+  `line_dance`, `lit_glass`, `liquid_metaballs`, `moire`, `multi_sprites`, `phosphor_lissajous`,
+  `rotate3d`, `rotozoomer`, `shaded_balls`, `sine_warp`, `snow`, `spiral_twister`,
+  `water_reflection`, `wavy_ribbon`, `xor_patterns`, and the ports `outlined_twister`,
+  `particle_flows`, `palette_fade_plasma` and `raycast_tunnel`; the themes switched on numbers
+  likewise (`bouncing_sphere3d`, `checkerboard3d`, `dot_tunnel`, `dotmorph`, `feedback_zoom`,
+  `glenz_vector`, `gravitational_well`, `line_dance`, `metallic_copper`, `moire`, `multi_sprites`,
+  `qix`, `twinkling_constellations`, `water_reflection`, `wavy_ribbon`, `xor_patterns`);
+  `twinkling_constellations`' two sky modes are a `bool`. The comments that only repeated a value's
+  name went. Left: the themes that index a table of gradients, the table naming them
+  (`chrome_polyhedra`'s also picks its environment by that index, `spiral_twister`'s treats the
+  first one apart); `rototunnel`'s pattern, passed on to `tunnel_texture::make`, which numbers its
+  textures; `trail_stars`' draw type, whose wrap keeps the trails for one frame, as the original's
+  does; `image_warp`'s and `pixelate`'s scenes, for step 6.
+- **Magic numbers:** `screen_centre` in `screen/display.hh` for 19 of the 24 literal
+  `160.0f, 100.0f` (`liquid_metaballs`' 5 went as dead code); `mapped_span_filler`'s sizes from
+  the screen's; `credits_roll`'s `0xfe00`, SCR_UP's offset of the second last row, as that
+  row's offset.
+- **Dead code:** the first maps, shapes and textures of `bump`, `chrome_polyhedra`, `lit_glass`,
+  `rotozoomer` and `shaded_balls`, made again by `reset()`; `field_lines`' and `liquid_metaballs`'
+  first positions, overwritten by `step()`: they are placed on their paths in `reset()` and at the
+  end of `step()`, so R shows the paths' start at once, not one frame of the old positions, and a
+  picture drawn before the first update is the same as after it (tested); `trail_stars`' always-0
+  `m_start`; `triangulated_cube_20`, which only a test read: its two programs read it now.
+- **Noise:** `pascal_program`'s `// ---- u_vga ----` banners and the gallery's numbered render
+  steps are plain comments. Left: the `static_cast <std::uint8_t>` on palette indices (the
+  canvas takes a byte, and the cast marks where an int becomes one); `metallic_copper`'s
+  members' defaults repeated by `reset()`, as every effect's are; `mask_effect`'s keys, already a
+  table.
 
 ## 4. Decisions for the user
 
@@ -464,7 +515,8 @@ a local commit. Ports' hashes never change; own effects' are re-pinned after a l
    cross-referenced instead and what was left are listed under §3.4. Every port's frames are
    unchanged; of the own effects', wavy_ribbon's second wave, moire's sine table, pixelate's
    stars and fractal_landscape's terrain changed. The new helpers have their own tests.
-5. **The own effects' clock** (§3.5), modes as enums, magic numbers, dead code.
+5. **The own effects' clock** (§3.5), modes as enums, magic numbers, dead code. Done; what was
+   built and what was left is listed under §3.5.
 6. **Backdrops** (R5).
 
 Steps 2 and 3 touch about 2000 tokens in ~200 files; the rest are small.

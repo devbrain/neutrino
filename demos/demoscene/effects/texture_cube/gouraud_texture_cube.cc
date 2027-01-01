@@ -89,13 +89,13 @@ void gouraud_texture_cube::set_uv(int low, int high) {
 void gouraud_texture_cube::frame() {
     const neutrino::point centre = screen().centre();
     std::array <shaded_corner, 8> corners{};
-    for (std::size_t i = 0; i < triangulated_cube_20_points.size(); ++i) {
-        const mesh_point& p = triangulated_cube_20_points[i];
+    for (std::size_t i = 0; i < triangulated_cube_20.points.size(); ++i) {
+        const mesh_point& p = triangulated_cube_20.points[i];
         const euler::vec3d r = rotate_in_reals({double(p.x()), double(p.y()), double(p.z())}, m_angles);
         corners[i] = project_shaded_corner(r, depth, centre);
     }
-    for (std::size_t i = 0; i < triangulated_cube_20_faces.size(); ++i) {
-        const auto& [p0, p1, p2] = triangulated_cube_20_faces[i];
+    for (std::size_t i = 0; i < triangulated_cube_20.faces.size(); ++i) {
+        const auto& [p0, p1, p2] = triangulated_cube_20.faces[i];
         if (faces_front(corners[p0].screen, corners[p1].screen, corners[p2].screen)) {
             const auto corner = [&](std::size_t p, std::size_t n) {
                 const shaded_corner& k = corners[p];

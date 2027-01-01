@@ -81,8 +81,9 @@ private:
     };
 
     void init_palette();
+    enum class shape { cube, octahedron, hexagonal_prism, count };
     void generate_envmap(int theme_idx);
-    void build_shape(int shape_idx);
+    void build_shape(shape which);
     void rasterize_env_triangle(const env_corner& c0, const env_corner& c1, const env_corner& c2);
 
     // Convex about the origin, each face wound so that its normal points out
@@ -94,7 +95,7 @@ private:
     spin m_spin{euler::vec3 <float>{0.5f, 0.8f, 0.3f}};
     float m_zoom = 240.0f;
 
-    int m_shape_idx = 0;   // 0 cube, 1 octahedron, 2 hexagonal prism
+    shape m_shape = shape::cube;
     int m_theme_idx = 0;   // 0 two lights, 1 horizon and sun, 2 grid
 };
 
@@ -114,17 +115,15 @@ constexpr std::array <palette_theme, 3> themes{pale_blue, violet_orange, green};
 chrome_polyhedra::chrome_polyhedra()
     : m_environment_map(256 * 256, 0)
 {
-    build_shape(0);
-    generate_envmap(0);
     reset();
 }
 
-void chrome_polyhedra::build_shape(int shape_idx) {
+void chrome_polyhedra::build_shape(shape which) {
     m_vertices.clear();
     m_faces.clear();
 
-    switch (shape_idx) {
-    case 0: { // A cube, its triangles going round the other way to the glass's
+    switch (which) {
+    case shape::cube: { // Its triangles going round the other way to the glass's
         m_vertices.assign(cube_90_points.begin(), cube_90_points.end());
 
         const std::array <std::array <std::size_t, 3>, 12> tris = {{
@@ -140,14 +139,14 @@ void chrome_polyhedra::build_shape(int shape_idx) {
         }
         break;
     }
-    case 1: { // An octahedron
+    case shape::octahedron: {
         m_vertices.assign(octahedron_65_points.begin(), octahedron_65_points.end());
         for (const mesh_face <3>& t : octahedron_65_faces) {
             m_faces.push_back({t[0], t[1], t[2]});
         }
         break;
     }
-    case 2: { // Hexagonal prism, its caps bent along the diagonals 2-5 and 8-11
+    case shape::hexagonal_prism: { // Its caps bent along the diagonals 2-5 and 8-11
         m_vertices.assign(hexagon_ring_50_points.begin(), hexagon_ring_50_points.end());
         for (const mesh_face <3>& t : hexagon_ring_50_sides) {
             m_faces.push_back({t[0], t[1], t[2]});
@@ -220,18 +219,18 @@ void chrome_polyhedra::init_palette() {
 void chrome_polyhedra::reset() {
     m_spin.reset();
     m_zoom = 240.0f;
-    m_shape_idx = 0;
+    m_shape = shape::cube;
     m_theme_idx = 0;
     init_palette();
     canvas().clear(0);
-    build_shape(0);
+    build_shape(shape::cube);
     generate_envmap(0);
 }
 
 void chrome_polyhedra::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::m)) {
-        m_shape_idx = cycle(m_shape_idx, 3);
-        build_shape(m_shape_idx);
+        m_shape = cycle(m_shape, shape::count);
+        build_shape(m_shape);
     }
 
     if (in.pressed(neutrino::key::c)) {

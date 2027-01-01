@@ -5,7 +5,6 @@
 #include "../../gallery/themes.hh"
 #include "../../raster/pixel_passes.hh"
 #include "../../screen/display.hh"
-#include "../../screen/retrace_clock.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/image/palette.hh>
@@ -63,12 +62,9 @@ public:
 
 private:
     void step(float delta, const neutrino::input_snapshot& in) override;
-    void draw() override;
-
-    /// What one frame of the 60 Hz display the effect was made on drew:
-    /// the trails' decay and the lines.
-    void draw_frame();
-    retrace_clock m_frames{60};                // that display's frames, a draw_frame() each
+    /// A frame, 60 a second as on the display the effect was made on: the trails' decay and the
+    /// lines.
+    void frame() override;
 
     void reset();
     void init_palette();
@@ -76,20 +72,20 @@ private:
     static constexpr std::size_t chain_nodes = 180;
     std::vector <euler::vec2 <float>> m_points;
 
-    int m_mode = 0;          // 0 = four mirrors, 1 = those and two across a diagonal, 2 = two joined by struts
-    int m_theme = 0;         // 0 = cyan to white, 1 = black to gold, 2 = teal to mint, 3 = the hue wheel
+    enum class mirrors { four, six, two_with_struts, count };
+    mirrors m_mode = mirrors::four;
+    enum class theme { cyan_to_white, black_to_gold, teal_to_mint, hue_wheel, count };
+    theme m_theme = theme::cyan_to_white;
     bool m_motion_blur = true;
 
     float m_damping = 0.85f;
-    /// The clock, at twice the seconds. Its rates share no period short of years, so it is kept
-    /// as a double, whose rounding stays far below a float's step over days, and read as a float.
-    double m_time = 0.0;
 };
 
 } // namespace
 
 line_dance::line_dance()
-    : m_points(chain_nodes, euler::vec2 <float>{160.0f, 100.0f})
+    : canvas_effect(frame_rate{60}),
+      m_points(chain_nodes, screen_centre.vec())
 {
     reset();
 }
@@ -98,37 +94,37 @@ void line_dance::reset() {
     canvas().clear(0);
     init_palette();
     for (auto& p : m_points) {
-        p = {160.0f, 100.0f};
+        p = screen_centre.vec();
     }
     m_damping = 0.85f;
     m_motion_blur = true;
-    m_time = 0.0;
+    reset_time();
 }
 
 void line_dance::init_palette() {
     switch (m_theme) {
-    case 0: // dark blue to cyan to white
+    case theme::cyan_to_white: // from dark blue
         set_palette_gradient(canvas(), {{0, {0, 40, 80}}, {152, {40, 219, 254}}, {153, {40, 255, 255}},
                                         {255, {255, 255, 255}}});
         break;
-    case 1: // black through red and orange to gold
+    case theme::black_to_gold: // black through red and orange to gold
         set_palette_curve(canvas(), 0, 255, red_gold_ramp);
         break;
-    case 2: // dark teal to mint
+    case theme::teal_to_mint: // from dark teal
         set_palette_curve(canvas(), 0, 255, power_ramp{{80.0f, 2.0f}, {215.0f, 1.0f, 40.0f}, {160.0f, 1.0f, 60.0f}});
         break;
-    case 3: // the hue wheel
+    case theme::hue_wheel:
         set_palette_curve(canvas(), 0, 255, hue_wheel);
+        break;
+    case theme::count:
         break;
     }
     canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
 }
 
 void line_dance::step(float delta, const neutrino::input_snapshot& in) {
-    m_time += static_cast <double>(delta * 2.0f);
-
     if (in.pressed(neutrino::key::m)) {
-        m_mode = cycle(m_mode, 3);
+        m_mode = cycle(m_mode, mirrors::count);
     }
 
     if (in.pressed(neutrino::key::a)) {
@@ -136,7 +132,7 @@ void line_dance::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_theme = cycle(m_theme, 4);
+        m_theme = cycle(m_theme, theme::count);
         init_palette();
     }
 
@@ -146,9 +142,10 @@ void line_dance::step(float delta, const neutrino::input_snapshot& in) {
 
     m_damping = euler::clamp(m_damping + 0.5f * delta * held_plus_minus(in), 0.2f, 1.8f);
 
-    // The head: a swing of nested sines, turned by aa about the screen's centre
+    // The head: a swing of nested sines, turned by aa about the screen's centre, on a clock at
+    // twice the seconds
     constexpr float pi = euler::constants <float>::pi;
-    const float t = static_cast <float>(m_time);
+    const float t = 2.0f * time();
     const float aa = t / 1.37f;
     const float rx = euler::abs(euler::sin(euler::sin(t / 4.1f) * pi) * 90.0f) + 12.0f;
     const float ry = euler::abs(euler::cos(euler::cos(t / 1.3f) * pi) * 90.0f) + 12.0f;
@@ -165,13 +162,9 @@ void line_dance::step(float delta, const neutrino::input_snapshot& in) {
         const float div = 2.0f + k / static_cast <float>(chain_nodes);
         m_points[i] = (m_points[i] + m_points[i - 1]) / div;
     }
-
-    for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
-        draw_frame();
-    }
 }
 
-void line_dance::draw_frame() {
+void line_dance::frame() {
     // The trails dimmed, or the screen cleared
     if (m_motion_blur) {
         static constexpr index_table decayed = attenuate_table(220, 256);
@@ -200,12 +193,12 @@ void line_dance::draw_frame() {
             // From 254 at the head to 67 at the tail
             const std::uint8_t col = static_cast <std::uint8_t>(255 - (i * 190) / chain_nodes);
 
-            if (m_mode == 0) { // mirrored across both axes
+            if (m_mode == mirrors::four) { // mirrored across both axes
                 draw_line(x1, y1, x2, y2, col);
                 draw_line(x1, (h - 1) - y1, x2, (h - 1) - y2, col);
                 draw_line((w - 1) - x1, y1, (w - 1) - x2, y2, col);
                 draw_line((w - 1) - x1, (h - 1) - y1, (w - 1) - x2, (h - 1) - y2, col);
-            } else if (m_mode == 1) { // those and two mirrored across a diagonal
+            } else if (m_mode == mirrors::six) { // those and two mirrored across a diagonal
                 draw_line(x1, y1, x2, y2, col);
                 draw_line(x1, (h - 1) - y1, x2, (h - 1) - y2, col);
                 draw_line((w - 1) - x1, y1, (w - 1) - x2, y2, col);
@@ -231,10 +224,6 @@ void line_dance::draw_frame() {
             }
         }
     }
-}
-
-void line_dance::draw() {
-
 }
 
 std::unique_ptr <effect_base> make_line_dance() {

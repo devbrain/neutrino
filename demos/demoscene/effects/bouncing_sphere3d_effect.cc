@@ -62,8 +62,10 @@ private:
     static constexpr std::size_t dots_count = 100;
     std::array <euler::vec3 <float>, dots_count> m_dots{};
 
-    int m_mode = 0;          // 0 = ROT10's dots, 1 = rings of latitude, 2 = three balls
-    int m_theme = 0;         // 0 = ROT10's grey to light blue, 1 = green, 2 = amber
+    enum class look { dots, latitude_rings, three_balls, count };
+    look m_mode = look::dots;
+    enum class theme { grey_to_light_blue, green, amber, count };
+    theme m_theme = theme::grey_to_light_blue;
 
     float m_centre_x = 160.0f;
     float m_speed_x = 75.0f;
@@ -142,7 +144,7 @@ void bouncing_sphere3d_effect::reset() {
 
 void bouncing_sphere3d_effect::init_palette() {
     switch (m_theme) {
-    case 0: { // ROT10's palette, grey to light blue
+    case theme::grey_to_light_blue: { // ROT10's palette
         // for i := 1 to 64 do setpal(i, 10+i div 3, 10+i div 2, i);
         // The DAC keeps a channel's low 6 bits: entry 64's blue of 64 shows as 0, as on a VGA.
         for (int i = 1; i <= 64; ++i) {
@@ -154,11 +156,13 @@ void bouncing_sphere3d_effect::init_palette() {
         set_palette_gradient(canvas(), {{65, {120, 180, 255}}, {255, {255, 255, 255}}});
         break;
     }
-    case 1: // green
+    case theme::green:
         set_palette_curve(canvas(), 0, 255, power_ramp{{60.0f, 2.0f}, {225.0f, 1.0f, 30.0f}, {80.0f}});
         break;
-    case 2: // amber
+    case theme::amber:
         set_palette_curve(canvas(), 0, 255, power_ramp{{300.0f}, {210.0f, 2.0f}, {70.0f, 3.0f}});
+        break;
+    case theme::count:
         break;
     }
     canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
@@ -166,11 +170,11 @@ void bouncing_sphere3d_effect::init_palette() {
 
 void bouncing_sphere3d_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_mode = cycle(m_mode, 3);
+        m_mode = cycle(m_mode, look::count);
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_theme = cycle(m_theme, 3);
+        m_theme = cycle(m_theme, theme::count);
         init_palette();
     }
 
@@ -223,8 +227,8 @@ void bouncing_sphere3d_effect::draw() {
             return std::nullopt;
         });
 
-        // Mode 0: ROT10's dots
-        if (m_mode == 0) {
+        // ROT10's dots
+        if (m_mode == look::dots) {
             for (std::size_t n = 0; n < dots_count; ++n) {
                 const euler::vec3 <float> r = mat * m_dots[n];
                 const float rx = r.x();
@@ -247,8 +251,8 @@ void bouncing_sphere3d_effect::draw() {
                 }
             }
         }
-        // Mode 2: three balls, three quarters the size, of every other dot, a quarter of the bounce apart
-        else if (m_mode != 1) {
+        // Three balls, three quarters the size, of every other dot, a quarter of the bounce apart
+        else if (m_mode != look::latitude_rings) {
             constexpr std::array <float, 3> x_offsets = {-45.0f, 0.0f, 45.0f};
             constexpr std::array <int, 3> phase_offsets = {0, 64, 128};
 
@@ -274,8 +278,8 @@ void bouncing_sphere3d_effect::draw() {
         }
     }
 
-    // Mode 1: five rings of latitude in lines, over the shadow
-    if (m_mode == 1) {
+    // Five rings of latitude in lines, over the shadow
+    if (m_mode == look::latitude_rings) {
         constexpr int ring_steps = 24;
         constexpr float radius = 30.0f;
 

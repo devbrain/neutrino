@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../geometry/fixed_point_object.hh"
+#include "../screen/display.hh"
 
 #include <array>
 #include <cstdint>
@@ -96,7 +97,7 @@ public:
 private:
     // A row's span: X_Data, Z_Data, TextureTable and EnvironmentTable's entries
     struct row {
-        std::int16_t start = 319;
+        std::int16_t start = screen_width - 1;
         std::int16_t end = 0;
         std::uint16_t start_depth = 0;
         std::uint16_t end_depth = 0;
@@ -110,8 +111,8 @@ private:
         std::uint16_t end_environment_y = 0;
     };
 
-    std::array <row, 200> m_rows{};
-    std::int16_t m_min_y = 199;
+    std::array <row, screen_height> m_rows{};
+    std::int16_t m_min_y = screen_height - 1;
     std::int16_t m_max_y = 0;
 };
 

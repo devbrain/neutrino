@@ -93,7 +93,8 @@ private:
 
     std::vector <solid_mesh> m_meshes;
     solid m_solid = solid::cube;
-    int m_theme = 0; // 0 = red, 1 = green, 2 = blue, 3 = violet
+    enum class theme { red, green, blue, violet, count };
+    theme m_theme = theme::red;
 
     spin m_spin{euler::vec3 <float>{0.6f, 0.9f, 0.4f}};
     float m_zoom = 160.0f;
@@ -167,17 +168,19 @@ void glenz_vector::build_models() {
 
 void glenz_vector::init_palette() {
     switch (m_theme) {
-    case 0: // black through red to pale pink
+    case theme::red: // black through red to pale pink
         set_palette_curve(canvas(), 0, 255, power_ramp{{300.0f}, {180.0f, 2.0f}, {240.0f, 3.0f}});
         break;
-    case 1: // black through green to mint
+    case theme::green: // black through green to mint
         set_palette_curve(canvas(), 0, 255, power_ramp{{140.0f, 2.0f}, {290.0f}, {190.0f}});
         break;
-    case 2: // dark blue through blue to ice
+    case theme::blue: // dark blue through blue to ice
         set_palette_curve(canvas(), 0, 255, power_ramp{{180.0f, 2.0f}, {220.0f}, {240.0f, 1.0f, 60.0f}});
         break;
-    case 3: // black through violet to pink
+    case theme::violet: // black through violet to pink
         set_palette_curve(canvas(), 0, 255, power_ramp{{255.0f}, {110.0f, 2.0f}, {280.0f}});
+        break;
+    case theme::count:
         break;
     }
     canvas().set_palette_color(0, neutrino::color(0, 0, 0));
@@ -196,7 +199,7 @@ void glenz_vector::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_theme = cycle(m_theme, 4);
+        m_theme = cycle(m_theme, theme::count);
         init_palette();
     }
 

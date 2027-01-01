@@ -4,7 +4,6 @@
 #include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
-#include "../screen/retrace_clock.hh"
 
 #include <neutrino/random.hh>
 #include <neutrino/video/canvas/canvas.hh>
@@ -53,12 +52,9 @@ public:
 
 private:
     void step(float delta, const neutrino::input_snapshot& in) override;
-    void draw() override;
-
-    /// What one frame of the 60 Hz display the effect was made on drew:
-    /// the wave's step, and the refracted picture of it.
-    void draw_frame();
-    retrace_clock m_frames{60};                // that display's frames, a draw_frame() each
+    /// A frame, 60 a second as on the display the effect was made on: the wave's step, and the
+    /// refracted picture of it.
+    void frame() override;
 
     void reset();
     void init_palette();
@@ -71,7 +67,7 @@ private:
 
     float m_damping = 0.985f;
     float m_refraction = 16.0f;
-    euler::point2 <float> m_ripple{160.0f, 100.0f};
+    euler::point2 <float> m_ripple = screen_centre;
     int m_theme = 0; // 0 = blue, 1 = green, 2 = red
     static constexpr std::uint64_t rain_seed = 1994;
     neutrino::random_generator m_rng{rain_seed}; // the same raindrops every run, and after R
@@ -95,7 +91,8 @@ constexpr std::array <palette_theme, 3> themes{blue, green, red_yellow};
 } // namespace
 
 water_effect::water_effect()
-    : m_heights(screen_pixel_count, 0.0f)
+    : canvas_effect(frame_rate{60}),
+      m_heights(screen_pixel_count, 0.0f)
     , m_older_heights(screen_pixel_count, 0.0f)
     , m_background(screen_pixel_count, 0)
 {
@@ -152,7 +149,7 @@ void water_effect::reset() {
     std::fill(m_older_heights.begin(), m_older_heights.end(), 0.0f);
     m_damping = 0.985f;
     m_refraction = 16.0f;
-    m_ripple = euler::point2 <float>{160.0f, 100.0f};
+    m_ripple = screen_centre;
     reset_time();
     m_rain_timer = 0.0f;
     m_rng.seed(rain_seed);
@@ -194,13 +191,9 @@ void water_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::r)) {
         reset();
     }
-
-    for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
-        draw_frame();
-    }
 }
 
-void water_effect::draw_frame() {
+void water_effect::frame() {
     constexpr int w = screen_width;
     constexpr int h = screen_height;
 
@@ -242,10 +235,6 @@ void water_effect::draw_frame() {
     }
 
     std::swap(m_heights, m_older_heights);
-}
-
-void water_effect::draw() {
-
 }
 
 namespace {

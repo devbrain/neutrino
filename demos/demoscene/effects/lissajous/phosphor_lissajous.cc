@@ -7,7 +7,6 @@
 #include "../../gallery/view3d.hh"
 #include "../../raster/pixel_passes.hh"
 #include "../../screen/display.hh"
-#include "../../screen/retrace_clock.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -57,12 +56,9 @@ public:
 
 private:
     void step(float delta, const neutrino::input_snapshot& in) override;
-    void draw() override;
-
-    /// What one frame of the 60 Hz display the effect was made on drew:
-    /// the decay and the curve's dots.
-    void draw_frame();
-    retrace_clock m_frames{60};                // that display's frames, a draw_frame() each
+    /// A frame, 60 a second as on the display the effect was made on: the decay and the curve's
+    /// dots.
+    void frame() override;
 
     void reset();
     void init_palette();
@@ -72,7 +68,8 @@ private:
     float m_zoom = 220.0f;
     float m_time = 0.0f;
 
-    int m_curve_mode = 0;    // 0 = Trefoil Knot, 1 = 3:4:5 Lissajous Ribbon, 2 = Torus Knot, 3 = Figure-8
+    enum class curve { trefoil_knot, lissajous_ribbon, torus_knot, figure_eight, count };
+    curve m_curve_mode = curve::trefoil_knot;
     int m_phosphor_theme = 0;// 0 = green, 1 = amber, 2 = cyan
     int m_decay_rate = 3;    // the entries a pixel loses a frame
 };
@@ -94,7 +91,8 @@ constexpr std::array <palette_theme, 3> themes{p1_green, p3_amber, ice_cyan};
 
 } // namespace
 
-phosphor_lissajous::phosphor_lissajous() {
+phosphor_lissajous::phosphor_lissajous()
+    : canvas_effect(frame_rate{60}) {
     reset();
 }
 
@@ -107,7 +105,7 @@ void phosphor_lissajous::reset() {
     m_spin.reset();
     m_zoom = 220.0f;
     m_time = 0.0f;
-    m_curve_mode = 0;
+    m_curve_mode = curve::trefoil_knot;
     m_phosphor_theme = 0;
     m_decay_rate = 3;
     init_palette();
@@ -116,21 +114,21 @@ void phosphor_lissajous::reset() {
 
 euler::vec3 <float> phosphor_lissajous::evaluate_curve(float t) const {
     switch (m_curve_mode) {
-    case 0: {
+    case curve::trefoil_knot: {
         // A trefoil knot
         const float x = 25.0f * (euler::sin(t) + 2.0f * euler::sin(2.0f * t));
         const float y = 25.0f * (euler::cos(t) - 2.0f * euler::cos(2.0f * t));
         const float z = 25.0f * (-euler::sin(3.0f * t));
         return euler::vec3 <float>{x, y, z};
     }
-    case 1: {
+    case curve::lissajous_ribbon: {
         // A 3:4:5 Lissajous curve
         const float x = 65.0f * euler::sin(3.0f * t);
         const float y = 60.0f * euler::sin(4.0f * t + 0.7f);
         const float z = 60.0f * euler::cos(5.0f * t + 1.2f);
         return euler::vec3 <float>{x, y, z};
     }
-    case 2: {
+    case curve::torus_knot: {
         // A torus knot, p = 3 and q = 5
         const float r = 48.0f + 20.0f * euler::cos(5.0f * t);
         const float x = r * euler::cos(3.0f * t);
@@ -138,7 +136,7 @@ euler::vec3 <float> phosphor_lissajous::evaluate_curve(float t) const {
         const float z = 24.0f * euler::sin(5.0f * t);
         return euler::vec3 <float>{x, y, z};
     }
-    case 3: {
+    case curve::figure_eight: {
         // A lemniscate of Gerono, a figure eight, in a plane tilted about the x axis (z a multiple of y)
         const auto [sin_t, cos_t] = euler::sincos(t);
         const float x = 65.0f * cos_t;
@@ -156,7 +154,7 @@ void phosphor_lissajous::step(float delta, const neutrino::input_snapshot& in) {
     m_time = euler::mod(m_time + delta * 1.5f, euler::constants <float>::two_pi);
 
     if (in.pressed(neutrino::key::k)) {
-        m_curve_mode = cycle(m_curve_mode, 4);
+        m_curve_mode = cycle(m_curve_mode, curve::count);
         canvas().clear(0);
     }
 
@@ -179,13 +177,9 @@ void phosphor_lissajous::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     m_spin.advance(delta);
-
-    for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
-        draw_frame();
-    }
 }
 
-void phosphor_lissajous::draw_frame() {
+void phosphor_lissajous::frame() {
     // The camera 200 from the curve's centre
     const perspective_params view{.focal = m_zoom, .camera = 200.0f};
 
@@ -214,10 +208,6 @@ void phosphor_lissajous::draw_frame() {
         canvas().draw_circle_fill(at.x, at.y, 1, 230);
         canvas().draw_point(at.x, at.y, 255);
     }
-}
-
-void phosphor_lissajous::draw() {
-
 }
 
 std::unique_ptr <effect_base> make_phosphor_lissajous() {

@@ -2,9 +2,7 @@
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
 #include "../../gallery/themes.hh"
-#include "../../screen/retrace_clock.hh"
 
-#include <neutrino/durations.hh>
 #include <neutrino/geometry_types.hh>
 #include <neutrino/input/input_snapshot.hh>
 #include <neutrino/random.hh>
@@ -30,11 +28,11 @@ namespace {
  * @brief A line whose ends bounce round the screen, trailing the lines it was, the newest the
  *        brightest.
  *
- * At 70 steps a second each end moves by its velocity; an end that passes an edge is put back on
- * it, and that axis's speed is reversed and drawn again between 1.5 and 4.5 pixels a step, so the
+ * At 70 frames a second each end moves by its velocity; an end that passes an edge is put back on
+ * it, and that axis's speed is reversed and drawn again between 1.5 and 4.5 pixels a frame, so the
  * figure never repeats. The last 96 lines are kept in a ring, and the last n of them drawn oldest
- * first, each in the theme's colour of the step it was made at, the colours running through 16
- * every 96 steps, and as bright as its place in the trail: the k-th oldest of n at k/n of its
+ * first, each in the theme's colour of the frame it was made at, the colours running through 16
+ * every 96 frames, and as bright as its place in the trail: the k-th oldest of n at k/n of its
  * colour, in 15 shades. The palette holds each colour in 16 shades, so a line's entry is its
  * colour times 16 plus its shade.
  *
@@ -60,13 +58,13 @@ private:
 
     void reset();
     void set_theme();
-    /// One step: the ends moved and the new line put at the trail's head
-    void move();
+    /// A frame, 70 a second: the ends moved and the new line put at the trail's head
+    void frame() override;
     [[nodiscard]] float speed();
 
     struct end {
         euler::point2 <float> at;
-        euler::vec2 <float> velocity;       // pixels a step
+        euler::vec2 <float> velocity;       // pixels a frame
     };
     struct trail_line {
         neutrino::point a;
@@ -78,21 +76,21 @@ private:
     static constexpr int min_trail = 8;
     static constexpr int colours = 16;      // a theme's colours, each in shades 1 to 15 of 16
     static constexpr int shades = 16;
-    static constexpr int steps_a_colour = 6;
-    static constexpr int themes = 3;
+    static constexpr int frames_a_colour = 6;
 
-    retrace_clock m_steps{70};
     neutrino::random_generator m_random{35};
     std::array <end, 2> m_ends{};
     std::array <trail_line, max_trail> m_trail{};
     int m_head = 0;                         // the newest line's place in m_trail
     int m_made = 0;                         // lines made, up to max_trail
-    int m_step = 0;
+    int m_frame = 0;
     float m_length = 48.0f;                 // the trail's lines, + and - moving it
-    int m_theme = 0;                        // 0 the hue wheel, 1 orange to gold, 2 pale blue
+    enum class theme { hue_wheel, orange_to_gold, pale_blue, count };
+    theme m_theme = theme::hue_wheel;
 };
 
-qix::qix() {
+qix::qix()
+    : canvas_effect(frame_rate{70}) {
     set_theme();
     reset();
 }
@@ -110,18 +108,19 @@ void qix::reset() {
     }
     m_head = 0;
     m_made = 0;
-    m_step = 0;
+    m_frame = 0;
 }
 
 void qix::set_theme() {
     const auto colour = [this](int c) -> neutrino::color {
         const float t = static_cast <float>(c) / static_cast <float>(colours);
         switch (m_theme) {
-            case 1:
+            case theme::orange_to_gold:
                 return red_gold_ramp(0.45f + 0.55f * euler::abs(1.0f - 2.0f * t));
-            case 2:
+            case theme::pale_blue:
                 return neutrino::color(static_cast <std::uint8_t>(60.0f + 120.0f * t),
                                        static_cast <std::uint8_t>(150.0f + 105.0f * t), 255);
+            case theme::hue_wheel:
             default:
                 return hue_wheel(t);
         }
@@ -137,7 +136,7 @@ void qix::set_theme() {
     }
 }
 
-void qix::move() {
+void qix::frame() {
     const neutrino::dim size = canvas().size();
     const std::array <float, 2> last{static_cast <float>(size.width - 1), static_cast <float>(size.height - 1)};
     for (end& tip : m_ends) {
@@ -157,13 +156,13 @@ void qix::move() {
         return neutrino::point{static_cast <int>(p.x), static_cast <int>(p.y)};
     };
     m_trail[static_cast <std::size_t>(m_head)] = {point(m_ends[0].at), point(m_ends[1].at),
-                                                  (m_step / steps_a_colour) % colours};
-    ++m_step;
+                                                  (m_frame / frames_a_colour) % colours};
+    ++m_frame;
 }
 
 void qix::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::c)) {
-        m_theme = cycle(m_theme, themes);
+        m_theme = cycle(m_theme, theme::count);
         set_theme();
     }
     if (in.pressed(neutrino::key::r)) {
@@ -171,9 +170,6 @@ void qix::step(float delta, const neutrino::input_snapshot& in) {
     }
     m_length = euler::clamp(m_length + 40.0f * delta * held_plus_minus(in), static_cast <float>(min_trail),
                             static_cast <float>(max_trail));
-    for (int i = m_steps.advance(neutrino::sim_duration(delta)); i > 0; --i) {
-        move();
-    }
 }
 
 void qix::draw() {

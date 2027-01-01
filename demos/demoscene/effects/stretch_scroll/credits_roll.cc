@@ -94,12 +94,14 @@ void credits_roll::frame() {
     }
     const std::string_view line = credits[m_line];
     const auto length = static_cast <int>(line.size());
-    // the row of the line's glyphs coming in at the foot, its first character 8 pixels in
+    // the row of the line's glyphs coming in on the second last row, its first character 8
+    // pixels in; SCR_UP writes it at offset $FE00, 254 rows of 256 down
+    constexpr int second_last_row_offset = (size - 2) * size;
     for (int i = 1; i <= length; ++i) {
         const auto c = static_cast <unsigned char>(line[static_cast <std::size_t>(i - 1)]);
         for (int j = 0; j <= 7; ++j) {
             if (m_font.lit(c, m_row.column(), j)) {
-                const int at = 0xfe00 + i * 8 + centred(size, 8 * length) + j;
+                const int at = second_last_row_offset + i * 8 + centred(size, 8 * length) + j;
                 const auto hue = 32 + m_line + static_cast <std::size_t>(m_row.column() + j);
                 pixels[static_cast <std::size_t>(at)] = static_cast <std::uint8_t>(hue);
             }

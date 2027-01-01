@@ -63,6 +63,8 @@ private:
 
     void init_palette();
     void reset_charges();
+    /// Each charge where its path is at time().
+    void place_charges();
     /// The field at @p p: each charge's pull along the way from it, softened near it.
     [[nodiscard]] euler::vec2 <float> field_at(euler::vec2 <float> p) const noexcept;
     void trace_line(euler::vec2 <float> start, float sign);
@@ -75,7 +77,8 @@ private:
     std::vector <charge> m_charges;
     std::array <float, 1024> m_sine_table{};
 
-    int m_display_mode = 0; // 0: heatmap and lines, 1: grid and lines, 2: lines alone
+    enum class look { heatmap_and_lines, grid_and_lines, lines_alone, count };
+    look m_display_mode = look::heatmap_and_lines;
     int m_color_theme = 0;
 };
 
@@ -123,11 +126,11 @@ void field_lines_effect::init_palette() {
 
 void field_lines_effect::reset_charges() {
     m_charges.clear();
-    // Two positive charges and two negative, each negative one across the centre from a positive one
-    m_charges.push_back({euler::vec2 <float>{100.0f,  70.0f}, +1.0f, 6.0f});
-    m_charges.push_back({euler::vec2 <float>{220.0f, 130.0f}, -1.0f, 6.0f});
-    m_charges.push_back({euler::vec2 <float>{220.0f,  70.0f}, +1.0f, 6.0f});
-    m_charges.push_back({euler::vec2 <float>{100.0f, 130.0f}, -1.0f, 6.0f});
+    // Two positive charges and two negative, each negative one across the centre from a positive
+    // one, on paths place_charges() follows
+    for (const float q : {+1.0f, -1.0f, +1.0f, -1.0f}) {
+        m_charges.push_back({.pos = {}, .q = q});
+    }
 }
 
 void field_lines_effect::reset() {
@@ -135,7 +138,14 @@ void field_lines_effect::reset() {
     init_palette();
     reset_charges();
     reset_time();
-    m_display_mode = 0;
+    place_charges();
+    m_display_mode = look::heatmap_and_lines;
+}
+
+void field_lines_effect::place_charges() {
+    for (std::size_t i = 0; i < charge_paths.size(); ++i) {
+        m_charges[i].pos = orbit(time(), charge_paths[i]).vec();
+    }
 }
 
 euler::vec2 <float> field_lines_effect::field_at(euler::vec2 <float> p) const noexcept {
@@ -292,12 +302,8 @@ void field_lines_effect::render_charges() {
 }
 
 void field_lines_effect::step(float, const neutrino::input_snapshot& in) {
-    for (std::size_t i = 0; i < charge_paths.size(); ++i) {
-        m_charges[i].pos = orbit(time(), charge_paths[i]).vec();
-    }
-
     if (in.pressed(neutrino::key::m)) {
-        m_display_mode = cycle(m_display_mode, 3);
+        m_display_mode = cycle(m_display_mode, look::count);
     }
 
     if (in.pressed(neutrino::key::c)) {
@@ -308,15 +314,17 @@ void field_lines_effect::step(float, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::r)) {
         reset();
     }
+
+    place_charges();
 }
 
 void field_lines_effect::draw() {
     canvas().clear(0);
 
     // The heatmap or the grid behind the lines
-    if (m_display_mode == 0) {
+    if (m_display_mode == look::heatmap_and_lines) {
         render_heatmap();
-    } else if (m_display_mode == 1) {
+    } else if (m_display_mode == look::grid_and_lines) {
         render_dot_grid();
     }
 

@@ -68,7 +68,8 @@ private:
     };
 
     void init_palette();
-    void build_shape(int shape_idx);
+    enum class shape { cube, octahedron, hexagonal_ring, count };
+    void build_shape(shape which);
     void rasterize_glass_triangle(euler::point2 <int> c0, euler::point2 <int> c1, euler::point2 <int> c2,
                                   std::uint8_t tint_val,
                                   const neutrino::canvas_lock <neutrino::image_kind::indexed>& px);
@@ -79,7 +80,7 @@ private:
     spin m_spin{euler::vec3 <float>{0.5f, 0.8f, 0.3f}};
     float m_zoom = 240.0f;
 
-    int m_shape_mode = 0;   // 0 = cube, 1 = octahedron, 2 = hexagonal ring
+    shape m_shape = shape::cube;
     int m_tint_theme = 0;   // 0 = cyan, 1 = magenta, 2 = amber
 };
 
@@ -102,16 +103,15 @@ constexpr std::array <palette_theme, 3> themes{cyan, magenta, amber};
 } // namespace
 
 lit_glass::lit_glass() {
-    build_shape(0);
     reset();
 }
 
-void lit_glass::build_shape(int shape_idx) {
+void lit_glass::build_shape(shape which) {
     m_vertices.clear();
     m_faces.clear();
 
-    switch (shape_idx) {
-    case 0: {
+    switch (which) {
+    case shape::cube: {
         // A cube: 8 corners, each square two triangles
         m_vertices.assign(cube_90_points.begin(), cube_90_points.end());
         for (const mesh_face <4>& q : cube_90_faces) {
@@ -120,7 +120,7 @@ void lit_glass::build_shape(int shape_idx) {
         }
         break;
     }
-    case 1: {
+    case shape::octahedron: {
         // An octahedron: 6 corners, 8 triangles
         m_vertices.assign(octahedron_65_points.begin(), octahedron_65_points.end());
         for (const mesh_face <3>& t : octahedron_65_faces) {
@@ -128,7 +128,7 @@ void lit_glass::build_shape(int shape_idx) {
         }
         break;
     }
-    case 2: {
+    case shape::hexagonal_ring: {
         // 3D_HOLE.PAS's hexagonal ring: 12 corners, its sides, and caps of two triangles each,
         // its holes left open
         m_vertices.assign(hexagon_ring_50_points.begin(), hexagon_ring_50_points.end());
@@ -151,17 +151,17 @@ void lit_glass::init_palette() {
 void lit_glass::reset() {
     m_spin.reset();
     m_zoom = 240.0f;
-    m_shape_mode = 0;
+    m_shape = shape::cube;
     m_tint_theme = 0;
     reset_time();
     init_palette();
-    build_shape(0);
+    build_shape(shape::cube);
 }
 
 void lit_glass::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::p)) {
-        m_shape_mode = cycle(m_shape_mode, 3);
-        build_shape(m_shape_mode);
+        m_shape = cycle(m_shape, shape::count);
+        build_shape(m_shape);
     }
 
     if (in.pressed(neutrino::key::c)) {

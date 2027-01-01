@@ -4,7 +4,6 @@
 #include "../../gallery/pixels.hh"
 #include "../../gallery/surfaces.hh"
 #include "../../gallery/themes.hh"
-#include "../../screen/retrace_clock.hh"
 
 #include <neutrino/input/input_snapshot.hh>
 #include <neutrino/random.hh>
@@ -58,6 +57,8 @@ public:
 
 private:
     void step(float delta, const neutrino::input_snapshot& in) override;
+    /// A frame, 25 a second: the colours turned a step.
+    void frame() override;
     void draw() override;
 
     void grow_plasma();
@@ -80,12 +81,12 @@ private:
     float m_depth = 0.0f;
     float m_turn = 0.0f;
     float m_speed = 1.0f;
-    retrace_clock m_shift_steps{25};        // a colour step each 40 ms
-    int m_shift = 0;
+    int m_shift = 0;                        // the colours' turn, 0 to 126 entries
     int m_theme = 0;
 };
 
-plasma_tunnel::plasma_tunnel() {
+plasma_tunnel::plasma_tunnel()
+    : canvas_effect(frame_rate{25}) {
     const int width = canvas().size().width;
     m_wall.resize(static_cast <std::size_t>(width * half_height));
     for (int y = 0; y < half_height; ++y) {
@@ -157,7 +158,10 @@ void plasma_tunnel::step(float delta, const neutrino::input_snapshot& in) {
     // Kept within the plasma's 256 cells, which repeat, so the float steps keep their precision
     m_depth = euler::mod(m_depth + 60.0f * m_speed * delta, 256.0f);
     m_turn = euler::mod(m_turn + 12.0f * delta, 256.0f);
-    m_shift = (m_shift + m_shift_steps.advance(neutrino::sim_duration(delta))) % colours;
+}
+
+void plasma_tunnel::frame() {
+    m_shift = (m_shift + 1) % colours;
 }
 
 void plasma_tunnel::draw() {

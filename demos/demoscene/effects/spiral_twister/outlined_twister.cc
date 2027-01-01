@@ -1,4 +1,5 @@
 #include "spirals.hh"
+#include "../../gallery/keys.hh"
 #include "../../geometry/fixed16.hh"
 #include "../../runtime/x86_conversion.hh"
 #include "../../screen/palette.hh"
@@ -67,7 +68,8 @@ private:
     void draw_face_row(const vertex& v1, const vertex& v2, int y);
     void line(int x, int y, int len, std::uint8_t color);
 
-    int m_style = 0;
+    enum class shading { gradient, right_corner, flat, count };
+    shading m_style = shading::gradient;
 };
 
 outlined_twister::outlined_twister()
@@ -85,7 +87,7 @@ outlined_twister::outlined_twister()
 
 void outlined_twister::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::t)) {
-        m_style = (m_style + 1) % 3;
+        m_style = cycle(m_style, shading::count);
     }
 }
 
@@ -100,11 +102,11 @@ void outlined_twister::line(int x, int y, int len, std::uint8_t color) {
 
 void outlined_twister::draw_face_row(const vertex& v1, const vertex& v2, int y) {
     switch (m_style) {
-    case 1:
+    case shading::right_corner:
         line(static_cast <int>(v1.x), y, static_cast <int>(v2.x - v1.x),
              static_cast <std::uint8_t>(static_cast <float>(v1.color) + gradient_size * v2.y));
         break;
-    case 2:
+    case shading::flat:
         line(static_cast <int>(v1.x), y, static_cast <int>(v2.x - v1.x), v1.color);
         break;
     default: {

@@ -57,15 +57,16 @@ private:
     void reset();
     void init_palette();
     void generate_lightmap();
-    void generate_heightmap(int map_idx);
+    enum class heightmap { emblem, circuit_board, maze, count };
+    void generate_heightmap(heightmap which);
 
     std::vector <std::uint8_t> m_heightmap;
     std::vector <std::uint8_t> m_lightmap;
 
-    euler::point2 <float> m_light{160.0f, 100.0f};
+    euler::point2 <float> m_light = screen_centre;
     bool m_manual_control = false;
 
-    int m_heightmap_kind = 0; // 0 = an emblem of rings and spokes, 1 = a circuit board, 2 = a maze
+    heightmap m_heightmap_kind = heightmap::emblem;
     int m_color_theme = 0;    // 0 = copper, 1 = magenta and cyan, 2 = grey
 };
 
@@ -93,7 +94,6 @@ bump_effect::bump_effect()
     , m_lightmap(256 * 256, 0)
 {
     generate_lightmap();
-    generate_heightmap(0);
     reset();
 }
 
@@ -112,13 +112,13 @@ void bump_effect::generate_lightmap() {
     });
 }
 
-void bump_effect::generate_heightmap(int map_idx) {
+void bump_effect::generate_heightmap(heightmap which) {
     std::fill(m_heightmap.begin(), m_heightmap.end(), 0);
 
     const pixel_rows heights(m_heightmap, screen_width);
 
-    switch (map_idx) {
-    case 0: { // The emblem: rings on a sine of the radius, eight spokes, a boss in the middle
+    switch (which) {
+    case heightmap::emblem: { // Rings on a sine of the radius, eight spokes, a boss in the middle
         shade_pixels(heights, [](int x, int y) {
             const euler::vec2 <float> d{static_cast <float>(x - 160), static_cast <float>(y - 100)};
             const float r = euler::length(d);
@@ -143,7 +143,7 @@ void bump_effect::generate_heightmap(int map_idx) {
         });
         break;
     }
-    case 1: { // The circuit board: traces on a grid and on diagonals, three raised chips
+    case heightmap::circuit_board: { // Traces on a grid and on diagonals, three raised chips
         shade_pixels(heights, [](int x, int y) {
             float height = 0.0f;
             // Traces
@@ -159,7 +159,7 @@ void bump_effect::generate_heightmap(int map_idx) {
         });
         break;
     }
-    case 2: { // The maze: 16-pixel tiles, some raised, each sloping up from its border
+    case heightmap::maze: { // 16-pixel tiles, some raised, each sloping up from its border
         shade_pixels(heights, [](int x, int y) {
             const int ty = y / 16;
             const int tx = x / 16;
@@ -189,11 +189,11 @@ void bump_effect::reset() {
     m_color_theme = 0;
     init_palette();
     canvas().clear(0);
-    m_light = euler::point2 <float>{160.0f, 100.0f};
+    m_light = screen_centre;
     reset_time();
     m_manual_control = false;
-    m_heightmap_kind = 0;
-    generate_heightmap(0);
+    m_heightmap_kind = heightmap::emblem;
+    generate_heightmap(heightmap::emblem);
 }
 
 void bump_effect::step(float delta, const neutrino::input_snapshot& in) {
@@ -209,7 +209,7 @@ void bump_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::space)) {
-        m_heightmap_kind = cycle(m_heightmap_kind, 3);
+        m_heightmap_kind = cycle(m_heightmap_kind, heightmap::count);
         generate_heightmap(m_heightmap_kind);
     }
 

@@ -124,12 +124,12 @@ void gallery_scene::render() {
     constexpr int target_height = 400; // Mode 13h doubled (320x200 -> 640x400)
     const neutrino::rect viewport{0, 0, target_width, target_height};
 
-    // 1. Render the effect shown
+    // The effect shown
     if (m_effect) {
         m_effect->render(viewport);
     }
 
-    // 2. The HUD and the status bar over it
+    // The HUD and the status bar over it
     if (m_show_hud && m_effect) {
         render_hud(viewport);
     }

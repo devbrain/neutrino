@@ -1,5 +1,5 @@
 //
-// Card 18, Electric Field Lines: its frames in each mode and theme, and its reset.
+// Card 18, Electric Field Lines: its frames in each mode and theme, its reset, and its first picture.
 //
 #include <doctest/doctest.h>
 
@@ -41,5 +41,15 @@ TEST_SUITE("demoscene::effects::field_lines") {
         step(*reset, 1.0f / 60);
         step(*fresh, 1.0f / 60);
         CHECK(fnv1a(drawn(run, *reset, {320, 200})) == fnv1a(drawn(run, *fresh, {320, 200})));
+    }
+
+    TEST_CASE("drawn before its first update, the charges are already on their paths") {
+        launcher_run run({});
+        const std::unique_ptr <demoscene::effect_base> unstepped = make_card(18);
+        const std::unique_ptr <demoscene::effect_base> stepped = make_card(18);
+        REQUIRE(unstepped != nullptr);
+        REQUIRE(stepped != nullptr);
+        step(*stepped, 0.0f);                   // placed by step() at the paths' start
+        CHECK(fnv1a(drawn(run, *unstepped, {320, 200})) == fnv1a(drawn(run, *stepped, {320, 200})));
     }
 }

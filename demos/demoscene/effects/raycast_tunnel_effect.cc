@@ -1,5 +1,6 @@
 #include "../gallery/effect_base.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/keys.hh"
 #include "../gallery/tunnel_texture.hh"
 #include "../geometry/rotations.hh"
 #include "../screen/screen_effect.hh"
@@ -55,8 +56,9 @@ public:
     raycast_tunnel_effect();
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return m_algorithm == 0 ? "t²(dx²+dy²) + 2t(o·d) + |o|² - r² = 0: u = 0.15|z|, v = 256|θ|/π, an 8x8 grid"
-                                : "t²(dx²+dy²) + 2t(o·d) + |o|² - r² = 0: u = 0.15|z|, v = 256|θ|/π, every pixel";
+        return m_algorithm == algorithm::interpolated
+            ? "t²(dx²+dy²) + 2t(o·d) + |o|² - r² = 0: u = 0.15|z|, v = 256|θ|/π, an 8x8 grid"
+            : "t²(dx²+dy²) + 2t(o·d) + |o|² - r² = 0: u = 0.15|z|, v = 256|θ|/π, every pixel";
     }
 
 private:
@@ -86,7 +88,8 @@ private:
     camera m_interpolated;
     camera m_per_pixel;
     std::array <std::array <std::pair <int, int>, grid_columns + 1>, grid_rows + 1> m_grid{};
-    int m_algorithm = 0;
+    enum class algorithm { interpolated, per_pixel, count };
+    algorithm m_algorithm = algorithm::interpolated;
 };
 
 raycast_tunnel_effect::raycast_tunnel_effect()
@@ -96,7 +99,7 @@ raycast_tunnel_effect::raycast_tunnel_effect()
 
 void raycast_tunnel_effect::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_algorithm = (m_algorithm + 1) % 2;
+        m_algorithm = cycle(m_algorithm, algorithm::count);
     }
 }
 
@@ -217,7 +220,7 @@ void raycast_tunnel_effect::per_pixel(float delta_time) {
 }
 
 void raycast_tunnel_effect::frame() {
-    if (m_algorithm == 0) {
+    if (m_algorithm == algorithm::interpolated) {
         interpolated(milliseconds_since_last_frame(time()));
     } else {
         per_pixel(milliseconds_since_last_frame(time()));

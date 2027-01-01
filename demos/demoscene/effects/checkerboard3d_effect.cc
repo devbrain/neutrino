@@ -69,8 +69,10 @@ private:
     spin m_spin{euler::vec3 <float>{0.6f, 0.9f, 0.4f}};
     float m_zoom = 220.0f;
 
-    int m_wave_mode = 1;     // 0 = flat, 1 = ripple, 2 = ripples along hyperbolas
-    int m_color_theme = 0;   // 0 = slate and ivory, 1 = magenta and cyan, 2 = emerald and gold
+    enum class surface { flat, ripples, hyperbolic_ripples, count };
+    surface m_surface = surface::ripples;
+    enum class theme { slate_and_ivory, magenta_and_cyan, emerald_and_gold, count };
+    theme m_color_theme = theme::slate_and_ivory;
 };
 
 } // namespace
@@ -136,19 +138,19 @@ void checkerboard3d_effect::init_palette() {
 void checkerboard3d_effect::reset() {
     m_spin.reset();
     m_zoom = 220.0f;
-    m_wave_mode = 1;
-    m_color_theme = 0;
+    m_surface = surface::ripples;
+    m_color_theme = theme::slate_and_ivory;
     reset_time();
     init_palette();
 }
 
 void checkerboard3d_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_wave_mode = cycle(m_wave_mode, 3);
+        m_surface = cycle(m_surface, surface::count);
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_color_theme = cycle(m_color_theme, 3);
+        m_color_theme = cycle(m_color_theme, theme::count);
     }
 
     m_zoom = euler::clamp(m_zoom + 100.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 100.0f, 400.0f);
@@ -179,10 +181,10 @@ void checkerboard3d_effect::draw() {
         const auto& base = m_base_vertices[idx];
 
         float z_disp = 0.0f;
-        if (m_wave_mode == 1) {
+        if (m_surface == surface::ripples) {
             z_disp = 16.0f * euler::sin(base.x() * 0.07f + time() * 3.2f)
                      * euler::cos(base.y() * 0.07f + time() * 2.4f);
-        } else if (m_wave_mode == 2) {
+        } else if (m_surface == surface::hyperbolic_ripples) {
             z_disp = 12.0f * euler::sin((base.x() * base.y()) * 0.002f + time() * 2.8f);
         }
 
@@ -223,17 +225,17 @@ void checkerboard3d_effect::draw() {
         const int shade_offset = static_cast <int>(intensity * 38.0f);
 
         switch (m_color_theme) {
-        case 0:
+        case theme::slate_and_ivory:
             color_idx = face.is_white
                 ? static_cast <std::uint8_t>(41 + shade_offset)  // ivory
                 : static_cast <std::uint8_t>(1 + shade_offset);   // slate
             break;
-        case 1:
+        case theme::magenta_and_cyan:
             color_idx = face.is_white
                 ? static_cast <std::uint8_t>(81 + shade_offset)  // cyan
                 : static_cast <std::uint8_t>(121 + shade_offset); // magenta
             break;
-        case 2:
+        case theme::emerald_and_gold:
             color_idx = face.is_white
                 ? static_cast <std::uint8_t>(201 + shade_offset) // gold
                 : static_cast <std::uint8_t>(161 + shade_offset); // emerald

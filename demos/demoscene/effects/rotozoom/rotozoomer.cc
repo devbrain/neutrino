@@ -63,7 +63,8 @@ private:
 
     void reset();
     void init_palette();
-    void generate_texture(int pattern_idx);
+    enum class pattern { rosette_checkerboard, circuit_board, diamonds, count };
+    void generate_texture(pattern which);
 
     std::vector <std::uint8_t> m_texture;
 
@@ -72,7 +73,7 @@ private:
     float m_zoom = 1.0f;
     euler::vec2 <float> m_centre_texel{0.0f, 0.0f}; // the texel at the screen's centre
 
-    int m_pattern_idx = 0; // 0: a checkerboard under a rosette, 1: a circuit board, 2: diamonds
+    pattern m_pattern = pattern::rosette_checkerboard;
     int m_color_theme = 0; // 0: amber to cyan, 1: magenta to cyan, 2: green to pale yellow
 };
 
@@ -96,16 +97,16 @@ constexpr std::array <palette_theme, 3> themes{orange_cyan, magenta_cyan, lime};
 rotozoomer::rotozoomer()
     : m_texture(256 * 256, 0)
 {
-    generate_texture(0);
     reset();
 }
 
-void rotozoomer::generate_texture(int pattern_idx) {
+void rotozoomer::generate_texture(pattern which) {
     constexpr int size = 256;
     const pixel_rows rows(m_texture, size);
 
-    switch (pattern_idx) {
-    case 0: { // A checkerboard of 16-texel squares, lightened and darkened by a six-armed rosette
+    switch (which) {
+    case pattern::rosette_checkerboard: {
+        // A checkerboard of 16-texel squares, lightened and darkened by a six-armed rosette
         shade_pixels(rows, [](int x, int y) -> std::uint8_t {
             const euler::vec2 <float> d{static_cast <float>(x - 128), static_cast <float>(y - 128)};
             const bool check = !checker(x, y, 16);
@@ -120,7 +121,7 @@ void rotozoomer::generate_texture(int pattern_idx) {
         });
         break;
     }
-    case 1: { // A circuit board: traces on a 32-texel grid and on diagonals, pads, two chips
+    case pattern::circuit_board: { // A circuit board: traces on a 32-texel grid and on diagonals, pads, two chips
         shade_pixels(rows, [](int x, int y) -> std::uint8_t {
             int val = 25;
             if (x % 32 == 0 || y % 32 == 0 || ((x + y) % 48 == 0)) val = 120;
@@ -132,7 +133,7 @@ void rotozoomer::generate_texture(int pattern_idx) {
         });
         break;
     }
-    case 2: { // Concentric diamonds, each band of 24 rising and falling in brightness
+    case pattern::diamonds: { // Concentric diamonds, each band of 24 rising and falling in brightness
         shade_pixels(rows, [](int x, int y) -> std::uint8_t {
             const int dy = euler::abs(y - 128);
             const int dx = euler::abs(x - 128);
@@ -162,8 +163,8 @@ void rotozoomer::reset() {
     m_zoom = 1.0f;
     m_centre_texel = euler::vec2 <float>{128.0f, 128.0f};
     reset_time();
-    m_pattern_idx = 0;
-    generate_texture(0);
+    m_pattern = pattern::rosette_checkerboard;
+    generate_texture(pattern::rosette_checkerboard);
 }
 
 void rotozoomer::step(float delta, const neutrino::input_snapshot& in) {
@@ -182,8 +183,8 @@ void rotozoomer::step(float delta, const neutrino::input_snapshot& in) {
     m_zoom = euler::clamp(m_zoom + 1.2f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.2f, 4.0f);
 
     if (in.pressed(neutrino::key::t)) {
-        m_pattern_idx = cycle(m_pattern_idx, 3);
-        generate_texture(m_pattern_idx);
+        m_pattern = cycle(m_pattern, pattern::count);
+        generate_texture(m_pattern);
     }
 
     if (in.pressed(neutrino::key::c)) {

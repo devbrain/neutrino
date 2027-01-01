@@ -5,7 +5,6 @@
 #include "../gallery/themes.hh"
 #include "../raster/pixel_passes.hh"
 #include "../screen/display.hh"
-#include "../screen/retrace_clock.hh"
 
 #include <neutrino/geometry_types.hh>
 #include <neutrino/video/canvas/canvas.hh>
@@ -51,12 +50,9 @@ public:
 
 private:
     void step(float delta, const neutrino::input_snapshot& in) override;
-    void draw() override;
-
-    /// What one frame of the 60 Hz display the effect was made on drew:
-    /// the phosphor's decay, the beam and the contacts.
-    void draw_frame();
-    retrace_clock m_frames{60};                // that display's frames, a draw_frame() each
+    /// A frame, 60 a second as on the display the effect was made on: the phosphor's decay, the
+    /// beam and the contacts.
+    void frame() override;
 
     void reset();
 
@@ -101,7 +97,8 @@ constexpr std::array <palette_theme, 3> themes{p31_green, p20_amber, sonar_blue}
 
 } // namespace
 
-radar_sweep_effect::radar_sweep_effect() {
+radar_sweep_effect::radar_sweep_effect()
+    : canvas_effect(frame_rate{60}) {
     reset();
 }
 
@@ -158,7 +155,7 @@ void radar_sweep_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     // The contacts move, and light up as the beam passes them
-    const euler::vec2 <float> centre{160.0f, 100.0f};
+    const euler::vec2 <float> centre = screen_centre.vec();
     constexpr float max_radius = 90.0f;
 
     for (auto& t : m_targets) {
@@ -184,13 +181,9 @@ void radar_sweep_effect::step(float delta, const neutrino::input_snapshot& in) {
             t.intensity = euler::max(0.0f, t.intensity - 0.45f * delta);
         }
     }
-
-    for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
-        draw_frame();
-    }
 }
 
-void radar_sweep_effect::draw_frame() {
+void radar_sweep_effect::frame() {
     constexpr int cx = 160;
     constexpr int cy = 100;
     constexpr int scope_radius = 92;
@@ -273,10 +266,6 @@ void radar_sweep_effect::draw_frame() {
     // Two dimmer rays just behind it
     canvas().draw_line(scope_centre, ray_end(m_angle - euler::radian <float>(0.035f)), 210);
     canvas().draw_line(scope_centre, ray_end(m_angle - euler::radian <float>(0.070f)), 160);
-}
-
-void radar_sweep_effect::draw() {
-
 }
 
 namespace {

@@ -6,7 +6,6 @@
 #include "../geometry/sine_table.hh"
 #include "../raster/pixel_passes.hh"
 #include "../screen/display.hh"
-#include "../screen/retrace_clock.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/image/palette.hh>
@@ -49,12 +48,9 @@ public:
 
 private:
     void step(float delta, const neutrino::input_snapshot& in) override;
-    void draw() override;
-
-    /// What one frame of the 60 Hz display the effect was made on drew:
-    /// the waves, erased where they were and drawn where they are.
-    void draw_frame();
-    retrace_clock m_frames{60};                // that display's frames, a draw_frame() each
+    /// A frame, 60 a second as on the display the effect was made on: the phases' step, and the
+    /// waves erased where they were and drawn where they are.
+    void frame() override;
 
     void reset();
     void init_tables();
@@ -71,15 +67,18 @@ private:
     int m_phase_2 = 25;
     int m_phase_3 = 100;
 
-    int m_mode = 1;          // 0 = WAVY.PAS's dots, 1 = a shaded ribbon, 2 = a fading wave, 3 = the three sines
-    int m_theme = 0;         // 0 = WAVY.PAS's sea green, 1 = pink to cyan, 2 = blue to green, 3 = red to gold
+    enum class look { dots, shaded_ribbon, fading_wave, three_sines, count };
+    look m_mode = look::shaded_ribbon;
+    enum class theme { sea_green, pink_to_cyan, blue_to_green, red_to_gold, count };
+    theme m_theme = theme::sea_green;
     float m_amplitude = 1.0f;
     float m_speed = 1.0f;
 };
 
 } // namespace
 
-wavy_ribbon_effect::wavy_ribbon_effect() {
+wavy_ribbon_effect::wavy_ribbon_effect()
+    : canvas_effect(frame_rate{60}) {
     init_tables();
     reset();
 }
@@ -104,9 +103,9 @@ void wavy_ribbon_effect::reset() {
 }
 
 void wavy_ribbon_effect::init_palette() {
-    // Themes 1 to 3 begin their ramps at entry 0, which the background then takes.
+    // The themes after WAVY.PAS's begin their ramps at entry 0, which the background then takes.
     switch (m_theme) {
-    case 0: { // WAVY.PAS's sea green
+    case theme::sea_green: { // WAVY.PAS's
         for (int i = 1; i <= 255; ++i) {
             // port[$3C9] := i div 4; 20 + i div 5; 10 + i div 6;
             const std::uint8_t r6 = static_cast <std::uint8_t>(euler::min(63, i / 4));
@@ -116,11 +115,11 @@ void wavy_ribbon_effect::init_palette() {
         }
         break;
     }
-    case 1: // Pink to violet to cyan
+    case theme::pink_to_cyan: // Pink to violet to cyan
         set_palette_gradient(canvas(), {{0, {255, 20, 120}}, {127, {195, 40, 254}}, {128, {194, 41, 255}},
                                         {255, {0, 255, 255}}});
         break;
-    case 2: // Blue to green
+    case theme::blue_to_green:
         set_palette_curve(canvas(), 0, 255, [](float t) {
             constexpr float pi = euler::constants <float>::pi;
             return neutrino::color(static_cast <std::uint8_t>(std::lround(euler::sin(t * pi) * 120.0f)),
@@ -128,8 +127,10 @@ void wavy_ribbon_effect::init_palette() {
                                    static_cast <std::uint8_t>(std::lround(120.0f + (1.0f - t) * 135.0f)));
         });
         break;
-    case 3: // Red to gold
+    case theme::red_to_gold:
         set_palette_curve(canvas(), 0, 255, red_gold_ramp);
+        break;
+    case theme::count:
         break;
     }
     canvas().set_palette_color(0, neutrino::color(4, 6, 12)); // the background, near black
@@ -137,12 +138,12 @@ void wavy_ribbon_effect::init_palette() {
 
 void wavy_ribbon_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_mode = cycle(m_mode, 4);
+        m_mode = cycle(m_mode, look::count);
         canvas().clear(0);
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_theme = cycle(m_theme, 4);
+        m_theme = cycle(m_theme, theme::count);
         init_palette();
     }
 
@@ -155,21 +156,18 @@ void wavy_ribbon_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     m_speed = euler::clamp(
         m_speed + 1.2f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), 0.2f, 3.0f);
-
-    // The phases step once a frame of a 60 Hz display, the first on and the others back, as
-    // WAVY.PAS stepped them once a retrace
-    const int step = euler::max(1, static_cast <int>(euler::round(m_speed)));
-    for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
-        m_phase_1 = cycle(m_phase_1, 255, step);
-        m_phase_2 = cycle(m_phase_2, 255, -step);
-        m_phase_3 = cycle(m_phase_3, 255, -step);
-        draw_frame();
-    }
 }
 
-void wavy_ribbon_effect::draw_frame() {
+void wavy_ribbon_effect::frame() {
+    // The phases step once a frame, the first on and the others back, as WAVY.PAS stepped them
+    // once a retrace
+    const int step = euler::max(1, static_cast <int>(euler::round(m_speed)));
+    m_phase_1 = cycle(m_phase_1, 255, step);
+    m_phase_2 = cycle(m_phase_2, 255, -step);
+    m_phase_3 = cycle(m_phase_3, 255, -step);
+
     // WAVY.PAS's dots
-    if (m_mode == 0) {
+    if (m_mode == look::dots) {
         // Where the dots were, to erase them
         m_last_rows = m_rows;
 
@@ -188,7 +186,7 @@ void wavy_ribbon_effect::draw_frame() {
         }
     }
     // A shaded ribbon, a gradient column at each x
-    else if (m_mode == 1) {
+    else if (m_mode == look::shaded_ribbon) {
         canvas().clear(0);
 
         for (int x = 0; x < 320; ++x) {
@@ -221,7 +219,7 @@ void wavy_ribbon_effect::draw_frame() {
         }
     }
     // A wave whose old frames fade
-    else if (m_mode == 2) {
+    else if (m_mode == look::fading_wave) {
         // Every index times 218/256, about 85%, each frame
         static constexpr index_table decayed = attenuate_table(218, 256);
         WITH_PIXELS(canvas(), px) {
@@ -270,10 +268,6 @@ void wavy_ribbon_effect::draw_frame() {
             canvas().draw_point(x, y_sum, 255);
         }
     }
-}
-
-void wavy_ribbon_effect::draw() {
-
 }
 
 namespace {

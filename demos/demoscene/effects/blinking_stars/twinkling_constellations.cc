@@ -88,8 +88,9 @@ private:
 
     std::vector <meteor> m_meteors;
 
-    int m_sky_mode = 0;      // 0 = stars, 1 = stars and constellation lines
-    int m_theme = 0;         // 0 = STARS2's six colours, 1 = blue-white, 2 = pink, aqua, violet, amber, mint
+    bool m_constellation_lines = false;
+    enum class theme { six_colours, blue_white, bright_hues, count };
+    theme m_theme = theme::six_colours;
     float m_meteor_timer = 0.0f;
 
     neutrino::random_generator m_rng{1995};
@@ -111,12 +112,12 @@ void twinkling_constellations::reset() {
 void twinkling_constellations::init_palette() {
     canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
 
-    if (m_theme == 0) { // STARS2's six colours
+    if (m_theme == theme::six_colours) { // STARS2's
         for (std::size_t i = 0; i < star_bands::band_palette.size(); ++i) {
             const dac_color& c = star_bands::band_palette[i];
             canvas().set_palette_color(static_cast <std::uint8_t>(i), neutrino::from_vga6(c.r, c.g, c.b));
         }
-    } else if (m_theme == 1) { // blue-white in all six bands
+    } else if (m_theme == theme::blue_white) { // blue-white in all six bands
         for (int i = 1; i <= 10; ++i) {
             const std::uint8_t c = static_cast <std::uint8_t>(star_bands::level_step * i);
             const std::uint8_t b = static_cast <std::uint8_t>(euler::min(63, c + 3));
@@ -205,11 +206,11 @@ void twinkling_constellations::spawn_meteor() {
 
 void twinkling_constellations::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::m)) {
-        m_sky_mode = cycle(m_sky_mode, 2);
+        m_constellation_lines = !m_constellation_lines;
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_theme = cycle(m_theme, 3);
+        m_theme = cycle(m_theme, theme::count);
         init_palette();
     }
 
@@ -265,8 +266,8 @@ void twinkling_constellations::step(float delta, const neutrino::input_snapshot&
 void twinkling_constellations::draw() {
     canvas().clear(0);
 
-    // Sky mode 1: a line between every two stars 4 to 45 pixels apart, both in phases 5 to 15
-    if (m_sky_mode == 1) {
+    // With the constellation lines: a line between every two stars 4 to 45 pixels apart, both in phases 5 to 15
+    if (m_constellation_lines) {
         constexpr int max_dist_sq = 45 * 45;
         const std::size_t count = m_star_count;
 

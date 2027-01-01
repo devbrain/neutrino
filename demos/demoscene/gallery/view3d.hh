@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../screen/display.hh"
+
 #include <euler/coordinates/point2.hh>
 #include <euler/vector/vector.hh>
 
@@ -17,7 +19,7 @@ namespace demoscene {
 /// How view-space points reach the screen: centre + (x, y) * focal / (z + camera), z away from
 /// the viewer and y down.
 struct perspective_params {
-    euler::point2 <float> centre{160.0f, 100.0f};
+    euler::point2 <float> centre = screen_centre;
     float focal = 1.0f;      ///< pixels a unit at depth 1: the effects' zoom
     float camera = 0.0f;     ///< added to z: the camera's distance from the origin
     float min_depth = 1.0f;  ///< points at a smaller depth are not projected

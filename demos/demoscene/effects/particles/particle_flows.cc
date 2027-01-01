@@ -1,4 +1,5 @@
 #include "particles.hh"
+#include "../../gallery/keys.hh"
 #include "../../pictures/picture.hh"
 #include "../../raster/circles.hh"
 #include "../../raster/draw_picture.hh"
@@ -86,7 +87,8 @@ private:
     std::array <particle, max_particles> m_particles{};
     std::size_t m_count = 0;
     bool m_wind = false;
-    int m_rendering_mode = 0;
+    enum class look { brush, outlined_circles, added_circles, count };
+    look m_rendering_mode = look::brush;
     float m_last_time = 0;
 };
 
@@ -176,12 +178,12 @@ void particle_flows::draw_particle(const particle& p) {
     const auto x = static_cast <int>(p.position.x);
     const auto y = static_cast <int>(p.position.y);
     switch (m_rendering_mode) {
-        case 0:
+        case look::brush:
             draw_picture(buffer, width, static_cast <int>(p.position.x - brush_size / 2),
                          static_cast <int>(p.position.y - brush_size / 2), m_brush,
                          {.op = picture_op::add_saturated, .ceiling = 255});
             break;
-        case 1:
+        case look::outlined_circles:
             fill_circle(buffer, x, y, static_cast <int>(radius), 64);
             draw_circle_outline(buffer, x, y, static_cast <int>(radius), 255);
             break;
@@ -201,7 +203,7 @@ void particle_flows::keys(const neutrino::input_snapshot& in) {
         }
     }
     if (in.pressed(neutrino::key::d)) {
-        m_rendering_mode = (m_rendering_mode + 1) % 3;
+        m_rendering_mode = cycle(m_rendering_mode, look::count);
     }
 }
 

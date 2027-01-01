@@ -6,7 +6,6 @@
 #include "../gallery/themes.hh"
 #include "../gallery/view3d.hh"
 #include "../raster/pixel_passes.hh"
-#include "../screen/retrace_clock.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/image/palette.hh>
@@ -58,12 +57,9 @@ public:
 
 private:
     void step(float delta, const neutrino::input_snapshot& in) override;
-    void draw() override;
-
-    /// What one frame of the 60 Hz display the effect was made on drew:
-    /// the phosphor's decay, or a clear, and the dots.
-    void draw_frame();
-    retrace_clock m_frames{60};                // that display's frames, a draw_frame() each
+    /// A frame, 60 a second as on the display the effect was made on: the phosphor's decay, or a
+    /// clear, and the dots.
+    void frame() override;
 
     void reset();
     void init_palette();
@@ -87,7 +83,8 @@ private:
     float m_morph_speed = 1.2f;
     bool m_phosphor_trails = false;
 
-    int m_theme = 0; // 0 cyan, 1 gold, 2 magenta, 3 green
+    enum class theme { cyan, gold, magenta, green, count };
+    theme m_theme = theme::cyan;
     spin m_spin{euler::vec3 <float>{0.5f, 1.1f, 0.35f}};
     float m_zoom = 150.0f;
 };
@@ -95,7 +92,8 @@ private:
 } // namespace
 
 dotmorph_effect::dotmorph_effect()
-    : m_shapes(static_cast <std::size_t>(shape::count), std::vector <euler::point3 <float>>(max_particles))
+    : canvas_effect(frame_rate{60}),
+      m_shapes(static_cast <std::size_t>(shape::count), std::vector <euler::point3 <float>>(max_particles))
 {
     generate_shapes(m_active_particles);
     reset();
@@ -186,17 +184,19 @@ void dotmorph_effect::reset() {
 
 void dotmorph_effect::init_palette() {
     switch (m_theme) {
-    case 0: // cyan to white
+    case theme::cyan: // cyan to white
         set_palette_gradient(canvas(), {{0, {0, 60, 100}}, {153, {40, 220, 255}}, {255, {255, 255, 255}}});
         break;
-    case 1: // black through red to gold
+    case theme::gold: // black through red to gold
         set_palette_curve(canvas(), 0, 255, pale_gold_ramp);
         break;
-    case 2: // dark blue through purple to magenta
+    case theme::magenta: // dark blue through purple to magenta
         set_palette_curve(canvas(), 0, 255, power_ramp{{255.0f}, {80.0f, 2.0f}, {175.0f, 1.0f, 80.0f}});
         break;
-    case 3: // dark to pale green
+    case theme::green: // dark to pale green
         set_palette_curve(canvas(), 0, 255, power_ramp{{120.0f, 2.0f}, {215.0f, 1.0f, 40.0f}, {60.0f, 2.0f}});
+        break;
+    case theme::count:
         break;
     }
     canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
@@ -228,7 +228,7 @@ void dotmorph_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_theme = cycle(m_theme, 4);
+        m_theme = cycle(m_theme, theme::count);
         init_palette();
     }
 
@@ -249,13 +249,9 @@ void dotmorph_effect::step(float delta, const neutrino::input_snapshot& in) {
     }
 
     m_spin.advance(delta);
-
-    for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
-        draw_frame();
-    }
 }
 
-void dotmorph_effect::draw_frame() {
+void dotmorph_effect::frame() {
     if (m_phosphor_trails) {
         static constexpr index_table decayed = attenuate_table(210, 256);
         WITH_PIXELS(canvas(), pixels) {
@@ -304,10 +300,6 @@ void dotmorph_effect::draw_frame() {
             });
         }
     }
-}
-
-void dotmorph_effect::draw() {
-
 }
 
 namespace {

@@ -3,6 +3,7 @@
 #include "../gallery/keys.hh"
 #include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
+#include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
@@ -148,7 +149,7 @@ void uv_deformations_effect::step(float delta, const neutrino::input_snapshot& i
 void uv_deformations_effect::draw() {
     const std::uint8_t* tex = m_textures[m_texture_idx].data();
     constexpr float pi = euler::constants <float>::pi;
-    const euler::vec2 <float> centre{160.0f, 100.0f};
+    const euler::vec2 <float> centre = screen_centre.vec();
 
     WITH_PIXELS(canvas(), pixels) {
         shade_pixels(pixels, [&](int x, int y) -> std::uint8_t {

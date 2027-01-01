@@ -36,10 +36,11 @@ namespace {
  * funnel turns about its middle; Up and Down scale the heights. Each frame the points are turned
  * by the spin's quaternion and projected, x' = 160 + x·Zc/(Zc - z) and the same for y, with the
  * camera Zc = 300 away and the whole scaled by the zoom. A point's colour is 30 + z/8, so the
- * nearer it is the brighter. Mode 0 draws the points, those near the top of the bump as bigger
- * dots; mode 1 joins each point to its neighbours in its row and column; mode 2 draws every other
- * line, dimmed, and 160 particles on circles round the middle, each turning at 45/√r radians a
- * second for its radius r, at a height of 55 - 320/(r + 6) times the depth, spread by up to ±2.4.
+ * nearer it is the brighter. The first mode draws the points, those near the top of the bump as
+ * bigger dots; the second joins each point to its neighbours in its row and column; the third
+ * draws every other line, dimmed, and 160 particles on circles round the middle, each turning at
+ * 45/√r radians a second for its radius r, at a height of 55 - 320/(r + 6) times the depth,
+ * spread by up to ±2.4.
  *
  * After: the gallery's own, after the idea of ROT7.PAS (Bas van Gaalen), its points and its
  * projection ROT7.PAS's; not a translation. Space changes the mode, Left and Right turn the
@@ -72,8 +73,10 @@ private:
     static constexpr std::size_t particle_count = 160;
     std::vector <particle> m_particles;
 
-    int m_mode = 0;          // 0 = points, 1 = the grid's lines, 2 = half the lines and the particles
-    int m_theme = 0;         // 0 = ROT7.PAS's greens, then to pale cyan, 1 = violet, 2 = amber
+    enum class look { points, grid_lines, lines_and_particles, count };
+    look m_mode = look::points;
+    enum class theme { green_to_pale_cyan, violet, amber, count };
+    theme m_theme = theme::green_to_pale_cyan;
     float m_well_depth = 1.0f;
     float m_zoom = 140.0f;
 
@@ -166,7 +169,7 @@ void gravitational_well_effect::reset() {
 
 void gravitational_well_effect::init_palette() {
     switch (m_theme) {
-    case 0: { // ROT7.PAS's greens for 0 to 63, then green to pale cyan
+    case theme::green_to_pale_cyan: { // ROT7.PAS's greens for 0 to 63, then green to pale cyan
         for (int i = 0; i < 64; ++i) {
             // port[$3C9] := I div 3; I; I div 2;
             canvas().set_palette_color(static_cast <std::uint8_t>(i),
@@ -177,22 +180,24 @@ void gravitational_well_effect::init_palette() {
         set_palette_gradient(canvas(), {{64, {0, 180, 120}}, {255, {180, 255, 255}}});
         break;
     }
-    case 1: // dark blue through violet to lilac
+    case theme::violet: // dark blue through violet to lilac
         set_palette_curve(canvas(), 0, 255, power_ramp{{220.0f}, {140.0f, 2.0f}, {215.0f, 1.0f, 40.0f}});
         break;
-    case 2: // black through red and amber to pale yellow
+    case theme::amber: // black through red and amber to pale yellow
         set_palette_curve(canvas(), 0, 255, power_ramp{{320.0f}, {230.0f, 2.0f}, {180.0f, 3.0f}});
+        break;
+    case theme::count:
         break;
     }
 }
 
 void gravitational_well_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_mode = cycle(m_mode, 3);
+        m_mode = cycle(m_mode, look::count);
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_theme = cycle(m_theme, 3);
+        m_theme = cycle(m_theme, theme::count);
         init_palette();
     }
 
@@ -259,8 +264,8 @@ void gravitational_well_effect::draw() {
     const footprint dot{1, 1, {0, 0}, dot_weights};
     const footprint glowing_dot{2, 2, {0, 0}, glowing_dot_weights};
 
-    // Mode 0: the points, those above 70 on the bump as bigger dots
-    if (m_mode == 0) {
+    // The points, those above 70 on the bump as bigger dots
+    if (m_mode == look::points) {
         WITH_PIXELS(canvas(), pixels) {
             for (std::size_t i = 0; i < total_grid_points; ++i) {
                 if (visible[i]) {
@@ -273,8 +278,8 @@ void gravitational_well_effect::draw() {
             }
         }
     }
-    // Mode 1: each point joined to the next in its row and its column, the point brighter
-    else if (m_mode == 1) {
+    // Each point joined to the next in its row and its column, the point brighter
+    else if (m_mode == look::grid_lines) {
         for (int r = 0; r < grid_size; ++r) {
             for (int c = 0; c < grid_size; ++c) {
                 const int idx = r * grid_size + c;
@@ -297,7 +302,7 @@ void gravitational_well_effect::draw() {
             }
         }
     }
-    // Mode 2: every other row's and column's lines, dimmed, and the particles
+    // Every other row's and column's lines, dimmed, and the particles
     else {
         for (int r = 0; r < grid_size; r += 2) {
             for (int c = 0; c < grid_size; ++c) {

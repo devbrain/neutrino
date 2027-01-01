@@ -53,6 +53,8 @@ public:
 
 private:
     void step(float delta, const neutrino::input_snapshot& in) override;
+    /// A frame, 60 a second: the fuel seeded, then the heat moved up a row.
+    void frame() override;
     void draw() override;
 
     void reset();
@@ -63,8 +65,8 @@ private:
 
     int m_wind = 0;              // the columns the heat is read over from, -2 to 2
     int m_cooling = 2;           // the heat lost a row up, 1 to 5, before the flicker
-    int m_emitter_mode = 0;      // 0: the whole floor, 1: a fire in the middle, 2: three torches
-    float m_sim_timer = 0.0f;
+    enum class emitter { whole_floor, middle_fire, three_torches, count };
+    emitter m_emitter_mode = emitter::whole_floor;
     bool m_burst_active = false;
     float m_burst_timer = 0.0f;
 
@@ -74,7 +76,8 @@ private:
 
 } // namespace
 
-convection_fire::convection_fire() {
+convection_fire::convection_fire()
+    : canvas_effect(frame_rate{60}) {
     reset();
 }
 
@@ -86,11 +89,10 @@ void convection_fire::reset() {
     m_fire_buffer.fill(0);
     m_wind = 0;
     m_cooling = 2;
-    m_emitter_mode = 0;
+    m_emitter_mode = emitter::whole_floor;
     reset_time();
     m_burst_active = false;
     m_burst_timer = 0.0f;
-    m_sim_timer = 0.0f;
     m_rng.seed(fuel_seed);
 }
 
@@ -110,7 +112,7 @@ void convection_fire::seed_fuel() {
     }
 
     switch (m_emitter_mode) {
-    case 0: {
+    case emitter::whole_floor: {
         // The whole floor: each column hot with a chance of 78 in 101
         for (int x = 0; x < screen_width; ++x) {
             const std::uint8_t heat =
@@ -120,7 +122,7 @@ void convection_fire::seed_fuel() {
         }
         break;
     }
-    case 1: {
+    case emitter::middle_fire: {
         // A fire in the middle: the chance and the heat fall off in a bell from the centre
         for (int x = 0; x < screen_width; ++x) {
             const float dx = static_cast <float>(x - 160) / 45.0f;
@@ -134,7 +136,7 @@ void convection_fire::seed_fuel() {
         }
         break;
     }
-    case 2: {
+    case emitter::three_torches: {
         // Three torches, each 29 columns wide, hotter towards its middle
         std::fill(m_fire_buffer.begin() + static_cast <std::size_t>(prev_row * screen_width), m_fire_buffer.end(), 0);
 
@@ -216,22 +218,18 @@ void convection_fire::step(float delta, const neutrino::input_snapshot& in) {
         m_burst_timer = 0.45f;
     }
 
-    if (in.pressed(neutrino::key::num_1)) m_emitter_mode = 0;
-    if (in.pressed(neutrino::key::num_2)) m_emitter_mode = 1;
-    if (in.pressed(neutrino::key::num_3)) m_emitter_mode = 2;
+    if (in.pressed(neutrino::key::num_1)) m_emitter_mode = emitter::whole_floor;
+    if (in.pressed(neutrino::key::num_2)) m_emitter_mode = emitter::middle_fire;
+    if (in.pressed(neutrino::key::num_3)) m_emitter_mode = emitter::three_torches;
 
     if (in.pressed(neutrino::key::r)) {
         reset();
     }
+}
 
-    // 60 steps a second: the fuel seeded, then the heat moved up a row
-    m_sim_timer += delta;
-    constexpr float sim_step = 1.0f / 60.0f;
-    while (m_sim_timer >= sim_step) {
-        seed_fuel();
-        step_simulation();
-        m_sim_timer -= sim_step;
-    }
+void convection_fire::frame() {
+    seed_fuel();
+    step_simulation();
 }
 
 void convection_fire::draw() {

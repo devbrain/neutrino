@@ -5,6 +5,7 @@
 #include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
 #include "../../geometry/sine_table.hh"
+#include "../../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/image/palette.hh>
@@ -60,12 +61,12 @@ private:
     void init_palette();
 
     // The rings' centres; the arrows take the first off its path
-    std::array <euler::point2 <float>, 3> m_centres{euler::point2 <float>{160.0f, 100.0f},
-                                                  euler::point2 <float>{160.0f, 100.0f},
-                                                  euler::point2 <float>{160.0f, 100.0f}};
+    std::array <euler::point2 <float>, 3> m_centres{screen_centre, screen_centre, screen_centre};
 
-    int m_mode = 0;          // 0 = two centres' rings XORed, 1 = two waves summed, 2 = three centres' rings XORed
-    int m_theme = 0;         // 0 = greys, 1 = a hue wheel, 2 = blue to magenta to cyan, 3 = red to yellow to white
+    enum class look { two_ring_centres, two_waves, three_ring_centres, count };
+    look m_mode = look::two_ring_centres;
+    enum class theme { greys, hue_wheel, blue_to_magenta_to_cyan, red_to_yellow_to_white, count };
+    theme m_theme = theme::greys;
     float m_frequency = 1.0f;
     bool m_manual_control = false;
 };
@@ -102,36 +103,38 @@ void moire::reset() {
 
 void moire::init_palette() {
     switch (m_theme) {
-    case 0: // Near black, near white, and greys tinted blue
+    case theme::greys: // Near black, near white, and greys tinted blue
         canvas().set_palette_color(0, neutrino::color(5, 8, 15));
         canvas().set_palette_color(1, neutrino::color(240, 245, 255));
         // Grey with its blue lifted by 20, at most 255
         set_palette_gradient(canvas(), {{2, {2, 2, 22}}, {235, {235, 235, 255}}, {255, {255, 255, 255}}});
         break;
-    case 1: // The hue wheel
+    case theme::hue_wheel:
         set_palette_curve(canvas(), 0, 255, hue_wheel);
         canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
         break;
-    case 2: // Dark blue to magenta to cyan
+    case theme::blue_to_magenta_to_cyan: // from dark blue
         set_palette_gradient(canvas(), {{0, {0, 0, 100}}, {127, {239, 20, 254}}, {128, {239, 21, 255}},
                                         {255, {0, 245, 255}}});
         canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
         break;
-    case 3: // Red, then green, then blue rise in turn, each over a third of the entries
+    case theme::red_to_yellow_to_white: // Red, then green, then blue rise in turn, each over a third of the entries
         set_palette_gradient(canvas(), {{0, {0, 0, 0}}, {85, {255, 0, 0}}, {170, {255, 255, 0}},
                                         {255, {255, 255, 255}}});
         canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
+        break;
+    case theme::count:
         break;
     }
 }
 
 void moire::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::m)) {
-        m_mode = cycle(m_mode, 3);
+        m_mode = cycle(m_mode, look::count);
     }
 
     if (in.pressed(neutrino::key::c)) {
-        m_theme = cycle(m_theme, 4);
+        m_theme = cycle(m_theme, theme::count);
         init_palette();
     }
 
@@ -174,7 +177,7 @@ void moire::draw() {
 
     WITH_PIXELS(canvas(), px) {
         // Two centres' rings XORed: checker() of the rings' numbers is bit 4 of their XOR
-        if (m_mode == 0) {
+        if (m_mode == look::two_ring_centres) {
             shade_pixels(px, [&](int x, int y) -> std::uint8_t {
                 const euler::point2 <float> p{static_cast <float>(x), static_cast <float>(y)};
                 const int r1 = static_cast <int>(euler::distance(c1, p) * freq);
@@ -184,7 +187,7 @@ void moire::draw() {
             });
         }
         // Two waves of different wavelengths summed
-        else if (m_mode == 1) {
+        else if (m_mode == look::two_waves) {
             constexpr float table_scale = static_cast <float>(sine_table_size) / 28.0f;
 
             shade_pixels(px, [&](int x, int y) {

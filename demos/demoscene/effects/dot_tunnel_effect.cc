@@ -64,7 +64,8 @@ private:
     // The dots of a ring of radius 1, from angle 0 on
     std::array <euler::complex <float>, dots_per_ring> m_ring{};
 
-    int m_theme = 0; // 0 cyan, 1 green, 2 gold, 3 pale blue
+    enum class theme { cyan, green, gold, pale_blue, count };
+    theme m_theme = theme::cyan;
     bool m_spiral_twist = true;
 
     float m_flight_z = 0.0f;
@@ -90,18 +91,20 @@ void dot_tunnel_effect::init_ring_coords() {
 
 void dot_tunnel_effect::init_palette() {
     switch (m_theme) {
-    case 0: // navy through cyan to white, the knee halfway, between entries 127 and 128
+    case theme::cyan: // navy through cyan to white, the knee halfway, between entries 127 and 128
         set_palette_gradient(canvas(), {{0, {0, 40, 120}}, {127, {40, 219, 254}},
                                         {128, {41, 220, 255}}, {255, {255, 255, 255}}});
         break;
-    case 1: // dark green to mint
+    case theme::green: // dark green to mint
         set_palette_curve(canvas(), 0, 255, power_ramp{{140.0f, 2.0f}, {225.0f, 1.0f, 30.0f}, {120.0f}});
         break;
-    case 2: // black through red to gold
+    case theme::gold: // black through red to gold
         set_palette_curve(canvas(), 0, 255, pale_gold_ramp);
         break;
-    case 3: // grey-blue to white, blue reaching 255 at entry 242
+    case theme::pale_blue: // grey-blue to white, blue reaching 255 at entry 242
         set_palette_gradient(canvas(), {{0, {80, 120, 160}}, {242, {246, 248, 255}}, {255, {255, 255, 255}}});
+        break;
+    case theme::count:
         break;
     }
     canvas().set_palette_color(0, neutrino::color(0, 0, 0));
@@ -118,7 +121,7 @@ void dot_tunnel_effect::reset() {
 
 void dot_tunnel_effect::step(float delta, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
-        m_theme = cycle(m_theme, 4);
+        m_theme = cycle(m_theme, theme::count);
         init_palette();
     }
 

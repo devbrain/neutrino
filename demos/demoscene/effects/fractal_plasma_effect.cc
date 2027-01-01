@@ -3,9 +3,7 @@
 #include "../gallery/keys.hh"
 #include "../gallery/pixels.hh"
 #include "../screen/display.hh"
-#include "../screen/retrace_clock.hh"
 
-#include <neutrino/durations.hh>
 #include <neutrino/input/input_snapshot.hh>
 #include <neutrino/input/keys.hh>
 #include <neutrino/random.hh>
@@ -31,14 +29,14 @@ namespace {
 constexpr std::uint8_t empty = 0;            // a pixel no sample has reached yet, shown black
 constexpr int band_top = 240;                // the plasma's values are 1 to band_top
 constexpr int ramp_length = band_top / 3;    // each of a palette's three ramps
-constexpr std::uint8_t frame_entry = 255;    // the square round the disc
+constexpr std::uint8_t border_entry = 255;   // the square round the disc
 constexpr int radius = 92;                   // the disc's, in pixels
 constexpr int centre_x = screen_width / 2;
 constexpr int centre_y = screen_height / 2;
-constexpr int frame_half = radius + 3;       // the frame's half side
+constexpr int border_half = radius + 3;      // the border's half side
 constexpr float ring_spacing = 0.5f;         // pixels between rings
 constexpr int ring_count = static_cast <int>(static_cast <float>(radius) / ring_spacing);
-constexpr int rings_per_step = 1;
+constexpr int rings_per_frame = 1;
 constexpr int spoke_segments = 256;          // a spoke's samples, less one
 // The angular gap halving stops at: the rim's samples under half a pixel apart
 constexpr float min_angle = 0.5f / static_cast <float>(radius);
@@ -49,9 +47,9 @@ constexpr float pixel_diagonal = euler::constants <float>::sqrt2;
 constexpr int most_redraws = 16;             // draws of a radial value at most, while out of the band
 constexpr std::uint64_t first_seed = 1995;
 
-constexpr int spoke_steps = 21;              // steps the spokes show alone before the first ring
-constexpr int rest_steps = 105;              // steps the grown plasma rests before the shows
-constexpr int ticks_per_step = 2;            // palette ticks, each a shift of one entry
+constexpr int spoke_frames = 21;             // frames the spokes show alone before the first ring
+constexpr int rest_frames = 105;             // frames the grown plasma rests before the shows
+constexpr int ticks_per_frame = 2;           // palette ticks, each a shift of one entry
 constexpr int glow_ticks = 210;              // fully lit between ignition and burn-out
 constexpr int dark_ticks = 70;               // black after burn-out
 constexpr int rotation_ticks = 2 * band_top; // two rounds of a rotation
@@ -110,15 +108,15 @@ constexpr std::array <int, 4> show_ticks{2 * band_top + glow_ticks + dark_ticks,
  *        ring, so a disc of fire grows from its centre; then its palette plays shows.
  *
  * The values are palette entries 1 to 240; 0 is an empty pixel. Four spokes along the axes come
- * first, each a midpoint displacement from the centre's value to its rim point's: a midpoint is
- * the mean of its ends plus a random offset within ±d, less f·d, for its distance d from them.
- * Then each step adds a ring half a pixel further out, up to a radius of 92. Each quarter of a
- * ring runs between the spokes' values there and is halved until its samples lie under half a
+ * first, each a midpoint displacement from the centre's value to its rim point's: a midpoint is the
+ * mean of its ends plus a random offset within ±d, less f·d, for its distance d from them. Then
+ * each frame, 70 a second, adds a ring half a pixel further out, up to a radius of 92. Each quarter
+ * of a ring runs between the spokes' values there and is halved until its samples lie under half a
  * pixel apart, so it leaves no holes. An empty midpoint takes a random blend, w·a + (1 - w)·b with
  * w from 0.5 to 0.75, of a, its ends' mean displaced by the chord h to them, and b, the first
  * filled pixel found walking inward, displaced by the distance walked; a filled pixel keeps its
- * value, and the halving carries it on. The white-hot core starts the centre at 240, the rim
- * points black, with no fade; the random core draws them, with f = 0.5.
+ * value, and the halving carries it on. The white-hot core starts the centre at 240, the rim points
+ * black, with no fade; the random core draws them, with f = 0.5.
  *
  * The palette is three ramps of 80 entries, black to red to yellow to white. Once the disc has
  * grown and rested 1.5 s, it plays shows, each tick a shift of one entry: the ramp slides in from
@@ -140,10 +138,10 @@ private:
     void step(float delta, const neutrino::input_snapshot& in) override;
     void draw() override;
 
-    /// Clears the field and draws the spokes from m_seed; the rings follow step by step.
+    /// Clears the field and draws the spokes from m_seed; the rings follow frame by frame.
     void regrow();
-    /// One step of the 70 Hz clock: a pause, a ring or two palette ticks.
-    void advance();
+    /// A frame, 70 a second: a pause, a ring or two palette ticks, and the palette they show.
+    void frame() override;
     [[nodiscard]] bool grown() const noexcept { return m_next_ring == ring_count; }
     [[nodiscard]] bool shows_running() const noexcept { return grown() && m_wait == 0; }
 
@@ -165,7 +163,6 @@ private:
     void apply_palette();
     [[nodiscard]] neutrino::color show_color(int entry) const noexcept;
 
-    retrace_clock m_steps{70};
     neutrino::random_generator m_random{first_seed};
     std::uint64_t m_seed = first_seed;
     core m_core = core::white_hot;
@@ -173,18 +170,19 @@ private:
     std::vector <std::uint8_t> m_field = std::vector <std::uint8_t>(screen_pixel_count, empty);
     std::array <std::array <float, spoke_segments + 1>, 4> m_spokes{}; // right, down, left, up
     int m_next_ring = 0;
-    int m_wait = 0;                   // steps of a pause still to run
+    int m_wait = 0;                   // frames of a pause still to run
     show m_show = show::ignite;
     int m_tick = 0;                   // ticks into the show
 };
 
-fractal_plasma_effect::fractal_plasma_effect() {
+fractal_plasma_effect::fractal_plasma_effect()
+    : canvas_effect(frame_rate{70}) {
     canvas().set_palette_color(empty, neutrino::colors::black);
-    canvas().set_palette_color(frame_entry, neutrino::color(40, 150, 190));
+    canvas().set_palette_color(border_entry, neutrino::color(40, 150, 190));
     regrow();
 }
 
-void fractal_plasma_effect::step(float delta, const neutrino::input_snapshot& in) {
+void fractal_plasma_effect::step(float, const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::space)) {
         ++m_seed;
         regrow();
@@ -204,32 +202,27 @@ void fractal_plasma_effect::step(float delta, const neutrino::input_snapshot& in
         }
         apply_palette();
     }
-
-    const int steps = m_steps.advance(neutrino::sim_duration(delta));
-    for (int i = 0; i < steps; ++i) {
-        advance();
-    }
-    if (steps > 0 && shows_running()) {
-        apply_palette();
-    }
 }
 
-void fractal_plasma_effect::advance() {
+void fractal_plasma_effect::frame() {
     if (m_wait > 0) {
         --m_wait;
     } else if (!grown()) {
-        for (int i = 0; i < rings_per_step && !grown(); ++i) {
+        for (int i = 0; i < rings_per_frame && !grown(); ++i) {
             grow_ring(m_next_ring++);
         }
         if (grown()) {
-            m_wait = rest_steps;
+            m_wait = rest_frames;
         }
     } else {
-        m_tick += ticks_per_step;
+        m_tick += ticks_per_frame;
         if (m_tick >= show_ticks[static_cast <std::size_t>(m_show)]) {
             m_show = cycle(m_show, show::count);
             m_tick = 0;
         }
+    }
+    if (shows_running()) {
+        apply_palette();
     }
 }
 
@@ -262,7 +255,7 @@ void fractal_plasma_effect::regrow() {
         }
     }
     m_next_ring = 0;
-    m_wait = spoke_steps;
+    m_wait = spoke_frames;
     m_tick = 0;
     apply_palette();
 }
@@ -380,8 +373,8 @@ void fractal_plasma_effect::draw() {
     WITH_PIXELS(canvas(), px) {
         copy_rows(px, m_field);
     }
-    canvas().draw_rect(centre_x - frame_half, centre_y - frame_half, centre_x + frame_half, centre_y + frame_half,
-                       frame_entry);
+    canvas().draw_rect(centre_x - border_half, centre_y - border_half, centre_x + border_half, centre_y + border_half,
+                       border_entry);
     for (int y = 0; y < screen_height; ++y) {
         canvas().draw_point(0, y, static_cast <std::uint8_t>(band_top - y * (band_top - 1) / (screen_height - 1)));
     }

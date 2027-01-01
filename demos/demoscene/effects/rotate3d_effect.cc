@@ -55,14 +55,15 @@ private:
         std::size_t b;
     };
 
-    void build_mesh(int model_index);
+    enum class model { octahedron, icosahedron, cube, count };
+    void build_mesh(model which);
 
     std::vector <euler::vec3 <float>> m_base_vertices;
     std::vector <edge> m_edges;
 
     spin m_spin{euler::vec3 <float>{0.5f, 0.8f, 0.3f}};
     float m_zoom = 280.0f;
-    int m_current_model = 0; // 0 = Octahedron, 1 = Icosahedron, 2 = Cube
+    model m_current_model = model::octahedron;
 };
 
 } // namespace
@@ -71,11 +72,11 @@ rotate3d_effect::rotate3d_effect() {
     reset();
 }
 
-void rotate3d_effect::build_mesh(int model_index) {
+void rotate3d_effect::build_mesh(model which) {
     m_base_vertices.clear();
     m_edges.clear();
 
-    if (model_index == 0) {
+    if (which == model::octahedron) {
         // An octahedron: 6 vertices, 12 edges
         constexpr float s = 1.0f;
         m_base_vertices = {
@@ -92,7 +93,7 @@ void rotate3d_effect::build_mesh(int model_index) {
             {0, 4}, {1, 4}, {2, 4}, {3, 4}, // Top pyramid edges
             {0, 5}, {1, 5}, {2, 5}, {3, 5}  // Bottom pyramid edges
         };
-    } else if (model_index == 1) {
+    } else if (which == model::icosahedron) {
         // An icosahedron: 12 vertices, 30 edges. The vertices are the cyclic permutations of
         // (±1, ±φ, 0), φ = (1 + √5)/2, scaled to unit length
         const float phi = (1.0f + euler::sqrt(5.0f)) * 0.5f;
@@ -149,7 +150,7 @@ void rotate3d_effect::update(neutrino::sim_duration dt, const neutrino::input_sn
     const float dt_sec = static_cast <float>(dt.count());
 
     if (in.pressed(neutrino::key::m)) {
-        m_current_model = cycle(m_current_model, 3);
+        m_current_model = cycle(m_current_model, model::count);
         build_mesh(m_current_model);
     }
 

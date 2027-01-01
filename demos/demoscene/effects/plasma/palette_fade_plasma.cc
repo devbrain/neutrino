@@ -1,4 +1,5 @@
 #include "plasmas.hh"
+#include "../../gallery/keys.hh"
 #include "../../geometry/fixed16.hh"
 #include "../../geometry/sine_table.hh"
 #include "../../runtime/millisecond_timeline.hh"
@@ -84,7 +85,8 @@ private:
     palette_colors m_palette_4{};
     millisecond_timeline m_timeline;
     float m_elapsed_time = 0;
-    int m_version = 0;
+    enum class version { fixed_point_interpolated, fixed_point, floats, stripes, count };
+    version m_version = version::fixed_point_interpolated;
 };
 
 palette_fade_plasma::palette_fade_plasma()
@@ -117,7 +119,7 @@ palette_fade_plasma::palette_fade_plasma()
 }
 
 std::string_view palette_fade_plasma::math_formula() const noexcept {
-    if (m_version == 3) {
+    if (m_version == version::stripes) {
         return "c = 0.3·(sin(10x + t) + sin(10(x·sin(t/2) + y·cos(t/3)) + t) + sin(√(100r² + 1) + t))";
     }
     return "c = sin(t1 + 0.02y) + sin(t2 + 0.03y + p4/2) + sin(p3 + p4/4) + sin(p4), p3 = t3 + 0.01x, p4 = t4 + 0.02x";
@@ -125,16 +127,18 @@ std::string_view palette_fade_plasma::math_formula() const noexcept {
 
 std::string_view palette_fade_plasma::description() const noexcept {
     switch (m_version) {
-        case 0: return "plasma: four sines in fixed point, the sine table interpolated, under fading palettes.";
-        case 1: return "plasma: four sines in fixed point, straight from the sine table, under fading palettes.";
-        case 2: return "plasma: four sines in floats, under fading palettes.";
+        case version::fixed_point_interpolated:
+            return "plasma: four sines in fixed point, the sine table interpolated, under fading palettes.";
+        case version::fixed_point:
+            return "plasma: four sines in fixed point, straight from the sine table, under fading palettes.";
+        case version::floats: return "plasma: four sines in floats, under fading palettes.";
         default: return "plasma: moving, turning and round stripes in floats, under fading palettes.";
     }
 }
 
 void palette_fade_plasma::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::v)) {
-        m_version = (m_version + 1) % 4;
+        m_version = cycle(m_version, version::count);
     }
 }
 
@@ -161,9 +165,9 @@ void palette_fade_plasma::frame() {
     animate_timeline(elapsed_time);
     m_elapsed_time = static_cast <float>(elapsed_time) * 0.001f;
     switch (m_version) {
-        case 0: draw_fixed_point_lerp_plasma(); break;
-        case 1: draw_fixed_point_plasma(); break;
-        case 2: draw_sine_plasma(); break;
+        case version::fixed_point_interpolated: draw_fixed_point_lerp_plasma(); break;
+        case version::fixed_point: draw_fixed_point_plasma(); break;
+        case version::floats: draw_sine_plasma(); break;
         default: draw_complexe_plasma(); break;
     }
 }
