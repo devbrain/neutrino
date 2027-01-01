@@ -18,16 +18,22 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief wormhole by Johan Gardhage (retro-demoeffects): a map of 320x240 indices into a 15x15
- *        tile, made once from 2400 rings of 2400 spokes, each ring further down and wider than
- *        the one before as the logarithm of its size; each frame the tile scrolls one way across
- *        and the other down, and the map turns it into a tunnel flowing towards the viewer.
+ * @brief A tunnel drawn through a lookup map: each pixel holds which cell of a small tile it
+ *        shows, and scrolling the tile moves the pattern along and round the tunnel.
  *
- * The program loads its tile, five nested squares in a blue ramp, from a picture; here the tile
- * is made in code, the same 15x15 indices and the same 4 colours. Its first ring has no size:
- * the logarithm of 0 puts it at an infinite height, which its x86 build makes an integer off the
- * screen, so it draws nothing; here it is left out. Its scroll goes through unsigned ints, the
- * left-going one as the two's complement of its truncated count.
+ * The map is made once, from rings d = 1 to 2399: ellipses of half-axes 320·d/2400 and
+ * 240·d/2400 about column 160 and row 70 - 11·ln(d/1200), so the small rings sit low, at the
+ * tunnel's far end. Each is walked at 2400 spokes, and the pixel spoke s reaches gets the cell
+ * (s/8 mod 15, d/7 mod 15) of the 15x15 tile, the last ring to reach it winning: the tile repeats
+ * 20 times round a ring and once every 105 rings out. A frame scrolls the tile by -c across and c
+ * down, c growing 100 a second, and each pixel takes the scrolled tile's cell its map entry names.
+ * The tile is five nested squares: 4 the outer one down to 1, and 0 the middle.
+ *
+ * Port notes: wormhole by Johan Gardhage (retro-demoeffects). The program loads its tile from a
+ * picture; here the same 15x15 indices and 4 colours are made in code. Its first ring has no
+ * size: the logarithm of 0 put it off the screen, so it drew nothing; here the rings start at the
+ * second. Its scroll goes through unsigned ints, the left-going one as the two's complement of
+ * its truncated count.
  */
 class index_wormhole final : public screen_effect {
     static constexpr int width = retro_320x240.size.width;
@@ -40,7 +46,7 @@ public:
         return "map = (s/8 mod 15) + 15·(d/7 mod 15) at (r·cos θ, r·sin θ - 11·ln(d/1200))";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
-        return "wormhole.cpp: a 15x15 tile scrolled through a ring map made once, flowing out of a tunnel.";
+        return "wormhole.cpp: a 15x15 tile scrolled through a ring map made once, flowing into a tunnel and round it.";
     }
 
 private:

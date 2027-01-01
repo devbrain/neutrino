@@ -4,12 +4,13 @@
 #include <cstdint>
 
 /**
- * What Bas van Gaalen's table plasmas (PLASMA, PLASMA1, PLASMA2) share: their sine tables.
+ * The sine tables of Bas van Gaalen's table plasmas (PLASMA1, PLASMA, PLASMA2 and PLASMAT).
  *
- * Each program unchains the VGA and leaves its map mask on all four planes, so a byte written
- * lights four pixels side by side: a row is 80 cells (the unchained_80x400 display). It sets the
- * CRTC's maximum scan line, so a row of cells is that many scanlines of the 400 the screen scans,
- * plus one, and writes its cells a retrace, 70 a second.
+ * PLASMA1, PLASMA and PLASMA2 draw big cells for the price of one byte each: they unchain the
+ * VGA and leave its map mask on all four planes, so a byte written lights four pixels side by
+ * side and a row is 80 cells (the unchained_80x400 display); and they set the CRTC's maximum scan
+ * line, so a row of cells is that many scanlines of the 400 the screen scans, plus one. They
+ * write their cells a retrace, 70 a second.
  */
 namespace demoscene::table_plasma {
 

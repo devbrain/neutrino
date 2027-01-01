@@ -16,17 +16,19 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief scrollercube.cpp by Johan Gardhage (retro-demoeffects): a cube turning about three
- *        axes, its faces mapped with a texture in which the words "scroll text" scroll by in
- *        blocks of a shaded 5x5 square, inside a frame two pixels wide.
+ * @brief A turning cube whose faces are mapped with a texture that a scroll text moves across.
  *
- * Each frame the scroller moves on by 100 pixels a second: 256 columns of its 385-wide bitmap,
- * flipped upside down, are copied to rows 120 to 144 of the 256x256 texture, and the frame's
- * lines are drawn round its edges. The lines are clipped to the library's screen height, 240,
- * as its call leaves the height as it is: they stop short of the texture's last 16 rows. Then
- * the RETRO model -- the cube of twelve triangles, each with half the texture -- turns on by 2
- * radians a second about x, y and z, is projected, and its faces towards the viewer are mapped
- * far to near on a screen cleared each frame. The palette is a ramp of grey.
+ * The text is a bitmap of 77 by 5 characters, each '#' a shaded 5x5 square, so 385 by 25 pixels.
+ * A frame copies 256 of its columns, from the scroll position on round its width and flipped
+ * upside down, to rows 120 to 144 of the 256x256 texture, and draws a frame two pixels wide round
+ * the texture's edges; the scroll position moves on by 100 pixels a second. Then the cube of
+ * twelve triangles, two a face and each face the whole texture, turns on by 2 radians a second
+ * about x, y and z, is projected, and the triangles that face the viewer are texture-mapped far to
+ * near onto a cleared screen. The palette is a ramp of grey.
+ *
+ * Port notes: scrollercube.cpp by Johan Gardhage (retro-demoeffects), on his RETRO library. The
+ * frame's lines are clipped to the library's screen height, 240, as the program's call left the
+ * height as it was: the frame has no bottom edge, and its sides stop 16 rows short.
  */
 class scrollercube final : public screen_effect {
 public:

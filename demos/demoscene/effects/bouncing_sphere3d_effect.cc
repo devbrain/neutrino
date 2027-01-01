@@ -29,16 +29,23 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief 3D Bouncing & Rotating Wireframe Sphere with Parabolic Trajectory.
+ * @brief A bouncing ball of dots: points on a sphere, turned and projected, the ball moved along
+ *        a parabola read from a table.
  *
- * Origin: the gallery's own, not a port, after ROT10.PAS by Bas van Gaalen (Holland, 1994).
+ * The ball is ROT10's 100 points on a sphere of radius 30. Each frame they are turned by the
+ * tumbling orientation and projected, x = cx - x·D/(z - D), y = cy - y·D/(z - D), D = 100, each
+ * in entry z/2 + 32 (held to 1 to 64), so the near side is brighter; a dot above 45 gets a
+ * neighbour on its right at half its entry. The centre's row is 35 + ptab[pc], a 256-entry table
+ * that runs from 123 down to 0 and back to 126, pc stepping 120 entries a second, so the ball
+ * rises from the floor and falls back on a parabola; across, it moves 75 pixels a second between
+ * 45 and 275 and turns at either end. Its shadow is an ellipse on the floor, 4 pixels high
+ * either side of its middle, that narrows as the ball rises. The second mode draws five rings of
+ * latitude in lines instead of the dots; the third three smaller balls side by side, a quarter
+ * of the table apart.
  *
- * Demonstrates:
- * - 3D rotating spherical point cloud & latitude wireframe rings.
- * - Authentic 1994 parabolic gravity bounce table ptab[256].
- * - Wall-to-wall horizontal bounding kinematics with floor bounce.
- * - 3D quaternion rotation via euler::quaternion<float> with hoisted matrix transforms.
- * - Depth-cued perspective projection: Xp = obj_x + (-x·dist)/(z - dist).
+ * After: the gallery's own, after the idea of ROT10.PAS (Bas van Gaalen); not a translation.
+ * Space changes the mode, the arrows steer the turn, + and - change the speed, C the colours, R
+ * starts again.
  */
 class bouncing_sphere3d_effect final : public canvas_effect {
 public:
@@ -55,8 +62,8 @@ private:
     static constexpr std::size_t dots_count = 100;
     std::array <euler::vec3 <float>, dots_count> m_dots{};
 
-    int m_mode = 0;          // 0 = Authentic Points, 1 = Wireframe Rings, 2 = Multi-Sphere Cascade
-    int m_theme = 0;         // 0 = Authentic Copper/Cyan, 1 = Emerald Neon, 2 = Magma Amber
+    int m_mode = 0;          // 0 = ROT10's dots, 1 = rings of latitude, 2 = three balls
+    int m_theme = 0;         // 0 = ROT10's grey to light blue, 1 = green, 2 = amber
 
     float m_obj_x = 160.0f;
     float m_x_vel = 75.0f;
@@ -70,7 +77,7 @@ private:
 
 namespace {
 
-// Authentic parabolic bounce table from ROT10.PAS (1994)
+// ROT10's bounce: the centre's row less 35, 123 down to 0 and back to 126 on a parabola
 constexpr std::array <std::uint8_t, 256> k_ptab = {{
     123,121,119,117,115,114,112,110,108,106,104,103,101,99,97,96,94,92,91,
     89,87,86,84,82,81,79,78,76,75,73,72,70,69,67,66,64,63,62,60,59,58,56,
@@ -85,7 +92,7 @@ constexpr std::array <std::uint8_t, 256> k_ptab = {{
     113,114,116,118,120,122,124,126
 }};
 
-// Authentic 100 spherical coordinates from ROT10.PAS
+// ROT10's 100 points on a sphere of radius 30
 constexpr std::array <std::array <int, 3>, 100> k_ctab = {{
     {-18,24,2},{14,-19,19},{23,14,-13},{-1,22,-20},{-3,1,30},{-1,5,30},
     {-11,-27,-4},{-1,0,-30},{-12,-11,25},{-18,-13,20},{-3,12,27},
@@ -135,7 +142,7 @@ void bouncing_sphere3d_effect::reset() {
 
 void bouncing_sphere3d_effect::init_palette() {
     switch (m_theme) {
-    case 0: { // Authentic ROT10.PAS Palette
+    case 0: { // ROT10's palette, grey to light blue
         // for i := 1 to 64 do setpal(i, 10+i div 3, 10+i div 2, i);
         // The DAC keeps a channel's low 6 bits: entry 64's blue of 64 shows as 0, as on a VGA.
         for (int i = 1; i <= 64; ++i) {
@@ -147,14 +154,14 @@ void bouncing_sphere3d_effect::init_palette() {
         set_palette_gradient(canvas(), {{65, {120, 180, 255}}, {255, {255, 255, 255}}});
         break;
     }
-    case 1: // Emerald Matrix Neon
+    case 1: // green
         set_palette_curve(canvas(), 0, 255, power_ramp{{60.0f, 2.0f}, {225.0f, 1.0f, 30.0f}, {80.0f}});
         break;
-    case 2: // Magma Amber Fire
+    case 2: // amber
         set_palette_curve(canvas(), 0, 255, power_ramp{{300.0f}, {210.0f, 2.0f}, {70.0f, 3.0f}});
         break;
     }
-    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0)); // Void black
+    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
 }
 
 void bouncing_sphere3d_effect::step(float delta, const neutrino::input_snapshot& in) {
@@ -175,10 +182,9 @@ void bouncing_sphere3d_effect::step(float delta, const neutrino::input_snapshot&
 
     m_spin.steer(held_arrows(in), delta);
 
-    // Quaternion auto-rotation
     m_spin.advance(delta);
 
-    // Kinematics: wall-to-wall horizontal bounce
+    // Across, turning at the walls
     m_obj_x += m_x_vel * delta * m_bounce_speed;
     if (m_obj_x < 45.0f) {
         m_obj_x = 45.0f;
@@ -188,7 +194,7 @@ void bouncing_sphere3d_effect::step(float delta, const neutrino::input_snapshot&
         m_x_vel = -m_x_vel;
     }
 
-    // Advance parabolic bounce index, round the table's 256 entries
+    // On through the bounce table, round its 256 entries
     m_pc = euler::mod(m_pc + delta * 120.0f * m_bounce_speed, 256.0f);
 }
 
@@ -196,14 +202,13 @@ void bouncing_sphere3d_effect::draw() {
     canvas().clear(0);
     constexpr float dist = 100.0f;
 
-    // Hoist 3D rotation matrix
     const auto mat = m_spin.orientation().to_matrix3();
 
     const int bounce_y = 35 + k_ptab[static_cast <std::size_t>(m_pc) & 255];
     const float center_x = m_obj_x;
 
     WITH_PIXELS(canvas(), pixels) {
-        // Render floor shadow
+        // The shadow, narrower the higher the ball
         const int shadow_y = 175;
         const int shadow_x = static_cast <int>(center_x);
         const int shadow_r = euler::max(6, 32 - (175 - bounce_y) / 4);
@@ -213,12 +218,12 @@ void bouncing_sphere3d_effect::draw() {
             const int dx = px - shadow_x;
             const int dy = py - shadow_y;
             if ((dx * dx) / static_cast <float>(shadow_r * shadow_r) + (dy * dy) / 16.0f <= 1.0f) {
-                return std::uint8_t{12}; // Subtle shadow
+                return std::uint8_t{12};
             }
             return std::nullopt;
         });
 
-        // Mode 0: Authentic 1994 Point Cloud
+        // Mode 0: ROT10's dots
         if (m_mode == 0) {
             for (std::size_t n = 0; n < dots_count; ++n) {
                 const euler::vec3 <float> r = mat * m_dots[n];
@@ -228,7 +233,7 @@ void bouncing_sphere3d_effect::draw() {
 
                 const float denom = rz - dist;
                 if (euler::abs(denom) > 1.0f) {
-                    // ROT10.PAS perspective formula:
+                    // ROT10's projection, with 35 here for its 50:
                     // xp := objx + (-x*dist) div (z-dist)
                     // yp := 50 + ptab[pc] + (-y*dist) div (z-dist)
                     const int sx = static_cast <int>(center_x + (-rx * dist) / denom);
@@ -246,7 +251,7 @@ void bouncing_sphere3d_effect::draw() {
                 }
             }
         }
-        // Mode 2: Multi-Sphere Cascade
+        // Mode 2: three balls, three quarters the size, of every other dot, a quarter of the bounce apart
         else if (m_mode != 1) {
             constexpr std::array <float, 3> x_offsets = {-45.0f, 0.0f, 45.0f};
             constexpr std::array <int, 3> pc_offsets = {0, 64, 128};
@@ -274,9 +279,8 @@ void bouncing_sphere3d_effect::draw() {
         }
     }
 
-    // Mode 1: Wireframe Rings (Latitude), over the shadow
+    // Mode 1: five rings of latitude in lines, over the shadow
     if (m_mode == 1) {
-        // Draw 5 latitude rings
         constexpr int ring_steps = 24;
         constexpr float radius = 30.0f;
 
@@ -315,10 +319,11 @@ const registration card{{
     .number = 38,
     .name = "3D Bouncing & Rotating Sphere",
     .summary = "A spinning ball bouncing in a room",
-    .original_file = "ROT10.PAS (Bas van Gaalen, 1994)",
-    .author = "Bas van Gaalen",
-    .math_formula = "Xp = obj_x + (-x·D)/(z-D); Yp = 50 + ptab[pc] + (-y·D)/(z-D)",
-    .description = "3D sphere bouncing off walls and floor along a parabolic gravity trajectory with 3-axis rotation.",
+    .original_file = "the gallery's own, after ROT10.PAS (1994)",
+    .author = "the gallery, after Bas van Gaalen",
+    .math_formula = "Xp = obj_x + (-x·D)/(z-D); Yp = 35 + ptab[pc] + (-y·D)/(z-D)",
+    .description = "A turning ball of dots bouncing between the walls on a parabola read from a table, over its "
+                   "shadow.",
     .controls_hint = "Space: Sphere Mode | Arrows: Pitch/Yaw | +/-: Bounce Speed | C: Theme | R: Reset",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <bouncing_sphere3d_effect>();

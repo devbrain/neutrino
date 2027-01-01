@@ -16,18 +16,18 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief FRACZOOM by Bas van Gaalen: the Julia set of c = 0.3 - 0.5i drawn six times, each at a
- *        wider window of the plane, then played back and forth as a zoom, a picture a retrace.
+ * @brief A precomputed zoom: the Julia set of c = 0.3 - 0.5i drawn six times at widening windows
+ *        of the plane, then the pictures played back and forth, a picture a retrace.
  *
- * The program drew each picture on the screen, column by column, as fast as the PC computed it;
- * here a column a retrace, so the six take 27 seconds, as long as they took a slow PC. Its reals
- * are doubles on the 80x87, which works in its 64-bit extended precision and keeps a double only
- * where the program stores one; here the sums are long doubles, which GCC and Clang on the x86
- * make the same 64-bit precision; MSVC's long double is a double, so there an orbit at the set's
- * edge can leave an iteration sooner or later.
- * A point's colour is the iteration its orbit left the radius-2 disc or square, 0 for one that
- * stays 64 iterations; the palette's entry 64 has a blue of 64, which the DAC's six bits take as
- * 0. Its third picture is all of FRACT3A, the same set at the same window, drawn once.
+ * Picture k, k = -3 to 2, covers -2 - k/2 to 2 + k/2 on both axes. A pixel's z is iterated
+ * z → z² + c; its colour is the step at which z leaves the disc of radius 2 or the square
+ * |x|, |y| ≤ 2, and 0 when it stays 64 steps. The palette's 64 entries rise from a dark grey-blue
+ * to light blue. Once the six pictures are stored, each retrace copies the next to the screen,
+ * the order turning back at the first and the last, so the set zooms in and out.
+ *
+ * Port notes: FRACZOOM by Bas van Gaalen. Here the pictures are drawn a column a retrace, so the
+ * six take 27 seconds; its sums are long doubles and its stored values doubles, as on the 80x87.
+ * Enter ends the playback, and the program starts again.
  */
 class julia_zoom final : public bas_program {
 public:
@@ -85,7 +85,7 @@ retrace_task julia_zoom::run() {
         }
         frames[static_cast <std::size_t>(n)].assign(pixels.begin(), pixels.end());
     }
-    // play ping pong
+    // The pictures back and forth
     int n = 0;
     int dir = 1;
     do {

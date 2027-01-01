@@ -12,6 +12,10 @@ namespace {
  * @brief u08 of Pierre-Jean Turpeau's dwitter sample (oldskewlish), a dweet the sample names no
  *        author for: a chain of 200 squares down the screen, swinging as a snake in cosines of the
  *        time.
+ *
+ * Square i is 8 below the one before and across at 400·cos(i + 2t), a radian further round the
+ * cosine, so the chain zigzags and the zigzag travels as t grows, and cos 5t swings the whole chain
+ * across and down.
  */
 class dweet_u08 final : public dwitter_program {
 public:

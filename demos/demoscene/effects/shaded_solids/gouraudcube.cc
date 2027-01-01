@@ -12,16 +12,17 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief gouraudcube.cpp by Johan Gardhage (retro-demoeffects): a cube turning about three axes,
- *        its faces towards the viewer shaded smoothly from corner to corner.
+ * @brief Gouraud shading: a turning cube lit at its corners, the corners' colours blended across
+ *        each face.
  *
- * Each frame the RETRO model -- the cube of twelve triangles, a normal at each corner pointing
- * out from the middle -- turns on by 2 radians a second about x, y and z and is projected, and
- * the faces facing the viewer are filled far to near on a screen cleared each frame. Each
- * corner's colour is 52 plus 32 times the cosine between its normal and the light, which comes
- * from the viewer, held to 52 to 83, and the colours are blended along the edges and across
- * each row: the program's palette runs from dark reds to pink, so the corners nearest the
- * viewer glow.
+ * The cube is twelve triangles with a normal at each corner pointing out from the middle. Each
+ * frame, on a cleared screen, it turns on by 2 radians a second about x, y and z and is projected,
+ * and the faces facing the viewer are filled far to near. Each corner's colour is 52 plus 32 times
+ * the cosine between its normal and the light, which comes from the viewer, held to 52 to 83, and
+ * the colours are blended along the edges and across each row: the palette there runs from dark
+ * reds to pink, so the corners nearest the viewer glow.
+ *
+ * Port notes: gouraudcube.cpp by Johan Gardhage (retro-demoeffects).
  */
 class gouraudcube final : public screen_effect {
 public:

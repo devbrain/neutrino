@@ -18,21 +18,22 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief particles.cpp by Johan Gardhage (retro-demoeffects): explosions of 6000 particles,
- *        falling and bouncing off the screen's edges, blurred so their trails glow.
+ * @brief Particles under gravity on a blurred screen: explosions of 6000 dots fall and bounce,
+ *        and the blur turns their trails into a glow.
  *
- * An explosion puts every particle at one random point, each moving at up to 5 pixels a frame
- * in a random direction. Each frame each particle is put at its place, moves, and falls by
- * 0.13 more; at the bottom or the top it bounces, half its vertical speed turned back and a
- * quarter of its sideways one left, and at a side it turns back at half speed, a quarter of the
- * other left. Near the bottom it turns a random yellow to white. The screen is then blurred by
- * the mean of the 4 pixels about each, less 3, and kept for the next frame.
+ * An explosion puts every particle at one random point, white, each moving at up to 5 pixels a
+ * frame in a random direction. Each frame each particle is plotted and moves by its speed, and
+ * its downward speed grows by 0.13. At the bottom or the top it bounces, its vertical speed
+ * turned back at half and a quarter of its sideways speed left; at a side it turns back at half
+ * speed, a quarter of the vertical left. From row 219 down it takes a random colour from yellow
+ * to white. Then every pixel of the kept screen becomes the mean of the 4 about it, less 3, so
+ * each dot leaves a trail that spreads and darkens through red to black.
  *
- * Explosions start when a count of tenths of seconds is a multiple of 15: a 1.5-second count,
- * true over 6 frames in a row at 60 frames a second (7 for the first, with its 0-second frame),
- * so each explosion starts that many times, all its particles put back at a new point each
- * time, and the last stands. A pixel the program would
- * put past the screen's last row, from an explosion at RANDOM(240) = 240, is not put.
+ * Port notes: particles.cpp by Johan Gardhage (retro-demoeffects). An explosion starts while a
+ * count of tenths of seconds is a multiple of 15, which stays true for 6 frames at 60 frames a
+ * second (7 for the first), so it starts that many times, at a new point each time, and the last
+ * stands. A pixel the program would put past the screen's last row, from an explosion at
+ * RANDOM(240) = 240, is not put.
  */
 class exploding_particles final : public screen_effect {
     static constexpr int width = retro_320x240.size.width;

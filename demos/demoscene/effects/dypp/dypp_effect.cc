@@ -12,11 +12,13 @@ const registration card{{
     .number = 10,
     .name = "DYPP Sinus Scroller",
     .summary = "Text scrolling along sines",
-    .original_file = "SCR_DYPP.PAS, DYCP.PAS, SCR_SIN.PAS, GRAPHSCR.PAS, VGASCROL.PAS & SCR_VGA.PAS (1994-1995)",
-    .author = "Bas van Gaalen",
+    .original_file = "the gallery's own, after SCR_DYPP.PAS, & DYCP.PAS, SCR_SIN.PAS, GRAPHSCR.PAS, VGASCROL.PAS & "
+                     "SCR_VGA.PAS (1994-1995)",
+    .author = "the gallery, after Bas van Gaalen, then Bas van Gaalen",
     .math_formula = "y(x, t) = y_0 + A_1 · sin(k_1 x + ω_1 t) + A_2 · cos(k_2 x + ω_2 t)",
-    .description = "Bas van Gaalen's sine scrollers: pixel columns on two sines, characters riding a sine "
-                   "(DYCP), and loose dots after Future Crew's Unreal; then three of his plain scrollers.",
+    .description = "The gallery's own pixel columns on two sines after Bas van Gaalen's SCR_DYPP, then his "
+                   "characters riding a sine (DYCP), loose dots after Future Crew's Unreal and three plain "
+                   "scrollers.",
     .controls_hint = "Space: Next Scroller | Up/Down: Amplitude, Left/Right: Speed, T: Text, R: Reset "
                      "(SCR_DYPP) | Enter: a Key (the others)",
     .make_effect = []() -> std::unique_ptr <effect_base> {

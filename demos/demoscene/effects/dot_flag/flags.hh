@@ -8,7 +8,7 @@ namespace demoscene {
 
 // The dot flag card's effects, a source each, in the order the card shows them.
 
-/// The gallery's own: a cloth of 4000 dots billowing in the wind, its flags on a key.
+/// The gallery's own: a cloth of 80x50 dots waving on travelling sines, its flags on a key.
 [[nodiscard]] std::unique_ptr <effect_base> make_waving_flag();
 /// dotflag.cpp: the Swedish flag as dots waving on a sine.
 [[nodiscard]] std::unique_ptr <effect_base> make_dotflag();

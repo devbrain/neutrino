@@ -26,19 +26,21 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief particle by Pierre-Jean Turpeau (oldskewlish): a fountain of particles, each with its
- *        mass and life, under a steady acceleration: a liquid flow falling back, or a spray
- *        blown sideways by a wind.
+ * @brief A particle system: an emitter sends particles, each with a mass and a life, up into a
+ *        cone, and one steady acceleration bends all their paths.
  *
- * The sample's time is its milliseconds over 20; each frame takes the time since the last,
- * emits that times the emitter's rate in new particles, rounded up (from the bottom's middle,
- * or a quarter from the left, up into a cone of ±22.5°), ages each by its death rate, and moves
- * the living by their velocity, the acceleration added to it. A particle is drawn as a 24x24
- * quadratic brush added in, or by the life it has left: a disc of its mass times that share
- * with an outline, or such a disc added in a brightness of it. M changes the flow and D the
- * drawing, as Space and Enter did.
+ * Time runs in units of 20 ms. Each frame takes the time dt since the last and emits dt times
+ * the emitter's rate in new particles, rounded up, from one point near the bottom, each with a
+ * random mass, speed and direction within ±22.5° of straight up. Every particle loses the death
+ * rate times dt from a life of 255, and the living move: v += a·dt, then p += v·dt. In the flow,
+ * from the bottom's middle, a = (0, 0.03) pulls them back down; in the wind, from a quarter of
+ * the way across, a = (0.2, 0) blows them to the right, and they age 2.5 times as fast. The
+ * screen is cleared each frame, and each particle drawn as a 24x24 quadratic brush added in, or
+ * by the share of its life left: a disc of its mass times that share with an outline, or such a
+ * disc added in a brightness of that share.
  *
- * A particle dead is replaced by the last, as the sample's list does.
+ * Port notes: particle by Pierre-Jean Turpeau (oldskewlish). A dead particle is replaced by the
+ * last, as the sample's list does. M changes the flow and D the drawing, as Space and Enter did.
  */
 class particle_flows final : public screen_effect {
     static constexpr int width = oldskewlish_x86.size.width;

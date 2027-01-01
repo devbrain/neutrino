@@ -13,15 +13,16 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief glenzcube.cpp by Johan Gardhage (retro-demoeffects): a glenz solid -- every face drawn,
- *        each one's colour added to what is under it -- turning about three axes, in reds and
- *        whites where its faces cover each other.
+ * @brief A glenz solid: every face drawn, each adding its colour index to the pixels under it, so
+ *        where faces cover each other the index climbs into reds and whites.
  *
- * The RETRO model is a cube with a pyramid on each face, twenty-four triangles, half of them 1
- * and half 2 in a pattern of the program's, its colours 1 black, 2 dark red, 3 light red, 4 and
- * 5 white. Each frame it turns on by 2 radians a second about x, y and z, is projected at its
- * own size, and all its faces are added far to near to a screen cleared each frame, so a pixel
- * comes to the sum of the faces over it.
+ * The model is a cube with a pyramid on each face, 24 triangles, each of colour 1 or 2. The
+ * palette makes the sums show: 1 is black, 2 dark red, 3 light red, 4 and 5 white. Each frame the
+ * screen is cleared, the model turns on by 2 radians a second about x, y and z, is projected, and
+ * all its faces are added, so a pixel comes to the sum of the faces over it.
+ *
+ * Port notes: glenzcube.cpp by Johan Gardhage (retro-demoeffects); its faces are added far to
+ * near, as its library draws them, though the sum does not depend on the order.
  */
 class glenzcube final : public screen_effect {
 public:

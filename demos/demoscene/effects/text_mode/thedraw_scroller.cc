@@ -19,12 +19,20 @@ constexpr std::string_view thedraw_text =
     "9 :-) ( / ? ! , . etc...       ";
 
 /**
- * @brief SCR_TXT2 by Bas van Gaalen (1994): a TheDraw multicolour proportional font (CHARS.INC)
- *        of half blocks, five rows tall, scrolled a cell a retrace in 80x50 while the caption
- *        stays.
+ * @brief A text-mode scroller in a font drawn in TheDraw: each letter a few columns of coloured
+ *        half-block cells, five rows tall, fed in a column a retrace.
  *
- * C toggles TXTSCR2's raster bars: DAC entry 59, rewritten in each horizontal retrace of the
- * first 200 scanlines, paints bars inside the light cyan letters.
+ * The font is five rows of 321 cells, a character and an attribute each, and each of its 47
+ * characters is a run of its columns, with a start and a width of its own, so the font is
+ * proportional. Each retrace rows 1 to 5 of the 80x50 screen move a cell to the left and the
+ * current character's next column comes in at column 79; after its width the text's next
+ * character starts. The caption on row 6 never moves. With the raster bars on, DAC entry 59, the
+ * colour light cyan (attribute colour 11) shows, is rewritten in the horizontal retrace after each
+ * of the first 200 scanlines, (k & 35, 0, k & 10) for k = 201 − scanline, so bars run through the
+ * letters.
+ *
+ * Port notes: SCR_TXT2 by Bas van Gaalen (1994), with the font CHARS.INC that CHARSET.PAS made
+ * from a TheDraw file. C switches on TXTSCR2's raster bars, and R starts it again.
  */
 class thedraw_scroller final : public text_screen_effect {
 public:

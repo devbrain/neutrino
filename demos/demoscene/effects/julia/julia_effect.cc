@@ -12,11 +12,13 @@ const registration card{{
     .number = 11,
     .name = "Realtime Julia Fractal",
     .summary = "Julia sets morphing, a Mandelbrot zoom",
-    .original_file = "FRACTAL3.PAS & FRACZOOM.PAS (1994) & mandelbrot.cpp (retro-demoeffects)",
+    .original_file = "the gallery's own, after FRACTAL3.PAS (1994); FRACZOOM.PAS (1994) & mandelbrot.cpp "
+                     "(retro-demoeffects)",
     .author = "Bas van Gaalen & Johan Gardhage",
-    .math_formula = "z_{n+1} = z_n^2 + c; z, c ∈ ℂ; euler::complex<float>; |z|² ≤ 4",
-    .description = "Bas van Gaalen's Julia set in real time, its orbit morphing, and his precomputed Julia "
-                   "zoom played back and forth, then Johan Gardhage's Mandelbrot set zooming into its edge.",
+    .math_formula = "z_{n+1} = z_n^2 + c; z, c ∈ ℂ; |z|² ≤ 4",
+    .description = "The gallery's own Julia set in real time, its c moving on an orbit, Bas van Gaalen's "
+                   "precomputed Julia zoom played back and forth, then Johan Gardhage's Mandelbrot set zooming "
+                   "into its edge.",
     .controls_hint = "Space: Next Fractal | Arrows: Pan, W/S: Zoom, O: Morph Orbit, 1..4: Seeds, R: Reset "
                      "(FRACTAL3) | Enter: a Key (FRACZOOM)",
     .make_effect = []() -> std::unique_ptr <effect_base> {

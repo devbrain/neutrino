@@ -16,9 +16,8 @@ const registration card{{
                      "scrollercube.cpp (retro-demoeffects)",
     .author = "Jeroen Bouwens, Bas van Gaalen & Johan Gardhage",
     .math_formula = "u(x) = u_L + (x - x_L)·du; v(x) = v_L + (x - x_L)·dv; c = tex[u & 63, v & 63]",
-    .description = "Solid 3D cube with affine texture-mapped triangular faces, backface culling, and Lambertian "
-                   "lighting; cubes mapped with a live plasma and a scroll text; and a cube of shaded tiles whose "
-                   "texture breathes.",
+    .description = "A cube of affine texture-mapped triangles lit by Lambert's law; cubes mapped with a plasma and "
+                   "a scroll text; and a cube of tiles, darker as they are farther, each zooming in and out.",
     .controls_hint = "Space: Next Cube | T: Texture Theme | L: Toggle Lighting | Arrows: Rotate 3D | W/S: Zoom | "
                      "R: Reset (the first)",
     .make_effect = []() -> std::unique_ptr <effect_base> {

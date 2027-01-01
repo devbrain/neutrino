@@ -11,13 +11,18 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief PALTEST by Bas van Gaalen: the routines of his palette unit, u_pal, shown on BOTS.PCX.
+ * @brief Palette fades and cycling: the picture's pixels stay, and only the DAC's 256 colours
+ *        move, a step a retrace.
  *
- * The picture fades up from black to its colours, waits a second or two, fades to a scale of
- * blues -- entry i at (i/16, i/8, i/4) -- waits, and turns that scale round by an entry a
- * retrace until a key (Enter); then it fades to white, waits, fades back through the picture's
- * colours, and down to black, where the program ends and starts again. The picture's palette is
- * its file's bytes over 4, as Bas's PCX loader read it.
+ * A fade takes 64 retraces; at step k each colour component is c·k/64 coming up from black,
+ * c + (63 - c)·k/64 going to white, or c₁ + (c₀ - c₁)·k/64 between two palettes. Cycling turns
+ * the palette round by one entry a retrace, so a scale of colours flows over the picture.
+ * BOTS.PCX, drawn while every colour is black, fades up to its colours, then to a scale of blues
+ * (entry i at (i/16, i/8, i/4)), which cycles until a key; then it fades to white, back through
+ * the picture's colours, and down to black, a second or two apart, and starts again.
+ *
+ * Port notes: PALTEST by Bas van Gaalen, on the routines of his palette unit, u_pal. The
+ * picture's palette is its file's bytes over 4, as Bas's PCX loader read it. Enter is the key.
  */
 class paltest final : public bas_program {
 public:

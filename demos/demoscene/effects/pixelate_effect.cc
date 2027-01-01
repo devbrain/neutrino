@@ -35,19 +35,23 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Macroblock Pixelation & Decimation Dissolve Transitions.
+ * @brief A mosaic: the picture cut into blocks of one colour each, the blocks growing and
+ *        shrinking to dissolve one scene into the next.
  *
- * Origin: the gallery's own, not a port, after PIXELATE.PAS by Bas van Gaalen (Holland, 1994) & Pierre-Jean Turpeau.
+ * Each frame draws the scene whole into a buffer, then cuts the screen into blocks of bx by by
+ * pixels from its top left and fills each block with one colour of the buffer: its top left
+ * pixel's, as PIXELATE.PAS takes it, its middle pixel's, or the mean of its pixels' palette
+ * indices. A block of one pixel copies the buffer as it is. In the transition mode a scene holds
+ * for 3.5 s, then the block grows from 1 to 48 pixels over 1.2 s, as the square of the time,
+ * the next scene takes its place, and the block shrinks back over 1.2 s. The other modes breathe
+ * the block with a sine, step it through 1, 2, 4 up to 64 and back, a step each half second, or
+ * change its width and height apart. The four scenes are a title over copper bars and stars, a
+ * plasma of rings and five spokes, a checker floor under a shaded ball, and a two-armed spiral
+ * round a pulsing glow.
  *
- * Demonstrates:
- * - Macroblock decimation from fine 1x1 pixels to coarse 64x64 mosaic blocks.
- * - Seamless demoscene transitions between 4 procedural high-detail scenes:
- *   1. Copper bars with embossed demoscene logo and starfield.
- *   2. Polar psychedelic plasma / hypnotic tunnel.
- *   3. 3D perspective checkered floor with floating glass orb.
- *   4. Cosmic nebula with pulsing galactic core.
- * - Authentic top-left pixel block sampling vs centered vs area-averaged sampling.
- * - Dynamic animated pixelation breathing and discrete power-of-2 stepping (2, 4, 8, 16, 32, 64).
+ * After: the gallery's own, after the idea of PIXELATE.PAS (Bas van Gaalen) and pixelate
+ * (Pierre-Jean Turpeau, oldskewlish); not a translation.
+ * Space starts a transition, M changes the mode, S the sampling, Left and Right the scene.
  */
 class pixelate_effect final : public canvas_effect {
 public:
@@ -62,7 +66,7 @@ public:
     };
 
     enum class SampleMethod {
-        TopLeft = 0,  // Authentic PIXELATE.PAS
+        TopLeft = 0,  // PIXELATE.PAS's
         Center,
         Average,
         Count
@@ -81,7 +85,7 @@ private:
     neutrino::font m_font = neutrino::font::create(neutrino::bios_font::cga_8x8); // the banner
     neutrino::bitmask m_title;  // scene 0's banner, "NEUTRINO", 1x
 
-    // Internal full-resolution offscreen backbuffer for the source scene (320x200)
+    // The scene, drawn whole before the blocks are taken from it
     std::array <std::uint8_t, screen_pixel_count> m_scene_buffer{};
 
     Mode m_mode = Mode::AutoTransition;
@@ -107,7 +111,7 @@ pixelate_effect::pixelate_effect()
 }
 
 void pixelate_effect::init_palette() {
-    // 0..15: Standard VGA system colors & dark backgrounds
+    // 0..15: the VGA's 16 default colours
     canvas().set_palette_color(0, neutrino::color(0, 0, 0));          // Black
     canvas().set_palette_color(1, neutrino::color(0, 0, 168));        // Blue
     canvas().set_palette_color(2, neutrino::color(0, 168, 0));        // Green
@@ -125,18 +129,18 @@ void pixelate_effect::init_palette() {
     canvas().set_palette_color(14, neutrino::color(252, 252, 84));    // Yellow
     canvas().set_palette_color(15, neutrino::color(252, 252, 252));   // White
 
-    // 16..79: Copper / Fiery Red-Orange-Gold Ramp (64 colors)
+    // 16..79: black to red to gold to white
     set_palette_gradient(canvas(), {{16, {0, 0, 0}}, {36, {212, 29, 0}}, {37, {220, 31, 0}}, {63, {255, 208, 40}},
                                     {64, {255, 212, 50}}, {79, {255, 255, 255}}});
 
-    // 80..143: Electric Blue-Cyan-White Cosmic Ramp (64 colors)
+    // 80..143: dark blue to sky blue to white
     set_palette_gradient(canvas(), {{80, {0, 0, 40}}, {111, {39, 177, 252}}, {112, {43, 181, 255}},
                                     {143, {255, 255, 255}}});
 
-    // 144..207: Emerald Neon Ramp (64 colors)
+    // 144..207: black to pale green
     set_palette_curve(canvas(), 144, 207, power_ramp{{160.0f, 2.0f}, {255.0f}, {200.0f}});
 
-    // 208..255: Metallic Chrome / Grayscale Ramp (48 colors)
+    // 208..255: black to white
     set_palette_gradient(canvas(), {{208, {0, 0, 0}}, {255, {255, 255, 255}}});
 }
 
@@ -150,7 +154,6 @@ void pixelate_effect::reset() {
 }
 
 void pixelate_effect::step(float delta, const neutrino::input_snapshot& in) {
-    // Handle user inputs
     if (in.pressed(neutrino::key::space)) {
         if (!m_transitioning) {
             m_transitioning = true;
@@ -174,7 +177,7 @@ void pixelate_effect::step(float delta, const neutrino::input_snapshot& in) {
         m_current_scene = cycle(m_current_scene, 4);
     }
 
-    // Update Pixelation State based on active Mode
+    // The block size the mode gives
     switch (m_mode) {
     case Mode::AutoTransition: {
         constexpr float hold_time = 3.5f;
@@ -249,13 +252,10 @@ void pixelate_effect::render_scene(int scene_id, float time, std::uint8_t* dst) 
     const pixel_rows rows(std::span <std::uint8_t>(dst, screen_pixel_count), w);
 
     switch (scene_id) {
-    // ------------------------------------------------------------------------
-    // Scene 0: Copper Bars & Logo with Twinkling Starfield
-    // ------------------------------------------------------------------------
+    // Scene 0: copper bars under a title, over twinkling stars
     case 0: {
-        // Starfield background
         shade_pixels(rows, [time](int x, int y) -> std::uint8_t {
-            // Pseudorandom static hash
+            // A hash of the pixel's place: about one pixel in 250 is a star
             const std::uint32_t hash =
                 (static_cast <std::uint32_t>(x) * 12345u) ^ (static_cast <std::uint32_t>(y) * 67891u);
             if ((hash % 1000u) < 4u) {
@@ -265,10 +265,11 @@ void pixelate_effect::render_scene(int scene_id, float time, std::uint8_t* dst) 
                 const float twinkle = 0.5f + 0.5f * euler::sin(time * 6.0f + phase);
                 return static_cast <std::uint8_t>(208 + static_cast <int>(twinkle * 45.0f));
             }
-            return 0; // Black
+            return 0;
         });
 
-        // Copper gradient sine ribbons
+        // A row is copper where two waves down the screen sum above 0.4, within a band 72 pixels
+        // tall whose middle waves across
         for (int y = 0; y < h; ++y) {
             const float fy = static_cast <float>(y);
             const float wave1 = euler::sin(fy * 0.05f + time * 3.0f);
@@ -287,7 +288,7 @@ void pixelate_effect::render_scene(int scene_id, float time, std::uint8_t* dst) 
             }
         }
 
-        // Render "NEUTRINO" 3D Embossed Banner: each pixel of the title a 3x3 block
+        // The title, each of its pixels a 3x3 block
         constexpr int scale = 3;
         const int title_px = (w - m_title.width() * scale) / 2;
         constexpr int title_py = 88;
@@ -303,7 +304,7 @@ void pixelate_effect::render_scene(int scene_id, float time, std::uint8_t* dst) 
             }
         };
 
-        // Drop shadow, then the chrome letters over it
+        // A black shadow, then the letters over it in greys that lighten downwards
         for (int gy = 0; gy < m_title.height(); ++gy) {
             for (int gx = 0; gx < m_title.width(); ++gx) {
                 if (m_title.get(gx, gy)) {
@@ -322,9 +323,7 @@ void pixelate_effect::render_scene(int scene_id, float time, std::uint8_t* dst) 
         break;
     }
 
-    // ------------------------------------------------------------------------
-    // Scene 1: Polar Psychedelic Plasma / Hypnotic Tunnel
-    // ------------------------------------------------------------------------
+    // Scene 1: a plasma of rings spreading outward, five spokes turning and a diagonal wave
     case 1: {
         shade_pixels(rows, [time](int x, int y) -> std::uint8_t {
             const euler::vec2 <float> d{static_cast <float>(x - 160), static_cast <float>(y - 100)};
@@ -341,19 +340,17 @@ void pixelate_effect::render_scene(int scene_id, float time, std::uint8_t* dst) 
         break;
     }
 
-    // ------------------------------------------------------------------------
-    // Scene 2: 3D Perspective Checkered Floor with Floating Glass Orb
-    // ------------------------------------------------------------------------
+    // Scene 2: a checker floor scrolling towards the viewer, under a shaded ball and its shadow
     case 2: {
         constexpr int horizon_y = 100;
 
-        // Sky twilight gradient
+        // The sky, a blue ramp down to the horizon
         fill_rows(rows, 0, horizon_y, [](int y) {
             const float t = static_cast <float>(y) / static_cast <float>(horizon_y);
             return static_cast <std::uint8_t>(80 + static_cast <int>(t * 40.0f));
         });
 
-        // Perspective checkered ground floor, scrolling towards the viewer
+        // The floor, fading with its depth
         const floor_params ground{.horizon = horizon_y, .centre_x = 160, .depth = 160.0f};
         shade_pixels(rows, neutrino::rect{0, horizon_y, w, h - horizon_y},
                      [time, &ground](int x, int y) -> std::uint8_t {
@@ -368,14 +365,14 @@ void pixelate_effect::render_scene(int scene_id, float time, std::uint8_t* dst) 
                 : static_cast <std::uint8_t>(16 + static_cast <int>(fog * 45.0f));
         });
 
-        // Floating 3D Orb with Shadow and Specular Highlight
+        // The ball's path
         constexpr orbit_params orb_path{.x = {.centre = 160.0f, .amplitude = 60.0f, .rate = 1.6f},
                                         .y = {.centre = 90.0f, .amplitude = 25.0f, .rate = 2.2f,
                                               .shape = wave::cosine}};
         const euler::point2 <float> orb = orbit(time, orb_path);
         constexpr float orb_radius = 34.0f;
 
-        // Floor Shadow
+        // Its shadow, an ellipse on the floor below it
         const euler::point2 <float> shadow{orb.x, 150.0f};
         const euler::vec2 <float> shadow_radii{40.0f, 12.0f};
 
@@ -388,12 +385,12 @@ void pixelate_effect::render_scene(int scene_id, float time, std::uint8_t* dst) 
                      [&](int x, int y) -> std::optional <std::uint8_t> {
             const euler::point2 <float> p{static_cast <float>(x), static_cast <float>(y)};
             if (euler::length_squared((p - shadow) / shadow_radii) <= 1.0f) {
-                return static_cast <std::uint8_t>(dst[y * w + x] / 2); // Darken shadow
+                return static_cast <std::uint8_t>(dst[y * w + x] / 2); // the floor's index halved
             }
             return std::nullopt;
         });
 
-        // 3D Sphere Body
+        // The ball, lit from the top left and front
         const int orb_x0 = static_cast <int>(orb.x - orb_radius);
         const int orb_y0 = static_cast <int>(orb.y - orb_radius);
         const int orb_x1 = static_cast <int>(orb.x + orb_radius);
@@ -415,9 +412,7 @@ void pixelate_effect::render_scene(int scene_id, float time, std::uint8_t* dst) 
         break;
     }
 
-    // ------------------------------------------------------------------------
-    // Scene 3: Deep Space Nebula with Pulsing Galactic Core
-    // ------------------------------------------------------------------------
+    // Scene 3: a two-armed spiral turning round a pulsing glow
     case 3:
     default: {
         shade_pixels(rows, [time](int x, int y) -> std::uint8_t {
@@ -425,7 +420,6 @@ void pixelate_effect::render_scene(int scene_id, float time, std::uint8_t* dst) 
             const float r = euler::length(d);
             const float angle = euler::atan2(d.y(), d.x()).value();
 
-            // Spiral galactic arms
             const float spiral = euler::sin(angle * 2.0f - (r * 0.05f) + time * 1.8f);
             const float pulse = 0.5f + 0.5f * euler::sin(time * 3.0f);
             const float core = euler::max(0.0f, 1.0f - (r / (60.0f + pulse * 15.0f)));
@@ -444,7 +438,7 @@ void pixelate_effect::apply_pixelation(const std::uint8_t* src,
     constexpr int w = screen_width;
     constexpr int h = screen_height;
 
-    // Fast-path: 1:1 crisp source copy
+    // Blocks of one pixel: the scene as it is
     if (block_size_x <= 1.05f && block_size_y <= 1.05f) {
         copy_rows(dst, std::span <const std::uint8_t>(src, screen_pixel_count));
         return;
@@ -460,7 +454,7 @@ void pixelate_effect::apply_pixelation(const std::uint8_t* src,
 
         switch (m_sample_method) {
         case SampleMethod::TopLeft:
-            // Authentic PIXELATE.PAS: mem[u_vidseg:(j*z)*320 + i*z]
+            // PIXELATE.PAS's: mem[u_vidseg:(j*z)*320 + i*z]
             return src[y0 * w + x0];
 
         case SampleMethod::Center: {
@@ -488,22 +482,18 @@ void pixelate_effect::apply_pixelation(const std::uint8_t* src,
 }
 
 void pixelate_effect::draw() {
-    // 1. Render the high-resolution source scene into m_scene_buffer
     render_scene(m_current_scene, time(), m_scene_buffer.data());
 
-    // 2. Apply mosaic macroblock decimation to the VGA canvas
     WITH_PIXELS(canvas(), px) {
         apply_pixelation(m_scene_buffer.data(), px, m_block_size, m_block_size_y);
     }
 
-    // 3. Render HUD overlay on canvas
-    // Mode name
+    // The block size, the mode and the sampling, at the bottom
     std::string_view mode_str = "Auto Transition";
     if (m_mode == Mode::SineBreathe) mode_str = "Sine Breathe";
     else if (m_mode == Mode::SteppedPowers) mode_str = "Stepped 2^n";
     else if (m_mode == Mode::AnisotropicDecimation) mode_str = "Anisotropic";
 
-    // Sample method
     std::string_view sample_str = "Top-Left (1994)";
     if (m_sample_method == SampleMethod::Center) sample_str = "Center";
     else if (m_sample_method == SampleMethod::Average) sample_str = "Average";
@@ -519,11 +509,11 @@ const registration card{{
     .number = 39,
     .name = "Mosaic Pixelation & Decimation",
     .summary = "Scenes dissolving through mosaics",
-    .original_file = "PIXELATE.PAS (Bas van Gaalen, 1994)",
-    .author = "Bas van Gaalen & Pierre-Jean Turpeau",
+    .original_file = "the gallery's own, after PIXELATE.PAS (1994) & pixelate (oldskewlish, 2018)",
+    .author = "the gallery, after Bas van Gaalen & Pierre-Jean Turpeau",
     .math_formula = "c = scene[(j·z)·W + i·z]; block[y, x] = c (z = 1..64)",
-    .description = "Macroblock mosaic decimation dissolving between 4 procedural demoscene scenes with authentic 1994 "
-                   "VGA sampling.",
+    .description = "The gallery's own mosaic: four scenes cut into blocks of one colour, which grow and shrink to "
+                   "dissolve one scene into the next.",
     .controls_hint = "Space: Trigger Transition | M: Mode | S: Sample Method | Left/Right: Scene",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <pixelate_effect>();

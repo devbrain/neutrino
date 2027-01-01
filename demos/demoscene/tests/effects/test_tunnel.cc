@@ -14,10 +14,10 @@
 using namespace demoscene::test;
 
 TEST_SUITE("demoscene::effects::tunnel") {
-    TEST_CASE("Space cycles rototunnel.cpp, wormhole and the plasma tunnel, each with its formula and text") {
+    TEST_CASE("Space cycles the cylinder tunnel, wormhole and the plasma tunnel, each with its formula and text") {
         launcher_run run({});
-        CHECK(check_variants(26, {"rototunnel.cpp:", "wormhole:", "The gallery's own plasma tunnel:"})
-              == variants_shown{.formulas = 3, .files = 3});
+        CHECK(check_variants(26, {"The gallery's own cylinder tunnel:", "wormhole:",
+                                  "The gallery's own plasma tunnel:"}) == variants_shown{.formulas = 3, .files = 3});
     }
 
     TEST_CASE("wormhole draws what its program drew; M changes its") {

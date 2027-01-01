@@ -16,12 +16,16 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief metaballs.cpp by Johan Gardhage (retro-demoeffects): five balls of radius 10 to 19 move
- *        and bounce, and every pixel where their field reaches the threshold is white.
+ * @brief Metaballs by a threshold: a pixel is white where the balls' summed fields reach 50.
  *
- * A ball's field at a pixel is 50 times its radius over the pixel's distance from it; the balls
- * start where the random numbers put them -- from seed 1, where the library seeds with the time
- * -- and turn back once past an edge.
+ * A ball's field at a pixel is 50·r / d, for its radius r and the pixel's distance d from its
+ * centre. Each frame every pixel sums the five fields and turns white where the sum is 50 or
+ * more: alone a ball is a disc of its radius, and as two balls near, their fields add between
+ * them, so the discs swell towards each other and merge. The balls, of radius 10 to 19, move by
+ * a fixed step each frame and turn back once past an edge.
+ *
+ * Port notes: metaballs.cpp by Johan Gardhage (retro-demoeffects). The balls start where the
+ * random numbers from seed 1 put them, where the library seeded with the time.
  */
 class threshold_metaballs final : public screen_effect {
     static constexpr int width = retro_320x240.size.width;

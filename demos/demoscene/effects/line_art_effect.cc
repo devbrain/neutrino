@@ -132,33 +132,28 @@ struct segment {
 }
 
 /**
- * @brief Line art of one-pixel lines, drawn once, then coloured by a turning palette so that the
- *        colour streams along the lines.
+ * @brief Colour cycling on line art: the lines are drawn once, and turning the palette under
+ *        them makes their colours stream along them.
  *
- * A figure is a list of lines in the order of its sweep, each in an entry of the band 1 to 255,
- * the last drawn on top of the others over a black entry 0. The canvas is cleared and the list
- * goes on over 105 retraces of 70 a second; at each retrace the band turns by the speed, one entry
- * at the start, each colour to the entry above it, so along the sweep. The figures: two hubs
- * mirrored through the centre, each with 72 rays 5° apart and half a step off the line through the
- * hubs, out to the border, the second hub's the mirror image of the first's, ray i in entry
- * 1 + 255·i/72; a ray starts where it is 2.5 pixels from its neighbours, every second one at half
- * that radius, every fourth at a quarter and every eighth at the hub, so that the rays do not crowd
- * it; a chord rosette, the point at r = 60·(1 + 0.45·cos 5φ)·(1 + 0.1·sin 15φ) joined to itself
- * turned 0.15 of a turn for 200 φ, the band once a lobe; a ribbon of 120 lines from
- * (148·cos t, 88·sin t)·(1 + 0.06·sin 8t) to (54·cos u, 70·sin u)·(1 + 0.2·cos 6u) at u = -2t, the
- * band twice round; 48 roses r = 96·s·(sin 4φ + 0.1·sin 20φ)/1.1 at s = 1 - k/48, copy k turned
- * 0.02·k rad, in entry 1 + 255·k/48; a ring of 17 by 5 tiles in each an edge out, an edge round
- * and two diamonds, mapped by ring_pixel(), its lines in 15 pieces an edge, entry
- * 1 + 15·(column + row) + the piece's number along its line; and in each quarter of the screen two
- * string-art webs of 33 strings, one from the half edges at its corner, one from the half axes at
- * the centre, both ends moving evenly, the band once over each, the centre's half a band on.
- * Entries past 255 go on from 1 again. Where two lines of the fan, the rosette, the ribbon or the
- * webs nearly meet, a black pixel whose four neighbours are lit takes its left neighbour's entry,
- * so that they merge without specks; the roses and the ring keep theirs, their moiré. The themes
- * are smooth gradients over the band. Space draws the next figure, C changes the theme, + and -
- * set the turn from 0.25 to 4 entries a retrace, and R draws the figure again.
- * The gallery's own, after an idea in Micky Handoko's Mathematical Art (Cyest Team) and Jou-Nan
- * Chen's SVGA/VESA Graph Demo.
+ * A figure is a list of one-pixel lines in the order of its sweep, each in an entry of the band 1
+ * to 255 that counts up along the sweep, going on from 1 past 255, over black entry 0. The list
+ * goes on over 105 retraces of 70 a second, and at every retrace the band turns by the speed, each
+ * colour moving to the entry above it: the colours run the way the lines were laid, while no pixel
+ * is drawn again. Each theme's gradient ends on the colour it starts with, so the band has no seam.
+ *
+ * The figures: two fans of 72 rays from hubs mirrored through the centre out to the border, their
+ * inner ends staggered so the rays do not crowd the hubs; a rosette of chords, each point of
+ * r = 60·(1 + 0.45·cos 5φ)·(1 + 0.1·sin 15φ) joined to the point 0.15 of a turn on; a ribbon of
+ * 120 lines between two wavy ellipses, the inner one run twice as fast the other way; 48 roses
+ * r = s·(sin 4φ + 0.1·sin 20φ), each smaller and turned a little more; a ring of 17 by 5 tiles
+ * mapped by ring_pixel(), each with two edges and two diamonds; and in each quarter two string-art
+ * webs. Where two lines of the fans, the rosette, the ribbon or the webs nearly meet, a black pixel
+ * whose four neighbours are lit takes its left neighbour's entry; the roses and the ring keep
+ * their gaps, which make their moiré.
+ *
+ * After: the gallery's own, after the idea of Mathematical Art (Micky Handoko, Cyest Team) and
+ * SVGA/VESA Graph Demo (Jou-Nan Chen); not a translation. Space draws the next figure, C changes
+ * the theme, + and - set the turn from 0.25 to 4 entries a retrace, and R draws the figure again.
  */
 class line_art_effect final : public canvas_effect {
 public:

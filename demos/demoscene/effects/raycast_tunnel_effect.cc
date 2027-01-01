@@ -28,24 +28,24 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief raycast-tunnel by Pierre-Jean Turpeau (oldskewlish), after BlackAxe / KoLOr's free
- *        direction tunnel: a camera flying free inside a cylinder, each pixel's ray meeting it
- *        where a quadratic says.
+ * @brief A free-direction tunnel: a ray cast from a camera inside a cylinder for each pixel, the
+ *        wall met at a quadratic's root.
  *
- * The camera wanders off the tunnel's axis and runs along it, turned by pitch, yaw and roll.
- * A ray through pixel (x, y) is (x - 160, y - 100, 256), turned and normalised (by the fast
- * inverse square root); it meets x² + y² = 256² at the smaller root t of
- * t²(dx² + dy²) + 2t(ox·dx + oy·dy) + ox² + oy² - 256² = 0 -- the camera being inside the
- * tunnel, a negative one: the wall behind it -- and the texture is read at
- * u = |z|·0.15 along the tunnel and v = |atan2(y, x)|·256/π round it. The first algorithm
- * casts the rays on an 8x8 grid only and interpolates u and v between them in 16.16 fixed
- * point; the second casts one a pixel, in doubles where the sample used them. Space moves
- * between them, each going on from where it was.
+ * The camera wanders off the tunnel's axis and runs along it, turned by pitch, yaw and roll. The
+ * ray through pixel (x, y) is (x - 160, y - 100, 256), turned by the camera and normalised (by the
+ * fast inverse square root). From the camera o it meets the wall x² + y² = 256² where
+ * t²(dx² + dy²) + 2t(ox·dx + oy·dy) + ox² + oy² - 256² = 0; the smaller root is taken, which is
+ * negative, as the camera is inside: the wall is met along the ray run backwards. The texture is
+ * read at u = 0.15·|z| along the tunnel and v = 256·|atan2(y, x)|/π round it. Space changes the
+ * algorithm: the first casts rays only on an 8x8 grid and interpolates u and v between them in
+ * 16.16 fixed point, down each cell's sides and then along each row; the second casts one a
+ * pixel. Each goes on from where it was.
  *
- * The sample's texture is a picture of unknown origin: the port maps the gallery's organic
- * ribs (card 26's) in its amber palette. Its 16.16 values are ints that overflow after some 7
- * minutes; the port's are 64-bit and do not. A frame a retrace of a 60 Hz display, as the
- * sample's SDL framework waits for vsync, each told its time in milliseconds.
+ * Port notes: raycast-tunnel by Pierre-Jean Turpeau (oldskewlish), after BlackAxe / KoLOr's free
+ * direction tunnel. The sample's texture is a picture of unknown origin; here it is the gallery's
+ * organic ribs (card 26's) in their amber palette. Its 16.16 values are ints that overflow after
+ * some 7 minutes; here they are 64-bit and do not. The grid's rays are worked out in floats and
+ * the per-pixel ones in doubles, as the sample's two sources did.
  */
 class raycast_tunnel_effect final : public screen_effect {
     static constexpr int width = oldskewlish_x.size.width;

@@ -29,16 +29,21 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief 3D Rotating Gravitational Potential Well & Accretion Vortex.
+ * @brief A funnel of points: a 13 by 13 grid with a bump of heights over it, turned in 3D and
+ *        projected in perspective, each point coloured by its depth.
  *
- * Origin: the gallery's own, not a port, after ROT7.PAS by Bas van Gaalen (Holland, June 22, 1994).
+ * The 169 points lie 12 apart, their heights rising to 99 at the middle, less 40 so that the
+ * funnel turns about its middle; Up and Down scale the heights. Each frame the points are turned
+ * by the spin's quaternion and projected, x' = 160 + x·Zc/(Zc - z) and the same for y, with the
+ * camera Zc = 300 away and the whole scaled by the zoom. A point's colour is 30 + z/8, so the
+ * nearer it is the brighter. Mode 0 draws the points, those near the top of the bump as bigger
+ * dots; mode 1 joins each point to its neighbours in its row and column; mode 2 draws every other
+ * line, dimmed, and 160 particles on circles round the middle, each turning at 45/√r radians a
+ * second for its radius r, at a height of 55 - 320/(r + 6) times the depth, spread by up to ±2.4.
  *
- * Demonstrates:
- * - 3D warped gravitational spacetime funnel mesh and discrete potential well.
- * - 3-axis Euler and quaternion rotational kinematics using euler::quaternion<float>.
- * - Perspective depth projection: Xp = (Xc·Z - X·Zc) / (Z - Zc) + center.
- * - Keplerian particle accretion disk orbiting the central singularity.
- * - Authentic 1994 VGA DAC palette with cyan/emerald depth grading.
+ * After: the gallery's own, after the idea of ROT7.PAS (Bas van Gaalen), its points and its
+ * projection ROT7.PAS's; not a translation. Space changes the mode, Left and Right turn the
+ * funnel, Up and Down change its depth, W and S zoom, C changes the palette and R resets.
  */
 class gravitational_well_effect final : public canvas_effect {
 public:
@@ -54,7 +59,7 @@ private:
     void init_particles();
 
     static constexpr int grid_size = 13;
-    static constexpr int total_grid_points = grid_size * grid_size; // 169 points
+    static constexpr int total_grid_points = grid_size * grid_size;
     std::array <euler::vec3 <float>, total_grid_points> m_base_points{};
 
     struct particle {
@@ -67,8 +72,8 @@ private:
     static constexpr std::size_t particle_count = 160;
     std::vector <particle> m_particles;
 
-    int m_mode = 0;          // 0 = Authentic Points, 1 = Wireframe Mesh, 2 = Gravitational Vortex + Accretion Disk
-    int m_theme = 0;         // 0 = Emerald Cyan (Authentic 1994), 1 = Event Horizon Violet, 2 = Solar Flare
+    int m_mode = 0;          // 0 = points, 1 = the grid's lines, 2 = half the lines and the particles
+    int m_theme = 0;         // 0 = ROT7.PAS's greens, then to pale cyan, 1 = violet, 2 = amber
     float m_well_depth = 1.0f;
     float m_zoom = 140.0f;
 
@@ -79,7 +84,7 @@ private:
 
 namespace {
 
-// Authentic 169 coordinates from Bas van Gaalen's ROT7.PAS (1994)
+// ROT7.PAS's 169 points: a 13 by 13 grid, 12 apart, under a bump of heights
 constexpr std::array <std::array <int, 3>, 169> k_coor_tab = {{
     {-75,-75,1},{-75,-63,2},{-75,-51,4},{-75,-39,6},
     {-75,-27,8},{-75,-15,10},{-75,-3,11},{-75,9,10},{-75,21,9},
@@ -130,7 +135,7 @@ void gravitational_well_effect::init_grid() {
         m_base_points[i] = euler::vec3 <float>{
             static_cast <float>(k_coor_tab[i][0]),
             static_cast <float>(k_coor_tab[i][1]),
-            static_cast <float>(k_coor_tab[i][2]) - 40.0f // center around vortex throat
+            static_cast <float>(k_coor_tab[i][2]) - 40.0f // so the funnel turns about its middle
         };
     }
 }
@@ -139,8 +144,8 @@ void gravitational_well_effect::init_particles() {
     m_particles.resize(particle_count);
     for (std::size_t i = 0; i < particle_count; ++i) {
         const float r = 12.0f + static_cast <float>(i % 30) * 2.8f + (i * 0.15f);
-        const float angle = (static_cast <float>(i) * 2.39996f); // golden angle
-        const float speed = 18.0f / euler::sqrt(r);             // Keplerian orbital speed
+        const float angle = (static_cast <float>(i) * 2.39996f); // the golden angle apart
+        const float speed = 18.0f / euler::sqrt(r);             // the nearer the middle, the faster
         m_particles[i] = particle{
             .radius = r,
             .angle = euler::radian <float>(angle),
@@ -161,7 +166,7 @@ void gravitational_well_effect::reset() {
 
 void gravitational_well_effect::init_palette() {
     switch (m_theme) {
-    case 0: { // Authentic 1994 ROT7.PAS Emerald / Cyan Gradient
+    case 0: { // ROT7.PAS's greens for 0 to 63, then green to pale cyan
         for (int i = 0; i < 64; ++i) {
             // port[$3C9] := I div 3; I; I div 2;
             canvas().set_palette_color(static_cast <std::uint8_t>(i),
@@ -172,10 +177,10 @@ void gravitational_well_effect::init_palette() {
         set_palette_gradient(canvas(), {{64, {0, 180, 120}}, {255, {180, 255, 255}}});
         break;
     }
-    case 1: // Event Horizon Ultraviolet / Violet Flare
+    case 1: // dark blue through violet to lilac
         set_palette_curve(canvas(), 0, 255, power_ramp{{220.0f}, {140.0f, 2.0f}, {215.0f, 1.0f, 40.0f}});
         break;
-    case 2: // Solar Flare / Accretion Plasma Amber
+    case 2: // black through red and amber to pale yellow
         set_palette_curve(canvas(), 0, 255, power_ramp{{320.0f}, {230.0f, 2.0f}, {180.0f, 3.0f}});
         break;
     }
@@ -202,10 +207,9 @@ void gravitational_well_effect::step(float delta, const neutrino::input_snapshot
     m_well_depth = euler::clamp(m_well_depth + 1.2f * delta * -arrows.y(), 0.1f, 2.5f);
     m_spin.steer(euler::vec2 <float>{arrows.x(), 0.0f}, delta);
 
-    // Apply 3D quaternion rotation
     m_spin.advance(delta);
 
-    // Advance orbiting accretion particles, each angle kept within one turn
+    // The particles turn on their circles, each angle kept within one turn
     for (auto& p : m_particles) {
         p.angle = euler::radian <float>(
             euler::mod(p.angle.value() + p.speed * delta * 2.5f, euler::constants <float>::two_pi));
@@ -215,21 +219,20 @@ void gravitational_well_effect::step(float delta, const neutrino::input_snapshot
 void gravitational_well_effect::draw() {
     canvas().clear(0);
 
-    constexpr int zc = 300; // ROT7.PAS camera distance
+    constexpr int zc = 300; // the camera's distance, ROT7.PAS's
 
-    // Transform and project grid points
+    // The grid's points deepened, turned and projected
     std::array <neutrino::point, total_grid_points> pos{};
     std::array <std::uint8_t, total_grid_points> col{};
     std::array <bool, total_grid_points> visible{};
 
     for (std::size_t i = 0; i < total_grid_points; ++i) {
         euler::vec3 <float> pt = m_base_points[i];
-        pt[2] *= m_well_depth; // Dynamic gravity well throat depth
+        pt[2] *= m_well_depth;
 
         const euler::vec3 <float> rot = m_spin.orientation().rotate(pt);
 
-        // ROT7.PAS style perspective calculation:
-        // Xp := (Xc*Z - X*Zc) div (Z - Zc)
+        // ROT7.PAS's projection, Xp := (Xc*Z - X*Zc) div (Z - Zc), with Xc = 0 and the zoom
         const float z = rot.z();
         const float denom = z - static_cast <float>(zc);
         if (euler::abs(denom) > 1.0f) {
@@ -256,12 +259,11 @@ void gravitational_well_effect::draw() {
     const footprint dot{1, 1, {0, 0}, dot_weights};
     const footprint glowing_dot{2, 2, {0, 0}, glowing_dot_weights};
 
-    // Mode 0: Authentic 1994 Point Cloud
+    // Mode 0: the points, those above 70 on the bump as bigger dots
     if (m_mode == 0) {
         WITH_PIXELS(canvas(), pixels) {
             for (std::size_t i = 0; i < total_grid_points; ++i) {
                 if (visible[i]) {
-                    // Highlight vortex throat
                     const footprint& shape = k_coor_tab[i][2] > 70 ? glowing_dot : dot;
                     const std::uint8_t c = col[i];
                     stamp(pixels, pos[i], shape, [c](std::uint8_t, std::uint8_t weight) {
@@ -271,21 +273,19 @@ void gravitational_well_effect::draw() {
             }
         }
     }
-    // Mode 1: 3D Wireframe Spacetime Funnel Mesh
+    // Mode 1: each point joined to the next in its row and its column, the point brighter
     else if (m_mode == 1) {
         for (int r = 0; r < grid_size; ++r) {
             for (int c = 0; c < grid_size; ++c) {
                 const int idx = r * grid_size + c;
                 if (!visible[idx]) continue;
 
-                // Horizontal grid lines
                 if (c + 1 < grid_size) {
                     const int next_c = r * grid_size + (c + 1);
                     if (visible[next_c]) {
                         canvas().draw_line(pos[idx], pos[next_c], col[idx]);
                     }
                 }
-                // Vertical grid lines
                 if (r + 1 < grid_size) {
                     const int next_r = (r + 1) * grid_size + c;
                     if (visible[next_r]) {
@@ -293,14 +293,12 @@ void gravitational_well_effect::draw() {
                     }
                 }
 
-                // Grid nodes
                 canvas().draw_point(pos[idx], static_cast <std::uint8_t>(col[idx] + 2));
             }
         }
     }
-    // Mode 2: Gravitational Funnel + Accretion Disk Vortex
+    // Mode 2: every other row's and column's lines, dimmed, and the particles
     else {
-        // First draw subtle wireframe skeleton
         for (int r = 0; r < grid_size; r += 2) {
             for (int c = 0; c < grid_size; ++c) {
                 const int idx = r * grid_size + c;
@@ -319,11 +317,10 @@ void gravitational_well_effect::draw() {
             }
         }
 
-        // Draw swirling relativistic particle accretion disk
         WITH_PIXELS(canvas(), pixels) {
             for (const auto& p : m_particles) {
                 const auto on_disk = euler::point2 <float>::polar(p.radius, p.angle);
-                // Height in gravity well: z = -M / (r + eps)
+                // A height that rises with the radius, toward 55
                 const float pz_pos = (55.0f - (320.0f / (p.radius + 6.0f))) * m_well_depth + p.z_offset;
 
                 const euler::vec3 <float> pt{on_disk.x, on_disk.y, pz_pos};
@@ -352,11 +349,11 @@ const registration card{{
     .number = 29,
     .name = "3D Gravitational Well",
     .summary = "A gravity well and its accretion disk",
-    .original_file = "ROT7.PAS (Bas van Gaalen, 1994)",
-    .author = "Bas van Gaalen",
+    .original_file = "the gallery's own, after ROT7.PAS (1994)",
+    .author = "the gallery, after Bas van Gaalen",
     .math_formula = "z = -M / √(x²+y²); Xp = (Xc·Z - X·Zc) / (Z - Zc)",
-    .description = "3D warped gravitational potential well and orbiting accretion disk with perspective "
-                   "transformation.",
+    .description = "ROT7.PAS's funnel of points turned in 3D and coloured by depth, drawn as points, as a grid "
+                   "of lines, or with a disk of particles circling its middle.",
     .controls_hint = "Space: Display Mode | Left/Right: Orbit | W/S: Zoom | Up/Down: Depth | C: Theme | R: Reset",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <gravitational_well_effect>();

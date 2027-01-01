@@ -17,18 +17,22 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief COPPER5 by Bas van Gaalen (1994), his "real-time color-mix-copper": three bars, red,
- *        green and blue, rise and fall on a sine, and mix where they cross.
+ * @brief Copper bars: the colour of DAC entry 0, the text screen's background and border, set
+ *        anew on every scanline, here a red, a green and a blue bar on one sine that mix where
+ *        they cross.
  *
- * It keeps the text mode DOS left and rewrites DAC entry 0, the background and border colour,
- * on each of 350 scanlines from the vertical retrace: a bar is its channel's ramp, 64 scanlines
- * up and 64 down, with a grey line above the bars and one below. The DAC takes an entry's colour
- * at its third write: a line's red and green are written before the line, its blue in the
- * horizontal retrace after it, so the entry changes there, and a line's colour shows from the
- * next scanline on, the last's to the screen's end and the next frame's first. COPPER6, for slow
- * systems, is the same loop on 300 scanlines with a smaller sine, 86 + round(86 sin), and clears
- * all its lines each frame, so it has no grey lines. The text DOS left on the screen is not
- * known: the screen shows clear, as after CLS, the cursor blinking at its top left.
+ * The program keeps a red, a green and a blue byte for each of 350 scanlines. Each frame it
+ * clears them, all but a grey line at the top and one at the bottom, and writes each bar into its
+ * own channel from line stab[place] down: 64 lines rising from 0 to 63, then 64 falling back. The
+ * bars sit 25 steps apart on stab[t] = 112 + 105·sin(2πt/255) and move a step a frame. A bar
+ * writes only its channel, so where two overlap their colours add: red and green give yellow, all
+ * three white. From the vertical retrace on, each scanline's bytes go to entry 0 as the beam
+ * draws the screen, so the bars appear without a pixel drawn.
+ *
+ * Port notes: COPPER5 by Bas van Gaalen (1994), his "real-time color-mix-copper". The DAC takes
+ * an entry's colour at its third write, and a line's red and green are written before the line,
+ * its blue in the horizontal retrace after it, so a line's colour shows from the next scanline
+ * on, the last one's to the screen's end and on the next frame's first.
  */
 class color_mix_copper final : public text_screen_effect {
 public:

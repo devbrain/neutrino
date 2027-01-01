@@ -12,8 +12,8 @@ const registration card{{
     .number = 15,
     .name = "3D Translucent Glass",
     .summary = "See-through glass solids over a grid",
-    .original_file = "TRNSVECT.PAS (David Dahl) & 3D_TRANS.PAS & 3D_HOLE.PAS (Bas van Gaalen), 1994",
-    .author = "David Dahl & Bas van Gaalen",
+    .original_file = "TRNSVECT.PAS (David Dahl, 1994) & the gallery's own, after 3D_TRANS.PAS & 3D_HOLE.PAS (1994)",
+    .author = "David Dahl; the gallery, after Bas van Gaalen",
     .math_formula = "I(x, y) = B(x, y) | 32·f1 | 64·f2 | 128·f3; I(x, y) = min(255, I + I_poly)",
     .description = "David Dahl's see-through facets ORed over a scrolling grey grid, then the gallery's own "
                    "additive glass polyhedra after Bas van Gaalen's.",

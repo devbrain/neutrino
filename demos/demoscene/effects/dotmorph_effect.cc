@@ -34,16 +34,23 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief 3D Particle Topological Morphing & Dynamic Surface Interpolation.
+ * @brief Dot morphing: every shape is the same number of points, and point i of one shape glides
+ *        to point i of the next.
  *
- * Origin: Classic demoscene effect (Johan Gardhage / retro-demoeffects, Future Crew).
+ * Five shapes are made as N points each (N from 1024 to 4096): a sphere on a Fibonacci spiral,
+ * a torus 64 points round its tube, a cube whose point i lies on face i mod 6 in a Fibonacci
+ * lattice inside the face, a double helix of alternating strands, and a trefoil knot. A morph
+ * moves each point along P = A_i + (B_i - A_i)·(1 - cos πα)/2, α from 0 to 1, so the dots start
+ * and stop slowly; the new shape then holds as long, and the next morph begins. The points are
+ * turned by a steady spin and projected from a camera 240 away; a dot's colour is its depth,
+ * (280 - z)·2.125 within 20 to 255, and a dot brighter than 220 also sets the pixels right of
+ * it and below it to half its colour. Each 60 Hz frame starts cleared, or, with trails, with every colour times
+ * 210/256.
  *
- * Demonstrates:
- * - 3D vertices smoothly morphing between multiple parametric topological manifolds
- *   (Sphere, Torus, Cube, Double Helix, Trefoil Knot).
- * - Smooth cosine interpolation: P_i(t) = lerp(A_i, B_i, (1 - cos(pi·alpha)) / 2).
- * - 3D quaternion rotation via euler::quaternion<float> with hoisted rotation matrix.
- * - Perspective depth projection and depth-cued phosphor glow.
+ * After: the gallery's own, after the idea of dotmorph.cpp (Johan Gardhage, Demoresearch);
+ * not a translation. Space morphs to the next shape, + and - change N by 1024, [ and ] the
+ * speed, the arrows steer the spin, W and S zoom, A turns the trails on and off, C changes the
+ * colours, R starts again.
  */
 class dotmorph_effect final : public canvas_effect {
 public:
@@ -75,7 +82,7 @@ private:
     float m_morph_speed = 1.2f;
     bool m_phosphor_trails = false;
 
-    int m_theme = 0; // 0=Chrome Cyan, 1=Gold Amber, 2=Neon Magenta, 3=Emerald Matrix
+    int m_theme = 0; // 0 cyan, 1 gold, 2 magenta, 3 green
     spin m_spin{euler::vec3 <float>{0.5f, 1.1f, 0.35f}};
     float m_zoom = 150.0f;
 };
@@ -95,7 +102,7 @@ void dotmorph_effect::generate_shapes(std::size_t count) {
     const float golden_angle = pi * (3.0f - euler::sqrt(5.0f));
     const float golden_ratio_conjugate = (euler::sqrt(5.0f) - 1.0f) * 0.5f;
 
-    // 1. Sphere (Fibonacci Spiral)
+    // A sphere: a Fibonacci spiral, a golden angle a point
     constexpr float sphere_radius = 65.0f;
     for (std::size_t i = 0; i < count; ++i) {
         const float y = 1.0f - (static_cast <float>(i) / static_cast <float>(count - 1)) * 2.0f;
@@ -107,7 +114,7 @@ void dotmorph_effect::generate_shapes(std::size_t count) {
         m_shapes[SHAPE_SPHERE][i] = euler::point3 <float>{x, y * sphere_radius, z};
     }
 
-    // 2. Torus (Donut)
+    // A torus: 64 points round the tube, count / 64 round the ring
     constexpr float major_r = 52.0f;
     constexpr float minor_r = 22.0f;
     for (std::size_t i = 0; i < count; ++i) {
@@ -120,8 +127,8 @@ void dotmorph_effect::generate_shapes(std::size_t count) {
         m_shapes[SHAPE_TORUS][i] = euler::point3 <float>{x, y, z};
     }
 
-    // 3. Cube: point i on face i % 6, the face's points a Fibonacci lattice over the face,
-    //    strictly inside it, so no two points meet, not even on an edge
+    // A cube: point i on face i % 6, the face's points a Fibonacci lattice over the face,
+    // strictly inside it, so no two points meet, not even on an edge
     constexpr float s = 48.0f;
     for (std::size_t i = 0; i < count; ++i) {
         const int face = static_cast <int>(i % 6);
@@ -140,7 +147,7 @@ void dotmorph_effect::generate_shapes(std::size_t count) {
         }
     }
 
-    // 4. Double Helix (DNA Strand)
+    // A double helix: the even points on one strand, the odd on the other, half a turn round
     for (std::size_t i = 0; i < count; ++i) {
         const float t = (static_cast <float>(i) / static_cast <float>(count)) * pi * 8.0f - (pi * 4.0f);
         const float strand = (i % 2 == 0) ? 0.0f : pi;
@@ -152,7 +159,7 @@ void dotmorph_effect::generate_shapes(std::size_t count) {
         m_shapes[SHAPE_HELIX][i] = euler::point3 <float>{x, y, z};
     }
 
-    // 5. Trefoil Knot
+    // A trefoil knot
     for (std::size_t i = 0; i < count; ++i) {
         const float t = (static_cast <float>(i) / static_cast <float>(count)) * pi2;
         const float x = (euler::sin(t) + 2.0f * euler::sin(2.0f * t)) * 24.0f;
@@ -174,20 +181,20 @@ void dotmorph_effect::reset() {
 
 void dotmorph_effect::init_palette() {
     switch (m_theme) {
-    case 0: // Liquid Chrome Cyan
+    case 0: // cyan to white
         set_palette_gradient(canvas(), {{0, {0, 60, 100}}, {153, {40, 220, 255}}, {255, {255, 255, 255}}});
         break;
-    case 1: // Solar Gold Flame
+    case 1: // black through red to gold
         set_palette_curve(canvas(), 0, 255, solar_gold);
         break;
-    case 2: // Cyberpunk Magenta Neon
+    case 2: // dark blue through purple to magenta
         set_palette_curve(canvas(), 0, 255, power_ramp{{255.0f}, {80.0f, 2.0f}, {175.0f, 1.0f, 80.0f}});
         break;
-    case 3: // Matrix Phosphor Emerald
+    case 3: // dark to pale green
         set_palette_curve(canvas(), 0, 255, power_ramp{{120.0f, 2.0f}, {215.0f, 1.0f, 40.0f}, {60.0f, 2.0f}});
         break;
     }
-    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0)); // Cosmic void
+    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
 }
 
 void dotmorph_effect::step(float delta, const neutrino::input_snapshot& in) {
@@ -232,7 +239,7 @@ void dotmorph_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     m_spin.steer(held_arrows(in), delta);
 
-    // Automatic morph cycle: morph (0..1) -> hold shape (1..2) -> next
+    // The morph while the progress runs 0 to 1, the shape held from 1 to 2, then the next
     m_morph_progress += delta * m_morph_speed;
     if (m_morph_progress >= 2.0f) {
         m_source_shape = m_target_shape;
@@ -240,7 +247,6 @@ void dotmorph_effect::step(float delta, const neutrino::input_snapshot& in) {
         m_morph_progress = 0.0f;
     }
 
-    // Quaternion auto-tumble
     m_spin.advance(delta);
 
     for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
@@ -261,7 +267,6 @@ void dotmorph_effect::draw_frame() {
     // The camera 240 from the shapes' centre, and the dots nearer than 10 left out
     const perspective_params view{.focal = m_zoom, .camera = 240.0f, .min_depth = 10.0f};
 
-    // Hoist rotation matrix
     const auto mat = m_spin.orientation().to_matrix3();
 
     const bool is_morphing = (m_morph_progress < 1.0f);
@@ -293,7 +298,6 @@ void dotmorph_effect::draw_frame() {
             const int depth_col = static_cast <int>((280.0f - pz) * 2.125f);
             const std::uint8_t col = static_cast <std::uint8_t>(euler::clamp(depth_col, 20, 255));
 
-            // Highlight specular foreground point
             stamp(pixels, {at.x, at.y}, col > 220 ? glowing_dot : dot, [col](std::uint8_t, std::uint8_t weight) {
                 return weight == 1 ? col : static_cast <std::uint8_t>(col / 2);
             });
@@ -310,10 +314,11 @@ const registration card{{
     .number = 33,
     .name = "3D Particle Morphing",
     .summary = "Points morphing between 3D shapes",
-    .original_file = "dotmorph.cpp (Johan Gardhage, 1990s Demoresearch)",
-    .author = "Johan Gardhage",
+    .original_file = "the gallery's own, after dotmorph.cpp (1990s Demoresearch)",
+    .author = "the gallery, after Johan Gardhage",
     .math_formula = "P_i(t) = (1 - alpha(t))·A_i + alpha(t)·B_i; alpha(t) = 1/2(1 - cos(pi·t))",
-    .description = "3D points morphing smoothly between Sphere, Torus, Cube, Double Helix, and Trefoil Knot.",
+    .description = "Points gliding from shape to shape: a sphere, a torus, a cube, a double helix and a trefoil "
+                   "knot.",
     .controls_hint = "Space: Morph Next | +/-: Points (1k..4k) | [/]: Speed | Arrows: Rotate | W/S: Zoom | A: "
                      "Phosphor Trails | C: Theme | R: Reset",
     .make_effect = []() -> std::unique_ptr <effect_base> {

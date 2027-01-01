@@ -16,16 +16,18 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief phongcube.cpp by Johan Gardhage (retro-demoeffects): a cube turning about three axes,
- *        each pixel of the faces towards the viewer shaded by the light on it, with a highlight.
+ * @brief Phong shading: a turning cube's normals blended across each face, each pixel lit by its
+ *        own, with a highlight in the palette.
  *
- * Each frame the RETRO model -- the cube of twelve triangles, a normal at each corner pointing
- * out from the middle -- turns on by 2 radians a second about x, y and z and is projected, and
- * the faces facing the viewer are filled far to near on a screen cleared each frame. The
- * corners' normals are blended along the edges and across each row, and each pixel's colour is
- * 63 times the cosine between its normal and the light, which comes from the viewer, held to 0
- * to 62. The program makes its 64 colours at random: a diffuse part that grows with the cosine
- * and a highlight that grows with its 12th power, so the cube shines where it faces the viewer.
+ * The cube is twelve triangles with a normal at each corner pointing out from the middle. Each
+ * frame, on a cleared screen, it turns on by 2 radians a second about x, y and z and is projected,
+ * and the faces facing the viewer are filled far to near. The corners' normals are blended along
+ * the edges and across each row, and each pixel's colour is 63 times the cosine between its normal
+ * and the light, which comes from the viewer, held to 0 to 62. The 64 colours are made at random:
+ * a diffuse part that grows with the cosine and a highlight that grows with its 12th power, so the
+ * cube shines where it faces the viewer.
+ *
+ * Port notes: phongcube.cpp by Johan Gardhage (retro-demoeffects).
  */
 class phongcube final : public screen_effect {
 public:
@@ -56,9 +58,8 @@ phongcube::phongcube()
 }
 
 /// RETRO_CreateRandomPhongPalette's 64 colours and exponent 12, set as RETRO_Set6bitPalette
-/// sets them. The library seeds the random numbers with the time first; a port starts from the
-/// seed a program starts from. The program sets the other 192 entries from memory it never
-/// wrote; the cube draws none of them, and they stay black.
+/// sets them: from black, at the cosine 0, to the colour of a face lit nearly straight on. The
+/// library seeds the random numbers with the time; here they start from the same seed every run.
 void phongcube::set_random_phong_palette() {
     glibc_random seeded;
     const auto next = [&seeded](int n) { return static_cast <float>(seeded.rand() % n); };

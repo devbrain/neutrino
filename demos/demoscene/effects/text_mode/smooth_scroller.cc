@@ -15,9 +15,17 @@ constexpr std::string_view smooth_text =
 constexpr int smooth_band_rows = 16;     // the rows of the scrolling band
 
 /**
- * @brief SCR_SMTH by Bas van Gaalen and Sven van Heel (1994): the 8x16 ROM font blown up to a
- *        cell a pixel in 80x25, scrolled pixel by pixel with pel panning under a line-compare
- *        split that keeps the caption still.
+ * @brief A smooth text-mode scroller: the characters moved a cell at a time in memory, and pel
+ *        panning shifting the picture by the pixels between.
+ *
+ * The 8x16 ROM font is drawn a cell a pixel, white full blocks on blue, in a band of 16 rows. Each
+ * retrace the pel panning goes 3 pixels further; past a cell's 8 it drops by 8, and the band's
+ * rows move a cell to the left in memory as the incoming glyph column comes in at column 79. The
+ * CRTC shows only 79 columns, hiding the one coming in, and blanks the first two. A line-compare
+ * split shows the band at the top and, from scanline 256, memory from address 0, unpanned, where
+ * the caption stays still.
+ *
+ * Port notes: SCR_SMTH by Bas van Gaalen and Sven van Heel (1994). R starts it again.
  */
 class smooth_scroller final : public text_screen_effect {
 public:

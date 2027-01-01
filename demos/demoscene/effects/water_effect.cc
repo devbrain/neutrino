@@ -30,15 +30,22 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief 2D Wave Equation Fluid Simulation with Optical Caustics and Refraction.
+ * @brief Water: the wave equation stepped on a grid of heights, and a floor seen through the
+ *        surface, shifted by its slope.
  *
- * Origin: Classic 1990s demo effect (Tran / Renaissance, popularized in retro-demoeffects).
+ * Two buffers hold the surface's heights at the last two steps. 60 times a second each inner
+ * cell's next height is half the sum of its four neighbours' now, less its own of the step
+ * before, times a damping d: a discrete wave equation, written over the older buffer, and the
+ * buffers are then swapped. Each pixel shows the tiled floor moved back by r times the slope, the
+ * height's differences across the cell from left to right and from top to bottom, so the waves
+ * bend the floor as water does; where the squared slope passes 0.08 the floor's index is raised
+ * by 90 times it, which lights the waves where they are steepest. A drop pushes the surface down
+ * in a circle, deepest at its middle, a quarter of a cosine wave from the middle to the rim.
  *
- * Demonstrates:
- * - Numerical integration of 2D discrete wave equation: h_{t+1} = (Σ h_neighbors / 2 - h_{t-1}) · damping.
- * - Refraction as a shift: each pixel shows the floor moved against the surface's slope ∇h.
- * - Procedural pool mosaic floor, brightened where the surface is steep.
- * - Interactive rain drops, viscosity controls, and fluid themes.
+ * After: the gallery's own, after the idea of water.cpp (Johan Gardhage) and Tran's symwater;
+ * not a translation. Rain falls four drops a second; Space drops a large one at the ripple point,
+ * the arrows move the point and drop small ones as it goes, W and S change the damping, C the
+ * colours (blue, green, red), and R starts over.
  */
 class water_effect final : public canvas_effect {
 public:
@@ -65,22 +72,22 @@ private:
     float m_damping = 0.985f;
     float m_refraction = 16.0f;
     euler::point2 <float> m_ripple{160.0f, 100.0f};
-    int m_theme = 0; // 0 = Azure Pool, 1 = Emerald Lagoon, 2 = Molten Lava
+    int m_theme = 0; // 0 = blue, 1 = green, 2 = red
     static constexpr std::uint64_t rain_seed = 1994;
     neutrino::random_generator m_rng{rain_seed}; // the same raindrops every run, and after R
     float m_rain_timer = 0.0f;
 };
 
 // The three themes, each a gradient from entry 0, which then becomes the background.
-// Caribbean Azure Pool: Deep indigo -> Vibrant cyan -> Sparkling white
+// Blue: dark blue to cyan to white
 constexpr neutrino::palette_stop azure_pool[] = {
     {0, {0, 30, 70}}, {165, {40, 199, 254}}, {166, {41, 200, 255}}, {255, {255, 255, 255}}
 };
-// Deep Emerald Lagoon: Dark moss -> Jade turquoise -> Sunlit white
+// Green: dark green to jade to white
 constexpr neutrino::palette_stop emerald_lagoon[] = {
     {0, {0, 40, 30}}, {165, {50, 219, 120}}, {166, {51, 220, 120}}, {255, {255, 255, 255}}
 };
-// Molten Magma Pool: Obsidian black -> Crimson lava -> Blinding yellow heat
+// Red: dark red to orange-red to pale yellow
 constexpr neutrino::palette_stop molten_magma[] = {{0, {60, 0, 0}}, {140, {255, 50, 15}}, {255, {255, 255, 195}}};
 
 constexpr std::array <palette_theme, 3> themes{azure_pool, emerald_lagoon, molten_magma};
@@ -97,16 +104,15 @@ water_effect::water_effect()
 }
 
 void water_effect::generate_background() {
-    // Generate procedural pool tile floor mosaic
+    // The floor: tiles of 16 pixels in two shades, under rings about the middle
     shade_pixels(pixel_rows(m_background, screen_width), [](int x, int y) -> std::uint8_t {
         const bool border = (x % 16 == 0) || (y % 16 == 0);
 
-        // Grout line
+        // The lines between the tiles
         if (border) {
             return 10;
         }
 
-        // Tile shade with subtle radial medallion
         const float r = euler::length(euler::vec2 <float>{static_cast <float>(x - 160), static_cast <float>(y - 100)});
         const int tile_var = checker(x, y, 16) ? 20 : 35;
         const int pattern = static_cast <int>(euler::sin(r * 0.12f) * 12.0f);
@@ -151,12 +157,12 @@ void water_effect::reset() {
     m_rain_timer = 0.0f;
     m_rng.seed(rain_seed);
 
-    // Initial splash
+    // A first drop in the middle
     drop_splash(160, 100, 350.0f, 6);
 }
 
 void water_effect::step(float delta, const neutrino::input_snapshot& in) {
-    // Auto-rain droplets, one every 0.25 s; the time past a drop counts towards the next
+    // Rain: a drop every 0.25 s; the time past a drop counts towards the next
     m_rain_timer += delta;
     if (m_rain_timer >= 0.25f) {
         m_rain_timer -= 0.25f;
@@ -165,7 +171,7 @@ void water_effect::step(float delta, const neutrino::input_snapshot& in) {
         drop_splash(rx, ry, 280.0f, 4);
     }
 
-    // Interactive ripple controls
+    // The arrows move the ripple point, dropping as it goes
     if (const euler::vec2 <float> arrows = held_arrows(in); arrows != euler::vec2 <float>{0.0f, 0.0f}) {
         const euler::point2 <float> moved_to = m_ripple + 120.0f * delta * arrows;
         m_ripple = euler::point2 <float>{euler::clamp(moved_to.x, 10.0f, 310.0f),
@@ -177,13 +183,11 @@ void water_effect::step(float delta, const neutrino::input_snapshot& in) {
         drop_splash(static_cast <int>(m_ripple.x), static_cast <int>(m_ripple.y), 450.0f, 7);
     }
 
-    // Theme cycle
     if (in.pressed(neutrino::key::c)) {
         m_theme = cycle(m_theme, static_cast <int>(themes.size()));
         init_palette();
     }
 
-    // Viscosity
     m_damping = euler::clamp(
         m_damping + 0.01f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 0.920f, 0.995f);
 
@@ -200,8 +204,7 @@ void water_effect::draw_frame() {
     constexpr int w = screen_width;
     constexpr int h = screen_height;
 
-    // 1. 2D Wave equation simulation pass:
-    // h2 = ((h1[x-1] + h1[x+1] + h1[y-1] + h1[y+1]) * 0.5 - h2) * damping
+    // The wave's step, the next heights written over the older ones
     float* h1 = m_height1.data();
     float* h2 = m_height2.data();
 
@@ -213,7 +216,7 @@ void water_effect::draw_frame() {
         }
     }
 
-    // 2. Each pixel shows the floor shifted by the slope, brighter where it is steep
+    // Each pixel shows the floor shifted by the slope, brighter where it is steep
     const std::uint8_t* bg = m_background.data();
 
     WITH_PIXELS(canvas(), px) {
@@ -221,7 +224,7 @@ void water_effect::draw_frame() {
         shade_pixels(px, neutrino::rect{1, 1, w - 2, h - 2}, [&](int x, int y) -> std::uint8_t {
             const int idx = y * w + x;
 
-            // Surface gradient normal components
+            // The slope: the differences of the heights on either side, across and down
             const euler::vec2 <float> gradient{h2[idx + 1] - h2[idx - 1], h2[idx + w] - h2[idx - w]};
 
             // The shift, proportional to the slope, each component truncated
@@ -241,7 +244,6 @@ void water_effect::draw_frame() {
         });
     }
 
-    // 3. Swap height buffers
     std::swap(m_height1, m_height2);
 }
 
@@ -254,11 +256,11 @@ const registration card{{
     .number = 22,
     .name = "2D Wave Equation Water",
     .summary = "Water waves spreading and refracting",
-    .original_file = "water.cpp / symwater (1990s Demoresearch)",
-    .author = "Johan Gardhage & Tran",
-    .math_formula = "h_{t+1} = (½∇²h_t - h_{t-1})·d; (x', y') = (x, y) - r·∇h",
-    .description = "Real-time discrete wave equation fluid simulation with caustics, wave propagation, and refractive "
-                   "ray-bending.",
+    .original_file = "the gallery's own, after water.cpp / symwater (1990s Demoresearch)",
+    .author = "the gallery, after Johan Gardhage & Tran",
+    .math_formula = "h_{t+1} = (½·(sum of h_t's 4 neighbours) - h_{t-1})·d; (x', y') = (x, y) - r·∇h",
+    .description = "Waves spreading on a grid of heights from drops of rain, the tiled floor below seen through them "
+                   "shifted by their slope, the crests lit.",
     .controls_hint = "Space: Splash Drops | Arrows: Move Ripple | W/S: Viscosity | C: Pool Theme | R: Reset",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <water_effect>();

@@ -17,7 +17,7 @@ const registration card{{
     .math_formula = "Σ 50·r_i / |p - p_i| ≥ 50",
     .description = "Johan Gardhage's threshold metaballs, wandering additive blobs and lit metaballs, "
                    "Pierre-Jean Turpeau's fixed-point metaballs in six styles, then the gallery's own "
-                   "iridescent potential field.",
+                   "potential field in three styles.",
     .controls_hint = "Space: Next Metaballs | T: Style, L: Shininess (metaball) | M: Mode, C: Theme, Up/Down: Size, "
                      "W/S: Speed, R: Reset (the gallery's own)",
     .make_effect = []() -> std::unique_ptr <effect_base> {

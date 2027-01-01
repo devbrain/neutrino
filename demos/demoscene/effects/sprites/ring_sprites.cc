@@ -20,17 +20,22 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief SPRITES by Bas van Gaalen, his sprites program's second version: ten rings of 17x17
- *        bouncing off the screen's edges at random speeds over a pattern of squares' differences,
- *        which scrolls a pixel to the left a retrace.
+ * @brief Sprites over a scrolling background: each retrace the background is copied from a pixel
+ *        further on into a page in memory, the sprites are drawn over it, and the page goes to
+ *        the screen.
  *
- * Each retrace copies the pattern from a pixel further on into a screen in memory, draws the
- * rings there, their black left out, and copies that to the VGA. The copy of the pattern reads
- * as far past its end as it has scrolled: the first sprites' pictures, which the program keeps
+ * The background is a pattern of squares' differences, 128 + ((x² - y²) and 127), drawn once into
+ * memory. Copying it from offset s, which grows by one a retrace and wraps at 320, scrolls it a
+ * pixel to the left a retrace, each row's end filled from the start of the row below. Ten rings of
+ * 17x17, each in a colour of its own, are drawn over it with their black left out, and each moves
+ * by its random speeds, from -3 to 2 and never 0, turning back near the screen's edges.
+ *
+ * Port notes: SPRITES by Bas van Gaalen, his sprites program's second version. The copy reads as
+ * far past the pattern's end as it has scrolled, so the rings' pictures, which the program keeps
  * just after it, show at the end of the bottom line. The pictures are kept at the heap's 8-byte
- * steps and drawn and filled from the start of the paragraph each begins in, so the second's
- * starts on the first's last pixel. The pattern's |x² - y²| is of words, which wrap below 0, and
- * Abs leaves a word as it is: where y is past x it is the wrapped difference's low bits.
+ * steps but drawn and filled from the start of the 16-byte paragraph each begins in, so the
+ * second's starts on the first's last pixel. x² - y² is a word, which wraps below 0, and Abs
+ * leaves a word as it is.
  */
 class ring_sprites final : public bas_program {
 public:

@@ -105,14 +105,21 @@ constexpr std::array <equation, 7> equations{
     three_twist_knot, square_knot};
 
 /**
- * @brief lissajou by Pierre-Jean Turpeau (oldskewlish): seven 3D knots drawn as 1024 additive
- *        splats of 3x3 pixels in perspective, the dots sliding along the curve, the curve turning
- *        about its vertical axis with the time, and each frame the screen dimmed to 0.7 of
- *        itself, so the splats leave phosphor trails.
+ * @brief A 3D knot drawn as additive splats in perspective, on a screen dimmed each frame so the
+ *        splats leave trails.
  *
- * K moves to the next knot, which grows in again ten dots a frame; Enter stops and restarts the
- * turning; A turns the dimming off, the screen then cleared each frame, and on again. The
- * sample's Space and Enter: Space is the card's here.
+ * A knot is three functions of t from 0 to 2π, sampled at 8192 points, and the perspective's
+ * factor 64/(1.7·z_min + z) of each point is worked out once a knot. Each frame the screen is
+ * dimmed to 0.7 of each entry, over a palette lit from dark purple through red to near white, and
+ * 1024 of the points, every eighth, starting one further on each frame so the dots slide along
+ * the curve, are drawn at (160, 100) + factor·(x(t, θ), y(t)), θ the seconds added to the angle
+ * of x's first term, so the figure turns. A dot is a 3x3 splat added to the screen, the sums
+ * held to 255, so where dots cross they glow.
+ *
+ * Port notes: the knots are worked out in double, as the sample's C sin and cos are. K moves to
+ * the next knot, which grows in again ten dots a frame, the sample's Space, Space being the
+ * card's here; Enter stops and restarts the turning; A turns the dimming off, the screen then
+ * cleared each frame, and on again.
  */
 class knot_splats final : public screen_effect {
     static constexpr int width = oldskewlish_x86.size.width;

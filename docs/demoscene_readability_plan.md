@@ -1,7 +1,9 @@
 # Demoscene readability plan
 
 Status: decided 2027-01-01 (§4: R1, R3, R4, R5 by the user, each as recommended; R2 and R7 with
-R1). The catalogue (§3.2) gets one review pass with the user before step 2.
+R1). The user set the goal "perform the plan" the same day, asking for no questions: the
+catalogue's review pass (§3.2) is done without them, and its changes are listed there. Step 0
+and step 1 are done.
 
 ## 0. Goal
 
@@ -317,7 +319,8 @@ a local commit. Ports' hashes never change; own effects' are re-pinned after a l
 
 0. **Defects** (§2.5), their own commit.
 1. **Docs** (§3.3): the layout, the own effects' labels and cards, the family sentences into the
-   bases. Comments only.
+   bases. Comments only. Done: every program's doc, the README's Technique lines; a second
+   review found 15 explanations and 7 formulas untrue of the code, fixed before the commit.
 2. **Library names and homes** (§3.2, libraries): file moves and renames, family by family.
    Mechanical; the frames prove them.
 3. **Effect names** (§3.2, effects): files, classes, enums, Pascal abbreviations, dweets.

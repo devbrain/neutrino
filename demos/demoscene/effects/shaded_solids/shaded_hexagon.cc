@@ -17,16 +17,18 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief 3DHEXASH by Bas van Gaalen: a hexagonal solid turning and swinging across the screen,
- *        its five nearest faces shaded by their depth in greens.
+ * @brief Depth shading with a clipping fill: a hexagonal solid swinging off the screen's edges,
+ *        its five nearest faces each in a green as light as the face is near.
  *
- * Each frame the program clears its screen, turns the solid's twelve corners by the tables of Bas's
- * THREEDEE unit, moves them back and forth with the first angle (by 128·sin across, by -64·cos up
- * and down and by -43·cos in depth), projects them through an eye 200 units away, sorts the ten
- * faces by the mean depth of their corners and fills the five nearest, far to near, in colour
- * depth + 55 (DAC entries 1 to 150 a ramp of green). The solid swings partly off the screen: the
- * program was a test of the unit's clipping fill, quad_filler's clipped one. The sort is u_3d's
- * quicksort, copied into the program.
+ * Each frame, on a cleared screen, the solid's twelve corners are turned by sine tables, moved
+ * back and forth with the first angle (by 128·sin across, -64·cos up and down and -43·cos in
+ * depth) and projected through an eye 200 units away; the ten faces are sorted by the mean depth
+ * of their corners and the five nearest filled far to near in colour depth + 55, of DAC entries 1
+ * to 150, a ramp of green. The fill clips each row at the screen's edges, which the solid swings
+ * past.
+ *
+ * Port notes: 3DHEXASH by Bas van Gaalen, a test of his unit's clipping fill; the fill and the
+ * sort are copies of his units'.
  */
 class shaded_hexagon final : public screen_effect {
 public:

@@ -13,13 +13,17 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief XFADE by Bas van Gaalen: credits cross-faded, a line at a time, in three DAC entries.
+ * @brief A cross-fade in three palette entries: each line of text fades in as the one before
+ *        fades out, no pixel redrawn while they do.
  *
- * A line of text is drawn at the middle of the screen in the 8x8 ROM font, a pixel already lit
- * by the line before taking the sum of the two colours, 3. Over 64 retraces the new line's entry
- * rises to green and the old one's falls to black, so the shared pixels -- entry 3 -- stay
- * green; after a second or two the next line is drawn in the other entry, the old one's pixels
- * cleared. The program ran until Esc; here it runs until the card is left.
+ * The lines are drawn at the middle of the screen in the 8x8 ROM font, in entries 1 and 2 by
+ * turns; a pixel already lit by the line before takes the sum of the two, entry 3, which stays
+ * green. Over 64 retraces the new line's entry rises to green, (i/2, i, i/2), and the old one's
+ * falls to black, so one line melts into the next. After a second or two the faded line's
+ * pixels are cleared, the shown line's all take its entry, and the next line is drawn in the
+ * other.
+ *
+ * Port notes: XFADE by Bas van Gaalen. Enter, a key, ends a wait early.
  */
 class xfade final : public bas_program {
 public:

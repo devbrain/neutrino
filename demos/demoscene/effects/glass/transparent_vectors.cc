@@ -90,21 +90,23 @@ std::array <dac_color, 256> build_palette() {
 }
 
 /**
- * @brief TRNSVECT by David Dahl: three see-through facets of a box turning over a grey grid that
- *        scrolls up, each facet a bit of the palette index ORed over what is under it.
+ * @brief See-through facets: each facet is a bit of the palette index, ORed over what is under
+ *        it, so each overlap picks its own colours.
  *
- * The background is a 5 by 5 cell, colours 1 to 25, repeated over the screen; the facets are
- * colours 32, 64 and 128, so where they cross each mix shows in its own 25 entries, and where
- * all three cross the entries are black. Each frame the program copies the background to its
- * work page, turns each facet's corners about x, then y, then z by its angles in degrees, each
- * step rounded, projects them, puts each edge into a list of the rows' ends with its DrawLine and
- * ORs the facet's colour over each row's span. Then it slides the background's colours by a row
- * of the cell, the 5 first moving to the end, and each mix's the same, though it moves 6: its
- * entry after the 25 takes its new first's colour. It waits for the retrace, sets the whole
- * palette, copies the work page to the screen and turns the polygon by 5, 10 and 1 degrees, an
- * angle past 360 wrapping by 360. Its sines and cosines are Reals; here they are doubles, which
- * round to the same integers, as no step of the turns comes within 10^-5 of a half. The program
- * ran until a key; Enter ends it, and it starts again.
+ * The background is a 5 by 5 cell of colours 1 to 25 repeated over the screen, greys that tile
+ * into a grid. The three facets of a box are colours 32, 64 and 128, so a pixel under a facet
+ * keeps the grey's place in the cell and gains the facet's bit: the palette holds the greys
+ * tinted red, green and blue from 32, 64 and 128, yellow, magenta and cyan where two cross, and
+ * black where all three cross. Each frame the background is copied to a work page; each facet's
+ * corners are turned about x, then y, then z by the angles in degrees, each step rounded, moved
+ * 60 away and projected, x' = 160 + 200·x / (z + 200); its edges are traced into a table of each
+ * row's leftmost and rightmost column, and the facet's colour is ORed over each row's span. The
+ * grid scrolls up without a pixel moving: the background's 25 entries slide by a row of the cell,
+ * the first 5 moving to the end, and each mix's the same.
+ *
+ * Port notes: each mix's slide also copies its new first entry into the entry after its 25. The
+ * polygon turns by 5, 10 and 1 degrees a frame, an angle past 360 wrapping by 360; Pascal's Reals
+ * are doubles here. Enter starts the program again.
  */
 class transparent_vectors final : public screen_effect {
 public:

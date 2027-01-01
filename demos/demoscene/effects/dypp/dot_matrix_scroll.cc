@@ -15,17 +15,23 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief SCR_SIN by Bas van Gaalen: the scroll of the second part of Future Crew's Unreal, as
- *        Bas saw it: a text in the 8x8 font scrolled as a matrix of loose dots, two pixels
- *        apart, each dot raised by a sine along its column and slanted by another along its row,
- *        coloured in rainbow stripes that move with the text.
+ * @brief A dot-matrix scroller: text scrolled as a grid of loose dots two pixels apart, each dot
+ *        raised by a sine that runs along the text and moved aside by another.
  *
- * Each dot is erased where it was and drawn where it now is, straight on the screen after the
- * retrace. The program counts its sine's index down from 0 in a word: each time it passes 0 it
- * goes to 65535, whose remainder by 255 is 0, not 254, so the scroll pauses there a column, and
- * that word plus a column's, a word too, wraps to the column's less one. A dot's
- * stripe, the character's index plus its row less its column, is a word too: where it would be
- * below 0 it wraps to 65535 and down, whose remainders by 60 go on from 15, not from 59.
+ * The text lives in a bitmap of 140 columns by 8 rows. Each retrace the bitmap moves a column
+ * left, the next column of the current character's 8x8 glyph comes in at the right, and every
+ * dot is erased where it was drawn and drawn again at (2x + s(x + y) - 140,
+ * 2y + s(phase + x + 3y)), s a table of two turns of 40 about 140 in 255 entries; the phase
+ * steps down each retrace, so the wave runs along the text while the second sine bunches and
+ * spreads its columns. A lit dot's colour is 32 + (the character's index + its row - its column
+ * in the glyph) mod 60, stripes of the BIOS palette's hues lying aslant the letters and moving
+ * with them.
+ *
+ * Port notes: SCR_SIN.PAS by Bas van Gaalen, after the scroll of the second part of Future
+ * Crew's Unreal. Its phase is a word counted down from 0: past 0 it goes to 65535, whose
+ * remainder by 255 is 0, not 254, so the wave pauses there a column, and the phase plus a
+ * column, a word too, wraps to the column's less one. A dot's stripe is a word too: below 0 it
+ * wraps to 65535 and down, whose remainders by 60 go on from 15, not from 59.
  */
 class dot_matrix_scroll final : public bas_program {
 public:

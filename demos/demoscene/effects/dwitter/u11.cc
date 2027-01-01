@@ -12,6 +12,10 @@ namespace {
  * @brief u11 of Pierre-Jean Turpeau's dwitter sample (oldskewlish), a dweet the sample names no
  *        author for: 540 squares on a spiral seen edge on in perspective, turning, the nearer
  *        larger.
+ *
+ * The whole dweet is a for header: square i is at radius i and angle a = i - t of a spiral,
+ * l = i·sin a across, which sin t and cos t turn about the upright axis into a place across and a
+ * depth z = 540 - l·cos t, and 540/z is the perspective, 4860/z the side.
  */
 class dweet_u11 final : public dwitter_program {
 public:

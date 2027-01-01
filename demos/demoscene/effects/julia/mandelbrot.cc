@@ -16,13 +16,18 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief mandelbrot by Johan Gardhage (retro-demoeffects): the Mandelbrot set, up to 255
- *        iterations a pixel, zooming in faster each frame as it drifts left along the set's
- *        edge, coloured by the iteration count from the 32nd entry of the VGA's palette on.
+ * @brief A Mandelbrot zoom: each pixel's c is iterated from z = 0 by z → z² + c, the steps
+ *        before |z| passes 2 pick its colour, and the window shrinks ever faster.
  *
- * Points that never leave get 287 counts, clamped to 255 by the program, the brightest.
- * The zoom grows by a factor each frame, so after a few thousand frames it passes what a
- * double resolves and the picture breaks into blocks, as the program's did.
+ * On the 320x240 screen c = (1.5·(x - 160)/(160·zoom) + mₓ) + i·(y - 120)/(120·zoom). A pixel
+ * takes at most 255 steps, and its colour is the VGA's default palette entry of the steps plus
+ * 32, held to 255, so the set itself is entry 255. Each frame the zoom grows by a speed that
+ * itself grows by 0.5%, and mₓ moves left by 0.0050109/zoom, so the view drifts left along the
+ * set's edge. After a few thousand frames the zoom passes what a double resolves and the picture
+ * breaks into blocks.
+ *
+ * Port notes: mandelbrot.cpp by Johan Gardhage (retro-demoeffects); its zoom speed and drift are
+ * float constants, kept so; the blocks at the end are its own.
  */
 class mandelbrot final : public screen_effect {
     static constexpr int width = retro_320x240.size.width;

@@ -31,15 +31,23 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief 3D Strange Attractor Particle Systems & Chaotic Dynamics.
+ * @brief Strange attractors: a point stepped through a chaotic system thousands of times, its
+ *        path kept as a cloud of points that is turned, projected and added into a fading screen.
  *
- * Origin: Classic demoscene mathematical effect (Pierre-Jean Turpeau / oldskewlish, Pickover 1990).
+ * Three of the systems are flows, stepped by Euler's method, p ← p + f(p)·dt: Lorenz's,
+ * Rössler's and Aizawa's; Pickover's is a map, p ← f(p). A ring of 8192 points holds the path: a
+ * new system fills it with 8192 steps from its start point, then each update takes 80 more
+ * steps, writing over the oldest points. Sixty times a second every pixel's index is scaled by
+ * 210/256, so what was drawn fades like a phosphor (or the screen is cleared, with the phosphor
+ * off); then the first n points of the ring are turned by the tumbling orientation, scaled and
+ * centred for their system, projected in perspective, and each adds a 3 by 3 splat (32 in the
+ * middle, 16 at the sides, 8 at the corners) to the pixels, held at 255. The colours run from
+ * dark to white, so the parts of the path the point passes most often glow white.
  *
- * Demonstrates:
- * - Numerical integration of non-linear differential systems (Lorenz, Pickover 3D, Rössler, Aizawa).
- * - Full 3D quaternion rotation (euler::quaternion<float>) and perspective projection.
- * - Mode 13h phosphor trail attenuation simulation (CRT persistence glow).
- * - Additive density accumulation splatting (white-hot energetic convergence).
+ * After: the gallery's own, after the idea of attractors.c (Pierre-Jean Turpeau); not a
+ * translation. Space changes the system, + and - the points drawn (1024 to 8192), the arrows
+ * steer the turn, W and S zoom, A turns the phosphor on and off, C changes the colours, R starts
+ * again.
  */
 class attractors_effect final : public canvas_effect {
 public:
@@ -71,23 +79,23 @@ private:
     std::size_t m_active_points = 4096;
 
     int m_attractor_type = 0; // 0=Lorenz, 1=Pickover, 2=Rossler, 3=Aizawa
-    int m_palette_theme = 0;  // 0=Neon Cyan, 1=Phosphor Green, 2=Solar Amber, 3=Cyberpunk
+    int m_palette_theme = 0;  // 0=cyan, 1=green, 2=red and amber, 3=violet and magenta
     bool m_attenuate = true;
 
     spin m_spin{euler::vec3 <float>{0.15f, 0.45f, 0.1f}};
     float m_zoom = 180.0f;
 };
 
-// The four themes, each a gradient from entry 0, which then becomes the background.
-// Electric Neon Blue / Cyan CRT
+// The four themes, each a gradient from dark at entry 0 to white at 255; entry 0 is then set to
+// black, the background. Dark blue through cyan to white:
 constexpr neutrino::palette_stop neon_cyan[] = {{0, {0, 40, 80}}, {153, {30, 220, 255}}, {255, {255, 255, 255}}};
-// Phosphor Emerald Oscilloscope: the knee 70% of the way, between entries 178 and 179
+// Dark green through green to white, the knee 70% of the way, between entries 178 and 179
 constexpr neutrino::palette_stop phosphor_green[] = {
     {0, {0, 30, 0}}, {178, {20, 254, 40}}, {179, {22, 255, 41}}, {255, {255, 255, 255}}};
-// Solar Amber / Magma Flame
+// Black through red and amber to white
 constexpr neutrino::palette_stop solar_amber[] = {
     {0, {0, 0, 0}}, {102, {180, 0, 0}}, {204, {255, 190, 0}}, {255, {255, 255, 255}}};
-// Cyberpunk Twilight (Deep Violet -> Magenta -> White): blue jumps to 255 between entries 127 and 128
+// Dark blue through magenta to white: blue jumps to 255 between entries 127 and 128
 constexpr neutrino::palette_stop cyberpunk[] = {
     {0, {0, 0, 60}}, {127, {229, 30, 239}}, {128, {230, 31, 255}}, {255, {255, 255, 255}}};
 
@@ -104,7 +112,7 @@ attractors_effect::attractors_effect()
 std::string_view attractors_effect::math_formula() const noexcept {
     switch (m_attractor_type) {
     case 0: return "dx/dt = σ(y-x), dy/dt = x(ρ-z)-y, dz/dt = xy-βz (Lorenz 1963)";
-    case 1: return "x' = sin(ay) - z·cos(bx), y' = z·sin(cx) - cos(dy) (Pickover 3D)";
+    case 1: return "x' = sin(ay) - z·cos(bx), y' = z·sin(cx) - cos(dy), z' = sin x (Pickover 3D)";
     case 2: return "dx/dt = -y-z, dy/dt = x+ay, dz/dt = b+z(x-c) (Rössler 1976)";
     case 3: return "dx/dt = (z-b)x - dy, dy/dt = dx + (z-b)y, dz/dt = c+az-z³/3... (Aizawa)";
     default: return "Chaotic Differential Dynamical System";
@@ -113,11 +121,12 @@ std::string_view attractors_effect::math_formula() const noexcept {
 
 std::string_view attractors_effect::description() const noexcept {
     switch (m_attractor_type) {
-    case 0: return "Lorenz Strange Attractor: The classic butterfly effect discovered in atmospheric convection.";
-    case 1: return "Pickover 3D Attractor: Discrete non-linear trigonometric iterative map with folded "
-                   "fractal geometry.";
-    case 2: return "Rössler Attractor: Continuous dynamical spiral band with a chaotic topological fold.";
-    case 3: return "Aizawa Attractor: Toroidal spiral attractor modeling non-linear vortex sphere turbulence.";
+    case 0: return "The gallery's own: Lorenz's attractor, a model of convection whose path winds round two "
+                   "lobes, switching between them unpredictably.";
+    case 1: return "The gallery's own: Pickover's attractor, a map of sines and cosines iterated point by point.";
+    case 2: return "The gallery's own: Rössler's attractor, a band spiralling out and folding back into itself.";
+    case 3: return "The gallery's own: Aizawa's attractor, a path spiralling round a ball and through a tube "
+                   "along its axis.";
     default: return "3D Strange Attractor";
     }
 }
@@ -264,10 +273,7 @@ void attractors_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     m_spin.steer(held_arrows(in), delta);
 
-    // Quaternion auto-tumble and interactive orientation
     m_spin.advance(delta);
-
-    // Step simulation in real-time
     step_simulation(80);
 
     for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
@@ -276,7 +282,6 @@ void attractors_effect::step(float delta, const neutrino::input_snapshot& in) {
 }
 
 void attractors_effect::draw_frame() {
-    // 1. CRT Phosphor Decay Attenuation or Clear Screen
     if (m_attenuate) {
         // About 82% a frame
         static constexpr index_table decayed = attenuate_table(210, 256);
@@ -287,7 +292,7 @@ void attractors_effect::draw_frame() {
         canvas().clear(0);
     }
 
-    // 2. Attractor centering and scale normalization
+    // Each system's centre and scale, to fill the screen
     euler::vec3 <float> center_offset{0.0f, 0.0f, 0.0f};
     float scale = 1.0f;
     constexpr float camera_z = 240.0f;
@@ -311,8 +316,8 @@ void attractors_effect::draw_frame() {
         break;
     }
 
-    // 3. Hoist 3D Rotation Matrix & Pre-fold scaling & translation: the camera is in the
-    //    translation, so the projection adds no depth of its own
+    // The turn and scale in one matrix, the centring and the camera in one translation, so the
+    // projection adds no depth of its own
     const auto mat = m_spin.orientation().to_matrix3() * scale;
     const euler::vec3 <float> translation = mat * center_offset + euler::vec3 <float>{0.0f, 0.0f, camera_z};
     const perspective_params view{.focal = m_zoom, .min_depth = 10.0f};
@@ -325,7 +330,7 @@ void attractors_effect::draw_frame() {
     };
     const footprint splat{3, 3, {1, 1}, splat_weights};
 
-    // 4. Render particle trajectory, a splat at each point
+    // A splat at each of the first n points of the ring
     const std::size_t total = euler::min(m_valid_points, m_active_points);
     WITH_PIXELS(canvas(), pixels) {
         for (std::size_t k = 0; k < total; ++k) {
@@ -347,10 +352,11 @@ const registration card{{
     .number = 28,
     .name = "3D Strange Attractors",
     .summary = "Four 3D strange attractors traced",
-    .original_file = "attractors.c (oldskewlish / Turpeau 2020)",
-    .author = "Pierre-Jean Turpeau & E. Lorenz",
+    .original_file = "the gallery's own, after attractors.c (oldskewlish, 2020)",
+    .author = "the gallery, after Pierre-Jean Turpeau",
     .math_formula = "dx/dt = f(x, y, z): the Lorenz, Pickover, Rössler and Aizawa systems",
-    .description = "Four 3D strange attractors traced point by point with phosphor decay; Space switches between them.",
+    .description = "Four strange attractors, each a point stepped through a chaotic system, its path drawn as a "
+                   "turning cloud of points on a fading screen.",
     .controls_hint = "Space: Attractor Type | +/-: Density | Arrows: Rotate 3D | W/S: Zoom | A: Phosphor | C: Theme",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <attractors_effect>();

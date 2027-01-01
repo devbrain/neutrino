@@ -32,16 +32,24 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief The gallery's own glenz vectors, not a port: translucent polyhedra whose facets add up.
+ * @brief Glenz vectors: every face of a solid drawn, front and back, each adding its colour to
+ *        the pixels under it, so where faces cover each other the solid shows brighter.
  *
- * After the glenz vectors of Red Sector's Amiga megademo and Gardhage's glenzcube.cpp.
+ * The palette is a ramp from black at 0 to a pale tint at 255, so an index is a brightness. Each
+ * frame the screen is cleared, the corners are turned by the spin's rotation matrix and projected
+ * in perspective, the camera 220 from the origin. Each face is split into a fan of triangles from
+ * its first corner, and each pixel of their spans gains the face's colour, 40 to 65, saturating
+ * at 255; the face's border then adds 70 more along its edges. The solids are closed, so every
+ * pixel inside the outline lies behind a front face and a back face, in the star's folds behind
+ * more, and shows their sum; where more faces overlap, and along the edges, it is brighter. A
+ * saturating add gives the same sum in any order, so the faces are neither sorted nor culled; a
+ * face with a corner too near the camera is left out.
  *
- * Demonstrates:
- * - 3D rotating translucent polyhedron rendered with both front and back faces.
- * - Additive blending per rasterized pixel: framebuffer[y, x] += color.
- * - Overlapping crystal faces create luminous internal seams and gem-like refraction.
- * - 3D quaternion rotation via euler::quaternion<float> with hoisted matrix transforms.
- * - Multiple polyhedra: Glenz Cube, Diamond Octahedron, and a Star (stellated cube).
+ * After: the gallery's own, after the idea of the glenz vectors of Red Sector's Amiga megademo
+ * and glenzcube.cpp (Johan Gardhage); not a translation. Unlike the glass card's polyhedra it
+ * lights no face, but gives each a colour of its own and draws its border. P changes the solid
+ * (cube, octahedron, cube with a pyramid on each face), C the palette (red, green, blue, violet),
+ * the arrows steer the spin, W and S zoom and R resets.
  */
 class glenz_vector_effect final : public canvas_effect {
 public:
@@ -51,8 +59,8 @@ public:
         return "P' = M·P; fb[y, x] = min(255, fb[y, x] + facet_intensity)";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
-        return "The gallery's own: a translucent crystal polyhedron, its facets added up so that the overlapping "
-               "ones show the seams inside it.";
+        return "The gallery's own: a translucent polyhedron, each face adding its colour to what is under it, "
+               "so overlaps and edges show brighter.";
     }
 
     enum class PolyType {
@@ -86,7 +94,7 @@ private:
 
     std::vector <Model> m_models;
     PolyType m_poly_type = PolyType::Cube;
-    int m_theme = 0; // 0=Ruby Crystal, 1=Emerald Gem, 2=Sapphire Neon, 3=Amethyst Violet
+    int m_theme = 0; // 0 = red, 1 = green, 2 = blue, 3 = violet
 
     spin m_spin{euler::vec3 <float>{0.6f, 0.9f, 0.4f}};
     float m_zoom = 160.0f;
@@ -103,9 +111,7 @@ glenz_vector_effect::glenz_vector_effect() {
 void glenz_vector_effect::build_models() {
     m_models.resize(static_cast <std::size_t>(PolyType::Count));
 
-    // ------------------------------------------------------------------------
-    // Model 0: Glenz Cube (8 vertices, 6 quad faces)
-    // ------------------------------------------------------------------------
+    // A cube: 8 corners, 6 squares
     {
         auto& model = m_models[static_cast <std::size_t>(PolyType::Cube)];
         constexpr float s = 45.0f;
@@ -123,19 +129,17 @@ void glenz_vector_effect::build_models() {
         };
     }
 
-    // ------------------------------------------------------------------------
-    // Model 1: Diamond Octahedron (6 vertices, 8 triangular faces)
-    // ------------------------------------------------------------------------
+    // An octahedron: 6 corners, 8 triangles
     {
         auto& model = m_models[static_cast <std::size_t>(PolyType::Octahedron)];
         constexpr float r = 60.0f;
         model.vertices = {
-            { 0,  r,  0}, // Top
-            { 0, -r,  0}, // Bottom
-            { r,  0,  0}, // Right
-            {-r,  0,  0}, // Left
-            { 0,  0,  r}, // Front
-            { 0,  0, -r}  // Back
+            { 0,  r,  0}, // bottom, as y runs down the screen
+            { 0, -r,  0}, // top
+            { r,  0,  0}, // right
+            {-r,  0,  0}, // left
+            { 0,  0,  r}, // back, as z runs away from the camera
+            { 0,  0, -r}  // front
         };
         model.faces = {
             {{0, 2, 4}, 50}, {{0, 4, 3}, 55}, {{0, 3, 5}, 50}, {{0, 5, 2}, 55},
@@ -143,20 +147,18 @@ void glenz_vector_effect::build_models() {
         };
     }
 
-    // ------------------------------------------------------------------------
-    // Model 2: Star Polyhedron (stellated cube)
-    // ------------------------------------------------------------------------
+    // A star: a cube with a pyramid on each face
     {
         auto& model = m_models[static_cast <std::size_t>(PolyType::StarOctangula)];
         constexpr float s = 32.0f;
         constexpr float tip = 64.0f;
-        // Inner cube + 6 pyramid tips
+        // The cube's 8 corners, then the 6 pyramids' tips
         model.vertices = {
             {-s, -s, -s}, { s, -s, -s}, { s,  s, -s}, {-s,  s, -s},
             {-s, -s,  s}, { s, -s,  s}, { s,  s,  s}, {-s,  s,  s},
             { tip, 0, 0}, {-tip, 0, 0}, {0,  tip, 0}, {0, -tip, 0}, {0, 0,  tip}, {0, 0, -tip}
         };
-        // 24 triangular star facets
+        // Each tip's 4 triangles to its face's corners
         model.faces = {
             {{8, 1, 2}, 40}, {{8, 2, 6}, 45}, {{8, 6, 5}, 40}, {{8, 5, 1}, 45},
             {{9, 0, 4}, 40}, {{9, 4, 7}, 45}, {{9, 7, 3}, 40}, {{9, 3, 0}, 45},
@@ -170,20 +172,20 @@ void glenz_vector_effect::build_models() {
 
 void glenz_vector_effect::init_palette() {
     switch (m_theme) {
-    case 0: // Ruby Crystal Flame
+    case 0: // black through red to pale pink
         set_palette_curve(canvas(), 0, 255, power_ramp{{300.0f}, {180.0f, 2.0f}, {240.0f, 3.0f}});
         break;
-    case 1: // Emerald Matrix Gem
+    case 1: // black through green to mint
         set_palette_curve(canvas(), 0, 255, power_ramp{{140.0f, 2.0f}, {290.0f}, {190.0f}});
         break;
-    case 2: // Sapphire Cosmic Ice
+    case 2: // dark blue through blue to ice
         set_palette_curve(canvas(), 0, 255, power_ramp{{180.0f, 2.0f}, {220.0f}, {240.0f, 1.0f, 60.0f}});
         break;
-    case 3: // Amethyst Violet
+    case 3: // black through violet to pink
         set_palette_curve(canvas(), 0, 255, power_ramp{{255.0f}, {110.0f, 2.0f}, {280.0f}});
         break;
     }
-    canvas().set_palette_color(0, neutrino::color(0, 0, 0)); // Black
+    canvas().set_palette_color(0, neutrino::color(0, 0, 0));
 }
 
 void glenz_vector_effect::reset() {
@@ -211,7 +213,6 @@ void glenz_vector_effect::step(float delta, const neutrino::input_snapshot& in) 
 
     m_spin.steer(held_arrows(in), delta);
 
-    // Quaternion auto-rotation
     m_spin.advance(delta);
 }
 
@@ -233,7 +234,7 @@ void glenz_vector_effect::draw_glenz_polygon(const std::vector <neutrino::point>
         });
     }
 
-    // Draw bright Glenz wireframe facet borders
+    // The facet's border, its lines adding 70 to what is under them
     auto draw_line = [&px](neutrino::point from, neutrino::point to, std::uint8_t border_col) {
         for (const auto p : zingl_line_pixels(from, to)) {
             if (p.x() >= 0 && p.x() < px.width() && p.y() >= 0 && p.y() < px.height()) {
@@ -257,7 +258,7 @@ void glenz_vector_effect::draw() {
 
     const auto mat = m_spin.orientation().to_matrix3();
 
-    // Transform and project all vertices
+    // The corners turned and projected; one too near the camera has no position
     std::vector <std::optional <neutrino::point>> screen_pts(model.vertices.size());
     std::vector <neutrino::render_pos> screen_pos(model.vertices.size());
 

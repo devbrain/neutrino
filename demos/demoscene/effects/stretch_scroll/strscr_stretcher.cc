@@ -32,17 +32,22 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief The gallery's own, not a port, after STRSCR by Bas van Gaalen (Holland, 1994): a stretching, wobbling
- *        scanline scroller.
+ * @brief A scroll text stretched row by row by a table of steps, and wobbled up and down by a sine.
  *
- * - Non-linear scanline expansion from the differential sine table diffsin[64].
- * - A sine wobble stab[256] moving each column up and down.
- * - Scroll text rasterised a row at a time from the BIOS 8x8 font into a 160x41 bitmap,
- *   shown with its pixels doubled across the 320x200 canvas.
+ * The text scrolls up through a bitmap of 41 rows of 160 pixels: each time it moves a row, the
+ * next row of the line's 8x8 glyphs comes in at the bottom, coloured 32 + ((character + pixel + i1)
+ * and 63) from a 64-entry ramp, and i1 goes up by 1 and i2 down by 2. To draw it, a pen starts at
+ * screen row 12 and each bitmap row y moves it down by s, diffsin[(y + i1 + i2) and 63] times the
+ * stretch, rounded, and is drawn s + 1 rows tall there, down to row 179; a row whose s is 0 is left
+ * out. As i1 and i2 move, the tall rows travel along the text. Each pixel of column x is moved down
+ * by stab[(i2 + pen + x) and 255] times the wobble's amplitude, stab a sine of amplitude 20 over
+ * 256 entries, and the 160 columns are doubled across the screen. Behind it are copper bars: each
+ * row an entry of a dark ramp, from two sines of y moving in time.
  *
- * The harmonic variant adds a second sine to the wobble. W steps the wobble's amplitude,
- * Up/Down the stretch, Left/Right the scroll speed. It draws over copper bars, which B switches
- * off and on, and writes its settings along the bottom.
+ * After: the gallery's own, after the idea of STRSCR.PAS (Bas van Gaalen); not a translation. The
+ * second variant adds 6·sin(4t + 0.12x) to the wobble. W steps the wobble's amplitude through 1,
+ * 2, 0 and 0.5, Up and Down change the stretch, Left and Right the scroll's speed, and B shows or
+ * hides the copper bars; the settings are written along the bottom.
  */
 class strscr_stretcher final : public canvas_effect {
 public:
@@ -53,10 +58,10 @@ public:
                           : "offset = diffsin[(y+i1+i2)&63]; pos = (add + repy + stab[(i2+add+x)&255])·320";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
-        return m_harmonic ? "The gallery's own STRSCR: STRSCR's stretcher with a second sine, moving in time, added "
-                            "to its wobble."
-                          : "STRSCR: a scroll text stretched row by row by a differential sine table and wobbled "
-                            "by a sine, over copper bars.";
+        return m_harmonic ? "The gallery's own harmonic STRSCR: the same stretcher with a second sine, moving in "
+                            "time, added to its wobble."
+                          : "The gallery's own STRSCR: a scroll text stretched row by row by a table of steps and "
+                            "wobbled by a sine, over copper bars.";
     }
 
 private:
@@ -69,7 +74,7 @@ private:
     // row coming in below.
     void scroll_text(float delta);
 
-    // Authentic tables from STRSCR.PAS
+    // STRSCR's table of steps
     static constexpr std::array <std::uint8_t, 64> s_diffsin = {
         0,0,0,1,0,1,1,2,1,2,2,3,2,3,3,4,3,4,4,5,
         4,5,5,4,5,4,4,3,4,3,3,2,3,2,2,1,2,1,1,0,
@@ -77,7 +82,7 @@ private:
     };
     std::array <std::int8_t, 256> m_stab{};
 
-    // 41 rows x 160 columns bitmap buffer from STRSCR.PAS
+    // The text's bitmap, 41 rows of 160 pixels, as STRSCR's
     static constexpr int bitmap_rows = 41;
     static constexpr int bitmap_cols = 160;
     static_assert(bitmap_cols * 2 <= screen_width, "a doubled column fits the screen");
@@ -88,7 +93,7 @@ private:
     float m_stretch_mult = 1.0f;
     float m_scroll_speed = 30.0f;
 
-    // Animation indices from STRSCR.PAS
+    // i1 and i2, STRSCR's indices
     int m_idx1 = 0;
     int m_idx2 = 40;
     int m_txt_line_idx = 0;
@@ -105,17 +110,17 @@ private:
 strscr_stretcher::strscr_stretcher(bool harmonic)
     : m_harmonic(harmonic) {
     set_palette_gradient(canvas(), {
-        // 1..31: Background copper / dark navy, begun at entry 0, which the black backdrop takes
+        // 1..31: the copper bars' dark navy, begun at entry 0, which the black backdrop takes
         {0, {0, 0, 0}}, {31, {40, 20, 80}},
-        // 32..95: STRSCR.PAS text color cycling gradient (64 colors)
+        // 32..95: the text's 64 colours, dark blue to orange, white and cyan
         {32, {0, 0, 30}}, {52, {245, 58, 1}}, {53, {255, 62, 2}}, {73, {255, 250, 194}}, {74, {253, 255, 255}},
         {95, {128, 255, 255}},
     });
 
-    // 0: Deep space black
+    // 0: black
     canvas().set_palette_color(0, neutrino::color(0, 0, 0));
 
-    // 96..191: Cyan to Magenta Neon Gradient (96 colors)
+    // 96..191: cyan to magenta
     set_palette_curve(canvas(), 96, 191, [](float t) {
         return neutrino::color(
             static_cast <std::uint8_t>(std::lround(euler::sin(t * euler::constants <float>::pi) * 255.0f)),
@@ -123,11 +128,11 @@ strscr_stretcher::strscr_stretcher(bool harmonic)
             static_cast <std::uint8_t>(std::lround(100.0f + t * 155.0f)));
     });
 
-    // 192..255: Metallic Chrome & Gold Ramp (64 colors)
+    // 192..255: black to gold
     set_palette_gradient(canvas(),
                          {{192, {0, 0, 0}}, {247, {253, 210, 140}}, {248, {255, 213, 142}}, {255, {255, 240, 160}}});
 
-    // Authentic STRSCR.PAS sine wobble table: stab[i] = round(sin(pi*i/128) * 20)
+    // The wobble's sine: stab[i] = round(sin(pi*i/128) * 20)
     for (int i = 0; i < 256; ++i) {
         const float a = euler::constants <float>::pi * static_cast <float>(i) / 128.0f;
         m_stab[i] = static_cast <std::int8_t>(euler::round(euler::sin(a) * 20.0f));
@@ -185,12 +190,12 @@ void strscr_stretcher::scroll_text(float delta) {
     while (m_subpixel_scroll >= 1.0f) {
         m_subpixel_scroll -= 1.0f;
 
-        // Shift bitmap buffer 1 row upwards: move(bitmap[1,0], bitmap[0,0], sizeof(bitmap)-160);
+        // The bitmap up a row: move(bitmap[1,0], bitmap[0,0], sizeof(bitmap)-160)
         scroll_left(m_bitmap, 1);
         m_bitmap[bitmap_rows - 1].fill(0);
 
-        // Rasterize next scanline of characters onto the bottom row (m_bitmap[40]): one row of
-        // the line's pixels, 8 per character; past the line's end get() is false.
+        // The line's next row of pixels onto the bottom row, 8 per character; past the line's end
+        // get() is false
         const auto& line = m_message_masks[m_txt_line_idx];
         const int glyph_row = m_idx1 & 7;
 
@@ -198,7 +203,7 @@ void strscr_stretcher::scroll_text(float delta) {
             if (line.get(bx, glyph_row)) {
                 const int char_idx = bx / 8;
                 const int i = bx % 8;
-                // Authentic STRSCR.PAS color formula: 32 + (x + i + idx1) and $3f
+                // STRSCR's colour: 32 + (x + i + idx1) and $3f, x the character and i its pixel
                 const std::uint8_t col = static_cast <std::uint8_t>(32 + ((char_idx + i + m_idx1) & 0x3f));
                 m_bitmap[bitmap_rows - 1][bx] = col;
             }
@@ -207,7 +212,7 @@ void strscr_stretcher::scroll_text(float delta) {
         ++m_idx1;
         m_idx2 = (m_idx2 - 2) & 0xff;
 
-        // Advance to next text line after completing an 8-row glyph
+        // The next line after a glyph's 8 rows
         if ((m_idx1 % 8) == 0) {
             m_txt_line_idx = cycle(m_txt_line_idx, m_messages.size());
         }
@@ -238,7 +243,7 @@ void strscr_stretcher::draw() {
 
     constexpr int h = screen_height;
 
-    // Authentic STRSCR.PAS scanline repetition and wobble algorithm, from the baseline row 12
+    // The rows stretched from row 12, each pixel moved by the wobble
     WITH_PIXELS(canvas(), pixels) {
         const auto row_step = [this](int y) {
             const int offset = s_diffsin[(y + m_idx1 + m_idx2) & 0x3f];
@@ -253,7 +258,6 @@ void strscr_stretcher::draw() {
                     const std::uint8_t col = m_bitmap[y][x];
                     if (col == 0) continue;
 
-                    // Sine wobble lookup
                     int wobble = m_stab[(m_idx2 + add + x) & 0xff];
                     if (m_harmonic) {
                         wobble += static_cast <int>(euler::sin(time() * 4.0f + static_cast <float>(x) * 0.12f) * 6.0f);
@@ -261,7 +265,7 @@ void strscr_stretcher::draw() {
                     const int pos_y = cur_y + static_cast <int>(static_cast <float>(wobble) * m_wobble_scale);
 
                     if (pos_y >= 0 && pos_y < h) {
-                        // Horizontal pixel doubling (160 columns -> 320 canvas pixels)
+                        // Each column doubled across: 160 to 320 pixels
                         const auto px = static_cast <std::size_t>(x * 2);
                         const auto row = pixels.row(pos_y);
                         row[px] = col;

@@ -20,12 +20,17 @@ constexpr std::string_view oldy_text =
     "enter the world of users...    ";
 
 /**
- * @brief SCROLL ("Oldy") by Bas van Gaalen (1994): a C64-style proportional font drawn with
- *        block characters, three rows tall, each font column two cells wide, scrolled two cells
- *        a retrace in 80x25.
+ * @brief A text-mode scroller in a C64-style proportional font drawn with block characters, three
+ *        rows tall.
  *
- * SCROLL2, "the same as scroll.pas, but smaller", is the same program writing each font column
- * into one cell and scrolling one a retrace; T steps between the two.
+ * The font is three strings of CP437 block characters, each character a run of their columns with
+ * a start and a width of its own; lower case shows as upper case, and a character the font lacks
+ * is passed over. Each retrace rows 10 to 12 move two cells to the left and the character's next
+ * font column is written into both new cells, so every font column is two cells wide; SCROLL2
+ * moves one cell a retrace and writes one.
+ *
+ * Port notes: SCROLL ("Oldy") by Bas van Gaalen (1994), and SCROLL2, "the same as scroll.pas, but
+ * smaller"; T steps between the two, and R starts it again.
  */
 class oldy_scroller final : public text_screen_effect {
 public:

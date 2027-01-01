@@ -26,13 +26,21 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief The gallery's own copper bars, not a port: metallic bars on sines over a mirror floor.
+ * @brief Raster bars drawn in pixels: each scanline's brightness the sum of the bars over it,
+ *        each bar bright near its top like a lit cylinder, over a floor that mirrors them.
  *
- * Demonstrates:
- * - Real-time additive raster bar intensity interference.
- * - Cylindrical specular lighting gradients across metallic bars.
- * - Dynamic perspective mirror reflection floor.
- * - Multiple iconic color themes (Metallic Copper, Synthwave Neon, Rainbow Spectrum).
+ * Each frame every bar, 2 to 10 of them, is centred at 65 + A·sin(ωt + φ) + (A/4)·cos(0.6ωt).
+ * Each of its lines adds 0.75 of its profile to its scanline's brightness: a quarter sine up to
+ * the peak 35% of the way down the bar, a quarter cosine down to its bottom. Where bars cross the
+ * sums add, so the crossings glow. A pixel above the horizon, row 135, is that brightness times
+ * 1 - 0.35·((x - 160)/160)², darker towards the sides, as an entry of a 255-colour ramp. Below
+ * it, floor row y mirrors row 134 - 0.95·(y - 135), dimmed from 0.55 at the horizon to 0.2 at
+ * the bottom, and grid lines, every 8 rows and in columns that close up towards the horizon, add
+ * 0.15.
+ *
+ * The gallery's own. Up and Down change the number of bars, Left and Right the speed, P the
+ * palette (copper through amber to white, blue to cyan, magenta and purple, or a hue wheel), M turns the floor
+ * on and off, R starts again.
  */
 class metallic_copper final : public canvas_effect {
 public:
@@ -42,8 +50,8 @@ public:
         return "y_i(t) = mid_y + A_i · sin(ω_i t + φ_i); RGB(y) = Σ bar_i(y)";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
-        return "The gallery's own: floating metallic copper bars with additive sinusoidal interference and "
-               "perspective reflection.";
+        return "The gallery's own: bars on sines whose brightness adds where they cross, drawn scanline by "
+               "scanline over a mirror floor.";
     }
 
 private:
@@ -66,14 +74,14 @@ private:
     float m_time = 0.0f;
     float m_speed = 1.0f;
     int m_bar_count = 6;
-    int m_palette_theme = 0; // 0 = Metallic Copper, 1 = Synthwave Neon, 2 = Rainbow Spectrum
+    int m_palette_theme = 0; // 0 = copper to white, 1 = blue to cyan, magenta and purple, 2 = hue wheel
     bool m_mirror_floor = true;
 };
 
 } // namespace
 
 metallic_copper::metallic_copper() {
-    // Define 10 distinct harmonic oscillating bars with varied frequencies and phase offsets
+    // The ten bars: rate, swing, phase and height
     m_bars = {
         {1.2f, 48.0f, 0.0f,  20},
         {1.7f, 42.0f, 1.2f,  24},
@@ -93,31 +101,28 @@ metallic_copper::metallic_copper() {
 void metallic_copper::init_palette() {
     switch (m_palette_theme) {
     case 0:
-        // Metallic Copper & Gold theme:
-        // 1..60: Bronze to rich reddish-brown copper (from entry 0, which the background then takes)
-        // 61..180: Bright fiery copper to brilliant amber gold
-        // 181..255: Golden shine to blinding white specular highlight
+        // 1..60: dark brown to copper (from entry 0, which the background then takes)
+        // 61..180: copper to amber
+        // 181..255: amber to white
         set_palette_gradient(canvas(), {{0, {30, 10, 5}}, {60, {120, 40, 20}},
                                         {61, {120, 40, 20}}, {180, {255, 180, 60}},
                                         {181, {255, 180, 60}}, {255, {255, 255, 255}}});
         break;
     case 1:
-        // Synthwave / Cyberpunk Neon theme:
-        // 1..85: Electric Cyan to Ice Blue (from entry 0, which the background then takes)
-        // 86..170: Neon Magenta to Hot Pink
-        // 171..255: Royal Purple to Blinding White
+        // 1..85: dark blue to cyan (from entry 0, which the background then takes)
+        // 86..170: magenta to pink
+        // 171..255: purple to white
         set_palette_gradient(canvas(), {{0, {0, 60, 120}}, {85, {40, 250, 255}},
                                         {86, {180, 0, 140}}, {170, {255, 40, 240}},
                                         {171, {120, 80, 255}}, {255, {255, 255, 255}}});
         break;
     case 2:
-        // Rainbow Spectrum theme:
         set_palette_curve(canvas(), 1, 255, hue_wheel);
         break;
     default:
         break;
     }
-    canvas().set_palette_color(0, neutrino::color(5, 5, 15)); // Deep twilight background
+    canvas().set_palette_color(0, neutrino::color(5, 5, 15)); // the background, near black
 }
 
 void metallic_copper::reset() {
@@ -155,21 +160,20 @@ void metallic_copper::step(float delta, const neutrino::input_snapshot& in) {
 }
 
 void metallic_copper::draw() {
-    // Clear canvas
     canvas().clear(0);
 
     constexpr int horizon_y = 135;
     constexpr float mid_y = 65.0f;
 
-    // 1. Calculate per-scanline raster bar intensity accumulator
+    // Each scanline's brightness: the sum of the bars over it
     std::array <float, horizon_y> scanline_intensity{};
     scanline_intensity.fill(0.0f);
 
     for (int i = 0; i < m_bar_count; ++i) {
         const auto& bar = m_bars[static_cast <std::size_t>(i)];
 
-        // Compute vertical center position with compound sine wave: the bar's swing round the
-        // middle, and a quarter of it again at 0.6 of its rate
+        // The bar's centre: its swing round the middle, and a quarter of it again at 0.6 of its
+        // rate
         const orbit_axis swing{.centre = mid_y, .amplitude = bar.amp, .rate = bar.freq, .phase = bar.phase};
         const float bar_y = orbit(m_time, swing) + (bar.amp * 0.25f) * euler::cos(bar.freq * 0.6f * m_time);
 
@@ -178,15 +182,14 @@ void metallic_copper::draw() {
 
         for (int y = top_y; y < bot_y; ++y) {
             if (y >= 0 && y < horizon_y) {
-                // Cylindrical specular lighting profile across the bar's thickness:
-                // Peak brightness at 35% from the top (specular highlight crest)
+                // Across the bar: brightest 35% of the way down
                 const float u = static_cast <float>(y - top_y) / static_cast <float>(bar.height);
                 float profile = 0.0f;
                 constexpr float half_pi = euler::constants <float>::half_pi;
                 if (u < 0.35f) {
-                    profile = euler::sin((u / 0.35f) * half_pi); // Fast rise to specular peak
+                    profile = euler::sin((u / 0.35f) * half_pi);
                 } else {
-                    profile = euler::cos(((u - 0.35f) / 0.65f) * half_pi); // Soft gradient falloff
+                    profile = euler::cos(((u - 0.35f) / 0.65f) * half_pi);
                 }
 
                 scanline_intensity[static_cast <std::size_t>(y)] += profile * 0.75f;
@@ -195,8 +198,7 @@ void metallic_copper::draw() {
     }
 
     WITH_PIXELS(canvas(), px) {
-        // 2. Render Copper Bars (above the horizon) with 3D horizontal cylindrical bulge
-        // Scanlines without a bar stay dark
+        // Above the horizon; scanlines without a bar stay dark
         shade_pixels(px, neutrino::rect{0, 0, screen_width, horizon_y},
                      [&scanline_intensity](int x, int y) -> std::optional <std::uint8_t> {
             const float intensity = scanline_intensity[static_cast <std::size_t>(y)];
@@ -204,7 +206,7 @@ void metallic_copper::draw() {
                 return std::nullopt;
             }
 
-            // Horizontal curvature shading (darker at screen edges, brighter in center)
+            // Darker towards the screen's sides
             const float nx = static_cast <float>(x - 160) / 160.0f;
             const float horiz_shade = 1.0f - 0.35f * (nx * nx);
             const float total = intensity * horiz_shade;
@@ -212,13 +214,13 @@ void metallic_copper::draw() {
             return static_cast <std::uint8_t>(euler::clamp(total * 254.0f + 1.0f, 1.0f, 255.0f));
         });
 
-        // 3. Render Perspective Reflective Mirror Floor (below the horizon)
+        // Below the horizon, the floor
         if (m_mirror_floor) {
             shade_pixels(px, neutrino::rect{0, horizon_y, screen_width, screen_height - horizon_y},
                          [&scanline_intensity](int x, int y) -> std::optional <std::uint8_t> {
                 const float depth = static_cast <float>(y - horizon_y + 1);
-                // Mirror source Y with perspective compression: the row below the horizon
-                // reflects the row above it
+                // The row below the horizon mirrors the row above it, the next ones 0.95 of a
+                // row apart
                 const int src_y = horizon_y - 1 - static_cast <int>(static_cast <float>(y - horizon_y) * 0.95f);
 
                 float reflect_intensity = 0.0f;
@@ -229,7 +231,7 @@ void metallic_copper::draw() {
                     reflect_intensity = scanline_intensity[static_cast <std::size_t>(src_y)] * damping;
                 }
 
-                // Retro perspective grid lines on the floor
+                // Grid lines: every 8 rows, and columns that close up towards the horizon
                 const bool is_grid_h = ((y - horizon_y) % 8 == 0);
                 const float nx = static_cast <float>(x - 160);
                 const float perspective_x = nx / (depth * 0.08f + 0.5f);

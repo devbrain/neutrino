@@ -33,27 +33,23 @@ std::array <dac_color, 256> make_palette() {
 }
 
 /**
- * @brief LABER (its program orange) by Daniel Vollmer (Fusion), after Paul H. Kahler's rotozoomer:
- *        an XOR pattern turning and zooming, an eighth of its pixels redrawn a pass, a quarter
- *        with two planes, so it smears.
+ * @brief A rotozoomer that redraws an eighth of its pixels a pass, so the turning picture smears.
  *
- * The texture is 256 by 256, each texel its row XOR its column. A pass draws a quarter of the
- * columns of half the rows, every fourth pixel of every second row from one of eight offsets in
- * a cell of 4 by 2, onto a buffer never cleared, then copies it to the screen; the buffer starts
- * black, as the memory it took was on a machine that had it clear. Each drawn pixel steps 8.8
- * fixed-point texture coordinates by a 'right' vector, (cos, sin) of the angle times the zoom,
- * before reading; each drawn row starts a 'down' vector further on, 0.6 as long and a quarter
- * turn on. The texture's (x, y) lies under drawn column xcenter and drawn row ycenter, which
- * wander from 0 to 128, past the screen's right and bottom, as the angle, the zoom and (x, y) do,
- * with the pass counter c. With two planes a pass draws two offsets of a cell, one from each of
- * two copies of the texture, the second turned the other way, its x and y swapped and its zoom
- * from the cosine, so the planes interleave as a dither. The program asked for one plane or two;
- * here it starts with two, and 1 and 2 start it again with one or two. It counted c on from
- * 65535, where building the texture had left it. Its sines and cosines are Reals; here they are
- * doubles, which round to the same integers, as no product comes within 10^-4 of a half. Its wait
- * for a retrace read 3D4h, the CRTC's index, in place of the input status at 3DAh; the index the
- * mode set leaves has bit 3 on and nothing writes it again, so it never waited: it ran as fast as
- * it could; here a pass takes a retrace. It ran until Escape, which is the gallery's.
+ * The texture is 256 by 256, each texel its row XOR its column. A rotozoomer walks it in 8.8
+ * fixed point: each drawn pixel steps (u, v) by a 'right' vector, zoom·(cos θ, sin θ), before
+ * reading, and each drawn row starts a 'down' vector further on, a quarter turn from it and 0.6 as
+ * long. A pass draws only every fourth pixel of every second row, from one of the eight offsets of
+ * a 4 by 2 cell, onto a buffer that is never cleared, then copies the buffer to the screen: each
+ * pixel is redrawn every eighth pass, and between those it keeps an older frame. The angle, the
+ * zoom, the texture's (x, y) and the drawn column and row it lies under (from 0 to 128, past the
+ * screen's right and bottom) all follow the pass counter c through the sine table. With two planes
+ * a pass draws two offsets of a cell, so a pixel is redrawn every fourth pass, the second from the
+ * texture turned the other way, its x and y swapped and its zoom from the cosine: the two planes
+ * interleave as a dither.
+ *
+ * Port notes: LABER (its program orange) by Daniel Vollmer (Fusion), after Paul H. Kahler's
+ * rotozoomer. The program asked for one plane or two; here it starts with two, and 1 and 2 start
+ * it again with one or two. It counted c on from 65535, where building the texture had left it.
  */
 class laber final : public screen_effect {
 public:

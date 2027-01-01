@@ -12,10 +12,15 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief EFFECT3 by Bas van Gaalen ("Bitmap effect, no3, Zoom (SLOW!)"): the 102x32 logo
- *        drawn a pixel down and right of the corner at one, two, ... 19 screen pixels a pixel,
- *        one size a retrace, each over the last and clipped to the screen; a second on the
- *        largest, and the program ends.
+ * @brief A zoom by whole pixel sizes: each of the logo's pixels drawn as an n x n block, n one
+ *        larger each retrace.
+ *
+ * The 102x32 logo's pixel (x, y) fills screen pixels (x·n + i, y·n + j) for i and j from 1 to n,
+ * so it lies a pixel down and right of the corner; n runs from 1 to 19, each size drawn over the
+ * last and clipped to the screen. After a second on the largest the program ends.
+ *
+ * Port notes: EFFECT3 by Bas van Gaalen ("Bitmap effect, no3, Zoom (SLOW!)"). Enter, a key,
+ * ends the zoom early.
  */
 class logo_zoom final : public bas_program {
 public:

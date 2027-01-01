@@ -29,14 +29,20 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief The gallery's own, not a port: a reconstruction of Bas van Gaalen's 3D Translucent Glass Polyhedra
- *        (3D_TRANS.PAS / 3D_HOLE.PAS).
+ * @brief Glass by adding: each face adds its tint to the palette index of every pixel it covers,
+ *        saturating at 255, so where faces overlap the glass grows brighter.
  *
- * Demonstrates:
- * - Additive translucent polygon rasterization (mem[es:di] += color) simulating tinted glass.
- * - Multi-axis quaternion orientation tracking via euler::quaternion<float>.
- * - Faces in any order, since a saturating add does not depend on it; normals via euler::cross().
- * - Shading: diffuse light plus an edge term that brightens faces seen edge-on.
+ * The palette is a gradient from a dark tint through the tint to white at 255, and entry 0 is the
+ * background. Each frame the corners are turned by the spin's quaternion and projected in
+ * perspective, the camera 220 from the origin. Each face is lit by 0.25·|n·l| + 0.75·(1 - |n_z|):
+ * diffuse light from either side, and a term that brightens a face seen edge-on. Its tint,
+ * 45 + 45 times that, is added to each pixel of its spans. A saturating add gives the same sum in
+ * any order, so the faces are neither sorted nor culled.
+ *
+ * After: the gallery's own, after the idea of 3D_TRANS.PAS and 3D_HOLE.PAS (Bas van Gaalen), its
+ * ring 3D_HOLE.PAS's shape; not a translation. Unlike the glenz card's polyhedra it lights each
+ * face and draws no borders. The arrows steer the spin, W and S zoom, P changes the shape (cube,
+ * octahedron, ring), C the tint (cyan, magenta, amber) and R resets.
  */
 class trans_glass3d_effect final : public canvas_effect {
 public:
@@ -72,23 +78,20 @@ private:
     spin m_spin{euler::vec3 <float>{0.5f, 0.8f, 0.3f}};
     float m_zoom = 240.0f;
 
-    int m_shape_mode = 0;   // 0 = Glass Cube, 1 = Diamond Octahedron, 2 = Hollow Hex Torus
-    int m_tint_theme = 0;   // 0 = Emerald Cyan Glass, 1 = Amethyst Ruby Glass, 2 = Amber Sun Glass
+    int m_shape_mode = 0;   // 0 = cube, 1 = octahedron, 2 = hexagonal ring
+    int m_tint_theme = 0;   // 0 = cyan, 1 = magenta, 2 = amber
 };
 
-// The three themes, each a gradient from entry 0, which then becomes the background.
-// Emerald Cyan Glass:
-// Deep teal -> Vivid cyan -> Incandescent ice white
+// The three tints, each a gradient from entry 0, which then becomes the background.
+// Dark teal to cyan to white
 constexpr neutrino::palette_stop emerald_cyan_glass[] = {
     {0, {0, 40, 60}}, {152, {30, 214, 234}}, {153, {30, 215, 255}}, {255, {255, 255, 255}}
 };
-// Amethyst Ruby Glass:
-// Deep violet -> Vibrant ruby magenta -> Blinding pink-white
+// Dark violet to magenta to white
 constexpr neutrino::palette_stop amethyst_ruby_glass[] = {
     {0, {60, 0, 50}}, {152, {234, 30, 169}}, {153, {255, 30, 170}}, {255, {255, 255, 255}}
 };
-// Amber Sun Glass:
-// Deep mahogany -> Rich golden amber -> Solar white
+// Dark brown to amber to white
 constexpr neutrino::palette_stop amber_sun_glass[] = {
     {0, {70, 20, 0}}, {152, {244, 169, 20}}, {153, {255, 170, 20}}, {255, {255, 255, 255}}
 };
@@ -108,14 +111,13 @@ void trans_glass3d_effect::build_shape(int shape_idx) {
 
     switch (shape_idx) {
     case 0: {
-        // Glass Cube (8 vertices, 6 quads = 12 triangles)
+        // A cube: 8 corners, 12 triangles
         constexpr float s = 45.0f;
         m_vertices = {
             {-s, -s, -s}, { s, -s, -s}, { s,  s, -s}, {-s,  s, -s},
             {-s, -s,  s}, { s, -s,  s}, { s,  s,  s}, {-s,  s,  s}
         };
 
-        // 12 triangles
         const std::array <std::array <std::size_t, 3>, 12> tris = {{
             {0, 1, 2}, {0, 2, 3}, // Back
             {5, 4, 7}, {5, 7, 6}, // Front
@@ -130,7 +132,7 @@ void trans_glass3d_effect::build_shape(int shape_idx) {
         break;
     }
     case 1: {
-        // Diamond Octahedron (6 vertices, 8 triangles)
+        // An octahedron: 6 corners, 8 triangles
         constexpr float s = 65.0f;
         m_vertices = {
             { 0, -s,  0}, { s,  0,  0}, { 0,  0,  s},
@@ -147,7 +149,7 @@ void trans_glass3d_effect::build_shape(int shape_idx) {
         break;
     }
     case 2: {
-        // Hollow Hexagonal Torus ring (3D_HOLE.PAS: 12 vertices, 16 triangles)
+        // 3D_HOLE.PAS's hexagonal ring: 12 corners, 16 triangles
         m_vertices = {
             {-25, -25,  35}, { 25, -25,  35}, { 50, -50,   0}, { 25, -25, -35},
             {-25, -25, -35}, {-50, -50,   0}, {-25,  25,  35}, { 25,  25,  35},
@@ -172,7 +174,7 @@ void trans_glass3d_effect::build_shape(int shape_idx) {
 
 void trans_glass3d_effect::init_palette() {
     set_palette_gradient(canvas(), themes[m_tint_theme]);
-    canvas().set_palette_color(0, neutrino::color(6, 8, 16)); // Dark space background
+    canvas().set_palette_color(0, neutrino::color(6, 8, 16)); // the background, near black
 }
 
 void trans_glass3d_effect::reset() {
@@ -186,29 +188,24 @@ void trans_glass3d_effect::reset() {
 }
 
 void trans_glass3d_effect::step(float delta, const neutrino::input_snapshot& in) {
-    // Switch 3D Glass Geometry
     if (in.pressed(neutrino::key::p)) {
         m_shape_mode = cycle(m_shape_mode, 3);
         build_shape(m_shape_mode);
     }
 
-    // Switch Glass Color Tint Theme
     if (in.pressed(neutrino::key::c)) {
         m_tint_theme = cycle(m_tint_theme, static_cast <int>(themes.size()));
         init_palette();
     }
 
-    // Zoom Controls
     m_zoom = euler::clamp(m_zoom + 100.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 120.0f, 450.0f);
 
-    // Interactive Manual Rotation Bias
     m_spin.steer(held_arrows(in), delta);
 
     if (in.pressed(neutrino::key::r)) {
         reset();
     }
 
-    // Increment 3D rotation using euler::quaternion
     m_spin.advance(delta);
 }
 
@@ -220,7 +217,7 @@ void trans_glass3d_effect::rasterize_glass_triangle(euler::point2 <int> c0, eule
     };
     const neutrino::rect clip{0, 0, px.width(), px.height()};
     for_each_triangle_span(at(c0), at(c1), at(c2), clip, [&px, tint_val](int y, int x_begin, int x_end) {
-        // Additive translucent blending: mem[es:di] += tint_val
+        // Each pixel gains the tint, up to 255
         const auto row = px.row(y);
         for (int x = x_begin; x < x_end; ++x) {
             row[static_cast <std::size_t>(x)] = saturating_add(row[static_cast <std::size_t>(x)], tint_val);
@@ -235,7 +232,7 @@ void trans_glass3d_effect::draw() {
     const perspective_params view{.focal = m_zoom, .camera = 220.0f};
     const euler::vec3 <float> light_dir = euler::vec3 <float>{0.4f, 0.7f, -1.0f}.normalized();
 
-    // 1. Rotate all vertices with quaternion
+    // The corners turned and projected; one too near the camera has no position
     std::vector <euler::vec3 <float>> rotated_v;
     rotated_v.reserve(m_vertices.size());
 
@@ -249,7 +246,7 @@ void trans_glass3d_effect::draw() {
         }
     }
 
-    // 2. Rasterize translucent faces with additive glass blending: a saturating add, so no order
+    // The faces in any order: a saturating add does not depend on it
     WITH_PIXELS(canvas(), px) {
         for (const auto& face : m_faces) {
             const std::optional <euler::point2 <int>>& s0 = screen_pos[face.v0];
@@ -261,12 +258,12 @@ void trans_glass3d_effect::draw() {
 
             const euler::vec3 <float> normal = face_normal(rotated_v[face.v0], rotated_v[face.v1], rotated_v[face.v2]);
 
-            // Two-sided Fresnel / diffuse reflection for glass
+            // Diffuse light from either side, and a term that brightens a face seen edge-on
             const float diffuse = euler::abs(euler::dot(normal, light_dir));
-            const float fresnel = 1.0f - euler::abs(normal.z()); // Edge brightening (Fresnel effect)
+            const float fresnel = 1.0f - euler::abs(normal.z());
             const float intensity = euler::saturate(0.25f * diffuse + 0.75f * fresnel);
 
-            // Glass tint intensity (45..90 per face) so multiple overlapping faces add to full saturation!
+            // 45 to 90 a face, so a few faces over each other reach white
             const std::uint8_t tint = static_cast <std::uint8_t>(45.0f + intensity * 45.0f);
 
             rasterize_glass_triangle(*s0, *s1, *s2, tint, px);

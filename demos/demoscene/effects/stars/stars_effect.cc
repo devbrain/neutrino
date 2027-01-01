@@ -16,9 +16,9 @@ const registration card{{
                      "(retro-demoeffects) & starfld (oldskewlish)",
     .author = "Bas van Gaalen, Johan Gardhage & Pierre-Jean Turpeau",
     .math_formula = "x' = xc + x·D / z; y' = yc + y·D / z; z ← z - v·dt",
-    .description = "Bas van Gaalen's warp starfield with streaks, his turning box of stars and his stars round "
-                   "a logo, Johan Gardhage's three-layer parallax and tumbling cube of stars, then Pierre-Jean "
-                   "Turpeau's star trails.",
+    .description = "The gallery's own warp starfield with streaks, after Bas van Gaalen's STARS; his turning box "
+                   "of stars and his stars round a logo; Johan Gardhage's three-layer parallax and tumbling cube "
+                   "of stars; then Pierre-Jean Turpeau's star trails.",
     .controls_hint = "Space: Next Starfield | Up/Down: Warp Speed, H: Hyperdrive Burst, R: Reset (STARS) | "
                      "Enter: a Key (ROT2, 3D_STARS) | T: Trails (starfld)",
     .make_effect = []() -> std::unique_ptr <effect_base> {

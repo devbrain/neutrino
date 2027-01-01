@@ -14,15 +14,18 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief STRETCH by Bas van Gaalen: the 157x41 logo of EXPLORER.INC, its pixels doubled across,
- *        stretched scanline by scanline: each row moves down by a differential sine's step,
- *        rows whose step is 0 left out, and each column bobs by the same sine.
+ * @brief A logo stretched row by row by a table of steps, each column bobbing by the same table.
  *
- * The program shows each row of memory on four scanlines, so the first 100 of its 200 rows fill
- * the display. It draws a frame on a screen of its own, waits for the retrace, and copies it
- * over the shown one. Its indices into the sine are words that one step counts up and the other
- * down by two; the sine's 64 entries take their low bits. The program ran until a key; Enter
- * ends it, and it starts again.
+ * The 157x41 logo is drawn with its pixels doubled across. A pen starts at row 0, and each logo
+ * row y moves it down by diffsin[(y + i + j) mod 64] and is drawn there, one row high, so the rows
+ * spread apart where the steps are large; a row whose step is 0 is left out. Each pixel of column
+ * x is drawn diffsin[(i + j + x) mod 64] rows lower. i goes up by 1 a frame and j down by 2, so the
+ * stretch travels along the logo. Each row of memory shows on four scanlines, so the first 100 of
+ * the 200 rows fill the display. A frame is drawn on a page of its own, copied to the screen after
+ * the retrace and then cleared.
+ *
+ * Port notes: STRETCH by Bas van Gaalen, with the logo of EXPLORER.INC. Its indices are words, the
+ * table's 64 entries taking their low bits.
  */
 class explorer_stretch final : public bas_program {
 public:

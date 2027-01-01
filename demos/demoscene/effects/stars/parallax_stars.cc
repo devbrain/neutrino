@@ -15,9 +15,14 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief stars by Johan Gardhage (retro-demoeffects): a horizontal parallax starfield, 999
- *        stars in three layers moving right one, two and three pixels a frame, the nearer the
- *        brighter, wrapping round the screen.
+ * @brief A parallax starfield: stars in three layers moving sideways, each layer faster and
+ *        brighter than the one behind it, so they seem to lie at three depths.
+ *
+ * 999 stars have random places and a layer z of 1, 2 or 3. Each frame the screen is cleared and
+ * each star moves z pixels to the right, wrapping round at the right edge, and is drawn in a grey
+ * of 15.75·z out of 63.
+ *
+ * Port notes: stars by Johan Gardhage (retro-demoeffects).
  */
 class parallax_stars final : public screen_effect {
     static constexpr int width = retro_320x240.size.width;

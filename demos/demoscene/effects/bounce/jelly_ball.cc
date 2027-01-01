@@ -19,15 +19,24 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief bball by Pierre-Jean Turpeau (oldskewlish): a jelly ball bouncing for ever on a floor.
- *        It falls and drifts in floats until it touches the floor, flattens there along an
- *        eased spring for π·√(m/k) of its time, then leaves at a random speed, wobbling as a
- *        damped spring exp(-6t)·cos(16πt) on the way up.
+ * @brief A jelly ball: its semi-axes are its mass plus and minus one stretch e, which a spring
+ *        drives, so it flattens on the floor and wobbles in the air.
  *
- * The sample's state machine is the ball's state here. Its ellipses are drawn as the x86
- * framework draws them: the shadow and the body filled a row pair at a time, then the outline
- * a pixel at a time, all clipped to the screen. Its maths is C's: floats, with exp, cos and
- * sqrt in doubles.
+ * The ball is m + e wide and m - e high, m = 50, in semi-axes. Time runs at 50 units a second.
+ * In the air the ball gains 0.1 pixels a unit of downward speed each unit, drifts sideways
+ * between the walls, and for the 150 units after it leaves the floor e = e₀·exp(-6t)·cos(16πt),
+ * t the fraction of them gone by: a damped wobble. When it reaches the floor going down, e₀
+ * becomes v·m/k, v its speed and k = 12 the stiffness, and for π·√(m/k) units e is eased by
+ * -r(r - 2), r the fraction of them gone, from how far the ball had passed the floor to e₀, its
+ * bottom held on the floor; then it leaves upwards at a random 4.5 to 6.2 pixels a unit. Each
+ * frame the top half of the screen is cleared to one teal and the bottom to a darker one, and
+ * the ball drawn as a grey shadow 10 pixels right and 3 up, its orange body and its light
+ * outline, by the midpoint ellipse's steps.
+ *
+ * Port notes: bball by Pierre-Jean Turpeau (oldskewlish); its state machine is the ball's state
+ * here. The ellipses are drawn as the x86 framework draws them, the fills a row pair at a time,
+ * the outline a pixel at a time, clipped to the screen; its maths is C's, floats with exp, cos
+ * and sqrt in doubles.
  */
 class jelly_ball final : public screen_effect {
     static constexpr int width = oldskewlish_x86.size.width;

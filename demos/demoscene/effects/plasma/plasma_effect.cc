@@ -18,8 +18,8 @@ const registration card{{
     .math_formula = "c = S1[x + S1[y + i]] + S2[y + S1[j]]",
     .description = "Bas van Gaalen's table plasmas in chunky VGA cells, full screen, in windows, checkered and "
                    "in Mode Q, Johan Gardhage's palette-cycled plasma, Pierre-Jean Turpeau's plasmas fading "
-                   "between palettes, Daniel Vollmer's plasma in text mode, then the gallery's own: harmonic "
-                   "sine waves through a rotating palette.",
+                   "between palettes, Daniel Vollmer's plasma in text mode, then the gallery's own: four sine "
+                   "waves through a turning palette.",
     .controls_hint = "Space: Next Plasma | Enter: a Key (PLASMA3, PLASMAT, ADVISORY) | P: PLASMA2 and Back "
                      "(PLASMA3) | V: Version (plasma) | End: Hidden Starfield (ADVISORY) | P: Palette Cycling, "
                      "Left/Right: Cycle Speed, R: Reset (the gallery's own)",

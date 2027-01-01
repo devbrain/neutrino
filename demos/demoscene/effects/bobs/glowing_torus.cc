@@ -18,13 +18,19 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief dottorus2 by Johan Gardhage (retro-demoeffects): the 100 vertices of a torus as 5x5
- *        bobs added into the screen, turned about all three axes by one angle, twice a frame a
- *        step apart, and the screen blurred and dimmed each frame and never cleared, so the
- *        torus glows and smears as it turns.
+ * @brief A glowing torus: its vertices added into the screen as small bobs, and the screen
+ *        blurred and dimmed each frame instead of cleared, so the torus trails a fading glow.
  *
- * The bobs are added where the screen already is, held to the palette's 163 colours; the
- * colours run from black through red to white.
+ * Twice a frame, at the frame's step and the next, the torus's 100 vertices are turned about all
+ * three axes by one angle from 720-step sine and cosine tables and projected, and at each a 5 by
+ * 5 bob of weights 0 to 75 is added to the pixels, held at 163. Then every pixel becomes the mean
+ * of the four around it less 3, so what the bobs left spreads and dims over the next frames. The
+ * angle steps 200 times a second. Colour i is (163·t², 163·t⁷, 163·t⁷), t = i/153: black through
+ * red to white.
+ *
+ * Port notes: dottorus2.cpp by Johan Gardhage (retro-demoeffects). Its sine table holds 0.7 of
+ * a sine, so the turns also squash the torus a little, as the program's did; the bob is indexed
+ * [x][y], as the program does.
  */
 class glowing_torus final : public screen_effect {
     static constexpr int width = retro_320x240.size.width;

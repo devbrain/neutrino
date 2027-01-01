@@ -26,13 +26,21 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief The gallery's own, not a port: a reconstruction of Bas van Gaalen's 3D Rotating Checkerboard (3DCHKBRD.PAS).
+ * @brief A checkerboard in 3D: a grid of vertices lifted by a wave, turned, projected, and its
+ *        tiles filled farthest first, each shaded by its angle to a light.
  *
- * Demonstrates:
- * - 3D parametric surface mesh (49 vertices, 36 quads, alternating checked tiles).
- * - Multi-axis quaternion rotation eliminating gimbal lock (euler::quaternion<float>).
- * - Dynamic undulating surface wave displacement: z(u, v, t) = A·sin(ku·u + t)·cos(kv·v + t).
- * - Depth sorting (Painter's Algorithm) and Lambertian diffuse lighting with face normals.
+ * The board is 7 by 7 vertices 14 apart in a plane, 6 by 6 tiles that alternate light and dark.
+ * Each frame every vertex (x, y) is lifted to z = 16·sin(0.07x + 3.2t)·cos(0.07y + 2.4t) for the
+ * ripple, z = 12·sin(0.002xy + 2.8t) for ripples along hyperbolas, or left flat; it is turned by
+ * an orientation that an angular velocity turns on, and projected with the camera 180 from
+ * the board's centre. The tiles are sorted by the mean depth of their four corners and filled
+ * from the farthest (the painter's algorithm), each as two triangles, as a bent tile seen edge
+ * on would cross itself. A tile's light is 0.2 + 0.8·|N·L|, its normal against the light, from
+ * either side, and picks an entry of its colour's 40-entry ramp.
+ *
+ * After: the gallery's own, after the idea of 3DCHKBRD.PAS (Bas van Gaalen and Sean Palmer); not
+ * a translation. Space changes the wave, C the colours, W and S zoom, the arrows steer the turn,
+ * R starts again.
  */
 class checkerboard3d_effect final : public canvas_effect {
 public:
@@ -61,8 +69,8 @@ private:
     spin m_spin{euler::vec3 <float>{0.6f, 0.9f, 0.4f}};
     float m_zoom = 220.0f;
 
-    int m_wave_mode = 1;     // 0 = Flat Rigid Plane, 1 = Undulating Ripple Wave, 2 = Hyperbolic Twist
-    int m_color_theme = 0;   // 0 = Classic Ivory / Slate, 1 = Cyberpunk Cyan/Magenta, 2 = Emerald & Gold
+    int m_wave_mode = 1;     // 0 = flat, 1 = ripple, 2 = ripples along hyperbolas
+    int m_color_theme = 0;   // 0 = slate and ivory, 1 = magenta and cyan, 2 = emerald and gold
 };
 
 } // namespace
@@ -79,7 +87,7 @@ void checkerboard3d_effect::build_mesh() {
     constexpr float step = 14.0f;
     constexpr float half_span = (static_cast <float>(grid_size - 1) * step) * 0.5f;
 
-    // Generate 7x7 vertex grid in the XY plane
+    // The vertices, in the xy plane
     for (int j = 0; j < grid_size; ++j) {
         for (int i = 0; i < grid_size; ++i) {
             const float x = static_cast <float>(i) * step - half_span;
@@ -88,7 +96,7 @@ void checkerboard3d_effect::build_mesh() {
         }
     }
 
-    // Generate 6x6 = 36 quad faces with alternating checkerboard pattern
+    // The tiles, light and dark in turn
     for (int j = 0; j < grid_size - 1; ++j) {
         for (int i = 0; i < grid_size - 1; ++i) {
             const std::size_t v0 = static_cast <std::size_t>(j * grid_size + i);
@@ -103,25 +111,25 @@ void checkerboard3d_effect::build_mesh() {
 }
 
 void checkerboard3d_effect::init_palette() {
-    // 1..40: Dark tile ramp (Theme 0), from entry 0, which the backdrop then takes
+    // 1..40: the slate tiles' ramp, from entry 0, which the backdrop then takes
     set_palette_gradient(canvas(), {{0, {20, 25, 35}}, {40, {60, 70, 90}}});
 
-    // 0: Deep space backdrop
+    // 0: the backdrop, a blue near black
     canvas().set_palette_color(0, neutrino::color(8, 10, 20));
 
-    // 41..80: Light tile ramp (Theme 0: Ivory / Cream)
+    // 41..80: ivory
     set_palette_gradient(canvas(), {{41, {140, 140, 125}}, {80, {255, 255, 235}}});
 
-    // 81..120: Cyberpunk Neon Cyan ramp (Theme 1)
+    // 81..120: cyan
     set_palette_gradient(canvas(), {{81, {0, 120, 160}}, {120, {40, 255, 255}}});
 
-    // 121..160: Cyberpunk Hot Magenta ramp (Theme 1)
+    // 121..160: magenta
     set_palette_gradient(canvas(), {{121, {160, 0, 120}}, {160, {255, 30, 220}}});
 
-    // 161..200: Emerald Green ramp (Theme 2)
+    // 161..200: emerald
     set_palette_gradient(canvas(), {{161, {0, 140, 70}}, {200, {30, 255, 150}}});
 
-    // 201..240: Brilliant Gold ramp (Theme 2)
+    // 201..240: gold
     set_palette_gradient(canvas(), {{201, {180, 140, 20}}, {240, {255, 240, 60}}});
 }
 
@@ -135,27 +143,22 @@ void checkerboard3d_effect::reset() {
 }
 
 void checkerboard3d_effect::step(float delta, const neutrino::input_snapshot& in) {
-    // Interactive Model Wave Mode
     if (in.pressed(neutrino::key::space)) {
         m_wave_mode = cycle(m_wave_mode, 3);
     }
 
-    // Color Theme Switch
     if (in.pressed(neutrino::key::c)) {
         m_color_theme = cycle(m_color_theme, 3);
     }
 
-    // Zoom Controls
     m_zoom = euler::clamp(m_zoom + 100.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 100.0f, 400.0f);
 
-    // Interactive Manual Rotation Bias
     m_spin.steer(held_arrows(in), delta);
 
     if (in.pressed(neutrino::key::r)) {
         reset();
     }
 
-    // Increment 3D rotation using euler::quaternion
     m_spin.advance(delta);
 }
 
@@ -166,7 +169,7 @@ void checkerboard3d_effect::draw() {
     const perspective_params view{.focal = m_zoom, .camera = 180.0f};
     const euler::vec3 <float> light_dir = euler::vec3 <float>{0.4f, 0.7f, -1.0f}.normalized();
 
-    // 1. Calculate dynamic wave deformation & rotate vertices
+    // Each vertex lifted by the wave, turned and projected
     std::vector <euler::vec3 <float>> rotated_vertices;
     rotated_vertices.reserve(vertex_count);
 
@@ -175,7 +178,6 @@ void checkerboard3d_effect::draw() {
     for (std::size_t idx = 0; idx < m_base_vertices.size(); ++idx) {
         const auto& base = m_base_vertices[idx];
 
-        // Wave deformation
         float z_disp = 0.0f;
         if (m_wave_mode == 1) {
             z_disp = 16.0f * euler::sin(base.x() * 0.07f + time() * 3.2f)
@@ -188,13 +190,12 @@ void checkerboard3d_effect::draw() {
         const euler::vec3 <float> rot_pos = m_spin.orientation().rotate(local_pos);
         rotated_vertices.push_back(rot_pos);
 
-        // Perspective projection
         if (const std::optional <projected_point> p = perspective(rot_pos, view)) {
             screen_pos[idx] = neutrino::render_pos{p->position.x, p->position.y};
         }
     }
 
-    // 2. Compute face depth for Painter's Algorithm sorting
+    // Each tile's depth: the mean of its corners'
     std::vector <float> depths(m_faces.size());
     for (std::size_t i = 0; i < m_faces.size(); ++i) {
         const quad_face& face = m_faces[i];
@@ -204,8 +205,7 @@ void checkerboard3d_effect::draw() {
                      rotated_vertices[face.v3].z()) * 0.25f;
     }
 
-    // 3. Rasterize faces from back to front (largest depth first) with two-sided Lambertian
-    //    diffuse shading
+    // The tiles from the farthest (largest depth) to the nearest
     for (const std::size_t face_idx : back_to_front(depths)) {
         const auto& face = m_faces[face_idx];
         if (!screen_pos[face.v0] || !screen_pos[face.v1] || !screen_pos[face.v2] || !screen_pos[face.v3]) {
@@ -215,29 +215,28 @@ void checkerboard3d_effect::draw() {
         const euler::vec3 <float> normal =
             face_normal(rotated_vertices[face.v0], rotated_vertices[face.v1], rotated_vertices[face.v2]);
 
-        // Two-sided Lambertian diffuse reflection: |N · L|
+        // Lit from either side: |N · L|
         const float diffuse = euler::abs(euler::dot(normal, light_dir));
         const float intensity = euler::saturate(0.20f + 0.80f * diffuse);
 
-        // Color index calculation based on tile type and active theme
         std::uint8_t color_idx = 0;
         const int shade_offset = static_cast <int>(intensity * 38.0f);
 
         switch (m_color_theme) {
         case 0:
             color_idx = face.is_white
-                ? static_cast <std::uint8_t>(41 + shade_offset)  // Ivory White
-                : static_cast <std::uint8_t>(1 + shade_offset);   // Dark Slate
+                ? static_cast <std::uint8_t>(41 + shade_offset)  // ivory
+                : static_cast <std::uint8_t>(1 + shade_offset);   // slate
             break;
         case 1:
             color_idx = face.is_white
-                ? static_cast <std::uint8_t>(81 + shade_offset)  // Neon Cyan
-                : static_cast <std::uint8_t>(121 + shade_offset); // Hot Magenta
+                ? static_cast <std::uint8_t>(81 + shade_offset)  // cyan
+                : static_cast <std::uint8_t>(121 + shade_offset); // magenta
             break;
         case 2:
             color_idx = face.is_white
-                ? static_cast <std::uint8_t>(201 + shade_offset) // Brilliant Gold
-                : static_cast <std::uint8_t>(161 + shade_offset); // Emerald Green
+                ? static_cast <std::uint8_t>(201 + shade_offset) // gold
+                : static_cast <std::uint8_t>(161 + shade_offset); // emerald
             break;
         default:
             break;
@@ -259,10 +258,10 @@ const registration card{{
     .number = 13,
     .name = "3D Checkerboard Plane",
     .summary = "A checkerboard rippling in 3D",
-    .original_file = "3DCHKBRD.PAS (1994)",
-    .author = "Bas van Gaalen & Sean Palmer",
-    .math_formula = "v' = q · (u, v, z) · q⁻¹; z = A · sin(ω₁u + t) · cos(ω₂v + t)",
-    .description = "Tumbling 3D checkerboard surface with dynamic undulating ripples and diffuse lighting.",
+    .original_file = "the gallery's own, after 3DCHKBRD.PAS (1994)",
+    .author = "the gallery, after Bas van Gaalen & Sean Palmer",
+    .math_formula = "v' = q · (x, y, z) · q⁻¹; z = 16·sin(0.07x + 3.2t)·cos(0.07y + 2.4t), or 12·sin(0.002xy + 2.8t)",
+    .description = "A checkerboard lifted by a wave, tumbling in 3D, each tile shaded by its angle to a light.",
     .controls_hint = "Arrows: Rotate | W/S: Zoom | Space: Wave Mode | C: Color Theme | R: Reset",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <checkerboard3d_effect>();

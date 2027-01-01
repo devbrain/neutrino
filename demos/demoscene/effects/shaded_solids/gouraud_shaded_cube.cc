@@ -14,15 +14,17 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief 3D_TMAP1 by Jeroen Bouwens, on Bas van Gaalen's units: a cube of twelve triangles
- *        turning, each corner's colour its depth, blended across the triangles.
+ * @brief Gouraud shading by depth: each corner of a cube of twelve triangles coloured by its
+ *        depth, the colours blended across the triangles.
  *
- * Each frame the cube's corners are turned in reals by u_3d's rrotate, steps 1, 2 and -3 about
- * x, y and z, and projected 60 away; a corner's colour is 15 + its depth / 1.2, rounded, of a
- * ramp of blues that darkens with the depth (DAC entries 1 to 31). The triangles u_3d's
- * checkfront finds turned towards the viewer are filled with their corners' colours blended,
- * by the gallery's Gouraud fill, RETRO's, in place of u_vga's, on a screen cleared each frame.
- * The program waits for no retrace; the port draws a frame a retrace.
+ * Each frame, on a cleared screen, the cube's corners are turned in floating point, by steps of 1,
+ * 2 and -3 a frame about x, y and z, and projected 60 away; a corner's colour is 15 + its depth /
+ * 1.2, rounded, of a ramp of blues that darkens with the depth (DAC entries 1 to 31). The
+ * triangles that face the viewer are filled with their corners' colours blended along the edges
+ * and across each row.
+ *
+ * Port notes: 3D_TMAP1 by Jeroen Bouwens, on Bas van Gaalen's units. The blending fill is the
+ * gallery's, from Johan Gardhage's RETRO library, in place of Bas's unit's.
  */
 class gouraud_shaded_cube final : public screen_effect {
 public:

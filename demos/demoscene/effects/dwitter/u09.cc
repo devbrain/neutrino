@@ -12,6 +12,11 @@ namespace {
  * @brief u09 of Pierre-Jean Turpeau's dwitter sample (oldskewlish), a dweet the sample names no
  *        author for: a ribbed ring of 2000 dots turning in perspective, its ribs a cosine of a sine
  *        round it.
+ *
+ * One counter gives both of the ring's angles: a, i/310 moved by the time, goes once round the ring
+ * over the 2000 dots, and b = (i mod 50)/8 once round its tube every 50; the tube's radius
+ * r = 25 + 9·cos(6·sin a) makes the ribs, and z = 2000/(o·sin a + 710), squared and halved, scales
+ * both a dot's place and its side.
  */
 class dweet_u09 final : public dwitter_program {
 public:

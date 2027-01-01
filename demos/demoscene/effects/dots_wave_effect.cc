@@ -30,14 +30,22 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief The gallery's own, not a port: a reconstruction of Bas van Gaalen's 3D Dot Matrix Fields (DOTS1.PAS /
- *        DOTS2.PAS).
+ * @brief A wave of dots: each dot's place a sum of sines of its index and the time, turned and
+ *        drawn in perspective on a screen that fades instead of clearing.
  *
- * Demonstrates:
- * - 800+ particle mathematical vector field evaluated with multi-harmonic sine waves.
- * - Multi-axis quaternion 3D rotation via euler::quaternion<float>.
- * - Depth-cued 1/z perspective scaling and color gradient mapping.
- * - Simulated phosphor persistence and ghost particle trails.
+ * Dot i of the ribbon is at x = 85 sin(1.6u + 2.2t) + 30 cos(2.8u - 1.4t), with y and z sums
+ * of the same kind, u = 0.018i, so the 850 dots lie on a curve that writhes. The ring
+ * winds the dots five times round at u = 0.038i, its radius 55 + 22 cos(3u + 2.2t) and its
+ * height 25 sin(3u + 2.2t), so a wave runs round it. The grid is 9 by 9 by 9 points 14 apart,
+ * each moved along its line from the centre by 12 sin(0.09|d| - 3.5t), a ripple running out.
+ * The dots are turned by a steady spin and projected from a camera 200 away. A dot's colour is
+ * 180 - 1.1z within 40 to 255, so the nearer are brighter, and one less than 170 from the camera
+ * also sets the pixels right of it and below it to 3/4 of its colour. Each 60 Hz frame takes 4
+ * from every colour, so the dots leave fading trails.
+ *
+ * After: the gallery's own, after the idea of DOTS1.PAS and DOTS2.PAS (Bas van Gaalen); not a
+ * translation. Space changes the pattern, C the colours, W and S zoom, the arrows steer the
+ * spin, R starts again.
  */
 class dots_wave_effect final : public canvas_effect {
 public:
@@ -62,17 +70,17 @@ private:
     spin m_spin{euler::vec3 <float>{0.4f, 0.7f, 0.2f}};
     float m_zoom = 220.0f;
 
-    int m_pattern_mode = 0;   // 0 = Undulating Ribbon Wave, 1 = Rotating Torus Ring, 2 = 3D Cube Matrix Grid
-    int m_color_theme = 0;    // 0 = Cyan/Ice Blue, 1 = Synthwave Magenta/Purple, 2 = Emerald Green
+    int m_pattern_mode = 0;   // 0 the ribbon, 1 the ring, 2 the grid
+    int m_color_theme = 0;    // 0 cyan, 1 pink, 2 green
 };
 
 // The three themes, each a gradient from entry 0, which then becomes the background.
-// Ice Cyan / Electric Blue
+// Dark blue through cyan to white
 constexpr neutrino::palette_stop ice_cyan[] = {{0, {0, 30, 60}}, {153, {20, 200, 255}}, {255, {255, 255, 255}}};
-// Synthwave Hot Pink / Magenta: red jumps to 255 at entry 153
+// Dark purple through pink to white: red jumps to 255 at entry 153
 constexpr neutrino::palette_stop synthwave_pink[] = {
     {0, {50, 0, 60}}, {152, {239, 20, 199}}, {153, {255, 20, 200}}, {255, {255, 255, 255}}};
-// Matrix Emerald Green: green jumps to 255 at entry 153
+// Dark green through green to white: green jumps to 255 at entry 153
 constexpr neutrino::palette_stop matrix_emerald[] = {
     {0, {0, 40, 0}}, {152, {30, 239, 40}}, {153, {30, 255, 40}}, {255, {255, 255, 255}}};
 
@@ -86,7 +94,7 @@ dots_wave_effect::dots_wave_effect() {
 
 void dots_wave_effect::init_palette() {
     set_palette_gradient(canvas(), themes[m_color_theme]);
-    canvas().set_palette_color(0, neutrino::color(6, 8, 16)); // Deep space background
+    canvas().set_palette_color(0, neutrino::color(6, 8, 16));
 }
 
 void dots_wave_effect::reset() {
@@ -102,7 +110,7 @@ void dots_wave_effect::reset() {
 euler::vec3 <float> dots_wave_effect::compute_dot_position(int index, float t) const {
     switch (m_pattern_mode) {
     case 0: {
-        // Undulating Multi-Harmonic Ribbon Wave (DOTS1.PAS / DOTS2.PAS)
+        // The ribbon
         const float u = static_cast <float>(index) * 0.018f;
         const float x = 85.0f * euler::sin(u * 1.6f + t * 2.2f) + 30.0f * euler::cos(u * 2.8f - t * 1.4f);
         const float y = 60.0f * euler::sin(u * 2.1f - t * 1.8f) + 25.0f * euler::sin(u * 3.5f + t * 2.5f);
@@ -110,7 +118,7 @@ euler::vec3 <float> dots_wave_effect::compute_dot_position(int index, float t) c
         return euler::vec3 <float>{x, y, z};
     }
     case 1: {
-        // Rotating Torus Ring Vortex
+        // The ring, wound five times round
         const float u = static_cast <float>(index) * 0.038f;
         const float v = u * 3.0f + t * 2.2f;
         const float r = 55.0f + 22.0f * euler::cos(v);
@@ -119,7 +127,7 @@ euler::vec3 <float> dots_wave_effect::compute_dot_position(int index, float t) c
         return euler::vec3 <float>{ring.x, ring.y, z};
     }
     case 2: {
-        // 3D Cube Matrix Grid (9x9x9 = 729 points with spherical wave ripple)
+        // The grid, 9x9x9 = 729 points, a ripple running out from its centre
         const int ix = (index % 9) - 4;
         const int iy = ((index / 9) % 9) - 4;
         const int iz = (index / 81) - 4;
@@ -137,29 +145,24 @@ euler::vec3 <float> dots_wave_effect::compute_dot_position(int index, float t) c
 }
 
 void dots_wave_effect::step(float delta, const neutrino::input_snapshot& in) {
-    // Switch Pattern
     if (in.pressed(neutrino::key::space)) {
         m_pattern_mode = cycle(m_pattern_mode, 3);
         canvas().clear(0);
     }
 
-    // Switch Color Theme
     if (in.pressed(neutrino::key::c)) {
         m_color_theme = cycle(m_color_theme, static_cast <int>(themes.size()));
         init_palette();
     }
 
-    // Zoom Controls
     m_zoom = euler::clamp(m_zoom + 100.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 100.0f, 400.0f);
 
-    // Interactive Manual Rotation Bias
     m_spin.steer(held_arrows(in), delta);
 
     if (in.pressed(neutrino::key::r)) {
         reset();
     }
 
-    // Increment 3D rotation using euler::quaternion
     m_spin.advance(delta);
 
     for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
@@ -171,7 +174,7 @@ void dots_wave_effect::draw_frame() {
     // The camera 200 from the field's centre
     const perspective_params view{.focal = m_zoom, .camera = 200.0f};
 
-    // 1. Phosphor decay across existing canvas buffer
+    // No clear: every colour fades by 4, so the dots leave trails
     static constexpr index_table decayed = decay_table(4);
     WITH_PIXELS(canvas(), px) {
         remap_indices(px, decayed);
@@ -183,7 +186,6 @@ void dots_wave_effect::draw_frame() {
     const footprint dot{1, 1, {0, 0}, dot_weights};
     const footprint glowing_dot{2, 2, {0, 0}, glowing_dot_weights};
 
-    // 2. Evaluate and plot the dots with depth-cued color and perspective scaling
     const int dots = m_pattern_mode == 2 ? grid_dots : num_dots;
     WITH_PIXELS(canvas(), px) {
         for (int i = 0; i < dots; ++i) {
@@ -195,11 +197,10 @@ void dots_wave_effect::draw_frame() {
             const euler::point2 <int> at = euler::floor(projected->position);
             const float pz = rot_pos.z() + view.camera;
 
-            // Depth cueing: Closer dots (smaller z) are brighter and larger
+            // The nearer dots (smaller z) are brighter
             const int color_val = euler::clamp(static_cast <int>(180.0f - 1.1f * rot_pos.z()), 40, 255);
             const std::uint8_t color_idx = static_cast <std::uint8_t>(color_val);
 
-            // Near plane magnification
             stamp(px, {at.x, at.y}, pz < 170.0f ? glowing_dot : dot, [color_idx](std::uint8_t, std::uint8_t weight) {
                 return weight == 1 ? color_idx : static_cast <std::uint8_t>(color_idx * 0.75f);
             });
@@ -216,10 +217,11 @@ const registration card{{
     .number = 16,
     .name = "Sine Wave Dot Matrix",
     .summary = "A 3D grid of dots waving",
-    .original_file = "DOTS1.PAS & DOTS2.PAS (1994)",
-    .author = "Bas van Gaalen",
+    .original_file = "the gallery's own, after DOTS1.PAS & DOTS2.PAS (1994)",
+    .author = "the gallery, after Bas van Gaalen",
     .math_formula = "P_i(t) = q · (x(i,t), y(i,t), z(i,t)) · q⁻¹; x,y,z = Σ A_k · sin(ω_k i ± t)",
-    .description = "Classic 3D undulating vector dot matrix with multi-harmonic waves and phosphor trails.",
+    .description = "Dots on sums of sines, a ribbon, a ring or a rippling grid, turned in 3D and leaving fading "
+                   "trails.",
     .controls_hint = "Arrows: Rotate | W/S: Zoom | Space: Pattern (Ribbon, Torus, Cube Matrix) | C: Theme | R: Reset",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <dots_wave_effect>();

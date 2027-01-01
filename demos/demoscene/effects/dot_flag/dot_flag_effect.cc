@@ -12,11 +12,12 @@ const registration card{{
     .number = 44,
     .name = "3D Waving Cloth & Dot Flag",
     .summary = "Cloth and dot flags waving in the wind",
-    .original_file = "dotflag.cpp (Johan Gardhage) & EFFECT.PAS (Bas van Gaalen, 1994)",
-    .author = "Johan Gardhage & Bas van Gaalen",
-    .math_formula = "z = A·sin(k1·u - ω·t) + B·cos(k2·v + φ); I_col = col_base + crest_specular",
-    .description = "4,000-node particle cloth lattice billowing in turbulent wind with specular wave crests, the "
-                   "Swedish flag as dots on a sine, and a logo of dots smeared into ribbons by two sines.",
+    .original_file = "the gallery's own, after dotflag.cpp (retro-demoeffects), then dotflag.cpp itself & "
+                     "EFFECT.PAS (1994)",
+    .author = "the gallery, after Johan Gardhage, then Johan Gardhage & Bas van Gaalen",
+    .math_formula = "z = A·u^¾·(¾·sin(9.5u - ωt) + ¼·cos(6v + 4u - 2.2t)); colour = base + 8·cos(9.5u - ωt)",
+    .description = "The gallery's own cloth of 80x50 dots waving on travelling sines, Johan Gardhage's Swedish "
+                   "flag as dots on a sine, and Bas van Gaalen's logo of dots smeared into ribbons by two sines.",
     .controls_hint = "Space: Next Flag | P: Flag Pattern | Up/Down: Wind Speed | +/-: Wave Amplitude | "
                      "R: Reset (the cloth) | Enter: a Key (EFFECT)",
     .make_effect = []() -> std::unique_ptr <effect_base> {

@@ -13,7 +13,10 @@ namespace {
  *        recursive, a remix of d/1976: a flight over hills: 255 rows of bars in perspective, their
  *        heights cosines moving towards the viewer, the higher lighter.
  *
- * The dweet's colours are its heights; the sample makes them greys.
+ * d, the row's distance, runs from 255 in to 1 so the nearer rows are drawn over the farther, and
+ * dividing by it is the whole perspective, 8000X/d across and 70000/d down; a = d/9 + 6t moves the
+ * cosine hills towards the viewer, and cos(X xor d) adds a cheap noise to the grey. The dweet's
+ * colours are its heights; the sample makes them greys.
  */
 class dweet_u25 final : public dwitter_program {
 public:

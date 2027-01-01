@@ -28,15 +28,22 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Affine Texture Rotozoomer and Infinite Plane Rotation.
+ * @brief A rotozoomer: each pixel's place turned and scaled into a tiled texture, one added step a
+ *        pixel.
  *
- * Origin: Iconic 1990s demoscene effect (retro-demoeffects / oldskewlish).
+ * A pixel's texel is (u, v) = R(θ)·(x - 160, y - 100) / zoom + (u₀, v₀): its offset from the
+ * screen's centre turned by the angle and shrunk by the zoom, then moved to the texel under the
+ * centre. That is linear in x, so a row works out its first pixel's (u, v) and then adds the
+ * matrix's first column, (cos θ, sin θ) / zoom, a pixel. The texture is 256 by 256 and both
+ * coordinates are masked with 255, so it tiles the plane without end. The zoom breathes, the set
+ * zoom times 1.2 + 0.5·sin 1.5t; the angle turns at the set speed, and (u₀, v₀) pans along
+ * (cos θ/2, sin 0.7θ), at most 45 texels a second across and 35 down. The textures: a
+ * checkerboard of 16-texel squares under a six-armed rosette, a circuit board, and concentric
+ * diamonds.
  *
- * Demonstrates:
- * - 2D affine coordinate transformations: (u, v) = R(θ) · (x, y) / zoom + offset.
- * - Constant differential scanline stepping (Δu_x, Δv_x) for ultra-fast texture sampling.
- * - Procedural 256x256 seamless power-of-two tiled textures.
- * - Dynamic continuous rotation, multi-scale harmonic zoom, and panning.
+ * After: the gallery's own, after the idea of rotozoom.cpp (Johan Gardhage, Pierre-Jean Turpeau);
+ * not a translation. Left and Right change the spin, Up and Down the zoom, T the texture, C the
+ * colours, and R starts over.
  */
 class rotozoom_effect final : public canvas_effect {
 public:
@@ -46,8 +53,8 @@ public:
         return "[u, v]ᵀ = (1/z)·R(θ)·[x - x_c, y - y_c]ᵀ + [u₀, v₀]ᵀ";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
-        return "The gallery's own: an infinite plane affine texture rotozoomer with constant-differential "
-               "scanline stepping over procedural textures.";
+        return "The gallery's own: a rotozoomer over three generated textures tiled without end, its zoom "
+               "breathing as it turns and pans.";
     }
 
 private:
@@ -65,20 +72,20 @@ private:
     float m_zoom = 1.0f;
     euler::vec2 <float> m_pos{0.0f, 0.0f}; // the texel at the screen's centre
 
-    int m_pattern_idx = 0; // 0 = Checker Rosette, 1 = Cyber Circuit, 2 = Geometric Labyrinth
-    int m_color_theme = 0; // 0 = Copper Spectrum, 1 = Synthwave Neon, 2 = Electric Lime
+    int m_pattern_idx = 0; // 0: a checkerboard under a rosette, 1: a circuit board, 2: diamonds
+    int m_color_theme = 0; // 0: amber to cyan, 1: magenta to cyan, 2: green to pale yellow
 };
 
 // The three themes, each a gradient from entry 0, which then becomes the background.
-// Copper Rainbow Spectrum: Deep mahogany -> Amber gold -> Cyan highlight
+// Mahogany to amber gold to cyan
 constexpr neutrino::palette_stop copper_rainbow[] = {
     {0, {60, 20, 0}}, {127, {254, 140, 30}}, {128, {255, 140, 31}}, {255, {135, 240, 255}}
 };
-// Synthwave Neon: Deep purple -> Electric magenta -> Hot neon cyan
+// Deep purple to magenta to cyan
 constexpr neutrino::palette_stop synthwave_neon[] = {
     {0, {50, 0, 80}}, {127, {239, 20, 200}}, {128, {239, 21, 255}}, {255, {40, 240, 255}}
 };
-// Matrix Emerald Lime: Dark moss -> Vivid jade -> Incandescent toxic yellow
+// Dark moss to jade to pale yellow
 constexpr neutrino::palette_stop matrix_lime[] = {
     {0, {0, 40, 20}}, {152, {30, 229, 60}}, {153, {30, 255, 60}}, {255, {255, 255, 240}}
 };
@@ -98,7 +105,7 @@ void rotozoom_effect::generate_texture(int pattern_idx) {
     const pixel_rows rows(m_texture, size);
 
     switch (pattern_idx) {
-    case 0: { // Checkerboard Rosette: 16x16 alternating tiles with concentric radial rosette
+    case 0: { // A checkerboard of 16-texel squares, lightened and darkened by a six-armed rosette
         shade_pixels(rows, [](int x, int y) -> std::uint8_t {
             const euler::vec2 <float> d{static_cast <float>(x - 128), static_cast <float>(y - 128)};
             const bool check = !checker(x, y, 16);
@@ -113,7 +120,7 @@ void rotozoom_effect::generate_texture(int pattern_idx) {
         });
         break;
     }
-    case 1: { // Cyber Circuit: Grid traces, chips, and glowing circuit nodes
+    case 1: { // A circuit board: traces on a 32-texel grid and on diagonals, pads, two chips
         shade_pixels(rows, [](int x, int y) -> std::uint8_t {
             int val = 25;
             if (x % 32 == 0 || y % 32 == 0 || ((x + y) % 48 == 0)) val = 120;
@@ -125,7 +132,7 @@ void rotozoom_effect::generate_texture(int pattern_idx) {
         });
         break;
     }
-    case 2: { // Geometric Greek Labyrinth / Concentric Diamond Maze
+    case 2: { // Concentric diamonds, each band of 24 rising and falling in brightness
         shade_pixels(rows, [](int x, int y) -> std::uint8_t {
             const int dy = euler::abs(y - 128);
             const int dx = euler::abs(x - 128);
@@ -160,8 +167,8 @@ void rotozoom_effect::reset() {
 }
 
 void rotozoom_effect::step(float delta, const neutrino::input_snapshot& in) {
-    // Continuous rotation; the zoom oscillates with time() in draw(). The angle is read whole, at
-    // a half and at 0.7, which all repeat after 20π, so it wraps by that
+    // The zoom breathes with time() in draw(). The angle is read whole, at a half and at 0.7,
+    // which all repeat after 20π, so it wraps by that
     m_angle = euler::radian <float>(
         euler::mod(m_angle.value() + m_rot_speed * delta, 10.0f * euler::constants <float>::two_pi));
 
@@ -170,7 +177,6 @@ void rotozoom_effect::step(float delta, const neutrino::input_snapshot& in) {
     const euler::vec2 <float> heading{euler::cos(m_angle * 0.5f), euler::sin(m_angle * 0.7f)};
     m_pos = euler::mod(m_pos + euler::vec2 <float>{45.0f, 35.0f} * delta * heading, 256.0f);
 
-    // Controls
     m_rot_speed = euler::clamp(
         m_rot_speed + 1.5f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), -8.0f, 8.0f);
     m_zoom = euler::clamp(m_zoom + 1.2f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 0.2f, 4.0f);

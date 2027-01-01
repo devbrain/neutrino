@@ -97,16 +97,17 @@ static_assert(std::ranges::all_of(objects, [](const object_mesh& o) {
 }));
 
 /**
- * @brief 3D_13H by Bas van Gaalen: one of nine objects of filled polygons turning in 3D and
- *        wandering round an ellipse, shaded by depth, on his u_3d and u_vga units.
+ * @brief Depth-shaded polygons: one of nine objects of flat faces turning and wandering round an
+ *        ellipse, each face in a blue-grey as light as the face is near.
  *
- * Each frame the program clears its screen, turns the object's corners by u_3d's rotate and
- * projects them by its conv3dto2d, sorts the faces by the mean depth of their corners with its
- * quicksort and fills them far to near with u_vga's polygon, from the object's first face drawn
- * on (the solids show only their nearest), in colour depth + 130 (DAC entries 1 to 255 a ramp of
- * blue-grey). The polygons are moved by (-64·cos, -32·sin) of the first two angles, the
- * tables being negated. The program is built with one object; here M moves to the next, the
- * angles going on.
+ * Each frame, on a cleared screen, the object's corners are turned by sine tables and projected
+ * through an eye 200 units away, and the faces sorted by the mean depth of their corners and
+ * filled far to near in colour depth + 130 (DAC entries 1 to 255, a ramp of blue-grey), from the
+ * object's first face drawn on: the solids show only their nearest. The polygons are moved by
+ * (-64·cos, -32·sin) of the first two angles, the tables being negated.
+ *
+ * Port notes: 3D_13H by Bas van Gaalen, on his u_3d and u_vga units. The program is built with one
+ * object; here M moves to the next, the angles going on.
  */
 class polygoned_objects final : public screen_effect {
 public:

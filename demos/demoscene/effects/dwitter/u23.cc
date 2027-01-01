@@ -13,7 +13,10 @@ namespace {
  *        lionleaf, a remix of d/192: fireworks: a rocket rising and bursting into 210 sparks, a new
  *        one every 4 seconds.
  *
- * The dweet's sparks are coloured; the sample shades each by its number.
+ * All 210 sparks share the rocket's path, y = 99 - 99d + 49d², a throw under gravity, until d
+ * passes 1/2; then each moves out along the angle i at a speed 99·sin(99i), the sine of a large
+ * multiple standing in for a random number, as sin(int(t/4) ^ 9) does for each firework's drift
+ * across. The dweet's sparks are coloured; the sample shades each by its number.
  */
 class dweet_u23 final : public dwitter_program {
 public:

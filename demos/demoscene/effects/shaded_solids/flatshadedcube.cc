@@ -12,14 +12,16 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief flatshadedcube.cpp by Johan Gardhage (retro-demoeffects): a cube turning about three
- *        axes, each face towards the viewer filled in a green as bright as the light on it.
+ * @brief Flat shading: each face of a turning cube filled in one green, as bright as the cosine
+ *        between its normal and the light.
  *
- * Each frame the RETRO model -- the cube of twelve triangles -- turns on by 2 radians a second
- * about x, y and z and is projected, and the faces facing the viewer are filled far to near on
- * a screen cleared each frame. A face's colour is 64 times the cosine between its normal and
- * the light, which comes from the viewer, held to 0 to 63: of the program's 64 greens, from
- * dark to mid green, a face is the brighter the more squarely it faces the viewer.
+ * Each frame, on a cleared screen, the cube of twelve triangles turns on by 2 radians a second
+ * about x, y and z and is projected, and the faces facing the viewer are filled far to near. A
+ * face's colour is 64 times the cosine between its normal and the light, which comes from the
+ * viewer, held to 0 to 63: of the palette's 64 greens, from dark to mid green, so a face is the
+ * brighter the more squarely it faces the viewer.
+ *
+ * Port notes: flatshadedcube.cpp by Johan Gardhage (retro-demoeffects).
  */
 class flatshadedcube final : public screen_effect {
 public:

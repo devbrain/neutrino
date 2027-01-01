@@ -13,14 +13,16 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief VGASCROL by Bas van Gaalen, "neat and simple, one of the first!": the BIOS's 8x8 font
- *        scrolled along the screen's foot a pixel a retrace, in rows from blue through light cyan
- *        and back.
+ * @brief A pixel scroller: each retrace the next column of the character is drawn at the right
+ *        edge, and the text's eight lines move a pixel left.
  *
- * Each retrace it draws the next column of the character at the right edge, then moves the
- * text's eight lines a pixel to the left. It asks the BIOS for the font of INT 43h, which a VGA
- * keeps pointing at its 8x8 font. Its text's last character, a space, is never shown: it starts
- * again one short of the end.
+ * The 8x8 font's rows are on lines 192 to 199, each line a colour of its own, blue through light
+ * cyan and back, so the letters pass through fixed stripes. After a character's 8 columns the
+ * text's next character comes in.
+ *
+ * Port notes: VGASCROL.PAS by Bas van Gaalen, "neat and simple, one of the first!". It asks the
+ * BIOS for the font of INT 43h, which a VGA keeps pointing at its 8x8 font. It starts its text
+ * again one short of the end, so the last character, a space, never shows.
  */
 class pixel_scroll final : public bas_program {
 public:

@@ -13,7 +13,9 @@ namespace {
  *        smtsjhr: a grid of 20-pixel cells, each's grey a sine of the product of its distances from
  *        the middle, its frequency growing with the time into a moiré of hyperbolas.
  *
- * The dweet shades black cells' alpha; the sample makes the sine a grey.
+ * The whole picture is one sine of the product (x - 960)·(y - 540), which is constant along
+ * hyperbolas round the middle, and as 0.0002·t multiplies it the fringes crowd in. The dweet shades
+ * black cells' alpha; the sample makes the sine a grey.
  */
 class dweet_u01 final : public dwitter_program {
 public:

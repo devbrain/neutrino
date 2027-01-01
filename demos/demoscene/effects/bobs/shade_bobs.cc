@@ -25,13 +25,19 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Reconstruction of Bas van Gaalen's Shaded Bobs (SHADEBOB.PAS).
+ * @brief Shade bobs: a round stamp added into a screen that is never cleared, the sums wrapping
+ *        at 64, so two bobs on crossing paths draw bands of colour.
  *
- * Demonstrates:
- * - Pixel accumulation buffer: buffer[p] = (buffer[p] + stamp[u, v]) mod 64.
- * - Multi-harmonic Lissajous orbits creating interwoven ribbon filaments.
- * - Modern euler::radian angle accumulation.
- * - Interactive trail decay and speed tuning.
+ * A bob is 17 by 17 weights: 2 within 4 pixels of its centre, 1 out to 8. Each step two bobs
+ * are added at points of two Lissajous paths, sums of sines and cosines of four phases, and
+ * every pixel under a bob becomes (pixel + weight) mod 64. Colours 1 to 63 run from
+ * indigo through violet and orange to white and 0 is black, so a pixel that bobs pass over
+ * often climbs the ramp, drops back to black and climbs again: the ribbons' bands are those
+ * wraps. The optional fade takes 1 from each lit pixel with a chance of one in six a step.
+ *
+ * After: the gallery's own, after the idea of SHADEBOB.PAS (Bas van Gaalen); not a translation.
+ * C clears the screen, D turns the fade on and off, Up and Down change the speed, R starts
+ * again.
  */
 class shade_bobs final : public canvas_effect {
 public:
@@ -41,7 +47,8 @@ public:
         return "P(x, y) ← (P(x, y) + Stamp(u, v)) mod 64; Lissajous: (A·cos(ω₁t), B·sin(ω₂t))";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
-        return "SHADEBOB: additive translucent pixel accumulation weaving self-intersecting glowing ribbons.";
+        return "The gallery's own, after SHADEBOB: two bobs added into the screen along Lissajous paths, "
+               "their sums wrapping into bands.";
     }
 
 private:
@@ -93,11 +100,11 @@ void shade_bobs::reset() {
     m_decay_enabled = false;
     canvas().clear(0);
 
-    // Setup 64-color smooth translucent ramp (indices 0..63): indigo to neon purple, purple to burning orange,
-    // orange to golden white. The knees a third and two thirds of the way fall between entries 20 and 21 and 41 and 42.
+    // 64 colours: indigo to violet, violet to orange, orange to white. The knees a third and two
+    // thirds of the way fall between entries 20 and 21 and 41 and 42.
     set_palette_gradient(canvas(), {{0, {40, 0, 100}}, {20, {175, 19, 235}}, {21, {181, 21, 238}},
                                     {41, {253, 156, 7}}, {42, {255, 162, 5}}, {63, {255, 255, 230}}});
-    // 0 = Void black
+    // 0 is black, where a sum wraps
     canvas().set_palette_color(0, neutrino::color(0, 0, 0));
 }
 
@@ -110,7 +117,6 @@ void shade_bobs::stamp_bob(neutrino::point centre) {
 }
 
 void shade_bobs::step(float delta, const neutrino::input_snapshot& in) {
-    // Controls
     if (in.pressed(neutrino::key::c)) canvas().clear(0);
     if (in.pressed(neutrino::key::d)) m_decay_enabled = !m_decay_enabled;
 
@@ -120,7 +126,7 @@ void shade_bobs::step(float delta, const neutrino::input_snapshot& in) {
         reset();
     }
 
-    // Optional decay simulation: gently diminish pixel values
+    // The fade: each lit pixel loses 1 with a chance of one in six
     if (m_decay_enabled) {
         WITH_PIXELS(canvas(), pixels) {
             for (int y = 0; y < pixels.height(); ++y) {
@@ -133,24 +139,21 @@ void shade_bobs::step(float delta, const neutrino::input_snapshot& in) {
         }
     }
 
-    // Update 4 harmonic phases using euler::radian, each within the period it is read at: a is
-    // also read at 1.2 times and b at 0.8 times, which repeat with the whole after five turns
+    // Each phase wrapped within the period it is read at: a is also read at 1.2 times and b at
+    // 0.8 times, which repeat with the whole after five turns
     constexpr float five_turns = 5.0f * euler::constants <float>::two_pi;
     m_phase_a = euler::radian <float>(euler::mod(m_phase_a.value() + 1.8f * m_speed * delta, five_turns));
     m_phase_b = euler::radian <float>(euler::mod(m_phase_b.value() + 2.4f * m_speed * delta, five_turns));
     m_phase_c = euler::wrap_positive(m_phase_c + euler::radian <float>(1.3f * m_speed * delta));
     m_phase_d = euler::wrap_positive(m_phase_d + euler::radian <float>(2.9f * m_speed * delta));
 
-    // Compute bob positions along multi-frequency Lissajous paths
     constexpr float mid_x = 160.0f;
     constexpr float mid_y = 100.0f;
 
-    // Bob 1
     stamp_bob(neutrino::point{
         static_cast <int>(mid_x + 95.0f * euler::sin(m_phase_a) + 30.0f * euler::cos(m_phase_c)),
         static_cast <int>(mid_y + 65.0f * euler::cos(m_phase_b) + 20.0f * euler::sin(m_phase_d))});
 
-    // Bob 2 (counter-rotating harmonic)
     stamp_bob(neutrino::point{
         static_cast <int>(mid_x + 95.0f * euler::cos(m_phase_b * 0.8f) - 30.0f * euler::sin(m_phase_a)),
         static_cast <int>(mid_y + 65.0f * euler::sin(m_phase_a * 1.2f) - 20.0f * euler::cos(m_phase_c))});

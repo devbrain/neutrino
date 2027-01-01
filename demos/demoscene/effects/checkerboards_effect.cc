@@ -21,14 +21,23 @@ namespace {
 constexpr int texture_size = 256;           // the rotozoom's texture, square
 
 /**
- * @brief checkbrd by Pierre-Jean Turpeau (oldskewlish): four checkerboards over each other, each
- *        behind the one before it, half its size and moved at half its speed, each pixel the
- *        colour of the nearest layer whose square there is lit.
+ * @brief Parallax checkerboards: four boards, each half the squares' size of the one before and
+ *        moving at half its speed, each pixel the colour of the nearest board lit there.
  *
- * Space turns through three modes, as in the sample: the four layers; the same with each row
- * pushed sideways by a sine of its row and the time; and a rotozoom, four layers of a 2x2
- * checker texture turned and zoomed together from the screen's top-left corner, each 1.5 times
- * the step of the one before.
+ * Board k has squares of 120·2⁻ᵏ pixels and is moved by 2⁻ᵏ of (320 + 320·sin t, 200 +
+ * 200·sin(t/2)), so the smaller boards move slower and look farther away. A pixel is lit on a
+ * board where its column's square and its row's square differ in parity; it takes colour k + 1
+ * of the first board lit there, else black, so the front board hides the ones behind it. The
+ * colours run from a light pink in front to a dark purple at the back. The second mode pushes
+ * each row sideways by 20 + 20·sin(t + 0.05·row). The third is a rotozoom: four layers of a
+ * 256x256 texture, a 2x2 checker, walked across the screen in 16.16 fixed-point steps turned by
+ * the angle t and scaled by 1.75 + cos(0.75t) - 0.5·sin(1.25t), each layer's steps 1.5 times the
+ * one before so its squares come smaller; the first lit layer gives the colour again.
+ *
+ * Port notes: checkbrd by Pierre-Jean Turpeau (oldskewlish). The rotozoom's layers all start at
+ * the same texture point on the top-left pixel, so they zoom about that corner, and their 16.16
+ * positions wrap as the sample's ints do on x86. Space turns through the three modes, as in the
+ * sample.
  */
 class checkerboards_effect final : public screen_effect {
     static constexpr int width = oldskewlish_x86.size.width;

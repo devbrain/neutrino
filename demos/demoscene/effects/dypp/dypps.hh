@@ -6,10 +6,11 @@
 
 namespace demoscene {
 
-// The DYPP card's effects, a source each, in the order the card shows them: Bas van Gaalen's
-// sine scrollers (1994-1995), then his plain ones.
+// The DYPP card's effects, a source each, in the order the card shows them: the gallery's own
+// after Bas van Gaalen's SCR_DYPP, his other sine scrollers (1994-1995), then his plain ones.
 
-/// SCR_DYPP: a sine scroller, each pixel column on its own point of two sines.
+/// The gallery's own, after SCR_DYPP: a sine scroller, each pixel column on its own point of two
+/// sines.
 [[nodiscard]] std::unique_ptr <effect_base> make_dypp_scroller();
 /// DYCP: each character of a line of text riding its own point of a sine.
 [[nodiscard]] std::unique_ptr <effect_base> make_dycp();

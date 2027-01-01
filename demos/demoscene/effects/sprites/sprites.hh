@@ -6,10 +6,10 @@
 
 namespace demoscene {
 
-// The sprites card's effects, a source each, in the order the card shows them: Bas van Gaalen's
-// (1995), then Pierre-Jean Turpeau's (oldskewlish).
+// The sprites card's effects, a source each, in the order the card shows them: the gallery's own
+// after SPRITES2, Bas van Gaalen's (1994-1995), then Pierre-Jean Turpeau's (oldskewlish).
 
-/// SPRITES2: 100 translucent RGB sprites over a backdrop, their colours combined by bits.
+/// The gallery's own, after SPRITES2: 100 translucent RGB sprites over a backdrop, their colours combined by bits.
 [[nodiscard]] std::unique_ptr <effect_base> make_multi_sprites();
 /// SPRITES: ten rings bouncing at random speeds over a scrolling pattern of squares.
 [[nodiscard]] std::unique_ptr <effect_base> make_ring_sprites();

@@ -17,14 +17,19 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief SPIRAL by Bas van Gaalen (1994): a scroll text whose glyph rows stand side by side on
- *        a still sine of 2.5 periods, in mode 13h.
+ * @brief A spiral scroller: each glyph row of a scroll text laid flat at its own column of a sine,
+ *        so the text stands up where the sine is steep and folds flat where it turns.
  *
- * Each retrace the rows move a column left and the next row of the 8x8 ROM font comes in at
- * column 320; columns 1 to 312 are drawn, each its glyph row's 8 bits as 8 pixels from it on, on
- * scanline 146 + sin, so a column's pixels are covered by the next columns' where the sine is
- * flat. Light cyan where the sine's cosine is positive, cyan elsewhere. The text's last
- * character is never shown: the program starts over one before it.
+ * A table holds one glyph row, 8 bits of the 8x8 ROM font, per screen column. Each retrace it
+ * moves a column left and the next row of the character coming in enters at column 320. Columns
+ * 1 to 312 are then drawn in order, each its 8 bits as 8 pixels from that column on, on scanline
+ * 146 + s[x], s a still sine of 2.5 periods. Where the sine climbs about a pixel a column, the
+ * rows stack into a slanted glyph; where it is flat, the next columns' pixels cover them, so the
+ * text seems wound round a cylinder. Light cyan where the sine's cosine is positive, cyan where it
+ * is not.
+ *
+ * Port notes: SPIRAL by Bas van Gaalen (1994). The text's last character is never shown: the
+ * program starts over one before it.
  */
 class spiral_scroller final : public screen_effect {
 public:

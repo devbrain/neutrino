@@ -18,9 +18,19 @@ namespace {
 constexpr std::string_view glyph_sine_text = "Another way to scroll... :-)     ";
 
 /**
- * @brief SCR_TXT1 by Bas van Gaalen (1994): characters 128-135 redefined as dashes on glyph
- *        rows 0-7, so a sine places every font pixel on its exact scanline -- a pixel-smooth
- *        sine scroll in 80x50 text mode. The cursor blinks after the caption.
+ * @brief A pixel-smooth sine scroller in text mode: eight characters redefined as a dash on each
+ *        of their eight glyph rows, so a font pixel can sit on any scanline.
+ *
+ * Characters 128 to 135 are redefined, 128 + i a three-pixel dash on glyph row i, and the 80x50
+ * screen's cells are 8 scanlines tall. The text's 8x8 ROM glyphs move a column a retrace through a
+ * bitmap of 80 columns of 8 pixels. Each column x has a scanline s = sine[(phase + x) mod 255],
+ * 250 + 75·sin over two turns of the table, and a lit pixel (x, y) lands on scanline s + 8y: in
+ * the cell at row s/8 + y, as character 128 + s mod 8. Each retrace the dashes drawn the retrace
+ * before are cleared to spaces first, and the phase goes back by one, so the wave moves along the
+ * text.
+ *
+ * Port notes: SCR_TXT1 by Bas van Gaalen (1994); the cursor blinks after its caption. R starts it
+ * again.
  */
 class glyph_sine_scroller final : public text_screen_effect {
 public:

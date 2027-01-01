@@ -12,6 +12,10 @@ namespace {
 /**
  * @brief u17 of Pierre-Jean Turpeau's dwitter sample (oldskewlish), a dweet the sample names no
  *        author for: a staircase of 50 steps scrolling down, and a square hopping on it.
+ *
+ * o = (-t mod 1)·50 slides the steps up to the left by up to one pair of them and jumps back each
+ * second, where the stairs look the same, so they scroll without end; the square rides them with
+ * fmod(-50t, 50), drops 50 at each jump and hops with 99·sin 6t.
  */
 class dweet_u17 final : public dwitter_program {
 public:

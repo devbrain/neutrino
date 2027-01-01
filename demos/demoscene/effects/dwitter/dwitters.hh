@@ -22,7 +22,7 @@ namespace demoscene {
 [[nodiscard]] std::unique_ptr <effect_base> make_dweet_u04();
 /// u05 (author not named): a ball of dots wound round a sphere in a spiral, turning.
 [[nodiscard]] std::unique_ptr <effect_base> make_dweet_u05();
-/// u06 (by katkip): three wobbling rings of strokes round the middle.
+/// u06 (by katkip): three wobbling Lissajous figures of strokes round the middle.
 [[nodiscard]] std::unique_ptr <effect_base> make_dweet_u06();
 /// u07 (author not named): a grid of squares pulsing out from the middle in rings.
 [[nodiscard]] std::unique_ptr <effect_base> make_dweet_u07();
@@ -52,13 +52,13 @@ namespace demoscene {
 [[nodiscard]] std::unique_ptr <effect_base> make_dweet_u19();
 /// u20 (author not named): a line of squares curling and uncurling.
 [[nodiscard]] std::unique_ptr <effect_base> make_dweet_u20();
-/// u21 (author not named): a grid of dots seen at an angle, rippling out from its middle.
+/// u21 (author not named): a grid of dots seen at an angle, rippling in rings round its middle.
 [[nodiscard]] std::unique_ptr <effect_base> make_dweet_u21();
 /// u22 (d/2556 by cantelope): waves rolling towards the viewer in perspective.
 [[nodiscard]] std::unique_ptr <effect_base> make_dweet_u22();
 /// u23 (d/193 by lionleaf): fireworks: a rocket rising and bursting into sparks.
 [[nodiscard]] std::unique_ptr <effect_base> make_dweet_u23();
-/// u24 (d/7275 by lionleaf): a globe of dots turning in perspective.
+/// u24 (d/7275 by lionleaf): a cylinder of dots turning in perspective.
 [[nodiscard]] std::unique_ptr <effect_base> make_dweet_u24();
 /// u25 (d/1978 by recursive): a flight over hills of cosines, row after row in perspective.
 [[nodiscard]] std::unique_ptr <effect_base> make_dweet_u25();

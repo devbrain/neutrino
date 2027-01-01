@@ -12,6 +12,10 @@ namespace {
  * @brief u00 of Pierre-Jean Turpeau's dwitter sample (oldskewlish), a dweet the sample names no
  *        author for: rows of squares in perspective, the nearer larger, each lifted by cosines of
  *        its column and of the time, so the field waves towards the viewer.
+ *
+ * One counter walks rows and columns: k counts down from 1999, k >> 6 is the row j, whose 0 ends
+ * the loop, k mod 64 the column i, and g = 960/(35 - j) the perspective scale, g²/200 the square's
+ * side.
  */
 class dweet_u00 final : public dwitter_program {
 public:

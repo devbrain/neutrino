@@ -13,29 +13,26 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief TEX by Daniel Vollmer (1996): an object turning, environment- and texture-mapped over a
- *        depth buffer.
+ * @brief Environment and texture mapping over a depth buffer: each pixel of a face shaded by a
+ *        texel and by the spot of an environment map its normal points at.
  *
- * Each pass, in mode 13h on a buffer copied to the screen, the program clears the buffer, and the
- * depth buffer to 127, takes its angle a a 512th of a turn on and turns the object by a about x,
- * 2a about y and −a about z, from tables of 65535 times each 512th's sine and cosine, worked out
- * in Turbo Pascal's software Reals and rounded. Its engine turns each point, its normal and each
- * face's normal in 16.16 fixed point, each product bits 16 to 47 of the 64-bit one; a point shows
- * at (160, 100) plus 128 times its x and y over its z + 40, rounded toward 0, its depth z/64. Each
- * face whose turned normal's z is under a fifth is filled a row at a time over the depth buffer:
- * its edges set each row's span with its depth, its place in the texture along fixed corners of
- * it, and its place in the environment, (n + 1) · 16384 for each corner's turned normal n; a pixel
- * nearer than the buffer holds takes the shade of the texel's value and the environment's from a
- * table of Reals, then its depth (vollmer_spans). The texture is TEXTURE.002's first 32 rows, each
- * texel 2 pixels wide and 4 high, the environment the left half of 128X256.RAW. The points'
- * normals are their faces' averaged; a face's normal is the cross product of its first corners.
+ * Each pass a goes a 512th of a turn further and the object is turned by a about x, 2a about y and
+ * -a about z, its points' normals with it; each point shows at (160, 100) + 128·(x, y)/(z + 40),
+ * its depth z/64. A face whose turned normal's z is under a fifth faces the viewer and is filled a
+ * row at a time: its edges give each row's span its depth, its place in the texture along the
+ * face's fixed texture corners, and its place in the environment, (n + 1)·16384 of each corner's
+ * turned normal n, so the normals' x and y pick where on the map the light falls. A pixel nearer
+ * than the depth buffer holds takes shade[texel][environment] from a table, and its depth. A
+ * point's normal is the mean of its faces', so the reflection runs smoothly over the edges. The
+ * texture is TEXTURE.002's first 32 rows, a texel 2 pixels wide and 4 high; the environment is the
+ * left half of 128X256.RAW; the colours are a blue ramp.
  *
- * Its two questions after the object, whether to show it twice and in two colours, change
- * nothing in it. Its start and its object key are vollmer_program's.
- *
- * The program ran as fast as it could; here a pass takes a retrace. The program ran until Esc;
- * here it runs until the card is left, and how fast it ran, which it wrote at the end, is left
- * out.
+ * Port notes: TEX.PAS by Daniel Vollmer (1996). It turns in 16.16 fixed point, each product bits
+ * 16 to 47 of the 64-bit one, from tables of 65535 times each 512th's sine and cosine worked out
+ * in Turbo Pascal's software Reals and rounded; a point's place is rounded toward 0; a face's
+ * normal is the cross product of its first corners. Its two questions after the object, whether
+ * to show it twice and in two colours, change nothing in it; the speed it wrote at its end is
+ * left out.
  */
 class textured_objects final : public vollmer_program {
 public:

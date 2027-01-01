@@ -13,9 +13,10 @@
 using namespace demoscene::test;
 
 TEST_SUITE("demoscene::effects::julia") {
-    TEST_CASE("Space cycles FRACTAL3, FRACZOOM and mandelbrot.cpp, each with its formula and description") {
+    TEST_CASE("Space cycles the gallery's own Julia set, FRACZOOM and mandelbrot.cpp, each with its formula and "
+              "description") {
         launcher_run run({});
-        CHECK(check_variants(11, {"FRACTAL3:", "FRACZOOM:", "mandelbrot.cpp:"})
+        CHECK(check_variants(11, {"The gallery's own:", "FRACZOOM:", "mandelbrot.cpp:"})
               == variants_shown{.formulas = 3, .files = 3});
     }
 

@@ -12,6 +12,11 @@ namespace {
  * @brief u13 of Pierre-Jean Turpeau's dwitter sample (oldskewlish), a dweet the sample names no
  *        author for: two metaballs, one still and one sliding across and round again every 12
  *        seconds, their sum of inverse squares above 1 filled in 12-pixel squares.
+ *
+ * The test 1/r1² + 1/r2² > 1 is the whole metaball: each cell of a 0.05 grid is filled where the
+ * inverse squares of its distances from the two centres add up to more than 1, so the blobs swell
+ * towards each other and merge as they near. The second distance takes t mod 12 once with fmod and
+ * once in whole seconds, so it is a product of two nearby offsets, not a square.
  */
 class dweet_u13 final : public dwitter_program {
 public:

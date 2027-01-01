@@ -23,14 +23,21 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief The gallery's own fire, not a port: a convection automaton with wind, cooling and
- *        bursts.
+ * @brief A convection fire: each pixel the mean of the heat under it less a cooling, over two
+ *        rows of fuel seeded anew every step.
  *
- * Demonstrates:
- * - Upward thermal convection simulation with 4-neighborhood dissipation averaging.
- * - Dynamic wind deflection and cooling decay parameterization.
- * - Classic 256-color heat palette (Black -> Red -> Yellow -> White).
- * - Interactive spark ignition and combustion emitters.
+ * The heat is a screen of bytes, shown as colours from black through red and yellow to white.
+ * Sixty times a second the emitter seeds the bottom two rows, then every pixel above them becomes
+ * the mean of the three under it and the one two under, read w columns over for a wind w of -2 to
+ * 2 and wrapping round the sides, less the cooling and 0 or 1 at random, 0 at least. The rows are
+ * done top down, so each reads the rows under it before they change and the heat climbs a row a
+ * step, cooling as it goes. The emitters: the whole floor, each column 190 to 255 with a chance
+ * of 78 in 101; a fire in the middle, its chance and heat falling off in a bell
+ * e^-((x - 160)/45)²; or three torches 29 columns wide swinging on sines. A burst fills the
+ * bottom four rows with 190 to 255 for 0.45 s.
+ *
+ * After: the gallery's own; not a translation. Left and Right set the wind, Up and Down the
+ * cooling from 1 to 5, B bursts, 1 to 3 choose the emitter, R starts again.
  */
 class convection_fire final : public canvas_effect {
 public:
@@ -54,9 +61,9 @@ private:
 
     std::array <std::uint8_t, screen_pixel_count> m_fire_buffer{};
 
-    int m_wind = 0;              // Wind offset (-2 to +2 pixels shift)
-    int m_cooling = 2;           // Heat loss per convection step
-    int m_emitter_mode = 0;      // 0 = Full floor inferno, 1 = Center pyre, 2 = Dancing torches
+    int m_wind = 0;              // the columns the heat is read over from, -2 to 2
+    int m_cooling = 2;           // the heat lost a row up, 1 to 5, before the flicker
+    int m_emitter_mode = 0;      // 0: the whole floor, 1: a fire in the middle, 2: three torches
     float m_sim_timer = 0.0f;
     bool m_burst_active = false;
     float m_burst_timer = 0.0f;
@@ -92,7 +99,7 @@ void convection_fire::seed_fuel() {
     constexpr int prev_row = screen_height - 2;
 
     if (m_burst_active) {
-        // Full ignition blast across entire bottom 4 rows
+        // A burst: the bottom four rows all hot
         for (int y = screen_height - 4; y < screen_height; ++y) {
             for (int x = 0; x < screen_width; ++x) {
                 m_fire_buffer[static_cast <std::size_t>(y * screen_width + x)] =
@@ -104,7 +111,7 @@ void convection_fire::seed_fuel() {
 
     switch (m_emitter_mode) {
     case 0: {
-        // Full floor inferno: continuous turbulent spark line
+        // The whole floor: each column hot with a chance of 78 in 101
         for (int x = 0; x < screen_width; ++x) {
             const std::uint8_t heat =
                 (m_rng.between(0, 100) < 78) ? static_cast <std::uint8_t>(m_rng.between(190, 255)) : 0;
@@ -114,7 +121,7 @@ void convection_fire::seed_fuel() {
         break;
     }
     case 1: {
-        // Center Campfire / Pyre: bell-shaped heat distribution
+        // A fire in the middle: the chance and the heat fall off in a bell from the centre
         for (int x = 0; x < screen_width; ++x) {
             const float dx = static_cast <float>(x - 160) / 45.0f;
             const float bell = euler::exp(-dx * dx);
@@ -128,7 +135,7 @@ void convection_fire::seed_fuel() {
         break;
     }
     case 2: {
-        // Dancing Torches: 3 oscillating fire emitters
+        // Three torches, each 29 columns wide, hotter towards its middle
         std::fill(m_fire_buffer.begin() + static_cast <std::size_t>(prev_row * screen_width), m_fire_buffer.end(), 0);
 
         // The torches swing across the screen, the third against the first
@@ -161,16 +168,14 @@ void convection_fire::seed_fuel() {
 }
 
 void convection_fire::step_simulation() {
-    // Upward convection propagation:
-    // Pixel (x, y) samples a weighted 4-pixel neighborhood from rows (y + 1) and (y + 2),
-    // displaced horizontally by wind, and cooled by decay.
+    // Each pixel above the fuel rows: the mean of the three under it and the one two under,
+    // read the wind's columns over, less the cooling. Top down, so the rows read have not changed.
     for (int y = 0; y < screen_height - 2; ++y) {
         const int row_y = y * screen_width;
         const int row_next1 = (y + 1) * screen_width;
         const int row_next2 = (y + 2) * screen_width;
 
         for (int x = 0; x < screen_width; ++x) {
-            // Apply wind deflection to sampling coordinates
             const int sample_center = euler::mod(x + m_wind, screen_width);
             const int sample_left = euler::mod(sample_center - 1, screen_width);
             const int sample_right = euler::mod(sample_center + 1, screen_width);
@@ -180,10 +185,9 @@ void convection_fire::step_simulation() {
             const int p2 = m_fire_buffer[static_cast <std::size_t>(row_next1 + sample_right)];
             const int p3 = m_fire_buffer[static_cast <std::size_t>(row_next2 + sample_center)];
 
-            // Heat convection average: (p0 + p1 + p2 + p3) / 4
             const int avg = (p0 + p1 + p2 + p3) >> 2;
 
-            // Stochastic flicker decay
+            // 0 or 1 more at random, so the flames flicker
             const int decay = m_cooling + m_rng.between(0, 1);
             const int new_heat = euler::max(0, avg - decay);
 
@@ -193,7 +197,7 @@ void convection_fire::step_simulation() {
 }
 
 void convection_fire::step(float delta, const neutrino::input_snapshot& in) {
-    // Burst ignition timer
+    // A burst lasts 0.45 s
     if (m_burst_active) {
         m_burst_timer -= delta;
         if (m_burst_timer <= 0.0f) {
@@ -201,7 +205,6 @@ void convection_fire::step(float delta, const neutrino::input_snapshot& in) {
         }
     }
 
-    // Interactive controls
     if (in.pressed(neutrino::key::left)) m_wind = euler::clamp(m_wind - 1, -2, 2);
     if (in.pressed(neutrino::key::right)) m_wind = euler::clamp(m_wind + 1, -2, 2);
 
@@ -221,7 +224,7 @@ void convection_fire::step(float delta, const neutrino::input_snapshot& in) {
         reset();
     }
 
-    // Step cellular automata simulation
+    // 60 steps a second: the fuel seeded, then the heat moved up a row
     m_sim_timer += delta;
     constexpr float sim_step = 1.0f / 60.0f;
     while (m_sim_timer >= sim_step) {
@@ -232,7 +235,7 @@ void convection_fire::step(float delta, const neutrino::input_snapshot& in) {
 }
 
 void convection_fire::draw() {
-    // Copy the simulated 8-bit heat buffer to the indexed canvas
+    // The heat is the colour
     WITH_PIXELS(canvas(), px) {
         copy_rows(px, m_fire_buffer);
     }

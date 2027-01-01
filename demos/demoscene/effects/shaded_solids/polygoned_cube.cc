@@ -17,15 +17,16 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief 3DCUBE by Bas van Gaalen: a cube turning about three axes, its three nearest faces
- *        filled, each in its own blue-grey, in mode 13h.
+ * @brief Filled faces on a screen never cleared: a cube's three nearest faces filled, and erased
+ *        the next frame by filling them again in black.
  *
- * Each frame the program first fills the three faces it filled the frame before again, in black,
- * then turns the corners by its sine and cosine tables, projects them through an eye 150 units away
- * and sorts the faces by the mean depth of their corners, and fills the three nearest, far to near,
- * face n in colour n + 1. The screen is never cleared. The fill is quad_filler's clipped one, the
- * sort u_3d's quicksort, both copied into the program. The program shows how long a frame takes as
- * a bar in the border, which the port does not draw.
+ * A cube never shows more than three faces, so the three nearest by depth are the ones seen. Each
+ * frame the three faces filled the frame before are filled again in black, at the corners they
+ * had then; the corners are turned by sine and cosine tables and projected through an eye 150
+ * units away, the faces sorted by the mean depth of their corners, and the three nearest filled
+ * far to near, face n in colour n + 1, a blue-grey each.
+ *
+ * Port notes: 3DCUBE by Bas van Gaalen; its fill and its sort are copies of his units'.
  */
 class polygoned_cube final : public screen_effect {
 public:

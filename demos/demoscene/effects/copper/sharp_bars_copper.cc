@@ -16,17 +16,20 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief GFXFX2's COPPER3 by Bas van Gaalen (1995), his "real-time color-mix-copper" again:
- *        COPPER5's red, green and blue bars, each 32 steps of 2 up and 32 down, 15 steps apart
- *        on a sine of 148, on 360 scanlines.
+ * @brief Colour-mix copper bars again: a red, a green and a blue bar on one sine, steeper and
+ *        closer together than COPPER5's, set in DAC entry 0 on each of 360 scanlines.
  *
- * It keeps the text mode DOS left and rewrites DAC entry 0 on each of 360 scanlines from the
- * vertical retrace, its table cleared whole each frame, so it has no grey lines; a line's blue
- * goes in the horizontal retrace after it, as COPPER5's does. These are its constants for fast
- * computers, the ones it is shipped with; without them it sets 250 scanlines under a sine of
- * 93. The text DOS left on the screen is not known: the screen shows clear, as after CLS, the
- * cursor blinking at its top left. The program ran until a key; here it runs until the card is
- * left.
+ * Each frame the program clears its table of a red, a green and a blue byte a scanline and
+ * writes each bar into its own channel: 32 lines rising by 2 from 0 to 62, then 32 falling by 2
+ * from 63. The bars sit 15 steps apart on stab[t] = 148 + 148·sin(2πt/255) and move a step a
+ * frame; where they overlap their colours add. From the vertical retrace on, each scanline's
+ * bytes go to entry 0 as the beam draws the screen; as the whole table is cleared, there are no
+ * grey lines.
+ *
+ * Port notes: GFXFX2's COPPER3 by Bas van Gaalen (1995), his "real-time color-mix-copper" again.
+ * These are its constants for fast computers, the ones it is shipped with; without them it sets
+ * 250 scanlines under a sine of 93. A line's blue goes in the horizontal retrace after it, as
+ * COPPER5's does, so a line shows from the next scanline on.
  */
 class sharp_bars_copper final : public text_screen_effect {
 public:

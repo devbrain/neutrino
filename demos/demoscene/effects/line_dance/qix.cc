@@ -27,16 +27,20 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Qix: a line whose ends bounce round the screen, trailing the lines it was, the newest
- *        the brightest.
+ * @brief A line whose ends bounce round the screen, trailing the lines it was, the newest the
+ *        brightest.
  *
- * The gallery's own. At 70 steps a second each end moves by its velocity; an end that passes an
- * edge is put back on it and that axis's speed is reversed and drawn again between 1.5 and 4.5
- * pixels a step, so the figure never repeats. The last n lines are drawn oldest first, each in
- * the theme's colour of the step it was made at, the colours running through 16 every 96 steps,
- * and as bright as its place in the trail: the k-th oldest of n at k/n of its colour, in 15
- * shades. + and - make the trail longer and shorter, from 8 to 96 lines; C changes the theme and
- * R starts again.
+ * At 70 steps a second each end moves by its velocity; an end that passes an edge is put back on
+ * it, and that axis's speed is reversed and drawn again between 1.5 and 4.5 pixels a step, so the
+ * figure never repeats. The last 96 lines are kept in a ring, and the last n of them drawn oldest
+ * first, each in the theme's colour of the step it was made at, the colours running through 16
+ * every 96 steps, and as bright as its place in the trail: the k-th oldest of n at k/n of its
+ * colour, in 15 shades. The palette holds each colour in 16 shades, so a line's entry is its
+ * colour times 16 plus its shade.
+ *
+ * After: the gallery's own, after the idea of the bouncing line of the arcade game Qix (Taito,
+ * 1981); not a translation. + and - make the trail longer and shorter, from 8 to 96 lines; C
+ * changes the theme and R starts again.
  */
 class qix final : public canvas_effect {
 public:
@@ -85,7 +89,7 @@ private:
     int m_made = 0;                         // lines made, up to max_trail
     int m_step = 0;
     float m_length = 48.0f;                 // the trail's lines, + and - moving it
-    int m_theme = 0;                        // 0 rainbow, 1 flame, 2 ice
+    int m_theme = 0;                        // 0 the hue wheel, 1 orange to gold, 2 pale blue
 };
 
 qix::qix() {

@@ -15,8 +15,8 @@ const registration card{{
     .original_file = "WORMHOLE.PAS & WORMHOL1.PAS (1994) & wormhole.cpp (retro-demoeffects)",
     .author = "Bas van Gaalen (homage to Future Crew) & Johan Gardhage",
     .math_formula = "Polar rings: P(r, θ) = Center(t, r) + (r·cos θ, r·sin θ)",
-    .description = "Bas van Gaalen's wormholes, rings swept along a curve and rings of dots on his sines, "
-                   "then Johan Gardhage's tile scrolled through a ring map.",
+    .description = "Rings along a curve after Bas van Gaalen's WORMHOLE, his rings of dots on his sines, then "
+                   "Johan Gardhage's tile scrolled through a ring map.",
     .controls_hint = "Space: Next Wormhole | Arrows: Sway & Speed, R: Reset (WORMHOLE) | Enter: a Key (WORMHOL1)",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <variants_effect>(std::vector <variants_effect::make_variant>{

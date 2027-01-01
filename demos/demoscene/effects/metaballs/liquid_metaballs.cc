@@ -26,13 +26,20 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief The gallery's own metaballs, not a port: a scalar potential field in three styles.
+ * @brief Metaballs as a potential field: five balls' fields summed over the screen and shown as a
+ *        ramp, a solid blob or contour bands.
  *
- * Demonstrates:
- * - Real-time potential summation: V(x, y) = Σ R_i² / (||p - p_i||² + ε).
- * - Organic fluid merging and splitting without explicit geometry.
- * - Continuous iridescent equipotential mapping, thresholding, and contour bands.
- * - Multi-harmonic Lissajous orbits and liquid metal chrome shading.
+ * Ball i adds V_i = k·R_i² / (d² + 16) at a point d pixels from its centre, k the size Up and Down
+ * change; the sum V is worked out at the top left pixel of each 2x2 block and fills the block.
+ * Where two balls near, their fields add, so their shapes swell into each other and merge with
+ * no outline ever computed. The styles: a ramp, V above 0.35 scaled into the palette; a solid
+ * blob where V reaches 1, white where V is within 0.12 of 1, at its edge; and contour bands, lit
+ * where V and sin(7·V) are both above 0.4. Each ball moves on a Lissajous path about the middle, each
+ * coordinate a sine or cosine of its own rate; the rates are multiples of 0.1, so the paths'
+ * clock wraps at 20π.
+ *
+ * After: the gallery's own; not a translation. M changes the style, C the colours, Up and Down the
+ * balls' size, W and S the speed, and R resets.
  */
 class liquid_metaballs final : public canvas_effect {
 public:
@@ -42,8 +49,8 @@ public:
         return "V(x,y) = Σ R_i² / ((x-x_i)² + (y-y_i)² + ε); V ≥ V_iso";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
-        return "The gallery's own: organic scalar potential field metaballs merging and dividing in real-time "
-               "with iridescent shading.";
+        return "The gallery's own: five metaballs whose summed field shows as a ramp, a solid blob or contour "
+               "bands.";
     }
 
 private:
@@ -65,26 +72,26 @@ private:
     float m_time = 0.0f;
     float m_speed = 1.0f;
     float m_threshold = 1.0f;
-    int m_mode = 0;         // 0 = Continuous Iridescent, 1 = Solid Organic Blob, 2 = Equipotential Contours
-    int m_color_theme = 0;  // 0 = Liquid Chrome, 1 = Synthwave Magenta, 2 = Emerald Acid
+    int m_mode = 0;         // 0 = a ramp, 1 = a solid blob with a white edge, 2 = contour bands
+    int m_color_theme = 0;  // 0 = blue to silver, 1 = violet to pink, 2 = moss to lime
 };
 
 // The three themes, each a gradient from entry 0, which then becomes the background.
-// Liquid Chrome: Steel blue -> Shimmering silver -> Blinding specular highlight
+// Steel blue to silver to white
 constexpr neutrino::palette_stop liquid_chrome[] = {
     {0, {20, 30, 50}}, {166, {180, 205, 255}}, {255, {255, 255, 255}}
 };
-// Synthwave Magenta: Deep violet -> Electric neon pink -> Ice white
+// Violet to pink to white
 constexpr neutrino::palette_stop synthwave_magenta[] = {
     {0, {60, 0, 90}}, {152, {239, 30, 229}}, {153, {255, 30, 230}}, {255, {255, 255, 255}}
 };
-// Emerald Acid / Toxic Slime: Dark moss -> Radiant lime green -> Blinding white
+// Moss to lime to white
 constexpr neutrino::palette_stop emerald_acid[] = {
     {0, {0, 40, 20}}, {152, {40, 229, 70}}, {153, {40, 255, 70}}, {255, {255, 255, 255}}
 };
 constexpr std::array <palette_theme, 3> themes{liquid_chrome, synthwave_magenta, emerald_acid};
 
-// The five balls' organic paths about the screen's centre
+// The five balls' paths about the screen's centre
 constexpr std::array <orbit_params, 5> ball_paths{{
     {.x = {.centre = 160.0f, .amplitude = 70.0f, .rate = 1.3f},
      .y = {.centre = 100.0f, .amplitude = 45.0f, .rate = 1.7f, .shape = wave::cosine}},
@@ -106,7 +113,7 @@ liquid_metaballs::liquid_metaballs() {
 
 void liquid_metaballs::init_palette() {
     set_palette_gradient(canvas(), themes[m_color_theme]);
-    canvas().set_palette_color(0, neutrino::color(6, 8, 16)); // Deep space background
+    canvas().set_palette_color(0, neutrino::color(6, 8, 16)); // the background
 }
 
 void liquid_metaballs::reset_balls() {
@@ -135,7 +142,6 @@ void liquid_metaballs::step(float delta, const neutrino::input_snapshot& in) {
     // after 2π / 0.1 = 20π and wraps by that
     m_time = euler::mod(m_time + delta * m_speed, 10.0f * euler::constants <float>::two_pi);
 
-    // Harmonically orbit the 5 metaballs in organic paths
     for (std::size_t i = 0; i < ball_paths.size(); ++i) {
         m_balls[i].pos = orbit(m_time, ball_paths[i]).vec();
     }
@@ -180,7 +186,6 @@ void liquid_metaballs::draw() {
         shade_blocks(px, neutrino::dim{2, 2}, [&](int x, int y) {
             const euler::vec2 <float> p{static_cast <float>(x), static_cast <float>(y)};
 
-            // Potential summation: V(x, y) = Σ R_i² / (dx² + dy² + ε)
             float potential = 0.0f;
             for (const source& s : sources) {
                 potential += s.r2 / (euler::distance_squared(s.pos, p) + eps);
@@ -190,7 +195,7 @@ void liquid_metaballs::draw() {
 
             switch (m_mode) {
             case 0: {
-                // Continuous Iridescent Isosurface
+                // A ramp over the field above 0.35
                 if (potential > 0.35f) {
                     const int val = static_cast <int>((potential - 0.35f) * 110.0f);
                     col = static_cast <std::uint8_t>(euler::clamp(val + 1, 1, 255));
@@ -198,11 +203,11 @@ void liquid_metaballs::draw() {
                 break;
             }
             case 1: {
-                // Solid Organic Blob with Specular Rim
+                // A solid blob, white near its edge
                 if (potential >= 1.0f) {
                     const float rim = euler::abs(potential - 1.0f);
                     if (rim < 0.12f) {
-                        col = 255; // Specular edge rim
+                        col = 255; // the edge
                     } else {
                         const int interior =
                             static_cast <int>(140.0f + euler::min(115.0f, (potential - 1.0f) * 40.0f));
@@ -212,7 +217,7 @@ void liquid_metaballs::draw() {
                 break;
             }
             case 2: {
-                // Equipotential Contour Rings
+                // Bands where V and sin(7V) are both above 0.4
                 const float ring = euler::sin(potential * 7.0f);
                 if (potential > 0.4f && ring > 0.4f) {
                     const int val = static_cast <int>(ring * 200.0f + 40.0f);

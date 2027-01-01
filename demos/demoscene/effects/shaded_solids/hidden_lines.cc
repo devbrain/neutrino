@@ -49,17 +49,17 @@ static_assert(std::ranges::all_of(objects, [](const object_mesh& o) {
 }));
 
 /**
- * @brief 3D_LINE by Bas van Gaalen: hidden lines, an object's edges turning in 3D, the faces turned
- *        away from the eye left out, on his u_3d and u_vga units.
+ * @brief Hidden lines: an object's edges turning in 3D, the faces turned away from the eye left
+ *        out.
  *
- * Each frame the program turns the object's corners by u_3d's rotate, projects them by its
- * conv3dto2d into the middle of the screen, sorts the faces by the mean depth of their corners
- * with its quicksort, clears its screen and draws each face's four edges with u_vga's vga_line in
- * DAC entry 200, a blue-grey, where u_3d's checkfront says the face looks at the eye. The
- * program is built with one object; here M moves to the next, the angles going on. A line drawn
- * with x falling leaves the CPU's direction flag set, so that the unit's cls and flip then run
- * backwards and leave bytes 2 to 1537 of the screen as they were; the objects never reach those
- * rows, and that is not done here.
+ * Each frame, on a cleared screen, the object's corners are turned by sine tables and projected
+ * into the middle of the screen, and the faces sorted by the mean depth of their corners. A face
+ * looks at the eye when its first three corners go round the right way on the screen, the cross
+ * product of two of its edges not above 0; those faces have their four edges drawn in DAC entry
+ * 200, a blue-grey.
+ *
+ * Port notes: 3D_LINE by Bas van Gaalen, on his u_3d and u_vga units. The program is built with
+ * one object; here M moves to the next, the angles going on.
  */
 class hidden_lines final : public screen_effect {
 public:

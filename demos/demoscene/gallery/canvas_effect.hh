@@ -16,7 +16,8 @@ namespace demoscene {
  * @brief One of the gallery's own effects, drawn on a 320x200 canvas of palette indices.
  *
  * update() adds the frame's seconds to time() and passes them, with the frame's input, to
- * step(); render() lets draw() draw on the canvas and shows the canvas over the viewport.
+ * step(); render() lets draw() draw on the canvas and shows the canvas over the viewport. The
+ * application updates the effect 120 times a second, whatever the display's rate.
  */
 class canvas_effect : public effect_base {
 public:

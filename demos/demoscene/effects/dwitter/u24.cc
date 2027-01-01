@@ -10,8 +10,12 @@ namespace {
 
 /**
  * @brief u24 of Pierre-Jean Turpeau's dwitter sample (oldskewlish), dwitter.net's d/7275 by
- *        lionleaf, a remix of d/7272: a globe of 700 dots turning in perspective, the nearer
+ *        lionleaf, a remix of d/7272: a cylinder of 700 dots turning in perspective, the nearer
  *        larger.
+ *
+ * (sin 99i, cos 99i) puts dot i on a circle and cos 55i along its axis, the large multiples
+ * scattering the 700 dots over a cylinder without a random number; cos t and sin t turn it about
+ * the upright axis, and b = (4 - z·cos t + X·sin t)/700 divides both place and side.
  */
 class dweet_u24 final : public dwitter_program {
 public:
@@ -19,7 +23,7 @@ public:
         return "(X, z) = (sin 99i, cos 55i), b = (4 - z·cos t + X·sin t)/700, at 700 + (X·cos t + z·sin t)/b";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
-        return "dwitter u24 (d/7275 by lionleaf): a globe of dots turning in perspective.";
+        return "dwitter u24 (d/7275 by lionleaf): a cylinder of dots turning in perspective.";
     }
 
 private:

@@ -33,15 +33,20 @@ constexpr std::array <std::uint8_t, 256> bounce{
     98, 100, 102, 103, 105, 107, 109, 111, 113, 114, 116, 118, 120, 122, 124, 126};
 
 /**
- * @brief SCALE by Bas van Gaalen: BOTS.PCX through his unit's scalepic, which draws a picture
- *        into any rectangle, mirrored where its corners are given the other way round.
+ * @brief Scaling by nearest pixels: a picture drawn into any rectangle, and mirrored where the
+ *        rectangle's corners are given the other way round.
  *
- * Five parts, each to a key (Enter) or a wait: the picture bounces as a 101-pixel square,
- * squashed against the walls and the floor; two copies turn about the vertical and the
- * horizontal axis, a cosine of the turn their size; it zooms in from the corner to 599x201,
- * clipped right and below; it is mirrored to four quarters; and it is scaled and
- * mirrored into random rectangles, one a retrace. The loops that waited for no retrace draw one
- * pass a retrace here.
+ * For a rectangle Δx = |x₂ - x₁| + 1 columns wide and Δy rows high, its column i shows the
+ * picture's column round(i·w / Δx) and its row j the picture's row round(j·h / Δy), w and h the
+ * picture's size; with x₂ left of x₁ the columns are walked from the right, a mirror, and so for
+ * the rows. Five parts show it on BOTS.PCX: the picture bounces as a 101-pixel square, squashed
+ * where the walls and the floor cut its rectangle; two copies turn, one about each axis, as
+ * their height or width is a cosine that goes negative, which mirrors them; it grows from the
+ * corner to 599x201, clipped right and below; it is mirrored into four quarters; and it is drawn
+ * into random rectangles, one a retrace.
+ *
+ * Port notes: SCALE by Bas van Gaalen, on his unit's scalepic. Each part lasts until a key
+ * (Enter) or a wait.
  */
 class scale_program final : public bas_program {
 public:

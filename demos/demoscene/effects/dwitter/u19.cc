@@ -11,6 +11,10 @@ namespace {
 /**
  * @brief u19 of Pierre-Jean Turpeau's dwitter sample (oldskewlish), a dweet the sample names no
  *        author for: a cube of 512 dots, 8 a side, turning, each dot sized by its depth.
+ *
+ * One counter l gives a dot's three coordinates by its bits, i = l >> 6, j = l >> 3 & 7 and
+ * k = l mod 8 - 4, cos t and sin t turn them, and z = 20 + i·sin t - j·cos t scales both a dot's
+ * place and its size.
  */
 class dweet_u19 final : public dwitter_program {
 public:

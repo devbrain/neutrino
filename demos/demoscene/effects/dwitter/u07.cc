@@ -13,7 +13,10 @@ namespace {
  *        author for: a 48x30 grid of squares but the last, each's size a sine of its distance from
  *        the middle, pulsing out in rings.
  *
- * In floats 1296 · arf comes to just under 1440, so the grid's last square is not drawn.
+ * The whole dweet is a for header with an empty body: i counts down the grid, X = i mod 48 its
+ * column and Y = trunc(i/48) its row, and in the side fmod(200·sin(t·cos d)·d², 45) cos d changes
+ * with the distance from the middle, so the sines drift apart into rings as t grows. In floats
+ * 1296 · arf comes to just under 1440, so the grid's last square is not drawn.
  */
 class dweet_u07 final : public dwitter_program {
 public:

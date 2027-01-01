@@ -14,13 +14,18 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief SPRITES1 by Bas van Gaalen, his sprites demo's first version: 100 balls of 8x8 on sums
- *        of a sine and a cosine over a diagonal gradient, drawn by his unit's sprite routines
- *        into a screen in memory and copied to the VGA a retrace.
+ * @brief Sprites over a background kept in memory: each retrace the background is put back under
+ *        every ball, every ball is drawn at its new place, and the page goes to the screen.
  *
- * Each retrace puts the background back where each ball was drawn, then draws each where it is
- * now, its colour 0 left out. The border colours it sets around its drawing, a measure of its
- * time, are outside the picture here.
+ * 100 balls of 8x8 move on sums of a sine and a cosine: ball n is at (s₁(a) + s₂(b), 20 + (s₂(a) +
+ * s₁(b))/2), s₁ = 100 + 100·sin and s₂ = 50 + 50·cos over 255 steps, its phases a and b starting
+ * at 4n and 50 - 6n and stepping by 1 and 3 a retrace. The background, a diagonal gradient 3 +
+ * (x + y) mod 250, is drawn once into a copy of its own. A retrace copies it back where each ball
+ * was last drawn on a page in memory, draws each ball there, its colour 0 left out, and copies the
+ * page to the VGA.
+ *
+ * Port notes: SPRITES1 by Bas van Gaalen, his sprites demo's first version, on his unit's sprite
+ * routines. The border colours it set around its drawing, to time it, are not shown.
  */
 class ball_sprites final : public bas_program {
 public:

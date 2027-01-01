@@ -27,14 +27,19 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Dynamic Moiré Optical Interference Patterns & Radial Harmonic Fringes.
+ * @brief Moiré: rings about moving centres, overlaid so that their interference shows as
+ *        fringes.
  *
- * Origin: Classic demoscene optical effect (Pierre-Jean Turpeau / moire.c, Future Crew Panic).
+ * A pixel's distance r_k from centre k, times the density, numbers the ring it lies on. Three
+ * ways to overlay the rings: two centres' rings, 16 wide, XORed, ((r_1 xor r_2) shr 4) and 1 in
+ * two colours, so fringes of hyperbolas and ellipses appear where the rings cross; two waves
+ * summed, (sin(2π·r_1/28) + sin(2π·1.33·r_2/28)) / 2, as a ramp, the sines from a table of 1024;
+ * or three centres' rings XORed, ((r_1 xor r_2 xor r_3) shr 3) and 31, in 32 shades. The centres
+ * move on Lissajous paths.
  *
- * Demonstrates:
- * - Analytical dual/triple concentric ring superpositions on moving Lissajous centers.
- * - Flat XOR distance bitmask interference: ((r1 ^ r2) >> 4) & 1.
- * - Continuous wave superposition: I(x, y) = (sin(ω₁ r₁) + sin(ω₂ r₂)) / 2.
+ * After: the gallery's own, after the idea of moire.c (Pierre-Jean Turpeau); not a translation.
+ * M changes the overlay, C the colours, + and - the density, and the arrows take the first centre
+ * off its path, where it stays until R resets.
  */
 class moire_effect final : public canvas_effect {
 public:
@@ -60,8 +65,8 @@ private:
                                                   euler::point2 <float>{160.0f, 100.0f},
                                                   euler::point2 <float>{160.0f, 100.0f}};
 
-    int m_mode = 0;          // 0 = Flat XOR Rings, 1 = Continuous Wave Superposition, 2 = three-centre XOR rings
-    int m_theme = 0;         // 0 = Monochrome Opal, 1 = Electric Rainbow, 2 = Synthwave Neon, 3 = Thermal Infrared
+    int m_mode = 0;          // 0 = two centres' rings XORed, 1 = two waves summed, 2 = three centres' rings XORed
+    int m_theme = 0;         // 0 = greys, 1 = a hue wheel, 2 = blue to magenta to cyan, 3 = red to yellow to white
     float m_frequency = 1.0f;
     bool m_manual_control = false;
 };
@@ -101,23 +106,22 @@ void moire_effect::reset() {
 
 void moire_effect::init_palette() {
     switch (m_theme) {
-    case 0: // Monochrome High-Contrast Opal / Silver
+    case 0: // Near black, near white, and greys tinted blue
         canvas().set_palette_color(0, neutrino::color(5, 8, 15));
         canvas().set_palette_color(1, neutrino::color(240, 245, 255));
         // Grey with its blue lifted by 20, at most 255
         set_palette_gradient(canvas(), {{2, {2, 2, 22}}, {235, {235, 235, 255}}, {255, {255, 255, 255}}});
         break;
-    case 1: // Electric Rainbow Spectrum
+    case 1: // The hue wheel
         set_palette_curve(canvas(), 0, 255, hue_wheel);
         canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
         break;
-    case 2: // Synthwave Neon (Laser Violet -> Electric Magenta -> Cyan)
+    case 2: // Dark blue to magenta to cyan
         set_palette_gradient(canvas(), {{0, {0, 0, 100}}, {127, {239, 20, 254}}, {128, {239, 21, 255}},
                                         {255, {0, 245, 255}}});
         canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
         break;
-    case 3: // Thermal Infrared FLIR
-        // Red, then green, then blue rise in turn, each over a third of the entries
+    case 3: // Red, then green, then blue rise in turn, each over a third of the entries
         set_palette_gradient(canvas(), {{0, {0, 0, 0}}, {85, {255, 0, 0}}, {170, {255, 255, 0}},
                                         {255, {255, 255, 255}}});
         canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
@@ -141,7 +145,7 @@ void moire_effect::step(float delta, const neutrino::input_snapshot& in) {
 
     m_frequency = euler::clamp(m_frequency + 0.6f * delta * held_plus_minus(in), 0.4f, 2.5f);
 
-    // Manual control over center 1, 120 pixels a second across and 100 down
+    // The arrows move the first centre, 120 pixels a second across and 100 down
     if (const euler::vec2 <float> arrows = held_arrows(in); arrows != euler::vec2 <float>{0.0f, 0.0f}) {
         const euler::point2 <float> moved = m_centres[0] + euler::vec2 <float>{120.0f, 100.0f} * delta * arrows;
         m_centres[0] = euler::point2 <float>{euler::clamp(moved.x, 10.0f, 310.0f),
@@ -149,7 +153,7 @@ void moire_effect::step(float delta, const neutrino::input_snapshot& in) {
         m_manual_control = true;
     }
 
-    // Natural Lissajous wave orbit motion
+    // The centres' Lissajous paths
     constexpr std::array <orbit_params, 3> paths{{
         {.x = {.centre = 160.0f, .amplitude = 95.0f, .rate = 1.1f},
          .y = {.centre = 100.0f, .amplitude = 55.0f, .rate = 0.7f}},
@@ -173,7 +177,7 @@ void moire_effect::draw() {
     const float freq = m_frequency;
 
     WITH_PIXELS(canvas(), px) {
-        // Mode 0: High-Contrast Flat XOR Moiré Fringes
+        // Two centres' rings XORed: checker() of the rings' numbers is bit 4 of their XOR
         if (m_mode == 0) {
             shade_pixels(px, [&](int x, int y) -> std::uint8_t {
                 const euler::point2 <float> p{static_cast <float>(x), static_cast <float>(y)};
@@ -183,7 +187,7 @@ void moire_effect::draw() {
                 return checker(r1, r2, 16) ? 1 : 0;
             });
         }
-        // Mode 1: Continuous Multi-Frequency Wave Interference
+        // Two waves of different wavelengths summed
         else if (m_mode == 1) {
             constexpr float lut_scale = static_cast <float>(k_lut_size) / 28.0f;
 
@@ -200,7 +204,7 @@ void moire_effect::draw() {
                 return static_cast <std::uint8_t>(euler::clamp(col, 1, 255));
             });
         }
-        // Mode 2: rings about three centres, XOR-ed
+        // Three centres' rings XORed
         else {
             shade_pixels(px, [&](int x, int y) {
                 const euler::point2 <float> p{static_cast <float>(x), static_cast <float>(y)};

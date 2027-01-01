@@ -20,12 +20,18 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief metaballs2.cpp by Johan Gardhage (retro-demoeffects): four balls of strength 1000 to
- *        10000 on fixed ellipses of one angle, their field r/d² added at every pixel and
- *        lit through a palette of a cosine and a sharp specular power of it.
+ * @brief Lit metaballs: four balls' fields, r/d² each, summed per pixel and shaded through a
+ *        palette that looks like light on a curved surface.
  *
- * The angle moves 100 degrees a second, a whole degree at a time. A pixel on a ball's very
- * centre has an infinite field, clamped to the brightest colour, as the program's was.
+ * Each ball has a strength r of 1000 to 10000 and moves on its own ellipse about the middle,
+ * all driven by one angle that moves 100 degrees a second, a whole degree at a time. A pixel's
+ * colour is 20 times the sum of r/d² over the balls, d its distance from a centre, held to 0 to
+ * 255. The palette does the lighting: entry c is (63, 72, 128)·I + 350·I^130, held to 255, for
+ * I = cos((255 - c)·π/512), which rises from 0 to 1 over the entries: a blue that brightens
+ * towards the cores, where the sharp power I^130 adds a white highlight.
+ *
+ * Port notes: metaballs2.cpp by Johan Gardhage (retro-demoeffects). A pixel on a ball's very
+ * centre has an infinite field, held to the brightest colour, as the program's was.
  */
 class lit_metaballs final : public screen_effect {
     static constexpr int width = retro_320x240.size.width;

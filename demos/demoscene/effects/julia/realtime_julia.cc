@@ -24,24 +24,30 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Reconstruction of Bas van Gaalen's Julia Fractal (FRACTAL3.PAS / FRACZOOM.PAS).
+ * @brief A Julia set in real time: each pixel's point z is iterated z → z² + c until it leaves
+ *        the circle of radius 2, and the number of steps it took picks its colour.
  *
- * Demonstrates:
- * - Real-time complex dynamics z_{n+1} = z_n^2 + c using euler::complex<float>.
- * - Interactive complex plane panning and smooth exponential zooming.
- * - Dynamic parameter morphing c(t) generating hypnotic continuous geometric transformations.
- * - In-place VGA DAC palette cycling for zero-overhead animation.
+ * Each frame a pixel's z is centre + (pixel - (160, 100))·s, s = 1.5/(100·zoom) down a pixel and
+ * 1.6 times that across. z is squared and c added up to 48 times while |z|² ≤ 4: a point still
+ * inside is in the set and takes entry 0, one that leaves after n steps entry 1 + 253·n/48.
+ * Entries 1 to 255 hold three turns of a rainbow, and entries 1 to 254 turn by one 50 times a
+ * second, so the bands flow out from the set. While the orbit runs, c moves on a Lissajous path,
+ * c = (-0.8 + 0.16·cos t) + (0.156 + 0.14·sin 1.3t)i with t rising 0.5 a second, and the set's
+ * shape changes with it.
+ *
+ * After: the gallery's own, after the idea of FRACTAL3.PAS (Bas van Gaalen); not a translation.
+ * The arrows pan, W and S zoom, O stops or starts the orbit, 1 to 4 stop it at four values of c,
+ * and R resets.
  */
 class julia_effect final : public canvas_effect {
 public:
     julia_effect();
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "z_{n+1} = z_n^2 + c; z, c ∈ ℂ; euler::complex<float>; |z|² ≤ 4";
+        return "z_{n+1} = z_n^2 + c; z, c ∈ ℂ; |z|² ≤ 4";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
-        return "FRACTAL3: real-time complex plane Julia set with dynamic orbit morphing, exponential zoom, and palette "
-               "cycling.";
+        return "The gallery's own: a Julia set in real time, its c moving on an orbit, its palette cycling.";
     }
 
 private:
@@ -54,7 +60,7 @@ private:
     euler::vec2 <float> m_center{0.0f, 0.0f}; // the point of the plane at the screen's centre
     float m_zoom = 1.0f;
 
-    // Complex parameter c = cr + i * ci
+    // The c of z → z² + c
     euler::complex <float> m_c{-0.7f, 0.27015f};
 
     bool m_animating_c = true;
@@ -71,10 +77,10 @@ julia_effect::julia_effect() {
 }
 
 void julia_effect::init_palette() {
-    // 0: Deep space lake inside the Julia set
+    // 0: the set itself, near black
     canvas().set_palette_color(0, neutrino::color(8, 6, 18));
 
-    // 1..255: Multi-band psychedelic electric palette, a 3-cycle color wave, the channels a third of a turn apart
+    // 1..255: three turns of a rainbow, the channels' sines a third of a turn apart
     set_palette_curve(canvas(), 1, 255, sine_rainbow{3.0f, 127.5f, 127.5f});
 }
 
@@ -93,8 +99,8 @@ void julia_effect::step(float delta, const neutrino::input_snapshot& in) {
         reset();
     }
 
-    // Continuous parameter morphing orbit; its clock is read at rates 1 and 1.3, which repeat
-    // together after 20π, so it wraps by that
+    // c on its orbit; the orbit's clock is read at rates 1 and 1.3, which repeat together after
+    // 20π, so it wraps by that
     if (m_animating_c) {
         m_orbit_time = euler::mod(m_orbit_time + delta * 0.5f, 10.0f * euler::constants <float>::two_pi);
         constexpr orbit_params c_path{.x = {.centre = -0.8f, .amplitude = 0.16f, .shape = wave::cosine},
@@ -103,39 +109,35 @@ void julia_effect::step(float delta, const neutrino::input_snapshot& in) {
         m_c = euler::complex <float>{c.x, c.y};
     }
 
-    // Interactive panning
     const float pan_step = (0.8f / m_zoom) * delta;
     m_center += pan_step * held_arrows(in);
 
-    // Interactive zooming
     if (in.held(neutrino::key::w)) m_zoom *= (1.0f + 1.5f * delta);
     if (in.held(neutrino::key::s)) m_zoom /= (1.0f + 1.5f * delta);
 
-    // Toggle continuous orbit animation
     if (in.pressed(neutrino::key::o)) {
         m_animating_c = !m_animating_c;
     }
 
-    // Classic Julia seed presets
+    // Four fixed values of c, each stopping the orbit
     if (in.pressed(neutrino::key::num_1)) {
         m_animating_c = false;
-        m_c = euler::complex <float>{-0.7f, 0.27015f}; // Feathery Frost Dendrite
+        m_c = euler::complex <float>{-0.7f, 0.27015f};
     }
     if (in.pressed(neutrino::key::num_2)) {
         m_animating_c = false;
-        m_c = euler::complex <float>{-0.4f, 0.6f};     // Douady's Classic Rabbit
+        m_c = euler::complex <float>{-0.4f, 0.6f};
     }
     if (in.pressed(neutrino::key::num_3)) {
         m_animating_c = false;
-        m_c = euler::complex <float>{-0.8f, 0.156f};   // Dragon & Cauliflower
+        m_c = euler::complex <float>{-0.8f, 0.156f};
     }
     if (in.pressed(neutrino::key::num_4)) {
         m_animating_c = false;
-        m_c = euler::complex <float>{0.285f, 0.01f};    // San Marco Cathedral
+        m_c = euler::complex <float>{0.285f, 0.01f};
     }
 
-    // Rotate palette in-place for fluid motion
-    // 50 steps a second, whatever the tick
+    // The palette turns an entry 50 times a second, whatever the tick
     m_palette_timer += delta;
     while (m_palette_timer >= 0.02f) {
         canvas().cycle_palette(1, 254, -1);
@@ -157,16 +159,14 @@ void julia_effect::draw() {
             euler::complex <float> z{start.x(), start.y()};
             int iter = 0;
 
-            // Julia iteration loop: z_{n+1} = z_n^2 + c using euler::complex
             while (iter < max_iterations && z.norm() <= 4.0f) {
                 z = z * z + m_c;
                 ++iter;
             }
 
             if (iter >= max_iterations) {
-                return 0; // Interior
+                return 0; // in the set
             }
-            // Map escape iteration count to dynamic palette index
             return static_cast <std::uint8_t>(1 + (iter * 253 / max_iterations));
         });
     }

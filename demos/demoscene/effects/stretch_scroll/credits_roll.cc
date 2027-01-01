@@ -14,16 +14,18 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief SCR_UP by Bas van Gaalen, his "plain and simple" credits scroll: 45 lines of text in the
- *        BIOS's 8x8 font rising up a Mode Q screen, the VGA chained at 256x256, a pixel a retrace,
- *        each pixel of a glyph in the BIOS palette's hues, which move on with the line, the row
- *        and the column.
+ * @brief A credits scroll: the text drawn a pixel row at a time at the foot of the screen, and the
+ *        whole screen moved up a row each retrace.
  *
- * Each retrace it draws the next row of the current line's glyphs on the screen's second last
- * row, then moves every row up by one, the last one staying as well. It centres a line one character to the right
- * of the middle, its first character drawn at its second's place. The 256x256 screen fills the
- * display, as the mode's timing spreads it. The program ran until a key; Enter ends it, and it
- * starts again.
+ * Each retrace every row of the 256x256 screen moves up by one, the last keeping its pixels, and
+ * the next row of the current line's 8x8 glyphs is drawn on the second last row, each lit pixel in
+ * entry 32 + line + row + column, among the BIOS palette's hues, so the colours shift with the
+ * line, the row and the column. After a line's 8 rows comes the next, around the 45 lines. The
+ * screen is Mode Q, the VGA chained at 256x256, whose timing spreads it over the display.
+ *
+ * Port notes: SCR_UP by Bas van Gaalen, his "plain and simple" credits scroll. It centres a line
+ * one character to the right of the middle, its first character drawn at its second's place.
+ * Enter starts it again.
  */
 class credits_roll final : public screen_effect {
 public:

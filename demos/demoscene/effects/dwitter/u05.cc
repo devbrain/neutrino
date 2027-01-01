@@ -12,6 +12,11 @@ namespace {
  * @brief u05 of Pierre-Jean Turpeau's dwitter sample (oldskewlish), a dweet the sample names no
  *        author for: a ball of 1920 dots wound round a sphere in a spiral, turning, the nearer dots
  *        larger.
+ *
+ * One float a counts down from 1920 to 0, where the test's last comma term, e = sin a·sin b, ends
+ * the loop; with b = 1.2502a the point (cos a·sin b, sin a·sin b, cos b) winds round the sphere in
+ * a spiral, l = cos t and m = sin t turn it, and h = 900/(2 + depth) scales both its place and its
+ * size.
  */
 class dweet_u05 final : public dwitter_program {
 public:

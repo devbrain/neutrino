@@ -13,8 +13,15 @@ namespace {
 constexpr std::string_view huge_text = "Large and bright enough?   ";
 
 /**
- * @brief SCR_HUGE by Bas van Gaalen (1994): the 8x16 ROM font blown up to 4x3 full-block cells
- *        a pixel, 48 rows tall, coarse scrolled a cell a retrace in 80x50.
+ * @brief A coarse text-mode scroller of giant letters: each pixel of the 8x16 ROM font drawn as a
+ *        block of 4x3 full-block cells.
+ *
+ * Each retrace the top 48 rows of the 80x50 screen move a cell to the left, and column 79 gets the
+ * incoming glyph column: each of its 16 pixels on three rows, a green full block where it is lit
+ * and a blank where not. Each glyph column comes in on four retraces in a row, so a pixel is four
+ * cells wide.
+ *
+ * Port notes: SCR_HUGE by Bas van Gaalen (1994). R starts it again.
  */
 class huge_scroller final : public text_screen_effect {
 public:

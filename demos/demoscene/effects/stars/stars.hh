@@ -6,10 +6,11 @@
 
 namespace demoscene {
 
-// The starfield card's effects, a source each, in the order the card shows them: Bas van
-// Gaalen's (1994), Johan Gardhage's (retro-demoeffects), then Pierre-Jean Turpeau's (oldskewlish).
+// The starfield card's effects, a source each, in the order the card shows them: the gallery's own
+// after STARS, Bas van Gaalen's (1994-1995), Johan Gardhage's (retro-demoeffects), then Pierre-Jean
+// Turpeau's (oldskewlish).
 
-/// STARS: a warp starfield in perspective with velocity streaks.
+/// The gallery's own, after STARS: a warp starfield in perspective with velocity streaks.
 [[nodiscard]] std::unique_ptr <effect_base> make_warp_starfield();
 /// ROT2: a starfield streaming at the viewer while the box it fills turns about three axes.
 [[nodiscard]] std::unique_ptr <effect_base> make_rotating_starfield();

@@ -31,16 +31,24 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief 100 Additive Transparent Bobs with Bit-Mask Palette Blending.
+ * @brief Translucent sprites by palette bits: each sprite ORs its colour's bit into the screen,
+ *        and the palette shows every mix of bits as the mix of their colours.
  *
- * Origin: SPRITES2.PAS by Bas van Gaalen & David Dahl (Feb 14, 1995).
+ * An index's low three bits are a shade, 0 to 7, and bits 3, 4 and 5 are colours: in the first
+ * colours entry shade | 8 is a red of 21 + 6·shade, shade | 16 a green, shade | 32 a blue,
+ * shade | 8 | 16 a yellow, and so on to white for all three. Bit 7 is a grey backdrop: entries
+ * 128 to 255 are those 128 below them at a third of their brightness, plus 14. Each frame the
+ * backdrop is copied to the screen and the sprites, 8x8 balls of shades with one colour bit set,
+ * are ORed into it, so the order they are drawn in does not matter: where sprites overlap their
+ * colour bits combine, and over the backdrop they show through grey. The sprites move in one of
+ * three formations: on sums of a sine and a cosine table, s₁(a) + s₂(b) - 30 across and 105 +
+ * (s₂(a) - s₁(b))/2 down, a and b stepping by 1 and 2 an update; on ellipses of their own about
+ * the centre, each 0.12 radians on from the one before; or spread across the screen on a wave.
  *
- * Demonstrates:
- * - 1990s demoscene hardware-free additive transparency on 256-color paletted VGA.
- * - Bit-mask channel decomposition: Red (bit 3 / +8), Green (bit 4 / +16), Blue (bit 5 / +32).
- * - Optical additive color mixing: R|G -> Yellow, R|B -> Magenta, G|B -> Cyan, R|G|B -> White.
- * - Bit 7 (128) backdrop translucent tinting layer.
- * - 100 concurrent Lissajous orbit trajectories: x(t) = sin(t)+cos(2t), y(t) = cos(t)-sin(2t).
+ * After: the gallery's own, after the idea of SPRITES2.PAS (Bas van Gaalen and David Dahl); not a
+ * translation. F changes the formation, + and - the number of sprites, from 20 to 150, B the
+ * backdrop (the right half grey under three lines of text, a checkerboard, or black), C the
+ * colours, and R starts over.
  */
 class multi_sprites final : public canvas_effect {
 public:
@@ -50,8 +58,8 @@ public:
         return "P = P_bg | S_rgb; R|G=Yellow, R|B=Magenta, G|B=Cyan, R|G|B=White";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
-        return "SPRITES2: 100 translucent RGB sprites in moving formations using bitwise additive palette "
-               "combining over textured backdrop.";
+        return "The gallery's own SPRITES2: 100 translucent RGB sprites in moving formations, their colour bits "
+               "ORed into the screen over a backdrop.";
     }
 
 private:
@@ -85,9 +93,9 @@ private:
 
     std::vector <std::uint8_t> m_background;
 
-    int m_formation = 0;   // 0 = Authentic Lissajous Swarm, 1 = Gravitational Vortex, 2 = Sine Wave Ribbon
-    int m_backdrop_mode = 0; // 0 = Authentic Split Screen, 1 = Checkerboard, 2 = Pure Black
-    int m_palette_theme = 0; // 0 = Authentic RGB Additive, 1 = Pastel CMY, 2 = Neon Cyber
+    int m_formation = 0;   // 0 = on the sine tables, 1 = on ellipses, 2 = on a wave
+    int m_backdrop_mode = 0; // 0 = half grey under text, 1 = a checkerboard, 2 = black
+    int m_palette_theme = 0; // 0 = red, green, blue, 1 = cyan, magenta, yellow, 2 = pink, aqua, purple
 };
 
 } // namespace
@@ -132,13 +140,13 @@ void multi_sprites::init_bobs() {
 }
 
 void multi_sprites::init_palette() {
-    // 0 = Void black
+    // 0: black
     canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
 
     struct rgb6 { std::uint8_t r, g, b; };
     std::array <rgb6, 256> pal6{};
 
-    if (m_palette_theme == 0) { // Authentic 1995 RGB Additive Mixing
+    if (m_palette_theme == 0) { // red, green and blue
         for (int i = 0; i <= 7; ++i) {
             const std::uint8_t c = static_cast <std::uint8_t>(21 + i * 6); // 21..63
 
@@ -151,7 +159,7 @@ void multi_sprites::init_palette() {
             pal6[i | 16 | 32] = {0, c, c};           // Green + Blue = Cyan
             pal6[i | 8 | 16 | 32] = {c, c, c};       // Red + Green + Blue = White
         }
-    } else if (m_palette_theme == 1) { // Pastel CMY Mode
+    } else if (m_palette_theme == 1) { // cyan, magenta and yellow
         for (int i = 0; i <= 7; ++i) {
             const std::uint8_t c = static_cast <std::uint8_t>(18 + i * 6);
             pal6[i | 8] = {0, c, c};                 // Cyan
@@ -163,12 +171,12 @@ void multi_sprites::init_palette() {
             pal6[i | 16 | 32] = {c, static_cast <std::uint8_t>(c / 2), c};
             pal6[i | 8 | 16 | 32] = {c, c, c};
         }
-    } else { // Cyberpunk Neon
+    } else { // pink, aqua and purple
         for (int i = 0; i <= 7; ++i) {
             const std::uint8_t c = static_cast <std::uint8_t>(20 + i * 6);
-            pal6[i | 8] = {c, 0, static_cast <std::uint8_t>(c / 2)};     // Hot Pink
-            pal6[i | 16] = {0, c, static_cast <std::uint8_t>(c * 3 / 4)};// Electric Aqua
-            pal6[i | 32] = {static_cast <std::uint8_t>(c / 2), 0, c};    // Neon Purple
+            pal6[i | 8] = {c, 0, static_cast <std::uint8_t>(c / 2)};     // pink
+            pal6[i | 16] = {0, c, static_cast <std::uint8_t>(c * 3 / 4)};// aqua
+            pal6[i | 32] = {static_cast <std::uint8_t>(c / 2), 0, c};    // purple
 
             pal6[i | 8 | 16] = {static_cast <std::uint8_t>(c / 2), c, c};
             pal6[i | 8 | 32] = {c, static_cast <std::uint8_t>(c / 3), c};
@@ -177,33 +185,31 @@ void multi_sprites::init_palette() {
         }
     }
 
-    // Overlap with grey translucent backdrop (Bit 7 / index 128..255)
+    // Bit 7, the backdrop: each colour below at a third, over a grey
     for (int i = 128; i < 256; ++i) {
         pal6[i].r = static_cast <std::uint8_t>((pal6[i - 128].r / 3) + 14);
         pal6[i].g = static_cast <std::uint8_t>((pal6[i - 128].g / 3) + 14);
         pal6[i].b = static_cast <std::uint8_t>((pal6[i - 128].b / 3) + 14);
     }
 
-    // Set DAC registers
     for (int i = 0; i < 256; ++i) {
         canvas().set_palette_color(static_cast <std::uint8_t>(i), neutrino::from_vga6(pal6[i].r, pal6[i].g, pal6[i].b));
     }
 
-    // Highlight text color (255)
+    // 255: the backdrop's text, white
     canvas().set_palette_color(255, neutrino::from_vga6(63, 63, 63));
 }
 
 void multi_sprites::init_background() {
     std::fill(m_background.begin(), m_background.end(), 0);
 
-    if (m_backdrop_mode == 0) { // Authentic 1995 Split Screen
+    if (m_backdrop_mode == 0) { // the right half grey, under three lines of text
         for (int y = 0; y < 200; ++y) {
             for (int x = 160; x < 320; ++x) {
-                m_background[y * 320 + x] = 128; // Translucent grey
+                m_background[y * 320 + x] = 128;
             }
         }
 
-        // Draw authentic retro 1995 text: "Apparently this is possible"
         auto write_text = [this](std::string_view txt, int px, int py, std::uint8_t col) {
             const auto text = neutrino::text_mask(txt, m_font);
             for (int y = 0; y < text.height(); ++y) {
@@ -220,7 +226,7 @@ void multi_sprites::init_background() {
         write_text("Apparently", 175, 80, 255);
         write_text("this is", 185, 100, 255);
         write_text("possible", 182, 120, 255);
-    } else if (m_backdrop_mode == 1) { // Checkered Translucent Grid
+    } else if (m_backdrop_mode == 1) { // a checkerboard of grey
         shade_pixels(pixel_rows(m_background, screen_width), [](int x, int y) -> std::optional <std::uint8_t> {
             if (checker(x, y, 32, 25)) {
                 return std::uint8_t{128};
@@ -272,18 +278,17 @@ void multi_sprites::step(float, const neutrino::input_snapshot& in) {
         m_active_sprites = euler::max(std::size_t{20}, m_active_sprites - 10);
     }
 
-    // Step sprite trajectories
     for (std::size_t i = 0; i < m_active_sprites; ++i) {
         auto& s = m_sprites[i];
 
-        if (m_formation == 0) { // Authentic Lissajous Figure-8 Swarm
+        if (m_formation == 0) { // on sums of the sine and cosine tables
             s.pos = neutrino::point{m_stab1[s.idx1] + m_stab2[s.idx2] - 30,
                                     105 + ((m_stab2[s.idx1] - m_stab1[s.idx2]) >> 1)};
 
             s.idx1 = static_cast <std::uint8_t>((s.idx1 + 1) & 255);
             s.idx2 = static_cast <std::uint8_t>((s.idx2 + 2) & 255);
-        } else if (m_formation == 1) { // Swirling Gravitational Whirlpool
-            // Each sprite 0.12 radians behind the one before, on an ellipse of its own
+        } else if (m_formation == 1) { // on ellipses
+            // Each sprite 0.12 radians ahead of the one before, on an ellipse of its own
             const float phase = static_cast <float>(i) * 0.12f;
             const float r = 30.0f + static_cast <float>(i % 40) * 2.5f;
             const orbit_params path{
@@ -291,7 +296,7 @@ void multi_sprites::step(float, const neutrino::input_snapshot& in) {
                 .y = {.centre = 100.0f, .amplitude = r * 0.65f, .rate = 2.0f, .phase = phase}};
             const euler::point2 <int> at = euler::floor(orbit(time(), path));
             s.pos = neutrino::point{at.x, at.y};
-        } else { // Sinusoidal Undulating Wave Ribbon
+        } else { // spread across the screen on a wave
             const float phase = time() * 3.0f + static_cast <float>(i) * 0.15f;
             const float swing = euler::sin(phase) * 55.0f + euler::cos(phase * 1.5f) * 25.0f;
             s.pos = neutrino::point{static_cast <int>((i * 320) / m_active_sprites),
@@ -302,16 +307,14 @@ void multi_sprites::step(float, const neutrino::input_snapshot& in) {
 
 void multi_sprites::draw() {
     WITH_PIXELS(canvas(), pixels) {
-        // 1. Copy backdrop onto canvas
+        // The backdrop, then the sprites ORed into it
         copy_rows(pixels, m_background);
 
-        // 2. Draw the active transparent sprites (100 by default) with bitwise OR
         for (std::size_t i = 0; i < m_active_sprites; ++i) {
             const auto& s = m_sprites[i];
             const footprint bob{8, 8, {0, 0}, m_bobs[s.bob_type]};
 
-            // Bitwise additive transparent combination:
-            // Pixels OR together across channels (8 | 16 | 32 | 128)
+            // The sprite's bits join those below: its colour bit, 8, 16 or 32, and its shade
             stamp(pixels, s.pos, bob, [](std::uint8_t pixel, std::uint8_t sprite) {
                 return static_cast <std::uint8_t>(pixel | sprite);
             });

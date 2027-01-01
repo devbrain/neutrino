@@ -11,6 +11,9 @@ namespace {
 /**
  * @brief u10 of Pierre-Jean Turpeau's dwitter sample (oldskewlish), dwitter.net's d/135 by
  *        icecuber: Pong: a ball bouncing round the court between two paddles that follow it.
+ *
+ * |v·t mod 2L - L| is a triangle wave, so the ball bounces off the walls with no state and no test,
+ * and the paddles follow its Y, off by sines of its X, so they seem to chase it.
  */
 class dweet_u10 final : public dwitter_program {
 public:

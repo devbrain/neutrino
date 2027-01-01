@@ -14,15 +14,18 @@ namespace {
 constexpr std::string_view chartest_text = "Howdy folks, this is a scrolltext...           ";
 
 /**
- * @brief CHARTEST by Bas van Gaalen, "one of the very firsts": the 8x8 ROM font at a cell wide
- *        and two rows tall a pixel, white blocks on the top 16 rows of 80x25, a cell a retrace.
+ * @brief A text-mode scroller of the 8x8 ROM font, each pixel a cell wide and two rows tall, in
+ *        white full blocks on the top 16 rows.
  *
- * The program writes the incoming font column into the last cells of rows 0 to 15, then, as a
- * retrace ends, moves those rows a cell to the left; it writes only the characters, so every
- * cell keeps clrscr's white. Here a retrace shows the rows moved and the next column written,
- * as the program has done both before the beam reaches them. It goes round its text from the
- * start again on reaching the last character, a space it so never shows; its cursor is off.
- * The program ran until a key; R starts it again.
+ * Each retrace rows 0 to 15 of the 80x25 screen move a cell to the left, and the incoming glyph
+ * column is written into column 79, each pixel on two rows: a full block where it is lit, a space
+ * where not. Only the characters change; every cell keeps the white on black the screen was
+ * cleared to.
+ *
+ * Port notes: CHARTEST by Bas van Gaalen, "one of the very firsts". It wrote the column, then moved
+ * the rows as a retrace ended; here a retrace shows the rows moved and the next column written, as
+ * the program had done both before the beam reached them. It starts its text over on reaching the
+ * last character, a space it so never shows, and its cursor is off. R starts it again.
  */
 class chartest_scroller final : public text_screen_effect {
 public:

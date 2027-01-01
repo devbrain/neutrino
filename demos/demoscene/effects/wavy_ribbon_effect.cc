@@ -25,16 +25,22 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Compound Sine Wave Interference & Undulating 3D Silk Ribbon.
+ * @brief A wave made of three sine tables summed, each read at its own moving phase.
  *
- * Origin: the gallery's own, not a port, after WAVY.PAS by Bas van Gaalen (Feb 14, 1995).
+ * The tables hold 256 entries: 50·sin of one turn plus 99, 25·cos of two turns and 25·sin of two
+ * turns. Column x's row is the sum of the three read at x plus their phases, all modulo 255;
+ * 60 times a second the first phase steps on and the other two step back, so the parts slide
+ * against each other and the wave changes shape as it moves. The amplitude scales the sum about
+ * row 99. Space shows it four ways: a dot a column, in the colour of its row, the last frame's dot
+ * erased (WAVY.PAS's way); a ribbon, each column a span about the wave shaded bright in the middle
+ * and dark at the edges, its half-thickness 8 to 26 rows on a travelling sine; a wave whose old
+ * frames fade, every pixel's index times 218/256 each frame; and the three sines apart about a
+ * dotted middle line, beside their sum.
  *
- * Demonstrates:
- * - A sum of three sines: y(x) = Σ A_k · sin(ω_k x + φ_k).
- * - Multi-phase accumulator stepping (add1=+1, add2=-1, add3=-1).
- * - A ribbon: a column of the palette's gradient at each x, its thickness varying along it.
- * - The three sines drawn apart, beside their sum.
- * - Authentic 1995 pastel seafoam/copper palette and CRT phosphor trails.
+ * After: the gallery's own, after the idea of WAVY.PAS (Bas van Gaalen); not a translation. C
+ * changes the colours (WAVY.PAS's sea green, pink to cyan, blue to green, red to gold), Up and
+ * Down the amplitude, Left and Right the speed; R clears the screen and sets the first phase back
+ * to 0.
  */
 class wavy_ribbon_effect final : public canvas_effect {
 public:
@@ -64,8 +70,8 @@ private:
     int m_i2 = 25;
     int m_i3 = 100;
 
-    int m_mode = 1;          // 0=Authentic 1995, 1=shaded ribbon, 2=phosphor wave, 3=the three sines
-    int m_theme = 0;         // 0=Seafoam/Copper, 1=Cyberpunk Neon, 2=Aurora Borealis, 3=Golden Sunset
+    int m_mode = 1;          // 0 = WAVY.PAS's dots, 1 = a shaded ribbon, 2 = a fading wave, 3 = the three sines
+    int m_theme = 0;         // 0 = WAVY.PAS's sea green, 1 = pink to cyan, 2 = blue to green, 3 = red to gold
     float m_amplitude = 1.0f;
     float m_speed = 1.0f;
 };
@@ -102,7 +108,7 @@ void wavy_ribbon_effect::reset() {
 void wavy_ribbon_effect::init_palette() {
     // Themes 1 to 3 begin their ramps at entry 0, which the background then takes.
     switch (m_theme) {
-    case 0: { // Authentic 1995 WAVY.PAS Seafoam / Pastel Copper
+    case 0: { // WAVY.PAS's sea green
         for (int i = 1; i <= 255; ++i) {
             // port[$3C9] := i div 4; 20 + i div 5; 10 + i div 6;
             const std::uint8_t r6 = static_cast <std::uint8_t>(euler::min(63, i / 4));
@@ -112,11 +118,11 @@ void wavy_ribbon_effect::init_palette() {
         }
         break;
     }
-    case 1: // Cyberpunk Neon (Hot Pink -> Laser Violet -> Electric Turquoise)
+    case 1: // Pink to violet to cyan
         set_palette_gradient(canvas(), {{0, {255, 20, 120}}, {127, {195, 40, 254}}, {128, {194, 41, 255}},
                                         {255, {0, 255, 255}}});
         break;
-    case 2: // Aurora Borealis (Ethereal Emerald & Indigo)
+    case 2: // Blue to green
         set_palette_curve(canvas(), 0, 255, [](float t) {
             constexpr float pi = euler::constants <float>::pi;
             return neutrino::color(static_cast <std::uint8_t>(std::lround(euler::sin(t * pi) * 120.0f)),
@@ -124,11 +130,11 @@ void wavy_ribbon_effect::init_palette() {
                                    static_cast <std::uint8_t>(std::lround(120.0f + (1.0f - t) * 135.0f)));
         });
         break;
-    case 3: // Golden Sunset (Deep Crimson -> Tangerine -> Radiant Gold)
+    case 3: // Red to gold
         set_palette_curve(canvas(), 0, 255, sunset_flame);
         break;
     }
-    canvas().set_palette_color(0, neutrino::color(4, 6, 12)); // Midnight slate background
+    canvas().set_palette_color(0, neutrino::color(4, 6, 12)); // the background, near black
 }
 
 void wavy_ribbon_effect::step(float delta, const neutrino::input_snapshot& in) {
@@ -152,8 +158,8 @@ void wavy_ribbon_effect::step(float delta, const neutrino::input_snapshot& in) {
     m_speed = euler::clamp(
         m_speed + 1.2f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), 0.2f, 3.0f);
 
-    // Phase increment stepping (Authentic WAVY.PAS: add1=1, add2=-1, add3=-1), once a frame of
-    // the 60 Hz display, as WAVY.PAS stepped once a retrace
+    // The phases step once a frame of a 60 Hz display, the first on and the others back, as
+    // WAVY.PAS stepped them once a retrace
     const int step = euler::max(1, static_cast <int>(euler::round(m_speed)));
     for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
         m_i1 = cycle(m_i1, 255, step);
@@ -164,9 +170,9 @@ void wavy_ribbon_effect::step(float delta, const neutrino::input_snapshot& in) {
 }
 
 void wavy_ribbon_effect::draw_frame() {
-    // Mode 0: Authentic 1995 WAVY.PAS Single Wave
+    // WAVY.PAS's dots
     if (m_mode == 0) {
-        // Save previous wave positions for clean erasure
+        // Where the dots were, to erase them
         m_ptab = m_ctab;
 
         for (int x = 0; x < 320; ++x) {
@@ -174,17 +180,16 @@ void wavy_ribbon_effect::draw_frame() {
                               + m_stab2[(x + m_i2) % 255]
                               + m_stab3[(x + m_i3) % 255];
 
-            // Center around 99 with amplitude scaling
+            // Scaled about row 99
             const int scaled_val = 99 + static_cast <int>(euler::round((raw_val - 99) * m_amplitude));
             const int y = euler::clamp(scaled_val, 0, 199);
             m_ctab[x] = static_cast <std::uint8_t>(y);
 
-            // Erase previous point, plot current point
             canvas().draw_point(x, m_ptab[x], 0);
             canvas().draw_point(x, m_ctab[x], m_ctab[x]);
         }
     }
-    // Mode 1: a shaded ribbon, a gradient column at each x
+    // A shaded ribbon, a gradient column at each x
     else if (m_mode == 1) {
         canvas().clear(0);
 
@@ -194,33 +199,32 @@ void wavy_ribbon_effect::draw_frame() {
                                  + m_stab3[(x + m_i3) % 255];
             const int y_center = 99 + static_cast <int>(euler::round((raw_center - 99) * m_amplitude));
 
-            // Dynamic ribbon thickness simulating 3D rotation twist
+            // Its half-thickness, 8 to 26 rows, on a sine moving along it, as if it twisted
             const float twist = euler::sin(static_cast <float>(x) * 0.04f + time() * 2.5f);
             const int thickness = 8 + static_cast <int>(euler::abs(twist) * 18.0f);
 
             const int y_top = euler::clamp(y_center - thickness, 0, 199);
             const int y_bot = euler::clamp(y_center + thickness, 0, 199);
 
-            // Shaded vertical scanline gradient
             const int span = y_bot - y_top;
             if (span > 0) {
                 for (int y = y_top; y <= y_bot; ++y) {
                     const float factor = static_cast <float>(y - y_top) / static_cast <float>(span);
-                    // Specular highlight in the middle, dark edges
+                    // Bright in the middle, dark at the edges
                     const float intensity = euler::sin(factor * euler::constants <float>::pi);
                     const int col = euler::clamp(static_cast <int>(intensity * 220.0f) + 30, 1, 255);
                     canvas().draw_point(x, y, static_cast <std::uint8_t>(col));
                 }
             }
 
-            // Crisp ribbon borders
+            // Its edges
             canvas().draw_point(x, y_top, 255);
             canvas().draw_point(x, y_bot, 220);
         }
     }
-    // Mode 2: Phosphor Wave Trail / CRT Decay
+    // A wave whose old frames fade
     else if (m_mode == 2) {
-        // Decay to ~85% each frame
+        // Every index times 218/256, about 85%, each frame
         static constexpr index_table decayed = attenuate_table(218, 256);
         WITH_PIXELS(canvas(), px) {
             remap_indices(px, decayed);
@@ -232,34 +236,34 @@ void wavy_ribbon_effect::draw_frame() {
                               + m_stab3[(x + m_i3) % 255];
             const int y = euler::clamp(99 + static_cast <int>(euler::round((raw_val - 99) * m_amplitude)), 1, 198);
 
-            // Glowing anti-aliased wave head
+            // Three pixels, the middle one brightest
             canvas().draw_line(x, y - 1, x, y + 1, 180);
             canvas().draw_point(x, y, 255);
         }
     }
-    // Mode 3: the three sines drawn apart
+    // The three sines drawn apart
     else {
         canvas().clear(0);
 
-        // Draw centerline
+        // A dotted middle line
         for (int x = 0; x < 320; x += 4) {
             canvas().draw_point(x, 99, 40);
         }
 
         for (int x = 0; x < 320; ++x) {
-            // Harmonic 1 (Fundamental Sine, ω=1)
+            // The sine of one turn
             const int y1 = euler::clamp(m_stab1[(x + m_i1) % 255], 0, 199);
             canvas().draw_point(x, y1, 60);
 
-            // Harmonic 2 (Cosine, ω=2)
+            // The cosine of two turns
             const int y2 = euler::clamp(99 + m_stab2[(x + m_i2) % 255], 0, 199);
             canvas().draw_point(x, y2, 100);
 
-            // Harmonic 3 (Sine, ω=2)
+            // The sine of two turns
             const int y3 = euler::clamp(99 + m_stab3[(x + m_i3) % 255], 0, 199);
             canvas().draw_point(x, y3, 140);
 
-            // Compound Interference Sum
+            // Their sum
             const int raw_val = m_stab1[(x + m_i1) % 255]
                               + m_stab2[(x + m_i2) % 255]
                               + m_stab3[(x + m_i3) % 255];
@@ -279,8 +283,8 @@ const registration card{{
     .number = 30,
     .name = "Compound Sine Wavy Ribbon",
     .summary = "Silk ribbons waving on summed sines",
-    .original_file = "WAVY.PAS (Bas van Gaalen, 1995)",
-    .author = "Bas van Gaalen",
+    .original_file = "the gallery's own, after WAVY.PAS (1995)",
+    .author = "the gallery, after Bas van Gaalen",
     .math_formula = "y(x) = 50·sin(x+φ₁) + 25·cos(2x+φ₂) + 25·sin(2x+φ₃) + 99",
     .description = "A sum of three sines drawn as a wave and as a shaded ribbon, and the three sines apart.",
     .controls_hint = "Space: Ribbon Mode | Up/Down: Amplitude | Left/Right: Speed | C: Palette | R: Reset",

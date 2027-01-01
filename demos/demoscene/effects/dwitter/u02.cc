@@ -13,7 +13,9 @@ namespace {
  *        a remix of d/9426: a grid of 50-pixel cells, each the colour l² + r² + 350·cos(2t·l·r/625)
  *        of its row l and the column r before it, its rings turning as the time goes on.
  *
- * The dweet's colour is a hue; the sample makes it a grey, its low byte.
+ * One while loop walks the grid by hand in two globals, ++r across and l down, r going back to -1
+ * after column 39, and the colour's low byte wraps l² + r² into rings round the top left cell, the
+ * cosine term turning them. The dweet's colour is a hue; the sample makes it a grey, its low byte.
  */
 class dweet_u02 final : public dwitter_program {
 public:

@@ -12,11 +12,11 @@ const registration card{{
     .number = 17,
     .name = "Bouncing Physics Spheres",
     .summary = "Balls that bounce, squash and wobble",
-    .original_file = "BOUNCE.PAS (1994) & bball (oldskewlish)",
-    .author = "Bas van Gaalen & Pierre-Jean Turpeau",
+    .original_file = "the gallery's own, after BOUNCE.PAS (1994), & bball (oldskewlish)",
+    .author = "the gallery, after Bas van Gaalen, & Pierre-Jean Turpeau",
     .math_formula = "y(t) = y₀ + v·t - ½g·t²; v' = -e·v; Squash: rx·ry = R²",
-    .description = "Bouncing spheres with restitution, squash and stretch, shadows and shine after Bas van "
-                   "Gaalen, then Pierre-Jean Turpeau's jelly ball wobbling as a damped spring.",
+    .description = "The gallery's own balls after Bas van Gaalen's, bouncing under gravity, squashing as they land, "
+                   "then Pierre-Jean Turpeau's jelly ball wobbling as a damped spring.",
     .controls_hint = "Space: Next Ball | D: Drop Ball, Up/Down: Gravity, Left/Right: Restitution, "
                      "R: Reset (BOUNCE)",
     .make_effect = []() -> std::unique_ptr <effect_base> {

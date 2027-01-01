@@ -14,13 +14,16 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief dotflag.cpp by Johan Gardhage (retro-demoeffects): the Swedish flag as 64x40 dots
- *        waving on a sine.
+ * @brief A dot flag: a flag drawn as a grid of single dots, each moved by a sine whose phase runs
+ *        along the grid, so a wave passes through the flag.
  *
- * The flag is 16x10 cells, blue with a yellow cross, each cell 4x4 dots 4 pixels apart. Each dot
- * moves right and down by a sine of 10 pixels, two periods over 255 steps, at a phase of its
- * column and row times 125, plus its column for x and its row for y, plus a frame count that
- * goes up by 100 a second. The screen is cleared each frame.
+ * The Swedish flag is 16x10 cells, blue with a yellow cross, each cell 4x4 dots 4 pixels apart:
+ * 64x40 dots. Dot (u, v) is drawn at (4u + s(p + u), 4v + s(p + v)), s a sine of 10 pixels, two
+ * periods over 255 steps, and p = frame + 125·(u + v), the frame counting up 100 a second. As
+ * the phase climbs along the diagonal, neighbouring dots sit at neighbouring points of the wave,
+ * which moves through the flag as the frame count climbs. The screen is cleared each frame.
+ *
+ * Port notes: dotflag.cpp by Johan Gardhage (retro-demoeffects).
  */
 class dotflag final : public screen_effect {
     static constexpr int width = retro_320x240.size.width;

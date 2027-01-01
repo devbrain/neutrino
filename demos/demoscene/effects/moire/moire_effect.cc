@@ -12,9 +12,9 @@ const registration card{{
     .number = 34,
     .name = "Moiré Optical Interference",
     .summary = "Rings interfering into moiré fringes",
-    .original_file = "MODEX.PAS (Bas van Gaalen, 1994), HICOL2.PAS (Daniel Vollmer, 1996) & moire.c "
-                     "(Pierre-Jean Turpeau, 2019)",
-    .author = "Bas van Gaalen, Daniel Vollmer & Pierre-Jean Turpeau",
+    .original_file = "MODEX.PAS (Bas van Gaalen, 1994), HICOL2.PAS (Daniel Vollmer, 1996) & the gallery's own, "
+                     "after moire.c (Pierre-Jean Turpeau, 2019)",
+    .author = "Bas van Gaalen, Daniel Vollmer & the gallery, after Pierre-Jean Turpeau",
     .math_formula = "r_k = √((x-x_k)² + (y-y_k)²); val = (x² ± y²) mod 128 or S[r_k² / 8] or (r₁ ⊕ r₂) or "
                     "Σ sin(ω_k r_k)",
     .description = "Bas van Gaalen's two zone plates sliding against a split screen, Daniel Vollmer's three sets of "

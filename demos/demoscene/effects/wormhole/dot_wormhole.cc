@@ -13,14 +13,18 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief WORMHOL1 by Bas van Gaalen: a tunnel of dotted rings, each ring of 51 dots wider
- *        and further apart than the one inside it, their centres strung along u_3d's sine
- *        tables, so the tunnel bends as the tables are walked.
+ * @brief A tunnel of dotted rings whose centres follow a sine, so the tunnel bends.
  *
- * The program draws as fast as the machine goes, with its wait for the retrace commented
- * out; here it draws a picture a retrace. Its colours run past the DAC's 6 bits, which keeps
- * their low 6, so the rings' bright greys wrap round to dark ones. Its sums are Pascal words,
- * so an index below 0 wraps round 65536 before its remainder by 255 is taken.
+ * A frame draws rings from radius 10 out to 210, each of 51 dots, one every 5 of the 256 angle
+ * steps. The gap to the next ring starts at 2 and grows by 1, and the colour by 10, each time the
+ * radius reaches a multiple of 5, so the rings spread out and brighten towards the viewer. The
+ * ring of radius r is centred off the screen's middle by a third of u_3d's cosine table at
+ * x + 200 - r across and of its sine table at y + 200 - r down: the smaller, further rings read
+ * the tables further along, so the tunnel curves, and x and y stepping on by 4 and 5 a frame move
+ * the curve. Dots off the screen are dropped; the page is copied to the screen and cleared.
+ *
+ * Port notes: WORMHOL1 by Bas van Gaalen. Its sums are Pascal words, so an index below 0 wraps
+ * round 65536 before its remainder by 255 is taken. Enter ends it, and it starts again.
  */
 class dot_wormhole final : public bas_program {
 public:

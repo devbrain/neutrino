@@ -19,7 +19,7 @@ namespace demoscene {
 [[nodiscard]] std::unique_ptr <effect_base> make_sharp_bars_copper();
 /// GFXFX2's COPPER4 (1995): COPPER5's bars behind 80x50 text, and a rainbow on the text.
 [[nodiscard]] std::unique_ptr <effect_base> make_text_copper();
-/// The gallery's own: metallic bars on sines over a mirror floor.
+/// The gallery's own: bars on sines, their brightness summed per scanline, over a mirror floor.
 [[nodiscard]] std::unique_ptr <effect_base> make_metallic_copper();
 
 } // namespace demoscene

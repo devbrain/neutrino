@@ -12,11 +12,11 @@ const registration card{{
     .number = 4,
     .name = "Translucent Shaded Bobs",
     .summary = "Glowing bobs weaving ribbons and a torus",
-    .original_file = "SHADEBOB.PAS (1994) & dottorus2.cpp (retro-demoeffects)",
-    .author = "Bas van Gaalen & Johan Gardhage",
+    .original_file = "the gallery's own, after SHADEBOB.PAS (1994), & dottorus2.cpp (retro-demoeffects)",
+    .author = "the gallery, after Bas van Gaalen, & Johan Gardhage",
     .math_formula = "P(x, y) ← (P(x, y) + Stamp(u, v)) mod 64; Lissajous: (A·cos(ω₁t), B·sin(ω₂t))",
-    .description = "Bas van Gaalen's translucent bobs weaving glowing ribbons, then Johan Gardhage's torus of "
-                   "bobs glowing through a blur.",
+    .description = "The gallery's own bobs after Bas van Gaalen's, added along crossing paths into bands of "
+                   "colour, then Johan Gardhage's torus of bobs added into a blurred, dimming screen.",
     .controls_hint = "Space: Next Bobs | C: Clear Canvas, D: Toggle Decay, Up/Down: Speed, R: Reset "
                      "(SHADEBOB)",
     .make_effect = []() -> std::unique_ptr <effect_base> {

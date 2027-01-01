@@ -17,18 +17,20 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief 3D_FCUBE by Bas van Gaalen (1994): a cube of filled faces turning about three axes,
- *        set on fire, in mode 13h.
+ * @brief Fire from a cube: its faces filled each frame into a screen that is never cleared, and
+ *        a mean of four pixels below each pixel carrying their colours up and dimming them.
  *
- * Each frame his u_3d unit turns and projects the cube's corners, sorts its faces by the mean
- * depth of their corners and fills them far to near, a face in colour 200 + 2 · its depth, all
- * moved along a path: half the cosine table across and a third of the sine table down, at the x
- * angle. Then the fire: over columns 65 to 269 of rows 0 to 174 a pixel becomes the mean of
- * itself, the pixel two left of it a row down, the one right of it a row down and the one two
- * rows down, less 1, so the faces' yellows and oranges rise and burn out through purple and blue
- * to black. The screen is never cleared: only the fade takes the faces away, and the cube's
- * path keeps it inside the columns and rows the fade goes over. The program draws as fast as the
- * machine runs; the port draws a frame a retrace.
+ * Each frame the cube's eight corners are turned about three axes by angles of 256 steps and
+ * projected, its faces sorted by the mean depth of their corners and filled far to near, each in
+ * colour 200 + 2·depth, the whole moved along a path of the x angle: half its cosine across, a
+ * third of its sine down. Then over columns 65 to 269 of rows 0 to 174 each pixel becomes the
+ * mean of itself, the pixel two left of it a row down, the one right of it a row down and the one
+ * two rows down, less 1. The means read from below, so the faces' yellows and oranges rise and
+ * burn out through purple and blue to black; only this fade takes an old face away, and the path
+ * keeps the cube inside the box the fade goes over.
+ *
+ * Port notes: 3D_FCUBE.PAS by Bas van Gaalen (1994), turned and projected by his u_3d unit. The
+ * faces count their corners from 0 where the program counts from 1.
  */
 class fired_cube final : public screen_effect {
 public:

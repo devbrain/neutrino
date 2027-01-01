@@ -18,12 +18,17 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief PLASMAT by Bas van Gaalen: the table plasma in Mode Q, the VGA chained at 256x256, its
- *        cells 2x2 pixels in 128 rows from row 70, under a palette of three sines.
+ * @brief A table plasma in Mode Q, the VGA chained at 256x256, under a palette of three sines.
  *
- * The 256x256 screen fills the display, as the mode's timing spreads it. The palette's sines are
- * the program's Reals', which fall a hair short of 1 and -1 at their peaks. The program ran until
- * a key; Enter ends it, and it starts again.
+ * Cell (x, y) takes c = S1[x + S1[y + i]] + S2[y + S2[j]], every index and the sum a byte, for x
+ * from 0 to 254 in steps of 2 and y from 0 to 252 in steps of 4; i falls by 2 and j rises by 1
+ * each retrace. Each cell is 2x2 pixels, 128 cells across the screen and 64 down from row 70.
+ * Entry x of the palette is 32 + 31·sin(xπ/128), 32 + 31·sin(2xπ/128) and
+ * 32 + 31·cos(3xπ/128), truncated. The 256x256 screen fills the display, as the mode's timing
+ * spreads it.
+ *
+ * Port notes: PLASMAT by Bas van Gaalen (1995). The palette's sines are the program's Reals',
+ * which fall a hair short of 1 and -1 at their peaks. Enter ends it, and it starts again.
  */
 class mode_q_plasma final : public screen_effect {
 public:

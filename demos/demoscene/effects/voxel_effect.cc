@@ -27,13 +27,21 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief The gallery's own, not a port: a reconstruction of the Comanche-style Voxel Space engine (VOXEL.PAS).
+ * @brief Voxel space: a height map drawn column by column as vertical spans, from near to far,
+ *        each span only where it rises above the nearer terrain.
  *
- * Demonstrates:
- * - Procedural heightfield (multi-octave sinusoidal synthesis).
- * - Front-to-back raymarched 3D terrain projection.
- * - 1D vertical occlusion horizon buffer (oldy[320]) preventing overdraw.
- * - Interactive flight controls (altitude, heading, speed).
+ * The map is 256 by 256 heights, four sine terms of rising frequency summed, and wraps round at
+ * its edges; a height is also the palette index of its colour. The camera flies at an altitude
+ * above the terrain under it. A frame walks depths d from 6 to 139: the line across the view at
+ * distance d, from d ahead and d to the left to d ahead and d to the right (a 90° view), is read
+ * at 320 points, one a column, and a height h there shows at row 75 + (camera height - h)·80/d.
+ * Each column keeps the topmost row drawn so far; a point higher on the screen than that fills
+ * the column from its row down to it, so nearer terrain hides what lies behind it and the terrain
+ * draws no pixel twice. Nearer slices are shaded up to 14 entries higher in the palette.
+ *
+ * After: the gallery's own, after the idea of VOXEL.PAS (Jeroen Bouwens and Bas van Gaalen); not
+ * a translation. Up and Down change the altitude, Left and Right the heading, W and S the speed,
+ * and R starts over.
  */
 class voxel_effect final : public canvas_effect {
 public:
@@ -64,7 +72,7 @@ voxel_effect::voxel_effect() {
 
 void voxel_effect::generate_heightmap() {
     constexpr float two_pi = euler::constants <float>::two_pi;
-    // Generate organic landscape using multi-octave sinusoidal synthesis
+    // Four sine terms, each of twice the frequency and about half the weight of the one before
     shade_pixels(pixel_rows(m_heightmap.cells(), map_size), [](int x, int y) -> std::uint8_t {
         const float fx = static_cast <float>(x) / static_cast <float>(map_size);
         const float fy = static_cast <float>(y) / static_cast <float>(map_size);
@@ -88,13 +96,9 @@ void voxel_effect::reset() {
     m_speed = 45.0f;
     generate_heightmap();
 
-    // Setup 256-color palette:
-    // 0 = black
-    // 1..40 = Sky gradient (dark blue to twilight haze)
-    // 41..120 = Deep valley river blue / lowlands green
-    // 121..200 = Rocky mountain hills (terracotta / canyon brown)
-    // 201..255 = Mountain peaks / snow
-    // The sky begins at entry 0, which black then takes.
+    // The palette: 1 to 40 the sky, dark blue to blue; 41 to 120 the lowlands' greens; 121 to 200
+    // the hills' browns; 201 to 255 the peaks, grey to white. The sky begins at entry 0, which
+    // black then takes.
     set_palette_gradient(canvas(), {
         {0, {15, 20, 40}}, {40, {55, 80, 180}},         // sky
         {41, {20, 60, 30}}, {120, {70, 150, 60}},       // lowlands
@@ -105,13 +109,12 @@ void voxel_effect::reset() {
 }
 
 void voxel_effect::step(float delta, const neutrino::input_snapshot& in) {
-    // Continuous flight along current heading, over the map's one period
+    // On along the heading, the position wrapped into the map
     const auto [sin_a, cos_a] = euler::sincos(m_cam_angle);
     const euler::point2 <float> ahead = m_cam + euler::vec2 <float>{cos_a, sin_a} * m_speed * delta;
     m_cam = euler::point2 <float>{euler::mod(ahead.x, static_cast <float>(map_size)),
                                  euler::mod(ahead.y, static_cast <float>(map_size))};
 
-    // Interactive flight controls
     m_cam_altitude = euler::clamp(
         m_cam_altitude + 40.0f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 12.0f, 150.0f);
     m_cam_angle += euler::radian <float>(1.2f * delta * held_axis(in, neutrino::key::right, neutrino::key::left));
@@ -127,30 +130,27 @@ void voxel_effect::draw() {
     constexpr int horizon_y = 75;
 
     WITH_PIXELS(canvas(), px) {
-        // 1. Draw twilight sky gradient down to horizon
+        // The sky, a gradient down to the horizon, and below it entry 41
         fill_rows(px, 0, horizon_y, [](int y) {
             return static_cast <std::uint8_t>(1 + (y * 39) / horizon_y);
         });
 
-        // Clear terrain space below horizon to distant haze / water color
         fill_rows(px, horizon_y, screen_height, 41);
 
-        // 2. 1D Occlusion Buffer: tracks the lowest screen Y (highest mountain point) drawn per column
-        // Initialized to the screen bottom (height)
+        // Each column's topmost row drawn so far, from the screen's bottom
         std::array <int, screen_width> old_y;
         old_y.fill(screen_height);
 
-        // 3. Camera state & orientation
+        // The camera's height: the terrain's under it plus the altitude
         const float terrain_under_cam = m_heightmap.bilinear(m_cam);
         const float cam_h = terrain_under_cam + m_cam_altitude;
 
-        // Camera forward and right vectors (Euler direction)
+        // The heading, and the direction to the right of it
         const auto [sin_a, cos_a] = euler::sincos(m_cam_angle);
         const euler::vec2 <float> fwd{cos_a, sin_a};
-        // Right vector is perpendicular to forward: (sin, -cos)
         const euler::vec2 <float> right{fwd.y(), -fwd.x()};
 
-        // 4. Front-to-back raymarching: depth min_depth to max_depth
+        // The slices across the view, from near to far
         constexpr int min_depth = 6;
         constexpr int max_depth = 140;
         constexpr float fov_scale = 1.0f;
@@ -160,7 +160,7 @@ void voxel_effect::draw() {
             const float depth = static_cast <float>(d);
             const float inv_depth = height_scale / depth;
 
-            // View frustum slice endpoints at this depth
+            // The slice's ends: as far to each side as it is ahead
             const float half_w = depth * fov_scale;
             const euler::point2 <float> left = m_cam + depth * fwd - half_w * right;
             const euler::point2 <float> right_end = m_cam + depth * fwd + half_w * right;
@@ -169,19 +169,17 @@ void voxel_effect::draw() {
 
             euler::point2 <float> cur = left;
 
-            // Depth-based fog shade (distant terrain blends into haze)
+            // Nearer slices up to 14 entries higher, the farthest not at all
             const int fog_shade = (max_depth - d) * 15 / max_depth;
 
             for (int x = 0; x < screen_width; ++x) {
                 const std::uint8_t height_val = m_heightmap.nearest(cur);
 
-                // Perspective projection of height
-                // When terrain is below camera (cam_h > height_val), proj_y is below horizon (> horizon_y)
-                // When terrain is above camera (height_val > cam_h), proj_y is above horizon (< horizon_y)
+                // The point's row: below the horizon where it is lower than the camera, above where higher
                 const int proj_y =
                     horizon_y + static_cast <int>(euler::floor((cam_h - static_cast <float>(height_val)) * inv_depth));
 
-                // Front-to-back occlusion check: only draw if taller than closer terrain
+                // Drawn only where it rises above what nearer slices drew, down to it
                 if (proj_y < old_y[static_cast <std::size_t>(x)]) {
                     const int y_start = euler::max(0, proj_y);
                     const int y_end = euler::min(screen_height, old_y[static_cast <std::size_t>(x)]);
@@ -209,10 +207,11 @@ const registration card{{
     .number = 2,
     .name = "Comanche Voxel Space",
     .summary = "Flying over a voxel heightfield",
-    .original_file = "VOXEL.PAS (1994)",
-    .author = "Jeroen Bouwens & Bas van Gaalen",
+    .original_file = "the gallery's own, after VOXEL.PAS (1994)",
+    .author = "the gallery, after Jeroen Bouwens & Bas van Gaalen",
     .math_formula = "y_proj = horizon + (cam_h - h_map) · scale / depth; Occlusion: y < old_y[x]",
-    .description = "Real-time 2.5D voxel raymarched heightfield with dynamic camera navigation.",
+    .description = "A flight over a height map drawn as columns from near to far, each only where it rises above "
+                   "the terrain in front of it.",
     .controls_hint = "Arrows: Altitude & Heading | W/S: Speed | R: Reset",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <voxel_effect>();

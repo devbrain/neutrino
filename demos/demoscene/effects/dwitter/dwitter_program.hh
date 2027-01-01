@@ -14,30 +14,28 @@
 namespace demoscene {
 
 /**
- * @brief What Pierre-Jean Turpeau's dwitter sample (oldskewlish) gives a dweet, for a port of
- *        one: the dwitter shortcuts, a canvas, 1920 wide unless the dweet sets its width, drawn
- *        on the 320x200 backbuffer, and the dweet's globals.
+ * @brief A dweet, a dwitter.net demo of at most 140 characters of JavaScript, in the C of
+ *        Pierre-Jean Turpeau's dwitter sample (oldskewlish): u(t) drawing rectangles on a
+ *        canvas scaled onto the 320x200 screen.
  *
- * A dweet is a dwitter.net demo of at most 140 characters of JavaScript, its u(t) called with
- * the time in seconds. The sample turns each into C: C, S and T are cos, sin and tan, A, M, N
- * and P fabs, fmod, trunc and pow, all in doubles; R gives a palette index, the low byte of its
- * number; fillRect draws on the backbuffer, scaled by 320 over the canvas's width, a pixel
- * where both sides come below one, else a rectangle at least one pixel each way, clipped short
- * of the last column and row as the framework's DrawRectangle_c clips it. The palette runs
- * from black to white; the backbuffer is cleared before each frame, a frame a retrace of the
- * VGA's 70.
+ * Each frame, 70 a second, the screen is cleared and the dweet's u(t) is called with the time in
+ * seconds. To stay short a dweet uses the shortcuts C, S and T for cos, sin and tan, A, M, N and
+ * P for fabs, fmod, trunc and pow, all in doubles, and R for a palette index, its number's low
+ * byte; it keeps its state in one-letter globals, which hold their values from frame to frame
+ * and start at 0; and it often folds its loops' work into their for headers. It draws with
+ * fillRect on a canvas 1920 wide unless it sets c.width, in fill_style, 255 unless it sets it:
+ * fill_rect scales by 320 over the canvas's width and draws a pixel where both sides come below
+ * one, else a rectangle at least one pixel each way, clipped short of the last column and row as
+ * the framework's DrawRectangle_c clips it. Setting c.width, even to itself (c.width |= 0), is
+ * how a dweet clears its canvas; the screen here is cleared anyway. The palette runs from black
+ * to white, so a dweet's colours are greys.
  *
- * The globals are floats, as the sample's, so every double a dweet works out is narrowed as
- * it is stored, and they keep their values from frame to frame; each dweet starts with them 0,
- * the canvas 1920 wide and the fill style 255. The sample converts doubles to ints and to
- * palette bytes as C does; the port gives what the x86 build gives where C leaves it
- * undefined: the number truncated towards 0 where it fits an int, else -2147483648, and that
- * int's low byte. A
- * division by zero, which several dweets make, gives IEEE 754's infinity or no number, as it
- * does in C on x86 and as GCC and Clang define it for C++.
- *
- * The sample's clock runs on from dweet to dweet; here each starts at 0 when it is shown, as
- * the gallery makes each variant afresh.
+ * Port notes: the globals are floats, as the sample's, so every double a dweet stores is
+ * narrowed. Where C leaves a conversion undefined, to_int and to_u8 give what the sample's x86
+ * build gives: the number truncated towards 0 where it fits an int, else -2147483648, and that
+ * int's low byte. A division by zero, which several dweets make, gives IEEE 754's infinity or no
+ * number, as it does in C on x86 and as GCC and Clang define it for C++. The sample's clock runs
+ * on from dweet to dweet; here each starts at 0 when it is shown.
  */
 class dwitter_program : public screen_effect {
     static_assert(std::numeric_limits <float>::is_iec559 && std::numeric_limits <double>::is_iec559,

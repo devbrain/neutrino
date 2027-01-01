@@ -17,9 +17,16 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief plasma2 by Johan Gardhage (retro-demoeffects): a plasma of four sines, worked out
- *        once, then moved only by adding a count to its colours, 200 a second: the palette's
- *        three waves of 64, 128 and 256 entries run through it.
+ * @brief A palette-cycled plasma: four sines summed once into a table, then moved only by
+ *        adding a count to every pixel's palette index.
+ *
+ * At the start, each pixel's value is 128 + 32·(sin(x/32) + sin(y/16) + sin((x + y)/32) +
+ * sin(r/16)), r its distance from the top left corner. Each frame shows (value + n) mod 256, n
+ * rising 200 a second, so the pattern stays still while its colours flow through it. The
+ * palette's red, green and blue are sines 64, 128 and 256 entries long, so the colours never
+ * jump where the index wraps from 255 to 0.
+ *
+ * Port notes: plasma2.cpp by Johan Gardhage (retro-demoeffects).
  */
 class cycled_plasma final : public screen_effect {
     static constexpr int width = retro_320x240.size.width;

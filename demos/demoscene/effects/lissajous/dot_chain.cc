@@ -16,16 +16,19 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief PLOT by Bas van Gaalen: a screen-saver kind of plot routine. A chain of 76 dots on
- *        the sums of two sines across and two down, drawn ten times a retrace, each time further
- *        along the sines and brighter, so a bright head runs ahead of nine dimmer shades.
+ * @brief A chain of dots on sums of sines, drawn in ten shades a retrace, each further along the
+ *        sines and brighter, so a bright head runs ahead of nine dimmer shades.
  *
- * Each of the ten passes first clears where the chain's dots are now, then draws its shade, so
- * the dots nearest the start are cleared and those of the dimmer shades stay until a later
- * clear lands on them. The program seeds the random numbers and never asks for one. Its sines
- * are Reals of Turbo Pascal's software arithmetic, which at π/6 and the like come to a half or a
- * hair over, so 49 of them round away from 0, to 25, where a double's sine a hair under a half
- * gives 24; the double's sine rounded to a Real's 40 bits is the half.
+ * Dot i of the 76 is at x = s1(x1 + 2i) + s2(x2 + 3i) + 60, y = s1(y1 + 3i) + s2(y2 + 2i), s1 and
+ * s2 sine tables of two turns in 600 and 300 entries, and each retrace the four phases step on by
+ * 3, 2, 2 and 3. Each retrace draws ten shades: shade j is the chain where it will be 5j retraces
+ * on, in entry 18 + 5j of a grey-cyan ramp, and before each of its dots the chain's dot where the
+ * chain is now is cleared. So a point of the path is drawn first by the brightest shade, then by
+ * dimmer ones every five retraces as the chain comes on, and cleared when the chain reaches it.
+ *
+ * Port notes: the sines are rounded as Turbo Pascal's Reals, whose sine of π/6 is a half where a
+ * double's is a hair under, so 49 times it rounds to 25, not 24; the program seeds the random
+ * numbers and never asks for one.
  */
 class dot_chain final : public bas_program {
 public:

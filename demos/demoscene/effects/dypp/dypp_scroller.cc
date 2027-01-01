@@ -25,13 +25,19 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief The gallery's own, not a port: a reconstruction of the classic DOS/Amiga DYPP Sinus Scroller (SCR_DYPP.PAS).
+ * @brief A DYPP scroller, different Y pixel position: each pixel column of the scrolling text
+ *        drawn at its own height, on a sum of two sines.
  *
- * Demonstrates:
- * - Different-Y-Pixel-Position (DYPP) column displacement along compound sine waves.
- * - Dynamic 8x8 BIOS font glyph rasterization and horizontal smooth pixel scrolling.
- * - 3D shaded ribbon extrusion with drop shadow and multi-gradient color ramps.
- * - Interactive wave harmonics, amplitude modulation, and text message switching.
+ * The message is drawn once into a mask in the 8x8 font. For each screen column x the text's
+ * column under it is (scroll + x) mod its width, the font drawn twice as wide, and that column's
+ * 8 pixels are drawn 3 high from y = 100 + A₁ sin(0.024x + 2.5t) + A₂ cos(0.045x - 1.6t) - 12.
+ * Since every column has its own y, the letters bend along the wave instead of riding it whole.
+ * The 24 rows are coloured by their row, pale yellow at the top through gold and magenta to
+ * violet, over a dark shadow 5 right and 5 down; 60 stars drift left behind them at three
+ * speeds.
+ *
+ * After: the gallery's own, after the idea of SCR_DYPP.PAS (Bas van Gaalen); not a translation.
+ * Up and Down change A₁, Left and Right the speed, T the text; R starts again.
  */
 class dypp_effect final : public canvas_effect {
 public:
@@ -41,8 +47,8 @@ public:
         return "y(x, t) = y_0 + A_1 · sin(k_1 x + ω_1 t) + A_2 · cos(k_2 x + ω_2 t)";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
-        return "SCR_DYPP: classic 90s sine wave text scroller with per-column vertical displacement and ribbon "
-               "extrusion.";
+        return "The gallery's own, after SCR_DYPP: scrolling text whose every pixel column sits on its own "
+               "point of two sines.";
     }
 
 private:
@@ -87,7 +93,7 @@ dypp_effect::dypp_effect() {
         m_masks.push_back(neutrino::text_mask(msg, m_font));
     }
 
-    // Initialize 60 starry backdrop particles
+    // 60 stars at scattered places, at three speeds
     for (int i = 0; i < 60; ++i) {
         const float sx = static_cast <float>((i * 73 + 19) % screen_width);
         const float sy = static_cast <float>((i * 47 + 11) % screen_height);
@@ -100,22 +106,21 @@ dypp_effect::dypp_effect() {
 }
 
 void dypp_effect::init_palette() {
-    // 0: Deep space background
+    // 0: the background
     canvas().set_palette_color(0, neutrino::color(4, 4, 12));
 
-    // 1..5: Star brightness levels
+    // 1..5: the stars, dim to white
     canvas().set_palette_color(1, neutrino::color(40, 40, 70));
     canvas().set_palette_color(2, neutrino::color(80, 90, 130));
     canvas().set_palette_color(3, neutrino::color(140, 150, 190));
     canvas().set_palette_color(4, neutrino::color(200, 210, 240));
     canvas().set_palette_color(5, neutrino::color(255, 255, 255));
 
-    // 6: Ribbon shadow
+    // 6: the shadow
     canvas().set_palette_color(6, neutrino::color(12, 10, 25));
 
-    // 10..33: 24-level vertical ribbon gradient (Crest specular to deep violet base): blinding white-yellow crest,
-    // hot orange-gold to magenta, magenta to deep neon violet. The knees a quarter and 55% of the way fall
-    // between entries 15 and 16 and between 22 and 23.
+    // 10..33: the text's 24 rows, pale yellow at the top through gold and magenta to violet. The
+    // knees a quarter and 55% of the way fall between entries 15 and 16 and between 22 and 23.
     set_palette_gradient(canvas(), {{10, {255, 255, 220}}, {15, {255, 212, 29}}, {16, {254, 198, 6}},
                                     {22, {228, 37, 145}}, {23, {219, 19, 163}}, {33, {60, 0, 255}}});
 }
@@ -130,15 +135,14 @@ void dypp_effect::reset() {
 }
 
 void dypp_effect::step(float delta, const neutrino::input_snapshot& in) {
-    // Advance horizontal text scroll, which the text's own width wraps
+    // The scroll, which the text's own width wraps
     m_scroll_pos = euler::mod(m_scroll_pos + m_scroll_speed * delta, static_cast <float>(text_pixel_width()));
 
-    // Starfield drift
+    // The stars drift left
     for (auto& s : m_stars) {
         s.pos.x = euler::mod(s.pos.x - s.speed * delta, static_cast <float>(screen_width));
     }
 
-    // Interactive controls
     if (in.pressed(neutrino::key::up))   m_amp1 = euler::min(45.0f, m_amp1 + 4.0f);
     if (in.pressed(neutrino::key::down)) m_amp1 = euler::max(5.0f,  m_amp1 - 4.0f);
 
@@ -156,7 +160,6 @@ void dypp_effect::step(float delta, const neutrino::input_snapshot& in) {
 }
 
 void dypp_effect::draw() {
-    // 1. Clear canvas and plot stars
     canvas().clear(0);
 
     for (const auto& s : m_stars) {
@@ -170,9 +173,8 @@ void dypp_effect::draw() {
     constexpr int ribbon_height = 8 * glyph_scale_y;
     constexpr float mid_y = 100.0f;
 
-    // 2. Render DYPP Sine Wave Ribbon per column
+    // Each screen column: a column of the text at its own height
     for (int x = 0; x < screen_width; ++x) {
-        // Compound harmonic vertical sine displacement
         const float fx = static_cast <float>(x);
         const float wave_y = mid_y
             + m_amp1 * euler::sin(fx * 0.024f + time() * 2.5f)
@@ -185,7 +187,7 @@ void dypp_effect::draw() {
         const int global_x = (static_cast <int>(m_scroll_pos) + x) % total_pixel_width;
         const int text_x = global_x / 2;
 
-        // Draw Ribbon Drop Shadow (shifted by +5, +5)
+        // The shadow, 5 right and 5 down
         for (int gy = 0; gy < 8; ++gy) {
             if (mask.get(text_x, gy)) {
                 for (int sy = 0; sy < glyph_scale_y; ++sy) {
@@ -194,7 +196,7 @@ void dypp_effect::draw() {
             }
         }
 
-        // Draw Ribbon Column with vertical gradient shading
+        // The column, coloured by its row
         for (int gy = 0; gy < 8; ++gy) {
             if (mask.get(text_x, gy)) {
                 for (int sy = 0; sy < glyph_scale_y; ++sy) {

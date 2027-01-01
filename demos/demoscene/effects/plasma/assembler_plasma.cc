@@ -16,13 +16,19 @@ using table_plasma::stab1;
 using table_plasma::stab2;
 
 /**
- * @brief PLASMA2 by Bas van Gaalen (1994): the table plasma in assembler, in a window of 70x150
- *        cells four pixels by two scanlines, rows 25 to 174 of the screen's 200.
+ * @brief A table plasma in assembler: a sine across each row, shifted by a sine of the row,
+ *        added to a cosine down the column, shifted by a cosine that moves.
  *
- * Its assembler differs from the Pascal it keeps in a comment twice: it shifts the cosine column
- * by S2[j], not S1[j], and draws rows 25 to 174, not 10 to 189. Its sums wrap at 256 with no
- * mod 255, as that Pascal's do, so c reaches entry 255, which the program leaves the BIOS's
- * black. The raster time it shows in the border is not shown: the gallery's screen has no border.
+ * Cell (x, y) takes c = S1[x + S1[y + i]] + S2[y + S2[j]], every index and the sum a byte, so
+ * they all wrap at 256, for columns 5 to 74 and rows 25 to 174 of the screen's 200. Each retrace
+ * i falls by 1 and j rises by 1. The palette is two ramps, each up and back down, teal then pink.
+ * The cells are four pixels by two scanlines, the CRTC's maximum scan line set to 1.
+ *
+ * Port notes: PLASMA2 by Bas van Gaalen (1994). Its assembler differs from the Pascal it keeps in
+ * a comment twice: it shifts the cosine column by S2[j], not S1[j], and draws rows 25 to 174,
+ * not 10 to 189. Its sums wrap at 256 with no mod 255, as that Pascal's do, so c reaches entry
+ * 255, which the program leaves the BIOS's black. The raster time it shows in the border is not
+ * shown: the gallery's screen has no border.
  */
 class assembler_plasma final : public screen_effect {
 public:

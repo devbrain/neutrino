@@ -18,19 +18,20 @@ namespace {
 constexpr std::string_view bump_text = "Another way to scroll... :-)     ";
 
 /**
- * @brief SCRBUMP by Bas van Gaalen ("another way to scroll"): a sine scroll in 80x50 text mode,
- *        each pixel of the 8x8 font a dash two pixels wide in a character of its own, one of
- *        eight redefined so that the dash sits on any of a cell's eight rows.
+ * @brief A pixel-smooth sine scroller in text mode: each font pixel a two-pixel dash, in one of
+ *        eight characters redefined so the dash sits on any of a cell's eight rows.
  *
- * Characters 128 to 135 are redefined, 128 + r a dash on glyph row r. The font's 8 rows of 80
- * columns move a column to the left each retrace, the incoming one at the right; each retrace
- * the last frame's dots are wiped and every set pixel drawn at row y + s div 8 in character 128 +
- * s mod 8, s the sine of its column, whose phase steps back by one each retrace, round 255. The
- * phase is a byte that Pascal's mod, signed, takes from 0 to -1, so to 255, which is 0 again
- * round 255: the sine stands still a retrace each lap. Only characters are written, so the dots
- * keep clrscr's white. Where a font pixel is clear the program zeroes a stale cell of its bitmap
- * instead, leaving the incoming one what the shift brought in past the array's end, never 1:
- * here it is 0, which draws the same nothing. The program ran until a key; R starts it again.
+ * Characters 128 to 135 are redefined, 128 + r a dash on glyph row r, and the 80x50 screen's cells
+ * are 8 scanlines tall. The 8x8 font's pixels move a column to the left each retrace through a
+ * bitmap of 80 columns of 8, the incoming glyph column at the right. Each retrace the cells the
+ * bitmap was placed in the retrace before are wiped to spaces, and every lit pixel (x, y) is drawn
+ * at row y + s div 8 as character 128 + s mod 8, s = 250 + 75·sin over two turns of 255 entries,
+ * taken at column x plus the phase, which steps back by one each retrace. Only characters are
+ * written, so the dashes keep the white the screen was cleared to.
+ *
+ * Port notes: SCRBUMP by Bas van Gaalen ("another way to scroll"). Its phase is a byte that
+ * Pascal's signed mod takes from 0 to -1, so to 255, which is 0 again round 255: the sine stands
+ * still a retrace each lap. R starts it again.
  */
 class bump_scroller final : public text_screen_effect {
 public:

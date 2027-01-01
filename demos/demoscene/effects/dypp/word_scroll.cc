@@ -15,17 +15,19 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief GRAPHSCR by Bas van Gaalen, his "first assembler try-outs": a scroll of the BIOS's
- *        8x8 font at twice its size along the screen's foot, in rows of blue, light blue and
- *        cyan, 2 pixels a retrace.
+ * @brief A scroller at twice the font's size: each retrace the next column of the character is
+ *        drawn two pixels wide at the right edge, and the text's lines move two pixels left.
  *
- * Each retrace it draws the next column of the character at the right edge, a word of two
- * pixels, then moves the text's lines a word to the left. It writes each of the font's rows on
- * two lines, the second write one line down, so the text's top line keeps its colour and the
- * ones below show the colour of the line above them; the seventeenth line is below the screen.
- * Its copy runs on past the screen's end and, through the segment's wrap, over the screen's top
- * lines, which hold nothing, so here only the text's lines move. Its text's last character, a
- * space, is never shown: it starts again one short of the end.
+ * The 8x8 font's rows are drawn two lines each on the 16 lines from 184, the lines striped blue,
+ * light blue and cyan, so the stripes stay put while the letters pass through them. After a
+ * character's 8 columns the text's next character comes in.
+ *
+ * Port notes: GRAPHSCR.PAS by Bas van Gaalen, his "first assembler try-outs". It writes each of
+ * the font's rows on two lines, the second write one line down, so the text's top line keeps its
+ * colour and the ones below show the colour of the line above them; the seventeenth line is
+ * below the screen. Its move runs on past the screen's end and, through the segment's wrap, over
+ * the screen's top lines, which hold nothing, so here only the text's lines move. It starts its
+ * text again one short of the end, so the last character, a space, never shows.
  */
 class word_scroll final : public bas_program {
 public:

@@ -14,7 +14,7 @@ namespace demoscene {
 [[nodiscard]] std::unique_ptr <effect_base> make_wobbling_objects();
 /// 3D/TEX.PAS: TEX's objects for red and blue glasses, each eye's view on every other column.
 [[nodiscard]] std::unique_ptr <effect_base> make_anaglyph_objects();
-/// The gallery's own chrome polyhedra: polyhedra turning with quaternions, environment-mapped.
+/// The gallery's own chrome polyhedra, after environcube.cpp: polyhedra turning, sphere-mapped.
 [[nodiscard]] std::unique_ptr <effect_base> make_chrome_polyhedra();
 
 } // namespace demoscene

@@ -21,12 +21,21 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief metaball by Pierre-Jean Turpeau (oldskewlish): eight metaballs on Lissajous paths, each
- *        pixel the sum of their fields, mass²/r² in 20.12 fixed point, through a lit palette. T
- *        moves through the sample's six styles: a white core, hard edges, a black core, an
- *        outline, terraces and contour lines; L through its three shininesses.
+ * @brief Metaballs in integers: eight balls' fields, m²/d² each, summed per pixel and cut into
+ *        one of six styles.
  *
- * The sample's Space is the card's here, so T moves to the next style.
+ * Each ball has a random mass m of 150 to 599 and moves on a Lissajous path about the middle,
+ * x = 160 + a_x·cos(s_x·t + φ_x), y = 100 + a_y·sin(s_y·t + φ_y), its amplitudes, rates and
+ * phases random. A ball's field at a pixel is m²/d² for the squared distance d², worked out in
+ * 20.12 fixed point and cut to its whole part, 255 on the centre itself. The sum f picks an entry
+ * of a palette shaded as by a light, purple rising to a whitish highlight; a style first changes
+ * f: the core white (above 240), hard edges (white above 225, else black), the core black (above
+ * 225), an outline (white from 221 to 255, black above), terraces (f snapped down to 50, 90, 140
+ * or 200, and 255 above that) or contour lines (white in four narrow bands, else black).
+ *
+ * Port notes: metaball by Pierre-Jean Turpeau (oldskewlish). T moves to the next style, which
+ * the sample's Space did (Space is the card's here); L moves through its three shininesses of
+ * the highlight, 100, 10 and 1.
  */
 class styled_metaballs final : public screen_effect {
     static constexpr int width = oldskewlish_x86.size.width;

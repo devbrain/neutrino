@@ -26,16 +26,23 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief chaoszm by Pierre-Jean Turpeau (oldskewlish): a feedback zoom. Each frame the screen
- *        is turned about half a turn and scaled back into itself, so what was drawn spirals
- *        and streams; noise put at its middle keeps it alive.
+ * @brief A feedback zoom: each frame the screen is redrawn from itself, turned about half round
+ *        and scaled, with noise fed in at its middle, so what was drawn spirals outwards.
  *
- * Each frame 4x4 random pixels go at the screen's middle, from the next of 64 colour segments
- * of 4 entries, so the colours run round the palette; then each pixel, row by row and in place,
- * takes the pixel it turns to under a rotation of π + 0.1·sin(0.6t)·cos(0.9t) and a scale of
- * 0.98 + 0.02·sin(0.75t) + 0.01·cos(1.5t), at t seconds, held to the screen's edges. The pixels
- * read are partly this frame's, as the sample's are. The palette is one of two cosine
- * gradients, entry 0 black; P swaps them.
+ * Each frame a 4x4 block of random colours goes at the screen's middle, from the next of 64
+ * segments of 4 entries, so the colours run round the palette. Then each pixel p, row by row,
+ * takes the pixel at c + s·R(θ)·(p - c) about the middle c, held to the screen's edges, with
+ * θ = π + 0.1·sin(0.6t)·cos(0.9t) and s = 0.98 + 0.02·sin(0.75t) + 0.01·cos(1.5t) at t seconds,
+ * which keeps s between 0.95 and 0.995. As s is below 1, each pixel is read from nearer the
+ * middle, so the noise streams outwards. The copy is in place, row by row from the top: the top
+ * half reads the bottom half, not yet redrawn, turned half round; the bottom half then reads the
+ * top half just written, so each frame it becomes its own last picture scaled by s² and turned
+ * by twice θ's swing about π. The two halves stay each other's half turn, so no flip shows, and
+ * the swing winds the streams into a spiral. The palette is one of two cosine gradients, entry 0
+ * black.
+ *
+ * Port notes: chaoszm by Pierre-Jean Turpeau (oldskewlish). The angle and scale are worked out
+ * in the sample's mix of floats and doubles. P swaps the palette.
  */
 class chaos_zoom_effect final : public screen_effect {
     static constexpr int width = oldskewlish_x86.size.width;

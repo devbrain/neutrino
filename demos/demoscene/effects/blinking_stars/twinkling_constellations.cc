@@ -28,27 +28,34 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Asynchronous Twinkling & Blinking Stars with Diffraction Flare Bitmasks.
+ * @brief Twinkling stars made by palette bands: a star's cross is drawn at its band plus its
+ *        phase, so stepping the phase alone brightens and fades it.
  *
- * Origin: the gallery's own, not a port, after STARS2.PAS by Bas van Gaalen (1995).
+ * The palette holds six bands of 30 entries: 1 to 10 rise in steps of 6 to 60, 11 to 20 fall
+ * back, 21 to 30 are black. A star lights at a random place in a random band and steps its phase
+ * from 0 to 19, one a step, 120 steps a second; each pixel of its 5 by 5 cross is the mask's
+ * value (1, 3 or 6) plus the band and the phase, so the pixels run through the band's rise and
+ * fall a few phases apart. After phase 10 the mask turns inside out, 6 at the arms' ends and 1
+ * in the middle, so the ends go black first. Out, a star waits 5 to 35 steps and lights again
+ * elsewhere. The screen is cleared each frame. In the second sky mode a line joins every two stars 4 to 45 pixels apart
+ * while both are in phases 5 to 15. Every 4.5 seconds a shooting star starts near the top,
+ * heading down and to the left, drawn as a line back to where it was 0.08 s before, in an entry
+ * that dims as its life runs out.
  *
- * Demonstrates:
- * - Asynchronous stellar twinkling with 20-phase luminance envelopes.
- * - Dual 5x5 diffraction spike flare bitmasks (compact cross -> extended stellar flare).
- * - Multi-band DAC palette organization (6 spectral color groups: Red, Green, Blue, Yellow, Cyan, White).
- * - Constellation line graph synthesis between neighboring stellar peaks.
- * - Real-time meteor / shooting star streaks.
+ * After: the gallery's own, after the idea of STARS2.PAS (Bas van Gaalen); not a translation. M
+ * changes the sky mode, + and - the stars (40 to 300), S sends a shooting star, C changes the
+ * colours, R starts again.
  */
 class twinkling_constellations final : public canvas_effect {
 public:
     twinkling_constellations();
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "L(t) = f(phase); bitmask[phase > 10, x, y]; P = bitmask + col + phase";
+        return "P = bitmask[phase > 10, x, y] + col + phase, phase 0..19; lines between stars under 45 px apart";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
-        return "The gallery's own twinkling stars: 20-phase flares in six colours, constellation lines "
-               "between them and shooting stars.";
+        return "The gallery's own twinkling stars: stars in six colours, lines joining near ones, and "
+               "shooting stars.";
     }
 
 private:
@@ -81,8 +88,8 @@ private:
 
     std::vector <meteor> m_meteors;
 
-    int m_sky_mode = 0;      // 0 = Authentic 1995 Stars, 1 = Constellation Graph
-    int m_theme = 0;         // 0 = Authentic Spectral Rainbow, 1 = Diamond White, 2 = Cyberpunk Neon
+    int m_sky_mode = 0;      // 0 = stars, 1 = stars and constellation lines
+    int m_theme = 0;         // 0 = STARS2's six colours, 1 = blue-white, 2 = pink, aqua, violet, amber, mint
     float m_meteor_timer = 0.0f;
 
     neutrino::random_generator m_rng{1995};
@@ -92,7 +99,7 @@ private:
 
 namespace {
 
-// Authentic 5x5 diffraction spike flare bitmasks from STARS2.PAS, row after row
+// STARS2's two 5x5 crosses, row after row: the first up to phase 10, the second after
 constexpr std::array <std::array <std::uint8_t, 25>, 2> k_bitmasks = {{
     {
         0, 0, 1, 0, 0,
@@ -124,11 +131,11 @@ void twinkling_constellations::reset() {
 }
 
 void twinkling_constellations::init_palette() {
-    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0)); // Void black
+    canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
 
-    constexpr std::uint8_t f = 6; // Intensity factor from STARS2.PAS
+    constexpr std::uint8_t f = 6; // the bands' step, as STARS2's
 
-    if (m_theme == 0) { // Authentic 1995 STARS2.PAS Spectral Rainbow
+    if (m_theme == 0) { // STARS2's six colours
         for (int i = 1; i <= 10; ++i) {
             const std::uint8_t c = static_cast <std::uint8_t>(f * i);
 
@@ -162,7 +169,7 @@ void twinkling_constellations::init_palette() {
             canvas().set_palette_color(static_cast <std::uint8_t>(171 - i), neutrino::from_vga6(c, c, c));
             canvas().set_palette_color(static_cast <std::uint8_t>(170 + i), neutrino::from_vga6(0, 0, 0));
         }
-    } else if (m_theme == 1) { // Diamond White & Sirius Blue
+    } else if (m_theme == 1) { // blue-white in all six bands
         for (int i = 1; i <= 10; ++i) {
             const std::uint8_t c = static_cast <std::uint8_t>(f * i);
             const std::uint8_t b = static_cast <std::uint8_t>(euler::min(63, c + 3));
@@ -174,39 +181,39 @@ void twinkling_constellations::init_palette() {
                 canvas().set_palette_color(static_cast <std::uint8_t>(base + 20 + i), neutrino::from_vga6(0, 0, 0));
             }
         }
-    } else { // Cyberpunk Neon
+    } else { // pink, aqua, violet, amber, mint and white; 21 to 30 stay black
         for (int i = 1; i <= 10; ++i) {
             const std::uint8_t c = static_cast <std::uint8_t>(f * i);
 
-            // Hot Pink
+            // Pink
             canvas().set_palette_color(static_cast <std::uint8_t>(i),
                                        neutrino::from_vga6(c, 0, static_cast <std::uint8_t>(c / 2)));
             canvas().set_palette_color(static_cast <std::uint8_t>(21 - i),
                                        neutrino::from_vga6(c, 0, static_cast <std::uint8_t>(c / 2)));
 
-            // Laser Aqua
+            // Aqua
             canvas().set_palette_color(static_cast <std::uint8_t>(30 + i), neutrino::from_vga6(0, c, c));
             canvas().set_palette_color(static_cast <std::uint8_t>(51 - i), neutrino::from_vga6(0, c, c));
 
-            // Electric Violet
+            // Violet
             canvas().set_palette_color(static_cast <std::uint8_t>(60 + i),
                                        neutrino::from_vga6(static_cast <std::uint8_t>(c / 2), 0, c));
             canvas().set_palette_color(static_cast <std::uint8_t>(81 - i),
                                        neutrino::from_vga6(static_cast <std::uint8_t>(c / 2), 0, c));
 
-            // Amber Gold
+            // Amber
             canvas().set_palette_color(static_cast <std::uint8_t>(90 + i),
                                        neutrino::from_vga6(c, static_cast <std::uint8_t>(c * 3 / 4), 0));
             canvas().set_palette_color(static_cast <std::uint8_t>(111 - i),
                                        neutrino::from_vga6(c, static_cast <std::uint8_t>(c * 3 / 4), 0));
 
-            // Neon Mint
+            // Mint
             canvas().set_palette_color(static_cast <std::uint8_t>(120 + i),
                                        neutrino::from_vga6(0, c, static_cast <std::uint8_t>(c / 2)));
             canvas().set_palette_color(static_cast <std::uint8_t>(141 - i),
                                        neutrino::from_vga6(0, c, static_cast <std::uint8_t>(c / 2)));
 
-            // Brilliant White
+            // White
             canvas().set_palette_color(static_cast <std::uint8_t>(150 + i), neutrino::from_vga6(c, c, c));
             canvas().set_palette_color(static_cast <std::uint8_t>(171 - i), neutrino::from_vga6(c, c, c));
         }
@@ -274,14 +281,13 @@ void twinkling_constellations::step(float delta, const neutrino::input_snapshot&
         m_star_count = euler::max(std::size_t{40}, m_star_count - 20);
     }
 
-    // Occasional natural shooting stars
+    // A shooting star every 4.5 seconds
     m_meteor_timer += delta;
     if (m_meteor_timer > 4.5f) {
         spawn_meteor();
         m_meteor_timer = 0.0f;
     }
 
-    // Update meteors
     for (auto& m : m_meteors) {
         if (!m.active) continue;
         m.pos += m.velocity * delta;
@@ -292,7 +298,7 @@ void twinkling_constellations::step(float delta, const neutrino::input_snapshot&
     }
     std::erase_if(m_meteors, [](const meteor& m) { return !m.active; });
 
-    // Update stars (Authentic STARS2.PAS lifecycle)
+    // An unlit star counts down to lighting, a lit one steps its phase
     const std::size_t count = m_star_count;
     for (std::size_t i = 0; i < count; ++i) {
         auto& s = m_stars[i];
@@ -317,7 +323,7 @@ void twinkling_constellations::step(float delta, const neutrino::input_snapshot&
 void twinkling_constellations::draw() {
     canvas().clear(0);
 
-    // Mode 1: Constellation Lines between nearby bright twinkling stars
+    // Sky mode 1: a line between every two stars 4 to 45 pixels apart, both in phases 5 to 15
     if (m_sky_mode == 1) {
         constexpr int max_dist_sq = 45 * 45;
         const std::size_t count = m_star_count;
@@ -339,7 +345,6 @@ void twinkling_constellations::draw() {
         }
     }
 
-    // Render active twinkling stars (Authentic bitmask stamp)
     const std::size_t count = m_star_count;
     WITH_PIXELS(canvas(), px) {
         for (std::size_t i = 0; i < count; ++i) {
@@ -349,7 +354,7 @@ void twinkling_constellations::draw() {
             const std::size_t mask_idx = (s.phase > 10) ? 1 : 0;
             const footprint mask{5, 5, {0, 0}, k_bitmasks[mask_idx]};
 
-            // STARS2.PAS formula: bitmask[phase > 10, x, y] + col + phase
+            // As STARS2: bitmask[phase > 10, x, y] + col + phase
             const int base = s.color_group + s.phase;
             stamp(px, s.pos, mask, [base](std::uint8_t, std::uint8_t mask_val) {
                 return static_cast <std::uint8_t>((mask_val + base) & 0xFF);
@@ -357,7 +362,6 @@ void twinkling_constellations::draw() {
         }
     }
 
-    // Render shooting star streaks
     for (const auto& m : m_meteors) {
         if (!m.active) continue;
         // The tail: where the meteor was 0.08 s ago
@@ -369,7 +373,7 @@ void twinkling_constellations::draw() {
         const euler::point2 <int> end = euler::floor(tail);
 
         canvas().draw_line(x0, y0, end.x, end.y, static_cast <std::uint8_t>(210 + static_cast <int>(m.life * 10.0f)));
-        canvas().draw_point(x0, y0, 180); // White-hot meteor head
+        canvas().draw_point(x0, y0, 180); // the head: entry 180, the white band's last, is black
     }
 }
 

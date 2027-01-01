@@ -15,9 +15,9 @@ const registration card{{
     .original_file = "glenzcube.cpp & glenzshadedcube.cpp (Johan Gardhage & Red Sector Amiga)",
     .author = "Red Sector & Johan Gardhage",
     .math_formula = "P' = M·P; fb[y, x] = min(255, fb[y, x] + facet_intensity)",
-    .description = "Translucent 3D crystal polyhedron with additive blending revealing internal geometry and "
-                   "overlapping facet seams, a cube with a pyramid on each face adding up to reds and whites, "
-                   "and a glenz cube lit from the viewer, its back faces at half the light.",
+    .description = "Translucent solids whose faces add their colours where they cover each other: the gallery's "
+                   "own polyhedra, a cube with a pyramid on each face adding up to reds and whites, and a glenz "
+                   "cube lit from the viewer, its back faces at half the light.",
     .controls_hint = "Space: Next Glenz | P: Polyhedron Type | C: Palette Theme | Arrows: Rotate 3D | W/S: Zoom | "
                      "R: Reset (the polyhedra)",
     .make_effect = []() -> std::unique_ptr <effect_base> {

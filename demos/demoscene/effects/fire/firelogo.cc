@@ -17,13 +17,20 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief firelogo by Johan Gardhage (retro-demoeffects): a logo set on fire. Each frame its
- *        pixels seed the flames with random heat below their own colour, the bottom rows flare
- *        at random columns, and an 8-pixel blur that wraps round the edges carries the heat up.
+ * @brief A burning word: the letters seed a fire with random heat each frame, and a blur carries
+ *        the heat up off them as flames.
  *
- * The program burns a picture of unknown origin. Here the logo is the word NEUTRINO in the
- * VGA's 8x8 font, each dot 3x3 pixels, in its brightest colour, 231, where the picture's
- * letters had it.
+ * The fire is a screen of heat of its own. Each frame, where a letter's pixel, 231, is brighter
+ * than what the screen shows there, the fire's pixel gets a random heat from 0 to 231; the bottom
+ * six rows are set to 255 at one column in six, chosen at random; then each pixel becomes the mean
+ * of eight around it, the two beside it and the three under it on each of the next two rows, less
+ * 3, the taps wrapping round the edges. The fire is shown six rows down, so its flaring rows fall
+ * off the bottom of the screen. The colours run from black through blue and red to yellow and
+ * white.
+ *
+ * Port notes: firelogo.cpp by Johan Gardhage (retro-demoeffects). The program burns a picture of
+ * unknown origin; here the word is NEUTRINO in the VGA's 8x8 font, each dot 3x3 pixels, in the
+ * colour the picture's letters had, 231.
  */
 class firelogo final : public screen_effect {
     static constexpr int width = retro_320x240.size.width;

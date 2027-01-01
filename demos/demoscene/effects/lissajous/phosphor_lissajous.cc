@@ -30,13 +30,19 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Reconstruction of Bas van Gaalen's Lissajous Phosphor Trails (FADEPLOT.PAS).
+ * @brief Dots along a 3D curve, drawn over a screen that fades a little each frame, so the
+ *        moving dots leave trails.
  *
- * Demonstrates:
- * - High-harmonic 3D Lissajous knot trajectories and parametric space curves.
- * - Multi-axis orientation control using euler::quaternion<float>.
- * - Simulated CRT phosphor persistence and decay via in-place framebuffer fading.
- * - Multiple iconic retro phosphor color schemes (P1 Green, P3 Amber, Cyan).
+ * Sixty times a second every pixel's entry drops by the decay, 1 to 8, which over a palette that
+ * runs from the background to white dims it; then 160 points of the curve, t from the clock on in
+ * steps of 0.007, are turned by the spin, projected with the camera 200 away, and each drawn as a
+ * disc of radius 1 in entry 230 with its centre in 255. The clock runs at 1.5 a second. The curves
+ * are a trefoil knot, a 3:4:5 Lissajous curve, a (3, 5) torus knot and a figure eight, each a sum
+ * of whole multiples of t, so the clock wraps at 2π.
+ *
+ * After: the gallery's own, after the idea of FADEPLOT.PAS (Bas van Gaalen); not a translation.
+ * Left and Right steer the spin, Up and Down make the trails longer and shorter, W and S zoom, K
+ * changes the curve, C the colours, and R resets.
  */
 class fadeplot_effect final : public canvas_effect {
 public:
@@ -46,7 +52,7 @@ public:
         return "x(t)=Ax·sin(ωx·t+φ); y(t)=Ay·sin(ωy·t); z(t)=Az·cos(ωz·t); P(t) ← P(t) - decay";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
-        return "FADEPLOT: 3D Lissajous curves and topological knots with decaying CRT phosphor persistence trails.";
+        return "The gallery's own phosphor knots: 3D curves and knots of dots over a fading screen, after FADEPLOT.";
     }
 
 private:
@@ -67,20 +73,20 @@ private:
     float m_time = 0.0f;
 
     int m_curve_mode = 0;    // 0 = Trefoil Knot, 1 = 3:4:5 Lissajous Ribbon, 2 = Torus Knot, 3 = Figure-8
-    int m_phosphor_theme = 0;// 0 = P1 Classic Green CRT, 1 = P3 Amber CRT, 2 = Cyberpunk Cyan/Violet
-    int m_decay_rate = 3;    // Decay intensity per frame
+    int m_phosphor_theme = 0;// 0 = green, 1 = amber, 2 = cyan
+    int m_decay_rate = 3;    // the entries a pixel loses a frame
 };
 
 // The three themes, each a gradient from entry 0, which then becomes the background.
-// P1 Classic Green CRT Phosphor: Deep forest green -> Electric neon lime -> Pure white
+// Dark green to green to white
 constexpr neutrino::palette_stop p1_green[] = {
     {0, {0, 20, 0}}, {165, {40, 254, 30}}, {166, {41, 255, 31}}, {255, {255, 255, 255}}
 };
-// P3 Retro Amber CRT Phosphor: Deep mahogany -> Glowing warm amber -> Incandescent white
+// Dark brown to amber to white
 constexpr neutrino::palette_stop p3_amber[] = {
     {0, {40, 10, 0}}, {165, {254, 159, 15}}, {166, {255, 160, 16}}, {255, {255, 255, 255}}
 };
-// Cyberpunk Ice Cyan Phosphor: Deep indigo -> Electric cyan -> Blinding white
+// Dark blue to cyan to white
 constexpr neutrino::palette_stop ice_cyan[] = {
     {0, {0, 20, 40}}, {165, {20, 219, 254}}, {166, {21, 220, 255}}, {255, {255, 255, 255}}
 };
@@ -94,7 +100,7 @@ fadeplot_effect::fadeplot_effect() {
 
 void fadeplot_effect::init_palette() {
     set_palette_gradient(canvas(), themes[m_phosphor_theme]);
-    canvas().set_palette_color(0, neutrino::color(4, 6, 12)); // CRT screen glass dark background
+    canvas().set_palette_color(0, neutrino::color(4, 6, 12)); // the background, near black
 }
 
 void fadeplot_effect::reset() {
@@ -111,21 +117,21 @@ void fadeplot_effect::reset() {
 euler::vec3 <float> fadeplot_effect::evaluate_curve(float t) const {
     switch (m_curve_mode) {
     case 0: {
-        // Trefoil Knot
+        // A trefoil knot
         const float x = 25.0f * (euler::sin(t) + 2.0f * euler::sin(2.0f * t));
         const float y = 25.0f * (euler::cos(t) - 2.0f * euler::cos(2.0f * t));
         const float z = 25.0f * (-euler::sin(3.0f * t));
         return euler::vec3 <float>{x, y, z};
     }
     case 1: {
-        // 3:4:5 Harmonic Lissajous Knot
+        // A 3:4:5 Lissajous curve
         const float x = 65.0f * euler::sin(3.0f * t);
         const float y = 60.0f * euler::sin(4.0f * t + 0.7f);
         const float z = 60.0f * euler::cos(5.0f * t + 1.2f);
         return euler::vec3 <float>{x, y, z};
     }
     case 2: {
-        // Torus Knot (p = 3, q = 5)
+        // A torus knot, p = 3 and q = 5
         const float r = 48.0f + 20.0f * euler::cos(5.0f * t);
         const float x = r * euler::cos(3.0f * t);
         const float y = r * euler::sin(3.0f * t);
@@ -133,7 +139,7 @@ euler::vec3 <float> fadeplot_effect::evaluate_curve(float t) const {
         return euler::vec3 <float>{x, y, z};
     }
     case 3: {
-        // 3D Lemniscate of Gerono (Figure-8)
+        // A lemniscate of Gerono, a figure eight, in a plane tilted about the x axis (z a multiple of y)
         const auto [sin_t, cos_t] = euler::sincos(t);
         const float x = 65.0f * cos_t;
         const float y = 65.0f * sin_t * cos_t;
@@ -149,33 +155,29 @@ void fadeplot_effect::step(float delta, const neutrino::input_snapshot& in) {
     // Every curve is a sum of whole multiples of t, so the clock wraps by one turn
     m_time = euler::mod(m_time + delta * 1.5f, euler::constants <float>::two_pi);
 
-    // Switch Knot Curve
     if (in.pressed(neutrino::key::k)) {
         m_curve_mode = cycle(m_curve_mode, 4);
         canvas().clear(0);
     }
 
-    // Switch Phosphor Theme
     if (in.pressed(neutrino::key::c)) {
         m_phosphor_theme = cycle(m_phosphor_theme, static_cast <int>(themes.size()));
         init_palette();
     }
 
-    // Decay rate (persistence length)
+    // Up keeps the trails longer, Down shorter
     if (in.pressed(neutrino::key::up))   m_decay_rate = euler::max(1, m_decay_rate - 1);
     if (in.pressed(neutrino::key::down)) m_decay_rate = euler::min(8, m_decay_rate + 1);
 
-    // Zoom Controls
     m_zoom = euler::clamp(m_zoom + 100.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 100.0f, 400.0f);
 
-    // Interactive Manual Rotation Bias: Left and Right only, Up and Down set the decay
+    // Left and Right steer the spin; Up and Down set the decay
     m_spin.steer(euler::vec2 <float>{held_arrows(in).x(), 0.0f}, delta);
 
     if (in.pressed(neutrino::key::r)) {
         reset();
     }
 
-    // Increment 3D rotation using euler::quaternion
     m_spin.advance(delta);
 
     for (int i = m_frames.advance(neutrino::sim_duration(delta)); i > 0; --i) {
@@ -187,14 +189,14 @@ void fadeplot_effect::draw_frame() {
     // The camera 200 from the curve's centre
     const perspective_params view{.focal = m_zoom, .camera = 200.0f};
 
-    // 1. Simulate CRT phosphor decay across existing pixels
+    // Every pixel dimmed by the decay
     const index_table decayed = decay_table(static_cast <std::uint8_t>(m_decay_rate));
 
     WITH_PIXELS(canvas(), px) {
         remap_indices(px, decayed);
     }
 
-    // 2. Plot new incandescent particle trail along the parametric space curve
+    // 160 points of the curve from the clock on
     constexpr int sample_steps = 160;
     constexpr float step_dt = 0.007f;
 
@@ -202,17 +204,15 @@ void fadeplot_effect::draw_frame() {
         const float t = m_time + static_cast <float>(i) * step_dt;
         const euler::vec3 <float> local_pos = evaluate_curve(t);
 
-        // 3D Quaternion rotation
         const euler::vec3 <float> rot_pos = m_spin.orientation().rotate(local_pos);
 
-        // Perspective divide
         const std::optional <projected_point> projected = perspective(rot_pos, view);
         if (!projected) continue;
         const euler::point2 <int> at = euler::floor(projected->position);
 
-        // Plot glowing core and soft halo
+        // A disc and its brighter centre
         canvas().draw_circle_fill(at.x, at.y, 1, 230);
-        canvas().draw_point(at.x, at.y, 255); // Blinding specular tip
+        canvas().draw_point(at.x, at.y, 255);
     }
 }
 

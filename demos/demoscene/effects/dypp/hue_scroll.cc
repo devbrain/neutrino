@@ -14,13 +14,16 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief SCR_VGA by Bas van Gaalen, his "basic VGA scroll": the BIOS's 8x16 font scrolled a pixel
- *        a retrace along the screen's foot, in colours of the BIOS palette's hues that shift with
- *        the line, the column and the character.
+ * @brief A pixel scroller in the 8x16 font whose colours change across the letters: each retrace
+ *        the text's 16 lines move a pixel left and the next column of the character comes in
+ *        at the right edge.
  *
- * Each retrace it moves each of the text's sixteen lines a pixel to the left and draws the next
- * column of the character at its end. A line's move reads a pixel past its end, the next line's
- * first, which the new column then covers.
+ * A new pixel's colour is 32 + (the character's index mod 32) + its line + the column's bit, 7
+ * at the glyph's left to 0 at its right: entries of the BIOS palette's hue wheels, so each
+ * character is a slanting run of hues, and the next starts a hue further on.
+ *
+ * Port notes: SCR_VGA.PAS by Bas van Gaalen, his "basic VGA scroll". A line's move reads a pixel
+ * past its end, the next line's first, which the new column then covers.
  */
 class hue_scroll final : public bas_program {
 public:

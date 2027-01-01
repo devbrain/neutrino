@@ -18,14 +18,21 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief twister by Pierre-Jean Turpeau (oldskewlish): a square bar 90 pixels wide twisting
- *        down the screen, its visible faces in red, green, magenta and blue ramps, with a black
- *        outline at its edges and its middle and a drop shadow on its right.
+ * @brief A twister drawn row by row: a square bar 90 pixels wide, each row's square turned and
+ *        swayed by sines of the row and the time, its front faces shaded, outlined and shadowed.
  *
- * Each row turns the square by 2π·sin(t + y/200)·cos(t/4) and sways it by two sines. T turns
- * through the sample's three styles: each face shaded across from edge to edge in 16.16 fixed
- * point; one shade a face by how bright its far edge is; and the face's own colour. Its maths is
- * C's, floats with the sines in doubles; a negative step of shade is shifted as x86 shifts it.
+ * Row y turns the square by θ = 2π·sin(t + y/200)·cos(t/4) and centres it at 160 -
+ * 45·sin(t/2 + y/200) + 45·cos(t + y/200). Corner i lies 45·cos(θ + iπ/2) from the centre, with a
+ * shade of 45·(½ + ½·sin(θ + iπ/2)) entries into a ramp; the edge from corner i to corner i + 1
+ * is a face seen from the front when it runs left to right, drawn as a span in its own ramp of 45
+ * entries, red, green, magenta or blue, fading to black. Black lines 2 pixels wide mark the bar's
+ * left and right edges and the fold between its faces, and a darker grey band 15 pixels wide to
+ * its right is its shadow on the grey background. T turns through three styles: each face shaded
+ * across from one corner's shade to the next's in 16.16 fixed point, each face one shade, its
+ * right corner's, or each face flat in its ramp's first colour.
+ *
+ * Port notes: twister by Pierre-Jean Turpeau (oldskewlish). Its maths is C's, floats with the
+ * sines in doubles; a negative step of shade is shifted as x86 shifts it.
  */
 class outlined_twister final : public screen_effect {
     static constexpr int width = oldskewlish_x86.size.width;

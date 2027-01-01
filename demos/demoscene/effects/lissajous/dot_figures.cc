@@ -78,15 +78,18 @@ constexpr std::array <std::array <std::uint8_t, 18>, 7> ramps{{
     {4, 4, 12, 4, 12, 12, 15, 12, 15, 15, 11, 15, 11, 11, 3, 11, 3, 3}}};
 
 /**
- * @brief DOTS3 by Bas van Gaalen: a parallax screensaver, "run a few times to see all". A
- *        figure of 361 to 703 dots on a sine table, across and down at two random ratios,
- *        striped in one of seven colour ramps, moved a step a retrace, with " press a key "
- *        jumping to a random place every 150 retraces.
+ * @brief A figure of dots on one sine table, read across and down at two different steps, so the
+ *        dots lie on a Lissajous figure that moves a step a retrace.
  *
- * Its random numbers are seeded from the time of day, so each run picks another figure; here
- * the run's time of day starts at 12:00:00.00, so the first run's figure is always the same,
- * and Enter, which ends a run, rolls the next. The dots never cover the text: a dot over the
- * text's colour is neither drawn nor cleared. SCRSAVER is the same program on crt.
+ * Dot i is at (s(x + a·i) + 50, s(y + b·i)), s the table of 1000 entries, a and b picked at
+ * random from 1 to 8 and made different; the 361 to 703 dots are striped by one of seven colour
+ * ramps of 18. Each retrace every dot is cleared where it is and drawn a step on, x and y rising
+ * by one. Every 150 retraces " press a key " moves to a random place; a dot over the text's
+ * colour is neither drawn nor cleared, so the dots pass behind the text.
+ *
+ * Port notes: the program seeds its random numbers from the time of day, so each run picks
+ * another figure; here the run's time of day starts at 12:00:00.00, so the first figure is always
+ * the same, and Enter, which ends a run, rolls the next.
  */
 class dot_figures final : public bas_program {
 public:

@@ -13,21 +13,22 @@ namespace {
 constexpr std::string_view band_text = " Bas was here...  ";
 
 /**
- * @brief SMTSCR by Bas van Gaalen and Sven van Heel: the 8x8 ROM font a cell a pixel in a band
- *        of 8 rows at the top of 80x25, scrolled smoothly by pel panning above a line-compare
- *        split that shows the caption still below it.
+ * @brief A smooth text-mode scroller in a band of 8 rows: the characters moved a cell at a time in
+ *        memory, and pel panning shifting the picture by the pixels between.
  *
- * The display starts at row 17, the band, and from scanline 129 shows memory from its start,
- * where the caption is, unpanned. Each retrace the panning steps by 3 round 9; as it comes back
- * to 0 the band's cells move one to the left -- all but each row's first, which stays blank --
- * and the incoming font column is written into the last, a white block on blue or blue. The
- * CRTC shows 79 columns, hiding the one coming in. Writing 1 to end the horizontal sync, the
- * program clears the register's top bit too, the end horizontal blanking's bit 5, which so comes
- * to 2 and blanks columns 0 and 1 -- the cursor, where the caption's line left it at the start of
- * the next row, among them. The program's panning is of 9-pixel characters, 1, 4 and 7 pixels;
- * here it is 0, 3 and 6 of 8. Its font bit starts at 8, nothing, and wraps past 0 to 7 as the
- * next character comes in, so each character after the first shows its last column first. The
- * program ran until a key; R starts it again.
+ * The 8x8 ROM font is drawn a cell a pixel, white full blocks on blue. The display starts at row
+ * 17, the band, and from scanline 129 a line-compare split shows memory from its start, where the
+ * caption is, unpanned. Each retrace the panning steps by 3 round 9; as it comes back to 0 the
+ * band's cells move one to the left, all but each row's first, which stays blank, and the incoming
+ * glyph column is written into the last. The CRTC shows 79 columns, hiding the one coming in, and
+ * blanks the first two.
+ *
+ * Port notes: SMTSCR by Bas van Gaalen and Sven van Heel. Writing 1 to end the horizontal sync, it
+ * cleared the register's top bit too, the end horizontal blanking's bit 5, which so comes to 2 and
+ * blanks columns 0 and 1, the cursor among them, where the caption left it at the start of the
+ * next row. Its panning is of 9-pixel characters, 1, 4 and 7 pixels; here it is 0, 3 and 6 of 8.
+ * Its font bit starts at 8, nothing, and wraps past 0 to 7 as the next character comes in, so each
+ * character after the first shows its last column first. R starts it again.
  */
 class band_scroller final : public text_screen_effect {
 public:

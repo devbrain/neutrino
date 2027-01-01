@@ -28,16 +28,27 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief 3D Fractal Landscape Flight Simulator.
+ * @brief A voxel landscape: a fractal height map drawn column by column, each column a ray
+ *        marched out from the camera, each height on it projected onto the screen, so the
+ *        nearer terrain hides the farther.
  *
- * Origin: the gallery's own, not a port, after SCAPE.PAS & SCAPE2.PAS by Bas van Gaalen (Holland, 1994).
+ * The map is 256 by 256 heights made by diamond-square midpoint displacement: the corner 20 to
+ * 100 high, then each square's middle and each of its edges' middles the mean of the four cells
+ * half a step away plus a random offset, its range 70 at the first step and 0.53 times the one
+ * before's after. The map wraps round its edges, so the flight never ends. A column's ray runs
+ * at the camera's heading plus its share of a view of 1.15 radians. Along it the distance d
+ * starts at 8 and grows by 1 + 1.6% of itself a step, up to 260; the height H there projects to
+ * row horizon + (z - H)·115/d, for the camera z high, and when that row is above the highest yet
+ * drawn in the column, the rows between take the height's colour. So the column is drawn near to
+ * far, once, and the farther terrain shows only above the nearer. The colour comes from the
+ * height's band in the palette: water, sand, grass, rock or snow; past d = 140 a fog table takes
+ * it to the entry nearest its colour moved toward the horizon's haze, by up to 60%. The sky is a
+ * gradient down to that haze at the horizon, which the pitch moves up and down; the camera stays
+ * at least 14 above the ground under it.
  *
- * Demonstrates:
- * - Iterative diamond-square midpoint displacement 2D fractal heightmap generation.
- * - Real-time perspective voxel raymarch / column projection with horizon buffer occlusion.
- * - Interactive 3D flight camera controls (pitch, yaw, speed, altitude).
- * - Altitude color zoning: deep water, sand shoreline, green valleys, rocky ridges, snow peaks.
- * - Distance fog atmospheric attenuation.
+ * After: the gallery's own, after the idea of SCAPE.PAS and SCAPE2.PAS (Bas van Gaalen); not a
+ * translation. Left and Right turn, Up and Down pitch, W and S change the altitude, + and - the
+ * speed; Space makes a new terrain and R resets the flight.
  */
 class fractal_landscape_effect final : public canvas_effect {
 public:
@@ -94,17 +105,17 @@ float fractal_landscape_effect::rand_f() {
 
 void fractal_landscape_effect::init_palette() {
     set_palette_gradient(canvas(), {
-        // 0..31: Sky Horizon Gradient (Navy to pale atmospheric haze)
+        // 0..31: the sky, navy to a pale blue haze
         {0, {20, 35, 80}}, {31, {110, 145, 220}},
-        // 32..63: Ocean / Water (Deep Azure to Turquoise)
+        // 32..63: water, dark to light blue
         {32, {0, 40, 100}}, {63, {30, 160, 240}},
-        // 64..79: Sandy Shoreline Beach
+        // 64..79: sand
         {64, {190, 170, 90}}, {79, {240, 210, 120}},
-        // 80..143: Green Valleys & Forests (64 colors)
+        // 80..143: grass, dark to light green
         {80, {20, 80, 25}}, {143, {80, 220, 65}},
-        // 144..191: Rocky Mountain Crags (48 colors)
+        // 144..191: rock, dark to light grey-brown
         {144, {80, 75, 70}}, {191, {165, 150, 140}},
-        // 192..255: Snow-Capped Glaciers (64 colors)
+        // 192..255: snow, light grey to white
         {192, {190, 190, 190}}, {255, {255, 255, 255}}
     });
     // The fog tables below match colours against the palette as set
@@ -173,13 +184,13 @@ void fractal_landscape_effect::step(float delta, const neutrino::input_snapshot&
 
     m_speed = euler::clamp(m_speed + 25.0f * delta * held_plus_minus(in), 5.0f, 90.0f);
 
-    // Advance flight position along yaw direction, over the toroidal terrain's one period
+    // On along the heading, the place wrapped onto the map, which repeats
     const auto [sin_yaw, cos_yaw] = euler::sincos(m_cam_yaw);
     const euler::point2 <float> ahead = m_cam + euler::vec2 <float>{sin_yaw, cos_yaw} * m_speed * delta;
     m_cam = euler::point2 <float>{euler::mod(ahead.x, static_cast <float>(map_size)),
                                  euler::mod(ahead.y, static_cast <float>(map_size))};
 
-    // Minimum camera altitude above terrain
+    // At least 14 above the ground under the camera
     const float ground = static_cast <float>(m_heightmap.nearest(m_cam));
     m_cam_z = euler::max(m_cam_z, ground + 14.0f);
 }
@@ -187,7 +198,7 @@ void fractal_landscape_effect::step(float delta, const neutrino::input_snapshot&
 void fractal_landscape_effect::draw() {
     constexpr int w = screen_width;
     constexpr int h = screen_height;
-    constexpr euler::radian <float> fov{1.15f}; // Field of view (~66 degrees)
+    constexpr euler::radian <float> fov{1.15f}; // the view's width, about 66 degrees
     const euler::radian <float> fov_step = fov / static_cast <float>(w);
 
     const int horizon_y = 100 + static_cast <int>(euler::floor(m_cam_pitch));
@@ -198,7 +209,7 @@ void fractal_landscape_effect::draw() {
             return static_cast <std::uint8_t>(euler::clamp((y * 31) / euler::max(1, horizon_y), 0, 31));
         });
 
-        // Raymarch column projection
+        // Each column a ray, marched out from the camera
         for (int x = 0; x < w; ++x) {
             const euler::radian <float> ray_angle = m_cam_yaw + (static_cast <float>(x) - 160.0f) * fov_step;
             const auto [sin_a, cos_a] = euler::sincos(ray_angle);
@@ -218,7 +229,6 @@ void fractal_landscape_effect::draw() {
                     const int draw_top = euler::max(0, screen_y);
                     const int draw_bot = euler::min(h, old_y);
 
-                    // Determine altitude color with distance fog
                     std::uint8_t col = 80;
                     // Each band's colours from its lowest height up, its last for the heights
                     // past them
@@ -234,7 +244,7 @@ void fractal_landscape_effect::draw() {
                         col = static_cast <std::uint8_t>(192 + euler::min(height - 165, 63)); // Snow
                     }
 
-                    // Fog fade for distant terrain
+                    // Past 140 the fog table takes the colour toward the haze
                     if (d > 140.0f) {
                         const float fog = (d - 140.0f) / 120.0f;    // below 1: d stays under 260
                         const auto level = static_cast <std::size_t>(fog * (fog_levels - 1) + 0.5f);
@@ -246,10 +256,10 @@ void fractal_landscape_effect::draw() {
                     }
 
                     old_y = screen_y;
-                    if (old_y <= 0) break; // Column fully occluded
+                    if (old_y <= 0) break; // the column is full
                 }
 
-                d += 1.0f + d * 0.016f; // Progressive distance step
+                d += 1.0f + d * 0.016f; // the steps lengthen with the distance
             }
         }
     }
@@ -260,10 +270,11 @@ const registration card{{
     .number = 43,
     .name = "Fractal Landscape Flight",
     .summary = "Flying over fractal mountains",
-    .original_file = "SCAPE.PAS & SCAPE2.PAS (Bas van Gaalen, 1994)",
-    .author = "Bas van Gaalen",
+    .original_file = "the gallery's own, after SCAPE.PAS & SCAPE2.PAS (1994)",
+    .author = "the gallery, after Bas van Gaalen",
     .math_formula = "y_s = y_h - (H(u,v) - z_cam)·S_z / d; draw_col(y_s, old_y, col)",
-    .description = "Diamond-square fractal terrain flyover with column projection, altitude zoning, and flight camera.",
+    .description = "A flight over a diamond-square fractal terrain, drawn a column at a time by marching a ray out "
+                   "from the camera, coloured by height and fogged with distance.",
     .controls_hint = "Space: New Terrain | Arrows: Pitch/Turn | W/S: Altitude | +/-: Speed | R: Reset",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <fractal_landscape_effect>();

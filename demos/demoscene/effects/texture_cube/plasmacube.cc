@@ -15,16 +15,19 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief plasmacube.cpp by Johan Gardhage (retro-demoeffects): a cube turning about three axes,
- *        its faces mapped with a 256x256 plasma redrawn every frame.
+ * @brief A turning cube whose faces are mapped with a plasma redrawn every frame.
  *
- * Each frame the plasma's phase moves on by 200 a second, taken in whole steps round 720, and
- * the texture is the product of a row's and a column's sum of three sines, as a byte. Then the
- * RETRO model -- the cube of twelve triangles -- turns on by 2 radians a second about x, y and
- * z, is projected, and its faces towards the viewer are mapped far to near on a screen cleared
- * each frame. The palette runs from black up through red, yellow and white and back down
- * through cyan and blue. The product, some 5000, does not fit a byte, which C leaves undefined;
- * it is the low byte of its integer, as the x86 build gives.
+ * A frame first redraws the 256x256 texture: a row's value is 75 plus three sines of the row, a
+ * column's 75 plus three sines of the column, each sine moving at its own speed with the phase f,
+ * and a texel is the low byte of their product, some 5000 to 6000, so the colours wrap several
+ * times across a face. Then the cube of twelve triangles turns on by 2 radians a second about x, y
+ * and z, is projected, and the triangles that face the viewer are texture-mapped far to near onto
+ * a cleared screen. The palette runs from black up through red, yellow and white and back down
+ * through cyan and blue to black.
+ *
+ * Port notes: plasmacube.cpp by Johan Gardhage (retro-demoeffects), on his RETRO library. The
+ * phase moves on by 200 a second, taken in whole steps round 720. The product goes through an int
+ * to its low byte, as the x86 build gave: C leaves a float too large for a byte undefined.
  */
 class plasmacube final : public screen_effect {
 public:

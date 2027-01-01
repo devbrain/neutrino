@@ -23,20 +23,21 @@ namespace {
 constexpr int texture_side = 256;
 
 /**
- * @brief TEXTURE by Stefan Ohrhallinger (The Faker of AARDVARK): the screen textured with
- *        AARDVARK's mascot, turning and shrinking as the angle grows, then turning back.
+ * @brief A rotozoomer whose step grows with its angle, so the texture turns and shrinks together.
  *
- * The program copies the picture's first 256 columns into a texture of 256 by 256, black below
- * it. After each retrace it draws the screen with the steps IncX = Round(4·d·sin d°) and
- * IncY = Round(4·d·cos d°) of its degree d, which goes from 0 to 360 and back, one a retrace.
- * The top row starts at PosX = -160·IncX and PosY = -100·IncY, and each row below steps them by
- * IncY and -IncX, in 16 bits. Along a row its pixels step one 32-bit sum, PosX above PosY, by
- * IncX above IncY, so that a carry out of the low half moves the high one, and each pixel takes
- * its texel from the top byte of each half: the high half's a row, the low half's a column. At
- * d near 64 a texel is a pixel; past it the picture shrinks, to 5.6 texels a pixel at 360. The
- * program asked for the screen's size first; here it is 320x200, the one it is made for. Its
- * sines and cosines are Reals; here they are doubles, which round to the same integers, as no step
- * comes within 10^-3 of a half. The program ran until a key; Enter ends it, and it starts again.
+ * The texture is 256 by 256: the picture's first 256 columns, black below it. A retrace draws the
+ * screen with the steps IncX = Round(4·d·sin d°) and IncY = Round(4·d·cos d°) of the degree d,
+ * which goes from 0 to 360 and back, one a retrace. The top row starts at PosX = -160·IncX and
+ * PosY = -100·IncY, and each row below steps them by IncY and -IncX, a quarter turn from the step
+ * along a row, in 16 bits. Along a row one 32-bit sum, PosX above PosY, steps by IncX above IncY,
+ * so one addition moves both coordinates, a carry out of the low half moving the high one; each
+ * pixel takes its texel from the top byte of each half, the high half's a row, the low half's a
+ * column. The step is 4·d/256 texels long: at d near 64 a texel is a pixel, and at 360 the
+ * picture has shrunk to 5.6 texels a pixel, tiled over the screen.
+ *
+ * Port notes: TEXTURE by Stefan Ohrhallinger (The Faker of AARDVARK), with AARDVARK's mascot. The
+ * program asked for the screen's size first; here it is 320x200, the one it is made for. Enter,
+ * the key that ended it, starts it again.
  */
 class texture_screen final : public screen_effect {
 public:

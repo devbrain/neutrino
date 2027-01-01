@@ -13,8 +13,11 @@ namespace {
  *        icecuber: hills in perspective: 2691 columns of a 299-wide canvas, their heights sums of
  *        sines, the nearer larger and lighter, rolling past.
  *
- * On the front row, the time over a row of 0 is infinite or no number, as in C: its columns are
- * drawn nowhere.
+ * One counter walks 9 rows of 299 columns, i mod 299 the column and i/299 the row, from the far row
+ * to the near; each column is a bar from y·2000/i to the bottom, y a sum of sines of k, so the
+ * nearer rows sit lower with taller hills and cover the farther, and 99t/row in k slides the nearer
+ * rows faster. On the front row, the time over a row of 0 is infinite or no number, as in C: its
+ * columns are drawn nowhere.
  */
 class dweet_u18 final : public dwitter_program {
 public:

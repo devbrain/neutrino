@@ -22,24 +22,29 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief The gallery's own plasma, not a port: four sine fields summed and shown through a
- *        rotating palette.
+ * @brief A plasma of four sine waves summed per pixel, shown through a turning palette.
  *
- * Demonstrates:
- * - 2D wave superposition combining Cartesian and circular trigonometric fields.
- * - Palette cycling: entries 1..255 turned round each frame, the picture itself unchanged.
- * - euler::radian phase animation.
+ * Each pixel sums sin(0.04x + φx), sin(0.05y + φy), sin(0.03(x + y) + φx/2) and
+ * sin(0.07r - φr), r its distance from the centre, and maps the sum's -4 to 4 onto entries 1 to
+ * 255. The phases grow 1.2, 1.6 and 2 radians a second, so the bands drift and the rings spread
+ * outward. The palette is three sines a third of a turn apart, lime, red, violet, cyan and back
+ * to lime, and each step every entry takes the colour of the one the cycle speed above it, so
+ * the colours also flow through the bands.
+ *
+ * After: the gallery's own; not a translation. P stops and starts the cycling, Left and Right set
+ * its speed from -10 to 10 entries a step, R resets the palette and the cycling.
  */
 class multi_wave_plasma final : public canvas_effect {
 public:
     multi_wave_plasma();
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "C(x, y) = sin(k₁x + φ₁) + sin(k₂y + φ₂) + sin(k₃·dist(x,y) + φ₃); Palette Cycle";
+        return "C(x, y) = sin(0.04x + φx) + sin(0.05y + φy) + sin(0.03(x + y) + φx/2) + sin(0.07r - φr); "
+               "entries 1 to 255 cycled";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
-        return "The gallery's own plasma: an interference pattern of harmonic sine waves combined with "
-               "palette cycling.";
+        return "The gallery's own plasma: four sine waves, across, down, diagonal and round the centre, summed "
+               "and shown through a turning palette.";
     }
 
 private:
@@ -64,11 +69,9 @@ multi_wave_plasma::multi_wave_plasma() {
 }
 
 void multi_wave_plasma::rebuild_palette() {
-    // Reconstruct the classic psychedelic 4-phase demoscene cycle palette:
-    // Lime -> red -> violet -> cyan -> lime
     canvas().set_palette_color(0, neutrino::color(0, 0, 0));
 
-    // 1..255: one turn of sinusoidal color components shifted by 120° (2π/3)
+    // 1..255: one turn of three sines 120° apart, lime to red to violet to cyan and back to lime
     set_palette_curve(canvas(), 1, 255, sine_rainbow{1.0f, 127.0f, 127.0f});
 }
 
@@ -80,7 +83,6 @@ void multi_wave_plasma::reset() {
 }
 
 void multi_wave_plasma::step(float delta, const neutrino::input_snapshot& in) {
-    // Interactive controls
     if (in.pressed(neutrino::key::p)) m_cycling_enabled = !m_cycling_enabled;
     if (in.pressed(neutrino::key::right)) m_cycle_speed = euler::clamp(m_cycle_speed + 1, -10, 10);
     if (in.pressed(neutrino::key::left))  m_cycle_speed = euler::clamp(m_cycle_speed - 1, -10, 10);
@@ -89,22 +91,20 @@ void multi_wave_plasma::step(float delta, const neutrino::input_snapshot& in) {
         reset();
     }
 
-    // Advance wave phases using euler::radian, each within the period it is read at: the x phase
-    // also enters at half rate, so it wraps by two turns, the others by one
+    // The phases, each kept within the period it is read at: the x phase also enters at half
+    // rate, so it wraps by two turns, the others by one
     constexpr float two_turns = 2.0f * euler::constants <float>::two_pi;
     m_phase_x = euler::radian <float>(euler::mod(m_phase_x.value() + 1.2f * delta, two_turns));
     m_phase_y = euler::wrap_positive(m_phase_y + euler::radian <float>(1.6f * delta));
     m_phase_rad = euler::wrap_positive(m_phase_rad + euler::radian <float>(2.0f * delta));
 
-    // Palette cycling: each entry taking the
-    // colour of the entry m_cycle_speed above it
+    // Each entry takes the colour of the entry m_cycle_speed above it
     if (m_cycling_enabled && m_cycle_speed != 0) {
         canvas().cycle_palette(1, 255, -m_cycle_speed);
     }
 }
 
 void multi_wave_plasma::draw() {
-    // 2D Trigonometric Superposition Field
     const euler::vec2 <float> centre{160.0f, 100.0f};
 
     const float ph_x = m_phase_x.value();

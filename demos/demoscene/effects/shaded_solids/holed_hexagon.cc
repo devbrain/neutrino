@@ -17,17 +17,19 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief 3DHOLESH by Bas van Gaalen: 3DHEXASH's solid with two opposite sides left open,
- *        turning over a background of rings, every face filled far to near.
+ * @brief The painter's algorithm: every face of an open solid filled far to near, so the near
+ *        faces cover the far ones, over a background of rings.
  *
  * The background is a page of its own, (x² + y²) mod 104 over DAC entries 151 to 254, a ramp of
- * teal; the squares are summed in Pascal's 16-bit words, so they wrap past 65535 and the rings
- * jump. Each frame the program copies the page to its screen, turns the solid's corners (its cosine
- * is its sine table read 192 entries on, modulo 255, not 256), moves them with the first angle (by
- * 64·sin across and by -43·cos in depth), projects them through an eye 200 units away, sorts the
- * eight faces by the mean depth of their corners and fills them all, far to near, in colour
- * depth + 75 (DAC entries 1 to 150 a ramp of brown); through the open sides the far faces show. The
- * fill is quad_filler's unclipped one, the sort u_3d's quicksort, both copied into the program.
+ * teal; the squares are summed in 16 bits, so they wrap past 65535 and the rings jump. Each frame
+ * the page is copied to the screen and the hexagonal solid's corners are turned, moved with the
+ * first angle (by 64·sin across and -43·cos in depth) and projected through an eye 200 units away;
+ * its eight faces, two opposite sides left open, are sorted by the mean depth of their corners and
+ * all filled, far to near, in colour depth + 75 (DAC entries 1 to 150, a ramp of brown), so
+ * through the open sides the far faces show.
+ *
+ * Port notes: 3DHOLESH by Bas van Gaalen; the fill and the sort are copies of his units'. Its
+ * cosine is its sine table read 192 entries on, modulo 255, not 256.
  */
 class holed_hexagon final : public screen_effect {
 public:

@@ -13,14 +13,16 @@ namespace {
 constexpr std::string_view big_text = " Large enough?   ";
 
 /**
- * @brief BIGSCROL by Bas van Gaalen (1994): the 8x16 ROM font blown up to 5x3 grey full-block
- *        cells a pixel, 48 rows tall, coarse scrolled a cell a retrace in 80x50.
+ * @brief A coarse text-mode scroller of giant letters: each pixel of the 8x16 ROM font drawn as a
+ *        block of 5x3 grey full-block cells.
  *
- * Each retrace the program moves the 48 rows of its own screen a cell to the left, writes the
- * incoming font column into the last one, and copies that screen over the shown one. A font
- * column stays five retraces, so a pixel is five cells wide and three tall. The copy covers the
- * screen's last two rows with its zeros too, and the cursor, left at the top left, is black on
- * black or grey on a grey block, unseen. The program ran until a key; R starts it again.
+ * Each retrace the top 48 rows of the 80x50 screen move a cell to the left and column 79 gets the
+ * incoming glyph column, each of its 16 pixels on three rows: a grey full block where it is lit, a
+ * black space where not. A glyph column stays five retraces, so a pixel is five cells wide.
+ *
+ * Port notes: BIGSCROL by Bas van Gaalen (1994). It copied a screen of its own, zeros but for the
+ * letters, over the shown one, so the screen starts as zeros and the cursor, left at the top left,
+ * is black on black or grey on a grey block. R starts it again.
  */
 class big_scroller final : public text_screen_effect {
 public:

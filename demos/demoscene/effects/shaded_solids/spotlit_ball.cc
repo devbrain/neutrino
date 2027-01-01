@@ -122,32 +122,30 @@ std::vector <xsharp_face_paint> ball_paints(std::size_t faces) {
 }
 
 /**
- * @brief DEMO1 from Michael Abrash's X-Sharp 21 (1992): a white ball turning, shaded by a green
- *        ambient light and up to three spotlights, two of its faces patterned and one a bear.
+ * @brief Lighting a solid of flat faces: an ambient light and up to three spotlights, each face's
+ *        colour its white times the light on it.
  *
- * The ball is the one GENBALL made for the program, 25 across its radius in six bands round its
- * axis: 72 faces, the top and bottom twelve triangles, with the end of a unit normal stored for
- * each. It starts 300 away and turns a degree a pass about y. Each pass its transform is put
- * together again and its vertices transformed and projected, x · −320 / z from the screen's
- * centre, in X-Sharp's 16.16 with rounded products; the page not shown has the rectangle it was
- * drawn in two passes before erased, then the faces whose corners run clockwise on the screen
- * are filled and the page is shown. A face's light is the ambient light, green at 0.1, if it is
+ * The ball has six bands round its axis, 72 faces, those at the poles triangles, each with the
+ * end of its unit normal stored. It starts 300 away and turns a degree a pass about y. Each pass
+ * its transform is put together again and its vertices transformed and projected, x · −320 / z
+ * from the screen's centre, in 16.16 fixed point with rounded products; on the page not shown the
+ * rectangle drawn two passes before is erased, the faces whose corners run clockwise on the screen
+ * are filled, and the page is shown. A face's light is the ambient light, green at 0.1, if it is
  * on, plus for each spotlight on its strength times the cosine between its direction and the
  * face's normal, where that is positive: spot 0 from the upper right, green at 0.75; spot 1 from
- * the lower left, green at 0.4; spot 2 from the left, blue at 0.6. The face's white times its
- * light is the colour, its index a pure primary's in 64 levels of each, or one of the 64 mixes
- * 2-2-2, all gamma-corrected for 2.3, so the blue spot with any other light shows coarse steps.
- * Faces 39 and 40 are mapped with a pattern of 9x6 texels and face 47 with a bear of 20x20,
- * unshaded, and face 46 is yellow, unshaded.
+ * the lower left, green at 0.4; spot 2 from the left, blue at 0.6. A colour's index is a pure
+ * primary's, in 64 levels of each, or one of the 64 mixes of two bits a component, all
+ * gamma-corrected for 2.3, so the blue spot with any other light shows coarse steps. Faces 39 and
+ * 40 carry a pattern of 9x6 texels and face 47 a bear of 20x20, unshaded, and face 46 is yellow,
+ * unshaded.
  *
- * 0, 1 and 2 toggle the spots and B the ambient light; the arrows move the ball 1 up, down, left
- * or right, up to 15000 from the middle, A 20 away, to 15000, and T 20 toward the viewer, to 80; S
- * spins it about z by 5 degrees a pass, then about x by 7.5, then about y by 10, and round again.
- * The keys pressed in a pass are read after it is shown, and a move pressed twice in a pass moves
- * once. The program listed its keys and waited for one; here it starts as after a key, showing
- * its blank first page for a retrace before the first pass, as it did. It showed each page at the
- * next retrace, so on a PC fast enough a pass took a retrace, as here. The program ran until Esc;
- * here it runs until the card is left, and a key held down acts once, where the BIOS repeated it.
+ * Port notes: DEMO1 from Michael Abrash's X-Sharp 21 (1992). 0, 1 and 2 toggle the spots and B the
+ * ambient light; the arrows move the ball 1 up, down, left or right, up to 15000 from the middle,
+ * A 20 away, to 15000, and T 20 toward the viewer, to 80; S spins it about z by 5 degrees a pass,
+ * then about x by 7.5, then about y by 10, and round again. The keys pressed in a pass are read
+ * after it is shown, a move pressed twice in a pass moves once, and a key held down acts once,
+ * where the BIOS repeated it. The program listed its keys and waited for one; here it starts as
+ * after a key, showing its blank first page for a retrace before the first pass, as it did.
  */
 class spotlit_ball final : public screen_effect {
 public:

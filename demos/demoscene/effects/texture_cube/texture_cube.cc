@@ -32,17 +32,22 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief The gallery's own texture-mapped cube, not a port: procedural textures, lit by Lambert's
- *        law.
+ * @brief A cube of texture-mapped triangles, each face lit by Lambert's law.
  *
- * After 3D_TMAP2.PAS by Jeroen Bouwens and Bas van Gaalen (1994) and Gardhage's texturecube.cpp.
+ * The cube has four corners a face, each with its own texture coordinates, so every face shows
+ * the whole 64x64 texture; a face is two triangles. A frame turns the corners and projects them
+ * in perspective, then skips each triangle whose corners run counterclockwise on the screen, the
+ * sign of (x1 - x0)(y2 - y0) - (y1 - y0)(x2 - x0): a back face. A convex solid needs nothing more
+ * to hide its far side, so the faces are drawn in any order. A triangle is filled row by row, u
+ * and v each a plane through its three corners, read at each pixel's centre: the mapping is
+ * affine, linear on the screen. A face's brightness is 0.35 + 0.65·max(0, N·L) of its turned
+ * normal. Each texture's indices lie in a bank of 64 palette entries that ramp from dark to
+ * bright, so a texel is lit by scaling its place within its bank.
  *
- * Demonstrates:
- * - Real-time affine texture mapping across 12 triangles forming a 3D solid cube.
- * - Backface culling via 2D screen cross product: (x1 - x0)(y2 - y0) - (y1 - y0)(x2 - x0).
- * - Scanline affine texture coordinate interpolation (du, dv).
- * - Directional Lambertian face lighting: I = ambient + diffuse · (N · L).
- * - 3 procedural 64x64 textures: Demoscene Checkerboard, Cyber Grid, and Concentric Target.
+ * After: the gallery's own, after the idea of 3D_TMAP2.PAS (Jeroen Bouwens and Bas van Gaalen)
+ * and Johan Gardhage's texturecube.cpp; not a translation. T changes the texture (a checkerboard
+ * in a frame, a grid with a square in its middle, rings), L turns the light off and on, the
+ * arrows steer the spin, W and S zoom, and R starts over.
  */
 class texture_cube_effect final : public canvas_effect {
 public:
@@ -89,7 +94,7 @@ private:
     std::vector <VertexUV> m_vertices;
     std::vector <Triangle> m_triangles;
 
-    // 3 procedural 64x64 textures
+    // The textures, 64x64 each
     static constexpr int num_textures = 3;
     std::array <std::array <std::uint8_t, tex_size * tex_size>, num_textures> m_textures{};
 
@@ -106,7 +111,7 @@ texture_cube_effect::texture_cube_effect() {
     init_palette();
     generate_textures();
 
-    // Build cube with 24 vertices (4 per face) for precise UV mapping
+    // 24 corners, 4 a face, so each face has its own texture coordinates
     constexpr float s = 40.0f;
     constexpr float uv_max = 63.0f;
 
@@ -141,44 +146,38 @@ texture_cube_effect::texture_cube_effect() {
 }
 
 void texture_cube_effect::init_palette() {
-    // Palette ramp partitioned into 4 lighting banks of 64 colors
-    // Bank 0 (0..63): Gold / Amber Gradient for Texture 0, black at entry 0
+    // Four banks of 64 colours, each a ramp from dark to bright
+    // Bank 0 (0..63): gold, for texture 0, black at entry 0
     set_palette_curve(canvas(), 0, 63, power_ramp{{290.0f}, {220.0f}, {120.0f, 2.0f}});
 
-    // Bank 1 (64..127): Cyber Cyan Neon Gradient for Texture 1
+    // Bank 1 (64..127): cyan, for texture 1
     set_palette_curve(canvas(), 64, 127, power_ramp{{80.0f, 2.0f}, {215.0f, 1.0f, 40.0f}, {155.0f, 1.0f, 100.0f}});
 
-    // Bank 2 (128..191): Ruby / Magenta Gradient for Texture 2
+    // Bank 2 (128..191): magenta, for texture 2
     set_palette_curve(canvas(), 128, 191, power_ramp{{195.0f, 1.0f, 60.0f}, {90.0f, 2.0f}, {180.0f}});
 
-    // Bank 3 (192..255): Monochrome Chrome Gradient
+    // Bank 3 (192..255): black to white, used by no texture
     set_palette_gradient(canvas(), {{192, {0, 0, 0}}, {255, {255, 255, 255}}});
 }
 
 void texture_cube_effect::generate_textures() {
-    // ------------------------------------------------------------------------
-    // Texture 0: Checkerboard with Gold Bevel Frame
-    // ------------------------------------------------------------------------
+    // Texture 0: a checkerboard of 8-pixel squares in a frame 3 pixels wide
     shade_pixels(pixel_rows(m_textures[0], tex_size), [](int x, int y) -> std::uint8_t {
         const bool border = (x < 3 || x >= tex_size - 3 || y < 3 || y >= tex_size - 3);
         return border ? 58 : (checker(x, y, 8) ? 48 : 18);
     });
 
-    // ------------------------------------------------------------------------
-    // Texture 1: Cyber Grid with Circuit Traces
-    // ------------------------------------------------------------------------
+    // Texture 1: a grid of lines 16 pixels apart, a 16-pixel square in its middle
     shade_pixels(pixel_rows(m_textures[1], tex_size), [](int x, int y) -> std::uint8_t {
         const bool grid = (x % 16 == 0 || y % 16 == 0);
         const bool center_chip = (x >= 24 && x < 40 && y >= 24 && y < 40);
-        std::uint8_t val = 70; // Dark cyber blue
-        if (grid) val = 110; // Bright trace
-        if (center_chip) val = 125; // Core chip
+        std::uint8_t val = 70;
+        if (grid) val = 110;
+        if (center_chip) val = 125;
         return val;
     });
 
-    // ------------------------------------------------------------------------
-    // Texture 2: Concentric Target Mandala
-    // ------------------------------------------------------------------------
+    // Texture 2: rings 5 pixels wide about its middle
     shade_pixels(pixel_rows(m_textures[2], tex_size), [](int x, int y) -> std::uint8_t {
         const float r = euler::length(euler::vec2 <float>{static_cast <float>(x - 32), static_cast <float>(y - 32)});
         const int ring = static_cast <int>(r / 5.0f) % 2;
@@ -209,7 +208,6 @@ void texture_cube_effect::step(float delta, const neutrino::input_snapshot& in) 
 
     m_spin.steer(held_arrows(in), delta);
 
-    // Quaternion auto-rotation
     m_spin.advance(delta);
 }
 
@@ -252,7 +250,7 @@ void texture_cube_effect::draw() {
 
     const auto mat = m_spin.orientation().to_matrix3();
 
-    // Transform vertices to screen coordinates
+    // The corners, turned and projected
     std::vector <std::optional <screen_vertex>> tv(m_vertices.size());
     for (std::size_t i = 0; i < m_vertices.size(); ++i) {
         if (const std::optional <projected_point> p = perspective(mat * m_vertices[i].pos, view)) {
@@ -260,10 +258,9 @@ void texture_cube_effect::draw() {
         }
     }
 
-    // Directional light (top-right-front), of length 0.999
+    // The light along (1, 1, 1), of length 0.999
     const blinn_phong_params lambert{.light = {0.577f, 0.577f, 0.577f}, .ambient = 0.35f, .diffuse = 0.65f};
 
-    // Render triangles with backface culling
     WITH_PIXELS(canvas(), px) {
         for (const auto& tri : m_triangles) {
             const std::optional <screen_vertex>& p0 = tv[static_cast <std::size_t>(tri.v0)];
@@ -273,10 +270,10 @@ void texture_cube_effect::draw() {
                 continue;
             }
 
-            // Backface culling: 2D screen cross product
-            if (!faces_viewer(p0->position, p1->position, p2->position)) continue; // Face points away from viewer
+            // A back face: its corners run counterclockwise on the screen
+            if (!faces_viewer(p0->position, p1->position, p2->position)) continue;
 
-            // Lambertian lighting of the rotated face normal: ambient 0.35 + diffuse 0.65
+            // Lambert's law on the turned normal: 0.35 + 0.65·max(0, N·L)
             const float light_intensity = blinn_phong(mat * tri.normal, lambert);
 
             draw_textured_triangle(*p0, *p1, *p2, light_intensity, px);

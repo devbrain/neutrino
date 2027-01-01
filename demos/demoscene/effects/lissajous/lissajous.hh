@@ -6,10 +6,11 @@
 
 namespace demoscene {
 
-// The Lissajous card's effects, a source each, in the order the card shows them: Bas van
-// Gaalen's (1994), Johan Gardhage's (retro-demoeffects), then Pierre-Jean Turpeau's (oldskewlish).
+// The Lissajous card's effects, a source each, in the order the card shows them: the gallery's
+// own after Bas van Gaalen's FADEPLOT, Bas van Gaalen's (1994), Johan Gardhage's
+// (retro-demoeffects), then Pierre-Jean Turpeau's (oldskewlish).
 
-/// FADEPLOT: 3D Lissajous curves and knots with decaying phosphor trails.
+/// The gallery's own, after FADEPLOT: 3D curves and knots of dots over a fading screen.
 [[nodiscard]] std::unique_ptr <effect_base> make_phosphor_lissajous();
 /// PLOT: a chain of dots on four sines, ten shades of it a retrace.
 [[nodiscard]] std::unique_ptr <effect_base> make_dot_chain();

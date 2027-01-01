@@ -12,6 +12,9 @@ namespace {
  * @brief u26 of Pierre-Jean Turpeau's dwitter sample (oldskewlish), dwitter.net's d/11886 by
  *        katkip, a remix of d/11885: a grid of 30-pixel squares rippling, each column moved across
  *        by a sine of its row and the time, each row down by a cosine of its column.
+ *
+ * Two loops that count down in their tests walk the rows i and the columns j, and each square is
+ * pushed 100·sin(i/4 + t) across and 100·cos(j/4 + t) down, so the grid sways with no state kept.
  */
 class dweet_u26 final : public dwitter_program {
 public:

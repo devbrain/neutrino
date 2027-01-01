@@ -15,16 +15,23 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief fire by Pierre-Jean Turpeau (oldskewlish): a fire seeded along the bottom row from a
- *        table of random numbers, each pixel the mean of the three beside and the one below it,
- *        then copied up a row from the quarter line down and dimmed where it is under 128, so it
- *        burns taller, under a palette from black through navy and red to pale yellow.
+ * @brief A taller fire: a mean of four pixels spreads the heat up a row, then the fire is also
+ *        moved up a row and dimmed where it is under 128, so it burns taller.
  *
- * A switches between the sample's two algorithms: its direct one, which also dims what is
- * under 32 in the mean, over a black seed; and its pixel-function one over a seed of 31. The
- * direct one read the row below the screen and wrote the row above it, memory around the
- * backbuffer that held nothing of the fire; here the one reads as 0 and the other is left
- * out. The sample's Enter, which reprograms the CRT for 60 Hz or square pixels, is not ported.
+ * Each frame the bottom row is seeded: a pixel is 255 where the next of a table of 4096 random
+ * numbers from 0 to 15 is below 6, else the seed's ground colour. Then, top down, each pixel
+ * below the top row puts the mean of itself, the two beside it and the one under it a row up.
+ * Last, each row from a start row down to the one above the seed takes the row under it, less 1
+ * where that is 1 to 127, so below the start row the heat climbs two rows a frame.
+ * The colours run from black through navy and red to orange and pale yellow.
+ *
+ * Port notes: fire by Pierre-Jean Turpeau (oldskewlish). A switches between the sample's two
+ * algorithms: its direct one, over a black seed, which also takes 1 from a mean under 32 and
+ * moves the rows from the quarter line down; and its pixel-function one, over a seed of 31,
+ * which moves them all. The direct one read the row below the screen and wrote the row above
+ * it, memory around the backbuffer that held nothing of the fire; here the one reads as 0 and
+ * the other is left out. The sample's Enter, which reprograms the CRT for 60 Hz or square
+ * pixels, is not ported.
  */
 class taller_fire final : public screen_effect {
     static constexpr int width = oldskewlish_x86.size.width;

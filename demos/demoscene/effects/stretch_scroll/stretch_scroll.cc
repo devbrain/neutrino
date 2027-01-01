@@ -16,9 +16,9 @@ const registration card{{
                      "GFXFX2's STRETCH.PAS (1995)",
     .author = "Bas van Gaalen",
     .math_formula = "offset = diffsin[(y+i1+i2)&63]; pos = (add + repy + stab[(i2+add+x)&255])·320",
-    .description = "Non-linear scanline stretching and horizontal sine wobble scroller, a logo pulled down like an "
-                   "accordion, a logo melting down the screen, a logo stretched scanline by scanline, a "
-                   "plain credits scroll, and a picture unrolled by the CRTC's offset.",
+    .description = "A scroll text stretched row by row and wobbled by a sine, a logo pulled down like an "
+                   "accordion, a logo melting down the screen, a logo stretched row by row, a credits scroll, "
+                   "and a picture unrolled by the CRTC's offset.",
     .controls_hint = "Space: Next Stretcher | B: Copper Backdrop | W: Wobble Amp, Up/Down: Stretch, "
                      "Left/Right: Speed (STRSCR) | Enter: a Key (STRETCH, SCR_UP, GFXFX2's STRETCH)",
     .make_effect = []() -> std::unique_ptr <effect_base> {

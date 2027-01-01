@@ -13,17 +13,18 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief EFFECT by Bas van Gaalen ("Bitmap effect, no1"): every other pixel of every other row
- *        of the 102x32 logo drawn as a dot on a 640x480 screen, each row moved across by a sine
- *        and each column down by it, the sines' phases moving on each pass; the screen is never
- *        cleared, so the dots smear the logo into ribbons.
+ * @brief A smear: the dots of a small logo drawn where two sines move them, on a screen that is
+ *        never cleared, so each pass's dots stay and the logo smears into ribbons.
  *
- * The sine has 751 entries, round(sin(i·2π/750)·150) + 250. Each pass the rows' phase moves on by
- * 5 and the columns' by 7, round 750; row y's dots are 5 entries of the sine further on than the
- * row two above, and a column's 5 further on than the column two to its right. The program draws
- * through the BGI's SVGA256 driver in its 640x480 mode, as fast as it runs; it erases nothing,
- * its eraser left commented out. Here a pass takes a retrace of the 60 a second the VGA shows
- * 480 lines at. The program ran until a key; Enter ends it, and it starts again.
+ * Every other pixel of every other row of the 102x32 logo is drawn as one dot: row y moved across
+ * by tab[r] and column x down by tab[c], tab[i] = round(150·sin(2πi/750)) + 250. A row's index
+ * is 5 on from the row two above it, a column's 5 on from the column two to its right, so the
+ * logo is bent along both sines; each pass the rows' first index moves on by 5 and the columns'
+ * by 7, round 750, so the bent logo slides and stretches across the 640x480 screen.
+ *
+ * Port notes: EFFECT by Bas van Gaalen ("Bitmap effect, no1"). It draws through the BGI's
+ * SVGA256 driver in its 640x480 mode and erases nothing, its eraser left commented out. Enter
+ * ends it, and it starts again on a cleared screen.
  */
 class logo_smear final : public screen_effect {
 public:

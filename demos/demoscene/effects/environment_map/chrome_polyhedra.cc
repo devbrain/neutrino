@@ -34,28 +34,33 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Environment-Mapped 3D Chrome Polyhedra (Spherical Reflection Mapping).
+ * @brief Sphere mapping: each corner's normal reflects the ray from the viewer into the picture
+ *        of a lit sphere, and each face is filled with that picture between its corners.
  *
- * Origin: the gallery's own, not a port, after Johan Gardhage's environcube.cpp
- * (retro-demoeffects).
+ * The environment is a 256 by 256 picture of a sphere seen from the front, each pixel shaded from
+ * the sphere's normal there: two lights, a horizon and a sun, or a grid. Each frame the
+ * shape is turned by a steady spin and its vertices projected from a camera 220 away. A vertex's
+ * normal, the mean of its faces' normals, turned the same way, reflects the view ray:
+ * R = 2(N·V)N - V, V = (0, 0, -1), and the corner reads the map at 128 + 115·(R_x, R_y). The
+ * faces are drawn farthest first by their corners' mean depth, those turned away left out, each
+ * triangle filled with the map's coordinates interpolated from its corners. The map being a
+ * sphere's picture, the faces mirror it like polished metal, and the averaged normals let the
+ * reflection run on over the edges.
  *
- * Demonstrates:
- * - Spherical environment reflection mapping at each vertex, from the mean normal of its faces:
- *   R = 2(N·V)N - V; (u, v) = R_{x,y}/2 + 0.5, interpolated across each triangle.
- * - Multi-axis quaternion 3D rotation via euler::quaternion<float>.
- * - Affine texture-mapped triangle rasterization across 3D polyhedra.
- * - Procedural chrome studio environment maps (Liquid Chrome, Sunset Horizon, Cyber Neon).
+ * After: the gallery's own, after the idea of environcube.cpp (Johan Gardhage,
+ * retro-demoeffects); not a translation. M changes the shape, C the environment and its colours,
+ * the arrows steer the spin, W and S zoom, R starts again.
  */
 class environcube_effect final : public canvas_effect {
 public:
     environcube_effect();
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "R = 2(N·V)N - V; u = R_x/2 + ½, v = R_y/2 + ½";
+        return "R = 2(N·V)N - V; (u, v) = 128 + 115·(R_x, R_y) on a 256x256 sphere map";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
-        return "The gallery's own chrome polyhedra: a cube, an octahedron and a hexagonal prism turning with "
-               "quaternions, texture-mapped with spherical chrome environment reflections.";
+        return "The gallery's own chrome polyhedra: a cube, an octahedron and a hexagonal prism, each corner's "
+               "reflected view ray picking its spot of a lit sphere's picture.";
     }
 
 private:
@@ -88,18 +93,17 @@ private:
     spin m_spin{euler::vec3 <float>{0.5f, 0.8f, 0.3f}};
     float m_zoom = 240.0f;
 
-    int m_shape_idx = 0;   // 0 = Chrome Cube, 1 = Diamond Octahedron, 2 = Hex Prism
-    int m_theme_idx = 0;   // 0 = Studio Chrome, 1 = Sunset Horizon, 2 = Cyber Neon
+    int m_shape_idx = 0;   // 0 cube, 1 octahedron, 2 hexagonal prism
+    int m_theme_idx = 0;   // 0 two lights, 1 horizon and sun, 2 grid
 };
 
 // The three themes, each a gradient from entry 0, which then becomes the background.
-// Liquid Chrome: Deep metallic steel -> Bright silver -> Blinding specular white
+// Steel blue through silver to white
 constexpr neutrino::palette_stop liquid_chrome[] = {{0, {30, 40, 60}}, {153, {180, 205, 255}}, {255, {255, 255, 255}}};
-// Sunset Horizon: Deep violet -> Amber flame -> Radiant gold; the knee halfway, between entries 127
-// and 128
+// Violet through orange to pale yellow; the knee halfway, between entries 127 and 128
 constexpr neutrino::palette_stop sunset_horizon[] = {
     {0, {60, 10, 80}}, {127, {239, 70, 20}}, {128, {240, 71, 21}}, {255, {240, 250, 200}}};
-// Cyber Matrix: Midnight black -> Toxic lime green -> Electric cyan
+// Dark green through green to pale cyan
 constexpr neutrino::palette_stop cyber_matrix[] = {{0, {0, 30, 20}}, {153, {30, 230, 60}}, {255, {210, 255, 255}}};
 
 constexpr std::array <palette_theme, 3> themes{liquid_chrome, sunset_horizon, cyber_matrix};
@@ -119,7 +123,7 @@ void environcube_effect::build_shape(int shape_idx) {
     m_faces.clear();
 
     switch (shape_idx) {
-    case 0: { // Chrome Cube
+    case 0: { // A cube
         constexpr float s = 45.0f;
         m_vertices = {
             {-s, -s, -s}, { s, -s, -s}, { s,  s, -s}, {-s,  s, -s},
@@ -139,7 +143,7 @@ void environcube_effect::build_shape(int shape_idx) {
         }
         break;
     }
-    case 1: { // Diamond Octahedron
+    case 1: { // An octahedron
         constexpr float s = 65.0f;
         m_vertices = {
             { 0, -s,  0}, { s,  0,  0}, { 0,  0,  s},
@@ -200,7 +204,7 @@ void environcube_effect::generate_envmap(int theme_idx) {
                  [theme_idx](const euler::vec3 <float>& n) {
         std::uint8_t col = 0;
         switch (theme_idx) {
-        case 0: { // Studio Chrome Sphere (dual softbox lights)
+        case 0: { // Two lights over a base lit from the front
             const float s1 = euler::pow(euler::max(0.0f, euler::dot(n, euler::vec3 <float>{0.5f, 0.7f, 0.5f})), 12.0f);
             const float s2 = euler::pow(euler::max(0.0f, euler::dot(n, euler::vec3 <float>{-0.6f, -0.4f, 0.7f})), 8.0f);
             const float base = n.z() * 0.45f + 0.10f;
@@ -208,7 +212,7 @@ void environcube_effect::generate_envmap(int theme_idx) {
                 euler::clamp((base + s1 * 0.65f + s2 * 0.35f) * 254.0f + 1.0f, 1.0f, 255.0f));
             break;
         }
-        case 1: { // Sunset Horizon
+        case 1: { // Light growing away from a dark horizon, and a sun
             const float horizon = euler::sin(n.y() * euler::constants <float>::half_pi);
             const float sun =
                 euler::pow(euler::max(0.0f, euler::dot(n, euler::vec3 <float>{0.2f, 0.2f, 0.95f})), 16.0f);
@@ -216,7 +220,7 @@ void environcube_effect::generate_envmap(int theme_idx) {
             col = static_cast <std::uint8_t>(euler::clamp(val * 254.0f + 1.0f, 1.0f, 255.0f));
             break;
         }
-        case 2: { // Cyber Matrix Grid Reflection
+        case 2: { // Dark squares in a grid of bright lines
             const int gx = static_cast <int>(euler::abs(n.x()) * 12.0f);
             const int gy = static_cast <int>(euler::abs(n.y()) * 12.0f);
             const bool grid = (gx % 2 == 0) || (gy % 2 == 0);
@@ -233,7 +237,7 @@ void environcube_effect::generate_envmap(int theme_idx) {
 
 void environcube_effect::init_palette() {
     set_palette_gradient(canvas(), themes[m_theme_idx]);
-    canvas().set_palette_color(0, neutrino::color(8, 10, 16)); // Deep space backdrop
+    canvas().set_palette_color(0, neutrino::color(8, 10, 16));
 }
 
 void environcube_effect::reset() {
@@ -305,7 +309,7 @@ void environcube_effect::draw() {
     const perspective_params view{.focal = m_zoom, .camera = 220.0f};
     const euler::vec3 <float> to_viewer{0.0f, 0.0f, -1.0f};
 
-    // 1. Rotate all vertices and compute screen coordinates
+    // Each vertex turned and projected, and where its reflection reads the map
     std::vector <float> rotated_z(m_vertices.size());
     std::vector <std::optional <euler::point2 <float>>> screen_pos(m_vertices.size());
     std::vector <euler::vec2 <float>> env_uv(m_vertices.size());
@@ -322,14 +326,13 @@ void environcube_effect::draw() {
         env_uv[i] = euler::vec2 <float>{r.x(), r.y()} * 115.0f + 128.0f;
     }
 
-    // 2. Compute face depth for Painter's algorithm
+    // The faces drawn farthest first, by their corners' mean depth
     std::vector <float> face_depths(m_faces.size());
     for (std::size_t i = 0; i < m_faces.size(); ++i) {
         const tri_face& face = m_faces[i];
         face_depths[i] = (rotated_z[face.v0] + rotated_z[face.v1] + rotated_z[face.v2]) / 3.0f;
     }
 
-    // 3. Rasterize environment-mapped triangles
     for (const std::size_t face_idx : back_to_front(face_depths)) {
         const auto& face = m_faces[face_idx];
         const std::optional <euler::point2 <float>>& p0 = screen_pos[face.v0];

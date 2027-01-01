@@ -12,6 +12,9 @@ namespace {
  * @brief u15 of Pierre-Jean Turpeau's dwitter sample (oldskewlish), a dweet the sample names no
  *        author for: a curve of 4000 dots, each step folded through sines and cosines of the one
  *        before and of the time, writhing.
+ *
+ * Each dot's a is worked out from the one before, through sin(2.4a - t), so the 4000 dots trace one
+ * folded curve, while b = cos 1.56z is a plain cosine of the step z.
  */
 class dweet_u15 final : public dwitter_program {
 public:

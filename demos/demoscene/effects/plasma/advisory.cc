@@ -68,8 +68,8 @@ struct counters {
 };
 
 /**
- * @brief ADVISORY's plasma, by Daniel Vollmer (FuSi0N) after KRASh's concept: 80x96 cells of a
- *        plasma in text mode, two to a character cell.
+ * @brief A plasma in text mode: every character an upper half block, its foreground one row of
+ *        the plasma and its background the next.
  *
  * The program sets 80x50 text mode with the 8x8 font and fills the screen with the upper half
  * block, 223, in attribute 0. Each pass steps its counters j, j4 and j5 up and j2 and j3 down,
@@ -78,14 +78,17 @@ struct counters {
  * and cosine C, and for column x the byte S[x + a] + C[y + b] + C[x + y + c] + C[x + y + d] +
  * S[x + y + e], each index a byte, its top 3 bits a colour. An even row's colour is the
  * foreground, the block's top half, of the cell on text row y / 2 + 1, an odd row's the
- * background below it, so rows 1 to 48 show the plasma. Colours 0 to 7 go through the BIOS's
- * attribute palette to DAC entries 0 to 5, 20 and 7; it sets 1 to 5, 20 and 7 to dark greys and
- * purples, and 0 stays the BIOS's black.
- * It wrote two lines advertising a BBS on rows 0 and 49 through DOS, which writes the characters
- * alone, so they kept attribute 0, black on black, as did the cursor left after them; here those
- * rows keep the blocks they had, as black. It first stepped up every character but the spaces of
- * the screen it found, a retrace each, 255 times; here it starts with the plasma, its counters at 0, as the
- * memory past the program was on a machine that had it clear.
+ * background below it, so text rows 1 to 48 show the plasma in 80x96 dots, where the characters
+ * alone would give 80x48. Colours 0 to 7 go through the BIOS's attribute palette to DAC entries
+ * 0 to 5, 20 and 7; the program sets 1 to 5, 20 and 7 to dark greys and purples, and 0 stays the
+ * BIOS's black.
+ *
+ * Port notes: ADVISORY by Daniel Vollmer (FuSi0N), after KRASh's concept. It wrote two lines
+ * advertising a BBS on rows 0 and 49 through DOS, which writes the characters alone, so they
+ * kept attribute 0, black on black, as did the cursor left after them; here those rows keep the
+ * blocks they had, as black. It first stepped up every character but the spaces of the screen
+ * it found, a retrace each, 255 times; here it starts with the plasma, its counters, which it
+ * never set, at 0.
  */
 class advisory_plasma final : public text_screen_effect {
 public:
@@ -197,21 +200,23 @@ std::array <std::uint8_t, 256> steps_of(const std::array <std::uint8_t, 256>& ta
 }
 
 /**
- * @brief ADVISORY's hidden part, on End: 2048 stars in mode 13h, flying at speeds the steps of
- *        its sine and cosine steer.
+ * @brief A starfield steered by sine tables: 2048 stars in mode 13h, flying at speeds that the
+ *        steps of a sine and a cosine set anew each retrace.
  *
- * Entries 1 to 63 of the palette are greys from white down. The stars start at random x and y
- * from -2048 and z from 1, from the program's own generator, whose numbers run from 0 to its range
- * itself, which it gives when its seeds mix to 0xffff, so x and y reach 2048 and z 1025. Each
- * retrace the program clears each star's last pixel, moves it back by the speeds, and gives it a
- * new place if it left the field or came to z = 0; otherwise it puts it at
- * (160 + 16x / z, 100 + 16y / z), the quotients rounded toward 0, in colour z / 16, unless that is
- * off the screen, when it gives it a new place too. Then j goes up, and every 8th time j4 up and
- * j2 and j3 down, and the speeds become: towards the viewer the byte S'[j] + C'[j4], up eight
- * times the byte S'[j2 + j3] + C'[j], and to the side eight times C'[u + S'[j3] - j], u the low
- * byte of the speed up, from S' and C', the steps of its sine and cosine, as its code adds them
- * up. The counters go on from where the plasma left them. Its stars' last pixels start at the
- * screen's first, as the memory past the program was on a machine that had it clear.
+ * The stars start at random x and y from -2048 and z from 1. Each retrace the program clears
+ * each star's last pixel, moves it back by the speeds, and gives it a new place if it left the
+ * field or came to z = 0; otherwise it puts it at (160 + 16x / z, 100 + 16y / z), the quotients
+ * rounded toward 0, in colour z / 16, unless that is off the screen, when it gives it a new
+ * place too. Entries 1 to 63 of the palette are greys from white down, so the near stars are the
+ * bright ones. Then j goes up, and every 8th time j4 up and j2 and j3 down, and the speeds
+ * become: towards the viewer the byte S'[j] + C'[j4], up eight times the byte
+ * S'[j2 + j3] + C'[j], and to the side eight times C'[u + S'[j3] - j], u the low byte of the
+ * speed up, from S' and C', the steps of its sine and cosine, as its code adds them up. The
+ * counters go on from where the plasma left them.
+ *
+ * Port notes: the hidden part of ADVISORY, on End. The program's generator gives numbers from 0
+ * to its range itself, which it gives when its seeds mix to 0xffff, so x and y reach 2048 and z
+ * 1025. The stars' last pixels start at the screen's first.
  */
 class advisory_starfield final : public screen_effect {
 public:
@@ -328,11 +333,12 @@ void advisory_starfield::frame() {
 }
 
 /**
- * @brief ADVISORY by Daniel Vollmer: its text-mode plasma, and on End its hidden starfield, the
- *        counters going on from one to the other.
+ * @brief A text-mode plasma and, on End, a hidden starfield, the counters going on from the one
+ *        to the other.
  *
- * The program ran until a key, writing its BBS's details as it ended; Enter ends it, and it
- * starts again. Its End went on to the starfield, which also ran until a key.
+ * Port notes: ADVISORY by Daniel Vollmer. Enter ends the program, in the plasma or the
+ * starfield, and it starts again from the plasma; the details of its BBS it wrote as it ended
+ * are not shown.
  */
 class advisory final : public effect_base {
 public:

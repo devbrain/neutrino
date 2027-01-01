@@ -14,14 +14,16 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief EFFECT4 by Bas van Gaalen ("Bitmap effect, no4, Stretcher!"): the 102x32 logo at the screen's foot
- *        pulled down like an accordion. From the screen's last row up to the logo's first, a
- *        retrace after each 50 ms delay, one row's 104 pixels under the logo are copied over all
- *        the rows below it, so the logo's rows stretch down one after the other until its top
- *        one fills the rest.
+ * @brief A logo pulled down like an accordion: each of its rows in turn copied over all the rows
+ *        below it.
  *
- * The program draws the logo's columns from 1, as it reads them, and copies the rows four bytes
- * at a time from column 110. After its last row it ended; it starts again.
+ * The 102x32 logo sits at rows 150 to 181. From the screen's last row up to the logo's first, a
+ * row at a time, 50 ms and a retrace apart, the row's 104 pixels from column 110 are copied over
+ * every row below it, so the logo's rows stretch down one after the other, from its last, until
+ * its top row fills the rest.
+ *
+ * Port notes: EFFECT4 by Bas van Gaalen ("Bitmap effect, no4, Stretcher!"). It draws the logo's
+ * columns from 1, as it reads them, and copies the rows four bytes at a time.
  */
 class effect4_stretcher final : public bas_program {
 public:

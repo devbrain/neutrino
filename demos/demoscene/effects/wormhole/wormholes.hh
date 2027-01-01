@@ -6,8 +6,9 @@
 
 namespace demoscene {
 
-// The wormhole card's effects, a source each, in the order the card shows them: Bas van
-// Gaalen's (1994), then Johan Gardhage's (retro-demoeffects).
+// The wormhole card's effects, a source each, in the order the card shows them: the gallery's
+// own after Bas van Gaalen's WORMHOLE, his WORMHOL1 (1994), then Johan Gardhage's
+// (retro-demoeffects).
 
 /// WORMHOLE: rings swept along a Lissajous curve into a tunnel.
 [[nodiscard]] std::unique_ptr <effect_base> make_second_reality_wormhole();

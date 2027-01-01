@@ -17,17 +17,21 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief COPPER, COPPER2 and COPPER3 by Bas van Gaalen: copper bars that grow, a ramp of one
- *        colour, then of two, then of three, and so on down the screen, written to DAC entry 0
- *        on each scanline from the vertical retrace, behind the text mode DOS left.
+ * @brief Growing copper bars: DAC entry 0, the text screen's background and border, set on every
+ *        scanline from a list of colours that makes bars of one line, then two, then three and so
+ *        on down the screen, each a ramp from its first colour.
  *
- * The three are one loop: COPPER's cyan ramp on 278 scanlines in assembler, COPPER2's red on 380
- * in assembler, eight frames a call, and COPPER3's yellow on 380 in Pascal; T moves to the next.
- * The DAC takes an entry's colour at its third write: a line's red and green are written before
+ * Line l takes the ramp's entry l less the largest 1 + 2 + ... + n not above it, so bar n is the
+ * ramp's first n colours. The list is worked out once; each frame, from the vertical retrace on,
+ * it goes to entry 0 a scanline at a time as the beam draws the screen. The three programs
+ * differ only in the ramp and the lines: COPPER's cyan on 278 scanlines, COPPER2's red on 380
+ * and COPPER3's yellow on 380.
+ *
+ * Port notes: COPPER, COPPER2 and COPPER3 by Bas van Gaalen, the first two in assembler, COPPER2
+ * eight frames a call, the third in Pascal; here they are one loop, and T moves to the next. The
+ * DAC takes an entry's colour at its third write, and a line's red and green are written before
  * the line, its blue in the horizontal retrace after it, so a line's colour shows from the next
- * scanline on, the last's to the screen's end and the next frame's first. The text DOS left on
- * the screen is not known: the screen shows clear, as after CLS, the cursor blinking at its top
- * left.
+ * scanline on, the last one's to the screen's end and on the next frame's first.
  */
 class growing_bands_copper final : public text_screen_effect {
 public:

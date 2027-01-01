@@ -23,13 +23,21 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief The gallery's own, not a port: a reconstruction of Bas van Gaalen's 2D Sine Texture Mapper (SINMAP.PAS).
+ * @brief Inverse mapping through sine waves: each pixel shows the texel at a point moved by three
+ *        sines of its position and the time.
  *
- * Demonstrates:
- * - Real-time 2D grid deformation using compound sinusoidal displacement fields.
- * - Inverse mapping: each pixel shows the texture at a point moved by sines.
- * - Authentic 1994 striped Dutch flag / retro demoscene checkerboard patterns.
- * - Parameterized wave harmonics and amplitude modulation.
+ * A 160x100 texture lies in the middle of the screen. For each screen pixel (x, y), with the
+ * amplitude A and the frequency f,
+ *     dx = A·sin(0.045·f·y + 2.8t) + 0.35A·cos(0.040·f·x - 2.2t),
+ *     dy = 0.75A·cos(0.040·f·x - 2.2t) + 0.225A·sin(0.025·f·(x + y) + 1.5t),
+ * and the pixel takes the texel under (x - dx, y - dy), or the backdrop where that falls outside
+ * the texture. The texture's colours sit in the middle of ramps of 32 entries, and each pixel moves
+ * 12 times the cosine of its first wave's phase along its ramp, so the folds look lit. The
+ * textures are red, white and blue bands, a checkerboard of 16-pixel squares, and rings 8 pixels
+ * wide.
+ *
+ * After: the gallery's own, after the idea of SINMAP.PAS (Bas van Gaalen); not a translation. Up
+ * and Down change A, Left and Right f, Space the texture, and R starts over.
  */
 class sinmap_effect final : public canvas_effect {
 public:
@@ -50,7 +58,7 @@ private:
     float m_amp_x = 18.0f;
     float m_amp_y = 14.0f;
     float m_freq = 1.0f;
-    int m_pattern_mode = 0; // 0 = Dutch Tri-color Flag, 1 = Demoscene Checkerboard, 2 = Concentric Vortex
+    int m_pattern_mode = 0; // 0 = red, white and blue bands, 1 = squares, 2 = rings
 };
 
 } // namespace
@@ -63,21 +71,21 @@ sinmap_effect::sinmap_effect()
 
 void sinmap_effect::init_palette() {
     set_palette_gradient(canvas(), {
-        // 1..32: Red ramp for Dutch Flag (shadow to specular), begun at entry 0, which the backdrop takes
+        // 1..32: the red band's ramp, begun at entry 0, which the backdrop takes
         {0, {100, 0, 0}}, {32, {255, 40, 40}},
-        // 33..64: White / Pearl ramp for Dutch Flag
+        // 33..64: the white band's
         {33, {130, 130, 130}}, {64, {255, 255, 255}},
-        // 65..96: Cobalt Blue ramp for Dutch Flag
+        // 65..96: the blue band's
         {65, {0, 40, 120}}, {96, {40, 140, 255}},
-        // 97..128: Cyan / Violet ramp for Checkerboard
+        // 97..128: cyan, for the squares and the rings
         {97, {40, 160, 200}}, {128, {120, 255, 255}},
-        // 129..160: Magenta / Purple ramp for Checkerboard
+        // 129..160: magenta, for the squares
         {129, {180, 20, 140}}, {160, {255, 60, 240}},
-        // 161..192: Golden Sunburst ramp
+        // 161..192: gold, for the rings
         {161, {200, 140, 20}}, {192, {255, 240, 60}},
     });
 
-    // 0: Deep backdrop
+    // 0: the backdrop
     canvas().set_palette_color(0, neutrino::color(10, 12, 22));
 }
 
@@ -86,19 +94,19 @@ void sinmap_effect::generate_texture_pattern() {
 
     switch (m_pattern_mode) {
     case 0:
-        // Authentic 1994 Dutch Flag: Red, White, Blue horizontal tri-band
-        fill_rows(rows, 0, tex_h / 3, 16);                  // Red band base
-        fill_rows(rows, tex_h / 3, (2 * tex_h) / 3, 48);    // White band base
-        fill_rows(rows, (2 * tex_h) / 3, tex_h, 80);        // Blue band base
+        // Red, white and blue bands, the Dutch flag's
+        fill_rows(rows, 0, tex_h / 3, 16);
+        fill_rows(rows, tex_h / 3, (2 * tex_h) / 3, 48);
+        fill_rows(rows, (2 * tex_h) / 3, tex_h, 80);
         break;
     case 1:
-        // Demoscene Cyan / Purple Checkerboard
+        // Cyan and magenta squares
         shade_pixels(rows, [](int x, int y) -> std::uint8_t {
             return checker(x, y, 16) ? 112 : 144;
         });
         break;
     case 2:
-        // Concentric Ripple Bullseye Rings
+        // Gold and cyan rings round the middle
         shade_pixels(rows, [](int x, int y) -> std::uint8_t {
             const float r = euler::length(
                 euler::vec2 <float>{static_cast <float>(x - tex_w / 2), static_cast <float>(y - tex_h / 2)});
@@ -122,15 +130,13 @@ void sinmap_effect::reset() {
 }
 
 void sinmap_effect::step(float delta, const neutrino::input_snapshot& in) {
-    // Interactive Amplitude Controls
+    // The amplitude, y's three quarters of x's
     m_amp_x = euler::clamp(
         m_amp_x + 15.0f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 2.0f, 40.0f);
     m_amp_y = m_amp_x * 0.75f;
 
-    // Interactive Wave Frequency Controls
     m_freq = euler::clamp(m_freq + 0.6f * delta * held_axis(in, neutrino::key::left, neutrino::key::right), 0.4f, 2.5f);
 
-    // Switch Texture Pattern
     if (in.pressed(neutrino::key::space)) {
         m_pattern_mode = cycle(m_pattern_mode, 3);
         generate_texture_pattern();
@@ -148,14 +154,14 @@ void sinmap_effect::draw() {
     const int offset_x = screen_center_x - tex_w / 2;
     const int offset_y = screen_center_y - tex_h / 2;
 
-    // Inverse mapping: For each screen pixel, evaluate the sinusoidal displacement field and
-    // sample the texture; the backdrop's entry 0 where it falls outside the texture.
+    // Inverse mapping: each screen pixel works out its waves' offset and reads the texture there;
+    // the backdrop's entry 0 where that falls outside the texture
     WITH_PIXELS(canvas(), px) {
         shade_pixels(px, [&](int sx, int sy) -> std::uint8_t {
             const float fsy = static_cast <float>(sy);
             const float fsx = static_cast <float>(sx);
 
-            // Compound sinusoidal 2D displacement; the first wave's slope shades the silk
+            // Three waves move the point; the first one's slope shades it
             const auto [wave1, slope] = euler::sincos(fsy * 0.045f * m_freq + time() * 2.8f);
             const float wave2 = euler::cos(fsx * 0.040f * m_freq - time() * 2.2f);
             const float wave3 = euler::sin((fsx + fsy) * 0.025f * m_freq + time() * 1.5f);
@@ -163,14 +169,14 @@ void sinmap_effect::draw() {
             const float dx = m_amp_x * wave1 + (m_amp_x * 0.35f) * wave2;
             const float dy = m_amp_y * wave2 + (m_amp_y * 0.30f) * wave3;
 
-            // Map screen coords back to texture coords (u, v)
+            // The screen's point back in the texture's coordinates (u, v)
             const int u = static_cast <int>(euler::floor(fsx - static_cast <float>(offset_x) - dx));
             const int v = static_cast <int>(euler::floor(fsy - static_cast <float>(offset_y) - dy));
 
             if (u >= 0 && u < tex_w && v >= 0 && v < tex_h) {
                 const std::uint8_t base_color = m_texture[static_cast <std::size_t>(v * tex_w + u)];
 
-                // Calculate surface normal / silk specular highlight from wave derivative
+                // The first wave's slope moves the colour along its ramp, so the folds look lit
                 const int shade_offset = static_cast <int>(slope * 12.0f);
 
                 return static_cast <std::uint8_t>(euler::clamp(static_cast <int>(base_color) + shade_offset, 1, 255));
@@ -185,9 +191,10 @@ const registration card{{
     .number = 12,
     .name = "Sinusoidal Mesh Warp",
     .summary = "A texture rippled by sine waves",
-    .original_file = "SINMAP.PAS (1994)",
-    .author = "Bas van Gaalen",
-    .math_formula = "x' = x + Ax · sin(ky·y + ωt); y' = y + Ay · cos(kx·x - ωt)",
+    .original_file = "the gallery's own, after SINMAP.PAS (1994)",
+    .author = "the gallery, after Bas van Gaalen",
+    .math_formula = "(u, v) = (x, y) - (A·sin(0.045·f·y + 2.8t) + 0.35A·cos(0.04·f·x - 2.2t), "
+                    "0.75A·cos(0.04·f·x - 2.2t) + 0.225A·sin(0.025·f·(x + y) + 1.5t))",
     .description = "A texture warped by sines: each pixel shows the texture at a point moved by them.",
     .controls_hint = "Up/Down: Amplitude | Left/Right: Frequency | Space: Pattern | R: Reset",
     .make_effect = []() -> std::unique_ptr <effect_base> {

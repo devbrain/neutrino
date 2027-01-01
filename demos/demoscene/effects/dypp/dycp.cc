@@ -14,14 +14,19 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief DYCP by Bas van Gaalen: different Y character positions, the C64 classic. A line of
- *        text whose characters each ride their own point of a sine, 8 pixels apart, a step
- *        a retrace, each erased where it was the retrace before and drawn where it is now.
+ * @brief A DYCP, different Y character positions: each character of a line of text at its own
+ *        height on a sine.
  *
- * The program draws the VGA BIOS's 8x8 font, which it reads where the BIOS of Bas's card kept
- * it; here it is the VGA's 8x8 font. It erases the characters where the step before put them
- * by its counter less one, which at the counter's wrap from 255 to 0 is not where they were:
- * that retrace leaves their old pictures behind, until a character passes over them.
+ * The 27 characters stand 8 pixels apart from x = 48, and character i's top is
+ * sine[(phase + 2i) mod 255], the table three turns of 25 about 150 in 255 entries, so each
+ * character is two steps along the wave from the one before. Each retrace every character's 8x8
+ * box is cleared where it was drawn the retrace before, the character is drawn where it is now,
+ * and the phase moves on a step: only the characters' boxes are ever touched.
+ *
+ * Port notes: DYCP.PAS by Bas van Gaalen. It read the 8x8 font where the BIOS of Bas's card kept
+ * it; here it is the VGA's. It finds where a character was by its counter less one, which at the
+ * counter's wrap from 255 to 0 is not where it was: that retrace leaves the old pictures behind,
+ * until a character passes over them.
  */
 class dycp final : public bas_program {
 public:

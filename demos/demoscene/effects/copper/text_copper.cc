@@ -55,20 +55,23 @@ void write_lines(text_mode_canvas& screen, std::span <const std::uint8_t> source
 }
 
 /**
- * @brief GFXFX2's COPPER4 by Bas van Gaalen (1995), his "multiple copper": COPPER5's red, green
- *        and blue bars behind 80x50 text in DAC entry 0, and a rainbow of three sines on the text
- *        in DAC entry 1, both set on each of 350 scanlines.
+ * @brief Two copper lists at once: DAC entry 0, the background, and entry 1, the text's colour,
+ *        both set on every scanline, so copper bars run behind the text and a rainbow down it.
  *
- * It sets 80x50 text, the 8x8 font in mode 3, and writes the first 49 lines of its own source in
- * colour 1 with the CRT unit, whose window keeps the 25 rows of the screen it started on: the
- * lines scroll up in the top 25 rows, leaving the last 24 over a blank row with the cursor, and
- * the rest of the screen as the mode cleared it. Its bars are COPPER5's, the table cleared
- * whole, on a sine of 100 about 100; the rainbow is line i's 32 + Trunc(31·Sin(kπi/175)) for
- * red, green and blue, k = 1, 2, 3, in Turbo Pascal's software Reals. It writes both entries of
- * a line in the horizontal retrace after it, as COPPER5 writes its blue, so a line shows from the
- * scanline after it on;
- * the first frame's scanline 0 shows the BIOS's colours. The program ran until a key; here it
- * runs until the card is left.
+ * The screen is 80x50 text, mode 3 with the 8x8 font, and the first 49 lines of the program's own
+ * source are written on it in colour 1. Entry 0 gets COPPER5's bars each frame: a table of a red,
+ * a green and a blue byte a scanline, cleared whole, each bar 64 lines rising from 0 to 63 and 64
+ * falling back in its own channel, the three 25 steps apart on stab[t] = 100 + 100·sin(2πt/255),
+ * their colours adding where they overlap. Entry 1 gets a rainbow worked out once: line i's red,
+ * green and blue are 32 + trunc(31·sin(kπi/175)), k = 1, 2, 3. From the vertical retrace on, both
+ * entries are set for each of 350 scanlines as the beam draws them.
+ *
+ * Port notes: GFXFX2's COPPER4 by Bas van Gaalen (1995), his "multiple copper". The rainbow is
+ * worked out in Turbo Pascal's software Reals. The CRT unit's window keeps the 25 rows of the
+ * screen it started on, so the lines scroll up in the top 25 rows, leaving the last 24 over a
+ * blank row with the cursor, and the rest of the screen as the mode cleared it. It writes both
+ * entries of a line in the horizontal retrace after it, as COPPER5 writes its blue, so a line
+ * shows from the scanline after it on; the first frame's scanline 0 shows the BIOS's colours.
  */
 class text_copper final : public text_screen_effect {
 public:

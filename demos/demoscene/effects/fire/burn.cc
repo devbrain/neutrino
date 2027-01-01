@@ -70,26 +70,27 @@ int fast_random(turbo_pascal::random_generator& r, std::uint16_t range) {
 }
 
 /**
- * @brief BURN by Frank Jan Sorensen, its main loop in assembler by Joachim Fenkes and its
- *        drawing through a buffer by Stefan Goehler: a fire you light with matches and put out
- *        with water, burning up from a row of roots.
+ * @brief A fire that rises pixel by pixel: each pass every pixel moves a row up, loses a random
+ *        amount and drifts a column at random, over a row of roots that flare and die down.
  *
- * Each pass the program puts its 121 roots on the buffer's bottom row a column to the left of the
- * flames, then moves each pixel from row 50 down a row up: one below 5, or in the first two or the
- * last column, leaves a 0; another, v, puts v - FastRand(5) a column to the right, in place or a
- * column to the left as FastRand(3), drawn first, is 0, 1 or 2. A match, at random one pass in 150
- * or on a key, sets five roots to 255. Then each root starting to burn, above 10 and below 50,
- * grows by Random(FireIncrease), and each burning one moves by Random(41) - 20 plus the intensity,
- * to 255 at most. Water at both sides puts out the roots Trunc(Sqr(Random)·15) in from each end, 15
- * times; then each root but the ends is the mean of itself and the two beside it, the left one
- * already new. The buffer's rows from 50 down are copied to the screen, its columns 90 to 210.
- * Hsi2Rgb's Reals and Sqr(Random) are doubles here: no palette component comes within 10^-3 of a
- * whole number, and Trunc(Sqr(Random)·15) is the same in doubles for every seed. The program ran as
- * fast as it could; here a pass takes a retrace. It showed its keys in text mode first and waited
- * for one; here it starts as after that key, its Randomize at 12:00:00.00. Its ? showed them again
- * and is left out. Its Space, which threw in a match, is the card's here, so M throws it; a key
- * held down acts once, where the BIOS repeated it. The program ran until Esc; here it runs until
- * the card is left.
+ * The fire lives in a buffer. Each pass its 121 roots are put on the bottom row, a column to the
+ * left of the flames, then each pixel v from row 50 down moves a row up: below 5, or in the first
+ * two or the last column, it leaves a 0; else v - FastRand(5) goes a column to the right, in
+ * place or a column to the left as FastRand(3), drawn first, is 0, 1 or 2. Then the roots: a
+ * match, at random one pass in 150 or on a key, sets five roots side by side to 255; a root
+ * starting to burn, above 10 and below 50, grows by Random(FireIncrease), and a burning one moves
+ * by Random(41) - 20 plus the intensity, to 255 at most; water at both sides puts out the roots
+ * Trunc(Sqr(Random)·15) in from each end, 15 times; and each root but the ends becomes the mean
+ * of itself and the two beside it, the left one already new. The buffer's rows from 50 down are
+ * copied to the screen, its columns 90 to 210. Colours 1 to 109 run from black through red to
+ * orange by hue, saturation and intensity, the rest brighten.
+ *
+ * Port notes: BURN by Frank Jan Sorensen, its main loop in assembler by Joachim Fenkes and its
+ * drawing through a buffer by Stefan Goehler. The program showed its keys in text mode and
+ * waited for one; here it starts as after that key, its Randomize at 12:00:00.00, and its ?,
+ * which showed the keys again, is left out. Its Space threw in a match, and Space is the card's,
+ * so M throws it; W throws water on ten roots, + and - set the intensity from -2 to 4, C puts
+ * the roots out and 1 to 9 set the burnability, 3 wood to 67 petrol. A key held down acts once.
  */
 class burn final : public screen_effect {
 public:

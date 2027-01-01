@@ -28,17 +28,20 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Snow that falls in a zigzag and piles up on what is drawn.
+ * @brief A cellular automaton of snow: each flake moves a cell down a step, to a side if it can,
+ *        so the flakes pile up in slopes on a scene.
  *
- * The gallery's own, written from Secret's description of his snow. At 70 steps a second, n
- * flakes are planted at random places of the top row, where it is free; then the screen is
- * walked from its second row from the bottom up to its top, each row the other way from the one
- * below it, and each flake moves a row down: to the left or to the right below it, chosen at
- * random, else to the other side, else straight down, else it stays. A cell is free when it holds
- * neither a flake nor the scene, and the screen's sides and bottom hold flakes in, so the snow
- * lies on the scene's shapes and on the ground in slopes of 45°. The scene is one of three, drawn
- * once: a word over hills, ledges and a funnel, or a village. Space changes the scene and melts
- * the snow, + and - change n from 1 to 40, and R melts the snow.
+ * At 70 steps a second, n flakes are planted at random places of the top row, where it is free.
+ * Then each flake moves a row down: to the left or to the right below it, chosen at random, else
+ * to the other side, else straight down, else it stays. The rows are walked from the second from
+ * the bottom up to the top, so no flake moves twice in a step, and each row the other way from the
+ * one below it, so neither side gains. A cell is free when it holds neither a flake nor the scene,
+ * and the screen's sides and bottom hold flakes in, so the snow lies on the scene's shapes and on
+ * the ground in slopes of 45°. The scene is one of three, drawn once: a word over hills, ledges
+ * and a funnel, or a village.
+ *
+ * After: the gallery's own, after the idea of Secret's snow.txt; not a translation. Space
+ * changes the scene and melts the snow, + and - change n from 1 to 40, and R melts the snow.
  */
 class snow_effect final : public canvas_effect {
 public:

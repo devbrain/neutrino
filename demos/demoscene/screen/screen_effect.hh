@@ -47,6 +47,11 @@ struct display_of <text_mode_canvas> {
  *
  * screen_effect is a program on a screen of palette indices made from a display (display.hh);
  * text_screen_effect one on a VGA text screen in a text mode, 70 retraces a second.
+ *
+ * What every port shares, so the programs' docs leave it out: a program that ran until a key,
+ * or until Esc, runs here until its card is left; one that ran as fast as the machine let it
+ * does a pass a retrace; a text-mode program starts on a clear screen, its cursor at the top
+ * left, as what DOS left on the screen before it is not known.
  */
 template <typename Screen>
 class basic_screen_effect : public effect_base {

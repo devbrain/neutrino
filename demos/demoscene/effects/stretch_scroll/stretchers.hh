@@ -6,14 +6,14 @@
 
 namespace demoscene {
 
-// Bas van Gaalen's stretchers (1994), then GFXFX2's (1995), a source for each program; their card
-// shows them in this order.
+// The stretch card's effects, in the order the card shows them: the gallery's own two after STRSCR
+// share a source; Bas van Gaalen's programs (1994) and GFXFX2's (1995) have a source each.
 
-/// STRSCR: a scroll text stretched scanline by scanline and wobbled by a sine.
+/// The gallery's own, after STRSCR: a scroll text stretched row by row and wobbled by a sine.
 [[nodiscard]] std::unique_ptr <effect_base> make_strscr_stretcher();
 /// EFFECT4: the 102x32 logo pulled down like an accordion, its rows one by one from the last.
 [[nodiscard]] std::unique_ptr <effect_base> make_effect4_stretcher();
-/// STRSCR with a second sine on its wobble.
+/// The same with a second sine on its wobble.
 [[nodiscard]] std::unique_ptr <effect_base> make_harmonic_stretcher();
 /// EFFECT2: the 102x32 logo melting down the screen in 22 strips.
 [[nodiscard]] std::unique_ptr <effect_base> make_logo_melt();

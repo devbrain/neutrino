@@ -106,31 +106,28 @@ constexpr std::array <int, 4> show_ticks{2 * band_top + glow_ticks + dark_ticks,
 }
 
 /**
- * @brief A polar fractal plasma: a disc of fire grows from its centre ring by ring, then its
- *        palette plays shows on its own.
+ * @brief A polar fractal plasma: midpoint displacement along four spokes, then round ring after
+ *        ring, so a disc of fire grows from its centre; then its palette plays shows.
  *
  * The values are palette entries 1 to 240; 0 is an empty pixel. Four spokes along the axes come
  * first, each a midpoint displacement from the centre's value to its rim point's: a midpoint is
- * the mean of its ends ± s·d/2 - f·d, kept within 1 to 240, for its distance d from them in
- * pixels, roughness s = 2 and fade f. Then each step adds a ring, r rising by half a pixel up to
- * R = 92. Each quarter of a ring runs between the spokes' values at r and is halved while its gap
- * δ is above 0.5/R, so the rim's samples lie under half a pixel apart and leave no holes. A
- * midpoint at angle φ lands on the pixel round(c + r·(cos φ, sin φ)), y down. An empty pixel
- * takes w·a + (1 - w)·b, w uniform in [0.5, 0.75]: a is the mean of the two bracket values
- * ± s·h/2 - f·h, kept in the band, h = 2r·sin(δ/4) the chord to a bracket; b is the first filled
- * pixel inward along φ, √2 a step, ± s·k/2 for the k walked, drawn again while out of the band
- * (16 draws at most). A filled pixel keeps its value, which the halving carries on as a bracket.
- * The white-hot core starts at 240 with black rim points and no fade; the random core draws the
- * centre and the rim points, these lowered by f·R, with f = 0.5. Until the grown plasma has
- * rested 1.5 s the palette is three ramps of 80 entries, black to red to yellow to white; then
- * shows of 7 ms ticks, each a shift of one entry, run in turn: the ramp slides in from entry 240
- * down, so the core lights first, holds, and is swept black from 240 down; the ramp turns outward
- * two rounds, then inward two rounds; a wheel of blue, red and green turns two rounds each way.
- * P starts the next show; a plasma grown again keeps the show it had and starts it from its first
- * tick once grown and rested. A strip at the left edge shows the palette, and a square frames the
- * disc.
+ * the mean of its ends plus a random offset within ±d, less f·d, for its distance d from them.
+ * Then each step adds a ring half a pixel further out, up to a radius of 92. Each quarter of a
+ * ring runs between the spokes' values there and is halved until its samples lie under half a
+ * pixel apart, so it leaves no holes. An empty midpoint takes a random blend, w·a + (1 - w)·b with
+ * w from 0.5 to 0.75, of a, its ends' mean displaced by the chord h to them, and b, the first
+ * filled pixel found walking inward, displaced by the distance walked; a filled pixel keeps its
+ * value, and the halving carries it on. The white-hot core starts the centre at 240, the rim
+ * points black, with no fade; the random core draws them, with f = 0.5.
  *
- * The gallery's own, after an idea in Jason Trowbridge's CPlasma (1995).
+ * The palette is three ramps of 80 entries, black to red to yellow to white. Once the disc has
+ * grown and rested 1.5 s, it plays shows, each tick a shift of one entry: the ramp slides in from
+ * the top entries down, holds and is swept black the same way; it turns outward, then inward; a
+ * wheel of blue, red and green turns both ways. A strip at the left edge shows the palette.
+ *
+ * After: the gallery's own, after the idea of CPlasma (1995, Jason Trowbridge); not a
+ * translation. Space grows a new plasma, P starts the next show, C changes the core and R
+ * regrows the same one.
  */
 class fractal_plasma_effect final : public canvas_effect {
 public:

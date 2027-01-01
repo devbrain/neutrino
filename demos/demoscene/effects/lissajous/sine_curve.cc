@@ -15,12 +15,16 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief linedance2 by Johan Gardhage (retro-demoeffects): 360 dots on a curve of three sines
- *        of the dot's angle and the frame's, a degree on a frame, coloured from dark red through
- *        orange and yellow to near white by how far right they are.
+ * @brief A curve of dots: 360 dots on sums of three sines of the dot's angle and the frame's, the
+ *        frame's a degree more each frame, so the curve moves and changes shape.
  *
- * The program works in floats, as here; the 65th colour of the yellow-to-white ramp has a blue
- * of 256, which wraps to 0 in its byte, as it did.
+ * Dot b of a frame a, both in degrees, is at x = 160 + 50·sin(b + 2a) + 25·sin(a + 2b) -
+ * 50·sin(a + b) and y = 120 + 20·sin(a + 2b) + 15·sin(b + 2a) + 20·sin(a + b), on a screen cleared
+ * each frame, in entry 50 + x/2: dark red through orange and yellow to near white from left to
+ * right.
+ *
+ * Port notes: the program works in floats, as here; the 65th colour of the yellow-to-white ramp
+ * has a blue of 256, which wraps to 0 in its byte, as it did.
  */
 class sine_curve final : public screen_effect {
     static constexpr int width = retro_320x240.size.width;

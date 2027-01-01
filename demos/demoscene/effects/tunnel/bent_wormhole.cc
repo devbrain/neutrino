@@ -29,8 +29,8 @@ using oldskewlish_color::palette;
 
 /**
  * GenerateWormholeMap: each of @p divs rings, @p spokes points round, at the ring's share of the
- * screen's size, bent off the middle by @p stretch·(log(5j / divs) - 0.5), down where
- * @p vertical and left otherwise; a point on the screen takes the texture cell of its spoke and
+ * screen's size, bent off the middle by @p stretch·(0.5 - log(5j / divs)), down where
+ * @p vertical and right otherwise; a point on the screen takes the texture cell of its spoke and
  * ring, both divided by 8 and wrapped to 16. What no point reaches is 0, as the sample's maps
  * have it.
  */
@@ -105,15 +105,23 @@ texture make_texture(int kind) {
 }
 
 /**
- * @brief wormhole by Pierre-Jean Turpeau (oldskewlish), after Calogiuri Enzo Antonio: a 16x16
- *        texture scrolled through a map of bent rings, the texture's cell at each pixel the
- *        map's plus the scroll, so the tunnel's mouth sits off the middle; every ten seconds the
- *        palette fades to black and back on another of two maps and three textures. M shows the
- *        map itself, in greys.
+ * @brief A tunnel from a map made once: each pixel holds a texture cell, and adding a scroll to
+ *        every cell flies through it.
  *
- * The maps are the sample's generator's; its textures are made here. The scroll's steps are
- * added to unsigned ints, a step back wrapping, as the conversion did on x86. The sample's Space
- * is the card's here, so M shows the map.
+ * The map is plotted from rings: ring j of 2304, 2304 points round, is an ellipse whose half-axes
+ * are j/2304 of the screen's width and height, moved off the middle by
+ * stretch·(0.5 - log(5j/2304)), along y in one map and x in the other, which bends the tunnel and
+ * puts its small, far rings toward the bottom or the right. Each point holds the texture cell of
+ * its spoke and ring, each divided by 8 and wrapped to 16, as u + 16v. A frame draws each pixel
+ * as texel (map + scroll) mod 256 of a 16x16 texture, the scroll u/256 + 16·(v/256), with u and v
+ * moving at speeds that follow slow cosines and sines of the time, so the flight turns back and
+ * forth. Every ten seconds the palette fades to black, the map and the texture change (two maps,
+ * three textures) and it fades back. M shows the map itself in greys.
+ *
+ * Port notes: wormhole by Pierre-Jean Turpeau (oldskewlish), after Calogiuri Enzo Antonio. The
+ * maps are the sample's generator's; its textures, pictures of unknown origin, are made here. The
+ * scroll's steps are added to unsigned ints, a step back wrapping, as the conversion did on x86.
+ * The sample's Space is the card's, so M shows the map.
  */
 class bent_wormhole final : public screen_effect {
 public:

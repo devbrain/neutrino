@@ -15,14 +15,17 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief fade by Johan Gardhage (retro-demoeffects): a picture faded in from black over 500
- *        steps, held, faded out, and again.
+ * @brief A fade in and out: the palette scaled from black up to the picture's colours and back
+ *        down, while the picture stays.
  *
- * Each frame the picture is copied to the screen; after 30 frames of black the palette rises,
- * each component its picture's c·step / 500, the step moving on 200 a second (2.5 s), then after
- * 60 frames falls the same way, c·(500 - step) / 500, and after 30 more starts again. The
- * program's picture is of unknown origin, so the port fades Bas van Gaalen's BOTS.PCX, centred
- * on the 320x240 screen with 20 rows of colour 0, black, above and below.
+ * Each frame the picture is copied to the screen. After 30 frames of black each colour
+ * component is set to c·step/500, the step moving on 200 a second, so the fade takes 2.5 s;
+ * after 60 frames held it falls the same way, c·(500 - step)/500, and after 30 frames of black
+ * it starts again.
+ *
+ * Port notes: fade by Johan Gardhage (retro-demoeffects). The program's picture is of unknown
+ * origin, so the port fades Bas van Gaalen's BOTS.PCX, centred on the 320x240 screen with 20
+ * black rows above and below.
  */
 class picture_fade final : public screen_effect {
     static constexpr int width = retro_320x240.size.width;

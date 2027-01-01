@@ -18,15 +18,23 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief twister2 by Johan Gardhage (retro-demoeffects): a square bar twisting along the
- *        screen, each column turned by sines of its position and the time, with a line of
- *        text scrolling round its faces, each face shaded by its depth.
+ * @brief A twister: a square bar along the screen, each column turned by its own angle, with a
+ *        line of text wrapped round its faces and each face shaded by its depth.
  *
- * The program wraps a picture of text, 320x32, round the bar. Here the text is drawn in the
- * VGA's 8x16 font, each row twice, in colour 64 where the picture's letters had it, and the
- * palette is the program's: 0 to 63 purple, 64 to 127 cyan; it never shows the rest, black.
- * Its angles go through an unsigned int; a negative one there is what its x86 build gives:
- * the remainder of its truncated value, as two's complement, by 256.
+ * Column x turns the bar's square cross-section by a(x) = 100·cos t + 80·sin(x/4 + 2t)·cos(sin t),
+ * in 256ths of a turn, so the twist travels along the bar. The angle picks, from a table of eight,
+ * the three corners of the two faces that show; each corner's y and z are the sine and cosine of
+ * the angle plus its quarter turns, at radius 40. Each face is a vertical span from one corner's y
+ * to the next's, its shade 1260 / (60 - z) interpolated between the corners' and its picture row
+ * stepped so the picture's 32 rows fill the face. The picture is a line of text, 320 by 32, read
+ * at column (x + 2t) mod 320, so the text scrolls round the bar; a pixel is the shade plus the
+ * picture's 0 or 64, a purple ramp outside the letters and a cyan one in them.
+ *
+ * Port notes: twister2 by Johan Gardhage (retro-demoeffects). The program's picture of text is
+ * drawn here in the VGA's 8x16 font, each row twice, in colour 64; the palette is the program's,
+ * 0 to 63 purple, 64 to 127 cyan, and the rest black, never shown. A negative angle goes through
+ * an unsigned int as the program's x86 build did: the remainder of its truncated value, as two's
+ * complement, by 256.
  */
 class twist_scroller final : public screen_effect {
     static constexpr int width = retro_320x240.size.width;

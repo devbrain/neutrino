@@ -13,17 +13,18 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief glenzshadedcube.cpp by Johan Gardhage (retro-demoeffects): a glenz cube -- every face
- *        drawn, each one's colour added to what is under it -- turning about three axes and lit
- *        from the viewer, a face turned away from the screen at half the light.
+ * @brief A lit glenz cube: every face drawn, each adding its shade to the pixels under it, a face
+ *        turned away from the screen at half the light.
  *
- * Each frame the RETRO model -- the cube of six squares -- turns on by 2 radians a second about
- * x, y and z and is projected, and all its faces are added far to near to a screen cleared each
- * frame. A face's colour is 30 plus 64 times the cosine between its normal and the light, half
- * the cosine for a face turned away, held to 0 to 93, so where a front face covers a back one
- * the two add up. The program's palette is 120 purples from entry 8, their red 15 below their
- * blue; the first seven reds, below 0, are the low bytes of their integers, as the x86 build
- * turns a negative float into a byte, which C leaves undefined.
+ * Each frame the screen is cleared, the cube turns on by 2 radians a second about x, y and z and
+ * is projected, and all six faces are added. A face's shade is 30 + 64·cos θ, θ between its
+ * normal and the light, which shines from the viewer; a face turned away from the screen takes
+ * half the cosine, and the shade is held to 0 to 93. Where a front face covers a back one the two
+ * shades add up, into the palette's 120 purples from entry 8.
+ *
+ * Port notes: glenzshadedcube.cpp by Johan Gardhage (retro-demoeffects). Its purples' red is 15
+ * below their blue, so the first seven reds fall below 0; they are the low bytes of the negative
+ * integers, as the program's x86 build gave them.
  */
 class glenzshadedcube final : public screen_effect {
 public:
@@ -46,7 +47,7 @@ private:
 
 glenzshadedcube::glenzshadedcube()
     : screen_effect(retro_320x240, frame_start::clear) {
-    // 8-128 purple
+    // Entries 8 to 127: purples, their red 15 below their blue
     const float p = 0.8f;
     const float d = 10;
     float r = d;

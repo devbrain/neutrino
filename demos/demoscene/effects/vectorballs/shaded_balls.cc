@@ -32,13 +32,18 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Shaded vectorballs: a hollow cube, a double helix and a torus knot of balls turned by a
- *        quaternion, each ball a lit sphere sized by its depth.
+ * @brief Vectorballs: the points of a shape drawn as shaded balls, sized by their depth and drawn
+ *        far to near.
  *
- * The gallery's own. The shape's balls are turned by the spin's quaternion, projected in
- * perspective, the radius scaled as the position, and drawn far to near, each a sphere lit by a
- * diffuse and a Blinn-Phong specular light. M changes the shape, C the colour theme; the arrows
- * steer the spin, W and S zoom, and R starts again.
+ * Each ball is a point of the shape with a radius. A frame turns every point by the spin, projects
+ * it in perspective, scales its radius by the same focal / depth, and draws the balls from the
+ * farthest to the nearest, so the near ones cover the far. A ball is a disc whose pixels each take
+ * the normal of a sphere there, lit by 0.2 + 0.6·max(0, N·L) + 0.45·max(0, N·H)^14, a diffuse
+ * light and a Blinn-Phong highlight, which picks an entry from 20 to 250 up the palette's ramp.
+ *
+ * After: the gallery's own. M changes the shape (a hollow cube of 26 balls, a double helix of 64,
+ * a trefoil knot of 60), C the colours (steel, magenta, green), the arrows steer the spin, W and
+ * S zoom, and R starts over.
  */
 class vectorballs_effect final : public canvas_effect {
 public:
@@ -73,23 +78,20 @@ private:
     spin m_spin{euler::vec3 <float>{0.6f, 0.9f, 0.4f}};
     float m_zoom = 220.0f;
 
-    int m_shape_idx = 0;   // 0 = 3D Cube (3x3x3, hollow), 1 = Double Helix, 2 = Torus Knot
-    int m_color_theme = 0; // 0 = Metallic Chrome, 1 = Synthwave Magenta, 2 = Emerald Gold
+    int m_shape_idx = 0;   // 0 a hollow cube, 1 a double helix, 2 a trefoil knot
+    int m_color_theme = 0; // 0 steel, 1 magenta, 2 green
 };
 
 // The three themes, each a gradient from entry 0, which then becomes the background.
-// Metallic Chrome:
-// Deep steel blue -> Bright silver -> Blinding white specular
+// Steel blue to silver to white
 constexpr neutrino::palette_stop metallic_chrome[] = {
     {0, {30, 40, 60}}, {166, {180, 205, 255}}, {255, {255, 255, 255}}
 };
-// Synthwave Hot Magenta & Cyan:
-// Deep purple -> Electric magenta -> Ice white
+// Purple to magenta to white
 constexpr neutrino::palette_stop synthwave_magenta[] = {
     {0, {70, 0, 90}}, {152, {239, 40, 209}}, {153, {255, 40, 210}}, {255, {255, 255, 255}}
 };
-// Emerald Gold:
-// Deep moss green -> Vivid jade -> Radiant solar gold
+// Moss green to jade to white
 constexpr neutrino::palette_stop emerald_gold[] = {
     {0, {0, 50, 20}}, {152, {89, 219, 80}}, {153, {90, 255, 80}}, {255, {255, 255, 255}}
 };
@@ -108,13 +110,13 @@ void vectorballs_effect::build_shape(int shape_idx) {
 
     switch (shape_idx) {
     case 0: {
-        // 3D Hollow Cube (3x3x3 surface balls, 26 balls)
+        // A hollow cube: the 26 outer balls of a block of 3x3x3
         constexpr float spacing = 38.0f;
         constexpr float ball_r = 11.0f;
         for (int z = -1; z <= 1; ++z) {
             for (int y = -1; y <= 1; ++y) {
                 for (int x = -1; x <= 1; ++x) {
-                    if (x == 0 && y == 0 && z == 0) continue; // Hollow center
+                    if (x == 0 && y == 0 && z == 0) continue;
                     m_balls.push_back({
                         euler::vec3 <float>{static_cast <float>(x) * spacing,
                                           static_cast <float>(y) * spacing,
@@ -127,7 +129,7 @@ void vectorballs_effect::build_shape(int shape_idx) {
         break;
     }
     case 1: {
-        // 3D Double Helix / DNA Strand (64 balls)
+        // A double helix: two strands of 32 balls, two turns
         constexpr int pairs = 32;
         constexpr float ball_r = 9.0f;
         constexpr float radius = 42.0f;
@@ -147,7 +149,7 @@ void vectorballs_effect::build_shape(int shape_idx) {
         break;
     }
     case 2: {
-        // 3D Torus Trefoil Knot (60 balls)
+        // A trefoil knot of 60 balls on a torus
         constexpr int count = 60;
         constexpr float ball_r = 10.0f;
 
@@ -169,7 +171,7 @@ void vectorballs_effect::build_shape(int shape_idx) {
 
 void vectorballs_effect::init_palette() {
     set_palette_gradient(canvas(), themes[m_color_theme]);
-    canvas().set_palette_color(0, neutrino::color(6, 8, 16)); // Deep space background
+    canvas().set_palette_color(0, neutrino::color(6, 8, 16)); // the background
 }
 
 void vectorballs_effect::reset() {
@@ -184,29 +186,24 @@ void vectorballs_effect::reset() {
 }
 
 void vectorballs_effect::step(float delta, const neutrino::input_snapshot& in) {
-    // Switch Vectorball Shape
     if (in.pressed(neutrino::key::m)) {
         m_shape_idx = cycle(m_shape_idx, 3);
         build_shape(m_shape_idx);
     }
 
-    // Switch Palette Theme
     if (in.pressed(neutrino::key::c)) {
         m_color_theme = cycle(m_color_theme, static_cast <int>(themes.size()));
         init_palette();
     }
 
-    // Zoom Controls
     m_zoom = euler::clamp(m_zoom + 100.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 100.0f, 400.0f);
 
-    // Interactive Rotation Bias
     m_spin.steer(held_arrows(in), delta);
 
     if (in.pressed(neutrino::key::r)) {
         reset();
     }
 
-    // Update quaternion orientation
     m_spin.advance(delta);
 }
 
@@ -215,7 +212,7 @@ void vectorballs_effect::draw_shaded_ball(euler::point2 <int> centre, float radi
     const int ir = static_cast <int>(radius);
     if (ir <= 0) return;
 
-    // Lambertian diffuse and a Blinn-Phong specular highlight
+    // A diffuse light and a Blinn-Phong highlight
     const blinn_phong_params lighting{.light = {-0.45f, -0.55f, 0.70f}, .ambient = 0.20f, .diffuse = 0.60f,
                                       .specular = 0.45f, .exponent = 14.0f};
 
@@ -242,7 +239,7 @@ void vectorballs_effect::draw() {
     proj_balls.reserve(m_balls.size());
     depths.reserve(m_balls.size());
 
-    // 1. Rotate each ball with quaternion and project with perspective
+    // Each ball turned and projected
     for (const auto& b : m_balls) {
         const euler::vec3 <float> rot_pos = m_spin.orientation().rotate(b.local_pos);
         if (const std::optional <projected_point> p = perspective(rot_pos, view)) {
@@ -251,8 +248,7 @@ void vectorballs_effect::draw() {
         }
     }
 
-    // 2. Painter's Algorithm Depth Sort: Render from furthest to nearest
-    // 3. Rasterize shaded 3D spheres
+    // Drawn from the farthest to the nearest, as a painter paints
     WITH_PIXELS(canvas(), pixels) {
         for (const std::size_t i : back_to_front(depths)) {
             draw_shaded_ball(proj_balls[i].centre, proj_balls[i].screen_radius, 20, pixels);

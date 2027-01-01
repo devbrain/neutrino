@@ -22,12 +22,18 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Reconstruction of Bas van Gaalen's Warp Starfield (STARS.PAS).
+ * @brief A warp starfield: stars flying at the viewer in perspective, each drawn as a streak from
+ *        where it was a 60th of a second before.
  *
- * Demonstrates:
- * - 3D depth perspective projection using euler::vec3<float>.
- * - Anti-aliased velocity motion streaks with neutrino::draw_line_aa().
- * - Dynamic warp acceleration (hyperdrive mode).
+ * 250 stars lie in a box in front of the viewer, each with a speed of its own, 0.8 to 1.19 times
+ * the warp speed. A star's z falls at its speed, and one that comes within 10 of the viewer
+ * starts again at the far end, z = 1000, at a random x and y. A star is drawn at centre +
+ * 260·(x, y) / z: a blue-white streak from where it shows to a camera as far back as the star goes
+ * in a 60th of a second, and a white dot, larger when near. Brightness and opacity grow with
+ * 1 - z / 1000, so stars fade in from the distance.
+ *
+ * After: the gallery's own, after the idea of STARS.PAS (Bas van Gaalen); not a translation. Up
+ * and Down change the warp speed, H held goes 3.5 times as fast, and R starts over.
  */
 class warp_starfield final : public effect_base {
 public:
@@ -39,7 +45,8 @@ public:
         return "x' = xc + x·D / z; y' = yc + y·D / z; z ← z - v·dt";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
-        return "STARS: perspective-correct starfield with anti-aliased velocity streaks and warp acceleration.";
+        return "The gallery's own STARS: a starfield in perspective, each star an anti-aliased streak, its warp "
+               "speed steered.";
     }
 
 private:
@@ -90,7 +97,6 @@ void warp_starfield::reset() {
 void warp_starfield::update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) {
     const float dt_sec = static_cast <float>(dt.count());
 
-    // Interactive controls
     m_warp_speed = euler::clamp(
         m_warp_speed + 400.0f * dt_sec * held_axis(in, neutrino::key::down, neutrino::key::up), 50.0f, 1200.0f);
 
@@ -100,12 +106,12 @@ void warp_starfield::update(neutrino::sim_duration dt, const neutrino::input_sna
         reset();
     }
 
-    // Advance stars toward camera (decreasing z)
+    // The stars come toward the camera
     const float speed = effective_speed();
     for (auto& s : m_stars) {
         s.pos.z() -= speed * s.speed_scale * dt_sec;
 
-        // If star passes behind the camera, respawn at far boundary
+        // One within 10 of the camera starts again at the far end
         if (s.pos.z() <= 10.0f) {
             respawn_star(s, false);
         }
@@ -113,7 +119,7 @@ void warp_starfield::update(neutrino::sim_duration dt, const neutrino::input_sna
 }
 
 void warp_starfield::render(const neutrino::rect& viewport) {
-    // Fill deep interstellar black
+    // A blue-black background
     neutrino::draw_rect_fill(viewport, neutrino::color{2, 4, 8, 255});
 
     const euler::point2 <float> centre =
@@ -124,7 +130,7 @@ void warp_starfield::render(const neutrino::rect& viewport) {
     const float speed = effective_speed();
 
     for (const auto& s : m_stars) {
-        // Perspective divide: screen = center + (world * focal) / z
+        // screen = centre + focal·(x, y) / z
         const std::optional <projected_point> head = perspective(s.pos, view);
         if (!head) continue;
         const euler::point2 <float> curr = head->position;
@@ -134,19 +140,18 @@ void warp_starfield::render(const neutrino::rect& viewport) {
         const std::uint8_t brightness = static_cast <std::uint8_t>(50 + z_factor * 205);
         const std::uint8_t alpha = static_cast <std::uint8_t>(80 + z_factor * 175);
 
-        // Check if inside screen boundaries
         if (curr.x >= viewport.x && curr.x < viewport.x + viewport.w &&
             curr.y >= viewport.y && curr.y < viewport.y + viewport.h) {
 
-            // Draw anti-aliased velocity streak from where the star was a streak's time ago: the
-            // star seen from a camera that much further back
+            // A streak from where the star was a streak's time ago: the star seen from a camera that
+            // much further back
             perspective_params tail_view = view;
             tail_view.camera = speed * s.speed_scale * streak_seconds;
             const euler::point2 <float> prev = perspective(s.pos, tail_view).value().position;
             const neutrino::render_pos p_prev{prev.x, prev.y};
             const neutrino::render_pos p_curr{curr.x, curr.y};
 
-            // Electric blue/white streak
+            // Blue-white
             neutrino::color streak_color{
                 brightness,
                 static_cast <std::uint8_t>(brightness * 0.95f),
@@ -155,7 +160,7 @@ void warp_starfield::render(const neutrino::rect& viewport) {
             };
             neutrino::draw_line_aa(p_prev, p_curr, streak_color);
 
-            // Draw bright star head
+            // The star's head, white
             const float dot_radius = (z_factor > 0.7f) ? 2.0f : 1.0f;
             neutrino::draw_circle_fill(p_curr, dot_radius, neutrino::color{255, 255, 255, alpha});
         }

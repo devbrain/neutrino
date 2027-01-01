@@ -79,14 +79,20 @@ std::array <neutrino::color, texture_colors> texture_palette() {
 }
 
 /**
- * @brief floor by Pierre-Jean Turpeau (oldskewlish): a floor plane under a camera that circles,
- *        bobs and turns, a row at a time.
+ * @brief A mode-7 floor: each screen row below the horizon is one distance on the plane, and
+ *        its texture coordinates step evenly across it from the view's left edge to its right.
  *
- * Each row below the 40 rows of sky is a ray's length from the camera's height; its texture
- * coordinates run in 16.16 from the left to the right edge of a 60° view, and its shade, the
- * texture's 16 colours darkened to black in 16 steps in the palette, falls with the cube of
- * its height on the screen: fog. The sample's texture is of unknown origin; this one is made
- * here.
+ * Row y below the 40 rows of sky lies at a distance d = 100·h / (y - 40 + 1) for a camera h
+ * high, so the lower the row, the nearer the plane. The row's ends are d·(sin θ, cos θ) at the
+ * view's left and right angles, 60° apart about the camera's heading; the texture coordinates
+ * step between them in 16.16 fixed point, shifted by the camera's position, and wrap on the
+ * 256x256 texture. The palette holds the texture's 16 colours at 16 brightnesses down to black,
+ * and a row is 15·(1 - (y - 40)/159)³ of them darker, so the floor fades out towards the horizon.
+ * The camera circles the origin 256 away, rises and falls and turns, all on sines of the time.
+ *
+ * Port notes: floor by Pierre-Jean Turpeau (oldskewlish). Its texture is of unknown origin, so
+ * this one is made here. It divides a row's y step by the screen's height, not its width, and a
+ * row's sums can pass an int's range and wrap, as its ints do on the x86.
  */
 class floor_effect final : public screen_effect {
     static constexpr int width = oldskewlish_x86.size.width;

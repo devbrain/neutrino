@@ -12,6 +12,10 @@ namespace {
  * @brief u03 of Pierre-Jean Turpeau's dwitter sample (oldskewlish), dwitter.net's d/1494 by
  *        Renaud___: 199 drops falling down the screen, each splashing into a ring of 50 dots as it
  *        lands, then falling again, every 2 seconds.
+ *
+ * Each drop's phase a = (t + cos i) mod 2 does everything: int(a) is 0 while the drop falls and 1
+ * once it has landed, so its dots sit together on the falling drop and then spread into a ring of
+ * radius (a - 1)·400, a quarter as tall as it is wide, while cos(i·i) scatters the drops across.
  */
 class dweet_u03 final : public dwitter_program {
 public:

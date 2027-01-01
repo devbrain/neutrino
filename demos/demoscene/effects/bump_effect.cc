@@ -29,15 +29,22 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Real-Time 2D Phong Bump Mapping and Embossed Surface Lighting.
+ * @brief 2D bump mapping: each pixel reads a lit hemisphere at its offset from the light, the
+ *        offset shifted by the slope of a height map, so the heights' edges catch the light.
  *
- * Origin: Classic 1990s demoscene effect (retro-demoeffects / oldskewlish).
+ * The light map is 256 by 256: a hemisphere filling it, seen and lit from straight above, each
+ * texel 1 + 254·(0.15·diffuse + 0.85·highlight), the highlight Blinn-Phong's to the power 16, and
+ * 0 outside the disc. The height map holds a byte for each pixel. Each frame every pixel but the
+ * border takes the gradient of the heights, (H[x+1] - H[x-1], H[y+1] - H[y-1]), and its index is
+ * the light map at (Lx - x + 128, Ly - y + 128) less that gradient, clamped to the map. On flat
+ * ground a pixel shows the spot of light round (Lx, Ly); on a slope the lookup moves towards or
+ * away from the spot's middle, so one side of a ridge shows brighter and the other darker, which
+ * reads as relief. The colours run from dark to bright. The light follows a Lissajous path, x =
+ * 160 + 85·cos 1.8t, y = 100 + 55·sin 2.6t, until an arrow moves it.
  *
- * Demonstrates:
- * - Surface gradient normal vectors: ∇H = (∂H/∂x, ∂H/∂y).
- * - Precomputed 256x256 Phong specular/diffuse spherical lightmap lookup.
- * - Dynamic moving light source with specular sheen.
- * - Multiple procedural bump heightmaps (Demoscene Emblem, Cyber Circuit, Greek Maze).
+ * After: the gallery's own, after the idea of bump.cpp and bump2d (Johan Gardhage); not a
+ * translation. The arrows move the light, which then stays where they leave it; Space changes
+ * the height map, C the colours, R starts again.
  */
 class bump_effect final : public canvas_effect {
 public:
@@ -58,18 +65,18 @@ private:
     euler::point2 <float> m_light{160.0f, 100.0f};
     bool m_manual_control = false;
 
-    int m_map_idx = 0;      // 0 = Demoscene Emblem, 1 = Cyber Circuit, 2 = Greek Maze
-    int m_color_theme = 0;  // 0 = Polished Copper & Gold, 1 = Synthwave Violet, 2 = Silver Steel
+    int m_map_idx = 0;      // 0 = an emblem of rings and spokes, 1 = a circuit board, 2 = a maze
+    int m_color_theme = 0;  // 0 = copper, 1 = magenta and cyan, 2 = grey
 };
 
-// The three themes, each a gradient from entry 0, which then becomes the background.
-// Polished Copper & Gold: Deep mahogany -> Radiant copper -> Blinding gold highlight; red jumps to 255 at entry 153
+// The three themes, each a gradient from dark at entry 0 to bright at 255; entry 0 then takes
+// the background's colour. Dark brown through copper to white; red jumps to 255 at entry 153:
 constexpr neutrino::palette_stop copper_gold[] = {
     {0, {60, 20, 10}}, {152, {234, 129, 50}}, {153, {255, 130, 50}}, {255, {255, 255, 255}}};
-// Synthwave Violet & Cyan: Deep midnight -> Hot magenta -> Electric cyan specular; blue jumps to 255 at entry 153
+// Dark purple through magenta to cyan; blue jumps to 255 at entry 153
 constexpr neutrino::palette_stop synthwave_violet[] = {
     {0, {40, 0, 70}}, {152, {229, 30, 219}}, {153, {230, 30, 255}}, {255, {50, 255, 255}}};
-// Polished Silver & Steel: Deep gunmetal -> Pure silver -> Blinding specular white
+// Dark grey to white
 constexpr neutrino::palette_stop silver_steel[] = {{0, {30, 30, 30}}, {255, {255, 255, 255}}};
 
 constexpr std::array <palette_theme, 3> themes{copper_gold, synthwave_violet, silver_steel};
@@ -99,7 +106,7 @@ void bump_effect::generate_lightmap() {
     const pixel_rows rows(m_lightmap, size);
     shade_sphere(rows, neutrino::rect{0, 0, size, size}, {128.0f, 128.0f}, {128.0f, 128.0f},
                  [](const euler::vec3 <float>& n) {
-        // Diffuse + sharp specular highlight
+        // A little diffuse light, mostly the highlight
         const float total = blinn_phong(n, {.diffuse = 0.15f, .specular = 0.85f, .exponent = 16.0f});
         return static_cast <std::uint8_t>(total * 254.0f + 1.0f);
     });
@@ -111,23 +118,23 @@ void bump_effect::generate_heightmap(int map_idx) {
     const pixel_rows heights(m_heightmap, screen_width);
 
     switch (map_idx) {
-    case 0: { // Demoscene Emblem: Concentric beveled rings & radial spokes
+    case 0: { // The emblem: rings on a sine of the radius, eight spokes, a boss in the middle
         shade_pixels(heights, [](int x, int y) {
             const euler::vec2 <float> d{static_cast <float>(x - 160), static_cast <float>(y - 100)};
             const float r = euler::length(d);
             const float angle = euler::atan2(d.y(), d.x()).value();
 
             float height = 0.0f;
-            // Beveled rings
+            // Rings
             if (r > 20.0f && r < 85.0f) {
                 height += 40.0f * euler::sin(r * 0.25f);
             }
-            // Star spokes
+            // Spokes
             const float spoke = euler::cos(angle * 8.0f);
             if (r < 75.0f && spoke > 0.0f) {
                 height += spoke * 35.0f;
             }
-            // Center boss
+            // The boss
             if (r < 18.0f) {
                 height += (18.0f - r) * 3.0f;
             }
@@ -136,14 +143,14 @@ void bump_effect::generate_heightmap(int map_idx) {
         });
         break;
     }
-    case 1: { // Cyber Circuit: Grid traces and rectangular IC chips
+    case 1: { // The circuit board: traces on a grid and on diagonals, three raised chips
         shade_pixels(heights, [](int x, int y) {
             float height = 0.0f;
-            // Circuit traces
+            // Traces
             if ((x % 24 == 0) || (y % 24 == 0) || ((x + y) % 36 == 0)) {
                 height += 50.0f;
             }
-            // IC Chip blocks
+            // Chips
             if (x >= 60 && x <= 110 && y >= 50 && y <= 90) height = 90.0f;
             if (x >= 210 && x <= 260 && y >= 110 && y <= 150) height = 90.0f;
             if (x >= 130 && x <= 190 && y >= 80 && y <= 120) height = 110.0f;
@@ -152,7 +159,7 @@ void bump_effect::generate_heightmap(int map_idx) {
         });
         break;
     }
-    case 2: { // Greek Maze: Raised beveled stone labyrinth
+    case 2: { // The maze: 16-pixel tiles, some raised, each sloping up from its border
         shade_pixels(heights, [](int x, int y) {
             const int ty = y / 16;
             const int tx = x / 16;
@@ -190,24 +197,22 @@ void bump_effect::reset() {
 }
 
 void bump_effect::step(float delta, const neutrino::input_snapshot& in) {
-    // Manual light position control
+    // The arrows move the light, which then stays where they leave it
     if (const euler::vec2 <float> arrows = held_arrows(in); arrows != euler::vec2 <float>{0.0f, 0.0f}) {
         m_light += 140.0f * delta * arrows;
         m_manual_control = true;
         m_light.x = euler::clamp(m_light.x, 20.0f, 300.0f);
         m_light.y = euler::clamp(m_light.y, 20.0f, 180.0f);
     } else if (!m_manual_control) {
-        // Automatic Lissajous orbit of spotlight
+        // Until then it follows its Lissajous path
         m_light = orbit(time(), light_path);
     }
 
-    // Cycle heightmap pattern
     if (in.pressed(neutrino::key::space)) {
         m_map_idx = cycle(m_map_idx, 3);
         generate_heightmap(m_map_idx);
     }
 
-    // Cycle theme
     if (in.pressed(neutrino::key::c)) {
         m_color_theme = cycle(m_color_theme, static_cast <int>(themes.size()));
         init_palette();
@@ -240,7 +245,7 @@ void bump_effect::draw() {
             const int nx = static_cast <int>(hmap[idx + 1]) - static_cast <int>(hmap[idx - 1]);
             const int ny = static_cast <int>(hmap[idx + w]) - static_cast <int>(hmap[idx - w]);
 
-            // Lightmap coordinate lookup
+            // The light map at the pixel's offset from the light, shifted by the gradient
             int lx = (ilx - x + 128) - nx * bump_depth;
             int ly = dy - ny * bump_depth;
 
@@ -257,10 +262,11 @@ const registration card{{
     .number = 24,
     .name = "2D Phong Bump Mapping",
     .summary = "A bumpy surface under a moving light",
-    .original_file = "bump.cpp & bump2d (retro-demoeffects)",
-    .author = "Johan Gardhage",
-    .math_formula = "I(x,y) = LightMap(L_x - x + k·∇H_x, L_y - y + k·∇H_y)",
-    .description = "Real-time 2D Phong bump mapping with normal gradient displacement and dynamic specular spotlight.",
+    .original_file = "the gallery's own, after bump.cpp & bump2d (retro-demoeffects)",
+    .author = "the gallery, after Johan Gardhage",
+    .math_formula = "I(x, y) = LightMap(L_x - x + 128 - (H[x+1] - H[x-1]), L_y - y + 128 - (H[y+1] - H[y-1]))",
+    .description = "A height map under a moving light: each pixel reads a lit hemisphere at its offset from the "
+                   "light, shifted by the slope of the heights.",
     .controls_hint = "Arrows: Move Light | Space: Heightmap (Emblem, Circuit, Maze) | C: Theme | R: Reset",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <bump_effect>();

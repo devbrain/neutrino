@@ -24,15 +24,21 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief The XOR texture, and XOR-ed rings about two and three centres.
+ * @brief Patterns made by XOR-ing integers per pixel: of two distances, and of the coordinates.
  *
- * Origin: Classic 1980s-1990s demoscene staple (Johan Gardhage / xorcircles.cpp, Sean Palmer).
+ * Space shows three. XOR-ed rings: r₁ and r₂ are a pixel's distances to two centres, times 1.6
+ * and the scale, truncated; each alone, as an index, makes rings about its centre, and their XOR,
+ * the low 8 bits its index, breaks the two sets of rings into cells where they cross. Both centres
+ * follow one Lissajous path, (160 + 85·cos u, 100 + 50·sin 3.3u) with u = 1.5 t, the second 1.66
+ * ahead of the first. The XOR texture: x XOR y of the scaled, moved coordinates, whose every bit
+ * is a checkerboard of squares of that bit's size, so together they make nested squares; it
+ * drifts 30 pixels a second across and 15 down. Shifted XOR: ((x + k) XOR y) XOR (x XOR (y + k))
+ * XOR bits 7 to 14 of x·y, k growing 45 a second.
  *
- * Demonstrates:
- * - The XOR texture: C(x, y) = (x ⊕ y) mod 256.
- * - Moving rings: C(x, y) = r₁(x, y) ⊕ r₂(x, y), the distances to two centres.
- * - Shifted XOR: the coordinates XOR-ed with each other moved by t, and with bits of their product.
- * - Moving centers and time-shifted coordinates producing continuous hypnotic motion.
+ * After: the gallery's own, after the idea of xorcircles.cpp (Johan Gardhage, Sean Palmer); not a
+ * translation. C changes the colours (violet and pink, red to gold, teal to cyan, black to
+ * green), + and - the scale, the arrows pan the texture and the shifted XOR, and R puts the
+ * scale, the pan and the time back.
  */
 class xor_patterns_effect final : public canvas_effect {
 public:
@@ -46,7 +52,7 @@ private:
     void init_palette();
 
     int m_mode = 0;          // 0 = XOR-ed rings, 1 = the XOR texture, 2 = shifted XOR
-    int m_theme = 0;         // 0 = Neon Amethyst, 1 = Amber Flame, 2 = Laser Cyan, 3 = Phosphor Green
+    int m_theme = 0;         // 0 = violet and pink, 1 = red to gold, 2 = teal to cyan, 3 = black to green
     float m_scale = 1.0f;
     euler::vec2 <float> m_pan{0.0f, 0.0f};
 };
@@ -67,7 +73,7 @@ void xor_patterns_effect::reset() {
 
 void xor_patterns_effect::init_palette() {
     switch (m_theme) {
-    case 0: // Neon Amethyst / Violet Pink (Authentic xorcircles style)
+    case 0: // Violet and pink
         set_palette_curve(canvas(), 0, 255, [](float t) {
             constexpr float pi = euler::constants <float>::pi;
             constexpr float two_pi = euler::constants <float>::two_pi;
@@ -76,13 +82,13 @@ void xor_patterns_effect::init_palette() {
                                    static_cast <std::uint8_t>(std::lround(180.0f + euler::cos(t * two_pi) * 75.0f)));
         });
         break;
-    case 1: // Amber Cyberpunk Flame
+    case 1: // Red to gold
         set_palette_curve(canvas(), 0, 255, sunset_flame);
         break;
-    case 2: // Laser Cyan Matrix
+    case 2: // Teal to cyan
         set_palette_curve(canvas(), 0, 255, power_ramp{{60.0f, 2.0f}, {205.0f, 1.0f, 50.0f}, {135.0f, 1.0f, 120.0f}});
         break;
-    case 3: // Monochromatic Phosphor Green
+    case 3: // Black to green
         set_palette_gradient(canvas(), {{0, {0, 0, 0}}, {255, {40, 255, 40}}});
         break;
     }
@@ -110,9 +116,9 @@ void xor_patterns_effect::step(float delta, const neutrino::input_snapshot& in) 
 
 void xor_patterns_effect::draw() {
     WITH_PIXELS(canvas(), px) {
-        // Mode 0: Concentric Orbital XOR Circles (Authentic xorcircles.cpp)
+        // The XOR-ed rings
         if (m_mode == 0) {
-            // Two centres on one path, the second 1.66 behind along it
+            // Two centres on one path, the second 1.66 ahead along it
             constexpr orbit_params path{.x = {.centre = 160.0f, .amplitude = 85.0f, .shape = wave::cosine},
                                         .y = {.centre = 100.0f, .amplitude = 50.0f, .rate = 3.3f}};
             const float frame = time() * 1.5f;
@@ -127,7 +133,7 @@ void xor_patterns_effect::draw() {
                 return static_cast <std::uint8_t>((r1 ^ r2) & 0xFF);
             });
         }
-        // Mode 1: the XOR texture, x ⊕ y
+        // The XOR texture, x ⊕ y
         else if (m_mode == 1) {
             // The texture drifts 30 pixels a second across and 15 down
             const float t_shift = time() * 30.0f;
@@ -140,7 +146,7 @@ void xor_patterns_effect::draw() {
                 return static_cast <std::uint8_t>((ix ^ iy) & 0xFF);
             });
         }
-        // Mode 2: shifted XOR
+        // The shifted XOR
         else {
             const int shift_t = static_cast <int>(time() * 45.0f);
             const float scale = m_scale;
@@ -169,8 +175,8 @@ const registration card{{
     .number = 36,
     .name = "XOR Fractals & Circles",
     .summary = "The XOR texture and XOR-ed rings",
-    .original_file = "xorcircles.cpp (Johan Gardhage, 1990s Demoresearch)",
-    .author = "Johan Gardhage & Sean Palmer",
+    .original_file = "the gallery's own, after xorcircles.cpp (1990s Demoresearch)",
+    .author = "the gallery, after Johan Gardhage & Sean Palmer",
     .math_formula = "C(x, y) = r₁(x, y) ⊕ r₂(x, y); texture: (x ⊕ y) mod 256",
     .description = "The XOR texture and the XOR of two moving rings' distances.",
     .controls_hint = "Space: Pattern Mode | +/-: Scale / Zoom | Arrows: Pan (Texture, Shifted) | C: Theme | R: Reset",

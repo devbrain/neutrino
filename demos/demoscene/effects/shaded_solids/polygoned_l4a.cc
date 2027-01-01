@@ -15,17 +15,17 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief 3DL4A by Bas van Gaalen: the letters L4A, flat polygons in one colour, turning in 3D and
- *        wandering round an ellipse.
+ * @brief Flat polygons in 3D: the letters L4A turning and wandering round an ellipse, all in one
+ *        colour.
  *
- * Each frame the program turns the letters' 28 corners, moves them round an ellipse with the first
- * angle (by -64·cos across and 43·sin down), projects them through an eye 200 units away, sorts the
- * nine polygons by the mean depth of their corners and fills them far to near, all in DAC entry 1,
- * a violet blue. The program draws in the VGA's unchained mode on two pages of 320x200, clearing
- * each before it draws, and waits for the retrace: one frame a retrace, as here. Its fill is
- * quad_filler's clipped one, the sort u_3d's quicksort, both copied into the program. A letter seen
- * edge-on with its corners all on one row sets only the first end of that row, so the row reaches
- * to where the polygon before left its second.
+ * Each frame, on a cleared screen, the letters' 28 corners are turned, moved round an ellipse with
+ * the first angle (by -64·cos across and 43·sin down) and projected through an eye 200 units away;
+ * the nine polygons are sorted by the mean depth of their corners and filled far to near, all in
+ * DAC entry 1, a violet blue.
+ *
+ * Port notes: 3DL4A by Bas van Gaalen; the fill and the sort are copies of his units'. A letter
+ * seen edge-on with its corners all on one row sets only the first end of that row, so the row
+ * reaches to where the polygon before left its second.
  */
 class polygoned_l4a final : public screen_effect {
 public:

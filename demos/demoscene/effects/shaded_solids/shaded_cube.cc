@@ -17,14 +17,17 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief 3DCUBESH by Bas van Gaalen: 3DCUBE's cube, its three nearest faces shaded by their depth
- *        in blues.
+ * @brief Depth shading: a cube's three nearest faces each filled in a blue as light as the face is
+ *        near.
  *
- * The program is 3DCUBE's with the faces' colours from their mean depth (colour depth + 25,
- * DAC entries 1 to 63 a ramp of blue), turning one step a frame about each axis. Its cosine is
- * its sine table read 192 entries on, modulo 255, not 256: from step 63 on a step ahead. Each
- * frame it fills the three faces of the frame before in black and never clears the screen; the
- * fill is quad_filler's unclipped one, the sort u_3d's quicksort, both copied into the program.
+ * As in 3DCUBE, each frame the three faces of the frame before are filled again in black on a
+ * screen never cleared, the corners turned one step a frame about each axis and projected through
+ * an eye 150 units away, the faces sorted by the mean depth of their corners and the three nearest
+ * filled far to near; here a face's colour is its depth + 25, of DAC entries 1 to 63, a ramp of
+ * blue.
+ *
+ * Port notes: 3DCUBESH by Bas van Gaalen; its fill and its sort are copies of his units'. Its
+ * cosine is its sine table read 192 entries on, modulo 255, not 256: from step 63 on a step ahead.
  */
 class shaded_cube final : public screen_effect {
 public:

@@ -17,23 +17,23 @@ constexpr int cell_rows = 133;              // the program's rows, a scanline of
 constexpr int cell_columns = 80;
 
 /**
- * @brief HICOL2 by Daniel Vollmer (Fusion): three sets of rings, one in red, one in green and one
- *        in blue, on scanlines that take turns, so the eye mixes them into colour.
+ * @brief Colour from three ramps: rings in red, green and blue on scanlines that take turns, which
+ *        the eye mixes.
  *
- * The program sets mode 13h unchained, a byte lighting four pixels, with each row shown on one
- * scanline, 80 cells by 400. The palette's entries 0 to 63 rise from black to red, 64 to 127 to
- * green and 128 to 191 to blue. Each pass it works out 133 rows of 80 cells three times, one for
- * each centre (x_k, y_k): along a row it adds 2·(x - x_k) to a sum that starts at
- * (y - y_k)² + x_k², in 16 bits, and takes the colour sini[(sum shr 3) and 255]. Row y's red
- * goes on scanline 3y, its green, plus 64, on 3y + 1 and its blue, plus 128, on 3y + 2; scanline
- * 399 stays black. Then the pass counter ctr goes up, and with t = 10·ctr in 16 bits the centres
- * move to x_1 = sini[t div 12], x_2 = sini[t div 11], x_3 = sini[ctr], y_1 = sini[t shr 3 + 64],
- * y_2 = sini[t div 7 + 64] and y_3 = sini[t div 12 + 64], each index a byte; the first pass draws
- * them all at 0. The program wrote the rows to a buffer and copied it to the screen; here they go
- * on the screen, as the copy left them. Its sines are Reals; here they are doubles, which round to
- * the same integers, as none comes within 10^-2 of a half. It had a wait for the retrace it never
- * called, so it ran as fast as it could; here a pass takes a retrace. The program ran until Esc;
- * here it runs until the card is left.
+ * Mode 13h unchained, a byte lighting four pixels and each row on one scanline, is 80 cells by
+ * 400. The palette holds three ramps: 0 to 63 black to red, 64 to 127 black to green, 128 to 191
+ * black to blue. Each pass works out 133 rows of rings three times, once about each centre
+ * (x_k, y_k), with no multiply per cell: along a row a sum that starts at (y - y_k)² + x_k² gains
+ * 2·(x - x_k) at each cell, the squared distance less x + 1, and the cell takes
+ * sini[(sum shr 3) and 255], a sine table of 1 to 63. Row y's red goes on scanline 3y, its green
+ * (plus 64) on 3y + 1 and its blue (plus 128) on 3y + 2, so each three scanlines mix into one
+ * colour; scanline 399 stays black. Then the pass counter ctr rises, and with t = 10·ctr the
+ * centres move along the same table: x_1 = sini[t div 12], x_2 = sini[t div 11], x_3 = sini[ctr],
+ * y_1 = sini[t shr 3 + 64], y_2 = sini[t div 7 + 64] and y_3 = sini[t div 12 + 64].
+ *
+ * Port notes: HICOL2 by Daniel Vollmer (Fusion). The sums and t are 16 bits and the table's
+ * indices bytes, which wrap; the first pass draws every centre at 0. The program drew into a
+ * buffer it then copied to the screen; here the rows go on the screen, as the copy left them.
  */
 class high_colour final : public screen_effect {
 public:

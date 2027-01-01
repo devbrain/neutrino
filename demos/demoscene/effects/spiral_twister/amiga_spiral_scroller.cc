@@ -15,14 +15,18 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief SCR_SPRL by Bas van Gaalen (1995), his "spiral scroll - an oldy a-la Amiga": SPIRAL's
- *        glyph rows on a sine of 2 periods that moves a step a retrace, in mode 13h.
+ * @brief A spiral scroller on a moving sine: glyph rows laid flat along a sine that runs the other
+ *        way from the text, so the text twists as it scrolls.
  *
- * Each retrace the rows move a column left and the next row of the 8x8 ROM font comes in at
- * column 319; the pixels the last retrace drew are cleared, the sine moves, and columns 0 to 311
- * are drawn, each its glyph row's 8 bits as 8 pixels from it on. Light cyan where the sine's
- * cosine is positive, cyan elsewhere. The first character is the text's length byte, 59: Pascal's
- * txt[0].
+ * As in SPIRAL, a table holds one glyph row of the 8x8 ROM font per screen column; each retrace it
+ * moves a column left, the next row of the character coming in enters at column 319, and each
+ * column is drawn as its 8 bits, 8 pixels from that column on. Column x sits on scanline
+ * s[(x + j) mod 255], s a sine of 2 periods over 255 columns. Each retrace the pixels the last one
+ * drew are cleared, j steps back by one, moving the sine a column right, and columns 0 to 311 are
+ * drawn again. Light cyan where the sine's cosine is positive, cyan where it is not.
+ *
+ * Port notes: SCR_SPRL by Bas van Gaalen (1995), his "spiral scroll - an oldy a-la Amiga". The
+ * first character is the text's length byte, 59: Pascal's txt[0].
  */
 class amiga_spiral_scroller final : public screen_effect {
 public:

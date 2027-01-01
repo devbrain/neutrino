@@ -18,19 +18,21 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief 3D_TMAP3 by Jeroen Bouwens, on Bas van Gaalen's units: a cube of twelve triangles
- *        turning, each face a tile of GFXFX2.PCX's "GFX FX2", darker as it is farther, the
- *        tiles' corners breathing in and out.
+ * @brief A turning cube of texture-mapped tiles, darker as they are farther, each tile zooming in
+ *        and out.
  *
- * The texture is the picture's top left 270x180 pixels: six tiles of 89, each a colour of a run
- * of 32 shades that darkens to black. Each frame the cube's corners are turned in reals by
- * u_3d's rrotate, steps 1, 2 and 2 about x, y and z, and projected 60 away; a corner's shade is
- * 15 + its depth / 1.2, rounded. The triangles u_3d's checkfront finds turned towards the viewer
- * are filled with the texture, each pixel its texel plus the shade, as u_vga's gouraudtexture
- * colours them, by the gallery's Gouraud fill, RETRO's, in place of u_vga's, on a screen cleared
- * each frame. After each frame the texture coordinates move to 45 ± a sine of 2 to 42 within
- * each tile, its step 5 of 256 a frame. The program waits for no retrace; the port draws a frame
- * a retrace.
+ * The texture is a picture's top left 270x180 pixels: six tiles of 89, each in a colour whose 32
+ * palette entries darken to black. A frame turns the cube's eight corners, steps 1, 2 and 2 of 255
+ * a turn about x, y and z, and projects them 60 away; a corner's shade is 15 + its depth / 1.2,
+ * rounded. Each triangle that faces the viewer is filled with its corners' shades and texture
+ * coordinates blended across it, a pixel's colour its texel plus its shade, so the farther a part
+ * of the cube, the further down its colour's run toward black. After each frame every face's
+ * texture coordinates are set to the square of its tile from 45 - m to 45 + m, m = 22 + 20·sin
+ * moving 5 of 256 steps a frame, so the tiles zoom in and out.
+ *
+ * Port notes: 3D_TMAP3 by Jeroen Bouwens, on Bas van Gaalen's units; the picture is GFXFX2.PCX's
+ * "GFX FX2". Its triangles are filled by RETRO's Gouraud texture fill in place of u_vga's
+ * gouraudtexture, which coloured them the same way.
  */
 class gouraud_texture_cube final : public screen_effect {
 public:

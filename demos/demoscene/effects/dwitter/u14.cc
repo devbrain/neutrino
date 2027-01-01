@@ -15,7 +15,9 @@ namespace {
  *        author for: a wave surface of 7-pixel squares, its height cos(x + t) + sin(y + t), seen
  *        from the side and sheared by sin t.
  *
- * The sample's local array a, which hides the global, is point here.
+ * Each grid point (i, j) gets the height cos(i + t) + sin(j + t) and is drawn at i + j·sin t
+ * across, a shear standing in for a turn, and at its height up, with no depth, so the surface is
+ * seen from the side. The sample's local array a, which hides the global, is point here.
  */
 class dweet_u14 final : public dwitter_program {
 public:

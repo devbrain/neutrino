@@ -44,30 +44,31 @@ struct disc_row {
 };
 
 /**
- * @brief BALL by Daniel Vollmer (1996): a dragonball, after the one in Kefrens' Desert Dreams:
- *        spikes about a disc, turning, the far ones seen through it.
+ * @brief A dragonball: spikes about a flat disc, turning in 3D, the far ones added into the
+ *        pixels, so they show through the disc as through glass.
  *
- * The program makes 1024 spikes from Random: a point of three coordinates from -6 to 6 in 16.16
- * fixed point, the spike's outer end that point brought to length 1 and its inner end to 2/3,
- * dividing by the length times 1.5, rounded. Each pass, in mode 13h on a buffer copied to the
- * screen at a retrace, it turns the first Paint + 1 spikes by one angle a about all three axes, a
- * going up a 512th of a turn a pass, from 0 to 510 and back to 0, and puts each end at (159, 99)
- * plus x and y times dist over z + 30, rounded toward 0. It draws the disc, a circle of radius rad
- * by the midpoint rule, each row in colour 1 between pixels of 31, or for rad 1 a pixel of 1, then
- * the spikes by Bresenham's rule on 16-bit screen offsets, which on lines shorter than 16384
- * pixels walks Zingl's pixels: a near one, z 0 or less, in colour 2, purple, and a far one adding
- * 2 to each pixel it crosses, so over the disc it shows lighter, in colour 3, and where two cross
- * there in 5. Its fixed point is MATH.ASM's, after Tigerturtle's (Christian Schmidt): a product
- * keeps bits 16 to 47, a quotient rounds toward 0, and a square root is at most 8 of Newton's
- * steps from the number itself. For 379 passes dist grows by 8 while under 2950 and rad by 1 every
- * 7th pass to 54; then + and - give the spikes drawn one more or fewer, from 64 up to 1024 and
- * down to 1, and . and , move the ball nearer or farther by 8: . grows the disc on every 7th of
- * the . and , keys together, and , shrinks it when read on a pass whose number is a multiple of 7.
- * The program read a key a pass, from the BIOS's buffer of 15, so keys pressed while the ball grew
- * wait; keys other than its own are not counted here, and a key held counts once, where the BIOS
- * repeated it. Its Randomize reads 12:00:00.00. Its sines are Reals; here they are doubles, which
- * round the same, as none comes within 10^-4 of a half. It waited for a retrace before each copy;
- * here a pass takes a retrace. The program ran until Esc; here it runs until the card is left.
+ * The 1024 spikes come from random points in a cube from -6 to 6: a spike's outer end is its
+ * point brought to length 1, its inner end the point divided by 1.5 times its length. Each pass
+ * clears a buffer, turns the first Paint + 1 spikes by one angle a about all three axes, a going
+ * up a 512th of a turn a pass, and puts each end at (159, 99) + dist·(x, y)/(z + 30). The disc,
+ * which is not turned, is a circle of radius rad filled row by row in colour 1 with an edge
+ * pixel of 31 at each end. Then the spikes are drawn as lines: a near one, its outer end at z 0
+ * or less, in colour 2, purple, over the disc; a far one adds 2 to each pixel it crosses, so it
+ * is purple on black, the lighter colour 3 over the disc, and 5 where two cross there. For the
+ * first 379 passes dist grows by 8 while under 2950 and rad by 1 every 7th pass to 54, so the
+ * ball grows and comes nearer; then the keys work. The buffer is copied to the screen.
+ *
+ * Port notes: BALL.PAS by Daniel Vollmer (1996), after the ball of Kefrens' Desert Dreams. Its
+ * fixed point is MATH.ASM's, after Tigerturtle's (Christian Schmidt): a product keeps bits 16
+ * to 47, a quotient rounds toward 0, and a square root is at most 8 of Newton's steps from the
+ * number itself. a runs from 0 to 510 and back to 0; a disc of rad 1 is one pixel of colour 1;
+ * the lines walk 16-bit screen offsets by Bresenham's rule, a pixel off the right edge the next
+ * row's left. + and - draw one spike more or fewer, from 64 up to 1024 and down to 1; . and ,
+ * move the ball nearer or farther by 8: . grows the disc on every 7th of the . and , keys
+ * together, and , shrinks it when read on a pass whose number is a multiple of 7. The program
+ * read a key a pass from the BIOS's buffer of 15, so keys pressed while the ball grew wait;
+ * keys other than its own are not counted, and a key held counts once, where the BIOS repeated
+ * it. Its Randomize reads 12:00:00.00.
  */
 class dragonball_effect final : public screen_effect {
 public:

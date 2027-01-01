@@ -13,14 +13,17 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief firecube.cpp by Johan Gardhage (retro-demoeffects): a burning wireframe cube, turning
- *        about three axes, on a screen blurred upwards and never cleared.
+ * @brief A burning wireframe: a cube's edges drawn in random flame colours into a screen that a
+ *        blur carries upwards and dims, and never clears.
  *
- * Each frame the RETRO model turns on by 2 radians a second about x, y and z, is projected and
- * has its faces sorted far to near, and each face's edges are drawn as fire lines, every pixel
- * colour 80 plus a random 0 to 100: orange to near white. Then the library's 8-pixel blur,
- * decay 3, carries the screen up a row and dims it, so the edges leave flames rising from
- * yellow through red to black; the faintest reds, 1 to 3, which the decay leaves, stay.
+ * Each frame the cube turns on by 2 radians a second about x, y and z, is projected and has its
+ * faces sorted far to near, and each face's edges are drawn with every pixel colour 80 plus a
+ * random 0 to 100: orange to near white. Then each pixel becomes the mean of eight around it, the
+ * two beside it and the three under it on each of the next two rows, less 3. Reading from below
+ * carries the screen up, so the edges leave flames rising from yellow through red to black.
+ *
+ * Port notes: firecube.cpp by Johan Gardhage (retro-demoeffects). The blur leaves a mean of 1 to
+ * 3 as it is, so the faintest reds stay on the screen.
  */
 class firecube final : public screen_effect {
 public:

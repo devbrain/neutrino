@@ -15,14 +15,18 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief ROT2 by Bas van Gaalen: 101 stars streaming through a box towards the viewer, the box
- *        turning about all three axes a step of 256 a retrace, each star in a cyan as bright as
- *        it is near.
+ * @brief Stars streaming through a box of space that turns about all three axes, seen in
+ *        perspective.
  *
- * The program's own sines: the cosine is the table 192 on, modulo 255, as it has it. Each star
- * is put out where it was and drawn where it is, one after another. A star's screen position is
- * a word, so one off the left or the top wraps and is not drawn; its colour is its depth shifted
- * as an unsigned word, kept to a byte. The program ran until a key; one that ends starts again.
+ * 101 stars have random places from -125 to 124 on each axis. Each retrace, one star after
+ * another is put out where it was last drawn, turned about x, y and z by angles that each step by
+ * one a retrace, projected as (160, 100) + 250·(x, y) / (250 - z), drawn in a cyan of about
+ * 30 + z/8, the nearer the brighter, and moved 2 on in z, back to -125 once past 125. The stars
+ * move in the box's own axes, so they stream along its turning z.
+ *
+ * Port notes: ROT2 by Bas van Gaalen. The program's own sines: the cosine is the table 192 on,
+ * modulo 255. A star's screen position is a word, so one off the left or the top wraps and is not
+ * drawn; its colour is its depth shifted as an unsigned word, kept to a byte.
  */
 class rotating_starfield final : public bas_program {
 public:
@@ -43,7 +47,6 @@ private:
 
 retrace_task rotating_starfield::run() {
     set_mode_13h();
-    // Init
     randomize();
     std::array <euler::point3i, star_count> stars{};
     for (euler::point3i& p : stars) {

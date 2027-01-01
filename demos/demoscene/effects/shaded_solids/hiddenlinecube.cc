@@ -13,14 +13,15 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief hiddenlinecube.cpp by Johan Gardhage (retro-demoeffects): a wireframe cube turning
- *        about three axes, only the edges of the faces towards the viewer drawn.
+ * @brief Hidden lines: a wireframe cube turning, only the edges of the faces towards the viewer
+ *        drawn.
  *
- * Each frame the RETRO model turns on by 2 radians a second about x, y and z and is projected.
- * A face faces the viewer where its corners go round anticlockwise on the screen; those faces
- * are sorted far to near and their edges drawn in colour 1, on a screen cleared each frame. The
- * program picks colour 1 at random at its start; a port starts from the same random numbers
- * every run.
+ * Each frame, on a cleared screen, the cube turns on by 2 radians a second about x, y and z and is
+ * projected. A face looks at the viewer where its corners go round anticlockwise on the screen;
+ * those faces are sorted far to near and their edges drawn in colour 1.
+ *
+ * Port notes: hiddenlinecube.cpp by Johan Gardhage (retro-demoeffects). The program picks colour
+ * 1 at random at its start; here the random numbers start from the same seed every run.
  */
 class hiddenlinecube final : public screen_effect {
 public:

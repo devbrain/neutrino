@@ -19,13 +19,18 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief blobs.cpp by Johan Gardhage (retro-demoeffects): 160 blobs start at the screen's middle
- *        and wander at random, each added to the screen where it lies, so overlaps glow.
+ * @brief Additive blobs: 160 soft dots wander at random, each added to the screen, so the crowd
+ *        glows where they overlap.
  *
- * A blob is 40x40 pixels, (0.7 - f^2)^3.3 * 255 at f, the squared distance from its centre over
- * 400: 78 in the middle, 0 from f = 0.84 on, where the power of a negative number is no number,
- * which the program's cast to a byte turns to 0 on x86. Each frame each blob steps -2 to 2 in x
- * and y; one that has reached an edge goes back to the middle, and is not drawn that frame.
+ * One picture of a blob is made first: 40x40 pixels, each (0.7 - f²)^3.3 · 255 for f, its
+ * squared distance from the centre over 400: 78 in the middle, falling to 0 at f = 0.84. Each
+ * frame the screen is cleared, every blob steps -2 to 2 at random in x and in y, and its
+ * picture is added to the screen where it lies, each sum held at 255; the palette runs from
+ * black through blue to white, so overlaps brighten. A blob that has reached an edge goes back
+ * to the middle, where all start, and is not drawn that frame.
+ *
+ * Port notes: blobs.cpp by Johan Gardhage (retro-demoeffects). Past f = 0.84 the program took a
+ * power of a negative number, no number, which its cast to a byte turned to 0 on x86.
  */
 class additive_blobs final : public screen_effect {
     static constexpr int width = retro_320x240.size.width;

@@ -28,19 +28,25 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief maskdemo by Johan Gardhage (retro-demoeffects): a mask of 976 vertices and 1612
- *        triangles turning in RETRO's pipeline, drawn as dots, as a wireframe, texture mapped
- *        with flat, Gouraud or Phong shading, or environment mapped, a bump map on a key.
+ * @brief A textured 3D mask: dots, a wireframe, a texture shaded flat, Gouraud or Phong through a
+ *        shade table, or an environment map, with a bump map on a key.
  *
- * Its 32-colour texture is lit 128 ways, and a median cut picks the 256 colours nearest all
- * of them (retro_color); a shade table gives the texel and shade their colour. The Phong
- * shading looks its shade up in a small Phong map where each corner's normal faces; the
- * environment maps are a metal one and a Phong one in their own palettes, and the bump map
- * moves where a pixel looks by its slope. The keys are the program's, its help text on until
- * H. A frame a retrace of a 60 Hz display, as the library waits for vsync; the turning is the
- * frame's time in radians on each axis, the turn keys turning one axis as long as they are
- * held. The model's faces have no colour of their own: the library leaves them as its
- * allocation left them, which glibc's allocator gives zeroed for one so large.
+ * The mask, 976 vertices and 1612 triangles, is turned and projected each frame, and its faces
+ * that face the screen are filled far to near. The texture's 32 colours are each lit at 128
+ * levels; a median cut picks 256 colours for all those shades, and a shade table holds the
+ * nearest of them for each texel and level, so a shaded texel is one lookup. Flat and Gouraud
+ * shading take the level from the cosine between a face's or a corner's normal and the light.
+ * Phong shading and the environment maps look up a map at each corner's environment coordinates,
+ * 128 + 90 times its turned normal's x and y over its length, where the corner faces on the
+ * screen, stepped across the face: the small Phong map gives the level, and the metal and Phong
+ * pictures give the colour, in their own palettes. The bump map moves where a pixel looks by its
+ * slope.
+ *
+ * Port notes: a frame is drawn each retrace of a 60 Hz display, as the library waited for vsync;
+ * the turn is the frame's time in radians on every axis. The keys are the program's, listed on
+ * the screen until H: D, W, T, 1, 2, 3, M, P and O the modes, B the bump map, R the turning, I/K,
+ * J/L and Z/X an axis each while held, which stops the turning, and comma and period the
+ * distance.
  */
 class mask_effect final : public screen_effect {
 public:

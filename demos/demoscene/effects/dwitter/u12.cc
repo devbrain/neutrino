@@ -12,6 +12,10 @@ namespace {
  * @brief u12 of Pierre-Jean Turpeau's dwitter sample (oldskewlish), a dweet the sample names no
  *        author for: a sphere of 8000 dots wound from pole to pole, turning, each dot's size a
  *        remainder of sines.
+ *
+ * One loop over the latitude j, from 2 down to -2 in 8000 steps, winds the dots from pole to pole,
+ * the longitude l = 500j - t going on a quarter radian a dot, and each dot's side is a remainder of
+ * sines of a second counter i, times cos(l/2).
  */
 class dweet_u12 final : public dwitter_program {
 public:

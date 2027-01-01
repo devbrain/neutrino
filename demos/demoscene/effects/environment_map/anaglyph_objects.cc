@@ -19,28 +19,23 @@ namespace {
 constexpr std::int32_t eye = 2 * 65535;     // XOffs3D: each view shifted 2 left or right
 
 /**
- * @brief TEX's 3D version by Daniel Vollmer (1996), 3D/TEX: the object for red and blue glasses,
- *        its view shifted left in red on the even columns and shifted right in blue on the odd
- *        ones.
+ * @brief A red and blue anaglyph on interleaved columns: the object drawn twice, shifted 2 left
+ *        in red on the even columns and 2 right in blue on the odd ones.
  *
- * It is TEX's program (textured_objects) but for its palette and its draw: each pass it turns the
- * object once, then shows and fills it twice, shifted 2 left (x_3d −2) on the even columns, the
- * colours as they are, then, the depth buffer cleared, shifted 2 right on the odd columns, 63
- * added to the colours (vollmer_spans' even and odd columns). Its palette makes entries 0 to 63
- * red, Round(c/1.5), and 64 to 127 blue, c − 64, so entry 63, where the blue view's darkest
- * shade falls, is red; it sets a third ramp from 128, red and blue, which nothing draws with. Its
- * Wobble answer turns on TEX3's wobble (wobble_vollmer_object()); its Double answer is set again
- * each pass by the draw itself, so changes nothing.
+ * It draws as TEX does (textured_objects), but each pass, after one turn, it projects and fills
+ * the object twice: shifted 2 left before the projection, so the shift shrinks with depth as a
+ * second eye's view does, on the even columns with the colours as they are; then, the depth
+ * buffer cleared, shifted 2 right on the odd columns with 63 added to the colours. Entries 0 to
+ * 63 are red, Round(c/1.5), and 64 to 127 blue, c - 64, so each view shows in one of the
+ * glasses' colours, each at half the screen's columns.
  *
- * Through glasses with red over the left eye its relief comes out reversed, its nearer parts
- * looking the farther.
- *
- * Its start and its object key are vollmer_program's; W changes its Wobble answer, starting it
- * again with it as that answer would.
- *
- * The program ran as fast as it could; here a pass takes a retrace. The program ran until Esc;
- * here it runs until the card is left, and how fast it ran, which it wrote at the end, is left
- * out.
+ * Port notes: 3D/TEX.PAS by Daniel Vollmer (1996). Entry 63, where the blue view's darkest shade
+ * falls, is red; it sets a third ramp from 128, red and blue, which nothing draws with. The left
+ * view in red is what the right eye sees, so through glasses with red over the left eye the
+ * relief comes out reversed, the nearer parts looking the farther. Its Wobble answer turns on
+ * TEX3's wobble; its Double answer is set again each pass by the draw itself, so changes
+ * nothing. W changes its Wobble answer, starting it again with it as that answer would; the speed
+ * it wrote at its end is left out.
  */
 class anaglyph_objects final : public vollmer_program {
 public:

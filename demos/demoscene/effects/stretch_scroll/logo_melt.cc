@@ -14,14 +14,17 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief EFFECT2 by Bas van Gaalen ("Bitmap effect, no2"): the 102x32 logo melting down the
- *        screen. A pass picks one of 22 strips five pixels wide at random and, until it reaches
- *        row 149, lifts its top five rows; every strip's rows from its top down then move down
- *        by one, so the logo drips off the bottom, strip by strip.
+ * @brief A logo melting down the screen in strips, a random strip lifted a pass.
  *
- * The program drew its passes as fast as it ran; here a pass takes a retrace. It moved row 199
- * into the memory past the screen, which nothing read; that copy is left out. Fifty passes after
- * the last strip reaches the top, the program ended; it starts again.
+ * The 102x32 logo sits at rows 150 to 181, in 22 strips five pixels wide, each strip with a top
+ * that starts at the screen's last row. After a second, each pass picks a strip at random, raises
+ * its top five rows while the top is below row 149, and clears the strip's pixels on its top row;
+ * then in every strip the rows from its top to the bottom move down by one. So the logo drips off
+ * the bottom strip by strip as the tops rise into it. Fifty passes after every top has reached row
+ * 149, the program ends.
+ *
+ * Port notes: EFFECT2 by Bas van Gaalen ("Bitmap effect, no2"). Its copy of row 199 into the
+ * memory past the screen, which nothing read, is left out.
  */
 class logo_melt final : public bas_program {
 public:

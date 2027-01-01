@@ -26,14 +26,23 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief The gallery's own, not a port: a reconstruction of Bas van Gaalen's Electric Field Lines (FIELD.PAS).
+ * @brief Electric field lines: lines traced step by step along the field of moving point
+ *        charges, over bands of their potential.
  *
- * Demonstrates:
- * - Coulomb's Law vector field integration: E(r) = Σ qi · (r - ri) / |r - ri|³.
- * - Field line numerical integration using normalized Euler steps.
- * - Equipotential contours: the potential Σ qi / √(|r - ri|² + 4), banded by a sine table.
- * - Positive and negative point charges moving on Lissajous orbits.
- * - Authentic 1994 FIELD.PAS coordinate grid mode.
+ * Four charges move on Lissajous paths, two positive and two negative, each negative one the
+ * mirror of a positive one through the centre. The field at a point is E = Σ 1000·q·d/r³, d the
+ * way from a charge to the point and r² = |d|² + 4, which keeps it finite at the charge. From
+ * each positive charge 16 lines start 7 pixels out, evenly round it; each plots a pixel and steps
+ * 1.5 pixels along E/|E|, up to 140 times, its colour running from entry 201 to 239 as it goes,
+ * and ends where it leaves the screen or enters a negative charge. In the heatmap mode each 2 by
+ * 2 block behind them takes the colour of the potential V = Σ 120·q/r at its top left pixel: from
+ * entry 101 up where V is above 0, from 1 where it is below, by |V|·3 + 15·sin 1.5V, so the sine
+ * lays bands along the equipotentials over the rise towards each charge. The grid mode draws a
+ * dotted grid with axes instead, the third mode the lines alone; the charges are discs drawn
+ * over it all.
+ *
+ * After: the gallery's own, after the idea of FIELD.PAS (Bas van Gaalen); not a translation.
+ * M changes the mode, C the colours, R starts again.
  */
 class field_lines_effect final : public canvas_effect {
 public:
@@ -47,7 +56,7 @@ private:
 
     struct charge {
         euler::vec2 <float> pos;
-        float q; // Positive (+1) or Negative (-1)
+        float q; // +1 or -1
         float radius = 6.0f;
     };
 
@@ -65,20 +74,20 @@ private:
     std::vector <charge> m_charges;
     std::array <float, 1024> m_sin_lut{};
 
-    int m_display_mode = 0; // 0 = Heatmap + Lines, 1 = Retro Grid + Lines (FIELD.PAS), 2 = Lines Only
+    int m_display_mode = 0; // 0: heatmap and lines, 1: grid and lines, 2: lines alone
     int m_color_theme = 0;
 };
 
 // The two themes, each a gradient from entry 0, which then becomes the background.
-// Electrostatic Cyan & Amber:
-// 1..100: Negative potential (Blue / Cyan)
-// 101..200: Positive potential (Red / Amber Gold)
-// 201..240: Electric Field Lines (Blinding Neon Green/White)
-// 241..255: White (the charges' center sparks)
+// Cyan and amber:
+// 1..100: negative potential, dark blue to cyan
+// 101..200: positive potential, brown to amber
+// 201..240: the lines, green to white
+// 241..255: white, the charges' centres
 constexpr neutrino::palette_stop cyan_amber[] = {
     {0, {0, 40, 80}}, {100, {40, 180, 255}}, {101, {100, 30, 0}}, {200, {255, 170, 30}},
     {201, {80, 255, 120}}, {240, {255, 255, 255}}, {255, {255, 255, 255}}};
-// Deep Space Violet & Neon Magenta: the same bands, with gold lines
+// Violet and magenta: the same bands, with gold lines
 constexpr neutrino::palette_stop violet_magenta[] = {
     {0, {60, 0, 100}}, {100, {180, 30, 255}}, {101, {180, 20, 120}}, {200, {255, 80, 220}},
     {201, {255, 240, 100}}, {240, {255, 240, 100}}, {241, {255, 255, 255}}, {255, {255, 255, 255}}};
@@ -100,7 +109,7 @@ constexpr std::array <orbit_params, 4> charge_paths{{
 } // namespace
 
 field_lines_effect::field_lines_effect() {
-    // Precompute 1024-entry sine LUT for fast potential contour calculation
+    // A sine table of 1024 steps a turn, for the potential's bands
     constexpr float two_pi = euler::constants <float>::two_pi;
     for (std::size_t i = 0; i < m_sin_lut.size(); ++i) {
         const float angle = static_cast <float>(i) * (two_pi / static_cast <float>(m_sin_lut.size()));
@@ -112,12 +121,12 @@ field_lines_effect::field_lines_effect() {
 
 void field_lines_effect::init_palette() {
     set_palette_gradient(canvas(), themes[m_color_theme]);
-    canvas().set_palette_color(0, neutrino::color(8, 10, 18)); // Dark laboratory background
+    canvas().set_palette_color(0, neutrino::color(8, 10, 18)); // the background
 }
 
 void field_lines_effect::reset_charges() {
     m_charges.clear();
-    // 4 dynamic point charges: 2 positive, 2 negative
+    // Two positive charges and two negative, each negative one across the centre from a positive one
     m_charges.push_back({euler::vec2 <float>{100.0f,  70.0f}, +1.0f, 6.0f});
     m_charges.push_back({euler::vec2 <float>{220.0f, 130.0f}, -1.0f, 6.0f});
     m_charges.push_back({euler::vec2 <float>{220.0f,  70.0f}, +1.0f, 6.0f});
@@ -137,7 +146,7 @@ euler::vec2 <float> field_lines_effect::field_at(euler::vec2 <float> p) const no
 
     for (const auto& c : m_charges) {
         const euler::vec2 <float> d = p - c.pos;
-        const float r2 = euler::length_squared(d) + 4.0f; // Softening epsilon
+        const float r2 = euler::length_squared(d) + 4.0f; // + 4 keeps the field finite at the charge
         const float inv_r = euler::rcp(euler::sqrt(r2));
         const float scale = c.q * 1000.0f * (inv_r / r2);
 
@@ -230,11 +239,11 @@ void field_lines_effect::render_heatmap() {
 }
 
 void field_lines_effect::render_retro_grid() {
-    // Authentic 1994 FIELD.PAS coordinate grid
+    // Dots 10 pixels apart, with axes through the centre
     constexpr int step = 10;
     constexpr int mid_x = 160;
     constexpr int mid_y = 100;
-    constexpr std::uint8_t grid_col = 25; // Subtle laboratory grid
+    constexpr std::uint8_t grid_col = 25;
 
     // Dots at grid intersections
     for (int y = mid_y - 8 * step; y <= mid_y + 8 * step; y += step) {
@@ -282,18 +291,16 @@ void field_lines_effect::render_charges() {
         const std::uint8_t core_col = (c.q > 0.0f) ? 190 : 80;
 
         canvas().draw_circle_fill(cx, cy, ir, core_col);
-        // White center spark
+        // the centre white
         canvas().draw_point(cx, cy, 255);
     }
 }
 
 void field_lines_effect::step(float, const neutrino::input_snapshot& in) {
-    // Orbit charges continuously
     for (std::size_t i = 0; i < charge_paths.size(); ++i) {
         m_charges[i].pos = orbit(time(), charge_paths[i]).vec();
     }
 
-    // Toggle display modes: 0 = Heatmap + Lines, 1 = Retro Grid + Lines, 2 = Lines Only
     if (in.pressed(neutrino::key::m)) {
         m_display_mode = cycle(m_display_mode, 3);
     }
@@ -311,17 +318,14 @@ void field_lines_effect::step(float, const neutrino::input_snapshot& in) {
 void field_lines_effect::draw() {
     canvas().clear(0);
 
-    // 1. Background layer (Heatmap or Retro Grid)
+    // The heatmap or the grid behind the lines
     if (m_display_mode == 0) {
         render_heatmap();
     } else if (m_display_mode == 1) {
         render_retro_grid();
     }
 
-    // 2. Electric Force Field Lines
     render_field_lines();
-
-    // 3. Point Charges
     render_charges();
 }
 
@@ -330,10 +334,11 @@ const registration card{{
     .number = 18,
     .name = "Electric Field Lines",
     .summary = "Field lines and contours of charges",
-    .original_file = "FIELD.PAS (1994)",
-    .author = "Bas van Gaalen",
+    .original_file = "the gallery's own, after FIELD.PAS (1994)",
+    .author = "the gallery, after Bas van Gaalen",
     .math_formula = "E(r) = Σ q_i · (r - r_i) / |r - r_i|³; r_{k+1} = r_k + Δs · E / |E|",
-    .description = "Electrostatic field line simulation with equipotential contours and a retro grid.",
+    .description = "Field lines traced from two moving positive charges towards two negative ones, over bands "
+                   "of their potential or a grid.",
     .controls_hint = "M: Mode (Heatmap / Retro Grid / Lines Only) | C: Theme | R: Reset",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <field_lines_effect>();

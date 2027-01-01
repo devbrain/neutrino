@@ -14,13 +14,20 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief COPPER4 by Bas van Gaalen ("graphics version of copper-stuff"): the growing bars drawn
- *        once in mode 13h as a still picture, 190 rows of a yellow ramp dithered at random, and
- *        four lines of a shadowed title in the BIOS's 8x16 font, shaded red across each glyph.
+ * @brief Copper bars as a still picture: the growing bars drawn once into mode 13h's pixels,
+ *        dithered by a random step, under a title with a drop shadow.
  *
- * Its palette routine writes 83 of a table's 84 bytes, so the DAC never takes the last entry of
- * either ramp, 43 and 77, which keep the BIOS's colours. Its random numbers start from Turbo
- * Pascal's seed of 0. It waits for a key; one that ends starts again.
+ * Row l of the top 190 rows is colour 16 + g(l) + random(2) of a yellow ramp, g(l) being l less
+ * the largest 1 + 2 + ... + n not above it, so the bars are 1, 2, 3, ... rows high, each running
+ * the ramp from its first colour, and the random 0 or 1 breaks up the step from one colour to
+ * the next. The title's four lines are in the BIOS's 8x16 font: the pixel at row j and column k
+ * of a glyph is colour 70 - j - k + random(4) of a red ramp, bright at the glyph's top left and
+ * darker to its bottom right, drawn over a black pixel one down and one right, the shadow.
+ *
+ * Port notes: COPPER4 by Bas van Gaalen ("graphics version of copper-stuff"). Its palette
+ * routine writes 83 of a table's 84 bytes, so the DAC never takes the last entry of either ramp,
+ * 43 and 77, which keep the BIOS's colours; its random numbers start from Turbo Pascal's seed of
+ * 0. It waits for a key; Enter ends it, and it starts again.
  */
 class dithered_copper final : public bas_program {
 public:

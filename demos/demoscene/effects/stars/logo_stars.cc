@@ -16,14 +16,18 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief 3D_STARS by Bas van Gaalen: 300 stars flying at the viewer through u_3d's perspective,
- *        2 a retrace, in a grey as bright as they are near, around the GFXFX2 logo in the screen's
- *        bottom right corner.
+ * @brief Stars flying at the viewer behind a logo: a star is drawn and put out only on pixels of
+ *        the dark colours, so the logo's bright colours stay in front of it.
  *
- * A star that passes the viewer goes back to the far end at a new place off the axis. A star is
- * drawn and put out only on the dark colours below 40, so the logo's bright colours stay whole
- * while its dark greys, below 40 too, are drawn over and put out to black; a star is put out
- * before it moves. The program ran until a key; one that ends starts again.
+ * 300 stars have random places, x and y from -100 to 99 and neither 0, z from -100 to 199. Each
+ * retrace every star is put out where it was drawn, moved 2 nearer, or back to z = -100 at a new
+ * x and y once it reaches 198, projected as (160, 100) + 200·(x, y) / (z - 200), and drawn in a
+ * grey of (z + 100) / 9, the nearer the brighter. Drawing and putting out touch only pixels below
+ * colour 40: the logo's bright colours stay whole, while its dark greys, below 40 too, are drawn
+ * over and put out to black as the stars pass.
+ *
+ * Port notes: 3D_STARS by Bas van Gaalen, on his u_3d unit's perspective, round GFXFX2's logo in
+ * the screen's bottom right corner.
  */
 class logo_stars final : public bas_program {
 public:

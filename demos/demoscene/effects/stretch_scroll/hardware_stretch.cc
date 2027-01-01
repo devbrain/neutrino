@@ -16,19 +16,19 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief GFXFX2's STRETCH by Bas van Gaalen (1995), his "full screen hardware stretch": the
- *        picture of the tiles spelling GFX FX2 unrolled down the screen by the CRTC's offset,
- *        then rolled up again.
+ * @brief A picture unrolled down the screen by the CRTC's offset register, a scanline further each
+ *        retrace, then rolled up again.
  *
- * The offset is the memory a row starts on from the row before, so an offset of 0 repeats a row
- * down the rest of the screen. The program sets it to 0 and shows the picture, all of it its
- * first row; after a second, each retrace it sets it to 40, a row of 320, in the vertical
- * retrace and back to 0 after i + 1 horizontal ones, i rising by 1 a retrace to 399, so the
- * picture unrolls, the last row it reaches drawn down to the bottom. Then the offset stays 40
- * for a second, and i falls back to 0, the picture rolling up, and after a second it ends; here
- * it starts again. The picture is the one it was shipped to show, GFXFX2.PCX, which it loaded
- * from its command line. A key ends the roll or the wait it comes in, and one that ends a roll
- * ends the wait after it too (Enter: a key).
+ * The offset is how far in memory a row starts from the row before, so an offset of 0 shows one
+ * row down the rest of the screen. The picture is drawn with the offset at 0, all of it showing its
+ * first row. After a second, each retrace sets the offset to 40 (a row of 320 pixels) in the
+ * vertical retrace and back to 0 after i + 1 horizontal ones, i rising by 1 a retrace to 399: the
+ * picture unrolls, the last row it reaches drawn down to the bottom. Then the offset stays 40 for a
+ * second, and i falls back to 0, the picture rolling up; a second later the program ends.
+ *
+ * Port notes: STRETCH of GFXFX2 by Bas van Gaalen (1995), his "full screen hardware stretch",
+ * showing GFXFX2.PCX, the picture it was shipped with, which it loaded from its command line. A
+ * key ends the roll or the wait it comes in, and one that ends a roll ends the wait after it too.
  */
 class hardware_stretch final : public bas_program {
 public:

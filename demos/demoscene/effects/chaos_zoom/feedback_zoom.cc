@@ -27,17 +27,20 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief A feedback zoom: a word stamped on the screen each step, and the screen zoomed into
- *        itself with a jittered blur, so the word streams out of itself as glowing trails.
+ * @brief A feedback zoom: each step the screen is redrawn from itself, zoomed, turned a little
+ *        and blurred, and a word stamped on it, so the word streams outwards in fading trails.
  *
- * The gallery's own. At 70 steps a second every pixel takes the mean of the four pixels round
- * the point it comes from, (x, y) - c turned by a small angle and scaled by k < 1 about the
- * centre c, so the picture grows outward, each row's point moved by a jitter of -1, 0 or 1
- * pixel in x and y drawn afresh each step, which blurs it unevenly; the mean less 1 fades it to
- * black. Then "NEUTRINO" is drawn twice the BIOS font's size at the palette's top, at c plus a
- * slow Lissajous swing. Points outside the screen read black. The palette rises from black
- * through the theme's colours to its brightest: white in two themes, gold in the flame. P changes
- * the palette, + and - the zoom, and R clears the screen.
+ * At 70 steps a second every pixel p takes the mean of the 2x2 pixels at c + k·R(a)·(p - c),
+ * about the centre c, with k < 1 and a = 0.03·sin(0.4t), so the picture grows outwards and turns
+ * a little. Each row's point is moved by a jitter of -1, 0 or 1 pixel in x and y, drawn afresh
+ * each step, which blurs the trails unevenly, and the mean less 1 fades them to black; points
+ * outside the screen read black. Then "NEUTRINO" is drawn at twice the BIOS font's size in the
+ * palette's top colour, at c plus a slow Lissajous swing. The palette rises from black through
+ * the theme's colours to its brightest.
+ *
+ * The gallery's own. P changes the palette (through violet, pink and orange to white, through
+ * blue and cyan to white, or through red and orange to gold), + and - the zoom, and R clears the
+ * screen.
  */
 class feedback_zoom final : public canvas_effect {
 public:

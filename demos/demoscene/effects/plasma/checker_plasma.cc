@@ -40,16 +40,20 @@ namespace {
 }
 
 /**
- * @brief PLASMA3 by Bas van Gaalen: the table plasma in mode 13h, each cell a 4x2 block that
- *        checkers its colour c with c + 16 in 2x2 squares, 70 cells by 80 in the middle of the
- *        screen, under a palette of a teal ramp up and down, then a pink one; and GFXFX2's
- *        PLASMA2 of 1995, the same plasma under a palette of three sines.
+ * @brief A table plasma in mode 13h, each cell checkered in two shades.
  *
- * c + 16 is one 16-bit add over the cell's two bytes, so where c + 16 passes 255 the second
- * pixel of its pair is one more, as the program's add carried. The programs ran until a key; one
- * that ends starts again here. P starts the other program, as starting it would: PLASMA2 from
- * PLASMA3, PLASMA3 from PLASMA2. PLASMA2's first pass is at its first retrace, as PLASMA3's is
- * once the CRT unit it uses has timed its delays.
+ * Cell (x, y) of 70 by 80 takes c = S[x + S[y + i]] + S[y + S[j]], one sine table for both
+ * terms, every index and the sum a byte; i and j rise by 1 each retrace. A cell is 4x2 pixels,
+ * its top row c, c, c + 16, c + 16 and its bottom row the other way round, so each cell is a
+ * checker of 2x1 pieces in c and in c + 16, 16 entries further along. The cells fill columns
+ * 20 to 299 and rows 17 to 176. PLASMA3's palette is two ramps, each up and back down, teal then
+ * pink; GFXFX2's PLASMA2 draws the same plasma under three sines: entry i is
+ * 32 + 31·sin(iπ/128), 32 + 31·sin(2iπ/128) and 32 + 31·cos(4iπ/128), truncated.
+ *
+ * Port notes: PLASMA3 by Bas van Gaalen (1994) and GFXFX2's PLASMA2 (1995). c + 16 is one 16-bit
+ * add over the pair's two bytes, so where c + 16 passes 255 the second pixel of its pair is one
+ * more, as the program's add carried. P starts the other program, as starting it would: PLASMA2
+ * from PLASMA3, PLASMA3 from PLASMA2.
  */
 class checker_plasma final : public bas_program {
 public:

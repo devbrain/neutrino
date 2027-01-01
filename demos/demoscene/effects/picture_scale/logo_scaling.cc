@@ -13,11 +13,15 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief EFFECT5 by Bas van Gaalen ("Bitmap effect, no5, Scaling (SLOW!)"): the 102x32 logo
- *        scaled into the corner at 2x by x pixels for x = 1 to 100, one size a retrace, each
- *        over the last; then it waits for a key (Enter), and the program ends.
+ * @brief Scaling by a step per pixel: the logo drawn into a 2n x n corner, each screen pixel
+ *        reading the logo at its coordinates times the logo's size over the rectangle's.
  *
- * Built for the 80x87 ({$N+}), it rounds where a pixel lands on a half to the even neighbour.
+ * The steps 102 / 2n and 31 / n are worked out once; screen pixel (x, y) takes the logo's pixel
+ * at (round(x·102 / 2n), round(y·31 / n)). n runs from 1 to 100, one size a retrace, each drawn
+ * over the last; then the program waits for a key (Enter) and ends.
+ *
+ * Port notes: EFFECT5 by Bas van Gaalen ("Bitmap effect, no5, Scaling (SLOW!)"). Built for the
+ * 80x87 ({$N+}), it rounds a pixel that lands on a half to the even neighbour.
  */
 class logo_scaling final : public bas_program {
 public:

@@ -12,11 +12,11 @@ const registration card{{
     .number = 35,
     .name = "Kaleidoscope Line Dance",
     .summary = "Lines dancing in mirrors and bouncing",
-    .original_file = "linedance3.cpp (Johan Gardhage, 1990s Demoresearch)",
-    .author = "Johan Gardhage",
+    .original_file = "the gallery's own, after linedance3.cpp (retro-demoeffects)",
+    .author = "the gallery, after Johan Gardhage",
     .math_formula = "P_i = (P_i + P_{i-1}) / (2 + k/N); Sym: (x, y), (W-x, y), (x, H-y), (W-x, H-y)",
-    .description = "Johan Gardhage's spring chain driven by Lissajous orbits in kaleidoscopic mirrors, then the "
-                   "gallery's own Qix, a line whose ends bounce round the screen, trailing fading copies.",
+    .description = "The gallery's own spring chain after Johan Gardhage's, trailing a swinging head in mirrors, "
+                   "then its Qix, a line whose ends bounce round the screen, trailing fading copies.",
     .controls_hint = "Space: Next Dance | M: Symmetry Mode, +/-: Damping, A: Motion Blur, C: Theme, R: Reset "
                      "(linedance3.cpp) | +/-: Trail, C: Theme, R: Restart (the gallery's own)",
     .make_effect = []() -> std::unique_ptr <effect_base> {

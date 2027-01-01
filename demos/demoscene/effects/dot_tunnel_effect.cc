@@ -28,15 +28,20 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief 3D Concentric Ring Dot Tunnel Fly-Through.
+ * @brief A dot tunnel: rings of dots at steps of depth, the camera flying through them and each
+ *        ring moved aside by sines of its depth, so the tunnel bends.
  *
- * Origin: dottunnel.cpp & dottunnel2.cpp by Johan Gardhage (Demoresearch).
+ * 48 rings of 64 dots, radius 85, stand 6 apart along z. The flight adds the speed to a
+ * distance each step, and ring k's depth is (6k - distance) mod 288, so a ring that passes the
+ * camera comes back at the far end. Each ring is moved by (48 sin(0.022z + 2.2t),
+ * 36 cos(0.018z - 1.8t)) times the sway, and with the twist turned by 0.035z + 1.5t, then its
+ * dots are projected at 165/z; rings nearer than 3.5 are left out. The rings are drawn from the
+ * farthest to the nearest, each in the colour 20 + 235·(288 - z)/288, so the near are brighter,
+ * and those nearer than 32 as 2 by 2 dots.
  *
- * Demonstrates:
- * - 48 concentric circular rings of glowing dots receding into deep perspective.
- * - Continuous forward flight camera with seamless ring recycling.
- * - Compound harmonic Lissajous camera sway and spiral twist.
- * - Depth-cued perspective particle splatting and dynamic color banking.
+ * After: the gallery's own, after the idea of dottunnel.cpp and dottunnel2.cpp (Johan Gardhage,
+ * Demoresearch); not a translation. Space changes the colours, T turns the twist on and off, Up
+ * and Down change the sway, + and - the speed, R starts again.
  */
 class dot_tunnel_effect final : public canvas_effect {
 public:
@@ -59,7 +64,7 @@ private:
     // The dots of a ring of radius 1, from angle 0 on
     std::array <euler::complex <float>, dots_per_ring> m_ring{};
 
-    int m_theme = 0; // 0=Cyber Neon, 1=Emerald Matrix, 2=Solar Amber, 3=Deep Space Ice
+    int m_theme = 0; // 0 cyan, 1 green, 2 gold, 3 pale blue
     bool m_spiral_twist = true;
 
     float m_flight_z = 0.0f;
@@ -85,21 +90,21 @@ void dot_tunnel_effect::init_ring_coords() {
 
 void dot_tunnel_effect::init_palette() {
     switch (m_theme) {
-    case 0: // Cyber Neon (Navy -> Cyan -> White), the knee halfway, between entries 127 and 128
+    case 0: // navy through cyan to white, the knee halfway, between entries 127 and 128
         set_palette_gradient(canvas(), {{0, {0, 40, 120}}, {127, {40, 219, 254}},
                                         {128, {41, 220, 255}}, {255, {255, 255, 255}}});
         break;
-    case 1: // Emerald Matrix (Deep forest to neon mint green)
+    case 1: // dark green to mint
         set_palette_curve(canvas(), 0, 255, power_ramp{{140.0f, 2.0f}, {225.0f, 1.0f, 30.0f}, {120.0f}});
         break;
-    case 2: // Solar Amber / Magma Core
+    case 2: // black through red to gold
         set_palette_curve(canvas(), 0, 255, solar_gold);
         break;
-    case 3: // Deep Space Ice (Pale Blue to Diamond White), blue reaching 255 at entry 242
+    case 3: // grey-blue to white, blue reaching 255 at entry 242
         set_palette_gradient(canvas(), {{0, {80, 120, 160}}, {242, {246, 248, 255}}, {255, {255, 255, 255}}});
         break;
     }
-    canvas().set_palette_color(0, neutrino::color(0, 0, 0)); // Black
+    canvas().set_palette_color(0, neutrino::color(0, 0, 0));
 }
 
 void dot_tunnel_effect::reset() {
@@ -154,21 +159,20 @@ void dot_tunnel_effect::draw() {
         const footprint dot{1, 1, {0, 0}, dot_weights};
         const footprint big_dot{2, 2, {0, 0}, big_dot_weights};
 
-        // Render rings from back to front (Painter's algorithm)
+        // The farthest ring first, so the nearer cover it
         for (const std::size_t ring : back_to_front(depths)) {
             const float z = depths[ring];
 
-            // Compound Lissajous camera sway along tunnel depth
+            // The sway: the ring moved aside by sines of its depth and the time
             const euler::vec2 <float> sway{euler::sin(z * 0.022f + time() * 2.2f) * 48.0f * m_sway_amp,
                                           euler::cos(z * 0.018f - time() * 1.8f) * 36.0f * m_sway_amp};
 
-            // Spiral rotation per ring
+            // The twist: the ring turned by its depth and the time
             const float twist = m_spiral_twist ? (z * 0.035f + time() * 1.5f) : 0.0f;
             const euler::complex <float> twist_turn = euler::complex <float>::polar(1.0f, euler::radian <float>(twist));
 
             const float depth_ratio = euler::saturate((total_depth - z) / total_depth);
             const std::uint8_t dot_color = static_cast <std::uint8_t>(20.0f + depth_ratio * 235.0f);
-            // Close particles get drawn larger (2x2)
             const footprint& shape = z < 32.0f ? big_dot : dot;
 
             for (const euler::complex <float>& ring_dot : m_ring) {
@@ -192,11 +196,11 @@ const registration card{{
     .number = 45,
     .name = "3D Concentric Ring Dot Tunnel",
     .summary = "Flying through rings of glowing dots",
-    .original_file = "dottunnel.cpp (Johan Gardhage)",
-    .author = "Johan Gardhage",
-    .math_formula = "x_s = x_c + (R·cos θ + x_sway) / z_i; y_s = y_c + (R·sin θ + y_sway) / z_i",
-    .description = "Endless perspective flight through 48 glowing concentric particle rings with Lissajous tunnel "
-                   "sway.",
+    .original_file = "the gallery's own, after dottunnel.cpp & dottunnel2.cpp (Demoresearch)",
+    .author = "the gallery, after Johan Gardhage",
+    .math_formula = "x_s = x_c + 165·(R·cos θ + x_sway) / z_i; y_s = y_c + 165·(R·sin θ + y_sway) / z_i",
+    .description = "A flight through 48 rings of dots in perspective, each ring moved aside by sines of its depth "
+                   "so the tunnel bends.",
     .controls_hint = "Space: Color Theme | T: Spiral Twist | Up/Down: Sway | +/-: Flight Speed | R: Reset",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <dot_tunnel_effect>();

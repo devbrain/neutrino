@@ -22,17 +22,24 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Canonical Procedural UV Deformations & Fly-Throughs.
+ * @brief Texture deformations: each pixel reads a texture at coordinates worked out from its
+ *        place, so one formula makes a floor, a tunnel or a warp.
  *
- * Origin: uvmapgen.h (Pierre-Jean Turpeau / oldskewlish & Iñigo Quílez).
+ * A pixel's place p = (x, y) is in units of 100 pixels from the middle, plus the pan. Each mode
+ * turns it into texture coordinates (u, v), adds the scroll, which grows with time, and reads the
+ * 64x64 texture, wrapping; r = |p| and a is p's angle:
+ * - planes: u = 16x / |y|, v = 16 / |y|, a floor below and a ceiling above, flown over;
+ * - swirl tunnel: u = 23.8 / (r + 0.16·cos 6a), v = 64a / π, the angle a bent by
+ *   0.15·sin(8r - 2t), a six-lobed tunnel whose walls twist in waves;
+ * - waves: u = 32a / π, v = 32·(r + r·sin(10r - 4t)), rings rippling outward;
+ * - barrel: (u, v) = 32·(x·(1 + 0.32y²), y·(1 + 0.42x²)) + 32, a picture tube's curve.
+ * A fog darkens the texel toward the horizon, toward the tunnel's far end and toward the tube's
+ * edge, black past it: each texture's indices lie in a bank of 64 palette entries that ramp from
+ * dark to bright, so the texel's place within its bank is scaled by the fog.
  *
- * Demonstrates:
- * - 4 canonical demoscene procedural UV coordinate transformations:
- *   1. Dual Symmetric Planes: Flying between infinite parallel floor and ceiling planes (u = x/|y|, v = 1/|y|).
- *   2. Logarithmic Swirl Tunnel: Polar spiral vortex with harmonic twisting.
- *   3. Concentric Harmonic Waves: Radial ripple wave mapping (v = r + r·sin(10r - 4t)).
- *   4. TV CRT Barrel Warp: Non-linear magnetic tube pincushion curvature and edge vignette.
- * - Distance fog attenuation and texture repeat wrapping.
+ * After: the gallery's own, after the deformations of uvmapgen.h (Pierre-Jean Turpeau, after
+ * Iñigo Quílez); not a translation. Space changes the mode, T the texture (bricks, a
+ * checkerboard, a lattice), + and - the speed, the arrows pan, and R starts over.
  */
 class uv_deformations_effect final : public canvas_effect {
 public:
@@ -77,23 +84,22 @@ uv_deformations_effect::uv_deformations_effect() {
 }
 
 void uv_deformations_effect::init_palette() {
-    // Bank 0 (0..63): Gold / Amber Brick Gradient for Texture 0, black at entry 0
+    // Four banks of 64 colours, each a ramp from dark to bright
+    // Bank 0 (0..63): gold, for texture 0, black at entry 0
     set_palette_curve(canvas(), 0, 63, power_ramp{{290.0f}, {210.0f}, {110.0f, 2.0f}});
 
-    // Bank 1 (64..127): Cyber Cyan Neon Gradient for Texture 1
+    // Bank 1 (64..127): cyan, for texture 1
     set_palette_curve(canvas(), 64, 127, power_ramp{{70.0f, 2.0f}, {225.0f, 1.0f, 30.0f}, {155.0f, 1.0f, 100.0f}});
 
-    // Bank 2 (128..191): Psychedelic Magenta / Purple Gradient for Texture 2
+    // Bank 2 (128..191): violet to magenta, for texture 2
     set_palette_curve(canvas(), 128, 191, power_ramp{{195.0f, 1.0f, 60.0f}, {90.0f, 2.0f}, {145.0f, 1.0f, 110.0f}});
 
-    // Bank 3 (192..255): Chrome / White Ramp
+    // Bank 3 (192..255): black to white, used by no texture
     set_palette_gradient(canvas(), {{192, {0, 0, 0}}, {255, {255, 255, 255}}});
 }
 
 void uv_deformations_effect::generate_textures() {
-    // ------------------------------------------------------------------------
-    // Texture 0: Aztec Stone Brick
-    // ------------------------------------------------------------------------
+    // Texture 0: bricks of 32 by 16 in rows offset by half a brick, a pixel of mortar between them
     shade_pixels(pixel_rows(m_textures[0], tex_size), [](int x, int y) -> std::uint8_t {
         const int brick_row = y / 16;
         const int offset_x = (brick_row % 2 == 0) ? 0 : 16;
@@ -104,16 +110,12 @@ void uv_deformations_effect::generate_textures() {
         return mortar ? 15 : static_cast <std::uint8_t>(40 + ((x ^ y) % 20));
     });
 
-    // ------------------------------------------------------------------------
-    // Texture 1: Demoscene Checkerboard
-    // ------------------------------------------------------------------------
+    // Texture 1: a checkerboard of 8-pixel squares
     shade_pixels(pixel_rows(m_textures[1], tex_size), [](int x, int y) -> std::uint8_t {
         return checker(x, y, 8) ? 120 : 75;
     });
 
-    // ------------------------------------------------------------------------
-    // Texture 2: Cyber Circuit Lattice
-    // ------------------------------------------------------------------------
+    // Texture 2: a lattice of lines 16 pixels apart and diagonals 32 apart
     shade_pixels(pixel_rows(m_textures[2], tex_size), [](int x, int y) -> std::uint8_t {
         const bool trace = (x % 16 == 0 || y % 16 == 0 || (x + y) % 32 == 0);
         return trace ? 185 : 135;
@@ -165,13 +167,11 @@ void uv_deformations_effect::draw() {
             float fog = 1.0f;
 
             switch (m_deform_type) {
-            // ----------------------------------------------------------------
-            // Mode 0: Dual Symmetric Infinite Planes (Floor & Ceiling)
-            // ----------------------------------------------------------------
+            // A floor and a ceiling
             case DeformType::SymmetricPlanes: {
                 const float abs_y = euler::abs(p.y());
                 if (abs_y < 0.04f) {
-                    return 0; // Horizon gap
+                    return 0; // the horizon
                 }
                 uv = euler::vec2 <float>{(0.5f * p.x() / abs_y) * 32.0f + m_scroll.x(),
                                         (0.5f / abs_y) * 32.0f + m_scroll.y()};
@@ -179,9 +179,7 @@ void uv_deformations_effect::draw() {
                 break;
             }
 
-            // ----------------------------------------------------------------
-            // Mode 1: Logarithmic Swirl Tunnel
-            // ----------------------------------------------------------------
+            // A tunnel of six lobes, its angle bent by a wave
             case DeformType::SwirlTunnel: {
                 const float r = euler::length(p);
                 if (r < 0.03f) {
@@ -199,9 +197,7 @@ void uv_deformations_effect::draw() {
                 break;
             }
 
-            // ----------------------------------------------------------------
-            // Mode 2: Concentric Harmonic Waves
-            // ----------------------------------------------------------------
+            // Rings rippling outward
             case DeformType::ConcentricWaves: {
                 const float r = euler::length(p);
                 const float a = euler::atan2(p.y(), p.x()).value();
@@ -211,9 +207,7 @@ void uv_deformations_effect::draw() {
                 break;
             }
 
-            // ----------------------------------------------------------------
-            // Mode 3: TV CRT Barrel Warp & Vignette
-            // ----------------------------------------------------------------
+            // A picture tube's curve, darker toward its edge and black past it
             case DeformType::TvBarrelWarp:
             default: {
                 // Each coordinate stretched by the square of the other
@@ -246,11 +240,11 @@ const registration card{{
     .number = 47,
     .name = "Procedural UV Deformations",
     .summary = "Planes, swirls, waves and a CRT barrel",
-    .original_file = "uvmapgen.h (P-J Turpeau & Iñigo Quílez)",
-    .author = "Iñigo Quílez & Pierre-Jean Turpeau",
+    .original_file = "the gallery's own, after uvmapgen.h (oldskewlish)",
+    .author = "the gallery, after Iñigo Quílez & Pierre-Jean Turpeau",
     .math_formula = "u = x / |y|; v = 1 / |y|; c = tex[(u + t) & 63, (v + t) & 63] · fog(y)",
-    .description = "Canonical 2D procedural UV coordinate transformations: Dual Infinite Planes, Swirl Tunnel, Waves, "
-                   "and CRT Barrel.",
+    .description = "A texture read at coordinates worked out from each pixel's place: a floor and a ceiling flown "
+                   "over, a swirling tunnel, rippling rings and a picture tube's curve.",
     .controls_hint = "Space: Deformation Type | T: Texture | +/-: Fly Speed | Arrows: Pan/Tilt | R: Reset",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <uv_deformations_effect>();

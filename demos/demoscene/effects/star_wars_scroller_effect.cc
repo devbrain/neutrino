@@ -51,27 +51,21 @@ struct crawl_line {
 };
 
 /**
- * @brief STARWAR2 by Bjarke Viksoe (1994): a text crawl going away from the viewer, as in Star
- *        Wars' opening, in SLIDE's dripping font.
+ * @brief A text crawl going away from the viewer: each screen line a row of a ring of text, scaled
+ *        wider and brighter the nearer it is.
  *
- * The program keeps the text in a ring of 190 rows of 320 pixels and draws it on 101 lines, from
- * screen row 90 to 190, each a row of the ring scaled across: line i spans the pixels from 104 − i
- * to 215 + i, pixel x showing the ring's column Round(a), a going up from 0 by 319 / (111 + 2i) a
- * pixel, so the plane widens toward the viewer. Line i shows the ring's row s + i + p₀ + ... + p_i,
- * the p a table of 0, 1 and 2 that thins the rows out toward the top, and adds 8·(31 − ⌊i/4⌋) to
- * the font's colours 0 to 6, choosing one of 32 copies of its palette: lines 4n to 4n + 3 show the
- * copy (1 + n)/32 as bright, rounded. Each pass the scroll position s goes on a row, and the
- * program puts the next row of the text 185 rows past it: 13 characters of 24 pixels, the left 24
- * of the font's cells of 32x32, a row of the five lines of text each pass, so each takes 32 passes;
- * a character not in its alphabet shows as its A. It drew through mode 13h unchained a plane at a
- * time, a line's pixels of a plane as words, leaving out an odd last one; those all show the ring's
- * columns 311 to 319, which stay black as every line of the text ends in a space, so here every
- * pixel is drawn. Its Reals are doubles here, which round the same: the scale's steps come no
- * nearer than 10^-3 to a half, and the palette's products, halves among them, are exact in both.
- * Its timer handler waited for a retrace after its seventh tick of 2.19 ms and set the timer again,
- * which ticks at once, so the seventh came 13.1 ms on, before the next retrace of a 70 Hz display:
- * a pass a retrace. It drew on one page while it showed the other. The program ran until Esc; here
- * it runs until the card is left.
+ * The text lies in a ring of 190 rows of 320 pixels, and the plane is drawn on 101 lines, screen
+ * rows 90 to 190. Line i spans the pixels from 104 − i to 215 + i, pixel x showing the ring's
+ * column Round(a), a going up from 0 by 319 / (111 + 2i) a pixel, so the plane widens toward the
+ * viewer. Line i shows the ring's row s + i + p₀ + ... + p_i, the p a table of 0, 1 and 2 that
+ * skips more rows toward the top, where the plane is further away. The palette holds 32 copies of
+ * the font's 8 colours, copy n (32 − n)/32 as bright, and line i adds 8·(31 − ⌊i/4⌋) to its pixels,
+ * so lines 4n to 4n + 3 show the text (1 + n)/32 as bright. Each pass the scroll position s goes on
+ * a row, and the ring's row 185 past it gets the next row of the text: 13 characters, the left 24
+ * pixels of the font's 32x32 cells, so a line of text takes 32 passes.
+ *
+ * Port notes: STARWAR2 by Bjarke Viksoe (1994), in SLIDE's font. A character not in its alphabet
+ * shows as its A.
  */
 class star_wars_scroller_effect final : public screen_effect {
 public:

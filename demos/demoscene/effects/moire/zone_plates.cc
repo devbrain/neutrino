@@ -21,26 +21,26 @@ constexpr int row_addresses = columns / 4;  // a row's CRTC addresses, four pixe
 constexpr int steps = 100;                  // the passes of the program's loop, a turn
 
 /**
- * @brief MODEX by Bas van Gaalen ("First mode-x routines", 1994): two zone plates on a screen
- *        twice the display's height, the display sliding over one while a split screen of the
- *        other moves up and down under it.
+ * @brief Zone plates moved by the VGA alone: two pictures drawn once, then shown through a
+ *        moving start address and a moving split screen.
  *
- * The program sets mode 13h unchained, each pixel its own plane's byte, a row a scanline: 320
- * pixels by 400 shown, and memory for 800 rows. Rows 400 to 799 hold 128 + (x² + y²) mod 128, y
- * counted from row 400, and rows 0 to 399 (x² − y²) mod 128, in 16-bit words that wrap, which
- * mod 128 does not see. It sets palette entries 128 to 254 to (128 − i div 2, 128 − i div 2, 10)
- * for i from 1 to 127, then entries 1 to 128 to (128 − i div 3, 128 − i div 2, 30); the DAC keeps
- * a value's low 6 bits, so 128 shows as 0 and 127 as 63. Then for y from 0 to 99, over and over,
- * it waits for a retrace and sets the start address to row 400 + Round(Cos(πy/50)·80) + 80 and the
- * line compare to 20 + 4·(Round(Sin(πy/50)·30) + 30): the circles slide over 160 rows, and the
- * hyperbolas, from memory's first row after the split, rise and fall over 240 scanlines. The VGA
- * latches the start address as a retrace begins, and the program set it as the retrace ended, so
- * a picture starts where the pass before set it, its split where this pass set it, and the first,
- * where the mode set it, at 0. Its Reals are doubles here, which round the same, as none comes
- * within 10^-2 of a half. It set the sync polarities of 350 lines ("set 'overscan' mode here!"),
- * so a monitor stretched its 400 lines past the screen's edges; here all 400 show. Its drawing,
- * which showed as it went, is done before the first picture here. The program ran until a key,
- * which it read after each turn of 100 passes; Enter ends it there, and it starts again.
+ * Mode 13h unchained, a row a scanline, shows 320x400 pixels and has memory for 800 rows. Rows
+ * 400 to 799 hold circles, 128 + (x² + y²) mod 128 with y counted from row 400, and rows 0 to
+ * 399 hyperbolas, (x² − y²) mod 128: as the squares grow faster away from the corner, their
+ * bands crowd into the fringes of a zone plate. Nothing is drawn after that. For y from 0 to 99,
+ * over and over, each retrace sets the start address to row 400 + 80 + round(80·cos(πy/50)), so
+ * the display slides over the circles, and the line compare to 20 + 4·(30 + round(30·sin(πy/50))):
+ * below that scanline the VGA shows memory from its first row on, so the hyperbolas rise and fall
+ * under the circles.
+ *
+ * Port notes: MODEX by Bas van Gaalen ("First mode-x routines", 1994). The plates' values are
+ * 16-bit words that wrap, which mod 128 does not see; in the palette 128 shows as 0 and 127 as
+ * 63, as the DAC keeps a value's low 6 bits. The VGA latches the start address as a retrace
+ * begins and the program set it as the retrace ended, so a picture starts where the pass before
+ * set it and its split where this pass set it; the first starts at 0. The program set the sync
+ * polarities of 350 lines, so a monitor stretched its 400 lines past the screen's edges; here all
+ * 400 show. Its drawing, which showed as it went, is done before the first picture here. Enter
+ * ends it after the turn of 100 passes it is in, as a key did, and it starts again.
  */
 class zone_plates final : public screen_effect {
 public:

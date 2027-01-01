@@ -15,10 +15,16 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief fire by Johan Gardhage (retro-demoeffects): the plain fire. The bottom ten rows flare
- *        at random columns, an 8-pixel blur that wraps round the edges carries the heat up, and
- *        only the flames' top shows, through a palette from black by violet and blue to red,
- *        yellow and white.
+ * @brief The plain fire: heat flared at random along the bottom and carried up by a blur that
+ *        dims it.
+ *
+ * The fire is a screen of heat of its own. Each frame its bottom ten rows are set to 255 at one
+ * column in six, chosen at random; then each pixel becomes the mean of eight around it, the two
+ * beside it and the three under it on each of the next two rows, less 3, the taps wrapping round
+ * the edges, so the heat rises and cools. The fire is shown ten rows down, so only the flames
+ * above the flaring rows show, in colours from black by violet and blue to red, yellow and white.
+ *
+ * Port notes: fire.cpp by Johan Gardhage (retro-demoeffects).
  */
 class gardhage_fire final : public screen_effect {
     static constexpr int width = retro_320x240.size.width;

@@ -27,15 +27,20 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief Textured 3D Cylinder Tunnel with Lissajous Flight and Depth Fog.
+ * @brief A tunnel: each pixel reads a texture at its angle round the vanishing point and at a
+ *        depth of a constant over its distance from it.
  *
- * Origin: the gallery's own, not a port, after Johan Gardhage's rototunnel.cpp (retro-demoeffects).
+ * Down a cylinder, the pixel at angle θ round the vanishing point and r from it sees the wall at
+ * angle θ and at a depth that grows as 1 / r. So each pixel reads the 256x256 texture at
+ * u = (θ + π)·256/2π and v = 4200 / r, both wrapped to 256; adding to u rolls the tunnel and
+ * adding to v flies down it. The texel's index is scaled by (r - 6) / 55 below r = 61, a fog that
+ * darkens the far end, as the palette runs from near black at 0 to white. The vanishing point
+ * sways on a Lissajous path, 160 + 48·cos 1.3t and 100 + 32·sin 1.9t, so the tunnel seems to wind;
+ * within 2 pixels of it the screen is black.
  *
- * Demonstrates:
- * - Cylindrical polar texture mapping: u = (θ / π) · W_tex, v = (D / r) + speed·t.
- * - Dynamic Lissajous camera sway simulating 3D flight through a winding tube.
- * - 1/z distance attenuation and linear depth fog.
- * - Seamless 256x256 procedural textures (Checkered Stone, Cyber Hex, Organic Ribs).
+ * After: the gallery's own, after the idea of Johan Gardhage's rototunnel.cpp (retro-demoeffects);
+ * not a translation. P changes the texture (a stone checkerboard, a hexagon grid, ribs), C the
+ * colours (amber, azure, green), Up and Down the speed, Left and Right the roll, and R starts over.
  */
 class rototunnel final : public canvas_effect {
 public:
@@ -45,7 +50,8 @@ public:
         return "u = (atan2(dy, dx)/π)·W + roll·t; v = (D / √(dx²+dy²)) + spd·t";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
-        return "rototunnel.cpp: polar coordinate textured 3D cylinder tunnel with Lissajous camera sway and depth fog.";
+        return "The gallery's own cylinder tunnel: a texture read by each pixel's angle and distance from a "
+               "swaying vanishing point, darker toward its far end.";
     }
 
 private:
@@ -64,8 +70,8 @@ private:
     float m_tunnel_pos = 0.0f;
     float m_tunnel_rot = 0.0f;
 
-    int m_pattern_idx = 0; // 0 = Stone Checker, 1 = Cyber Hex, 2 = Organic Ribs
-    int m_color_theme = 0; // 0 = Amber / Flame, 1 = Cyan / Azure, 2 = Toxic Neon
+    int m_pattern_idx = 0; // 0 a stone checkerboard, 1 a hexagon grid, 2 ribs
+    int m_color_theme = 0; // 0 amber, 1 azure, 2 green
 };
 
 } // namespace
@@ -106,12 +112,11 @@ void rototunnel::step(float delta, const neutrino::input_snapshot& in) {
     m_tunnel_pos = euler::mod(m_tunnel_pos + m_speed * delta, 256.0f);
     m_tunnel_rot = euler::mod(m_tunnel_rot + m_roll_speed * delta, 256.0f / 40.0f);
 
-    // Lissajous camera sway through tunnel interior
+    // The vanishing point's sway, a Lissajous path
     constexpr orbit_params sway{.x = {.centre = 160.0f, .amplitude = 48.0f, .rate = 1.3f, .shape = wave::cosine},
                                 .y = {.centre = 100.0f, .amplitude = 32.0f, .rate = 1.9f}};
     m_cam = orbit(time(), sway);
 
-    // Controls
     m_speed = euler::clamp(
         m_speed + 80.0f * delta * held_axis(in, neutrino::key::down, neutrino::key::up), 20.0f, 300.0f);
     m_roll_speed = euler::clamp(
@@ -147,13 +152,13 @@ void rototunnel::draw() {
             const float r2 = euler::length_squared(d);
 
             if (r2 < 4.0f) {
-                return 0; // Vanishing point center
+                return 0; // the vanishing point
             }
 
             const float r = euler::sqrt(r2);
             const float angle = euler::atan2(d.y(), d.x()).value();
 
-            // Polar coordinates
+            // The wall's angle and depth under the pixel
             const float u = (angle + euler::constants <float>::pi) * angle_scale + m_tunnel_rot * 40.0f;
             const float v = (tunnel_depth_c / r) + m_tunnel_pos;
 
@@ -162,7 +167,7 @@ void rototunnel::draw() {
 
             std::uint8_t col = tex[(iv << 8) | iu];
 
-            // Linear depth fog towards center
+            // Fog, darker toward the vanishing point
             const float fog = euler::saturate((r - 6.0f) / 55.0f);
             col = static_cast <std::uint8_t>(static_cast <float>(col) * fog);
 

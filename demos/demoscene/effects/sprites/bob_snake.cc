@@ -20,12 +20,18 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief bobs by Pierre-Jean Turpeau (oldskewlish): a snake of shaded 32x32 bobs on the sum of
- *        two sines in x and two in y, two on the 52nd frame and one more each frame after, until
- *        1025 and 1024 alternate, drawn opaque over a teal background; R starts the count again
- *        with new steps.
+ * @brief A snake of bobs: one ball drawn many times along a curve, each bob a fixed step further
+ *        along the curve's sines than the one before.
  *
- * The sample's Space is the card's here, so R starts again.
+ * The curve is a sum of two sines in x and two in y, from tables of 4096 steps a turn: in frame n
+ * bob k is at (sx(a·n + 57k) + sx(22n + 38k), sy(b·n + 29k) + sy(38n + 43k)), a and b random from
+ * 16 to 32. Each frame the screen is cleared to teal and the bobs, shaded red balls of 32x32, are
+ * drawn in order, each over those before it, their 0s left out. From the 52nd frame the snake has
+ * two bobs and grows by one a frame until 1025 and 1024 alternate. R picks new a and b and starts
+ * the count again.
+ *
+ * Port notes: bobs by Pierre-Jean Turpeau (oldskewlish). The sample's Space, which is the card's
+ * here, is R.
  */
 class bob_snake final : public screen_effect {
     static constexpr int width = oldskewlish_x86.size.width;

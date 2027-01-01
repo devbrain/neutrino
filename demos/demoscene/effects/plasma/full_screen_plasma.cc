@@ -16,11 +16,20 @@ using table_plasma::stab1;
 using table_plasma::stab2;
 
 /**
- * @brief PLASMA1 by Bas van Gaalen (1995), as BIGSCREE (1994): the table plasma over the whole
- *        Mode X screen, 80x57 cells four pixels by seven scanlines.
+ * @brief A table plasma: each cell adds a sine, across the row and shifted by a sine of the row,
+ *        to a cosine down the column, shifted by a sine that moves.
  *
- * It sets the CRTC's maximum scan line to 6. The raster time it shows in the border is not
- * shown: the gallery's screen has no border.
+ * Cell (x, y) of 80x57 takes c = (S1[x + S1[y + i]] + S2[y + S1[j]]) mod 255, the indices taken
+ * mod 255 and the sum a byte. The first term is a wave across the row whose phase is itself a
+ * sine of the row, so the rows bend against each other; the second is one cosine down the
+ * screen, moved as a whole by S1[j]. Each retrace i falls by 1 and j rises by 2, so the bends
+ * roll down a row a retrace and the bands swing up and down. The palette's two ramps, each up
+ * and back down, blue then red, make the sum read as smooth colour; the mod 255 keeps c off
+ * entry 255, which the palette leaves. The cells are four pixels by seven scanlines, the CRTC's
+ * maximum scan line set to 6.
+ *
+ * Port notes: PLASMA1 by Bas van Gaalen (1995), as BIGSCREE (1994). The raster time it shows in
+ * the border is not shown: the gallery's screen has no border.
  */
 class full_screen_plasma final : public screen_effect {
 public:

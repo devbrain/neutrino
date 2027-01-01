@@ -12,6 +12,10 @@ namespace {
  * @brief u04 of Pierre-Jean Turpeau's dwitter sample (oldskewlish), a dweet by smtsjhr: a 40x40
  *        grid of rectangles, each turning at its own speed: its sides the sine and the cosine of
  *        (j·k + 1600)·t/1000.
+ *
+ * One counter walks the 40 by 40 grid, k = i mod 40 and j = (i - k)/40, and sides of 50·sin f by
+ * 50·cos f, drawn back from the corner where negative, fake a turn at a speed j·k + 1600 of each
+ * cell's own.
  */
 class dweet_u04 final : public dwitter_program {
 public:

@@ -11,26 +11,29 @@ namespace demoscene {
 
 namespace {
 
-/// The star's 5x5 shapes, indexed by column, then row: a small cross while it brightens, its
-/// arms' ends brightest while it fades.
+/// The star's 5x5 shapes, indexed by column, then row: how many phases each pixel runs ahead,
+/// the middle most up to phase 10, the arms' ends after it, so they go black first.
 constexpr std::array <std::array <std::array <std::uint8_t, 5>, 5>, 2> bitmask{{
     {{{0, 0, 1, 0, 0}, {0, 0, 3, 0, 0}, {1, 3, 6, 3, 1}, {0, 0, 3, 0, 0}, {0, 0, 1, 0, 0}}},
     {{{0, 0, 6, 0, 0}, {0, 0, 3, 0, 0}, {6, 3, 1, 3, 6}, {0, 0, 3, 0, 0}, {0, 0, 6, 0, 0}}},
 }};
 
 /**
- * @brief GFXFX2's STARS by Bas van Gaalen (1995), his "starry sky": 100 stars that light up at
- *        random places, brighten and fade through 21 steps, each in one of six colours.
+ * @brief Blinking stars made by palette bands: a star's cross is drawn at its band plus its
+ *        phase, so stepping the phase alone brightens and fades it.
  *
- * Each star waits a random 0 to 19 passes, then lights at a random place, in a random one of six
- * palette bands of 30: 10 entries up to 60, 10 down, 10 black. A pass draws each lit star's cross
- * at its phase, the mask's values plus its band and phase, and moves it a phase on; after 21 it
- * goes out, its last cross drawn in the band's black, and waits again. Nothing is cleared, so a
- * star drawn over another leaves its pixels. A pass takes two retraces. Its random numbers are
- * seeded from the time of day; here the run's starts at 12:00:00.00, so the first sky is always
- * the same, and Enter, which ends a run, lights the next. The program ran until a key; one that
- * ends starts again here. STARS2, its earlier version on crt, puts a star out a phase sooner, so
- * a dim dot stays at its centre.
+ * The palette holds six bands of 30 entries, red, green, blue, yellow, cyan and white: 1 to 10
+ * rise in steps of 6 to 60, 11 to 20 fall back, 21 to 30 are black. Each of 100 stars waits a
+ * random 0 to 19 passes, then lights at a random place in a random band. A pass draws each lit
+ * star's 5 by 5 cross, each pixel the mask's value plus the band and the phase, so a pixel runs
+ * that many phases ahead, and moves the star a phase on. Up to phase 10 the middle leads; after
+ * it the mask turns inside out, and the arms' ends go black first. After 21 phases the star goes
+ * out, its last cross drawn in the band's black, and waits again. Nothing is cleared, so a star
+ * drawn over another leaves its pixels.
+ *
+ * Port notes: GFXFX2's STARS by Bas van Gaalen (1995). A pass takes two retraces. randomize
+ * seeds the random numbers from the time of day, which starts the same here each time, so the
+ * first sky is always the same; Enter ends a run, and the next lights a new sky.
  */
 class starry_sky final : public bas_program {
 public:

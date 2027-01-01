@@ -27,12 +27,19 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief The gallery's own, not a port: a reconstruction of Bas van Gaalen's Spherical Refraction Lens (LENS.PAS).
+ * @brief A lens: a disc where each pixel shows the backdrop from a little nearer the disc's
+ *        centre, by a table of offsets made once.
  *
- * Demonstrates:
- * - 2.5D optical refraction simulation via hemispherical displacement fields.
- * - Displacement calculation: z = √(R² - x² - y²); offset = 0.45 · (R - z).
- * - Interactive lens positioning and automated harmonic bouncing.
+ * For each pixel (x, y) of a disc of radius R = 32, counted from its centre, the table holds an
+ * offset 0.45·(R - z) long in the pixel's direction from the centre, z = √(R² - x² - y²) the
+ * height of a hemisphere over the pixel, truncated to whole pixels: none at the centre, where the
+ * sphere is flat, and most at the rim, where it is steep. Each frame the backdrop is copied, and
+ * each pixel inside the disc takes the backdrop's pixel that much nearer the centre, kept on the
+ * screen; the ring just outside the disc is drawn in one colour as the rim. The lens swings on two
+ * waves of their own rates, or follows the arrows.
+ *
+ * After: the gallery's own, after the idea of LENS.PAS (Bas van Gaalen); not a translation.
+ * Arrows steer the lens, which stops its swing, Space starts and stops the swing, R resets.
  */
 class lens_effect final : public canvas_effect {
 public:
@@ -50,7 +57,7 @@ private:
     static constexpr int diameter = radius * 2;
 
     std::vector <std::int8_t> m_displacement_map; // diameter x diameter (Δx, Δy) pairs
-    std::vector <std::uint8_t> m_background;      // (320 x 200)
+    std::vector <std::uint8_t> m_background;      // the backdrop, 320x200
 
     euler::point2 <float> m_lens{160.0f, 100.0f};
     euler::radian <float> m_bounce_phase_x{0.0f};
@@ -72,7 +79,7 @@ lens_effect::lens_effect()
 }
 
 void lens_effect::precompute_lens() {
-    // Calculate hemispherical displacement vector field (Δx, Δy)
+    // Each pixel's offset towards the centre, 0.45 of how far the hemisphere there lies below its top
     constexpr float r_sq = static_cast <float>(radius * radius);
 
     for (int dy = -radius; dy < radius; ++dy) {
@@ -82,7 +89,7 @@ void lens_effect::precompute_lens() {
 
             if (dist_sq < r_sq) {
                 const float z = euler::sqrt(r_sq - dist_sq);
-                // Displacement vector pointing outward/magnifying, none at the centre
+                // Along the pixel's direction from the centre, none at the centre
                 const float factor = (static_cast <float>(radius) - z) * 0.45f;
                 const euler::vec2 <float> disp =
                     euler::normalize(euler::vec2 <float>{static_cast <float>(dx), static_cast <float>(dy)}) * factor;
@@ -97,7 +104,7 @@ void lens_effect::precompute_lens() {
 }
 
 void lens_effect::build_background() {
-    // Generate a vibrant retro checkerboard backdrop with embedded geometric rings
+    // A checkerboard of 20-pixel squares with rings about the centre every 30 pixels
     shade_pixels(pixel_rows(m_background, screen_width), [](int x, int y) {
         const bool check = checker(x, y, 20);
         const float dist = euler::distance(euler::point2 <float>{160.0f, 100.0f},
@@ -105,9 +112,8 @@ void lens_effect::build_background() {
 
         std::uint8_t color_idx = check ? 20 : 10;
 
-        // Concentric target rings across backdrop
         if (static_cast <int>(dist) % 30 < 4) {
-            color_idx = 45; // Golden rings
+            color_idx = 45;
         }
 
         return color_idx;
@@ -122,23 +128,16 @@ void lens_effect::reset() {
     precompute_lens();
     build_background();
 
-    // Setup palette:
-    // 0 = black
-    // 10 = deep navy / slate blue
-    // 20 = warm rust orange
-    // 45 = bright gold
-    // 50..60 = lens metallic rim
+    // 0 black, 10 navy, 20 rust, 45 gold, 50..60 a brass ramp whose middle is the rim
     canvas().set_palette_color(0, neutrino::color(0, 0, 0));
     canvas().set_palette_color(10, neutrino::color(25, 35, 65));
     canvas().set_palette_color(20, neutrino::color(180, 70, 40));
     canvas().set_palette_color(45, neutrino::color(255, 200, 50));
 
-    // Lens golden brass rim
     set_palette_gradient(canvas(), {{50, {180, 140, 40}}, {60, {255, 230, 140}}});
 }
 
 void lens_effect::step(float delta, const neutrino::input_snapshot& in) {
-    // Interactive controls
     if (in.pressed(neutrino::key::space)) {
         m_auto_bounce = !m_auto_bounce;
     }
@@ -167,13 +166,11 @@ void lens_effect::step(float delta, const neutrino::input_snapshot& in) {
 
 void lens_effect::draw() {
     WITH_PIXELS(canvas(), pixels) {
-        // 1. Copy unmodified background to canvas
         copy_rows(pixels, m_background);
 
         const int origin_x = static_cast <int>(m_lens.x) - radius;
         const int origin_y = static_cast <int>(m_lens.y) - radius;
 
-        // 2. Refract pixels within the lens bounds
         constexpr int r_sq = radius * radius;
 
         // The rim reaches radius on every side: one column and row past the disc's table
@@ -194,7 +191,7 @@ void lens_effect::draw() {
                 return m_background[sample];
             }
             if (dist_sq <= r_sq + (radius * 2)) {
-                // Glass bezel rim
+                // The rim
                 return std::uint8_t{55};
             }
             return std::nullopt;
@@ -207,10 +204,11 @@ const registration card{{
     .number = 7,
     .name = "Spherical Refraction Lens",
     .summary = "A glass lens magnifying a scene",
-    .original_file = "LENS.PAS (1994)",
-    .author = "Bas van Gaalen",
-    .math_formula = "z = √(R² - x² - y²); Δp = 0.45·(R - z); P_screen(p) = P_bg(p + Δp)",
-    .description = "Hemispherical optical distortion map refracting and magnifying the background scene in real time.",
+    .original_file = "the gallery's own, after LENS.PAS (1994)",
+    .author = "the gallery, after Bas van Gaalen",
+    .math_formula = "z = √(R² - x² - y²); Δp = 0.45·(R - z); P_screen(c + d) = P_bg(c + d - Δp·d/|d|)",
+    .description = "A lens over a checkerboard: each pixel of the disc shows the backdrop from nearer its centre, "
+                   "by 0.45 of how far a hemisphere's surface there lies below its top.",
     .controls_hint = "Arrows: Steer Lens | Space: Toggle Auto-Bounce | R: Reset",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <lens_effect>();

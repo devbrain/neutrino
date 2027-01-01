@@ -61,29 +61,28 @@ int times(int v, int sine) {
 }
 
 /**
- * @brief RUBBER2 by Bjarke Viksoe (1994): a turning cube whose screen rows are the cube as it was
- *        at different times, so that it wobbles like jelly.
+ * @brief A rubber cube: a cube drawn into a ring of frames, each screen row taken from another
+ *        frame, so the rows lag one another and the cube wobbles like jelly.
  *
- * Each pass the program draws the cube into a frame of 160x100, one of a ring of 101, and shows the
- * ring on the screen's rows 50 to 149, pixels 80 to 239: row 0 from this pass's frame and row y
- * from the frame drawn 101 − y passes before, so from row 2 down each row shows the cube a pass
- * later than the one above it. Pass n + 1 turns the cube's corners, at ±89, about z, x and y by 2n,
- * −2n and n of 1024 a turn, in 16-bit fixed point, each product of a coordinate and a sine of 32767
- * floored to its bits from 15 up. Then it projects them, x·256 / (z + 800) + 80 and y·256 / (z +
- * 800) + 50, truncated. A face is drawn when A = (p₁ − p₂) × (p₃ − p₂), of its first three corners,
- * is above 0, with light 1 + ⌊A/70⌋: an edge, top row in and bottom row out, gives each of its rows
- * the x of its top end plus k times its step in 16.16 fixed point, floored, the step ⌊65536/h⌋·(Δx
- * + 1) for h rows, (Δx + 1)·32767 for two; a row from the lesser of its two x up to the greater,
- * out, goes from colour light up, one a pixel, in a palette of greens, up from black at 0, down
- * from 64 and up again from 128, its 0 a dark blue. Over the 1024 passes the turn takes to repeat,
- * a face's rows are under 100 pixels and its light under 60, so the colours stay under 160. Its
- * timer handler waited for a retrace after its seventh tick of 2.19 ms and set the timer again,
- * which ticks at once, so the seventh came 13.1 ms on, before the next retrace of a 70 Hz display:
- * a pass a retrace. It copied the rows into the page on show, after the retrace, so on a slow PC
+ * Each pass draws the cube into a frame of 160x100, one of a ring of 101, and shows the ring on
+ * the screen's rows 50 to 149: row 0 from this pass's frame and row y from the frame drawn
+ * 101 − y passes before, so from row 2 down each row shows the cube a pass later than the one
+ * above it. Pass n + 1 turns the cube's corners, at ±89, about z, x and y by 2n, −2n and n of 1024
+ * a turn, in 16-bit fixed point: each product of a coordinate and a sine of 32767 is floored to
+ * its bits from 15 up. It projects them to x·256 / (z + 800) + 80 and y·256 / (z + 800) + 50,
+ * truncated. A face is drawn when A = (p₁ − p₂) × (p₃ − p₂), of its first three corners, is above
+ * 0, that is when it faces the viewer; A is about the face's area on the screen, larger the more
+ * the face turns to the viewer, and its light is 1 + ⌊A/70⌋. Each edge writes its x on each of its
+ * rows, top row in and bottom row out, stepping in 16.16 fixed point; a row is filled between its
+ * two x, the colour rising from the light by one a pixel, in a palette of greens that rises from
+ * black at 0, falls from 64 and rises again from 128, its 0 a dark blue.
+ *
+ * Port notes: RUBBER2 by Bjarke Viksoe (1994). An edge's step is ⌊65536/h⌋·(Δx + 1) for h rows
+ * and (Δx + 1)·32767 for two, as the program worked it out. Its timer handler made it a pass a
+ * retrace of a 70 Hz display. It copied the rows to the screen after the retrace, so on a slow PC
  * the beam could overtake the copy and show rows of the pass before last; here each pass shows
- * whole. It kept each frame in four planes, as the screen; kept in rows here, its pixels are the
- * same. It needed BP7's protected mode for the frames' 1.6 MB. The program ran until a key, read
- * after each pass once let go; Enter, let go, ends it after the next pass, and it starts again.
+ * whole. Enter, the key that ended it, is read after each pass once let go: it ends it after the
+ * next pass, and it starts again.
  */
 class rubber_vector_effect final : public screen_effect {
 public:

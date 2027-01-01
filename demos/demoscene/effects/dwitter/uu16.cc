@@ -14,6 +14,10 @@ namespace {
  * @brief uu16 of Pierre-Jean Turpeau's dwitter sample (oldskewlish), a dweet the sample names no
  *        author for: a 10x10 grid of rectangles, each growing and shrinking at its own speeds:
  *        60·cos((a + b + 1)t) by 60·sin((a - b)t).
+ *
+ * One counter walks the 10 by 10 grid, a = i mod 10 and b = floor(i/10), and each rectangle's sides
+ * are a cosine and a sine of t at the speeds a + b + 1 and a - b, drawn back from the corner where
+ * negative.
  */
 class dweet_uu16 final : public dwitter_program {
 public:

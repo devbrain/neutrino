@@ -22,15 +22,20 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief plasma by Pierre-Jean Turpeau (oldskewlish): one plasma of four sines drawn four
- *        ways, V moving to the next: in fixed point with a sine table interpolated, in fixed
- *        point with the bare table, in floats, and a float plasma of moving, turning and round
- *        stripes. Its palette fades through four, half a second each, every two and a half
- *        seconds, round and round from the third second on.
+ * @brief A plasma of four sines under palettes that fade from one to the next.
  *
- * The fixed-point versions keep the program's steps: their angles go on by fractions added to
- * ints, so those still positive do not move with the smaller steps, and the sums shift as
- * unsigned. The sample's Space is the card's here, so V moves to the next version.
+ * Each pixel sums sin(t1 + 0.02y) + sin(t2 + 0.03y + p4/2) + sin(p3 + p4/4) + sin(p4), with
+ * p3 = t3 + 0.01x and p4 = t4 + 0.02x, and shows 128 + 64 times the sum as a byte; t1 to t4 are
+ * sines of the time, so the waves sway. Three versions draw that sum: in fixed point with the
+ * sine table interpolated, in fixed point from the bare table, and in floats; the fourth draws
+ * moving, turning and round stripes instead. Four palettes take turns: from the third second
+ * on, every 2.5 s the palette fades into the next over half a second, and at the thirteenth
+ * second the time goes back to the third, so the round repeats.
+ *
+ * Port notes: plasma by Pierre-Jean Turpeau (oldskewlish). The fixed-point versions keep the
+ * program's steps: their angles go on by fractions added to ints, so those still positive do not
+ * move with the smaller steps, and the sums shift as unsigned. V moves to the next version, as
+ * the program's Space did: Space is the card's here.
  */
 class palette_fade_plasma final : public screen_effect {
     static constexpr int width = oldskewlish_x86.size.width;

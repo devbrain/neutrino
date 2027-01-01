@@ -16,8 +16,8 @@ using namespace demoscene::test;
 TEST_SUITE("demoscene::effects::stars") {
     TEST_CASE("Space cycles STARS, ROT2, 3D_STARS, stars.cpp, stars3.cpp and starfld, each with its texts") {
         launcher_run run({});
-        CHECK(check_variants(6, {"STARS:", "ROT2:", "3D_STARS:", "stars.cpp:", "stars3.cpp:", "starfld:"})
-              == variants_shown{.formulas = 6, .files = 6});
+        CHECK(check_variants(6, {"The gallery's own STARS:", "ROT2:", "3D_STARS:", "stars.cpp:", "stars3.cpp:",
+                                 "starfld:"}) == variants_shown{.formulas = 6, .files = 6});
     }
 
     TEST_CASE("ROT2, 3D_STARS, stars.cpp, stars3.cpp and starfld draw what their programs drew; T changes starfld's") {

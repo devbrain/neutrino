@@ -15,16 +15,20 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief COPPER7 by Bas van Gaalen, his "bar-fade in, copper v7.0": lines of blue text that copper
- *        bars fade in from black to white, row by row.
+ * @brief A copper fade-in: one palette entry rewritten at every text row, from a table that
+ *        brightens as it runs down, fades the lines of text in row by row.
  *
- * The text is written in colour 1, and the program rewrites DAC entry 1 once every 16 scanlines
- * of the 80x25 text mode -- each text row -- from a table of 20 colours, 60 bytes. Each retrace
- * it raises the table's first byte by one, up to 63, and moves every byte one place on, so the
- * brightness runs down the table and through red, green and blue in turn. As COPPER5 does, it
+ * All the text is in colour 1, and DAC entry 1 is rewritten every 16 scanlines of the 80x25
+ * text mode, at each text row, from a table of 20 colours, 60 bytes. Each retrace the table's
+ * first byte rises by one, up to 63, and every byte moves one place on, so the brightness runs
+ * down the table a byte a retrace: each band rises from black to white three retraces behind
+ * the one above it, and the lines light one after another from the top.
+ *
+ * Port notes: COPPER7 by Bas van Gaalen, his "bar-fade in, copper v7.0". As COPPER5 does, it
  * writes an entry's red and green before a band and its blue after it, so the colour changes in
- * the horizontal retrace after the band's 16th scanline: row r shows band r - 1, the rows past
- * the 20th and the first the last band's. A key (Enter) ends the program, which starts again.
+ * the horizontal retrace after the band's 16th scanline: row r shows band r - 1, and the rows
+ * past the 20th and the first show the last band's. Enter, a key, ends the program, which starts
+ * again.
  */
 class copper_fade_in final : public text_screen_effect {
 public:

@@ -13,13 +13,15 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief flatcube.cpp by Johan Gardhage (retro-demoeffects): a cube turning about three axes,
- *        the faces towards the viewer filled each in a green of its own.
+ * @brief Flat filling: each face of a turning cube filled in one colour of its own, the faces
+ *        turned away left out.
  *
- * Each frame the RETRO model turns on by 2 radians a second about x, y and z and is projected,
- * and the faces facing the viewer, those whose corners go round anticlockwise on the screen,
- * are filled far to near on a screen cleared each frame: face i in colour 15 + i, six dark
- * greens of the program's 32, each a little lighter than the one before.
+ * Each frame, on a cleared screen, the cube turns on by 2 radians a second about x, y and z and is
+ * projected. A face looks at the viewer where its corners go round anticlockwise on the screen;
+ * those faces are filled far to near, face i in colour 15 + i, six dark greens of the palette's
+ * 32, each a little lighter than the one before.
+ *
+ * Port notes: flatcube.cpp by Johan Gardhage (retro-demoeffects).
  */
 class flatcube final : public screen_effect {
 public:

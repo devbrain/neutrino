@@ -20,14 +20,20 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief starfld by Pierre-Jean Turpeau (oldskewlish): 500 stars flying at the viewer, each
- *        drawn as a line from where it was a frame before, white near and black far, gathering
- *        speed for the first five seconds; T moves between the sample's three ways of clearing:
- *        the screen dimmed to 0.7 each frame, blurred, or cleared.
+ * @brief A starfield with trails: stars flying at the viewer, each drawn as a line from where it
+ *        was a frame before, over a screen dimmed, blurred or cleared each frame.
  *
- * A star's line is drawn only where both its ends are on the screen. T past the third way
- * leaves a frame unclear before the first, as the sample's switch does. The sample's Space is
- * the card's here, so T moves to the next way.
+ * 500 stars start at random x and y and at depths from 520 to 1040, the focal length 130. Each
+ * frame a star moves its speed nearer, and one that reaches the viewer goes 520 back; it is
+ * projected as 130·(x, y) / z from the centre and, once within 520, drawn as a line from there to
+ * where it was the frame before, in a grey of 256 - 256·z / 520, white near and black far. The
+ * speed starts at 2 and grows by 0.0005 a millisecond for the first five seconds. Before the stars
+ * the screen is dimmed to 0.7, so the lines leave fading trails, or blurred, each pixel the mean
+ * of its four neighbours less one, or cleared; T moves to the next of the three.
+ *
+ * Port notes: starfld by Pierre-Jean Turpeau (oldskewlish). A line is drawn only where both its
+ * ends are on the screen. T past the third way leaves a frame unclear before the first, as the
+ * sample's switch does. T is the sample's Space, which is the card's here.
  */
 class trail_stars final : public screen_effect {
     static constexpr int width = oldskewlish_x86.size.width;

@@ -17,13 +17,17 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief stars3 by Johan Gardhage (retro-demoeffects): a cube of 999 stars turning about all
- *        three axes at two radians a second, seen in perspective, the nearer the brighter; the
- *        nearest, within 100 of the eye, are not drawn.
+ * @brief A tumbling cloud of stars: points in a box turned about all three axes and seen in
+ *        perspective, the nearer the brighter.
  *
- * A star by the eye's plane projects to an infinite or huge position, whose conversion to an
- * integer C leaves undefined; the x86 build gives the lowest int, which puts the star off the
- * screen, and so does the port.
+ * 999 stars have random places in a box 640 wide, 480 tall and 500 deep about the origin. Each
+ * frame the three angles grow by two radians a second, every star is turned about x, then y, then
+ * z, and projected as (160, 120) + 250·(x, y) / (z + 250). A star's grey is 0.126·(250 - z) of 63;
+ * the nearest, within 100 of the eye, are not drawn.
+ *
+ * Port notes: stars3 by Johan Gardhage (retro-demoeffects). A star by the eye's plane projects to
+ * an infinite or huge position, whose conversion to an integer C leaves undefined; the x86 build
+ * gives the lowest int, which puts the star off the screen, and so does the port.
  */
 class tumbling_stars final : public screen_effect {
     static constexpr int width = retro_320x240.size.width;

@@ -13,8 +13,10 @@ namespace {
  *        cantelope, a remix of d/2554: waves rolling towards the viewer: 99x58 squares in
  *        perspective, their height a product of sines.
  *
- * The dweet cuts the squares out of a white canvas; the sample draws them white on black. The row
- * at j = 0, its size 99 / 0, is drawn nowhere.
+ * j is the depth and dividing by it is the whole perspective, 960·(X, Y)/j for the place and 99/j
+ * the side, and the height 2 + sin(i/5)·sin(j/5 + 3t) moves its crests to smaller j, towards the
+ * viewer. The dweet cuts the squares out of a white canvas; the sample draws them white on black.
+ * The row at j = 0, its size 99 / 0, is drawn nowhere.
  */
 class dweet_u22 final : public dwitter_program {
 public:

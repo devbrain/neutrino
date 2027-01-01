@@ -31,14 +31,17 @@ namespace {
 /**
  * @brief A tunnel lined with a fractal plasma, the screen's lower half its reflection.
  *
- * The gallery's own. The plasma is a height_map grown by fill_fractal and stretched over 127
- * colours, entries 1 to 127. Each pixel of the upper half is a point on the tunnel's wall: its
- * angle about the screen's middle, 256 a turn, and its depth, 6000 over its distance from the
- * middle, pick the plasma's cell, both moving with time, so the tunnel turns and flies forward;
- * pixels within 6 of the middle are the tunnel's end, entry 0, black. Row 100 + k shows row
- * 99 - k in entries 129 to 255, the same colours darker and bluer, as water would. The colours
- * turn through the 127 a step every 40 ms. P changes the palette, + and - the speed, and R grows
- * a new plasma.
+ * The plasma is a repeating 256x256 square of heights grown by midpoint displacement, in diamond
+ * and square steps, each step's roughness 0.55 of the one before, and stretched over 127 colours,
+ * entries 1 to 127. A table made once holds, for each pixel of the upper half, the point of the
+ * tunnel's wall it sees: its angle about the screen's middle, 256 a turn, and its depth, 6000
+ * over its distance from the middle; pixels within 6 of the middle are the tunnel's end, black. A
+ * frame reads the plasma at the table's angle and depth plus a turn and a depth that grow with
+ * time, so the tunnel turns and flies forward. Row 100 + k shows row 99 - k in entries 129 to
+ * 255, the same colours darker and bluer, as water would. The colours turn through the 127 a step
+ * every 40 ms.
+ *
+ * After: the gallery's own. P changes the colours, + and - the speed, and R grows a new plasma.
  */
 class plasma_tunnel final : public canvas_effect {
 public:

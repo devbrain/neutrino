@@ -141,58 +141,50 @@ int toward(int value, int target) {
 }
 
 /**
- * @brief VECTBALL by Maple Leaf (1996-97): 48 balls of eleven sizes morphing through eight
- *        shapes, then rising and falling in a fountain.
+ * @brief Vectorballs: 48 ball bitmaps, their size picked by depth and drawn far to near, morphing
+ *        from shape to shape, then rising and falling in a fountain.
  *
- * The program shows 320x200 in mode 13h unchained, each row on two scanlines, its memory four pages
- * that it draws in turn while the VGA shows the page drawn the pass before, the start address
- * latched at the next retrace. Each pass it clears its page, draws Maple Leaf's logo at (227, 169)
- * -- XMODE's bitmaps are drawn in whole groups of four columns, so 92 of its 93 -- and the balls
- * far to near, an exchange sort putting each place's farthest first. Its 3D engine turns a ball by
- * the rotation θ about z and the tilt φ about x, the turned y the depth and z the height, from
- * tables of 256 times the sine and cosine of each degree, worked out in Turbo Pascal's software
- * Reals and truncated, so the cosine of 0° and the sine of 90° are 255 and the sine of 150° is 128,
- * where doubles give 256, 256 and 127. Each product is integer and each sum shifted down 8 bits,
- * floored; the depth is 300 more, and 1 where it comes to 0. The ball shows at (160 + 250x/z, 100 −
- * ⌊14q/16⌋), q = 250y/z, the quotients rounded toward 0: the engine's shifts make 14/16 of the
- * height, where its comment says 13/16. A ball's size is (depth − 270)/16, floored, held to 0 to
- * 10. A ball left of the screen, above it or with its left edge past column 303 is not drawn, and
- * one below it falls in the next page, which is cleared before it is shown; past the last page,
- * where the VGA's memory wrapped, it is left out here.
+ * A pass turns each ball by the rotation θ about z and the tilt φ about x, from tables of 256
+ * times the sine and cosine of each degree, integer products shifted down 8 bits; the turned y,
+ * 300 more (1 where it comes to 0), is the depth d, and the turned z the height h. A ball's
+ * bitmap, one of eleven sizes of 16x16, goes with its top left at (160 + 250x/d, 100 - ⌊14q/16⌋),
+ * q = 250h/d, the size (d - 270)/16 held to 0 to 10. An exchange sort puts the farthest first, and the balls are
+ * drawn in that order over the logo, black left see-through, on a cleared page. The screen has
+ * four pages: a pass draws one while the VGA shows the one drawn the pass before.
  *
- * Part one starts from the first form, every ball at the centre, 30 passes before the first change
- * of form. A form lasts 350 passes: on the first the next form's balls become the targets and the
- * turn's steps its own, and on each of the others each coordinate of each ball moves 1 toward its
- * target. After 2600 passes it fades to white, a palette step a scanline, clears all four pages,
- * draws the logo on each and fades in from white, a step every 128 scanlines, 64 of them. Part two
- * sets the rotation to 0 and the tilt to 110°, raises the viewer 40, turns the balls blue and gives
- * each a radius of 40 to 149, an angle, and a place and a speed of 1 to 4 in a table of 256
- * heights, Trunc(100 · Sin(πk/256)): each pass a ball moves its speed on in the table, back to 0
- * past 255. After 300 passes the balls go round at 1 to 4 degrees a pass; from pass 900 the heights
- * fall by 1 a pass for 100 passes and the viewer by 1 for 40, from 1150 the scene turns a degree a
- * pass and from 1750 the radii shrink to 0. Its count, which skips from 300 to 301, ends it at
- * 1950: it fades out, clears the screen and fades in on black, and ends, writing its credits in
- * text mode; here it starts again. The original's timer moved the balls 70 times a second, out of
- * step with the VGA's 70.086 retraces; here each retrace's pass moves them once, as a timer in step
- * would. Its Randomize takes the gallery's time of day, 12:00:00.00.
+ * The morph: a form lasts 350 passes; on its first the next form's balls become the targets and
+ * the turn's steps are the form's own, and on each of the others every coordinate of every ball
+ * moves 1 toward its target. After 2600 passes it fades to white and in again. The fountain: the
+ * rotation goes to 0 and the tilt to 110°, the viewer rises 40, and each ball, now blue, gets a
+ * radius of 40 to 149, an angle, and a place and a speed of 1 to 4 in a table of 256 heights, half
+ * a sine of 100: each pass it moves its speed on in the table, back to 0 past 255, so it rises
+ * and falls. After 300 passes the balls go round at 1 to 4 degrees a pass; from pass 900 the
+ * heights fall by 1 a pass for 100 passes and the viewer by 1 for 40, from 1150 the scene turns a
+ * degree a pass and from 1750 the radii shrink to 0. At 1950 it fades to white and back over a
+ * cleared screen, and starts again.
  *
- * The fades wait for horizontal retraces: on a VGA a frame showed FadeOut's 64 steps down its top,
- * a scanline each, or FadeIn's in bands of 128 scanlines; here a frame shows the step its first
- * scanline showed. The original asked at its start whether to show the logo, slowing the program;
- * here it is shown, as it is Maple Leaf's signature. A key ended either part after a pass, the BIOS
- * holding the keys pressed during the fades; Enter, pressed for a pass, ends the part after it, and
- * a key held down acts once, where the BIOS repeated it. Each part reads one key at its end, and
- * the keys left when the program ends are dropped as it starts again, so how many the BIOS held
- * shows nowhere: a key waits or none does. The program's own work takes no time here: FadeOut
- * starts at a frame's first scanline, FadeIn as FadeOut ends, and part two's set-up ends before the
- * next retrace, as they did in the reference run.
+ * Port notes: VECTBALL by Maple Leaf (Gruian Radu, 1996-97), in mode 13h unchained, each row on
+ * two scanlines. Its tables were worked out in Turbo Pascal's software Reals and truncated, so the
+ * cosine of 0° is 255. The engine's shifts make 14/16 of the height, where its comment says 13/16.
+ * XMODE's bitmaps are drawn in whole groups of four columns, so 92 of the logo's 93. A ball left of
+ * the screen, above it or with its left edge past column 303 is not drawn; one below it falls in
+ * the next page, cleared before it is shown, and past the last page it is left out. Part one
+ * starts with every ball at the centre, 30 passes before the first change of form. The fades
+ * stepped the palette in horizontal retraces, FadeOut a step a scanline and FadeIn a step every
+ * 128; here a frame shows the step its first scanline showed, FadeOut starting at a frame's first
+ * scanline and FadeIn as it ends. Its count skips from 300 to 301. It ended after part two,
+ * writing its credits in text mode; here it starts again. It asked whether to show the logo;
+ * here it is shown. Its Randomize takes the gallery's time of day, 12:00:00.00. Enter ends a part
+ * after the pass, as any key did; a key waits or none does, as how many the BIOS held showed
+ * nowhere.
  */
 class morphing_balls final : public screen_effect {
 public:
     morphing_balls();
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "X = 160 + 250x/z, Y = 100 − 14·(250y/z)/16, (x, y, z) turned by θ about z and φ about x, "
+        return "X = 160 + 250x/d, Y = 100 − 14·(250h/d)/16, the depth d the turned y + 300 and the height h "
+               "the turned z, (x, y, z) turned by θ about z and φ about x, "
                "256·sin and 256·cos per degree; each ball steps 1 a pass to the next form";
     }
     [[nodiscard]] std::string_view description() const noexcept override {

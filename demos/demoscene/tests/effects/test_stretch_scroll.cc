@@ -21,8 +21,9 @@ TEST_SUITE("demoscene::effects::stretch_scroll") {
     TEST_CASE("Space cycles STRSCR, EFFECT4, its twin, EFFECT2, STRETCH, SCR_UP and STRETCH (1995), with their texts") {
         launcher_run run({});
         // STRSCR's harmonic twin is a mode of its program, in its file
-        CHECK(check_variants(40, {"STRSCR:", "EFFECT4:", "The gallery's own STRSCR:", "EFFECT2:", "STRETCH:",
-                                  "SCR_UP:", "STRETCH (1995):"}) == variants_shown{.formulas = 7, .files = 6});
+        CHECK(check_variants(40, {"The gallery's own STRSCR:", "EFFECT4:", "The gallery's own harmonic STRSCR:",
+                                  "EFFECT2:", "STRETCH:", "SCR_UP:", "STRETCH (1995):"})
+              == variants_shown{.formulas = 7, .files = 6});
     }
 
     TEST_CASE("B switches the copper backdrop of STRSCR and its harmonic twin; Space comes round to them fresh") {

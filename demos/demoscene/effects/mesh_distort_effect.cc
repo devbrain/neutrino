@@ -32,18 +32,22 @@ namespace demoscene {
 namespace {
 
 /**
- * @brief 2D Sine Mesh Texture Distortion & Rubber-Sheet Deform.
+ * @brief Image warping: each pixel of the screen shows the scene's pixel at a displaced place, the
+ *        displacement a sum of moving sine waves.
  *
- * Origin: distort.cpp & distortlogo.cpp by Johan Gardhage (Demoresearch).
+ * Each pixel (x, y) takes the scene's pixel at (x + dx, y + dy), truncated and kept on the screen,
+ * dx and dy functions of x, y and the time, scaled by the amplitude A and, inside most of their
+ * sines, by the frequency. Four fields: dx and dy each a wave along its own axis plus one along a diagonal;
+ * the rows swayed sideways by a wave of y and the columns up and down by a wave of x, as a flag
+ * ripples; the angle about a centre that swings round turned by 0.075·A times a sine of the
+ * distance from it, a swirl; and the rows jittered by a fast wave of y, swayed sideways by an
+ * amount growing with the square of the distance from row 100, and the columns rippled. The
+ * scene is drawn once into a buffer of its own: a title over copper bands, a checkered floor
+ * under a sky, or a grid.
  *
- * Demonstrates:
- * - Real-time 2D non-linear displacement coordinate mapping: (x', y') = (x + dx(x, y, t), y + dy(x, y, t)).
- * - 4 distortion engines:
- *   1. Liquid Rubber Sheet (authentic compound harmonic field from distort.cpp).
- *   2. Underwater Flag Ripple (drifting horizontal and vertical sine waves).
- *   3. Swirling Polar Vortex (rotational twist around moving focal center).
- *   4. CRT Barrel & TV Sync Wobble (scanline jitter and magnetic tube distortion).
- * - Rich procedural demoscene background scenes.
+ * After: the gallery's own, after the idea of distort.cpp (Johan Gardhage); not a translation.
+ * Space changes the field, M the scene, + and - the amplitude from 2 to 40, Up and Down the
+ * frequency from 0.3 to 2.5, and R resets.
  */
 class mesh_distort_effect final : public canvas_effect {
 public:
@@ -65,7 +69,7 @@ private:
     void init_palette();
     void render_source_scene(int scene_id, std::uint8_t* dst);
 
-    // Internal 320x200 pristine source scene buffer
+    // The scene the fields sample, drawn once
     std::array <std::uint8_t, screen_pixel_count> m_source_buffer{};
 
     // Scene 0's title lines, the BIOS font at 3x, as pixel masks
@@ -74,7 +78,7 @@ private:
     neutrino::bitmask m_subtitle;
 
     DistortMode m_distort_mode = DistortMode::LiquidRubber;
-    int m_scene_id = 0; // 0=Copper Logo, 1=Checker Horizon, 2=Cyber Grid
+    int m_scene_id = 0; // 0 = a title over copper bands, 1 = a checkered floor, 2 = a grid
 
     float m_amplitude = 18.0f;
     float m_frequency = 1.0f;
@@ -91,16 +95,16 @@ mesh_distort_effect::mesh_distort_effect()
 }
 
 void mesh_distort_effect::init_palette() {
-    // 0..63: Copper / Amber Metallic Ramp
+    // 0..63: black to amber
     set_palette_curve(canvas(), 0, 63, power_ramp{{290.0f}, {190.0f}, {80.0f, 2.0f}});
 
-    // 64..127: Cyber Neon Cyan & Blue Ramp
+    // 64..127: dark blue to pale cyan
     set_palette_curve(canvas(), 64, 127, power_ramp{{60.0f, 2.0f}, {215.0f, 1.0f, 40.0f}, {155.0f, 1.0f, 100.0f}});
 
-    // 128..191: Magenta / Violet Laser Ramp
+    // 128..191: purple to magenta
     set_palette_curve(canvas(), 128, 191, power_ramp{{175.0f, 1.0f, 80.0f}, {80.0f, 2.0f}, {135.0f, 1.0f, 120.0f}});
 
-    // 192..255: Chrome & Diamond White Ramp
+    // 192..255: black to white
     set_palette_gradient(canvas(), {{192, {0, 0, 0}}, {255, {255, 255, 255}}});
 }
 
@@ -137,9 +141,7 @@ void mesh_distort_effect::render_source_scene(int scene_id, std::uint8_t* dst) {
     const pixel_rows rows(std::span <std::uint8_t>(dst, screen_pixel_count), w);
 
     switch (scene_id) {
-    // ------------------------------------------------------------------------
-    // Scene 0: Classic Copper Logo with Drop Shadow
-    // ------------------------------------------------------------------------
+    // Scene 0: the title and its shadow over copper bands
     case 0: {
         fill_rows(rows, 0, h, [](int y) {
             const float fy = static_cast <float>(y);
@@ -160,7 +162,7 @@ void mesh_distort_effect::render_source_scene(int scene_id, std::uint8_t* dst) {
             }
         };
 
-        // Drop shadow + embossed foreground
+        // Each line's shadow 4 pixels down and right, then the line
         put_text(m_title, (w - m_title.width()) / 2 + 4, 64 + 4, 0);
         put_text(m_title, (w - m_title.width()) / 2, 64, 55);
 
@@ -169,9 +171,7 @@ void mesh_distort_effect::render_source_scene(int scene_id, std::uint8_t* dst) {
         break;
     }
 
-    // ------------------------------------------------------------------------
-    // Scene 1: Perspective Checkered Horizon
-    // ------------------------------------------------------------------------
+    // Scene 1: a sky over a checkered floor in perspective
     case 1: {
         constexpr int horizon_y = 95;
         fill_rows(rows, 0, horizon_y, [](int y) {
@@ -187,9 +187,7 @@ void mesh_distort_effect::render_source_scene(int scene_id, std::uint8_t* dst) {
         break;
     }
 
-    // ------------------------------------------------------------------------
-    // Scene 2: Cyber Circuit Grid
-    // ------------------------------------------------------------------------
+    // Scene 2: lines 20 pixels apart, with a dot where every third of them cross
     case 2:
     default: {
         shade_pixels(rows, [](int x, int y) {
@@ -209,7 +207,7 @@ void mesh_distort_effect::draw() {
     constexpr int w = screen_width;
     constexpr int h = screen_height;
 
-    // The source scene, displaced by a 2D non-linear distortion
+    // Each pixel the scene's at (x + dx, y + dy), kept on the screen
     WITH_PIXELS(canvas(), pixels) {
         shade_pixels(pixels, [this](int x, int y) {
             const float fy = static_cast <float>(y);
@@ -220,7 +218,7 @@ void mesh_distort_effect::draw() {
 
             switch (m_distort_mode) {
             case DistortMode::LiquidRubber: {
-                // Compound harmonic field from distort.cpp
+                // Each a wave along its own axis and one along a diagonal
                 dx = m_amplitude * (euler::sin(fx * 0.045f * m_frequency + time() * 2.5f) +
                                     euler::cos((fx + fy) * 0.028f - time() * 1.8f));
                 dy = m_amplitude * (euler::cos(fy * 0.055f * m_frequency - time() * 2.0f) +
@@ -276,10 +274,11 @@ const registration card{{
     .number = 46,
     .name = "2D Mesh Texture Distortion",
     .summary = "Scenes warped like liquid rubber",
-    .original_file = "distort.cpp (Johan Gardhage)",
-    .author = "Johan Gardhage",
+    .original_file = "the gallery's own, after distort.cpp (retro-demoeffects)",
+    .author = "the gallery, after Johan Gardhage",
     .math_formula = "x' = x + Δx(x,y,t); y' = y + Δy(x,y,t); fb[y, x] = src[y', x']",
-    .description = "Full-screen non-linear 2D coordinate displacement warping procedural scenes like liquid rubber.",
+    .description = "Each pixel shows the scene's pixel at a place moved by sums of moving sine waves, so the "
+                   "scene warps like liquid rubber, ripples, swirls or wobbles.",
     .controls_hint = "Space: Distort Engine | M: Scene Image | +/-: Amplitude | Up/Down: Frequency | R: Reset",
     .make_effect = []() -> std::unique_ptr <effect_base> {
         return std::make_unique <mesh_distort_effect>();
