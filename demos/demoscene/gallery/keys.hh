@@ -3,9 +3,11 @@
 #include <neutrino/input/input_snapshot.hh>
 #include <neutrino/input/keys.hh>
 
+#include <euler/math/basic.hh>
 #include <euler/vector/vector.hh>
 
 #include <concepts>
+#include <cstddef>
 #include <type_traits>
 
 namespace demoscene {
@@ -30,6 +32,26 @@ namespace demoscene {
     const bool plus = in.held(neutrino::key::equals) || in.held(neutrino::key::kp_plus);
     const bool minus = in.held(neutrino::key::minus) || in.held(neutrino::key::kp_minus);
     return (plus ? 1.0f : 0.0f) - (minus ? 1.0f : 0.0f);
+}
+
+/// How count_after_plus_minus() moves a count: by @c step a press, from @c least to @c most.
+struct plus_minus_params {
+    std::size_t step;
+    std::size_t least;
+    std::size_t most;
+};
+
+/// @p count, @p p.step more when + was pressed this frame and @p p.step fewer when - was, held
+/// from @p p.least to @p p.most: `m_count = count_after_plus_minus(in, m_count, {...})`.
+[[nodiscard]] inline std::size_t count_after_plus_minus(const neutrino::input_snapshot& in, std::size_t count,
+                                                       const plus_minus_params& p) noexcept {
+    if (in.pressed(neutrino::key::equals) || in.pressed(neutrino::key::kp_plus)) {
+        count = euler::min(p.most, count + p.step);
+    }
+    if (in.pressed(neutrino::key::minus) || in.pressed(neutrino::key::kp_minus)) {
+        count = count >= p.least + p.step ? count - p.step : p.least;
+    }
+    return count;
 }
 
 /// The value @p step places after @p value in 0, 1, ..., @p count - 1, wrapping round at both

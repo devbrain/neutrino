@@ -108,7 +108,7 @@ void bump_effect::generate_lightmap() {
                  [](const euler::vec3 <float>& n) {
         // A little diffuse light, mostly the highlight
         const float total = blinn_phong(n, {.diffuse = 0.15f, .specular = 0.85f, .exponent = 16.0f});
-        return static_cast <std::uint8_t>(total * 254.0f + 1.0f);
+        return intensity_entry(total);
     });
 }
 
@@ -228,7 +228,6 @@ void bump_effect::draw() {
     constexpr int h = screen_height;
 
     const std::uint8_t* heights = m_heightmap.data();
-    const std::uint8_t* light_map = m_lightmap.data();
 
     const int ilx = static_cast <int>(m_light.x);
     const int ily = static_cast <int>(m_light.y);
@@ -246,13 +245,7 @@ void bump_effect::draw() {
             const int ny = static_cast <int>(heights[idx + w]) - static_cast <int>(heights[idx - w]);
 
             // The light map at the pixel's offset from the light, shifted by the gradient
-            int lx = (ilx - x + 128) - nx * bump_depth;
-            int ly = dy - ny * bump_depth;
-
-            lx = euler::clamp(lx, 0, 255);
-            ly = euler::clamp(ly, 0, 255);
-
-            return light_map[ly * 256 + lx];
+            return sample_clamped(m_lightmap, {256, 256}, (ilx - x + 128) - nx * bump_depth, dy - ny * bump_depth);
         });
     }
 }

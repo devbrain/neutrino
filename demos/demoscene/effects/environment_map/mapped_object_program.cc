@@ -28,7 +28,7 @@ constexpr int objects = 8;                  // BOINGTOR, the cube and the other 
 } // namespace
 
 mapped_object_program::mapped_object_program(std::source_location made_in)
-    : screen_effect(mode_13h, frame_start::keep, made_in),
+    : screen_effect(mode_13h, frame_start::clear, made_in),
       m_shades(span_shade_table()),
       m_environment(read_environment_128x256(assets::_128X256_RAW_data())),
       m_texture(read_texture_4096(assets::TEXTURE_002_data())),
@@ -77,7 +77,6 @@ void mapped_object_program::draw(std::span <std::uint8_t> page, const span_fill_
 
 void mapped_object_program::frame() {
     const std::span <std::uint8_t> page = screen().pixels();
-    std::ranges::fill(page, std::uint8_t{0});
     clear_depth();
     m_angle = (m_angle + 1) % angles;
     pass(page, m_angle, m_pass);

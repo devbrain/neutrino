@@ -4,6 +4,7 @@
 #include "../../gallery/orbit.hh"
 #include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
+#include "../../geometry/sine_table.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/image/palette.hh>
@@ -11,9 +12,7 @@
 
 #include <euler/coordinates/point2.hh>
 #include <euler/coordinates/point_ops.hh>
-#include <euler/core/types.hh>
 #include <euler/math/basic.hh>
-#include <euler/math/trigonometry.hh>
 #include <euler/vector/vector.hh>
 
 #include <array>
@@ -81,10 +80,7 @@ constexpr int sine_table_mask = sine_table_size - 1;
 const auto& get_sine_table() {
     static const auto sines = [] {
         std::array <float, sine_table_size> table{};
-        constexpr float pi2 = euler::constants <float>::two_pi;
-        for (int i = 0; i < sine_table_size; ++i) {
-            table[i] = euler::sin(static_cast <float>(i) / static_cast <float>(sine_table_size) * pi2);
-        }
+        fill_sine_table(table, {});
         return table;
     }();
     return sines;

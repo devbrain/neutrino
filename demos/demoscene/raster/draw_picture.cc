@@ -1,4 +1,5 @@
 #include "draw_picture.hh"
+#include "pixel_passes.hh"
 
 #include <algorithm>
 #include <cstddef>
@@ -8,16 +9,10 @@ namespace demoscene {
 
 namespace {
 
-// The part [first, end) of the run of length from at that falls in [0, size)
-struct clip {
-    long long first = 0;
-    long long end = 0;
-
-    [[nodiscard]] bool empty() const noexcept { return first >= end; }
-};
-
-clip clipped(long long at, long long length, long long size) noexcept {
-    return {std::max(at, 0LL), std::min(at + length, size)};
+// The part of the run of @p length from @p at that falls in [0, @p size), in long long so that
+// at + length cannot overflow
+clipped_run <long long> clipped(long long at, long long length, long long size) noexcept {
+    return clip_run(at, at + length, size);
 }
 
 long long rows_of(std::size_t pixels, int width) noexcept {
@@ -35,8 +30,8 @@ void draw_picture(std::span <std::uint8_t> screen, int width, int x, int y, pict
         picture.pixels.size() < static_cast <std::size_t>(picture.width) * static_cast <std::size_t>(picture.height)) {
         throw std::invalid_argument("draw_picture: a picture of a negative size, or fewer pixels than its size");
     }
-    const clip columns = clipped(x, picture.width, width);
-    const clip rows = clipped(y, picture.height, rows_of(screen.size(), width));
+    const clipped_run <long long> columns = clipped(x, picture.width, width);
+    const clipped_run <long long> rows = clipped(y, picture.height, rows_of(screen.size(), width));
     if (columns.empty() || rows.empty()) {
         return;
     }
@@ -78,8 +73,8 @@ void copy_rect(std::span <std::uint8_t> to, std::span <const std::uint8_t> from,
     if (width <= 0) {
         throw std::invalid_argument("copy_rect: rows of no pixels");
     }
-    const clip columns = clipped(area.x, area.w, width);
-    const clip rows = clipped(area.y, area.h, rows_of(std::min(to.size(), from.size()), width));
+    const clipped_run <long long> columns = clipped(area.x, area.w, width);
+    const clipped_run <long long> rows = clipped(area.y, area.h, rows_of(std::min(to.size(), from.size()), width));
     if (columns.empty() || rows.empty()) {
         return;
     }

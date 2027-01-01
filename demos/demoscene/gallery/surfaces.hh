@@ -20,11 +20,21 @@
 #include <vector>
 
 /**
- * The own effects' lit surfaces: a sphere shaded by its normals, Blinn-Phong lighting of a
- * surface seen from the front, a floor in perspective below a horizon, and a map of heights that
- * repeats.
+ * The effects' surfaces: a sphere shaded by its normals, Blinn-Phong lighting of a surface seen
+ * from the front and a ball lit by it, a floor in perspective below a horizon, a map of heights
+ * that repeats, and a hash of a pixel's place for a texture's grain.
  */
 namespace demoscene {
+
+/// A hash of the place (@p x, @p y), every bit of it mixed: a texture's grain, its tiles, or
+/// stars scattered over a screen (`coordinate_hash(x, y) % 1000 < 4`: about one pixel in 250).
+[[nodiscard]] constexpr std::uint32_t coordinate_hash(int x, int y) noexcept {
+    std::uint32_t h = static_cast <std::uint32_t>(x) * 73856093u ^ static_cast <std::uint32_t>(y) * 19349663u;
+    h ^= h >> 13;
+    h *= 0x5bd1e995u;
+    h ^= h >> 15;
+    return h;
+}
 
 /// Each pixel of @p area on @p grid inside the ellipse of @p radii about @p centre takes
 /// `colour_of(n)`, in shade_pixels()' order; the other pixels are left as they are. n's x and y are
@@ -57,6 +67,24 @@ struct blinn_phong_params {
 /// saturate(ambient + diffuse * max(0, n·L) + specular * max(0, n·H / |H|)^exponent), with L the
 /// light and the half vector H = L + (0, 0, 1), summed in that order.
 [[nodiscard]] float blinn_phong(const euler::vec3 <float>& n, const blinn_phong_params& params) noexcept;
+
+/// A lit ball on @p grid, the ellipse of @p radii about @p centre: each pixel inside is
+/// @p base + blinn_phong(n, @p light) · @p entries, the product cut toward 0, n the sphere's
+/// normal there (shade_sphere()). Nothing is drawn for a radius below 1.
+template <pixel_grid G>
+void shade_ball(const G& grid, euler::point2 <int> centre, euler::vec2 <float> radii, const blinn_phong_params& light,
+                std::uint8_t base, float entries) {
+    const auto across = static_cast <int>(radii.x());
+    const auto down = static_cast <int>(radii.y());
+    if (across <= 0 || down <= 0) {
+        return;
+    }
+    const euler::point2 <float> middle{static_cast <float>(centre.x), static_cast <float>(centre.y)};
+    shade_sphere(grid, neutrino::rect{centre.x - across, centre.y - down, 2 * across + 1, 2 * down + 1}, middle,
+                 radii, [&light, base, entries](const euler::vec3 <float>& n) {
+        return static_cast <std::uint8_t>(base + static_cast <int>(blinn_phong(n, light) * entries));
+    });
+}
 
 /// A floor below a horizon, seen in perspective: row y lies at depth / (y - horizon + 1).
 struct floor_params {

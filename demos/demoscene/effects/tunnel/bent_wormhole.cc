@@ -121,7 +121,8 @@ texture make_texture(int kind) {
  * Port notes: wormhole by Pierre-Jean Turpeau (oldskewlish), after Calogiuri Enzo Antonio. The
  * maps are the sample's generator's; its textures, pictures of unknown origin, are made here. The
  * scroll's steps are added to unsigned ints, a step back wrapping, as the conversion did on x86.
- * The sample's Space is the card's, so M shows the map.
+ * The sample's Space is the card's, so M shows the map. The wormhole card's index_wormhole is the
+ * same technique, with one map and a 15x15 tile of five nested squares.
  */
 class bent_wormhole final : public screen_effect {
 public:

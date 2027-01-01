@@ -356,7 +356,7 @@ void text_mode_canvas::scan_out() {
                 const int sx = x + pan;
                 const int address = (row_address + sx / 8) % memory_size;
                 const text_cell& c = m_memory[static_cast <std::size_t>(address)];
-                const bool lit = ((m_glyphs[c.character][static_cast <std::size_t>(glyph_row)] << (sx % 8)) & 0x80) != 0
+                const bool lit = glyph_bit(m_glyphs[c.character][static_cast <std::size_t>(glyph_row)], sx % 8)
                                  || (cursor_row && address == m_cursor_location);
                 out[static_cast <std::size_t>(x)] = ink[lit ? (c.attribute & 0x0Fu) : (c.attribute >> 4)];
             }

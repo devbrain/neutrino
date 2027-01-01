@@ -1,4 +1,6 @@
 #include "solids.hh"
+#include "object_mesh.hh"
+#include "../../gallery/keys.hh"
 #include "../../geometry/byte_angle_3d.hh"
 #include "../../geometry/depth_sort.hh"
 #include "../../geometry/meshes.hh"
@@ -19,7 +21,9 @@ namespace demoscene {
 namespace {
 
 // The program's two objects, one chosen by a $define when it is built, the cube by default. It
-// numbers the corners from 1; here they count from 0.
+// numbers the corners from 1; here they count from 0. Its cube is cube_60 (geometry/meshes.hh)
+// with the corners in another order and every face going round the same way, as its test of
+// the faces that look at the eye needs; cube_60's solids draw far to near and need no order.
 constexpr std::array <mesh_point, 8> program_cube_points{{
     {-30, -30, 30}, {30, -30, 30}, {30, 30, 30}, {-30, 30, 30}, {-30, -30, -30}, {30, -30, -30}, {30, 30, -30},
     {-30, 30, -30}}};
@@ -31,12 +35,6 @@ constexpr std::array <mesh_point, 12> ten_faced_solid_points{{
 constexpr std::array <std::array <std::size_t, 4>, 10> ten_faced_solid_faces{{
     {0, 1, 2, 3}, {3, 2, 4, 5}, {1, 7, 8, 2}, {2, 8, 10, 4}, {7, 6, 9, 8}, {8, 9, 11, 10}, {6, 0, 3, 9},
     {9, 3, 5, 11}, {6, 7, 1, 0}, {5, 4, 10, 11}}};
-
-/// One of the program's objects.
-struct object_mesh {
-    quad_mesh mesh;
-    std::string_view description;
-};
 
 constexpr std::size_t most_points = 12;
 
@@ -90,7 +88,7 @@ hidden_lines::hidden_lines()
 
 void hidden_lines::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::m)) {
-        m_object = (m_object + 1) % objects.size();
+        m_object = cycle(m_object, objects.size());
     }
 }
 

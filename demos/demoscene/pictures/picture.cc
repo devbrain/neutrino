@@ -1,4 +1,5 @@
 #include "picture.hh"
+#include "../screen/display.hh"
 
 #include <neutrino/video/image/image_loader.hh>
 #include <neutrino/video/image/palette.hh>
@@ -8,6 +9,15 @@
 #include <stdexcept>
 
 namespace demoscene {
+
+std::array <neutrino::color, 256> read_vga_palette(std::span <const std::uint8_t> bytes) {
+    const dac_palette entries = read_dac_palette(bytes);
+    std::array <neutrino::color, 256> colors{};
+    for (std::size_t i = 0; i < colors.size(); ++i) {
+        colors[i] = neutrino::from_vga6(entries[i].r, entries[i].g, entries[i].b);
+    }
+    return colors;
+}
 
 picture decode_picture(std::span <const std::uint8_t> file) {
     neutrino::image image = neutrino::load_image(file);

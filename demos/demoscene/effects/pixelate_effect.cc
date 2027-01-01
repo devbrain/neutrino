@@ -256,8 +256,7 @@ void pixelate_effect::render_scene(int scene_id, float time, std::uint8_t* dst) 
     case 0: {
         shade_pixels(rows, [time](int x, int y) -> std::uint8_t {
             // A hash of the pixel's place: about one pixel in 250 is a star
-            const std::uint32_t hash =
-                (static_cast <std::uint32_t>(x) * 12345u) ^ (static_cast <std::uint32_t>(y) * 67891u);
+            const std::uint32_t hash = coordinate_hash(x, y);
             if ((hash % 1000u) < 4u) {
                 // Each star's phase, a thousandth of a radian at most off its hash's, kept small
                 // so that the time still moves it

@@ -211,7 +211,7 @@ void metallic_copper::draw() {
             const float horiz_shade = 1.0f - 0.35f * (nx * nx);
             const float total = intensity * horiz_shade;
 
-            return static_cast <std::uint8_t>(euler::clamp(total * 254.0f + 1.0f, 1.0f, 255.0f));
+            return intensity_entry(total);
         });
 
         // Below the horizon, the floor
@@ -246,7 +246,7 @@ void metallic_copper::draw() {
                 if (final_intensity <= 0.005f) {
                     return std::nullopt;
                 }
-                return static_cast <std::uint8_t>(euler::clamp(final_intensity * 254.0f + 1.0f, 1.0f, 255.0f));
+                return intensity_entry(final_intensity);
             });
         }
     }

@@ -1,4 +1,5 @@
 #include "../gallery/effects.hh"
+#include "../geometry/fixed16.hh"
 #include "../geometry/sine_table.hh"
 #include "../screen/display.hh"
 #include "../screen/screen_effect.hh"
@@ -208,7 +209,7 @@ void rubber_vector_effect::add_edge(shown_corner from, shown_corner to) {
     }
     const int across = bottom.x - top.x + 1;
     const std::int32_t step = rows == 2 ? across * 0x7fff : 65536 / rows * across;
-    std::int32_t x = top.x * 65536;
+    std::int32_t x = fixed16::of(top.x).bits();
     for (int k = 0; k < rows; ++k) {
         row_ends& ends = m_rows[static_cast <std::size_t>(top.y + k)];
         (ends.first == unset_end ? ends.first : ends.second) = x >> 16;

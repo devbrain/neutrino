@@ -22,7 +22,6 @@
 #include <euler/vector/vector_ops.hh>
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <span>
@@ -95,17 +94,10 @@ image_warp_effect::image_warp_effect()
 }
 
 void image_warp_effect::init_palette() {
-    // 0..63: black to amber
-    set_palette_curve(canvas(), 0, 63, power_ramp{{290.0f}, {190.0f}, {80.0f, 2.0f}});
-
-    // 64..127: dark blue to pale cyan
-    set_palette_curve(canvas(), 64, 127, power_ramp{{60.0f, 2.0f}, {215.0f, 1.0f, 40.0f}, {155.0f, 1.0f, 100.0f}});
-
-    // 128..191: purple to magenta
-    set_palette_curve(canvas(), 128, 191, power_ramp{{175.0f, 1.0f, 80.0f}, {80.0f, 2.0f}, {135.0f, 1.0f, 120.0f}});
-
-    // 192..255: black to white
-    set_palette_gradient(canvas(), {{192, {0, 0, 0}}, {255, {255, 255, 255}}});
+    // Four banks of 64: black to amber, dark blue to pale cyan, purple to magenta, black to white
+    set_palette_banks(canvas(), {{power_ramp{{290.0f}, {190.0f}, {80.0f, 2.0f}},
+                                  power_ramp{{60.0f, 2.0f}, {215.0f, 1.0f, 40.0f}, {155.0f, 1.0f, 100.0f}},
+                                  power_ramp{{175.0f, 1.0f, 80.0f}, {80.0f, 2.0f}, {135.0f, 1.0f, 120.0f}}}});
 }
 
 void image_warp_effect::reset() {
@@ -262,9 +254,7 @@ void image_warp_effect::draw() {
                 break;
             }
 
-            const int sx = euler::clamp(static_cast <int>(fx + dx), 0, w - 1);
-            const int sy = euler::clamp(static_cast <int>(fy + dy), 0, h - 1);
-            return m_source_buffer[static_cast <std::size_t>(sy * w + sx)];
+            return sample_clamped(m_source_buffer, {w, h}, static_cast <int>(fx + dx), static_cast <int>(fy + dy));
         });
     }
 }

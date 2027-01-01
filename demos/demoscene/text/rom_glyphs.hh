@@ -11,6 +11,12 @@
 
 namespace demoscene {
 
+/// Whether pixel @p column, 0 to 7 from the left, of a glyph's row @p bits is lit: the leftmost
+/// pixel is bit 7.
+[[nodiscard]] constexpr bool glyph_bit(std::uint8_t bits, int column) noexcept {
+    return ((bits << column) & 0x80) != 0;
+}
+
 /**
  * @brief A BIOS ROM font as int 10h function 1130h hands it to a program: 256 glyphs in CP437
  *        order, 8 pixels wide, a byte a row with the leftmost pixel in bit 7.

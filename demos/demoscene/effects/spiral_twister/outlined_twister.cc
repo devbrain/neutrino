@@ -71,7 +71,7 @@ private:
 };
 
 outlined_twister::outlined_twister()
-    : screen_effect(mode_13h_framework, frame_start::keep) {
+    : screen_effect(mode_13h_framework, frame_start::clear) {
     screen().set_palette_color(0, neutrino::color(0x88, 0x88, 0x88));                 // background
     screen().set_palette_color(1, neutrino::color(0x66, 0x66, 0x66));                 // shadow
     screen().set_palette_color(2, neutrino::color(0x00, 0x00, 0x00));                        // outline
@@ -125,8 +125,6 @@ void outlined_twister::draw_face_row(const vertex& v1, const vertex& v2, int y) 
 }
 
 void outlined_twister::frame() {
-    const auto pixels = screen().pixels();
-    std::ranges::fill(pixels, std::uint8_t{0});
     const std::uint32_t milliseconds = milliseconds_since_start(time());
     const auto elapsed_time = static_cast <float>(static_cast <double>(static_cast <float>(milliseconds)) * 0.002);
     std::array <vertex, 4> v{};

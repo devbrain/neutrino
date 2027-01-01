@@ -3,7 +3,6 @@
 #include "../../gallery/keys.hh"
 #include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
-#include "../../raster/lines.hh"
 #include "../../raster/pixel_passes.hh"
 #include "../../screen/display.hh"
 #include "../../screen/retrace_clock.hh"
@@ -186,12 +185,7 @@ void line_dance::draw_frame() {
     WITH_PIXELS(canvas(), px) {
         // A line on the screen, each pixel the brighter of the line and what is there
         auto draw_line = [&px](int x0, int y0, int x1, int y1, std::uint8_t col) {
-            for (const auto p : bresenham_line_pixels({x0, y0}, {x1, y1})) {
-                if (p.x() >= 0 && p.x() < screen_width && p.y() >= 0 && p.y() < screen_height) {
-                    std::uint8_t& pixel = px.row(p.y())[static_cast <std::size_t>(p.x())];
-                    pixel = euler::max(pixel, col);
-                }
-            }
+            for_each_line_pixel(px, {x0, y0}, {x1, y1}, [col](std::uint8_t pixel) { return euler::max(pixel, col); });
         };
 
         constexpr int w = screen_width;

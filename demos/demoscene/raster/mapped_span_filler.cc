@@ -1,4 +1,5 @@
 #include "mapped_span_filler.hh"
+#include "../geometry/fixed16.hh"
 #include "../runtime/turbo_pascal_real.hh"
 #include "../runtime/x86_conversion.hh"
 
@@ -118,7 +119,7 @@ void mapped_span_filler::edge(const fixed_point_corner& from, const fixed_point_
     const std::int32_t x_step = fixed_quotient(std::int64_t{signed_word(bottom.x - top.x)} * 65536,
                                                static_cast <std::uint16_t>(count));
     walk at = upward ? b : a;
-    auto x = static_cast <std::int32_t>(static_cast <std::uint32_t>(static_cast <std::uint16_t>(top.x)) << 16);
+    std::int32_t x = fixed16::of(top.x).bits();
     int y = top.y;
     for (; y < 0; ++y) {
         at.step(by);

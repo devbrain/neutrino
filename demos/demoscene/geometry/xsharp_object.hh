@@ -21,7 +21,7 @@ inline constexpr transform identity{{{65536, 0, 0, 0}, {0, 65536, 0, 0}, {0, 0, 
 
 /// DOUBLE_TO_FIXED: @p x · 65536 + 0.5 converted to 32 bits as x86 converts it (x86_int()): toward
 /// 0, so a negative @p x is not rounded but truncated up, −1 being −65535; no number, or one past
-/// 32 bits, is the lowest.
+/// 32 bits, is the lowest. to_fixed16() (geometry/fixed16.hh) converts a float without the 0.5.
 [[nodiscard]] constexpr std::int32_t to_fixed(double x) noexcept {
     return x86_int(x * 65536.0 + 0.5);
 }

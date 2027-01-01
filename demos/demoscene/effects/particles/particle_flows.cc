@@ -13,7 +13,6 @@
 #include <euler/core/types.hh>
 #include <euler/vector/vector.hh>
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -92,7 +91,7 @@ private:
 };
 
 particle_flows::particle_flows()
-    : screen_effect(mode_13h_framework, frame_start::keep) {
+    : screen_effect(mode_13h_framework, frame_start::clear) {
     screen().set_palette(0, lit_gradient(0, 255, {0.05f, 0.05f, 0.05f}, {0.8f, 0.2f, 0.2f},
                                          {0.9f, 0.9f, 0.9f}, 20));
     configure_liquid_flow();
@@ -208,7 +207,6 @@ void particle_flows::keys(const neutrino::input_snapshot& in) {
 
 void particle_flows::frame() {
     const float elapsed_time = static_cast <float>(milliseconds_since_start(time())) * 0.05f;
-    std::ranges::fill(screen().pixels(), std::uint8_t{0});
     update_particles(elapsed_time - m_last_time);
     for (std::size_t i = 0; i < m_count; ++i) {
         draw_particle(m_particles[i]);

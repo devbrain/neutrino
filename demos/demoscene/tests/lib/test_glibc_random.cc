@@ -49,4 +49,13 @@ TEST_SUITE("demoscene::lib::glibc_random") {
         demoscene::glibc_random below;
         CHECK(demoscene::random_scaled(below, 2.0f) == doctest::Approx(2.0 * 1804289383.0 / 2147483647.0));
     }
+
+    TEST_CASE("random_below: C's rand() % n, from seed 1") {
+        // rand(): 1804289383, 846930886, 1681692777, 1714636915
+        demoscene::glibc_random g;
+        CHECK(demoscene::random_below(g, 450) == 1804289383 % 450);
+        CHECK(demoscene::random_below(g, 10) == 6);
+        CHECK(demoscene::random_below(g, 1) == 0);
+        CHECK(demoscene::random_below(g, 1000) == 915);
+    }
 }

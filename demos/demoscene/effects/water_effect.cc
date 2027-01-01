@@ -217,7 +217,6 @@ void water_effect::draw_frame() {
     }
 
     // Each pixel shows the floor shifted by the slope, brighter where it is steep
-    const std::uint8_t* bg = m_background.data();
 
     WITH_PIXELS(canvas(), px) {
         // Inside the one-pixel border, whose pixels lack a neighbour on a side
@@ -229,10 +228,8 @@ void water_effect::draw_frame() {
 
             // The shift, proportional to the slope, each component truncated
             const euler::vec2 <float> shift = gradient * m_refraction;
-            const int rx = euler::clamp(x - static_cast <int>(shift.x()), 0, w - 1);
-            const int ry = euler::clamp(y - static_cast <int>(shift.y()), 0, h - 1);
-
-            std::uint8_t col = bg[ry * w + rx];
+            std::uint8_t col = sample_clamped(m_background, {w, h}, x - static_cast <int>(shift.x()),
+                                              y - static_cast <int>(shift.y()));
 
             // Brighter where the slope is steep
             const float crest = euler::length_squared(gradient);

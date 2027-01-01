@@ -1,6 +1,6 @@
 //
-// The gallery's themes: gradients and curves written into a canvas's palette, and the ramps
-// the curves are built from.
+// The gallery's themes: gradients, curves and banks written into a canvas's palette, the ramps
+// the curves are built from, and entries shaded within a bank or picked by a brightness.
 //
 #include <doctest/doctest.h>
 
@@ -104,6 +104,39 @@ TEST_SUITE("demoscene::lib::themes") {
 
         CHECK_THROWS_AS(demoscene::set_palette_curve(canvas, 9, 8, [](float) { return color{}; }),
                         std::invalid_argument);
+    }
+
+    TEST_CASE("set_palette_banks: three curves of 64 entries each, then grey from black at 192 to white") {
+        neutrino::indexed_canvas canvas = grey_canvas();
+        const demoscene::power_ramp red{{255.0f}};
+        const demoscene::power_ramp green{{}, {255.0f}};
+        const demoscene::power_ramp blue{{}, {}, {255.0f}};
+        demoscene::set_palette_banks(canvas, {red, green, blue});
+        CHECK(same(canvas.get_palette_color(0), color{0, 0, 0}));
+        CHECK(same(canvas.get_palette_color(63), color{255, 0, 0}));
+        CHECK(same(canvas.get_palette_color(64), color{0, 0, 0}));
+        CHECK(same(canvas.get_palette_color(127), color{0, 255, 0}));
+        CHECK(same(canvas.get_palette_color(191), color{0, 0, 255}));
+        CHECK(same(canvas.get_palette_color(192), color{0, 0, 0}));
+        CHECK(same(canvas.get_palette_color(255), color{255, 255, 255}));
+        CHECK(count_grey(canvas) == 0);
+    }
+
+    TEST_CASE("shade_in_bank: the same bank, its level times the brightness, cut toward 0 and kept in 0 to 63") {
+        CHECK(demoscene::shade_in_bank(64 + 40, 0.5f) == 64 + 20);
+        CHECK(demoscene::shade_in_bank(64 + 5, 0.5f) == 64 + 2);
+        CHECK(demoscene::shade_in_bank(192 + 63, 2.0f) == 192 + 63);
+        CHECK(demoscene::shade_in_bank(128 + 10, -1.0f) == 128);
+        CHECK(demoscene::shade_in_bank(30, 1.0f) == 30);
+    }
+
+    TEST_CASE("intensity_entry: 1 + 254 times the brightness, cut toward 0, kept in 1 to 255") {
+        CHECK(demoscene::intensity_entry(0.0f) == 1);
+        CHECK(demoscene::intensity_entry(0.5f) == 128);
+        CHECK(demoscene::intensity_entry(0.999f) == 254);
+        CHECK(demoscene::intensity_entry(1.0f) == 255);
+        CHECK(demoscene::intensity_entry(-0.5f) == 1);
+        CHECK(demoscene::intensity_entry(3.0f) == 255);
     }
 
     TEST_CASE("power_ramp: each channel base + scale · t^exponent, rounded and kept within 0 to 255") {

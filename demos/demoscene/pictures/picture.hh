@@ -27,6 +27,11 @@ struct picture {
     }
 };
 
+/// The colours of a 6-bit palette file, read_dac_palette() of it with each component widened as
+/// from_vga6() widens it: the colours a VGA shows for it.
+/// @throws std::runtime_error for other than 768 bytes, or a byte above 63.
+[[nodiscard]] std::array <neutrino::color, 256> read_vga_palette(std::span <const std::uint8_t> bytes);
+
 /// The picture @p file holds, in a format the engine's load_image() reads (PCX, CEL, IFF, ...).
 /// @throws std::runtime_error for one that does not decode, or whose pixels are not 8-bit
 ///         palette indices.

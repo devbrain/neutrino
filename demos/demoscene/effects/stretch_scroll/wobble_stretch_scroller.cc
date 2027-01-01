@@ -3,6 +3,7 @@
 #include "../../gallery/keys.hh"
 #include "../../gallery/pixels.hh"
 #include "../../gallery/themes.hh"
+#include "../../geometry/sine_table.hh"
 #include "../../raster/scroll.hh"
 #include "../../screen/display.hh"
 
@@ -132,11 +133,8 @@ wobble_stretch_scroller::wobble_stretch_scroller(bool harmonic)
     set_palette_gradient(canvas(),
                          {{192, {0, 0, 0}}, {247, {253, 210, 140}}, {248, {255, 213, 142}}, {255, {255, 240, 160}}});
 
-    // The wobble's sine: stab[i] = round(sin(pi*i/128) * 20)
-    for (int i = 0; i < 256; ++i) {
-        const float a = euler::constants <float>::pi * static_cast <float>(i) / 128.0f;
-        m_wobble[i] = static_cast <std::int8_t>(euler::round(euler::sin(a) * 20.0f));
-    }
+    // The wobble's sine: entry i is round(20·sin(πi/128))
+    fill_sine_table(m_wobble, {.amplitude = 20});
 
     m_messages = {
         "  NEUTRINO DEMOS   ",
@@ -264,13 +262,9 @@ void wobble_stretch_scroller::draw() {
                     }
                     const int pos_y = cur_y + static_cast <int>(static_cast <float>(wobble) * m_wobble_scale);
 
-                    if (pos_y >= 0 && pos_y < h) {
-                        // Each column doubled across: 160 to 320 pixels
-                        const auto px = static_cast <std::size_t>(x * 2);
-                        const auto row = pixels.row(pos_y);
-                        row[px] = color;
-                        row[px + 1] = color;
-                    }
+                    // Each column doubled across: 160 to 320 pixels
+                    plot_dot(pixels, {x * 2, pos_y}, color);
+                    plot_dot(pixels, {x * 2 + 1, pos_y}, color);
                 }
                 ++repy;
             }

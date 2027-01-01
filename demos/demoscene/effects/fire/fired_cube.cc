@@ -48,11 +48,6 @@ private:
     void frame() override;
     void fadeout();
 
-    // The corners, and the faces by their corners, from 0 where the program counts from 1
-    static constexpr std::array <mesh_point, 8> points{{
-        {-20, -20, -20}, {-20, -20, 20}, {20, -20, 20}, {20, -20, -20},
-        {-20, 20, -20}, {-20, 20, 20}, {20, 20, 20}, {20, 20, -20}}};
-
     quad_filler m_polygon = quad_filler::inset_by_one();
     byte_angles m_angles{};
 };
@@ -73,8 +68,8 @@ void fired_cube::frame() {
     std::array <int, 8> screen_y{};
     std::array <int, 8> z{};
     const trig_tables& tables = negated_trig_tables();
-    for (std::size_t n = 0; n < points.size(); ++n) {
-        const euler::vec3i r = rotate_by_tables(points[n], m_angles, tables);
+    for (std::size_t n = 0; n < cube_40_points.size(); ++n) {
+        const euler::vec3i r = rotate_by_tables(cube_40_points[n], m_angles, tables);
         const neutrino::point s = perspective_project(r, eye_distance, screen().centre());
         screen_x[n] = s.x;
         screen_y[n] = s.y;
@@ -83,13 +78,8 @@ void fired_cube::frame() {
     const int offset_x = tables.cosine[m_angles.x] / 2;
     const int offset_y = tables.sine[m_angles.x] / 3;
     for (const face_depth& f : sort_faces(cube_faces, z)) {
-        const auto& p = cube_faces[f.face];
-        m_polygon.fill(screen().pixels(),
-                       {screen_x[p[0]] + offset_x, screen_x[p[1]] + offset_x, screen_x[p[2]] + offset_x,
-                        screen_x[p[3]] + offset_x},
-                       {screen_y[p[0]] + offset_y, screen_y[p[1]] + offset_y, screen_y[p[2]] + offset_y,
-                        screen_y[p[3]] + offset_y},
-                       static_cast <std::uint8_t>(2 * f.depth + 200));
+        m_polygon.fill_face(screen().pixels(), screen_x, screen_y, cube_faces[f.face],
+                            static_cast <std::uint8_t>(2 * f.depth + 200), {offset_x, offset_y});
     }
     m_angles.advance(2, 3, -2);
     fadeout();

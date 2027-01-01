@@ -41,6 +41,8 @@ namespace {
  * After: the gallery's own, after the idea of Johan Gardhage's rototunnel.cpp (retro-demoeffects);
  * not a translation. P changes the texture (a stone checkerboard, a hexagon grid, ribs), C the
  * colours (amber, azure, green), Up and Down the speed, Left and Right the roll, and R starts over.
+ * plasma_tunnel reads the same angle and depth from a table made once; here the vanishing point
+ * moves, so each frame works them out again.
  */
 class rototunnel final : public canvas_effect {
 public:

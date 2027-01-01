@@ -3,7 +3,6 @@
 #include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 
-#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string_view>
@@ -11,9 +10,6 @@
 namespace demoscene {
 
 namespace {
-
-using table_plasma::sine_table;
-using table_plasma::cosine_table;
 
 /**
  * @brief A table plasma in a window: a sine across each row, shifted by a sine of the row, added
@@ -57,17 +53,7 @@ window_plasma::window_plasma()
 void window_plasma::frame() {
     m_x_phase = static_cast <std::uint8_t>(m_x_phase - 1);
     m_y_phase = static_cast <std::uint8_t>(m_y_phase + 1);
-    for (int y = 20; y <= 50; ++y) {
-        const auto row = screen().row(y);
-        const std::uint8_t x_shift = sine_table[static_cast <std::size_t>((y + m_x_phase) % 255)];
-        const std::uint8_t y_shift = sine_table[static_cast <std::size_t>(m_y_phase % 255)];
-        for (int x = 5; x <= 74; ++x) {
-            // c is a byte: the sum wraps at 256 before the mod 255
-            const auto c = static_cast <std::uint8_t>(sine_table[static_cast <std::size_t>((x + x_shift) % 255)] +
-                                                      cosine_table[static_cast <std::size_t>((y + y_shift) % 255)]);
-            row[static_cast <std::size_t>(x)] = static_cast <std::uint8_t>(c % 255);
-        }
-    }
+    table_plasma::draw_table_plasma(screen(), {5, 20, 70, 31}, m_x_phase, m_y_phase);
 }
 
 } // namespace

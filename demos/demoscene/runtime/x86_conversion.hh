@@ -2,8 +2,10 @@
 
 #include <euler/math/basic.hh>
 
+#include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <span>
 
 namespace demoscene {
 
@@ -62,6 +64,16 @@ namespace demoscene {
 /// @p a · @p b in 32 bits, wrapping as x86's multiplications do.
 [[nodiscard]] constexpr int x86_product(int a, int b) noexcept {
     return static_cast <int>(static_cast <unsigned>(a) * static_cast <unsigned>(b));
+}
+
+/// The 16-bit word at @p at of @p bytes, its low byte first as x86 stores it: a file's Word.
+[[nodiscard]] constexpr std::uint16_t word_at(std::span <const std::uint8_t> bytes, std::size_t at) {
+    return static_cast <std::uint16_t>(bytes[at] | (bytes[at + 1] << 8));
+}
+
+/// word_at() read as a signed 16-bit number: a file's Integer.
+[[nodiscard]] constexpr std::int16_t signed_word_at(std::span <const std::uint8_t> bytes, std::size_t at) {
+    return static_cast <std::int16_t>(word_at(bytes, at));
 }
 
 } // namespace demoscene

@@ -3,6 +3,7 @@
 #include "../gallery/keys.hh"
 #include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
+#include "../geometry/sine_table.hh"
 #include "../raster/pixel_passes.hh"
 #include "../screen/display.hh"
 #include "../screen/retrace_clock.hh"
@@ -84,13 +85,10 @@ wavy_ribbon_effect::wavy_ribbon_effect() {
 }
 
 void wavy_ribbon_effect::init_tables() {
-    constexpr float pi2 = euler::constants <float>::two_pi;
-    for (int i = 0; i < 256; ++i) {
-        const float t = static_cast <float>(i) / 255.0f;
-        m_wave_1[i] = static_cast <int>(euler::round(euler::sin(t * pi2) * 50.0f)) + 99;
-        m_wave_2[i] = static_cast <int>(euler::round(euler::cos(t * pi2 * 2.0f) * 25.0f));
-        m_wave_3[i] = static_cast <int>(euler::round(euler::sin(t * pi2 * 2.0f) * 25.0f));
-    }
+    // Each wave's turns over 255 entries, as the columns read the tables modulo 255
+    fill_sine_table(m_wave_1, {.amplitude = 50, .offset = 99, .period = 255});
+    fill_sine_table(m_wave_2, {.amplitude = 25, .turns = 2, .period = 255, .shape = wave::cosine});
+    fill_sine_table(m_wave_3, {.amplitude = 25, .turns = 2, .period = 255});
 }
 
 void wavy_ribbon_effect::reset() {

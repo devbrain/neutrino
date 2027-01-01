@@ -60,6 +60,10 @@ private:
 [[nodiscard]] inline int random_scaled(glibc_random& g, int n) noexcept {
     return static_cast <int>(random_unit(g) * static_cast <float>(n));
 }
+/// C's <tt>rand() % n</tt>: 0 to n - 1.
+[[nodiscard]] inline int random_below(glibc_random& g, int n) noexcept {
+    return g.rand() % n;
+}
 /// RETRO's RANDOMF(n): <tt>(float) (RAND * n)</tt>.
 [[nodiscard]] inline float random_scaled(glibc_random& g, float n) noexcept {
     return random_unit(g) * n;
@@ -71,7 +75,7 @@ private:
 }
 /// oldskewlish's GetFloatRandomValue: min + rand() / RAND_MAX · (max - min), in floats.
 [[nodiscard]] inline float random_between(glibc_random& g, float min, float max) noexcept {
-    return min + (static_cast <float>(g.rand()) / static_cast <float>(glibc_random::max)) * (max - min);
+    return min + random_unit(g) * (max - min);
 }
 
 } // namespace demoscene

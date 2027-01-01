@@ -4,7 +4,11 @@
 #include <neutrino/video/color.hh>
 #include <neutrino/video/image/palette_builder.hh>
 
+#include <euler/math/basic.hh>
+
+#include <array>
 #include <concepts>
+#include <cstdint>
 #include <initializer_list>
 #include <span>
 #include <stdexcept>
@@ -60,6 +64,24 @@ struct power_ramp {
 inline constexpr power_ramp red_gold_ramp{{300.0f}, {210.0f, 2.0f}, {80.0f, 3.0f}};
 /// red_gold_ramp a little greener and bluer, to a paler gold.
 inline constexpr power_ramp pale_gold_ramp{{300.0f}, {220.0f, 2.0f}, {100.0f, 3.0f}};
+
+/// Four banks of 64 entries, an index's top two bits its bank and its low six its brightness:
+/// 0 to 63, 64 to 127 and 128 to 191 each the curve of its ramp in @p ramps, dark to bright,
+/// and 192 to 255 black to white. Entry 0, the first ramp's darkest, is the background.
+void set_palette_banks(neutrino::indexed_canvas& canvas, const std::array <power_ramp, 3>& ramps);
+
+/// @p entry of a set_palette_banks() palette at @p brightness: the same bank, its level (the
+/// entry's low six bits) times @p brightness, cut toward 0 and kept within 0 to 63.
+[[nodiscard]] constexpr std::uint8_t shade_in_bank(std::uint8_t entry, float brightness) noexcept {
+    const auto level = static_cast <int>(static_cast <float>(entry & 0x3f) * brightness);
+    return static_cast <std::uint8_t>((entry & 0xc0) + euler::clamp(level, 0, 63));
+}
+
+/// Brightness @p intensity, 0 to 1, as one of entries 1 to 255: 1 + 254·intensity cut toward 0,
+/// held within them, so entry 0 stays the background.
+[[nodiscard]] constexpr std::uint8_t intensity_entry(float intensity) noexcept {
+    return static_cast <std::uint8_t>(euler::clamp(intensity * 254.0f + 1.0f, 1.0f, 255.0f));
+}
 
 /// A rainbow of three sines a third of a turn apart: channel k is
 /// middle + amplitude · sin(2π · turns · t + k · 2π/3), rounded and kept within 0 to 255.

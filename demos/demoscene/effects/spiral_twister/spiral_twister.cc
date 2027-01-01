@@ -247,21 +247,17 @@ void spiral_twister::render_sine_ribbon() {
 
             for (int dy = -ribbon_thickness / 2; dy <= ribbon_thickness / 2; ++dy) {
                 const int py = cy + dy;
-                if (py < 0 || py >= screen_height) continue;
-
                 const float v = static_cast <float>(dy + ribbon_thickness / 2) / static_cast <float>(ribbon_thickness);
                 const float shade = euler::sin(v * euler::constants <float>::pi); // bright in the middle
 
                 const int color_idx = static_cast <int>(shade * 200.0f + 40.0f);
                 const std::uint8_t col = static_cast <std::uint8_t>(euler::clamp(color_idx, 1, 255));
 
-                px.row(py)[static_cast <std::size_t>(x)] = col;
+                plot_dot(px, {x, py}, col);
             }
 
             // The middle row at the last entry
-            if (cy >= 0 && cy < screen_height) {
-                px.row(cy)[static_cast <std::size_t>(x)] = 255;
-            }
+            plot_dot(px, {x, cy}, 255);
         }
     }
 }

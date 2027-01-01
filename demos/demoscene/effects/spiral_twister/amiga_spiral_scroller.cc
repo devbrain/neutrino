@@ -83,7 +83,7 @@ void amiga_spiral_scroller::frame() {
     for (std::size_t x = 0; x + 8 < m_bitmap.size(); ++x) {
         const auto row = screen().row(m_scanlines[at(x)]);
         for (std::size_t i = 0; i <= 7; ++i) {
-            row[x + i] = ((m_bitmap[x] << i) & 128) == 128 ? m_column_colors[at(x)] : std::uint8_t{0};
+            row[x + i] = glyph_bit(m_bitmap[x], static_cast <int>(i)) ? m_column_colors[at(x)] : std::uint8_t{0};
         }
     }
     if (m_row.advance()) {

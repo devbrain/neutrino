@@ -38,6 +38,13 @@ void set_palette_gradient(neutrino::indexed_canvas& canvas, std::initializer_lis
     set_palette_gradient(canvas, palette_theme(stops.begin(), stops.size()));
 }
 
+void set_palette_banks(neutrino::indexed_canvas& canvas, const std::array <power_ramp, 3>& ramps) {
+    set_palette_curve(canvas, 0, 63, ramps[0]);
+    set_palette_curve(canvas, 64, 127, ramps[1]);
+    set_palette_curve(canvas, 128, 191, ramps[2]);
+    set_palette_gradient(canvas, {{192, {0, 0, 0}}, {255, {255, 255, 255}}});
+}
+
 neutrino::color power_ramp::operator()(float t) const noexcept {
     return {channel(power(r, t)), channel(power(g, t)), channel(power(b, t))};
 }

@@ -373,16 +373,31 @@ void obj_model::sort_faces(bool all) {
     });
 }
 
-void obj_model::render_fire_wireframe(std::span <std::uint8_t> buffer, glibc_random& random) {
-    sort_faces(true);
+template <typename F>
+void obj_model::for_each_face_far_to_near(bool all, F&& draw) {
+    sort_faces(all);
     for (const int index : m_visible) {
-        const face& f = m_faces[static_cast <std::size_t>(index)];
+        draw(m_faces[static_cast <std::size_t>(index)]);
+    }
+}
+
+void obj_model::draw_face_edges(std::span <std::uint8_t> buffer, bool all) {
+    for_each_face_far_to_near(all, [&](const face& f) {
+        const auto color = static_cast <std::uint8_t>(base_color + f.added_color);
+        draw_edges(m_vertices, f, [buffer, color](int x1, int y1, int x2, int y2) {
+            draw_line(buffer, x1, y1, x2, y2, color);
+        });
+    });
+}
+
+void obj_model::render_fire_wireframe(std::span <std::uint8_t> buffer, glibc_random& random) {
+    for_each_face_far_to_near(true, [&](const face& f) {
         const auto color = static_cast <std::uint8_t>(base_color + f.added_color);
         const auto intensity = static_cast <std::uint8_t>(shade_count);
         draw_edges(m_vertices, f, [buffer, color, intensity, &random](int x1, int y1, int x2, int y2) {
             draw_fire_line(buffer, x1, y1, x2, y2, color, intensity, random);
         });
-    }
+    });
 }
 
 void obj_model::render_dots(std::span <std::uint8_t> buffer) {
@@ -392,14 +407,7 @@ void obj_model::render_dots(std::span <std::uint8_t> buffer) {
 }
 
 void obj_model::render_wireframe(std::span <std::uint8_t> buffer) {
-    sort_faces(true);
-    for (const int index : m_visible) {
-        const face& f = m_faces[static_cast <std::size_t>(index)];
-        const auto color = static_cast <std::uint8_t>(base_color + f.added_color);
-        draw_edges(m_vertices, f, [buffer, color](int x1, int y1, int x2, int y2) {
-            draw_line(buffer, x1, y1, x2, y2, color);
-        });
-    }
+    draw_face_edges(buffer, true);
 }
 
 void obj_model::set_light_source(float x, float y, float z) {
@@ -409,43 +417,30 @@ void obj_model::set_light_source(float x, float y, float z) {
 }
 
 void obj_model::render_hidden_lines(std::span <std::uint8_t> buffer) {
-    sort_faces(false);
-    for (const int index : m_visible) {
-        const face& f = m_faces[static_cast <std::size_t>(index)];
-        const auto color = static_cast <std::uint8_t>(base_color + f.added_color);
-        draw_edges(m_vertices, f, [buffer, color](int x1, int y1, int x2, int y2) {
-            draw_line(buffer, x1, y1, x2, y2, color);
-        });
-    }
+    draw_face_edges(buffer, false);
 }
 
 void obj_model::render_flat(std::span <std::uint8_t> buffer) {
-    sort_faces(false);
-    for (const int index : m_visible) {
-        const face& f = m_faces[static_cast <std::size_t>(index)];
+    for_each_face_far_to_near(false, [&](const face& f) {
         const auto points = screen_points(m_vertices, f);
         polygon_fills::draw_flat_polygon(buffer, std::span(points.data(), f.corners()),
                                          static_cast <std::uint8_t>(base_color + f.added_color));
-    }
+    });
 }
 
 void obj_model::render_flat_shaded(std::span <std::uint8_t> buffer) {
-    sort_faces(false);
-    for (const int index : m_visible) {
-        const face& f = m_faces[static_cast <std::size_t>(index)];
+    for_each_face_far_to_near(false, [&](const face& f) {
         const auto points = screen_points(m_vertices, f);
         const float shade = static_cast <float>(base_color + f.added_color) +
                             lit(f.face_normal) * static_cast <float>(shade_count) - static_cast <float>(base_color);
         const int color = held(shade, base_color, base_color + f.added_color + shade_count);
         polygon_fills::draw_flat_polygon(buffer, std::span(points.data(), f.corners()),
                                          static_cast <std::uint8_t>(color));
-    }
+    });
 }
 
 void obj_model::render_gouraud(std::span <std::uint8_t> buffer) {
-    sort_faces(false);
-    for (const int index : m_visible) {
-        const face& f = m_faces[static_cast <std::size_t>(index)];
+    for_each_face_far_to_near(false, [&](const face& f) {
         auto points = screen_points(m_vertices, f);
         const std::span corners(points.data(), f.corners());
         for (std::size_t j = 0; j < corners.size(); ++j) {
@@ -455,38 +450,32 @@ void obj_model::render_gouraud(std::span <std::uint8_t> buffer) {
             corners[j].color = static_cast <float>(held(shade, base_color, base_color + f.added_color + shade_count));
         }
         polygon_fills::draw_gouraud_polygon(buffer, corners);
-    }
+    });
 }
 
 void obj_model::render_phong(std::span <std::uint8_t> buffer) {
-    sort_faces(false);
     const polygon_fills::light_point light{.direction = m_light.turned, .length = m_light.length,
                                            .base_color = base_color, .shade_count = shade_count};
-    for (const int index : m_visible) {
-        const face& f = m_faces[static_cast <std::size_t>(index)];
+    for_each_face_far_to_near(false, [&](const face& f) {
         auto points = screen_points(m_vertices, f);
         const std::span corners(points.data(), f.corners());
         for (std::size_t j = 0; j < corners.size(); ++j) {
             corners[j].normal = m_normals[static_cast <std::size_t>(f.normal[j])].turned;
         }
         polygon_fills::draw_phong_polygon(buffer, corners, light);
-    }
+    });
 }
 
 void obj_model::render_glenz(std::span <std::uint8_t> buffer) {
-    sort_faces(true);
-    for (const int index : m_visible) {
-        const face& f = m_faces[static_cast <std::size_t>(index)];
+    for_each_face_far_to_near(true, [&](const face& f) {
         const auto points = screen_points(m_vertices, f);
         polygon_fills::draw_glenz_polygon(buffer, std::span(points.data(), f.corners()),
                                           static_cast <std::uint8_t>(base_color + f.added_color));
-    }
+    });
 }
 
 void obj_model::render_glenz_shaded(std::span <std::uint8_t> buffer) {
-    sort_faces(true);
-    for (const int index : m_visible) {
-        const face& f = m_faces[static_cast <std::size_t>(index)];
+    for_each_face_far_to_near(true, [&](const face& f) {
         const auto points = screen_points(m_vertices, f);
         float lint = lit(f.face_normal);
         if (!f.visible) {
@@ -497,21 +486,19 @@ void obj_model::render_glenz_shaded(std::span <std::uint8_t> buffer) {
                                base_color, base_color + f.added_color + shade_count);
         polygon_fills::draw_glenz_polygon(buffer, std::span(points.data(), f.corners()),
                                           static_cast <std::uint8_t>(shade));
-    }
+    });
 }
 
 void obj_model::render_texture(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> texture) {
     polygon_fills::check_map_256(texture, "obj_model::render_texture");
-    sort_faces(false);
-    for (const int index : m_visible) {
-        const face& f = m_faces[static_cast <std::size_t>(index)];
+    for_each_face_far_to_near(false, [&](const face& f) {
         auto points = screen_points(m_vertices, f);
         const std::span corners(points.data(), f.corners());
         for (std::size_t j = 0; j < corners.size(); ++j) {
             corners[j].uv = corner_uv(f, j);
         }
         polygon_fills::draw_textured_polygon(buffer, corners, texture);
-    }
+    });
 }
 
 std::array <polygon_fills::polygon_point, 5> obj_model::mapped_points(const face& f) const {
@@ -532,14 +519,12 @@ void obj_model::render_texture_table(std::span <std::uint8_t> buffer, std::span 
                                      std::span <const std::uint8_t> shade_table) {
     polygon_fills::check_map_256(texture, "obj_model::render_texture_table");
     check_optional_map(environment_map, "render_texture_table");
-    sort_faces(false);
-    for (const int index : m_visible) {
-        const face& f = m_faces[static_cast <std::size_t>(index)];
+    for_each_face_far_to_near(false, [&](const face& f) {
         const auto points = mapped_points(f);
         polygon_fills::draw_textured_environment_polygon(buffer, std::span(points.data(), f.corners()),
                                                          texture, environment_map, shade_table,
                                                          static_cast <std::uint8_t>(base_color + f.added_color));
-    }
+    });
 }
 
 void obj_model::render_texture_flat_shaded(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> texture,
@@ -547,23 +532,19 @@ void obj_model::render_texture_flat_shaded(std::span <std::uint8_t> buffer, std:
                                            std::span <const std::uint8_t> shade_table) {
     polygon_fills::check_map_256(texture, "obj_model::render_texture_flat_shaded");
     check_optional_map(environment_map, "render_texture_flat_shaded");
-    sort_faces(false);
-    for (const int index : m_visible) {
-        const face& f = m_faces[static_cast <std::size_t>(index)];
+    for_each_face_far_to_near(false, [&](const face& f) {
         const auto points = mapped_points(f);
         const int shade = held(static_cast <float>(base_color + f.added_color) + lit(f.face_normal) * 128, 0, 128);
         polygon_fills::draw_textured_environment_polygon(buffer, std::span(points.data(), f.corners()),
                                                          texture, environment_map, shade_table,
                                                          static_cast <std::uint8_t>(shade));
-    }
+    });
 }
 
 void obj_model::render_texture_gouraud(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> texture,
                                        std::span <const std::uint8_t> shade_table) {
     polygon_fills::check_map_256(texture, "obj_model::render_texture_gouraud");
-    sort_faces(false);
-    for (const int index : m_visible) {
-        const face& f = m_faces[static_cast <std::size_t>(index)];
+    for_each_face_far_to_near(false, [&](const face& f) {
         auto points = mapped_points(f);
         const std::span corners(points.data(), f.corners());
         for (std::size_t j = 0; j < corners.size(); ++j) {
@@ -572,7 +553,7 @@ void obj_model::render_texture_gouraud(std::span <std::uint8_t> buffer, std::spa
                 static_cast <float>(held(static_cast <float>(base_color + f.added_color) + lint * 128, 0, 128));
         }
         polygon_fills::draw_textured_shaded_polygon(buffer, corners, texture, shade_table);
-    }
+    });
 }
 
 void obj_model::render_texture_environment(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> texture,
@@ -582,9 +563,7 @@ void obj_model::render_texture_environment(std::span <std::uint8_t> buffer, std:
     polygon_fills::check_map_256(texture, "obj_model::render_texture_environment");
     check_optional_map(environment_map, "render_texture_environment");
     check_optional_map(bump_map, "render_texture_environment");
-    sort_faces(false);
-    for (const int index : m_visible) {
-        const face& f = m_faces[static_cast <std::size_t>(index)];
+    for_each_face_far_to_near(false, [&](const face& f) {
         const auto points = mapped_points(f);
         const auto corners = std::span(points.data(), f.corners());
         if (bump_map.empty()) {
@@ -593,16 +572,14 @@ void obj_model::render_texture_environment(std::span <std::uint8_t> buffer, std:
             polygon_fills::draw_textured_environment_bump_polygon(buffer, corners, texture, environment_map, bump_map,
                                                                   shade_table, 0);
         }
-    }
+    });
 }
 
 void obj_model::render_environment(std::span <std::uint8_t> buffer, std::span <const std::uint8_t> environment_map,
                                    std::span <const std::uint8_t> bump_map) {
     polygon_fills::check_map_256(environment_map, "obj_model::render_environment");
     check_optional_map(bump_map, "render_environment");
-    sort_faces(false);
-    for (const int index : m_visible) {
-        const face& f = m_faces[static_cast <std::size_t>(index)];
+    for_each_face_far_to_near(false, [&](const face& f) {
         const auto points = mapped_points(f);
         const auto corners = std::span(points.data(), f.corners());
         if (bump_map.empty()) {
@@ -610,7 +587,7 @@ void obj_model::render_environment(std::span <std::uint8_t> buffer, std::span <c
         } else {
             polygon_fills::draw_environment_bump_polygon(buffer, corners, environment_map, bump_map);
         }
-    }
+    });
 }
 
 float obj_model::lit(const normal_vector& n) const noexcept {

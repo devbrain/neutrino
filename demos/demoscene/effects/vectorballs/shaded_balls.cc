@@ -209,18 +209,10 @@ void shaded_balls::step(float delta, const neutrino::input_snapshot& in) {
 
 void shaded_balls::draw_shaded_ball(euler::point2 <int> centre, float radius, std::uint8_t base_col,
                                     const neutrino::canvas_lock <neutrino::image_kind::indexed>& pixels) {
-    const int ir = static_cast <int>(radius);
-    if (ir <= 0) return;
-
-    // A diffuse light and a Blinn-Phong highlight
+    // A diffuse light and a Blinn-Phong highlight, over 230 entries of the ball's ramp
     const blinn_phong_params lighting{.light = {-0.45f, -0.55f, 0.70f}, .ambient = 0.20f, .diffuse = 0.60f,
                                       .specular = 0.45f, .exponent = 14.0f};
-
-    const euler::point2 <float> middle{static_cast <float>(centre.x), static_cast <float>(centre.y)};
-    shade_sphere(pixels, neutrino::rect{centre.x - ir, centre.y - ir, 2 * ir + 1, 2 * ir + 1}, middle,
-                 {radius, radius}, [&lighting, base_col](const euler::vec3 <float>& n) {
-        return static_cast <std::uint8_t>(base_col + static_cast <int>(blinn_phong(n, lighting) * 230.0f));
-    });
+    shade_ball(pixels, centre, {radius, radius}, lighting, base_col, 230.0f);
 }
 
 void shaded_balls::draw() {

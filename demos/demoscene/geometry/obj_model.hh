@@ -233,6 +233,13 @@ private:
     [[nodiscard]] euler::point2f corner_uv(const face& f, std::size_t k) const noexcept;
     /// RETRO_SortVisibleFaces: the faces facing the screen, or @p all of them, far to near.
     void sort_faces(bool all);
+    /// sort_faces(@p all), then `draw(f)` for each face in that order, far to near, so that a
+    /// nearer face is drawn over a farther one, as a painter paints.
+    template <typename F>
+    void for_each_face_far_to_near(bool all, F&& draw);
+    /// The edges of the faces sort_faces(@p all) keeps, as lines in the model's colour plus each
+    /// face's own: render_wireframe() draws all of them, render_hidden_lines() the front ones.
+    void draw_face_edges(std::span <std::uint8_t> buffer, bool all);
     /// RETRO_DotProduct of @p n and the light: the cosine between them.
     [[nodiscard]] float lit(const normal_vector& n) const noexcept;
     /// The points of face @p f as the texture and environment modes set them: on the screen, the

@@ -2,12 +2,6 @@
 #include "table_plasma.hh"
 #include "../../screen/screen_effect.hh"
 
-#include <neutrino/video/image/palette.hh>
-
-#include <euler/core/types.hh>
-#include <euler/math/basic.hh>
-
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -52,17 +46,7 @@ private:
 
 mode_q_plasma::mode_q_plasma()
     : screen_effect(mode_q, frame_start::keep) {
-    for (int x = 0; x < 256; ++x) {
-        const double a = x * euler::constants <double>::pi;
-        // Turbo Pascal's software sine and cosine stop a hair short of 1 and -1, so 31 times one at
-        // a peak truncates to 30
-        const auto component = [](double v) {
-            const int t = euler::abs(v) == 1.0 ? (v > 0 ? 30 : -30) : static_cast <int>(euler::trunc(31 * v));
-            return static_cast <std::uint8_t>(32 + t);
-        };
-        screen().set_palette_color(x, dac_color(component(std::sin(a / 128)), component(std::sin(a * 2 / 128)),
-                                                component(std::cos(a * 3 / 128))));
-    }
+    screen().set_palette(0, table_plasma::three_sine_palette(3));
     start();
 }
 

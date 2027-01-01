@@ -3,7 +3,7 @@
 Status: decided 2027-01-01 (§4: R1, R3, R4, R5 by the user, each as recommended; R2 and R7 with
 R1). The user set the goal "perform the plan" the same day, asking for no questions: the
 catalogue's review pass (§3.2) is done without them, and its changes are listed there. Steps 0
-to 3 are done.
+to 4 are done.
 
 ## 0. Goal
 
@@ -388,6 +388,47 @@ The duplicates of §2.2 become one function each, in the library their concept n
 merge only where the arithmetic is the same (frames exact); the rest are cross-referenced in
 their docs so a reader sees they are one idea.
 
+As built (step 4):
+
+- **Pixels** (`gallery/pixels.hh`): `sample_clamped` (seven effects, chaos_zoom's port among
+  them), `plot_dot` (six, index_wormhole's port among them), `for_each_line_pixel` (line_dance,
+  glenz_vector), `fill_column` (the two voxel renderers' spans); one `clip_run`
+  (`raster/pixel_passes.hh`) for the gallery's clip and `draw_picture`'s. No `fade_trails`:
+  `remap_indices` with `attenuate_table` or `decay_table` is already the one function the trail
+  effects call. `fill_sine_table` for wavy_ribbon's, wobble_stretch's, field_lines' and moire's
+  own tables.
+- **Palettes and shading:** `set_palette_banks` (the plan's `shade_banks`, named as the
+  `set_palette_*` family), `shade_in_bank` and `intensity_entry` in `gallery/themes.hh`;
+  `shade_ball` in `gallery/surfaces.hh`; `read_dac_palette` (`screen/display.hh`) and
+  `read_vga_palette` (`pictures/picture.hh`) for the four 6-bit palette files;
+  `table_plasma::three_sine_palette` for PLASMAT and GFXFX2's PLASMA2;
+  `blinking_stars/star_bands.hh` for STARS' crosses and bands, which the twinkling
+  constellations share.
+- **Geometry:** `obj_model`'s renders share `for_each_face_far_to_near` and `draw_face_edges`,
+  each shade formula staying in its render, where it is the lesson; `quad_filler::fill_face` for
+  the seven solids; `cube_40_points` in `geometry/meshes.hh`; `fixed16::of` for the three
+  int-to-16.16 conversions, X-Sharp's keeping its INT_TO_FIXED name over it; the own effects'
+  cube, octahedron and hexagonal ring as float meshes in `geometry/meshes.hh`, each effect
+  keeping its own caps, and chrome_polyhedra its cube's triangles; one `object_mesh` for the two
+  programs built with one of several objects.
+- **The rest:** `glyph_bit` (`text/rom_glyphs.hh`); `random_below`, and `random_between` through
+  `random_unit`; `table_plasma::draw_table_plasma` for PLASMA1 and PLASMA; `frame_start::clear`
+  in four ports that cleared by hand; `count_after_plus_minus` (`gallery/keys.hh`), the plan's
+  `pressed_plus_minus` made to return the count, so each effect's limits read as named fields;
+  `word_at` and `signed_word_at` (`runtime/x86_conversion.hh`) for the files' 16-bit numbers;
+  VECTBALL's readers in `pictures/vectball_files`; `coordinate_hash` (`gallery/surfaces.hh`),
+  the floor's, which pixelate's stars now use; `neutrino::random_generator` in place of
+  fractal_landscape's own xorshift.
+- **Cross-referenced, not merged**, their arithmetic differing: `to_fixed16` (truncates) and
+  X-Sharp's `to_fixed` (adds 0.5), so §3.2's `to_fixed_truncated` and `to_fixed_rounded` are
+  dropped; RETRO's `mean_blur` and the fires' `mean4_in_place`; X-Sharp's `fill_rectangle` and
+  Bas's `draw_rect_fill` (their corners); the two wormholes, the two tunnels and the two voxel
+  renderers; hidden_lines' cube and `cube_60` (its faces wind one way, for its facing test).
+- **Looked at and left:** rubber_vector's edge steps (its own, told in its port notes), BURN's
+  `fast_random` and ADVISORY's generator (two algorithms), convection_fire's blur (its taps
+  shifted by a wind), the copper trio's one-line place loop. The text stamps move with the backdrops (step
+  6); the own effects' clears and clocks with their clock (step 5).
+
 ### 3.5 The own effects' clock
 
 `canvas_effect` takes an optional fixed rate and calls a `frame()` hook that many times a second,
@@ -419,7 +460,10 @@ a local commit. Ports' hashes never change; own effects' are re-pinned after a l
    Mechanical; the frames prove them. Done; the names as built are listed under §3.2's table.
 3. **Effect names** (§3.2, effects): files, classes, enums, Pascal abbreviations, dweets. Done;
    the names as built are listed under §3.2's effects.
-4. **One function per job** (§3.4), frame-exact ones first.
+4. **One function per job** (§3.4), frame-exact ones first. Done; what merged, what is
+   cross-referenced instead and what was left are listed under §3.4. Every port's frames are
+   unchanged; of the own effects', wavy_ribbon's second wave, moire's sine table, pixelate's
+   stars and fractal_landscape's terrain changed. The new helpers have their own tests.
 5. **The own effects' clock** (§3.5), modes as enums, magic numbers, dead code.
 6. **Backdrops** (R5).
 

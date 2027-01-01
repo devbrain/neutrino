@@ -57,6 +57,16 @@ TEST_SUITE("demoscene::lib::rom_glyphs") {
         }
     }
 
+    TEST_CASE("glyph_bit: column 0 is bit 7, column 7 bit 0") {
+        static_assert(demoscene::glyph_bit(0x80, 0));
+        for (int column = 0; column < 8; ++column) {
+            CAPTURE(column);
+            CHECK(demoscene::glyph_bit(0x30, column) == (column == 2 || column == 3));
+            CHECK(demoscene::glyph_bit(static_cast <std::uint8_t>(0x80 >> column), column));
+            CHECK_FALSE(demoscene::glyph_bit(static_cast <std::uint8_t>(~(0x80 >> column)), column));
+        }
+    }
+
     TEST_CASE("a row is the glyph's byte; a pixel is its bit, column 0 the leftmost") {
         const rom_glyphs cga = rom_glyphs::of(neutrino::bios_font::cga_8x8);
         CHECK(cga.row('A', 0) == 0x30);

@@ -42,6 +42,8 @@ namespace {
  * After: the gallery's own, after the idea of VOXEL.PAS (Jeroen Bouwens and Bas van Gaalen); not
  * a translation. Up and Down change the altitude, Left and Right the heading, W and S the speed,
  * and R starts over.
+ * fractal_landscape hides its farther terrain the same way, each column's highest row, but walks
+ * a ray out for each column over a fractal map, and can pitch.
  */
 class voxel_effect final : public canvas_effect {
 public:
@@ -180,20 +182,13 @@ void voxel_effect::draw() {
                     horizon_y + static_cast <int>(euler::floor((cam_h - static_cast <float>(height_val)) * inv_depth));
 
                 // Drawn only where it rises above what nearer slices drew, down to it
-                if (proj_y < old_y[static_cast <std::size_t>(x)]) {
-                    const int y_start = euler::max(0, proj_y);
-                    const int y_end = euler::min(screen_height, old_y[static_cast <std::size_t>(x)]);
-
-                    if (y_start < y_end) {
-                        const std::uint8_t color_idx = static_cast <std::uint8_t>(
-                            euler::clamp(static_cast <int>(height_val) + fog_shade, 41, 255)
-                        );
-
-                        for (int y = y_start; y < y_end; ++y) {
-                            px.row(y)[static_cast <std::size_t>(x)] = color_idx;
-                        }
-                    }
-                    old_y[static_cast <std::size_t>(x)] = y_start;
+                int& drawn_top = old_y[static_cast <std::size_t>(x)];
+                if (proj_y < drawn_top) {
+                    const std::uint8_t color_idx = static_cast <std::uint8_t>(
+                        euler::clamp(static_cast <int>(height_val) + fog_shade, 41, 255)
+                    );
+                    fill_column(px, x, proj_y, drawn_top, color_idx);
+                    drawn_top = euler::max(0, proj_y);
                 }
 
                 cur += step;

@@ -6,6 +6,7 @@
 #include "../../gallery/surfaces.hh"
 #include "../../gallery/themes.hh"
 #include "../../gallery/view3d.hh"
+#include "../../geometry/meshes.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/coordinates.hh>
@@ -123,12 +124,8 @@ void chrome_polyhedra::build_shape(int shape_idx) {
     m_faces.clear();
 
     switch (shape_idx) {
-    case 0: { // A cube
-        constexpr float s = 45.0f;
-        m_vertices = {
-            {-s, -s, -s}, { s, -s, -s}, { s,  s, -s}, {-s,  s, -s},
-            {-s, -s,  s}, { s, -s,  s}, { s,  s,  s}, {-s,  s,  s}
-        };
+    case 0: { // A cube, its triangles going round the other way to the glass's
+        m_vertices.assign(cube_90_points.begin(), cube_90_points.end());
 
         const std::array <std::array <std::size_t, 3>, 12> tris = {{
             {0, 2, 1}, {0, 3, 2}, // Back
@@ -144,38 +141,19 @@ void chrome_polyhedra::build_shape(int shape_idx) {
         break;
     }
     case 1: { // An octahedron
-        constexpr float s = 65.0f;
-        m_vertices = {
-            { 0, -s,  0}, { s,  0,  0}, { 0,  0,  s},
-            {-s,  0,  0}, { 0,  0, -s}, { 0,  s,  0}
-        };
-
-        const std::array <std::array <std::size_t, 3>, 8> tris = {{
-            {0, 1, 2}, {0, 2, 3}, {0, 3, 4}, {0, 4, 1},
-            {5, 2, 1}, {5, 3, 2}, {5, 4, 3}, {5, 1, 4}
-        }};
-        for (const auto& t : tris) {
+        m_vertices.assign(octahedron_65_points.begin(), octahedron_65_points.end());
+        for (const mesh_face <3>& t : octahedron_65_faces) {
             m_faces.push_back({t[0], t[1], t[2]});
         }
         break;
     }
     case 2: { // Hexagonal prism, its caps bent along the diagonals 2-5 and 8-11
-        m_vertices = {
-            {-25, -25,  35}, { 25, -25,  35}, { 50, -50,   0}, { 25, -25, -35},
-            {-25, -25, -35}, {-50, -50,   0}, {-25,  25,  35}, { 25,  25,  35},
-            { 50,  50,   0}, { 25,  25, -35}, {-25,  25, -35}, {-50,  50,   0}
-        };
-
-        const std::array <std::array <std::size_t, 3>, 20> tris = {{
-            {0, 1, 7}, {0, 7, 6}, {1, 2, 8}, {1, 8, 7},
-            {2, 3, 9}, {2, 9, 8}, {3, 4, 10}, {3, 10, 9},
-            {4, 5, 11}, {4, 11, 10}, {5, 0, 6}, {5, 6, 11},
-            {0, 2, 1}, {2, 4, 3}, {0, 5, 2}, {2, 5, 4},     // the bottom cap
-            {6, 7, 8}, {8, 9, 10}, {6, 8, 11}, {8, 10, 11}  // the top cap
-        }};
-        for (const auto& t : tris) {
+        m_vertices.assign(hexagon_ring_50_points.begin(), hexagon_ring_50_points.end());
+        for (const mesh_face <3>& t : hexagon_ring_50_sides) {
             m_faces.push_back({t[0], t[1], t[2]});
         }
+        m_faces.insert(m_faces.end(), {{0, 2, 1}, {2, 4, 3}, {0, 5, 2}, {2, 5, 4},      // the bottom cap
+                                       {6, 7, 8}, {8, 9, 10}, {6, 8, 11}, {8, 10, 11}}); // the top cap
         break;
     }
     default:
@@ -208,8 +186,7 @@ void chrome_polyhedra::generate_envmap(int theme_idx) {
             const float s1 = euler::pow(euler::max(0.0f, euler::dot(n, euler::vec3 <float>{0.5f, 0.7f, 0.5f})), 12.0f);
             const float s2 = euler::pow(euler::max(0.0f, euler::dot(n, euler::vec3 <float>{-0.6f, -0.4f, 0.7f})), 8.0f);
             const float base = n.z() * 0.45f + 0.10f;
-            col = static_cast <std::uint8_t>(
-                euler::clamp((base + s1 * 0.65f + s2 * 0.35f) * 254.0f + 1.0f, 1.0f, 255.0f));
+            col = intensity_entry(base + s1 * 0.65f + s2 * 0.35f);
             break;
         }
         case 1: { // Light growing away from a dark horizon, and a sun
@@ -217,7 +194,7 @@ void chrome_polyhedra::generate_envmap(int theme_idx) {
             const float sun =
                 euler::pow(euler::max(0.0f, euler::dot(n, euler::vec3 <float>{0.2f, 0.2f, 0.95f})), 16.0f);
             const float val = euler::abs(horizon) * 0.5f + sun * 0.5f;
-            col = static_cast <std::uint8_t>(euler::clamp(val * 254.0f + 1.0f, 1.0f, 255.0f));
+            col = intensity_entry(val);
             break;
         }
         case 2: { // Dark squares in a grid of bright lines
@@ -225,7 +202,7 @@ void chrome_polyhedra::generate_envmap(int theme_idx) {
             const int gy = static_cast <int>(euler::abs(n.y()) * 12.0f);
             const bool grid = (gx % 2 == 0) || (gy % 2 == 0);
             const float val = grid ? (0.7f + 0.3f * n.z()) : (0.2f * n.z());
-            col = static_cast <std::uint8_t>(euler::clamp(val * 254.0f + 1.0f, 1.0f, 255.0f));
+            col = intensity_entry(val);
             break;
         }
         default:
@@ -284,7 +261,6 @@ void chrome_polyhedra::rasterize_env_triangle(const env_corner& c0, const env_co
     // The environment-map coordinates, affine across the triangle and read at each pixel's centre
     const triangle_plane u_plane(a, b, c, c0.uv.x(), c1.uv.x(), c2.uv.x());
     const triangle_plane v_plane(a, b, c, c0.uv.y(), c1.uv.y(), c2.uv.y());
-    const std::uint8_t* env = m_environment_map.data();
 
     WITH_PIXELS(canvas(), px) {
         for_each_triangle_span(a, b, c, neutrino::rect{0, 0, px.width(), px.height()},
@@ -293,10 +269,9 @@ void chrome_polyhedra::rasterize_env_triangle(const env_corner& c0, const env_co
             const float yc = static_cast <float>(y) + 0.5f;
             for (int x = x_begin; x < x_end; ++x) {
                 const float xc = static_cast <float>(x) + 0.5f;
-                const int iu = euler::clamp(static_cast <int>(u_plane.at(xc, yc)), 0, 255);
-                const int iv = euler::clamp(static_cast <int>(v_plane.at(xc, yc)), 0, 255);
-
-                row[static_cast <std::size_t>(x)] = env[(iv << 8) | iu];
+                row[static_cast <std::size_t>(x)] = sample_clamped(m_environment_map, {256, 256},
+                                                                   static_cast <int>(u_plane.at(xc, yc)),
+                                                                   static_cast <int>(v_plane.at(xc, yc)));
             }
         });
     }

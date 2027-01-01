@@ -6,15 +6,11 @@
 #include "GFXFX2_CEL.hh"
 #include "GFXFX2_PCX.hh"
 
-#include <neutrino/video/image/palette.hh>
-
-#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <vector>
 
 namespace demoscene {
 
@@ -39,13 +35,10 @@ const picture& explorer_logo() {
         explorer.width = 157;
         explorer.height = 41;
         explorer.pixels = pascal_bytes(assets::EXPLORER_INC_data(), "pic");
-        const std::vector <std::uint8_t> pal = pascal_bytes(assets::EXPLORER_INC_data(), "pal");
-        if (explorer.pixels.size() != 157 * 41 || pal.size() != 768) {
-            throw std::runtime_error("explorer_logo: EXPLORER.INC's pic is not 157x41, or its pal not 256 colours");
+        if (explorer.pixels.size() != 157 * 41) {
+            throw std::runtime_error("explorer_logo: EXPLORER.INC's pic is not 157x41");
         }
-        for (std::size_t i = 0; i < explorer.palette.size(); ++i) {
-            explorer.palette[i] = neutrino::from_vga6(pal[3 * i], pal[3 * i + 1], pal[3 * i + 2]);
-        }
+        explorer.palette = read_vga_palette(pascal_bytes(assets::EXPLORER_INC_data(), "pal"));
         return explorer;
     }();
     return logo;

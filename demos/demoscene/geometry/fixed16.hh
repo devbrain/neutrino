@@ -59,7 +59,7 @@ private:
 };
 
 /// FloatToFP16: @p value in 16.16, truncated as x86 truncates; the lowest number for no number
-/// or for one past the range.
+/// or for one past the range. X-Sharp's to_fixed() (geometry/xsharp_object.hh) adds 0.5 first.
 [[nodiscard]] constexpr fixed16 to_fixed16(float value) noexcept {
     return fixed16::from_bits(x86_int(value * 65536.0f));
 }

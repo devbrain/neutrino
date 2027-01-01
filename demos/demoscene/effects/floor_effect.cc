@@ -1,5 +1,6 @@
 #include "../gallery/effect_base.hh"
 #include "../gallery/effects.hh"
+#include "../gallery/surfaces.hh"
 #include "../geometry/fixed16.hh"
 #include "../screen/palette.hh"
 #include "../screen/screen_effect.hh"
@@ -24,15 +25,6 @@ constexpr int texture_colors = 16;
 constexpr int shading_levels = 256 / texture_colors;
 constexpr int sky_rows = 40;
 
-/// A hash of two coordinates, for the texture's grain and tiles.
-std::uint32_t hash(std::uint32_t x, std::uint32_t y) {
-    std::uint32_t h = x * 73856093u ^ y * 19349663u;
-    h ^= h >> 13;
-    h *= 0x5bd1e995u;
-    h ^= h >> 15;
-    return h;
-}
-
 /// The floor's texture, made here (the sample's is of unknown origin): 8x8 sandstone tiles of
 /// 32 pixels, each its own shade, lit along its top and left and shadowed along its bottom and
 /// right, with a grain, between two-pixel grout lines. Indices 2 to 15 run from dark to light
@@ -45,14 +37,14 @@ std::array <std::uint8_t, texture_size * texture_size> make_texture() {
             const int v = y % 32;
             int index = 1;
             if (u >= 2 && v >= 2) {
-                const auto tile = hash(static_cast <std::uint32_t>(x / 32), static_cast <std::uint32_t>(y / 32));
+                const auto tile = coordinate_hash(x / 32, y / 32);
                 int shade = 6 + static_cast <int>(tile % 5);
                 if (u == 2 || v == 2) {
                     shade += 3;
                 } else if (u == 31 || v == 31) {
                     shade -= 3;
                 }
-                const std::uint32_t noise = hash(static_cast <std::uint32_t>(x), static_cast <std::uint32_t>(y));
+                const std::uint32_t noise = coordinate_hash(x, y);
                 shade += static_cast <int>(noise % 3) - 1;
                 index = std::clamp(shade, 2, 15);
             }

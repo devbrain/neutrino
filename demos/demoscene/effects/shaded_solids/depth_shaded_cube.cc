@@ -62,9 +62,7 @@ depth_shaded_cube::depth_shaded_cube()
 }
 
 void depth_shaded_cube::fill_face(std::size_t n, std::uint8_t c) {
-    const auto& p = cube_faces[m_order[n].face];
-    m_polygon.fill(screen().pixels(), {m_screen_x[p[0]], m_screen_x[p[1]], m_screen_x[p[2]], m_screen_x[p[3]]},
-                   {m_screen_y[p[0]], m_screen_y[p[1]], m_screen_y[p[2]], m_screen_y[p[3]]}, c);
+    m_polygon.fill_face(screen().pixels(), m_screen_x, m_screen_y, cube_faces[m_order[n].face], c);
 }
 
 void depth_shaded_cube::frame() {

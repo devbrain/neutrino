@@ -1,9 +1,10 @@
 //
 // The x86 results the ports give where C leaves them undefined: conversions past a type's
-// range, wrapping arithmetic and RETRO's clamps.
+// range, wrapping arithmetic and RETRO's clamps; and the 16-bit numbers of a file, low byte first.
 //
 #include <doctest/doctest.h>
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -67,5 +68,16 @@ TEST_SUITE("demoscene::lib::x86_conversion") {
         CHECK(demoscene::x86_clamp(5.0, 10, 9) == 10);
         CHECK(demoscene::x86_clamp(9.5, 10, 9) == 10);
         CHECK(demoscene::x86_clamp(12.0, 10, 9) == 9);
+    }
+
+    TEST_CASE("word_at and signed_word_at: two bytes low first, as a Word and as an Integer") {
+        constexpr std::array <std::uint8_t, 5> bytes{0x34, 0x12, 0xff, 0xff, 0x80};
+        static_assert(demoscene::word_at(bytes, 0) == 0x1234);
+        CHECK(demoscene::word_at(bytes, 1) == 0xff12);
+        CHECK(demoscene::word_at(bytes, 2) == 0xffff);
+        CHECK(demoscene::word_at(bytes, 3) == 0x80ff);
+        CHECK(demoscene::signed_word_at(bytes, 0) == 0x1234);
+        CHECK(demoscene::signed_word_at(bytes, 2) == -1);
+        CHECK(demoscene::signed_word_at(bytes, 3) == -32513);
     }
 }

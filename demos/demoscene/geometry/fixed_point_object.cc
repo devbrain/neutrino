@@ -18,10 +18,6 @@ constexpr std::size_t face_bytes = 9;
 constexpr std::size_t most_faces_a_point = 15;     // PointInFace's row: HowMuch less the count
 constexpr int last_angle = 511;                    // the sine tables run from -511 to 511
 
-[[nodiscard]] std::uint16_t word_at(std::span <const std::uint8_t> bytes, std::size_t at) {
-    return static_cast <std::uint16_t>(bytes[at] | (bytes[at + 1] << 8));
-}
-
 [[nodiscard]] std::int32_t long_at(std::span <const std::uint8_t> bytes, std::size_t at) {
     return static_cast <std::int32_t>(static_cast <std::uint32_t>(word_at(bytes, at)) |
                                       (static_cast <std::uint32_t>(word_at(bytes, at + 2)) << 16));

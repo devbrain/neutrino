@@ -1,4 +1,5 @@
 #include "vectorballs.hh"
+#include "../../pictures/vectball_files.hh"
 #include "../../raster/draw_picture.hh"
 #include "../../runtime/turbo_pascal.hh"
 #include "../../runtime/turbo_pascal_real.hh"
@@ -28,7 +29,6 @@
 #include <memory>
 #include <numbers>
 #include <span>
-#include <stdexcept>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -37,10 +37,7 @@ namespace demoscene {
 
 namespace {
 
-constexpr int ball_count = 48;              // a form's balls
 constexpr int form_count = 8;
-constexpr int ball_sizes = 11;              // the sizes of a ball, small to large
-constexpr int ball_side = 16;               // each size's bitmap, 16x16 with black about it
 constexpr int last_ball_column = 303;       // the farthest right a ball's left edge is drawn
 constexpr int page_rows = 200;              // a page of the four, 320x200
 constexpr int page_count = 4;
@@ -61,14 +58,11 @@ constexpr int centre_y = 100;
 constexpr int logo_x = 227;
 constexpr int logo_y = 169;
 
-/// A ball of a form: its place, the program's 16-bit integers.
-struct ball {
-    int x = 0;
-    int y = 0;
-    int z = 0;
-};
-
-using form = std::array <ball, ball_count>;
+using vectball::ball;
+using vectball::ball_count;
+using vectball::ball_side;
+using vectball::ball_sizes;
+using vectball::form;
 
 /// A ball turned and projected, CPoints: its bitmap's top left, the low 16 bits of the
 /// projection, and its depth.
@@ -86,42 +80,6 @@ struct form_turn {
 
 constexpr std::array <form_turn, form_count> form_turns{{
     {2, 3}, {2, 3}, {-1, 3}, {2, 1}, {-2, 3}, {-3, 2}, {3, 1}, {-2, 1}}};
-
-/// The little-endian 16-bit integer at @p at of @p data, read as the program's Integer.
-int integer_at(std::span <const std::uint8_t> data, std::size_t at) {
-    return static_cast <std::int16_t>(data[at] | data[at + 1] << 8);
-}
-
-/// A form file: its count of balls, 48 in each, then each ball's x, y and z.
-form read_form(std::span <const std::uint8_t> file) {
-    if (file.size() != 2 + 6 * ball_count || integer_at(file, 0) != ball_count) {
-        throw std::runtime_error("morphing_balls: a form file is not 48 balls");
-    }
-    form f{};
-    for (std::size_t i = 0; i < f.size(); ++i) {
-        f[i] = {integer_at(file, 2 + 6 * i), integer_at(file, 4 + 6 * i), integer_at(file, 6 + 6 * i)};
-    }
-    return f;
-}
-
-/// A ball file: its 11 sizes, each XMODE's bitmap of 16x16, its width and height, then its
-/// pixels, in records of 260 bytes.
-std::vector <std::uint8_t> read_balls(std::span <const std::uint8_t> file) {
-    constexpr std::size_t record = 4 + 256;
-    if (file.size() != record * ball_sizes) {
-        throw std::runtime_error("morphing_balls: a ball file is not 11 bitmaps");
-    }
-    std::vector <std::uint8_t> pixels;
-    for (std::size_t s = 0; s < ball_sizes; ++s) {
-        const std::size_t at = s * record;
-        if (integer_at(file, at) != ball_side || integer_at(file, at + 2) != ball_side) {
-            throw std::runtime_error("morphing_balls: a ball's bitmap is not 16x16");
-        }
-        pixels.insert(pixels.end(), file.begin() + static_cast <std::ptrdiff_t>(at + 4),
-                      file.begin() + static_cast <std::ptrdiff_t>(at + record));
-    }
-    return pixels;
-}
 
 /// IncrAngle: @p angle moved by @p step, brought back once into 0 to 359.
 int turned(int angle, int step) {
@@ -227,9 +185,7 @@ private:
     std::array <std::int32_t, 360> m_cos{};     // CosTab, 256 times each degree's
     std::array <std::int32_t, 360> m_sin{};     // SinTab
     std::array <form, form_count> m_forms{};
-    std::vector <std::uint8_t> m_logo;          // the 92 columns drawn of ML.BTM's 93
-    int m_logo_width = 0;
-    int m_logo_height = 0;
+    picture m_logo;                             // ML.BTM, the 92 columns drawn of its 93
     std::array <std::vector <std::uint8_t>, 2> m_balls; // red, blue: 11 bitmaps each
     dac_palette m_original{};                           // origpal, BALLS.PAL
     dac_palette m_faded_palette{};                      // the palette the fades step
@@ -276,31 +232,11 @@ morphing_balls::morphing_balls()
         assets::ML_JUPITER_BAL_data(), assets::ML_2BLOBS_BAL_data(), assets::ML_TRIANGL_BAL_data(),
         assets::ML_PYRAM_BAL_data(), assets::ML_CROSS_BAL_data()};
     for (std::size_t f = 0; f < forms.size(); ++f) {
-        m_forms[f] = read_form(forms[f]);
+        m_forms[f] = vectball::read_form(forms[f]);
     }
-    m_balls = {read_balls(assets::REDBALL_TAB_data()), read_balls(assets::BLUEBALL_TAB_data())};
-    const std::span <const std::uint8_t> logo = assets::ML_BTM_data();
-    if (logo.size() < 4) {
-        throw std::runtime_error("morphing_balls: ML.BTM has no size");
-    }
-    const int logo_width = integer_at(logo, 0);
-    const int logo_height = integer_at(logo, 2);
-    if (logo_width < 4 || logo_height < 1 || logo.size() != 4 + static_cast <std::size_t>(logo_width * logo_height)) {
-        throw std::runtime_error("morphing_balls: ML.BTM's pixels are not its size");
-    }
-    m_logo_width = logo_width / 4 * 4;
-    m_logo_height = logo_height;
-    for (int y = 0; y < logo_height; ++y) {
-        const auto row = logo.begin() + 4 + y * logo_width;
-        m_logo.insert(m_logo.end(), row, row + m_logo_width);
-    }
-    const std::span <const std::uint8_t> pal = assets::BALLS_PAL_data();
-    if (pal.size() != 3 * m_original.size()) {
-        throw std::runtime_error("morphing_balls: BALLS.PAL is not 256 colours");
-    }
-    for (std::size_t i = 0; i < m_original.size(); ++i) {
-        m_original[i] = dac_color(pal[3 * i], pal[3 * i + 1], pal[3 * i + 2]);
-    }
+    m_balls = {vectball::read_balls(assets::REDBALL_TAB_data()), vectball::read_balls(assets::BLUEBALL_TAB_data())};
+    m_logo = vectball::read_logo(assets::ML_BTM_data());
+    m_original = read_dac_palette(assets::BALLS_PAL_data());
     start();
 }
 
@@ -562,8 +498,7 @@ void morphing_balls::draw_form() {
 }
 
 void morphing_balls::draw_logo(int page) {
-    draw_picture(screen().pixels(), columns, logo_x, page * page_rows + logo_y,
-                 {m_logo_width, m_logo_height, m_logo});
+    draw_picture(screen().pixels(), columns, logo_x, page * page_rows + logo_y, m_logo);
 }
 
 } // namespace

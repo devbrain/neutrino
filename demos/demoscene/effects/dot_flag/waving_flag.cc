@@ -219,27 +219,20 @@ void waving_flag::draw() {
                 perspective(euler::vec3 <float>{from_centre.x(), from_centre.y(), z}, view);
             if (!projected) continue;
             const euler::point2 <int> at = euler::floor(projected->position);
-            const int sx = at.x;
-            const int sy = at.y;
 
-            if (sx >= 0 && sx < screen_width && sy >= 0 && sy < screen_height) {
-                // Lighter or darker by the first wave's slope
-                const int highlight = static_cast <int>(euler::floor(crest_derivative * 8.0f));
+            // Lighter or darker by the first wave's slope
+            const int highlight = static_cast <int>(euler::floor(crest_derivative * 8.0f));
 
-                // The highlight moves along the colour's own ramp: 32 entries below 192, the rainbow's 64 above
-                const int base_c = p.color[m_flag_theme];
-                const int first = base_c < 192 ? base_c & ~31 : 192;
-                const int last = base_c < 192 ? first + 31 : 255;
-                const auto final_c =
-                    static_cast <std::uint8_t>(euler::clamp(base_c + highlight, euler::max(first, 1), last));
+            // The highlight moves along the colour's own ramp: 32 entries below 192, the rainbow's 64 above
+            const int base_c = p.color[m_flag_theme];
+            const int first = base_c < 192 ? base_c & ~31 : 192;
+            const int last = base_c < 192 ? first + 31 : 255;
+            const auto final_c =
+                static_cast <std::uint8_t>(euler::clamp(base_c + highlight, euler::max(first, 1), last));
 
-                const auto row = px.row(sy);
-                row[static_cast <std::size_t>(sx)] = final_c;
-
-                // Past 0.4 from the pole, the lighter dots are two pixels wide
-                if (u > 0.4f && crest_derivative > 0.5f && sx + 1 < screen_width) {
-                    row[static_cast <std::size_t>(sx + 1)] = final_c;
-                }
+            // Past 0.4 from the pole, the lighter dots are two pixels wide
+            if (plot_dot(px, {at.x, at.y}, final_c) && u > 0.4f && crest_derivative > 0.5f) {
+                plot_dot(px, {at.x + 1, at.y}, final_c);
             }
         }
     }

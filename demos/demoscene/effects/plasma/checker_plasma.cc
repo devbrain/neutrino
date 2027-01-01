@@ -1,43 +1,21 @@
 #include "plasmas.hh"
-#include "../../geometry/sine_table.hh"
+#include "table_plasma.hh"
 #include "../../runtime/pascal_program.hh"
-#include "../../runtime/turbo_pascal_real.hh"
 #include "../../screen/palette.hh"
 
 #include <neutrino/input/input_snapshot.hh>
 #include <neutrino/input/keys.hh>
 
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <numbers>
 #include <span>
 #include <string_view>
 
 namespace demoscene {
 
 namespace {
-
-/// PLASMA2's palette: entry i is 32 + Trunc(31·Sin(iπ/128)), 32 + Trunc(31·Sin(2iπ/128)) and
-/// 32 + Trunc(31·Cos(4iπ/128)), in Turbo Pascal's software Reals, whose sines and cosines of the
-/// quarter turns fall short of 1, so each channel peaks at 62 and bottoms at 2, where doubles give
-/// 63 and 1.
-[[nodiscard]] dac_palette three_sine_palette() {
-    namespace tp = turbo_pascal;
-    const double pi = tp::software_real(std::numbers::pi);
-    const auto level = [](double wave) { return 32 + static_cast <int>(std::trunc(tp::software_product(31, wave))); };
-    dac_palette entries{};
-    for (int i = 0; i < 256; ++i) {
-        const double turn = tp::software_product(i, pi);
-        entries[static_cast <std::size_t>(i)] = {
-            level(tp::software_sin(tp::software_ratio(turn, 128))),
-            level(tp::software_sin(tp::software_ratio(tp::software_product(turn, 2), 128))),
-            level(tp::software_cos(tp::software_ratio(tp::software_product(turn, 4), 128)))};
-    }
-    return entries;
-}
 
 /**
  * @brief A table plasma in mode 13h, each cell checkered in two shades.
@@ -88,14 +66,12 @@ retrace_task checker_plasma::run() {
     }
     set_mode_13h();
     if (m_three_sine_palette) {
-        screen().set_palette(0, three_sine_palette());
+        screen().set_palette(0, table_plasma::three_sine_palette(4));
     } else {
         set_mirrored_ramps(screen(), [](int x) { return dac_color(x / 4, x / 2, x / 2); },
                            [](int x) { return dac_color(x, x / 4, x / 2); });
     }
-    std::array <std::uint8_t, 256> sine{};
-    // Pascal's Round, its 256 wrapping to 0 in the byte
-    fill_sine_table(sine, {.amplitude = 128, .offset = 128, .period = 255});
+    const std::array <std::uint8_t, 256>& sine = table_plasma::sine_table;
     std::uint8_t x_phase = 50;
     std::uint8_t y_phase = 90;
     const std::span <std::uint8_t> pixels = screen().pixels();

@@ -74,10 +74,8 @@ void depth_shaded_hexagon::frame() {
     }
     const std::vector <face_depth> order = sort_faces(planes, z);
     for (std::size_t n = 5; n < order.size(); ++n) {
-        const auto& p = planes[order[n].face];
-        m_polygon.fill(screen().pixels(), {screen_x[p[0]], screen_x[p[1]], screen_x[p[2]], screen_x[p[3]]},
-                       {screen_y[p[0]], screen_y[p[1]], screen_y[p[2]], screen_y[p[3]]},
-                       static_cast <std::uint8_t>(order[n].depth + 55));
+        m_polygon.fill_face(screen().pixels(), screen_x, screen_y, planes[order[n].face],
+                            static_cast <std::uint8_t>(order[n].depth + 55));
     }
     m_angles.advance(1, 2, -3);
 }

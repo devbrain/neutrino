@@ -247,21 +247,17 @@ void water_reflection_effect::draw() {
             const float fj = static_cast <float>(j);
 
             // The row read: the mirrored one moved up or down, the more the nearer the viewer
-            const int sample_y = euler::clamp(
-                horizon_y - 1 - j + static_cast <int>(euler::sin(fj / 3.0f + vt) * (fj / 18.0f) * amp),
-                0, horizon_y - 1
-            );
+            const int sample_y = horizon_y - 1 - j + static_cast <int>(euler::sin(fj / 3.0f + vt) * (fj / 18.0f) * amp);
 
             // The row's shift sideways
             const int offset_x = static_cast <int>(euler::cos(fj / 4.0f + ht) * (fj / 22.0f) * amp);
 
-            const std::uint8_t* src_row = m_skyline_buffer.data() + sample_y * w;
             std::uint8_t* dst_row = px.row(horizon_y + j).data();
 
             for (int x = 0; x < w; ++x) {
-                const int src_x = euler::clamp(x + offset_x, 0, w - 1);
                 // Bit 7 set: the darker half of the palette
-                dst_row[x] = static_cast <std::uint8_t>(src_row[src_x] | 0x80);
+                dst_row[x] = static_cast <std::uint8_t>(
+                    sample_clamped(m_skyline_buffer, {w, horizon_y}, x + offset_x, sample_y) | 0x80);
             }
         }
 

@@ -11,7 +11,6 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <cstring>
 #include <memory>
 #include <string_view>
 
@@ -67,7 +66,7 @@ private:
 };
 
 bob_snake::bob_snake()
-    : screen_effect(mode_13h_framework, frame_start::keep) {
+    : screen_effect(mode_13h_framework, frame_start::clear) {
     screen().set_palette_color(0, neutrino::color(0x00, 0x8e, 0x8e));
     screen().set_palette(1, lit_gradient(1, 128, {0.3f, 0.1f, 0.1f}, {1.f, 0, 0},
                                          {1.f, 0.9f, 0.9f}, 10));
@@ -94,8 +93,6 @@ void bob_snake::keys(const neutrino::input_snapshot& in) {
 }
 
 void bob_snake::frame() {
-    const auto video = screen().pixels();
-    std::memset(video.data(), 0, video.size());
     // a wait before the first bob
     if (m_frame++ > 50) {
         if (m_count++ > 1024) {
@@ -109,7 +106,7 @@ void bob_snake::frame() {
             const auto at = [](int n) { return static_cast <std::size_t>(n % sine_length); };
             const int sx = m_sine_x[at(x1)] + m_sine_x[at(x2)];
             const int sy = m_sine_y[at(y1)] + m_sine_y[at(y2)];
-            draw_picture(video, width, sx, sy, m_ball, {.op = picture_op::keyed, .key = 0});
+            draw_picture(screen().pixels(), width, sx, sy, m_ball, {.op = picture_op::keyed, .key = 0});
             x1 += 57;
             y1 += 29;
             y2 += 43;

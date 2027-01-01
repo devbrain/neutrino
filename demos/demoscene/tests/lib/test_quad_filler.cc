@@ -78,6 +78,20 @@ TEST_SUITE("demoscene::lib::quad_filler") {
         CHECK(std::ranges::count(off, 3) == 0);
     }
 
+    TEST_CASE("fill_face fills the corners a face names, moved by the offset") {
+        const std::vector <int> xs{0, 10, 50, 50, 10};
+        const std::vector <int> ys{0, 10, 10, 20, 20};
+        std::vector <std::uint8_t> by_face(64000, 0);
+        demoscene::quad_filler::clipped().fill_face(by_face, xs, ys, {1, 2, 3, 4}, 1, {5, 7});
+        std::vector <std::uint8_t> by_corners(64000, 0);
+        demoscene::quad_filler::clipped().fill(by_corners, {15, 55, 55, 15}, {17, 17, 27, 27}, 1);
+        CHECK(by_face == by_corners);
+        CHECK(run_of(by_face, 17, 1) == std::pair{15, 55});
+        std::vector <std::uint8_t> unmoved(64000, 0);
+        demoscene::quad_filler::clipped().fill_face(unmoved, xs, ys, {1, 2, 3, 4}, 1);
+        CHECK(run_of(unmoved, 10, 1) == std::pair{10, 50});
+    }
+
     TEST_CASE("the clipped fill keeps its row ends between fills, as the programs' stack does") {
         std::vector <std::uint8_t> fresh(64000, 0);
         demoscene::quad_filler::clipped().fill(fresh, {20, 30, 30, 20}, {15, 15, 15, 15}, 2);

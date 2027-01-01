@@ -1,6 +1,7 @@
 //
-// The own effects' lit surfaces: a sphere shaded by its normals, Blinn-Phong lighting, a floor in
-// perspective and a repeating map of heights, filled by midpoint displacement.
+// The effects' surfaces: a sphere shaded by its normals, Blinn-Phong lighting and a ball lit by it,
+// a floor in perspective, a repeating map of heights filled by midpoint displacement, and the hash
+// of a place.
 //
 #include <doctest/doctest.h>
 
@@ -132,6 +133,30 @@ TEST_SUITE("demoscene::lib::surfaces") {
                                                         {.light = light, .diffuse = 0.0f, .specular = 1.0f});
         CHECK(along_half == doctest::Approx(1.0).epsilon(1e-6));
         CHECK(demoscene::blinn_phong(vec3{0.0f, 0.0f, 1.0f}, {.light = {0.0f, 0.0f, 0.5f}}) == 0.5f);
+    }
+
+    TEST_CASE("shade_ball: base + the light times entries inside the ellipse; nothing for a radius below 1") {
+        std::vector <std::uint8_t> pixels(49, untouched);
+        const demoscene::pixel_rows grid(pixels, 7);
+        const demoscene::blinn_phong_params light{};
+        demoscene::shade_ball(grid, {3, 3}, {0.5f, 2.0f}, light, 10, 100.0f);
+        CHECK(std::ranges::count(pixels, untouched) == 49);
+        demoscene::shade_ball(grid, {3, 3}, {2.0f, 2.0f}, light, 10, 100.0f);
+        // The middle faces the light; the corners of the square about it are outside the ball
+        CHECK(pixels[3 * 7 + 3] == 110);
+        CHECK(pixels[1 * 7 + 1] == untouched);
+        CHECK(pixels[0] == untouched);
+        CHECK(pixels[3 * 7 + 2] > 10);
+        CHECK(pixels[3 * 7 + 2] < 110);
+    }
+
+    TEST_CASE("coordinate_hash: x·73856093 xor y·19349663 over 32 bits, then mixed by shifts and a product") {
+        static_assert(demoscene::coordinate_hash(0, 0) == 0);
+        CHECK(demoscene::coordinate_hash(1, 0) == 0xb575b05bu);
+        CHECK(demoscene::coordinate_hash(0, 1) == 0x349a633du);
+        CHECK(demoscene::coordinate_hash(7, 3) == 0xdc240f8au);
+        // A negative coordinate is its 32 bits
+        CHECK(demoscene::coordinate_hash(-1, 0) == 0xecdf1dfau);
     }
 
     TEST_CASE("floor_uv: row y at depth / (y - horizon + 1), u and v from the vanishing column") {

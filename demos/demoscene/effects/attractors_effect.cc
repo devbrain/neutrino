@@ -262,12 +262,7 @@ void attractors_effect::step(float delta, const neutrino::input_snapshot& in) {
         reset();
     }
 
-    if (in.pressed(neutrino::key::equals) || in.pressed(neutrino::key::kp_plus)) {
-        m_active_points = euler::min(max_points, m_active_points + 1024);
-    }
-    if (in.pressed(neutrino::key::minus) || in.pressed(neutrino::key::kp_minus)) {
-        m_active_points = euler::max(std::size_t{1024}, m_active_points - 1024);
-    }
+    m_active_points = count_after_plus_minus(in, m_active_points, {.step = 1024, .least = 1024, .most = max_points});
 
     m_zoom = euler::clamp(m_zoom + 120.0f * delta * held_axis(in, neutrino::key::s, neutrino::key::w), 60.0f, 400.0f);
 

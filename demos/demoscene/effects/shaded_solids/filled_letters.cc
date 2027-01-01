@@ -66,9 +66,7 @@ void filled_letters::frame() {
         z[n] = r.z();
     }
     for (const face_depth& f : sort_faces(letters_l4a_faces, z)) {
-        const auto& p = letters_l4a_faces[f.face];
-        m_polygon.fill(screen().pixels(), {screen_x[p[0]], screen_x[p[1]], screen_x[p[2]], screen_x[p[3]]},
-                       {screen_y[p[0]], screen_y[p[1]], screen_y[p[2]], screen_y[p[3]]}, 1);
+        m_polygon.fill_face(screen().pixels(), screen_x, screen_y, letters_l4a_faces[f.face], 1);
     }
     m_angles.advance(-1, -2, 2);
 }

@@ -6,6 +6,7 @@
 #include "../gallery/themes.hh"
 #include "../screen/display.hh"
 
+#include <neutrino/random.hh>
 #include <neutrino/video/canvas/canvas.hh>
 #include <neutrino/video/with_blocks.hh>
 
@@ -49,6 +50,8 @@ namespace {
  * After: the gallery's own, after the idea of SCAPE.PAS and SCAPE2.PAS (Bas van Gaalen); not a
  * translation. Left and Right turn, Up and Down pitch, W and S change the altitude, + and - the
  * speed; Space makes a new terrain and R resets the flight.
+ * voxel_effect hides its farther terrain the same way, each column's highest row, but walks
+ * lines across the view over a map of four sines, the view level.
  */
 class fractal_landscape_effect final : public canvas_effect {
 public:
@@ -79,9 +82,7 @@ private:
     float m_camera_pitch = 0.0f;
     float m_speed = 35.0f;
 
-    std::uint32_t m_rng_state = 123456789;
-    std::uint32_t rand_u32();
-    float rand_f();
+    neutrino::random_generator m_random{123456789};  // the same terrain every run
 };
 
 } // namespace
@@ -90,17 +91,6 @@ fractal_landscape_effect::fractal_landscape_effect() {
     init_palette();
     generate_terrain();
     reset();
-}
-
-std::uint32_t fractal_landscape_effect::rand_u32() {
-    m_rng_state ^= m_rng_state << 13;
-    m_rng_state ^= m_rng_state >> 17;
-    m_rng_state ^= m_rng_state << 5;
-    return m_rng_state;
-}
-
-float fractal_landscape_effect::rand_f() {
-    return static_cast <float>(rand_u32() & 0xFFFF) / 65535.0f;
 }
 
 void fractal_landscape_effect::init_palette() {
@@ -153,8 +143,8 @@ void fractal_landscape_effect::init_palette() {
 
 void fractal_landscape_effect::generate_terrain() {
     // The corner 20 to 100 high, the roughness 70 and then 0.53 times the step before's
-    const auto corner = static_cast <std::uint8_t>(rand_f() * 80.0f + 20.0f);
-    fill_fractal(m_heightmap, corner, 70.0f, 0.53f, [this] { return rand_f(); });
+    const auto corner = static_cast <std::uint8_t>(m_random.between(20.0f, 100.0f));
+    fill_fractal(m_heightmap, corner, 70.0f, 0.53f, [this] { return m_random.unit(); });
 }
 
 void fractal_landscape_effect::reset() {
@@ -166,8 +156,8 @@ void fractal_landscape_effect::reset() {
 }
 
 void fractal_landscape_effect::step(float delta, const neutrino::input_snapshot& in) {
+    // a new terrain: the generator has moved past the last one's numbers
     if (in.pressed(neutrino::key::space)) {
-        m_rng_state += 99991;
         generate_terrain();
     }
 
@@ -227,9 +217,6 @@ void fractal_landscape_effect::draw() {
                                                                * 115.0f / d));
 
                 if (screen_y < old_y) {
-                    const int draw_top = euler::max(0, screen_y);
-                    const int draw_bot = euler::min(h, old_y);
-
                     std::uint8_t col = 80;
                     // Each band's colours from its lowest height up, its last for the heights
                     // past them
@@ -252,9 +239,7 @@ void fractal_landscape_effect::draw() {
                         col = m_fog[level][col];
                     }
 
-                    for (int y = draw_top; y < draw_bot; ++y) {
-                        pixels.row(y)[static_cast <std::size_t>(x)] = col;
-                    }
+                    fill_column(pixels, x, screen_y, old_y, col);
 
                     old_y = screen_y;
                     if (old_y <= 0) break; // the column is full

@@ -23,9 +23,9 @@ void check_page(std::span <const std::uint8_t> page) {
     }
 }
 
-// A 16-bit int in 16.16, as INT_TO_FIXED makes it
+// INT_TO_FIXED: a 16-bit int in 16.16, its bits past the 16th dropped
 [[nodiscard]] std::int32_t int_to_fixed(int v) noexcept {
-    return static_cast <std::int32_t>(static_cast <std::int16_t>(v)) * 65536;
+    return fixed16::of(v).bits();
 }
 
 void fill_row(std::span <std::uint8_t> page, int y, int left, int right, std::uint8_t color) {

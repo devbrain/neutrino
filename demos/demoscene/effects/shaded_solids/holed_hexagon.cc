@@ -83,10 +83,8 @@ void holed_hexagon::frame() {
         screen_y[n] = centre.y - s.y;
     }
     for (const face_depth& f : sort_faces(hexagon_ring_faces, z)) {
-        const auto& p = hexagon_ring_faces[f.face];
-        m_polygon.fill(screen().pixels(), {screen_x[p[0]], screen_x[p[1]], screen_x[p[2]], screen_x[p[3]]},
-                       {screen_y[p[0]], screen_y[p[1]], screen_y[p[2]], screen_y[p[3]]},
-                       static_cast <std::uint8_t>(f.depth + 75));
+        m_polygon.fill_face(screen().pixels(), screen_x, screen_y, hexagon_ring_faces[f.face],
+                            static_cast <std::uint8_t>(f.depth + 75));
     }
     m_angles.advance(2, 3, -4);
 }

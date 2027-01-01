@@ -9,6 +9,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
+#include <stdexcept>
 
 namespace demoscene {
 
@@ -58,6 +60,26 @@ using dac_palette = std::array <dac_color, 256>;
     dac_palette entries{};
     for (std::size_t i = 0; i < entries.size(); ++i) {
         entries[i] = to_dac_color(colors[i]);
+    }
+    return entries;
+}
+
+/// The 256 entries of a 6-bit palette file, as a program read one into the DAC: three bytes an
+/// entry, red, green and blue, each 0 to 63.
+/// @throws std::runtime_error for other than 768 bytes, or a byte above 63.
+[[nodiscard]] constexpr dac_palette read_dac_palette(std::span <const std::uint8_t> bytes) {
+    if (bytes.size() != 768) {
+        throw std::runtime_error("read_dac_palette: a 6-bit palette is 768 bytes");
+    }
+    dac_palette entries{};
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        const std::uint8_t r = bytes[3 * i];
+        const std::uint8_t g = bytes[3 * i + 1];
+        const std::uint8_t b = bytes[3 * i + 2];
+        if (r > 63 || g > 63 || b > 63) {
+            throw std::runtime_error("read_dac_palette: a component above 63");
+        }
+        entries[i] = {r, g, b};
     }
     return entries;
 }

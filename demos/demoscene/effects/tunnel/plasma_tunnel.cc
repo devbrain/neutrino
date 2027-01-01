@@ -42,6 +42,7 @@ namespace {
  * every 40 ms.
  *
  * After: the gallery's own. P changes the colours, + and - the speed, and R grows a new plasma.
+ * rototunnel works out the same angle and depth each frame, around a vanishing point that moves.
  */
 class plasma_tunnel final : public canvas_effect {
 public:

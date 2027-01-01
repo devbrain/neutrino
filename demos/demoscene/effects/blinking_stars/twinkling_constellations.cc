@@ -1,4 +1,5 @@
 #include "blinking_stars.hh"
+#include "star_bands.hh"
 #include "../../gallery/canvas_effect.hh"
 #include "../../gallery/keys.hh"
 #include "../../gallery/pixels.hh"
@@ -16,7 +17,6 @@
 #include <euler/vector/vector.hh>
 #include <euler/vector/vector_ops.hh>
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -33,9 +33,9 @@ namespace {
  *
  * The palette holds six bands of 30 entries: 1 to 10 rise in steps of 6 to 60, 11 to 20 fall
  * back, 21 to 30 are black. A star lights at a random place in a random band and steps its phase
- * from 0 to 19, one a step, 120 steps a second; each pixel of its 5 by 5 cross is the mask's
- * value (1, 3 or 6) plus the band and the phase, so the pixels run through the band's rise and
- * fall a few phases apart. After phase 10 the mask turns inside out, 6 at the arms' ends and 1
+ * from 0 to 19, one a step, 120 steps a second; each pixel of its 5 by 5 cross takes its value
+ * in the cross (1, 3 or 6) plus the band and the phase, so the pixels run through the band's rise
+ * and fall a few phases apart. After phase 10 the cross turns inside out, 6 at the arms' ends and 1
  * in the middle, so the ends go black first. Out, a star waits 5 to 35 steps and lights again
  * elsewhere. The screen is cleared each frame. In the second sky mode a line joins every two stars 4 to 45 pixels apart
  * while both are in phases 5 to 15. Every 4.5 seconds a shooting star starts near the top,
@@ -51,7 +51,7 @@ public:
     twinkling_constellations();
 
     [[nodiscard]] std::string_view math_formula() const noexcept override {
-        return "P = bitmask[phase > 10, x, y] + col + phase, phase 0..19; lines between stars under 45 px apart";
+        return "P = cross[phase > 10, x, y] + col + phase, phase 0..19; lines between stars under 45 px apart";
     }
     [[nodiscard]] std::string_view description() const noexcept override {
         return "The gallery's own twinkling stars: stars in six colours, lines joining near ones, and "
@@ -97,28 +97,6 @@ private:
 
 } // namespace
 
-namespace {
-
-// STARS2's two 5x5 crosses, row after row: the first up to phase 10, the second after
-constexpr std::array <std::array <std::uint8_t, 25>, 2> k_bitmasks = {{
-    {
-        0, 0, 1, 0, 0,
-        0, 0, 3, 0, 0,
-        1, 3, 6, 3, 1,
-        0, 0, 3, 0, 0,
-        0, 0, 1, 0, 0
-    },
-    {
-        0, 0, 6, 0, 0,
-        0, 0, 3, 0, 0,
-        6, 3, 1, 3, 6,
-        0, 0, 3, 0, 0,
-        0, 0, 6, 0, 0
-    }
-}};
-
-} // namespace
-
 twinkling_constellations::twinkling_constellations() {
     reset();
 }
@@ -133,45 +111,14 @@ void twinkling_constellations::reset() {
 void twinkling_constellations::init_palette() {
     canvas().set_palette_color(0, neutrino::from_vga6(0, 0, 0));
 
-    constexpr std::uint8_t f = 6; // the bands' step, as STARS2's
-
     if (m_theme == 0) { // STARS2's six colours
-        for (int i = 1; i <= 10; ++i) {
-            const std::uint8_t c = static_cast <std::uint8_t>(f * i);
-
-            // Red group (1..30)
-            canvas().set_palette_color(static_cast <std::uint8_t>(i), neutrino::from_vga6(c, 0, 0));
-            canvas().set_palette_color(static_cast <std::uint8_t>(21 - i), neutrino::from_vga6(c, 0, 0));
-            canvas().set_palette_color(static_cast <std::uint8_t>(20 + i), neutrino::from_vga6(0, 0, 0));
-
-            // Green group (31..60)
-            canvas().set_palette_color(static_cast <std::uint8_t>(30 + i), neutrino::from_vga6(0, c, 0));
-            canvas().set_palette_color(static_cast <std::uint8_t>(51 - i), neutrino::from_vga6(0, c, 0));
-            canvas().set_palette_color(static_cast <std::uint8_t>(50 + i), neutrino::from_vga6(0, 0, 0));
-
-            // Blue group (61..90)
-            canvas().set_palette_color(static_cast <std::uint8_t>(60 + i), neutrino::from_vga6(0, 0, c));
-            canvas().set_palette_color(static_cast <std::uint8_t>(81 - i), neutrino::from_vga6(0, 0, c));
-            canvas().set_palette_color(static_cast <std::uint8_t>(80 + i), neutrino::from_vga6(0, 0, 0));
-
-            // Yellow group (91..120)
-            canvas().set_palette_color(static_cast <std::uint8_t>(90 + i), neutrino::from_vga6(c, c, 0));
-            canvas().set_palette_color(static_cast <std::uint8_t>(111 - i), neutrino::from_vga6(c, c, 0));
-            canvas().set_palette_color(static_cast <std::uint8_t>(110 + i), neutrino::from_vga6(0, 0, 0));
-
-            // Cyan group (121..150)
-            canvas().set_palette_color(static_cast <std::uint8_t>(120 + i), neutrino::from_vga6(0, c, c));
-            canvas().set_palette_color(static_cast <std::uint8_t>(141 - i), neutrino::from_vga6(0, c, c));
-            canvas().set_palette_color(static_cast <std::uint8_t>(140 + i), neutrino::from_vga6(0, 0, 0));
-
-            // White group (151..180)
-            canvas().set_palette_color(static_cast <std::uint8_t>(150 + i), neutrino::from_vga6(c, c, c));
-            canvas().set_palette_color(static_cast <std::uint8_t>(171 - i), neutrino::from_vga6(c, c, c));
-            canvas().set_palette_color(static_cast <std::uint8_t>(170 + i), neutrino::from_vga6(0, 0, 0));
+        for (std::size_t i = 0; i < star_bands::band_palette.size(); ++i) {
+            const dac_color& c = star_bands::band_palette[i];
+            canvas().set_palette_color(static_cast <std::uint8_t>(i), neutrino::from_vga6(c.r, c.g, c.b));
         }
     } else if (m_theme == 1) { // blue-white in all six bands
         for (int i = 1; i <= 10; ++i) {
-            const std::uint8_t c = static_cast <std::uint8_t>(f * i);
+            const std::uint8_t c = static_cast <std::uint8_t>(star_bands::level_step * i);
             const std::uint8_t b = static_cast <std::uint8_t>(euler::min(63, c + 3));
 
             for (int g = 0; g < 6; ++g) {
@@ -183,7 +130,7 @@ void twinkling_constellations::init_palette() {
         }
     } else { // pink, aqua, violet, amber, mint and white; 21 to 30 stay black
         for (int i = 1; i <= 10; ++i) {
-            const std::uint8_t c = static_cast <std::uint8_t>(f * i);
+            const std::uint8_t c = static_cast <std::uint8_t>(star_bands::level_step * i);
 
             // Pink
             canvas().set_palette_color(static_cast <std::uint8_t>(i),
@@ -274,12 +221,7 @@ void twinkling_constellations::step(float delta, const neutrino::input_snapshot&
         reset();
     }
 
-    if (in.pressed(neutrino::key::equals) || in.pressed(neutrino::key::kp_plus)) {
-        m_star_count = euler::min(max_stars, m_star_count + 20);
-    }
-    if (in.pressed(neutrino::key::minus) || in.pressed(neutrino::key::kp_minus)) {
-        m_star_count = euler::max(std::size_t{40}, m_star_count - 20);
-    }
+    m_star_count = count_after_plus_minus(in, m_star_count, {.step = 20, .least = 40, .most = max_stars});
 
     // A shooting star every 4.5 seconds
     m_meteor_timer += delta;
@@ -351,13 +293,12 @@ void twinkling_constellations::draw() {
             const auto& s = m_stars[i];
             if (!s.active) continue;
 
-            const std::size_t mask_idx = (s.phase > 10) ? 1 : 0;
-            const footprint mask{5, 5, {0, 0}, k_bitmasks[mask_idx]};
+            const footprint cross{5, 5, {0, 0}, star_bands::crosses[s.phase > 10 ? 1 : 0]};
 
-            // As STARS2: bitmask[phase > 10, x, y] + col + phase
+            // As STARS2: cross[phase > 10, x, y] + col + phase
             const int base = s.color_group + s.phase;
-            stamp(px, s.pos, mask, [base](std::uint8_t, std::uint8_t mask_val) {
-                return static_cast <std::uint8_t>((mask_val + base) & 0xFF);
+            stamp(px, s.pos, cross, [base](std::uint8_t, std::uint8_t ahead) {
+                return static_cast <std::uint8_t>((ahead + base) & 0xFF);
             });
         }
     }

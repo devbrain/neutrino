@@ -271,12 +271,7 @@ void multi_sprites::step(float, const neutrino::input_snapshot& in) {
         reset();
     }
 
-    if (in.pressed(neutrino::key::equals) || in.pressed(neutrino::key::kp_plus)) {
-        m_active_sprites = euler::min(max_sprites, m_active_sprites + 10);
-    }
-    if (in.pressed(neutrino::key::minus) || in.pressed(neutrino::key::kp_minus)) {
-        m_active_sprites = euler::max(std::size_t{20}, m_active_sprites - 10);
-    }
+    m_active_sprites = count_after_plus_minus(in, m_active_sprites, {.step = 10, .least = 20, .most = max_sprites});
 
     for (std::size_t i = 0; i < m_active_sprites; ++i) {
         auto& s = m_sprites[i];

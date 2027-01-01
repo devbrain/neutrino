@@ -146,18 +146,11 @@ texture_cube::texture_cube() {
 }
 
 void texture_cube::init_palette() {
-    // Four banks of 64 colours, each a ramp from dark to bright
-    // Bank 0 (0..63): gold, for texture 0, black at entry 0
-    set_palette_curve(canvas(), 0, 63, power_ramp{{290.0f}, {220.0f}, {120.0f, 2.0f}});
-
-    // Bank 1 (64..127): cyan, for texture 1
-    set_palette_curve(canvas(), 64, 127, power_ramp{{80.0f, 2.0f}, {215.0f, 1.0f, 40.0f}, {155.0f, 1.0f, 100.0f}});
-
-    // Bank 2 (128..191): magenta, for texture 2
-    set_palette_curve(canvas(), 128, 191, power_ramp{{195.0f, 1.0f, 60.0f}, {90.0f, 2.0f}, {180.0f}});
-
-    // Bank 3 (192..255): black to white, used by no texture
-    set_palette_gradient(canvas(), {{192, {0, 0, 0}}, {255, {255, 255, 255}}});
+    // Four banks of 64 colours, one for each texture: gold, cyan and magenta; the last, black to
+    // white, is used by no texture
+    set_palette_banks(canvas(), {{power_ramp{{290.0f}, {220.0f}, {120.0f, 2.0f}},
+                                  power_ramp{{80.0f, 2.0f}, {215.0f, 1.0f, 40.0f}, {155.0f, 1.0f, 100.0f}},
+                                  power_ramp{{195.0f, 1.0f, 60.0f}, {90.0f, 2.0f}, {180.0f}}}});
 }
 
 void texture_cube::generate_textures() {
@@ -235,9 +228,7 @@ void texture_cube::draw_textured_triangle(const screen_vertex& c0, const screen_
 
             // Lit inside the texel's bank of 64, a darker shade of its own colour; 0 is the background
             const std::uint8_t tex_col = tex[v * tex_size + u];
-            const int bank = tex_col & 0xc0;
-            const int level = static_cast <int>(static_cast <float>(tex_col & 0x3f) * light_mult);
-            row[static_cast <std::size_t>(x)] = static_cast <std::uint8_t>(euler::max(bank + euler::min(level, 63), 1));
+            row[static_cast <std::size_t>(x)] = euler::max(shade_in_bank(tex_col, light_mult), std::uint8_t{1});
         }
     });
 }

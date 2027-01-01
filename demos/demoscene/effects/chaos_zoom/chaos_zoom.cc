@@ -1,5 +1,6 @@
 #include "chaos_zooms.hh"
 #include "../../gallery/effect_base.hh"
+#include "../../gallery/pixels.hh"
 #include "../../pictures/picture.hh"
 #include "../../raster/draw_picture.hh"
 #include "../../runtime/glibc_random.hh"
@@ -123,11 +124,11 @@ void chaos_zoom::frame() {
             const int px = i - center_x;
             const auto fx = static_cast <float>(px);
             const auto fy = static_cast <float>(py);
-            int x = static_cast <int>(static_cast <float>(center_x) + fx * scaled_cos - fy * scaled_sin);
-            int y = static_cast <int>(static_cast <float>(center_y) + fx * scaled_sin + fy * scaled_cos);
-            x = std::clamp(x, 0, width - 1);
-            y = std::clamp(y, 0, height - 1);
-            buffer[static_cast <std::size_t>(j * width + i)] = buffer[static_cast <std::size_t>(y * width + x)];
+            const auto x = static_cast <int>(static_cast <float>(center_x) + fx * scaled_cos - fy * scaled_sin);
+            const auto y = static_cast <int>(static_cast <float>(center_y) + fx * scaled_sin + fy * scaled_cos);
+            // read in place: the rows above and the pixels left of it on its row are already
+            // this frame's
+            buffer[static_cast <std::size_t>(j * width + i)] = sample_clamped(buffer, {width, height}, x, y);
         }
     }
 }

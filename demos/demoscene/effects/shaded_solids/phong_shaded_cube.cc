@@ -62,7 +62,7 @@ phong_shaded_cube::phong_shaded_cube()
 /// library seeds the random numbers with the time; here they start from the same seed every run.
 void phong_shaded_cube::set_random_phong_palette() {
     glibc_random seeded;
-    const auto next = [&seeded](int n) { return static_cast <float>(seeded.rand() % n); };
+    const auto next = [&seeded](int n) { return static_cast <float>(random_below(seeded, n)); };
     const float red_diffuse = next(20);
     const float red_specular = next(50);
     const float green_diffuse = next(20);

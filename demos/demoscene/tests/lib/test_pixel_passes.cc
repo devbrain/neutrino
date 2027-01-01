@@ -1,5 +1,6 @@
 //
-// Passes over palette indices: tables, gathers, row copies and the fires' four-tap means.
+// Passes over palette indices: runs clipped to a size, tables, gathers, row copies and the fires'
+// four-tap means.
 //
 #include <doctest/doctest.h>
 
@@ -14,6 +15,23 @@
 using bytes = std::vector <std::uint8_t>;
 
 TEST_SUITE("demoscene::lib::pixel_passes") {
+    TEST_CASE("clip_run: first to end held to 0 to size; empty where nothing is left") {
+        const demoscene::clipped_run <int> inside = demoscene::clip_run(2, 5, 8);
+        CHECK(inside.first == 2);
+        CHECK(inside.end == 5);
+        CHECK_FALSE(inside.empty());
+        const demoscene::clipped_run <int> both = demoscene::clip_run(-3, 11, 8);
+        CHECK(both.first == 0);
+        CHECK(both.end == 8);
+        CHECK(demoscene::clip_run(8, 12, 8).empty());
+        CHECK(demoscene::clip_run(-5, 0, 8).empty());
+        CHECK(demoscene::clip_run(4, 4, 8).empty());
+        CHECK(demoscene::clip_run(6, 2, 8).empty());
+        const demoscene::clipped_run <long long> wide = demoscene::clip_run(-1LL, 5000000000LL, 320LL);
+        CHECK(wide.first == 0);
+        CHECK(wide.end == 320);
+    }
+
     TEST_CASE("the tables: 0.7 in 16.16 truncated, and a decay that stops at 0") {
         constexpr demoscene::index_table seven_tenths = demoscene::attenuate_table(7, 10);
         CHECK(seven_tenths[0] == 0);

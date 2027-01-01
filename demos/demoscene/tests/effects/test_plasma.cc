@@ -13,6 +13,7 @@
 #include <memory>
 #include <numbers>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -22,6 +23,8 @@
 #include <neutrino/video/color.hh>
 #include <neutrino/video/image/image.hh>
 #include <neutrino/video/image/palette.hh>
+#include <screen/display.hh>
+#include <screen/screen.hh>
 
 #include "../harness.hh"
 
@@ -111,6 +114,43 @@ TEST_SUITE("demoscene::effects::plasma") {
         }
         CHECK(cosine_table[64] == 127);
         CHECK(cosine_table[200] == 155);
+    }
+
+    TEST_CASE("draw_table_plasma: (S1[x + S1[y + i]] + S2[y + S1[j]]) mod 255 in the cells, the rest kept") {
+        demoscene::screen screen = demoscene::screen::create(demoscene::unchained_80x400);
+        screen.clear(7);
+        demoscene::table_plasma::draw_table_plasma(screen, {5, 20, 70, 31}, 50, 90);
+        const auto at = [](const std::array <std::uint8_t, 256>& t, int n) {
+            return t[static_cast <std::size_t>(n % 255)];
+        };
+        const auto cell = [&at](int x, int y, int i, int j) {
+            const auto c = static_cast <std::uint8_t>(at(sine_table, x + at(sine_table, y + i))
+                                                      + at(cosine_table, y + at(sine_table, j)));
+            return static_cast <std::uint8_t>(c % 255);
+        };
+        for (const auto& [x, y] : {std::pair{5, 20}, std::pair{40, 33}, std::pair{74, 50}}) {
+            CAPTURE(x);
+            CAPTURE(y);
+            CHECK(screen.get_index(x, y) == cell(x, y, 50, 90));
+        }
+        CHECK(screen.get_index(4, 20) == 7);
+        CHECK(screen.get_index(75, 20) == 7);
+        CHECK(screen.get_index(5, 19) == 7);
+        CHECK(screen.get_index(5, 51) == 7);
+    }
+
+    TEST_CASE("three_sine_palette: 32 + 31 sin in Turbo Pascal's Reals, peaking at 62 and bottoming at 2") {
+        const demoscene::dac_palette p = demoscene::table_plasma::three_sine_palette(3);
+        CHECK(p[0].r == 32);
+        CHECK(p[0].g == 32);
+        CHECK(p[0].b == 62);
+        CHECK(p[64].r == 62);
+        CHECK(p[192].r == 2);
+        CHECK(p[32].g == 62);
+        CHECK(p[96].g == 2);
+        const demoscene::dac_palette four = demoscene::table_plasma::three_sine_palette(4);
+        CHECK(four[32].b == 2);
+        CHECK(four[64].b == 62);
     }
 
     TEST_CASE("each table plasma shows its program's cells, palette and window, as at one of its retraces") {

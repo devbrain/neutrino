@@ -106,7 +106,8 @@ protected:
     /// @throws std::out_of_range for a @p to shorter than @p from.
     static void flip(std::span <const std::uint8_t> from, std::span <std::uint8_t> to);
     /// u_vga's vga_fill: the rectangle from (@p x1, @p y1) to (@p x2, @p y2), both included, of the
-    /// 320-wide @p dest in @p color.
+    /// 320-wide @p dest in @p color. X-Sharp's xsharp::fill_rectangle() stops before its right
+    /// and bottom.
     /// @throws std::out_of_range for a rectangle that is not all on @p dest.
     static void draw_rect_fill(std::span <std::uint8_t> dest, int x1, int y1, int x2, int y2, std::uint8_t color);
     /// u_vga's scalepic: @p picture drawn by nearest pixels into the rectangle from (@p x1, @p y1)

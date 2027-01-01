@@ -43,7 +43,8 @@ inline constexpr std::array <blur_tap, 8> blur_8_taps{{
  * the pixels at @p taps from it, truncated, less @p decay where the mean is above it, so a mean
  * of 1 to @p decay stays. The pixels the taps reach off the screen are read as @p edges says. A
  * tap on a pixel blurred already reads its new value: the rows above, the pixels left of it on
- * its row and, wrapping, the top rows a tap under the last ones reaches.
+ * its row and, wrapping, the top rows a tap under the last ones reaches. Bas's fires take their
+ * means with mean4_in_place() (raster/pixel_passes.hh), four taps and a store of their own.
  *
  * @throws std::invalid_argument for no taps, or a buffer shorter than the library's screen.
  */

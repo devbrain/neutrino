@@ -78,7 +78,7 @@ void spiral_scroller::frame() {
     for (std::size_t j = 1; j <= 312; ++j) {
         const auto row = screen().row(190 - 2 * amplitude + m_column_heights[j]);
         for (std::size_t k = 0; k <= 7; ++k) {
-            row[j + k] = (m_glyph_rows[j] & (128u >> k)) != 0 ? m_column_colors[j] : std::uint8_t{0};
+            row[j + k] = glyph_bit(m_glyph_rows[j], static_cast <int>(k)) ? m_column_colors[j] : std::uint8_t{0};
         }
     }
     if (m_row.advance()) {

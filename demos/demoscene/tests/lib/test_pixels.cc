@@ -1,6 +1,7 @@
 //
-// The own effects' loops over pixels: shaders, blocks, rows, copies, checkerboards, stamps and
-// triangle spans, on an effect's own picture and on a canvas's lock.
+// The own effects' loops over pixels: shaders, blocks, rows, columns, dots, lines, copies,
+// checkerboards, stamps, triangle spans and clamped reads, on an effect's own picture and on a
+// canvas's lock.
 //
 #include <doctest/doctest.h>
 
@@ -107,6 +108,55 @@ TEST_SUITE("demoscene::lib::pixels") {
         CHECK(pixels == bytes{1, 1, 1, 2, 2, 2, 0, 0, 0, 7, 7, 7});
         demoscene::fill_rows(rows, 2, 2, 5);
         CHECK(count_of(pixels, 5) == 0);
+    }
+
+    TEST_CASE("fill_column: rows first_row to end_row - 1 of the column, cut by the edges; none off the grid") {
+        bytes pixels(12, 0);
+        const demoscene::pixel_rows rows(pixels, 3);
+        demoscene::fill_column(rows, 1, -2, 2, 7);
+        CHECK(pixels == bytes{0, 7, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0});
+        demoscene::fill_column(rows, 2, 3, 9, 5);
+        CHECK(pixels == bytes{0, 7, 0, 0, 7, 0, 0, 0, 0, 0, 0, 5});
+        demoscene::fill_column(rows, -1, 0, 4, 9);
+        demoscene::fill_column(rows, 3, 0, 4, 9);
+        demoscene::fill_column(rows, 0, 2, 2, 9);
+        CHECK(count_of(pixels, 9) == 0);
+    }
+
+    TEST_CASE("plot_dot: the pixel on the grid, true; off it, nothing drawn and false") {
+        bytes pixels(6, 0);
+        const demoscene::pixel_rows rows(pixels, 3);
+        CHECK(demoscene::plot_dot(rows, {2, 1}, 4));
+        CHECK(demoscene::plot_dot(rows, {0, 0}, 3));
+        CHECK(pixels == bytes{3, 0, 0, 0, 0, 4});
+        CHECK_FALSE(demoscene::plot_dot(rows, {-1, 0}, 9));
+        CHECK_FALSE(demoscene::plot_dot(rows, {3, 0}, 9));
+        CHECK_FALSE(demoscene::plot_dot(rows, {0, -1}, 9));
+        CHECK_FALSE(demoscene::plot_dot(rows, {0, 2}, 9));
+        CHECK(count_of(pixels, 9) == 0);
+    }
+
+    TEST_CASE("for_each_line_pixel: both ends and the pixels between, each through write; off the grid left out") {
+        bytes pixels(16, 1);
+        const demoscene::pixel_rows rows(pixels, 4);
+        const auto add_two = [](std::uint8_t p) { return static_cast <std::uint8_t>(p + 2); };
+        demoscene::for_each_line_pixel(rows, {0, 0}, {3, 3}, add_two);
+        CHECK(pixels == bytes{3, 1, 1, 1, 1, 3, 1, 1, 1, 1, 3, 1, 1, 1, 1, 3});
+        demoscene::for_each_line_pixel(rows, {-2, 1}, {5, 1}, add_two);
+        CHECK(pixels == bytes{3, 1, 1, 1, 3, 5, 3, 3, 1, 1, 3, 1, 1, 1, 1, 3});
+        demoscene::for_each_line_pixel(rows, {2, 2}, {2, 2}, add_two);
+        CHECK(pixels[10] == 5);
+    }
+
+    TEST_CASE("sample_clamped: the entry at x, y; past an edge, the entry on the edge") {
+        const bytes picture{1, 2, 3, 4, 5, 6};
+        const neutrino::dim size{3, 2};
+        CHECK(demoscene::sample_clamped(picture, size, 1, 1) == 5);
+        CHECK(demoscene::sample_clamped(picture, size, -4, 0) == 1);
+        CHECK(demoscene::sample_clamped(picture, size, 9, 0) == 3);
+        CHECK(demoscene::sample_clamped(picture, size, 1, -1) == 2);
+        CHECK(demoscene::sample_clamped(picture, size, 2, 7) == 6);
+        CHECK(demoscene::sample_clamped(picture, size, -1, 5) == 4);
     }
 
     TEST_CASE("copy_rows onto a grid: whole rows from first_row down, as many as fit; a first_row below 0 refused") {

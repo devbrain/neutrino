@@ -4,6 +4,7 @@
 #include "../gallery/orbit.hh"
 #include "../gallery/pixels.hh"
 #include "../gallery/themes.hh"
+#include "../geometry/sine_table.hh"
 #include "../screen/display.hh"
 
 #include <neutrino/video/canvas/canvas.hh>
@@ -110,11 +111,7 @@ constexpr std::array <orbit_params, 4> charge_paths{{
 
 field_lines_effect::field_lines_effect() {
     // A sine table of 1024 steps a turn, for the potential's bands
-    constexpr float two_pi = euler::constants <float>::two_pi;
-    for (std::size_t i = 0; i < m_sine_table.size(); ++i) {
-        const float angle = static_cast <float>(i) * (two_pi / static_cast <float>(m_sine_table.size()));
-        m_sine_table[i] = euler::sin(angle);
-    }
+    fill_sine_table(m_sine_table, {});
 
     reset();
 }
@@ -176,13 +173,11 @@ void field_lines_effect::trace_line(euler::vec2 <float> start, float sign) {
             const int ix = static_cast <int>(euler::floor(cur.x()));
             const int iy = static_cast <int>(euler::floor(cur.y()));
 
-            if (static_cast <unsigned>(ix) >= screen_width ||
-                static_cast <unsigned>(iy) >= screen_height) break;
-
             if (in_sink(cur)) break;
 
+            // The line ends where it leaves the screen
             const std::uint8_t line_color = static_cast <std::uint8_t>(201 + (step * 39 / max_steps));
-            px.row(iy)[static_cast <std::size_t>(ix)] = line_color;
+            if (!plot_dot(px, {ix, iy}, line_color)) break;
 
             // A step of step_size along the field, or against it for a negative sign
             const euler::vec2 <float> field = field_at(cur);

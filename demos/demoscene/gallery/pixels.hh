@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../raster/lines.hh"
 #include "../raster/pixel_passes.hh"
 
 #include <neutrino/coordinates.hh>
@@ -18,10 +19,11 @@
 #include <utility>
 
 /**
- * The own effects' loops over pixels: a shader over an area or in blocks, rows of one colour,
- * a copy of an own picture, a pass through an index table, a checkerboard, a small footprint
- * stamped round a point, and the spans of a triangle. The writers take a pixel_grid, a canvas's
- * lock or an effect's own picture through pixel_rows, and write only the pixels on it.
+ * Loops over an effect's pixels: a shader over an area or in blocks, rows of one colour,
+ * a column, a copy of an own picture, a pass through an index table, a checkerboard, a dot, a line, a small
+ * footprint stamped round a point, and the spans of a triangle; and a picture read with its edges
+ * held. The writers take a pixel_grid, a canvas's lock or an effect's own picture through
+ * pixel_rows, and write only the pixels on it.
  */
 namespace demoscene {
 
@@ -77,24 +79,14 @@ namespace detail {
             pixel = *c;
         }
     }
-
-    /// [first, end) cut to [0, size).
-    struct extent {
-        int first;
-        int end;
-    };
-
-    [[nodiscard]] inline extent clip(int first, int end, int size) noexcept {
-        return {euler::max(first, 0), euler::min(end, size)};
-    }
 }
 
 /// Each pixel of @p area on @p grid takes `colour_at(x, y)`: the rows from the top, each from
 /// the left, so a shader that keeps state sees the pixels in reading order.
 template <pixel_grid G, pixel_shader F>
 void shade_pixels(const G& grid, const neutrino::rect& area, F&& colour_at) {
-    const detail::extent xs = detail::clip(area.x, area.x + area.w, grid.width());
-    const detail::extent ys = detail::clip(area.y, area.y + area.h, grid.height());
+    const clipped_run <int> xs = clip_run(area.x, area.x + area.w, grid.width());
+    const clipped_run <int> ys = clip_run(area.y, area.y + area.h, grid.height());
     for (int y = ys.first; y < ys.end; ++y) {
         const std::span <std::uint8_t> row = grid.row(y);
         for (int x = xs.first; x < xs.end; ++x) {
@@ -143,7 +135,7 @@ void shade_blocks(const G& grid, neutrino::dim block, F&& colour_at) {
 template <pixel_grid G, typename F>
     requires std::same_as <std::invoke_result_t <F&, int>, std::uint8_t>
 void fill_rows(const G& grid, int first_row, int end_row, F&& colour_of_row) {
-    const detail::extent ys = detail::clip(first_row, end_row, grid.height());
+    const clipped_run <int> ys = clip_run(first_row, end_row, grid.height());
     for (int y = ys.first; y < ys.end; ++y) {
         const std::uint8_t c = colour_of_row(y);
         for (std::uint8_t& pixel : grid.row(y)) {
@@ -156,6 +148,19 @@ void fill_rows(const G& grid, int first_row, int end_row, F&& colour_of_row) {
 template <pixel_grid G>
 void fill_rows(const G& grid, int first_row, int end_row, std::uint8_t colour) {
     fill_rows(grid, first_row, end_row, [colour](int) { return colour; });
+}
+
+/// Column @p x of @p grid from row @p first_row to @p end_row - 1, in @p colour; rows off the grid
+/// are left out, and so is a column off it.
+template <pixel_grid G>
+void fill_column(const G& grid, int x, int first_row, int end_row, std::uint8_t colour) {
+    if (x < 0 || x >= grid.width()) {
+        return;
+    }
+    const clipped_run <int> ys = clip_run(first_row, end_row, grid.height());
+    for (int y = ys.first; y < ys.end; ++y) {
+        grid.row(y)[static_cast <std::size_t>(x)] = colour;
+    }
 }
 
 /// The rows of @p from, an effect's own picture as wide as @p grid packed row after row, copied
@@ -188,6 +193,40 @@ void remap_indices(const G& grid, const index_table& table) noexcept {
     for (int y = 0; y < grid.height(); ++y) {
         remap_indices(grid.row(y), table);
     }
+}
+
+/// Pixel @p at of @p grid in @p colour, when it lies on the grid.
+/// @return whether it did.
+template <pixel_grid G>
+bool plot_dot(const G& grid, neutrino::point at, std::uint8_t colour) noexcept {
+    if (at.x < 0 || at.y < 0 || at.x >= grid.width() || at.y >= grid.height()) {
+        return false;
+    }
+    grid.row(at.y)[static_cast <std::size_t>(at.x)] = colour;
+    return true;
+}
+
+/// The pixels of Bresenham's line from @p from to @p to on @p grid, both ends included, each
+/// becoming `write(pixel)`; pixels off the grid are left out.
+template <pixel_grid G, typename W>
+    requires std::same_as <std::invoke_result_t <W&, std::uint8_t>, std::uint8_t>
+void for_each_line_pixel(const G& grid, neutrino::point from, neutrino::point to, W&& write) {
+    for (const auto p : bresenham_line_pixels(from, to)) {
+        if (p.x() >= 0 && p.x() < grid.width() && p.y() >= 0 && p.y() < grid.height()) {
+            std::uint8_t& pixel = grid.row(p.y())[static_cast <std::size_t>(p.x())];
+            pixel = write(pixel);
+        }
+    }
+}
+
+/// The entry at (@p x, @p y) of @p picture, packed row after row, @p size.width entries a row:
+/// a coordinate beyond an edge reads the entry on the edge.
+[[nodiscard]] inline std::uint8_t sample_clamped(std::span <const std::uint8_t> picture, neutrino::dim size, int x,
+                                                 int y) noexcept {
+    const int column = euler::clamp(x, 0, size.width - 1);
+    const int row = euler::clamp(y, 0, size.height - 1);
+    return picture[static_cast <std::size_t>(row) * static_cast <std::size_t>(size.width)
+                   + static_cast <std::size_t>(column)];
 }
 
 /// @p pixel with @p amount added, kept within 0 to 255.
@@ -253,8 +292,8 @@ void stamp(const G& grid, neutrino::point at, const footprint& shape, W&& write)
     }
     const int left = at.x - shape.anchor.x;
     const int top = at.y - shape.anchor.y;
-    const detail::extent xs = detail::clip(left, left + shape.width, grid.width());
-    const detail::extent ys = detail::clip(top, top + shape.height, grid.height());
+    const clipped_run <int> xs = clip_run(left, left + shape.width, grid.width());
+    const clipped_run <int> ys = clip_run(top, top + shape.height, grid.height());
     for (int y = ys.first; y < ys.end; ++y) {
         const std::span <std::uint8_t> row = grid.row(y);
         const std::size_t first_weight = static_cast <std::size_t>(y - top) * static_cast <std::size_t>(shape.width);

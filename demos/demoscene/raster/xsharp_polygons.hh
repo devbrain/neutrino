@@ -37,7 +37,8 @@ struct texture {
 
 /// FillRectangleX: the pixels of @p page from @p r's left to before its right, from its top to
 /// before its bottom, in @p color; none where right is not past left or bottom past top. The
-/// rectangle is held to the page, where FillRectangleX held nothing: its callers held it.
+/// rectangle is held to the page, where FillRectangleX held nothing: its callers held it. Bas's
+/// vga_fill, pascal_program::draw_rect_fill(), takes both corners inside the rectangle.
 /// @throws std::invalid_argument for a page under 320x240.
 void fill_rectangle(std::span <std::uint8_t> page, const rect& r, std::uint8_t color);
 

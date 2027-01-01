@@ -239,14 +239,10 @@ void bouncing_sphere3d_effect::draw() {
                     const int sx = static_cast <int>(center_x + (-rx * dist) / denom);
                     const int sy = static_cast <int>(static_cast <float>(bounce_y) + (-ry * dist) / denom);
 
-                    if (sx >= 0 && sx < screen_width && sy >= 0 && sy < screen_height) {
-                        // ROT10 color: z div 2 + 32 (clamped to 1..64)
-                        const int col_val = euler::clamp(static_cast <int>(rz * 0.5f) + 32, 1, 64);
-                        pixels.row(sy)[static_cast <std::size_t>(sx)] = static_cast <std::uint8_t>(col_val);
-
-                        if (col_val > 45 && sx + 1 < screen_width) {
-                            pixels.row(sy)[static_cast <std::size_t>(sx + 1)] = static_cast <std::uint8_t>(col_val / 2);
-                        }
+                    // ROT10 color: z div 2 + 32 (clamped to 1..64); a bright dot has a dimmer one at its right
+                    const int col_val = euler::clamp(static_cast <int>(rz * 0.5f) + 32, 1, 64);
+                    if (plot_dot(pixels, {sx, sy}, static_cast <std::uint8_t>(col_val)) && col_val > 45) {
+                        plot_dot(pixels, {sx + 1, sy}, static_cast <std::uint8_t>(col_val / 2));
                     }
                 }
             }
@@ -271,10 +267,8 @@ void bouncing_sphere3d_effect::draw() {
                     const int sx = static_cast <int>(s_center_x + (-rx * dist) / denom);
                     const int sy = static_cast <int>(static_cast <float>(s_bounce_y) + (-ry * dist) / denom);
 
-                    if (sx >= 0 && sx < screen_width && sy >= 0 && sy < screen_height) {
-                        const int col = euler::clamp(static_cast <int>(rz * 0.5f) + 32, 1, 64);
-                        pixels.row(sy)[static_cast <std::size_t>(sx)] = static_cast <std::uint8_t>(col);
-                    }
+                    const int col = euler::clamp(static_cast <int>(rz * 0.5f) + 32, 1, 64);
+                    plot_dot(pixels, {sx, sy}, static_cast <std::uint8_t>(col));
                 }
             }
         }

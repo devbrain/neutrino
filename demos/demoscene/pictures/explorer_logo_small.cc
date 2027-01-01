@@ -1,9 +1,7 @@
 #include "explorer_logo_small.hh"
 #include "../raster/draw_picture.hh"
 
-#include <algorithm>
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <span>
 
@@ -223,9 +221,6 @@ constexpr std::array <std::uint8_t, 768> logo_palette{
     38, 38, 52, 52, 52, 63, 0, 0
 };
 
-// every byte of the table is 6 bits, as the DAC keeps them
-static_assert(std::ranges::all_of(logo_palette, [](std::uint8_t c) { return c < 64; }));
-
 } // namespace
 
 const std::array <std::uint8_t, width * height + 1>& pixels() noexcept {
@@ -233,13 +228,8 @@ const std::array <std::uint8_t, width * height + 1>& pixels() noexcept {
 }
 
 const dac_palette& palette() noexcept {
-    static constexpr dac_palette entries = [] {
-        dac_palette e{};
-        for (std::size_t i = 0; i < e.size(); ++i) {
-            e[i] = {logo_palette[3 * i], logo_palette[3 * i + 1], logo_palette[3 * i + 2]};
-        }
-        return e;
-    }();
+    // read at compile time, so a byte above 63 would not compile
+    static constexpr dac_palette entries = read_dac_palette(logo_palette);
     return entries;
 }
 

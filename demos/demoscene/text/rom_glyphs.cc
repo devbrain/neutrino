@@ -28,7 +28,7 @@ std::uint8_t rom_glyphs::row(unsigned char c, int row) const {
 
 bool rom_glyphs::lit(unsigned char c, int row, int column) const {
     const std::uint8_t bits = this->row(c, row);
-    return column >= 0 && column < width && ((bits << column) & 0x80) != 0;
+    return column >= 0 && column < width && glyph_bit(bits, column);
 }
 
 } // namespace demoscene

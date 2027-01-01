@@ -75,7 +75,7 @@ private:
 styled_metaballs::styled_metaballs()
     : screen_effect(mode_13h_framework, frame_start::keep) {
     for (metaball& m : m_metaballs) {
-        m.mass = 150 + m_random.rand() % 450;
+        m.mass = 150 + random_below(m_random, 450);
         m.at.x = random_between(m_random, 0, width);
         m.at.y = random_between(m_random, 0, height);
         m.speed.x() = random_between(m_random, 0.0f, 2.0f);

@@ -1,6 +1,6 @@
 //
-// The gallery's keys: a pair of keys held as an axis, the arrows as a direction on the screen, and
-// a value stepped round its range.
+// The gallery's keys: a pair of keys held as an axis, the arrows as a direction on the screen, a
+// count stepped by + and -, and a value stepped round its range.
 //
 #include <doctest/doctest.h>
 
@@ -18,6 +18,14 @@ namespace {
         neutrino::input_snapshot in;
         for (const neutrino::key k : keys) {
             in.set_key(k, neutrino::button_state{.pressed = false, .released = false, .held = true});
+        }
+        return in;
+    }
+
+    neutrino::input_snapshot pressing(std::initializer_list <neutrino::key> keys) {
+        neutrino::input_snapshot in;
+        for (const neutrino::key k : keys) {
+            in.set_key(k, neutrino::button_state{.pressed = true, .released = false, .held = true});
         }
         return in;
     }
@@ -65,6 +73,25 @@ TEST_SUITE("demoscene::lib::keys") {
         CHECK(demoscene::held_plus_minus(holding({key::kp_minus})) == -1.0f);
         CHECK(demoscene::held_plus_minus(holding({key::equals, key::kp_minus})) == 0.0f);
         CHECK(demoscene::held_plus_minus(holding({key::kp_plus, key::minus})) == 0.0f);
+    }
+
+    TEST_CASE("count_after_plus_minus: a step up on +, a step down on -, held within least and most") {
+        using neutrino::key;
+        const demoscene::plus_minus_params p{.step = 10, .least = 20, .most = 50};
+        const auto after = [&p](const neutrino::input_snapshot& in, std::size_t count) {
+            return demoscene::count_after_plus_minus(in, count, p);
+        };
+        CHECK(after(pressing({}), 30) == 30);
+        CHECK(after(pressing({key::equals}), 30) == 40);
+        CHECK(after(pressing({key::kp_plus}), 45) == 50);
+        CHECK(after(pressing({key::minus}), 30) == 20);
+        CHECK(after(pressing({key::kp_minus}), 25) == 20);
+        CHECK(after(pressing({key::minus}), 20) == 20);
+        // Both pressed: the step up first, held at the most, then the step down
+        CHECK(after(pressing({key::equals, key::minus}), 30) == 30);
+        CHECK(after(pressing({key::equals, key::minus}), 50) == 40);
+        // Held from an earlier frame, not pressed in this one: no step
+        CHECK(after(holding({key::equals}), 30) == 30);
     }
 
     TEST_CASE("cycle: the next value of 0 to count - 1, wrapping at both ends, for integers and enumerations") {

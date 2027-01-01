@@ -1,4 +1,5 @@
 #include "wormholes.hh"
+#include "../../gallery/pixels.hh"
 #include "../../geometry/sine_table.hh"
 #include "../../raster/pixel_passes.hh"
 #include "../../runtime/x86_conversion.hh"
@@ -34,6 +35,7 @@ namespace {
  * size: the logarithm of 0 put it off the screen, so it drew nothing; here the rings start at the
  * second. Its scroll goes through unsigned ints, the left-going one as the two's complement of
  * its truncated count.
+ * The tunnels card's bent_wormhole is the same technique, with two maps and three textures.
  */
 class index_wormhole final : public screen_effect {
     static constexpr int width = window_320x240.size.width;
@@ -78,6 +80,7 @@ index_wormhole::index_wormhole()
     std::vector <float> sin_table(spokes);
     fill_sine_table(cos_table, {.shape = wave::cosine});
     fill_sine_table(sin_table, {});
+    const pixel_rows map(m_map, width);
     for (int d = 1; d < rings; ++d) {
         const auto half_width = static_cast <float>(width * d / rings);
         const auto half_height = static_cast <float>(height * d / rings);
@@ -88,10 +91,7 @@ index_wormhole::index_wormhole()
             const auto x = static_cast <int>(half_width * spoke_cosine + static_cast <float>(width / 2));
             const auto y = static_cast <int>(half_height * spoke_sine + static_cast <float>(height / 2) -
                                              static_cast <float>(height / 4) - bend);
-            if (x >= 0 && x < width && y >= 0 && y < height) {
-                m_map[static_cast <std::size_t>(y * width + x)] =
-                    static_cast <std::uint8_t>((s / 8) % tile + tile * ((d / 7) % tile));
-            }
+            plot_dot(map, {x, y}, static_cast <std::uint8_t>((s / 8) % tile + tile * ((d / 7) % tile)));
         }
     }
 }

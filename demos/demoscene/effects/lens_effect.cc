@@ -184,11 +184,8 @@ void lens_effect::draw() {
 
             if (dist_sq < r_sq) {
                 const std::size_t disp_idx = static_cast <std::size_t>(dy * diameter + dx) * 2;
-                const int sample_x = euler::clamp(px - m_displacement_map[disp_idx + 0], 0, screen_width - 1);
-                const int sample_y = euler::clamp(py - m_displacement_map[disp_idx + 1], 0, screen_height - 1);
-
-                const auto sample = static_cast <std::size_t>(sample_y * screen_width + sample_x);
-                return m_background[sample];
+                return sample_clamped(m_background, {screen_width, screen_height},
+                                      px - m_displacement_map[disp_idx + 0], py - m_displacement_map[disp_idx + 1]);
             }
             if (dist_sq <= r_sq + (radius * 2)) {
                 // The rim

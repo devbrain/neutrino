@@ -9,7 +9,8 @@
 /**
  * The meshes several of the ported programs share, Bas van Gaalen's and Jeroen Bouwens's on Bas's
  * units, their corners counted from 0 where the programs count from 1, and the shape of a mesh:
- * its points, and its faces by their points.
+ * its points, and its faces by their points; and the solids the gallery's own effects share, in
+ * floats.
  */
 namespace demoscene {
 
@@ -38,6 +39,10 @@ inline constexpr std::array <mesh_point, 8> cube_60_points{{
 inline constexpr std::array <mesh_face <4>, 6> cube_faces{{
     {0, 4, 5, 1}, {0, 3, 7, 4}, {0, 1, 2, 3}, {4, 5, 6, 7}, {7, 6, 2, 3}, {1, 2, 6, 5}}};
 inline constexpr quad_mesh cube_60{cube_60_points, cube_faces};
+/// 3D_FCUBE's smaller cube: cube_60's corners at ±20.
+inline constexpr std::array <mesh_point, 8> cube_40_points{{
+    {-20, -20, -20}, {-20, -20, 20}, {20, -20, 20}, {20, -20, -20}, {-20, 20, -20}, {-20, 20, 20},
+    {20, 20, 20}, {20, 20, -20}}};
 
 /// The hexagonal ring of 3DHEXASH, 3DHOLESH and 3D_13H's deca: twelve points.
 inline constexpr std::array <mesh_point, 12> hexagon_ring_points{{
@@ -71,5 +76,32 @@ inline constexpr std::array <mesh_face <3>, 12> triangulated_cube_20_faces{{
     {0, 1, 5}, {0, 5, 4}, {1, 2, 6}, {1, 6, 5}, {2, 3, 7}, {2, 7, 6}, {3, 0, 4}, {3, 4, 7},
     {2, 1, 0}, {2, 0, 3}, {4, 5, 6}, {4, 6, 7}}};
 inline constexpr triangle_mesh triangulated_cube_20{triangulated_cube_20_points, triangulated_cube_20_faces};
+
+// The gallery's own solids, about the origin
+
+/// A cube 90 units a side.
+inline constexpr std::array <euler::vec3 <float>, 8> cube_90_points{{
+    {-45, -45, -45}, {45, -45, -45}, {45, 45, -45}, {-45, 45, -45},
+    {-45, -45, 45}, {45, -45, 45}, {45, 45, 45}, {-45, 45, 45}}};
+/// Its six faces: z = -45, z = 45, x = -45, x = 45, y = -45 and y = 45.
+inline constexpr std::array <mesh_face <4>, 6> cube_90_faces{{
+    {0, 1, 2, 3}, {5, 4, 7, 6}, {4, 0, 3, 7}, {1, 5, 6, 2}, {4, 5, 1, 0}, {3, 2, 6, 7}}};
+
+/// An octahedron, its corners 65 from the middle on each axis.
+inline constexpr std::array <euler::vec3 <float>, 6> octahedron_65_points{{
+    {0, -65, 0}, {65, 0, 0}, {0, 0, 65}, {-65, 0, 0}, {0, 0, -65}, {0, 65, 0}}};
+/// Its eight faces, the four round the corner at y = -65, then the four round y = 65.
+inline constexpr std::array <mesh_face <3>, 8> octahedron_65_faces{{
+    {0, 1, 2}, {0, 2, 3}, {0, 3, 4}, {0, 4, 1}, {5, 2, 1}, {5, 3, 2}, {5, 4, 3}, {5, 1, 4}}};
+
+/// 3D_HOLE's hexagonal ring at the gallery's size, 50 from the middle across: hexagon_ring_points
+/// with x and y 1.25 times as far and z 7/6.
+inline constexpr std::array <euler::vec3 <float>, 12> hexagon_ring_50_points{{
+    {-25, -25, 35}, {25, -25, 35}, {50, -50, 0}, {25, -25, -35}, {-25, -25, -35}, {-50, -50, 0},
+    {-25, 25, 35}, {25, 25, 35}, {50, 50, 0}, {25, 25, -35}, {-25, 25, -35}, {-50, 50, 0}}};
+/// Its six sides, two triangles each; the caps are each effect's own.
+inline constexpr std::array <mesh_face <3>, 12> hexagon_ring_50_sides{{
+    {0, 1, 7}, {0, 7, 6}, {1, 2, 8}, {1, 8, 7}, {2, 3, 9}, {2, 9, 8}, {3, 4, 10}, {3, 10, 9},
+    {4, 5, 11}, {4, 11, 10}, {5, 0, 6}, {5, 6, 11}}};
 
 } // namespace demoscene

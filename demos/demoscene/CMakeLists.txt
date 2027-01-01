@@ -108,6 +108,8 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         pictures/aardvark_picture.cc
         pictures/explorer_logo_small.hh
         pictures/explorer_logo_small.cc
+        pictures/vectball_files.hh
+        pictures/vectball_files.cc
         pictures/slide_font.hh
         pictures/slide_font.cc
         pictures/texture_maps.hh
@@ -247,6 +249,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/sprites/bob_snake.cc
         effects/sprites/sprites_effect.cc
         effects/blinking_stars/blinking_stars.hh
+        effects/blinking_stars/star_bands.hh
         effects/blinking_stars/starry_sky.cc
         effects/blinking_stars/twinkling_constellations.cc
         effects/blinking_stars/blinking_stars_effect.cc
@@ -304,6 +307,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/text_mode/bump_scroller.cc
         effects/text_mode/text_mode_scrollers.cc
         effects/shaded_solids/solids.hh
+        effects/shaded_solids/object_mesh.hh
         effects/shaded_solids/filled_cube.cc
         effects/shaded_solids/depth_shaded_cube.cc
         effects/shaded_solids/depth_shaded_hexagon.cc

@@ -18,6 +18,21 @@
  */
 namespace demoscene {
 
+/// The part [first, end) of a run of pixels that falls on a row or column of the screen.
+template <std::integral T>
+struct clipped_run {
+    T first;
+    T end;
+
+    [[nodiscard]] constexpr bool empty() const noexcept { return first >= end; }
+};
+
+/// The run [@p first, @p end) cut to [0, @p size).
+template <std::integral T>
+[[nodiscard]] constexpr clipped_run <T> clip_run(T first, T end, T size) noexcept {
+    return {std::max(first, T{0}), std::min(end, size)};
+}
+
 /// A table of what each palette index becomes.
 using index_table = std::array <std::uint8_t, 256>;
 
@@ -116,7 +131,9 @@ struct mean4_params {
  * left to right, the sum of its four taps over 4 goes through @p decay(mean) to its store. The
  * taps are offsets in the screen's memory, so a tap left of a row's first column reads the end
  * of the row above, as the programs read it; a pass reads what it has stored already where its
- * taps reach back over it. Where it throws, it writes nothing.
+ * taps reach back over it. Where it throws, it writes nothing. RETRO's blur, mean_blur() in
+ * raster/fire_blur.hh, is the same idea with any taps, its edges chosen and its mean stored on
+ * the pixel itself.
  * @throws std::invalid_argument for a @p width of no pixels, or a box not on the screen.
  * @throws std::out_of_range for a store outside the screen.
  */

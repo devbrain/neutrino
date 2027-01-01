@@ -186,18 +186,10 @@ void bouncing_spheres::step(float delta, const neutrino::input_snapshot& in) {
 
 void bouncing_spheres::render_shaded_sphere(const neutrino::canvas_lock <neutrino::image_kind::indexed>& pixels,
                                          int cx, int cy, float rx, float ry, std::uint8_t base_col) {
-    const int irx = static_cast <int>(rx);
-    const int iry = static_cast <int>(ry);
-
-    // Diffuse light and a Blinn-Phong highlight, the light from the top left front
+    // Diffuse light and a Blinn-Phong highlight, the light from the top left front, over 38 entries
     const blinn_phong_params lighting{.light = {-0.45f, -0.55f, 0.70f}, .ambient = 0.20f, .diffuse = 0.65f,
                                       .specular = 0.40f, .exponent = 14.0f};
-
-    const euler::point2 <float> centre{static_cast <float>(cx), static_cast <float>(cy)};
-    shade_sphere(pixels, neutrino::rect{cx - irx, cy - iry, 2 * irx + 1, 2 * iry + 1}, centre, {rx, ry},
-                 [&lighting, base_col](const euler::vec3 <float>& n) {
-        return static_cast <std::uint8_t>(base_col + static_cast <int>(blinn_phong(n, lighting) * 38.0f));
-    });
+    shade_ball(pixels, {cx, cy}, {rx, ry}, lighting, base_col, 38.0f);
 }
 
 void bouncing_spheres::draw() {

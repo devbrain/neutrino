@@ -5,7 +5,7 @@
 #include "../../gallery/spin.hh"
 #include "../../gallery/themes.hh"
 #include "../../gallery/view3d.hh"
-#include "../../raster/lines.hh"
+#include "../../geometry/meshes.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/coordinates.hh>
@@ -113,19 +113,14 @@ void glenz_vector::build_models() {
     // A cube: 8 corners, 6 squares
     {
         auto& mesh = m_meshes[static_cast <std::size_t>(solid::cube)];
-        constexpr float s = 45.0f;
-        mesh.vertices = {
-            {-s, -s, -s}, { s, -s, -s}, { s,  s, -s}, {-s,  s, -s},
-            {-s, -s,  s}, { s, -s,  s}, { s,  s,  s}, {-s,  s,  s}
-        };
-        mesh.faces = {
-            {{0, 1, 2, 3}, 45}, // Front
-            {{5, 4, 7, 6}, 45}, // Back
-            {{4, 0, 3, 7}, 55}, // Left
-            {{1, 5, 6, 2}, 55}, // Right
-            {{4, 5, 1, 0}, 65}, // Top
-            {{3, 2, 6, 7}, 65}  // Bottom
-        };
+        mesh.vertices.assign(cube_90_points.begin(), cube_90_points.end());
+        // the faces across z in 45, across x in 55, across y in 65
+        constexpr std::array <std::uint8_t, 6> colors{45, 45, 55, 55, 65, 65};
+        for (std::size_t k = 0; k < cube_90_faces.size(); ++k) {
+            const mesh_face <4>& q = cube_90_faces[k];
+            mesh.faces.push_back({{static_cast <int>(q[0]), static_cast <int>(q[1]), static_cast <int>(q[2]),
+                                   static_cast <int>(q[3])}, colors[k]});
+        }
     }
 
     // An octahedron: 6 corners, 8 triangles
@@ -235,17 +230,8 @@ void glenz_vector::draw_glenz_polygon(const std::vector <neutrino::point>& pts,
     }
 
     // The facet's border, its lines adding 70 to what is under them
-    auto draw_line = [&px](neutrino::point from, neutrino::point to, std::uint8_t border_col) {
-        for (const auto p : bresenham_line_pixels(from, to)) {
-            if (p.x() >= 0 && p.x() < px.width() && p.y() >= 0 && p.y() < px.height()) {
-                std::uint8_t& pixel = px.row(p.y())[static_cast <std::size_t>(p.x())];
-                pixel = saturating_add(pixel, border_col);
-            }
-        }
-    };
-
     for (std::size_t i = 0; i < n; ++i) {
-        draw_line(pts[i], pts[(i + 1) % n], 70);
+        for_each_line_pixel(px, pts[i], pts[(i + 1) % n], [](std::uint8_t pixel) { return saturating_add(pixel, 70); });
     }
 }
 

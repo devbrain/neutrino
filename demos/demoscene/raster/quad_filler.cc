@@ -69,4 +69,10 @@ void quad_filler::fill(std::span <std::uint8_t> screen, const std::array <int, 4
     }
 }
 
+void quad_filler::fill_face(std::span <std::uint8_t> screen, std::span <const int> xs, std::span <const int> ys,
+                            const std::array <std::size_t, 4>& face, std::uint8_t c, neutrino::point offset) {
+    fill(screen, {xs[face[0]] + offset.x, xs[face[1]] + offset.x, xs[face[2]] + offset.x, xs[face[3]] + offset.x},
+         {ys[face[0]] + offset.y, ys[face[1]] + offset.y, ys[face[2]] + offset.y, ys[face[3]] + offset.y}, c);
+}
+
 } // namespace demoscene

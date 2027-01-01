@@ -84,18 +84,11 @@ uv_deformations_effect::uv_deformations_effect() {
 }
 
 void uv_deformations_effect::init_palette() {
-    // Four banks of 64 colours, each a ramp from dark to bright
-    // Bank 0 (0..63): gold, for texture 0, black at entry 0
-    set_palette_curve(canvas(), 0, 63, power_ramp{{290.0f}, {210.0f}, {110.0f, 2.0f}});
-
-    // Bank 1 (64..127): cyan, for texture 1
-    set_palette_curve(canvas(), 64, 127, power_ramp{{70.0f, 2.0f}, {225.0f, 1.0f, 30.0f}, {155.0f, 1.0f, 100.0f}});
-
-    // Bank 2 (128..191): violet to magenta, for texture 2
-    set_palette_curve(canvas(), 128, 191, power_ramp{{195.0f, 1.0f, 60.0f}, {90.0f, 2.0f}, {145.0f, 1.0f, 110.0f}});
-
-    // Bank 3 (192..255): black to white, used by no texture
-    set_palette_gradient(canvas(), {{192, {0, 0, 0}}, {255, {255, 255, 255}}});
+    // Four banks of 64 colours, one for each texture: gold, cyan and violet to magenta; the last,
+    // black to white, is used by no texture
+    set_palette_banks(canvas(), {{power_ramp{{290.0f}, {210.0f}, {110.0f, 2.0f}},
+                                  power_ramp{{70.0f, 2.0f}, {225.0f, 1.0f, 30.0f}, {155.0f, 1.0f, 100.0f}},
+                                  power_ramp{{195.0f, 1.0f, 60.0f}, {90.0f, 2.0f}, {145.0f, 1.0f, 110.0f}}}});
 }
 
 void uv_deformations_effect::generate_textures() {
@@ -227,10 +220,7 @@ void uv_deformations_effect::draw() {
             const int iv = static_cast <int>(euler::floor(uv.y())) & 63;
 
             // Fogged inside the texel's bank of 64, a darker shade of its own colour; no light is black
-            const std::uint8_t base_c = tex[iv * tex_size + iu];
-            const int level = static_cast <int>(static_cast <float>(base_c & 0x3f) * fog);
-            return fog > 0.0f ? static_cast <std::uint8_t>((base_c & 0xc0) + euler::clamp(level, 0, 63))
-                              : std::uint8_t{0};
+            return fog > 0.0f ? shade_in_bank(tex[iv * tex_size + iu], fog) : std::uint8_t{0};
         });
     }
 }

@@ -5,6 +5,7 @@
 #include "../../gallery/spin.hh"
 #include "../../gallery/themes.hh"
 #include "../../gallery/view3d.hh"
+#include "../../geometry/meshes.hh"
 
 #include <neutrino/coordinates.hh>
 #include <neutrino/video/canvas/canvas.hh>
@@ -111,60 +112,30 @@ void lit_glass::build_shape(int shape_idx) {
 
     switch (shape_idx) {
     case 0: {
-        // A cube: 8 corners, 12 triangles
-        constexpr float s = 45.0f;
-        m_vertices = {
-            {-s, -s, -s}, { s, -s, -s}, { s,  s, -s}, {-s,  s, -s},
-            {-s, -s,  s}, { s, -s,  s}, { s,  s,  s}, {-s,  s,  s}
-        };
-
-        const std::array <std::array <std::size_t, 3>, 12> tris = {{
-            {0, 1, 2}, {0, 2, 3}, // Back
-            {5, 4, 7}, {5, 7, 6}, // Front
-            {4, 0, 3}, {4, 3, 7}, // Left
-            {1, 5, 6}, {1, 6, 2}, // Right
-            {3, 2, 6}, {3, 6, 7}, // Top
-            {4, 5, 1}, {4, 1, 0}  // Bottom
-        }};
-        for (const auto& t : tris) {
-            m_faces.push_back({t[0], t[1], t[2]});
+        // A cube: 8 corners, each square two triangles
+        m_vertices.assign(cube_90_points.begin(), cube_90_points.end());
+        for (const mesh_face <4>& q : cube_90_faces) {
+            m_faces.push_back({q[0], q[1], q[2]});
+            m_faces.push_back({q[0], q[2], q[3]});
         }
         break;
     }
     case 1: {
         // An octahedron: 6 corners, 8 triangles
-        constexpr float s = 65.0f;
-        m_vertices = {
-            { 0, -s,  0}, { s,  0,  0}, { 0,  0,  s},
-            {-s,  0,  0}, { 0,  0, -s}, { 0,  s,  0}
-        };
-
-        const std::array <std::array <std::size_t, 3>, 8> tris = {{
-            {0, 1, 2}, {0, 2, 3}, {0, 3, 4}, {0, 4, 1},
-            {5, 2, 1}, {5, 3, 2}, {5, 4, 3}, {5, 1, 4}
-        }};
-        for (const auto& t : tris) {
+        m_vertices.assign(octahedron_65_points.begin(), octahedron_65_points.end());
+        for (const mesh_face <3>& t : octahedron_65_faces) {
             m_faces.push_back({t[0], t[1], t[2]});
         }
         break;
     }
     case 2: {
-        // 3D_HOLE.PAS's hexagonal ring: 12 corners, 16 triangles
-        m_vertices = {
-            {-25, -25,  35}, { 25, -25,  35}, { 50, -50,   0}, { 25, -25, -35},
-            {-25, -25, -35}, {-50, -50,   0}, {-25,  25,  35}, { 25,  25,  35},
-            { 50,  50,   0}, { 25,  25, -35}, {-25,  25, -35}, {-50,  50,   0}
-        };
-
-        const std::array <std::array <std::size_t, 3>, 16> tris = {{
-            {0, 1, 7}, {0, 7, 6}, {1, 2, 8}, {1, 8, 7},
-            {2, 3, 9}, {2, 9, 8}, {3, 4, 10}, {3, 10, 9},
-            {4, 5, 11}, {4, 11, 10}, {5, 0, 6}, {5, 6, 11},
-            {0, 1, 2}, {2, 3, 4}, {6, 7, 8}, {8, 9, 10}
-        }};
-        for (const auto& t : tris) {
+        // 3D_HOLE.PAS's hexagonal ring: 12 corners, its sides, and caps of two triangles each,
+        // its holes left open
+        m_vertices.assign(hexagon_ring_50_points.begin(), hexagon_ring_50_points.end());
+        for (const mesh_face <3>& t : hexagon_ring_50_sides) {
             m_faces.push_back({t[0], t[1], t[2]});
         }
+        m_faces.insert(m_faces.end(), {{0, 1, 2}, {2, 3, 4}, {6, 7, 8}, {8, 9, 10}});
         break;
     }
     default:

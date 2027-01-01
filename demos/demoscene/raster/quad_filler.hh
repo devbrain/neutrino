@@ -2,7 +2,10 @@
 
 #include "../screen/display.hh"
 
+#include <neutrino/geometry_types.hh>
+
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 
@@ -64,6 +67,11 @@ public:
      */
     void fill(std::span <std::uint8_t> screen, const std::array <int, 4>& xs, const std::array <int, 4>& ys,
               std::uint8_t c);
+
+    /// fill() of a mesh's face: its corners @p xs[k] and @p ys[k] for the four indices k of
+    /// @p face, each moved by @p offset.
+    void fill_face(std::span <std::uint8_t> screen, std::span <const int> xs, std::span <const int> ys,
+                   const std::array <std::size_t, 4>& face, std::uint8_t c, neutrino::point offset = {});
 
 private:
     quad_fill_rule m_rule;

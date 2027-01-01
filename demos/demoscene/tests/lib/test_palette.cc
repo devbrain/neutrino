@@ -85,6 +85,24 @@ TEST_SUITE("demoscene::lib::palette") {
                         std::invalid_argument);
     }
 
+    TEST_CASE("read_dac_palette: three bytes an entry, red, green, blue; not 768 bytes or a byte past 63 throws") {
+        std::vector <std::uint8_t> bytes(768, 0);
+        bytes[3] = 1;
+        bytes[4] = 2;
+        bytes[5] = 3;
+        bytes[765] = 63;
+        const demoscene::dac_palette entries = demoscene::read_dac_palette(bytes);
+        CHECK(entries[1].r == 1);
+        CHECK(entries[1].g == 2);
+        CHECK(entries[1].b == 3);
+        CHECK(entries[255].r == 63);
+        CHECK(entries[0].r == 0);
+        bytes[766] = 64;
+        CHECK_THROWS_AS(static_cast <void>(demoscene::read_dac_palette(bytes)), std::runtime_error);
+        bytes.resize(767);
+        CHECK_THROWS_AS(static_cast <void>(demoscene::read_dac_palette(bytes)), std::runtime_error);
+    }
+
     TEST_CASE("the grey palette is entry i at (i, i, i)") {
         const neutrino::palette greys = demoscene::grey_palette();
         REQUIRE(greys.size() == 256u);

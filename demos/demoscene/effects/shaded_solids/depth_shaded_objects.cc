@@ -1,4 +1,6 @@
 #include "solids.hh"
+#include "object_mesh.hh"
+#include "../../gallery/keys.hh"
 #include "../../geometry/byte_angle_3d.hh"
 #include "../../geometry/depth_sort.hh"
 #include "../../geometry/meshes.hh"
@@ -72,25 +74,18 @@ constexpr std::array <std::array <std::size_t, 4>, 14> letters_sven_faces{{
     {19, 20, 21, 22}, {22, 27, 30, 19}, {23, 24, 25, 26}, {27, 28, 29, 30}, {31, 32, 39, 40}, {33, 34, 38, 39},
     {34, 35, 36, 37}}};
 
-/// One of the program's objects.
-struct object_mesh {
-    quad_mesh mesh;
-    std::size_t first_drawn;                ///< the first face drawn, counted from the farthest
-    std::string_view description;
-};
-
 constexpr std::size_t most_points = 41;
 
 constexpr std::array <object_mesh, 9> objects{{
-    {hexagon_ring, 0, "3D_13H, deca: a hexagonal solid open on two sides, its faces filled far to near."},
-    {cube_60, 3, "3D_13H, cube: a cube, its three nearest faces filled."},
-    {letters_l4a, 0, "3D_13H, l4a: the letters L4A, flat polygons."},
-    {{letters_loes_points, letters_loes_faces}, 0, "3D_13H, loes: the letters LOES, each at its own depth."},
-    {{bar_points, cube_faces}, 2, "3D_13H, bar: a bar, its four nearest faces filled."},
-    {{truncated_pyramid_points, cube_faces}, 1, "3D_13H, tri: a truncated pyramid, its five nearest faces filled."},
-    {{letters_bas_points, letters_bas_faces}, 0, "3D_13H, bas: the letters BAS, flat polygons."},
-    {{chequerboard_points, chequerboard_faces}, 0, "3D_13H, check: a chequerboard of thirteen squares."},
-    {{letters_sven_points, letters_sven_faces}, 0, "3D_13H, sven: the letters SVEN, flat polygons."}}};
+    {hexagon_ring, "3D_13H, deca: a hexagonal solid open on two sides, its faces filled far to near."},
+    {cube_60, "3D_13H, cube: a cube, its three nearest faces filled.", 3},
+    {letters_l4a, "3D_13H, l4a: the letters L4A, flat polygons."},
+    {{letters_loes_points, letters_loes_faces}, "3D_13H, loes: the letters LOES, each at its own depth."},
+    {{bar_points, cube_faces}, "3D_13H, bar: a bar, its four nearest faces filled.", 2},
+    {{truncated_pyramid_points, cube_faces}, "3D_13H, tri: a truncated pyramid, its five nearest faces filled.", 1},
+    {{letters_bas_points, letters_bas_faces}, "3D_13H, bas: the letters BAS, flat polygons."},
+    {{chequerboard_points, chequerboard_faces}, "3D_13H, check: a chequerboard of thirteen squares."},
+    {{letters_sven_points, letters_sven_faces}, "3D_13H, sven: the letters SVEN, flat polygons."}}};
 
 static_assert(std::ranges::all_of(objects, [](const object_mesh& o) {
     return o.mesh.points.size() <= most_points && o.first_drawn < o.mesh.faces.size();
@@ -138,7 +133,7 @@ depth_shaded_objects::depth_shaded_objects()
 
 void depth_shaded_objects::keys(const neutrino::input_snapshot& in) {
     if (in.pressed(neutrino::key::m)) {
-        m_object = (m_object + 1) % objects.size();
+        m_object = cycle(m_object, objects.size());
     }
 }
 
@@ -160,13 +155,8 @@ void depth_shaded_objects::frame() {
     const int offset_x = centre.x + tables.cosine[m_angles.x] / 2;
     const int offset_y = centre.y + tables.sine[m_angles.y] / 4;
     for (std::size_t n = object.first_drawn; n < order.size(); ++n) {
-        const auto& p = object.mesh.faces[order[n].face];
-        m_polygon.fill(screen().pixels(),
-                       {screen_x[p[0]] + offset_x, screen_x[p[1]] + offset_x, screen_x[p[2]] + offset_x,
-                        screen_x[p[3]] + offset_x},
-                       {screen_y[p[0]] + offset_y, screen_y[p[1]] + offset_y, screen_y[p[2]] + offset_y,
-                        screen_y[p[3]] + offset_y},
-                       static_cast <std::uint8_t>(order[n].depth + 130));
+        m_polygon.fill_face(screen().pixels(), screen_x, screen_y, object.mesh.faces[order[n].face],
+                            static_cast <std::uint8_t>(order[n].depth + 130), {offset_x, offset_y});
     }
     m_angles.advance(2, 2, -3);
 }

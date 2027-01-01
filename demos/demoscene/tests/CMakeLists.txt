@@ -35,6 +35,7 @@ add_executable(neutrino_demoscene_tests
         lib/test_palette.cc
         lib/test_pascal_constants.cc
         lib/test_pascal_program.cc
+        lib/test_picture.cc
         lib/test_pixel_passes.cc
         lib/test_pixels.cc
         lib/test_polygon_fills.cc
@@ -54,6 +55,7 @@ add_executable(neutrino_demoscene_tests
         lib/test_turbo_pascal.cc
         lib/test_turbo_pascal_real.cc
         lib/test_variants_effect.cc
+        lib/test_vectball_files.cc
         lib/test_view3d.cc
         lib/test_x86_conversion.cc
         lib/test_xsharp_color.cc
