@@ -4,12 +4,16 @@
 //
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 #include <effects/blinking_stars/blinking_stars.hh>
 #include <gallery/effect_base.hh>
 #include <neutrino/input/keys.hh>
+#include <neutrino/video/color.hh>
+#include <neutrino/video/image/palette.hh>
 
 #include "../harness.hh"
 
@@ -58,5 +62,16 @@ TEST_SUITE("demoscene::effects::blinking_stars") {
         }
         CHECK(fnv1a(drawn(run, *plain, {320, 200})) != fnv1a(drawn(run, *lined, {320, 200})));
         CHECK(fnv1a(drawn(run, *quiet, {320, 200})) == fnv1a(drawn(run, *spaced, {320, 200})));
+    }
+
+    TEST_CASE("the gallery's own sky: S starts a shooting star, its head one pixel of the brightest trail colour") {
+        launcher_run run({});
+        const std::unique_ptr <demoscene::effect_base> sky = demoscene::make_twinkling_constellations();
+        step(*sky, 1.0f / 60, neutrino::key::s);
+        // entry 220, the trail's brightest, (60, 60, 63) in the DAC's 6 bits; the trail itself has
+        // dimmed a step by the time it is drawn
+        const neutrino::color brightest = neutrino::from_vga6(60, 60, 63);
+        const std::vector <neutrino::color> pixels = drawn(run, *sky, {320, 200});
+        CHECK(std::ranges::count_if(pixels, [&](const neutrino::color& c) { return same_rgb(c, brightest); }) == 1);
     }
 }

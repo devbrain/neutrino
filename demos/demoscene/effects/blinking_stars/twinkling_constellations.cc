@@ -40,7 +40,7 @@ namespace {
  * elsewhere. The screen is cleared each frame. In the second sky mode a line joins every two stars 4 to 45 pixels apart
  * while both are in phases 5 to 15. Every 4.5 seconds a shooting star starts near the top,
  * heading down and to the left, drawn as a line back to where it was 0.08 s before, in an entry
- * that dims as its life runs out.
+ * that dims as its life runs out, its head in the brightest.
  *
  * After: the gallery's own, after the idea of STARS2.PAS (Bas van Gaalen); not a translation. M
  * changes the sky mode, + and - the stars (40 to 300), S sends a shooting star, C changes the
@@ -373,7 +373,7 @@ void twinkling_constellations::draw() {
         const euler::point2 <int> end = euler::floor(tail);
 
         canvas().draw_line(x0, y0, end.x, end.y, static_cast <std::uint8_t>(210 + static_cast <int>(m.life * 10.0f)));
-        canvas().draw_point(x0, y0, 180); // the head: entry 180, the white band's last, is black
+        canvas().draw_point(x0, y0, 220); // the head, in the trail's brightest entry
     }
 }
 
