@@ -7,8 +7,8 @@
 namespace demoscene {
 
 // The shaded solids card's effects, a source each, in the order the card shows them: Bas van
-// Gaalen's programs (1994-1995), Jeroen Bouwens's on Bas's units (1995), then Johan Gardhage's
-// (retro-demoeffects).
+// Gaalen's programs (1994-1995), Jeroen Bouwens's on Bas's units (1995), Johan Gardhage's
+// (retro-demoeffects), then Michael Abrash's X-Sharp demo (1992).
 
 /// 3DCUBE: a cube's three nearest faces filled in their own colours, never cleared.
 [[nodiscard]] std::unique_ptr <effect_base> make_polygoned_cube();
@@ -36,5 +36,8 @@ namespace demoscene {
 [[nodiscard]] std::unique_ptr <effect_base> make_gouraudcube();
 /// phongcube.cpp: the cube shaded pixel by pixel, with a highlight.
 [[nodiscard]] std::unique_ptr <effect_base> make_phongcube();
+/// DEMO1, X-Sharp's: a white ball shaded by an ambient light and three spotlights, the keys
+/// switching them and moving it.
+[[nodiscard]] std::unique_ptr <effect_base> make_spotlit_ball();
 
 } // namespace demoscene

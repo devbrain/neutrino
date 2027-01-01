@@ -76,6 +76,7 @@ TEST_SUITE("demoscene::lib::screen") {
         for (const start& s : {start{"mode_13h", demoscene::mode_13h, 320, 200},
                                start{"unchained_80x400", demoscene::unchained_80x400, 80, 400},
                                start{"unchained_320x800", demoscene::unchained_320x800, 320, 800},
+                               start{"mode_x", demoscene::mode_x, 320, 819},
                                start{"mode_q", demoscene::mode_q, 256, 256},
                                start{"vga_640x480", demoscene::vga_640x480, 640, 480},
                                start{"retro_320x240", demoscene::retro_320x240, 320, 240},
@@ -92,7 +93,7 @@ TEST_SUITE("demoscene::lib::screen") {
         }
         const neutrino::palette bios = neutrino::vga_palette();
         for (const display* d : {&demoscene::mode_13h, &demoscene::unchained_80x400, &demoscene::unchained_320x800,
-                                 &demoscene::mode_q, &demoscene::vga_640x480}) {
+                                 &demoscene::mode_x, &demoscene::mode_q, &demoscene::vga_640x480}) {
             const demoscene::screen screen = demoscene::screen::create(*d);
             for (int i = 0; i < 256; ++i) {
                 CAPTURE(i);
@@ -476,6 +477,26 @@ TEST_SUITE("demoscene::lib::screen") {
             const neutrino::dim twice{2 * screen.width(), 2 * screen.height()};
             CHECK(std::ranges::count(shot(run, screen, twice), neutrino::color(255, 255, 255)) == 8);
         }
+    }
+
+    TEST_CASE("mode X shows 240 rows from its start address, a row two scanlines, a page 240 rows on") {
+        launcher_run run({});
+        demoscene::screen screen = demoscene::screen::create(demoscene::mode_x);
+        screen.set_palette_color(1, dac_color(63, 63, 63));
+        screen.draw_point(5, 239, 1);           // the first page's last row
+        screen.draw_point(7, 240, 1);           // the second page's first
+        screen.draw_point(319, 818, 1);         // memory's last row
+        std::vector <neutrino::color> px = shot(run, screen, {320, 240});
+        CHECK(std::ranges::count(px, neutrino::color(255, 255, 255)) == 1);
+        CHECK(at(px, 320, 5, 239) == neutrino::color(255, 255, 255));
+        screen.set_start_address(240 * 320);
+        px = shot(run, screen, {320, 240});
+        CHECK(std::ranges::count(px, neutrino::color(255, 255, 255)) == 1);
+        CHECK(at(px, 320, 7, 0) == neutrino::color(255, 255, 255));
+        // twice the size: each pixel 2x2, a row its two scanlines
+        CHECK(std::ranges::count(shot(run, screen, {640, 480}), neutrino::color(255, 255, 255)) == 4);
+        screen.set_start_address(579 * 320);
+        CHECK(at(shot(run, screen, {320, 240}), 320, 319, 239) == neutrino::color(255, 255, 255));
     }
 
     TEST_CASE("RETRO's screen shows at 4:3, as large as the viewport holds, with bars at its sides or ends") {

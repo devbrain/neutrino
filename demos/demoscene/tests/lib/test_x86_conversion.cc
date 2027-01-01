@@ -33,6 +33,14 @@ TEST_SUITE("demoscene::lib::x86_conversion") {
         CHECK(demoscene::x86_product(-3, 7) == -21);
     }
 
+    TEST_CASE("x86_difference16 wraps round 16 bits, signed") {
+        CHECK(demoscene::x86_difference16(5, 7) == -2);
+        CHECK(demoscene::x86_difference16(32767, -1) == -32768);
+        CHECK(demoscene::x86_difference16(-32768, 1) == 32767);
+        CHECK(demoscene::x86_difference16(70000, 0) == 4464);
+        CHECK(demoscene::x86_difference16(std::numeric_limits <int>::min(), 1) == -1);
+    }
+
     TEST_CASE("x86_unsigned truncates to 64 bits and keeps the low 32; 0 for no number or one past 64 bits") {
         CHECK(demoscene::x86_unsigned(7.9) == 7u);
         CHECK(demoscene::x86_unsigned(-1.0) == 4294967295u);

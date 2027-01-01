@@ -54,6 +54,9 @@ add_executable(neutrino_demoscene_tests
         lib/test_vollmer_object.cc
         lib/test_vollmer_spans.cc
         lib/test_x86_conversion.cc
+        lib/test_xsharp_color.cc
+        lib/test_xsharp_object.cc
+        lib/test_xsharp_polygons.cc
         effects/test_bobs.cc
         effects/test_bounce.cc
         effects/test_chaos_zoom.cc

@@ -115,6 +115,12 @@ under the words its own files give:
   load, which the gallery shows under those words.
 - **HICOL2** (effect 34), by Daniel Vollmer, "Fusion", 1996, with his HIGHCOL.ASM. The archive's
   README.TXT: "if you get anything out of it... please credit/greet me".
+- **DEMO1** (effect 49), by Michael Abrash, 1992, the demo of his X-Sharp 3D animation package,
+  version 21, as presented in his Graphics Programming column in Dr. Dobb's Journal, with the ball
+  his GENBALL made and the cosines his GENCOS worked out. The archive's README: "This material may
+  be used freely; it is provided free of charge", and of thanks it would appreciate a contribution
+  to the Vermont Association for the Blind and Visually Impaired. The gallery credits him; the
+  bear and the pattern its INITBALL.C draws are shown under those words.
 - **BALL** (effect 59), by Daniel Vollmer, "Fusion", 1996, after the dragonball of Kefrens'
   Desert Dreams; its fixed-point routines after Christian Schmidt ("Tigerturtle"), whom its
   COMMENT.TXT thanks for "the original math-routines". The archive's README.TXT: "if you get

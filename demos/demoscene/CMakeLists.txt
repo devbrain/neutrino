@@ -47,6 +47,8 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         screen/retro_color.cc
         screen/oldskewlish_color.hh
         screen/oldskewlish_color.cc
+        screen/xsharp_color.hh
+        screen/xsharp_color.cc
         raster/circles.hh
         raster/lines.hh
         raster/lines.cc
@@ -64,6 +66,8 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         raster/oldskewlish_gfx.cc
         raster/vollmer_spans.hh
         raster/vollmer_spans.cc
+        raster/xsharp_polygons.hh
+        raster/xsharp_polygons.cc
         geometry/depth_sort.hh
         geometry/fixed_math.hh
         geometry/meshes.hh
@@ -75,6 +79,8 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         geometry/u3d.cc
         geometry/vollmer_object.hh
         geometry/vollmer_object.cc
+        geometry/xsharp_object.hh
+        geometry/xsharp_object.cc
         text/rom_glyphs.hh
         text/rom_glyphs.cc
         text/scroll_text.hh
@@ -301,6 +307,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/shaded_solids/flatshadedcube.cc
         effects/shaded_solids/gouraudcube.cc
         effects/shaded_solids/phongcube.cc
+        effects/shaded_solids/spotlit_ball.cc
         effects/shaded_solids/shaded_solids_effect.cc
         effects/particles/particles.hh
         effects/particles/exploding_particles.cc

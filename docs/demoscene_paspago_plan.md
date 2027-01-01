@@ -286,6 +286,37 @@ The unification plan is done (2026-12-30), and §1 and §5's questions are decid
    BOINGTOR, 516 with each of the cube, CUBOID, TOR4, VDOPC, X and Y, 513 with FACE, and answered
    Y to Wobble 516 for BOINGTOR and X and 543 for FACE; each a whole cycle of 512. They load TEX's
    files, byte for byte the same in the 3D directory, so no data is new.
+   DEMO1 is done (2027-01-01): card 49's fourteenth program, after phongcube, in
+   `effects/shaded_solids/spotlit_ball.cc`. Its reference is the program built from X-Sharp 21's
+   sources with Open Watcom C 2.0 in DOSBox, as Borland C++ 3.0 was not at hand, with Borland's
+   signed chars, int enums and word packing; the changes its sources needed to build there change
+   nothing it computes. The port matches every frame of nine reference runs, 13728 in all: 7200 left
+   alone, then runs pressing each key, the spotlights and the ambient light one at a time, S eight
+   times, twice on passes in a row, the arrows each way, off each side of the screen, toward and
+   away to the nearest and farthest, spots switched on before the first pass's keys were read, and
+   all of them mixed; eight are pinned in `tests/effects`. What X-Sharp is built of went into the
+   lib layout: its rounded product is `fixed_multiply_rounded` in `geometry/fixed_math`, beside the
+   truncated one, its quotient the same `fixed_divide`; its transforms, cosines, GENBALL's ball and
+   XformAndProjectPObject and SetSpotDirection in `geometry/xsharp_object`; FILLCNVX's fill, the
+   textured fill, FILLRECT and DrawPObject in `raster/xsharp_polygons`; COLOR.C's colours,
+   INITPAL.C's palette and LIGHTING.C's lights in `screen/xsharp_color`, each with a lib suite;
+   mode X's 320x240 is `mode_x` in `screen/display`, 819 rows of memory, its two pages shown by
+   start address. Decided along the
+   way: the cosine table and the ball are worked out as GENCOS and GENBALL did, in doubles, and
+   pinned to COSTABLE.INC's and BALVERT0.INC's numbers, not embedded; the bear and the pattern are
+   INITBALL.C's arrays, copied into the program by script; the spots' directions are made length 1
+   in doubles, which give the x87's fixed values, each 0.08 or more from the next rounding, so no
+   long double is needed; DOUBLE_TO_FIXED adds a half and truncates, so −1 is −65535, and the port
+   keeps it; the key list it showed first is skipped, and its blank first page is shown for a
+   retrace, as it was; the keys pressed in a pass are read after it is shown, as the program read
+   them, so a move pressed twice in a pass moves once, and a key held acts once, as on every card; a
+   pass takes a retrace, as ShowPage waited for one. BALVERT0.INC counts 136 vertices where its
+   array holds 134, so the program transformed two vertices past it, which no face uses: the port
+   transforms the 134. Once projected and rounded, some of the ball's faces are not convex; on
+   such a face a side of a fill may give rows past its last, which the program stored past its
+   buffer: here they are left out. A texel outside a bitmap, which such a face or texture corners
+   past the bitmap give, leaves its pixel as it is, where the program read whatever its memory
+   held there. FILLRECT is held to the page, where the library left that to its callers.
 7. The group D variants.
 
 Every port keeps the gallery's rules: exact frames, the original named in its doc comment and in

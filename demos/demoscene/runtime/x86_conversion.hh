@@ -54,6 +54,12 @@ namespace demoscene {
     return static_cast <int>(static_cast <unsigned>(a) - static_cast <unsigned>(b));
 }
 
+/// @p a - @p b in 16 bits, wrapping as a 16-bit program's int subtractions do, then widened.
+[[nodiscard]] constexpr int x86_difference16(int a, int b) noexcept {
+    const auto wrapped = static_cast <std::uint16_t>(static_cast <unsigned>(a) - static_cast <unsigned>(b));
+    return static_cast <std::int16_t>(wrapped);
+}
+
 /// @p a · @p b in 32 bits, wrapping as x86's multiplications do.
 [[nodiscard]] constexpr int x86_product(int a, int b) noexcept {
     return static_cast <int>(static_cast <unsigned>(a) * static_cast <unsigned>(b));

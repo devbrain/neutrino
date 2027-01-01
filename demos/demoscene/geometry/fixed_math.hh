@@ -12,7 +12,8 @@ namespace demoscene {
 // 16.16 fixed point as Daniel Vollmer's MATH.ASM and CALC.ASM work it out on the 386, after
 // Tigerturtle's (Christian Schmidt's) routines: 1 is 65536, a product keeps bits 16 to 47 of the
 // 64-bit product, a quotient rounds toward 0, sums and differences wrap in 32 bits (x86_sum(),
-// x86_difference()). BALL and the TEX programs turn their points with it.
+// x86_difference()). BALL and the TEX programs turn their points with it. Michael Abrash's
+// X-Sharp (FIXED.ASM) divides the same way, and rounds its products (fixed_multiply_rounded()).
 
 /// A 64-bit quotient as the 386's IDIV gives it: rounded toward 0.
 /// @throws std::domain_error where IDIV traps: for @p b 0, or a quotient past 32 bits.
@@ -30,6 +31,12 @@ namespace demoscene {
 /// LMul: bits 16 to 47 of the 64-bit product of @p a and @p b.
 [[nodiscard]] constexpr std::int32_t fixed_multiply(std::int32_t a, std::int32_t b) noexcept {
     return static_cast <std::int32_t>(static_cast <std::int64_t>(a) * b >> 16);
+}
+
+/// FixedMul in X-Sharp: bits 16 to 47 of the 64-bit product of @p a and @p b with 2^15 added,
+/// so rounded to the nearest, halves up.
+[[nodiscard]] constexpr std::int32_t fixed_multiply_rounded(std::int32_t a, std::int32_t b) noexcept {
+    return static_cast <std::int32_t>((static_cast <std::int64_t>(a) * b + 0x8000) >> 16);
 }
 
 /// LQuad: @p a squared, as fixed_multiply().

@@ -10,6 +10,7 @@
 #include <memory>
 #include <span>
 #include <string_view>
+#include <vector>
 
 #include <gallery/effect_base.hh>
 #include <effects/shaded_solids/solids.hh>
@@ -126,15 +127,122 @@ constexpr std::uint32_t l4a_frame_32 = 0x0bbe9348;
 /// show past the five it does.
 constexpr std::uint32_t hexash_frame_27 = 0x7325690b;
 
+/// The keys pressed on @p count frames in a row from @p first, one a frame.
+std::vector <frame_key> presses(neutrino::key k, int first, int count = 1) {
+    std::vector <frame_key> keys;
+    for (int i = 0; i < count; ++i) {
+        keys.push_back({first + i, k});
+    }
+    return keys;
+}
+
+/// A reference run of DEMO1, built from X-Sharp's sources with Open Watcom C and run in an
+/// emulated PC, answered Return at its start: the keys pressed, at the frames the test presses
+/// them at, and what it showed after some of its frames, its blank first page frame 0.
+struct demo1_run {
+    std::string_view name;
+    std::vector <std::vector <frame_key>> keys;
+    std::vector <frame_hash> frames;
+};
+
+std::vector <demo1_run> demo1_runs() {
+    using neutrino::key;
+    return {
+        // free, 7200 passes, the turn drifting in its rounded products
+        {"free",
+         {},
+         {
+             {0, 0x85476dc5}, {1, 0xc93f0717}, {2, 0xd03775df}, {3, 0xaf597484}, {4, 0x8e4571af}, {90, 0xbd278f2f},
+             {360, 0xc93f0717}, {361, 0xc93f0717}, {1800, 0xc93f0717}, {3600, 0xc93f0717}, {7199, 0x76a8c3a6}
+         }},
+        // spots 0 and 1 switched on before the first pass's keys are read: they light the second
+        {"early",
+         {
+             presses(key::num_0, 1), presses(key::num_1, 2)
+         },
+         {
+             {1, 0xc93f0717}, {2, 0xe265f8df}, {7, 0xa5dc372b}
+         }},
+        // the spots and the ambient light switched one at a time: 0, 1, 2, B, 0, 1, B, 2
+        {"lights",
+         {
+             presses(key::num_0, 100), presses(key::num_1, 200), presses(key::num_2, 300), presses(key::b, 400),
+             presses(key::num_0, 500), presses(key::num_1, 600), presses(key::b, 700), presses(key::num_2, 800)
+         },
+         {
+             {100, 0x3d219f4f}, {101, 0xa208a1d4}, {200, 0x7c600b8b}, {300, 0x896d6d94}, {400, 0x187cdb5e},
+             {500, 0x4e1618ae}, {600, 0x54aed74e}, {700, 0xbc9fa383}, {800, 0x115fbfda}, {899, 0xb9c7faf2}
+         }},
+        // S eight times, twice on passes in a row: the spin about z, x, y and round again
+        {"spin",
+         {
+             presses(key::s, 60), presses(key::s, 200), presses(key::s, 340), presses(key::s, 480),
+             presses(key::s, 620), presses(key::s, 760, 2), presses(key::s, 900)
+         },
+         {
+             {60, 0x7830a881}, {61, 0xd15b8c2a}, {200, 0x5853866d}, {340, 0xcd2e0b9a}, {480, 0x4cb04428},
+             {620, 0x123127a2}, {760, 0x51444e1f}, {761, 0x1d31b40c}, {900, 0xbc22bab8}, {1099, 0xdefeafcd}
+         }},
+        // spot 0 on, then 40 lefts, 30 ups, 80 rights, 60 downs and a left
+        {"moves",
+         {
+             presses(key::num_0, 50), presses(key::left, 100, 40), presses(key::up, 140, 30),
+             presses(key::right, 170, 80), presses(key::down, 250, 60), presses(key::left, 320)
+         },
+         {
+             {50, 0x38830f4a}, {139, 0x495caad3}, {169, 0x5c20ed79}, {249, 0x08d15e7e}, {309, 0x97e41811},
+             {320, 0x49f1653d}, {329, 0x8bbf3dce}
+         }},
+        // all three spots on, the ball toward the viewer to the nearest, then off each of the
+        // screen's sides, away 3 and toward 5
+        {"near",
+         {
+             presses(key::num_0, 20), presses(key::num_1, 21), presses(key::num_2, 22), presses(key::t, 50, 12),
+             presses(key::left, 100, 80), presses(key::right, 180, 160), presses(key::left, 340, 80),
+             presses(key::up, 420, 80), presses(key::down, 500, 160), presses(key::up, 660, 40),
+             presses(key::a, 750, 3), presses(key::t, 800, 5)
+         },
+         {
+             {22, 0xfadfbc7e}, {61, 0xe2813338}, {62, 0xbd0503f7}, {130, 0x8723a257}, {166, 0x6f3c0884},
+             {200, 0xdfbbf218}, {260, 0x9a9c6ca7}, {300, 0xa53ec281}, {380, 0x67274ce3}, {450, 0xe790ad25},
+             {475, 0x1249ef45}, {560, 0x45f6df99}, {620, 0x6189bb06}, {700, 0x42c0d124}, {752, 0xf8f0db2c},
+             {804, 0x9c3d3acc}, {899, 0xff493a3e}
+         }},
+        // the spots, the ambient light, the spin and the moves mixed
+        {"mix",
+         {
+             presses(key::num_0, 30), presses(key::s, 40), presses(key::left, 50, 20), presses(key::num_2, 80),
+             presses(key::t, 90, 8), presses(key::s, 100), presses(key::b, 110), presses(key::up, 120, 15),
+             presses(key::s, 140), presses(key::num_1, 150), presses(key::right, 160, 50), presses(key::a, 220, 4),
+             presses(key::s, 230), presses(key::down, 240, 30), presses(key::num_0, 280), presses(key::s, 290),
+             presses(key::b, 300)
+         },
+         {
+             {40, 0x11f47909}, {70, 0x4d551ceb}, {98, 0x5c5028d6}, {110, 0xf3d87b10}, {135, 0xedef8f7f},
+             {151, 0xb1e686e0}, {210, 0xdd42ac27}, {224, 0xe8444285}, {231, 0x6c18067e}, {270, 0x8c8d9e15},
+             {300, 0xbf92a2aa}, {799, 0xed1812f5}
+         }},
+        // spot 1 on, then away on 673 passes in a row
+        {"far",
+         {
+             presses(key::num_1, 10), presses(key::a, 50, 673)
+         },
+         {
+             {10, 0x702213c2}, {300, 0x53501040}, {600, 0x7cd65085}, {704, 0xa80c88b0}, {710, 0x2b6b6fae},
+             {722, 0x3fb627b0}
+         }},
+    };
+}
+
 } // namespace
 
 TEST_SUITE("demoscene::effects::shaded_solids") {
-    TEST_CASE("Space cycles Bas's solids, then Gardhage's, each with its formula and description") {
+    TEST_CASE("Space cycles Bas's solids, then Gardhage's, then DEMO1, each with its formula and description") {
         launcher_run run({});
         CHECK(check_variants(49, {"3DCUBE:", "3DCUBESH:", "3DHEXASH:", "3DHOLESH:", "3DL4A:",
                                                "3D_13H, deca:", "3D_LINE, cube:", "3D_TMAP1:", "hiddenlinecube.cpp:",
                                                "flatcube.cpp:", "flatshadedcube.cpp:", "gouraudcube.cpp:",
-                                               "phongcube.cpp:"}) == 13);
+                                               "phongcube.cpp:", "DEMO1:"}) == 14);
     }
 
     TEST_CASE("each of Bas's solids draws what its program drew, a frame a retrace") {
@@ -200,5 +308,18 @@ TEST_SUITE("demoscene::effects::shaded_solids") {
             step(*effect, 1.0f / 70.0f);
         }
         CHECK(fnv1a(drawn(run, *effect, {320, 200})) == hexash_frame_27);
+    }
+
+    TEST_CASE("DEMO1 draws what its program drew, a pass a retrace of 60 Hz, the keys read after each pass") {
+        launcher_run run({});
+        for (const demo1_run& r : demo1_runs()) {
+            CAPTURE(r.name);
+            std::vector <frame_key> keys;
+            for (const std::vector <frame_key>& k : r.keys) {
+                keys.insert(keys.end(), k.begin(), k.end());
+            }
+            const std::unique_ptr <demoscene::effect_base> effect = demoscene::make_spotlit_ball();
+            check_frames(run, *effect, 60, {320, 240}, keys, r.frames);
+        }
     }
 }

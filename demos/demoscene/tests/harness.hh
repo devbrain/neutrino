@@ -196,7 +196,8 @@ namespace demoscene::test {
     /// at: Bas's programs built with BP7 and his units, and the other Pascal programs with BP7 and
     /// the units their archives hold, run in an emulated PC, from the frame each started at;
     /// Gardhage's built from his source on a fixed clock of 60 Hz; Turpeau's built from his source
-    /// on a fixed clock of 70 Hz.
+    /// on a fixed clock of 70 Hz; X-Sharp's DEMO1 built from its sources with Open Watcom C, run
+    /// in an emulated PC.
     struct frame_hash {
         int frame;
         std::uint32_t hash;

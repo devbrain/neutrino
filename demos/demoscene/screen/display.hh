@@ -119,6 +119,13 @@ inline constexpr display unchained_80x400{
 inline constexpr display unchained_320x800{
     {320, 800}, {320, 400}, 400, 1, 70, start_palette::bios, dac_scale::vga, screen_fit::stretch};
 
+/// Mode X: the VGA unchained at 320x240, each row on two of the 480 scanlines, 60 retraces a
+/// second, the BIOS's palette as mode 13h leaves it. Each pixel is its own, the four planes'
+/// bytes side by side, so a row is 320 pixels and a CRTC address four of them. Memory holds 819
+/// rows, as many whole rows as the VGA's 256 KB hold: three pages of 240 rows and part of a fourth.
+inline constexpr display mode_x{
+    {320, 819}, {320, 240}, 480, 1, 60, start_palette::bios, dac_scale::vga, screen_fit::stretch};
+
 /// Mode Q: mode 13h's timing tweaked to 256x256, a row a scanline.
 inline constexpr display mode_q{
     {256, 256}, {256, 256}, 256, 0, 70, start_palette::bios, dac_scale::vga, screen_fit::stretch};
